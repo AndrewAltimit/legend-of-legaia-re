@@ -180,9 +180,24 @@ fn decode_every_module() {
         horn.arm_sites(None, 4)
             .any(|s| s.va == 0x801F_6EE8 && s.call == PresentationCall::PoolFlush)
     );
-    let pooled = horn.pool_records();
+    let pooled = &horn.pooled;
     assert!(pooled.contains(&0x801F_86BC), "arm 3's first pool part");
     assert!(!pooled.contains(&0x801F_8F44), "arm 9's direct spawn");
+    assert_eq!(horn.direct, [0x801F_8F44].into());
+    // Its stager's arms 2, 5 and 6 share the call at `0x801F8544`,
+    // and arm 0 moves its triples into `a2` from a saved register.
+    for record in [0x801F_8BEC, 0x801F_9338, 0x801F_9194, 0x801F_859C] {
+        assert!(pooled.contains(&record), "a shared stager call");
+    }
+    // No record of the band is seated both ways, and Terra's stager arms
+    // (PROT 0933, the shared call `0x801F8800`) are all pool seats.
+    for (entry, p) in &by_entry {
+        assert!(p.pooled.is_disjoint(&p.direct), "PROT {entry}");
+    }
+    assert!(by_entry[&933].pooled.contains(&0x801F_8E88));
+    // Evil Seru Magic's two page scrollers (`jal 0x80021B04` at `0x801F729C`
+    // and `0x801F84D0`), which arms 26 and 27's flushes leave running.
+    assert_eq!(by_entry[&966].direct, [0x801F_98B4, 0x801F_A268].into());
 
     let vera = &by_entry[&905];
     assert_eq!(

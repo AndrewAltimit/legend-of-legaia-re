@@ -83,6 +83,11 @@ and clip `2` takes over in arm `0xA`. The engine carries both
 (`ModuleCamState::creature_restage`, PROT 0930 among the clip-gated modules
 of `module_creature.rs`).
 
+PROT 0930's arm `0xA` also slows the party: its pass drops every party seat to rate
+`4` (`0x801F7AD8`) and stages the idle with the cut bit on one standing in another
+clip (`0x801F7AE4..0x801F7B00`), so the party idles at half speed behind the closing
+burst until the Done band's restore. Grade `disassembly` + `capture`.
+
 Their draw state matches too, part for part, once each is paired by age (its
 wait word): the `+0x9C..+0xCC` block, draw kind `+0x56`, render mode `+0x5A`
 and the camera-relative word `+0x52 = 0x580` (op `0x15`). Arm 9's crowns

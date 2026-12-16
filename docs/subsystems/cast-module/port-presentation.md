@@ -124,8 +124,10 @@ last arm's pass flushes them (`0x801F7CBC`) under its `0x40`-frame fade-out.
 The decoder places each flush (`PoolFlush`) and each pool-wrapper spawn
 (`PoolSpawn`, the record off `a2`). On a flush the hook drops the fades
 parked in the pool's words and halts the engine's parts of every record the
-image seats through the wrapper; a part seated straight through
-`FUN_80021B04` is in no pool word and lives on. Without it Horn's cast reads
+image seats through the wrapper, with whatever burst an effect script has running; a
+part seated straight through `FUN_80021B04` is in no pool word and lives on. The decoder
+sorts the records by walking from each `a2` load to the first seat call behind it
+(`CastPresentation::pooled` / `direct`). Without it Horn's cast reads
 as a white screen from arm 4 to the end of the Done band in the cast-sequence
 oracle. A module the engine stages whole (`World::spawn_cast_module_fx`, and the
 stager-only records of `World::spawn_cast_module_stager_records`) stands in for seats

@@ -2926,10 +2926,9 @@ impl World {
                     a.move_state.world_z = a.move_state.world_z.wrapping_add(dz);
                 }
             }
-            if let Some(level) = arm.parts_level
-                && let Some(scene) = self.casting.active_summon.as_mut()
-            {
-                for part in &mut scene.parts {
+            if let Some(level) = arm.parts_level {
+                let direct = self.casting.module_direct_records(entry);
+                for part in self.casting.pool_parts_mut(&direct) {
                     part.state.field_78 = level;
                 }
             }

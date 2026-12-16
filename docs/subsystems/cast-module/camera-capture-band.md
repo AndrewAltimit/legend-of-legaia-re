@@ -330,4 +330,9 @@ a battle frame (`0x801F73D0..0x801F73E4`, `0x801F76E4..0x801F76F0`; arm 6 only w
 the word is at most `0xC0`), `32` units of radius a word; arm 5's height is the stack
 word its scatter loop left, arm 6 draws ahead of its scatter and reads zero. Arm 6
 climbs a fade word `16 * step` a frame into every part's level `+0x78`, then flushes
-and leaves for `0xFF`.
+and leaves for `0xFF`. The store walks all `0x80` pool words (`0x801F78B8..0x801F78E4`),
+so it also takes each struck member's hit burst, which the flight seats through the
+same wrapper: the bursts stay lit on the module's word where their own rate would fade
+them (`CastFxState::pool_parts_mut`, shared with Paralyzing Wave's arm 3 and Ozma's arm
+`0x19`). One lightning fork at the frame's upper right still differs from retail's on
+some passes of arm 6.

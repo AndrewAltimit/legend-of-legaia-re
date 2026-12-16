@@ -532,6 +532,10 @@ pub struct CastFxState {
     /// on its passing pass too, so a hand-over mid-pass owes the rest
     /// (`World::module_pass`).
     pub module_tick_nudge: Option<legaia_engine_cast::cast_module_camera::ModuleNudge>,
+    /// The pitch `+0x44` the newest module tick added to the summon creature
+    /// (`0` before each tick), owed the same way: PROT 0928's arms `0xB` and
+    /// `0xC` tip the crystal ahead of their gates (`0x801F7C54..0x801F7C60`).
+    pub module_tick_creature_pitch: u16,
     /// The newest module tick's rate part when its drift lands a stored value
     /// ([`legaia_engine_cast::cast_module_camera::ArmDirection::rest_drift`]):
     /// what the rest of a handing-over pass repeats in place of the drift.
@@ -857,6 +861,7 @@ impl CastFxState {
             breath_gauge_budget: 0,
             module_tick_drift: None,
             module_tick_nudge: None,
+            module_tick_creature_pitch: 0,
             module_tick_rest: None,
             module_tick_after_drift: None,
             module_follow_seat: None,

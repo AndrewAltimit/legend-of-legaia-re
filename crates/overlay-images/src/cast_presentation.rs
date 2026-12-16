@@ -82,6 +82,8 @@ pub const PART_POOL_WORDS: u32 = 0x80;
 /// parks the part in the first free word of [`PART_POOL`], which is how a
 /// later [`PART_POOL_FLUSH`] reaches it.
 pub const PART_POOL_SPAWN: u32 = 0x8005_0ED4;
+/// The part spawner a seat reaches outside the pool.
+const PART_DIRECT_SPAWN: u32 = 0x8002_1B04;
 /// `FUN_801D8DE8` (PROT 0898) - the battle HUD's screen-element spawner,
 /// `(element, mode)`: mode bit 0 clear raises the element on its glide from
 /// seat A, set unloads it.
@@ -387,6 +389,10 @@ pub struct CastPresentation {
     pub dispatches: Vec<PhaseDispatch>,
     pub sites: Vec<PresentationSite>,
     pub unplaced: Vec<UnplacedSite>,
+    /// The spawn records the image hands the pool wrapper `FUN_80050ED4`,
+    /// and those it hands `FUN_80021B04` straight ([`seated_records`]).
+    pub pooled: BTreeSet<u32>,
+    pub direct: BTreeSet<u32>,
 }
 
 impl CastPresentation {
@@ -407,21 +413,6 @@ impl CastPresentation {
             None => (self.dispatches.len() == 1).then(|| &self.dispatches[0]),
         };
         d.is_some_and(|d| d.holding.contains(&arm))
-    }
-
-    /// Every spawn record the image seats through the pool wrapper
-    /// ([`PresentationCall::PoolSpawn`]), placed on an arm or not: the parts
-    /// a [`PresentationCall::PoolFlush`] reaches.
-    pub fn pool_records(&self) -> BTreeSet<u32> {
-        let placed = self.sites.iter().map(|s| s.call);
-        let unplaced = self.unplaced.iter().map(|s| s.call);
-        placed
-            .chain(unplaced)
-            .filter_map(|c| match c {
-                PresentationCall::PoolSpawn { record } => record,
-                _ => None,
-            })
-            .collect()
     }
 
     /// Whether `body` is one of this image's phase switches.
@@ -2301,7 +2292,66 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
         }
     }
     out.sites.sort_by_key(|s| (s.body, s.arm, s.va));
+    (out.pooled, out.direct) = seated_records(&img, own_end as u32);
+    // And the records a site loads through another register (PROT 0930's
+    // sparkle triples, patched through `s` registers and moved into `a2`).
+    let sites = out.sites.iter().map(|s| s.call);
+    let calls = sites.chain(out.unplaced.iter().map(|s| s.call));
+    out.pooled.extend(calls.filter_map(|c| match c {
+        PresentationCall::PoolSpawn { record } => record,
+        _ => None,
+    }));
     out
+}
+
+/// Every spawn record the image loads into `a2`, by the routine the load's
+/// run reaches first: the pool wrapper `FUN_80050ED4`, whose parts the flush
+/// `FUN_80050E74` halts, or `FUN_80021B04`, whose parts sit in no pool word.
+///
+/// Read forward from the load rather than back from the call, because the
+/// arms of a stager load their record and jump to one shared call: PROT
+/// 0930's arms 2, 5 and 6 meet at `0x801F8544`, where a scan of the sites
+/// names arm 6's record alone.
+fn seated_records(img: &Image, own_end: u32) -> (BTreeSet<u32>, BTreeSet<u32>) {
+    const A2: usize = 6;
+    let (mut pooled, mut direct) = (BTreeSet::new(), BTreeSet::new());
+    let end = img.base + own_end.min(img.bytes.len() as u32);
+    let mut high = None;
+    for va in (img.base..end).step_by(4) {
+        let Some(i) = img.ins(va) else { break };
+        if i.op() == 0x0F && i.rt() == A2 {
+            high = Some(u32::from(i.imm()) << 16);
+        }
+        let (0x09, A2, A2, Some(high)) = (i.op(), i.rs(), i.rt(), high) else {
+            continue;
+        };
+        let record = high.wrapping_add_signed(i.simm());
+        if !(img.base..end).contains(&record) {
+            continue;
+        }
+        // The load may sit in the delay slot of the transfer itself.
+        let mut pc = match img.ins(va.wrapping_sub(4)) {
+            Some(p) if p.is_jal() || p.is_j() => va - 4,
+            _ => va + 4,
+        };
+        for _ in 0..60 {
+            match img.ins(pc) {
+                Some(k) if k.is_jal() => {
+                    match k.jump_target() {
+                        PART_POOL_SPAWN => pooled.insert(record),
+                        PART_DIRECT_SPAWN => direct.insert(record),
+                        _ => false,
+                    };
+                    break;
+                }
+                Some(k) if k.is_j() => pc = k.jump_target(),
+                Some(k) if k.is_jr() || k.dest() == Some(A2) => break,
+                Some(_) => pc += 4,
+                None => break,
+            }
+        }
+    }
+    (pooled, direct)
 }
 
 /// How far back from a site [`site_guard`] looks for the branch it sits

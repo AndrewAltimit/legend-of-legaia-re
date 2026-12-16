@@ -26,6 +26,13 @@ pub(super) const HORN_FORMATION: [[[i16; 2]; 3]; 4] = [
     [[0, 800], [-600, 900], [600, 900]],
 ];
 
+/// The colour word a module's arm stores beside `+0x21C = 0` to show a seat
+/// (`lui 0x2008; ori 0x200`: PROT 0915 `0x801F6BC4`, 0928 `0x801F7F74`, 0929
+/// `0x801F6D34`, 0930 `0x801F6CAC`). The resting `0` draws the same until the
+/// tint pass eases it up from black, which a far body shows: the outdoor arm
+/// complements the word it finds.
+const SHOWN_WORD: u32 = legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL;
+
 /// The colour word PROT 0931's scripted hit loop shows each struck monster
 /// with (`lui 0x40; ori 0x1004` at `0x801F8520..0x801F8538`).
 const JEDO_STRUCK_WORD: u32 = 0x0040_1004;
@@ -632,8 +639,8 @@ impl World {
     /// `+0x0C = 0x1000`, `+0x21C = 0xFF` (the hold state, which leaves the
     /// word drawn), standing at `+0x36 = 0x480`, `+0x38 = -0x200`, facing
     /// `0` (`0x801F77A8..0x801F77EC`); arm `0xB`'s pass hides it
-    /// (`+0x21C = 0xFF`, `+0x04 = 0`, `0x801F7D04..0x801F7D10`). The engine's
-    /// shown word is its resting `0` under a lowered flag. Arm 1's hide of
+    /// (`+0x21C = 0xFF`, `+0x04 = 0`, `0x801F7D04..0x801F7D10`). A shown seat
+    /// takes the neutral word (`0x801F6CAC`, `0x801F787C`). Arm 1's hide of
     /// the monster row is not carried: nothing in the module shows it again,
     /// and the band's own reset is not modelled.
     pub(in crate::world::battle::cast_band) fn apply_horn_writes(
@@ -651,7 +658,7 @@ impl World {
         }
         let set = |a: &mut crate::world::Actor, hidden: bool| {
             a.battle.render_flag = if hidden { RENDER_FLAG_HIDDEN } else { 0 };
-            a.battle.render_color = 0;
+            a.battle.render_color = if hidden { 0 } else { SHOWN_WORD };
         };
         if let Some(a) = self.actors.get_mut(usize::from(seat_slot)) {
             match phase_in {
@@ -698,6 +705,7 @@ impl World {
         if phase_in == 0xA {
             self.battle.raise_module_roster_panels();
             self.horn_cures_the_party();
+            self.horn_slows_the_party();
         }
     }
 
@@ -715,6 +723,22 @@ impl World {
                 a.battle.field_flags = 0;
             }
             self.battle.status_effects.cure_all(slot);
+        }
+    }
+
+    /// The tail of the same loop: every party seat drops to rate `4`
+    /// (`sb v0,0x21d` at `0x801F7AD8`), and one on another clip than its
+    /// idle stages the idle with the cut bit (`0x801F7AE4..0x801F7B00`). The
+    /// rate stands until the Done band's restore, so the party idles at half
+    /// speed behind the closing burst.
+    fn horn_slows_the_party(&mut self) {
+        let n = usize::from(self.party.party_count.min(3));
+        for a in self.actors.iter_mut().take(n) {
+            a.battle.anim_rate = legaia_engine_battle_vm::battle_anim_rate::AnimRate(4);
+            if a.battle.current_anim != 0 {
+                a.battle.queued_anim = 0;
+                a.battle.flag_bits.0 = 1;
+            }
         }
     }
 
@@ -963,7 +987,7 @@ impl World {
                 continue;
             }
             a.battle.render_flag = if hidden { RENDER_FLAG_HIDDEN } else { 0 };
-            a.battle.render_color = 0;
+            a.battle.render_color = if hidden { 0 } else { SHOWN_WORD };
             let scale = a.battle.render_scale.unwrap_or(0x1000);
             match (phase_in, passed) {
                 (11, true) => {
@@ -1206,8 +1230,7 @@ impl World {
     /// PROT 0915's (Mushura) arms 0 and 1 show the latched victim on every
     /// pass (`sb zero,0x21C` / `sw 0x20080200,0x4` at `0x801F6BB8` /
     /// `0x801F6CB8`): the band's freeze hid it, and the opening framings are
-    /// on it. The engine's shown word is its resting `0` under a lowered
-    /// flag.
+    /// on it.
     pub(in crate::world::battle::cast_band) fn apply_mushura_writes(
         &mut self,
         phase_in: u8,
@@ -1219,11 +1242,18 @@ impl World {
         let victim = self.casting.module_cam.victim_slot.unwrap_or(victim_slot);
         if let Some(a) = self.actors.get_mut(usize::from(victim)) {
             a.battle.render_flag = 0;
-            a.battle.render_color = 0;
+            a.battle.render_color = SHOWN_WORD;
         }
     }
 
-    /// The engine slots of the seated monsters with HP left.
+    /// Add `by` to the summon creature's pitch `+0x44`.
+    pub(in crate::world::battle) fn tip_summon_creature(&mut self, by: u16) {
+        let slot = self.casting.summon_actor_slot;
+        if let Some(a) = slot.and_then(|c| self.actors.get_mut(usize::from(c))) {
+            a.battle.render_pitch = a.battle.render_pitch.wrapping_add(by) & 0xFFF;
+        }
+    }
+
     /// PROT 0928's (Palma) monster-row visibility. Arm 1 shows every living
     /// monster of seats 3..6 on each of its passes, held or not
     /// (`+0x21C = 0`, `+0x04 = 0x20080200`, `0x801F6CFC..0x801F6D48`, ahead
@@ -1303,14 +1333,11 @@ impl World {
         // Arms `0xB` and `0xC` tip the creature nose-up every pass, held or
         // not: pitch `+0x44 += (scalar * step) >> 1` (`0x801F7C54..0x801F7C60`,
         // `0x801F7D00..0x801F7D0C`); no later arm sets it back.
-        if matches!(phase_in, 0xB | 0xC)
-            && let Some(a) = self
-                .casting
-                .summon_actor_slot
-                .and_then(|c| self.actors.get_mut(usize::from(c)))
-        {
+        // A pass that hands over owes the whole step (`World::module_pass`).
+        if matches!(phase_in, 0xB | 0xC) {
             let d = (legaia_engine_cast::cast_module_camera::MODULE_DRAIN_PER_TICK >> 1) as u16;
-            a.battle.render_pitch = a.battle.render_pitch.wrapping_add(d) & 0xFFF;
+            self.tip_summon_creature(d);
+            self.casting.module_tick_creature_pitch = d;
         }
         // Arm 0 writes row 1 of the deformation table `0x8007BE60`: offset
         // `(0, 0, -0x200)`, front `h3 = -0x600`, flags `0xC` (sweep along view
@@ -1373,7 +1400,7 @@ impl World {
                 for slot in self.living_monster_slots().into_iter().take(4) {
                     if let Some(a) = self.actors.get_mut(slot) {
                         a.battle.render_flag = if hidden { RENDER_FLAG_HIDDEN } else { 0 };
-                        a.battle.render_color = 0;
+                        a.battle.render_color = if hidden { 0 } else { SHOWN_WORD };
                     }
                 }
             }
@@ -1382,7 +1409,7 @@ impl World {
                     let live = living(self, s);
                     let a = &mut self.actors[s];
                     if live {
-                        a.battle.render_color = 0;
+                        a.battle.render_color = SHOWN_WORD;
                         a.battle.render_flag = 0;
                         a.move_state.world_z = FAR_Z;
                         a.battle.facing_angle = 0;
@@ -1695,6 +1722,50 @@ mod palma_tests {
             legaia_engine_battle::anim_cue::ANIM_CUE_TRACK_LEN
         );
         assert_eq!(w.actors[2].battle_anim_cue_cursor, 0);
+    }
+
+    /// Arm `0xE` stands the living row on the far plane in the neutral word
+    /// (`sw a2,4(a0)`, `0x801F7F74`), so the tint pass has nothing to ease.
+    #[test]
+    fn arm_e_pass_shows_the_row_in_neutral() {
+        let mut w = World::new();
+        w.party.party_count = 1;
+        w.actors[1].active = true;
+        w.actors[1].battle_monster_id = Some(1);
+        w.actors[1].battle.hp = 10;
+        w.actors[1].battle.render_flag = 0xFF;
+        w.apply_palma_writes(0xE, true);
+        assert_eq!(w.actors[1].battle.render_flag, 0);
+        assert_eq!(w.actors[1].battle.render_color, 0x2008_0200);
+        w.tick_battle_tint_sm(None);
+        assert_eq!(w.actors[1].battle.render_color, 0x2008_0200);
+    }
+
+    /// Arms `0xB` / `0xC` leave the pitch a handing pass owes the rest of.
+    #[test]
+    fn the_tipping_arms_record_the_step_they_tip_by() {
+        let mut w = World::new();
+        w.casting.summon_actor_slot = Some(7);
+        w.apply_palma_writes(0xB, false);
+        let d = w.actors[7].battle.render_pitch;
+        assert!(d != 0);
+        assert_eq!(w.casting.module_tick_creature_pitch, d);
+    }
+
+    /// PROT 0930 arm `0xA`'s pass drops every party seat to rate `4` and
+    /// bumps one off its idle back to it (`0x801F7AD8..0x801F7B00`).
+    #[test]
+    fn horns_heal_slows_the_party() {
+        let mut w = World::new();
+        w.party.party_count = 2;
+        w.actors[1].battle.current_anim = 4;
+        w.actors[1].battle.queued_anim = 4;
+        w.horn_slows_the_party();
+        assert_eq!(w.actors[0].battle.anim_rate.0, 4);
+        assert_eq!(w.actors[0].battle.flag_bits.0, 0);
+        assert_eq!(w.actors[1].battle.anim_rate.0, 4);
+        assert_eq!(w.actors[1].battle.queued_anim, 0);
+        assert_eq!(w.actors[1].battle.flag_bits.0, 1);
     }
 }
 

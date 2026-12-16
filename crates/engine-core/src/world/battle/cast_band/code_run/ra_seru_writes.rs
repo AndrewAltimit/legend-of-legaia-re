@@ -1017,10 +1017,9 @@ impl World {
         if phase == 0x19 {
             let level = (self.casting.module_ozma_ladder + 0x14).min(0x1000);
             self.casting.module_ozma_ladder = level;
-            if let Some(scene) = self.casting.active_summon.as_mut() {
-                for part in &mut scene.parts {
-                    part.state.field_78 = level as u16;
-                }
+            let direct = self.casting.module_direct_records(934);
+            for part in self.casting.pool_parts_mut(&direct) {
+                part.state.field_78 = level as u16;
             }
         }
         let fading = phase == 0x19 && self.casting.module_cam.countdown.0 < 0x81;
@@ -1275,7 +1274,7 @@ impl World {
                     a.battle.render_flag = FLAG_PARKED;
                 }
                 for a in self.actors.iter_mut().take(party) {
-                    a.battle.render_color = 0;
+                    a.battle.render_color = WORD_NEUTRAL;
                     a.battle.render_flag = 0;
                 }
             }
@@ -1317,7 +1316,7 @@ impl World {
             (0, true) => {
                 self.ra_seru_row_seat(monster_count, |x, z| (x / 2, z / 2 + 0x400), None);
             }
-            (7, true) => self.ra_seru_row_word(monster_count, 0, 0),
+            (7, true) => self.ra_seru_row_word(monster_count, WORD_NEUTRAL, 0),
             (8, true) => {
                 if let Some(a) = self.actors.get_mut(usize::from(creature)) {
                     a.battle.render_color = 0;
@@ -1401,6 +1400,10 @@ impl World {
                         legaia_engine_battle::battle_seats::monster_seat(monster_count, i, true);
                     if let Some(a) = self.actors.get_mut(e) {
                         a.battle.render_scale = None;
+                        // Each struck seat's word starts over from black
+                        // (`sw zero,4(v0)` at `0x801F7D8C`), which the settle
+                        // reads as a felled seat's spent fade.
+                        a.battle.render_color = 0;
                         let m = &mut a.move_state;
                         m.world_y = 0;
                         m.world_x = s.x / 2;

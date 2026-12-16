@@ -604,7 +604,7 @@ close to a minute. It is ported whole.
   `0x7A40`, the bank-3 split disc `0xE9000000`); flushed with the rest, the engine's
   page stood still from arm 27's first pass, `68` rows behind by its middle, and the
   burst drew a clean disc where retail's is torn by the page's streaks. Spared
-  (`capture_arm_flush_spares`), arm 27 reads `.9999` against `.8905` on
+  (`CastPresentation::direct`), arm 27 reads `.9999` against `.8905` on
   `--retail-steps`. Doomsday's arm-3 scroller `0x801F7C8C` is seated the same way
   (`0x801F6EA8`) and still halts on arm 8's pass: a `--retail-parts` recording holds it
   halted there. Grade `disassembly` + `capture`.

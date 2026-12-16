@@ -488,6 +488,7 @@ With no blend running the pass still writes both words.
 - **Near body** (`a3 < a2`): its lanes at weight `a3 * 4`.
 - **Far body:** each lane scaled by `a2 / a3` (floored at `4`) at weight `3 * (2*a3 - a2)`, saturated at `0x1000` - pushed toward a darker copy of itself.
 - **Outdoor stages.** On the thirteen outdoor stages (`DAT_8007BDA8`, the `DAT_80078C1C` table) a grey result is complemented and its weight divided by eight, so the far body brightens a little instead.
+- **A shown seat starts neutral.** A cast module that shows a hidden row stores the whole word `0x20080200` beside `+0x21C = 0` (PROT 0928 `0x801F7F74`, 0929 `0x801F6D34`, 0930 `0x801F6CAC`, 0921 `0x801F7470`). Left on a hide's zero, the word eases up from black and an outdoor stage complements it: Meteor Cluster's row, `0x4000` out, stood a few percent too bright for the ease.
 - **Then** the `+0x16E` status colours (`0x1` → `0xFF2020`, `0x2` → `0xFF0420`, `0x380` → `0xF020F0`, weight `0x800`), bit 26 of the word, and the `+0x226` additive fade.
 
 The view depth is one row of the battle camera: `R * (4p - 4*focus) + tr`, with `R = Rx(pitch) * Ry(yaw)` over the camera trio `0x8007B790` and translation `0x800840B8` (`battle_cam_script::battle_view_depth`). It reproduces the stored `+0x34` of 296 of 379 captured bodies to within two units (341 within 32); the rest read as states where the camera or the body moved after the draw.

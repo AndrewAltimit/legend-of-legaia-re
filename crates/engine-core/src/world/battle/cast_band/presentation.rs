@@ -462,18 +462,22 @@ impl World {
                     // `0x801F8F44`, parked in its own image).
                     // A part stager's seats are pool seats too where it goes
                     // through the wrapper: Terra's rays outlived arm `0xB`'s
-                    // flush (`0x801F78CC`) into the sweep's shot.
-                    let mut pooled = pres.pool_records();
-                    pooled.extend(
-                        legaia_engine_cast::cast_module_ticks::creature_stager_pool_records(entry),
-                    );
-                    if let Some(scene) = self.casting.active_summon.as_mut() {
-                        for part in &mut scene.parts {
-                            if part.tag.is_some_and(|t| pooled.contains(&t)) {
-                                part.finished = true;
-                            }
-                        }
-                    }
+                    // flush (`0x801F78CC`) into the sweep's shot, Horn's
+                    // rings arm `0xA`'s (`0x801F7758`) into the burst's.
+                    let pooled = |p: &legaia_engine_effects::summon::SummonPartRuntime| {
+                        p.tag.is_some_and(|t| pres.pooled.contains(&t))
+                    };
+                    let module = self.casting.active_summon.iter_mut();
+                    module
+                        .flat_map(|s| &mut s.parts)
+                        .filter(|p| pooled(p))
+                        .for_each(|p| p.finished = true);
+                    // ... and what the effect scripts have running.
+                    self.casting
+                        .active_action_fx
+                        .iter_mut()
+                        .flat_map(|s| &mut s.parts)
+                        .for_each(|p| p.finished = true);
                 }
                 // The arm parks a part it seats (`sw v0, slot` after the
                 // spawn call).

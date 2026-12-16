@@ -3110,6 +3110,7 @@ impl World {
             self.casting.module_pass_repeat = i != 0;
             self.casting.module_tick_drift = None;
             self.casting.module_tick_nudge = None;
+            self.casting.module_tick_creature_pitch = 0;
             self.casting.module_tick_after_drift = None;
             // The one-vsync ticks of the pass still owed after this one: an
             // arm leaving on this tick has drained `delta` ticks' worth by
@@ -3128,6 +3129,8 @@ impl World {
                 if live && self.casting.module_phase != phase {
                     self.drift_rest_of_pass(delta - 1 - i);
                     self.nudge_rest_of_pass(delta - 1 - i);
+                    let owed = u16::from(delta - 1 - i);
+                    self.tip_summon_creature(self.casting.module_tick_creature_pitch * owed);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
                 } else if !live
                     && matches!(

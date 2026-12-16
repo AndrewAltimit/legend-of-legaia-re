@@ -73,7 +73,7 @@ holds the victim on the orbit's points through arms `0xA` and `0xB`.
 
 The part stagers of Jedo, Meta and Terra seat every record through the pool wrapper
 `FUN_80050ED4` (Terra's arms share the call at `0x801F8800`), so a pool flush halts
-them too (`creature_stager_pool_records`): on arm `0xB`'s pass (`0x801F78CC`) a
+them too (`CastPresentation::pooled`): on arm `0xB`'s pass (`0x801F78CC`) a
 `--retail-parts` recording holds the halt bit on all six of Terra's green rays.
 
 Meta's and Terra's
