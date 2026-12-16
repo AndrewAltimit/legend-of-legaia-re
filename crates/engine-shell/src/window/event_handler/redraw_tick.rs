@@ -663,9 +663,12 @@ impl PlayWindowApp {
             // A monster's seeded cast for this fight (`LEGAIA_BATTLE_MONSTER_CAST`),
             // as `--battle` reads it: the page's `debug_seed_monster_cast`.
             crate::window::run::apply_monster_cast_env(world);
+            crate::window::run::apply_inflight_art_env(world);
             let row = self.screenshot.as_ref().and_then(|sc| sc.battle_row);
             if let Some(id) = row.or_else(|| world.first_rollable_formation_id()) {
-                world.force_encounter(id);
+                // Staged where the player stands, as the page's
+                // `debug_force_battle` and the Tools row stage it.
+                world.force_encounter_at_player(id);
             }
         }
         if let Some((t, idx)) = self.screenshot.as_ref().and_then(|sc| sc.shop_at)

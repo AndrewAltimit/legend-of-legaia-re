@@ -45,6 +45,9 @@ the world was right and the picture was not:
 | Catalogs one entry installs | The equipment records, the steal table and the joining members' records install on an overworld entry too (`enter_world_map_live`) |
 | A Y-up matrix over a Y-down point | The party readout and passive badges project through `y_down_vp` |
 | A close a tick late | A sub-screen that closes the whole menu closes it on its own tick (`close_finished_menu`) |
+| A light aimed from below | The window's field camera takes retail Y-down points and told the contact-shadow march they were Y-up: the key light stood under the floor, and the ground at a character's feet took no shadow. `contact_key_light` states the one frame; `contact_light_disc` reads the light's sign off every camera |
+| A noise read upside down | The page's ambient occlusion counts its noise, half-resolution grid and sample rounding from the top row (`flip_row`) |
+| A fight staged off its ground | The window's sweep started its fight without the region's battle setup (stage and music), where the page's button runs it: both take `force_encounter_at_player` |
 | A fade added to a fade | A map install drops an earlier install's fade pair |
 
 ## The cross-mesh blend merge

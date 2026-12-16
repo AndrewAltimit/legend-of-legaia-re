@@ -66,7 +66,8 @@ that run writes them into the options file of its own working directory; the
 `fog_walk` scene (the Ravine) carries a fog bank for it. `dusk` and `night` force
 enhanced lighting's time of day the same way (the page's selector on the other
 side), which lights the lamps, windows and halos a daylight scene's `auto` leaves
-off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides. `wide169` and
+off. `smaa`, `fxaa`, `taa`, `sharpen_vivid`, `bilinear` and `xbr` turn one
+default-off post pass or texture filter on for both. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides. `wide169` and
 `wide219` draw the enhanced defaults widened: a scripted window and an automated
 page both hold 4:3 unless told, so the window takes `--aspect` and the page
 `?aspect=`, both at the `3x` render scale, which gives the two a 720-line target
@@ -114,6 +115,9 @@ a scratch directory only.
 | `cast_big_wave`, `cast_thunder` | a seeded Seru cast in a map01 fight: Big Wave's opaque Gouraud band wash, Thunder Storm's persisting arms. Under `--mode retail` with `--every 1` they pair the PSX target's ring frame for frame |
 | `cast_cannon` | Genocidal Cannon in its own fight: `noaru`'s formation row `4` (Songi's third form, monster `179`, `LEGAIA_CAPTURE_BATTLE=30@4` natively, `debug_force_battle(4)` on the page), cast by seat `3` from the first command prompt (`LEGAIA_BATTLE_MONSTER_CAST=3,0xB3,p`, `debug_seed_monster_cast(3, 0xB3, true)`) after a Begin press. Songi's latch streams the cannon's starfield page; a party seat's seeded cast streamed a dev placeholder |
 | `cast_doomsday` | Doomsday from a map01 monster's seat (`0xB6`): arm `0x0A`'s planet, an opaque disc and an additive one on one ordering-table entry |
+| `art_hyper`, `art_super`, `art_miracle`, `art_noa`, `art_gala` | one seeded Tactical Art from the first command prompt through the strike loop (`LEGAIA_DIAG_INFLIGHT_ART` / `debug_seed_inflight_art`): three of Vahn's, then Noa's and Gala's Miracle Arts off a late save |
+| `mei_house` | `town01` `P2[20]`, the shot of Mei's house whose tile window is held past its focus, for the widened modes |
+| `seru_XX`, `enemy_XX`, `walk_SCENE`, `cut_SCENE_N` | by the name's shape, no table row: a party cast of spell id `XX`, a `map01` monster's cast of it, a door entry and the walk, partition-2 record `N` played with its boxes paged |
 | `battle_menus` | a fight's round prompt, the command ring's Item window and its cursor, the empty Magic window, an item used |
 | `menu_hold`, `shop_hold` | Down held on the pause menu's root list and on a shop's stock list: the cursor auto-repeat under a screen that owns its ticks |
 | `equip` | the pause menu's Equip row down a level at a time: the character picker, the slot browse with the worn item's panel beside each row, a slot's candidate list, and back out |
@@ -141,11 +145,11 @@ a scratch directory only.
 A scene with `make` writes its own save: the page stands a New Game on its rules
 screen (or lands a card's block), takes it to a scene, cheats a bag in, presses a pad
 script and exports the LGSF both hosts resume. The run's rules cross to the window in
-it. Both hosts take the cast speed controls, as a player has them
+it. Both hosts run the page's key layout (the run writes it as the window's
+`legaia-input.toml`), so a key hint names one key on both. Both hosts take the cast speed controls, as a player has them
 (`LEGAIA_DIAG_CAST_PACE`); a doubled or skipped frame runs several ticks and pairs on
 the tick it ends on, and the summary counts native frames that fell inside one. The
-`rules` scene's key hint differs by the two default key layouts, about `1%` of a
-frame, and its trace by the window's scene loaded behind the title.
+`rules` scene's trace differs by the window's scene loaded behind the title.
 
 A card landing enters from the page's running scene first, so its audio record starts a
 command apart and the actor table is longer; `monkey_fight`, `late_*` and the rest filter
