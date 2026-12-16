@@ -855,7 +855,7 @@ On the completion path the expiry raises side-band phase `3`, whose arm ticks th
 
 **Port.** Phase `2`'s hook is split in two. The dispatch runs on each flow edge (`BattleState::set_battle_flow`; its one-shot latch makes an edge call and a per-frame call equivalent). The per-frame half, the completion tail and the countdown section (`BattleTutorial::completion_tail` / `BattleTutorial::tick_countdown`), runs off the side-band's `SparringHook` effect every battle frame. From the completion tail on, the side-band runs the frame (the flow byte `0xC8` is no `FUN_801D0748` case), the sign-off box is aged there, and the expiry raises phase `3`. `World::tick_battle_sideband` applies the `0x43` exit gate after the side-band pass, as the frame driver does, and exits through `World::finish_battle`.
 
-Only the completion tail arms this ending countdown in the port: its rewinds reopen the command menu directly, so retail's 360-vsync hold after a wrong-lesson box and its synthetic Cancel are not reproduced. The `FUN_801D829C` camera aim at party seat 0 (`0x801F7368`) is not staged either.
+The port uses the same countdown on both paths. The completion tail ends the fight on its expiry, and a wrong-lesson rewind holds the command flow for the same 360 vsyncs or until a press (`World::sparring_rewind_holds`). The one difference is that the port's rewind reopens the command menu directly at the start of the hold, where retail injects a synthetic Cancel at the expiry. The `FUN_801D829C` camera aim at party seat 0 (`0x801F7368`) is not staged either.
 
 ## Boss stage modules (overlays 968 / 969)
 
