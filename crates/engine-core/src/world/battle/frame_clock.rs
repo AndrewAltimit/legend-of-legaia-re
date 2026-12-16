@@ -4814,7 +4814,8 @@ mod tests {
         let mut w = World::new();
         w.mode = legaia_engine_mode::mode::SceneMode::Battle;
         let mut spans = vec![0u16; 0x40];
-        spans[0x20] = 686;
+        // `686` vsyncs (`ceil(1143 * 60 / 100)`, `admit_voice_cue`).
+        spans[0x20] = 1143;
         w.audio.xa_cue_durations = Some(spans);
         w.casting.drive_arms = Some((
             legaia_engine_battle_vm::battle_cast_cue::ModuleDriveArms {
