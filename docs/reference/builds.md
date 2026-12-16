@@ -1,6 +1,11 @@
 # Builds + region data
 
-This page lists the known builds of *Legend of Legaia* and how their executables differ. It also covers the facts about a build that matter when testing against a running game: the debug flags and their button chords, the developer menus, and the RAM cells that published cheat codes write. The anchor build is the North American retail disc, `SCUS-94254`; every address on this page is from that build unless a column says otherwise.
+This page lists the known builds of *Legend of Legaia* and how their
+executables differ. It also covers the facts about a build that matter when
+testing against a running game: the debug flags and their button chords, the
+developer menus, and the RAM cells that published cheat codes write. The anchor
+build is the North American retail disc, `SCUS-94254`; every address on this
+page is from that build unless a column says otherwise.
 
 Sources are public cheat-code databases and save-state guides, cross-checked
 against the disassembly where a row cites a function or an instruction address.
@@ -69,7 +74,9 @@ Three flags in the same RAM page control the developer features left in the reta
 | `_DAT_8007B9B0` | `0x8007B9B0` | - | Overlay **print flag**. Separate from the menu enable: the slot-A minigame overlays gate their `printf`-style readouts on it, several of them additionally on held pad bit `0x2`. In the fishing overlay that pair also swaps the bite cadence for a debug value. |
 | `_DAT_8007B98F` | `0x8007B98F` | `0x8007D51F` | In-game debug menu enable. Accessed as the high byte of the word at `0x8007B98C` - the GameShark byte-write `8007B98F 0001` makes the LE word non-zero (`0x01000000`), enabling every debug branch with one check. |
 
-All three have static writers in `SCUS_942.54`. They are reached `$gp`-relative (`$gp = 0x8007B318`, from the `lui`/`addiu` pair at `0x80026CA8`), so a cross-reference sweep that looks only for `lui` pairs reports none:
+All three have static writers in `SCUS_942.54`. They are reached `$gp`-relative
+(`$gp = 0x8007B318`, from the `lui`/`addiu` pair at `0x80026CA8`), so a
+cross-reference sweep that looks only for `lui` pairs reports none:
 
 | Cell | Writer(s) |
 |---|---|
@@ -111,7 +118,9 @@ That mask has two consequences when driving the menu externally:
 - The combos are read from pad port 2. The debug block reads the upper 16 bits, so
   the chord must arrive on the second controller port; the same chord on port 1 lands
   in the low half and is ignored.
-- The gate can be cleared during a session. The word's only `sw` writer is the shared menu/title/save-init routine, which scene transitions run, so entering a scene can clear `_DAT_8007B98C` and the gate has to be written again.
+- The gate can be cleared during a session. The word's only `sw` writer is the shared
+  menu/title/save-init routine, which scene transitions run, so entering a scene can
+  clear `_DAT_8007B98C` and the gate has to be written again.
 
 GameShark D-code globals:
 - `DAT_8007B7C0` - previous-frame button mask (so `D007B7C0 XXXX` D-codes mean "wait for the user to press XXXX").
@@ -120,7 +129,8 @@ GameShark D-code globals:
 
 ## Developer menus
 
-`SELECT + Triangle` opens the in-game debug menu. The debug branches reach four separate tools, spread over two overlays:
+`SELECT + Triangle` opens the in-game debug menu. The debug branches reach
+four separate tools, spread over two overlays:
 
 | Tool | Retail entry | Image |
 |---|---|---|
@@ -154,7 +164,12 @@ frame off the same packed pad words retail's dev code reads; without it
 nothing runs and no draw is produced, so a default build/page is unchanged.
 Square swaps the list for the battle-records page on both hosts.
 
-The engine's list carries the subset of retail's rows whose backing state exists in the engine (`MAP_CHANGE`, `ENCOUNT`, `EVENT_FLAG`, `PLAYER_PARAM`, `EQUIP`) rather than all 24. The missing rows need overlay data the engine does not load, for example the flag-list table (`DAT_801F2E94`, stride `0xA` with an `'X'` sentinel); without it the EVENT FLAG page edits a raw index only.
+The engine's list carries the subset of retail's rows whose backing state
+exists in the engine (`MAP_CHANGE`, `ENCOUNT`, `EVENT_FLAG`, `PLAYER_PARAM`,
+`EQUIP`) rather than all 24. The missing rows need overlay data the engine
+does not load, for example the flag-list table (`DAT_801F2E94`, stride `0xA`
+with an `'X'` sentinel); without it the EVENT FLAG page edits a raw index
+only.
 
 ## Camera control axes
 
