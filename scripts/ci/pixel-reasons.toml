@@ -52,14 +52,6 @@ how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 
 evidence = "92% of the still's differing pixels (14583 of 15817) lie where the engine's frame changes when the sheets are dropped (LEGAIA_SEAT_FOG=x), and nearly all differ by one or two 5-bit steps in grey. The sweep reads 163 .7793 (seated), 160 .8170, 158 .8366, 157 .8791, 156 .8676, 155 .8608, 154 .8452, 150 .7955, 145 .7629, 140 .7390: one basin below the RAM's word, on the side the ease rises from. The ease steps by the gap over 16 while the player moves and by one once he stands (FUN_801DA390), so the passes between the displayed table and the save leave the older word unknown; the RAM's player stands settled on the save's pass (+0x16 == +0x1E, +0x18 == +0x20)."
 
 [[cause]]
-id = "killer-wolf-tr-z-landed-before-live"
-kind = "unrecoverable"
-method = "correct"
-what = "battle_doman_killer_wolf_terror_scream_mid_cast (step 3, display lag two passes) stands its camera TR z on 4838, where the walker task before the live one landed it; the live task then walked it -7 a vsync to the RAM's 4817. The frame on screen stands on 4837, one unit short of that landing, and the backdrop and the Killer Wolf sit a fraction of a pixel off with it."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=12,1227,0,1206,4837,-755,0,-305,0,0,1227,0,1280,4761,-1023,-0,-495,0': the seated pose with TR z 4837."
-evidence = "The pool chains 0x80081934 (TR z +9 toward 4915) -> 0x80081A0C (+1 toward 4838, landed) -> the live 0x80082AEC (-7 toward 4761), yaw 1227 -> 1224 -> 1227 on the builder's 0xC. 0x80081A0C's landing pass set out from 4835..4837 (each walks +3 onto 4838), and no older task stands in the pool to pin which; the sweep reads exact .9902 / .9991 / .9930 / .9867 / .9748 at 4836 / 4837 / 4838 / 4839 / 4840. The mid-range rule takes only a word the live task landed (walker_tasks::stand_open_words_mid_range), so it leaves this one on the walk back's 4838."
-
-[[cause]]
 id = "summon-backdrop-weight-reached-ceiling-inside-lag"
 kind = "test-setup"
 method = "correct"
