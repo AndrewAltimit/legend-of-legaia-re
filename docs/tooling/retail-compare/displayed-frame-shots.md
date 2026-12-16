@@ -62,6 +62,7 @@ capture's ground from cast begin `0x28` through the pre-cast wait `0x29`
 Only the capture's own caster is held, and only on a capture of a monster's magic cast. Held
 through every monster cast of the replayed fight, the snap moved a strike capture's fight off the
 headless seed's, and the strike never reached its phase (`battle_rugi_barra_strike`).
+`battle_rugi_slippery_poisonous_breath_mid_cast` reads `1.000`.
 
 <a id="a-monsters-strike-stands-on-the-walked-back-pose"></a>
 
@@ -76,9 +77,9 @@ the attacker's body at `(131, 146)`, and the RAM's body reads `(176, 173)`.
 `0x1E` arms case 7 on every pass, so the walk back along the table is retail's own pose, and the
 child stands on it (`RetailBattle::stand_on_displayed_pose`, `LEGAIA_BATTLE_CAM_STAND_DISPLAYED`).
 The camera channel still reads the law. This is not a general rule. Over every other battle state
-the same stand scores lower (`.656` on `cort_evolved_final_crisis_mid_cast`, `.318` on
-`battle_rugi_barra_windcutter_mid_cast`), because a shot armed once holds a table that does not
-describe the passes behind it.
+the same stand scores lower (`cort_evolved_final_crisis_mid_cast` `1.000` to `.344`,
+`battle_rugi_barra_windcutter_mid_cast` `.861` to `.543`), because a shot armed once holds a table
+that does not describe the passes behind it.
 
 <a id="a-party-strike-stands-on-the-walked-back-pose-too"></a>
 
@@ -144,8 +145,8 @@ store `4` off) and reads the film's `822` two passes back. The first pairing wit
 
 The source is named by hand where a film confirms it, because a target can turn between two states
 without a clip commit. From `battle_garmel_party_noa_lizard_tail_open` the
-`battle_garmel_party_noa_lizard_tail_mid` walk back turns `73` units and loses `.104`. The source
-also does not settle the pass steps where the history and the floor disagree
+`battle_garmel_party_noa_lizard_tail_mid` walk back turns `73` units (`.983` to `.879`). The
+source also does not settle the pass steps where the history and the floor disagree
 (`battle_jou_party_vahn_chain_late`: steps read `3, 3`, the film ran `4, 3`, yaw `3198` against
 `3206`).
 
@@ -466,8 +467,9 @@ The inferred walk stood a few units off:
 | `battle_retona_viguro_lv2_thunder_break_mid_cast` | pitch `2`, TR y `1270`, TR z `5226` | `5`, `1257`, `5187` |
 | `battle_kor_gaza_166_astral_wave_mid_cast` | pitch `9`, TR z `5153`, focus `(48, 686)` | `6`, `5171`, `(43, 696)` |
 
-Over the two hundred cast stills nine rise and none falls, the others among them Moldy Breath,
-Windcutter on Barra and Boogie Pump (`1.000`) and `battle_vozz_viguro_thunder_break_mid_cast`.
+Over the two hundred cast stills nine rise and none falls, the others among them Moldy Breath
+(`battle_jou_slippery_v3_moldy_breath_mid_cast`), Windcutter on Barra and Boogie Pump (`1.000`)
+and `battle_vozz_viguro_thunder_break_mid_cast` (`.9992`).
 
 ### Turning case-`0xE` shots
 
