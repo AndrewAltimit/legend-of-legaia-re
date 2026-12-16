@@ -51,7 +51,7 @@ flowchart LR
 The field names are the designer's own, from the runtime debug format string
 `"setbl p:%d t:%d l:%d n:%d id:%d"`.
 
-The readers gate on `sound_id < 0x200`, but that is a bound, not the table size.
+The readers test `sound_id < 0x200`, but the table is smaller than that bound.
 Only ids `0x00..=0x63` are descriptors (all populated: voice count `1..=3`,
 trailing bytes zero). Id `0x64` onward is unrelated rodata, starting with the
 `\PSX.EXE` dev-path string.
@@ -155,8 +155,8 @@ ring itself: the Baka Fighter overlay's cues are plain
 `_DAT_8007b6d8 = 9` / `0x20` / `0x21` / `0x37` stores
 ([`minigame-baka-fighter.md`](../subsystems/minigame-baka-fighter.md#sound)).
 
-`0x20` confirm / `0x21` cursor / `0x23` disabled-row buzz / `0x37` cancel are
-the **shared UI** cues, not the duel's own. The SCUS-resident kind-4 list kernel
+`0x20` confirm / `0x21` cursor / `0x23` disabled-row buzz / `0x37` cancel are the
+**shared UI** cues, which the duel also uses. The SCUS-resident kind-4 list kernel
 `FUN_80032A44` writes them (`li a2,0x21` at `0x80032b9c`, `li a1,0x20` at
 `0x80032d24`, `li a1,0x23` at `0x80032d0c`, `li a2,0x37` at `0x80032d74`), but it
 has one caller, the widget walk's kind dispatch at `0x800323AC`. The pause menu's
@@ -302,19 +302,19 @@ The channel gate is a 12-byte record at `0x80091508 + category * 12`:
 `DAT_80091510` and `DAT_80091513` are record 0's `+8` and `+0xB`, not two byte
 arrays.
 
-`+8` is a bank id, not a level. `FUN_80065034` passes it to `FUN_80068b98`,
-which rejects it unless it is `< 0x10` and the per-bank open-state byte
-`_DAT_801CE368[id] == 1`, then repoints the libsnd current-bank globals at that
-slot: `_DAT_801ce33c` (VAB-header base), `_DAT_801ce334` (`ProgAtr` at `+0x20`,
-stride `0x10`), `_DAT_801ce340` (`VagAtr` at `+0x820`, stride `0x20`). The
-sequencer shares those globals, so a save state sampled after a BGM note shows
-the music bank there; a cue still keys the bank its own record names.
+``+8` is a bank id.
+`FUN_80065034`` passes it to `FUN_80068b98`, which rejects it unless it is `<
+0x10` and the per-bank open-state byte `_DAT_801CE368[id] == 1`, then repoints
+the libsnd current-bank globals at that slot:
+`_DAT_801ce33c` (VAB-header base), `_DAT_801ce334` (`ProgAtr` at `+0x20`, stride `0x10`), `_DAT_801ce340` (`VagAtr` at `+0x820`, stride `0x20`).
+The sequencer shares those globals, so a save state sampled after a BGM note
+shows the music bank there; a cue still keys the bank its own record names.
 
 `FUN_8001D424` (sound-system init, from boot init `FUN_80015E90`) builds the 16
 records: it clears `+0` / `+9` / `+0xB` and writes **`+8 = record index`**
-(`sb a3,0x8(t0)` with `addiu t0,t0,0xc`, `0x8001D68C`). So "category is the
-slot" is written by the initialiser, and every record of every catalogued save
-state agrees (`+8 == N`, `+0` == slot `N`'s live `VabHdr`).
+(`sb a3,0x8(t0)` with `addiu t0,t0,0xc`, `0x8001D68C`). The category is
+therefore the slot number, set by the initialiser, and every record of every
+catalogued save state agrees (`+8 == N`, `+0` == slot `N`'s live `VabHdr`).
 
 <a id="category-is-a-bank-selector-and-four-banks-are-open-at-once"></a>
 
@@ -338,7 +338,7 @@ Evidence for the pins:
 - PROT 0868 is a byte match: a live field state's slot-0 `VagAtr` program-0
   page (512 bytes) occurs verbatim in extraction 0868 at VAB offset `+4`, and
   the header's `ps = 5` matches. (Its CDNAME label reads `battle_data` and
-  0869's `monster_data`; a label is a hint.)
+  0869's `monster_data`; labels are only hints.)
 - PROT 0876 holds 30 VAGs for the 30 category-`6` descriptors, populates
   program slots `1..=7`, and 29 of the 30 descriptors name a program in that
   set.
@@ -669,12 +669,12 @@ number of vsyncs - standing still, then with the D-pad held.
 
 - Standing still, a house interior, the kingdom overworld: no ring store, no
   `FUN_800250D4` call, and not one `FUN_80065034` voice program.
-- The one walk that produces cues produces exactly two, `0x2E` then `0x2F`,
-  hundreds of vsyncs apart, both from the op-`0x36` sub-`0` site `0x801E0348`
-  in the field VM `FUN_801DE840` ([`script-vm.md`](../subsystems/script-vm.md)):
-  script literals fired as the player crosses triggers. They do not recur, so
-  they are not footsteps. The same run also catches a per-actor `FUN_800250D4`
-  trigger and several voice programs, so the probe is not blind.
+- One walk produces two cues, `0x2E` then `0x2F`, hundreds of vsyncs apart, both
+  from the op-`0x36` sub-`0` site `0x801E0348` in the field VM `FUN_801DE840`
+  ([`script-vm.md`](../subsystems/script-vm.md)): script literals fired as the
+  player crosses triggers. They do not recur, so they are not footsteps. The
+  same run also catches a per-actor `FUN_800250D4` trigger and several voice
+  programs, so the probe does detect triggers.
 - `FUN_80018DB0`, the per-frame field cadence, never fires its step gate:
   `_DAT_8007B8A4` stays at `2` (the `0xF - (speed >> 4) >= 0xB` else-branch), so
   the speed words `gp+0x614` / `gp+0x618` never reach the `0x30` a step needs.
@@ -686,7 +686,7 @@ number of vsyncs - standing still, then with the D-pad held.
 
 This agrees with the static reading in
 [`functions/audio.md`](../reference/functions/audio.md) ("the step loop is
-silent"). A port that wants a footstep has to author one. See
+silent"). A port that wants footsteps has to add its own sound. See
 `ghidra/scripts/funcs/80018db0.txt`, `80035b50.txt`, `800250d4.txt`,
 `8001d230.txt`.
 
@@ -704,8 +704,8 @@ shared cursor handler (`0x801D941C..0x801D95A8`):
 | `0x801D9530` | `0x20` | The edge word has a bit of the confirm mask `0x800846D0` - the press that commits the choice. |
 
 Nothing else in the routine reaches the ring: no store into `0x8007B6D8..DE`
-and no other producer call. So the typewriter is silent, turning a page is
-silent and dismissing a box is silent - **there is no text blip to port**.
+and no other producer call. The typewriter effect, page turns and closing a
+box are therefore silent.
 `see ghidra/scripts/funcs/overlay_world_map_801d84d0.txt` (the capture is the
 0897 image at the same addresses).
 
@@ -719,17 +719,15 @@ prop interaction and the script-context dialog - push the cue through
 
 ## Doors
 
-A scene change plays nothing by itself. The field overlay's every producer
-call is one of: the pause-menu open (`0x801D02D8` / `0x801D02E8`), the
-map-display arm (`0x801D0220`), the ledge hop's take-off and landing
-(`0x801D230C` / `0x801D23E8`), the scripted-scene actor behind the travel arts
-(`0x801D4BB4`, `0x801D4CD8`, `0x801D533C`), the dialog picker above, the field
-VM's op `0x36` (`0x801E0348`), the unreferenced equip applier (`0x801E5B28`), and the panel / name-entry / save screens from
-`0x801E9E08` up. None is in the warp-tile arm, the walk-on trigger dispatch or
-the scene-change routine `FUN_8001FD44`, and the overlay stores into the ring
-directly nowhere. A door that sounds does so because its own record carries an
-op `0x36` ahead of the `0x3F` - a script literal, like the two trigger cues of
-the walk capture above.
+A scene change plays nothing by itself. The field overlay's every producer call is one of: the
+pause-menu open (`0x801D02D8` / `0x801D02E8`), the map-display arm (`0x801D0220`), the ledge hop's
+take-off and landing (`0x801D230C` / `0x801D23E8`), the scripted-scene actor behind the travel
+arts (`0x801D4BB4`, `0x801D4CD8`, `0x801D533C`), the dialog picker above, the field VM's op `0x36`
+(`0x801E0348`), the unreferenced equip applier (`0x801E5B28`), and the panel / name-entry / save
+screens from `0x801E9E08` up. None is in the warp-tile arm, the walk-on trigger dispatch or the
+scene-change routine `FUN_8001FD44`, and the overlay never stores into the ring directly. A door
+that makes a sound does so because its script record has an op `0x36` ahead of the `0x3F`, like
+the two trigger cues of the walk capture above.
 
 ## Provenance
 
