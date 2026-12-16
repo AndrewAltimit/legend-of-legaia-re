@@ -466,6 +466,29 @@ pub fn gte_sweep_frame(bone: &crate::gte::ActorGteBone, node_t: [i32; 3]) -> Swe
     }
 }
 
+/// [`shatter_vram_mesh_placed`]'s corners alone, one per index of `indices`.
+pub fn shatter_corners_placed(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    object_ids: &[u32],
+    input: &ShatterInput,
+    sweep_of: impl Fn(u32) -> SweepFrame,
+    place: impl Fn(u32, [i16; 3], [i16; 3]) -> [f32; 3],
+) -> Vec<[f32; 3]> {
+    let off = input.row.off;
+    shatter_local_triangles(positions, indices, object_ids, input, sweep_of)
+        .into_iter()
+        .zip(indices)
+        .map(|(p, &i)| {
+            let o = object_ids.get(i as usize).copied().unwrap_or(0);
+            // The kernel's corners are whole units less `off`.
+            let v: [i16; 3] =
+                std::array::from_fn(|a| (p[a] as i32).wrapping_add(i32::from(off[a])) as i16);
+            place(o, v, off)
+        })
+        .collect()
+}
+
 /// [`shatter_vram_mesh`] with every corner placed by the host: `place` takes
 /// the corner's object and the vertex `FUN_80029DD8` hands `RTPT`, which is
 /// the kernel's output in the frame the burst offset shifted (`out + off`,
@@ -481,27 +504,17 @@ pub fn shatter_vram_mesh_placed(
     sweep_of: impl Fn(u32) -> SweepFrame,
     place: impl Fn(u32, [i16; 3], [i16; 3]) -> [f32; 3],
 ) -> legaia_tmd::mesh::VramMesh {
-    let pos = shatter_local_triangles(
-        &local.positions,
-        &local.indices,
-        object_ids,
-        input,
-        sweep_of,
-    );
-    let off = input.row.off;
     let pick = |k: usize| local.indices[k] as usize;
     let n = local.indices.len();
     legaia_tmd::mesh::VramMesh {
-        positions: (0..n)
-            .map(|k| {
-                let o = object_ids.get(pick(k)).copied().unwrap_or(0);
-                // The kernel's corners are whole units less `off`.
-                let v: [i16; 3] = std::array::from_fn(|a| {
-                    (pos[k][a] as i32).wrapping_add(i32::from(off[a])) as i16
-                });
-                place(o, v, off)
-            })
-            .collect(),
+        positions: shatter_corners_placed(
+            &local.positions,
+            &local.indices,
+            object_ids,
+            input,
+            sweep_of,
+            place,
+        ),
         uvs: (0..n).map(|k| local.uvs[pick(k)]).collect(),
         cba_tsb: (0..n).map(|k| local.cba_tsb[pick(k)]).collect(),
         colors: (0..n).map(|k| local.colors[pick(k)]).collect(),

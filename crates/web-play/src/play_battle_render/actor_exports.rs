@@ -441,6 +441,46 @@ impl LegaiaRuntime {
         )
     }
 
+    /// [`Self::play_battle_actor_shatter`]'s corners placed where the GTE puts
+    /// them under PSX mode, in the world-scaled Y-up render frame
+    /// [`Self::play_battle_actor_exact_positions`] answers in: each shard
+    /// corner through the object's own registers, the native window's
+    /// `shatter_vram_mesh_placed`. Empty for a whole body, or where the
+    /// placement has no pose for an object.
+    pub fn play_battle_actor_shatter_exact(&self, i: u32) -> Vec<f32> {
+        use legaia_render_kernels::shatter::{gte_sweep_frame, shard_eye_point};
+        let Some(a) = self
+            .battle_render
+            .as_ref()
+            .and_then(|b| b.actors.get(i as usize))
+            .filter(|a| !a.object_ids.is_empty())
+        else {
+            return Vec::new();
+        };
+        let Some(input) = self.battle_draw_plan(a.actor_idx).and_then(|p| p.shatter) else {
+            return Vec::new();
+        };
+        let Some((pose, pos, angles, scale, bones)) = self.battle_body_exact_inputs(a.actor_idx)
+        else {
+            return Vec::new();
+        };
+        let place = legaia_render_kernels::gte::ActorGtePlace::battle(&pose);
+        let gte = place.bones_at(pos, angles, scale, bones);
+        if a.object_ids.iter().any(|&o| o as usize >= gte.len()) {
+            return Vec::new();
+        }
+        let node_t = place.eye_translation(pos);
+        legaia_render_kernels::shatter::shatter_corners_placed(
+            &a.mesh.mesh.positions,
+            &a.mesh.mesh.indices,
+            &a.object_ids,
+            &input,
+            |o| gte_sweep_frame(&gte[o as usize], node_t),
+            |o, v, off| place.world_of_eye(shard_eye_point(&gte[o as usize], v, off)),
+        )
+        .into_flattened()
+    }
+
     /// Ghost `g` of battle actor `i` broken by the shatter renderer
     /// (`BattleGhostDraw::shatter`: the after-image walk re-draws through
     /// the node, whose `+0x7A` routes every object to `FUN_80029888`), in
@@ -753,13 +793,21 @@ impl LegaiaRuntime {
     /// `i` from: `(camera, pos, angles, scale, bones)`; `None` where it
     /// answers empty (no fight, a shatter, no clip).
     pub(crate) fn battle_actor_exact_inputs(&self, i: u32) -> Option<BattleExact<'_>> {
-        let (br, host) = (self.battle_render.as_ref()?, self.scene_host.host()?);
-        let a = br.actors.get(i as usize)?;
-        if host.world.mode != legaia_engine_mode::mode::SceneMode::Battle
-            || self
-                .battle_draw_plan(a.actor_idx)
-                .is_some_and(|p| p.shatter.is_some())
+        let a = self.battle_render.as_ref()?.actors.get(i as usize)?;
+        if self
+            .battle_draw_plan(a.actor_idx)
+            .is_some_and(|p| p.shatter.is_some())
         {
+            return None;
+        }
+        self.battle_body_exact_inputs(a.actor_idx)
+    }
+
+    /// [`Self::battle_actor_exact_inputs`] of actor slot `actor_idx`, whole or
+    /// shattering.
+    fn battle_body_exact_inputs(&self, actor_idx: usize) -> Option<BattleExact<'_>> {
+        let host = self.scene_host.host()?;
+        if host.world.mode != legaia_engine_mode::mode::SceneMode::Battle {
             return None;
         }
         // A floor-clipped body is placed too: the page stages its clip in
@@ -767,15 +815,15 @@ impl LegaiaRuntime {
         // native window does.
         let (pos, angles, scale) = legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
             &host.world,
-            a.actor_idx,
+            actor_idx,
         )?;
         let pose = host
             .world
-            .battle_draw_pose_frame(a.actor_idx)
+            .battle_draw_pose_frame(actor_idx)
             .or_else(|| {
                 host.world
                     .actors
-                    .get(a.actor_idx)
+                    .get(actor_idx)
                     .and_then(|x| x.pose_frame.as_ref())
             })
             .filter(|p| !p.bone_outputs.is_empty())?;

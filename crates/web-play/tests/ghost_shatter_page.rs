@@ -71,6 +71,10 @@ fn a_shattering_bodys_ghosts_draw_in_shards_on_the_page() {
         for i in 0..rt.play_battle_actor_count() {
             let body = rt.play_battle_actor_shatter(i);
             let ghosts = rt.play_battle_actor_ghosts(i).len() / 7;
+            // The GTE-placed shards PSX mode draws stand corner for corner.
+            let placed = rt.play_battle_actor_shatter_exact(i);
+            assert_eq!(placed.len(), body.len(), "actor {i}");
+            assert!(placed.iter().all(|v| v.is_finite()), "actor {i}");
             if body.is_empty() || ghosts == 0 {
                 continue;
             }

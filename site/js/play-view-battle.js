@@ -479,6 +479,7 @@
          * Its NCLIP word is already the both-sides one
          * (`play_battle_actor_nclip`). Guarded against a cached WASM. */
         let drawMeshId = a.meshId;
+        let shardPlaced = false;
         if (a.objectIds.length && typeof rt.play_battle_actor_shatter === 'function') {
           const sp = rt.play_battle_actor_shatter(i);
           if (sp.length) {
@@ -498,8 +499,17 @@
                 rt.play_battle_actor_uvs(i), ct, fl, a.objectIds);
               a.shard.key = shardKey;
             }
+            /* PSX mode stands each shard corner where the GTE puts it, as it
+             * does a whole body's. Guarded against a cached WASM. */
+            const sx = exactOn && typeof rt.play_battle_actor_shatter_exact === 'function'
+              ? rt.play_battle_actor_shatter_exact(i) : null;
             const pose = rt.play_battle_actor_pose(i);
-            if (pose.length) {
+            if (sx && sx.length === sp.length) {
+              a.shard.out.set(sx);
+              hideObjects(a.shard.out, a.shard.objectIds, hiddenOf(rt, i));
+              this.renderer.updateSceneMeshPositions(a.shard.meshId, a.shard.out);
+              shardPlaced = true;
+            } else if (pose.length) {
               poseInto(a.shard.out, sp, a.shard.objectIds, pose, pose.length / 6, 0);
               hideObjects(a.shard.out, a.shard.objectIds, hiddenOf(rt, i));
               this.renderer.updateSceneMeshPositions(a.shard.meshId, a.shard.out);
@@ -592,7 +602,7 @@
           rotY: -tf[o + 3],
           scale: (c >= 0) ? S * cursor[c + 5] : S,
           nclip: (nclip && i < nclip.length) ? nclip[i] : undefined,
-          effectClip: cut ? undefined : clipOf(placed && placedClips ? placedClips : floorClips, i),
+          effectClip: cut ? undefined : clipOf((placed || shardPlaced) && placedClips ? placedClips : floorClips, i),
           cue: (c >= 0 && cursor[c] > 0.5)
             ? {
               far: [cursor[c + 1], cursor[c + 2], cursor[c + 3]],
@@ -612,7 +622,8 @@
             new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         }
         const pitch = (pitches && i < pitches.length) ? pitches[i] : 0;
-        if (placed && (cut || drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
+        if (shardPlaced
+            || (placed && (cut || drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId)))) {
           /* Placed corners are the world-scaled render frame already. The
            * table renderer's fan companion holds the body mesh's corners of
            * this frame, so it is placed whenever the body is: under the
