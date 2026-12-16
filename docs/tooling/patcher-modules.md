@@ -352,7 +352,7 @@ the executable that pass the checks above:
 | Region | Holds |
 |---|---|
 | gap 1 `0x80077728` | scratch, setup, capture, capturable bitmap, cast flag, "+35% DMG!" string |
-| arena 1 `0x8007AE00` (usable to `0x8007AF00`, where the SsAPI I/O table begins) | damage, grant, grant shift, battle-menu flag, field-menu colour |
+| arena 1 `0x8007AE00` (usable to `0x8007AF00`, where the seru-trade config blob begins) | damage, grant, grant shift, battle-menu flag, field-menu colour |
 | arena 2 `0x8007AFF8` | +35% caption routine |
 | slot 6 `0x80078A88` | summon fade |
 

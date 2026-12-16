@@ -257,7 +257,7 @@ Each mini-game is a slot-A overlay image: the mode-24 warp streams its PROT entr
 
 ## Character struct
 
-Stride: **0x414 bytes (1044)**. Confirmed by file-offset deltas in ePSXe save states (Vahn / Noa / Gala). 4 slots (Vahn / Noa / Gala / Terra-the-wolf) gives a party-data block of ~4096 bytes - exactly one PSX RAM page.
+Stride: **0x414 bytes (1044)**. Confirmed by file-offset deltas in ePSXe save states (Vahn / Noa / Gala). 4 slots (Vahn / Noa / Gala / Terra-the-wolf) gives a party-data block of 4176 bytes.
 
 Layout (relative to Level offset, all `u16` LE unless noted):
 
@@ -341,7 +341,7 @@ They matter when comparing MES text across regions.
 
 Useful as fixtures for validating extractors:
 
-- **Unused enemies**: index 78 ("Comm") and 140 ("Evil Bat") in the monster table.
+- **Unused enemies**: ids 78 ("Comm") and 176, 177 and 178 (three copies of "Evil Bat") in the monster table. The Evil Bat at id 140 is in use.
 - **Unused items**: "Something Good" (sells for 50,000G) and an unnamed accessory (forces Seru-only encounters).
 - **Placeholder battle background**: a graphic containing `ぷろきおん` in hiragana - loaded when a real battle background is missing.
 - **Placeholder music**: tracks copied from Alundra (Zazan battle theme) and Wild ARMs (battle theme) sit in the SEQ/VAB data.

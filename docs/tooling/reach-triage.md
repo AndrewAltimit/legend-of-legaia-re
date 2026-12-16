@@ -321,8 +321,10 @@ One row is gated, (b). `801db9c4` needs a pose `>= 6` on battle actor slot `>= 8
 it: states `0x3F` / `0x40` pass the stacked target byte, which is a group code (`8` / `9`) for an
 all-target item such as Healing Bloom.
 
-Rows that the [fourth refresh](#a-fourth-refresh-thirty-added-rows-two-of-them-closable-here)
-added and left open are the battle effects and cast rows there. The (c) rows are in the tables by
+The [fourth refresh](#a-fourth-refresh-thirty-added-rows-two-of-them-closable-here) added rows
+that are also open, all (a) or (b) and each waiting for a ladder rung: the shatter renderer
+(`80029888`, `80029dd8`), the sixteen-way split `80045bb4`, Swordie's two packet builders
+(`801f7c18`, `801f7dd0`) and the slot-B stagers' spawn arms. The (c) rows are in the tables by
 crate.
 
 <!-- BEGIN engine-core -->
@@ -1057,7 +1059,7 @@ A test that pins two copies of the same constants passes while the ported kernel
 `party_panel_stage_x` reads `panel_anchors` directly for this reason, and the shell test asserts
 that the production path returns the kernel's values.
 
-Four `PORT` tags are on the routines they name (`pick_channel`, `build_afterimage_quad`,
+The `PORT` tags here are on the routines they name (`pick_channel`, `build_afterimage_quad`,
 `LabelState::opened`, `cross_out_mark`, `panel_labels`) and not at module scope, where each would
 resolve to an unrelated neighbour: `ArtsShoutBank::new`, `streak_half_width`, `name_field_ptr`.
 

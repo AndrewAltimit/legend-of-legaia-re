@@ -350,7 +350,8 @@ The cursor cell is packed: the low 12 bits are the index, the high nibble
 (`0xF000`) carries caller-private flags the navigator preserves. Held `0x1000`
 decrements and `0x4000` increments. `mode == 0` clamps at the ends; `mode != 0`
 wraps (an index reaching `count` snaps to `0`, a decrement from `0` goes to
-`count - 1`). Every call site in this overlay passes `1` except sub-screen
+`count - 1`). Every call site in this overlay passes `1` except the two all-party
+apply screens (`0x09`, `0x10`, which pass count `0`) and sub-screen
 `0x15`'s row picker.
 
 Port: `engine-system::menu_input::menu_cursor_nav(cursor, count, wrap,
@@ -418,7 +419,7 @@ test is "own anything to sell", not a save-block existence check. See
 Between the first two sits the card read - the "Now checking. Do not remove
 MEMORY CARD" beat.
 
-The third space is the one that bites. Retail files a save under the list
+The save number is independent of the block. Retail files a save under the list
 position it is standing on and lets the BIOS place the file in whatever block
 is free, so a real card can hold `-03` in block 1 and `-00` in block 2. That
 number keys `FUN_801E1208`'s class array and is what the block's title digits

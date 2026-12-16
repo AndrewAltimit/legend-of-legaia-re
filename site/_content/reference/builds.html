@@ -298,7 +298,7 @@
 
 <section class="doc-section" id="character-struct" data-doc="character-struct">
   <h2>Character struct</h2>
-  <p>Stride <strong><code>0x414</code> bytes</strong> (1044), confirmed by file-offset deltas in ePSXe save states (Vahn / Noa / Gala). Four slots (Vahn / Noa / Gala / Terra the wolf) make a party block of about 4096 bytes - one PSX RAM page. Offsets are relative to the Level field, all <code>u16</code> little-endian unless noted.</p>
+  <p>Stride <strong><code>0x414</code> bytes</strong> (1044), confirmed by file-offset deltas in ePSXe save states (Vahn / Noa / Gala). Four slots (Vahn / Noa / Gala / Terra the wolf) make a party block of 4176 bytes. Offsets are relative to the Level field, all <code>u16</code> little-endian unless noted.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Offset</th><th>Field</th></tr></thead>
@@ -381,7 +381,7 @@
   <h2>Unused content</h2>
   <p>Useful as fixtures for validating extractors:</p>
   <ul class="bullets">
-    <li><strong>Unused enemies:</strong> index 78 ("Comm") and 140 ("Evil Bat") in the monster table.</li>
+    <li><strong>Unused enemies:</strong> ids 78 ("Comm") and 176, 177 and 178 (three copies of "Evil Bat") in the monster table. The Evil Bat at id 140 is in use.</li>
     <li><strong>Unused items:</strong> "Something Good" (sells for 50,000 G) and an unnamed accessory that forces Seru-only encounters.</li>
     <li><strong>Placeholder battle background:</strong> a graphic containing ぷろきおん in hiragana, loaded when a real battle background is missing.</li>
     <li><strong>Placeholder music:</strong> tracks copied from Alundra (the Zazan battle theme) and Wild ARMs (battle theme) sit in the SEQ / VAB data.</li>

@@ -293,10 +293,9 @@ type to `FUN_800654D8` asks for; the one SCUS caller sets type `4` at sound init
 (`0x800266A8`) and the only other is the dev module OTHER3 (PROT 0974). Code
 placed in the gap would reach SPU reverb RAM only on that path.
 
-libspu's own words begin at `0x8007AF38`, not `0x8007AF00`: `0x8007AF38` is
-written at `0x800694B8` and read on every SPU call by `FUN_8006A7C8` and
-`FUN_8006B854` (the two routines an earlier note said read `0x8007AF00`),
-`0x8007AF3C` sits beside it, and the SPU register pointer table (`0x1F801C00`,
+libspu's own words begin at `0x8007AF38`, which is written at `0x800694B8` and
+read on every SPU call by `FUN_8006A7C8` and `FUN_8006B854`. `0x8007AF3C` sits
+beside it, and the SPU register pointer table (`0x1F801C00`,
 ...) starts at `0x8007AF40`. So the ledger's gap region ends at `0x8007AF38`.
 
 `ARENA2` (`0x8007AFF8`) is the first record of `SpuSetReverbModeParam`'s preset

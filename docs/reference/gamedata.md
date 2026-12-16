@@ -173,7 +173,7 @@ item tables and prints a fully-priced inventory.
 
 ### Casino + Muscle Dome
 
-`casino.toml` carries three concept families:
+`casino.toml` holds these tables:
 
 - `[[slot_prize]]` rows for the Vidna casino counter and the Sol
   Tower Muscle Dome prize-exchange counter (`location = "Sol"`
@@ -356,7 +356,8 @@ cargo run -p legaia-gamedata --bin gamedata-tool -- dump-json arts > arts.json
 The walkthrough data supplies names and expected values for the binary
 records:
 
-- **Art records** in PROT entry `0x05C4` (per-character RAM tables
+- **Art records** in the player battle files, PROT 0863..0865 (external work labels
+  them `0x05C4`, which is not a PROT index; per-character RAM tables
   at `0x80160EFC` / `0x80176998` / `0x8018BA54`) parse into
   command-byte sequences. The gamedata supplies the human name
   for each sequence so `crates/art` extracted output can be

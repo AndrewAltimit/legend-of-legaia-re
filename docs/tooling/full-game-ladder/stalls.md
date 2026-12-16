@@ -122,7 +122,7 @@ advances about five hours between the two.
 | Vahn and Noa, Fury-boosted | Miracle Arts for about 2400 a round |
 | Songi's combo | 3..6 strikes of about 700 (ATK 477 with `x5/4` boss boost, power-28 swings, plus `HP/256` = 187 from its own pool) |
 | Songi's special | a single 928-power hit of about 1300..1550 |
-| Genocidal Cannon | about 1800 to each member, more than Vahn or Noa holds |
+| Genocidal Cannon | about 1800 to each unguarded member, at or above what Vahn and Noa hold, and about 1000 to one with Dark Guard |
 
 The terms of these rolls are read from the disassembly (the summon branch of `FUN_801DD0AC`, the
 INT wrapper `FUN_801DD4B0`, the melee kernel `FUN_801EC3E4`). Most of Songi's turns drop one
@@ -141,7 +141,7 @@ wearer).
 | guarded | about half |
 | guarded, with the rules below | about three in five |
 
-The remaining losses are in the cannon phase, where it costs about 1300 a member unguarded. Songi
+The remaining losses are in the cannon phase, where every turn is a party-wide hit. Songi
 (SPD 196) usually acts ahead of the party (about 161), so a heal committed in a round lands after
 that round's cannon. These rules follow:
 

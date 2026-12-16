@@ -441,7 +441,7 @@ The steal's ring cues agree with Mednafen's timing. A cue keys on the first blan
 | Strikes | `170` | `0.29` | `0.000` |
 | Arts | `71` | `1.7` | `0.011` |
 | Enemy casts | `163` | `2.6` | `0.001` |
-| Seru | `29` | `18` | under `1` (`0.021` in the thread's row) |
+| Seru | `29` | `18` | `0.021` |
 
 Where the worst films part, the engine holds retail's pose of the pass before or after, to the unit (the `0x6E` chase of `kor_shade_pre_fatal_decision`). What decides the pass is the frame step ([a heavy fight's hit frames](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-heavy-fights-hit-frames)) and, in the harness, where a film opens. The player summons, filmed per arm on retail's steps, hold no sustained error over `5` px, and what is left there is the exit band's pass a vsync apart ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)).
 
@@ -469,7 +469,7 @@ On films run with retail's steps and words, the strikes (`108` films) read `0.00
 - PROT 0903's `0xFF` arm frames case 8 once more.
 - Spoon's arm 6 and Nighto's arm 5 build their passing tween over the whole pass's drift.
 
-Framed in that order, the enemy casts (`163`) read `0.011` px against `0.019` and the Seru (`29`) `0.027` against `0.129`. The score on retail's steps and words rises by up to `.052` (`retona_hells_rat_steal` `.999`) and falls on no film. Grade `disassembly` + `capture`.
+Framing in that order alone took the enemy casts (`163`) from `0.019` px to `0.011` and the Seru (`29`) from `0.129` to `0.027`. The causes in the next table bring them to the `0.001` and `0.021` of the first table. The score on retail's steps and words rises by up to `.052` (`retona_hells_rat_steal` `.999`) and falls on no film. Grade `disassembly` + `capture`.
 
 Three more casts had a cause of their own:
 
