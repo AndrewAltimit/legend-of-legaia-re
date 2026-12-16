@@ -82,15 +82,19 @@ impl VdfMorphRecord<'_> {
 /// Parse a VDF sub-entry's morph records (`[u32 count]` then the record
 /// stream). Truncated buffers yield the records that fit.
 pub fn parse_vdf_morph_records(entry: &[u8]) -> Vec<VdfMorphRecord<'_>> {
-    let mut out = Vec::new();
-    if entry.len() < 4 {
-        return out;
-    }
-    let count = u32::from_le_bytes(entry[0..4].try_into().unwrap());
+    vdf_morph_records(entry).collect()
+}
+
+/// [`parse_vdf_morph_records`] as an iterator: the same records, with no
+/// list, for the walks that run every tick.
+pub fn vdf_morph_records(entry: &[u8]) -> impl Iterator<Item = VdfMorphRecord<'_>> {
+    let count = entry
+        .get(0..4)
+        .map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()));
     let mut off = 4usize;
-    for _ in 0..count {
+    (0..count).map_while(move |_| {
         if off + 12 > entry.len() {
-            break;
+            return None;
         }
         let group_id = u32::from_le_bytes(entry[off..off + 4].try_into().unwrap());
         let dst_index = u32::from_le_bytes(entry[off + 4..off + 8].try_into().unwrap());
@@ -98,16 +102,15 @@ pub fn parse_vdf_morph_records(entry: &[u8]) -> Vec<VdfMorphRecord<'_>> {
         let body = off + 12;
         let end = body + delta_count * 8;
         if end > entry.len() {
-            break;
+            return None;
         }
-        out.push(VdfMorphRecord {
+        off = end;
+        Some(VdfMorphRecord {
             group_id,
             dst_index,
             deltas: &entry[body..end],
-        });
-        off = end;
-    }
-    out
+        })
+    })
 }
 
 /// The `FUN_8005B038` blend: `dst[i] += (delta[i] * weight) >> 12`
@@ -162,22 +165,71 @@ pub fn stage_group_morph(rest_pose: &[u8], group_idx: u32, slots: &[(&[u8], i16)
 /// and the GTE saturation applies to the scaled per-record delta on both
 /// paths.
 pub fn sum_group_deltas(n_verts: usize, group_idx: u32, slots: &[(&[u8], i16)]) -> Vec<[i16; 3]> {
-    let staged = stage_group_morph(&vec![0u8; n_verts * 8], group_idx, slots);
-    (0..n_verts)
-        .map(|i| {
-            let o = i * 8;
-            [
-                i16::from_le_bytes([staged[o], staged[o + 1]]),
-                i16::from_le_bytes([staged[o + 2], staged[o + 3]]),
-                i16::from_le_bytes([staged[o + 4], staged[o + 5]]),
-            ]
-        })
-        .collect()
+    // [`apply_weighted_deltas`] on `[dx, dy, dz]` triples in place of the
+    // 8-byte vertices: a record stops at the first vertex past the group, as
+    // the byte walk stops at the first that runs past the buffer.
+    let mut out = vec![[0i16; 3]; n_verts];
+    for (entry, weight) in slots {
+        let scale = |d: i16| -> i16 {
+            let v = (i32::from(*weight) * i32::from(d)) >> 12;
+            v.clamp(-0x8000, 0x7FFF) as i16
+        };
+        for rec in vdf_morph_records(entry).filter(|r| r.group_id == group_idx) {
+            for i in 0..rec.len() {
+                let Some(v) = out.get_mut(rec.dst_index as usize + i) else {
+                    break;
+                };
+                let (dx, dy, dz) = rec.delta(i);
+                v[0] = v[0].wrapping_add(scale(dx));
+                v[1] = v[1].wrapping_add(scale(dy));
+                v[2] = v[2].wrapping_add(scale(dz));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The staged-buffer route [`sum_group_deltas`] once took: zero rest
+    /// pose through [`stage_group_morph`], read back.
+    fn sum_by_staging(n_verts: usize, group: u32, slots: &[(&[u8], i16)]) -> Vec<[i16; 3]> {
+        let staged = stage_group_morph(&vec![0u8; n_verts * 8], group, slots);
+        (0..n_verts)
+            .map(|i| {
+                let o = i * 8;
+                [0, 2, 4].map(|c| i16::from_le_bytes([staged[o + c], staged[o + c + 1]]))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn summed_deltas_are_the_staged_sum() {
+        let big: Vec<(i16, i16, i16)> = (0..9)
+            .map(|i| (0x7000 - i * 0x1100, -0x7FFF + i, i * 3))
+            .collect();
+        let a = entry(&[
+            (2, 0, &big),
+            (1, 3, &[(5, 6, 7)]),
+            (2, 6, &big),
+            (2, 40, &[(1, 1, 1)]),
+        ]);
+        let b = entry(&[(2, 1, &[(-0x8000, 0x7FFF, 100)])]);
+        let slots: [(&[u8], i16); 3] = [(&a, 0x1000), (&b, -0x7FFF), (&a[..a.len() - 3], 0x2345)];
+        for n in [0, 1, 4, 12, 20] {
+            for g in [1, 2, 3] {
+                assert_eq!(
+                    sum_group_deltas(n, g, &slots),
+                    sum_by_staging(n, g, &slots),
+                    "n {n} g {g}"
+                );
+            }
+        }
+        assert_eq!(parse_vdf_morph_records(&a).len(), 4);
+        assert_eq!(parse_vdf_morph_records(&a[..a.len() - 3]).len(), 3);
+    }
 
     fn vert(x: i16, y: i16, z: i16) -> [u8; 8] {
         let mut v = [0u8; 8];

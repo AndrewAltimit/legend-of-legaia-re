@@ -1012,7 +1012,7 @@ impl World {
             if self.ambient.fx[idx].prev_morph_weights != weights {
                 for &(vdf_idx, _) in &lanes {
                     if let Some(entry) = self.vdf_record_bytes(vdf_idx) {
-                        for rec in legaia_scene_formats::vdf_morph::parse_vdf_morph_records(entry) {
+                        for rec in legaia_scene_formats::vdf_morph::vdf_morph_records(entry) {
                             if !dirty.contains(&(pack_slot, rec.group_id)) {
                                 dirty.push((pack_slot, rec.group_id));
                             }
