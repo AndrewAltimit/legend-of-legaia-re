@@ -2802,6 +2802,7 @@ impl World {
             self.begin_battle_hit_pass();
         }
         self.battle.ring_pushed.clear();
+        let spawns_before = self.battle.effect_spawns.len();
         let own = self.tick_battle_animations_walk(hits);
         // Every commit an actor's own slice made is walked again.
         let mut rewalk: Vec<usize> = own
@@ -2880,6 +2881,16 @@ impl World {
             // the pass leaves.
             self.step_actor_effect_script_from(k, frame, stood.get(k).copied());
             self.step_actor_anim_cues(k, frame);
+        }
+        // Retail makes that second walk inside the actor's own tick, so its
+        // spawns come ahead of every later seat's: a struck member's dust
+        // (effect `7`) is seated before its attacker's (effect `5`), and the
+        // walker deals its mirror word first (`map03_heavy_grude_strike`'s
+        // `fxspawn.csv`, vsyncs 53 / 71 / 89). The sort is stable, so each
+        // actor's own records keep their order.
+        // REF: FUN_80047430, FUN_801DFDF0
+        if let Some(pass) = self.battle.effect_spawns.get_mut(spawns_before..) {
+            pass.sort_by_key(|s| s.actor_slot);
         }
         // A commit this pass zeroed `ctx[+0x87C]` and its ramps on the spot
         // (`FUN_8004AD80`, `0x8004BF68..0x8004BF78`); the camera holds the
