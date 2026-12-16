@@ -29,7 +29,7 @@ are on [`functions/battle.md`](../../reference/functions/battle.md#slot-b-summon
 
 Notes on individual arms:
 
-- **PROT 0941 `0x51` (enemy Steal) seats no record.** Its caster walks into
+- **PROT 0941 `0x51` (enemy Steal), records.** It seats none. Its caster walks into
   reach on arm 1 (halving `ctx[+0x6D0]` from arm 0 until the steal), turns its
   back, and each of arms 1 and 2 rings a voice through `FUN_8004FE5C` by the
   caster's monster id. Arm 0 is one pass: it stages the walk entry
@@ -40,7 +40,7 @@ Notes on individual arms:
   (`capture_module_walks`): a leg held the module on phase `0` for the whole
   walk and left arm 1 a two-tick pass, which paired every walk frame against
   one engine tick and missed both voice cues by up to 51 ticks.
-- **The Steal frames ahead of its turns.** Each of arms 0 to 3 calls case 6
+- **Steal, framing order.** The framing comes ahead of the turns. Each of arms 0 to 3 calls case 6
   before it stores the caster's facing (arm 1: `jal 0x801D5854` at `0x801F75A8`,
   the turn's `sh` at `0x801F75D0`; arm 0 `0x801F7450` / `0x801F7478`, arm 2
   `0x801F7B54` / `0x801F7B78`), so retail's one call a pass frames the heading
@@ -54,13 +54,13 @@ Notes on individual arms:
   tween arm 3 built. On retail's steps and words `retona_hells_rat_steal` reads
   `.985` (`.933` before) and `jou_kemaro_v3_steal` `.986` (`.959`), each camera
   on retail's pose to the unit.
-- **The Steal's framing style.** Arm 2 stores `ctx[+0xD] = 0` ahead of its
+- **Steal, framing style.** Arm 2 stores `ctx[+0xD] = 0` ahead of its
   case 6 on every pass (`0x801F7B44`) and the `1` back after it on its pass
   (`0x801F7BF8`), so the hold frames tight behind the thief on style `0`. No
   arm clears the style at exit (the module's `0xB9` body does, `0x801F72CC`),
   so the Done band's case 6 frames on style `1`, half a turn round
   (`capture_exit_clears_style` keys on the action).
-- **The Steal's way out of reach.** On arrival arm 1 turns the caster to
+- **Steal, arrival.** On arrival arm 1 turns the caster to
   `FUN_80019B28(victim, caster)`, its back to the victim, and steps it along
   that heading by its playing clip's stride (`*(+0x22C)+0x4C` entry `+0xC`, the
   entry the root-motion term `FUN_80047430` reads) x the frame step x `+0x21D`,
@@ -68,13 +68,13 @@ Notes on individual arms:
   the poll, in one pass (`0x801F7620..0x801F76E4`; `World::steal_back_off`).
   Both ends of that heading are live pairs (`+0x34` / `+0x38`, `0x801F75F4..0x801F7600`), not
   the victim's body pair: `retona_hells_rat_steal`'s rat backs off on `737`, to `(466, -836)`.
-- **The Steal's depth is halved before arm 0 frames.** The halving store (`0x801F7434`) sits
+- **Steal, depth.** It is halved before arm 0 frames. The halving store (`0x801F7434`) sits
   ahead of arm 0's case 6 (`jal 0x801D5854` at `0x801F7450`), so the walk's first table already
   heads for the halved depth (TR z `4792`, `4189`, `3736` toward `2380`), and arm 1's way out
   doubles it back after its own case 6 (`0x801F7B24`). Each case 6 call builds the table on the
   walker's per-frame increments, as [a module's case 8](../battle-stage-camera/camera-action-shots.md#a-modules-call-into-case-8)
   does. On `--retail-steps` the film reads `.9962` against `.9773`. Grade `disassembly` + `capture`.
-- **PROT 0941 `0x51` (enemy Steal) reaches no damage wrapper.** Its ten
+- **Steal, damage.** It reaches no damage wrapper. Its ten
   distinct `jal` targets are `0x80019B28`, `0x8003CA78`, `0x8003CAC4`,
   `0x80042310`, `0x8004E2F0`, `0x8004FE5C`, `0x80050E2C`, `0x80056798`,
   `0x801D5854` and `0x801D8DE8`. The outcome is an inventory consume
@@ -151,15 +151,15 @@ from the owning image.
 
 Four need more than a descriptor:
 
-- **PROT 0964 forks three ways inside the body.** Its three ids run the same
+- **PROT 0964** branches three ways inside the body. Its three ids run the same
   code, and nothing in it reads `+0x1DF`. Arm 1 picks one of three six-arm
   variants (phases `2..`, `0x32..`, `0x64..`) from `0x801C8FE4`, which holds
   the roll the module's own `0xAF` Element Change body last accepted.
-- **PROT 0956 `0x75` steals a turn.** After its hit it sets
+- **PROT 0956 `0x75`** takes the victim's turn. After its hit it sets
   `+0x16E |= 0x400` on a live victim and runs the turn-steal idiom
   (`0x801F6FC4..0x801F70A8`). The record immunity bits
   (`+0x6BC & 0x18000000`) that spare a victim are not visible to the port.
-- **PROT 0961's arm 2 draws a dead word.** Every pass, ahead of its countdown test,
+- **PROT 0961's arm 2** draws a `rand()` word whose result is not used. Every pass, ahead of its countdown test,
   it draws one `rand()` into the cut's roll (`0x801F6ED8`) and the passing cut stores
   `0` over it (`0x801F7074`); only the stream moves. The port draws it once a battle
   frame (`capture_arm_pass_rands`). Final Crisis (`0xB4`) reads `.738` against `.704`
@@ -172,7 +172,7 @@ Four need more than a descriptor:
   raises the party-wipe end itself (signal `0xFE`, cause `5`), the same end
   the action SM's `0x5A` gate raises. The port lands both through the fold
   (`World::dead_end_crisis_wipes`).
-- **PROT 0961's wipe freezes the fallen.** Arm 5's count (`0x801F75B0..0x801F7618`)
+- **PROT 0961's party wipe** stops the fallen members' animation. Arm 5's count (`0x801F75B0..0x801F7618`)
   takes a seat with HP, or, in formation `0xB5` only, a fallen seat whose
   character record has bit `0x80` of its `+0xF8` word. With none, it stores rate
   `0` on actor rows `0..3` (`0x801F76E4..0x801F770C`) and raises the end
@@ -181,8 +181,7 @@ Four need more than a descriptor:
   committed: a mednafen run from `cort_evolved_final_crisis_mid_cast` commits Vahn's
   and Gala's clip `7` and keys none of its cues in the `490` vsyncs it holds, and the
   phase stays `6`. The port raises the end on the arm's last pass with the same
-  freeze (`World::dead_end_crisis_party_standing`); run through arm 6, the Done band
-  and the `0x5A` scan instead, the fallen played their falls and cried out. The `0xB5` fork also turns the evolved Cort's after-images off: arm 2's
+  freeze (`World::dead_end_crisis_party_standing`); run through arm 6, the Done band and the `0x5A` scan, the fallen would play their falls and sound their cues. The `0xB5` branch also turns the evolved Cort's after-images off: arm 2's
   pass zeroes his ring ids (`0x801F7018..0x801F7028`) and the solo byte `+0x87`
   of clip `6` in his record (`0x801C9348[0]`, `lw v0,0x64(v0)`, `sb zero,0x87(v0)`
   at `0x801F7044`), and the `0xFF` arm stores `1` back (`0x801F786C`)
@@ -206,7 +205,9 @@ without applying it. Two runner rules:
    arm `0x0E`), and Earthquake's `0xFF` arm restores `8` on every living seat of the
    actor table's first seven rows, monsters included (`live_seat_rate_sweep`).
 
-**Arm gates.** Every capture-class chain body opens its arms on the countdown
+### Arm gates
+
+Every capture-class chain body opens its arms on the countdown
 shape, and its table sits in `cast_module_camera::capture_countdown`, keyed
 `(entry, body)` behind a trampoline and the entry alone otherwise. The drain
 is the product on every body but PROT 0963, which drains the bare step and
@@ -270,7 +271,9 @@ Grade `disassembly` (the call) + `capture` (the parts table).
 
 <a id="split-casts"></a>
 
-**Split casts.** Two enemy bodies cut one cast into four wrapper hits on one victim, each
+### Casts with four hits
+
+Two enemy bodies cut one cast into four wrapper hits on one victim, each
 rolled for real and cut to a share, and the band lands each hit itself through one path
 (`SplitHits`, `World::land_split_hit`); the fold owes the cast nothing. A hit rolls the
 body's site, pushes its share as the popup (`FUN_801F44A0` ahead of the clamp), clamps, writes
@@ -311,7 +314,7 @@ retail's to the unit through the knockdown, and the film reads `.9918` against `
 `--retail-steps`, `.9828` against `.9762` plain. Grade `disassembly` +
 `capture`.
 
-**Spore Gas's four hits** are not a fold. Arm 3's pass seeds a beat word at `scalar <<
+**Spore Gas's four hits** do not go through the band's fold. Arm 3's pass seeds a beat word at `scalar <<
 5`; arm 4 counts a hit each time it runs out and re-arms it at `scalar << 4`, so the hits
 land `33`, `49`, `65` and `81` passes in (`SporeGasBeat`). Each rolls `FUN_801DD4B0(0x60)`,
 keeps a third, stages `+0x1EF`, `+0x1EF`, `+0x1F0`, `+0x1F1` in turn, and hits 1 to 3 roll
@@ -362,7 +365,9 @@ Gimard's walk-in hit (arm 11) skips a Stoned victim, as the hit loops in `STONE_
 creature by the pass's whole `step * scalar` before the gate, so the arm's leaving tick owes the rest of
 its pass's sink.
 
-**Settle waits** are carried (`ChainSettle`, held by the band's caller). Each
+### Settle waits
+
+They are carried (`ChainSettle`, held by the band's caller). Each
 tests a seat the same way: live (`+0x14C != 0`) once its playing clip `+0x1D9`
 is back at `0`, dead once it reads the down clip `8`.
 

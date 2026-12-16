@@ -1,16 +1,15 @@
 # Cast modules: image anatomy, the phase machine and the tick ABI
 
-Part of [cast modules](../cast-module.md): how a module image is laid out, the `ctx+0x279` phase machine and what a tick is handed.
+Part of [cast modules](../cast-module.md): how a module image is laid out, the `ctx+0x279` phase machine and what a tick reads.
 
 ## Image anatomy
 
 <a id="image-anatomy-recovered-from-the-bytes"></a>
 
-A function in these images starts at `addiu sp, sp, -F` and ends at the first
-`jr ra` whose delay slot restores the **same** `F`. That frame-matched pairing
-is exact over the band and survives a frameless leaf, an early `jr ra` inside
+A module image holds up to three jump tables, a tick routine, a stager routine and a data tail, as in the table below. A function in these images starts at `addiu sp, sp, -F` and ends at the first
+`jr ra` whose delay slot restores the same `F`. That frame-matched pairing is exact over the band and handles a frameless leaf, an early `jr ra` inside
 a body, and a `jr ra` word that is tail data (PROT 0906 has one at
-`0x801F8070`). It recovers **196 framed functions** across the 64 images,
+`0x801F8070`). It recovers 196 framed functions across the 64 images,
 between one (0903, 0926, 0939, 0947, 0954) and eight (0955) each. 25 of the 64
 images contain internal `jal`s (a multi-spell module calls its own bodies);
 the rest call only SCUS and the resident battle overlay, so Ghidra dumps have
@@ -23,13 +22,14 @@ to be driven from an address list rather than a call graph.
 | stager | the `a1` spawn switch, reached from `0x801F6734` |
 | tail | data: the spawn / emitter records handed to `FUN_80050ED4` and `FUN_80021B04`, plus the module's scratch words |
 
-**Which routine owns a head table varies; read the address pair.** PROT
-0934's table is 26 words and its tick bounds on `sltiu a0, 0x1A`. PROT 0929's
+### Head tables
+
+A head table can belong to the tick, to the stager or to a trampoline. PROT 0934's table is 26 words and its tick bounds on `sltiu a0, 0x1A`. PROT 0929's
 is 9 words and its **stager** bounds on `sltiu a1, 9` (0928: 7 and 7). The
 owner is the routine that forms the table's address (`lui 0x801F`, then
 `addiu` of the low half) just ahead of that `sltiu`, never the nearest function
 start above the table's words. Over the band 39 images open on a head and 25 on
-none, and the 39 heads hold **51 tables**. The base table at `0x801F69D8`
+none, and the 39 heads hold 51 tables. The base table at `0x801F69D8`
 belongs to:
 
 - the tick PROT 0898's table calls directly, in 16 (0918, 0921, 0922, 0925,
@@ -90,7 +90,7 @@ Two interior addresses are not entries. `0x801F6E9C` (958 file `+0x4C4`) is
 
 <a id="a-module-image-ends-in-another-images-bytes"></a>
 
-Every one of the 64 images ends in a byte-identical, same-file-offset run of
+The last part of every module image is left over from another image and is not used by the module. Every one of the 64 images ends in a byte-identical, same-file-offset run of
 another extracted image, and the run always ends exactly at the shorter
 image's own length. Nine end in **PROT 0899's** bytes (the menu overlay, a
 slot-A image at a different base), which settles the direction: the module was
@@ -100,7 +100,7 @@ eight-byte null stager at `0x801F69D8`.
 
 Consequences:
 
-- **A dump's filename does not name the owner.** Seven catalogued addresses
+- A dump's filename does not always name the owner. Seven catalogued addresses
   sit in an image that only holds the residue: `0x801F6A14` and `0x801F798C`
   (owner 0957, residue in 0964), `0x801F74E4` and `0x801F86B0` (0960, in 0961),
   `0x801F8118` (0942, in 0943), `0x801F8578` (0919, in 0920) and `0x801F8EAC`
@@ -108,25 +108,25 @@ Consequences:
   targets: PROT 0961's copy of `0x801F8638` calls `0x801F69D8` and
   `0x801F74E4`, and in 0961's own bytes `0x801F74E4` is interior to the tick
   body.
-- **The tail is not shared library code.** The words 958 and 959 hold in
+- The tail is not shared library code. The words 958 and 959 hold in
   common past `~+0x2A00` are inherited. In the four 12288-byte images 904 /
   912 / 917 / 918 the inherited words are PROT 0899's, at file offset
   `0x2A80`: a routine that materialises the live game-state window
   `0x80084140` and tail-jumps to `0x801D1298 + 0x8C`. Its printed VA under the
   slot-B base, `0x801F9458`, names no routine.
-- **The residue is what `disc-coverage.py` reports as un-dumped code.** Of the
+- `disc-coverage.py` reports the residue as un-dumped code. Of the
   137 `ambiguous = no` runs of 64 bytes or more in this band, 103 are the
   module's own data tail, 24 are byte-identical residue of a sibling's real
   function, 4 are the PROT 0899 tail, and 6 are interior to a tick body (PROT
   0915, 0935). None is an un-dumped function of the image it is filed under.
-- **A frame partition is not an own-content measure.** An inherited tail
+- A frame partition does not measure an image's own content. An inherited tail
   carries the donor's prologue / epilogue pairs. PROT 0949 partitions into two
   framed routines, and the second, `0x801F8504`, is PROT 0948's stager sitting
   in 0949's tail, while 0949's own stager `0x801F75BC` is frameless and
   invisible to the partition. What bounds an image's own content is the top of
   the record chain, walked as move-VM programs
   ([slot-b-module-layout.md](../../formats/slot-b-module-layout.md#bounding-the-highest-record)).
-- **The boundary is per image.** PROT 0912's tick uses three module-local
+- The boundary differs per image. PROT 0912's tick uses three module-local
   words at `0x801F92A8` / `0x801F92AC` / `0x801F92B0` (file `+0x28D0` /
   `+0x28D4` / `+0x28D8`), inside the run `0x801F8D2C..0x801F99D8` filed as
   inherited from PROT 0899. The byte-identical run is exactly file
@@ -134,7 +134,7 @@ Consequences:
   words sit `0x38` bytes below it, in a window that is zero in 0912 while 0899
   carries code there: the image's own zero scratch.
 
-**Same VA, different routine.** Six "also present in" pairs are byte-for-byte
+**Routines at one VA.** Six "also present in" pairs are byte-for-byte
 residue at the same file offset, each run ending at the shorter image's
 length: `0x801F8EAC` (904, also in 908 and 910), `0x801F7F2C` (944 in 945),
 `0x801F8118` (942 in 943), `0x801F8504` (948 in 949), `0x801F8578` (919 in
@@ -142,7 +142,7 @@ length: `0x801F8EAC` (904, also in 908 and 910), `0x801F7F2C` (944 in 945),
 there differ from PROT 0951's in the first instruction. They are two routines
 at one VA, 0951's 272-byte spawn stager and 0910's 2040-byte damage applier.
 
-**The appendix check.** A byte-level re-derivation of the seventeen
+**Small runs.** A byte-level re-derivation of the seventeen
 `ambiguous = no` runs large enough to reach `disc-coverage.py`'s 64-byte floor
 names no new routine. Force-disassembled, each run's own half decodes 9-34%
 implausible opcodes against 0% for a real body in the band. A prologue scan
@@ -179,12 +179,12 @@ its `0x801CF4EC` arm) lands on a byte-recovered function head.
 
 <a id="six-of-the-64-stagers-are-a-null-routine"></a>
 
-**Six stagers are a null routine.** PROT 0920, 0939, 0940, 0947, 0952 and 0954
+**Null stagers.** Six stagers do nothing. PROT 0920, 0939, 0940, 0947, 0952 and 0954
 answer opcode `0x20` with eight bytes, `jr ra` + `nop`, byte-identical across
 the six. Those spells stage nothing from the move script. PROT 0903's row
 (`0x801F771C`) and PROT 0926's (`0x801F69D8`) are the same routine.
 
-**`0x801F7948` is reachable from nothing.** PROT 0909 partitions into five
+**Unreferenced routines.** Three functions in PROT 0909 are never called. The image partitions into five
 framed functions. Two are the tick (`0x801F69F4`) and the stager
 (`0x801F7AF4`). The other three (`0x801F7948`, `0x801F7CC8`, `0x801F7D30`)
 have real prologues and clean epilogues and no reference: the five-form sweep
@@ -196,8 +196,7 @@ on `0x801F793C` and one inside PROT 0949 on `0x801F7CD8`, neither of which can
 leave its own image, and PROT 0958's head table carries `0x801F7D30` as one of
 its own arms.
 
-**PROT 0949's stager is a frameless table dispatch, and its caller is a part.** The
-part programs call it through move-VM op `0x20`: in `battle_jou_freed_v3_water_crystals_mid_cast`
+**PROT 0949's stager** is a frameless table dispatch. The part programs call it through move-VM op `0x20`: in `battle_jou_freed_v3_water_crystals_mid_cast`
 the victim's rate reads `7` from vsync `541` and then steps to `0` over vsyncs `622..651`, and the
 hit's commit leaves it on `4` through the knockdown until the clip ends. `0x801F75BC` has no
 prologue. It bounds its operand with `sltiu v1, a1, 8`, forms the table base
@@ -210,7 +209,7 @@ Seven are 20-byte leaves ending in `jr ra` with the `sb` in its delay slot
 `0x801F76A8` is twelve bytes with no `jr ra` of its own and falls into the
 shared epilogue at `0x801F76B4`, where the out-of-range `beqz` also lands.
 
-**Two entries carry no spawn record.** PROT 0926 is the null stub. PROT 0952's
+**Entries without spawn records.** PROT 0926 is the null stub. PROT 0952's
 two spawn sites sit in its inherited tail (file `+0x11E8..+0x1800`, PROT
 0951's bytes), and their `lui` / `addiu` pairs resolve to `0x801F8348` /
 `0x801F836C`, two of PROT 0951's records, past the end of 0952's
@@ -251,13 +250,11 @@ The call is an in-battle frame path, not a teardown. `FUN_800480D8` reaches
 the gate when the request byte `gp[+0xA0C]->[+0x272]` is non-zero **and** the
 battle-end signal `_DAT_8007BD71` reads `0xFF`, the *battle running* value
 (`0xFE` is what the end sequence raises, see
-[`battle-action.md`](../battle-action.md)). The arm consumes its own request byte
-(`sb zero, 0x272(v0)` at `0x800481B0`), so it is a per-frame one-shot.
+[`battle-action.md`](../battle-action.md)). The arm clears its own request byte (`sb zero, 0x272(v0)` at `0x800481B0`), so it runs once per request, at most once a frame.
 
 Measurements (`capture`):
 
-- Driving action id `0x92` pages PROT 0920 in (loader tracker `25`) and the
-  `jal` fires **212 times in one cast**, with `_DAT_8007BD71 = 0xFF`
+- Driving action id `0x92` pages PROT 0920 in (loader tracker `25`) and the `jal` fires 212 times in one cast, with `_DAT_8007BD71 = 0xFF`
   throughout, across module phases `6..10` and once at `0xFF`. The module's
   own clear closes the arm 1039 VSyncs after it opened.
 - Outside a Slippery cast the gate read is entered once per rendered frame
@@ -279,8 +276,7 @@ it is the rain itself, spawning, moving, projecting and drawing up to
 <a id="the-module-phase-byte-ctx--0x279"></a>
 
 A tick body is a dispatcher over its own phase byte at battle-ctx `+0x279`
-(ctx pointer `0x8007BD24`). It is a **second, module-local phase space** riding
-under the battle SM's band state (`0x34..0x36` for a summon, `0x70` for a
+(ctx pointer `0x8007BD24`). It is a second, module-local phase that runs under the battle SM's band state (`0x34..0x36` for a summon, `0x70` for a
 capture-class cast); probes log it alongside the battle phase `ctx+7`. The
 tick seeds a saved register with `1` and returns it, so the default answer is
 "busy"; only a terminal arm zeroes it.
@@ -316,12 +312,12 @@ exactly the arms its `sltiu` allows and stops on the terminal arm with no
 `0..5` for PROT 0944's `0x37`). Each chain-dispatched body walks `0..3`
 (`0..4` for PROT 0962's) and then latches `0xFF` for one tick.
 
-**Exit rules.**
+### Exit rules
 
-- *Out of range is busy, not done.* PROT 0949's out-of-bound `beqz` at
+- An out-of-range phase returns busy, not done. PROT 0949's out-of-bound `beqz` at
   `0x801F6AA4` targets `0x801F758C`, one instruction past the `move s7, zero`
   at `0x801F7588`.
-- *A terminal arm is in range and stores no phase.* PROT 0951's Chaos Flare
+- A terminal arm is in range and stores no phase. PROT 0951's Chaos Flare
   (arm 11, `0x801F76F4`) and Scythe Wind (arm 5, `0x801F801C`) and PROT 0952's
   Bloody Horns (arm 6, `0x801F79DC`) each end on the last word of their table:
   they spend the countdown, test the victim's settle state, then clear the
@@ -351,15 +347,18 @@ exactly the arms its `sltiu` allows and stops on the terminal arm with no
   Column reads the half turn in its Done band's yaw endpoint
   (`ctx[+0x6DA] - facing + 0x800`).
 
-**Two store forms write the phase.** Every player-Seru tick materialises a
+### Phase stores
+
+The phase is written in two ways, and a census has to count both. Every player-Seru tick materialises a
 pointer to `ctx + 0x279` in its prologue (`addiu s6, s1, 0x279` at
 `0x801F6A78` in PROT 0903, `addiu s5, v1, 0x279` at `0x801F6A54` in 0908) and
 writes the byte through that register at displacement zero, beside the literal
 `sb rX, 0x279(rY)` form. Eight of the eleven write their terminal `0xFF`
-through the register form, and PROT 0908 writes the phase six times with no
-literal-displacement store. A store census counts both forms.
+through the register form, and PROT 0908 writes the phase six times with no literal-displacement store.
 
-**What gates an arm.** An arm holds on one of:
+### What holds an arm
+
+An arm holds on one of:
 
 - the caster's or victim's clip state (`+0x1D9` playing id, see
   [staging](#tick-abi-caster-victim-staging));
@@ -459,24 +458,28 @@ are under [spawn reports](port-spawns.md#a-module-that-reports-its-spawns) and
 | party / monster count | `ctx[+0]` / `ctx[+1]` | see [below](#ctx0-is-the-party-count-not-the-actor-count) |
 | return | `v0` | non-zero = busy, `0` = done |
 
-**Derivation.** The tick prologue derives caster and victim as above (958 at
-file `+0x0438..+0x0460`, 960 at `+0x0B44..+0x0B6C`). Register discipline
-differs per module and matters to any patch: 959 keeps the victim in `$s4`
+### Caster and victim registers
+
+The tick prologue derives caster and victim as above (958 at
+file `+0x0438..+0x0460`, 960 at `+0x0B44..+0x0B6C`). The registers differ per module, which matters to any patch: 959 keeps the victim in `$s4`
 (written exactly twice, the derivation and the epilogue restore); 960 keeps it
 in `$s3` (derived once at `+0x0B6C`); 958's `$s1` holds the victim only until
 an arm reuses it, and its finale arm burns `$s1/$s3/$s4` (and `$s2`) as
 GPU-packet constants.
 
-**Staging.** The module drives clips through the actor anim channel
+### Staging clips
+
+The module drives clips through the actor anim channel
 ([battle-actor-rendering.md](../battle-actor-rendering.md#one-staged-anim-channel-actor0x1da)):
 store the action id to `+0x1DA` and bump `+0x1DC`. Victim reactions are staged
 from the victim's own reaction map (`lbu +0x1F1` stored back to its `+0x1DA`),
-with Block (`+0x1F3`'s id) held through build-up phases. Two caster idioms
-appear, literal (`li <id>`) and stepper (`lbu +0x1DA; addiu; sb`). The
+with Block (`+0x1F3`'s id) held through build-up phases. Caster stores take two forms, literal (`li <id>`) and stepper (`lbu +0x1DA; addiu; sb`). The
 per-module walks are on
 [monster-animation.md](../../formats/monster-animation.md#a-special-attack-can-be-a-chain-of-entries).
 
-**Paired stage / confirm gates.** A staging literal can have a twin. 960's
+### Paired stage and confirm gates
+
+A clip id can appear twice in a module, once where it is staged and once where the arm tests for it. 960's
 phase-5 arm stages id `0x0D` per tick and holds the phase until
 `lbu caster+0x1D9` equals the same literal (compare at file `+0x118C`, VA
 `0x801F7B64`), ANDed with a progress check (`ctx[+0x22C]->+0x68 >= 0x90`). An
@@ -486,12 +489,16 @@ against `+0x1F2`, register-register and immune to id remaps. 958 has no
 caster-literal gate: its `+0x2134` gate is victim `+0x1D9` vs `+0x1F1`, and
 the shared-tail gates compare the settle id `8`, which no cast stages.
 
-**The victim is the core's target, not the caster.** The monster AI's Delilas
+### Victim of a monster cast
+
+The victim is the target the AI's generic core picked. The monster AI's Delilas
 arms (`FUN_801E9FD4`, `0x801EB7C0..0x801EB81C`) store only `+0x1DE = 2` and
 `+0x1DF = id - 0x29`; `+0x1DD` keeps the generic core's party pick, so the
 derived victim is a party seat.
 
-**The attacker seat differs by band.** Player-Seru wrapper calls pass the
+### Attacker seat
+
+The two bands pass different attacker seats to the damage wrappers. Player-Seru wrapper calls pass the
 summon seat `7` as a literal (`addiu a1, zero, 7` at `0x801F74A8` in PROT 0903
 and `0x801F8880` in 0910; the capture reads `a1 = 7` with `ctx[+0x13] = 0`).
 Capture-class bodies pass the caster's seat: PROT 0959's three sites set

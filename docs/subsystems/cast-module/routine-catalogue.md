@@ -11,7 +11,7 @@ table row or own trampoline names the VA, established from the bytes.
 
 ## Stagers
 
-The `0x801F6734` rows, plus the bodies the catalog once listed beside them.
+The table lists the `0x801F6734` rows and the bodies beside them.
 Verdicts:
 
 - **DATA**: an arm switch on `a1` whose arms only call `FUN_80021B04` /
@@ -229,7 +229,9 @@ Each is a whole choreography behind a trampoline arm, ported in
 begins. The 0955 bodies' writes are under
 [stat-block writers](damage-draws.md#the-four-prot-0955-bodies-that-write-no-damage).
 
-**Chaos Breath spends the gauge that gated it.** Monster `0x8A`'s pick fires
+### Chaos Breath
+
+**Gauge cost.** Chaos Breath uses up the caster's AP gauge. Monster `0x8A`'s pick fires
 the breath once its own `+0x170` gauge passes `0x31` and clamps the gauge to
 `0x32` (`FUN_801E9FD4`, `0x801EB960..0x801EB984`). The breath's arm 3 closes
 the gate: every seat the sweep hits re-arms the module timer `0x801F8040` to
@@ -239,24 +241,18 @@ gauge at zero, and the breath returns only after the monster takes fresh
 damage. The timer stops on zero:
 a pass with less than its step left spends the rest and stores `0`
 (`0x801F7930..0x801F7944`), so the word the walk below tests never goes negative.
-The drain is visible: Dohati's actor-pass arm writes his node scale `+0x72` and
+The drain shows on screen, because Dohati's actor-pass arm writes his node scale `+0x72` and
 radius `+0x58` off the gauge every frame
 ([battle](../battle.md)), so he shrinks over arm 3 as the gauge empties. RAM images
-of the arm hold the scale at `3768` and then `2949` twenty vsyncs on. Folded whole
-at the sweep, the port's Dohati dropped to half size on the sweep's pass and stood
-lower and further off than retail's through the arm; spent a step a pass off the
-director's word (`CaptureCamArm::caster_gauge_drain`, the budget armed only by a
-sweep that hit a seat), `dohaty_dohati_chaos_breath`'s arm 3 reads `.950` against
+of the arm hold the scale at `3768` and then `2949` twenty vsyncs on. The port spends the gauge a step a pass off the director's word (`CaptureCamArm::caster_gauge_drain`, the budget armed only by a sweep that hit a seat). Spent whole at the sweep, Dohati would drop to half size on that pass. `dohaty_dohati_chaos_breath`'s arm 3 reads `.950` against
 `.936` on both seats. Grade `disassembly` + `capture`.
 
-**Chaos Breath's shove is once a pass.** Arm 1 pushes each party seat along its
+**Shove.** The push is applied once a pass. Arm 1 pushes each party seat along its
 bearing from the caster by `(table * 2 * step) >> 12` on each plane lane, once a
-pass (`0x801F74E8..0x801F7554`). Pushed by `2` on each one-vsync tick of a pass,
-the shift truncated every tick's share, and a step-4 pass moved a seat about half
-of retail's distance; the capture-camera differential compares the pair at every
+pass (`0x801F74E8..0x801F7554`). Pushed by `2` on each one-vsync tick of a pass, the shift would truncate every tick's share, and a step-4 pass would move a seat about half of retail's distance. The capture-camera differential compares the pair at every
 step.
 
-**Chaos Breath waits for the party to get up.** Once arm 3's timer reads `0`,
+**End.** The last arm waits for the party to get up. Once arm 3's timer reads `0`,
 the body walks every `ctx[+0]` party seat before it stores `0xFF`
 (`0x801F797C..0x801F79F4`): a live seat must be back on idle (`+0x1D9 == 0`),
 a downed one on the down clip `8`. Doomsday's arm `0x0C` and Neo Star Slash's
