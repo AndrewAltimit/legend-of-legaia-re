@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; new-game table</div>
   <h1>New-game starting-party table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Pick NEW GAME on the title screen and Vahn wakes up in Rim Elm at level 1 with 180 HP, five Healing Leaves and 500 gold. The stats and names come from a tiny static table in the executable - four 26-byte rows, one each for Vahn, Noa, Gala and Terra - that a seed routine expands into the live per-character records. The starting bag and the gold are <em>not</em> table data but literals baked into that routine's code. Both matter to modders: the starting-level and starting-bag options edit exactly these bytes.</p>
+  <p class="lede">A New Game starts with Vahn in Rim Elm at level 1 with 180 HP, five Healing Leaves and 500 gold. The stats and names come from a static table in the executable with four 26-byte rows, for Vahn, Noa, Gala and Terra, which a setup routine expands into the character records. The starting bag and gold are constants in that routine's code. The starting-level and starting-bag options of the patcher edit these bytes.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

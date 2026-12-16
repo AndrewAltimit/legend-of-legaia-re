@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; sound-driver path-string cluster</div>
   <h1>Sound-driver path-string cluster <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When a scene starts and its music and sound effects load, the game builds a file path out of a small set of extensions still sitting in the executable - <code>.dpk</code>, <code>.spk</code>, <code>.MAP</code>, <code>.PCH</code>. Are these exotic sound formats to reverse? No. The per-scene <code>.dpk</code> sound pack is an ordinary <a href="vab.html">VAB</a> + <a href="seq.html">SEQ</a> pair in a chunked wrapper, and <code>.MAP</code> / <code>.PCH</code> are not sound at all: they are a field scene's walkability map and walk-on trigger file.</p>
+  <p class="lede">The executable contains a group of file extensions that the game uses to build paths when it loads a scene's sound: <code>.dpk</code>, <code>.spk</code>, <code>.MAP</code> and <code>.PCH</code>. None of them is a separate sound format. The per-scene <code>.dpk</code> file is an ordinary <a href="vab.html">VAB</a> + <a href="seq.html">SEQ</a> pair in a chunked container, and <code>.MAP</code> / <code>.PCH</code> are a field scene's walkability map and walk-on trigger file.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

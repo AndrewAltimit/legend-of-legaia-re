@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; MAN relocation</div>
   <h1>MAN relocation <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every town and dungeon ships a <strong>MAN</strong> - the per-scene data file that carries, among other things, the scene's event scripts, including its doors. A door is a tiny script op (<code>0x3F</code>) that names its destination scene <em>inline, as a length-prefixed string</em>. Re-pointing a door at a scene with a longer or shorter name therefore changes the record's size, and every byte offset stored elsewhere in the file that points past the edit goes stale. This page is how to resize such a record and rebuild the MAN so every internal offset stays valid.</p>
+  <p class="lede">A MAN file holds a scene's event scripts, including its doors. A door is a script instruction (<code>0x3F</code>) that contains the name of its destination scene as a length-prefixed string. Changing the destination to a name of a different length changes the size of the record, and every offset in the file that points past it has to be updated. This page describes how to resize a record and rebuild the MAN with valid offsets.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -103,7 +103,7 @@
 
 <section class="doc-section" id="text-growth">
   <h2 id="generalized-interior-text-growth">Growing interior text</h2>
-  <p>The same machinery generalizes from a door's destination <em>name</em> to any interior byte run - the dialog text a localization grows or shrinks. <code>man_edit::apply_text_edits</code> takes a set of <code>TextEdit { offset, old_len, new_bytes }</code> (replace the <code>old_len</code> bytes at <code>offset</code> with <code>new_bytes</code> of any length) and rebuilds the MAN through the identical <code>rebuild_man</code> path. The partition record-offset tables, <code>u24_at_28</code> and straddling intra-record relative jumps are all fixed; the external descriptor's decompressed-size word is the caller's to rewrite after recompressing.</p>
+  <p>The same procedure extends from a door's destination <em>name</em> to any interior byte run - the dialog text a localization grows or shrinks. <code>man_edit::apply_text_edits</code> takes a set of <code>TextEdit { offset, old_len, new_bytes }</code> (replace the <code>old_len</code> bytes at <code>offset</code> with <code>new_bytes</code> of any length) and rebuilds the MAN through the identical <code>rebuild_man</code> path. The partition record-offset tables, <code>u24_at_28</code> and straddling intra-record relative jumps are all fixed; the external descriptor's decompressed-size word is the caller's to rewrite after recompressing.</p>
   <p>A dialog segment is a <code>0x1F &lt;text&gt; 0x00</code> run in the script stream. It is most often a bare segment the actor-dialog state machine parks on, otherwise the inline text of a <code>0x49 0x00</code> state-resume or a <code>0x4C E1</code> balloon.</p>
   <p>The decoder walks bare segments and the <code>0x27..0x2A</code> picker jump tables as strides of the stream. Three things follow:</p>
   <ul class="bullets">

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; monster animation</div>
   <h1>Monster (enemy) battle animation <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">How the battle monsters move. Legaia's enemies are rigid-body puppets: each body part is a separate object of the monster's <a href="tmd.html">TMD</a> mesh, and every action - idle, walk, attack, knockdown - is a stream of per-part position + rotation keyframes stored next to the mesh in the monster archive. This is a different system from the <a href="anm.html">ANM container</a> that drives player and field actors. Mesh, texture and every animation export together as a standard <code>.glb</code>.</p>
+  <p class="lede">Battle monsters are animated as rigid parts. Each body part is a separate object of the monster's <a href="tmd.html">TMD</a> mesh, and each action (idle, walk, attack, knockdown) is a stream of keyframes with a position and rotation for every part, stored next to the mesh in the monster archive. The format differs from the <a href="anm.html">ANM container</a> used by field actors. Mesh, texture and animations can be exported together as a standard <code>.glb</code>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">

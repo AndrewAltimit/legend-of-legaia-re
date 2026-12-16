@@ -1,11 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; encounter record</div>
   <h1>Encounter record format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Walk a few steps in a dungeon and the screen shatters into a fight; talk to the sparring partner in
-  Rim Elm and the same thing happens on purpose. Random fights and scripted bosses both reach the battle engine
-  through one tiny structure - the <strong>encounter record</strong>: three header bytes, a monster count, and up to
-  four monster ids. Whatever arms a fight points a field actor at one of these records, and one reader copies the
-  ids into the <em>formation cell</em> the battle loader reads.</p>
+  <p class="lede">An encounter record describes the enemies of one fight: three header bytes, a monster count, and up to four monster ids. Random fights and scripted fights both use it. Starting a fight points a field actor at a record, and one routine copies the ids into the cell that the battle loader reads. This page covers the record, the random roll, the region tables in the scene's MAN file, and the camera regions stored beside them.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

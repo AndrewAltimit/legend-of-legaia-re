@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; move-power table</div>
   <h1>Move-power / parameter table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When an enemy uses a named special attack - Fire Breath, Tail Fire - how hard it hits, how it homes in on its target, what sound plays and which effects trail it and burst on the target all come from one 26-byte record in this table. It is the <em>enemy special-attack</em> table: a party member's Tactical Art takes its power from the <a href="art-data.html#record-damage-power-byte-pinned-to-record0-0x24">art record</a> instead, and plain physical attacks never look here. One record survives for an attack no enemy can cast - the dummied-out &ldquo;Freeze Thunder&rdquo;.</p>
+  <p class="lede">This table holds one 26-byte record for each enemy special attack, such as Fire Breath or Tail Fire. The record gives the attack's power, how it homes in on the target, its sound, and the effects that accompany it. Tactical Arts take their power from the <a href="art-data.html#record-damage-power-byte-pinned-to-record0-0x24">art record</a> instead, and plain physical attacks do not use the table. One record belongs to &ldquo;Freeze Thunder&rdquo;, an attack that no enemy can cast.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

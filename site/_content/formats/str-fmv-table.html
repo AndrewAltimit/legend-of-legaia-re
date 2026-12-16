@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; STR FMV table</div>
   <h1>In-RAM STR FMV file tables <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When the game plays a movie - the intro, the Mist rolling over Rim Elm, the Genesis Tree reviving - which file does it open, which stretch of it plays, and where does the player land afterwards? A single 23-slot <em>FMV dispatch table</em> inside the cutscene overlay answers all three. Each numbered cutscene maps to a movie file path, a <strong>frame range</strong> - one <code>.STR</code> file (the PlayStation's streaming-movie format) can carry several cutscenes back-to-back - and a return scene. Nine slots cover every movie on the retail disc; the rest are leftover developer test slots.</p>
+  <p class="lede">The game selects a movie through a table of 23 slots in the cutscene overlay. Each slot gives the path of a movie file, a frame range and the scene to return to. One <code>.STR</code> file, the PlayStation's streaming-movie format, can hold several movies one after another. Nine slots cover every movie on the retail disc, and the others are developer test slots.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; field map</div>
   <h1>Per-scene field map <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every walkable scene has one file that says where the walls are, how high the floor is, which object stands on which tile and which tiles are doors. It is the first entry of the scene's block on the disc, it is <strong>exactly <code>0x12000</code> bytes</strong>, and the scene loader streams it verbatim into the field buffer - so an offset in the file and an offset at runtime are the same number.</p>
+  <p class="lede">Each walkable scene has one file that holds its wall grid, floor heights, object placement and trigger tiles. It is the first entry of the scene's block on the disc and is <code>0x12000</code> bytes long. The scene loader copies it unchanged into the field buffer, so file offsets and runtime offsets are the same.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -56,7 +56,7 @@
   <h3 id="the-whole-image-stays-resident">Residency</h3>
   <aside class="callout callout-trap">
     <p class="callout-title">No region is dead after load</p>
-  <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table is the one that is easy to assume dead after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p></aside>
+  <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table, for example, is still read after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p></aside>
   <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> beside the grids it already holds; see <a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">the object bind</a>.</p>
 </section>
 
@@ -149,7 +149,7 @@
     <li><b>Ground surface, and every object's world Y</b><span>tier &rarr; elevation</span></li>
   </ol>
   <aside class="callout callout-trap">
-    <p class="callout-title">A floorless scene is a MAN problem, not a map problem</p>
+    <p class="callout-title">Scenes without a floor</p>
   <p>Both consumers fail <em>quietly</em> when the second link breaks. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT - no ground surface at all, not a flat one - and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, flattened onto the origin plane, over nothing.</p>
   <p>So a floorless field scene is a symptom of MAN resolution, not of this file: the map parses, the object layer resolves, and the placement counts stay right. <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> is the corpus-wide guard - it asserts the MAN and the LUT resolve for every field-map block on the disc bar three named ones, because a draw-count assertion cannot see this failure.</p></aside>
 </section>

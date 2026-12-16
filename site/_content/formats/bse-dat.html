@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; bse.dat</div>
   <h1><code>bse.dat</code>: the battle sound-effect bank <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The game's sound effects are described by a table of small records: which sample, which tone, how many voices. Cue ids below <code>0x200</code> come from a <a href="sfx-table.html">table built into the executable</a>. Ids from <code>0x200</code> up come from a bank loaded at runtime - and while a battle is on screen, that bank is <code>bse.dat</code>. Same record format, different carrier.</p>
+  <p class="lede">The game describes each sound effect with a small record giving the sample, the tone and the number of voices. Cue ids below <code>0x200</code> use a <a href="sfx-table.html">table in the executable</a>. Ids from <code>0x200</code> up use a bank loaded at run time. During a battle that bank is <code>bse.dat</code>, which uses the same record format.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

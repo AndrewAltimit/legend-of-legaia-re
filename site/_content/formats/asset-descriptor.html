@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; asset descriptor format</div>
   <h1>Asset descriptor format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When a town loads, the game pulls one compressed bundle off the disc and has to find the pieces inside it - the meshes, textures and animations that become the scene. The asset descriptor is that bundle's table of contents: a count, then a list of <code>(type_size, data_offset)</code> pairs, each pointing at one asset in the buffer and saying what kind it is.</p>
+  <p class="lede">The asset descriptor is the table of contents of a compressed scene bundle. It holds a count followed by <code>(type_size, data_offset)</code> pairs, each giving the type, size and position of one asset in the loaded buffer. The game walks this table when it loads a town or dungeon.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

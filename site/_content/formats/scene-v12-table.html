@@ -1,10 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; scene_v12_table</div>
   <h1>Walk-on trigger sidecar (<code>.PCH</code>) <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Walk onto the right tile and something happens: a cutscene starts, a door leads out of town, the
-  story moves. "When the player steps on tile (x, z), fire event N" is what this small file encodes, one 4-byte
-  line per tile. Every scene can carry one - the developers called it <code>DATA\FIELD\&lt;scene&gt;.PCH</code> - and
-  it is exactly one 2048-byte sector in every one of the 97 cases. Internally it is <code>scene_v12_table</code>.</p>
+  <p class="lede">This file lists the tiles of a scene that start an event when the player steps on them, such as a cutscene, an exit or a story change. Each line takes 4 bytes and gives a tile <code>(x, z)</code> and an event number. The developers named the file <code>DATA\FIELD\&lt;scene&gt;.PCH</code>. It is one 2048-byte sector in each of the 97 scenes that have one. This project's code calls it <code>scene_v12_table</code>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

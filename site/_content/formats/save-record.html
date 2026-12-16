@@ -1,10 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; per-character save record</div>
   <h1>Per-character save record <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Open the status screen and everything you see about Vahn - level, HP, the eight stats, his
-  learned magic, what he is wearing - is one block of RAM: a <code>0x414</code>-byte record per party member,
-  four of them side by side. Level-ups write into it, equipping writes into it, and saving to a memory card copies
-  it out verbatim.</p>
+  <p class="lede">Each party member has a record of <code>0x414</code> bytes in RAM holding level, HP, stats, learned magic and equipment. The four records are stored one after another. The status screen reads them, level-ups and equipment changes write to them, and saving copies them unchanged to the memory card. This page lists the known fields.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

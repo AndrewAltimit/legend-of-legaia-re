@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; item table</div>
   <h1>Item-name table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every item's display name, description and shop price - weapons, armor, accessories, consumables, key items - lives in one static 256-entry table baked into <code>SCUS_942.54</code>, the game's main executable. An item is a single byte-sized id, and that one id space is shared everywhere: dialog text substitutions, monster drops, the <a href="steal-table.html">steal table</a>, the shop UI. The price halfword here is what the buy/sell screen actually charges - there is no per-shop price data.</p>
+  <p class="lede">The names, descriptions and shop prices of all items are in one static table of 256 entries in the main executable, <code>SCUS_942.54</code>. An item is identified by a one-byte id, which is also used by dialogue text, monster drops, the <a href="steal-table.html">steal table</a> and the shops. The price in this table is the one the shops charge; there are no per-shop prices.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

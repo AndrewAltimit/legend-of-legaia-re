@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; per-scene primitive scratch buffer</div>
   <h1>Per-scene primitive buffer (former "navmesh") <span class="tag tag-partial">Inferred</span></h1>
-  <p class="lede">Does Legend of Legaia keep a navmesh - a table of walkable-area records - in RAM? No. The 1700-byte cluster that changes on every area load, which reads plausibly as a table of 24-byte records, is a per-scene scratch buffer the renderer fills with assembled GPU primitive data on scene entry. This page records the falsification, and where the game's real pathing data lives, so nobody re-derives the navmesh reading from the same evidence.</p>
+  <p class="lede">The game does not keep a navmesh (a table of walkable areas) in RAM. A 1700-byte block that changes on every area load was once read as a table of 24-byte records of that kind. It is a per-scene scratch buffer that the renderer fills with GPU primitive data on scene entry. This page gives the evidence and describes where the real pathing data is stored.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

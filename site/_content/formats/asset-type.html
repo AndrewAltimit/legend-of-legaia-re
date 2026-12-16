@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; asset type dispatcher</div>
   <h1>Asset type dispatcher <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">How the game knows what a loaded blob of bytes <em>is</em>. A texture, a 3D model and a page of dialogue all arrive from the disc as anonymous bytes; what tells them apart is a single <em>type byte</em> travelling alongside each one - 0 for a TIM texture, 2 for a TMD mesh, 4 for MES dialogue, and so on. One routine in the executable reads that byte and routes the data to the right format handler, decompressing on the way if needed. Every per-format branch in the engine is reached through it.</p>
+  <p class="lede">Assets on the disc are identified by a type byte stored with each one: 0 for a TIM texture, 2 for a TMD mesh, 4 for MES dialogue, and so on. One routine in the executable, the asset-type dispatcher, reads the byte, decompresses the data if needed, and passes it to the handler for that format. This page lists the types, the calling convention and the callers.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

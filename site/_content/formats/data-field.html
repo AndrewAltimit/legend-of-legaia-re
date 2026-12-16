@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; data_field streaming format</div>
   <h1>DATA_FIELD streaming format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When the game loads a scene or a battle effect it usually needs several different things at once - a texture, a mesh, an animation - and it wants to read them off the disc in one go. DATA_FIELD is the container that does that: a stream of typed <em>chunks</em>, each a 4-byte header (what it is, how long it is) followed by raw data, read one after another until a terminator. The game hands each chunk to the <a href="asset-type.html">asset-type dispatcher</a>, which routes it to the right format handler.</p>
+  <p class="lede">DATA_FIELD is a container for loading several assets in one read. It is a stream of chunks, each with a 4-byte header giving the type and length, followed by raw data, and it ends at a terminator. The game passes each chunk to the <a href="asset-type.html">asset-type dispatcher</a>, which calls the handler for its format.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

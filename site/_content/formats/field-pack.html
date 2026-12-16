@@ -1,11 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; field-pack format</div>
   <h1>Field-pack <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">There is no field-pack format. The entries named after the magic <code>0x01059B84</code> are ordinary
-  <a href="data-field.html">DATA_FIELD streams</a> whose single chunk is an <a href="pack.html">container-formats::pack</a> of PSX
-  TIMs or Legaia TMDs - a scene's texture or mesh pack. The "magic" is that chunk's <code>(type &lt;&lt; 24) | size</code>
-  header, the "97-entry schema" is the pack's own <code>[count][word offsets]</code> table, and the "byte-identical
-  91 KB constant block" is two Rim Elm scenes sharing their leading textures.</p>
+  <p class="lede">"Field-pack" is an old name for entries that begin with <code>0x01059B84</code>. They are ordinary <a href="data-field.html">DATA_FIELD streams</a> whose single chunk is a <a href="pack.html">pack</a> (<code>container-formats::pack</code>) of PSX TIMs or Legaia TMDs, holding a scene's textures or meshes. The supposed magic number is the chunk's <code>(type &lt;&lt; 24) | size</code> header, the "97-entry schema" is the pack's <code>[count][word offsets]</code> table, and the "byte-identical 91 KB constant block" is the set of textures that two Rim Elm scenes share.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

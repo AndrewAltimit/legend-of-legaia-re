@@ -1,10 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; slot-B module layout</div>
   <h1>Slot-B module image layout <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Sixty-four PROT entries hold the choreography of every Seru summon and every capture-class
-  cast - one file format wearing 64 different spells. They all load at the same address, one at a time, into
-  the second overlay window. This page is the <em>file</em>: which bytes of one of those images are a jump
-  table, which are code, and which are the particle records the spell spawns.</p>
+  <p class="lede">Sixty-four PROT entries hold the code of the Seru summons and the capture-class casts, one entry per spell, all in the same format. They load one at a time at the same address in the second overlay window. This page describes the layout of such an entry: the jump table, the code, and the records of the particles the spell creates.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -107,7 +104,7 @@
       <tr><td><code>FUN_80050ED4</code></td><td>its pool-tracked wrapper - takes the first free slot of the <code>DAT_801C90F0</code> pool and forwards <code>(world_pos, src_pos, record, scale)</code> unchanged</td></tr>
     </tbody>
   </table></div>
-  <p><strong>One record's end is the next record's start</strong>, so both ends of a claim are addresses the module's own code computes. That is the whole of the evidence, and it is why the band needs no length field, no terminator scan and no entropy test.</p>
+  <p><strong>One record's end is the next record's start</strong>, so both ends of a claim are addresses the module's own code computes. The band therefore needs no length field, terminator scan or entropy test.</p>
   <p>The recovery runs in four steps:</p>
   <ol class="steps">
     <li><b>Find every spawn call</b><span>a <code>jal</code> to either helper, inside a framed body of this image (an inherited tail carries a sibling's calls).</span></li>

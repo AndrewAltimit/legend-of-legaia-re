@@ -1,11 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; item-effect table</div>
   <h1>Item-effect descriptor table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">What does a Healing Leaf actually <em>do</em>, and why is a Door of Light greyed out in battle?
-  A small static table in <code>SCUS_942.54</code> answers both: for each consumable it records the <strong>kind</strong>
-  of effect - heal HP, restore MP, cure status, revive, raise a stat, escape a dungeon - its target shape (one ally
-  or the whole party) and where it may be used (field menu, battle, both, neither). What it does <strong>not</strong>
-  hold is the number: "restores 200 HP" lives in a separate tier-indexed table.</p>
+  <p class="lede">This static table in <code>SCUS_942.54</code> describes what each consumable does: the kind of effect (heal HP, restore MP, cure an ailment, revive, raise a stat, escape a dungeon), whether it applies to one ally or the whole party, and whether it can be used in the field menu, in battle, both or neither. The amounts restored are in a separate table indexed by tier.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

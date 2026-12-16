@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; pack format (inside tim_list and tmd chunks)</div>
   <h1>Pack format (inside TIM_LIST and TMD chunks) <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The simplest way Legaia bundles several assets into one blob: a count, a table of offsets, then the assets packed back-to-back. When a scene needs a dozen textures or a handful of meshes at once, this is the shape they arrive in - the data payload of a TIM_LIST or TMD chunk inside a <a href="data-field.html">DATA_FIELD streaming</a> container. There is exactly one pack format on the disc; the "standalone TIM-pack" and the "field-pack" are this same pack read from behind a 4-byte chunk header, as the <a href="#distinction-from-the-standalone-tim-pack">last section</a> shows.</p>
+  <p class="lede">A pack stores several assets in one block: a count, a table of offsets, and the assets one after another. It is the payload of a TIM_LIST or TMD chunk inside a <a href="data-field.html">DATA_FIELD streaming</a> container, for example a scene's textures or meshes. The disc uses one pack format. The "standalone TIM-pack" and the "field-pack" are the same pack read together with its 4-byte chunk header, as described in the <a href="#distinction-from-the-standalone-tim-pack">last section</a>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

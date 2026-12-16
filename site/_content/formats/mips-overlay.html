@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; mips overlay code</div>
   <h1>MIPS overlay code <span class="tag tag-partial">Inferred</span></h1>
-  <p class="lede">Some entries of <code>PROT.DAT</code> (the disc's main asset archive) contain not game assets but <em>code</em>: overlays, chunks of MIPS machine code the game loads into RAM on demand because the whole engine does not fit in memory at once. Most of Legaia's game logic lives in overlays rather than the main executable. This page covers how the project recognises the smaller specialised code blobs in the <code>0901..=0969_xxx_dat</code> range - distinct from the big full-mode overlays (title / town / battle / options). All of them load into the overlay window, the RAM region reserved for swappable code.</p>
+  <p class="lede">Some entries of <code>PROT.DAT</code>, the main archive, hold code. An overlay is a block of MIPS machine code that the game loads into RAM on demand, because the whole engine does not fit in memory at once. Most of the game's logic is in overlays. This page describes how the project recognises the smaller code blobs in the <code>0901..=0969_xxx_dat</code> range. The large overlays for the title, town, battle and options modes are covered elsewhere. All of them load into the RAM region reserved for overlays.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

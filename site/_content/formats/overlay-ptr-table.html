@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; overlay pointer-table code</div>
   <h1>Overlay pointer-table code <span class="tag tag-partial">Inferred</span></h1>
-  <p class="lede">When a Ra-Seru summon like Nighto's Hell's Music fills the screen, the code choreographing that attack was not in memory a second earlier - it was streamed off the disc into a small "slot" of RAM just for the cast, and thrown away afterwards. These are the blobs that hold such code. Sister format to <a href="mips-overlay.html">MIPS overlay code</a>: the same family of on-disc code blobs (overlays - chunks of MIPS code the game loads into RAM on demand), but instead of starting with a function prologue, these start with a table of function pointers, then the code those pointers reference. A few of them open with an ASCII title that reads like a song name but is the battle special attack the overlay implements.</p>
+  <p class="lede">These archive entries hold the code for one battle special attack or summon, such as Nighto's Hell's Music. The game loads the code into a small RAM slot for the cast and discards it afterwards. They are related to the entries on <a href="mips-overlay.html">MIPS overlay code</a> (overlays are blocks of MIPS code loaded into RAM on demand), but start with a table of function pointers followed by the code it refers to. A few begin with an ASCII title, which is the name of the attack.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

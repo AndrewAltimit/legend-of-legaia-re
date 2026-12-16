@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; standalone tim-pack format</div>
   <h1>Standalone TIM-pack format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The &ldquo;TIM-pack&rdquo; is a reader, not a container of its own. The entries it opens - each scene's bundle of textures, and the two hidden entries at the head of <code>PROT.DAT</code> holding the cursor, menu glyphs and UI sprite sheets - are an ordinary <a href="pack.html">pack</a> sitting behind a 4-byte DATA_FIELD <code>TIM_LIST</code> chunk header. The reader skips that header, and its &ldquo;marker byte&rdquo; and <code>+4</code> offset math are simply the header seen from the inside.</p>
+  <p class="lede">"TIM-pack" is the name of a reader in this project. The entries it opens are ordinary <a href="pack.html">packs</a> behind a 4-byte DATA_FIELD <code>TIM_LIST</code> chunk header: each scene's bundle of textures, and two unindexed entries at the start of <code>PROT.DAT</code> with the cursor, menu glyphs and UI sprite sheets. The reader's &ldquo;marker byte&rdquo; and <code>+4</code> offset are parts of that chunk header.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

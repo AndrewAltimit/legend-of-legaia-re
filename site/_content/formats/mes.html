@@ -1,10 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; mes dialog format</div>
   <h1>MES dialog format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">MES is the container for Legaia's dialog text - every line an NPC speaks lives in one. The text is not
-  ASCII: each byte names a tile in the dialog font, and a few prefix bytes splice in live data - the hero's name, an
-  item, an art - at display time. Two on-disc variants share an offset table + bytecode tail, and unusually the
-  interpreter is in the main executable rather than an overlay.</p>
+  <p class="lede">MES is the container for dialogue text. Each byte of text selects a tile of the dialogue font, and a few prefix bytes insert data such as the hero's name, an item or an art when the text is shown. There are two variants on the disc, which share an offset table followed by bytecode. The interpreter is in the main executable. This page covers the container, the text encoding, and the window code that pages the text.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

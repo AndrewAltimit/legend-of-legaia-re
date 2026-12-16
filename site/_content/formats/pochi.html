@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; pochi-filler placeholder slots</div>
   <h1>Pochi-filler placeholder slots <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Nothing a player ever sees - and that is the point. 266 of the 1233 entries in <code>PROT.DAT</code> (the disc's single big asset archive) are unused placeholder slots, padded with the repeating ASCII word <code>pochi</code> - a common Japanese dog name (<code>ポチ</code>), the kind of fill pattern a developer picks so that uninitialised data is instantly recognisable in a debugger. Each is exactly one 2048-byte sector of fill and nothing else. The game never loads them; tools must learn to step over them, and the one rendering bug ever blamed on them turned out to belong to the entry next door.</p>
+  <p class="lede">266 of the 1233 entries in <code>PROT.DAT</code>, the main archive, are unused slots filled with the repeated ASCII word <code>pochi</code> (<code>ポチ</code>, a common Japanese dog name). Each is one 2048-byte sector and holds nothing else. The game does not load them, and tools have to skip them.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

@@ -1,13 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; accessory-passive table</div>
   <h1>Accessory passive-effect table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Accessories - the game calls them "Goods" - grant passive effects: HP/MP boosts, status-nullify
-  guards, elemental guards, AP / encounter / loot / escape modifiers. The shape is the surprise: there is
-  <strong>no per-accessory effect record</strong>. The executable defines a 64-slot passive-effect index space -
-  one index = one effect - and equipping an item simply sets bit <code>index</code> in a per-character
-  <em>ability bitfield</em>. Every mechanic that honours a passive just tests its bit at the point of use, which
-  is also why quest items alias their purchasable twins (Mei's Pendant literally <em>is</em> a Life Ring,
-  effect-wise).</p>
+  <p class="lede">Accessories, which the game calls "Goods", grant passive effects: HP and MP boosts, immunity to status ailments, elemental guards, and changes to AP, encounters, loot and escape. The executable defines 64 passive effects by index. Equipping an accessory sets bit <code>index</code> in a per-character ability bitfield, and each mechanic tests its bit when it needs it. Two items can share an index: Mei's Pendant, for example, has the same effect as a Life Ring.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

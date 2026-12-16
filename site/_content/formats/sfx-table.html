@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; SFX descriptor table</div>
   <h1>Sound-effect descriptor table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The blip when the cursor moves, the thud of a Tactical Arts hit, the level-up chime: each is a sound-effect id, and each id is one 8-byte row in a 100-row table baked into the game's main executable. A row names an instrument in a loaded <a href="vab.html">VAB</a> sound bank, how many hardware voices to use - and, through its category byte, <em>which of four open banks</em> the cue plays out of.</p>
+  <p class="lede">Each sound effect has an id. A 100-row table in the main executable holds one 8-byte row per id. A row gives an instrument in a loaded <a href="vab.html">VAB</a> sound bank, the number of hardware voices, and a category that selects which of four open banks is used. This page covers the table, the choice of bank, and how a cue is queued and assigned to voices.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -388,12 +388,12 @@
   <p>Seven behaviours follow from the table and its readers that a reimplementation gets wrong by default. The sections after the list carry the evidence for the longer ones.</p>
   <ul class="bullets">
     <li id="tone-by-index"><strong>Tone by index.</strong> The fire path hands the descriptor's tone index straight to the voice programmer, and several retail cues carry a note outside their tone's key window, so a key-range lookup renders silence (<a href="#tone-index-detail">below</a>).</li>
-    <li id="pitch">UI cues are pitched down on purpose. Program 0 of the UI banks is a one-VAG-per-semitone key map whose <code>center</code> bytes sit 12..26 semitones above the descriptors' notes. Pitch is <code>0x1000 &times; 2^((note - center + fine/128)/12)</code> with no sample-rate factor; a port that also multiplies by <code>22050/44100</code> drops another octave (<a href="#ui-key-maps">the two key maps</a>).</li>
+    <li id="pitch">UI cues are pitched down by design. Program 0 of the UI banks is a one-VAG-per-semitone key map whose <code>center</code> bytes sit 12..26 semitones above the descriptors' notes. Pitch is <code>0x1000 &times; 2^((note - center + fine/128)/12)</code> with no sample-rate factor; a port that also multiplies by <code>22050/44100</code> drops another octave (<a href="#ui-key-maps">the two key maps</a>).</li>
     <li>The UI ids are global. Confirm / cursor / buzz / cancel are written by the SCUS list kernel and the menu overlay's picker; the Baka Fighter overlay is a co-user, not their source (<a href="#shared-ui-ids">above</a>).</li>
     <li id="no-footstep">There is no footstep sound. A probe over every producer, the trigger, the voice programmer and the ring sees nothing fire while walking; the only walk cues (<code>0x2E</code>, <code>0x2F</code>) come from field-script triggers. A port that wants a footstep has to author one (<a href="#walking-fires-no-cue">the measurement</a>).</li>
     <li id="dialog-picker-cues">The dialog box cues its picker, not its text. The typewriter, page turns and dismissing a box are silent - there is no text blip to port (<a href="#the-dialog-box-cues-its-picker">the two sites</a>).</li>
     <li id="no-door-cue">A door has no cue of its own. A door that sounds does so because its own record carries a field-VM op <code>0x36</code> ahead of the <code>0x3F</code> - a script literal (<a href="#a-door-has-no-cue">the producer list</a>).</li>
-    <li><strong>Stage the right bank.</strong> A single-bank port fails quietly, on a sibling sample (<a href="#single-bank">below</a>).</li>
+    <li><strong>Stage the right bank.</strong> A port that loads only one bank plays a wrong sample without an error (<a href="#single-bank">below</a>).</li>
   </ul>
 
   <h3 id="tone-index-detail">Tone selection</h3>
@@ -419,7 +419,7 @@
   </ul>
   <aside class="callout callout-trap" id="single-bank">
     <p class="callout-title">A single-bank port is wrong and still sounds right</p>
-    <p>A port that stages one resident SFX bank resolves one category correctly and fails quietly on the rest. Because 0868 and 0869 both carry a UI key map at program 0, a category-<code>0</code> id fired through the class-2 bank resolves to a <strong>sibling sample</strong>: a genuine retail blip, about twice as long and a fifth lower.</p>
+    <p>A port that stages one resident SFX bank resolves one category correctly and plays wrong samples for the rest. Because 0868 and 0869 both carry a UI key map at program 0, a category-<code>0</code> id fired through the class-2 bank resolves to a <strong>sibling sample</strong>: a genuine retail blip, about twice as long and a fifth lower.</p>
     <p>Peak, duration and "did a voice key on" all pass. Only the source PROT entry of the samples separates the two.</p>
   </aside>
 

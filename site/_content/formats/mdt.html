@@ -1,13 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; mdt - the MOVE buffer (animation clip bank)</div>
   <h1>MDT: the MOVE buffer <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When a scene tells an actor to "do move 12" - a villager's wave, a door swinging, a scripted
-  stumble - the frames come from the scene's <strong>move table</strong>: the buffer the engine keeps in RAM at the
-  <code>MOVE</code> base, one record per move id. Despite the name, that buffer is the scene's
-  <a href="anm.html#scene-bundle">ANM clip bank</a>: byte-equality against the live bank in a field save state shows the
-  type-<code>0x05</code> payload is an ANM container, and its records are per-bone keyframes, not
-  <a href="../subsystems/move-vm.html">move-VM</a> bytecode and not a Tactical Arts table. Every scene ships its own bank inside its asset
-  bundle; there is no single global one.</p>
+  <p class="lede">The MOVE buffer holds the animation clips that a scene's scripts play by number, such as a villager's wave or a door opening. Its contents are the scene's <a href="anm.html#scene-bundle">ANM clip bank</a>: the type-<code>0x05</code> payload on the disc is byte-identical to the bank in a field save state, and its records are per-bone keyframes. They are not <a href="../subsystems/move-vm.html">move-VM</a> bytecode or a Tactical Arts table. Each scene has its own bank inside its asset bundle.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">

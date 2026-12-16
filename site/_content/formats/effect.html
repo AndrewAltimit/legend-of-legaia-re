@@ -1,11 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; effect bundles</div>
   <h1>Effect bundles <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The data behind Legaia's battle visual effects - hit sparks, spell flames, summon flourishes. An
-  &ldquo;effect&rdquo; is a small script that spawns child sprites, each a rectangle cut from a shared texture
-  atlas, and animates them frame by frame. Two formats share the name: the runtime <strong>2-pack</strong> in
-  <code>efect.dat</code>, which battle code consumes every frame and is most of this page, and a so-called on-disc
-  bundle (magic <code>0x02018B0C</code>) that turns out to be a pack of 29 meshes behind an ordinary chunk header.</p>
+  <p class="lede">This page describes the data behind battle effects such as hit sparks, spell flames and summon effects. An <em>effect</em> is a small script that creates child sprites, each a rectangle of a shared texture atlas, and animates them frame by frame. The runtime format is the 2-pack in <code>efect.dat</code>, which takes up most of the page. The data once called an "on-disc effect bundle" (<code>0x02018B0C</code>) is a pack of 29 meshes behind an ordinary chunk header.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
