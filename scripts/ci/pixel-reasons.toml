@@ -84,6 +84,14 @@ how = "battle_bubu2_spoon_heal_mid_cast: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_DIM
 evidence = "FUN_80050120's arm 1 eases the lanes 32 units a vsync toward 0x80 under weight 0x1000; Spoon's Heal holds 0x180 four vsyncs after its displayed frame and Spoon Lv3's Hyper Heal 0x140 six after, each exactly the walk from neutral, where Orb's Heal (0xC0, seven vsyncs back 0x1A0) is seated and reads .8850 -> .9917. Seated on neutral Spoon's Heal reads .9991 (.9671 unseated) and Spoon Lv3's .8634 (.9291 unseated); Spoon Lv3's reads .9494 on any of 0x1A0 / 0x1C0 / 0x1E0, so its displayed frame stood off neutral by a pass the lag does not date."
 
 [[cause]]
+id = "camera-word-landed-inside-lag-off-its-seat"
+kind = "unrecoverable"
+method = "correct"
+what = "Six battle stills whose displayed camera is the RAM's to the unit but for one eye or focus word, which an intervening pass landed on its tween endpoint. Any start within one step of the endpoint lands on it alike, so the RAM and the pass between leave two to three values, and the seat's pick is not the one on screen: the backdrop, the floor and the bodies sit a fraction of a pixel off."
+how = "One word moved, the rest of the seated pose as it is. LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=..' with TR z 4912 (battle_retona_hells_rat_strike, battle_geremi_kabuki_rat_strike), TR y 1027 (battle_map02_high_gomboo_strike), TR y 1022 (rim_elm_gimard_victory); 'LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-1,0,0,0,0' (battle_jou_mad_golem_forced_earthcrush_mid_cast, TR y 1277) and '0,0,0,0,0,0,0,-1' (cort_evolved_card_pre_doomsday)."
+evidence = "The walker adds its increment a vsync and stores the endpoint past it, so the landing pass does not date its start, and the older ordering table's floor was drawn after the landing. walker_tasks::stand_open_words_on_floor picks the value nearest the endpoint, which is the frame's on battle_stone_zenoir_v2_strike, battle_rugi_slippery_strike, battle_jou_freed_v3_strike, battle_chitei2_gilium_strike and battle_doman_killer_wolf_terror_scream_mid_cast and not here. No rule parts them: battle_chitei2_gilium_strike and battle_geremi_kabuki_rat_strike walk TR z between the same endpoints at the same step and stood one short and three short. Differing pixels seated / corrected: 3728 / 636, 2247 / 1, 4518 / 14, 2913 / 117, 3017 / 0, 4314 / 1."
+
+[[cause]]
 id = "focus-z-landed-inside-lag-on-its-endpoint"
 kind = "unrecoverable"
 method = "correct"
