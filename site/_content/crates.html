@@ -217,13 +217,13 @@
 -->
 <header class="page-header">
   <div class="breadcrumb"><a href="index.html">home</a> · crate map</div>
-  <h1>The port's crate map</h1>
-  <p class="lede">The project is a Cargo workspace of small crates (a crate is one Rust library) stacked in bands: one crate per disc format at the bottom, the format families over them, the engine's <code>World</code>-free kernels, the simulation, and the hosts at the top. A kernel crate holds rules and state that never touch the <code>World</code> struct, the engine's live game state, so it can be unit-tested alone; a host is a program the engine runs inside, such as the native window or the browser play page. Hover a crate to see what it uses and what uses it, click it for its scope, binaries and modules, or follow a scene from the disc to the screen.</p>
+  <h1>Crate map</h1>
+  <p class="lede">The project is a Cargo workspace of small crates (Rust libraries). This page draws them in bands, from one crate per disc format at the bottom, through the shared format and engine crates, to the programs at the top. Hover over a crate to see what it uses and what uses it. Click it for its scope, binaries and modules. You can also follow one scene from the disc to the screen.</p>
 </header>
 
 <section class="doc-section breakout" id="map">
   <h2>The map</h2>
-  <p>Each band uses only the bands below it, and colour marks the track a crate belongs to. The edges are the real <code>[dependencies]</code> of every <code>Cargo.toml</code>, regenerated with the page's data (<a href="#how-it-stays-true">how</a>).</p>
+  <p>Each band uses only the bands below it, and the colour shows the track a crate belongs to. The lines are the <code>[dependencies]</code> of every <code>Cargo.toml</code>. Two terms are used throughout: a <em>kernel</em> crate holds rules and state that do not use <code>World</code>, the struct with the engine's live game state, so it can be tested alone. A <em>host</em> is a program the engine runs in, such as the native window or the browser play page.</p>
   <div class="cm-root" id="cm-root">
     <div class="cm-toolbar">
       <div class="cm-tracks" id="cm-tracks" role="group" aria-label="Show tracks"></div>
@@ -236,7 +236,7 @@
       <aside class="cm-card" id="cm-card" aria-live="polite">
         <div class="cm-empty cm-cols">
           <div>
-            <p><strong>Pick a crate.</strong> Hovering one lights the crates it uses and the crates that use it; clicking keeps the selection and fills this card.</p>
+            <p>Pick a crate. Hovering over one lights the crates it uses and the crates that use it; clicking keeps the selection and fills this card.</p>
             <p>Keyboard: Tab moves through the crates, Enter selects, Escape clears.</p>
           </div>
           <ul class="cm-tracks-key" id="cm-tracks-key"></ul>
@@ -253,7 +253,7 @@
 
 <section class="doc-section" id="disc-to-pixels">
   <h2>Disc to pixels</h2>
-  <p>The path one scene takes, from sectors on your disc to a frame on screen. Each step lights the crates that do the work; pick a step, or play the whole path, then trace it on the map.</p>
+  <p>This is the path one scene takes from sectors on the disc to a frame on screen. Each step highlights the crates that do the work. Pick a step, or play the whole path.</p>
   <div class="cm-walk" id="cm-walk">
     <ol class="cm-steps" id="cm-steps"><li class="cm-dot" aria-hidden="true"></li></ol>
     <div class="cm-step-panel" id="cm-step-panel" aria-live="polite"></div>
@@ -261,8 +261,8 @@
 </section>
 
 <section class="doc-section" id="three-hosts">
-  <h2>Three hosts, one engine</h2>
-  <p>No host carries a second copy of the game. The two play hosts tick the same <code>engine-session</code> <code>BootSession</code> over the same <code>World</code>; the minigames page drives the World-free minigame rules engines directly. What differs is only the shell: the window, the GPU API and the audio device. <a href="tooling/host-drift.html">Host drift</a> covers the gates that keep a feature from landing in one host only.</p>
+  <h2>Hosts</h2>
+  <p>All hosts run the same game code. The native window and the browser play page both run <code>BootSession</code> from <code>engine-session</code> over the same <code>World</code>, and differ in the window, the GPU API and the audio device. The browser minigames page has no <code>World</code> and calls the minigame rules engines directly. <a href="tooling/host-drift.html">Host drift</a> covers the checks that keep the hosts' features the same.</p>
   <figure class="cm-hosts">
     <svg viewBox="0 0 880 400" role="img" aria-labelledby="cm-hosts-t">
       <title id="cm-hosts-t">The native play-window and the browser play page both run engine-session over engine-core; the minigames page runs the minigame rules engines without a World.</title>
@@ -302,18 +302,21 @@
         <text class="h-t" x="614" y="351">minigame rules engines</text>
         <text class="h-m" x="614" y="368">engine-minigames, engine-fishing</text></a>
     </svg>
-    <figcaption>Solid arrows: the two play hosts share one session over one World. Dashed: the minigames page reaches the rules engines straight, below the World. Each box opens its crate on the map.</figcaption>
+    <figcaption>Solid arrows: the two play hosts share one session and one <code>World</code>. Dashed arrow: the minigames page uses the rules engines directly. Each box opens its crate on the map.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="how-it-stays-true">
-  <h2>How the map stays true</h2>
-  <p>The page draws from <code>site/crate-map.json</code>, which <code>scripts/ci/gen-crate-map.py</code> builds out of what the workspace already states: the edges and binaries from each crate's <code>Cargo.toml</code>, the public modules from its <code>src/lib.rs</code>, the one-line scope from the crate tables in <code>crates/README.md</code>, and the kernel ranks, roles and coupling reasons from <code>scripts/ci/crate-layering.toml</code>. Only placement is written by hand, in <code>scripts/ci/crate-map-layout.toml</code>.</p>
+  <h2>How the map is generated</h2>
+  <p>The page reads <code>site/crate-map.json</code>, which <code>scripts/ci/gen-crate-map.py</code> generates from four sources:</p>
   <ul>
-    <li><strong>Nothing points up.</strong> The generator fails if a crate depends on a crate in a band above its own, if a crate sits in no band or two, or if a crate has no line in <code>crates/README.md</code>.</li>
-    <li><strong>A stale map fails the commit.</strong> <code>gen-crate-map.py --check</code> runs in the pre-commit hook and in CI, so a new crate, edge or module cannot land without the page and the README diagrams being regenerated with it.</li>
-    <li><strong>The kernel ranks are not drawn by hand either.</strong> They are the stack <a href="subsystems/engine.html#crate-layout">the layering gate</a> derives from its committed table of allowed edges.</li>
+    <li>each crate's <code>Cargo.toml</code>, for the dependencies and binaries</li>
+    <li>each crate's <code>src/lib.rs</code>, for the public modules</li>
+    <li>the crate tables in <code>crates/README.md</code>, for the one-line scope</li>
+    <li><code>scripts/ci/crate-layering.toml</code>, for the kernel ranks, roles and coupling reasons. The ranks come from its table of allowed dependencies (<a href="subsystems/engine.html#crate-layout">the layering check</a>).</li>
   </ul>
+  <p>Only the placement is written by hand, in <code>scripts/ci/crate-map-layout.toml</code>. The generator fails if a crate depends on a crate in a band above its own, if a crate is in no band or in two, or if it has no line in <code>crates/README.md</code>. The pre-commit hook and CI run <code>gen-crate-map.py --check</code>, so the page and the README diagrams have to be regenerated when a crate, dependency or module is added.</p>
+
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="subsystems/engine.html#crate-layout">Crate layering</a>
