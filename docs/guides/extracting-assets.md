@@ -27,7 +27,9 @@ common cases with buttons:
    its category and size. The search (Ctrl+F) matches every word you type
    against the CDNAME name, the place name, the category and the index
    (`town tmd` finds the town meshes, `rim elm` every Rim Elm scene); the
-   arrow keys, Page Up / Down, Home and End walk the list.
+   arrow keys, Page Up / Down, Home and End walk the list, and Down in the
+   search field goes straight to what it found. *Characters & monsters* and
+   *Music & movies* search the same way.
 
    ![The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview on the right](../../site/img/desktop/explorer-browse.jpg)
 

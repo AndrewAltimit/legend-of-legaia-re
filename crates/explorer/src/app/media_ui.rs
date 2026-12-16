@@ -188,6 +188,8 @@ impl App {
         let cur = order
             .iter()
             .position(|k| self.media.sel.as_deref() == Some(*k));
+        let from_search = super::search_keys(ui, "media");
+        let cur = cur.filter(|_| !from_search);
         let walked = (!ui.egui_wants_keyboard_input() && !order.is_empty())
             .then(|| super::list_step(ui, cur, order.len() - 1))
             .flatten();
@@ -199,11 +201,13 @@ impl App {
         let panel = self
             .left_panel("media", 330.0, 0.0, side_max)
             .show(ui, |ui| {
-                ui.add(
+                let field = ui.add(
                     egui::TextEdit::singleline(&mut self.media.filter)
+                        .id(super::search_id("media"))
                         .hint_text("song, place or file")
                         .desired_width(f32::INFINITY),
                 );
+                super::clear_on_escape(ui, &field, &mut self.media.filter);
                 if groups.is_empty() {
                     ui.add_space(8.0);
                     ui.label(RichText::new("Nothing matches.").strong());
