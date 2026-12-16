@@ -657,11 +657,12 @@ fn pin_landed_words(
 /// and only the ones whose floor is the table's stay. Where several do (an
 /// eye word and a focus word that move the view alike, the focus height,
 /// which the grid never takes, a word that very pass landed), the one nearest
-/// the endpoint it landed on: seven stills hold the word one unit off it five
+/// the endpoint it landed on: nine stills hold the word one unit off it five
 /// times (`battle_stone_zenoir_v2_strike`'s TR z `5733` under `5734`,
 /// `battle_jou_freed_v3_strike`'s focus x `53` under `54`) and three off it
-/// twice (`battle_retona_hells_rat_strike`, `battle_map02_high_gomboo_strike`),
-/// and an eighth, at step `2`, two off it (`rim_elm_gimard_victory`'s TR y).
+/// three times (`battle_retona_hells_rat_strike`,
+/// `battle_map02_high_gomboo_strike`, `battle_geremi_kabuki_rat_strike`), and
+/// one, at step `2`, two off it (`rim_elm_gimard_victory`'s TR y).
 /// Grade capture: nothing in the RAM parts those.
 /// `cort_evil_seru_magic_mid_cast`'s focus x, admitted `60..=62`, stands on
 /// `62`: 21 differing pixels, 4317 on the middle.

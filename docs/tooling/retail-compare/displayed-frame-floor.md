@@ -39,14 +39,17 @@ pass landed is left one value: `cort_evil_seru_magic_mid_cast`'s focus x, admitt
 A word the pass **before** the RAM's landed has the same floor whichever value it
 came from. Two picks stand in there:
 
-- In the magic band (`0x28..=0x2E`) the replay walks the same framings onto the
+- In the magic band (`0x28..=0x2E`) and the capture band (`0x70`) the replay walks the same framings onto the
   same endpoints, so its last step onto the endpoint names one
   (`LEGAIA_BATTLE_CAM_OPEN_WORDS`, `camera_align::pick_open_words`):
   `battle_balden_devil_pump_multi_cutter_mid_cast`'s focus z `513` (`3` differing
-  pixels), `battle_deene_ironman_jagged_earth_mid_cast`'s focus x `-767` (`34`).
-- Elsewhere the word stands one unit off its endpoint. Five of eight stills hold
-  it there; `battle_retona_hells_rat_strike`, `battle_map02_high_gomboo_strike` and
-  `rim_elm_gimard_victory` do not, and nothing in the RAM parts them.
+  pixels), `battle_deene_ironman_jagged_earth_mid_cast`'s focus x `-767` (`34`),
+  `battle_tunnelb_nova_scythe_wind_mid_cast`'s `-785` (`1`).
+- Elsewhere the word stands one unit off its endpoint. Five of nine stills hold
+  it there; `battle_retona_hells_rat_strike`, `battle_map02_high_gomboo_strike`,
+  `battle_geremi_kabuki_rat_strike` and `rim_elm_gimard_victory` do not, and nothing
+  found in the RAM parts them: `battle_chitei2_gilium_strike` and Kabuki Rat walk
+  TR z between the same endpoints at the same step, one short and three.
 
 A chain that leads onto the floor to the last corner is proven whatever armed
 its shots, so the image child stands on it outright

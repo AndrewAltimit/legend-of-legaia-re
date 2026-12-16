@@ -1614,10 +1614,11 @@ pub(super) fn battle_image(
         // (`RetailBattle::display_retake`).
         if battle.stand_on_displayed_pose() {
             env.push(("LEGAIA_BATTLE_CAM_STAND_DISPLAYED", "1".to_string()));
-            // A magic-band shot sets out from framings the replay passes
+            // A cast's shot, its capture band's too, sets out from framings the
+            // replay passes
             // through too, so where the RAM leaves a landed word a few values
             // the replay's own last step onto the endpoint names one.
-            if (0x28..=0x2E).contains(&battle.action_state)
+            if matches!(battle.action_state, 0x28..=0x2E | 0x70)
                 && !battle.displayed_open_words.is_empty()
             {
                 env.push((
