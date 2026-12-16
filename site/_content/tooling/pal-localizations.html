@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; official PAL localizations</div>
   <h1>Official PAL localizations</h1>
-  <p class="lede">Legend of Legaia shipped official French, German and Italian translations on PAL discs. Their <code>PROT.DAT</code> archives line up entry for entry with the USA disc, which is what lets <code>legaia-patcher translate lift-official</code> re-key an official translation onto USA coordinates and hand it to the <a href="translation.html">translation pipeline</a> as an ordinary language pack. This page covers how the PAL discs are built, how they align to the USA coordinate space, how their accented text is encoded, and how well a lifted translation fits. It carries no game text - byte values, offsets and encodings only.</p>
+  <p class="lede">Legend of Legaia shipped official French, German and Italian translations on PAL discs. Their <code>PROT.DAT</code> archives line up entry for entry with the USA disc, so <code>legaia-patcher translate lift-official</code> can move an official translation onto the USA disc's coordinates and pass it to the <a href="translation.html">translation pipeline</a> as an ordinary language pack. This page covers how the PAL discs are built, how they align to the USA coordinate space, how their accented text is encoded, and how well a lifted translation fits. It contains no game text, only byte values, offsets and encodings.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -18,7 +18,7 @@
     <dt>Code</dt><dd><code>legaia_translate::lift</code>, <code>legaia_translate::diff</code>; disc-level relayout <code>psx_iso::relayout</code></dd>
   </dl>
   <div class="cli"><code>legaia-patcher translate lift-official --from &lt;PAL-FR.bin&gt; --target &lt;USA.bin&gt; -o fr.yaml</code></div>
-  <h3 id="terms">Words this page uses</h3>
+  <h3 id="terms">Terms</h3>
   <dl class="kv terms">
     <dt>PAL, NTSC</dt><dd>The European and the American television standards, used here as names for the discs: the PAL discs are the European releases, and the USA disc is the NTSC one.</dd>
     <dt><code>SCES</code>, <code>SCUS</code></dt><dd>The prefixes of the European and the American executables' file names, and so shorthand for those executables.</dd>
@@ -34,7 +34,7 @@
 </section>
 
 <section class="doc-section" id="pipeline" data-doc="-">
-  <h2>The lift, end to end</h2>
+  <h2>Stages of the lift</h2>
   <p>The lift pairs each piece of text on the PAL disc with the same piece on the USA disc, then writes the PAL text under the USA key.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The PAL lift pipeline. The PAL disc's build is detected from SYSTEM.CNF. Its PROT.DAT aligns one to one with the USA disc by entry index. Name tables are located in the PAL executable and paired id for id; dialog is paired by walking each MAN record by record, with scan order as a fallback; string pools pair by anchors and in-order alignment. Accent bytes are either kept for the accent font or folded to ASCII. Everything is re-keyed onto USA coordinates as a filled language pack. Import then fits each line in place, or with the relayout grows scene MANs by whole sectors.">
@@ -98,7 +98,7 @@
     <li>Unpinned builds are accepted and their tables found by search. A fan-patched disc of any of these builds, the USA disc included, lifts the same way.</li>
     <li>The JP discs (<code>SCPS_*</code>) are refused: their text is not the Latin codec.</li>
   </ul>
-  <h3 id="mastering-metadata-quirks">Two quirks in the mastering metadata</h3>
+  <h3 id="mastering-metadata-quirks">Mastering metadata</h3>
   <p>Both matter to anything that identifies a disc from its headers.</p>
   <ul class="bullets">
     <li><strong>The PAL executables carry the North America region mark.</strong> The <code>PS-X EXE</code> header string at <code>+0x4C</code> names the North America area on all three PAL discs. The system-area licence text (sectors 0..15) is the authority: it names Europe, and it is what the console validates. So region identification must not trust the exe header string.</li>
@@ -130,8 +130,8 @@
   <p>The localization did not restructure or re-author assets.</p>
 </section>
 
-<section class="doc-section" id="executables" data-doc="what-the-executables-do-not-share">
-  <h2>What the executables do not share</h2>
+<section class="doc-section" id="executables" data-doc="differences-between-the-executables">
+  <h2>Differences between the executables</h2>
   <p>Container parity says nothing about code. The boot executable differs, and two of the differences change play:</p>
   <ul class="bullets">
     <li><strong>No battle-load stat boost.</strong> <code>SCUS_942.54</code>'s <code>FUN_80054CB0</code> multiplies ATK / UDF / LDF / INT as it installs each enemy (two profiles keyed on the boss switch). Every PAL executable copies the record in untouched - see <a href="../subsystems/battle.html">battle</a>.</li>
@@ -241,7 +241,7 @@
     <dt><code>--fold-accents</code> (the default in the browser)</dt><dd>Folds accent cells onto ASCII instead: <code>é</code> to <code>e</code>, <code>ß</code> to <code>ss</code>, <code>Ü</code> to <code>U</code>, via <code>legaia_font::latin</code>. Folding is one byte for one except <code>ß</code>, <code>æ</code> / <code>Æ</code> and <code>œ</code> / <code>Œ</code>, which can push a line over budget.</dd>
   </dl>
   <p>Non-accent high cells are left alone, and both counts, folded and left raw, are reported.</p>
-  <h3 id="how-the-string-pools-pair">How the string pools pair</h3>
+  <h3 id="how-the-string-pools-pair">Pairing the string pools</h3>
   <p>Menu, system and place-name pools are lifted by their own pairing. A pool is pinned by a USA-coordinate window, and the same pool on the other build sits near the same offset but not at it.</p>
   <ol class="seq">
     <li>Both windows are cut into NUL-delimited chunks.</li>
@@ -252,7 +252,7 @@
   <p>Two more rules keep a pool's tail from sliding:</p>
   <ul class="bullets">
     <li><strong>A cut fragment is not a string.</strong> A fragment the NUL scan cuts at a name token's <code>0x00</code> argument (the <code>@{c1}</code> head of <code>@{c1:00} will equip</code>) never anchors and pairs only with a fragment of the same side.</li>
-    <li><strong>Skips are cheap only past the pool's end.</strong> Skipping source chunks costs little where the widened window runs on; a skip before or between pairs costs more.</li>
+    <li><strong>Cost of skipped chunks.</strong> Skipping source chunks costs little where the widened window runs on; a skip before or between pairs costs more.</li>
   </ul>
   <p>The French, German and Italian menu overlays are laid out differently from USA's, so the menu pool pairs by these rules alone; every label and confirm prompt the port reads pairs on all three. The two notice templates in the overlay's data segment pair on none and are filled by hand.</p>
   <p>A pool string is also paired through the <strong>code and data that reference it</strong> (<code>translation::refpair</code>).</p>
@@ -320,7 +320,7 @@
   <ul class="bullets">
     <li>Neither disc is uploaded. The lifted pack lives in page memory and feeds straight into the patch with the same coverage report every pack gets.</li>
     <li>Folding is on by default there.</li>
-    <li>The relayout is the page's <em>give translated dialog more room</em> checkbox. Without it, roughly a third of the dialog corpus lands in place; the rest is reported, never dropped quietly.</li>
+    <li>The relayout is the page's <em>give translated dialog more room</em> checkbox. Without it, roughly a third of the dialog corpus fits in place, and the rest is reported.</li>
   </ul>
   <h3 id="recommended-path">Recommended path to a distributable pack</h3>
   <p>Every command below is a subcommand of <code>legaia-patcher</code>.</p>

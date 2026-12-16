@@ -57,7 +57,9 @@ lands on byte 1 as well. Import refuses a translation that breaks either rule
 (`translation::ui::PATCHED_OPERANDS`); `{c3:01} gagne un niveau !` imports,
 `Niveau de {c3:01} !` does not.
 
-## What the port reads
+<a id="what-the-port-reads"></a>
+
+## Strings used by the port
 
 The port draws the game's own strings rather than English of its own, so a
 translation of any of these reaches retail and the port alike:
@@ -128,7 +130,9 @@ reader follows the suffix through the `lui` / `addiu` pair that loads it
 and the oracle reads a moved suffix back off the caption the host installs
 at field entry.
 
-## English the port draws that a pack cannot reach
+<a id="english-the-port-draws-that-a-pack-cannot-reach"></a>
+
+## Port strings outside a pack
 
 These lines are drawn from literals in the port, or read where a moved string
 no longer is. Most visible first:

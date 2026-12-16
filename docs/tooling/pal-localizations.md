@@ -2,10 +2,9 @@
 
 Three official PAL localizations of *Legend of Legaia* exist alongside the
 NTSC/USA reference disc: French, German and Italian. Their `PROT.DAT` archives
-line up entry for entry with the USA disc, which is what lets
-`legaia-patcher translate lift-official` re-key an official translation onto USA
-coordinates and hand it to the [translation pipeline](translation/index.md) as an
-ordinary language pack. This page documents the structure of the PAL discs, how
+line up entry for entry with the USA disc, so `legaia-patcher translate lift-official` can move an official translation onto
+the USA disc's coordinates and pass it to the [translation
+pipeline](translation/index.md) as an ordinary language pack. This page documents the structure of the PAL discs, how
 they align to the USA coordinate space, the encoding of their accented text, and
 how well a lifted translation fits. It contains **no game text** (byte values,
 offsets, counts and encodings only).
@@ -52,7 +51,9 @@ accepts them and finds their tables by search (below), and a fan-patched disc
 of any of these builds - the USA disc included - is lifted the same way. The JP
 discs (`SCPS_*`) are refused: their text is not the Latin codec.
 
-### Mastering-metadata quirks
+<a id="mastering-metadata-quirks"></a>
+
+### Mastering metadata
 
 Two oddities in the PAL masters' identification metadata (the site's
 disc-identity panel, `site/js/disc-info.js`, reads both fields):
@@ -95,7 +96,9 @@ and `DMY.DAT` are byte-identical, `PROT.DAT` grows ~150 KB, the exe ~4 KB, and
 the remainder is ISO sector overhead / padding. The localization did not
 restructure or re-author assets.
 
-## What the executables do not share
+<a id="what-the-executables-do-not-share"></a>
+
+## Differences between the executables
 
 The 1:1 parity above is a statement about the **containers**. The boot
 executable is not code-identical, and two of the differences change play:
@@ -268,9 +271,8 @@ the importer patches (`legaia_translate::lift`):
    Spanish disc). A crawl page is keyed `(record, block, page)` apart from the
    record's other lines; a block of equal length pairs page for page, and a
    reflowed one pairs its **text** pages in order when both builds carry the
-   same number of them (a blank target page stays as it is). Anything else
-   pairs nothing - a crawl read from the wrong page is worse than an English
-   one - and a crawl page never falls back to the scan ordinal. Keyed with the
+   same number of them (a blank target page stays as it is). Anything else pairs nothing, because a crawl read from the wrong page is worse than
+an English one, and a crawl page never falls back to the scan ordinal. Keyed with the
    record's other lines, one reflowed block shifted every later line of the
    record by the pages it gained: the opening's crawl came out a page off,
    with the English lines where a blank page landed.
@@ -313,7 +315,9 @@ Implementation: `translation::markup::fold_high_glyphs` /
 `translation::lift::fold_pack_accents`; disc-gated oracle
 `crates/patcher/tests/translate_lift_official_real.rs`.
 
-### How the string pools pair
+<a id="how-the-string-pools-pair"></a>
+
+### Pairing the string pools
 
 The overlay-resident `ui_menu` pools, the `system_text` SCUS strings and the
 `place_names` cells are lifted too, by a pairing of their own. A pool is
@@ -358,7 +362,7 @@ Two more rules keep the alignment from sliding at a pool's tail:
   it carries prose of its own. Treated as a string, the French `@{c1}` head
   anchored on the Delilas preamble's and slid the shop strings after it onto
   the memory-card messages, one of them a file path.
-- **Surplus is cheap only past the pool's end.** The source window runs on
+- **Cost of skipped chunks.** The source window runs on
   past the pool, so skipping source chunks after the last pair costs little,
   while a skip before or between pairs costs more. With every skip priced
   alike, every in-order alignment of comparable lengths scores the same, and
@@ -486,7 +490,9 @@ it is ~65-70 large scene MANs (holding most of the corpus) that each need a
 under one 2048-byte sector** (max ~1.4 KB across all three languages). This is
 exactly the **+1-sector-per-entry** growth the PAL discs applied at mastering.
 
-### Full-ISO relayout (closes the residual)
+<a id="full-iso-relayout-closes-the-residual"></a>
+
+### Full-ISO relayout
 
 `translate import --allow-relayout` grows each residual sector-crossing scene MAN
 by whole sectors so its full-length dialog imports **byte-faithfully** instead of
@@ -574,9 +580,8 @@ same per-section coverage report every other pack gets. Accent folding is on by
 default there, and the relayout is the page's *give translated dialog more
 room* checkbox (the downloaded image grows).
 
-The honest headline for that path is this page's fit numbers: roughly a third of
-the dialog corpus lands in place, the rest is reported as over-budget or
-non-recompressing rather than dropped quietly.
+For that path, roughly a third of the dialog corpus fits in place, and the rest is
+reported as over budget or not recompressing.
 
 ### Recommended path to a distributable pack
 

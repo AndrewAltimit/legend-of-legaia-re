@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; world export</div>
   <h1>World export: a scene as textured <code>.glb</code> files and a manifest</h1>
-  <p class="lede">How do you get one of the game's places out of the disc and into another 3D tool? <code>legaia-engine export-glb</code> bakes any field, town or world-map scene into textured <code>.glb</code> files (binary glTF, the interchange format most 3D tools import) plus a JSON manifest. The output is sized and organised for building the scene as a private VRChat world, and works for any other glTF consumer: Blender, Godot, three.js.</p>
+  <p class="lede"><code>legaia-engine export-glb</code> turns any field, town or world-map scene into textured <code>.glb</code> files (binary glTF, the interchange format most 3D tools import) plus a JSON manifest. The output is sized and organised for building the scene as a private VRChat world, and also opens in Blender, Godot, three.js and other tools that read glTF.</p>
   <p class="lede">This page is the reference for what the command writes. The step-by-step build is the <a href="../guides/vrchat-world.html">VRChat world guide</a>. The output is decoded from your own disc: it stays local and is never redistributed.</p>
 </header>
 
@@ -56,7 +56,7 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
     <li><code>*_alone.glb</code>, the item cut out with its grip repaired (a grabbable pickup, a Blender prop);</li>
     <li><code>*_with_limb.glb</code>, the exact cut with its host limb.</li>
   </ul>
-  <p>Both carry the character's battle action clips and the weapon's swings. It is the same code as the <a href="../characters.html">characters page</a>'s equipment viewer, and the manifest repeats each record's honesty tags so a heuristic cut is told apart from a curated one. Item files are in raw PSX units.</p>
+  <p>Both carry the character's battle action clips and the weapon's swings. It is the same code as the <a href="../characters.html">characters page</a>'s equipment viewer, and the manifest repeats each record's tags, which tell a heuristic cut from a curated one. Item files are in raw PSX units.</p>
   <h3 id="party-mode"><code>--party</code>: the party's field forms</h3>
   <p>Exports Vahn, Noa and Gala as they walk the towns: each field mesh textured from its field pages, with the 7-clip locomotion bank as named takes (<code>Idle</code> first, <code>Walk</code> second). The files and the manifest's roster have the same shape as a scene's villagers, so a builder places a party member the way it places any NPC.</p>
 </section>
@@ -77,7 +77,7 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
     </tbody>
   </table>
   </div>
-  <h3 id="frame">One rotation converts the game's axes to glTF's</h3>
+  <h3 id="frame">Axis conversion</h3>
   <p>Every position in the export is in one coordinate frame, a half-turn of the game's own:</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The PSX frame has X right, Y down and Z into the screen. The export frame maps a point x, y, z to x, minus y, minus z: a 180-degree turn about X, with determinant plus one, so Y points up as glTF expects and nothing is mirrored. Triangle winding is reversed, because a PSX front face runs clockwise on the Y-down screen and glTF's front face runs counter-clockwise.">
@@ -114,14 +114,14 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
   </ul>
 </section>
 
-<section class="doc-section" id="verification" data-doc="verification,faithful-vs-approximated">
-  <h2>Verification, and what is approximated</h2>
-  <h3 id="tests">What the tests check</h3>
+<section class="doc-section" id="verification" data-doc="verification,accuracy">
+  <h2>Verification and accuracy</h2>
+  <h3 id="tests">Tests</h3>
   <ul class="bullets">
     <li><strong>Without a disc:</strong> tests pin the handedness on a synthetic pitched, rolled and yawed record.</li>
     <li><strong>With a disc:</strong> a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated test</a> assembles <code>town01</code>, validates every glb container, and checks the sky filter, the prop split, both doorway families and the world-map gate portal, the door tags, the shoreline morphs, the ground's up-facing winding and every animated prop instance against its world twin.</li>
   </ul>
-  <h3 id="faithful">What is faithful</h3>
+  <h3 id="faithful">Accuracy</h3>
   <p>Geometry, textures, packet-colour shading, placements, floor heights, the walk surface, the doorway data, the shoreline morphs and the BGM render are retail-parity <a href="../reference/glossary.html#t-kernel">kernels</a>: the engine's own functions, the ones held to retail by its checks.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What a static export approximates</p>

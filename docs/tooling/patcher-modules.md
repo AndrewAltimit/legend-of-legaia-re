@@ -1,6 +1,6 @@
 # Patcher module reference
 
-The library side of `legaia-patcher`, module by module: what each randomizer, slider, hook and replacement module reads, what it writes, and the invariants it holds. A module named here belongs to the crate the [patcher README](../../crates/patcher/README.md) assigns it to. The user-facing flag reference is [`randomizer.md`](randomizer.md); the write path, the injection arenas and the hook designs are [`randomizer-internals.md`](randomizer-internals.md).
+This page describes the library modules of `legaia-patcher`: what each randomizer, slider, hook and replacement module reads, what it writes, and what it guarantees. A module named here belongs to the crate the [patcher README](../../crates/patcher/README.md) assigns it to. The user-facing flag reference is [`randomizer.md`](randomizer.md); the write path, the injection arenas and the hook designs are [`randomizer-internals.md`](randomizer-internals.md).
 
 ## Foundations
 
@@ -240,9 +240,7 @@ an attack camera zooms in; the row-per-slot band is clear of both.
   fingerprinted (prologue words + its own `jr ra`) and a fragment that would
   overrun its body refuses.
 
-The hosts are code, not zero padding, so the "zero is not dead" trap does not
-apply; the evidence that they are free is the reference scan, not their
-bytes. No injected-code arena byte is claimed, so the feature composes with
+The hosts are unused code, so the check for zero bytes does not apply to them. The reference scan shows that they are free. No injected-code arena byte is claimed, so the feature composes with
 every other hook, including the ones that are mutually exclusive among
 themselves. The routine honours the R3000 load-delay slot (a static scan in
 the module's tests), keeps four instructions between `mflo` and the `divu`
@@ -437,7 +435,9 @@ insert-at-front shift. The "+35% DMG!" caption is dropped to Y `0x1E` so it sits
 one line below the native "Magic effect:" box instead of overlapping it. Applies
 to Seru captured **after** patching.
 
-### Region placement - "zero is not dead" (three times)
+<a id="region-placement---zero-is-not-dead-three-times"></a>
+
+### Region placement
 
 **A zero run is usable only if no code reads it.** Being all-zero proves
 nothing: live indexed tables are full of zero padding that the game still
@@ -474,8 +474,7 @@ setup boost + capturable
 check (`0x80051A20`), capture-copy (`0x801EE2E8`), grant clean-level + shiny-byte
 (`0x801E93B4`), grant-shift (`0x801E9320`), damage `×135/100` (`0x801DDB08`),
 menu-digit colour (`0x801D2FA0`, overlay 0899), battle-menu flag (`0x801D1B00`),
-summon-fade (`0x8004AD0C`), "+35% DMG!" caption (`0x800321D4`). Every routine
-honours the R3000 load-delay slot. Same all-zero / known-build guards as the other
+summon-fade (`0x8004AD0C`), "+35% DMG!" caption (`0x800321D4`). Every routine allows for the R3000 load-delay slot. Same all-zero / known-build guards as the other
 hooks, plus the table-overlap guard. On by default in the web Balanced / Full
 Chaos presets.
 
