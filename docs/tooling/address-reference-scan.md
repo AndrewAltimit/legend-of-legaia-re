@@ -143,8 +143,8 @@ template's tick slot, not a stray immediate:
 
 | Address | Image | Template | Words at the hit |
 |---|---|---|---|
-| `801D2298` | 0897 `field` | `0x801F2294` | `… 00000000 · ffff0000 · 801d2298 · 00000000 …` |
-| `801D4098` | 0980 `dance` | `0x801D42FC` | `… 00150000 · ffff0000 · 801d4098 · 00008082 …` |
+| `801D2298` | 0897 `field` | `0x801F2294` | `… 00000000 · ffff0000 · **801d2298** · 00000000 …` |
+| `801D4098` | 0980 `dance` | `0x801D42FC` | `… 00150000 · ffff0000 · **801d4098** · 00008082 …` |
 
 Both are `REAL` function entries reached through their template, and both are
 ported and documented - the ledge-hop per-frame advance

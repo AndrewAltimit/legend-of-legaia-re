@@ -87,7 +87,8 @@ free-function fallback refuses. `--selftest` carries all three cases.
 
 ### Import aliases
 
-A `Qual::name` call resolves by the qualifier as written. A call through a
+An import alias removes every `Alias::assoc_fn` edge under it. A `Qual::name`
+call resolves by the qualifier as written. A call through a
 `use ... as` alias looks for an `impl <alias>` nothing declares and contributes
 no edge. `dev_menu_host.rs` imported `DevMenuRow as RetailRow` and called
 `RetailRow::from_index(..)`; the `.is_closed(..)` method call three lines away

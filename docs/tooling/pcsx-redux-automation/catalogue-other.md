@@ -53,7 +53,7 @@ The arbitrary-write investigation over the unchecked item-add helper `FUN_800421
 | [`autorun_inventory_fill.lua`](../../../scripts/pcsx-redux/autorun_inventory_fill.lua) | Fills the 72 two-byte slots `0x80085958..0x800859E7` with Water Talisman ids; maxes gold + casino coins | setup step | The next item-add runs `FUN_800421D4` out of bounds | |
 | [`autorun_inventory_oob_writer.lua`](../../../scripts/pcsx-redux/autorun_inventory_oob_writer.lua) | `probe.step.find_writer` on the key-item window `0x800859E8..0x800859F8`; flags stores from `0x800422BC` (the helper's unguarded id store) | after the fill, interp | Two callers reach it: casino exchange CROSS (id `0x9C` to `0x800859E8`) and unequip via the START menu (id `0xD0` to `0x800859EA`) | |
 | [`autorun_key_item_consumer_hunt.lua`](../../../scripts/pcsx-redux/autorun_key_item_consumer_hunt.lua) | Fills the bag, optionally seeds key-item slot 0; Read bps on `0x800859E8..+0x18`, passive Write bps on `0x8007B8C2` / `0x8007B98F`; PC + RA per read | interp | Unique-PC summary of native readers of the OOB-writable bytes | |
-| [`autorun_flag_bank_watcher.lua`](../../../scripts/pcsx-redux/autorun_flag_bank_watcher.lua) | Exec-bps on `FUN_8003CE08/CE34/CE64` (flag SET / CLR / TST); logs only indices at or above 5248 (the OOB-reachable start) | interactive: debug menu (SELECT+△), warp to credits | `* OOB-REACHABLE *` lines | |
+| [`autorun_flag_bank_watcher.lua`](../../../scripts/pcsx-redux/autorun_flag_bank_watcher.lua) | Exec-bps on `FUN_8003CE08/CE34/CE64` (flag SET / CLR / TST); logs only indices at or above 5248 (the OOB-reachable start) | interactive: debug menu (SELECT+△), warp to credits | `*** OOB-REACHABLE ***` lines | |
 
 ## One-question probes
 
