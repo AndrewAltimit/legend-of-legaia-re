@@ -491,7 +491,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 
 <section class="doc-section" id="menu" data-doc="menu-states">
   <h2>Menu states</h2>
-  <p>A menu-class capture (mode <code>0x17</code>) names the screen it is on in the menu overlay&rsquo;s sub-screen word <code>DAT_801E46A4</code> (<a href="../subsystems/save-screen.html#sub-screen-function-pointer-table">save screen</a>). What the corpus does with the capture follows from that word: a pause-menu screen is reached by pressing the pad, a script-entered screen is armed the way its script arms it, and a capture with the word clear belongs to the title screen.</p>
+  <p>A menu-class capture (mode <code>0x17</code>) names the screen it is on in the menu overlay&rsquo;s sub-screen word <code>DAT_801E46A4</code> (<a href="../subsystems/save-screen-internals.html#sub-screen-function-pointer-table">save screen</a>). What the corpus does with the capture follows from that word: a pause-menu screen is reached by pressing the pad, a script-entered screen is armed the way its script arms it, and a capture with the word clear belongs to the title screen.</p>
   <p>The cases are worked through in the <a href="retail-compare-seeding.html#menu">menu section of Seeding and state kinds</a>:</p>
   <ul class="bullets">
     <li><a href="retail-compare-seeding.html#menu-pause-screens">The pause menu&rsquo;s screens are driven through the pad</a>, and <a href="retail-compare-seeding.html#menu-past-confirm">past a row&rsquo;s confirm, the press path reads the state</a>;</li>

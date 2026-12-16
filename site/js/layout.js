@@ -215,6 +215,7 @@ const NAV = [
       { href: 'subsystems/field-menu.html', text: 'Pause menu', key: 'subsystems/field-menu' },
       { href: 'subsystems/inventory.html', text: 'Inventory', key: 'subsystems/inventory' },
       { href: 'subsystems/save-screen.html', text: 'Save screen', key: 'subsystems/save-screen' },
+      { href: 'subsystems/save-screen-internals.html', text: 'Save screen: internals', key: 'subsystems/save-screen-internals', indent: true },
       { href: 'subsystems/shop.html', text: 'Shop', key: 'subsystems/shop' },
       { href: 'subsystems/inn.html', text: 'Inn', key: 'subsystems/inn' },
       { heading: 'Minigames' },
