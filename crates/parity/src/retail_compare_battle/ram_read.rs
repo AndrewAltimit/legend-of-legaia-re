@@ -1876,7 +1876,21 @@ impl RetailBattle {
                     let first = displayed_module_cam_live(ram, ctx, &lag_steps[..1]);
                     (camera_align::table_holds_a_landed_word(ram, ctx)
                         && super::camera_pool::on_older_floor(ram, &first) == Some(true))
-                    .then(|| displayed_module_cam_live(ram, ctx, &lag_steps))
+                    .then(|| {
+                        let run = |s: &[u8]| s.iter().map(|&s| i32::from(s.max(1))).sum();
+                        // ... and dates its landed words, where the pool
+                        // still holds the task it was armed over.
+                        walker_tasks::once_built_pose(
+                            ram,
+                            ctx,
+                            run(&lag_steps),
+                            run(&lag_steps[..1]),
+                        )
+                        .map_or_else(
+                            || displayed_module_cam_live(ram, ctx, &lag_steps),
+                            |raw| walker_tasks::lay_raw_pose(raw.map(Some), shown),
+                        )
+                    })
                 })
                 .flatten();
             if let Some(p) = shown_once {

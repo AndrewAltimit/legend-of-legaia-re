@@ -1007,6 +1007,125 @@ fn stand_open_words_on_endpoint(
     }
 }
 
+/// The displayed pose under a table built **once**, `vsyncs` before the RAM's
+/// (`newest` of them on the RAM's own pass), where the pool still holds the
+/// task the table was armed over.
+///
+/// Such a table walks every word `increment * t` from where that task left it,
+/// so its age `t` dates the words that have landed since. The bounds on `t`:
+/// an angle's origin is the older task's own, exact; an eye or focus word's is
+/// that task's endpoint, short of it by no more than the vsyncs its slowest
+/// angle still had to run; a word landed on the pass before the RAM's (what
+/// the floor of that pass shows) took no longer than `t - newest`; and one
+/// divisor arms every increment. `None` unless every age left names one pose.
+///
+/// `battle_taiku_thermo_void_accessories_mid_cast` (arm 2): pitch `4064` to
+/// `3936` on `-1`, landed a pass back, so `t >= 132`; TR z `1647` on `-7` from
+/// a task one vsync short of `2380` on `-192`, so `t <= 132`. The frame on
+/// screen stood on pitch `3940`: every pixel identical, `15437` off on `3936`.
+pub(super) fn once_built_pose(ram: &[u8], ctx: u32, vsyncs: i32, newest: i32) -> Option<[i32; 9]> {
+    const MOST_AGE: i32 = 0x100;
+    let all = tasks(ram, ctx);
+    let words = camera_words(ram);
+    let mut live = all.iter().filter(|t| !t.marked);
+    let task = *live.next().filter(|_| live.next().is_none())?;
+    let gap = |k: usize, from: i32, to: i32| {
+        if k < 2 {
+            (to - from + 2048).rem_euclid(4096) - 2048
+        } else {
+            to - from
+        }
+    };
+    let mut shown: Option<[i32; 9]> = None;
+    for prior in all.iter().filter(|t| t.marked) {
+        // What the older task still had to run, by its slowest angle.
+        let short = (0..2)
+            .filter(|&k| prior.inc[k] != 0)
+            .map(|k| (prior.arc[k] + prior.inc[k].abs() - 1) / prior.inc[k].abs())
+            .max()
+            .unwrap_or(0);
+        for t in newest.max(1)..=MOST_AGE {
+            let mut d = (1, i32::MAX);
+            let fits = (0..9).filter(|&k| k != 2).all(|k| {
+                let (inc, end, now) = (task.inc[k], task.end[k], words[k]);
+                let left = gap(k, now, end);
+                // Where the word set out: the two ends of what the older task
+                // and this one's own walk admit.
+                let from = if k < 2 {
+                    (prior.angle_after(k), prior.angle_after(k))
+                } else {
+                    let (a, b) = (prior.end[k] - prior.inc[k] * short, prior.end[k]);
+                    (a.min(b), a.max(b))
+                };
+                let from = if left != 0 {
+                    let at = now - inc * t;
+                    let at = if k < 2 { at.rem_euclid(4096) } else { at };
+                    if at < from.0 || at > from.1 {
+                        return false;
+                    }
+                    (at, at)
+                } else {
+                    from
+                };
+                let (a, b) = (gap(k, from.0, end), gap(k, from.1, end));
+                if inc == 0 {
+                    return a.signum() != b.signum() || a == 0 || b == 0;
+                }
+                let (lo, hi) = if inc > 0 {
+                    (a.min(b).max(1), a.max(b))
+                } else {
+                    ((-a).min(-b).max(1), (-a).max(-b))
+                };
+                if hi < 1 || (left == 0 && lo > inc.abs() * (t - newest)) {
+                    return false;
+                }
+                // `inc = ceil(gap / d)` for some gap of the range.
+                let i = inc.abs();
+                d.0 = d.0.max((lo + i - 1) / i);
+                if i > 1 {
+                    d.1 = d.1.min((hi + i - 2) / (i - 1) - 1);
+                }
+                d.0 <= d.1
+            });
+            if !fits {
+                continue;
+            }
+            let pose: Option<Vec<i32>> = (0..9)
+                .map(|k| {
+                    let (inc, end, now) = (task.inc[k], task.end[k], words[k]);
+                    if k == 2 || inc == 0 {
+                        return Some(now);
+                    }
+                    if gap(k, now, end) != 0 {
+                        return Some(now - inc * vsyncs);
+                    }
+                    let walked = inc * (t - vsyncs);
+                    if k < 2 {
+                        let from = prior.angle_after(k);
+                        let all = gap(k, from, end);
+                        return Some(if walked.abs() >= all.abs() {
+                            now
+                        } else {
+                            from + walked
+                        });
+                    }
+                    // An eye or focus word is named only where its whole range
+                    // had landed by then.
+                    let far = prior.end[k] - prior.inc[k] * short;
+                    let most = gap(k, far, end).abs().max(gap(k, prior.end[k], end).abs());
+                    (walked.abs() >= most).then_some(now)
+                })
+                .collect();
+            let pose: [i32; 9] = pose?.try_into().ok()?;
+            if shown.is_some_and(|s| s != pose) {
+                return None;
+            }
+            shown = Some(pose);
+        }
+    }
+    shown
+}
+
 /// The eye and focus words' addresses, in the table's order.
 const EYE_WORDS: [u32; 6] = [
     0x8008_40B8,
@@ -1205,7 +1324,7 @@ pub(super) fn displayed_pose_unwalked_over(
     ))
 }
 
-fn lay_raw_pose(
+pub(super) fn lay_raw_pose(
     raw: [Option<i32>; 9],
     shown: legaia_engine_camera::projection::BattleCamPose,
 ) -> legaia_engine_camera::projection::BattleCamPose {
