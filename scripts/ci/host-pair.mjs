@@ -151,6 +151,9 @@ export const SCENES = {
   cast_mushura: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8D, 3] },
   cast_barra: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8F, 3] },
   cast_kemaro: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x90, 3] },
+  /* The same ring and light column on Sol Tower's yard, whose floor and gate posts they reach
+   * into: a clean frame draws both over the stage by link (webgl-stage-keys.js, stage_links.rs). */
+  cast_kemaro_yard: { scene: 'kor5', ticks: 900, every: 20, battle: 30, inflight: [0, 0x90, 3] },
   cast_slippery: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x92, 3] },
   cast_mule: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x9B, 3] },
   /* Juggernaut (0x99): its body rises out of the ground through the table renderer's slab clip

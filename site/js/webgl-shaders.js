@@ -1081,6 +1081,32 @@ flat out int v_wound;
 /* The fragment stage's NCLIP word (see there), read here for the overworld's
  * unbent winding. */
 uniform int u_nclip_cull;
+/* A clean battle frame's effects over the stage (webgl-stage-keys.js): 0 off, 1
+ * the stage's key pass, 2 an effect draw linked at its corners' mean, 3 one
+ * linked at its farthest corner (DRAW_ORDER_FAR_CORNER). */
+uniform int u_stage_link;
+/* The w the primitive links at, and its corners' clip w beside their clip x
+ * and y in v_corner_x / v_corner_y, which a clean frame leaves unused
+ * (v_prim_n is 0). */
+flat out float v_stage_link_w;
+flat out vec4 v_corner_w;
+
+/* engine-render's stage_link_depth, as a w. */
+void stageLink(mat4 m, float own_w) {
+  v_stage_link_w = own_w;
+  if (a_prim_c0.w < 2.5) return;
+  vec4 c0 = m * vec4(a_prim_c0.xyz, 1.0);
+  vec4 c1 = m * vec4(a_prim_c1, 1.0);
+  vec4 c2 = m * vec4(a_prim_c2, 1.0);
+  bool quad = a_prim_c0.w > 3.5;
+  vec4 c3 = quad ? m * vec4(a_prim_c3, 1.0) : c2;
+  v_corner_x = vec4(c0.x, c1.x, c2.x, c3.x);
+  v_corner_y = vec4(c0.y, c1.y, c2.y, c3.y);
+  v_corner_w = vec4(c0.w, c1.w, c2.w, c3.w);
+  vec4 z = max(v_corner_w, 0.0);
+  v_stage_link_w = quad ? (z.x + z.y + z.z + z.w) / 4.0 : (z.x + z.y + z.z) / 3.0;
+  if (u_stage_link == 3) v_stage_link_w = max(max(z.x, z.y), max(z.z, z.w));
+}
 
 /* One corner where the GTE put it, before the overworld bend, as clip xy / w
  * (snapped in PSX mode); z < 0 for one with no screen position. engine-render's
@@ -1394,6 +1420,9 @@ void main() {
   if (v_far_bucket > 0.5 && u_gte_sat.z > 0.0) v_far_bucket = 3.0;
   v_normal = a_normal;
   v_obj_pos = a_position;
+  v_stage_link_w = 0.0;
+  v_corner_w = vec4(0.0);
+  if (u_stage_link != 0) stageLink(drawMvp, gl_Position.w);
 }
 `;
 
@@ -1631,6 +1660,65 @@ vec4 gbuf_word() {
     if (dot(n, p) > 0.0) n = -n;
   }
   return vec4(n, w);
+}
+
+/* The stage's key pass (u_gbuf 2) and the effect draws that read it
+ * (u_stage_link 2 / 3), engine-render's stage_key_word and fx_depth. */
+uniform int u_stage_link;
+uniform highp sampler2D u_stage_keys;
+/* World down as a clip-space direction (x, y, w). */
+uniform vec3 u_stage_down;
+flat in float v_stage_link_w;
+flat in vec4 v_corner_w;
+/* A key texel is the stage's surface at a pixel: x its depth w (0 = no
+ * stage), y the w its primitive links at, zw the first two words of its plane
+ * k . p = 1 over clip-space points p = (x, y, w), or STAGE_FLOOR twice. */
+/* A stage surface is a floor where it faces up to the eye within 45 degrees
+ * of level. */
+const float STAGE_FLOOR_SLOPE = 0.7071;
+/* In place of a surface's plane: it is a floor. */
+const float STAGE_FLOOR = 1.0e20;
+/* The frame's normalised device x and y at this fragment. */
+vec2 stage_ndc() {
+  return (fragCoord().xy - u_gbuf_view.xy) / u_gbuf_view.zw * 2.0 - 1.0;
+}
+
+/* The surface under the pixel from its clip-space point p = (x, y, w) and its
+ * mesh-space point o by their screen derivatives, down the world's down as a
+ * clip-space direction. The eye is the clip-space origin, so k points away
+ * from it and a floor seen from above has it downward; the slope is the
+ * mesh's own, whose model only turns about Y. */
+vec4 stage_key(vec3 p, vec3 p_dx, vec3 p_dy, vec3 o_dx, vec3 o_dy, vec3 down, float w, float link_w) {
+  vec3 n = cross(p_dx, p_dy);
+  vec3 k = n / dot(n, p);
+  vec3 o = cross(o_dx, o_dy);
+  if (dot(k, down) > 0.0 && abs(o.y) > STAGE_FLOOR_SLOPE * length(o))
+    return vec4(w, link_w, STAGE_FLOOR, STAGE_FLOOR);
+  return vec4(w, link_w, k.xy);
+}
+
+/* Ahead of any discard, as gbuf_word is. */
+vec4 stage_key_word() {
+  float w = 1.0 / max(gl_FragCoord.w, 1e-8);
+  vec3 p = vec3(stage_ndc() * w, w);
+  return stage_key(p, dFdx(p), dFdy(p), dFdx(v_obj_pos), dFdy(v_obj_pos), u_stage_down,
+    v_depth_w, v_stage_link_w);
+}
+
+/* The depth w an effect fragment tests at: its own, or just in front of the
+ * stage's surface where that surface hides it, retail links the fragment's
+ * primitive in front of the surface's, and the surface is a floor or the
+ * primitive reaches through it - one wholly behind a wall stays behind it. */
+float stage_fx_w(float own_w) {
+  vec4 s = texelFetch(u_stage_keys, ivec2(gl_FragCoord.xy), 0);
+  if (s.x <= 0.0 || s.x >= own_w || v_stage_link_w > s.y) return own_w;
+  if (s.z < STAGE_FLOOR) {
+    vec3 k = vec3(s.zw, 1.0 / s.x - dot(s.zw, stage_ndc()));
+    vec4 side = k.x * v_corner_x + k.y * v_corner_y + k.z * v_corner_w;
+    if (min(min(side.x, side.y), min(side.z, side.w)) > 1.001) return own_w;
+  }
+  /* A sliver of its own depth keeps the lifted fragments in their order. */
+  return s.x * (1.0 - 4.0e-5 - 2.0e-4 * s.x / own_w);
 }
 
 /* Every colour exit of main(): the colour, or the G-buffer word in the
@@ -2303,7 +2391,7 @@ void main() {
     v_prim_bary = taa_unjittered(v_prim_bary, bary_dx, bary_dy * fy, u_taa_jitter);
   }
   vec2 uv_raw = v_uv;
-  if (u_gbuf != 0) g_word = gbuf_word();
+  if (u_gbuf != 0) g_word = u_gbuf == 2 ? stage_key_word() : gbuf_word();
   v_uv = psxSampleUv(v_uv, uv_dy, v_prim_bary, bary_dy);
   v_flat_rgba = v_flat_rgba_pw / v_affine_w;
   /* The Gouraud colour at the pixel, not at the tie nudge's sub-row. */
@@ -2334,6 +2422,7 @@ void main() {
     if (ey < u_eclip_b.x || ey > u_eclip_b.y) discard;
   }
   float far_bucket_depth = u_log_depth_on != 0 ? logDepthOfW(v_depth_w) : gl_FragCoord.z;
+  if (u_stage_link > 1 && u_log_depth_on != 0) far_bucket_depth = logDepthOfW(stage_fx_w(v_depth_w));
   /* A sloped far-bucket field ground cell draws under everything, as
    * retail's far bucket does: its depth goes into the thin slice in front of
    * the clear value, keeping its own per-pixel order inside the slice

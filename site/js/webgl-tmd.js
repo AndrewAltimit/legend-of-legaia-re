@@ -291,6 +291,9 @@ const SHADOW_TEX_UNIT = 4;
  * their own, so the vertex stage's sampler never shares unit 0 with the
  * VRAM's integer texture. */
 const GTE_INST_TEX_UNIT = 5;
+/* The battle stage's keys (`u_stage_keys`, webgl-stage-keys.js): a unit of
+ * their own for the program's life, like the two above. */
+const STAGE_KEY_TEX_UNIT = 8;
 /* Words of mood at the head of the engine's lighting packet
  * (`play_lighting_frame`): the three `LightingMood::uniforms` words, then
  * `window_word` (the window glow). The light and glow counts follow. */
@@ -484,6 +487,9 @@ class TmdRenderer {
     this.locGbuf     = gl.getUniformLocation(this.program, 'u_gbuf');
     this.locGbufK    = gl.getUniformLocation(this.program, 'u_gbuf_k');
     this.locGbufView = gl.getUniformLocation(this.program, 'u_gbuf_view');
+    /* Battle effects over the stage by link (webgl-stage-keys.js). */
+    this.locStageLink = gl.getUniformLocation(this.program, 'u_stage_link');
+    this.locStageDown = gl.getUniformLocation(this.program, 'u_stage_down');
     this.locGrade   = gl.getUniformLocation(this.program, 'u_grade');
     this.locCue     = gl.getUniformLocation(this.program, 'u_cue');
     this.locCueFar  = gl.getUniformLocation(this.program, 'u_cue_far');
@@ -720,6 +726,16 @@ class TmdRenderer {
       gl.useProgram(this.program);
       gl.uniform1i(this.locGteInst, GTE_INST_TEX_UNIT);
     }
+    /* One empty texel until a battle frame needs the keys. */
+    this.stageKeyTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + STAGE_KEY_TEX_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.stageKeyTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(this.program);
+    gl.uniform1i(gl.getUniformLocation(this.program, 'u_stage_keys'), STAGE_KEY_TEX_UNIT);
 
     /* Field-character hybrid mode: when set, draws bind the per-vertex
      * a_flat_rgba colours and the FS uses them for untextured prims. Off for

@@ -1337,11 +1337,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let depthLift = 0;
     /* Whether a placement's forced ABE (`u_force_semi`) is staged. */
     let forceOn = 0;
+    /* Whether this frame's effect draws take the stage by link
+     * (webgl-stage-keys.js), and the word staged (`u_stage_link`). */
+    let stageKeys = false;
+    let stageLink = 0;
+    const stageFxLink = (p) => {
+      const want = stageKeys && p && p.stageFx ? (p.meanDepth === 2 ? 3 : 2) : 0;
+      if (want !== stageLink) { gl.uniform1i(this.locStageLink, want); stageLink = want; }
+    };
     /* The opaque draws - the ground, then every placement - as one
      * closure, so the SSAO pre-pass can issue them a second time into its
      * G-buffer under the same uniforms (the trackers above carry across
-     * both runs). */
-    const drawOpaque = () => {
+     * both runs); `stageOnly`, the battle stage's alone, for its keys. */
+    const drawOpaque = (stageOnly) => {
       /* An opaque fragment at the depth already written loses, so on an
        * exact tie the primitive drawn first keeps the pixel: the window's
        * opaque pipelines test strictly (`CompareFunction::Greater` on its
@@ -1356,7 +1364,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
        * ocean (so land occludes water through depth-test) and before the
        * landmark placements (so they sit on top). Per-cell UVs/CBA/tpage
        * sample the kingdom slot-0 terrain atlas already in u_vram. */
-      if (this.groundEnable && this.ground && this.ground.indexCount > 0) {
+      if (!stageOnly && this.groundEnable && this.ground && this.ground.indexCount > 0) {
         /* model = diag(1, -1, 1): flip PSX +Y(down) to world +Y(up), no
          * translation - matches placementModelScaled(0, 0, 0, 1). */
         const flipY = new Float32Array([
@@ -1384,6 +1392,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       for (const [meshId, list] of byMesh) {
         const m = this.sceneMeshes.get(meshId);
         if (m.indexCount === 0 || list.length === 0) continue;
+        if (stageOnly && !list[0].stageKey) continue;
         /* Hybrid env meshes carry an untextured vertex-colour half; flip the
          * FS flat branch on only for them (state-change once per mesh). */
         const wantFlat = flatColorsWord(m);
@@ -1441,6 +1450,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             gl.uniform1i(this.locFarSlice, wantFar ? 1 : 0);
             farOn = wantFar;
           }
+          if (!stageOnly) stageFxLink(p);
           if (run) {
             this._drawInstanceRun(m, run.count, run.gte);
             i += run.count;
@@ -1450,6 +1460,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           }
         }
       }
+      if (!stageOnly) stageFxLink(null);
       if (farOn) gl.uniform1i(this.locFarSlice, 0);
       if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
       if (forceOn) { gl.uniform1i(this.locForceSemi, 0); forceOn = 0; }
@@ -1460,6 +1471,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         cueOn = this.cueParams;
       }
     };
+    stageKeys = !!window.stageKeyPass
+      && window.stageKeyPass(this, placements, vp, w, h, () => drawOpaque(true));
     drawOpaque();
     /* Screen-space ambient occlusion + contact shadows (an enhancement,
      * webgl-ssao.js): the opaque draws again into the G-buffer with the
@@ -1472,7 +1485,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * through pixel centres. Temporal AA reads the G-buffer itself, upright. */
     if (this.ssaoFrame) {
       flipEnd(flipped);
+      /* The G-buffer keeps each draw's own depth, as the window's does. */
+      const keyed = stageKeys;
+      stageKeys = false;
       this._drawSsao(vp, w, h, drawOpaque, flipped && !this.lastTaa);
+      stageKeys = keyed;
       flipped = flipped && flipBegin();
     }
 
@@ -1535,6 +1552,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         blendMean = wantMean;
       }
       eclipOn = this._setEffectClip(p.effectClip, eclipOn);
+      stageFxLink(p);
       return model;
     };
     /* A forced placement blends its whole opaque range in its own mode
@@ -1745,6 +1763,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.uniform1i(this.locSemiPass, 0);
     }
     if (strictOn) gl.depthFunc(gl.LEQUAL);
+    stageFxLink(null);
     if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
     if (eclipOn) this._setEffectClip(null, true);
     if (hazeOn) this._setHazeDraw(0);

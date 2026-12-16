@@ -175,7 +175,7 @@
           ? rt.play_battle_backdrop_nclip() : undefined;
         draws.push({
           meshId: b.backdrop, x: 0, y: 0, z: 0, rotY: 0, scale: 1.0, cue: backdropCue,
-          nclip: shellNclip, meanDepth: true, linkClass: LINK_STAGE,
+          nclip: shellNclip, meanDepth: true, linkClass: LINK_STAGE, stageKey: true,
         });
       }
       /* The backdrop's drawn slot 1 (on a stage that keeps object 1, the
@@ -194,7 +194,7 @@
           draws.push({
             meshId: b.backdropSpun, model: models.slice(o, o + 16), cue: backdropCue,
             nclip: (spunNclip && k < spunNclip.length) ? spunNclip[k] : undefined,
-            meanDepth: true, linkClass: LINK_STAGE,
+            meanDepth: true, linkClass: LINK_STAGE, stageKey: true,
           });
         }
       }
@@ -742,6 +742,7 @@
       this._battleFxDraws(rt, b, draws);
       for (let i = fxAt; i < draws.length; i++) {
         if (draws[i].linkClass === undefined) draws[i].linkClass = LINK_EFFECT;
+        draws[i].stageFx = true;
       }
       /* Retail links every battle mesh primitive - bodies, ghosts, effect
        * parts, the backdrop shell - at its corners' mean in one ordering

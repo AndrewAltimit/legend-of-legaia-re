@@ -93,7 +93,7 @@ The field draws the order inside one entry too (retail's last-linked-first:
 Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket in
 the dance hall.
 
-A clean frame keeps per-pixel depth with one exception, the near shift. A field
+A clean field frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
 a seat or a prologue gave it - tests each vertex's depth ten buckets nearer than it
 stands (`DRAW_ORDER_NEAR_CLEAN`, staged as `flags.w = -16`; the page's `meanDepth`
@@ -135,8 +135,8 @@ battle units the port draws `SZ` is `w` itself.
 | Ground grid | far bucket (`pin_to_far_bucket`, the page's `u_far_slice`) | far bucket |
 | Party and monster bodies | per pixel | corner mean |
 | After-image ghosts | per pixel, pushed past the body about the eye | corner mean twenty buckets deeper |
-| Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel | corner mean; farthest corner on a `0x10000000` word |
-| Effect-pool billboards | per pixel | corner mean (the quad's centre) |
+| Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel, [over the stage by link](#a-clean-battle-draws-its-effects-over-the-stage-by-link) | corner mean; farthest corner on a `0x10000000` word |
+| Effect-pool billboards | per pixel, over the stage by link | corner mean (the quad's centre) |
 | Weapon-trail bands, move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
 | Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
@@ -410,8 +410,41 @@ composites them over the 3D frame.
 
 Not modelled: a screen
 packet's order among the scene's semi-transparent primitives. Clean rendering keeps
-per-pixel depth: a mean pops as the camera turns, which the retail frame shows
+per-pixel depth between bodies and effects: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
+
+### A clean battle draws its effects over the stage by link
+
+Retail's table lets an effect that lies in the floor, or reaches a little under
+it, paint over the floor whole: the floor panel's mean is farther than the
+effect's. A depth buffer cuts it off along the floor. Kemaro's ground ring (cast
+`0x90`) dips under the flat far ground of `map01`'s shell, which per-pixel depth
+drew over the ring's far half; Gizam's Water Hazard loses its sheet's edge on
+`jou`'s rock the same way. The ground grid never hides an effect: it is in the far bucket
+on a clean frame too.
+
+So a clean battle frame that draws effects asks retail's order, against the stage
+alone (`renderer/stage_links.rs`; on the page `webgl-stage-keys.js` and
+`stage_fx_w` in `webgl-shaders.js`):
+
+- **The key pass** draws the stage's own draws (the shell and its spun slot) into
+  a float target: at each pixel the visible surface's depth, the depth its
+  primitive links at, and its plane.
+- **An effect fragment the stage would hide** takes a depth just in front of that
+  surface when its primitive links nearer than the surface's, by the corners'
+  mean or the farthest corner, and the surface gives way: it is a floor (it faces
+  up to the eye within 45 degrees of level), or the primitive reaches through it. A
+  primitive wholly behind a wall stays behind it whatever the two means say, so
+  nothing shows through a wall from a camera retail never had.
+- **Everything else keeps per-pixel depth.** The fragment stands at the stage's
+  surface, so a body or a nearer effect in front of that surface still covers it.
+  Where retail links the stage in front, the effect stays hidden.
+
+The cast rain's lines and Aluru's bands, screen quads already tested at their
+link, need no such rule: no stage surface hides any of them. PSX mode runs none of it, and neither does a
+frame with no effect; `LEGAIA_DIAG_NO_STAGE_LINKS` draws the frame without it, and
+`LEGAIA_DIAG_STAGE_EFFECTS=<dir>` counts, per captured frame, the pixels it changes.
+The rule is one law on both hosts (`tests/stage_links_parity.rs`).
 
 ### The far bucket under the cast wash
 
