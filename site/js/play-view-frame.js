@@ -1419,7 +1419,8 @@
       const sp = this._stageScreenPrims(rt);
       if (!sp || !sp.sorted.length || !sp.backDrawn) return null;
       sp.sortedDrawn = true;
-      return { items: sp.sorted, draw: (list) => this._drawSortedOverlays(list) };
+      return { items: sp.sorted, draw: (list) => this._drawSortedOverlays(list),
+        meet: (a, b) => this._screenPrims.spansMeet(a, b) };
     }
 
     /* Draw scene-sorted primitives back to back, in order. Each is staged

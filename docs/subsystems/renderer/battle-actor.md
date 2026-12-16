@@ -235,7 +235,9 @@ Each cell stages as a run of its own, so the pass can place it, but cells
 the pass draws back to back go out as one draw where the picture allows
 (`screen_prim::merge_disjoint_runs`, the page's `ScreenPrimPass._mergeRuns`):
 a cell joins the run before it when no triangle of it shares interior with
-one already in the run, a shared edge or corner not counting. A semi run
+one already in the run, a shared edge or corner not counting. The page goes
+further back, to the first run no later cell bars, so a shadow takes as many
+draws as its cells lie deep. A semi run
 draws in two passes (its STP-clear texels, then the blend), so cells that
 share no pixel draw the same in one run as in several. The native renderer
 stages the cells in the order its pass draws them (key far to near, a tie

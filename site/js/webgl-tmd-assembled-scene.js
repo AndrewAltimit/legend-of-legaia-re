@@ -392,8 +392,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * blends do not commute (`semiCommute`, `semiPrimsMeet`). Null when there is none, which is most frames:
    * a town's window glows and its actors' shadows sit apart on screen, and
    * a mesh alone keeps the one draw per mode it had. `seen` receives every
-   * grouped placement. */
-  _semiGroups(byMesh, vp, seen, overlays) {
+   * grouped placement. `overlayMeet(a, b)` (optional) is whether two
+   * scene-sorted screen primitives share a pixel. */
+  _semiGroups(byMesh, vp, seen, overlays, overlayMeet) {
     let all = 0;
     let count = 0;
     /* A scene-sorted screen primitive (an actor's drop shadow) is an
@@ -462,7 +463,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (ra === rb) continue;
         /* The boxes meet; the prims decide. A town's ground mesh spans the
          * screen, and its window glows meet an actor's shadow nowhere. */
-        if (!semiPrimsMeet(primsOf(a), primsOf(b), a.m === b.m && !!a.m && !a.forced && !b.forced)) continue;
+        if (a.overlay && b.overlay) {
+          /* The cells of one shadow share edges and no pixel: their own
+           * corners decide, not their grown boxes. */
+          if (overlayMeet && !overlayMeet(a.overlay, b.overlay)) continue;
+        } else if (!semiPrimsMeet(primsOf(a), primsOf(b), a.m === b.m && !!a.m && !a.forced && !b.forced)) continue;
         if (ra !== rb) { items[rb].group = ra; joined = true; }
       }
     }
@@ -488,11 +493,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     return out.length ? out : null;
   }
 
-  /* Whether merge entry `k` of group member `gi` (its rectangle `x0..y1`)
+  /* Whether merge entry `k` of group member `it` (its rectangle `x0..y1`)
    * shares a pixel with some prim of batch `c` of another placement. */
-  _semiBatchMeets(group, gi, k, x0, y0, x1, y1, c) {
-    const ta = group[gi].prims.tris;
-    const cp = group[c.gi].prims;
+  _semiBatchMeets(it, k, x0, y0, x1, y1, c) {
+    if (c.overlays) {
+      return c.overlays.some(({ rect: r }) => !(x0 > r[2] || r[0] > x1 || y0 > r[3] || r[1] > y1));
+    }
+    const ta = it.prims.tris;
+    const cp = c.it.prims;
     for (const j of c.prims) {
       const r = cp.rects, o = j * 4;
       if (x0 > r[o + 2] || r[o] > x1 || y0 > r[o + 3] || r[o + 1] > y1) continue;
@@ -1581,9 +1589,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* The page's scene-sorted screen primitives (`sortedOverlayHook`,
      * one-shot): the actors' drop shadows, which retail links into the same
      * table as every effect packet. Each joins the far-to-near merge of the
-     * blends it meets; one that meets none draws after the per-mesh loop. */
+     * blends it meets; one that meets none draws with any other's run. */
     let overlays = null;
     let overlayDraw = null;
+    let overlayMeet = null;
     if (this.sortedOverlayHook) {
       const hook = this.sortedOverlayHook;
       this.sortedOverlayHook = null;
@@ -1592,6 +1601,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (got && got.items && got.items.length) {
           overlays = got.items;
           overlayDraw = got.draw;
+          overlayMeet = got.meet || null;
           for (const o of overlays) o.grouped = false;
           this._keyOverlays(overlays);
         }
@@ -1614,7 +1624,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.enable(gl.BLEND);
       blendOn = true;
     };
-    const groups = this._semiGroups(byMesh, vp, mergedSet, overlays);
+    const groups = this._semiGroups(byMesh, vp, mergedSet, overlays, overlayMeet);
     for (const [meshId, list] of byMesh) {
       const m = this.sceneMeshes.get(meshId);
       if (!m || m.indexCount === 0 || list.length === 0) continue;
@@ -1665,101 +1675,95 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         }
       }
     }
-    if (overlays) {
-      const loose = overlays.filter((o) => !o.grouped);
-      if (loose.length) {
-        beginBlend();
-        drawOverlays(loose);
-      }
-    }
-    /* The merged groups: one far-to-near order across the group's meshes,
+    /* The merged groups: one far-to-near order across each group's meshes,
      * as the window's one blend list has across its draws
      * (psx_blend::sort_blend_list). A batch's indices go past its mesh's
      * tail. In placement order instead, a subtractive shadow under another
      * mesh's additive glow drew over the glow or under it by which mesh
      * the page listed first. */
-    if (groups) {
+    const loose = overlays ? overlays.filter((o) => !o.grouped) : [];
+    if (groups || loose.length) {
       beginBlend();
-      for (const group of groups) {
+      /* The order as draws. An entry joins the last batch of its own
+       * placement and mode when every batch after that one commutes with
+       * it (two adds, two subtractions) or shares no pixel with it: drawn
+       * there, nothing it had to follow comes after it. An entry that cannot
+       * is a new batch. The scene-sorted screen primitives join one another
+       * the same way, across the groups too: each run of them is a program
+       * switch, and a frame's shadows mostly touch nothing of each other's. */
+      const batches = [];
+      for (const group of groups || []) {
         const n = this._orderSemiGroup(group, vp);
         const order = this._mergeOrderIdx, item = this._mergeItem, prim = this._mergePrim;
-        /* The order as draws. An entry joins the last batch of its own
-         * placement and mode when every batch after that one commutes with
-         * it (two adds, two subtractions): drawn there, nothing it had to
-         * follow comes after it. An entry that cannot is a new batch. */
-        const batches = [];
         for (let e = 0; e < n; e++) {
-          const gi = item[order[e]], k = prim[order[e]];
-          const it = group[gi];
-          if (it.overlay) {
-            batches.push({ gi, mode: 0, bit: SEMI_AVG, prims: null, overlay: true,
-              x0: it.rect[0], y0: it.rect[1], x1: it.rect[2], y1: it.rect[3] });
-            continue;
-          }
-          const mode = k < 0 ? (it.p.forceSemi & 3) : it.m.mergeOrder.prims[k * 3];
+          const it = group[item[order[e]]], k = prim[order[e]];
+          const mode = it.overlay ? 0 : k < 0 ? (it.p.forceSemi & 3) : it.m.mergeOrder.prims[k * 3];
           const bit = semiModeBit(mode);
           /* The entry's rectangle: a batch it does not touch is no bar. */
-          const r = it.prims.rects, ro = k < 0 ? 0 : k * 4;
+          const r = it.overlay ? it.rect : it.prims.rects, ro = k < 0 ? 0 : k * 4;
           const x0 = r[ro], y0 = r[ro + 1], x1 = r[ro + 2], y1 = r[ro + 3];
           let at = -1;
-          if (k >= 0) {
+          if (k >= 0 || it.overlay) {
             let tests = 0;
             for (let b = batches.length - 1; b >= 0; b--) {
               const c = batches[b];
-              if (c.gi === gi && c.mode === mode && c.prims) { at = b; break; }
-              if (semiUnordered(it, bit, group[c.gi], c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
+              if (it.overlay ? c.overlays : (c.it === it && c.mode === mode && c.prims)) { at = b; break; }
+              /* Two groups share no pixel that their order shows in. */
+              if (c.group !== group && !c.overlays) continue;
+              if (semiUnordered(it, bit, c.it, c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
               /* The batch's box meets the entry's; its prims decide, the
                * snapped triangles where there are some. A batch with no prim
-               * list (a forced mesh's whole range, a scene-sorted screen
-               * primitive) is a bar, and so is one past the budget. */
-              if (!c.prims) break;
-              tests += c.prims.length;
-              if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(group, gi, k, x0, y0, x1, y1, c)) break;
+               * list (a forced mesh's whole range) is a bar, and so is one
+               * past the budget. */
+              const held = c.prims || c.overlays;
+              if (!held) break;
+              tests += held.length;
+              if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(it, k, x0, y0, x1, y1, c)) break;
             }
           }
           if (at < 0) {
-            batches.push({ gi, mode, bit, prims: k < 0 ? null : [k], x0, y0, x1, y1 });
+            batches.push({ it, group, mode, bit, prims: k < 0 ? null : [k],
+              overlays: it.overlay ? [it.overlay] : null, x0, y0, x1, y1 });
           } else {
             const c = batches[at];
-            c.prims.push(k);
+            if (it.overlay) c.overlays.push(it.overlay);
+            else c.prims.push(k);
             if (x0 < c.x0) c.x0 = x0;
             if (y0 < c.y0) c.y0 = y0;
             if (x1 > c.x1) c.x1 = x1;
             if (y1 > c.y1) c.y1 = y1;
           }
         }
-        /* Overlays the order draws back to back go to the screen pass as
-         * one list. */
-        const run = [];
-        for (const c of batches) {
-          const it = group[c.gi];
-          if (c.overlay) {
-            run.push(it.overlay);
-            continue;
-          }
-          if (run.length) {
-            drawOverlays(run);
-            run.length = 0;
-          }
-          stageMesh(it.m);
-          stagePlacement(it.p, it.m);
-          if (!c.prims) {
-            drawForced(it.p, it.m);
-            continue;
-          }
-          const m = it.m, o = m.mergeOrder;
-          const room = this._mergeRoom(m);
-          const src = m.cpuIndices, out = o.sorted;
-          let at = 0;
-          for (const k of c.prims) {
-            const i = o.prims[k * 3 + 2];
-            out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
-          }
-          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, room * 4, out, 0, at);
-          this._setSemiBlend(c.mode, this.locSemiMode);
-          gl.drawElements(gl.TRIANGLES, at, gl.UNSIGNED_INT, room * 4);
+      }
+      /* The ones that meet no blend at all go with any run there is. */
+      if (loose.length) {
+        const c = batches.find((b) => b.overlays);
+        if (c) c.overlays.push(...loose);
+        else drawOverlays(loose);
+      }
+      for (const c of batches) {
+        if (c.overlays) {
+          drawOverlays(c.overlays);
+          continue;
         }
-        drawOverlays(run);
+        const it = c.it;
+        stageMesh(it.m);
+        stagePlacement(it.p, it.m);
+        if (!c.prims) {
+          drawForced(it.p, it.m);
+          continue;
+        }
+        const m = it.m, o = m.mergeOrder;
+        const room = this._mergeRoom(m);
+        const src = m.cpuIndices, out = o.sorted;
+        let at = 0;
+        for (const k of c.prims) {
+          const i = o.prims[k * 3 + 2];
+          out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
+        }
+        gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, room * 4, out, 0, at);
+        this._setSemiBlend(c.mode, this.locSemiMode);
+        gl.drawElements(gl.TRIANGLES, at, gl.UNSIGNED_INT, room * 4);
       }
     }
     if (cueOn !== undefined && cueOn !== this.cueParams) {
