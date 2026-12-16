@@ -42,9 +42,7 @@ The `(x, y)` it is called with is the **glyph pen** - the content box's
 framed window's `(-8, -8)` takes a banner pen `(16, 12)` to a frame at
 `(8, 4)`. Both are packet-confirmed.
 
-That split is why the status marker lands at `pen + (0x3B, 2)` - its caller
-`FUN_8002C2E4` supplies the offset - while the roster panel's `HP` label lands
-at `pen + (-1, 17)` because record `0x07` carries it.
+Because of that split, the status marker's offset `pen + (0x3B, 2)` comes from its caller `FUN_8002C2E4`, while the roster panel's `HP` label lands at `pen + (-1, 17)` because record `0x07` carries it.
 
 ## Palette byte
 
@@ -88,13 +86,13 @@ Against the bar's pen `(16, 192)` those biases give `(80, 194)`, `(136, 188)`,
 
 The class byte picks the layout arm. Two matter for the battle screen:
 
-- **class 3** - the rounded **plate run**. It reads a `(left cap, right cap)`
+- **class 3**, the rounded plate run. It reads a `(left cap, right cap)`
   quad pair from `0x80073A60 + tileset * 8`; tile-set 3 gives
   `(208, 0, 8, 20)` / `(216, 0, 8, 20)` (blue) and tile-set 4
   `(208, 64, ...)` / `(216, 64, ...)` (gold). Body tiles come from the record's
   own rect. Tile-set `0` is the sentinel the arm skips, so a cap-less run is
   expressible.
-- **class 0** - the rectangular **9-slice window**. It reads eight quads from
+- **class 0**, the rectangular 9-slice window. It reads eight quads from
   `0x80073A00 + tileset * 0x20` in the order top-left, top-right, bottom-left,
   bottom-right, top, bottom, left, right. Tile-set 0 is the gold border: 4x4
   corners and 24x4 / 4x24 edges cut from one 32x32 patch at texels `(160, 0)`.
@@ -104,9 +102,7 @@ three tile-sets into the pool.
 
 ## The status-element badge sheet
 
-The nine ids the status ladder emits, `0x18..=0x20`, are **48x16 cells in a
-two-column block** on the system-UI sheet, each with its own row-511
-sub-palette. The art is a word tag, not an icon:
+Each ailment shows as a word tag beside the member's name. The nine ids the status ladder emits, `0x18..=0x20`, are 48x16 cells in a two-column block on the system-UI sheet, each with its own row-511 sub-palette:
 
 | Sprite | Mask tested | Sheet cell | Sub-palette | Reads |
 |---|---|---|---|---|
@@ -120,11 +116,13 @@ sub-palette. The art is a word tag, not an icon:
 | `0x1F` | `0x1000` | `(48, 64)` | 13 | `Curse` |
 | `0x20` | HP `== 0` | `(48, 96)` | 18 | `Faint` |
 
-The block's tenth cell (`(0, 112)`) is other art - there is no tenth badge. The
+The block's tenth cell (`(0, 112)`) is other art. The
 no-ailment marker, sprite `0x0A`, is a plain 16x10 `LV` label at `(192, 86)` on
 sub-palette 1, the same label set as `HP` and `MP`.
 
-**Sub-palettes 16..18 come from a second file.** The system-UI sheet's own CLUT
+### Sub-palettes 16 to 18
+
+They come from a second file. The system-UI sheet's own CLUT
 block is `16 x 16` at VRAM `(0, 511)` - sub-palettes 0..15 and no more.
 Sub-palettes 16 / 17 / 18 come from a separate **CLUT-only TIM** immediately
 before it at `PROT.DAT[0x1858]` (`0x1858 + 0x88 == 0x18E0`), whose block is
@@ -135,7 +133,7 @@ which is why the port's badge accessor answers per cell. Constants and bake:
 
 ## The element badges and their per-badge palette
 
-The badge strip is eight consecutive records, `0x8B..=0x92`: `20 x 12` at a
+A monster's element badge is drawn inside its name plaque. The badge strip is eight consecutive records, `0x8B..=0x92`: `20 x 12` at a
 32-texel pitch from `u = 6`, row `v = 192`. Their palette bytes are
 `0x40 + index`, and the bit-6 decode turns that walking byte into a 4-wide by
 2-tall block of CLUTs:
@@ -146,19 +144,18 @@ badge i -> palette 0x40 + i -> CLUT ( 896 + (i % 4) * 16 , 498 + i / 4 )
 
 This reproduces every captured pair - `u = 6` with `(896, 498)`, `38` with
 `(912, 498)`, `166` with `(912, 499)`, `230` with `(944, 499)`. The low two bits
-of the index pick the column and the next two the row, so the colour is
-per-element and the geometry is not.
+of the index pick the column and the next two the row, so only the colour changes per element.
 
 A sibling strip of eight *winged* badges lives at `0x94..=0x9B`, `28 x 12` from
 `u = 2` on row `v = 208`, on the second CLUT block (`0x48 + index`, rows
-500 / 501 - byte-identical to 498 / 499 in a live frame). Record `0x9B` is the
-one asymmetry: it reads `v = 192`, so the eighth wide badge samples the
+500 / 501 - byte-identical to 498 / 499 in a live frame). Record `0x9B` is an exception: it reads `v = 192`, so the eighth wide badge samples the
 square-framed art on the plain row. The winged eighth badge exists in VRAM and
 no record selects it.
 
-**Neither strip's texels are on the system-UI sheet.** Rows `v = 192` and
-`v = 208` are past that TIM's 192 and belong to the **extension strip** that
-continues the page at VRAM `(896, 448)`
+### Where the badge art is stored
+
+Neither strip's texels are on the system-UI sheet. Rows `v = 192` and
+`v = 208` are past that TIM's 192 and belong to the extension strip that continues the page at VRAM `(896, 448)`
 (`title_pak::OVERLAY_SYSTEM_UI_EXT_TIM_OFFSET`, strip `v` = sheet `V - 192`).
 Each of the four CLUT rows `498..501` is a whole sibling TIM of its own -
 `0x10178` / `0x100D0` / `0x10028` / `0xFF80` - so a badge's palette is
@@ -166,8 +163,11 @@ Each of the four CLUT rows `498..501` is a whole sibling TIM of its own -
 (`save_menu_atlas::add_element_badge_sprites`); the winged four on row 500 are
 already baked as the status screen's ATR icons, which is the same art.
 
-**The selector is markup in the monster's own name.** No code computes a badge
-id. The badge is the `^`-plus-letter escape the archive name carries
+<a id="the-selector-is-markup-in-the-monsters-own-name"></a>
+
+### How a badge is selected
+
+The badge is chosen by markup in the monster's own name; no code computes a badge id. It is the `^`-plus-letter escape the archive name carries
 ([monster record](../battle.md#monster-record-source-layout)), so the plaque draws
 whatever badge its string names and nothing when the string has none. A census
 of the decoded blocks (`asset monster-archive --dump-block`, all 186 populated
@@ -175,8 +175,7 @@ slots):
 
 - **64 of 186** names begin with `5E` (`^`) plus a letter; the other **122** do
   not, and those actors wear no badge.
-- The caret letter is a **bijection** onto the record's element byte `+0x1D`
-  with zero exceptions:
+- The caret letter matches the record's element byte `+0x1D` one for one, with no exceptions:
 
   | Letter | Element byte | Element | Count |
   |---|---|---|---|
@@ -189,14 +188,11 @@ slots):
   | `^G` | 6 | Dark | 6 |
   | `^H` | 7 | Neutral | 1 |
 
-- Thirteen records carry element `7`; exactly one of them carries `^H`, and the
-  other twelve carry no escape and draw nothing. So the badge follows the name,
-  not the element byte.
+- Thirteen records carry element `7`; exactly one of them carries `^H`, and the other twelve carry no escape and draw nothing. The badge therefore follows the name and not the element byte.
 
 Two escape encodings coexist. The **archive name's** badge prefix is plain
 ASCII `^` (`5E`) plus a letter, verbatim in the decoded block and copied
-verbatim into the actor's display-name buffer `+0x1BC`. The `0xCE`-lead form is
-the *runtime-composed* HUD label string (actor `+0x29`, an icon index then the
+verbatim into the actor's display-name buffer `+0x1BC`. The `0xCE`-lead form is the runtime-composed HUD label string (actor `+0x29`, an icon index then the
 text), where the text engine carries the leading `^X` as the `0xCE` icon escape
 (`0xCE 0x14 0x20 'G' ...` for `^A Gimard`).
 
@@ -227,5 +223,4 @@ records' rects (`(64|80|96, 0, 16, 16)` and `(64, 16, 32, 32)`) address VRAM
 Those are the framebuffer coordinates of the four load-screen TIMs at
 `PROT.DAT[0x1AC90]` and `[0x1AED0]` - the three party-member face portraits and
 the empty-cell frame the save-slot grid draws
-(`title_pak::OVERLAY_LOAD_PORTRAIT_TIM_OFFSET`, port
-`engine-ui::title_save::slot_grid`). One asset, two consumers.
+(`title_pak::OVERLAY_LOAD_PORTRAIT_TIM_OFFSET`, port `engine-ui::title_save::slot_grid`).
