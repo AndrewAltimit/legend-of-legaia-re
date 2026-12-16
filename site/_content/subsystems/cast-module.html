@@ -323,15 +323,15 @@
   <p>The <a href="cast-module-damage.html">damage page</a> holds the depth: every baked power, the clamp census site by site, and the rules that decide what a hit leaves behind.</p>
   <ul class="bullets cols-2">
     <li><a href="cast-module-damage.html#baked-power-constants">Baked power constants</a></li>
-    <li><a href="cast-module-damage.html#astral-slash-rolls-no-wrapper">Astral Slash rolls no wrapper</a></li>
+    <li><a href="cast-module-damage.html#astral-slash-rolls-no-wrapper">Astral Slash</a></li>
     <li><a href="cast-module-damage.html#the-three-clamp-shapes">The three clamp shapes</a></li>
     <li><a href="cast-module-damage.html#row-sweeps">Row sweeps</a></li>
-    <li><a href="cast-module-damage.html#one-owner-per-hit">One owner per hit</a></li>
-    <li><a href="cast-module-damage.html#the-hit-tint-colour-blend-and-impact-selector">The hit tint: colour, blend and impact selector</a></li>
-    <li><a href="cast-module-damage.html#the-draws-a-recording-names">The draws a recording names</a></li>
-    <li><a href="cast-module-damage.html#a-bare-stage-byte-waits-for-the-clips-end">A bare stage byte waits for the clip&rsquo;s end</a></li>
-    <li><a href="cast-module-damage.html#a-cut-bit-over-the-playing-clip-re-commits-it">A cut bit over the playing clip re-commits it</a></li>
-    <li><a href="cast-module-damage.html#a-staged-caster-clip-between-its-stage-and-its-idle">A staged caster clip between its stage and its idle</a></li>
+    <li><a href="cast-module-damage.html#one-owner-per-hit">Where each hit is applied</a></li>
+    <li><a href="cast-module-damage.html#the-hit-tint-colour-blend-and-impact-selector">Hit tint</a></li>
+    <li><a href="cast-module-damage.html#the-draws-a-recording-names">Draws by module</a></li>
+    <li><a href="cast-module-damage.html#a-bare-stage-byte-waits-for-the-clips-end">Staged clips and the cut bit</a></li>
+    <li><a href="cast-module-damage.html#a-cut-bit-over-the-playing-clip-re-commits-it">Cutting to the clip already playing</a></li>
+    <li><a href="cast-module-damage.html#a-staged-caster-clip-between-its-stage-and-its-idle">The caster's clip in a capture cast</a></li>
     <li><a href="cast-module-damage.html#stat-block-writers">Stat-block writers</a></li>
     <li><a href="cast-module-damage.html#cure-tiers">Cure tiers</a></li>
   </ul>
@@ -360,7 +360,7 @@
     <li><a href="cast-module-routines.html#twelve-capture-class-bodies-with-full-ports">Twelve capture-class bodies with full ports</a></li>
     <li><a href="cast-module-routines.html#fourteen-trampoline-arm-bodies">Fourteen trampoline-arm bodies</a></li>
     <li><a href="cast-module-routines.html#fourteen-phase-chain-bodies">Fourteen phase-chain bodies</a></li>
-    <li><a href="cast-module-routines.html#split-casts">Split casts</a></li>
+    <li><a href="cast-module-routines.html#split-casts">Casts with four hits</a></li>
     <li><a href="cast-module-routines.html#settle-waits">Settle waits</a></li>
   </ul>
 </section>
@@ -369,7 +369,7 @@
   <h2>Module notes</h2>
   <p>The general rules above do not say what a given module does on a given arm. The <a href="cast-module-notes.html">module notes</a> take the player-Seru and summon images in turn and record each one&rsquo;s arms, stores and measured behaviour, beside the rules several of them share: the facing store that turns a struck seat, the body-paced directors, the shatter effect, instant kills, the countdown holds and the side-band poll arm.</p>
   <ul class="bullets cols-2">
-    <li><a href="cast-module-notes.html#a-strike-turns-the-seat-it-hits">A strike turns the seat it hits</a></li>
+    <li><a href="cast-module-notes.html#a-strike-turns-the-seat-it-hits">Struck seats' facing</a></li>
     <li><a href="cast-module-notes.html#prot-0904-theeder">PROT 0904 (Theeder)</a></li>
     <li><a href="cast-module-notes.html#prot-0905-vera">PROT 0905 (Vera)</a></li>
     <li><a href="cast-module-notes.html#prot-0906-gizam">PROT 0906 (Gizam)</a></li>
@@ -404,13 +404,13 @@
   <ul class="bullets cols-2">
     <li><a href="cast-module-enemy-casts.html#prot-0942-power-up">PROT 0942 (Power Up)</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0947-v-windhash-and-neo-windhash">PROT 0947 (V-Windhash and Neo Windhash)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager">PROT 0943, 0945, 0949 and 0956: a director, the arm tables and a stager</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager">Records seated arm by arm</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0955-kiss-of-death">PROT 0955 (Kiss of Death)</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0952-bloody-horns">PROT 0952 (Bloody Horns)</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0935-earthquake">PROT 0935 (Earthquake)</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0964-element-change-rogue-wind--thunder--flame">PROT 0964 (Element Change, Rogue Wind / Thunder / Flame)</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0941-stone-circle-0xb9">PROT 0941 (Stone Circle, <code>0xB9</code>)</a></li>
-    <li><a href="cast-module-enemy-casts.html#the-stagers-of-the-enemy-cells">The stagers of the enemy cells</a></li>
+    <li><a href="cast-module-enemy-casts.html#the-stagers-of-the-enemy-cells">Stagers of multi-spell modules</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0948-cross-beam">PROT 0948 (Cross Beam)</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0951-scythe-wind">PROT 0951 (Scythe Wind)</a></li>
     <li><a href="cast-module-enemy-casts.html#prot-0951-chaos-flare">PROT 0951 (Chaos Flare)</a></li>
@@ -458,7 +458,7 @@
     <li><a href="cast-module-camera.html#summon-band-camera">Summon-band camera</a></li>
     <li><a href="cast-module-camera.html#capture-band-spawns">Capture-band spawns</a></li>
     <li><a href="cast-module-camera.html#the-mystic-shield-effect">The Mystic Shield effect</a></li>
-    <li><a href="cast-module-camera.html#capture-band-camera">Capture-band camera</a></li>
+    <li><a href="cast-module-camera.html#capture-band-camera">Camera in state 0x70</a></li>
   </ul>
 </section>
 

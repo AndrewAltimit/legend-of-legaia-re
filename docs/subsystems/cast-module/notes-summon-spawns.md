@@ -158,7 +158,7 @@ Palma sweeps a starfield past and drops meteors on the monster row.
 
 ### Waits and creature
 
-- **Arm 1** holds on the side-band token `ctx[+0x276]` (`0x801F6D58..0x801F6D60`, [The side-band token](cast-voice.md#the-side-band-token)). Its four-slot read outlasts most of the sustain; with the stage cleared at once, the arm-3 / 4 sweep would run a sustain early.
+- **Arm 1** holds on the side-band token `ctx[+0x276]` (`0x801F6D58..0x801F6D60`, [side-band token](cast-voice.md#the-side-band-token)). Its four-slot read outlasts most of the sustain; with the stage cleared at once, the arm-3 / 4 sweep would run a sustain early.
 - **Arm 7** holds until the creature plays clip `2`, which arm 6 stages without the bump (`sb v0,0x1da(s4)` at `0x801F7828`). Retail commits it at the end of clip `1`, so the creature seat waits for its clip's boundary there, as PROT 0907..0909 and 0913's do.
 - **Arms `0xB` and `0xC`** tip the creature nose-up every pass, pitch `+0x44 += (scalar * step) >> 1` (`0x801F7C60`, `0x801F7D0C`).
 - **Arm `0x11`'s exit** puts the creature into the defeat fade (`+0x21C = 2`, `+0x225 = 2`, `0x801F7CA4..0x801F7CB0`) and seeds arm `0x12`'s `96 * scalar`, whose exit zeroes the creature's word (`sw zero,0x4(s4)` at `0x801F7D70`). The creature is gone by the time the meteors fall.
@@ -226,7 +226,7 @@ The wave stages each struck monster's `+0x1EF` (else `+0x1F0`) with no `+0x1F2` 
 
 Arms 1..4 push the anchor `0x80089120` under arm 0's landed cut, which the view builder reads every frame. The director therefore re-arms that cut on the moved anchor each pass. Without it the row would fill the screen where retail frames it small in the distance. Arm 16's exit frames a lone target on its own `+0x34` / `+0x38`, unnegated, at ten times its body radius (at most `0x1800`).
 
-Arm 1 waits on the side-band applier stage `ctx[+0x276]` and arm 2 on the band timer. The stage stays up for the engine's stand-in for the applier's reads ([The side-band token](cast-voice.md#the-side-band-token)), so the two arms split their sum as retail's do.
+Arm 1 waits on the side-band applier stage `ctx[+0x276]` and arm 2 on the band timer. The stage stays up for the engine's stand-in for the applier's reads ([side-band token](cast-voice.md#the-side-band-token)), so the two arms split their sum as retail's do.
 
 **Underwater backdrop.** The backdrop pans as the shots turn. Mule's per-pass tail (`0x801F8B08..0x801F8BF8`) points the scanline backdrop's sample origin at the live camera once arm 9's pass has set the word `0x801F9A84`: `ctx[+0x285] = -((yaw & 0xFFF) / 8 + TR x / 24)` and `ctx[+0x286] = pitch / 16 - (TR y - 0x400) / 48`, clamped to `0..=0x20` (`cast_module_camera::mule_backdrop_origin`). Four retail RAM reads in arms 15 and 16 hold exactly those values.
 
