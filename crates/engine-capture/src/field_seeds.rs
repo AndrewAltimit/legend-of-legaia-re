@@ -932,9 +932,76 @@ pub fn part_vm_from_env(v: &str) -> Vec<legaia_engine_core::world::ambient::Ambi
         .collect()
 }
 
+/// One placement of a parked field: its stream seat, world X / Z and
+/// retail-space heading.
+pub type StreamRow = (legaia_engine_core::world::AmbientStreamSeat, i16, i16, u16);
+
+/// Parked placements (`retail_stashed_streams`) as
+/// `LEGAIA_DIAG_RETURN_STREAMS`:
+/// `flat:selector:pc:cursor:dir:phase:move:anim:x:z:heading` per placement,
+/// `;`-joined, decimal, in actor-list order.
+pub fn streams_env(rows: &[StreamRow]) -> String {
+    rows.iter()
+        .map(|(s, x, z, heading)| {
+            format!(
+                "{}:{}:{}:{}:{}:{}:{}:{}:{x}:{z}:{heading}",
+                s.flat,
+                s.selector,
+                s.pc,
+                s.cursor,
+                s.wander_dir,
+                s.wander_phase,
+                s.default_move[0],
+                s.default_move[1]
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// Parse [`streams_env`]; malformed entries are dropped.
+pub fn streams_from_env(v: &str) -> Vec<StreamRow> {
+    v.split(';')
+        .filter_map(|e| {
+            let mut f = e.trim().split(':');
+            let seat = legaia_engine_core::world::AmbientStreamSeat {
+                flat: f.next()?.parse().ok()?,
+                selector: f.next()?.parse().ok()?,
+                pc: f.next()?.parse().ok()?,
+                cursor: f.next()?.parse().ok()?,
+                wander_dir: f.next()?.parse().ok()?,
+                wander_phase: f.next()?.parse().ok()?,
+                default_move: [f.next()?.parse().ok()?, f.next()?.parse().ok()?],
+            };
+            Some((
+                seat,
+                f.next()?.parse().ok()?,
+                f.next()?.parse().ok()?,
+                f.next()?.parse().ok()?,
+            ))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod part_vm_env_tests {
     use super::*;
+
+    #[test]
+    fn streams_env_round_trips() {
+        let seat = legaia_engine_core::world::AmbientStreamSeat {
+            flat: 44,
+            selector: 0x462,
+            pc: 38,
+            cursor: 4,
+            wander_dir: 6,
+            wander_phase: 3,
+            default_move: [0x8C, 0x8C],
+        };
+        let rows = vec![(seat, 16320, -64, 0xFC00)];
+        assert_eq!(streams_from_env(&streams_env(&rows)), rows);
+        assert!(streams_from_env("44:1:2").is_empty());
+    }
     use legaia_engine_core::world::ambient::{AmbientCellSeed, AmbientVmSeed};
 
     #[test]

@@ -545,44 +545,6 @@ impl World {
         self.npcs.ambient_order = self.npcs.ambient.keys().copied().collect();
     }
 
-    /// Start every ambient stream over, as the actors a field load spawns
-    /// start theirs: the battle's mode switch runs the per-stage init
-    /// `FUN_8001E1B4`, which resets the actor pool, and the return's MAN
-    /// load spawns each bound actor afresh, its interpreter word `+0x84`
-    /// at the stream's first op and its wait cursor clear. The engine keeps
-    /// the field resident under the fight, so each channel's interpreter is
-    /// rebuilt where its actor stands, the variant reselected on its next
-    /// tick. A `rugi` battle return shows it: the placement whose stream
-    /// keys cues `0x210..0x213` on a 104-vsync loop sounds `0x210` first,
-    /// 13 vsyncs into the field, where a resumed stream sounded `0x211`
-    /// (`captures/film-retail/_w69-battle-end/rugi_flee`, the film's
-    /// `sfx.csv`).
-    ///
-    /// REF: FUN_8001E1B4, FUN_8003A9D4, FUN_80038158
-    pub fn restart_field_ambient_streams(&mut self) {
-        use legaia_engine_motion_vm::ambient_motion::AmbientMotion;
-        let fresh = |old: &AmbientMotion, seated: bool| {
-            let mut vm = AmbientMotion::new(old.owner, old.heading);
-            if seated {
-                // The anchor tile stays the spawn's (or the last `0x0F`
-                // teleport's): a wander measures its box from there, not
-                // from wherever the fight caught the actor.
-                vm = vm.with_position(old.x, old.z);
-                vm.home_tile = old.home_tile;
-                vm.actor_flags |= legaia_engine_field::motion_pause::MOVING_CLASS;
-            }
-            vm
-        };
-        for chan in self.npcs.ambient.values_mut() {
-            chan.vm = fresh(&chan.vm, true);
-            chan.live = None;
-        }
-        for chan in self.npcs.object_ambient.values_mut() {
-            chan.vm = fresh(&chan.vm, false);
-            chan.live = None;
-        }
-    }
-
     /// Where placement `slot` sits in the actor list `FUN_8002519C` walks:
     /// after every placement still in spawn (slot) order when a seat op or a
     /// re-seat moved it to the tail ([`FieldNpcState::tail_relinks`]), in

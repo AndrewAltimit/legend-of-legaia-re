@@ -2296,32 +2296,9 @@ pub fn retail_stashed_part_vm(
     ram: &[u8],
     vram: &[u8],
 ) -> Vec<legaia_engine_core::world::ambient::AmbientVmSeed> {
-    use legaia_engine_mode::mode_transition::{ACTOR_POOL_BYTES, ACTOR_POOL_STASH_RECT};
-    if game_anchors::u32_at(ram, FIELD_REENTRY_WORD) != 1 {
-        return Vec::new();
-    }
-    let (x, y, w, h) = ACTOR_POOL_STASH_RECT;
-    let (x, y, w, h) = (
-        usize::from(x),
-        usize::from(y),
-        usize::from(w),
-        usize::from(h),
-    );
-    let mut block = Vec::with_capacity(w * h * 2);
-    for row in y..y + h {
-        let at = (row * 1024 + x) * 2;
-        let Some(line) = vram.get(at..at + w * 2) else {
-            return Vec::new();
-        };
-        block.extend_from_slice(line);
-    }
-    let start = (ACTOR_POOL_BLOCK & 0x1F_FFFF) as usize;
-    let mut spliced = ram.to_vec();
-    let Some(dst) = spliced.get_mut(start..start + ACTOR_POOL_BYTES) else {
+    let Some(ram) = &stashed_field_ram(ram, vram) else {
         return Vec::new();
     };
-    dst.copy_from_slice(&block[..ACTOR_POOL_BYTES]);
-    let ram = &spliced;
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .filter(|&n| {
@@ -2348,6 +2325,47 @@ pub fn retail_stashed_part_vm(
             }),
         })
         .collect()
+}
+
+/// [`retail_ambient_streams`] of the field a battle state will return to,
+/// read out of the same parked pool: the placements' seats, headings and
+/// motion-stream cursors. The return branch of `FUN_8003AEB0` jumps from
+/// `0x8003B650` past the default-move arena's reset, the ramp pool's and the
+/// placement spawn loop, so every stream resumes where the fight stopped it
+/// (`battle_menu_rugi_barra_retail` holds flat 44 four units into the wait
+/// ahead of cue `0x210`). Empty as [`retail_stashed_part_vm`] is.
+pub fn retail_stashed_streams(ram: &[u8], vram: &[u8]) -> Vec<RetailAmbientStream> {
+    stashed_field_ram(ram, vram)
+        .map(|ram| retail_ambient_streams(&ram))
+        .unwrap_or_default()
+}
+
+/// A battle state's RAM with the field's parked actor-pool block copied back
+/// over it, as the return does; `None` when the re-entry word is not `1` or
+/// no VRAM is at hand.
+fn stashed_field_ram(ram: &[u8], vram: &[u8]) -> Option<Vec<u8>> {
+    use legaia_engine_mode::mode_transition::{ACTOR_POOL_BYTES, ACTOR_POOL_STASH_RECT};
+    if game_anchors::u32_at(ram, FIELD_REENTRY_WORD) != 1 {
+        return None;
+    }
+    let (x, y, w, h) = ACTOR_POOL_STASH_RECT;
+    let (x, y, w, h) = (
+        usize::from(x),
+        usize::from(y),
+        usize::from(w),
+        usize::from(h),
+    );
+    let mut block = Vec::with_capacity(w * h * 2);
+    for row in y..y + h {
+        let at = (row * 1024 + x) * 2;
+        block.extend_from_slice(vram.get(at..at + w * 2)?);
+    }
+    let start = (ACTOR_POOL_BLOCK & 0x1F_FFFF) as usize;
+    let mut spliced = ram.to_vec();
+    spliced
+        .get_mut(start..start + ACTOR_POOL_BYTES)?
+        .copy_from_slice(&block[..ACTOR_POOL_BYTES]);
+    Some(spliced)
 }
 
 /// The live positional sound emitters: [`retail_part_vm`]'s parts whose

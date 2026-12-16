@@ -1113,6 +1113,19 @@ pub(super) fn battle_image(
             legaia_engine_capture::field_seeds::part_vm_env(&retail.return_part_vm),
         ));
     }
+    // ... and its placements' seats and motion streams
+    // (`retail_stashed_streams`).
+    if !retail.return_streams.is_empty() {
+        let rows: Vec<_> = retail
+            .return_streams
+            .iter()
+            .map(|s| (s.seat, s.x, s.z, s.heading))
+            .collect();
+        env.push((
+            "LEGAIA_DIAG_RETURN_STREAMS",
+            legaia_engine_capture::field_seeds::streams_env(&rows),
+        ));
+    }
     // A round prompt caught with its far framing still walking: the
     // engine's own case-9 arm, stood as far along as retail's displayed
     // frame had come (`RetailBattle::menu_glide_left`).

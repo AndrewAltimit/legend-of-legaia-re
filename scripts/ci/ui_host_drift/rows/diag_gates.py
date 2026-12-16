@@ -50,6 +50,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-end films in the window: seats the field ambient parts a battle state parked in VRAM on the first field frame after the return (retail's own program words); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_STREAMS",
+        "additive": False,
+        "note": "battle-end films in the window: seats the placements' motion streams and seats a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_WALK_POKE",
         "additive": False,
         "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",

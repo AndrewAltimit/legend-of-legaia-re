@@ -864,8 +864,14 @@ pub struct ScreenshotConfig {
     /// return (`World::seat_ambient_part_vm`); taken once.
     pub seat_return_part_vm:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::ambient::AmbientVmSeed>>>,
+    /// `LEGAIA_DIAG_RETURN_STREAMS`: the same field's placements, their seats
+    /// and motion streams (`retail_stashed_streams`), seated on the same
+    /// frame (`World::seed_ambient_stream`); taken once.
+    pub seat_return_streams:
+        std::cell::Cell<Option<Vec<legaia_engine_capture::field_seeds::StreamRow>>>,
     /// Whether the run has been in a battle since start, which arms
-    /// [`Self::seat_return_part_vm`] for the return.
+    /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
+    /// the return.
     pub seat_return_part_vm_armed: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_DANCE_MARKERS`: the dance's marker tiles as a retail
     /// state's displayed frame drew them, written over the game's on the frame
@@ -2007,6 +2013,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_DIAG_RETURN_PART_VM")
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::part_vm_from_env(&v)),
+            ),
+            seat_return_streams: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_STREAMS")
+                    .ok()
+                    .map(|v| legaia_engine_capture::field_seeds::streams_from_env(&v)),
             ),
             seat_return_part_vm_armed: std::cell::Cell::new(false),
             seat_clear: std::env::var("LEGAIA_SEAT_CLEAR").ok().and_then(|v| {

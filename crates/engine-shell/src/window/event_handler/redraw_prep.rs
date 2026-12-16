@@ -106,6 +106,26 @@ impl PlayWindowApp {
                     ),
                 }
             }
+            // ... with its placements' streams where the fight stopped them
+            // (`LEGAIA_DIAG_RETURN_STREAMS`): the replay's own field ran a
+            // few seeded ticks ahead of the battle, so its streams resume in
+            // another phase.
+            if mode == legaia_engine_mode::mode::SceneMode::Field
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(rows) = sc.seat_return_streams.take()
+            {
+                let world = &mut self.session.host.world;
+                world.seed_ambient_order(&rows.iter().map(|r| r.0.flat).collect::<Vec<_>>());
+                let mut seated = 0;
+                for (seat, x, z, heading) in &rows {
+                    world.seed_ambient_walker(seat.flat, *x, *z, *heading);
+                    seated += usize::from(world.seed_ambient_stream(seat));
+                }
+                log::info!(
+                    "capture: seated {seated} of {} returned motion streams",
+                    rows.len()
+                );
+            }
             // ... and the dance's marker tiles on the steps the displayed frame
             // drew (`LEGAIA_SEAT_DANCE_MARKERS`).
             if due

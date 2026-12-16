@@ -19,6 +19,13 @@
 --      LEGAIA_PAGE_AFTER  page every box: Cross for four vsyncs once the pager
 --                         state `_DAT_801F2734` has stood for this many on a
 --                         state that waits for the pad. The engine side's is LEGAIA_RC_WALK_PAGE.
+--      LEGAIA_RUN_AWAY    1 = run from a fight the film walks into (RIGHT at
+--                         the round prompt, LEFT at its confirm, a tap every 40
+--                         vsyncs) and leave the pad alone once the field is
+--                         back, so the film shows how a return seats the
+--                         placements. The last four vsyncs of the walk and the
+--                         first field rows behind the fight are in the actors'
+--                         csv like any other.
 --      LEGAIA_SAVE_AT     comma list of vsyncs to keep the whole emulator
 --                         state at, as <out dir>/film_<v>.rawsstate: a film
 --                         that crosses a scene load can seat a new state past it.
@@ -71,6 +78,7 @@ local probe = require("probe")
 local SSTATE = probe.getenv("LEGAIA_SSTATE", "")
 local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 600)
 local SCRIPT = probe.getenv("LEGAIA_PAD_SCRIPT", "")
+local RUN_AWAY, left_field = probe.getenv_num("LEGAIA_RUN_AWAY", 0) ~= 0, false
 local SAVE_AT = {}
 for v in string.gmatch(probe.getenv("LEGAIA_SAVE_AT", ""), "%d+") do SAVE_AT[tonumber(v)] = true end
 local SHOT_EVERY = probe.getenv_num("LEGAIA_SHOT_EVERY", 0)
@@ -332,6 +340,17 @@ probe.run({
             local state = (probe.read_u32(0x801F2734) or 1) % 256
             if (probe.read_u32(0x8007B450) or 0) > 1 then state = 0x100 end
             if page_press(state) then want[probe.BTN.CROSS] = true end
+        end
+        if RUN_AWAY then
+            local mode = probe.read_u32(GAME_MODE) % 256
+            if mode ~= 3 then left_field = true end
+            if left_field then want = {} end
+            local cx = probe.read_u32(0x8007BD24)
+            if mode == 0x15 and probe.in_ram(cx) and el % 40 < 4 then
+                local flow = probe.read_u8(cx + 6)
+                if flow == 0x1E then want[probe.BTN.RIGHT] = true end
+                if flow == 0x32 then want[probe.BTN.LEFT] = true end
+            end
         end
         for btn, _ in pairs(held) do
             if not want[btn] then probe.pad_release(btn); held[btn] = nil end

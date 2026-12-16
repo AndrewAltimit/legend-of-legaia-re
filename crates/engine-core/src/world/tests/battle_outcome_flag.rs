@@ -158,3 +158,43 @@ fn a_return_from_battle_costs_a_running_escape_clock_twenty_seconds() {
     end_battle(&mut idle, BattleEndCause::Escaped);
     assert_eq!(idle.battle.escape_timer.remaining, 900);
 }
+
+/// The battle parks the field's actor pool and the return copies it back:
+/// `FUN_8003AEB0`'s return branch jumps from `0x8003B650` to `0x8003B9A8`,
+/// past the default-move reset, the ramp pool's and the placement spawn
+/// loop. A `tower` wanderer comes back where a random fight caught it, its
+/// stream four units into the same wait.
+#[test]
+fn a_battle_return_leaves_the_placements_where_the_fight_caught_them() {
+    use crate::world::FieldNpcAmbient;
+    use legaia_engine_motion_vm::ambient_motion::AmbientMotion;
+    let mut world = battle_world();
+    let mut vm = AmbientMotion::new(21, 0x400).with_position(5120, 2624);
+    vm.pc = 3;
+    vm.cursor = 4;
+    vm.home_tile = (41, 20);
+    vm.default_move = [4, 4];
+    vm.wander_phase = 3;
+    world.npcs.ambient.insert(
+        21,
+        FieldNpcAmbient {
+            variants: vec![(0xFFFF, vec![0x17, 4, 4, 0x05, 0x5C, 0x01])],
+            live: Some(0),
+            vm,
+            walks: true,
+            defers: false,
+        },
+    );
+    world.npcs.positions.insert(21, (5120, 2624));
+    world.npcs.headings.insert(21, 0x0C00);
+    end_battle(&mut world, BattleEndCause::Escaped);
+    assert_eq!(world.mode, SceneMode::Field);
+    assert_eq!(world.npcs.positions.get(&21), Some(&(5120, 2624)));
+    assert_eq!(world.npcs.headings.get(&21), Some(&0x0C00));
+    let chan = &world.npcs.ambient[&21];
+    assert_eq!(chan.live, Some(0));
+    assert_eq!((chan.vm.pc, chan.vm.cursor), (3, 4));
+    assert_eq!((chan.vm.x, chan.vm.z), (5120, 2624));
+    assert_eq!(chan.vm.home_tile, (41, 20));
+    assert_eq!((chan.vm.default_move, chan.vm.wander_phase), ([4, 4], 3));
+}

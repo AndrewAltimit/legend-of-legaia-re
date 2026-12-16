@@ -582,22 +582,34 @@ The only disc source of this bytecode is **MAN tail-section 1** (parser
   and `overlay_0896_801cd520` write `_DAT_8007C34C`-list nodes with different
   layouts; the field VM `FUN_801DE840` never writes it.
 
-### A battle return starts every stream over
+### A battle return resumes every stream
 
-The battle's mode switch runs the per-stage init `FUN_8001E1B4`, which resets
-the actor pool, and the return's MAN load spawns each bound actor afresh:
-`+0x84` at the stream's first op, the wait cursor clear, the variant chosen on
-the first tick. The engine keeps the field resident under a fight, so
-`World::finish_battle` rebuilds each channel's interpreter where its actor
-stands (`World::restart_field_ambient_streams`). `rugi`'s placement 35 shows
-it: its stream (`05 10`, cue `0x210`, `05 10`, `0x212`, `05 28`, `0x211`,
-`05 10`, `0x213`, `05 10`, `01`) loops every 104 vsyncs, and after the
-`rugi_flee` film's escape retail sounds `0x210` 13 vsyncs into the field,
-then `0x212`, `0x211` and `0x213` 16, 56 and 72 vsyncs on (the film's
-`sfx.csv`). A resumed stream sounded `0x211` first, half a loop out; the
-restarted one keys retail's order four vsyncs behind it. Where retail seats
-a walking actor on the return (its placement, or where it stood) is not
-measured: the engine keeps the position and the anchor tile a wander measures its box from. Grade `disassembly` + `capture`.
+A fight does not re-seat the field's actors. The mode-transition pass
+`FUN_80016230` parks the whole actor-pool block in VRAM and the return copies
+it back ([the pool](field-ambient-fx.md)); `FUN_801D6704` then re-links the
+seven lists through `FUN_801D7518`, which raises bit `0x10000` on each node's
+`+0x10` (`0x801D75BC..0x801D75C4`). The MAN loader's return arm jumps from
+`0x8003B650` to `0x8003B9A8`, past the default-move reset (`0x8003B744`), the
+ramp pool's and the placement spawn loop (`0x8003B8D4`). So a placement keeps
+its position, heading, clip cursor, stream cursor, default move and wander
+phase.
+
+A `tower` wanderer shows it over a random fight fled on the pad
+(`captures/film-retail/_w83-s4b/tower_flee` and `tower_flee_states`). Flat 21,
+`192` units off the seat the film opens on, returns on `(5120, 2624)` at
+heading `0x400`; its wait `05 5C` stands at cursor `4` on the last field frame
+and `8` on the first one back, its default move still `[4, 4]`. The port keeps
+the field resident under the fight, which is the same thing
+(`a_battle_return_leaves_the_placements_where_the_fight_caught_them`).
+
+A replay that starts from a battle state has no such field: its own ran a few
+seeded ticks before the fight, so its streams resume in another phase. The
+state holds the true one in the parked pool, and the comparison seats it on
+the first field frame back (`retail_stashed_streams`,
+`LEGAIA_DIAG_RETURN_STREAMS`). On the `rugi_flee` film placement 35 (flat 44)
+stands four units into the wait ahead of cue `0x210`, and its cues
+`0x210..0x213`, a 104-vsync loop, all ring on retail's vsync. Grade
+`disassembly` + `capture`.
 
 ### The op table
 
