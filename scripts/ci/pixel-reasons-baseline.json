@@ -1079,9 +1079,9 @@
  },
  "claims": {
   "backdrop-wind-across-inject-gap": {
-   "nivora_duel_pre_plasma_strike__7B:131..139": {"differing": 12290, "digest": "ed4af711423bbbc6", "explained": 12240, "film": "nivora_duel_pre_plasma_strike__7B", "left": 50, "vsyncs": [131, 139]},
+   "nivora_duel_pre_plasma_strike__7B:131..139": {"differing": 12275, "digest": "c9bbc61d22d65980", "explained": 12240, "film": "nivora_duel_pre_plasma_strike__7B", "left": 35, "vsyncs": [131, 139]},
    "nivora_duel_pre_plasma_strike__7B:1347..1349": {"differing": 5568, "digest": "d735309c51fc66d2", "explained": 564, "film": "nivora_duel_pre_plasma_strike__7B", "left": 5004, "vsyncs": [1347, 1349]},
-   "nivora_duel_pre_plasma_strike__7B:1393..1393": {"differing": 2899, "digest": "88ba284de9ac2032", "explained": 2870, "film": "nivora_duel_pre_plasma_strike__7B", "left": 29, "vsyncs": [1393, 1393]},
+   "nivora_duel_pre_plasma_strike__7B:1393..1393": {"differing": 2883, "digest": "d8cb7a30fcd056f0", "explained": 2870, "film": "nivora_duel_pre_plasma_strike__7B", "left": 13, "vsyncs": [1393, 1393]},
    "nivora_duel_pre_plasma_strike__7B:267..273": {"differing": 10968, "digest": "8fff5efc49b3ff4c", "explained": 10680, "film": "nivora_duel_pre_plasma_strike__7B", "left": 288, "vsyncs": [267, 273]},
    "nivora_duel_pre_plasma_strike__7B:599..607": {"differing": 14570, "digest": "7a7e7bf0d52aefc7", "explained": 14540, "film": "nivora_duel_pre_plasma_strike__7B", "left": 30, "vsyncs": [599, 607]},
    "nivora_duel_pre_plasma_strike__7B:627..633": {"differing": 13992, "digest": "0fbb2b916ea97144", "explained": 13904, "film": "nivora_duel_pre_plasma_strike__7B", "left": 88, "vsyncs": [627, 633]},
