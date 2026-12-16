@@ -979,6 +979,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/battle.html",     "Battle",                        "subsystems/battle",          "subsystems/battle.html"),
     ("subsystems/battle-internals.html","Battle: internals",       "subsystems/battle-internals","subsystems/battle-internals.html"),
     ("subsystems/battle-action.html","Battle action state machine", "subsystems/battle-action",   "subsystems/battle-action.html"),
+    ("subsystems/battle-action-internals.html","Battle action: internals", "subsystems/battle-action-internals", "subsystems/battle-action-internals.html"),
     ("subsystems/history-battle.html","Battle: capture notes",      "subsystems/history-battle",  "subsystems/history-battle.html"),
     ("subsystems/battle-command-flow.html", "Battle command flow", "subsystems/battle-command-flow", "subsystems/battle-command-flow.html"),
     ("subsystems/battle-round-loop.html", "Battle round loop", "subsystems/battle-round-loop", "subsystems/battle-round-loop.html"),

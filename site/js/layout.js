@@ -180,6 +180,7 @@ const NAV = [
       { href: 'subsystems/battle-command-flow.html', text: 'Battle command flow', key: 'subsystems/battle-command-flow' },
       { href: 'subsystems/arts-command-gauge.html', text: 'Arts command gauge', key: 'subsystems/arts-command-gauge', indent: true },
       { href: 'subsystems/battle-action.html', text: 'Battle action state machine', key: 'subsystems/battle-action' },
+      { href: 'subsystems/battle-action-internals.html', text: 'Battle action: internals', key: 'subsystems/battle-action-internals', indent: true },
       { href: 'subsystems/battle-action-helpers.html', text: 'Battle action: helpers', key: 'subsystems/battle-action-helpers', indent: true },
       { href: 'subsystems/battle-action-exit-gates.html', text: 'Battle action: exit gates', key: 'subsystems/battle-action-exit-gates', indent: true },
       { href: 'subsystems/battle-action-queue.html', text: 'Battle action queue', key: 'subsystems/battle-action-queue' },

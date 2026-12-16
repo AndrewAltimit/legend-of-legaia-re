@@ -134,6 +134,7 @@
 /subsystems/audio.html
 /subsystems/battle-action-exit-gates.html
 /subsystems/battle-action-helpers.html
+/subsystems/battle-action-internals.html
 /subsystems/battle-action-queue.html
 /subsystems/battle-action.html
 /subsystems/battle-actor-rendering.html

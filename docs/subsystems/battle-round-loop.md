@@ -1,6 +1,6 @@
 # Battle round loop, encounters and rewards
 
-This page follows one fight from the outside in: how a field step or a script op becomes a battle, how a round hands turns out, how the battle ends, and what the party walks away with. It covers the retail mechanism (functions in `SCUS_942.54` and the battle overlay, PROT 0898 at base `0x801CE818`) and the port's live loop that mirrors it on both play hosts.
+This page describes how a field step or a script op starts a battle, how turns are ordered within a round, how the battle ends and what the party receives. It covers the retail mechanism (functions in `SCUS_942.54` and the battle overlay, PROT 0898 at base `0x801CE818`) and the port's live loop that mirrors it on both play hosts.
 
 It is the most port-facing page of the battle set. The per-state detail of the action state machine lives on [`battle-action.md`](battle-action.md), the command menu on [`battle-command-flow.md`](battle-command-flow.md), and the damage kernels on [`battle-formulas.md`](battle-formulas.md).
 
@@ -37,7 +37,9 @@ It is the most port-facing page of the battle set. The per-state detail of the a
 
 Port entry points: `World::tick` → `live_field_tick` / `live_battle_tick` (`crates/engine-core/src/world/`), round bands in `world/battle/loop_driver/round.rs`, battle end in `world/battle/victory.rs` + `teardown.rs` (its phase constants and pose kernels in `engine-battle::victory`), encounters in `world/encounters.rs`. The pure kernels sit in `crates/engine-battle` and `crates/engine-battle-vm`; both hosts arm the loop through `World::arm_live_loop` (`crates/engine-core/src/live_loop.rs`).
 
-## The loop in one picture
+## Overview
+
+<a id="the-loop-in-one-picture"></a>
 
 ```mermaid
 flowchart TD
@@ -83,7 +85,7 @@ The port owns one `EncounterSession` per active field scene ([`crates/engine-bat
 
 On a scene whose MAN carries encounter regions - every field area that fights - the roll comes from `RegionEncounterTracker` (`crates/engine-battle/src/region_encounter.rs`), the model of `FUN_801D9E1C`: per-region rate counter, formation-range pick, one-step anti-repeat. The session supplies only the `Transition -> Triggered -> Battling -> Grace` bracket around it.
 
-The tracker's trigger branch is destructive: it draws RNG, latches the anti-repeat formation and re-seeds its counter before returning the pick. A roll with no session to receive it would be a fight silently thrown away, so:
+The tracker's trigger branch changes state before it returns the pick: it draws RNG, latches the anti-repeat formation and re-seeds its counter. If no session received the result, the encounter would be lost, so:
 
 - `World::on_field_step` re-installs a bare bracket (`World::install_encounter_bracket`) when the session is missing (`World::begin_new_game` clears it).
 - Every remaining way a roll can fail to become a battle logs at error: an unregistered formation in `begin_encounter_battle`, a scripted arm with no session, and a table / def id mismatch caught at `install_man_encounter`.
@@ -124,7 +126,9 @@ So the formation is the scene's own MAN encounter-section row, selected by index
 
 Oracles: [`organic_zeto_encounter_disc.rs`](../../crates/engine-scene-host/tests/organic_zeto_encounter_disc.rs), [`organic_beat_records_disc.rs`](../../crates/engine-scene-host/tests/organic_beat_records_disc.rs).
 
-#### `DAT_8007b7fc` is a writer-less debug forced-battle id
+#### Debug forced-battle id `DAT_8007b7fc`
+
+<a id="dat_8007b7fc-is-a-writer-less-debug-forced-battle-id"></a>
 
 No retail code writes `DAT_8007b7fc` (`0x8007B7FC`). A capstone sweep of `SCUS_942.54` plus every extracted static overlay (the `crates/asset/data/static-overlays.toml` set) - absolute lui/addiu/ori-tracked stores, gp-relative stores against the SCUS `gp = 0x8007B318` (`0x4e4($gp)`), and constant address materialisation into any register - finds only readers. The same sweep pointed at the game-mode word reproduces its known stores. Captures agree: the word is never observed non-zero across whole-chapter sessions spanning a dozen scripted boss entries.
 
@@ -149,7 +153,9 @@ The active scene-name table at `0x80084540` (CDNAME label + scene index) is iden
 
 Constants: `capture_observations::encounter_trigger` ([`crates/parity`](../../crates/parity/src/capture_observations.rs)); disc-gated test `encounter_trigger_diff_loads_battle_overlay` in [`crates/parity/tests/real_saves.rs`](../../crates/parity/tests/real_saves.rs).
 
-### Scenes that cannot roll
+### Scenes without random encounters
+
+<a id="scenes-that-cannot-roll"></a>
 
 `World::scene_can_roll_encounters` (cached as `World::encounters.scene_rollable`) answers whether the installed scene can produce a random encounter at all. Region lookup stops at the first containing region (`RegionEncounterTable::region_at_tile`, matching retail's walk), so a rollable region whose every tile is covered by an earlier rate-0 row is unreachable. That is the case for `town01`, the scene the binary boots into. It is retail scene data and the port keeps it; both hosts say so, so a town's designed silence does not read as a broken engine.
 
@@ -244,9 +250,11 @@ Modules: [`battle_input`](../../crates/engine-battle-menus/src/battle_input.rs),
 
 Coverage: `crates/engine-core/tests/battle_player_driven.rs` asserts no strike lands until the player confirms, then drives to a monster wipe and loot. `battle_command_arms_reachable.rs` is the hand-off guard: each of Arts / Magic / Item must open exactly its own surface, consume the command session, arm nothing, and (for Arts) consume a directional press.
 
-### What the loop flag does and does not gate
+### Scope of the loop flag
 
-`World::toggles.live_gameplay_loop` gates the field side only - the step-driven random-encounter roll. It defaults to clear in a bare `World` (so tests can drive encounters externally) and both play hosts set it. Once the world is in `SceneMode::Battle`, `World::tick` always runs the full `live_battle_tick`, flag or no flag: battle entry is not gated (a scripted `3E FF` fight and a world-map region encounter flip the mode on their own), so a gated battle driver could strand a session mid-fight. Retail has no such concept either; `FUN_801E295C` drives the battle it is in. Regression: `crates/engine-core/tests/battle_always_resolves.rs`.
+<a id="what-the-loop-flag-does-and-does-not-gate"></a>
+
+`World::toggles.live_gameplay_loop` gates the field side only - the step-driven random-encounter roll. It defaults to clear in a bare `World` (so tests can drive encounters externally) and both play hosts set it. Once the world is in `SceneMode::Battle`, `World::tick` always runs the full `live_battle_tick`, flag or no flag: battle entry is not gated (a scripted `3E FF` fight and a world-map region encounter change the mode on their own), and a battle driver that depended on the flag could stop in the middle of a fight. Retail has no such flag; `FUN_801E295C` drives the battle it is in. Regression: `crates/engine-core/tests/battle_always_resolves.rs`.
 
 ### Host-simulated animation edges
 
@@ -270,7 +278,9 @@ A related invariant: the monster-AI picker writes the chosen spell id into the a
 
 ## Battle end
 
-### Battle end, retail's way - the results sequencer
+### Results sequencer
+
+<a id="battle-end-retails-way---the-results-sequencer"></a>
 
 The battle does not exit on the frame the `0x5A` gate raises the signal. Retail's battle tick `FUN_80046A20` stops stepping the action SM once `DAT_8007BD71 == 0xFE` (`0x80047040`) and runs the results sequencer `FUN_8004E568` every frame instead (`0x800470D0..0x800470E8`). The battle exits only when the sequencer's phase halfword `ctx[+0x6CE]` reaches `0x43` (`0x80046DAC`). The port's mirror is `World::battle.victory` (`world::battle::victory`), walked by `World::tick_battle_end_sequence` in place of the SM while the scene stays in `SceneMode::Battle`.
 
@@ -450,7 +460,9 @@ The template's trailing id word, `0`, is the quad's OT bucket (the nearest). Its
 
 The fade ramps on the pass that spawns it. The sequencer runs inside the battle tick, which heads the actor list `0x8007C34C`, and the spawner `FUN_80024E80` links the fade actor at that list's tail, so the walk ticks it later in the same pass and the spawn pass's own frame shows the first step (`8` at two vsyncs a pass). The end films' luma through the exit fade follows that ramp pass for pass, from the spawn pass on; the port spawns it through `World::spawn_battle_pass_fade`, as it does the action SM's fades. Grade `disassembly` (the list order) + `capture` (the films' luma, pass for pass).
 
-#### The wipe frames the killing monster
+#### Camera after a wipe
+
+<a id="the-wipe-frames-the-killing-monster"></a>
 
 The action SM's wipe arm stores no seat, so `ctx[+0x13]` still holds whoever acted last when the annihilated arm runs - usually the monster that landed the wiping blow (`battle_jou_party_wipe_results_retail`: seat `5`). The sequencer's shared tail frames it with `FUN_801D5854(ctx[+0x13], 6)` (`0x8004FC80..0x8004FC90`), the in-fight arm for a monster seat, and the results frame:
 
@@ -538,7 +550,9 @@ Port: the two defeat pieces are read off PROT 0898 (`battle_party_panel::DefeatT
 
 <a id="battle-end-both-hosts"></a>
 
-### What `finish_battle` does on both hosts
+### `finish_battle`
+
+<a id="what-finish_battle-does-on-both-hosts"></a>
 
 `World::finish_battle` (`world/battle/teardown.rs`) is what a resolved battle runs:
 
@@ -551,7 +565,9 @@ Port: the two defeat pieces are read off PROT 0898 (`battle_party_panel::DefeatT
 - It ends the encounter session's battle (grace + suppression), restores the `field_return` snapshot and flips `mode` to `Field`.
 - **The field camera re-seats on the player**, as a scene entry does. Retail leaves the battle through MAIN INIT back into field mode 3, whose init `FUN_801D6704` runs the camera reset `FUN_80025C24` unconditionally (`0x801D698C`) and, on the back-from-battle word `_DAT_8007B8B8 == 2`, re-centres the window on the saved player tile (`0x801D6E0C..0x801D6ECC`, `FUN_80017DD4`). The port keeps the scene resident and reports no scene entry, so `finish_battle` runs `World::recentre_field_window_on_player` and raises a latch that `frame_step::camera_after_world_tick` takes ahead of the camera step. Without it the camera kept the focus it had pinned onto the party's battle seat, clamped to the region box's corner, until the player moved.
 
-### A battle left before its exit
+### Leaving a battle early
+
+<a id="a-battle-left-before-its-exit"></a>
 
 Retail leaves a battle only through `finish_battle`'s path. The port's hosts can leave one early: a scene picker, a debug seat, or a test that runs several fights on one runtime. Two resets keep such a battle out of the next one:
 
@@ -600,7 +616,9 @@ flowchart TD
     L --> Z
 ```
 
-### An unseeded party reads as a dead one
+### Battles with no seated party
+
+<a id="an-unseeded-party-reads-as-a-dead-one"></a>
 
 Retail never enters a battle without a seated party: the seated count at `*(0x8007BD24)` is established at battle load, and the `beq` at `0x801E6524` shows a zero count would fall straight into the wipe compare. Retail is saved by the count, not by a guard.
 
@@ -610,13 +628,17 @@ So `BattleActionHost::slot_seated` gates the end-of-action `PartyWipe` arm on `p
 
 Harnesses still seed a real party: the pad ladders seed the retail New Game roster (the `0x80078C4C` template, as `BootSession::begin_new_game` does) before scoring a fight, and a wipe is scored as a wipe, because the game-over hold means a wiped battle does not leave `SceneMode::Battle` on its own.
 
-### A wipe under a stage module never reaches the sequencer
+### Wipes under a stage module
+
+<a id="a-wipe-under-a-stage-module-never-reaches-the-sequencer"></a>
 
 The results sequencer's first test is the stage id: `lbu v1,0x332(gp)` (`DAT_8007B64A`) and `bne v1,zero,0x8004FC98` at `0x8004E574` / `0x8004E5B8` leave for the epilogue before any phase runs. A fight under a stage module therefore ends only through the module: the Tetsu spar (stage id `1`, PROT 0967) through its close arm once the lesson index passes the last lesson (`0x801F7358`), whoever stands.
 
 So a party wipe inside the spar has no exit in retail. The `0x5A` gate raises the signal and cause `5`, the action SM stops on the signal, and every frame after it calls a sequencer that returns at once: a PCSX-Redux film of the spar with Vahn's HP poked to `1` (`battle_town01_tetsu_strike`) holds the battle frame with the phase halfword at `0` to the end of the recording. The town01 record raises the scripted-loss latch (story flag `0`) before its `3E FF`, which is the return a loss there was written for, and the port takes it: a wipe in the spar runs the loss window and goes back to the field with flag `1` clear, in both modes. Retail's hang is not ported.
 
-### The retail wipe destination is the CARD continue screen
+### Wipe destination
+
+<a id="the-retail-wipe-destination-is-the-card-continue-screen"></a>
 
 The battle-exit mode selector `FUN_80046A20` (SCUS, `0x80046A20`) never reads `_DAT_8007BD2C`: the wipe cause is consumed only by `FUN_801D5854` (camera framing) and `FUN_8004E568`. Its three `game_mode` stores pick between `0` (debug-battle id set), `0x18` / mode 24 OTHER (arena / Muscle Dome, `_DAT_8007BAC0 & 0x100`) and `2` / MAIN INIT, back to the field. The battle always exits the same way; the wipe fork lives one mode later.
 
@@ -641,7 +663,9 @@ Pinned by a write-watch on the game-mode word across live wipes (probe `scripts/
    Port: `battle_return_flags`, run by `World::finish_battle` for every ending, with the survived bit keyed on the end cause not being a party wipe.
 6. **Scripts can invoke the hand-off directly.** `FUN_8003C7EC` is a helper twin of the inline gate body (same three stores). Field-VM op `4C EA` (MENU_CTRL nibble-E sub-A, see [script-vm-menuctrl.md](script-vm-menuctrl.md#0x4c-nibble-0xe00xef---misc-scene-writes--emitter-helpers)) calls it and halts - the scripted game-over trigger.
 
-### The mode-18/19 overlay is a dev harness
+### The mode-18/19 overlay
+
+<a id="the-mode-1819-overlay-is-a-dev-harness"></a>
 
 A game-over artwork screen exists as disc content. Mode-table rows 18 / 19 (table at `0x8007078C`, `0x18` stride) hand off to `FUN_80025B30`, which loads PROT 0902 at base `0x801CE818` with its entry at `0x801CE844`. The overlay carries the source path `h:\prot\field\gameover\gameover.pak`, 29 TIMs, a self-advance to mode 19 and a single unconditional exit that writes `game_mode = 0`.
 
@@ -787,7 +811,9 @@ Port: `ApGauge` ([`crates/engine-battle::ap_gauge`](../../crates/engine-battle/s
 | `0x1A` Special Art Starter | 1 | |
 | `0x1B..=0x32` | 1 | per-character art body |
 
-### What a Spirit turn does to the gauge, and what it draws
+### Spirit turn
+
+<a id="what-a-spirit-turn-does-to-the-gauge-and-what-it-draws"></a>
 
 The gauge the arts entry spends is the battle actor's action gauge `+0x154` / `+0x156` ([`arts-command-gauge.md`](arts-command-gauge.md#where-the-gauge-pool-comes-from)), seeded at battle setup from the character's live AGL. A Spirit turn extends it three ways, all in `FUN_801E295C`:
 
@@ -849,7 +875,7 @@ Context fields: `ctx[+0]` = party count, `ctx[+1]` = monster count, `ctx[+0x13]`
 
 **Not ported** (listed in `monster_ai`'s module docs): the capture-archive preload for spell ids `0x2E` / `0x2F`.
 
-**What a pick leaves behind.** The core's walk writes `+0x1DE` / `+0x1DF` ahead of the target-class arms, so a pass that fails on its target has already stored its cast, and a retry that matches nothing keeps it. A walk that never matched stores nothing and draws nothing more: the seat's stale bytes stand, and its swing budget is one. The MP test comes first, so a cast the monster cannot afford stores nothing.
+**Failed picks.** The core's walk writes `+0x1DE` / `+0x1DF` ahead of the target-class arms, so a pass that fails on its target has already stored its cast, and a retry that matches nothing keeps it. A walk that never matched stores nothing and draws nothing more: the seat's stale bytes stand, and its swing budget is one. The MP test comes first, so a cast the monster cannot afford stores nothing.
 
 **The interrupt arm.** Monsters `0x28`, `0x29`, `0x2A`, `0x7F`, `0x85` roll a target, and only a member still holding a turn this round (`+0x16C` non-zero) draws the second roll, over five, four or three by id; a Stoned or `0x400` member is passed by (`0x801EAE4C..0x801EAEC4`).
 
@@ -857,7 +883,9 @@ Context fields: `ctx[+0]` = party count, `ctx[+1]` = monster count, `ctx[+0x13]`
 
 **Faithful default = uniform-random single target.** Retail's `OneEnemy` / physical target is a uniform random party seat (`rand % party_count`), re-rolled onto a living member by the turn picker's redirect `FUN_801DB124`. An opt-in, non-faithful toggle (`World::toggles.smarter_monster_targeting`, off by default; `play-window --smart-monsters` or `LEGAIA_SMART_MONSTERS=1`, the page's "Smarter monsters" box; retail mode holds it off) redirects a single-target attack to the lowest-HP living member. It is RNG-neutral: the faithful pick is still rolled in full (gate and walk, target draws, flee roll, scripted override, anti-repeat ring) and only the resolved single party slot is replaced, so the RNG stream is byte-identical and all-party / monster-band / self targets are untouched.
 
-### The two AI gates
+### State read by the AI
+
+<a id="the-two-ai-gates"></a>
 
 - **`ctx+0x28a` (battle mode)** gates the multi-phase boss cases. Its writer is the SM's `case 0xFF`, the round-end arm every battle reaches once per round: the end-of-action gate stores state `0xFF` when the turn cursor reaches the round bound (`0x801E67DC`), and the arm increments the byte (`0x801E6800..0x801E6810`). It is a round counter, `0` during the first round. Advancing it walks a round-scripted boss to its next scripted cast on the following round (`World::battle_mode`; proven by the `0xB6` phase-walk test).
 - **`actor+0x16e & 0x380`** is not a monster flag. `FUN_80047430` sets it only on party slots (`slot < 3`) whose character record carries the Rage passive (`+0xF8 & 0x2000`). The command ring passes such a member over, and its pick is `FUN_801F0450`'s delegated arm, a learned-arts stream ([AI-delegated actors](battle-action-helpers.md#ai-delegated-0x380-party-members---what-is-and-isnt-pinned)); `FUN_801E7320`'s retarget is gated on seat `>= 3` and never reaches it.
