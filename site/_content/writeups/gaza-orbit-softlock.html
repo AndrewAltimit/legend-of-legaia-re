@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">write-ups</a> &middot; the endless orbit</div>
   <h1>The endless camera orbit</h1>
-  <p class="lede">Some Legend of Legaia battles stop dead: mid-fight, almost always in the Gaza rematch, the next action never comes and the camera circles the party forever. The fault is in the game's own code. It reproduces from pad input on the retail disc under both CPU cores of the PCSX-Redux emulator, frame for frame. This page shows what stalls, why, and the nine-word patch that lets the game repair itself, shipped in the <a href="../tooling/rom-patcher.html">browser ROM patcher</a>.</p>
+  <p class="lede">In some <em>Legend of Legaia</em> battles, almost always the Gaza rematch, the next action never starts and the camera circles the party forever. The cause is a fault in the game's own code. It can be reproduced with controller input on the retail disc, on the same frame under both CPU cores of the PCSX-Redux emulator. This page explains what stops and why, and describes the nine-word patch in the browser ROM patcher that lets the battle recover.</p>
 </header>
 
 <div class="notice">
@@ -27,9 +27,9 @@
 </section>
 
 <section class="doc-section" id="symptom">
-  <h2>What the orbit means</h2>
+  <h2>The camera orbit</h2>
   <p>The orbiting camera gives no information about the fault. The battle round driver sweeps the camera's idle azimuth every frame without consulting the action state machine, so an orbiting camera is what <em>any</em> stalled Legaia battle looks like. The component that stops advancing is the per-action state machine in the battle overlay.</p>
-  <p>Two independent live captures locate the fault. A poll-only emulator <a href="../reference/glossary.html#t-probe">probe</a> (a script that reads the running game's memory each frame without changing it) flags any action state held for thousands of frames; both captures park in the same state: <code>0x19</code>, the <strong>attack approach</strong>.</p>
+  <p>Two separate captures of a running game locate the fault. A poll-only emulator <a href="../reference/glossary.html#t-probe">probe</a> (a script that reads the running game's memory each frame without changing it) flags any action state held for thousands of frames; both captures park in the same state: <code>0x19</code>, the <strong>attack approach</strong>.</p>
 </section>
 
 <section class="doc-section" id="state-machine">
@@ -201,11 +201,11 @@
   </figure>
 
   <ul>
-    <li>The window is one idle loop: Kemaro &rarr; another combatant's turn &rarr; melee runs the same clip 64 frames to a clean hit: the turn in between outlasted the loop. A cast by the boss in the window spends the flag harmlessly.</li>
+    <li>The window is one idle loop: With another combatant's turn between Kemaro and the melee, the same clip runs 64 frames and the hit lands, because the turn in between lasts longer than the loop. If the boss casts a spell within the window, the flag is cleared without effect.</li>
     <li>It reproduces on demand: Cast Kemaro with the caster acting directly before the boss, and the approach parks whenever his next action is the melee. A scripted run did exactly that on the first Kemaro, with the boss's HP and MP poked lower so that he melees; the patch's guard, poked into that park, unparked it.</li>
     <li>A plain hit cannot cause it: every other hit reaction plays to its end before the action is over, and that end clears the flag. Only Kemaro's put-back keeps it.</li>
     <li>Gaza 2 is the extreme case: Of the 180 walk-less monsters he has the longest idle loop and the shortest Move loop, and enough HP to survive Kemaro many times. The few other candidates need a wide gap or die to Kemaro.</li>
-    <li>It is not an emulator artifact: the same recipe parks under both PCSX-Redux CPU cores with an identical onset, and every length in the chain is counted in game frames. A failed repro elsewhere is most likely the chain not lining up.</li>
+    <li>It is not an emulator artifact: the same recipe parks under both PCSX-Redux CPU cores with an identical onset, and every length in the chain is counted in game frames. If an attempt to reproduce it fails elsewhere, the sequence of actions most likely did not match.</li>
   </ul>
 
   <details class="disclosure">
@@ -225,8 +225,8 @@ v26888  pair 0/0: clip DEAD after ~12 vsyncs / ~236 units
 
 <section class="doc-section" id="fix">
   <h2>The fix</h2>
-  <p>Two fixes are possible. Retargeting the walk-gate fallback straight into the strike (one word - attack from wherever you stand) closes the softlock but removes every monster's approach walk, because out-of-reach is the norm. The shipped fix addresses the defect itself: <strong>the dead clip that nothing re-stages</strong>.</p>
-  <p>There is no free space for new code - every verified-dead run in the executable is occupied by other patch features - so the guard replaces nine redundant words <em>inside the poll itself</em>. State <code>0x19</code> recomputes the actor's facing every frame, but the target does not move during an approach and both neighbouring states recompute it anyway. These nine words have no observable effect and are in the place where the guard is needed.</p>
+  <p>Two fixes are possible. Retargeting the walk-gate fallback straight into the strike (one word - attack from any distance) prevents the softlock but removes every monster's approach walk, because out-of-reach is the norm. The shipped fix addresses the cause: the approach clip has ended and <strong>nothing starts it again</strong>.</p>
+  <p>The executable has no free space for new code, because other patch features occupy every unused run, so the guard replaces nine redundant words <em>inside the poll itself</em>. State <code>0x19</code> recomputes the actor's facing every frame, but the target does not move during an approach and both neighbouring states recompute it anyway. These nine words have no observable effect and are in the place where the guard is needed.</p>
   <p>The guard reads the staged-clip byte each poll. While the clip is alive nothing happens - healthy fights are byte-identical. If the clip is dead while the poll still fails, the guard sets the state byte back to <code>0x14</code>. That single write is enough because <strong>the staging logic already exists in retail</strong>: the <code>0x14</code> arm re-runs next frame, re-checks the range, re-stages the Move clip, and the attacker resumes walking. If the clip dies again, the guard fires again - a stuttering but monotonic approach that always arrives.</p>
 
   <details class="disclosure">
@@ -303,7 +303,7 @@ v26888  pair 0/0: clip DEAD after ~12 vsyncs / ~236 units
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Evidence</th><th>Address</th><th>What it proves</th></tr></thead>
     <tbody>

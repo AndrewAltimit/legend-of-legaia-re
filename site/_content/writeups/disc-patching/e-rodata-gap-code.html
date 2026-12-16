@@ -6,7 +6,7 @@
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  Find a run of bytes that no instruction ever reads, find the exact moment in an existing routine where the new behaviour belongs, and overwrite two instructions there with a jump into the new code. The new code does its work, replays the two instructions it displaced, and jumps back. The hard part is the first step: a run of zeros is not the same as a run nobody reads.
+  Find a run of bytes that no instruction ever reads, find the exact moment in an existing routine where the new behaviour belongs, and overwrite two instructions there with a jump into the new code. The new code does its work, replays the two instructions it displaced, and jumps back. The difficult part is the first step, because bytes that are zero may still be read by the game.
 </div>
 
 <section class="doc-section" id="at-a-glance">
@@ -83,12 +83,12 @@
       <tr><td><code>--shiny-seru</code></td><td>nine detours across battle setup, capture, damage and the menus</td><td>four verified-dead regions (below)</td><td>A capturable enemy spawns with stats &times;1.35; once captured, its per-Seru flag grants a permanent +35% damage.</td></tr>
     </tbody>
   </table>
-  <p>Two design points are worth the read. Flee-EXP's <em>hook</em> is in the battle overlay (reloaded each battle) but its <em>routine</em> is in the executable, so it survives every overlay swap. Enemy ally never adds a fourth combatant - retail is hard-wired to three party slots - it reuses the state a confused party member already has.</p>
+  <p>Two design points need explaining. Flee-EXP's <em>hook</em> is in the battle overlay (reloaded each battle) but its <em>routine</em> is in the executable, so it survives every overlay swap. Enemy ally never adds a fourth combatant - retail is hard-wired to three party slots - it reuses the state a confused party member already has.</p>
 </section>
 
 <section class="doc-section" id="zero-not-dead">
   <h2>Checking that zero bytes are unused</h2>
-  <p>The obvious test for a home - "find a run of zero bytes" - is wrong. A region can be solid zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table the game indexes by id: ask for an entry past the real end and the reader walks straight into the injected bytes.</p>
+  <p>The obvious test for a home - "find a run of zero bytes" - is wrong. A region can be solid zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table the game indexes by id: ask for an entry past the real end and the reader returns the injected bytes.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 250" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top strip: three real table entries followed by a zero region holding the injected routine; an index arrow past the table's end reads the routine as data. Bottom strip: a region no instruction reads, the only safe home">
       <title>A zero run that passes an all-zero check but is still read as table padding</title>
@@ -121,7 +121,7 @@
     </svg>
     <figcaption>An all-zero check is satisfied either way. The only safe home is one a read-watchpoint in a live emulator never fires on.</figcaption>
   </figure>
-  <p>The authoritative test is not "is this in a table I know about?" but <strong>"does any instruction read this at runtime?"</strong> The final homes are chosen by arming a read-watchpoint (a debugger trap that fires when any instruction reads the address) on each candidate under the PCSX-Redux emulator and exercising the worst cases - an item use, a victory pose, a summon cast - and keeping only the runs nothing touches. The structural table-overlap guard stays as a first filter; the watchpoint is the proof.</p>
+  <p>The reliable test is <strong>whether any instruction reads the bytes at run time</strong>. The final homes are chosen by arming a read-watchpoint (a debugger trap that fires when any instruction reads the address) on each candidate under the PCSX-Redux emulator and exercising the worst cases - an item use, a victory pose, a summon cast - and keeping only the runs nothing touches. The structural table-overlap guard stays as a first filter; the watchpoint is the proof.</p>
 </section>
 
 <section class="doc-section" id="gap-map">
@@ -145,7 +145,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>

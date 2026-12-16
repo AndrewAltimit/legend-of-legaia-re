@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier G</div>
   <h1>Tier G - carrying a RAM patch on disc</h1>
-  <p class="lede">On a <code>--super-arts-pack</code> disc each character has <strong>ten</strong> <a href="../../reference/glossary.html#t-tactical-arts">Super Arts</a> (special finishers triggered by a longer combo string) - five retail, five new, each with its own name banner, hit count and animation, fired by its own arts chain. The five new ones are the <strong>Super Arts Pack</strong>, a community mod by <strong>ZetaPhoenix</strong> - and he wrote it for a <a href="../../reference/glossary.html#t-gameshark">GameShark</a> (a cheat cartridge that writes values into RAM while the game runs), not a disc. This page is the last rung of the <a href="index.html">disc-patching ladder</a>, a series of seven techniques in ascending order: how a RAM patch built for a cheat device becomes a cold-boot disc patch, with the author's bytes installed byte-for-byte.</p>
+  <p class="lede">On a <code>--super-arts-pack</code> disc each character has <strong>ten</strong> <a href="../../reference/glossary.html#t-tactical-arts">Super Arts</a> (special finishers triggered by a longer combo string) - five retail, five new, each with its own name banner, hit count and animation, fired by its own arts chain. The five new ones are the <strong>Super Arts Pack</strong>, a community mod by <strong>ZetaPhoenix</strong> - and he wrote it for a <a href="../../reference/glossary.html#t-gameshark">GameShark</a> (a cheat cartridge that writes values into RAM while the game runs), not a disc. This page covers the last of the seven disc-patching techniques: how a RAM patch built for a cheat device becomes a cold-boot disc patch, with the author's bytes installed byte-for-byte.</p>
 </header>
 
 <div class="notice">
@@ -136,14 +136,14 @@
 
 <section class="doc-section" id="authorship">
   <h2>Authorship</h2>
-  <p>Carrying a third-party mod draws a line the earlier rungs never needed: the payload is <strong>the author's work</strong>, and the carrier's whole job is delivery without alteration.</p>
+  <p>Carrying a third-party mod raises a question of authorship that the earlier techniques do not: the payload is <strong>the author's work</strong>, and the carrier's whole job is delivery without alteration.</p>
   <p>The block ships as a data file installed byte-for-byte; the hook words are his; the loader stub is the carrier's one addition, because a RAM cheat had nothing to load.</p>
   <p>The patcher refuses rather than adapts: every hook site must carry its exact retail word, the payload's retail rows must match the disc's own trigger tables byte-for-byte, and the embedded block's size, routine entries and baked return addresses are checked against the hook map - so a swapped-out blob can never install against hooks derived from a different one.</p>
   <p>The same boundary governs his follow-up <a href="../../tooling/randomizer.html#super-arts-pack">arts name-length fix</a> (shipped as part of the pack), with one documented exception that proves the rule: his fix parks its routine in an all-zero run inside the executable's SsAPI sound-table window - the exact cluster where this project once learned that zero padding between live tables is not dead space. The carrier installs his instruction stream unchanged but parks it in read-watch-verified arena space, moving only the hook's jump target.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>

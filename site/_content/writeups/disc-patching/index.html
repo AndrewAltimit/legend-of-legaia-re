@@ -115,7 +115,7 @@
 
 <section class="doc-section" id="reading-order">
   <h2>Read in order</h2>
-  <p>Later rungs assume the earlier ones' machinery. If you read only one, read tier B - it is where "we can only overwrite bytes in place" stops being a limitation.</p>
+  <p>Later pages build on the earlier ones. If you read only one, read tier B - it is where "we can only overwrite bytes in place" stops being a limitation.</p>
   <table>
     <thead><tr><th>Tier</th><th>Page</th><th>What it is about</th><th>Why a player might care</th></tr></thead>
     <tbody>
@@ -123,9 +123,9 @@
       <tr><td><strong>B</strong></td><td><a href="b-lzs-slots.html">Editing inside LZS</a></td><td>Monster records live compressed inside fixed slots; an encoder the retail decoder accepts is what makes them editable.</td><td>Why "edit the monster" needed a compressor before it needed an editor.</td></tr>
       <tr><td><strong>C</strong></td><td><a href="c-field-vm-operands.html">Rewriting field-VM bytecode</a></td><td>Chests, shops, encounters and house doors are operands in each scene's script.</td><td>How a chest in Rim Elm can hold something it never held.</td></tr>
       <tr><td><strong>D</strong></td><td><a href="d-man-relocation.html">Variable-length relocation</a></td><td>A door carries its destination's name inline, so re-pointing it resizes the record.</td><td>The door randomizer and the high-capacity starting bag.</td></tr>
-      <tr><td><strong>E</strong></td><td><a href="e-rodata-gap-code.html">Code injection via the rodata gap</a></td><td>Hand-assembled MIPS detoured into reclaimed space in the executable.</td><td>New behaviour, not just new data - and the traps that bite the first time.</td></tr>
+      <tr><td><strong>E</strong></td><td><a href="e-rodata-gap-code.html">Code injection via the rodata gap</a></td><td>Hand-assembled MIPS detoured into reclaimed space in the executable.</td><td>Adding new behaviour as well as new data, and the common mistakes.</td></tr>
       <tr><td><strong>F</strong></td><td><a href="f-overlay-dead-region.html">Overlay dead-region injection</a></td><td>A whole new screen hosted in a menu overlay's dead space: the Seru-trading vendor.</td><td>Where genuinely new features come from.</td></tr>
-      <tr><td><strong>G</strong></td><td><a href="g-ram-payload-carrier.html">Carrying a RAM patch on disc</a></td><td>A community GameShark mod - the Super Arts Pack by ZetaPhoenix - parked in annex sectors and streamed into free RAM by an injected loader, installed byte-for-byte.</td><td>How someone else's cheat-device mod becomes a cold-boot disc patch, credit intact.</td></tr>
+      <tr><td><strong>G</strong></td><td><a href="g-ram-payload-carrier.html">Carrying a RAM patch on disc</a></td><td>A community GameShark mod - the Super Arts Pack by ZetaPhoenix - parked in annex sectors and streamed into free RAM by an injected loader, installed byte-for-byte.</td><td>How another author's cheat-device mod becomes a disc patch that works from a cold boot, with credit to the author.</td></tr>
     </tbody>
   </table>
 </section>

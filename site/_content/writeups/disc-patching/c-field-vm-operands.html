@@ -6,7 +6,7 @@
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  Walk each script record instruction by instruction from its true entry point, skipping inline dialogue, until the target opcode is reached; overwrite its operand at the same size; recompress the whole script and confirm it still fits the space it came from. The trap is mistaking a dialogue byte for an instruction - a raw byte scan will.
+  Walk each script record instruction by instruction from its true entry point, skipping inline dialogue, until the target opcode is reached; overwrite its operand at the same size; recompress the whole script and confirm it still fits the space it came from. A raw byte scan is not enough, because it takes dialogue bytes for instructions.
 </div>
 
 <section class="doc-section" id="at-a-glance">
@@ -88,7 +88,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>

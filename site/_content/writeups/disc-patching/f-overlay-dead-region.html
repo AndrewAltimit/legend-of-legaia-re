@@ -33,7 +33,7 @@
 
 <section class="doc-section" id="picker">
   <h2>The picker</h2>
-  <p>The Buy / Sell / Quit chooser is what gets extended, so it is what gets reversed. A fourth row needs exactly three load-bearing facts, each read from the overlay's disassembly at its recovered base and checked against the live menu.</p>
+  <p>The Buy / Sell / Quit chooser is extended, so it has to be reversed. A fourth row needs exactly three load-bearing facts, each read from the overlay's disassembly at its recovered base and checked against the live menu.</p>
   <table class="layout">
     <thead><tr><th>Fact</th><th>Where</th><th>Edit</th></tr></thead>
     <tbody>
@@ -96,7 +96,7 @@
     <div class="num">2</div><div class="layer">Route Trade</div><div class="desc">A detour at the confirm dispatch (<code>0x801DB0C8</code>) sends row 2 into the trade sub-mode and sets the active flag.</div><div class="crate">dispatch stub</div>
     <div class="num">3</div><div class="layer">Enter each frame</div><div class="desc">The entry detour (<code>0x801DAFD4</code>) checks the flag and jumps to the handler - a sub-mode of the shop, no scene warp, no overlay reload.</div><div class="crate">entry stub</div>
     <div class="num">4</div><div class="layer">Run the screen</div><div class="desc">Re-poll the pad, slide the window in over 10 frames, move a line cursor over one row per owner of the wanted Seru, draw with the game's own text / number / box / cursor primitives. Cross confirms via a real "Trade?" Yes/No; Circle backs out.</div><div class="crate">handler</div>
-    <div class="num">5</div><div class="layer">Swap</div><div class="desc">Rewrite the owner's spell list in place: id at <code>+0x13D</code>, level at <code>+0x161</code>. One-for-one, never a duplicate.</div><div class="crate">handler</div>
+    <div class="num">5</div><div class="layer">Swap</div><div class="desc">Rewrite the owner's spell list in place: id at <code>+0x13D</code>, level at <code>+0x161</code>. One for one, without duplicates.</div><div class="crate">handler</div>
   </div>
   <p>Every piece is written into 0899 through <code>patch_prot_entry(899, &hellip;)</code>, each target guarded as all-zero dead space, so an already-patched or unexpected disc is rejected rather than corrupted.</p>
 </section>
@@ -113,7 +113,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>
