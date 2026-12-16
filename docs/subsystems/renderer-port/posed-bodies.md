@@ -130,6 +130,19 @@ inside Theeder's arm 9 (`captures/film-retail/_w81-s5d/s82_arm9_ram`) holds `443
 of `448` corners of its `112` ray packets on the pixel `ActorGtePlace::node`'s
 chain divides to. Grade `disassembly` + `capture`.
 
+A camera-relative node (`+0x52 & 0x780`) takes the chain through
+`FUN_8001CF50`'s matrix (`0x8001B374..0x8001B3A4`): the camera without the
+flagged axes, scaled by `0x6000` where the battle's base matrix is `4x`, and the
+same twice-floored translation. A RAM image inside arm 7 of Zenoir's cast
+(`captures/film-retail/_w81-s5d/s86_arm7_ram`, retail vsync `1101`) holds two
+flashes and sixteen rays at `+0x52 = 0x380`. The newest finished table is the pass
+before the one in flight, so the nodes are taken back one tick by their own
+channel rates and drawn under that pass's camera; all `404` corners of their
+`101` packets then stand on the chain's pixels, with nothing fitted, and none does
+under the full camera's matrix
+(`crates/parity/tests/camera_relative_rays_retail_capture.rs`). Grade
+`disassembly` + `capture`.
+
 The two reads now agree. With the view translation folded as `MVMVA` folds it
 (`psx_camera::gte_view_translation`), the float read lands where the eye points
 do: filmed strict on retail's steps and words, `s82`, `s87`, `s8F` and `s91` read
