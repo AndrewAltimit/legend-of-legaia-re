@@ -116,7 +116,7 @@ through rather than by being handled.
 
 <a id="the-window-target-sub-cursors"></a>
 
-### The window target sub-cursors
+### Target sub-cursors of the windows
 
 The item window `0x3C` and the magic window `0x46` commit a row by reading its
 target flags, byte `+2` of the item effect record or the spell record (`0x40`
@@ -213,7 +213,9 @@ is the only way into it, and the action SM's round end (`0x801E67E8`) writes
 opens with `Begin` / `Run`, and each party member then picks from the ring in
 turn.
 
-### The open's timeline
+### Opening timeline
+
+<a id="the-opens-timeline"></a>
 
 The frame driver `FUN_80046A20` calls this function only once its entry counter
 `gp+0x330` parks at `0xFF` (`0x80046EF8`), so the whole chain above waits out the
@@ -257,8 +259,7 @@ modules' `0x0C` baton keeps its own path.
 801d0efc  beq   v0,zero,0x801d0f0c  ; round 0 only: the tutorial arm below
 ```
 
-The store is unconditional - no arm of `0x14` skips it - so **every round the
-player is given starts on `Begin` / `Run`**, and the ring `0x28` is only ever
+Every path through `0x14` makes this store, so every round with player input starts on `Begin` / `Run`, and the ring `0x28` is only ever
 entered from `0x1E`'s confirm at `0x801D108C`. 
 
 `0x14` is reached from two different state machines:
@@ -355,7 +356,9 @@ attack-mode prompt, and option `0x800846C4` decides whether that prompt is shown
 (`0`), skipped straight to auto-target (`1`), or skipped straight to the
 directional entry (`2`).
 
-### Committing a command
+### Command commit
+
+<a id="committing-a-command"></a>
 
 <a id="s2-is-not-the-pad-and-how-a-command-commits"></a>
 
@@ -376,8 +379,7 @@ below `3` and `4` (`sltiu` guards at `0x801D0A24` and `0x801D096C`). Then
 `0x801D0AC4..0x801D0B08` **rewrites `s2` outright**: the confirm mask
 `_DAT_800846D0` replaces it with the stored `ctx[+0x880]`, the cancel mask
 `_DAT_800846D4` replaces it with itself, and anything else leaves zero. So a
-handler below sees a direction bit only on the frame confirm is pressed, which
-is what turns its direction tests into "take the highlighted chip".
+handler below sees a direction bit only on the frame confirm is pressed, so its direction tests select the highlighted chip.
 
 **Without one**, `0x801D0B0C` builds `s2 = _DAT_8007B874 | _DAT_8007B938`, the
 plain packed pad, and the direction tests are direct presses. The second word is
@@ -466,19 +468,19 @@ per-member state byte `_DAT_8007BD10[i]` is already `4` (committed), whose live
 HP `+0x14C` is zero, or whose status word `+0x16E & 0xF84` is set, and both
 return `ctx[+0x00]` when none is left.
 
-**No command path leaves the flow parked.** All ten end in `0x28` or `0x6E`,
-which is the invariant a port has to keep: a command that resolves without
+Every command path ends in `0x28` or `0x6E`, and a port has to keep this rule: a command that resolves without
 arming the next surface is a soft-lock, and it does not have to be the command
 itself that breaks - see the readout desync in
 [`battle-action.md`](battle-action-exit-gates.md#the-0x51-exit-gate-and-the-hp-bar-settle-invariant).
 
-### Every press sounds a blip
+### Menu sounds
+
+<a id="every-press-sounds-a-blip"></a>
 
 Each handler raises a cue through the dispatcher `FUN_8004FCC8` as it acts on a
 press: `0x21` for a commit, `0x22` for a target-cursor step, `0x23` for a
 cancel or a refused arm. Most go through two shared tails - `0x801D20D4` keys
-`0x21` and `0x801D2968` keys `0x23` - which is why every ring arm and both
-round-prompt chips commit with one sound and every refusal shares another. The
+`0x21` and `0x801D2968` keys `0x23` - so every ring arm and both round-prompt chips use one sound for a commit and another for a refusal. The
 item and magic windows sound the list kernel's own cues instead. An arrow the
 arts entry takes sounds the commit too (`0x801D1F80..0x801D1F98` into the
 tail), and the ring answers a refused arm with the cancel cue: `Item` under
@@ -546,7 +548,9 @@ packets in the battle template's tick `FUN_8004DA00` over the bare HUD's
 A full party's prompt then runs step `3` as retail's does, where it had kept
 the step the last action-SM pass left (`2` on a fight that opens on it).
 
-### The ring's cancel steps back a member
+### Cancel in the ring
+
+<a id="the-rings-cancel-steps-back-a-member"></a>
 
 The cancel mask is the ring handler's first test (`0x801D11B4`, ahead of the
 four arms from `0x801D12C0`), and it forks on the step counter `ctx[+0x1F]` -
@@ -572,10 +576,11 @@ re-scans with `FUN_801DBA04` and re-enters `0x28` through
 The port runs the ring's cancel as `World::step_back_battle_command` over the
 ported cursor step (`legaia_engine_battle_vm::battle_cursor_pose::step_actor_cursor`),
 dropping the landed member's typed commit and its Spirit stance and refunding
-an item. It stages no `0x6E` screen - the last commit begins the round - so the
-`Reselect` entry has no seat.
+an item. It stages no `0x6E` screen - the last commit begins the round - so there is no `Reselect` entry.
 
-### An item leaves the bag at the commit
+### Item reservation
+
+<a id="an-item-leaves-the-bag-at-the-commit"></a>
 
 The item window's commit takes the copy out of the bag; the effect lands only
 when the member's turn dispatches (`0x3C..0x40`, `FUN_800402F4`). Between the
@@ -596,7 +601,9 @@ killed by an earlier actor, or fleeing on its own turn. Port:
 `World::next_combatant_by_initiative`, `World::stone_cancels_queued_action`,
 `World::step_back_battle_command`.
 
-### The commit-confirm screen (`0x6E`)
+### Commit-confirm screen (`0x6E`)
+
+<a id="the-commit-confirm-screen-0x6e"></a>
 
 Every commit site above stores `0x6E` instead of `0x28` once `FUN_801DB81C`
 comes back equal to the party count, so the screen is raised after the
@@ -646,7 +653,9 @@ count). Both hosts draw it through `battle_hud::battle_command_chips`
 `legaia_engine_ui::battle_command_ui::CLUSTER_COMMIT_CONFIRM`, with the chip
 words read off the disc. 
 
-### The commit log
+### Commit log
+
+<a id="the-commit-log"></a>
 
 Each committed member gets a row of three placement records at `0x2B + 3n`
 (name, command, target), `n = ctx[+0x1F]` - the command cursor's step
@@ -773,15 +782,16 @@ width `36`, which is exactly `CLUSTER_TOP_LEVEL`; records 8..=11 sit at
 `(204, 34)` / `(160, 66)` / `(248, 66)` / `(204, 98)` with width `48`, which is
 `CLUSTER_COMMAND`'s four arms.
 
-**The magic arm is not labelled `Magic`.** `0x801D8F30` reads the acting slot's
+The label of the magic arm is the name of the character's Ra-Seru. `0x801D8F30` reads the acting slot's
 character id out of `DAT_8007BD10 + ctx[+0x13]` and indexes a 10-byte-stride run
 at `0x801F4B9E`, so the word on the chip is the character's **Ra-Seru**: `Meta`
 (Vahn), `Terra` (Noa), `Ozma` (Gala). Index `4` of the same run is a single `-`,
 which the `ctx[+0x25F + slot]` gate above it selects for a character with no
-Ra-Seru magic - the disc's own instance of the "an unavailable command keeps its
-plate and draws a dash" law.
+Ra-Seru magic, the general way of showing an unavailable command.
 
-### The formation banner
+### Formation banner
+
+<a id="the-formation-banner"></a>
 
 `FUN_801D9D3C`'s arm at `0x801DA234` reads `ctx[+0x290]` and picks the line it
 stores into placement record 67 before the intro timer runs:
@@ -832,7 +842,9 @@ The **enemy** row is not a slot-order walk. Each picker row carries the slot's b
 
 The cursor opens on the member's current target `+0x1DD` (`World::seat_attack_cursor`), not on the first live slot; [below](#the-cursors-opening-and-the-fifth-seat) is why, and how far the ring reaches. An un-seated host (all seats at the origin) and a ring entry that is not a live monster fall the cursor back to the plain scan. See [`battle-action.md`](battle-action-helpers.md#actor-pool-leaf-helpers) for the two kernels.
 
-### The cursor's opening and the fifth seat
+### Opening target and the fifth seat
+
+<a id="the-cursors-opening-and-the-fifth-seat"></a>
 
 The ring's Attack confirm (`0x801D1574..0x801D15AC`) keeps `+0x1DD` when it names a monster slot (`+0x1DD - 3 < 5`, pool slots `3..=7`) and re-picks anything else through `FUN_801DB8B4`. The round boundary `FUN_801D88CC` re-picks only a target that is dead or past slot 6. Nothing else writes the byte before the `0x5A` cursor opens, and the ring builder takes it as the cursor's start. So a member who struck a monster last round opens on that monster while it stands, and a bare confirm strikes it again.
 
@@ -840,8 +852,8 @@ The magic window's one-enemy cursor `0x5C` opens the same way: raising it keeps 
 
 The ring covers pool slots `3..=6` only. `FUN_801D8A88` counts live monsters over `3..7` (`sltiu s0,0x7`) into `ctx[+0x244]`, and its angle and pick loops run four entries from the slot-3 pointer. A fifth monster - the seat a Divide clone takes, pool slot `7`, `ctx[+1] < 5` - has no ring entry. It can still be the target in two cases:
 
-- **It is the default.** `FUN_801DB8B4` scans `3..=6` and falls through to `7` once all four are down.
-- **It is the stored target.** The round boundary re-picks a `+0x1DD` of `7` (`> 6`) while a lower seat stands, so this holds only while slots `3..=6` are empty too.
+- As the default target: `FUN_801DB8B4` scans `3..=6` and falls through to `7` once all four are down.
+- As the stored target: the round boundary re-picks a `+0x1DD` of `7` (`> 6`) while a lower seat stands, so this holds only while slots `3..=6` are empty too.
 
 While any of the first four seats stands, the fifth cannot be targeted by the cursor at all. The engine's four-seat ring matches that. Its fallback scan from a cursor sitting on the fifth seat reaches only that seat, since by then nothing else stands; retail's step there returns a stale ring byte and leaves the redirect to the dispatch. The boundary's `> 6` test is in retail's fixed seating, so the engine converts its compacted slot (`party_count + k`) to `3 + k` before testing it: a lone member's fifth seat is engine slot 5.
 
@@ -888,7 +900,9 @@ town01 fight with and without the tutorial. `engine-shell`'s
 `direction_presses_land_on_the_chip_drawn_on_that_side` holds the map equal to
 the drawn seating.
 
-### How the engine raises the flow state
+### Flow state in the port
+
+<a id="how-the-engine-raises-the-flow-state"></a>
 
 The engine splits what `FUN_801D0748` does in one machine across a
 [`battle_input::BattleCommandSession`](../../crates/engine-battle-menus/src/battle_input.rs)
@@ -907,18 +921,18 @@ order - see [the two bands](battle-round-loop.md#auto-resolve-vs-player-driven).
 - **Target confirm.** `CommandPhase::Confirmed` is the Attack path, which retail
   routes `0x5A → 0x28` for the next member or `0x5A → 0x6E` after the last; state `100` is the item window's own target step and has
   no engine hook point yet.
-- **Every commit meets the `110` validator.** The handler reads the category
+- **Validator `110`.** It runs on every commit. The handler reads the category
   off the active actor (`lbu v1,0x1de(v0)` at `0x801F70E0`), so each of the
   four committing surfaces reaches it with its own byte: the Attack target
   confirm with `3`, the arts entry's target confirm with `3`, Spirit with
   `4`, and the item window's use with `1` (`World::tick_battle_item_menu`,
   checked before the copy is consumed). A surface that skipped the validator would leave its lesson unaccepted and the spar would never end.
-- **The arts entry raises its own two states.** The entry opens on `80`;
+- **Arts entry.** It sets two states of its own. The entry opens on `80`;
   leaving it (the confirm, or the press that exhausts the gauge) is retail's
   `0x50 -> 0x5A`, which `World::tick_battle_arts_input` raises as `90` with
   the entered arrows written into the hook's command buffer as the gauge's
   swing bytes; the review's cancel is `0x5A -> 0x50` and re-raises `80`.
-- **Unresolved surfaces can rewind too.** The target cursor (`90`) and the
+- **Other screens.** They can rewind too. The target cursor (`90`) and the
   attack-mode prompt (`120`) carry wrong-lesson rewinds; the engine honours
   them as it does a resolved commit's, by reopening the command menu.
 - **Lesson counter.** Retail shares `ctx[+0x28A]` with the action SM, where the
@@ -949,7 +963,7 @@ lesson's instruction comes up over them. A hook that takes the rewind exit
 discards the action, reopens the command menu and holds it for the rewind's
 countdown.
 
-**No host arms it.** `World::enter_battle` consumes the disc's own one-shot
+No host starts it explicitly. `World::enter_battle` consumes the disc's own one-shot
 system-flag arm (above), so the native window and the browser play page both
 show the boxes in the fight retail shows them in, with no scene name, flag or
 environment variable in the condition. `BattleState::prime_battle_tutorial` is a
@@ -964,7 +978,7 @@ The `asset-viewer battle-scene` subcommand drives the engine-side composite end-
 
 Overlay 967 emits the in-battle "how to fight" boxes of the Tetsu sparring fight. The hook table and every prompt string are resident in 967; the battle-scene script, the MES text and the battle overlay 0898 carry none of them.
 
-**Who fights the spar.** Retail has no party override for it. Battle init
+**Fighter in the sparring match.** Retail has no party override for it. Battle init
 seats one actor per non-zero id in the present-party list `DAT_8007BD10`
 (`FUN_80052FA0` counts them into `ctx[+0]`, `FUN_800513F0` loads each), and
 neither routine reads the stage id while doing so; the spar is Vahn against
@@ -979,9 +993,9 @@ that never address it. No disc patch is needed for the randomizer: no
 `legaia-patcher` feature edits the party composition, so a patched disc
 reaches the spar with the retail party.
 
-**The machine exists in one place.** `FUN_801F6B70` is entry 967 file `+0x198` (`0x801F69D8 + 0x198`). A search across all 1233 PROT entries, `SCUS_942.54`, `DMY.DAT` and the extracted overlay images finds one physical copy, at five needle lengths from 48 bytes to the whole 2316-byte body, including a 116-byte interior window with no `lui`, `j` or `jal` that would match a copy relinked at another base. PROT 0967 is stored raw, as is every row of `static-overlays.toml` (`form = "raw"`), so no code image on the disc hides inside LZS.
+The state machine exists only once. `FUN_801F6B70` is entry 967 file `+0x198` (`0x801F69D8 + 0x198`). A search across all 1233 PROT entries, `SCUS_942.54`, `DMY.DAT` and the extracted overlay images finds one physical copy, at five needle lengths from 48 bytes to the whole 2316-byte body, including a 116-byte interior window with no `lui`, `j` or `jal` that would match a copy relinked at another base. PROT 0967 is stored raw, as is every row of `static-overlays.toml` (`form = "raw"`), so no code image on the disc hides inside LZS.
 
-**The prompt pool is not exclusive, and its neighbour is why.** All 28 string
+The prompt pool also appears in the next entry. All 28 string
 pointers the machine forms land inside 967's own `0x1800`-byte image, in a
 30-string pool at file `0xCAC..0x1389`. But entry **0968** carries a
 byte-identical 852-byte prefix of that pool at the same offset, inside a
@@ -1060,7 +1074,7 @@ re-issues the same `0xC8`/`0xFF` close writes before reaching the `== 4` arm. So
 the close is safe to re-enter, and `5` is a terminal value rather than a
 one-frame transient.
 
-**The prompt is a sized window, not loose text.** The emitter
+The prompt is drawn in a window sized to its text. The emitter
 `FUN_801F747C(text, style)` measures its prompt before it places it -
 `FUN_8003CBA8(str)` returns the rendered line count, `FUN_80035F04(str)` the
 pixel width - and the shared tail at `0x801F75B8` passes both on to the SCUS
@@ -1095,7 +1109,7 @@ the `move s4, zero`. `s4` then picks the registered actor's sort key (`1 + s4`)
 and priority (`0x44 − s4`), so a waiting prompt is a *different* text actor
 from a self-dismissing one.
 
-**What the frame looks like.** The frame is the class-0 frame the battle
+**Frame style.** The frame is the class-0 frame the battle
 message banner wears, not the dialog reading box's. The display list of
 `v0_1_battle_command_menu` (the lesson intro over `Begin | Run`, centre rect
 `(16, 14, 279, 10)`) draws it as ten opaque `POLY_GT4` fill tiles sampling
@@ -1113,7 +1127,7 @@ on the 320x240 stage transform (the rect is in retail framebuffer pixels, not
 surface pixels). The timed-fight strip is the same kind of text actor and
 wears the same frame.
 
-**A waiting box wears the dark tile-set.** `s4` only reaches two of the
+A waiting box uses the dark tile-set. `s4` only reaches two of the
 registrar's arguments. The emitter's tail passes `a1 = 0xD` unconditionally
 (`li a1,0xd` at `0x801F75F0`), so both boxes register under the same widget
 kind, and `FUN_80031D00` - the per-frame walker that actually draws a
@@ -1192,12 +1206,14 @@ the string *addresses* and reads the text off the user's own disc at runtime
 spell / dialog parsers follow. Disc-gated oracle
 `crates/engine-scene-host/tests/battle_tutorial_disc.rs`.
 
-**One dispatch's boxes share the frame.** Each box the handler emits is its
+Boxes from one dispatch are shown together. Each box the handler emits is its
 own registered text actor, so a two-box hook - the lesson intro at the top
 and the directional explainer at the bottom at `Begin | Run` - puts both on
 screen at once.
 
-### What a prompt holds
+### Input during a prompt
+
+<a id="what-a-prompt-holds"></a>
 
 Nothing. Both kinds register as widget kind `0x0D` (`li a1,0xd` at
 `0x801F75F0`), and the list walker `FUN_80031D00` sends kind `0x0D` through
@@ -1217,7 +1233,7 @@ the attack-mode prompt takes `Auto` the same way, under the prompts of
 `0x28` and `0x78`, and Cross on the target cursor commits. Not one press
 lands on a box.
 
-**When a prompt appears.** The hook is suppressed while the glide stepper's
+**Start of a prompt.** The hook is suppressed while the glide stepper's
 return `ctx[+0x6B2]` is non-zero (`bnez` at `0x801F6BB4`), so a state's
 prompts register on the first pass after its sub-draw step's glide has
 landed, not on the flow edge: in the capture the round prompt's glide returns
@@ -1226,7 +1242,7 @@ emission (`BattleState::tutorial_boxes_due`) and registers it once the menu
 reads its pad again (`BattleState::battle_command_pad_held` clear); a later
 edge replaces an emission still waiting.
 
-**What does hold.** A wrong-lesson rewind calls `FUN_801F7628`
+**Hold after a wrong lesson.** A wrong-lesson rewind calls `FUN_801F7628`
 (`0x801F7184` and its siblings), which seeds the `ctx[+0x6B4]` countdown
 (360 vsyncs); the hook's countdown section then raises `ctx[+0x6B0]` every
 pass until the count runs out or a press lands with no glide up, and the
@@ -1282,7 +1298,9 @@ world with no caption text skips the hold. The phase-1 skip's pad term is the
 press or the pump's 32-vsync held window (`0x80056384..0x80056398`), so a
 button held through the caption cuts it as a press does.
 
-### How the sparring fight ends - the `ctx[+0x6B4]` countdown
+### End of the sparring fight (`ctx[+0x6B4]` countdown)
+
+<a id="how-the-sparring-fight-ends---the-ctx0x6b4-countdown"></a>
 
 `FUN_801F7628` stores `ctx[+0x6B4] = rate * 360` (`x3`, `x15`, `x8` of the
 game-speed byte `DAT_1F80037D`, `0x801F7648..0x801F7660`), raises the hold
@@ -1345,7 +1363,7 @@ seat 0 (`0x801F7368`).
 
 <a id="what-the-two-boss-stage-modules-do-overlays-968--969"></a>
 
-Both modules are **one function over the whole of their own code**, and each is
+Each module consists of one function, which is
 a phase machine on the battle context's `ctx[+0x289]` byte driving the **first
 monster seat** - the actor the eight-slot table hands back at `0x801C937C`,
 i.e. `DAT_801C9370[3]`. Neither is a cast module: neither is named by any of the
@@ -1386,7 +1404,9 @@ blanks all four leading actor slots (`+0x04 = 0`, `+0x21C = 0xFF`) and sets
 both model records' `+0x78 = 0x1000`. Phase `3` waits out the countdown and
 calls `FUN_8003ED04(0)`.
 
-### The arrival re-dresses the arena
+### Arena change at the arrival
+
+<a id="the-arrival-re-dresses-the-arena"></a>
 
 The evolved-Cort stage (`jouine`, variant 2, PROT 693) is a two-object shell,
 and battle init's object edit leaves the two backdrop actors drawing object 0
@@ -1459,7 +1479,7 @@ machines as pure kernels over the state they touch (`arrival_tick`,
 battle-init override writes stage `2` at entry, the round start holds until
 the arrival's hand-back, `World::run_boss_transition_arm` writes stage `3`
 at the head of cleanup state `0x50`, and the form transition's exit runs the engine's battle
-teardown. While a module runs it owns the frame and the camera globals
+teardown. While a module runs it controls the frame and the camera globals
 (`World::battle_cam_pose` returns its camera to both hosts), and the arrival's
 boss-name banner is drawn by both hosts through
 `battle_hud::battle_stage_banner`. Not staged: the form transition's in-image
@@ -1467,7 +1487,7 @@ spawn records (offset by battle-RNG draws the engine does not carry into the
 record), the render-node words and the CD-XA stop; the form transition
 still draws its battle-RNG values, so the stream stays retail's.
 
-**The arrival's spawn records are not meshless.** Each opens
+The arrival's spawn records do have a mesh. Each opens
 `model_sel = -1`, but its program makes it a draw-kind-4 part. The spawn
 wrapper `FUN_80050ED4` seats a record through `FUN_80021B04` on the boss
 seat's `+0x34` / `+0x44` and keeps the handle in a `0x60`-slot table at
@@ -1511,9 +1531,9 @@ The evolved-Cort fight is the one battle whose intro leaves `ctx[+0x06]` on `0x0
 Both `0x0A`-arm stores run on the same pass - the arm writes `0x0B` unconditionally
 and the `0xB5` branch **overwrites** it with `0x0C`, it does not choose between them.
 
-**No input moves it.** Holding each of the ten pad buttons for 60 vsyncs, twice around, produces no write to the byte; the gate is a clock.
+Input does not affect it. Holding each of the ten pad buttons for 60 vsyncs, twice around, produces no write to the byte; the gate is a clock.
 
-**The module that holds the baton is PROT 0968**, the stage overlay for this fight
+The module in control is PROT 0968, the stage overlay for this fight
 (loader-B id `0x49`; extraction index = id + `0x37F`), which pages into slot B during the park, after the flow byte is already `0x0C`. Its entry `0x801F69F4` re-seeds `ctx[+0x6D6] = 0x100` every tick (the `256` read off the intro timer while parked). Its head is a **7-word jump table at `0x801F69D8` indexed by `ctx[+0x289]`**
 (`lbu a0,0x289(v1)`, `sltiu v1,a0,7`, `jr`), and that phase byte is observed walking
 `0` through `6` - roughly 500 vsyncs a phase - while the flow byte holds `0x0C`. Phase 0's arm advances only once the
@@ -1524,7 +1544,7 @@ skips the standard composer for this formation. The module walks the phase byte
 itself: the side-band's stage-2 arm (`0x80056480..0x800564A0`) only ticks it, and
 its `0x289` writes (`0x800562E8`, `0x8005640C`) belong to the stage-1 arm.
 
-**The hand-back is a single store.** A scan of the whole 0968 image for
+Control returns with a single store. A scan of the whole 0968 image for
 `sb ?,0x6(?)` finds exactly one, at `0x801F713C`, in the last phase arm
 (`0x801F70D8`):
 
@@ -1544,13 +1564,12 @@ The same block clears the stage id `0x8007B64A` (the `2` that paged this module 
 `966 + id` in extraction space), which is the module signing off. The write lands 3207 vsyncs (about 53 s) after the `0x0C` park with no input, `ra` naming SCUS `0x800564A0`, the side-band pass `FUN_80056208` that ticks the module. It hands the flow back as `0x0B` - a value the ladder
 *does* have an arm for - with the intro timer already zeroed, and `0x0B` expires on its next tick into
 `0x14`, which sets `0x1E` unconditionally. That is exactly where the in-fight capture
-`cort_evolved_battle_first_menu` sits. Flow `0x0C` is therefore not a dead state: it
-is the "a stage module owns this frame" parking value, and what it waits on is that
+`cort_evolved_battle_first_menu` sits. Flow `0x0C` therefore means that a stage module is in control. It waits for that
 module's own multi-phase intro, ending on the dt countdown at `0x801F73F8`.
 
 Caveats for re-running the probe: exec breakpoints on slot-B addresses are not attributable on their own, because the same addresses are live code in whichever module is resident (the breakpoint at `0x801F713C` fires five times in the first thirteen vsyncs while the 0900 co-resident holds the slot); read hits beside the loader-B tracker. And the park outlasts a 3400-vsync capture window, so a short run reads as "stuck forever".
 
-**The countdown is in battle-frame units, not vsyncs.** Every phase arm drains
+The countdown is measured in battle frame steps. Every phase arm drains
 the module word `0x801F73F8` by the frame step `*(0x1F800393)` and re-arms it with
 an immediate: `0x80` (phase 0's exit, `0x801F6B84`), then `+0x100` three times
 (`0x801F6CC8`, `0x801F6E00`, `0x801F6F30`), `+0x1E0` (`0x801F6FDC`) and `+0xB4`;
@@ -1582,7 +1601,7 @@ frame counter takes them; run once a vsync, they fell a step's times too
 often. The capture's long frames are not priced, so the arrival still hands
 back sooner than this capture's about 3400 vsyncs from mode `0x15`.
 
-**The arrival starts after the entry sweep.** The flow byte reaches `0x0C`
+The arrival starts after the entry sweep. The flow byte reaches `0x0C`
 only in state `0x0A`'s `0xB5` arm, and the frame driver calls the battle tick
 only once its entry counter has parked at `0xFF`
 ([the entry sweep](battle-stage-camera/camera-framing.md#the-battle-entry-sweep)); until

@@ -7,7 +7,7 @@ cadence, animates and moves each one, and draws it as a blended camera-facing
 quad. It lives in the battle overlay (PROT 0898) and reads its scripts from
 `efect.dat`.
 
-**It is not a bytecode VM.** It is the one member of
+It is not a bytecode VM. It is the one member of
 [the runtime VM family](move-vm.md#the-runtime-vm-family) with no opcode table:
 the per-slot "state" bytes are wait counters, and the lifecycle is a pair of
 countdown-driven cursor walks inlined through 600+ instructions of the walker.
@@ -49,7 +49,7 @@ teardown stores `0xFE` there, a spawn takes no slot and the walker runs
 neither pass, so no child moves or draws again (`World::tick_effects`,
 `World::active_effect_sprites` and the spawn seat test `battle.end`).
 
-**Spawns take their slots in node order.** The effect-script walk runs inside each actor's anim
+Spawns take their slots in node order. The effect-script walk runs inside each actor's anim
 tick, and a commit in that tick walks the new clip's first frame at once
 (`0x80047BC4..0x80047C38`), before the next seat's tick. A struck member's dust (effect `7`,
 seat `0`) therefore spawns ahead of its attacker's (`5`) on the same pass, and the walker deals
@@ -58,7 +58,7 @@ orders the pass's spawns by seat (`World::tick_battle_anim_pass`); in queue orde
 wore each other's mirror. Grade `disassembly` + `capture` (`map03_heavy_grude_strike`'s
 `--rand-callers` recording with `LEGAIA_FX_SPAWNS=1`).
 
-**The randomized offsets live in the script, not the slot.** For an effect
+The randomised offsets are stored in the script. For an effect
 whose pack1 flags carry bit 0, the spawn draws two `rand()` per record and
 writes `rand % (2 * spread) - spread` back into each record's `+2` / `+6`
 legs in the resident `efect.dat` buffer (`0x801DFF64..0x801E0028`). Every
@@ -151,7 +151,7 @@ the only data consumed are the pack1 spawn records and the pack0 anim frames.
 
 With `wait` at zero, the spawn loop:
 
-1. Seeds the next free child slot from the current 14-byte record. Allocation scans forward with a cursor that persists across masters within one sweep. On **pool exhaustion the record is still consumed** with no child: effects degrade rather than stall.
+1. Seeds the next free child slot from the current 14-byte record. Allocation scans forward with a cursor that persists across masters within one sweep. On **pool exhaustion the record is still consumed** with no child, so effects lose parts but do not stop.
 2. Advances: `spawn_cursor += 1`, `script_cursor += 14`, `wait = record.delay << 3`.
 3. Repeats while the new wait is zero, so zero-delay records spawn as one burst.
 
@@ -267,10 +267,10 @@ and the inline sprite atlas.
 | Move-power effect-id lists | `+0x12` / `+0x16` lists dispatched by `FUN_801e09f8` | `World::spawn_move_fx` |
 | Per-move effect-list spawner | `FUN_801e22c8` (called by the battle effect driver `FUN_800402f4`), 5-byte-stride list at `0x801F6470` | `engine-battle-vm::battle_cue_group::expand_cue_group` + `cue_group_for` |
 
-- **A spawn is seated at an actor, never the world origin.** The caller copies the owning actor's world position (`actor+0x34..0x3B` via `lwl` / `lwr`), offsets it by the per-effect planar legs rotated through the facing's sin / cos LUTs, and passes the facing halfword (`actor+0x46`) as the spawn angle.
-- **The effect-script walk has two record forms.** Its `0x80`-flagged records route into the pool. Its table-form records stage a `0x801F6324` prototype scene via `World::spawn_action_table_effect`: a small move-VM scene-graph in `World::casting.active_action_fx`, ticked by `World::tick_move_fx` and drawn through `World::active_move_fx_part_draws`.
-- **The last two producers share the bit-7 multiplex** ([`effect.md`](../formats/effect.md#how-a-move-reaches-this-2d-pool---the-bit-7-multiplex)). The cue-group expander is reached from the action SM's item / spirit applier band; each expanded cue routes into `World::try_spawn_effect` / `World::spawn_action_table_effect` and its SFX byte into `World::audio.battle_sfx_cues`.
-- **`ui_element` raises do not spawn here.** `FUN_801D8DE8` is the HUD screen-element spawner and calls no effect routine ([`battle-action-helpers.md`](battle-action-helpers.md#fun_801dfdf8---effect-bundle-public-spawn-api)).
+- Every spawn is placed at an actor. The caller copies the owning actor's world position (`actor+0x34..0x3B` via `lwl` / `lwr`), offsets it by the per-effect planar legs rotated through the facing's sin / cos LUTs, and passes the facing halfword (`actor+0x46`) as the spawn angle.
+- The effect-script walk has two record forms. Its `0x80`-flagged records route into the pool. Its table-form records stage a `0x801F6324` prototype scene via `World::spawn_action_table_effect`: a small move-VM scene-graph in `World::casting.active_action_fx`, ticked by `World::tick_move_fx` and drawn through `World::active_move_fx_part_draws`.
+- The last two producers share the bit-7 multiplex ([`effect.md`](../formats/effect.md#how-a-move-reaches-this-2d-pool---the-bit-7-multiplex)). The cue-group expander is reached from the action SM's item / spirit applier band; each expanded cue routes into `World::try_spawn_effect` / `World::spawn_action_table_effect` and its SFX byte into `World::audio.battle_sfx_cues`.
+- `ui_element` calls do not spawn effects. `FUN_801D8DE8` is the HUD screen-element spawner and calls no effect routine ([`battle-action-helpers.md`](battle-action-helpers.md#fun_801dfdf8---effect-bundle-public-spawn-api)).
 
 ### Effect ids
 
@@ -297,7 +297,7 @@ frame (`World::tick` calls it on the retail-frame sub-clock), and
 `World::active_effect_sprites` maps `child_billboards` one-for-one. This
 walker is the engine's only per-frame effect path.
 
-**A script spawn is walked on the frame it fires.** Retail's spawn and walk
+A script spawn is stepped on the frame it fires. Retail's spawn and walk
 share a frame in that order: the per-actor anim tick `FUN_80047430` steps the
 action effect script `FUN_801DEA50` (`jal` at `0x800478B8` / `0x80047C08`),
 whose direct arm spawns through `FUN_801DFDF0`, and the walker runs afterwards
@@ -313,8 +313,7 @@ cursor `8` / wait `8` against retail's `12` / `8`, and reads `8` / `0` with
 it. The pass that remains is Vahn's reaction clip itself, `100` sixteenths
 on the engine's frame against retail's `104`.
 
-**On the battle's frame cadence the spawn is seated ahead of the walker.** The
-spawn itself draws: `FUN_801DFDF0` rewrites each record's two planar legs with
+On the battle's frame cadence the spawn comes before the walker. The spawn itself draws: `FUN_801DFDF0` rewrites each record's two planar legs with
 `rand() % (2 spread) - spread` when the script's flag bit 0 is up, two draws a
 record, before the walker seeds any child. A `--fx-spawns` recording of Jewel
 Beam's landing (`balden_orb_v2_pre_jewel_beam`) spawns effect `1` one draw into
@@ -342,9 +341,7 @@ opens on `WAIT_SET 0`, so the seat's own run stops there and the burst op `0x17`
 (`FUN_801F30C4`) comes on the trigger's tick, after the bodies' anim ticks have walked their
 scripts out. A `--fx-spawns` recording of `battle_map03_scale_lizard_strike` seats the trigger
 and then effect `1` on one seed word, deals effect `1`'s `32` leg words, and only then the
-burst's `36` (`ra` `0x801F3154..0x801F34F0`); the walker's mirrors follow. Run inside its own
-spawn, the burst took the legs' words, so every spark and every dust puff of a hit that spawns
-both flew another way (that film reads `.9997`). Port:
+burst's `36` (`ra` `0x801F3154..0x801F34F0`); the walker's mirrors follow. If the burst ran inside its own spawn it would use those random words, and the sparks and dust puffs would move differently (that film reads `.9997`). Port:
 `World::seat_queued_pool_spawns_ahead_of_walker`. Grade `disassembly` (the trigger's program) +
 `capture`.
 
@@ -364,7 +361,7 @@ takes none). A `--watch` of the seed word across Spoon's arm 8 reads the
 burst's pass as the spawn's `48` leg draws and then six mirror draws; walked a
 pass late, the engine drew three there and six on the next.
 
-**In battle the walker sweeps from the draw preamble.** The draw tick's walk sits
+In battle the walker runs from the draw preamble. The draw tick's walk sits
 behind the frame driver's discarded `rand()` draw and every draw the state
 machines and the module tick make, and ahead of the bodies' draws, whose burning
 puffs draw six words each (`FUN_8004998C`, `0x8004A634..0x8004A884`). A `--watch`
@@ -417,7 +414,9 @@ The gates differ because a WASM module has no process environment to read.
 When changing one, check that the other host reaches the same builder under
 the same condition ([`tooling/host-drift.md`](../tooling/host-drift.md)).
 
-### Reading a faint effect layer
+### Faint effect layers
+
+<a id="reading-a-faint-effect-layer"></a>
 
 On `play-window --scene town01 --battle 4`, differencing two otherwise
 identical frames with the billboard draw suppressed shows a real in-frame
@@ -436,7 +435,9 @@ Native diagnostics:
 | `LEGAIA_DIAG_NOFX=1` | Suppresses the billboard draw so two runs can be differenced |
 | `LEGAIA_DIAG_NOSEMI=1` | Turns the semi-transparency pass off, so a deferred fragment draws opaque instead of vanishing |
 
-### Battle effects die with the battle
+### Effects at the end of a battle
+
+<a id="battle-effects-die-with-the-battle"></a>
 
 Retail never tears an effect down one by one at a battle's end; it drops the
 whole actor pool. The mode initialiser `FUN_8001DCF8` calls the per-stage init

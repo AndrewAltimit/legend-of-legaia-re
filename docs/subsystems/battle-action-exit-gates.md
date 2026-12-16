@@ -82,9 +82,11 @@ State `0x50` seeds the countdown `ctx[+0x6D8]`; state `0x51` counts it down and 
 801e6074  sh   a0,0x2(s7)          ; ctx+0x6D8 -= delta
 ```
 
-The branch target `0x801E60B8` rejoins after the store, so "not settled" skips the store and nothing else. The signature of this park is therefore: state `0x51`, `ctx[+0x6D8]` frozen at the value `0x50` seeded, `ctx[+0x276] == 0`, a healthy `DAT_1F800393`. The state machine is still entered once per game frame (`DAT_1F800393 = 3` makes that roughly one vsync in three) and still reaches the `jal`.
+The branch target `0x801E60B8` rejoins after the store, so "not settled" skips only the store. The signature of this park is therefore: state `0x51`, `ctx[+0x6D8]` frozen at the value `0x50` seeded, `ctx[+0x276] == 0`, a healthy `DAT_1F800393`. The state machine is still entered once per game frame (`DAT_1F800393 = 3` makes that roughly one vsync in three) and still reaches the `jal`.
 
-### The exit decision
+### Exit decision
+
+<a id="the-exit-decision"></a>
 
 ```mermaid
 flowchart TD
@@ -111,14 +113,16 @@ flowchart TD
 The test details (`0x801E60B8..0x801E6148`):
 
 - **The seed.** State `0x50` stores `0x3C` on all three of its paths (`0x801E5EE8` / `0x801E5EFC` / `0x801E5F24` converge on the store at `0x801E5F28`). One override: `lbu v0,0x15(s5)` at `0x801E5F2C` re-seeds `0x96` when `ctx[+0x26]` is non-zero (`s5 = ctx + 0x11`).
-- **The decrement stops at the sign change.** `bltz v0,0x801E60C4` at `0x801E605C` skips the store once the timer is negative, so the value parks just below zero.
-- **`ctx[+0x276]` pins a floor of `0xC`.** `slti v0,v0,0xc` / `li v0,0xc` / `sh v0,0x2(s7)` at `0x801E60C0..0x801E60E4` re-raise the countdown to twelve while the side-band stage is up. The teardown block runs *below* `0xC`, so it cannot start early, and the last twelve frames still run after the stage drops.
-- **The exit tests the value, not the crossing.** `bgez v0,0x801E6158` at `0x801E60F0` reads `ctx[+0x6D8]` fresh every pass; `bne v0,zero,0x801E614C` at `0x801E610C` holds the transition while `ctx[+0x276]` is up. Nothing records "the countdown crossed zero this frame". An exit conditioned on the crossing loses the exit for good if the side-band stage is up on that one frame.
-- **The `0x52` branch re-seeds.** Taking it stores `0xB4` (`li v0,0xb4` / `sh v0,0x2(s7)` at `0x801E6134` / `0x801E6138`) before stamping the state. Its only entry condition is the absorbed Seru in `ctx[+0x269]`; the port names the state `DoneSeruAbsorb`. Without the re-seed that state would start on an expired timer.
+- The decrement stops once the timer is negative. `bltz v0,0x801E60C4` at `0x801E605C` skips the store once the timer is negative, so the value stays just below zero.
+- `ctx[+0x276]` keeps the timer at `0xC` or more. `slti v0,v0,0xc` / `li v0,0xc` / `sh v0,0x2(s7)` at `0x801E60C0..0x801E60E4` re-raise the countdown to twelve while the side-band stage is up. The teardown block runs *below* `0xC`, so it cannot start early, and the last twelve frames still run after the stage drops.
+- The exit tests the timer's value on every pass. `bgez v0,0x801E6158` at `0x801E60F0` reads `ctx[+0x6D8]` fresh every pass; `bne v0,zero,0x801E614C` at `0x801E610C` holds the transition while `ctx[+0x276]` is up. Nothing records "the countdown crossed zero this frame". An exit conditioned on the crossing loses the exit for good if the side-band stage is up on that one frame.
+- The `0x52` branch restarts the timer. Taking it stores `0xB4` (`li v0,0xb4` / `sh v0,0x2(s7)` at `0x801E6134` / `0x801E6138`) before stamping the state. Its only entry condition is the absorbed Seru in `ctx[+0x269]`; the port names the state `DoneSeruAbsorb`. Without the re-seed that state would start on an expired timer.
 
 Port: `done::done_fade_down`, written against the value; the `0x96` override rides on `BattleActionCtx::levelup_banner_element`.
 
-### The side-band stage sets the band's length
+### Length of the band with a side-band stage
+
+<a id="the-side-band-stage-sets-the-bands-length"></a>
 
 An ordinary action's `0x51` runs `76` vsyncs at frame step `2`, not the `62` the countdown alone gives. The difference is the turn pick's side-band read. `FUN_801DABA4`, which state `0x50` calls for the next turn (`0x801E5D58`; a side standing empty clears the seed at `0x801DADEC` / `0x801DAE74`), raises the stage byte `ctx[+0x276] = 1` (`0x801DAD6C`) and seeds the base slot `ctx[+0x277]` from the picked actor. `FUN_801F12D0` then requests and consumes the group's two side-band slots, one `CdRead` a slot:
 
@@ -143,7 +147,9 @@ A PCSX-Redux film of a jou turn at frame step `3` reads the stage `2` for `33` v
 
 Port: `World::pick_at_action_end` runs the pick and `seed_sideband_for_pick` raises `BattleActionCtx::menu_open`, the stage byte. With `WorldToggles::battle_sideband_turn_passes` (on by default, both hosts; `LEGAIA_BATTLE_SIDEBAND_PASSES=0` lowers it natively) the stage walks the applier's passes (`World::step_sideband_passes`, kernels [`battle_action::sideband_turn_slot_landed`](../../crates/engine-battle-vm/src/battle_action/summon.rs) and `battle_cd_drive::pcsx_read_cycles`); off, it stands for the fitted slot time of `battle_action::sideband_turn_seed_vsyncs`. The read itself does not exist in the port, because the side-band is resident, but its time stays: the band's dwell, the `0x0B` hold and the `0x35` clamp all wait on it.
 
-### What `FUN_801E7250` measures
+### Measurement in `FUN_801E7250`
+
+<a id="what-fun_801e7250-measures"></a>
 
 See `ghidra/scripts/funcs/overlay_battle_action_801e7250.txt`. It reads the acting actor's active-target slot `actor[+0x1DD]` and branches on the target class:
 
@@ -159,29 +165,33 @@ See `ghidra/scripts/funcs/overlay_battle_action_801e7250.txt`. It reads the acti
 Port: `battle_action::hp_bar_drain_pending` (`crates/engine-battle-vm/src/battle_action/done.rs`).
 
 <a id="port-the-slot-test-is-on-the-retail-pool-slot"></a>
-### Port: the slot test is on the retail pool slot
+### Port: pool-slot test
 
 The `0..2` / `3..7` split above is retail's **pool** numbering. The battle loader seats party member `i` at pool slot `i` and monster `k` at `3 + k` for every party size (`FUN_800513F0`, `addiu s0,s2,0x3` at `0x8005185C`), so in retail `+0x1DD < 3` can never name a monster. The engine compacts the monster row to `party_count + k`, and `+0x1DD` holds an engine slot. Both the settle check and the ramp's arm select (`sltiu v0,s1,0x3` at `0x800474F4`) therefore map the engine slot through `battle_slot::SeatMap` before testing it, and the ramp kernel takes a `RetailSlot`, so an unmapped engine slot does not type-check. The same split runs through the rest of the battle engine; [`battle.md`](battle.md#slot-numbering-in-the-port) lists every crossing.
 
-Read raw, a two-member party's first monster (engine slot 2) took the party arm of both. Any monster-side live-HP write that seeds no readout then parked the action that targeted it. Retail has several such writers, harmless there because nothing reads a monster's readout: PROT 0907 Nighto's instant-death arm (`FUN_801F69E8` arm 13) stores `+0x14C = 0` and leaves `+0x10` alone. The full-game runs hit exactly that in `vell` - Vahn's Nighto aimed at enemy slot 0 of formation `[49, 43]`, the action parked in `0x51` with the second monster untouched. This was a port divergence, not a retail softlock: retail cannot reach it, so there is no toggle and no retail-faithful mode to keep it.
+Read raw, a two-member party's first monster (engine slot 2) took the party arm of both. Any monster-side live-HP write that seeds no readout then parked the action that targeted it. Retail has several such writers, harmless there because nothing reads a monster's readout: PROT 0907 Nighto's instant-death arm (`FUN_801F69E8` arm 13) stores `+0x14C = 0` and leaves `+0x10` alone. The full-game runs hit exactly that in `vell` - Vahn's Nighto aimed at enemy slot 0 of formation `[49, 43]`, the action parked in `0x51` with the second monster untouched. This softlock cannot occur in retail, so the port has no toggle to keep it.
 
 Regressions: `a_small_partys_first_monster_never_holds_the_settle_gate` (`engine-battle-vm`, disc-free) and the disc-gated `nighto_kill_on_a_two_member_partys_first_monster_releases_the_done_band` (`engine-core`), which runs the real PROT 0907 module.
 
 <a id="why-only-the-party-side-has-anything-to-wait-for"></a>
-### Why only the party side waits
+### Party-side wait
+
+<a id="why-only-the-party-side-waits"></a>
 
 Retail draws **no HP readout for monsters**. The party HUD counts HP down over several frames after a hit; the gate exists to let that count finish before the action ends. "HP bar" on this page means the displayed-HP mirror `+0x172`, which is a drawn readout only on the party side. Its readers are UI-side: `FUN_80046A20` (`0x80046AA8`) and the `FUN_801D8DE8` UI-element family (`0x801D9758`).
 
 `+0x172` is still maintained for monster slots, but never drawn and never animated (see the drain below).
 
 <a id="the-invariant-the-check-assumes"></a>
-### The drain and the invariant
+### HP readout drain
+
+<a id="the-drain-and-the-invariant"></a>
 
 Live HP `+0x14C` and displayed HP `+0x172` converge through the accumulator `+0x10`. The per-actor tick `FUN_80047430` (`see ghidra/scripts/funcs/80047430.txt`) drains it:
 
 - **Party slot:** a quarter per game frame. `+0x172 -= step` and `acc -= step`, with `step` biased so it is never zero for a non-zero accumulator (`(acc+3)>>2` positive, `acc>>2` negative). Total readout movement equals the seeded accumulator exactly, for either sign.
 - **Monster slot:** the whole delta in one frame, then the accumulator is cleared (`0x80047578`).
-- **Guard:** the whole ramp sits behind `0x800474E8` (`lw a0,0x10(s2); beq a0,zero,<skip>`). **With a zero accumulator the readout is not touched at all.**
+- **Guard:** the whole ramp sits behind `0x800474E8` (`lw a0,0x10(s2); beq a0,zero,<skip>`). With a zero accumulator the readout does not change.
 - **No max clamp:** the drain never reads `+0x14E`, and the HUD draws `+0x172` raw. A readout seeded above max HP is drawn above max (an injected `live + 150` rendered as `1439/1289`).
 
 The invariant the gate relies on is `(+0x172 - +0x14C) == +0x10` on every party slot. While it holds, a mismatch always has a non-zero accumulator behind it and the drain closes it.
@@ -193,7 +203,9 @@ Two retail quirks sit in the non-party arms. Nothing draws the values they corru
 - The HP arm reads the signed accumulator with `lhu` (`0x8004757C`), so a negative accumulator on a monster (a heal) wraps through the low halfword.
 - The non-party **MP** arm at `0x80047624` operates on `+0x172` / `+0x10`, the HP fields, instead of `+0x174` / `+0x178`. A monster's MP accumulator `+0x178` is therefore never cleared, and that branch re-runs every frame for the rest of the battle, subtracting an already-zeroed HP accumulator.
 
-### Softlock class: the absorbing readout
+### Softlock from a stuck readout
+
+<a id="softlock-class-the-absorbing-readout"></a>
 
 | | |
 |---|---|
@@ -207,7 +219,9 @@ Two retail quirks sit in the non-party arms. Nothing draws the values they corru
 | **Port** | Reproduces both seeding conventions; keeps live-HP writes and readout seeds paired per call site ([below](#port-the-seed-is-per-call-site)). The HP-readout guard (`WorldToggles::hp_readout_guard`, on by default, off in retail mode) re-seeds the accumulator of a party slot found in the broken state, so the park cannot hold ([gameplay tweaks](gameplay-tweaks.md#battle-freeze-guard)). |
 
 <a id="where-the-desync-comes-from-two-seeding-conventions"></a>
-### The two seeding conventions
+### Seeding conventions
+
+<a id="the-two-seeding-conventions"></a>
 
 Every writer of `+0x10` follows one of two conventions. They disagree about a delta that arrives while the readout is still moving.
 
@@ -220,7 +234,7 @@ Every writer of `+0x10` follows one of two conventions. They disagree about a de
 | `0x801EDB58` | `acc += (s0 - s1)` | the second actor the same hit credits |
 | `0x801EDB7C` | `acc = bar` | anti-overkill clamp, guarded `if (bar < acc)` at `0x801EDB70` - caps the drain at the whole visible bar |
 
-Each is a read-modify-write, so overlapping hits compose and the invariant survives.
+Each is a read-modify-write, so overlapping hits add up and the readout still reaches the live value.
 
 **`FUN_800402F4` assigns.** Its head builds a pointer table over `&actor[+0x14C]`, `+0x14E`, `+0x150`, `+0x152` for slots `0..6` (battle mode `0x15`; a different source table otherwise). It applies the restore with `hp = hp + amount` at `0x800408AC`, then seeds the readout with a bare store:
 
@@ -233,9 +247,9 @@ Each is a read-modify-write, so overlapping hits compose and the invariant survi
 
 All three of its seeds - `0x800408FC`, `0x80040D28`, `0x800410BC` - have that shape.
 
-`amount` is a **signed stat change**, not a damage magnitude: it is the value folded into the stat halfword at `0x800408A8` (`lhu v0,0x0(v1)` / `addu v0,v0,s4` / `sh v0,0x0(v1)`). Damage arrives as a negative `s4`, a heal as a positive one, so `-s4` is "positive means the readout falls" - the same sign convention `FUN_801EC3E4` uses.
+`amount` is a signed stat change: it is the value folded into the stat halfword at `0x800408A8` (`lhu v0,0x0(v1)` / `addu v0,v0,s4` / `sh v0,0x0(v1)`). Damage arrives as a negative `s4`, a heal as a positive one, so `-s4` is "positive means the readout falls" - the same sign convention `FUN_801EC3E4` uses.
 
-Because no assigning seed reads the old accumulator, **a restore that lands while a damage drain is in flight discards the remainder**. With live HP `L`, readout `D` and remainder `A = D - L`, a restore of `H` leaves live HP at `L + H` and ramps the readout from `D` to `D + H`. The readout settles exactly `A` above live HP with a zero accumulator: the absorbing state. The residual desync equals the readout movement the restore cancelled.
+Because no assigning seed reads the old accumulator, a restore during a damage drain discards the rest of the drain. With live HP `L`, readout `D` and remainder `A = D - L`, a restore of `H` leaves live HP at `L + H` and ramps the readout from `D` to `D + H`. The readout settles exactly `A` above live HP with a zero accumulator: the absorbing state. The residual desync equals the readout movement the restore cancelled.
 
 The streamed capture-class per-spell modules (PROT 944..966; Gaza 2's Neo Star Slash is module 960, see [`battle-formulas.md`](battle-formulas.md)) carry their own HP writers, which breakpoints on the resident overlays do not see. A static store audit of the family (`scripts/asset-investigation/audit_module_hp_stores.py`) finds every actor-accumulator store to be the paired accumulate + live-HP shape - module-local copies of the safe applier (e.g. 0944 `+0x808` / `+0x824`). The module family follows the safe convention; a writer census has to include those streamed addresses.
 
@@ -246,10 +260,12 @@ A multi-strike action credits the readout **per strike** and commits live HP **o
 
 Between the first credit and the commit, a watchpoint sees `+0x14C != +0x172` with `+0x10 == 0` as normal behaviour. At the commit the pair reconciles, and the `0x51` wait holds the action open until the tail of the drain lands. Measured on the Gaza 2 save (`autorun_gaza2_acc_discard.lua`, `invariant.csv` / `acc_writes.csv`): a three-strike physical produced readout credits of 338 + 344 + 304, one live-HP commit of 986, and a readout that landed exactly on live HP.
 
-Only a mismatch that **survives the action's own commit and settle wait** is a desync.
+A mismatch is a desync only if it remains after the action's own commit and settle wait.
 
 <a id="the-clamp-asymmetry-two-overkill-guards-against-different-references"></a>
-### The clamp asymmetry
+### Clamp asymmetry
+
+<a id="the-clamp-asymmetry"></a>
 
 Two routines apply damage to a party actor, and they clamp overkill against different values.
 
@@ -277,24 +293,26 @@ The **unsafe** shape is `FUN_801EC3E4`. The accumulator is credited while the ac
 801eea74  sw   zero,0x0(v1)   ; damage total cleared
 ```
 
-The two clamps agree whenever `+0x172 == +0x14C` at the action's start, which the previous party-targeted action's `0x51` wait guarantees. From a synced start the readout-side clamp trips only when the credited sum exceeds starting live HP too, so the commit floors at `0` and both land on zero together. The asymmetry is therefore an **amplifier of a pre-existing offset, not a generator**: it needs `+0x172` already below `+0x14C` when the action begins. A mid-action sample such as "live HP 266, readout 0, accumulator 0" is a phased state that closes with a death commit, not a settled desync.
+The two clamps agree whenever `+0x172 == +0x14C` at the action's start, which the previous party-targeted action's `0x51` wait guarantees. From a synced start the readout-side clamp trips only when the credited sum exceeds starting live HP too, so the commit floors at `0` and both land on zero together. The asymmetry can enlarge an existing offset but cannot create one: it needs `+0x172` already below `+0x14C` when the action begins. A mid-action sample such as "live HP 266, readout 0, accumulator 0" is a phased state that closes with a death commit, not a settled desync.
 
 Three guards above the commit (`0x801EE988`, `0x801EE9AC`, `0x801EE9EC`) branch to `0x801EEB5C` / `0x801EEB60` and skip the live-HP write entirely. A skip that fires with the accumulator already credited would move the readout without moving live HP. No capture has caught one firing that way; which action classes route through those guards is open.
 
 Probe: `scripts/pcsx-redux/autorun_gaza2_hpbar_writers.lua` (Write watchpoints on each party actor's `+0x00` / `+0x10` / `+0x14C` / `+0x172`, Exec breakpoints on the commit and its skip exits).
 
 <a id="the-auto-revive-reaches-the-assigning-seed-by-itself-one-state-early"></a>
-### The Final Heal race
+### Final Heal timing
+
+<a id="the-final-heal-race"></a>
 
 The one path that can land an assigning seed on a moving readout without player timing is the auto-revive.
 
 - **Mechanism.** `FUN_801E6968`, run by state `0x50`, calls `FUN_800402F4` twice (`0x801E6A24`, `0x801E6BD0`), both with `a0 = 4, a1 = 1`: effect class 4 (revive), tier 1 (full). Class 4 dispatches through the jump table at `0x80014FA0` into the revive arm at `0x80040F14`, whose seed `0x800410BC` is a bare assign. Each call is guarded by `lhu v0,0x14c(<actor>); bne v0,zero,<skip>`, so it fires only on a member whose live HP has just reached zero.
-- **Why it matters.** If the readout is still dropping when the revive lands, the assign discards the remainder, the readout settles above live HP, and `0x50`'s only successor is `0x51`. The park lands on the action that triggered the revive.
-- **Why menu restores cannot do it.** A party-targeted action holds its own `0x51` open until every party readout settles, so the drain has always finished before the battle menu can act. A **Phoenix** (class 4) reaches the same arm and the class 0 / 1 heals reach the sibling seed `0x800408FC`, but never mid-drain. The intra-action Final Heal is the only crack.
+- **Effect.** If the readout is still dropping when the revive lands, the assign discards the remainder, the readout settles above live HP, and `0x50`'s only successor is `0x51`. The park lands on the action that triggered the revive.
+- **Menu restores.** They do not cause it. A party-targeted action holds its own `0x51` open until every party readout settles, so the drain has always finished before the battle menu can act. A **Phoenix** (class 4) reaches the same arm and the class 0 / 1 heals reach the sibling seed `0x800408FC`, but never mid-drain. The intra-action Final Heal is the only crack.
 
 Measured on the Gaza 2 save (`scripts/pcsx-redux/autorun_gaza2_acc_discard.lua`: Exec breakpoints on every `+0x10` writer plus the two Final Heal call sites, no harness write to any HP / readout / accumulator field):
 
-- Three captures, ~84k vsyncs, twelve auto-revives across single-target and party-wide, cast-path and kernel-path kills, plus one menu heal. **Every assign landed on an accumulator already drained to zero**, margins 143-280 vsyncs. No assigning store hit a non-zero accumulator (`discards.csv`) and no settle streak froze `ctx[+0x6D8]` (`settle.csv`).
+- Three captures, ~84k vsyncs, twelve auto-revives across single-target and party-wide, cast-path and kernel-path kills, plus one menu heal. Every assign occurred after the accumulator had drained to zero, with margins of 143-280 vsyncs. No assigning store hit a non-zero accumulator (`discards.csv`) and no settle streak froze `ctx[+0x6D8]` (`settle.csv`).
 - Credits land per strike, early in the resolution; `0x50` arrives only after the remaining targets resolve and the effects tear down. Last-credit to first `0x51` settle check: minimum 90 vsyncs (~27 rendered frames at the light-load 3-4 vsync cadence), median ~110-220.
 - Against that tail, the drain takes 20-30 frames (table above). A LV23 party (readouts 1289-1382, 23 frames) clears the fastest observed tail by ~4 frames; a `9999` readout (30 frames) does not.
 
@@ -303,12 +321,14 @@ The inference from those numbers: the discard-and-park is most reachable for hig
 <a id="consequences-for-instrumentation"></a>
 ### Measurement notes
 
-- **An HP force-write manufactures this park.** Anything that writes `+0x14C` without re-seeding `+0x10` (a capture-harness clamp, a max-HP cheat code, a debug key) restores live HP while the in-flight accumulator keeps draining the readout, which then stops short of a pinned live HP. A clamp that also assigns `+0x172` and zeroes `+0x10` keeps the invariant.
-- **Sample per action, not per frame.** Phased crediting makes per-frame sampling flag healthy fights. The two events that survive phasing are an assigning store on a non-zero accumulator and a `0x51` settle streak with a frozen `ctx[+0x6D8]`.
-- **The stat aggregator does not tick during battle.** `FUN_80042558` runs only on isolated menu-side paths (twice in ~48k captured vsyncs), so an equipment id poked into a character record mid-battle never reaches the ability bitfield. To arm the Lost Grail Final Heal bit (`+0xF8 & 0x80`) from a save already in battle, seed the bit alongside the equipment id, and re-arm between deaths: the revive consumes the grail and any aggregator pass rebuilds the field.
+- A forced HP write causes the same stop. Anything that writes `+0x14C` without re-seeding `+0x10` (a capture-harness clamp, a max-HP cheat code, a debug key) restores live HP while the in-flight accumulator keeps draining the readout, which then stops short of a pinned live HP. A clamp that also assigns `+0x172` and zeroes `+0x10` keeps the invariant.
+- Sample once per action. Phased crediting makes per-frame sampling report healthy fights. Two events are reliable signs: an assigning store on a non-zero accumulator and a `0x51` settle streak with a frozen `ctx[+0x6D8]`.
+- The stat aggregator does not run during battle. `FUN_80042558` runs only on isolated menu-side paths (twice in ~48k captured vsyncs), so an equipment id poked into a character record mid-battle never reaches the ability bitfield. To arm the Lost Grail Final Heal bit (`+0xF8 & 0x80`) from a save already in battle, seed the bit alongside the equipment id, and re-arm between deaths: the revive consumes the grail and any aggregator pass rebuilds the field.
 
 <a id="port-the-seed-is-per-call-site-and-dropping-it-is-unconditional"></a>
-### Port: the seed is per call site
+### Port: seed per call site
+
+<a id="port-the-seed-is-per-call-site"></a>
 
 The port reproduces the readout ramp and both conventions in `engine-battle-vm`'s `battle_hp_bar` (`accumulate_pending`, `assign_pending`, `clamp_damage_against_live_hp`, `resync_display`); the test `state_51_park_from_the_clamp_asymmetry` reaches the park in the engine. The per-action `+0x00` total is not modelled: the port applies live HP when a hit lands.
 
@@ -327,7 +347,9 @@ Damage and heal spells route through `World::apply_battle_hp_delta`, the accumul
 Regression: `engine-core` `a_battle_item_heal_keeps_the_readout_and_the_turn_pump_alive` (pad-driven, disc-free) and the `item` rung of `engine-shell`'s `battle_depth_replay`.
 
 <a id="menu-committed-actions-must-be-claimed-the-tick-they-park"></a>
-### Port: `EndOfAction` is claimed the tick it is written
+### Port: `EndOfAction` handling
+
+<a id="port-endofaction-is-claimed-the-tick-it-is-written"></a>
 
 A related park guard on the port side. Retail's `0x5A` non-wipe arm advances `EndOfAction -> PreActionWait -> ActionSeed` on the assumption that the flow state machine (`FUN_801D0748`) has already staged the next action. Four engine arms write `EndOfAction` directly: the spell cast, the Spirit guard, the Tactical-Arts fallback, and the monster cast fold. Each calls `World::cycle_battle_turn` in the same tick, so the next combatant (or the round boundary) claims the state before the state machine can re-seed the actor's stale action bytes. Coverage: `crates/engine-core/tests/seru_cast_magic_xp_ladder.rs`, `battle_item_cast_band.rs`, `battle_flee_ladder.rs`.
 
@@ -359,7 +381,9 @@ The `0x801E6D3C` increment is a make-non-zero idiom, not element selection. `Act
 
 Port: `legaia_engine_battle_vm::battle_action::done`'s `DONE_LEVELUP_BANNER_FRAMES` / `DONE_BANNER_SKIP_BELOW`, over `BattleActionHost::pad_word`. The writer is `World::accrue_summon_spell_xp` (`engine-core`), the port of `FUN_801E70BC`. The id round-trips: raised with the element, carried through the `0x50` seed, unloaded by `done::done_band_ui_teardown`, cleared by the next `ActionSeed`.
 
-### The `0x51` teardown block
+### `0x51` teardown block
+
+<a id="the-0x51-teardown-block"></a>
 
 Everything the `0x51` arm does after its exit test is one straight line (`0x801E614C..0x801E6214`) behind two gates: the countdown must be below `0xC`, and the latch `ctx[+0x17]` must be clear. The latch is bumped at the end of the block and cleared by the `0x50` entry (`sb zero,0x6(s5)` at `0x801E5F60`), so the block runs once per action. It is reached on **every** pass, including the ones that store a new state: the exit branch at `0x801E610C` jumps to the head of this block, not to the epilogue.
 
@@ -376,7 +400,9 @@ Everything the `0x51` arm does after its exit test is one straight line (`0x801E
 
 Port: `done::done_band_ui_teardown`, over `BattleActionCtx`'s `done_ui_torn_down` / `action_ui_element` / `spirit_action_count` / `levelup_banner_element`. `FUN_801D99BC` (the per-actor UI-element array zeroing) is a scope row rather than a port: the engine's HUD is rebuilt from state each frame, so there is no element array to clear.
 
-### The sweep the teardown falls into (`0x801E6218..0x801E6368`)
+### Final sweep (`0x801E6218..0x801E6368`)
+
+<a id="the-sweep-the-teardown-falls-into-0x801e62180x801e6368"></a>
 
 The tail past the latch increment is **inside** the latch. Nothing branches to `0x801E6218` (no word, `jal`, `j`, PC-relative branch, materialisation pair or `gp`-relative access, in any of the 84 images), so its only entry is the fall-through from `sb v0,0x6(s5)` at `0x801E6214`. Both of the block's gates (`beq v0,zero` at `0x801E6158`, `bne v0,zero` at `0x801E6168`) land on `0x801E6814` when taken - past the whole tail - and the second reads the byte `0x801E6210` / `0x801E6214` increments. The sweep therefore runs on the same once-per-action pass as the teardown.
 
@@ -398,7 +424,9 @@ Port: `done::done_band_capture_and_banner_sweep` carries the `0x59` raise and th
 
 The applier is the assigning seed above and also the routine that stages the flinch behind the [`0x19` park](#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag). Its class dispatch is a 132-entry jump table at `0x80014FA0`. The action state machine calls it once, at state `0x3F` (`0x801E4134`).
 
-### The `(class, tier)` seed at state `0x3C`
+### `(class, tier)` seed at state `0x3C`
+
+<a id="the-class-tier-seed-at-state-0x3c"></a>
 
 State `0x3C` is the only writer of `actor[+0x1E8]` / `+0x1E9`. The branch it takes is the category byte `+0x1DE` (`0x801E3B70..0x801E3CB0`):
 
@@ -437,12 +465,14 @@ Arguments at every site are `(a0 = tint, a1 = actor-state word, a2 = actor slot,
 - The revive arm (`0x800410B8`) is the one site whose `a1` is `0x20080200`, the word the expander tests for, so revive is the only arm that leaves `actor[+0x0C]` alone.
 - A tint goes on the part **after** its program has run. The seater `FUN_80021B04` runs the move VM once before it returns (`jal 0x80023070` at `0x80021DC0`), then the expander stores level `0x800` and `tint | 0x89000000` over what that run set (`0x801E2484..0x801E2494`). A Power Elixir's crystals therefore fade to the body's red from `0x800`, not to black from `0x1000`. Port: the part's `seat_pokes`.
 
-**A revive fades its member in.** The class-4 arm leaves the body in its kneel and stores `+0x21C = 2` (`0x800410C0..0x800410D0`), the [fade arm](battle-actor-rendering.md#how-the-tint-words-reach-the-pixel) of `FUN_80050120`. The body drains to black at `8` a frame step, additive, and the arm's party reset then stages the idle (`+0x1DA = 0`, `+0x1DC = 1`, blend `0x800` at `0x80050344..0x80050354`), which comes up out of black. In a Phoenix recording the kneel holds for `116` vsyncs after the revive. Port: `World::raise_revival_fade`, `World::stand_revived_party_member`.
+A revived member fades in. The class-4 arm leaves the body in its kneel and stores `+0x21C = 2` (`0x800410C0..0x800410D0`), the [fade arm](battle-actor-rendering.md#how-the-tint-words-reach-the-pixel) of `FUN_80050120`. The body drains to black at `8` a frame step, additive, and the arm's party reset then stages the idle (`+0x1DA = 0`, `+0x1DC = 1`, blend `0x800` at `0x80050344..0x80050354`), which comes up out of black. In a Phoenix recording the kneel holds for `116` vsyncs after the revive. Port: `World::raise_revival_fade`, `World::stand_revived_party_member`.
 
 Port: the selection is a `(class, param_2)` table plus one loop, carried as `battle_cue_group::cue_group_for` (`engine-battle-vm`) rather than a port of the applier's 1976 instructions. The acting actor's `+0x1E8` / `+0x1E9` pair selects the site, the expander runs, and each cue goes to the effect pool / SFX scheduler through the host.
 
 <a id="fun_800402f4s-stone-and-curse-arms-classes-9--10"></a>
-### The Stone and Curse arms (classes 9 / 10)
+### Stone and Curse arms (classes 9 / 10)
+
+<a id="the-stone-and-curse-arms-classes-9--10"></a>
 
 Two of the classes that skip the expander are status inflictors. Their class bytes appear in **no** spell or item record: a scan of the spell table (`0x800754C8`) and item-effect table (`0x800752C0`) finds no class-9 or class-10 row. The callers are the streamed capture-class boss modules (PROT 935..966), which pass the class as a code literal and reach the applier through runtime dispatch, so a static reference scan does not recover the pairing. From the jump table: entry `9` = `0x80041C70`, entry `10` = `0x80041E64`.
 
@@ -478,15 +508,19 @@ No cast module calls the applier: Glare's PROT 0940 body repeats the class-9 rol
 
 Every party HP triple is synced in the caught park (`+0x14C == +0x172`, `+0x10 == 0`); the `0x51` gate plays no part.
 
-### The wait in state `0x19`
+### Wait in state `0x19`
 
-From the `FUN_801E295C` dump (`case 0x19`): recompute facing from the target's position, call `FUN_8004E2F0(acting_seat, actor[+0x1DD])`, advance to `0x1E` only when it returns 0. The not-in-range path is the shared stall label `0x801E35D0`, which adds the frame delta to `ctx[+0x6D4]` and breaks. **State `0x19` contains no movement code and no timeout.**
+<a id="the-wait-in-state-0x19"></a>
+
+From the `FUN_801E295C` dump (`case 0x19`): recompute facing from the target's position, call `FUN_8004E2F0(acting_seat, actor[+0x1DD])`, advance to `0x1E` only when it returns 0. The not-in-range path is the shared stall label `0x801E35D0`, which adds the frame delta to `ctx[+0x6D4]` and breaks. State `0x19` contains no movement code and no timeout.
 
 - **Reach.** Party attackers use the static table `DAT_80078870[acting_seat]` = `{256, 384, 1024}`. Monster attackers use a size-scaled reach (~416 for Gaza's `0x1A`).
 - **All-target sentinel.** `FUN_8004E2F0` returns 1 for any target `>= 8`, so an all-target action can never satisfy a range poll.
-- **Not a timeout.** `ctx[+0x6D4]` and `ctx[+0x6D2]` (the facing delta `0x14` computes) are read only by the arms / interference resolver `FUN_801EC3E4`, which adds them into an agility-style contested roll.
+- **Distance word.** It is not a timeout. `ctx[+0x6D4]` and `ctx[+0x6D2]` (the facing delta `0x14` computes) are read only by the arms / interference resolver `FUN_801EC3E4`, which adds them into an agility-style contested roll.
 
-### Root cause: the walk-tag fallback in state `0x14`
+### Cause: walk-tag fallback in state `0x14`
+
+<a id="root-cause-the-walk-tag-fallback-in-state-0x14"></a>
 
 The `0x14` arm's out-of-range branch (`ghidra/scripts/funcs/overlay_battle_action_801e295c.txt`, `0x801E31F4..0x801E32DC`):
 
@@ -512,13 +546,15 @@ A monster with no tag-`0x20` action never enters the walking states `0x15..0x18`
 
 The fallback normally closes the gap. Gaza's melee attacks approach during state `0x19` at a steady ~19 units/vsync (e.g. 977 -> 377 over 28 vsyncs, then `0x1E`). Starting out of reach is the norm: every recorded healthy Gaza melee began with the nearest target at 438-1078 units against ~416 reach and went `0x14 -> 0x19`.
 
-### The stale field: `+0x1DC` bit 2, the exit-to-idle anim event flag
+### Stale flag: `+0x1DC` bit 2 (exit to idle)
+
+<a id="the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag"></a>
 
 The Move clip is played by the per-frame tick `FUN_80047430` and its commit `FUN_8004AD80` (the driver documented in [monster-animation.md § Playback](../formats/monster-animation.md#playback); dumps `ghidra/scripts/funcs/80047430.txt`, `8004ad80.txt`). Three properties assemble the park:
 
-- **The approach drive is the tick's root-motion term.** While a clip plays, `0x80047D20..0x80047E18` adds `facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] >> 0xF` to the actor's position, gated on `+0x1DC & 8` clear and the range poll still failing. Gaza's Move entry has `+0xC = +20` and speed scale `+0x21D = 8`: the measured ~19-20 units/vsync. The idle entry's `+0xC` is `0`, so installing idle freezes the actor.
-- **A looping clip loops by re-committing.** There is no loop counter. When the cursor `node+0x68` passes the stream's frame count, the tick calls the commit, which re-installs the still-queued `+0x1DA` and zeroes the cursor. Gaza's Move stream is 5 frames at rate 2 with speed scale 8: one cycle is ~12 vsyncs.
-- **The two commit paths treat `+0x1DC` differently.** The natural-end path tests bit 2 (`& 0x4`): if set it **stages idle over whatever is queued** (`sb zero,0x1da` at `0x80047B44`), clears bits 0-2 (`andi 0xF8`, `0x80047B50`) and commits. The mid-clip event path (bit 0 = commit now, bit 1 = commit at event frame, `0x80047A38`) clears only bits 0-1 (`andi 0xFC`) and **preserves bit 2**.
+- **Approach movement.** It comes from the tick's root motion. While a clip plays, `0x80047D20..0x80047E18` adds `facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] >> 0xF` to the actor's position, gated on `+0x1DC & 8` clear and the range poll still failing. Gaza's Move entry has `+0xC = +20` and speed scale `+0x21D = 8`: the measured ~19-20 units/vsync. The idle entry's `+0xC` is `0`, so installing idle freezes the actor.
+- **Looping clips.** They loop by being committed again. There is no loop counter. When the cursor `node+0x68` passes the stream's frame count, the tick calls the commit, which re-installs the still-queued `+0x1DA` and zeroes the cursor. Gaza's Move stream is 5 frames at rate 2 with speed scale 8: one cycle is ~12 vsyncs.
+- **Commit paths.** The two paths treat `+0x1DC` differently. The natural-end path tests bit 2 (`& 0x4`): if set it **stages idle over whatever is queued** (`sb zero,0x1da` at `0x80047B44`), clears bits 0-2 (`andi 0xF8`, `0x80047B50`) and commits. The mid-clip event path (bit 0 = commit now, bit 1 = commit at event frame, `0x80047A38`) clears only bits 0-1 (`andi 0xFC`) and **preserves bit 2**.
 
 Bit 2 is raised wherever a hit reaction is staged. `FUN_800402F4` does it for items and Spirit (`+0x1DA = +0x1EF`, `+0x1DC |= 4` and `|= 1`, `0x80042124..0x80042170`); the battle overlay has a stager of the same shape at `0x801E1964..0x801E1A1C` and a `|= 5` one at `0x801EEC84`; every cast and summon module stages its own (Kemaro's at `0x801F80A0..0x801F80BC`). Melee hits raise it too (captured, below). The acting actor's action-end pose in state `0x50` raises it on the attacker (`0x801E5E9C`). Normally the reaction's own natural end consumes the bit and the actor returns to idle.
 
