@@ -1,92 +1,81 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="index.html">home</a> · quick start</div>
   <h1>Quick start</h1>
-  <p class="lede">Legend of Legaia is a 1998 PlayStation RPG, and this project is a from-scratch Rust port of it together with the tools that extract and patch the retail disc. The fastest route to the game takes no terminal: the site runs in your browser, and the desktop release starts with a double-click. This page shows those routes first, then the command-line tools under them: pull the assets off your disc, run the engine with every option, patch a copy, or open the game's code in Ghidra.</p>
+  <p class="lede">Start the game in your browser or on your desktop, or use the command-line tools to extract, play, patch and study your disc.</p>
 </header>
 
 <section class="doc-section" id="pick-a-route">
-  <h2>Pick a route</h2>
-  <p>All of them need one thing from you: a <a href="guides/desktop-apps.html#disc-image">disc image of your own copy</a>, a <code>.bin</code> file made from the game disc. The USA release plays on every route; the French, German, Italian and Spanish discs play in the browser and the desktop app <a href="guides/faq.html#pal-disc">as an experiment</a>, and the patcher takes the USA disc only. Nothing is bundled with any of them.</p>
+  <h2 id="no-install">Play the game</h2>
+  <p>You need a <a href="guides/desktop-apps.html#disc-image">disc image of your own copy</a>: a <code>.bin</code> file made from the game disc. The project includes no data from the original game.</p>
   <div class="card-grid cols-3">
-    <a class="card" href="play.html"><span class="card-title">In this browser</span><span class="card-body">Nothing to install. Pick your <code>.bin</code> and press New Game. Saves stay in the browser.</span></a>
-    <a class="card" href="guides/desktop-apps.html"><span class="card-title">Desktop app</span><span class="card-body">Download, unpack, double-click <em>Legend of Legaia</em>. It asks for your disc once. No terminal.</span></a>
-    <a class="card" href="tooling/rom-patcher.html"><span class="card-title">On an emulator or console</span><span class="card-body">Patch a copy of your USA disc in the browser: randomizer, fixes, tuning. Plays wherever the disc does.</span></a>
+    <a class="card" href="play.html"><span class="card-title">In this browser</span><span class="card-body">Nothing to install. Choose your <code>.bin</code> and start a New Game. Saves stay in the browser.</span></a>
+    <a class="card" href="guides/desktop-apps.html"><span class="card-title">Desktop app</span><span class="card-body">Download, unpack and double-click <em>Legend of Legaia</em>. It asks for your disc once.</span></a>
+    <a class="card" href="tooling/rom-patcher.html"><span class="card-title">On an emulator or console</span><span class="card-body">Patch a copy of your USA disc in the browser with the randomizer, fixes and difficulty settings.</span></a>
   </div>
-  <p>The numbered steps below are for the command-line tools. You can stop here if you only want to play.</p>
+  <p>The USA release (<code>SCUS-94254</code>) works everywhere. The French, German, Italian and Spanish discs play in the browser and the desktop app <a href="guides/faq.html#pal-disc">as an experiment</a>. The patcher, the randomizer and mods need the USA disc (<a href="guides/getting-started.html#which-disc">supported discs</a>).</p>
+  <p>The <a href="viewer.html">asset viewer</a> and <a href="media.html">media browser</a> also run in the browser. Every page on this site reads your disc image locally and never uploads it.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
-  <h2>The command-line path</h2>
+  <h2>Command-line tools</h2>
+  <p>The rest of this page is for the command-line programs. You do not need them to play.</p>
   <div class="flow">
-    <span class="num">0</span><span class="layer">Nothing to install</span><span class="desc">The viewer, media browser, play page and ROM patcher run in this tab.</span><span class="crate"><a href="#no-install">below</a></span>
-    <span class="num">1</span><span class="layer">Get the tools</span><span class="desc">Download a release archive, or build from source with Cargo.</span><span class="crate"><a href="#build">below</a></span>
-    <span class="num">2</span><span class="layer">Extract the disc</span><span class="desc">One command turns your <code>.bin</code> into folders of PNGs, WAVs and decoded tables.</span><span class="crate"><a href="#extract">below</a></span>
-    <span class="num">3</span><span class="layer">Play or browse natively</span><span class="desc">Boot Rim Elm in the engine window; open any asset in the desktop viewer.</span><span class="crate"><a href="#play">below</a></span>
-    <span class="num">4</span><span class="layer">Mod your copy</span><span class="desc">Randomize, translate, or hand-edit a scratch copy and share a PPF patch.</span><span class="crate"><a href="#mod">below</a></span>
-    <span class="num">5</span><span class="layer">Dig into the code</span><span class="desc">Stand up Ghidra in Docker for static analysis of the executable and overlays.</span><span class="crate"><a href="#ghidra">below</a></span>
+    <span class="num">1</span><span class="layer">Get the tools</span><span class="desc">Download a release archive, or build from source with Cargo.</span><span class="crate"><a href="#build">section</a></span>
+    <span class="num">2</span><span class="layer">Extract the disc</span><span class="desc">Turn your <code>.bin</code> into folders of PNGs, WAVs and data tables.</span><span class="crate"><a href="#extract">section</a></span>
+    <span class="num">3</span><span class="layer">Run the engine and viewer</span><span class="desc">Open a scene in the engine window, or an asset in the desktop viewer.</span><span class="crate"><a href="#play">section</a></span>
+    <span class="num">4</span><span class="layer">Patch your disc</span><span class="desc">Randomize, translate or edit a copy, and share a PPF patch.</span><span class="crate"><a href="#mod">section</a></span>
+    <span class="num">5</span><span class="layer">Set up Ghidra</span><span class="desc">Analyse the executable and overlays in a Docker container.</span><span class="crate"><a href="#ghidra">section</a></span>
   </div>
-  <aside class="callout">
-    <p class="callout-title">Bring your own disc</p>
-    <p>One rule shapes everything: <strong>the project ships no Sony-owned bytes.</strong> Every tool
-    works on a disc image <em>you</em> supply - a raw Mode 2/2352 <code>.bin</code> dump of the USA release,
-    <code>SCUS-94254</code>, or (as an experiment) the French, German, Italian or Spanish one; the patcher,
-    the randomizer and mods take the USA disc only (<a href="guides/getting-started.html#which-disc">which disc does what</a>).
-    A <code>.cue</code> sheet is accepted anywhere a disc image is.</p>
-  </aside>
-</section>
-
-<section class="doc-section" id="no-install">
-  <h2>0 · No install required</h2>
-  <p>If you only want to play or explore, stay in the browser. The <a href="viewer.html">asset viewer</a>,
-  <a href="media.html">media browser</a>, <a href="play.html">play page</a> and
-  <a href="tooling/rom-patcher.html">ROM patcher</a> are the same Rust code compiled to WebAssembly;
-  they read your disc image locally and never upload it. The steps below are for the native toolchain.</p>
 </section>
 
 <section class="doc-section" id="build">
-  <h2>1 · Get the tools</h2>
-  <p>Two ways in. Take the prebuilt binaries if you just want to run the tools; build from source if you intend to change them.</p>
+  <h2>Get the tools</h2>
+  <p>Use the prebuilt binaries if you only want to run the tools. Build from source if you want to change them.</p>
 
   <h3>Download a release</h3>
-  <p>Every tagged release publishes one archive per platform on the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/releases">Releases page</a>, carrying the whole toolset - engine, viewer, extractor and patcher - plus a <code>SHA256SUMS</code> manifest. No Rust toolchain needed. The top of the unpacked folder holds only what you double-click; every command-line program is in its <code>command-line-tools</code> folder.</p>
+  <p>The <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/releases">Releases page</a> has one archive per platform, with the engine, viewer, extractor and patcher, and a <code>SHA256SUMS</code> file. The command-line programs are in the archive's <code>command-line-tools</code> folder.</p>
 <pre><code>sha256sum -c SHA256SUMS --ignore-missing
 tar -xzf legaia-tools-&lt;version&gt;-x86_64-unknown-linux-gnu.tar.gz
 cd legaia-tools-&lt;version&gt;-x86_64-unknown-linux-gnu/command-line-tools
 ./legaia-extract --version</code></pre>
-  <ul>
-    <li><code>x86_64-unknown-linux-gnu</code> (<code>.tar.gz</code>, glibc 2.28 or newer, with a <code>Legend of Legaia</code> launcher)</li>
-    <li><code>aarch64-unknown-linux-gnu</code> (<code>.tar.gz</code>, Linux on ARM, with the same launcher)</li>
-    <li><code>x86_64-pc-windows-gnu</code> (<code>.zip</code>, Windows, with a <code>Legend of Legaia.exe</code> launcher)</li>
-    <li><code>universal-apple-darwin</code> (<code>.tar.gz</code>, macOS 11 or newer, Apple silicon and Intel, with a <code>Legend of Legaia.app</code>)</li>
-  </ul>
-  <p>Every binary answers <code>--version</code> and <code>--help</code>. How the archives are produced: <a href="tooling/releases.html">tagged releases</a>.</p>
+  <table class="compact">
+    <thead><tr><th>Archive</th><th>System</th></tr></thead>
+    <tbody>
+      <tr><td><code>x86_64-unknown-linux-gnu</code> (<code>.tar.gz</code>)</td><td>Linux with glibc 2.28 or newer</td></tr>
+      <tr><td><code>aarch64-unknown-linux-gnu</code> (<code>.tar.gz</code>)</td><td>Linux on ARM</td></tr>
+      <tr><td><code>x86_64-pc-windows-gnu</code> (<code>.zip</code>)</td><td>Windows</td></tr>
+      <tr><td><code>universal-apple-darwin</code> (<code>.tar.gz</code>)</td><td>macOS 11 or newer, Apple silicon and Intel</td></tr>
+    </tbody>
+  </table>
+  <p>Every binary answers <code>--version</code> and <code>--help</code>. <a href="tooling/releases.html">Tagged releases</a> describes how the archives are built.</p>
 
   <h3>Build from source</h3>
-  <p>The repo is a Cargo workspace: a library per crate, and a command-line binary on the crates that have a tool to run. It needs a current stable Rust toolchain; on Linux also ALSA and udev headers and <code>pkg-config</code> (Debian / Ubuntu: <code>apt install libasound2-dev libudev-dev pkg-config</code>).</p>
+  <p>The repository is a Cargo workspace and needs a current stable Rust toolchain. On Linux it also needs the ALSA and udev headers and <code>pkg-config</code> (Debian / Ubuntu: <code>apt install libasound2-dev libudev-dev pkg-config</code>).</p>
 <pre><code>git clone https://github.com/AndrewAltimit/legend-of-legaia-re
 cd legend-of-legaia-re
 cargo build --release
 cargo test --workspace --profile release-test</code></pre>
-  <p class="hint">Commands on this page use the release-archive form (<code>./tool</code>, run from <code>command-line-tools</code>). From a source build the same binaries live under <code>target/release/</code>. Tests that need a real disc skip when <code>LEGAIA_DISC_BIN</code> is unset; CI runs the same way.</p>
+  <p class="hint">Commands on this page are written as <code>./tool</code>, run from <code>command-line-tools</code>. In a source build the same binaries are in <code>target/release/</code>. Tests that need a real disc skip when <code>LEGAIA_DISC_BIN</code> is unset.</p>
 </section>
 
 <section class="doc-section" id="extract">
-  <h2>2 · Extract assets from a disc image</h2>
-  <p>First check that the dump is the one the tools know. A good USA image prints an <code>[ok]</code> line, and so do the French, German, Italian and Spanish dumps the project measured, marked <code>(experimental)</code>; any other dump prints <code>[unknown]</code> with its hash and still extracts, but the offsets, fingerprints and patches all target the USA build.</p>
+  <h2>Extract the assets</h2>
+  <p>Check the disc image, then extract it:</p>
 <pre><code>./disc-extract verify "/path/to/Legend of Legaia (USA).bin"
 ./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></pre>
-  <p>The second command runs the whole pipeline in about five seconds and writes roughly 900&nbsp;MB:</p>
+  <p>The check prints <code>[ok]</code> for a known USA image, and <code>[ok]</code> marked <code>(experimental)</code> for a known French, German, Italian or Spanish one. Any other image prints <code>[unknown]</code> with its hash. It still extracts, but the offsets, fingerprints and patches are for the USA disc.</p>
+  <p>The extraction takes about five seconds and writes roughly 900&nbsp;MB, in eight steps:</p>
   <ol>
-    <li>Walk the ISO9660 filesystem - the disc's files.</li>
-    <li>Split <code>PROT.DAT</code>, the game's one big archive, into its 1233 entries, named from <code>CDNAME.TXT</code>.</li>
-    <li>Work out what format each entry is.</li>
-    <li>Pull the sub-assets (models, textures, sound banks, dialog) out of the streaming containers.</li>
+    <li>Copy the disc's files (an ISO9660 file system).</li>
+    <li>Split <code>PROT.DAT</code>, the game's main archive, into its 1233 entries, named from <code>CDNAME.TXT</code>.</li>
+    <li>Identify the format of each entry.</li>
+    <li>Unpack models, textures, sound banks and dialog from the streaming entries.</li>
     <li>Convert textures to PNG.</li>
-    <li>Demux the CD-XA streams (voice and ambience) into per-channel WAVs.</li>
-    <li>Write the texture-catalog tables.</li>
+    <li>Convert the CD-XA audio (voice and ambience) to one WAV per channel.</li>
+    <li>Write the texture catalogs.</li>
     <li>Extract the dialog font.</li>
   </ol>
-  <p class="hint"><code>--skip-verify</code>, <code>--skip-png</code>, <code>--skip-xa</code>, <code>--skip-catalog</code> and <code>--skip-font</code> skip individual stages. For per-asset recipes (a monster to glTF, a music track to WAV, a shop table) see the <a href="guides/extracting-assets.html">extracting-assets guide</a>.</p>
+  <p>To skip a step, pass <code>--skip-verify</code>, <code>--skip-png</code>, <code>--skip-xa</code>, <code>--skip-catalog</code> or <code>--skip-font</code>. The <a href="guides/extracting-assets.html">extracting assets guide</a> shows how to export single assets, such as a monster to glTF, a music track to WAV or a shop table.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="formats/disc.html">Disc layout</a>
@@ -97,29 +86,22 @@ cargo test --workspace --profile release-test</code></pre>
 </section>
 
 <section class="doc-section" id="play">
-  <h2>3 · Play or browse natively</h2>
-  <p>Nothing needs extracting to play: every <code>legaia-engine</code> subcommand accepts the disc directly with <code>--disc</code>. The desktop asset viewer below is the exception - it reads an <code>extracted/</code> tree.</p>
-  <h3>Boot the engine</h3>
+  <h2>Run the engine and viewer</h2>
+  <h3>The engine</h3>
+  <p>The engine reads the disc image directly, so you do not need to extract anything first:</p>
 <pre><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin"</code></pre>
-  <p>This opens Rim Elm, the town the game opens in (scene <code>town01</code>), in a 960&times;720 window with field rendering, music, NPC scripts, dialog and the gameplay loop: walking rolls the scene's own random encounters, a battle opens the command menu, and a win returns you to the field with XP, gold and drops.</p>
-  <p>The keys you need first:</p>
+  <p>This opens Rim Elm, the game's first town (scene <code>town01</code>). Two options change where it starts:</p>
   <ul>
-    <li>The arrow keys are the D-pad.</li>
-    <li><kbd>Z</kbd> is Cross.</li>
-    <li><kbd>Esc</kbd> pressed twice quits (the first press only asks).</li>
+    <li><code>--boot-ui</code> starts at the title screen, with New Game and the save list.</li>
+    <li><code>--scene &lt;name&gt;</code> starts in another scene.</li>
   </ul>
-  <p>Two flags change where the engine starts:</p>
-  <ul>
-    <li><code>--boot-ui</code> starts at the title screen and its New Game / save-select flow instead.</li>
-    <li><code>--scene &lt;name&gt;</code> enters any other scene directly.</li>
-  </ul>
-  <p>The full key table, save/load, the scene list and the enhancement toggles are in the <a href="guides/playing-and-viewing.html">playing-and-viewing guide</a>.</p>
-  <h3>Open the desktop asset viewer</h3>
-  <p><code>asset-viewer</code> has one subcommand per asset class: <code>prot</code> (archive browser), <code>tim</code>, <code>tmd</code>, <code>stage</code>, <code>vab</code>, <code>seq</code>, <code>field</code> (scene runner), <code>dialog</code>, <code>battle-scene</code>, <code>world</code> and <code>save-icons</code> (the save-slot portrait sheet). The <a href="viewer.html">browser build</a> covers most of the same ground.</p>
+  <p>The arrow keys are the D-pad, <kbd>Z</kbd> is Cross, and pressing <kbd>Esc</kbd> twice quits. The <a href="guides/playing-and-viewing.html">playing and viewing guide</a> has the full key table, saving and loading, the scene list and the enhancement settings.</p>
+  <h3>The desktop asset viewer</h3>
+  <p><code>asset-viewer</code> opens files from an <code>extracted/</code> folder, so run the extraction first. The <a href="viewer.html">browser viewer</a> covers most of the same assets.</p>
 <pre><code>./asset-viewer prot extracted/PROT.DAT
 ./asset-viewer tmd extracted/.../foo.tmd
 ./asset-viewer vab extracted/.../bank.vab</code></pre>
-  <p>The first command opens the PROT browser, which steps through the archive one entry at a time. For each entry it detects the format and shows the first viewable sub-asset.</p>
+  <p>It has one subcommand per kind of asset: <code>prot</code> (the archive browser), <code>tim</code>, <code>tmd</code>, <code>stage</code>, <code>vab</code>, <code>seq</code>, <code>field</code> (scene runner), <code>dialog</code>, <code>battle-scene</code>, <code>world</code> and <code>save-icons</code> (the save-slot portraits). The archive browser steps through <code>PROT.DAT</code> one entry at a time, detects each entry's format and shows its first viewable sub-asset:</p>
   <table class="narrow">
     <thead><tr><th>Key</th><th>In the PROT browser</th></tr></thead>
     <tbody>
@@ -138,16 +120,16 @@ cargo test --workspace --profile release-test</code></pre>
 </section>
 
 <section class="doc-section" id="mod">
-  <h2>4 · Mod your copy</h2>
-  <p>The patcher writes two things: a patched copy of your disc, and a PPF patch file you can share, because a PPF carries none of the game's bytes.</p>
-  <p>Nothing is randomized unless asked. Each family of game data has its own flag: <code>--drops shuffle</code>, encounters, chests, steals, arts, doors, shops, the casino, monster stats, spell costs, equipment, and code-hook extras.</p>
-  <p>The same seed over the same disc is byte-deterministic, so two people get identical patches. That includes the <a href="tooling/rom-patcher.html">ROM patcher page</a>, which writes the same image for the same seed and settings.</p>
+  <h2>Patch your disc</h2>
+  <p>The <a href="tooling/rom-patcher.html">ROM patcher page</a> runs the same randomizer in the browser. From the command line:</p>
 <pre><code>./legaia-patcher randomize \
     --input "/path/to/Legend of Legaia (USA).bin" \
     --seed 12345 --drops shuffle \
     --patch legaia-12345.ppf \
     --output legaia-12345.bin</code></pre>
-  <p>The <a href="guides/modding-and-translation.html">modding-and-translation guide</a> walks each family, plus hand-editing a monster, swapping a texture, and exporting the script for translation; the same randomizer runs with no install on the <a href="tooling/rom-patcher.html">ROM patcher page</a>.</p>
+  <p>This writes a patched copy of your disc and a PPF patch file. You can share the PPF, because it contains none of the game's data.</p>
+  <p>Nothing is randomized unless you ask for it. Each kind of game data has its own option, such as <code>--drops shuffle</code>: encounters, chests, steals, arts, doors, shops, the casino, monster stats, spell costs, equipment, and extras that add code to the game. The same seed and settings on the same disc always produce the same image, on the command line and on the ROM patcher page.</p>
+  <p>The <a href="guides/modding-and-translation.html">modding and translation guide</a> covers each option, editing a monster by hand, replacing a texture, and exporting the script for translation.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="tooling/randomizer.html">Randomizer</a>
@@ -157,8 +139,8 @@ cargo test --workspace --profile release-test</code></pre>
 </section>
 
 <section class="doc-section" id="ghidra">
-  <h2>5 · Stand up Ghidra in Docker</h2>
-  <p>This is the reverse-engineer's step. Ghidra is the open-source disassembler and decompiler the project reads the game's machine code with. Static analysis of the executable and of the runtime overlays (code the game loads into RAM as it runs) goes through a <code>blacktop/ghidra</code> container. The compose file mounts the extracted disc read-only and the project and scripts directories read-write, so dumps land back on the host.</p>
+  <h2>Set up Ghidra</h2>
+  <p>This section is for reverse engineering, and needs a source checkout. The project uses Ghidra, an open-source disassembler and decompiler, to read the game's machine code. It runs in a <code>blacktop/ghidra</code> container. The compose file mounts the extracted disc read-only and the project and scripts directories read-write, so the output is written to the host.</p>
 <pre><code>docker compose build ghidra        # one-time, sets UID/GID matching the host user
 docker compose up -d ghidra
 
@@ -170,8 +152,8 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless \
 docker compose exec ghidra /ghidra/support/analyzeHeadless \
     /projects legaia -process SCUS_942.54 \
     -postScript /scripts/dump/dump_funcs.py -noanalysis</code></pre>
-  <p class="hint">The one-time <code>docker compose build ghidra</code> wraps the base image with a user matching your host UID/GID, so script output lands in <code>ghidra/scripts/</code> owned by you.</p>
-  <p>Most of the game's logic is not in the executable at all: it lives in those overlays. Capturing them is its own pipeline: <a href="tooling/overlay-capture.html">overlay capture</a> (from an emulator save state) and the <a href="tooling/static-overlay-pipeline.html">static overlay pipeline</a> (straight from the disc).</p>
+  <p class="hint">The one-time <code>docker compose build ghidra</code> adds a user that matches your host UID/GID, so you own the files the scripts write to <code>ghidra/scripts/</code>.</p>
+  <p>Most of the game's logic is in overlays, which are blocks of code that the game loads into RAM while it runs. You can get them from an emulator save state (<a href="tooling/overlay-capture.html">overlay capture</a>) or from the disc (<a href="tooling/static-overlay-pipeline.html">static overlay pipeline</a>).</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="tooling/ghidra.html">Ghidra workflow</a>
@@ -183,11 +165,11 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless \
 <section class="doc-section" id="next">
   <h2>What to read next</h2>
   <ul class="next-list">
-    <li><a href="guides/getting-started.html">User guides</a> - step-by-step walkthroughs of the release tools: extraction scenarios, playing via the engine, modding and translation.</li>
-    <li><a href="architecture.html">How the layers stack</a> - the conceptual map of the project, from disc sectors to the running engine.</li>
-    <li><a href="writeups/index.html">Write-ups</a> - the narrative track: how the disc-patching techniques were built, in reading order.</li>
-    <li><a href="subsystems/index.html">Subsystems</a> - pick a part of the running game and see how it works.</li>
-    <li><a href="formats/index.html">Formats</a> - byte-level specs for everything on the disc.</li>
-    <li><a href="reference/functions.html">Key functions</a> - the anchor functions in the game's code, traced in Ghidra.</li>
+    <li><a href="guides/getting-started.html">Getting started</a>: downloading and starting the desktop release, and every program in it.</li>
+    <li><a href="architecture.html">Architecture</a>: the layers of the project, from disc sectors to the running engine.</li>
+    <li><a href="writeups/index.html">Write-ups</a>: longer articles, including how the disc patcher was built.</li>
+    <li><a href="subsystems/index.html">Subsystems</a>: how each part of the running game works.</li>
+    <li><a href="formats/index.html">Formats</a>: byte-level specs for the files on the disc.</li>
+    <li><a href="reference/functions.html">Key functions</a>: the main functions in the game's code, traced in Ghidra.</li>
   </ul>
 </section>
