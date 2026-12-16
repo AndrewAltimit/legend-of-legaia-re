@@ -206,7 +206,7 @@ You can combine a language pack with any randomizer options in one run of the
 patcher](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html).
 If you own an official European disc or a fan-translated one, `translate
 lift-official` can copy its text to the USA disc ([translations from another
-disc](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/translation.html#official-pal)).
+disc](../tooling/translation/pack-format.md#packs-from-other-builds)).
 
 <a id="9-make-an-expansion-pack"></a>
 
