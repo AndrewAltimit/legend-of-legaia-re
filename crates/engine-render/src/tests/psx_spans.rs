@@ -147,6 +147,8 @@ fn odd_pixel(mode: u32, back: i32, texel: i32, c: i32) -> i32 {
 
 /// The pixel an odd flat span ends on blends as the emulator's single-pixel
 /// routine does, in every mode and channel.
+/// The undithered Gouraud walk runs the same arithmetic on every pixel
+/// (`getTextureTransColShadeX`).
 #[test]
 fn an_odd_spans_last_pixel_blends_as_the_emulators() {
     let module = parse_wgsl(&crate::shaders::screen_overlay_shader_src());

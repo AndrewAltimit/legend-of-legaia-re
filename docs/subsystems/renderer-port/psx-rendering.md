@@ -284,6 +284,14 @@ for `FS_SCREEN_PRIM`'s `opaqueOut`, the console's table under the game's dither
 word. A test evaluates both shaders over every cell of the matrix
 (`both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike`).
 
+**A blended Gouraud polygon under a lowered dither bit has its own routine.** Every
+pixel goes through `getTextureTransColShadeX`, which works on the packed 15-bit word:
+green and blue keep the fractions red drops, so a mode-2 subtrahend rounds up on those
+two channels, and mode 0 halves the texel ahead of the modulate. A flat polygon takes
+it only on a span's odd last pixel. The rule is the PCSX-Redux instrument's
+(`pcsx_odd_pixel_foreground` in `blend_pass_color`); the console table, which the
+browser page draws under, does not read it. Plasma Strike's vortex is the case.
+
 A Gouraud quad linked with the 2D chrome sits behind the packet that lowers the
 dither bit, so it carries `screen_prim::FLAG_CHROME` and neither table reaches it.
 The slot machine's rules page is the case: its window is `POLY_GT4` marble tiles in

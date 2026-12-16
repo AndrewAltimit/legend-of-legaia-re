@@ -82,6 +82,11 @@ must not, so the driver sets `LEGAIA_SEAT_SEED_MP_UNPAID` and the engine's own d
 which wraps as retail's does, lands on the state's figure. A harness seat for the
 credit; the wrap is the port's.
 
+Only the readout `+0x174` is on that figure. The probe tops the live word `+0x150` up
+to `999` so the cast passes the queue builder's MP gate, and the debit comes off both:
+RAM images of Ozma's film read `744` live beside a readout of `65308`. The engine's
+inject seats the two the same way (`World::dispatch_inflight_seed`).
+
 A recording that opens past the debit is the exception: a `*_mid_cast` state
 already holds the paid figure, so the driver credits it back as a still does
 (`retail_cast_already_paid`: the recording's first action state above `0x28`).
