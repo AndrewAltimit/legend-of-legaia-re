@@ -63,17 +63,20 @@ a rule.
   the ring id `+0x1FB`, for the slots of the clip the body still plays. The still's own seat
   (`LEGAIA_SEAT_GHOST_RING`) holds the displayed frame's two depths only
   (`nilboa_gi_delilas_strike` reads `.9996`).
-- **The stage cue and the near-camera ghosts.** The still's seats for both wait for the captured
-  tick, which a film never takes. The gate stands the backdrop pair on the RAM's own weight
-  (`LEGAIA_FILM_BACKDROP_CUE`; otherwise `uru2_nurga_heal`'s sky opens half again as bright),
-  and the ghost bits of `+0x08` on the RAM's (`LEGAIA_FILM_GHOSTS`): the gate pass's test reads
-  the replay's camera, so a body beside the seated pose draws solid for a pass. The ground
-  grid's ambient base takes the RAM's too (`LEGAIA_FILM_AMBIENT_BASE`, the base word
-  `ctx[+0x890]` that `FUN_80050120`'s ramp steps, with the colour it stores), and the still's
-  displayed-frame seat (`LEGAIA_BATTLE_AMBIENT_BASE`) is dropped: it is stood on every tick
-  the gate holds, which pinned a monster magic's dimming ground on its displayed value. Seated
-  on the stored colour alone, the first pass stepped the replay's own word:
-  `nilboa_aluru_v2_aluru_cannon`'s ground stood a step bright for three passes.
+- The stage cue and the near-camera ghosts. The still's seats for both wait for
+  the captured tick, which a film never takes. The gate stands the backdrop pair
+  on the RAM's own weight (`LEGAIA_FILM_BACKDROP_CUE`; otherwise
+  `uru2_nurga_heal`'s sky opens half again as bright), and the ghost bits of
+  `+0x08` on the RAM's (`LEGAIA_FILM_GHOSTS`): the gate pass's test reads the
+  replay's camera, so a body beside the seated pose draws solid for a pass. The
+  ground grid's ambient base takes the RAM's too (`LEGAIA_FILM_AMBIENT_BASE`,
+  the base word `ctx[+0x890]` that `FUN_80050120`'s ramp steps, with the colour
+  it stores), and the still's displayed-frame seat
+  (`LEGAIA_BATTLE_AMBIENT_BASE`) is dropped: it is stood on every tick the gate
+  holds, which pinned a monster magic's dimming ground on its displayed value.
+  Seated on the stored colour alone, the first pass stepped the replay's own
+  word: `nilboa_aluru_v2_aluru_cannon`'s ground stood a step bright for three
+  passes.
 - **Ground.** The child stands each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`),
   not on the displayed frame's ground the still stands a walker on. The film runs on from the
   gate on the RAM's clip cursors, so a walker seated on its ring slot two passes back starts that
@@ -213,7 +216,9 @@ roll's verdict stands). A party strike is dealt the same way: Vahn's `0x0E` swin
 capture's gate can also open past the first swing (`battle_retona_king_frog_strike`), and a
 defender's own stats stay the replay's.
 
-## A recording that opens past `0x1E` is the state's own action
+<a id="a-recording-that-opens-past-0x1e-is-the-states-own-action"></a>
+
+## Recordings that start after `0x1E`
 
 The probe starts a `--physical` film on `0x1E`, `0x1F` or `0x20`, from the state's first vsync.
 A recording that waits through the state's action instead films the next seat's strike
@@ -221,7 +226,9 @@ A recording that waits through the state's action instead films the next seat's 
 striking Gala). A strike film whose retail side shows another attacker than the engine's is
 re-recorded (`--recapture`) before it is read.
 
-## A walk's phase at arrival is the frame steps it ran on
+<a id="a-walks-phase-at-arrival-is-the-frame-steps-it-ran-on"></a>
+
+## Walk phase at arrival
 
 A monster whose walk entry is locked plays the walk on into the strike loop, and the first byte
 commits on the walk's natural end. `battle_map02_mad_ogre_strike` stands there: clip `1` at

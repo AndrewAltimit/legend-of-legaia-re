@@ -2,7 +2,9 @@
 
 Part of [the cast-sequence oracle](../cast-sequence-oracle.md): why a traced recording does not score, the engine's diagnostic CSVs and the capture-class roll.
 
-## A traced recording is not a scoring recording
+<a id="a-traced-recording-is-not-a-scoring-recording"></a>
+
+## Traced recordings
 
 A breakpoint-core flag stops the
 emulator on every hit of their breakpoints, and that moves retail's own frames: a Mule

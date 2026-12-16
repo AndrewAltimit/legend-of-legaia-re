@@ -47,7 +47,7 @@ with a ring whose law reads `3`.
 
 <a id="a-frames-step-belongs-to-its-own-pass"></a>
 
-### A frame's step belongs to its own pass
+### Frame step of a track line
 
 A track line is one value of the frame counter (`gp+0x480`, bumped at the head of
 `FUN_80016B6C` at `0x80016BA8`), keyed on the state on the frame's first row and carrying the
@@ -85,7 +85,9 @@ the rate the new clip's (`battle_jou_party_vahn_chain_open` shows clip `0x10` at
 the vsync before `0x11` appears). That is the commit of `0x11` read early, not a re-commit of
 `0x10`.
 
-### What a physical film's gate stands on
+<a id="what-a-physical-films-gate-stands-on"></a>
+
+### Gate of a physical film
 
 A `--physical` film has three traps of its own, each closed in the driver or the recorder:
 
@@ -203,13 +205,15 @@ caster stands on.
 
 ## The camera channel
 
-`legaia-engine cast-sequence-score` writes `camera.csv` beside the report: **every** retail vsync
-row paired with its engine tick, RAM against RAM, on the segment alignment and the game clock the
-image pairs use, so no display lag. Each row holds the pass step, pitch, yaw, the TR trio and the
-focus pair on both sides. A summon module's seek arm holds the engine's whole frame, so its still
-ticks are left out of the pairing's offset, as the image pairs leave them. `--camera-only` writes
-the file and reads no frame, so a recording whose frames have been deleted (or one made with
-`LEGAIA_DIAG_CAST_SEQ_EVERY` raised to skip them) still scores; the driver forwards the flag.
+`legaia-engine cast-sequence-score` writes `camera.csv` beside the report: every
+retail vsync row paired with its engine tick, RAM against RAM, on the segment
+alignment and the game clock the image pairs use, so no display lag. Each row
+holds the pass step, pitch, yaw, the TR trio and the focus pair on both sides. A
+summon module's seek arm holds the engine's whole frame, so its still ticks are
+left out of the pairing's offset, as the image pairs leave them. `--camera-only`
+writes the file and reads no frame, so a recording whose frames have been
+deleted (or one made with `LEGAIA_DIAG_CAST_SEQ_EVERY` raised to skip them)
+still scores; the driver forwards the flag.
 
 [`cast-camera-rank.py`](../../../scripts/ci/cast-camera-rank.py) reads a directory of films and
 ranks them by the camera error instead of the image score: per film the first row past `--px`

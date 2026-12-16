@@ -63,24 +63,25 @@ engine's sweep out before it counts the first prompt, the in-flight cast seed
 dispatches only at that prompt, past the name hold, and the image child's pad
 drive holds until then.
 
-**A round prompt's camera can still be on its far framing's arm.** The
-prompt's first frames walk the case-9 table the round's opening armed, from
-the close-up the entry sweep (or the arrival module) left: the menu SM leaves
-before its state arm, which is what re-arms case 9, while the chips unfold
+A round prompt's camera can still be on its far framing's arm. The prompt's
+first frames walk the case-9 table the round's opening armed, from the close-up
+the entry sweep (or the arrival module) left: the menu SM leaves before its
+state arm, which is what re-arms case 9, while the chips unfold
 ([battle-hud](../../subsystems/battle-hud/round-glides.md#the-round-prompt-opens-on-a-glide)).
-That table is linear - `FUN_801D829C` gives each component `ceil(|gap| /
-0xE)` a frame, once - so `gap / inc` on any component still short of its
-endpoint is the frames it had left. `gaza2_card_first_menu` reads TR z `6750`
-on `7800` at `353` a frame (three frames left) and `cort_evolved_card_first_menu`
-TR z `7294` at `255` (two); the displayed frame is the display lag earlier
+That table is linear - `FUN_801D829C` gives each component `ceil(|gap| / 0xE)` a
+frame, once - so `gap / inc` on any component still short of its endpoint is the
+frames it had left. `gaza2_card_first_menu` reads TR z `6750` on `7800` at `353`
+a frame (three frames left) and `cort_evolved_card_first_menu` TR z `7294` at
+`255` (two); the displayed frame is the display lag earlier
 (`RetailBattle::menu_glide_left`). The engine's own arm stands as far along on
 the captured frame (`LEGAIA_SEAT_MENU_GLIDE_LEFT`,
-`BattleCamera::align_menu_glide_frames_left`), its yaw left to the orbit. On
-the fixed settle tick the engine's arm had landed long before, framing the
-whole formation where retail's frame is still behind the leader's back:
-`gaza2_card_first_menu` `1.000`, `cort_evolved_card_first_menu` `1.000`. The headless `camera` channel takes the same seat at the
-RAM's own instant, with no display lag (`RetailBattle::menu_glide_left_live`),
-since it reads the live pose rather than the frame on screen.
+`BattleCamera::align_menu_glide_frames_left`), its yaw left to the orbit. On the
+fixed settle tick the engine's arm had landed long before, framing the whole
+formation where retail's frame is still behind the leader's back:
+`gaza2_card_first_menu` `1.000`, `cort_evolved_card_first_menu` `1.000`. The
+headless `camera` channel takes the same seat at the RAM's own instant, with no
+display lag (`RetailBattle::menu_glide_left_live`), since it reads the live pose
+rather than the frame on screen.
 
 The engine's arm sets out from the pose its own sweep left, so its increments
 miss retail's by a few percent (`gaza2_card_first_menu`: TR z `344` a frame
@@ -102,16 +103,16 @@ floor edge at the lower right three or four rows low, with the camera pose
 itself on its optimum (a quarter of one frame's increment in any component scores
 lower).
 
-**The arrival's columns date a prompt capture.** A round-prompt capture of the
+The arrival's columns date a prompt capture. A round-prompt capture of the
 evolved-Cort fight stands somewhere in the life of PROT 0968's crystal columns
 ([battle-command-flow](../../subsystems/battle-command-flow.md#what-the-two-boss-stage-modules-do-overlays-968--969)),
 which outlive the hand-back by their own program. The fixed settle tick cannot
 place it: `cort_evolved_card_first_menu` holds the first column early in its
-fade, ten vsyncs into the prompt, and `cort_evolved_battle_first_menu` none.
-The seed reads the column's depth-cue level `+0x78` less the display lag's
-ramp (`+0x90 >> 3` a vsync), or that it has gone (`RetailBattle::arrival_cue`),
-and the child takes the frame on the engine's own column at that level, or
-once none is live (`LEGAIA_CAPTURE_ARRIVAL=cue:<level>|gone`,
+fade, ten vsyncs into the prompt, and `cort_evolved_battle_first_menu` none. The
+seed reads the column's depth-cue level `+0x78` less the display lag's ramp
+(`+0x90 >> 3` a vsync), or that it has gone (`RetailBattle::arrival_cue`), and
+the child takes the frame on the engine's own column at that level, or once none
+is live (`LEGAIA_CAPTURE_ARRIVAL=cue:<level>|gone`,
 `legaia_engine_capture::arrival_gate::ArrivalGate`).
 
 The gate opens on the first engine frame at or past the level, and that frame
@@ -219,7 +220,7 @@ keep their field meaning. HP / MP current values are seeded, so their misses
 are what the settle window changed; the max values are the real check
 (record-derived on the party, archive-derived on the monsters).
 
-Two kinds of state carry fields the battle channels leave **unscored**, with
+Two kinds of state carry fields the battle channels leave unscored, with
 both values listed in the detail:
 
 - **`resident_patch` states** were made on a patched disc and replay that
@@ -230,7 +231,7 @@ both values listed in the detail:
   `shiny_refactor_gimard_*` states hold `133` over the disc's `99` HP and `27`
   over `20` MP. Any other difference on those states still scores.
 - **`ram_injected` fields** (`p0.mp_max`) name what a capture probe wrote into a
-  combatant **after** battle init. Battle init copies each party record's maxima
+  combatant after battle init. Battle init copies each party record's maxima
   into its actor once (`FUN_80053CB8`), so a record poked later carries the
   probe's value while the actor keeps the copy: `evolved_0x90_midcast` /
   `_0x91_midcast` (`autorun_evolved_cast.lua`) grant `999` MP into Vahn's record

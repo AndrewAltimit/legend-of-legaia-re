@@ -44,13 +44,15 @@ A pair one pass off looks like an engine fault, so each pair is checked two ways
 
 ### The rand ledger
 
-The generator is an LCG, so the steps between two words are the draws made between them. The
-ledger aligns the two sides' passes as the frames are aligned and names each **split**: a pass
-that opened on one word and closed on two, with both draw counts, or a key the sides ran for
-different pass counts. Retail's word for a pass is the one on the row its `VSync` wait ended on,
-not the last row of a frame-counter value (a pass longer than a vsync has drawn by then). On a
-free run the first split is the one that matters, since every later pass stands on another word.
-Each split is a fault to rank beside the moments, whatever the picture looks like.
+The generator is an LCG, so the steps between two words are the draws made
+between them. The ledger aligns the two sides' passes as the frames are aligned
+and names each split: a pass that opened on one word and closed on two, with
+both draw counts, or a key the sides ran for different pass counts. Retail's
+word for a pass is the one on the row its `VSync` wait ended on, not the last
+row of a frame-counter value (a pass longer than a vsync has drawn by then). On
+a free run the first split is the one that matters, since every later pass
+stands on another word. Each split is a fault to rank beside the moments,
+whatever the picture looks like.
 
 `--rand-force` opens every pass of a film on retail's word, in every state and not the module
 bands alone (`--rand-track`). What is left in the picture is drawing and timing; free less forced
@@ -62,7 +64,9 @@ phase that pass moves to, so the state's own word stands on an `opening` line, w
 pass takes under any key. A forced score under the free one is a fault of the track, not of the
 engine.
 
-### The one configuration
+<a id="the-one-configuration"></a>
+
+### Configuration
 
 The score holds only where both sides drew under these settings. The recorder writes what the
 child really runs with (`engine/config.txt`, off the live renderer, options and world, not its
@@ -128,32 +132,41 @@ party's side, the arts' strike state `0x20`.
 
 What the table and the recordings behind it say about the frame-cost model (grade `capture`):
 
-- **A voice line that has ended does not load the Done band.** The port's frames under a line run
-  their step where retail's run six to nine vsyncs, so a line timed on vsyncs alone outlasts the
-  cast and loads the HP-bar settle. Retail's settle is not loaded (a handful of full-party `0x51`
-  frames read the clamp, in films whose line starts late in the action). The port counts the line a
-  second time on retail's frames and loads the Done band only with what that count has left
-  ([the frame step](../../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)).
-- **A frame's cost follows the polygons it links, shot by shot.** Against the polygons the engine's
-  window links on the paired tick (`LEGAIA_DIAG_GPU_COST`), retail's unloaded frames on the arts
-  and strike films read `35 + .181` hblanks a polygon with rms `39` hblanks, held out by film; the
-  action-state table reads rms `84`. Eleven enemy films' Done-band settles cost `300` to `688` on a
-  full party and track the linked count (`1481` to `3424`) at `.19` a polygon, where the table says
-  `595` for all of them. No table row can stand for both stages of one cast:
-  `bylon_gimard_v2_tail_fire`, Tail Flare's cast with the same party on another stage, costs `440`
-  to `464` on frames the table prices `605`, where `jou_gimard_v3_tail_flare` runs every `0x2B`
-  frame on step `4`.
-- **No proxy stands in for the linked count; a census of world state does.**
-  `LEGAIA_DIAG_CAST_BODIES=1` writes `bodies.csv` beside the engine recording (every body a tick:
-  drawn, triangles, position), and world-side terms fitted to the window's linked count (the drawn
-  bodies' triangles, those weighted by how much of each body the camera holds, the ground grid's
-  drawn cells) explain none of it held out by film. The stage is the part they miss (its meshes link
-  `900` to `2600` polygons from shot to shot). What holds is counting the primitives themselves from
-  world state through the dispatcher's rules, which `legaia_engine_scene_host::battle_link_census`
-  does on every host ([the census](../../subsystems/battle-stage-camera/frame-cost-census.md#the-census));
-  with `LEGAIA_DIAG_GPU_COST=<path>` the window logs it by class beside its own count.
+- A voice line that has ended does not load the Done band. The port's frames
+  under a line run their step where retail's run six to nine vsyncs, so a line
+  timed on vsyncs alone outlasts the cast and loads the HP-bar settle. Retail's
+  settle is not loaded (a handful of full-party `0x51` frames read the clamp, in
+  films whose line starts late in the action). The port counts the line a second
+  time on retail's frames and loads the Done band only with what that count has
+  left ([the frame
+  step](../../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)).
+- A frame's cost follows the polygons it links, shot by shot. Against the
+  polygons the engine's window links on the paired tick
+  (`LEGAIA_DIAG_GPU_COST`), retail's unloaded frames on the arts and strike
+  films read `35 + .181` hblanks a polygon with rms `39` hblanks, held out by
+  film; the action-state table reads rms `84`. Eleven enemy films' Done-band
+  settles cost `300` to `688` on a full party and track the linked count (`1481`
+  to `3424`) at `.19` a polygon, where the table says `595` for all of them. No
+  table row can stand for both stages of one cast: `bylon_gimard_v2_tail_fire`,
+  Tail Flare's cast with the same party on another stage, costs `440` to `464`
+  on frames the table prices `605`, where `jou_gimard_v3_tail_flare` runs every
+  `0x2B` frame on step `4`.
+- No proxy stands in for the linked count; a census of world state does.
+  `LEGAIA_DIAG_CAST_BODIES=1` writes `bodies.csv` beside the engine recording
+  (every body a tick: drawn, triangles, position), and world-side terms fitted
+  to the window's linked count (the drawn bodies' triangles, those weighted by
+  how much of each body the camera holds, the ground grid's drawn cells) explain
+  none of it held out by film. The stage is the part they miss (its meshes link
+  `900` to `2600` polygons from shot to shot). What holds is counting the
+  primitives themselves from world state through the dispatcher's rules, which
+  `legaia_engine_scene_host::battle_link_census` does on every host ([the
+  census](../../subsystems/battle-stage-camera/frame-cost-census.md#the-census));
+  with `LEGAIA_DIAG_GPU_COST=<path>` the window logs it by class beside its own
+  count.
 
-### How much of the image gap is the step
+<a id="how-much-of-the-image-gap-is-the-step"></a>
+
+### Share of the frame step in the image gap
 
 Filming the enemy set with `--retail-steps` (each engine frame on the recording's own step, a
 harness seat) closes the bottom rows almost entirely (Zeto's Poisonous Bubbles, Ironman's Jagged
@@ -217,15 +230,17 @@ larger misses are level offsets: Zenoir's Fire Claw prices its first nineteen `0
 opening (`+13` to `+26`) and runs `15` to `58` under through the flame; Doomsday's Done band holds
 nine `0x51` frames at `531..538` where the engine prices `484..493`.
 
-A plain run pairs by key instead, the `n`-th engine pass under an action state and arm with
-retail's `n`-th frame under it, and the key is the state each side's **own pass left**. A
-recording's row is sampled at the vblank, so a frame's first row holds the state from before its
-SM ran: a `--cd-trace` recording places the SM's state store some `15` hblanks after the frame's
-`VSync` return (`garmel_zeto_pre_call_wave__55`'s `0x0C` to `0x28`), behind the row. A frame is
-therefore keyed on its last row. On capture-band casts with `--cd-trace` recordings the module's
-`CdlReadS` goes out `22` to `43` hblanks into the frame that runs the cueing arm, which the polls
-load (`300` to `926` `GetlocL` / `GetStat` pairs), and the engine loads the same pass, the one its
-cue is raised on.
+A plain run pairs by key instead, the `n`-th engine pass under an action state
+and arm with retail's `n`-th frame under it, and the key is the state each
+side's own pass left. A recording's row is sampled at the vblank, so a frame's
+first row holds the state from before its SM ran: a `--cd-trace` recording
+places the SM's state store some `15` hblanks after the frame's `VSync` return
+(`garmel_zeto_pre_call_wave__55`'s `0x0C` to `0x28`), behind the row. A frame is
+therefore keyed on its last row. On capture-band casts with `--cd-trace`
+recordings the module's `CdlReadS` goes out `22` to `43` hblanks into the frame
+that runs the cueing arm, which the polls load (`300` to `926` `GetlocL` /
+`GetStat` pairs), and the engine loads the same pass, the one its cue is raised
+on.
 
 Keyed that way, the first pass off retail's step on an enemy cast is most often an arm table's,
 then a loaded frame's price, then the census's. The arm tables' misses are of two kinds:

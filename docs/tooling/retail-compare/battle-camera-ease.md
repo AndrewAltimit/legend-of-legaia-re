@@ -9,7 +9,9 @@ depends on where the camera stood before and how long it has been easing.
 The capture's step table (`ctx[+0x118C]`) records the endpoint, so the target
 is checkable even where the pose is not.
 
-## The glide's origin is aligned, the endpoint is not
+<a id="the-glides-origin-is-aligned-the-endpoint-is-not"></a>
+
+## Glide origin and endpoint
 
 On a capture the pad
 drive reached, both sides start the in-flight glide from retail's
@@ -29,7 +31,7 @@ units off. Its endpoint carries a heading, which a replay lands within a band
 of and not on, so an endpoint up to `64` units from the step table's - with
 the two focus endpoints within `256` world units, X and Z summed - is still
 the same framing. When the two eases then close on their endpoints from
-**opposite** sides, the live yaws differ by where each glide set out from:
+opposite sides, the live yaws differ by where each glide set out from:
 the engine's is put as far short of its own endpoint as retail's live yaw
 stood from its, and the channel reads the endpoints' difference. Eases on the
 same side, and an engine glide that has landed, keep the engine's own yaw.
@@ -189,7 +191,9 @@ for the film's `4058`, depth `5998` for `5995`; TR x on the film's own `-113`).
 Seated on the film's pose the frame reads `.988`; the ice crystals and mist band
 that stood a few rows high in the engine were the held pitch.
 
-## Casts, and the pins and stamps on a roll
+<a id="casts-and-the-pins-and-stamps-on-a-roll"></a>
+
+## Casts, pins and roll stamps
 
 Replayed
 casts are left out but for the summon invoke `0x32`: their close-ups and

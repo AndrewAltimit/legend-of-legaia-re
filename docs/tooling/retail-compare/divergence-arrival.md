@@ -2,7 +2,9 @@
 
 Part of the [retail comparison corpus](../retail-compare.md): field divergences from glide timing, arrival focus, held tracks and mid-cutscene captures.
 
-## One glide frame ahead, or a few frames into an arrival
+<a id="one-glide-frame-ahead-or-a-few-frames-into-an-arrival"></a>
+
+## Timing of glides and arrivals
 
 These field states miss retail for timing the seed does not replay, not for
 a compose the port gets wrong:
@@ -32,7 +34,7 @@ a compose the port gets wrong:
   is already running: the chest actor (`P1`, `+0x50 = 19`) is engaged
   (`+0x10 & 0x100`), stepping (`+0x9C = 0`) and parked on its lid's end-latch
   wait `2D 08` at `+0x2F`. The player object (`*0x8007C364`) holds `+0x10 =
-  0x090A0880`, the engaged bit **set** (`keikoku_chest_pre` holds
+  0x090A0880`, the engaged bit set (`keikoku_chest_pre` holds
   `0x09020880`, clear), while the countdown `_DAT_801F348C` still reads `0`,
   where a rearm under Field HP Display Immediate stores `0x28`
   (`0x801D0E24..0x801D0E2C`). The order of the actor lists explains it, not a
@@ -49,10 +51,12 @@ a compose the port gets wrong:
   is only the gate's deadline); a gated capture whose retail countdown reads
   `0` pins the engine's at `0` instead.
 
-## A poked player keeps the arrival focus
+<a id="a-poked-player-keeps-the-arrival-focus"></a>
+
+## Focus after a position poke
 
 Retail writes the camera focus `0x80089118` / `0x80089120` on two legs only:
-the snap, and the follow ease `FUN_801DB510` on a frame it runs **and** the
+the snap, and the follow ease `FUN_801DB510` on a frame it runs and the
 player moved. The ease's stationary test (`0x801DB578..0x801DB5A4`) compares
 the player's position with its previous-position pair `+0x1C` / `+0x20` and
 branches past the pin leg `0x801DB820`; and the player tick `FUN_801D1344`
@@ -63,7 +67,7 @@ through. A player that moves without an eased frame leaves the focus
 behind:
 
 - `retock_innkeeper_talk_open` and `retock_inn_stay_prompt` were captured by
-  warping into the inn at `(15168, 1280)` and then **poking** the player to
+  warping into the inn at `(15168, 1280)` and then poking the player to
   `(14816, 1728)` (`LEGAIA_POKE_POS`); the states hold the position and its
   previous pair equal, so the focus stays at the arrival tile (`-15168`,
   `-1280` stored).
@@ -86,7 +90,7 @@ the player beside the merchant, so their focus stays where the door left it. It 
 history the seat cannot replay, exactly as the camera parameter block is -
 what the channel still scores is the pose the engine composes around it.
 
-The same gate leaves the **rest** of the pose half-eased.
+The same gate leaves the rest of the pose half-eased.
 `town01_npc16_dialogue_first_page` was poked to `(3456, 3072)` and stepped
 154 units down to Z `2918` before the talk locked the player, so its follow ease ran
 for only those frames: the state holds eye `(-87, 1117, 11202)` where the
@@ -157,7 +161,7 @@ moved on its last pass ([the seeding model](seeding.md),
 A PCSX-Redux state holds both framebuffers, and the one not on display is the
 pass between the RAM and the frame on screen. `kor_field_route_walk` displays
 the buffer at VRAM `y 240`; the one at `y 0`, scored the same way, reads `.998`
-against the engine seated on the rewind's **first** step alone - yaw `1735`,
+against the engine seated on the rewind's first step alone - yaw `1735`,
 eye `(0, 652, 4768)`, the player on the previous-pass pair `(1656, 3730)` - where
 the displayed buffer reads `.817` against it. So the one-step law holds to the
 unit on a stair walk, and what the displayed frame still misses (`.912` on the
@@ -206,7 +210,7 @@ three turns. What the state does not hold is the ease's past, not its law.
 
 <a id="the-walk-film-before-the-save"></a>
 
-A film of the passes **before** the save settles it. The route that made the
+A film of the passes before the save settles it. The route that made the
 state is deterministic under PCSX-Redux: `korb2_field_card_boot` walked by
 `autorun_walk_route.lua` (korb2's door-`0` tile, then kor toward the
 elevator, the random fights on the harvester's hand) reaches the scene
@@ -270,7 +274,9 @@ descriptor), and a hold keyed on `-160` would no longer match, drawing the frame
 to the settled height and the pose composed there (`SeatHold`, in
 `ZoneFollow`'s snap epilogue), so the re-snap re-lands the seat.
 
-## Arrival states are captured before the town runs
+<a id="arrival-states-are-captured-before-the-town-runs"></a>
+
+## Town arrival states
 
 `s2_rimelm_town01`, `doman_arrival_from_korb2` and `son_arrival_from_doman`
 carry the town's scene label and field mode, but every other observable is
@@ -321,7 +327,9 @@ the entry parks the track (`0x1000`) when that flag is up, so a fresh entry
 over `minigame_slot_machine_pcsx`'s flags parks where retail's earlier entry
 started `2018`.
 
-## Ending vignettes are mid-script
+<a id="ending-vignettes-are-mid-script"></a>
+
+## Ending vignettes
 
 `ending_vignette_rimelm_walkaway` is `map01` inside the credits: retail reads
 pitch / yaw / eye depth `416 / 75 / 10389`, the engine `370 / 0 / 6400` after
@@ -368,7 +376,9 @@ opening (`P1[24]`, seated there by its spawn prologue's `4C 51 97 AF`),
 has had his talk paged to its end; a walk onto the band before
 that stops at `(24, 47)` against him.
 
-## The dance-hall state is inside the contest-entry cutscene
+<a id="the-dance-hall-state-is-inside-the-contest-entry-cutscene"></a>
+
+## Dance-hall state
 
 `minigame_dance_pcsx` is `koin3` with the qualifier request (story flag
 `0x134`) raised, captured on the frame the hall starts loading the dance. Its
@@ -420,7 +430,7 @@ display list has an engine triangle in the same family, place and colour. What
 blacks it out in the port is the load fade: record 6's colour tween pushes a
 full-screen `POLY_F4` under ABR `2` (`B - F`), and the push in the state's own
 display list is grey `141`, linked after every scene packet. That list is the
-one the GPU drew into the **back** buffer: VRAM's draw buffer holds a frame
+one the GPU drew into the back buffer: VRAM's draw buffer holds a frame
 whose floor the subtract has taken to black, while the displayed buffer is an
 older frame under a lighter push, with the floor still green. The lag is the
 usual two game frames, measured off the tween itself: the walk-in actor
@@ -460,7 +470,9 @@ camera exactly on retail's shot and the player on retail's `(5952, 12992)`.
 An engine that stepped the placements the record pokes left the player at
 `(6208, 13120)`; no poke engages a placement, so none runs.
 
-## A capture parked on an end latch gates on the clip cursor
+<a id="a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor"></a>
+
+## Captures waiting on an end latch
 
 `minigame_baka_pcsx` is `koin1` with the player's talk to the Baka Fighter
 cabinet (flat `64`) parked on `AD F8 08` at `+0x41`, the spin on the end latch
@@ -492,7 +504,9 @@ while the target stays on that clip. This is what dates a bind the record
 made inside the display lag ([the other framebuffer](divergence.md#the-other-framebuffer)):
 `urudre2_dark_floor` reads `.999` (from `.974`).
 
-## A capture held behind a walking placement gates on the leg
+<a id="a-capture-held-behind-a-walking-placement-gates-on-the-leg"></a>
+
+## Captures waiting on a walking placement
 
 A compass walk on a placement (`B7` / `C1 <id> b0 b1`) does not park its
 record: the arm seats the op on the target's `+0x94`, raises its `0x400` and
@@ -523,7 +537,9 @@ turn, twelve vsyncs ahead of retail's, and the state caught it `28` units
 further along. With the hold, every placement of that state stands on
 retail's position.
 
-## An attack-face capture frames the shot the state before it armed
+<a id="an-attack-face-capture-frames-the-shot-the-state-before-it-armed"></a>
+
+## Attack-face captures
 
 The three `super_queue_replace_*` states are one base capture with a
 RAM-injected action queue, so they carry the same camera words: `ctx[7]` is

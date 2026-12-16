@@ -4,50 +4,50 @@ Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the retail probe
 
 ## Retail
 
-The probe loads a library PCSX-Redux battle state, taps CROSS past
-any prompt, and on the caster seat's action state `0x0A` writes
-`actor[+0x1DE] = 2`, `+0x1DF = spell`, `+0x1DD = target` (the injection
+The probe loads a library PCSX-Redux battle state, taps CROSS past any prompt,
+and on the caster seat's action state `0x0A` writes `actor[+0x1DE] = 2`,
+`+0x1DF = spell`, `+0x1DD = target` (the injection
 [`autorun_w3a_cast_oracle.lua`](../../../scripts/pcsx-redux/autorun_w3a_cast_oracle.lua)
-proved out: past the command-flow validator, before `0x0C` reads the
-category). Retail pages the module in and runs it on retail bytes. From the
-caster's cast begin (`0x28`) it grabs `PCSX.GPU.takeScreenShot()` every
-`--every` vsyncs. From the inject it writes one `meta.csv` row per vsync:
-`ctx[+0x07]`, `ctx[+0x279]`, the acting seat, the frame step `*(0x1F800393)`,
-the `ctx[+0x6D8]` / `+0x6DA` / `+0x87C` words, PROT 0903's countdown, every
-seat's HP, the main loop's frame counter `gp+0x480` (`frame`, read at
-`0x8007B798`), the side-band applier stage `ctx[+0x276]` (`c276`, the
-token a module's stream-wait arm polls) and the words the stream poll
-`FUN_8003DE7C(1)` reads (`xaspan` `gp+0x91C`, the countdown only the
-development path steps, `cdbusy` `0x8007BA70`, that path's cell,
-`cdmode` `0x8007B83C`, `cdread` `0x8007B8C2`), the BIOS `rand()` seed word
-`0x80009010` (`rand`), the frame-cost ring's newest entry (`cost`: `0x80084098`
-at the cursor `gp+0x440` less one, the hblanks the last finished frame cost) and which ordering table links a screen fade's quad
-(`fade_back`: `2` the current record, `1` only the other, `0` none; see
-[the pairing rule](pairing.md)). A second file, `body.csv`, holds
-per vsync the acting seat's clip `+0x1D9`, node cursor `+0x68`, live pair,
-body pair `+0x3C` / `+0x40` and the camera focus with its tween endpoints,
-then the heading `+0x46` and the live and body pairs of the seat's target
-`+0x1DD`: the series a summon close-up's framing and a strike's walk are read off. A third, `cam.csv`, holds
-per vsync the live pitch, yaw and TR trio with the yaw and TR z records of the
-tween table `ctx[+0x118C]` (increment, endpoint): the walk of a module's shot.
-At cast begin it also logs each pool slot's ground pair
-`+0x34` / `+0x38` and facing `+0x46` (`done.txt`, `x:z:facing`). With `LEGAIA_PRE_TRACE=1` the probe also
-writes `pre.csv`, one row per in-battle vsync **before** the inject: the
-action state, the acting seat, the frame step, the yaw counter `ctx[+0x6DA]`,
-the strike cursor `ctx[+0x15]`, and for seats `0..3` the committed and staged
-clip, the rate `+0x21D`, the node cursor, the live pair and the per-action
-total `+0x00` (seat 3's live HP), then the battle camera: the live pitch, yaw,
-TR trio and focus trio, the depth word `ctx[+0x6D0]` and the tween table's nine
-`step:end` records. `LEGAIA_PRE_SHOTS=1` adds a frame (`pre_NNNNN.raw`, named in
-the row) on each vsync of a strike, return or Done state (`0x1E..0x20`,
-`0x50..0x5A`). `LEGAIA_PRE_SHOTS=2` also shoots the action seed and the walk-in
-(`0x0C..0x1D`), before the inject and, ahead of the cast, after it: the frame an
-earlier seat's seed recentre lands on and its approach run, every vsync
-(`r_NNNNN.raw`). A monster-pick run from a `*_first_menu`
-state therefore records every party turn on the way to the cast - the retail
-timeline of a combo the capture only holds the end of, and the camera through
-its Done tail (`koru_strip_forced` with `--monster-pick --retail-only` films
-Gala's Lightning Storm into the Done arm the `koru_pre_*` states hold). The run uses the recompiler (`--fast`) unless a
+proved out: past the command-flow validator, before `0x0C` reads the category).
+Retail pages the module in and runs it on retail bytes. From the caster's cast
+begin (`0x28`) it grabs `PCSX.GPU.takeScreenShot()` every `--every` vsyncs. From
+the inject it writes one `meta.csv` row per vsync: `ctx[+0x07]`, `ctx[+0x279]`,
+the acting seat, the frame step `*(0x1F800393)`, the `ctx[+0x6D8]` / `+0x6DA` /
+`+0x87C` words, PROT 0903's countdown, every seat's HP, the main loop's frame
+counter `gp+0x480` (`frame`, read at `0x8007B798`), the side-band applier stage
+`ctx[+0x276]` (`c276`, the token a module's stream-wait arm polls) and the words
+the stream poll `FUN_8003DE7C(1)` reads (`xaspan` `gp+0x91C`, the countdown only
+the development path steps, `cdbusy` `0x8007BA70`, that path's cell, `cdmode`
+`0x8007B83C`, `cdread` `0x8007B8C2`), the BIOS `rand()` seed word `0x80009010`
+(`rand`), the frame-cost ring's newest entry (`cost`: `0x80084098` at the cursor
+`gp+0x440` less one, the hblanks the last finished frame cost) and which
+ordering table links a screen fade's quad (`fade_back`: `2` the current record,
+`1` only the other, `0` none; see [the pairing rule](pairing.md)). A second
+file, `body.csv`, holds per vsync the acting seat's clip `+0x1D9`, node cursor
+`+0x68`, live pair, body pair `+0x3C` / `+0x40` and the camera focus with its
+tween endpoints, then the heading `+0x46` and the live and body pairs of the
+seat's target `+0x1DD`: the series a summon close-up's framing and a strike's
+walk are read off. A third, `cam.csv`, holds per vsync the live pitch, yaw and
+TR trio with the yaw and TR z records of the tween table `ctx[+0x118C]`
+(increment, endpoint): the walk of a module's shot. At cast begin it also logs
+each pool slot's ground pair `+0x34` / `+0x38` and facing `+0x46` (`done.txt`,
+`x:z:facing`). With `LEGAIA_PRE_TRACE=1` the probe also writes `pre.csv`, one
+row per in-battle vsync before the inject: the action state, the acting seat,
+the frame step, the yaw counter `ctx[+0x6DA]`, the strike cursor `ctx[+0x15]`,
+and for seats `0..3` the committed and staged clip, the rate `+0x21D`, the node
+cursor, the live pair and the per-action total `+0x00` (seat 3's live HP), then
+the battle camera: the live pitch, yaw, TR trio and focus trio, the depth word
+`ctx[+0x6D0]` and the tween table's nine `step:end` records.
+`LEGAIA_PRE_SHOTS=1` adds a frame (`pre_NNNNN.raw`, named in the row) on each
+vsync of a strike, return or Done state (`0x1E..0x20`, `0x50..0x5A`).
+`LEGAIA_PRE_SHOTS=2` also shoots the action seed and the walk-in (`0x0C..0x1D`),
+before the inject and, ahead of the cast, after it: the frame an earlier seat's
+seed recentre lands on and its approach run, every vsync (`r_NNNNN.raw`). A
+monster-pick run from a `*_first_menu` state therefore records every party turn
+on the way to the cast - the retail timeline of a combo the capture only holds
+the end of, and the camera through its Done tail (`koru_strip_forced` with
+`--monster-pick --retail-only` films Gala's Lightning Storm into the Done arm
+the `koru_pre_*` states hold). The run uses the recompiler (`--fast`) unless a
 formation is forced, and `run_probe.sh` stages the disc in a private directory,
 so no `.ppf` beside the image reaches it.
 

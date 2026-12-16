@@ -32,21 +32,22 @@ that holds the phase; a drive the headless side never completed is not imaged.
 Monster seats are translated from retail's fixed pool slots `3..` onto the
 engine's seating straight after the party.
 
-## The Attack cursor is paced
+<a id="the-attack-cursor-is-paced"></a>
 
-The cursor's case-1 shot turns the yaw to `0x800 - bearing(target -> focus)`
-off the camera's **live** focus (`0x801D5A6C..0x801D5AD0`,
-[battle-stage-camera](../../subsystems/battle-stage-camera.md)), so the yaw it settles
-on depends on how far the ring's close-up had glided when the cursor opened.
-The screen walk that records a cursor capture idles between presses and the
-close-up has landed on the member; a drive pressing every other tick opened
-the cursor with the focus still a few hundred units short, and the shot
-stood some `0x700` round. The drive waits out each glide before it presses
-toward the cursor - a harness pacing, which no play path reads - and walks the
-cursor onto the captured monster (`BattleDrive::Menu`'s `pick`). On a
-three-monster rugi fight recorded for the cursor (Barra, Barra, Slippery)
-that puts the camera and the frame on `1.000`; the
-Gaza cursor states are unchanged.
+## Attack cursor pacing
+
+The cursor's case-1 shot turns the yaw to `0x800 - bearing(target -> focus)` off
+the camera's live focus (`0x801D5A6C..0x801D5AD0`,
+[battle-stage-camera](../../subsystems/battle-stage-camera.md)), so the yaw it
+settles on depends on how far the ring's close-up had glided when the cursor
+opened. The screen walk that records a cursor capture idles between presses and
+the close-up has landed on the member; a drive pressing every other tick opened
+the cursor with the focus still a few hundred units short, and the shot stood
+some `0x700` round. The drive waits out each glide before it presses toward the
+cursor - a harness pacing, which no play path reads - and walks the cursor onto
+the captured monster (`BattleDrive::Menu`'s `pick`). On a three-monster rugi
+fight recorded for the cursor (Barra, Barra, Slippery) that puts the camera and
+the frame on `1.000`; the Gaza cursor states are unchanged.
 
 **Arts strings.** A party seat whose committed queue `+0x1DF..+0x1EE` holds an
 art starter (`0x19` / `0x1A`) entered its turn through `Command`, so its drive
@@ -137,7 +138,7 @@ did. `battle_ropeway_party_gala_flying_knee_mid` reads `image` `.996`,
 child's walk back. A state the probe did not play keeps the next-tick confirm:
 paced the same way, `battle_vahn_tri_somersault_super` fell by `.134`.
 
-**The strike loop's framed body.** That focus was not the walk back's. Case 7
+The strike loop's framed body. That focus was not the walk back's. Case 7
 re-arms every pass on the midpoint of the attacker's and the target's body pairs,
 read ahead of the pass's draw, so the RAM's arm framed the pair the previous
 pass's decode left, while a state saved after the draw holds the new decode.
@@ -163,7 +164,7 @@ arts entry's) onto that row before confirming: the strike shots look at the
 target, and the picker's default row is whichever monster earlier turns left
 first in the ring.
 
-**When the phase is held.**
+When the phase is held.
 
 - A menu phase is held when the engine's flow state equals the capture's and,
   for a per-member surface, the member is the same. It also waits for the battle

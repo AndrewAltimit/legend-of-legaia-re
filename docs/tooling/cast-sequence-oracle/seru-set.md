@@ -207,7 +207,7 @@ creature.
 
 <a id="where-a-plain-film-leaves-retails-words"></a>
 
-### Where a plain film leaves retail's words
+### First difference from retail's random words
 
 The engine's `meta.csv` carries the stream's word each tick, the recording's each vsync, so
 the first pass whose word is not retail's is a place to look, and the LCG distance of each

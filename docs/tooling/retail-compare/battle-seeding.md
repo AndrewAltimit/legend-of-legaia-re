@@ -39,7 +39,9 @@ for a reason that is not a port defect:
 | [Take back rewards](battle-history.md#rewards-already-granted) | EXP share `gp+0xA04`, stat window, banner element `ctx[+0x26]` | `ungrant_results_rewards`, `ungrant_magic_level_up` |
 | [Place the phase](battle-phase.md#placing-the-phase) | command-flow byte `ctx[+0x06]`, cursor `ctx[+0x07]`, seat `ctx[+0x13]` | `SeedPlan` |
 
-## A rolling readout on the displayed frame
+<a id="a-rolling-readout-on-the-displayed-frame"></a>
+
+## Rolling HP readout
 
 The bar step `FUN_80047430` moves a quarter of the accumulator `+0x10`,
 rounded away from zero, off both the readout `+0x172` and the accumulator
@@ -100,7 +102,9 @@ replayed tutorial arm and the carrier's replayed BGM words
 combatants' live HP / MP are written over the engine's, and the session is
 placed at the capture's phase.
 
-## The seat order is the capture's
+<a id="the-seat-order-is-the-captures"></a>
+
+## Seat order
 
 Battle init reorders a two-species formation on an odd `rand()`
 (`FUN_80055B6C`, `0x80055C7C..0x80055D2C`: the other species opens in front),
@@ -141,7 +145,7 @@ every channel that rides a draw (a monster's pick and target, the battle
 camera, the frame) would move whenever a field-side port changed how many
 draws it takes.
 
-- The pinned stream is the stream **as battle init left it**. Init's own
+- The pinned stream is the stream as battle init left it. Init's own
   draws - the species-order roll and each seat's opening clip phase - are
   behind every capture, so the entry takes neither
   ([the seat order](#the-seat-order-is-the-captures)) and the fight's first
@@ -212,7 +216,9 @@ draws it takes.
   primed by `BattleDrive::prime`), and the state reads `1.000` on both. A
   harness seat: the engine's own pose pick is unchanged.
 
-## The image child plays the same fight
+<a id="the-image-child-plays-the-same-fight"></a>
+
+## Image child
 
 The frame is only evidence about the state the channels scored if the
 `play-window` child replays that fight tick for tick. These couplings make that

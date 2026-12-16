@@ -113,7 +113,9 @@ spends Vahn's single HP, skips the second hit's block pair (the roll's `damage <
 and the engine stands them on the battle when the gate opens (`LEGAIA_DIAG_FILM_APPROACH`). A
 harness seat.
 
-## The body pairs and the voice line at a physical film's gate
+<a id="the-body-pairs-and-the-voice-line-at-a-physical-films-gate"></a>
+
+## Body pairs and voice line at the gate
 
 A strike's attacker re-faces every pass onto its target's body pair `+0x3C` / `+0x40`
 ([battle action](../../subsystems/battle-action/melee-sound.md#the-strike-band-re-faces-the-attacker-every-pass)),
@@ -180,7 +182,9 @@ injects `87` vsyncs past its state and begins `6` later. `gaza2_card_pre_neo_sta
 and a retail RAM image `1146` vsyncs on reads `883`, the `594` plus the `289` its passes add. A
 harness seat.
 
-## The enemy set on the plain seat, and what holds it
+<a id="the-enemy-set-on-the-plain-seat-and-what-holds-it"></a>
+
+## Enemy set on the plain seat
 
 On the plain seat (the engine's own steps and stream, the cast-begin seat on the spell films)
 the set reads about three hundredths under `--retail-steps --rand-track`; that gap is the frame's
@@ -193,10 +197,11 @@ cost, and three places carry most of it:
   module on another word: retail's `0x6E` runs eight two-vsync passes and the engine's five, and
   Element Change's roll (`rand() % 3`, arm 0) lands on another element, so the ray fan plays in
   another colour through the whole of arm 1.
-- **A cut on a half turn.** Poisonous Bubbles' `0x29` shot stands exactly `0x800` from the camera
-  on retail's step (`yaw_end = 1203 + ctx[+0x6DA]`, the counter at `2050`), which the tween
-  builder's strict `> 0x800` test turns upward; the engine's counter reads `2052` on step `3`, the
-  gap is `0x802` and the camera turns the other way round.
+- A cut on a half turn. Poisonous Bubbles' `0x29` shot stands exactly `0x800`
+  from the camera on retail's step (`yaw_end = 1203 + ctx[+0x6DA]`, the counter
+  at `2050`), which the tween builder's strict `> 0x800` test turns upward; the
+  engine's counter reads `2052` on step `3`, the gap is `0x802` and the camera
+  turns the other way round.
 - **The Done band.** Retail leaves most capture bodies with the ring already clear and pans `0x51`
   on step `3` or `2`; the engine's ring still holds the band's last entries, or the module's line
   still loads the frame through a held `0xFF` arm, and `0x51` pans on `4` in some thirty films.

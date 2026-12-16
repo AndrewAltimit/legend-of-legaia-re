@@ -86,36 +86,37 @@ both lumas) for scripts.
 
 ## Limits
 
-- **The fight is the state's.** The engine fight is the one `retail-compare`
+- The fight is the state's. The engine fight is the one `retail-compare`
   seeds for the state, so a state it cannot image (a retail frame that is a
   fade) has no engine side.
-- **The cast is dispatched from the first prompt, not from retail's turn
-  order.** Ground pairs are carried over. Facing, status, HP already lost, and
+- The cast is dispatched from the first prompt, not from retail's turn
+  order. Ground pairs are carried over. Facing, status, HP already lost, and
   the camera history an earlier action left are not, so the frames before the
   module owns the camera (`0x28..=0x34`) can part on framing alone.
-- **One tick is one vsync on the engine side.** The engine's battle state
+- One tick is one vsync on the engine side. The engine's battle state
   machine is not on retail's frame step, so a segment's length is compared in
   vsyncs of game time. Retail's arms that count in passes (not in drained
   steps) run `step` times longer than the pass count.
 - **Damage and RNG are not aligned** unless `--rand-at` holds the stream
   on one key ([the rand stream](cast-sequence-oracle/rand-stream.md)). Popups and HP readouts
   can differ.
-- **A forced formation is retail-only.** See the flag table.
-- **A monster cast needs `--monster-pick` unless the state queued it.**
-  Without it the probe writes the monster's queue on the first `0x0A`, which
-  the monster's own AI pick overwrites in the pass that reads it
-  ([a monster cast from any battle state](cast-sequence-oracle/other-films.md#a-monster-cast-from-any-battle-state)). A
-  state that already holds the queued cast (`nivora_duel_pre_megaton_press`,
-  the `*_pre_*` states the pick probe saved) records it either way. The
-  engine half (`LEGAIA_BATTLE_MONSTER_CAST=seat,spell,p;ground`) hands the
-  monster the round's first turn from the first prompt, so no pad drive is
-  needed, and stands each slot on the ground retail's earlier actions left: a
-  walk-in body walks from there. The handed turn spends the seat's initiative
-  key, as the pick it stands for does (`World::dispatch_forced_monster_turn`):
-  left unspent, the Done band's re-pick at `0x50` (`FUN_801DABA4`) lands on the
-  same seat, its AI stores Attack into the `+0x1DE` the band's framing fork
-  reads, and the `0x51` camera leaves the caster for case `8` on its target.
-- **The target has to suit the spell.** A heal aimed at a monster seat parks
+- A forced formation is retail-only. See the flag table.
+- A monster cast needs `--monster-pick` unless the state queued it. Without it
+  the probe writes the monster's queue on the first `0x0A`, which the monster's
+  own AI pick overwrites in the pass that reads it ([a monster cast from any
+  battle
+  state](cast-sequence-oracle/other-films.md#a-monster-cast-from-any-battle-state)).
+  A state that already holds the queued cast (`nivora_duel_pre_megaton_press`,
+  the `*_pre_*` states the pick probe saved) records it either way. The engine
+  half (`LEGAIA_BATTLE_MONSTER_CAST=seat,spell,p;ground`) hands the monster the
+  round's first turn from the first prompt, so no pad drive is needed, and
+  stands each slot on the ground retail's earlier actions left: a walk-in body
+  walks from there. The handed turn spends the seat's initiative key, as the
+  pick it stands for does (`World::dispatch_forced_monster_turn`): left unspent,
+  the Done band's re-pick at `0x50` (`FUN_801DABA4`) lands on the same seat, its
+  AI stores Attack into the `+0x1DE` the band's framing fork reads, and the
+  `0x51` camera leaves the caster for case `8` on its target.
+- The target has to suit the spell. A heal aimed at a monster seat parks
   the module (Orb on seat `3` sits in its phase `9`); pass `--target 0` for an
   ally spell. A party caster's group codes are the player picker's
   (`0x801D1CF8`, `0x801D1D68`): `--target 9` for every enemy (spell byte `0x64`),
@@ -130,16 +131,16 @@ PCSX-Redux cannot load, but their child commands seed the cast. That is
 enough to read the engine's own segment lengths for a cast in the fight the
 corpus scores it in.
 
-- **A cast that wipes the party has no Done band.** Koru's Dead End Crisis
+- A cast that wipes the party has no Done band. Koru's Dead End Crisis
   (`0xA1`) from `nilboa_koru_pre_dead_end_crisis`, whose party is Vahn alone,
   runs its module phases `0..6` and then leaves for `0x22` and the game-over
   flow `0x3C`, so the probe reports a park and there is nothing to pair. A film
   of it needs a state whose party outlives the cast.
-- **A cast longer than `LEGAIA_MAX_SHOTS` (default `1500` grabs) is cut.** At
+- A cast longer than `LEGAIA_MAX_SHOTS` (default `1500` grabs) is cut. At
   `--every 2` that is 3000 vsyncs: the closing arms of Meta and Ozma carry no
   pairs. Set the variable higher to score them.
-- **The caster need not know the spell.** An injected cast of an unlearned
-  spell rolls a capped hit
+- The caster need not know the spell. An injected cast of an unlearned spell
+  rolls a capped hit
   ([battle-formulas](../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned)),
   and the engine mirrors it, so popups match but read `9999`.
 

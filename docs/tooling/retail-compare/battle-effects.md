@@ -2,7 +2,9 @@
 
 Part of the [retail comparison corpus](../retail-compare.md): module parts seated every pass, turning effect banks, effect-pool billboards and the double buffer's phase.
 
-## Parts a module seats on every pass
+<a id="parts-a-module-seats-on-every-pass"></a>
+
+## Parts seated on every pass
 
 Some module arms seat a record on every pass they run, held or not
 (`cast_module_camera::per_pass_spawn_records`: PROT 0962's rays, the
@@ -22,12 +24,12 @@ retired and a shortfall clones a live one; no record is invented. The frame read
 
 That difference is retail's own history injected into the engine's frame, not
 engine parity: the seat hands the engine retail's `rand()` rolls and pass
-cadence for these parts, so the score then measures everything **except**
-the per-pass spawn pattern - how many rays the engine keeps alive, how far
-apart in age, at which angles. The engine's own pattern (47 rays, `64`
-apart, its own stream's angles) is what the unseated `.580` scores, and it is a difference this channel does not see once seated; the
-[cast-sequence oracle](../cast-sequence-oracle.md) without the seat is the
-instrument for it.
+cadence for these parts, so the score then measures everything except the
+per-pass spawn pattern - how many rays the engine keeps alive, how far apart in
+age, at which angles. The engine's own pattern (47 rays, `64` apart, its own
+stream's angles) is what the unseated `.580` scores, and it is a difference this
+channel does not see once seated; the [cast-sequence
+oracle](../cast-sequence-oracle.md) without the seat is the instrument for it.
 
 PROT 0930's sparkles are the same kind of part: its stager seats a volley
 of them on every op-`0x20` call its looping record `0x801F857C` makes, each
@@ -44,17 +46,16 @@ worth. Seated from the RAM, the sparkles stood a volley's drift further in
 (`.967`), and `cort_evolved_ultra_charge_mid_cast`'s rays read `.822` against
 `.886` taken back.
 
-The part seeds are taken back over the two passes' **own** steps
-(`pass_steps`), not twice the history's step. Ultra Charge's capture holds
-sixteen clamped `0x2BC` entries: the largest entry names step `3`, but every
-pass whose entry is the clamp ran step `4`
-([a drive's frame is the one the display showed](displayed-frame.md)), and its consecutive
-rays stand four vsyncs apart. Taken back six vsyncs the rays read `.894`,
-eight `.901`.
+The part seeds are taken back over the two passes' own steps (`pass_steps`), not
+twice the history's step. Ultra Charge's capture holds sixteen clamped `0x2BC`
+entries: the largest entry names step `3`, but every pass whose entry is the
+clamp ran step `4` ([a drive's frame is the one the display
+showed](displayed-frame.md)), and its consecutive rays stand four vsyncs apart.
+Taken back six vsyncs the rays read `.894`, eight `.901`.
 
 A capture saved after the flip with the current table still empty, the
 fade linked under the other record (`fade_passes_back` `Some(1)`), takes the
-parts back **one** pass, the RAM pass's own step (`cast_part_lag_vsyncs`):
+parts back one pass, the RAM pass's own step (`cast_part_lag_vsyncs`):
 the parts tick with the fade actor, and the newest table drew them at the
 RAM's words. `horn_summon_mid_cast`'s newest table draws each sparkle at its
 RAM depth-cue level (the middle volley's `0x100` as `0xEFEFEF`, the
@@ -140,7 +141,7 @@ the dolly the cast walks moves the eye alone, and the walk back reads it
 as the table it is ([a shot that moves the eye alone](battle-drive-capture.md#a-shot-that-moves-the-eye-alone)),
 `.988`.
 
-**A rate the program switched inside the lag.** A channel is taken back on
+A rate the program switched inside the lag. A channel is taken back on
 its current rate only while the lag stays inside the part's current wait
 (`part_rate_history`). The program runs to a `WAIT_SET` (op `0x09`) and parks
 its PC `+0x70` past it; the tick drains the wait `+0x54` by `8` a vsync, so
@@ -189,9 +190,11 @@ PROT 0964 id (`0xAF..=0xB2`) is acting, the seat takes both glows off the RAM
 a display lag back with the rays (Thunder and Wind rise; Flame and Element Change are
 unchanged).
 
-## A turning effect part's banks are a clock
+<a id="a-turning-effect-parts-banks-are-a-clock"></a>
 
-The exception is a part seated once that **turns**. The effect-script walk's
+## Rotation of turning effect parts
+
+The exception is a part seated once that turns. The effect-script walk's
 table arm (`FUN_801DEA50`) seats its prototypes from the resident battle
 overlay (records below the slot-B image) with the caster's facing turned
 half a circle, and a prototype with a rate in `+0x80..+0x84` turns by that
@@ -324,19 +327,21 @@ wide (`image` `.954`); the lane now goes in taken back the display lag
 width and the still reads `.978`
 ([settled](../../reference/re-settled-threads/rendering-camera.md)).
 
-A battle-burst child is the other case, and its words **are** draws. The
-move VM's op `0x17` (`FUN_801F30C4`) seats twelve children on one of two
-records (`0x801F5DA4` wide, `0x801F5D0C` narrow), each with a heading, a
-spread `+0x3E` and a tail `+0x98` rolled off `rand()`
+A battle-burst child is the other case, and its words are draws. The move VM's
+op `0x17` (`FUN_801F30C4`) seats twelve children on one of two records
+(`0x801F5DA4` wide, `0x801F5D0C` narrow), each with a heading, a spread `+0x3E`
+and a tail `+0x98` rolled off `rand()`
 ([battle-action-helpers](../../subsystems/battle-action-helpers.md#fun_801f30c4---the-move-vms-battle-escape-op-0x17)).
 Every such child is seeded whole, turning or not: position, banks, wait, the
-channel block, and the spread, scale `+0x72`, heading `+0x96` and tail,
-taken back the display lag like the rest (`is_burst_child`). The engine's
-children carry their record as their tag for it. `battle_melee_hit_spark`'s
-Somersault holds twelve narrow-arm rays; seeded, they move only a few pixels,
-since the displayed frame catches them a vsync after their seat.
+channel block, and the spread, scale `+0x72`, heading `+0x96` and tail, taken
+back the display lag like the rest (`is_burst_child`). The engine's children
+carry their record as their tag for it. `battle_melee_hit_spark`'s Somersault
+holds twelve narrow-arm rays; seeded, they move only a few pixels, since the
+displayed frame catches them a vsync after their seat.
 
-## The effect pool's billboards are stream history
+<a id="the-effect-pools-billboards-are-stream-history"></a>
+
+## Effect pool billboards
 
 The 2D effect pool (`_DAT_8007BD30`, [effect-vm](../../subsystems/effect-vm.md))
 draws its children where `rand()` put them: a master with the randomized-legs
@@ -358,7 +363,7 @@ one motion step, and a child on its first frame within `8` of its first delay
 was seeded inside the window and is dropped. The masters stay the replay's; a
 frame draws only children (`effect_children.rs`).
 
-**How far back is the double buffer's phase.** Retail keeps two records at
+How far back is the double buffer's phase. Retail keeps two records at
 `0x8007BF30` (`0x74` bytes each, `FUN_8001DAF8`): a display environment, a
 draw environment and the ordering table at `+0x70`. The frame-end flip
 (`0x800171E4..0x80017288` in `FUN_80016E4C`) puts the current record
@@ -425,7 +430,9 @@ The fire clouds are the largest single term on the enemy-attack states: with the
 `battle_gimard_tail_fire_a` reads `.925` (`.822` without), `_b` `.897` (`.807`),
 `gimard_burning_attack` `.817` (`.786`) and `rim_elm_gimard_victory` `.891` (`.888`).
 
-## The double buffer's phase is a draw-tick phase
+<a id="the-double-buffers-phase-is-a-draw-tick-phase"></a>
+
+## Double buffer phase
 
 The phase reader lives in one place, `retail_compare_battle::display_lag`
 (`display_phase`): the newest ordering table, from the effect pool's live
@@ -451,7 +458,7 @@ that pass) lengthened a lag the consumers were measured on at the
 history-max step `3`. The routing is reverted; the two-pass law and
 `frame_step` stand for every logic consumer.
 
-**The screen fades read their own table.** The fade actor links its
+The screen fades read their own table. The fade actor links its
 `POLY_F4` (`0x2B`, OT bucket `1`) into the table of the pass it steps for, so
 the table holding that quad places the fade whatever the logic words did
 (`fade_passes_back`). `palma_summon_mid_cast` and `horn_summon_mid_cast` are

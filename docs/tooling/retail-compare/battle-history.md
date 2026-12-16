@@ -2,7 +2,9 @@
 
 Part of the [retail comparison corpus](../retail-compare.md): the keyframe each body stands on, landed hits, the previous actor's shot, granted rewards and field script state.
 
-## The keyframe each body stands on
+<a id="the-keyframe-each-body-stands-on"></a>
+
+## Keyframe of each body
 
 A looping clip - every idle stance - is a clock of its own, and the replay
 reaches a capture's phase on the pad path's clock, not retail's. A seat that
@@ -176,7 +178,7 @@ cluster draws, which the melee kernel's HP write stores - which the hit that
 lands the total completes (`BattleState::forced_melee_total`). The rolls
 still draw, so the stream advances as retail's did.
 
-A party **row-aimed** cast (Theeder's `0x82`, and `0x86` / `0x8D` / any
+A party row-aimed cast (Theeder's `0x82`, and `0x86` / `0x8D` / any
 every-enemy cast) pushes each struck seat on the ring with a `0` amount and
 adds the hit to its row's halfword in the value window `0x801F6980` instead
 (rows listed at `0x801F6978`, [battle-hud](../../subsystems/battle-hud.md)). Where

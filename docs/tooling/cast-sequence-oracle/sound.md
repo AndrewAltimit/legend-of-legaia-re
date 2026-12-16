@@ -6,23 +6,27 @@ Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the two sides' s
 
 Both sides also write `sfx.csv`, one row per sound cue played:
 
-- **Retail.** The probe samples the cue ring every vsync: the ids `DAT_8007B6D8[4]` (`i16`) and
-  their countdowns `DAT_8007C338[4]` (`u32`). The drainer `FUN_80016B6C` plays a slot whose
-  countdown is zero and whose id is not negative (`0x80016BF8..0x80016C20`), and the next
-  frame's ager `FUN_8001698C` clears it, so each edge into that condition is one cue
-  ([the ring](../../formats/sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another)).
-  The row's `drain` column is the drainer's own gate (`0x8007BABC == 0x8007BAA0`,
-  `0x80016BC0..0x80016BD4`); a cue that came due behind a closed gate was not played and is not
-  scored (no retail recording has one). The ring carries every battle cue the router
-  `FUN_8004FE5C` enqueues and every script cue. `FUN_800250D4` releases voices, it keys none,
-  and `FUN_80065034`'s only callers outside the drainer are the emitter arm and four minigame
-  overlays, so no battle voice is keyed around the ring. A CD-XA voice clip (`FUN_8003D53C`) is
-  not a ring cue and is scored apart: a `--sfx-callers` recording's dispatcher rows at
-  `id >= 0x100` and its clip starter rows (`clip`: `FUN_8003D53C` called from anywhere but the
-  dispatcher) against the engine's `xa.csv`, under **CD-XA clips** in the report. The starter's
-  rows carry an art's shout: its selector `FUN_8004C140` starts the clip itself (from
-  `0x8004C464`), past the dispatcher. A recording older than the `clip` rows counts the
-  dispatcher's clips alone, and an engine shout reads as an extra against it.
+- **Retail.** The probe samples the cue ring every vsync: the ids
+  `DAT_8007B6D8[4]` (`i16`) and their countdowns `DAT_8007C338[4]` (`u32`). The
+  drainer `FUN_80016B6C` plays a slot whose countdown is zero and whose id is
+  not negative (`0x80016BF8..0x80016C20`), and the next frame's ager
+  `FUN_8001698C` clears it, so each edge into that condition is one cue ([the
+  ring](../../formats/sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another)).
+  The row's `drain` column is the drainer's own gate
+  (`0x8007BABC == 0x8007BAA0`, `0x80016BC0..0x80016BD4`); a cue that came due
+  behind a closed gate was not played and is not scored (no retail recording has
+  one). The ring carries every battle cue the router `FUN_8004FE5C` enqueues and
+  every script cue. `FUN_800250D4` releases voices, it keys none, and
+  `FUN_80065034`'s only callers outside the drainer are the emitter arm and four
+  minigame overlays, so no battle voice is keyed around the ring. A CD-XA voice
+  clip (`FUN_8003D53C`) is not a ring cue and is scored apart: a `--sfx-callers`
+  recording's dispatcher rows at `id >= 0x100` and its clip starter rows
+  (`clip`: `FUN_8003D53C` called from anywhere but the dispatcher) against the
+  engine's `xa.csv`, under CD-XA clips in the report. The starter's rows carry
+  an art's shout: its selector `FUN_8004C140` starts the clip itself (from
+  `0x8004C464`), past the dispatcher. A recording older than the `clip` rows
+  counts the dispatcher's clips alone, and an engine shout reads as an extra
+  against it.
 - **Engine.** The recorder reads the audio director's command record each tick: the cues that
   came due (`SfxDue` off the delay scheduler, `RingDue` off the retail ring, `SfxNow`). The driver
   drops the child's `--no-audio` and sets `LEGAIA_AUDIO_DETACHED=1`, which opens the director over
@@ -35,20 +39,24 @@ Both sides also write `sfx.csv`, one row per sound cue played:
   `monster.snd` bank, and every bank carrying that program (`109` to `111`) holds three tones; the
   tone records past them are zero, volume `0` and VAG `0`.
 
-Both ids are descriptor indices (the ring value is the index the drainer reads the table with). A
-retail cue is placed into engine time the way a frame is: its segment, its offset on the game
-clock, the same offset into the aligned engine segment. It matches the nearest unmatched engine
-cue of the same id within the tolerance. A second pass pairs what is left within `120` ticks and
-lists those as **timing** misses with their offset; the rest are **missing** (retail only) or
-**extra** (engine only). Only the span both sides recorded is compared: cues past the last aligned
-segment on either side are dropped, so a capped retail recording (Fatal Decision's wheel) does not
-read as engine extras. A `--physical` recording's window opens on the state's first vsync and
-closes at the end of its first `0x51` band. The channel's number is
-`2 * matched / (retail cues + engine cues)`, once each id's pairs are put back in time order
-(repeats play in order, and the nearest-free pick can cross them); `id score` is the same over the
-id multisets alone, whatever the time.
+Both ids are descriptor indices (the ring value is the index the drainer reads
+the table with). A retail cue is placed into engine time the way a frame is: its
+segment, its offset on the game clock, the same offset into the aligned engine
+segment. It matches the nearest unmatched engine cue of the same id within the
+tolerance. A second pass pairs what is left within `120` ticks and lists those
+as timing misses with their offset; the rest are missing (retail only) or
+**extra** (engine only). Only the span both sides recorded is compared: cues
+past the last aligned segment on either side are dropped, so a capped retail
+recording (Fatal Decision's wheel) does not read as engine extras. A
+`--physical` recording's window opens on the state's first vsync and closes at
+the end of its first `0x51` band. The channel's number is
+`2 * matched / (retail cues + engine cues)`, once each id's pairs are put back
+in time order (repeats play in order, and the nearest-free pick can cross them);
+`id score` is the same over the id multisets alone, whatever the time.
 
-### A cue's offset on the plain seat is the frame step
+<a id="a-cues-offset-on-the-plain-seat-is-the-frame-step"></a>
+
+### Cue offset on the plain seat
 
 A matched cue may sit up to the tolerance off retail's tick, and on the engine's own clock many
 do: the arts films' finisher swing and hit (`0x19`, `0x4C`, `0x2CC`) four to six ticks late, the
@@ -57,13 +65,17 @@ of the arts set pairs at `dt 0`, and so does nearly every cue of the enemy set: 
 each one on retail's pass, and what moves it is the pass's step. Neo Star Slash's offsets are its
 dealt kill (a `0x10` retail plays where its roll knocks a seat out).
 
-### A cast whose only sound is a CD-XA clip scores nothing here
+<a id="a-cast-whose-only-sound-is-a-cd-xa-clip-scores-nothing-here"></a>
 
-Some films carry no ring cue on either side (Mystic Shield, Lapis Wave, Paralyzing Wave, Clone,
-Spoon's Hyper Heal and White Shield, Call Wave, Curse All, Divide, Power Charge, Ultra Charge,
-Power Up, Element Change, Terror Scream, Void Accessories, Bull Charge, and the Frost Breath and
-Tornado Flame arts openers); each plays one clip, which the engine's `xa.csv` lists, and their cue
-score of `1.000` is `0` of `0`. Only a `--sfx-callers` recording scores the clip (**CD-XA clips**).
+### Casts with only a CD-XA clip
+
+Some films carry no ring cue on either side (Mystic Shield, Lapis Wave,
+Paralyzing Wave, Clone, Spoon's Hyper Heal and White Shield, Call Wave, Curse
+All, Divide, Power Charge, Ultra Charge, Power Up, Element Change, Terror
+Scream, Void Accessories, Bull Charge, and the Frost Breath and Tornado Flame
+arts openers); each plays one clip, which the engine's `xa.csv` lists, and their
+cue score of `1.000` is `0` of `0`. Only a `--sfx-callers` recording scores the
+clip (CD-XA clips).
 
 `--calc-clock` (retail only) writes `calc.csv`: every entry of the libsnd calc `FUN_80062F98` and
 every KON write `FUN_8006B854(1, mask)` with the CPU cycle, the action state and the module phase,
@@ -76,7 +88,9 @@ at once and runs no flush ([the calc's lock](../../subsystems/audio/sequencer.md
 `rates.csv` (retail only) holds each seat's rate `+0x21D` and node cursor `+0x68` per vsync: a
 same-id timing miss on a reaction is usually the rate, read straight off it.
 
-### An edge sampler misses a same-id re-push
+<a id="an-edge-sampler-misses-a-same-id-re-push"></a>
+
+### Repeated cues with the same id
 
 The ring is sampled, not watched, so a cue pushed into the slot that held the same id one frame
 earlier reads as one cue: the ager clears the slot and the frame body refills it between two
@@ -113,59 +127,71 @@ reaction-channel entry). Rules read this way:
 - **A projectile's impact cue.** Aluru Cannon's landing rings `0x49`: the caller log reads
   `FUN_8004FCC8` from `0x801E185C`, the hit arm's `record[+0x0D]`
   ([move-power](../../formats/move-power.md)); the engine's homing step rings it per landed slot.
-- **A victim's reaction holding `0x2E`.** The census's `+0x249` counts `+0x1D9`, where a hit
-  reaction commits, so the victim's knockdown and get-up hold the magic band's exit.
-- **A looping walk's second step.** `0x253` on a Nova's Scythe Wind walk rings once while `+0x1F6`
-  steps twice: it is a sustained row, so the funnel drops the repeat
-  ([the repeat rule](../../formats/sfx-table.md#a-held-sustained-cue-drops-its-repeat)).
-- **A reaction on the wrong clock.** Earthquake, the three Rogue strikes and Stone Circle slow the
-  seats they strike, so a rate miss shows as a factor of two to six on every party reaction cue
-  with the ids all right
+- A victim's reaction holding `0x2E`. The census's `+0x249` counts `+0x1D9`,
+  where a hit reaction commits, so the victim's knockdown and get-up hold the
+  magic band's exit.
+- A looping walk's second step. `0x253` on a Nova's Scythe Wind walk rings once
+  while `+0x1F6` steps twice: it is a sustained row, so the funnel drops the
+  repeat ([the repeat
+  rule](../../formats/sfx-table.md#a-held-sustained-cue-drops-its-repeat)).
+- A reaction on the wrong clock. Earthquake, the three Rogue strikes and Stone
+  Circle slow the seats they strike, so a rate miss shows as a factor of two to
+  six on every party reaction cue with the ids all right
   ([writers](../../subsystems/battle-actor-rendering.md#the-animation-rate-byte-actor0x21d)).
-- **A deal is not a cue defect.** Void Accessories' engine-only cues are its strip landing where
-  retail's roll said "Nothing happened": `--rand-at 0x70:3` scores it `1.000`.
-- **A block is a roll as well.** A cast whose hits run the melee kernel rolls the victim's block
-  per hit, and the block clip and the flinch ring different cues (`0x0C` and `0x249` against
-  `0x60` / `0x61` and `0x4A` on Lu's Plasma Strike, `nivora_duel_pre_plasma_strike`; `0x54`,
-  `0x27F` against `0x51`, `0x0C` on Gaza's Astral Slash). `--rand-track` scores both `1.000`.
-- **A flinch with its cues skipped.** Palma's arm `0xF` pass stores `8` into each row's `+0x1F6`
-  (`0x801F8360`), one past the track, so its pre-hit's flinch sounds no cue.
-- **A re-commit outside the juggle window.** A flinch re-staged at frame `8` of a clip whose window
-  closes at `8` restarts the cursor and sounds `0x21C` twice (Swordie's slash arm leaving its pass
-  early).
+- A deal is not a cue defect. Void Accessories' engine-only cues are its strip
+  landing where retail's roll said "Nothing happened": `--rand-at 0x70:3` scores
+  it `1.000`.
+- A block is a roll as well. A cast whose hits run the melee kernel rolls the
+  victim's block per hit, and the block clip and the flinch ring different cues
+  (`0x0C` and `0x249` against `0x60` / `0x61` and `0x4A` on Lu's Plasma Strike,
+  `nivora_duel_pre_plasma_strike`; `0x54`, `0x27F` against `0x51`, `0x0C` on
+  Gaza's Astral Slash). `--rand-track` scores both `1.000`.
+- A flinch with its cues skipped. Palma's arm `0xF` pass stores `8` into each
+  row's `+0x1F6` (`0x801F8360`), one past the track, so its pre-hit's flinch
+  sounds no cue.
+- A re-commit outside the juggle window. A flinch re-staged at frame `8` of a
+  clip whose window closes at `8` restarts the cursor and sounds `0x21C` twice
+  (Swordie's slash arm leaving its pass early).
 - **The flee's silent walk.** Both flee sites zero the walk record's cue track
   ([the staging](../../subsystems/battle-action-helpers.md#the-escape-roll-fun_801e791c)), so a
   Spikefish flee sounds no steps.
-- **A mid-cast state's first segment.** A `battle_*_mid_cast` recording opens part-way into its
-  first state, and the projection counts from there, so every cue in that segment reads late by
-  the state's age (Windhash's `+7..+11`). The head cue the engine plays before the state's instant
-  reads as an extra.
-- **The voice waiting on an idle loop.** A heal's `0x20C` fires on the commit state `0x3D` waits
-  for, which the seat's idle clip holds off until its natural end, so an idle-phase difference
-  (`256` on `deene_garnet_pre_heal` against the child's `16`) reads as a late line.
-- **A capped recording's last segment.** Fatal Decision's retail run stops inside arm 6, so the
-  engine's wheel clicks past the cut read as extras. Both sides click every sixteen vsyncs.
-- **A roll on the wrong side.** Nighto's kill roll takes arm 14 in the engine and goes round it in
-  the retail recording (`13` to `15`, HP unchanged); its three extras are that hit.
-- **A shout on a busy drive.** A death clip's shout takes the CD-XA leg while the drive word
-  `0x8007BC20` is clear and the ring cue `0x62` only while it is up
-  ([the shout band](../../subsystems/audio/voice-shouts.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)).
-  The cast's own line clears the word on the wall clock, so the leg follows the frame cost: Neo
-  Star Slash's KO of Noa (`gaza2_card_pre_neo_star_slash`) plays the clip only when the capture
-  arms run retail's long frames
-  ([a frame's work](../../subsystems/battle-stage-camera/frame-step.md#a-frames-work-is-what-it-links)).
-- **A projectile state on a light step.** Two homing slots that reach their targets in one retail
-  frame land in consecutive engine frames when the state runs a lighter step (Tail Flare's `0x15` /
-  `0x17` and `0x62` / `0x5C` pairs, `battle_jou_gimard_v3_tail_flare_mid_cast`, where retail runs
-  all of `0x2B` at step `4`).
-- **The hit reactions' cues sit on the clip, not on the hit.** The party's reaction cues (`0x11`,
-  `0x15..0x17`) come off the reaction clip's cue track
+- A mid-cast state's first segment. A `battle_*_mid_cast` recording opens
+  part-way into its first state, and the projection counts from there, so every
+  cue in that segment reads late by the state's age (Windhash's `+7..+11`). The
+  head cue the engine plays before the state's instant reads as an extra.
+- The voice waiting on an idle loop. A heal's `0x20C` fires on the commit state
+  `0x3D` waits for, which the seat's idle clip holds off until its natural end,
+  so an idle-phase difference (`256` on `deene_garnet_pre_heal` against the
+  child's `16`) reads as a late line.
+- A capped recording's last segment. Fatal Decision's retail run stops inside
+  arm 6, so the engine's wheel clicks past the cut read as extras. Both sides
+  click every sixteen vsyncs.
+- A roll on the wrong side. Nighto's kill roll takes arm 14 in the engine and
+  goes round it in the retail recording (`13` to `15`, HP unchanged); its three
+  extras are that hit.
+- A shout on a busy drive. A death clip's shout takes the CD-XA leg while the
+  drive word `0x8007BC20` is clear and the ring cue `0x62` only while it is up
+  ([the shout
+  band](../../subsystems/audio/voice-shouts.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)).
+  The cast's own line clears the word on the wall clock, so the leg follows the
+  frame cost: Neo Star Slash's KO of Noa (`gaza2_card_pre_neo_star_slash`) plays
+  the clip only when the capture arms run retail's long frames ([a frame's
+  work](../../subsystems/battle-stage-camera/frame-step.md#a-frames-work-is-what-it-links)).
+- A projectile state on a light step. Two homing slots that reach their targets
+  in one retail frame land in consecutive engine frames when the state runs a
+  lighter step (Tail Flare's `0x15` / `0x17` and `0x62` / `0x5C` pairs,
+  `battle_jou_gimard_v3_tail_flare_mid_cast`, where retail runs all of `0x2B` at
+  step `4`).
+- The hit reactions' cues sit on the clip, not on the hit. The party's reaction
+  cues (`0x11`, `0x15..0x17`) come off the reaction clip's cue track
   ([`FUN_800508DC`](../../subsystems/audio/voice-shouts.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)):
-  over the enemy set the cue fires at the same node cursor on both sides in most reactions, with
-  the reaction clip starting one frame after the HP drop on both. The rest fire a frame's advance
-  past the same threshold. So a film's constant cue offset is its frames' pace between the hit and
-  the cue (`rugi_rogue_pre_rogue_wind`: `20` frames on both sides, `12` vsyncs each at step `4` in
-  retail, `9` ticks each in the engine), which is the battle frame cost's to close, not a cue path.
+  over the enemy set the cue fires at the same node cursor on both sides in most
+  reactions, with the reaction clip starting one frame after the HP drop on
+  both. The rest fire a frame's advance past the same threshold. So a film's
+  constant cue offset is its frames' pace between the hit and the cue
+  (`rugi_rogue_pre_rogue_wind`: `20` frames on both sides, `12` vsyncs each at
+  step `4` in retail, `9` ticks each in the engine), which is the battle frame
+  cost's to close, not a cue path.
 
 ## The cue ratchet
 

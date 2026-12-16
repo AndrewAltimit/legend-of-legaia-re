@@ -66,11 +66,11 @@ the wait `+0x54` by `frame step * 8`, integrate `(velocity * frame step * 8) >> 
 into each add, upload, and only then enter the move VM, while the wait has
 drained below zero - so the state carries enough to walk back two ticks:
 
-- **Ticks since the last run.** A program parked on a `WAIT_SET v` holds
+- Ticks since the last run. A program parked on a `WAIT_SET v` holds
   `v << 3` on the tick it ran and `frame step * 8` less on each tick after
   (`cell_fx_idle_ticks`), and a run ending on `WAIT_SET v` follows the one
   before by `(v << 3) / (frame step * 8) + 1` ticks.
-- **A program that sat out the lag.** No op ran inside it, so each add
+- A program that sat out the lag. No op ran inside it, so each add
   moved by its velocity alone (`cell_fx_displayed`): the RAM's less two
   integrations. The white amount `+0x68` steps back by its own rate unless
   it sits on its `0x100` clamp.
@@ -101,30 +101,28 @@ after the leader, the run before when it ticks ahead of it. `koin3`'s hall
 walls `(128, 508)` carry a quarter of the leader `(16, 507)`'s strobe: V `-13`
 in the RAM of `koin3_disco_king_points_box`, `-50` on its screen.
 
-A cycler neither rule reads (any other `0x2F` op, a branch its flag takes,
-a counted loop) falls
-back on the nearest record left: the cells as the frame **after** the
-displayed one uploaded them (`retail_older_buffer_cell_rects`, in the
+A cycler neither rule reads (any other `0x2F` op, a branch its flag takes, a
+counted loop) falls back on the nearest record left: the cells as the frame
+after the displayed one uploaded them (`retail_older_buffer_cell_rects`, in the
 `LEGAIA_SEAT_VRAM_RECTS` file, written after the engine's cycler output).
-`FUN_80019D50` builds each repacked row as a `[x, y, w, h]` block at the
-packet cursor `*(0x1F8003A0)` (`0x80019DA0..0x80019DD4`) and `LoadImage`s
-it from there (`0x8001A004..0x8001A030`), so each of the two frames a state
-holds keeps its uploads in its own packet buffer (`DAT_8007B728[gp+0x434]`
-for the newest, which VRAM matches, the other for the one before). It is
-one frame off by construction. `LEGAIA_RC_CELL_PHASE=off` seeds the RAM's
-adds and that record for every cycler, the comparison arm.
-A program with counted loops (`0x18 n .. 0x19` inside the never-retiring
-`0x1A`) whose counts or waits `2F 05` draws from `rand()` is walked back along
-its executed path instead (`cycler_traced_adds`): the part's loop registers
-(`+0x88` / `+0x8C`, `+0x8A` / `+0x8E`, the open's PC and the count left) say
-whether a body start was reached from its close or its open, and a word
-`2F 05` wrote is unknown only before the op that wrote it.
-`koin1b_field_route_walk`'s lamp cells `(144..176, 507)` read that way
-(`4128` pixels off on the older buffer's cells, `29` walked). Swapping the
-fallback cells for VRAM's newest upload instead moved `kor3_field_route_walk`
-and `minigame_dance_retail_dancing` the wrong way, and swapping every
-cycler's for VRAM's dropped the dance hall states by thousands of pixels: the
-older buffer stays the fallback.
+`FUN_80019D50` builds each repacked row as a `[x, y, w, h]` block at the packet
+cursor `*(0x1F8003A0)` (`0x80019DA0..0x80019DD4`) and `LoadImage`s it from there
+(`0x8001A004..0x8001A030`), so each of the two frames a state holds keeps its
+uploads in its own packet buffer (`DAT_8007B728[gp+0x434]` for the newest, which
+VRAM matches, the other for the one before). It is one frame off by
+construction. `LEGAIA_RC_CELL_PHASE=off` seeds the RAM's adds and that record
+for every cycler, the comparison arm. A program with counted loops
+(`0x18 n .. 0x19` inside the never-retiring `0x1A`) whose counts or waits
+`2F 05` draws from `rand()` is walked back along its executed path instead
+(`cycler_traced_adds`): the part's loop registers (`+0x88` / `+0x8C`, `+0x8A` /
+`+0x8E`, the open's PC and the count left) say whether a body start was reached
+from its close or its open, and a word `2F 05` wrote is unknown only before the
+op that wrote it. `koin1b_field_route_walk`'s lamp cells `(144..176, 507)` read
+that way (`4128` pixels off on the older buffer's cells, `29` walked). Swapping
+the fallback cells for VRAM's newest upload instead moved
+`kor3_field_route_walk` and `minigame_dance_retail_dancing` the wrong way, and
+swapping every cycler's for VRAM's dropped the dance hall states by thousands of
+pixels: the older buffer stays the fallback.
 
 No single buffer is right for every cycler, and the derivation is why.
 `koin1`'s spotlight cones (`casino_ticket_counter*`, cell `(16, 507)`) ride
@@ -466,8 +464,8 @@ same word on the per-slot cursor its record's `A2 <id> <clip>` bound (the
 channel whose script id is the record), under the same rule, and every
 cursor is the displayed frame's: the RAM's taken back by the display lag's
 game frames (`rewind_clip_cursor`), wrapping a loop and clamping a
-one-shot. A game frame moves a cursor by the clip's step **times the
-frame step**: the anim tick `FUN_800204F8` multiplies its step by
+one-shot. A game frame moves a cursor by the clip's step times the
+frame step: the anim tick `FUN_800204F8` multiplies its step by
 `DAT_1F800393` before adding it (`mult a0,v0` at `0x80020660` /
 `0x80020680`), so the lag is `clip step * frame step * 2`
 (`clip_display_lag_units`). `nivora_cutscene_delilas_intro` is the case:

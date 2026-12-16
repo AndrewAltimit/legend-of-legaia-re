@@ -35,7 +35,9 @@ row is a measurement on that build with that film's recording and seats: a film
 re-recorded or re-seated since reads as a move with no engine change behind it, which
 is what the cue channel's recording digest is for.
 
-## A plain film's low arm can be the recording's
+<a id="a-plain-films-low-arm-can-be-the-recordings"></a>
+
+## Low arms caused by the recording
 
 A plain Seru film runs its arms on the arm cost rows
 ([the arm step table](../../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)), which
@@ -66,7 +68,9 @@ The arms that hold low on both seats are read in their modules
 [Theeder](../../subsystems/cast-module/notes-seru.md#prot-0904-theeder),
 [Barra](../../subsystems/cast-module/notes-summon-creatures.md#barras-sky)).
 
-## A low part shared by many films is the step's
+<a id="a-low-part-shared-by-many-films-is-the-steps"></a>
+
+## Low parts shared by many films
 
 The table's worst enemy films share their low part more often than their casts would
 suggest: `State=0x2B` (the sustained cast clip), `State=0x51` (the Done band's fade-down)

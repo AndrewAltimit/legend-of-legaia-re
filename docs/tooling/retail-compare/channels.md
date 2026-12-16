@@ -139,12 +139,12 @@ alone would have scored as a match.
 
 Its misses fall into three shapes:
 
-- **A record that ran on other flags.** A placement's record places it at
+- A record that ran on other flags. A placement's record places it at
   scene entry from the story flags of that moment (`town01` `P1[33]`: a
   `4C 51` per flag arm, none for the parked case). The seed enters the scene
   with the capture's flags, which can be later ones. The flags channel reads
   the bitmap now, not at entry, so it cannot see this.
-- **A cutscene that ran earlier in the visit and parked its cast.** The
+- A cutscene that ran earlier in the visit and parked its cast. The
   beat's latch is up in the save, so a card load never runs it again, and
   the cast's own records spawn them over the flags it raised.
   `town01_tetsu_topic_prompt` is caught in Tetsu's talk (`P1[10]`, flat

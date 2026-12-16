@@ -38,14 +38,15 @@ Four numbers per state:
 - `step` - the fraction of pixels within one 5-bit step on every channel;
 - `mae` - mean absolute error per channel per pixel, 8-bit units.
 
-**An `image` of `1.000` is not an identical frame.** It says that no block of the
-picture is visibly the wrong colour. A block test moves on wrong camera,
-missing or extra geometry, wrong CLUTs and wrong overlays, which is what it is
-for: ranking states by what a player would notice. It does not move on a
-texture sampled a texel off, an edge a pixel out or a limb a pass early, and a
-frame can score `1.000` with half its pixels different. `exact` is the number
-that says identical ([below](#the-pixel-scores)). A retail frame whose mean luma is below `8` - a fade - is not scored:
-a dark engine frame would match it and say nothing about the scene.
+An `image` of `1.000` is not an identical frame. It says that no block of the
+picture is visibly the wrong colour. A block test moves on wrong camera, missing
+or extra geometry, wrong CLUTs and wrong overlays, which is what it is for:
+ranking states by what a player would notice. It does not move on a texture
+sampled a texel off, an edge a pixel out or a limb a pass early, and a frame can
+score `1.000` with half its pixels different. `exact` is the number that says
+identical ([below](#the-pixel-scores)). A retail frame whose mean luma is below
+`8` - a fade - is not scored: a dark engine frame would match it and say nothing
+about the scene.
 
 The engine frame comes from `play-window` run as a child in a scratch
 directory whose options file pins `camera_distance = "retail"`. The window's
@@ -64,7 +65,7 @@ fog step above). A wall-paced capture ran fogged scenes on a stream that
 moved with machine load, which is what made image runs load-sensitive.
 
 The report writes `retail | engine | |diff|` side by side for every scored
-state. **Those PNGs are retail pixels**; the report directory must stay
+state. Those PNGs are retail pixels; the report directory must stay
 gitignored (`captures/` is).
 
 ## The pixel scores
@@ -131,7 +132,7 @@ The driver runs the image corpus in accuracy mode, or takes a finished run with
 --render <mode> --smoke-check <baseline> --smoke-reference <accuracy run>` and
 writes its report to `captures/retail-compare-smoke-<mode>/`.
 
-The frames are measured against the **same engine's accuracy frame**, not
+The frames are measured against the same engine's accuracy frame, not
 retail's. These modes are meant to differ from retail, and closeness to retail
 is the wrong question: an even brightness grade fails nearly every pixel of the
 image channel while the frame looks fine, and a state's own accuracy gap has
@@ -164,7 +165,9 @@ smoke frame and that state's accuracy frame.
 It never writes or checks the ratchet: `--render` with `--bless` / `--check` is
 refused. Patched-disc states are left out, as they are of the ratchet.
 
-## A box on screen while the record runs on
+<a id="a-box-on-screen-while-the-record-runs-on"></a>
+
+## Text box during a running record
 
 `retock_innkeeper_talk_open` shows the innkeeper's question box with no
 picker, while the talk (`retock` `P1[26]`) is parked on `AD F8 08` at
@@ -175,7 +178,9 @@ the stay offer's picker continues on `0x24`
 ([mes](../../formats/mes.md#post-page-dispatch-state-0x19)). The engine keeps the dismissed box up until the next line loads, as retail does, and the frame reads `0.994`;
 dropped on the commit, the panel would leave the frame at the same PC with no box at all.
 
-## Native frames show what the box filter hid
+<a id="native-frames-show-what-the-box-filter-hid"></a>
+
+## Native size and the box filter
 
 At the native size a one-pixel feature counts at full strength in its block,
 where a `3x` capture box-filtered down spread it over a third of one, so a
@@ -209,7 +214,9 @@ are timing and effect content, not rasterisation:
   across the left of the frame where retail has none; the failing blocks are
   that ray's.
 
-## A black band across the top is a readback race
+<a id="a-black-band-across-the-top-is-a-readback-race"></a>
+
+## Black band from a readback race
 
 An engine frame whose top rows came back pure black - up to fifteen rows,
 the lower edge stepping every 32 columns, every other pixel byte-identical
@@ -230,7 +237,9 @@ into (`pause_menu::stage_transform`), not from the capture's origin, so a
 surface the window manager resized off `960 x 720` still compares the
 picture.
 
-## One binary, one frame
+<a id="one-binary-one-frame"></a>
+
+## Repeatability of a frame
 
 The pixel ratchet's margin is not for noise between runs, which is nil on one
 machine. It covers another GPU's float rounding, which can move a vertex that
@@ -337,7 +346,9 @@ battle VRAM for a byte comparison against `mednafen-state vram-dump
 screen centre and quad bounds each frame, the engine side of the display
 list's effect packets.
 
-## The frames either side of a gated capture
+<a id="the-frames-either-side-of-a-gated-capture"></a>
+
+## Frames around a gated capture
 
 A gated child captures one frame, and a draw the retail frame shows may be
 missing from it or only early or late. The child logs the tick it captured on

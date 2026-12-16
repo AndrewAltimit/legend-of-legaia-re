@@ -28,7 +28,7 @@ still shows the frame before, the party HUD up and the target plaque over it.
 `battle_jou_party_wipe_results_retail` (hold `3`, lag `6`) takes `.117` of `image` from
 that retake alone. Three more pieces hold these frames:
 
-- **The state is the sequencer's phase.** Past the end signal the drive's
+- The state is the sequencer's phase. Past the end signal the drive's
   "in its state" test (`BattleDrive::in_action_state`) asks for the gate's
   sequencer phase (`SpanGate::phase_kind_held`), not the target the seat's last
   action left, so the retake counts back across the results entry and stands
@@ -36,7 +36,7 @@ that retake alone. Three more pieces hold these frames:
   into the acting slot, as retail's victory arm does (`ctx[+0x13]`, a seeded
   seat included). `battle_jou_gala_finisher_results_retail` had kept the
   gate's own frame, the report window half raised.
-- **The hold counts the results pass.** Retail's results frame zeroes
+- The hold counts the results pass. Retail's results frame zeroes
   `gp+0xA54` and adds its own pass's step (`0x8004F738..0x8004F76C`), where the
   engine opens at `0` and counts a vsync a tick, so the gate meets retail's
   hold `h` at the engine's `h - step` (`RetailBattle::engine_span_gate`).
@@ -137,7 +137,9 @@ the displayed yaw is where the table walks back to (`RetailBattle::open_yaw_walk
 The arm's own turn stood one or two units off it, which `image` does not see:
 `teien_berserker_pre_spore_gas` goes from `.804` of its pixels identical to `.997`.
 
-## A component that landed on the RAM's pass
+<a id="a-component-that-landed-on-the-rams-pass"></a>
+
+## Components on their endpoint
 
 The magic band's framings
 (`0x29..0x2E`, `FUN_801DC0A0` case `0xA` and its group shot) re-arm the table
@@ -159,7 +161,9 @@ increments after landing. The strike band read mixed (`battle_cave01_theeder_str
 up, `battle_noa_miracle_art_combo` and `battle_melee_hit_spark` down), so it
 stays out.
 
-## The oldest pass's two roots
+<a id="the-oldest-passs-two-roots"></a>
+
+## Roots of the oldest pass
 
 Undoing a re-armed pass undoes `inc = ceil(g /
 d)` with `step * inc` taken out of the gap, and the gap `w` the pass left admits
@@ -197,7 +201,7 @@ every upper root instead costs the two Caruban stills `.02` each.
 
 ## The walker tasks name the root
 
-**The walker tasks name the root.** The pool keeps the passes the tween table
+The walker tasks name the root. The pool keeps the passes the tween table
 forgets. Every arm spawns a fresh walker task and halts the last: the builder
 `FUN_801D829C` hands its table to `FUN_80021248` (`jal` at `0x801D84A8`), which
 sets the halt bit on the task `gp+0x750` names (`0x80021278..0x8002128C`),
@@ -338,7 +342,9 @@ intervening pass landed is read off the older table's floor
 Grade `disassembly` for the tasks and
 the walker, `capture` for the sweeps and the film it meets.
 
-## A results table the walker has not stepped
+<a id="a-results-table-the-walker-has-not-stepped"></a>
+
+## Results table before its first step
 
 A win's results frame arms its
 table at the tail of its own pass (`0x8004FC80..0x8004FC90`), and a state saved
@@ -357,7 +363,9 @@ the results table's arc is its whole `369`: the frame stands on yaw `3100` with 
 which is worth `.313` of `image`. Grade `disassembly` for the tasks,
 `capture` for the still.
 
-## An older pass on a longer step than the history keeps
+<a id="an-older-pass-on-a-longer-step-than-the-history-keeps"></a>
+
+## Older pass with a longer step
 
 A pass reads its step off the largest of the sixteen durations the history held
 when it ran, and the newest pass has since overwritten one of them. So the
@@ -376,7 +384,9 @@ from `2318`. The frame stands on `2318`: a sweep of the displayed yaw reads
 `2320` / `2321`. Grade `disassembly` for the tasks and the step's source,
 `capture` for the sweep.
 
-## A word past its task's endpoint
+<a id="a-word-past-its-tasks-endpoint"></a>
+
+## Words beyond their endpoint
 
 The walker steps an eye or focus word by its increment and stores the endpoint
 over it once the word stands beyond the endpoint in the increment's direction
@@ -396,7 +406,9 @@ stood x on `15`; the frame stands on `13`, and all three read `.9995` (a sweep
 of the seated focus x reads `.9995` / `.885` / `.830` at `13` / `14` / `15`).
 Grade `disassembly` for the walker's landing rule, `capture` for the still.
 
-## A shot that turns nothing
+<a id="a-shot-that-turns-nothing"></a>
+
+## Shots without rotation
 
 The chain links a task to its predecessor by the angles' arcs. A framing whose
 angles do not move leaves every arc at zero, and each dead task of the framing
@@ -430,7 +442,9 @@ as upward. `battle_balden_devil_pump_multi_cutter_mid_cast`'s focus x walked
 `-1` a vsync onto `-683` from above: the frame stands on `-675`, the middle of
 the three values its tasks admit, where the upward reading put `-688`.
 
-## An arm halted inside its pass
+<a id="an-arm-halted-inside-its-pass"></a>
+
+## Arm replaced within its pass
 
 A wipe's last action pass arms case 6 on the drifted yaw counter as every
 action pass does, and the sequencer's results frame arms the results table
@@ -451,7 +465,9 @@ the yaw, and the `910` task never ran. The frame stands on yaw `894` over TR z
 `4923` and reads `.9991`, against `.619` on the arming pass's origin `897`.
 Grade `disassembly` for the tasks, `capture` for the still.
 
-## A wipe's hold turns with the sequencer's counter
+<a id="a-wipes-hold-turns-with-the-sequencers-counter"></a>
+
+## Yaw counter during a wipe
 
 From the end signal on, the sequencer steps the yaw counter `ctx[+0x6DA]`
 itself, `max(1, step >> 1)` a pass (`0x8004E728..0x8004E758`), and the results
@@ -470,7 +486,9 @@ seated yaw reads `.676` / `.788` / `.922` / `.9999` / `.774` at `539` to `543`,
 against `.683` on the RAM's `544`. Grade `disassembly` for the counter step and
 the re-arm, `capture` for the sweep.
 
-## Each pass on its own step
+<a id="each-pass-on-its-own-step"></a>
+
+## Frame step of each pass
 
 The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
@@ -491,7 +509,9 @@ increment pins it loosely off its own gap). Otherwise the walk-back keeps the
 single step. The three Delilas Spirit captures rose with it, their backdrop four to five
 pixels closer.
 
-## The step bytes confirm a clamp too
+<a id="the-step-bytes-confirm-a-clamp-too"></a>
+
+## Step bytes and the clamp
 
 The frame driver stores the step it
 read off the newest entry in `0x1F800393` and copies it to `0x1F800392` only
@@ -616,7 +636,9 @@ petrified Vahn swings across the frame's edge between the two.
 `noa_levelup_fight_pre`'s case 8 frames a target the replay pushed elsewhere
 and keeps the RAM's pose.
 
-## The walk back stops at the pass that armed the table
+<a id="the-walk-back-stops-at-the-pass-that-armed-the-table"></a>
+
+## Limit of the walk-back
 
 The walk back stops at the pass that armed the table: before it the camera
 walked the previous framing's table, which the RAM no longer holds
@@ -664,7 +686,9 @@ nearest its own pose, the ghost bits read on it as well
 replay's focus stood `76` units of x short of the walk back's, which is where
 Xain stood off retail's in its frame.
 
-## The latch the tint pass read
+<a id="the-latch-the-tint-pass-read"></a>
+
+## Tint latch
 
 The battle context's latch `ctx[+0x243]` changes how every body is tinted. The
 tint pass `FUN_8004A908` sends a body past its radius to the plain arm while the

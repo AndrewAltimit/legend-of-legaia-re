@@ -12,17 +12,21 @@ step the ring has not caught up to yet, takes longer: its timers still drain one
 vsyncs retail's arm runs long while its game time does not. The emulator's GPU and CPU cost model
 decides which frames overrun; nothing in the game state the engine carries does.
 
-The probe records the frame counter on every vsync. A pass's state stands on the rows between two
-of the flip routine's wait ends ([the flip on a wait end](pairing.md#the-flip-on-a-wait-end)), and it
-drains by the step byte the counter run before it ends on. The **game clock** adds that step per
-pass, spread evenly over the pass's rows, so an overrunning frame advances it by its step, not by
-its length. The pairing measures retail's offset into a segment on that clock, and the engine's on
-its own ticks less the ones its frames overran. The engine overruns a frame the XA stream loads by
-one vsync, or every frame by retail's `VSync` law under the opt-in
-([a frame's span](../../subsystems/battle-stage-camera/frame-step.md#a-frames-span)), and the recorder
-marks each such tick in `meta.csv`'s `over` column (`Side::live_clock`); counted as game time, those
-ticks would leave a voiced cast's magic band a pass behind retail's for every four it ran. A capture
-without the `frame` column pairs on wall vsyncs, and the report says which clock it used.
+The probe records the frame counter on every vsync. A pass's state stands on the
+rows between two of the flip routine's wait ends ([the flip on a wait
+end](pairing.md#the-flip-on-a-wait-end)), and it drains by the step byte the
+counter run before it ends on. The game clock adds that step per pass, spread
+evenly over the pass's rows, so an overrunning frame advances it by its step,
+not by its length. The pairing measures retail's offset into a segment on that
+clock, and the engine's on its own ticks less the ones its frames overran. The
+engine overruns a frame the XA stream loads by one vsync, or every frame by
+retail's `VSync` law under the opt-in ([a frame's
+span](../../subsystems/battle-stage-camera/frame-step.md#a-frames-span)), and
+the recorder marks each such tick in `meta.csv`'s `over` column
+(`Side::live_clock`); counted as game time, those ticks would leave a voiced
+cast's magic band a pass behind retail's for every four it ran. A capture
+without the `frame` column pairs on wall vsyncs, and the report says which clock
+it used.
 
 A film that opens on a state's own instant opens inside a pass on both sides, and the two clocks
 have to agree where it ends. On retail's side the recording's first counter run is cut by its start,
@@ -79,9 +83,10 @@ Inside the window the wait is absorbed in three places:
 
 1. **The seek arm** pairs on the engine's live ticks: a held frame does not advance the offset, as
    retail's blocked frame advances its game clock by one step only.
-2. **The wait arms' extra retail frames.** Where retail's drive held longer than the engine's, its
-   frames past the engine's live frames in that arm are counted apart (`drive hold`) and left out of
-   the mean, not scored against the engine's next arm.
+2. The wait arms' extra retail frames. Where retail's drive held longer than the
+   engine's, its frames past the engine's live frames in that arm are counted
+   apart (`drive hold`) and left out of the mean, not scored against the
+   engine's next arm.
 3. **The arms after it.** The poll's difference (engine poll hold less retail's game-clock wait, the
    report's `live shift`) is how far whatever ran through the wait (a fade or a rise spawned before
    it) stands ahead in the engine afterwards, while what the next arms spawn runs on their own clock.
@@ -166,13 +171,17 @@ path sets. It matters where the byte outlasts the band head, the four-slot bases
 arm 2 lets go late by the modelled seek, and the band's fall to black stands that much further on
 through arm 3).
 
-### A fight that opens on an ambush
+<a id="a-fight-that-opens-on-an-ambush"></a>
+
+### Ambushes
 
 `LEGAIA_BATTLE_MONSTER_CAST`'s `p` stands each listed slot on its ground at the first prompt. A fight
 that opens on an ambush reaches the cast in that round's own order, ahead of any prompt, so the turn
 arming stands the slots there as well (`World::stand_on_forced_ground`).
 
-### The capture band's reads
+<a id="the-capture-bands-reads"></a>
+
+### CD reads in the capture band
 
 State `0x6E` polls `FUN_8003DE7C(1)` (`0x801E4F08`) for the read `0x28` queued, then
 `FUN_8003EAE4(0, clip)` (`0x801E4F40`, `CdlSetloc` + `CdlSeekL`) parks the drive on the acting

@@ -132,7 +132,9 @@ the recording's steps
 the step-`3` pass where retail's does, and with `--rand-track` the hit reads `113`. Grade
 `disassembly` + `capture`.
 
-## A recording that opens inside an arm
+<a id="a-recording-that-opens-inside-an-arm"></a>
+
+## Recordings that start inside an arm
 
 A harvested `*_mid_cast` state is saved inside the frame whose module tick leaves the arm before the
 one the recording opens on: its RAM still reads that phase (`ctx[+0x279] = 0` on the Lapis Wave,
@@ -155,7 +157,9 @@ recordings of one cast deal apart, so the film set names the fresh one (`--retai
 
 <a id="rand-callers"></a>
 
-## Who drew each word: `--rand-callers`
+<a id="who-drew-each-word---rand-callers"></a>
+
+## Callers of `rand()`: `--rand-callers`
 
 A rand track holds a pass on retail's word; it does not say which consumer took it. A
 `--rand-callers` film records both sides' draws: retail's breakpoint on the `rand()` thunk

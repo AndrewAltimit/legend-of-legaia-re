@@ -74,7 +74,7 @@ retail's reads. In that state `kor5` `P2[3]` hands the shot back with
 `45 C0 50 00` at `+0x13DB`, and its glide runs to the band's `700` / `0` /
 `400` pose, not back to the seat's `340` shot.
 
-The seat is a player **standing** on the tile, not one crossing onto it: the
+The seat is a player standing on the tile, not one crossing onto it: the
 walk-on dispatcher's last-tile pair (`FUN_801D1EC4`) is stamped with the seat
 tile, because a retail capture of a player stood on a trigger tile holds that
 tile in the pair already. Seating without the stamp fired the tile's walk-on
@@ -87,7 +87,7 @@ portal that already fired, and re-engaging it crossed the door a second time
 inside the settle window. BGM starts are recorded by a director on the scene
 host's event route.
 
-The seed also hands over the **frame step** retail was running at
+The seed also hands over the frame step retail was running at
 (`RetailObs::frame_step`, rebuilt from the frame-time ring at `0x80084098` as
 the display lag is; `World::seed_frame_step`, `LEGAIA_SEAT_FRAME_STEP` for the
 image child). The step is measured, not installed: `FUN_80016B6C` takes the
@@ -139,22 +139,21 @@ session: a placement's script runs only while its actor carries the engaged
 bit (`+0x10 & 0x100`, raised by a touch), so an idle resume holds the seat
 instead of letting a talk body walk the player off it.
 
-A `--scene` door entry is **not** an equivalent seed. It stages the scene
+A `--scene` door entry is not an equivalent seed. It stages the scene
 for the free-roam picker (story-twin event flags, the entry BGM pause
 dropped) and runs its arrival from the picker's seat, so an entry script
 moves the player or points a dialogue shot before the seat applies - a
 frame whose headless camera channel is exact would score the arrival
 instead of the scene.
 
-What the seeding does **not** carry - each is an instrument limit, not an
+What the seeding does not carry - each is an instrument limit, not an
 engine verdict:
 
-- **Script progress outside a running record.** A state inside a running
-  field record is run to that record's phase
-  ([mid-script states](mid-script.md)). What the phase gate does not reach - a
-  record the engine never gets to, or progress held only in actor state
-  (a camera aimed by a script that has since returned) - is the entry
-  prologue's, not the retail script's.
+- Script progress outside a running record. A state inside a running field
+  record is run to that record's phase ([mid-script states](mid-script.md)).
+  What the phase gate does not reach - a record the engine never gets to, or
+  progress held only in actor state (a camera aimed by a script that has since
+  returned) - is the entry prologue's, not the retail script's.
 - **Actor state.** NPC positions, animation phases, open doors and live
   effects are whatever the engine's own entry produces. One exception is
   seated: a placement retail holds exactly on the decoded target of a
@@ -300,7 +299,9 @@ through `enter_scene_live` directly (no resume landing, no saved seat),
 hydrate again. Comparing its report with the default isolates what the
 landing itself contributes.
 
-## Both halves run retail-faithful
+<a id="both-halves-run-retail-faithful"></a>
+
+## Retail-faithful mode
 
 The image child is `play-window --retail`, whose session switches end in
 `WorldToggles::pin_retail` (`SessionSwitches::apply`). The headless seeds

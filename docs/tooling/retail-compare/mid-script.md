@@ -71,7 +71,7 @@ the capture, so retail's frame shows the box at rest with its hand.
 `doman_mrs_usha_quiz_picker_slide` / `_open` (Mrs. Usha's first question)
 read `0.831` / `0.769` on the waiting page and `0.997` / `0.998` on the arm.
 
-**A later page of a box.** The dialog SM moves the record's PC onto each
+A later page of a box. The dialog SM moves the record's PC onto each
 page as the press turns to it: on pager state `3` / `6` / `9` it walks the
 shown lines from `+0x9E` and stores the byte after them back in `+0x9E`
 (`0x80039BD4..0x80039C68`), `FUN_80038050` steps past the `0x24`, and the
@@ -83,58 +83,57 @@ the seed stops paging once it is there. Met on the PC alone, none was:
 `+0x969` to `+0xC72`, and each scored the settle-window sample (image
 `.20`..`.36`, against `.94`..`.99` met on the page).
 
-**A text gate against a glide.** The replay's drive pages each box as soon
-as it can, which retail's recorded player did not, so every clock that ran
-through a box - a camera glide, a placement's leg - stands behind the text
-in the engine. A text gate caught mid-page (`typing` or another pager arm)
-whose retail mover is still in flight is met on the pager alone, and the
-capture frame stands the glide on retail's frames left
-(`Camera::align_glide_frames_left`): `juui1`'s cutscene record types a line
-at `+0x438` with retail's reveal counter at `4` and `196` glide frames left,
-where the engine had `264`, and gated on both the box stood fully typed over
-a frame that shows none. The
-displayed gate adds the `0x48` collapse (pager state `0xA`) to a gate on a
-non-text op just past the box, met the same way and past a walking
-placement's leg too: `juui1_vortex_gala_box` is parked on `+0x23F`, a `33`
-test on flat `8`'s face leg, one collapse call after the press, and gated on
-the leg the engine's box had gone `22` ticks before the frame. The state channels keep the RAM gate and its legs.
-The drive pages such a box the way the frame on screen shows it paged: the
-displayed frame is the display lag before the press, with the page whole and
-its mark up, so the recorded player let it type out and stand. The drive
-presses through typing elsewhere (a press completes a page at once), and the
-frame the lag back from its press still typed the box's first row. Under a
-gate past the press it lets the page type and holds the press
-`COLLAPSE_PAGE_HOLD_TICKS` past the page's first waiting call
-(`ScriptGate::advance_pad`): `juui1_vortex_gala_box` shows both rows and the
-mark (`634` pixels off, the mark's blink phase among them).
+A text gate against a glide. The replay's drive pages each box as soon as it
+can, which retail's recorded player did not, so every clock that ran through a
+box - a camera glide, a placement's leg - stands behind the text in the engine.
+A text gate caught mid-page (`typing` or another pager arm) whose retail mover
+is still in flight is met on the pager alone, and the capture frame stands the
+glide on retail's frames left (`Camera::align_glide_frames_left`): `juui1`'s
+cutscene record types a line at `+0x438` with retail's reveal counter at `4` and
+`196` glide frames left, where the engine had `264`, and gated on both the box
+stood fully typed over a frame that shows none. The displayed gate adds the
+`0x48` collapse (pager state `0xA`) to a gate on a non-text op just past the
+box, met the same way and past a walking placement's leg too:
+`juui1_vortex_gala_box` is parked on `+0x23F`, a `33` test on flat `8`'s face
+leg, one collapse call after the press, and gated on the leg the engine's box
+had gone `22` ticks before the frame. The state channels keep the RAM gate and
+its legs. The drive pages such a box the way the frame on screen shows it paged:
+the displayed frame is the display lag before the press, with the page whole and
+its mark up, so the recorded player let it type out and stand. The drive presses
+through typing elsewhere (a press completes a page at once), and the frame the
+lag back from its press still typed the box's first row. Under a gate past the
+press it lets the page type and holds the press `COLLAPSE_PAGE_HOLD_TICKS` past
+the page's first waiting call (`ScriptGate::advance_pad`):
+`juui1_vortex_gala_box` shows both rows and the mark (`634` pixels off, the
+mark's blink phase among them).
 
-**A glide within the frame step.** Retail's mover credits the whole frame
-step at once (`t += DAT_1F800393`, `FUN_801DC0BC`), so its frames left fall
-in steps of the step on the same game frame as the record's wait; the
-engine's count falls a vsync at a time between them. A gate that also waits
-on the record's wait is met with the glide within `step - 1` of retail's, and
-the capture aligns it exactly. `juui1_vortex_exit_flash` holds `87` left on
-wait `36` at step `3`; gated on the glide alone the engine ran to wait `39`
-and the three flying placements stood `48` units past retail's. A gate with no wait keeps the exact test:
-there the glide is the clock, and met a vsync early `son_field_door_hop`'s
-walkers had not finished the frame.
+A glide within the frame step. Retail's mover credits the whole frame step at
+once (`t += DAT_1F800393`, `FUN_801DC0BC`), so its frames left fall in steps of
+the step on the same game frame as the record's wait; the engine's count falls a
+vsync at a time between them. A gate that also waits on the record's wait is met
+with the glide within `step - 1` of retail's, and the capture aligns it exactly.
+`juui1_vortex_exit_flash` holds `87` left on wait `36` at step `3`; gated on the
+glide alone the engine ran to wait `39` and the three flying placements stood
+`48` units past retail's. A gate with no wait keeps the exact test: there the
+glide is the clock, and met a vsync early `son_field_door_hop`'s walkers had not
+finished the frame.
 
-**A glide that ticked on its arming frame.** The engine's glide count starts
-falling on the game frame after the arm, which is retail's rule only when the
-arming record was its list's last node. The actor sweep `FUN_8002519C` reads
-a node's `next` before it calls the handler (`lw s1,0x0(s1)` at
-`0x800251D8`, the `jalr` at `0x800252B4`), and the spawn links the mover at
-the tail (`FUN_80020454`), so a mover spawned by the tail record is passed
-over until the next frame, while one spawned with another node behind the
-record is reached on the same frame and credits the step there. The state
-says which: a live mover right behind an engaged record ticked late
-(`son_field_door_hop`, `vozz_genesis_tree_songi`), one behind any other node
-ticked on time (`map01`'s credits record with the ambient emitter
-`FUN_801D6058` spawned after it, `conc3_mist_night_free` with its grade
-actor). For the second, a gate with no wait meets the glide on a game frame
-the step above retail's frames left (`ScriptGate::glide_lead`):
-`credits_rimelm_walkaway_pcsx` and `ending_vignette_rimelm_walkaway` read position `1`,
-`conc3_mist_night_free` facing and npcs `1`, `juui1_vortex_party_flying` image `1.000`.
+A glide that ticked on its arming frame. The engine's glide count starts falling
+on the game frame after the arm, which is retail's rule only when the arming
+record was its list's last node. The actor sweep `FUN_8002519C` reads a node's
+`next` before it calls the handler (`lw s1,0x0(s1)` at `0x800251D8`, the `jalr`
+at `0x800252B4`), and the spawn links the mover at the tail (`FUN_80020454`), so
+a mover spawned by the tail record is passed over until the next frame, while
+one spawned with another node behind the record is reached on the same frame and
+credits the step there. The state says which: a live mover right behind an
+engaged record ticked late (`son_field_door_hop`, `vozz_genesis_tree_songi`),
+one behind any other node ticked on time (`map01`'s credits record with the
+ambient emitter `FUN_801D6058` spawned after it, `conc3_mist_night_free` with
+its grade actor). For the second, a gate with no wait meets the glide on a game
+frame the step above retail's frames left (`ScriptGate::glide_lead`):
+`credits_rimelm_walkaway_pcsx` and `ending_vignette_rimelm_walkaway` read
+position `1`, `conc3_mist_night_free` facing and npcs `1`,
+`juui1_vortex_party_flying` image `1.000`.
 
 A glide armed while a mover still lives is the engine's to time, not the
 state's. `FUN_801DD310` looks the live mover up by its tick word (`jal
@@ -147,7 +146,7 @@ mover already did. `dream_noa_purple`'s record re-arms a glide with `331`
 frames left to `60` and walks the player beside it; counted from the frame
 after, the gate stood the player one step past retail's.
 
-**A fresh box behind a collapse.** After the `0x48` collapse the pager
+A fresh box behind a collapse. After the `0x48` collapse the pager
 counts `_DAT_801F273C` down from `0x18` with no box drawn, then loads the
 next page (state `2`); the row table still holds the page before. A state in
 that window carries the count as the pager phase's counter, and the gate is
@@ -184,7 +183,7 @@ the lag back from it. `credits_eddoman_fullscreen_pcsx` is parked on
 the turn's first frame (`0xD5C` against retail's `0x92E`; facing `.8`,
 image `.985`), met on the landing both are `1.0` and `.992`.
 
-**A face leg in flight.** With the halt still up, the leg's spent budget
+A face leg in flight. With the halt still up, the leg's spent budget
 frames `+0x54` (the frame step a tick, the arming frame's included) say how
 far the turn has run, and the PC says nothing. `ScriptGate::face` carries the
 target and that count; the gate is met once the engine's leg on the target
@@ -270,54 +269,49 @@ state is caught on its tail with that glide almost landed - the overworld's
 Three drives get the engine there without changing the retail state it
 started from:
 
-- **Resume.** A record the card-load entry does not start - its one-shot
-  gate flag is already in the save, or its trigger is a walk-on tile the
-  seat does not cross - is installed from its first opcode at the settle
-  tick, ungated, as the modal timeline (a concurrent context when another
-  timeline holds that slot). The record replays its own staging: its
-  `MoveTo`s, camera beats and pokes run from the top. It is installed
-  earlier when retail's system script says the record took the player
-  before the scene's per-frame body ever ran
-  ([below](#a-record-that-took-the-player-at-the-install-pass)). The system flags
-  the record set in the straight-line run that ends on the gate PC (from
-  its last jump, picker or flag test) are cleared first: retail executed
-  that run to stand where it was captured, so its latches are already in
-  the state, and a replay that tests them takes the other arm. `town0c`
-  `P1[21]` sets `0x5C1` at `+0x7A` and tests it at `+0x76`; replayed with it
-  up, the record went straight to the Queen Bee fight, past the shot
-  `rim_elm_queen_bee_battle` is captured on. Engagement clears the same
-  latches. They are also taken out of the save the seed lands
-  (`RetailObs::seed_save`), so the scene entry never sees them: the
-  record set them after that entry ran. `koin3` `P2[6]` sets `0x59C` two
-  ops before the wait `minigame_dance_pcsx` is parked on, and the entry
-  `P1[0]` reads that flag as "back from the dance floor" (`+0x178`): seeded
-  with it up, the entry cleared it and spawned the judging record `P2[9]`,
-  whose dialogue box sat over the frame. They are raised again at the
-  settle tick, once the entry has run, so a record the seed never reaches
-  still scores retail's flags; raised straight after the landing, an entry
-  still running read them anyway. The comparand keeps the latches.
-  A record the scene's
-  own script **spawns** (op `0x44`) may be scored by the spawning arm rather
+- **Resume.** A record the card-load entry does not start - its one-shot gate
+  flag is already in the save, or its trigger is a walk-on tile the seat does
+  not cross - is installed from its first opcode at the settle tick, ungated, as
+  the modal timeline (a concurrent context when another timeline holds that
+  slot). The record replays its own staging: its `MoveTo`s, camera beats and
+  pokes run from the top. It is installed earlier when retail's system script
+  says the record took the player before the scene's per-frame body ever ran
+  ([below](#a-record-that-took-the-player-at-the-install-pass)). The system
+  flags the record set in the straight-line run that ends on the gate PC (from
+  its last jump, picker or flag test) are cleared first: retail executed that
+  run to stand where it was captured, so its latches are already in the state,
+  and a replay that tests them takes the other arm. `town0c` `P1[21]` sets
+  `0x5C1` at `+0x7A` and tests it at `+0x76`; replayed with it up, the record
+  went straight to the Queen Bee fight, past the shot `rim_elm_queen_bee_battle`
+  is captured on. Engagement clears the same latches. They are also taken out of
+  the save the seed lands (`RetailObs::seed_save`), so the scene entry never
+  sees them: the record set them after that entry ran. `koin3` `P2[6]` sets
+  `0x59C` two ops before the wait `minigame_dance_pcsx` is parked on, and the
+  entry `P1[0]` reads that flag as "back from the dance floor" (`+0x178`):
+  seeded with it up, the entry cleared it and spawned the judging record
+  `P2[9]`, whose dialogue box sat over the frame. They are raised again at the
+  settle tick, once the entry has run, so a record the seed never reaches still
+  scores retail's flags; raised straight after the landing, an entry still
+  running read them anyway. The comparand keeps the latches. A record the
+  scene's own script spawns (op `0x44`) may be scored by the spawning arm rather
   than by itself: `rikuroa`'s `P1[0]` starts `2025` and spawns `44 5C`
-  (`P2[50]`, the post-Caruban record) behind its `0x289` test, a marker
-  `P2[50]` clears, so a card load takes the entry's other arm. The resume
-  replays that arm's op-`0x35` words first
-  (`man_field_scripts::walk_spawn_scores`: the last start within eight
-  instructions of the `44`, through `World::replay_field_bgm_words`).
-  A stop or pause counts as a start, and a start straight after one keeps
-  it: `garmel`'s entry returns from the Zeto fight with `35 00 00 02` ahead
-  of `44 41` (record 14, Zeto's defeat), and `kor5`'s returns from Gaza's
-  with `35 00 00 02`, the park word `35 00 10 01` and `44 2A` (`P2[5]`).
-  The park loads nothing, so the score stays stopped; replayed without the
-  stop, both resumes sounded the entry's own track over a silent scene
-  (`garmel_zeto_defeat_pre_line`, `kor5_p2_5_pre_raise`).
-  A start counts only when no branch from elsewhere in the record joins
-  between it and the spawn: `koin3`'s entry picks `2055` or `2018` on a box
-  test and both arms meet at `+0x16C` ahead of the `0x59B` test that spawns
-  `P2[8]`, so the `2018` start six instructions before `44 56` is one arm's,
-  not the spawn's. Scored by it, `koin3_disco_king_points_box` replaced the
-  `2055` the entry chose with `2018`.
-  A record that runs *after* a spawned record has ended inherits that
+  (`P2[50]`, the post-Caruban record) behind its `0x289` test, a marker `P2[50]`
+  clears, so a card load takes the entry's other arm. The resume replays that
+  arm's op-`0x35` words first (`man_field_scripts::walk_spawn_scores`: the last
+  start within eight instructions of the `44`, through
+  `World::replay_field_bgm_words`). A stop or pause counts as a start, and a
+  start straight after one keeps it: `garmel`'s entry returns from the Zeto
+  fight with `35 00 00 02` ahead of `44 41` (record 14, Zeto's defeat), and
+  `kor5`'s returns from Gaza's with `35 00 00 02`, the park word `35 00 10 01`
+  and `44 2A` (`P2[5]`). The park loads nothing, so the score stays stopped;
+  replayed without the stop, both resumes sounded the entry's own track over a
+  silent scene (`garmel_zeto_defeat_pre_line`, `kor5_p2_5_pre_raise`). A start
+  counts only when no branch from elsewhere in the record joins between it and
+  the spawn: `koin3`'s entry picks `2055` or `2018` on a box test and both arms
+  meet at `+0x16C` ahead of the `0x59B` test that spawns `P2[8]`, so the `2018`
+  start six instructions before `44 56` is one arm's, not the spawn's. Scored by
+  it, `koin3_disco_king_points_box` replaced the `2055` the entry chose with
+  `2018`. A record that runs *after* a spawned record has ended inherits that
   record's music the same way. `vozz`'s entry spawns the Songi aftermath
   `P2[14]` (`44 2A`) behind the fight's marker `0x2B5`; `P2[14]` clears the
   marker, raises `0x2B6` and swaps to `2025` (`35 E9 07 09` at `+0x456`,
@@ -326,10 +320,9 @@ started from:
   over the same flags starts `2004`, so the touch states
   (`vozz_tree_vahn_touch_box`, `_closeup_noa_vahn`, `_rings`) held the wrong
   word. When the gate's record starts no track on its way to the gate PC and
-  tests a flag such a spawned record raises, with that flag up and the
-  marker down in the save, the seed replays the spawned record's last start
-  and the control words after it first
-  (`man_field_scripts::walk_marker_scores`).
+  tests a flag such a spawned record raises, with that flag up and the marker
+  down in the save, the seed replays the spawned record's last start and the
+  control words after it first (`man_field_scripts::walk_marker_scores`).
 - **Engagement.** A capture inside a conversation holds the talked-to
   placement's own context, engaged. The engine keeps a placement's idle body
   on a channel and runs a talk on its inline runner, so a record the engine
@@ -384,7 +377,9 @@ started from:
 resume and paging, so the image channel frames the phase the state
 channels scored; it is handed only when the headless run met the gate.
 
-## A record that took the player at the install pass
+<a id="a-record-that-took-the-player-at-the-install-pass"></a>
+
+## Records that take the player at the install pass
 
 The scene system script's context (tick `FUN_801DA51C`) is on the same actor
 lists, and its PC `+0x9E` is where the entry script's last pass parked. The
@@ -416,16 +411,16 @@ the selector bit that pass raises, and keep the settle-tick resume.
 What the replay exposes is the engine's own record execution, and two
 shapes it has shown are worth knowing:
 
-- **Talk bodies a cutscene never engages.** A placement's own script runs
+- Talk bodies a cutscene never engages. A placement's own script runs
   only while `+0x10 & 0x100` is up, and only a touch raises it; a poke, a
   walk or a placement from a cutscene record leaves it down
   ([`script-vm/engagement.md`](../../subsystems/script-vm/engagement.md)).
   An engine that stepped every placement a record addressed ran their talk
   bodies: `dolk2_market_noa`'s Noa (`P1[2]`) set `0x2FE`, and the `town01`
   opening states picked up `0x20A` / `0x23D` from `P1[10]` / `P1[11]`.
-- **Where a record waits on a walk.** A player compass walk (`B7 F8` /
-  `C1 F8`) does not park its record: the record runs on and waits at its
-  next op on the player. A gate on that next op is met while the leg still
-  plays, and an engine that parked on the walk itself met it only after the
-  leg, with every beat after the walk late by a leg
-  ([ending vignettes are mid-script](divergence-arrival.md#ending-vignettes-are-mid-script)).
+- Where a record waits on a walk. A player compass walk (`B7 F8` / `C1 F8`) does
+  not park its record: the record runs on and waits at its next op on the
+  player. A gate on that next op is met while the leg still plays, and an engine
+  that parked on the walk itself met it only after the leg, with every beat
+  after the walk late by a leg ([ending vignettes are
+  mid-script](divergence-arrival.md#ending-vignettes-are-mid-script)).

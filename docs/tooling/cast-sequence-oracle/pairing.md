@@ -78,10 +78,11 @@ Frames pair on the action-SM clock, never on wall time:
    Everywhere else the rule above holds as written.
 
 Each pair is scored with the corpus metric (`within`, the fraction of `8 x 8`
-blocks within `24` per channel; [The image channel](../retail-compare.md#the-image-channel)).
-A pair whose retail frame has mean luma above `230` (a white flash) or below
-`8` (a fade) goes into its own count and stays out of the mean. The cast's
-number is the **mean `within` over the remaining scene pairs**.
+blocks within `24` per channel; [The image
+channel](../retail-compare.md#the-image-channel)). A pair whose retail frame has
+mean luma above `230` (a white flash) or below `8` (a fade) goes into its own
+count and stays out of the mean. The cast's number is the mean `within` over the
+remaining scene pairs.
 
 <a id="the-flip-on-a-slow-step"></a>
 

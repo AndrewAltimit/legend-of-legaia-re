@@ -38,7 +38,7 @@ target byte `+0x1DD`), dispatched the moment the first command prompt opens:
   the hit there, so a capture mid-walk (`gimard_burning_attack`, victim still at
   full HP) would read the victim dead.
 
-**The gate.** The session runs to the capture's **phase**, not a fixed settle.
+**The gate.** The session runs to the capture's phase, not a fixed settle.
 `phase` compares the action-SM state as well, and `play-window` captures on the
 same predicate (`LEGAIA_BATTLE_INFLIGHT`, `LEGAIA_CAPTURE_GATE`), stopping its
 tick loop the frame it holds. The state byte alone names only a span's first
@@ -65,7 +65,7 @@ Notes on the rows:
   by its per-frame delta. Its `+0x7C` block's countdowns give its age:
   `delay0 - delay` in the start delay, `delay0 + duration0 - duration - 1` once
   landed (the landing frame steps both).
-- <a id="the-flash-outs-spawn-pass"></a>**The flash-out's spawn pass.** The
+- <a id="the-flash-outs-spawn-pass"></a>The flash-out's spawn pass. The
   fade actor ticks on the pass that spawns it: the action SM runs inside the
   battle frame driver `FUN_80046A20`, the head node of actor list
   `0x8007C34C`, and `FUN_80024E80` links the fade at that list's tail, which
@@ -89,16 +89,15 @@ Notes on the rows:
   reads `8 * (frames since the commit + 1)`; counting frames instead is one
   vsync late, which on a capture taken on the band's last `0x33` frame is a gate
   never met.
-- <a id="the-walk-arms-yaw-is-two-clocks"></a>**The walk arm's yaw is two clocks.** Arm 11 adds
-  `6 * step * scalar` to `ctx[+0x6DA]` a pass (`lbu 0x7F` / `lbu 0x69` off
-  `0x1F800314`, `0x801F73C8..0x801F7400`), and the action SM's prologue adds
-  `max(1, 4 * step / 3)` to the same word on the same pass
+- <a id="the-walk-arms-yaw-is-two-clocks"></a>The walk arm's yaw is two clocks.
+  Arm 11 adds `6 * step * scalar` to `ctx[+0x6DA]` a pass (`lbu 0x7F` /
+  `lbu 0x69` off `0x1F800314`, `0x801F73C8..0x801F7400`), and the action SM's
+  prologue adds `max(1, 4 * step / 3)` to the same word on the same pass
   (`0x801E29E4..0x801E2A24`): `197` a step-`4` pass. The gate takes the RAM's
   yaw back over the display lag's passes on both, so it names the engine pass
-  the screen shows. `gimard_burning_attack`'s RAM reads `1497`, five passes
-  past the `0x200` seat; taken back on the swing alone it named `1113`, eight
-  units past the engine's pass at `1103`, and the gate waited a whole pass
-  more.
+  the screen shows. `gimard_burning_attack`'s RAM reads `1497`, five passes past
+  the `0x200` seat; taken back on the swing alone it named `1113`, eight units
+  past the engine's pass at `1103`, and the gate waited a whole pass more.
 - **Stream poll.** The arm holds on `FUN_8003F2B8(1)` for as long as the drive
   takes the creature stream's read - four vsyncs in one PCSX-Redux cast, more
   than twenty in `nova_summon_mid_cast`'s Mednafen state - while the engine's
@@ -125,7 +124,7 @@ Notes on the rows:
   `928`, some 16 vsyncs into the arm, after the breath has grown. The display
   lag is added back as for the other gates.
 
-**The frame and the RAM are not the same instant.** Retail double-buffers its
+The frame and the RAM are not the same instant. Retail double-buffers its
 packet pools, so while the CPU builds frame `N` the display scans out `N - 2`.
 Of the flash's two full-screen `POLY_F4` packets, one carries the block's value
 and the other the value one step earlier, and the displayed frame is one step
@@ -143,13 +142,13 @@ shows.
 | States | Owner | Engine |
 |---|---|---|
 | `0x33` / `0x34` | the band: a low camera pitched up at the caster (`FUN_801DC0A0` case `0x12`), so the upper, darker half of the backdrop fills the frame. There is no separate darkening pass | `battle_cam_script::summon_cast_framing` |
-| `0x35` / `0x36` | the slot-B module, which frames the **creature** (actor slot 7) and paces its arms on its own countdown ([`cast-module.md`](../../subsystems/cast-module/camera.md#the-module-owns-the-camera-and-the-bands-length)) | per module, below |
+| `0x35` / `0x36` | the slot-B module, which frames the creature (actor slot 7) and paces its arms on its own countdown ([`cast-module.md`](../../subsystems/cast-module/camera.md#the-module-owns-the-camera-and-the-bands-length)) | per module, below |
 
-- **Pacing director ported (PROT 0903, 0905, 0908).** The band's length is the
+- Pacing director ported (PROT 0903, 0905, 0908). The band's length is the
   module's, so the capture is gated on `ctx[+0x279]` too. A walk arm is gated on
   its entry, not on how far the creature has walked, so a mid-walk capture reads
   its `camera` against the framing the walk starts from.
-- **Whole-chain director (the summon creatures).** It paces the band like
+- Whole-chain director (the summon creatures). It paces the band like
   the pacing directors above, so the capture is gated on `ctx[+0x279]` too.
 - **No director.** The module keeps case 6 on the caster through `0x35` /
   `0x36`, and its capture's `camera` reads that gap. PROT 0913 (Nova), whose
@@ -204,7 +203,7 @@ mesh where the engine draws the unpatched member; with the capture's
 `resident_disc` found, the engine assembles the same swapped mesh from the
 patched player files and that part of the distance is gone.
 
-**A seat the cast already placed.** PROT 0904 (Theeder) seats its creature
+A seat the cast already placed. PROT 0904 (Theeder) seats its creature
 once, on arm 4, half a unit short of the victim along the caster's line, and
 its sweep then knocks the victims back. A capture past the sweep
 (`theeder_summon_value_rows_rising` / `_parked`) holds the victim where the
@@ -230,11 +229,15 @@ name it as their `cast_ground_source`: the corpus reads that state's grounds
 the replay stands every combatant on them (`RetailBattle::inflight_ground`).
 A harness seat.
 
-**The value rows ride their plates' glide.** A row-aimed cast's value window opens each row's
-name plate (records `0x60..`) and its value record (`0x5C..`) on one frame (`0x801E8128..`). The
-seed lists the plates' glides still in flight; the host takes their elapsed for the rows' glide too (`MultiReadout::age`); on the replay's own clock the rows run two frames younger on `theeder_summon_value_rows_rising` (each value `20` px further from its rest, the first
-row left of retail's and the others right). A harness seat: the rising frame reads `.916` for
-`.842`. Whether the replay opens the window late against the gate is not measured.
+The value rows ride their plates' glide. A row-aimed cast's value window opens
+each row's name plate (records `0x60..`) and its value record (`0x5C..`) on one
+frame (`0x801E8128..`). The seed lists the plates' glides still in flight; the
+host takes their elapsed for the rows' glide too (`MultiReadout::age`); on the
+replay's own clock the rows run two frames younger on
+`theeder_summon_value_rows_rising` (each value `20` px further from its rest,
+the first row left of retail's and the others right). A harness seat: the rising
+frame reads `.916` for `.842`. Whether the replay opens the window late against
+the gate is not measured.
 
 The gate places the frame inside the arm by the module's own clocks: arm 13
 (the retract) by the trail count `0x801F91FC` (`PhaseGate::trail_count`, the
@@ -271,7 +274,7 @@ frame instead.
 
 ## The track word in battle
 
-Retail's track-select word `0x8007BAC8` keeps the **field** track through a
+Retail's track-select word `0x8007BAC8` keeps the field track through a
 fight: every catalogued battle state holds a field or overworld id there, never
 the battle theme, which is started without the op-`0x35` store. The engine
 routes its battle swap through the same start event its field scripts use, so
@@ -279,7 +282,7 @@ its copy of the word reads the battle theme. The comparand is therefore the
 track the engine stashed to resume (`World::audio.field_bgm_resume`), or its
 word itself when the fight took no swap (a battle sound set of `-1`).
 
-**The word is script progress.** A scripted boss's event starts its theme with
+The word is script progress. A scripted boss's event starts its theme with
 op `0x35` sub-op `9` just before the fight and selects the battle sound set with
 sub-op `7`, and the retail word holds that theme:
 
@@ -298,7 +301,7 @@ The replay stands only where the state says the record ran: every system flag it
 raises before the entry op is up (`World::scripted_battle_record_ran`), so a random
 roll that lands on a boss's row keeps the field's word.
 
-**A record that starts no track fights under its spawner's.** `nilboa`'s
+A record that starts no track fights under its spawner's. `nilboa`'s
 entry script `P1[0]` keys two arms on each duel-return marker. Its install
 slice picks the track (`74 <marker>` to a `35 <id> 01` at `+0x2C..+0x61`), and
 its per-frame body consumes the marker and spawns the record that carries the

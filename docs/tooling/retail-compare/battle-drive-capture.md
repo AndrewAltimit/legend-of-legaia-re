@@ -17,28 +17,30 @@ inside its state by retail's own clocks (`SpanGate`):
 | `0x00` / `0x0A` / `0x0B` | `SpanGate::Landed` | tween table `ctx[+0x118C]`, seat from `ctx[+0x274]` |
 | `0x70` under a directed module | module arm + countdown, or the arm alone (`PHASE_ONLY`) for a body that gates on no module word | `ctx[+0x279]`, [`capture_countdown_va`](../../subsystems/cast-module/camera-capture-band.md#a-capture-class-module-owns-the-camera-in-0x70) |
 
-**The Attack arm's seed pass.** A `0x14` capture with the yaw counter still
-on the seed's `0x200` rung is the one pass after the seed, which the rung
-names, so its `SpanGate::Age` is met on entry (`accum` `0`). The capture's
-`ctx[+0x87C]` there is the acting seat's idle clock, not the action's: the
-anim commit zeroes the word at every re-commit of the looping idle
-(`0x8004BF50..0x8004BF78`), so it counts from the idle's last wrap, a phase
-battle setup drew under a stream a pinned replay does not share. Gated on
-the word, the `super_queue_replace_*` drives met `96` only while the engine
-restarted the seat's idle at the seed, which retail never does
+The Attack arm's seed pass. A `0x14` capture with the yaw counter still on the
+seed's `0x200` rung is the one pass after the seed, which the rung names, so its
+`SpanGate::Age` is met on entry (`accum` `0`). The capture's `ctx[+0x87C]` there
+is the acting seat's idle clock, not the action's: the anim commit zeroes the
+word at every re-commit of the looping idle (`0x8004BF50..0x8004BF78`), so it
+counts from the idle's last wrap, a phase battle setup drew under a stream a
+pinned replay does not share. Gated on the word, the `super_queue_replace_*`
+drives met `96` only while the engine restarted the seat's idle at the seed,
+which retail never does
 ([settled](../../reference/re-settled-threads/battle/actions.md#the-action-sms-idle-request-keeps-a-playing-idle)).
 
-**A caster idling into the capture band.** The image child seats a body
+A caster idling into the capture band. The image child seats a body
 idling in the band `0x6F..=0x71` on the capture's own cursor, since the band
 stages no clip on it. The band's entry `0x6E` is seated the same way: a caster
 still on its idle there has staged nothing since the seed, and on a pinned
 replay its loop's phase is the replay's. `nivora_duel_mid_blazing_slash`'s Gala
 goes from `.985` back to `.996` (harness-only).
 
-**A directed body with no module word.** PROT 0962's charge bodies wait on
-the caster's cursor, so `capture_countdown_va` names no word for them. Their
-`0x70` captures are still held to the capture's arm
-(`battle_drive::PHASE_ONLY`), for a body the engine directs only; without it the replay is filmed on the band's first tick. `koru_blade_breath_mid_cast` sits in arm 3, and its `camera` reads `.862` gated, `.763` without.
+A directed body with no module word. PROT 0962's charge bodies wait on the
+caster's cursor, so `capture_countdown_va` names no word for them. Their `0x70`
+captures are still held to the capture's arm (`battle_drive::PHASE_ONLY`), for a
+body the engine directs only; without it the replay is filmed on the band's
+first tick. `koru_blade_breath_mid_cast` sits in arm 3, and its `camera` reads
+`.862` gated, `.763` without.
 
 Past arm 0 the arm alone places the capture a pass early: the arm's clip commit zeroed
 the close-up accumulator `ctx[+0x87C]` and every pass's framing call advances it, so the
@@ -57,7 +59,7 @@ follow heads for `3653` against retail's `3658`). The image
 child keeps the displayed pose its `LEGAIA_BATTLE_CAM_ALIGN` seats, since walking the
 follow's table back stops on its last re-arm, not on the frame on screen.
 
-**A shot armed past a skipped walk-in.** Those bodies' arms 0 and 1 walk Koru
+A shot armed past a skipped walk-in. Those bodies' arms 0 and 1 walk Koru
 into reach and frame him through case 6 on every pass; a retail film of the
 walk (`koru_pre_thunder_needle`, 36 vsyncs of arm 1) swings that framing onto
 yaw `2168`, and arm 2's shot sets out from there. A `0x70` capture stands
@@ -156,7 +158,7 @@ places the frame most of the way through it: `camera` `1.000` for
 `gaza2_card_neo_star_slash_mid_cast` and for
 `cort_evolved_card_doomsday_mid_cast`.
 
-**How far into the state (`SpanGate::Age`).** The acting actor's clip commit
+How far into the state (`SpanGate::Age`). The acting actor's clip commit
 zeroes `ctx[+0x87C]` and every framing call adds `8 * frame_step`. The drive
 takes the first tick in the state whose engine accumulator has run as far; a
 state the engine leaves sooner is re-run on the same stream and sampled on its
@@ -202,12 +204,13 @@ not by the accumulator: in the Done band the accumulator counts from whichever
 idle or return commit the acting actor's clip lengths put last, and an engine
 whose actor committed nothing since its cast clip reads it far past retail's.
 
-**A monster's capture-class cast mid-load (`SpanGate::CaptureFade`).** The
-capture band's `0x6E` and `0x6F` wait on the disc: `0x6E` on the CD-ready poll
+A monster's capture-class cast mid-load (`SpanGate::CaptureFade`). The capture
+band's `0x6E` and `0x6F` wait on the disc: `0x6E` on the CD-ready poll
 `FUN_8003DE7C(1)` (`0x801E4F08`), `0x6F` on `FUN_8003F2B8(1)` (`0x801E5024`)
-while the drive seeks the monster's voice file ([audio](../../subsystems/audio/pcm-drive.md#the-capture-bands-seek)). A seed inside them stands on an idle drive (its
-progress is not in RAM), so unheld it crosses both in a tick each. Retail's own words say how long the
-reads took:
+while the drive seeks the monster's voice file
+([audio](../../subsystems/audio/pcm-drive.md#the-capture-bands-seek)). A seed
+inside them stands on an idle drive (its progress is not in RAM), so unheld it
+crosses both in a tick each. Retail's own words say how long the reads took:
 
 - every frame of either state calls `FUN_801D5854(ctx[+0x13], 6)`, whose
   prologue adds `8 * frame_step` to `ctx[+0x87C]`;
@@ -279,17 +282,17 @@ screen (`image` down `.210`).
 shot one pass in) reads `1.000` on both channels, as `zeto_call_wave_mid_cast` (PROT 0946
 arm 2, on arm 1's `0x100`-frame pan) does on the table's walk.
 
-An arm that builds its shot on **every** pass, ahead of its countdown gate,
-is the exception: the table the RAM holds was built on the RAM's own pass, so
-each pass before it stood the re-arm's wider share back, as a framing re-armed
-every pass does (`capture_shot_rearms_every_pass`: Scythe Wind's arms 3 to 5,
-Bloody Horns' 3 to 6, each with its `FUN_801D829C` call ahead of the hold;
+An arm that builds its shot on every pass, ahead of its countdown gate, is the
+exception: the table the RAM holds was built on the RAM's own pass, so each pass
+before it stood the re-arm's wider share back, as a framing re-armed every pass
+does (`capture_shot_rearms_every_pass`: Scythe Wind's arms 3 to 5, Bloody Horns'
+3 to 6, each with its `FUN_801D829C` call ahead of the hold;
 [cast-module](../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0951-scythe-wind)).
 `battle_dohaty_nova_v2_scythe_wind_mid_cast` sits in arm 4 at step `4`, TR z
 `2940` with `80` to go at `10` a unit: two passes back on the table's own
 increments it stands at `2860`, on the re-arm's share at `2840`, and the image
-reads `.860` and `.982`. A scan of the displayed pose along the table puts
-the best frame there (`.997` at ten units back, `.860` at eight). Grade
+reads `.860` and `.982`. A scan of the displayed pose along the table puts the
+best frame there (`.997` at ten units back, `.860` at eight). Grade
 `disassembly` + `capture`.
 
 A word the walk back finds on its endpoint is the one it cannot walk: the newer
@@ -462,7 +465,7 @@ On the arm's first pass the drive stretches one pass a step longer
 clocks onto retail's; the gate then lands on retail's word, and the display-lag
 retake two passes back on retail's displayed frame.
 
-**Ahead of the seed pass (`SpanGate::Landed`).** `0x00`, `0x0A` and `0x0B` run
+Ahead of the seed pass (`SpanGate::Landed`). `0x00`, `0x0A` and `0x0B` run
 before the seed pass copies the next actor into `ctx[+0x13]` from `ctx[+0x274]`
 (`0x801E2C50..0x801E2C5C`). A capture there reads the previous actor in
 `ctx[+0x13]` - at a round's start, the last ring member - so its seat is
@@ -508,7 +511,7 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   same entries, which gives Gimard's Tail Fire its `0x2A` / `0x2B` chain after
   `0x29`
   ([monster animation](../../formats/monster-animation.md#action-tags-and-the-0x1ef-reaction-map)).
-- **The walk keeps going past its match.** The picker's stores fall through
+- The walk keeps going past its match. The picker's stores fall through
   to the loop bottom (`0x801EA948`), so every later tag-`0x23` entry matches
   again and the clip is the last one from the `k`-th on
   ([monster animation](../../formats/monster-animation.md#a-magic-picks-cast-clip)).
@@ -531,7 +534,7 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   `2 HIT`, `TOTAL 19`, and both bodies stand further off retail's ground (`image` down
   `.073`), so the drive keeps the engine's own picks. Why
   retail's strike loop ends after the second hit is open.
-- **A frame older than the surface.** `arts_input_start_gala_nail` sits in
+- A frame older than the surface. `arts_input_start_gala_nail` sits in
   the arts entry `0x50` with all thirteen HUD glide records at `elapsed`
   `0` against a display lag of six vsyncs: the entry opened on the
   capture's own pass, and the frame on screen is the Auto / Command prompt
@@ -539,41 +542,41 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   prompt instead, the engine frames the prompt's target (case `1` on the
   member's `+0x1DD`) rather than the close-up (`image` down `.611`),
   so the drive keeps the entry's frame until that framing is settled.
-- **A stream that reaches on the wrong swing.** `battle_map01_frog_strike` holds
-  the queue `06 06 06` at strike cursor `2`, on its first clip `0x06` at
-  accumulator `16`. Nothing was spent: the pass after a commit reads the next
-  byte, so a first swing past its commit pass reads `2`, and played forward
-  under `autorun_melee_string_trace.lua` the state runs all three swings
-  (reactions at vsyncs `36`, `108` and `179`). A replay that drew `07 06 ff`
-  stops its cursor on `2` under the second swing and meets clip, age and cursor,
-  drawn on Vahn's reaction with his HP down (`image` `.866`). The gate now also
-  takes the queue under the cursor (`ActionSteer::played`), and a capture no
-  stream reaches on those picks runs the strike-stream fallback at any
-  accumulator: the frame reads `.946`, HP `178` and no spark.
-  What remained was the Lippian left of the Frog, opaque on the displayed buffer
-  and absent from the buffer after it. It is the near-camera ghost, not a dim:
-  the ghost pass reads the pose one pass behind the one a frame draws under
+- A stream that reaches on the wrong swing. `battle_map01_frog_strike` holds the
+  queue `06 06 06` at strike cursor `2`, on its first clip `0x06` at accumulator
+  `16`. Nothing was spent: the pass after a commit reads the next byte, so a
+  first swing past its commit pass reads `2`, and played forward under
+  `autorun_melee_string_trace.lua` the state runs all three swings (reactions at
+  vsyncs `36`, `108` and `179`). A replay that drew `07 06 ff` stops its cursor
+  on `2` under the second swing and meets clip, age and cursor, drawn on Vahn's
+  reaction with his HP down (`image` `.866`). The gate now also takes the queue
+  under the cursor (`ActionSteer::played`), and a capture no stream reaches on
+  those picks runs the strike-stream fallback at any accumulator: the frame
+  reads `.946`, HP `178` and no spark. What remained was the Lippian left of the
+  Frog, opaque on the displayed buffer and absent from the buffer after it. It
+  is the near-camera ghost, not a dim: the ghost pass reads the pose one pass
+  behind the one a frame draws under
   ([battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)),
   so the displayed frame's bits come from one pass further back than its pose.
   The image child takes them there (`LEGAIA_BATTLE_GHOST_POSE`,
   `displayed_ghost_pose`), and the frame reads `.991`. In the capture band
   `0x6E..=0x71` the child runs the pass on that pose even when its camera took
   only part of retail's: there only the near-camera test sets a bit, and the
-  test reads the pose it is handed. A magic-band frame keeps the replay's bits, which its row arm set. A strike on its first
-  case-7 arm holds the shown pose instead: the arm's yaw sits `0x700` past its
-  endpoint, and the pass before it belongs to the case-6 framing that had all
-  but landed there.
-  The hit count is not the cause: a
-  [`--physical` recording](../cast-sequence-oracle.md#a-monsters-physical-attack) of
-  the strike folds one HP drop on each side.
+  test reads the pose it is handed. A magic-band frame keeps the replay's bits,
+  which its row arm set. A strike on its first case-7 arm holds the shown pose
+  instead: the arm's yaw sits `0x700` past its endpoint, and the pass before it
+  belongs to the case-6 framing that had all but landed there. The hit count is
+  not the cause: a [`--physical`
+  recording](../cast-sequence-oracle.md#a-monsters-physical-attack) of the
+  strike folds one HP drop on each side.
 - **Seat and timing.** A pick no seed reproduces (a monster's plain strike on a
   given seat) can run out of budget or end the fight first.
-- **A fading body retail does not draw.** `player_steal_skeleton_banner` holds
-  the killed skeleton in its defeat fade - lanes `0xF0`, node colour
-  `0x3C3C3C`, sunk `183` - and the frame's ordering table carries no packet
-  for it. Its render node's `+0x42` reads `1`: the defeat sink raises it
-  beside the height (`0x800504AC`), and the battle draw clips such a body at
-  the stage floor ([renderer](../../subsystems/renderer/mesh-leaf.md#the-disc-does-ship-writers-of-0x42)),
+- A fading body retail does not draw. `player_steal_skeleton_banner` holds the
+  killed skeleton in its defeat fade - lanes `0xF0`, node colour `0x3C3C3C`,
+  sunk `183` - and the frame's ordering table carries no packet for it. Its
+  render node's `+0x42` reads `1`: the defeat sink raises it beside the height
+  (`0x800504AC`), and the battle draw clips such a body at the stage floor
+  ([renderer](../../subsystems/renderer/mesh-leaf.md#the-disc-does-ship-writers-of-0x42)),
   so a lying body `183` down is wholly under it. Both hosts clip it now; the
-  engine's body had also been drawn **raised** by its sink, its height going
-  into the placement unflipped.
+  engine's body had also been drawn raised by its sink, its height going into
+  the placement unflipped.

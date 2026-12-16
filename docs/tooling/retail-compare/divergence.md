@@ -6,7 +6,7 @@ Shapes the corpus separates, each with what it indicates:
 
 | Shape | Indicates |
 |---|---|
-| engine frame far closer to the state's **other** framebuffer than to the displayed one (`koru_pre_*`, `cort_evolved_card_pre_doomsday`) | the capture instant: the engine drew retail's next pass and the RAM does not say what the screen's pass was ([below](#the-other-framebuffer)) |
+| engine frame far closer to the state's other framebuffer than to the displayed one (`koru_pre_*`, `cort_evolved_card_pre_doomsday`) | the capture instant: the engine drew retail's next pass and the RAM does not say what the screen's pass was ([below](#the-other-framebuffer)) |
 | retail `3` to `6` luma brighter on a PCSX-Redux state, evenly over the frame and with a stronger `4 x 4` pattern (`gimard_burning_attack`) | that emulator's dither on Gouraud polygons, which the image child reproduces; a residual of this shape is a polygon the child reads as the wrong kind ([below](#a-pcsx-redux-frame-keeps-what-the-console-floors)) |
 | camera exact, frame smeared by stretched texture planes or one flat colour | a mesh retail does not draw there: a sky dome's back faces ([NCLIP](../../subsystems/renderer/culling.md#the-field-pass-culls-back-faces)), a never-spawned actor slot at the origin, a prop at the wrong [render scale](../../subsystems/renderer/vram.md#field-static-object-placement-town01), or a window-owned prop outside the region box |
 | engine frame black where retail shows a floor or backdrop, every other channel exact (`noaru_field_card_walk`) | a mesh-bearing ambient part seated off its anchor: noaru's ice floor rides the camera focus through move-VM ext `0x24` ([move-vm-overlay-ext](../../subsystems/move-vm-overlay-ext.md#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07)) |
@@ -115,7 +115,9 @@ engine meets it a pass after the bind and the frame is taken the lag back,
 on the displayed pass: `.999`, the score `LEGAIA_DIAG_CAPTURE_TICK` reads four
 ticks before the PC gate's tick.
 
-## A PCSX-Redux frame keeps what the console floors
+<a id="a-pcsx-redux-frame-keeps-what-the-console-floors"></a>
+
+## Colour rounding in PCSX-Redux
 
 The console adds a `-4..3` offset to a Gouraud polygon's 8-bit channel and floors
 it to 5 bits, losing half a step on the mean. PCSX-Redux's software GPU rounds
@@ -320,7 +322,9 @@ mean absolute error from `5.7` to `4.2`; the block score moves on a few dozen
 states, `jagaroom_field_door_hop` `1.000` the largest field gain, none
 lower by more than `.004`.
 
-## A near-camera ghost is checked against retail's own packets
+<a id="a-near-camera-ghost-is-checked-against-retails-own-packets"></a>
+
+## Near-camera ghosts
 
 A body the near-camera ghost pass `FUN_8004DC68` flags draws its whole mesh
 `B + F/4` through the dispatcher's bank 2
@@ -346,30 +350,32 @@ measured as its frame less the same frame with the ghost's colours zeroed.
   `y = 4`), and the displayed frame two passes older (`y = 244`) does not
   have it in view yet. A sweep of a leg past the frame edge in two passes
   is the residual, not the ghost's colour.
-- `battle_map01_lippian_kiss_of_death_mid_cast`: the near Lippian ghosts
-  whole on retail too. A PCSX-Redux film of the state shows the frame one
-  pass newer than the displayed one, and that frame is the state's older
-  ordering table rasterised (mean error `4.3`): every packet of the body is
-  there, its green stem included. The stem is faint on the film where the
-  raster draws it: over the stem the film adds `(2, 3.5)` to red / green
-  where the raster adds `(4, 8)`, and over the lips `(12, 0)` against
-  `(18, 6)`. That emulator's software GPU quarters the 5-bit texel before
-  modulating it on its `B + F/4` path (`((t >> 2) * m) >> 7`,
-  `getTextureTransColShade` in `gpu/soft/soft.cc`), so a texel channel
-  under `4` adds nothing whatever its colour. The dark stem drops out and
-  the red lips keep a trace, which is the open faintness above: the ghost's
-  faintness is the blend's arithmetic, not its pose or facing. That arithmetic
-  is the emulator's, not the console's: the GPU blends the **modulated**
-  texel, `min(B + (F >> 2), 31)` with `F = (t5 * c8) >> 7` (nocash PSX-SPX,
-  "GPU - Texture Color / Blending"; [the 5-bit table](../../subsystems/renderer.md)),
-  so the port's game path keeps the console's rule and the PCSX-Redux texel
-  rule stays an instrument of the image child alone
-  (`PsxTexelRule::PcsxRedux`, already on for a PCSX-Redux state). Most of the
-  still's frame-wide residue was the camera instead: arm 0 built its `0xC`-frame
-  shot on the RAM's own pass, at step `2`, and the frame on screen stood a pass
-  earlier on the fade's framing ([the module shot's walk back](battle-drive-capture.md#the-module-shots-walk-back)).
+- `battle_map01_lippian_kiss_of_death_mid_cast`: the near Lippian ghosts whole
+  on retail too. A PCSX-Redux film of the state shows the frame one pass newer
+  than the displayed one, and that frame is the state's older ordering table
+  rasterised (mean error `4.3`): every packet of the body is there, its green
+  stem included. The stem is faint on the film where the raster draws it: over
+  the stem the film adds `(2, 3.5)` to red / green where the raster adds
+  `(4, 8)`, and over the lips `(12, 0)` against `(18, 6)`. That emulator's
+  software GPU quarters the 5-bit texel before modulating it on its `B + F/4`
+  path (`((t >> 2) * m) >> 7`, `getTextureTransColShade` in `gpu/soft/soft.cc`),
+  so a texel channel under `4` adds nothing whatever its colour. The dark stem
+  drops out and the red lips keep a trace, which is the open faintness above:
+  the ghost's faintness is the blend's arithmetic, not its pose or facing. That
+  arithmetic is the emulator's, not the console's: the GPU blends the modulated
+  texel, `min(B + (F >> 2), 31)` with `F = (t5 * c8) >> 7` (nocash PSX-SPX, "GPU
+  - Texture Color / Blending"; [the 5-bit table](../../subsystems/renderer.md)),
+  so the port's game path keeps the console's rule and the PCSX-Redux texel rule
+  stays an instrument of the image child alone (`PsxTexelRule::PcsxRedux`,
+  already on for a PCSX-Redux state). Most of the still's frame-wide residue was
+  the camera instead: arm 0 built its `0xC`-frame shot on the RAM's own pass, at
+  step `2`, and the frame on screen stood a pass earlier on the fade's framing
+  ([the module shot's walk
+  back](battle-drive-capture.md#the-module-shots-walk-back)).
 
-## Which pose names a strike capture's ghost bits
+<a id="which-pose-names-a-strike-captures-ghost-bits"></a>
+
+## Ghost bits of a strike capture
 
 The ghost bits are a function of the camera pose, so the image child
 re-derives them on retail's pose rather than keeping the ones its own glide

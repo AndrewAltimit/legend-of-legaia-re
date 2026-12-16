@@ -14,14 +14,14 @@ The set is [`film-sets/item.txt`](../../../scripts/ci/film-sets/item.txt). An it
 `0x3C..0x40`, a Spirit turn `0x46..0x48`, and a flute (`0x98`, `0x99`) the summon band with
 its own module. Three traps:
 
-- **The target must be seated.** `--target` is retail's numbering; an item aimed
-  at an empty party seat films the band with nobody in it. A Phoenix wants a fallen one:
-  `battle_jou_puera_v3_strike` holds Noa and Gala down.
-- **A healing item needs a wound.** `--party-hp` cuts the party so the readout has
+- The target must be seated. `--target` is retail's numbering; an item aimed at
+  an empty party seat films the band with nobody in it. A Phoenix wants a fallen
+  one: `battle_jou_puera_v3_strike` holds Noa and Gala down.
+- A healing item needs a wound. `--party-hp` cuts the party so the readout has
   something to count up.
-- **A flute's sparks are drawn from `rand()`.** The Spikefish's anger marks and rays can land
-  elsewhere on each side; on the jou state arm 8 reads low with camera, creature and cues
-  all matching, and near `1.0` under `--rand-track`.
+- A flute's sparks are drawn from `rand()`. The Spikefish's anger marks and rays
+  can land elsewhere on each side; on the jou state arm 8 reads low with camera,
+  creature and cues all matching, and near `1.0` under `--rand-track`.
 
 The harness seats two words the replay cannot know, both in `LEGAIA_DIAG_INFLIGHT_CATEGORY`:
 the party's live AGL `+0x154` from the state (a Spirit turn the round before leaves `288` over a
@@ -50,7 +50,7 @@ the fast core with a plain `--caster`:
 | `koru_pre_blade_breath` / `koru_pre_thunder_needle` / `koru_pre_gigaton_press` | Koru's `0xA2` / `0xA3` / `0xA4` (PROT 0962), on `koru_strip_forced`'s synthetic formation |
 | `gaza2_card_pre_neo_star_slash` | the Sim-Seru Gaza's `0xA6` (PROT 0960), party-wide target |
 | `cort_evolved_card_pre_doomsday` | the evolved Cort's `0xB6` (PROT 0965), party-wide target |
-| `gaza2_pre_neo_star_slash` / `cort_evolved_pre_doomsday` | the same two casts; **patched resident executable** |
+| `gaza2_pre_neo_star_slash` / `cort_evolved_pre_doomsday` | the same two casts; patched resident executable |
 
 The action in each is the probe's, not the AI's: a capture is a statement
 about the cast, not about when the monster would have chosen it. A
@@ -127,7 +127,9 @@ names that action's caster and target, which the engine half then reads. Patch t
 recording's `caster=` and `cast_target=` to the state's own seat and cut its `sfx.csv` and
 `meta.csv` at the cast's Done band before scoring, or the engine dispatches another cast.
 
-### The target has to be the engine's
+<a id="the-target-has-to-be-the-engines"></a>
+
+### Target of the cast
 
 The engine half dispatches the monster's cast with the target class its
 spell table gives (`World::pick_monster_action`): a party-wide spell aims
