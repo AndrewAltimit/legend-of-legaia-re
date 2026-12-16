@@ -46,21 +46,21 @@ The topic pages under `docs/tooling/cast-sequence-oracle/`:
 | Page | Covers |
 |---|---|
 | [Running it](cast-sequence-oracle/running.md) | The driver's commands and caching, the output directory and every flag. |
-| [The engine child's seeds](cast-sequence-oracle/engine-seeds.md) | What the engine child drops from the still, the step pin's fallback and the scroller seeds. |
+| [The engine child's seeds](cast-sequence-oracle/engine-seeds.md) | The values the engine child copies from the saved state, and the ones it leaves out. |
 | [Traces and diagnostic files](cast-sequence-oracle/diagnostics.md) | Why a traced recording does not score, the engine's diagnostic CSVs and the capture-class roll. |
 | [What each side records](cast-sequence-oracle/recordings.md) | The retail probe's and the engine recorder's files, columns and the ghost trace. |
 | [The camera](cast-sequence-oracle/camera.md) | The camera against the frame step and the camera channel of the report. |
 | [The pairing rule](cast-sequence-oracle/pairing.md) | How engine ticks pair with retail frames, and the flip on a wait end. |
-| [The rand stream](cast-sequence-oracle/rand-stream.md) | The cast-begin seat, an arts film's sparks, a recording that opens inside an arm and `--rand-callers`. |
-| [The Seru set's rand seats](cast-sequence-oracle/seru-set.md) | The Seru set on three seats and Evil Seru Magic. |
-| [The enemy set's rand seats](cast-sequence-oracle/enemy-set.md) | The enemy set's recordings, its seats and the physical film's coin, yaw, approach and backdrop terms. |
+| [The random stream](cast-sequence-oracle/rand-stream.md) | How the engine is put on retail's random words, and how the logged words compare the two sides. |
+| [The Seru set](cast-sequence-oracle/seru-set.md) | Reading the Seru films in three runs, the differences found, pass counts and Evil Seru Magic. |
+| [The enemy set](cast-sequence-oracle/enemy-set.md) | The enemy set's recordings, the values set at a physical film's gate, and the remaining differences. |
 | [The game clock and waits](cast-sequence-oracle/clock-and-waits.md) | The game clock, CD-seek waits and the waits the engine does not run. |
 | [A monster's physical attack](cast-sequence-oracle/physical-attack.md) | The `--physical` film and a party strike's damage. |
-| [The sound channel and the cue ratchet](cast-sequence-oracle/sound.md) | The two sides' sound cues, how they match and the cue ratchet's gate set. |
+| [The sound channel and the cue ratchet](cast-sequence-oracle/sound.md) | How cues are logged and matched, how to trace a missing cue, and the gate on the cue score. |
 | [The image table](cast-sequence-oracle/image-table.md) | The per-film image table and how a low part is read. |
 | [The strict score and the step agreement table](cast-sequence-oracle/strict-score.md) | The strict film score, the rand ledger, the step agreement table and the cost model on retail's trajectory. |
-| [Item, Spirit and harvested-state films](cast-sequence-oracle/other-films.md) | Item and Spirit films and a monster cast from any battle state. |
-| [The battle-end films](cast-sequence-oracle/battle-end.md) | The Seru-absorb puff, the battle-end films and their ratchet, Puera's yellow ease. |
+| [Item, Spirit and harvested-state films](cast-sequence-oracle/other-films.md) | Films of items and Spirit turns, and a monster's cast from any battle state. |
+| [The battle-end films](cast-sequence-oracle/battle-end.md) | Films that continue past the end of a fight, and the gate that checks them. |
 
 ## Reading the report
 

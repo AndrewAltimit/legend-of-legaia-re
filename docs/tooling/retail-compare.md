@@ -352,7 +352,7 @@ capture. Some of that history is copied from the capture, and each copied value 
 listed with its reason. The rest is a limit of the check.
 
 - [The seeding model](retail-compare/seeding.md) - how a field, overworld or menu state is put back into the engine before anything is scored.
-- [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) - the clocks and phases the seed holds or takes back so both halves score the same instant.
+- [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) - the clocks and phases copied from a state's RAM, with the display lag taken off, so that both halves score the same moment.
 
 ## Mid-script states
 
@@ -360,7 +360,7 @@ A field capture taken while a spawned script record runs is not sampled a
 fixed time after the scene entry. The seed reads the record's position from the
 actor lists and runs the engine until its own copy is at the same position.
 
-- [Mid-script states](retail-compare/mid-script.md) - field captures taken while a spawned record runs, and the gate that runs the engine to the same phase.
+- [Mid-script states](retail-compare/mid-script.md) - field captures taken while a script record runs, and the gate that brings the engine to the same point.
 
 ## Battle states
 
@@ -370,15 +370,15 @@ HUD where the capture has them, and presses buttons until the engine reaches the
 capture's action state. Without any one of these steps, a channel would score low
 for a reason that is not a port defect.
 
-- [Battle states: entering the fight](retail-compare/battle-seeding.md) - what a battle capture holds, and how the seed enters the same fight on the same stream.
-- [Battle states: where the combatants stand](retail-compare/battle-standing.md) - ground, heading, tint and the HUD glides a battle capture had already landed.
-- [Battle states: pushes, recentres and walks](retail-compare/battle-walks.md) - the arts list, double pushes, recentres, the walk phase, spent turns and the Mystic Shield.
-- [Battle states: effect parts and billboards](retail-compare/battle-effects.md) - module parts seated every pass, turning effect banks, effect-pool billboards and the double buffer's phase.
-- [Battle states: clips, hits, shots and rewards](retail-compare/battle-history.md) - the keyframe each body stands on, landed hits, the previous actor's shot, granted rewards and field script state.
-- [Battle states: placing the phase](retail-compare/battle-phase.md) - the seed plans keyed on the command-flow byte, and the battle-only channels.
-- [Battle states: driving to the phase](retail-compare/battle-drive.md) - the pad drive that brings the engine to a capture's action-state phase.
-- [Battle states: placing a capture inside a state](retail-compare/battle-drive-capture.md) - the clocks that place a capture inside one action state, special captures and the open cases.
-- [Battle states: replayed casts and the track word](retail-compare/battle-casts.md) - summon-band captures replayed rather than parked, and the BGM track word in battle.
+- [Battle states: entering the fight](retail-compare/battle-seeding.md) - what a battle capture holds, and how the engine enters the same fight on a fixed random stream.
+- [Battle states: where the combatants stand](retail-compare/battle-standing.md) - positions, headings, colours and HUD glides copied from the capture.
+- [Battle states: pushes, recentres and walks](retail-compare/battle-walks.md) - pushes, recentring, the attacker's walk, turn order, the open arts list and the Mystic Shield.
+- [Battle states: effect parts and billboards](retail-compare/battle-effects.md) - effect parts, billboards and fades that depend on earlier passes or random draws.
+- [Battle states: clips, hits, shots and rewards](retail-compare/battle-history.md) - clips, landed hits, the previous actor's shot, granted rewards and field script state.
+- [Battle states: placing the phase](retail-compare/battle-phase.md) - how the seed decides where in the fight the capture was saved, and the battle-only channels.
+- [Battle states: driving to the phase](retail-compare/battle-drive.md) - the presses that play the engine to the moment of the save.
+- [Battle states: placing a capture inside a state](retail-compare/battle-drive-capture.md) - the clocks that place a capture inside one action state, captures that need special handling, and the open cases.
+- [Battle states: replayed casts and the track word](retail-compare/battle-casts.md) - captures inside a summon, reached by replaying the cast, and the BGM track word in battle.
 - [Battle states: an ease-out camera carries its history](retail-compare/battle-camera-ease.md) - the battle camera's eased tween, its yaw counter and the pins that align a capture's glide.
 - [Battle states: ease-out camera cases](retail-compare/battle-camera-ease-cases.md) - the worked captures behind the ease-out camera rules, each a start no word records.
 
@@ -389,14 +389,14 @@ word `DAT_801E46A4`. A pause-menu screen is reached with pad input, and a screen
 that a script opens is opened the way the script does it. If the word is clear,
 the capture is of the title screen.
 
-- [Menu, movie and minigame states](retail-compare/other-states.md) - menu-class, STR movie and minigame captures.
+- [Menu, movie and minigame states](retail-compare/other-states.md) - how menu, movie and minigame captures are seeded and scored.
 
 ## Movie states
 
 An STR movie (modes `0x1A` / `0x1B`) has nothing to seed. Only the image channel
 is scored, against the movie frame that the stream word names.
 
-- [Menu, movie and minigame states](retail-compare/other-states.md) - menu-class, STR movie and minigame captures.
+- [Menu, movie and minigame states](retail-compare/other-states.md) - how menu, movie and minigame captures are seeded and scored.
 
 ## Minigame states
 
@@ -404,7 +404,7 @@ A minigame capture (mode `0x19`) identifies its minigame by the door warp's
 sub-id. The seed loads the scene that the player left and takes the same warp.
 Only a phase that the warp or a fixed pad sequence reaches can be seeded.
 
-- [Menu, movie and minigame states](retail-compare/other-states.md) - menu-class, STR movie and minigame captures.
+- [Menu, movie and minigame states](retail-compare/other-states.md) - how menu, movie and minigame captures are seeded and scored.
 
 ## Channels
 
