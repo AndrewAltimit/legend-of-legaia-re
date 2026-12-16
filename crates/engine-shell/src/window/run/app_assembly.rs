@@ -206,6 +206,7 @@ impl PlayWindowApp {
             tick_no: 0,
             screenshot,
             sweep_next_tick: 0,
+            sweep_view: None,
             battle_event_log: std::collections::VecDeque::new(),
             encounter_banner: None,
             battle_hud: legaia_engine_battle::battle_hud_state::BattleHud::new(),

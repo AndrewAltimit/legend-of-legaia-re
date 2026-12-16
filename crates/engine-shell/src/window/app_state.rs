@@ -1107,6 +1107,9 @@ pub(super) struct PlayWindowApp {
     /// (`--screenshot-every`) captures. Advanced by `every` on each capture;
     /// unused when no sweep is configured.
     pub(super) sweep_next_tick: u64,
+    /// The sweep's further view being drawn
+    /// ([`super::ScreenshotSweep::aspects`]), for that draw alone.
+    pub(super) sweep_view: Option<super::SweepView>,
     /// Rolling battle-event log surfaced in the HUD. Each tick drains
     /// `World::pending_battle_events` and folds the most recent N entries
     /// into this ring buffer (`ApplyArtStrike` events also get applied to

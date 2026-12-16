@@ -11,6 +11,9 @@ impl PlayWindowApp {
     /// (`--screenshot`, a capture child) draws 4:3 unless `--aspect` names
     /// one, so every comparison and film frame keeps the original view.
     pub(super) fn view_aspect(&self) -> ViewAspect {
+        if let Some(a) = self.sweep_view.map(|v| v.aspect) {
+            return a;
+        }
         if let Some(a) = self.window_launch.aspect {
             return a;
         }

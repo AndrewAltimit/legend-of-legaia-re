@@ -201,6 +201,10 @@ export const SCENES = {
    * concurrent record whose own shot walks Vahn in behind the wall, and the see-through-walls
    * fade stands down on both hosts while it holds him (`field_occlusion::host_fade_arming`). */
   door_beat: { scene: 'town01', flags: [0x226], seat: [4824, 3110], ticks: 1500, every: 30, hold: [[30, 270, 'Up']], taps: every(300, 1490, 30, 'Cross') },
+  /* Mei's house after her father is brought home (town01 P2[20]): the shot's tile window starts
+   * three rows past its focus, so a widened view (`--mode wide169,wide219`) that scaled the near
+   * edge inward drew the ground before the door black (`field_view_window::widened_window`). */
+  mei_house: { scene: 'town01', record: [2, 20], ticks: 2640, every: 120, taps: every(45, 2630, 40, 'Cross') },
   summit582: { scene: 'rikuroa', flags: [0x2FB, 0x281, 0x282, 0x283, 0x284, 0x285], seat: [7300, 9792], ticks: 1500, every: 60, hold: [[30, 55, 'Right']], taps: every(250, 1490, 20, 'Cross') },
 };
 /* A party wipe through to the title: Songi's cannon on `noaru`'s row 4 (as `cast_cannon`) with

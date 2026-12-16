@@ -570,6 +570,7 @@ impl PlayWindowApp {
             self.screenshot.as_ref(),
             self.tick_no,
             &mut self.sweep_next_tick,
+            self.sweep_view,
         );
         // `Print Screen`: the frame this redraw presents, every layer and
         // enhancement included, into the player's pictures folder.

@@ -161,6 +161,7 @@ pub(super) fn capture_sweep_frame<'a>(
     screenshot: Option<&ScreenshotConfig>,
     tick_no: u64,
     sweep_next_tick: &mut u64,
+    view: Option<crate::window::SweepView>,
 ) {
     // Periodic sweep (`--screenshot-every`): capture a frame every N
     // ticks into the sweep dir (named for the tick), keep running,
@@ -170,9 +171,20 @@ pub(super) fn capture_sweep_frame<'a>(
     if let Some(sw) = screenshot.and_then(|sc| sc.sweep.as_ref())
         && tick_no >= *sweep_next_tick
     {
-        let path = sw.dir.join(format!("tick_{:05}.png", tick_no));
-        let last_tick = sw.last_tick;
-        *sweep_next_tick = tick_no + sw.every;
+        // The redraw's further views ([`ScreenshotSweep::aspects`]) come after
+        // it on the same tick; the last of them moves the cadence on.
+        let more = !sw.aspects.is_empty();
+        let again = view.is_some_and(|v| v.again);
+        let suffix = match view {
+            None => String::new(),
+            Some(_) if again => "_again".to_string(),
+            Some(v) => format!("_{}", v.aspect.label().replace(':', "x")),
+        };
+        let path = sw.dir.join(format!("tick_{tick_no:05}{suffix}.png"));
+        let last_tick = sw.last_tick.filter(|_| !more || again);
+        if !more || again {
+            *sweep_next_tick = tick_no + sw.every;
+        }
         match r.capture_rgba_settled(target) {
             Ok(img) => match write_capture_png(&path, &img) {
                 Ok(()) => {

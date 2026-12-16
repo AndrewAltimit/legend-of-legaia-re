@@ -1121,6 +1121,12 @@ pub(crate) enum Cmd {
         /// capture at/past this tick. Omit to run until the window closes.
         #[arg(long)]
         screenshot_last_tick: Option<u64>,
+        /// Draw each `--screenshot-every` tick again at these view aspects
+        /// (`tick_%05d_<aspect>.png`), comma-separated, and once more at the
+        /// run's own (`_again`): one run's twins for the widescreen sweep
+        /// (`scripts/ci/widescreen-sweep.py`).
+        #[arg(long, value_name = "RATIOS", value_delimiter = ',', value_parser = parse_view_aspect, requires = "screenshot_every")]
+        screenshot_aspects: Vec<legaia_engine_camera::widescreen::ViewAspect>,
         /// Scripted pad input for a screenshot run: `TICK:BUTTON` pairs,
         /// comma-separated, e.g. `--pad-script "30:Start,50:Down,50:Down,70:Cross"`.
         /// Each entry presses BUTTON for exactly the named tick (a one-tick

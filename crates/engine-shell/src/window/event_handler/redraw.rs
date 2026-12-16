@@ -393,9 +393,12 @@ impl PlayWindowApp {
             self.quiet_input();
         }
         legaia_engine_render::profile::begin_frame();
-        self.run_frame_ticks();
-        self.seat_capture_frame();
-        self.sync_minigame_caption_title();
+        // A sweep's further view redraws the tick just captured.
+        if self.sweep_view.is_none() {
+            self.run_frame_ticks();
+            self.seat_capture_frame();
+            self.sync_minigame_caption_title();
+        }
         legaia_engine_render::profile::mark("tick");
         self.apply_floor_wave();
         let view_cells = self.sync_field_view();
@@ -421,6 +424,39 @@ impl PlayWindowApp {
         self.battle_intro = battle_intro;
         legaia_engine_render::profile::end_frame();
         self.win.request_redraw();
+        if self.sweep_view.is_none() {
+            for view in self.sweep_views_due() {
+                self.sweep_view = Some(view);
+                self.handle_redraw();
+            }
+            self.sweep_view = None;
+        }
+    }
+
+    /// The further views this redraw's tick is captured at
+    /// ([`crate::window::ScreenshotSweep::aspects`]), closing on the run's own
+    /// aspect, which hands the next tick the view state it would have had.
+    fn sweep_views_due(&self) -> Vec<crate::window::SweepView> {
+        let Some(sw) = self
+            .screenshot
+            .as_ref()
+            .and_then(|sc| sc.sweep.as_ref())
+            .filter(|sw| !sw.aspects.is_empty() && self.tick_no >= self.sweep_next_tick)
+        else {
+            return Vec::new();
+        };
+        let own = crate::window::SweepView {
+            aspect: self.view_aspect(),
+            again: true,
+        };
+        sw.aspects
+            .iter()
+            .map(|&aspect| crate::window::SweepView {
+                aspect,
+                again: false,
+            })
+            .chain([own])
+            .collect()
     }
 
     /// While the renderer builds its pipelines ahead ([`Renderer::new`]), a

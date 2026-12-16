@@ -1490,6 +1490,20 @@ pub struct ScreenshotSweep {
     pub dir: std::path::PathBuf,
     pub every: u64,
     pub last_tick: Option<u64>,
+    /// `--screenshot-aspects`: each captured tick is drawn again at these
+    /// view aspects, without a tick between (`tick_%05d_<label>.png`, the
+    /// label's `:` an `x`), and once more at the run's own (`_again`): the
+    /// widescreen sweep's twins and the control that says a second draw of
+    /// one tick changes nothing by itself.
+    pub aspects: Vec<legaia_engine_camera::widescreen::ViewAspect>,
+}
+
+/// One further draw of a captured tick ([`ScreenshotSweep::aspects`]).
+#[derive(Debug, Clone, Copy)]
+pub struct SweepView {
+    pub aspect: legaia_engine_camera::widescreen::ViewAspect,
+    /// The closing draw at the run's own aspect.
+    pub again: bool,
 }
 
 impl ScreenshotConfig {
@@ -1506,6 +1520,17 @@ impl ScreenshotConfig {
                 ..
             })
         )
+    }
+
+    /// `--screenshot-aspects` ([`ScreenshotSweep::aspects`]).
+    pub fn with_sweep_aspects(
+        mut self,
+        aspects: Vec<legaia_engine_camera::widescreen::ViewAspect>,
+    ) -> Self {
+        if let Some(sweep) = self.sweep.as_mut() {
+            sweep.aspects = aspects;
+        }
+        self
     }
 
     /// `--screenshot-chrome` ([`Self::chrome`]).
@@ -1538,6 +1563,7 @@ impl ScreenshotConfig {
                     dir,
                     every,
                     last_tick,
+                    aspects: Vec::new(),
                 })
             }
             (None, None) => None,
