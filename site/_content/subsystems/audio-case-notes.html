@@ -8,6 +8,8 @@
   <h2>Track changes</h2>
   <h3 id="replay">Replay in an inn stay</h3>
   <p>When an inn stay replays its track with sub-op 4, the first chord starts sixteen vsyncs later, the same delay as a new start.</p>
+  <h3 id="commit-frames">Frames of a script commit</h3>
+  <p><code>ropeway</code> <code>P2[31]</code>&rsquo;s walk film reads the stage word at <code>4</code> on vsync <code>93</code>, bit 3 on <code>95</code> and the commit&rsquo;s bit 4 on <code>96</code>. Timed to the stage word, a port would run the commit a frame early and the record&rsquo;s ops after it three vsyncs early.</p>
   <h3 id="release-after-swap">Slow release across a swap</h3>
   <p>Closing a sequence leaves the owner of its voice records unchanged, and the new score opens on the same slot. When it attaches, its sequence-volume walk rebuilds every record that owner holds through the new bank, so a slow release that is still running becomes audible again. A retail test that changes track <code>2020</code> to <code>2001</code> brings two of <code>2020</code>'s notes back for about <code>80</code> vsyncs. The port passes the closed sequence's records to the next one.</p>
   <h3 id="door-fade">Doors</h3>
@@ -85,13 +87,13 @@
   <h3 id="bank-request">Duration of a bank request</h3>
   <p>A side-band bank request is acknowledged after three game frames to the start of the read, a 56-vsync read, and three more game frames. At a steady frame step of two that is 66 vsyncs, and it is 70 where the request's own frames run long. The first two frames wait for the drive, so a battle pre-stage read already in progress delays the start: <code>uru</code>&rsquo;s request waits for an 18-vsync read and completes in 84.</p>
   <h3 id="cutscene-bank">Cutscene bank at the Genesis Tree</h3>
-  <p>The Genesis Tree's revival in East Voz Forest plays its chimes from a side-band bank in slot 6. Without the latch the port played the scene without them.</p>
+  <p>The Genesis Tree's revival in East Voz Forest plays its chimes from a side-band bank in slot 6. A port without the slot-6 latch plays the scene without them.</p>
   <h3 id="halted-emitter">Emitter freed by its script</h3>
   <p>Octam's collapse rumble is a scripted loop that ends when its part's script halts and the actor walk frees the part.</p>
   <h3 id="chest">Opening a chest</h3>
   <p>A chest plays two ring cues. In a key-on log of a retail chest opening, the button press queues the lid cue, which starts on one voice a vsync later, and the confirm's cue then starts on two voices in the same way. The field track and the master audio level do not change.</p>
-  <h3 id="side-band-overrun">Looping horn after Caruban</h3>
-  <p>Before the port moved side-band voices with their bank, a voice left on the old range read the new track&rsquo;s instruments, and a looped one never ended. After the Caruban fight on Mt. Rikuroa players heard a horn loop over the scene.</p>
+  <h3 id="side-band-overrun">Side-band cue after Caruban</h3>
+  <p>After the Caruban fight on Mt. Rikuroa a new track loads over the side-band bank while one of its cues is still sounding. A voice left on the old range would read the new track&rsquo;s instruments, and a looped one would sound as an endless horn over the scene, so the port moves side-band voices with their bank.</p>
 </section>
 
 <section class="doc-section" id="voice-timing">
@@ -99,7 +101,31 @@
   <p>Theeder's line starts about two seconds after the cast begins and Juggernaut's almost at once. With the port's drive model, Orb's and Swordie's lines start within a few frames of retail's.</p>
   <p>Under Mednafen a seek takes about 77&nbsp;ms with the head already in the clip's file and 371&nbsp;ms from the next file along, plus one sector for each channel the clip sits into the file. No console has been timed.</p>
   <p>The clip player has a special case for Plasma Strike: it starts the read sixteen sectors into the file, so Lu Delilas's line omits its first tenth of a second. Every other line plays from the start. The port reads the clip from the same sector.</p>
-  <p>The sounds of enemy swings were compared with recordings of the original using the same swings and the same random numbers. In nearly every fight measured, each swing, block or flinch voice and impact sound is in the same place. Two fights sound different because they deal different hands. Glare's landing sound and its Stone come when the stare lands, about two seconds before the cast ends. A heal's voice waits for the monster's idle animation to finish, so its delay depends on the position in that loop.</p>
+  <p>The sounds of enemy swings were compared with recordings of the original using the same swings and the same random numbers. In nearly every fight measured, each swing, block or flinch voice and impact sound is in the same place. Two fights sound different because their random choices differ. Glare's landing sound and its Stone come when the stare lands, about two seconds before the cast ends. A heal's voice waits for the monster's idle animation to finish, so its delay depends on the position in that loop.</p>
+</section>
+
+<section class="doc-section" id="recorded-casts">
+  <h2>Recorded casts</h2>
+  <p>These results come from the <a href="audio-internals.html#real-pcm">PCM comparison</a>, which scores the engine's sound against mednafen's recording of the same cast. A correlation of <code>1.0</code> is an exact match.</p>
+  <h3 id="cast-voices">Voices and seeks</h3>
+  <p>Orb&rsquo;s and Swordie&rsquo;s voices start within <code>64</code> and <code>6</code>&nbsp;ms of retail&rsquo;s, at retail&rsquo;s level: the summon&rsquo;s audio duck, still ramping when the voice starts, raises the CD input to full. Glare and Cort&rsquo;s Evil Seru Magic, both from states saved inside a seek, read <code>0.947</code> and <code>0.996</code>.</p>
+  <p>Zeto&rsquo;s Call Wave plays its own voice and lands on its targets, not on Zeto, as the module&rsquo;s disassembly reads and the recording sounds. The cast reads correlation <code>0.999</code> at <code>+0.01</code>&nbsp;dB.</p>
+  <h3 id="cast-alignment">Alignment</h3>
+  <p>With an offset searched within the fight's frame step, Cort&rsquo;s Guilty Cross reads <code>0.981</code>, Mystic Shield <code>0.995</code> and Gilium <code>0.991</code>.</p>
+  <p>Zenoir depends on the history of frame times. One of his steps waits for a countdown to read exactly zero, and frames of the wrong length step over it. A replay started from the cast&rsquo;s beginning would also step over zero and leave the summon early, so it starts on the state's own instant.</p>
+  <p>Theeder's score holds three pad voices through the cast. Set to the phase of the state's voices, his cast reads <code>0.954</code>, against <code>0.712</code> without, with every other cast row the same either way.</p>
+  <h3 id="cast-timing">Cue timing</h3>
+  <ul class="bullets">
+    <li><strong>Big Wave and Mystic Circle.</strong> The hit and reaction cues sound a battle frame step early, because the port keys a cue on the pass that pushed it and retail's frame driver keys it at the frame's end.</li>
+    <li><strong>Tail Fire.</strong> On Gimard&rsquo;s second Tail Fire the cast's first cue takes over a voice the state holds. With the held voice cut there the first half second reads <code>0.999</code> at <code>0.00</code>&nbsp;dB, and <code>0.870</code> at <code>-0.95</code>&nbsp;dB with it left ringing.</li>
+    <li><strong>Glare.</strong> Its low <code>cast</code> row comes from the score under it. Alone, the cast reads <code>0.996</code>. The score loses nine flushes keyed about <code>31</code> samples early <a href="audio-internals.html#calc-in-vblank">while the cast&rsquo;s voice plays</a>.</li>
+    <li><strong>Final Crisis.</strong> It fells a party that has 1&nbsp;HP. Retail never plays the fallen members' thud and cry, because the module&rsquo;s fifth arm finds no one standing, freezes the fallen where they are and ends the fight at once. With the same freeze and end, the port's cast reads <code>0.997</code> at <code>+0.01</code>&nbsp;dB, against <code>0.994</code> at <code>-0.10</code> with those sounds in.</li>
+  </ul>
+  <h3 id="cast-rage">Rage's five-art string</h3>
+  <p>Rage&rsquo;s string plays retail&rsquo;s cues, and its arts start within two vsyncs of retail&rsquo;s. The frame step differs art by art: retail runs the second art on step <code>3</code> and the end of the third on <code>4</code>, the engine the other way round, so the cues drift. On the recording&rsquo;s own steps the string reads <code>0.977</code>; on the engine&rsquo;s, <code>0.829</code>.</p>
+  <p>On the recording&rsquo;s own steps the strike cues key on retail&rsquo;s vsync or early. In a frame-stepped recording of the string (the SFX key-on accumulator <code>0x801CDB48</code> each vsync), each strike&rsquo;s <code>0x19</code> cue keys within a vsync of retail&rsquo;s, and the landing pairs <code>0x4C</code> / <code>0x2CC</code> key <code>0.5</code> to <code>3.3</code> vsyncs early.</p>
+  <p>The early pairs follow three retail frames that ran a vsync past their step, ahead of the first, fourth and fifth strikes&rsquo; landings. Each is the first of a step-<code>4</code> run, because the pacer waits on the step the frame before stored. They are timed off the vsync count <code>VSync</code> stores as it returns (<code>0x800797D4</code>). A step track written off that word carries each overrun as <code>over=n</code>, and the engine runs those frames that much longer. On it the string reads <code>cast_steps</code> <code>0.992</code> (<code>0.747</code> without) and <code>cast_core_steps</code> <code>0.991</code> (<code>0.977</code> without).</p>
+  <p>The summons&rsquo; long frames are left out of their tracks. Theeder&rsquo;s run some twenty refreshes long while the module loads off the disc, which the engine&rsquo;s drive model already times.</p>
 </section>
 
 <section class="doc-section" id="sweep-cases">
@@ -107,6 +133,7 @@
   <ul class="bullets">
     <li><strong>Cutscene track changes.</strong> Sub-op 9 holds the new track until the script's <code>0xA</code> commit, as in retail. 91 of the disc's cutscene track changes use that form.</li>
     <li><strong>States reached through a door.</strong> These carry history that a card load does not reproduce. A scenario that names its door is seeded through it, and the track then comes from the engine's own door logic. The credits vignettes do the same over a chain of scenes: their own entries start no music, so the track is the one an earlier scene of the chain started.</li>
+    <li><strong>Garmel's emitter.</strong> One looping pair in the scene <code>garmel</code> is keyed by no engine cue. An earlier cutscene installs the emitter, and a memory-card load does not replay that cutscene, so the audio seed spawns retail&rsquo;s live emitter and the engine&rsquo;s own emitter arm keys it.</li>
     <li><strong>Remaining difference.</strong> One ambient row differs, <code>tower</code>'s lift cue. It was triggered by a contact before the capture, which seeding does not replay.</li>
   </ul>
 </section>
@@ -115,6 +142,7 @@
   <h2>Superseded readings</h2>
   <ul class="bullets">
     <li><strong>Cues playing from the scene's music VAB.</strong> The current-bank globals are shared with the sequencer, so a <a href="../reference/glossary.html#t-save-state">save state</a> sampled after a BGM note holds the music bank, which led to this reading. The program-change call inside the voice programmer selects the bank per cue.</li>
+    <li><strong>Port much quieter than retail.</strong> The trace comparison appeared to show the engine routing no reverb and sounding about half retail's voices. Both were errors in the measurement: the reverb figure was read from the SPU <em>control</em> register and not from the per-voice reverb-enable mask, and the oracle had built a bare SPU where the shipped host sets retail reverb. The voice-count gap compared two different pieces of music, because a town save reached from the world map still holds the overworld track.</li>
     <li><strong>Non-standard XA interleave.</strong> An earlier reading had most XA sound groups failing validation and inferred a custom interleave. The cause was Form-1 truncation in the old extractor. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</li>
   </ul>
 </section>
@@ -127,6 +155,6 @@
     <a href="audio-internals.html">Audio internals</a>
     <a href="cutscene-case-notes.html">Cutscene case notes</a>
     <a href="cast-module.html">Cast modules</a>
-    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio.md" target="_blank" rel="noopener">docs/subsystems/audio.md</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio/case-notes.md" target="_blank" rel="noopener">docs/subsystems/audio/case-notes.md</a>
   </div>
 </section>
