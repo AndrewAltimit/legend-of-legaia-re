@@ -597,7 +597,7 @@ then `0x212`, `0x211` and `0x213` 16, 56 and 72 vsyncs on (the film's
 `sfx.csv`). A resumed stream sounded `0x211` first, half a loop out; the
 restarted one keys retail's order four vsyncs behind it. Where retail seats
 a walking actor on the return (its placement, or where it stood) is not
-measured: the engine keeps the position. Grade `disassembly` + `capture`.
+measured: the engine keeps the position and the anchor tile a wander measures its box from. Grade `disassembly` + `capture`.
 
 ### The op table
 

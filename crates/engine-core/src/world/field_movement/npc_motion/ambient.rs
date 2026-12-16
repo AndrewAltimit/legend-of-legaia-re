@@ -564,7 +564,11 @@ impl World {
         let fresh = |old: &AmbientMotion, seated: bool| {
             let mut vm = AmbientMotion::new(old.owner, old.heading);
             if seated {
+                // The anchor tile stays the spawn's (or the last `0x0F`
+                // teleport's): a wander measures its box from there, not
+                // from wherever the fight caught the actor.
                 vm = vm.with_position(old.x, old.z);
+                vm.home_tile = old.home_tile;
                 vm.actor_flags |= legaia_engine_field::motion_pause::MOVING_CLASS;
             }
             vm
