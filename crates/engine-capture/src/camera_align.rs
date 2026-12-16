@@ -221,3 +221,95 @@ mod root_pick_tests {
         assert_eq!(pick_walk_entry(&[], own), None);
     }
 }
+
+/// `LEGAIA_BATTLE_CAM_OPEN_WORDS`: the eye and focus words of a displayed pose
+/// the RAM leaves a few values, `component:v|v|v` joined with `,` (the tween
+/// table's order, `3..=5` the eye trio and `6..=8` the focus, stored negated).
+pub fn open_words_to_env(words: &[(usize, Vec<i32>)]) -> String {
+    words
+        .iter()
+        .map(|(k, v)| {
+            let v: Vec<String> = v.iter().map(i32::to_string).collect();
+            format!("{k}:{}", v.join("|"))
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// The inverse of [`open_words_to_env`]; malformed entries are skipped.
+pub fn open_words_from_env(v: &str) -> Vec<(usize, Vec<i32>)> {
+    v.split(',')
+        .filter_map(|e| {
+            let (k, v) = e.trim().split_once(':')?;
+            let k = k.parse().ok().filter(|k| (3..9).contains(k))?;
+            Some((k, v.split('|').filter_map(|t| t.parse().ok()).collect()))
+        })
+        .collect()
+}
+
+/// `shown` with each open word on the value the replay's own walk held last
+/// before it landed on the shot's endpoint `end`, where the RAM admits it.
+/// Both walks close on one endpoint from the same framings at the same steps,
+/// so their last steps agree where their clocks do not
+/// (`battle_balden_devil_pump_multi_cutter_mid_cast`'s focus z, `511..=513`:
+/// the replay's walk reads `.., 516, 513, 510`, and the screen stood on `513`).
+pub fn pick_open_words(
+    mut shown: legaia_engine_camera::projection::BattleCamPose,
+    end: legaia_engine_camera::projection::BattleCamPose,
+    history: &[legaia_engine_camera::projection::BattleCamPose],
+    open: &[(usize, Vec<i32>)],
+) -> legaia_engine_camera::projection::BattleCamPose {
+    let word = |p: &legaia_engine_camera::projection::BattleCamPose, k: usize| -> i32 {
+        if k < 6 {
+            p.tr[k - 3] as i32
+        } else {
+            -p.focus[k - 6] as i32
+        }
+    };
+    for (k, values) in open {
+        let Some(v) = history
+            .iter()
+            .rev()
+            .map(|p| word(p, *k))
+            .find(|&v| v != word(&end, *k))
+            .filter(|v| values.contains(v))
+        else {
+            continue;
+        };
+        if *k < 6 {
+            shown.tr[k - 3] = v as f32;
+        } else {
+            shown.focus[k - 6] = -v as f32;
+        }
+    }
+    shown
+}
+
+#[cfg(test)]
+mod open_word_tests {
+    use super::*;
+    use legaia_engine_camera::projection::BattleCamPose;
+
+    fn pose(fz: f32) -> BattleCamPose {
+        BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0; 3],
+            focus: [0.0, 0.0, fz],
+            roll: 0.0,
+        }
+    }
+
+    #[test]
+    fn the_replays_last_step_names_an_open_word() {
+        let open = vec![(8, vec![511, 512, 513])];
+        assert_eq!(open_words_from_env(&open_words_to_env(&open)), open);
+        let walk = [pose(-516.0), pose(-513.0), pose(-510.0), pose(-510.0)];
+        let p = pick_open_words(pose(-511.0), pose(-510.0), &walk, &open);
+        assert_eq!(p.focus[2], -513.0);
+        // A replay whose last step is not one the RAM admits names nothing.
+        let walk = [pose(-518.0), pose(-510.0)];
+        let p = pick_open_words(pose(-511.0), pose(-510.0), &walk, &open);
+        assert_eq!(p.focus[2], -511.0);
+    }
+}

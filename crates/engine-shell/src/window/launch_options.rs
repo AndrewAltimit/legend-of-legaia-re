@@ -963,6 +963,10 @@ pub struct ScreenshotConfig {
     /// endpoint the replay's framing agrees with
     /// (`RetailBattle::stand_on_displayed_pose` in `legaia-parity`).
     pub battle_cam_stand_displayed: bool,
+    /// `LEGAIA_BATTLE_CAM_OPEN_WORDS=<component>:<v>|<v>,...`: that pose's
+    /// words the RAM leaves a few values, picked on the replay's own walk
+    /// (`legaia_engine_capture::camera_align::pick_open_words`).
+    pub battle_cam_open_words: Vec<(usize, Vec<i32>)>,
     pub retake_yaw: Option<f32>,
     /// `LEGAIA_CAPTURE_RETAKE_POSE=pitch,yaw,x,y,z,fx,fy,fz`: on a shot retake,
     /// the whole pose the displayed frame stood on
@@ -2189,6 +2193,9 @@ impl ScreenshotConfig {
             gate_met_tick: std::cell::Cell::new(None),
             retake_shot_only: std::env::var("LEGAIA_CAPTURE_RETAKE_SHOT")
                 .is_ok_and(|v| v.trim() == "1"),
+            battle_cam_open_words: std::env::var("LEGAIA_BATTLE_CAM_OPEN_WORDS")
+                .map(|v| legaia_engine_capture::camera_align::open_words_from_env(&v))
+                .unwrap_or_default(),
             battle_cam_stand_displayed: std::env::var("LEGAIA_BATTLE_CAM_STAND_DISPLAYED")
                 .is_ok_and(|v| v.trim() == "1"),
             retake_yaw: std::env::var("LEGAIA_CAPTURE_RETAKE_YAW")

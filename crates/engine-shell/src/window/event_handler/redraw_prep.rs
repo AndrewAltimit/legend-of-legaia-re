@@ -782,7 +782,7 @@ impl PlayWindowApp {
         if let Some(sc) = self
             .screenshot
             .as_ref()
-            .filter(|sc| sc.battle_cam_align_alt.is_some())
+            .filter(|sc| sc.battle_cam_align_alt.is_some() || !sc.battle_cam_open_words.is_empty())
             && self.session.host.world.mode == SceneMode::Battle
             && let Some(cam) = self.session.host.world.battle.camera.as_ref()
         {
@@ -790,7 +790,7 @@ impl PlayWindowApp {
             let mut h = sc.cam_history.borrow_mut();
             if h.last() != Some(&pose) {
                 h.push(pose);
-                if h.len() > 4 {
+                if h.len() > 8 {
                     h.remove(0);
                 }
             }
@@ -970,7 +970,16 @@ impl PlayWindowApp {
                 .is_some_and(|sc| sc.battle_cam_stand_displayed)
                 && let Some(cam) = self.session.host.world.battle.camera.as_mut()
             {
-                cam.stand_on_pose(displayed.map_or(live, |(shown, _)| shown));
+                let mut shown = displayed.map_or(live, |(shown, _)| shown);
+                if let Some(sc) = self.screenshot.as_ref() {
+                    shown = legaia_engine_capture::camera_align::pick_open_words(
+                        shown,
+                        end,
+                        &sc.cam_history.borrow(),
+                        &sc.battle_cam_open_words,
+                    );
+                }
+                cam.stand_on_pose(shown);
                 0xFF
             } else {
                 mask

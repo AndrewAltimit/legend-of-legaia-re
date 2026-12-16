@@ -192,6 +192,7 @@ pub(super) fn displayed_raw_pose_on(
     divisor: Option<i32>,
 ) -> Option<[Option<i32>; 9]> {
     FLOOR_PROVEN.with(|c| c.set(false));
+    FLOOR_OPEN.with(|c| c.borrow_mut().clear());
     let all = tasks(ram, ctx);
     let rec = |k: u32| {
         let at = ctx + camera_align::TWEEN_TABLE + k * 4;
@@ -462,6 +463,10 @@ thread_local! {
     /// the pass before the RAM's drew, to the last corner
     /// ([`floor_proven`]).
     static FLOOR_PROVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The eye and focus words that floor leaves several values, off the
+    /// table's order, with the values ([`floor_open_words`]).
+    static FLOOR_OPEN: std::cell::RefCell<Vec<(usize, Vec<i32>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// The camera words of a state of the same run saved on the displayed
     /// pass ([`with_displayed_words`]).
     static DISPLAYED_WORDS: std::cell::Cell<Option<[i32; 9]>> = const { std::cell::Cell::new(None) };
@@ -570,6 +575,13 @@ pub fn with_displayed_words<R>(words: Option<[i32; 9]>, read: impl FnOnce() -> R
 /// then proves the chain, whatever armed its shots.
 pub(super) fn floor_proven() -> bool {
     FLOOR_PROVEN.with(|c| c.get())
+}
+
+/// The words the last [`displayed_pose_over`]'s floor proves only to a few
+/// values: `(component, values)`, in the table's order and the walker's raw
+/// space (the focus stored negated).
+pub(super) fn floor_open_words() -> Vec<(usize, Vec<i32>)> {
+    FLOOR_OPEN.with(|c| c.borrow().clone())
 }
 
 /// Fill every word `pose` leaves open off a `displayed_source` in scope
@@ -748,6 +760,15 @@ fn stand_open_words_on_floor(
         return;
     }
     FLOOR_PROVEN.with(|c| c.set(true));
+    let several: Vec<(usize, Vec<i32>)> = (0..6)
+        .filter_map(|i| {
+            let mut v: Vec<i32> = best.1.iter().map(|s| s[i]).collect();
+            v.sort_unstable();
+            v.dedup();
+            (v.len() > 1).then_some((3 + i, v))
+        })
+        .collect();
+    FLOOR_OPEN.with(|c| *c.borrow_mut() = several);
     let landing = chain.last().map_or(*oldest, |c| c.0);
     let far = |s: &[i32; 6]| -> i32 { (0..6).map(|i| (landing.end[3 + i] - s[i]).abs()).sum() };
     if let Some(s) = best.1.iter().min_by_key(|s| far(s)) {

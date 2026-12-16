@@ -1614,6 +1614,19 @@ pub(super) fn battle_image(
         // (`RetailBattle::display_retake`).
         if battle.stand_on_displayed_pose() {
             env.push(("LEGAIA_BATTLE_CAM_STAND_DISPLAYED", "1".to_string()));
+            // A magic-band shot sets out from framings the replay passes
+            // through too, so where the RAM leaves a landed word a few values
+            // the replay's own last step onto the endpoint names one.
+            if (0x28..=0x2E).contains(&battle.action_state)
+                && !battle.displayed_open_words.is_empty()
+            {
+                env.push((
+                    "LEGAIA_BATTLE_CAM_OPEN_WORDS",
+                    legaia_engine_capture::camera_align::open_words_to_env(
+                        &battle.displayed_open_words,
+                    ),
+                ));
+            }
         }
         if battle.display_retake() {
             if battle.retake_across_band_entry() {

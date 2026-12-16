@@ -149,6 +149,24 @@ pub(super) fn older_floor_corners(ram: &[u8], words: &[i32; 9]) -> Option<Vec<(i
     }
 }
 
+/// Whether `pose` drew the floor of the pass before the RAM's, to the last
+/// corner. `None` without that table ([`older_floor_corners`]).
+pub(super) fn on_older_floor(ram: &[u8], pose: &BattleCamPose) -> Option<bool> {
+    let corners = older_floor_corners(ram, &super::walker_tasks::camera_words(ram))?;
+    let w = [
+        pose.pitch as i32,
+        pose.yaw as i32,
+        0,
+        pose.tr[0] as i32,
+        pose.tr[1] as i32,
+        pose.tr[2] as i32,
+        -pose.focus[0] as i32,
+        -pose.focus[1] as i32,
+        -pose.focus[2] as i32,
+    ];
+    Some(!corners.is_empty() && floor_hits(&w, &corners) == corners.len())
+}
+
 /// How many of `corners` a floor drawn under the camera words `w` (the
 /// walker's raw space, [`super::walker_tasks::camera_words`]) holds, in the
 /// emitter's own integers: the grid pass loads the rotation under the `4x`

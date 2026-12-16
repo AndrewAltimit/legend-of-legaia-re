@@ -1588,6 +1588,7 @@ impl RetailBattle {
             walk_entry_poses,
             displayed_cam_chained,
             displayed_cam_proven,
+            displayed_open_words,
         ) = {
             let passes = tween_passes_back(
                 action_state,
@@ -1852,11 +1853,34 @@ impl RetailBattle {
                 })
                 .flatten();
             let proven = chained.is_some() && unwalked.is_none() && walker_tasks::floor_proven();
+            let open_words = if proven {
+                walker_tasks::floor_open_words()
+            } else {
+                Vec::new()
+            };
             let chained = unwalked.or(chained);
             if let Some(p) = chained {
                 shown = p;
             }
             let chained = chained.is_some();
+            // A table built once walks its own increments; a law that widens
+            // them as a re-arm does stands elsewhere a pass back. The floor
+            // the pass before the RAM's drew says which
+            // (`battle_taiku_thermo_void_accessories_mid_cast`, arm 2: TR z
+            // `1675` a pass back of `1647` on `-7` a vsync at step `4`, where
+            // the re-arm's share stands it on `1679`).
+            let shown_once = (!chained && lag_steps.len() == usize::from(DISPLAY_LAG_PASSES))
+                .then(|| {
+                    let first = &lag_steps[..1];
+                    let once = displayed_module_cam_live(ram, ctx, first);
+                    (super::camera_pool::on_older_floor(ram, &once) == Some(true)
+                        && super::camera_pool::on_older_floor(ram, &walk(first)) == Some(false))
+                    .then(|| displayed_module_cam_live(ram, ctx, &lag_steps))
+                })
+                .flatten();
+            if let Some(p) = shown_once {
+                shown = p;
+            }
             // A focus word the walk back left on its endpoint, under a shot
             // re-armed every pass, is one the chain could not name: the
             // newer task landed it. Scythe Wind's arm 4 walks it from arm 3's
@@ -1906,6 +1930,7 @@ impl RetailBattle {
                 walk_entry_poses(ram, ctx, &steps),
                 chained,
                 proven,
+                open_words,
             )
         };
         Ok(Self {
@@ -2121,6 +2146,7 @@ impl RetailBattle {
             displayed_cam_alt,
             displayed_cam_chained,
             displayed_cam_proven,
+            displayed_open_words,
             walk_entry_poses,
             displayed_ghost_pose,
             displayed_cam_end: {
