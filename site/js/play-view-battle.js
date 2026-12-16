@@ -274,6 +274,9 @@
            * to a whole cell, and at the focus height: the translation
            * retail's render pass gives it alone
            * (`World::battle_ground_grid_shift`, in scaled world units).
+           * The shift is Y-down as the engine holds it and a placement's
+           * `y` is Y-up, so the lift goes in negated: the window's
+           * `battle_stage_model` carries the same flip.
            * Guarded against a cached WASM without the exports. */
           const shift = (typeof rt.play_battle_ground_shift_x === 'function')
             ? [rt.play_battle_ground_shift_x(), rt.play_battle_ground_shift_z()] : null;
@@ -283,7 +286,7 @@
            * (`0x3FEC >> otshift`): the floor never hides what is drawn after
            * it - the native host's `pin_to_far_bucket`. */
           draws.push({
-            meshId: b.ground, x: shift ? shift[0] : 0, y: lift, z: shift ? shift[1] : 0,
+            meshId: b.ground, x: shift ? shift[0] : 0, y: -lift, z: shift ? shift[1] : 0,
             rotY: 0, scale: 1.0, cue: b.groundCue, farBucket: true,
             linkSpan: 0, /* keyed on no entry, so it takes no link place */
           });

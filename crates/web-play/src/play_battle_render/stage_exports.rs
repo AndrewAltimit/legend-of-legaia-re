@@ -294,7 +294,9 @@ impl LegaiaRuntime {
     }
 
     /// [`Self::play_battle_ground_shift_x`] along Y: the focus height, which
-    /// the render pass leaves out of the grid's translation.
+    /// the render pass leaves out of the grid's translation, plus the part of
+    /// a unit that lands the grid on its own matrix's word. Retail's Y-down
+    /// sense: the page's Y-up placement takes it negated.
     pub fn play_battle_ground_shift_y(&self) -> f32 {
         self.battle_ground_shift().1
     }
