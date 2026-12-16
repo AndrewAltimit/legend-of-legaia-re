@@ -251,7 +251,10 @@ pub fn retail_cue_clut_source(vram: &[u8]) -> Option<u8> {
 /// `FUN_80021DF4` part with `+0x5A = 4`, rect `+0xD0..+0xD6`
 /// (`legaia_engine_field::vram_scroll`) - with the
 /// texels the state's VRAM (`1024 x 512` BGR555 LE) holds there, taken back
-/// to the displayed frame ([`DISPLAY_LAG_FRAMES`]).
+/// to the displayed frame ([`DISPLAY_LAG_FRAMES`]). Parts that share a rect
+/// each roll it (`keikoku`'s mist holds two on `(576, 0, 32, 256)`, so it
+/// moves by both), and each one's rolls are taken back; a roll the GPU has
+/// not drawn yet ([`queued_scroll`]) is not in the VRAM to take back.
 pub fn retail_scroll_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
     retail_scroll_rects_lagged(ram, vram, DISPLAY_LAG_FRAMES)
 }
@@ -281,17 +284,30 @@ pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<Seed
             game_anchors::u16_at(ram, n + 0xD6),
         );
         let (x, y, w, h) = rect;
-        if w == 0 || h == 0 || w > 1024 || h > 512 || out.iter().any(|(r, _)| *r == rect) {
+        if w == 0 || h == 0 || w > 1024 || h > 512 {
             continue;
         }
-        let texels = (0..h)
-            .flat_map(|row| (0..w).map(move |col| (row, col)))
-            .map(|(row, col)| {
-                let o =
-                    (((usize::from(y + row) & 0x1FF) * 1024) + (usize::from(x + col) & 0x3FF)) * 2;
-                u16::from_le_bytes([vram[o], vram[o + 1]])
-            })
-            .collect::<Vec<u16>>();
+        // Each part rolls the rect it names, whoever else does: a second on
+        // a rect already listed takes its own rolls back on top.
+        let seat = out.iter().position(|(r, _)| *r == rect);
+        let texels = match seat {
+            Some(i) => std::mem::take(&mut out[i].1),
+            None => {
+                let held = (0..h)
+                    .flat_map(|row| (0..w).map(move |col| (row, col)))
+                    .map(|(row, col)| {
+                        let o = (((usize::from(y + row) & 0x1FF) * 1024)
+                            + (usize::from(x + col) & 0x3FF))
+                            * 2;
+                        u16::from_le_bytes([vram[o], vram[o + 1]])
+                    })
+                    .collect::<Vec<u16>>();
+                // The rolls still queued, as if the GPU had drawn them.
+                let (left, up) = queued_scroll(ram, rect);
+                let (w, h) = (usize::from(w), usize::from(h));
+                unrotate_rect(&held, w, h, w - left % w, h - up % h)
+            }
+        };
         // The frame the seed stands for is `lag` game frames older than the
         // VRAM: take back the rotations the scroller fired in between.
         let period = game_anchors::i16_at(ram, n + 0xC4);
@@ -317,12 +333,62 @@ pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<Seed
             (rolled * i32::from(step)).rem_euclid(e) as usize
         };
         let (bw, bh) = (back(0, w), back(1, h));
-        out.push((
-            rect,
-            unrotate_rect(&texels, usize::from(w), usize::from(h), bw, bh),
-        ));
+        let older = unrotate_rect(&texels, usize::from(w), usize::from(h), bw, bh);
+        match seat {
+            Some(i) => out[i].1 = older,
+            None => out.push((rect, older)),
+        }
     }
     out
+}
+
+/// How far left and up the GPU commands a state still holds queued roll `rect`.
+///
+/// A scroller's `StoreImage` / `MoveImage` / `LoadImage` go through libgpu's
+/// queue, which holds them behind a table the GPU is still drawing: a ring of
+/// 64 `0x60`-byte entries at `0x801C9590` (function, argument, third argument,
+/// then the argument's words), written at `0x80078E58` and drained from
+/// `0x80078E5C`. `MoveImage` (`FUN_80058490`) queues its packet under the
+/// linked-list kick `FUN_8005A120`: the tag, `0x80000000`, then the source,
+/// destination and size words. `keikoku_chest_open` holds six commands, both
+/// of its mist scrollers' rolls, and `keikoku_chest_pre`, a pass later on the
+/// same period, none.
+// REF: FUN_8005A1C0 (0x8005A308..0x8005A44C), FUN_80058490
+pub(super) fn queued_scroll(ram: &[u8], rect: (u16, u16, u16, u16)) -> (usize, usize) {
+    const RING: u32 = 0x801C_9590;
+    const ENTRY: u32 = 0x60;
+    const KICK: u32 = 0x8005_A120;
+    const MOVE_IMAGE: u32 = 0x8000_0000;
+    let head = game_anchors::u32_at(ram, 0x8007_8E58);
+    let mut at = game_anchors::u32_at(ram, 0x8007_8E5C);
+    let (mut left, mut up) = (0, 0);
+    if head > 63 || at > 63 {
+        return (0, 0);
+    }
+    let (x, y, w, h) = rect;
+    while at != head {
+        let e = RING + at * ENTRY;
+        at = (at + 1) & 63;
+        if game_anchors::u32_at(ram, e) != KICK || game_anchors::u32_at(ram, e + 0x10) != MOVE_IMAGE
+        {
+            continue;
+        }
+        let half = |o: u32| game_anchors::u16_at(ram, e + o);
+        let (src, dst, size) = (
+            (half(0x14), half(0x16)),
+            (half(0x18), half(0x1A)),
+            (half(0x1C), half(0x1E)),
+        );
+        if dst != (x, y) {
+            continue;
+        }
+        if src.1 == y && size.1 == h && src.0.checked_sub(x) == w.checked_sub(size.0) {
+            left += usize::from(w - size.0);
+        } else if src.0 == x && size.0 == w && src.1.checked_sub(y) == h.checked_sub(size.1) {
+            up += usize::from(h - size.1);
+        }
+    }
+    (left, up)
 }
 
 /// The actor pool's control block: the free stack's top index at `+0x00`,

@@ -1341,6 +1341,63 @@ fn a_retired_scroller_seeds_its_rect_from_the_state() {
     assert_eq!(rects[0].1[0], 0x1234);
 }
 
+/// Two scroller parts on one rect each roll it, so the displayed frame lies
+/// both parts' rolls back (`keikoku_chest_pre`'s mist pair, period `15` and
+/// `dy 1`, shows its rows four down at a step of `2`).
+#[test]
+fn scrollers_that_share_a_rect_each_take_their_roll_back() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let put = |ram: &mut Vec<u8>, a: u32, v: &[u8]| {
+        let o = (a - 0x8000_0000) as usize;
+        ram[o..o + v.len()].copy_from_slice(v);
+    };
+    let nodes = [0x8008_1424_u32, 0x8008_335C];
+    put(&mut ram, 0x8007_C34C, &nodes[0].to_le_bytes());
+    put(&mut ram, nodes[0], &nodes[1].to_le_bytes());
+    for n in nodes {
+        put(&mut ram, n + 0x0C, &0x8002_1DF4_u32.to_le_bytes());
+        for (o, v) in [
+            (0x5A, 4_u16),
+            (0xC4, 15),
+            (0xC6, 15),
+            (0xCC, 0),
+            (0xCE, 1),
+            (0xD0, 576),
+            (0xD2, 0),
+            (0xD4, 1),
+            (0xD6, 16),
+        ] {
+            put(&mut ram, n + o, &v.to_le_bytes());
+        }
+    }
+    let step = u16::from(crate::retail_compare_battle::frame_step(&ram));
+    let fires = scroll_fires_within(15, 15, step as i16, 2) as u16;
+    let mut vram = vec![0u8; 1024 * 512 * 2];
+    for row in 0..16usize {
+        vram[(row * 1024 + 576) * 2] = row as u8;
+    }
+    let rects = retail_scroll_rects(&ram, &vram);
+    assert_eq!(rects.len(), 1);
+    let back = 2 * fires * step;
+    assert!(back > 0);
+    let want: Vec<u16> = (0..16).map(|r| (r + 16 - back) % 16).collect();
+    assert_eq!(rects[0].1, want);
+    // With both moves still queued the VRAM is the displayed frame's already.
+    put(&mut ram, 0x8007_8E58, &1_u32.to_le_bytes());
+    put(&mut ram, 0x8007_8E5C, &63_u32.to_le_bytes());
+    for e in [63_u32, 0] {
+        let at = 0x801C_9590 + e * 0x60;
+        put(&mut ram, at, &0x8005_A120_u32.to_le_bytes());
+        put(&mut ram, at + 0x10, &0x8000_0000_u32.to_le_bytes());
+        let sh = fires * step;
+        for (k, v) in [576, sh, 576, 0, 1, 16 - sh].into_iter().enumerate() {
+            put(&mut ram, at + 0x14 + 2 * k as u32, &v.to_le_bytes());
+        }
+    }
+    let rects = retail_scroll_rects(&ram, &vram);
+    assert_eq!(rects[0].1, (0..16).collect::<Vec<u16>>());
+}
+
 /// The boot logos' PSX accuracy frame is on its own 640x480 display and the
 /// other modes' on the 320x224 stage: the smoke tier resamples rather than
 /// reading the pair as missing, and still reads a black frame as broken.
