@@ -295,9 +295,10 @@ primitive lying on another half a unit off it
 (`legaia_tmd::mesh::separate_coplanar_prims`), and in PSX mode that half unit puts
 corners on the next pixel, shifts texel rows and can lift the primitive an entry: it was
 all but a dozen of the last differing pixels of `keikoku_chest_pre`. Each host's PSX
-switch turns the pass off for the meshes built after it (`set_coplanar_nudge`). The
-window rebuilds the scene when the look is switched on the field; the page takes it at
-the next scene.
+switch turns the pass off for the meshes built after it (`set_coplanar_nudge`). A
+host that switches the look builds its scene's meshes again on the next field frame, and
+a switch in a fight or a minigame, whose VRAM is not the scene's, waits for the field to
+come back (`rebind_live_npc_models`; the page's `_rebuild` under `_meshPsx`).
 
 The window's blend pass reads the same place off a sheet's or a cell's key
 (`Renderer::set_overlay_entry_places`): the whole part of the key's entry coordinate

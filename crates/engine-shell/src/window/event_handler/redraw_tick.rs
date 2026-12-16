@@ -541,6 +541,14 @@ impl PlayWindowApp {
     /// real keyboard arms, the scripted talk / shop arms, and (under a
     /// `--screenshot` run) the scripted pad word that overrides the keyboard.
     fn inject_scripted_tick_input(&mut self) {
+        // The PlayStation pixel look switched mid-run (`psx_look_at`).
+        if let Some(&on) = self
+            .screenshot
+            .as_ref()
+            .and_then(|sc| sc.psx_look_at.get(&self.tick_no))
+        {
+            self.set_psx_render(on);
+        }
         // Scripted keyboard harness (`--key-script`): deliver this tick's
         // keys through the real keyboard arms, press then release, before
         // the pad injection below. Order matters both ways round: the key

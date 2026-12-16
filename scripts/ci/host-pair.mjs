@@ -88,6 +88,14 @@ export const SCENES = {
   map_walk: { scene: 'map01', ticks: 300, every: 30, hold: walk },
   /* A scene with a ground-fog bank (the Ravine), for `--mode fog_bloom`. */
   fog_walk: { scene: 'keikoku', ticks: 85, every: 10, hold: walk }, /* the walk leaves the scene at about tick 90 */
+  /* Walk ground whose cells fold over themselves on screen, under `--mode retail --threshold 4`:
+   * a fold's second half read off the wrong plane is one 5-bit step off. */
+  fold_retock: { scene: 'retock', ticks: 300, every: 30, hold: walk },
+  fold_ropeway: { scene: 'ropeway', ticks: 300, every: 30, hold: walk },
+  /* The PlayStation pixel look switched on the field, and through a fight: the scene's meshes
+   * are built for one of the two looks, and a switch in a fight waits for the field. */
+  psx_switch: { scene: 'keikoku', ticks: 85, every: 10, hold: walk, psxAt: [[25, true], [45, false], [65, true]] },
+  psx_switch_fight: { scene: 'keikoku', ticks: 2700, every: 50, battle: 30, psxAt: [[700, true]], taps: every(300, 2690, 20, 'Cross') },
   /* Torches on posts, MAN props whose light set is read from their clip's first-frame pose. */
   lamp_walk: { scene: 'rugi', ticks: 300, every: 30, hold: walk },
   menu: { scene: 'town01', ticks: 1020, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU },
@@ -389,6 +397,7 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   if (sc.shop) env.LEGAIA_CAPTURE_SHOP = `${sc.shop.idx}@${sc.shop.tick}`;
   if (sc.prize) env.LEGAIA_SEAT_PRIZE = `${sc.prize.tick}:${sc.prize.block}`;
   if (sc.seat) env.LEGAIA_SEAT = sc.seat.join(',');
+  if (sc.psxAt) env.LEGAIA_DIAG_PSX_LOOK = sc.psxAt.map(([t, on]) => `${t}:${on ? 'on' : 'off'}`).join(',');
   if (sc.knobs) env.LEGAIA_DIAG_FOLLOW_KNOBS = sc.knobs.join(',');
   if (sc.battle) env.LEGAIA_CAPTURE_BATTLE = [sc.battle, ...(sc.inflight || [])].join(',') + (sc.row !== undefined ? `@${sc.row}` : '');
   if (sc.monsterCast) env.LEGAIA_BATTLE_MONSTER_CAST = `${sc.monsterCast[0]},${sc.monsterCast[1]},p`;
@@ -512,6 +521,10 @@ async function pageRun(cfg) {
   const missed = [];
   for (let n = 0, ran = 1; n <= last; n += ran) {
     ran = 1;
+    for (const [t, on] of sc.psxAt || []) {
+      const box = document.getElementById('play-psx-render');
+      if (t === n + 1 && box.checked !== on) box.click();
+    }
     if (sc.battle === n + 1) {
       if (sc.inflight) rt.debug_seed_inflight_cast(...sc.inflight);
       if (sc.monsterCast) rt.debug_seed_monster_cast(sc.monsterCast[0], sc.monsterCast[1], true);

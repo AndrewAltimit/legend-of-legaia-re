@@ -63,7 +63,16 @@ impl PlayWindowApp {
                 self.npc_anim_bundles.1.as_ref(),
             );
         }
-        let changed = player_changed || {
+        // The meshes are built for one of the two looks (`set_coplanar_nudge`),
+        // and the look can be switched between any two frames. Off the field
+        // the VRAM in use is not the scene's, so a switch made in a fight or a
+        // minigame waits for the field to come back.
+        let look_switched = self.scene_meshes_psx != self.psx_render
+            && matches!(
+                self.session.host.world.mode,
+                SceneMode::Field | SceneMode::WorldMap
+            );
+        let changed = player_changed || look_switched || {
             let world = &self.session.host.world;
             self.field_npc_draws.iter().any(|d| {
                 world.field_npc_live_model(d.slot).unwrap_or(d.spawn_model) != d.bound_model

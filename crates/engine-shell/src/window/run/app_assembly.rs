@@ -253,6 +253,7 @@ impl PlayWindowApp {
             // options file has loaded.
             dynamic_lighting: false,
             psx_render: std::env::var_os("LEGAIA_PSX_RENDER").is_some(),
+            scene_meshes_psx: false,
             window_launch: Default::default(),
             alt_held: false,
             ctrl_held: false,

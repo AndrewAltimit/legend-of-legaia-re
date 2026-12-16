@@ -162,6 +162,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAPTURE_TICK", "additive": False, "note": "take a gated --screenshot capture at a chosen world tick instead of on its gate; draws nothing"},
     {"env": "LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED", "additive": False, "note": "leave an arrival-gated --screenshot capture's columns on the engine's own cue level instead of the capture's; draws nothing"},
     {"env": "LEGAIA_DIAG_FOLLOW_KNOBS", "additive": False, "note": "pose the follow camera's orbit / tilt / zoom knobs as a mouse drag would, for screenshot runs; draws nothing retail-foreign"},
+    {"env": "LEGAIA_DIAG_PSX_LOOK", "additive": False, "note": "switch the PlayStation pixel look on or off at chosen ticks of a scripted capture (TICK:on, TICK:off), through the settings panel's own call; the panel takes no input in a scripted run"},
     # --- lane B2 ---
     {"env": "LEGAIA_DIAG_INTRO_CAPTURE", "additive": False, "note": "write the field frame the battle intro captured as a PNG; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PRES", "additive": False, "note": "print one stderr line per cast-module tick whose arm has presentation sites; draws nothing"},

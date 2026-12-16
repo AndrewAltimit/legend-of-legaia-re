@@ -1134,15 +1134,8 @@ impl PlayWindowApp {
             legaia_tmd::mesh::set_coplanar_nudge(!on);
         }
         self.fit_frame_target();
-        // The scene's meshes are built for one of the two
-        // (`set_coplanar_nudge`). Off the field the VRAM in use is not the
-        // scene's, and the next scene entered builds its own.
-        if matches!(
-            self.session.host.world.mode,
-            SceneMode::Field | SceneMode::WorldMap
-        ) {
-            self.reupload_scene_meshes();
-        }
+        // The scene's meshes are built for one of the two: the next field
+        // frame builds them again (`rebind_live_npc_models`).
         self.remember_switch(|s| s.psx_render = on);
     }
 

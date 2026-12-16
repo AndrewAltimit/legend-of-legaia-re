@@ -94,6 +94,14 @@
           this._onEngineTrap('player rig upload', e);
           return false;
         }
+      } else if (this._fieldFrame && this.psxRender !== undefined && this._meshPsx !== this.psxRender) {
+        /* The PlayStation pixel look was switched: the scene's meshes are
+         * built for one of the two. A fight or a minigame owns the VRAM
+         * while it runs, so one switched there waits for the field. */
+        try { this._rebuild(); } catch (e) {
+          this._onEngineTrap('scene rebuild', e);
+          return false;
+        }
       }
       /* The party wipe returned to the title (the engine started the title
        * theme): hand back to the page, which re-runs the boot title. */
@@ -294,6 +302,7 @@
       /* The expansion editor's volumes (play-view-editor-overlay.js) go
        * over field frames only; the field branch raises this. */
       this._editorFrame = false;
+      this._fieldFrame = false;
       if (window.LegaiaPlayMinigames && window.LegaiaPlayMinigames.frame(rt, this, skipDraw)) {
         this._venueFrame = true;
         /* An in-world minigame (casino slots, Muscle Dome, Baka Fighter,
@@ -303,6 +312,7 @@
       } else if (this._battleFrame(rt, skipDraw)) {
         /* Battle owns the 3D frame; FPS/HUD/overlay below still run. */
       } else {
+      this._fieldFrame = true;
       /* Live VRAM effects - water CLUT-walk shimmer, jou's ambient palette
        * cyclers + lightning, scripted CLUT fx. The engine mutated the scene
        * VRAM during the ticks above; re-upload the texture only when texels

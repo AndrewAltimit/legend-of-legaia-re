@@ -24,6 +24,12 @@
       this._fieldFx = { fxMeshes: new Map(), packMeshes: new Map() };
       this._dynActors = new Set();
       const rt = this.rt;
+      /* The meshes are built for one of the two looks (`play_set_psx_camera`):
+       * this view's, or before the page has set it, the remembered one. */
+      const psx = this.psxRender === undefined && typeof rt.psx_render === 'function'
+        ? rt.psx_render() : !!this.psxRender;
+      if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(psx);
+      this._meshPsx = psx;
       /* The static env meshes the last build uploaded, by content key
        * (`field_mesh_key`: the TMD's bytes and the VRAM it samples): a slot
        * whose key is unchanged keeps its upload instead of being built

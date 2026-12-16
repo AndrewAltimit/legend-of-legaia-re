@@ -483,6 +483,12 @@ pub fn set_coplanar_nudge(on: bool) {
     COPLANAR_NUDGED.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether meshes are built nudged now ([`set_coplanar_nudge`]): part of the
+/// content key of a mesh kept across scene builds.
+pub fn coplanar_nudge() -> bool {
+    COPLANAR_NUDGED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Run both coplanar passes over the **hybrid** of one TMD's textured and
 /// untextured halves as a single primitive stream, then split the result
 /// back. A scene TMD interleaves textured prims with untextured `F*`/`G*`
@@ -517,7 +523,7 @@ pub fn resolve_hybrid(vmesh: &mut VramMesh, cmesh: &mut ColorMesh) -> (usize, us
         .indices
         .extend(cmesh.indices.iter().map(|i| i + n_verts as u32));
     let ds = mark_double_sided_pairs(vmesh);
-    let nudged = if COPLANAR_NUDGED.load(std::sync::atomic::Ordering::Relaxed) {
+    let nudged = if coplanar_nudge() {
         separate_coplanar_prims(vmesh)
     } else {
         0

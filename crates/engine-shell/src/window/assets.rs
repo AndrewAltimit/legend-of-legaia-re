@@ -131,6 +131,7 @@ impl PlayWindowApp {
             return;
         };
 
+        self.scene_meshes_psx = self.psx_render;
         // GPU uploads: the VRAM image, the font, then the scene's meshes
         // over shared accumulators.
         let vram_opt = r

@@ -1192,6 +1192,10 @@ pub(super) struct PlayWindowApp {
     /// Start in PSX-faithful rasterisation (`--psx-render` or
     /// `LEGAIA_PSX_RENDER=1`), applied to the renderer once it opens.
     pub(super) psx_render: bool,
+    /// The look the scene's uploaded meshes were built for (`psx_render` at
+    /// their upload): a mesh of the PlayStation look keeps its coplanar
+    /// primitives in place (`legaia_tmd::mesh::set_coplanar_nudge`).
+    pub(super) scene_meshes_psx: bool,
     /// `--fullscreen` / `--windowed` / `--window-scale`, over the persisted
     /// `OptionsState::fullscreen` / `window_scale` ([`Self::window_setup`]).
     pub(super) window_launch: crate::window::WindowLaunch,

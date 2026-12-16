@@ -287,6 +287,11 @@ pub struct ScreenshotConfig {
     /// `KeyCode::ControlLeft` ahead of its key, and the delivery holds `Ctrl`
     /// for that one key.
     pub key_script: std::collections::HashMap<u64, Vec<KeyCode>>,
+    /// `LEGAIA_DIAG_PSX_LOOK=<tick>:<on|off>,..`: turn the PlayStation pixel
+    /// look on or off at those world ticks through the settings panel's own
+    /// call (`PlayWindowApp::set_psx_render`). The panel takes no input in a
+    /// scripted run, so this is how a capture switches the look mid-scene.
+    pub psx_look_at: std::collections::HashMap<u64, bool>,
     /// `LEGAIA_HUD_COUNTDOWN=<n>`: the field party HUD's idle countdown
     /// (retail's `_DAT_801F348C`) the capture must land on, so a stationary
     /// seat shows the readout exactly when the retail frame does
@@ -1626,6 +1631,17 @@ impl ScreenshotConfig {
             battle_row: std::env::var("LEGAIA_CAPTURE_BATTLE")
                 .ok()
                 .and_then(|v| v.split_once('@')?.1.trim().parse().ok()),
+            psx_look_at: std::env::var("LEGAIA_DIAG_PSX_LOOK")
+                .ok()
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let (t, on) = e.trim().split_once(':')?;
+                            Some((t.parse().ok()?, on == "on"))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             prize_at: std::env::var("LEGAIA_SEAT_PRIZE").ok().and_then(|v| {
                 let (t, b) = v.split_once(':')?;
                 Some((t.parse().ok()?, b.parse().ok()?))
