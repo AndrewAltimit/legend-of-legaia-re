@@ -146,7 +146,7 @@ These are save-state pairs that bracket a transition. Their addresses are consta
 
 ### Battle scene init
 
-The pair is from `map01`: encounter armed, then battle just initiated. Both frames are after the load, so the loader that reads PROT entry `0x05C4` and the sibling Seru blobs has already returned. Module `battle_init_overlay`, test `battle_init_overlay_pair_pins_battle_bundle_window_and_actor_tick_wiring`.
+The pair is from `map01`: encounter armed, then battle just initiated. Both frames are after the load, so the loader that reads the art-record file ([labelled `0x05C4` by outside sources](../formats/art-data.md)) and the sibling Seru blobs has already returned. Module `battle_init_overlay`, test `battle_init_overlay_pair_pins_battle_bundle_window_and_actor_tick_wiring`.
 
 | Range | Size | What it is |
 |---|---:|---|

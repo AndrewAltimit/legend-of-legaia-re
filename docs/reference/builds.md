@@ -324,7 +324,7 @@ Mirror: `legaia_art::tables`.
 
 **Gala**: Flying Knee Attack, Battering Ram, Ironhead, Back Punch, Guillotine, Head-Splitter, Side Kick, Black Rain, Neo Raising, Electro Thrash, Bull Horns, Thunder Punch, Lightning Storm, Explosive Fist.
 
-The script VM's [`EXEC_MOVE` (op 0x22)](../subsystems/script-vm.md) feeds these IDs into the move-table consumer at `FUN_800204F8`; the move-table file format itself is documented at [`formats/mdt.md`](../formats/mdt.md).
+These ids are separate from the move ids of the script VM's [`EXEC_MOVE` (op 0x22)](../subsystems/script-vm.md), which select clips in the scene's own ANM container ([`formats/mdt.md`](../formats/mdt.md)).
 
 ## Translation notes
 
