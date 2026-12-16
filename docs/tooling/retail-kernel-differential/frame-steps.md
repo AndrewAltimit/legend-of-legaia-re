@@ -93,7 +93,9 @@ applies the rest of the pass's drift and nudge after a handing tick, as the host
 The differences that appear only above step 1 are places where the port did on every tick what
 retail does once a pass. Each is fixed from the disassembly and falls under one of these rules.
 
-**A gate reads the word that the pass opened on.** Retail tests a word once, ahead of its drain
+#### Gate words
+
+A gate reads the word that the pass opened on. Retail tests a word once, ahead of its drain
 (`if (word > 0) { word -= drain; <push>; busy }`), and takes that branch for the whole pass. Run
 per tick, a later tick found the word spent and pushed nothing, or left the arm a pass early. The
 host latches the word (`ModuleCamState::latch_pass_word`) and the gates read it (`pass_word`).
@@ -109,12 +111,16 @@ host latches the word (`ModuleCamState::latch_pass_word`) and the gates read it 
 
 Barra's arm 6 arc is the exception and tests the pass's end word (`slti 0xa1`).
 
-**A shot aims on the word as the pass opened.** Ultimate Rave's arm 4 sweep, Barra's arm `0xF`
+#### Aim of a shot
+
+A shot aims on the word as the pass opened it. Ultimate Rave's arm 4 sweep, Barra's arm `0xF`
 ease, Puera's arm 12 and Spoon's arm 8 aim on the same word on every tick. Barra's arm `0xF` reads
 its word unclamped (`0x801F8084`).
 
-**The tick that hands over owes the rest of the pass.** Retail makes a store of the whole
-`scalar * delta` in one pass, often ahead of the gate that leaves the arm.
+#### Stores owed at a hand-over
+
+The tick that hands over to the next arm owes the rest of the pass. Retail makes a store of the
+whole `scalar * delta` in one pass, often ahead of the gate that leaves the arm.
 
 | Cast | Stores owed |
 |---|---|
@@ -142,12 +148,16 @@ of) repeats for the rest of a handing pass beside the seat moves
 (`World::repeat_module_seat_moves`). An axis that the handing tick stores takes none: arm 2 parks
 the vortex at `(0, 0x300)` on its pass.
 
-**A stored value is not repeated.** The rest of the pass owes nothing more of it: Aluru's arm 6
-yaw store (`set_yaw`) and Jedo's arm `0x1E` TR y. A poll that holds an arm about to pass had also
-kept that tick's rest-of-pass drain (`polled_countdown`), so Slippery's side-band arm 1 drained
-`3 p` a pass, where retail drains `2 p`.
+#### Stored values
 
-**A routine that runs once a pass runs on one tick.**
+A value that is stored outright is not repeated for the rest of the pass: Aluru's arm 6 yaw store
+(`set_yaw`) and Jedo's arm `0x1E` TR y. A poll that holds an arm about to pass had also kept that
+tick's rest-of-pass drain (`polled_countdown`), so Slippery's side-band arm 1 drained `3 p` a
+pass, where retail drains `2 p`.
+
+#### Routines that run once a pass
+
+These run on one tick of the pass:
 
 - Mule's arm 16 wave walks the front, lifts and rolls the row and strikes once, on the tick that
   ends the pass. Per tick it rolled damage twice a pass at step 2.
@@ -157,10 +167,11 @@ kept that tick's rest-of-pass drain (`polled_countdown`), so Slippery's side-ban
   7's slowdown spun on each tick's drained word and the wheel could stop on another slot. The host
   runs the body on the pass's opening tick at the pass's step (`World::run_fatal_decision`).
 
-**Order inside the pass.** Mushura's arms 7 and 8 move the creature before the exit's cut reads it
-(`sh v1,0x38(s4)` at `0x801F72EC`, the cut at `0x801F7400`), so the host runs them ahead of the
-director. Arm 9 steps the victim back `0xCA` (`0x801F7494`) before it turns the creature onto it
-(`0x801F7578`).
+#### Order inside the pass
+
+ Mushura's arms 7 and 8 move the creature before the exit's cut reads it (`sh v1,0x38(s4)` at
+ `0x801F72EC`, the cut at `0x801F7400`), so the host runs them ahead of the director. Arm 9 steps
+ the victim back `0xCA` (`0x801F7494`) before it turns the creature onto it (`0x801F7578`).
 
 ### Other differences by module
 

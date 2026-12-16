@@ -212,29 +212,37 @@ tick `FUN_800480D8` matches too (`actor_draw_tick`).
 
 The field-to-battle transition (PROT 0979) runs off the disc packet for packet.
 
-**Seeders.** `intro_seeders` runs the four seeders with the production `IntroEnv`. `_DAT_8007B7F8`
-is the cosine table and `_DAT_8007B81C` the sine. The port had them swapped, so every particle of
+#### Seeders
+
+`intro_seeders` runs the four seeders with the production `IntroEnv`. `_DAT_8007B7F8` is the
+cosine table and `_DAT_8007B81C` the sine. The port had them swapped, so every particle of
 `FUN_801CFBB4` / `FUN_801D0164` and every tile of `FUN_801D081C` tumbled about the wrong axis, and
 the swirl `FUN_801D1564` built its rings transposed. The port's heading was a floating-point
 `atan2`, where retail reads the bearing `FUN_80019B28`, and the radial seeder's root a float
 `sqrt`, where retail runs `FUN_8005AF0C`. The seeders match when given the same draws. The draws
 are retail's own: BIOS `rand()` over the world stream, taken where the transition's init found it.
 
-**Particles.** In `FUN_801CFDA0` / `FUN_801D0370` every per-frame integration term is multiplied
-by the frame step and shifted with `sra`, which floors. The port rounded toward zero. Only the
-spin-up's z adds `7` to a negative product first (`0x801D0628..0x801D0638`).
+#### Particles
 
-**Tile shatter.** `FUN_801D0D24` / `FUN_801D0E54` run with the SCUS dispatcher `FUN_80043390` and
-its leaves live. The emitter hands the dispatcher the record's progress, and a non-zero one
-selects the depth-cue bank. Slot 17 is then `FUN_80044DC8`, which drops a quad that is wholly off
-the screen (`FUN_80044798`) and fades the colour toward black by `IR0 = progress`. The port drew
-every flying tile at its face's full grey.
+In `FUN_801CFDA0` / `FUN_801D0370` every per-frame integration term is multiplied by the frame
+step and shifted with `sra`, which floors. The port rounded toward zero. Only the spin-up's z adds
+`7` to a negative product first (`0x801D0628..0x801D0638`).
 
-**Swirl.** The early submit `FUN_801D1A20` uses the same bank through its flag word's top byte,
-which also links each quad at its largest corner `SZ`. Under the double-sided `NCLIP` mask an
-edge-on quad is still dropped, which the port's double-sided arm skipped. The tick `FUN_801D1888`
-matches. The late swirl hands the band to the shatter renderer `FUN_80029888` and runs through the
-port's shatter kernel; the test leaves it out.
+#### Tile shatter
+
+`FUN_801D0D24` / `FUN_801D0E54` run with the SCUS dispatcher `FUN_80043390` and its leaves live.
+The emitter hands the dispatcher the record's progress, and a non-zero one selects the depth-cue
+bank. Slot 17 is then `FUN_80044DC8`, which drops a quad that is wholly off the screen
+(`FUN_80044798`) and fades the colour toward black by `IR0 = progress`. The port drew every flying
+tile at its face's full grey.
+
+#### Swirl
+
+The early submit `FUN_801D1A20` uses the same bank through its flag word's top byte, which also
+links each quad at its largest corner `SZ`. Under the double-sided `NCLIP` mask an edge-on quad is
+still dropped, which the port's double-sided arm skipped. The tick `FUN_801D1888` matches. The
+late swirl hands the band to the shatter renderer `FUN_80029888` and runs through the port's
+shatter kernel; the test leaves it out.
 
 The intro's style pick and `POLY_GT4` builder match (`intro_style`).
 

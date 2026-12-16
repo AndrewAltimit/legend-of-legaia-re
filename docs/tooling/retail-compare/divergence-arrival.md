@@ -239,17 +239,20 @@ passes earlier: the image child seated on that pass's row (player `(1680, -32, 3
 
 The film gives the two rules that the rewind follows.
 
-**Floor of the target.** The previous pass's target is composed on the composer's floor and not on
-the footing. `FUN_801DAB90` samples `FUN_80019278` through the MAN-header ladder
+#### Floor of the target
+
+The previous pass's target is composed on the composer's floor and not on the footing.
+`FUN_801DAB90` samples `FUN_80019278` through the MAN-header ladder
 (`World::sample_field_floor_height_static`), and under the player of the pass between that floor
 is already on the `768` tier while the footing still reads `-56`. The rewind takes that floor from
 the engine's seat (`EngineObs::walk_floors`, `RetailObs::reseat_walk_rewind_on_floors`). It reads
 `.923` on the state against `.913` without, and moves no other walking state.
 
-**The older step.** The player stepped `(-18, +18)` on the RAM's pass after `(-24, 0)`. A constant
-step would stand the displayed player at `(1674, 3712)`, `18` units off, and no copy of
-`(1680, 3730)` exists in main RAM. The step can be computed, because the pad held one way
-throughout:
+#### The older step
+
+The player stepped `(-18, +18)` on the RAM's pass after `(-24, 0)`. A constant step would stand
+the displayed player at `(1674, 3712)`, `18` units off, and no copy of `(1680, 3730)` exists in
+main RAM. The step can be computed, because the pad held one way throughout:
 
 1. The player's tick remaps the held word in place (`jal 0x800467E8` on `&_DAT_8007B850` at
    `0x801D03E4`), runs it through the wall-slide resolver `FUN_80046494` at the player's own

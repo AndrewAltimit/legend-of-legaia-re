@@ -262,22 +262,26 @@ The walker tasks name the body's heading as well, since each endpoint holds the 
 before it drew ([the striker's heading](displayed-frame-floor.md#the-strikers-heading)). The ring
 laws below apply where a turn is too wide to be the loop's own.
 
-**First passes of a strike loop.** With the stream cursor `ctx[+0x15]` still `0`, the frame two
-passes back can be one whose clip-record slot still holds the monster's walk entry. That pass ran
-the approach, which takes its bearing off the target's live pair, while the RAM's heading is the
-loop's, off its body pair. The image child stands the attacker on the approach's bearing over
-position-ring slot `3` (`ram_read::displayed_walk_heading`, the displayed seat's facing). A later
-swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading.
-Evidence grade: `disassembly` for the laws, `capture` for the slot.
+#### First passes of a strike loop
+
+With the stream cursor `ctx[+0x15]` still `0`, the frame two passes back can be one whose
+clip-record slot still holds the monster's walk entry. That pass ran the approach, which takes its
+bearing off the target's live pair, while the RAM's heading is the loop's, off its body pair. The
+image child stands the attacker on the approach's bearing over position-ring slot `3`
+(`ram_read::displayed_walk_heading`, the displayed seat's facing). A later swing's walk entry is
+the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Evidence grade:
+`disassembly` for the laws, `capture` for the slot.
 
 | State | Result |
 |---|---|
 | `battle_noaru_songi_strike` | Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)` |
 | `battle_garmel_vera_v2_strike`, `battle_garmel_zeto_strike`, `battle_jou_mad_golem_forced_strike`, `battle_map02_death_wings_strike` | `1.000` |
 
-**A module cast that walks its caster in** has the same two laws a pass earlier. The cast-begin
-store faces the caster on its target's live pair (`0x801E4334..0x801E43A4`), and the walking arms
-turn it every pass on the target's body pair ahead of their step (PROT 0952's arms 0 and 1,
+#### Casts that walk the caster in
+
+A module cast that walks its caster in has the same two laws a pass earlier. The cast-begin store
+faces the caster on its target's live pair (`0x801E4334..0x801E43A4`), and the walking arms turn
+it every pass on the target's body pair ahead of their step (PROT 0952's arms 0 and 1,
 `0x801F7240..0x801F7260` and `0x801F735C..0x801F7380`). A capture saved two passes into the walk
 shows the frame before arm 0's first pass, with the caster still on its starting pair: the
 position ring's displayed slot and the one before it hold one pair and the live slot another.
