@@ -168,6 +168,7 @@ fn a_ghost_is_morphed_at_its_own_cursor() {
     player.seek_sixteenths(0);
     let template = legaia_engine_core::world::BattleGhostFrame {
         last_key: None,
+        window_end: None,
         pose: player.clone().seat_cursor(0),
         pos: [0, 0, 0],
         ghost_eligible: false,

@@ -3920,6 +3920,7 @@ mod tests {
         w.actors.push(crate::world::Actor::default());
         let frame = crate::world::BattleGhostFrame {
             last_key: None,
+            window_end: None,
             morphs: Vec::new(),
             pose: legaia_anm::player::PoseFrame {
                 bone_outputs: Vec::new(),
@@ -3969,6 +3970,7 @@ mod tests {
         // The pass's node tick brings two ghosts into the walk's reach.
         let frame = crate::world::BattleGhostFrame {
             last_key: None,
+            window_end: None,
             morphs: Vec::new(),
             pose: legaia_anm::player::PoseFrame {
                 bone_outputs: Vec::new(),

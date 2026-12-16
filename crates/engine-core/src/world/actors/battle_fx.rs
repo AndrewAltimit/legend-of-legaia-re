@@ -607,6 +607,7 @@ impl World {
         );
         let frame = crate::world::BattleGhostFrame {
             last_key: seated.last_key(),
+            window_end: seated.window_end(),
             morphs,
             pose,
             pos: [pos[0], template.pos[1], pos[1]],
@@ -1900,6 +1901,18 @@ impl World {
         f: &crate::world::BattleGhostFrame,
     ) -> legaia_anm::PoseFrame {
         let mut pose = f.pose.clone();
+        // Past the loop window the blend reads the live loop counter `+0x21B`
+        // (`0x80049A44`) the same way. A bone past the clip's parts keeps the
+        // pose the body held.
+        let player = self
+            .actors
+            .get(slot)
+            .and_then(|a| a.battle_animation.as_ref());
+        if let Some(live) = f.window_end.and_then(|w| player?.window_end_pose(w)) {
+            for (out, bone) in pose.bone_outputs.iter_mut().zip(live.bone_outputs) {
+                *out = bone;
+            }
+        }
         if let Some(key) = &f.last_key
             && let Some(target) = self.battle_tween_target(slot)
         {

@@ -207,6 +207,16 @@ impl LastKey {
     }
 }
 
+/// A cursor past its clip's loop window, as an after-image ring entry keeps it
+/// ([`MonsterAnimPlayer::window_end`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowEnd {
+    /// The clip's action id and attach key.
+    clip: (u8, u8),
+    /// The node cursor, in sixteenths of a frame.
+    cursor: u16,
+}
+
 impl TweenTarget {
     /// The decoder's gate failed (HP `0`, or a queued id `>= 0x10`).
     fn gated_out(&self) -> bool {
@@ -822,6 +832,26 @@ impl MonsterAnimPlayer {
         self.step = step_for_rate(rate);
     }
 
+    /// The clip and cursor, where the cursor stands past its loop window's last
+    /// frame: the decoder's blend target there is the actor's live loop
+    /// counter `+0x21B` (`lbu v0,0x21b(s3)` at `0x80049A44`), the window's
+    /// first frame while laps are left and the next frame once they are not.
+    pub fn window_end(&self) -> Option<WindowEnd> {
+        let cursor = self.cursor_sixteenths();
+        let past = cursor & 0xF != 0 && u32::from(cursor >> 4) + 1 == self.loop_end / PHASE_ONE;
+        past.then_some(WindowEnd {
+            clip: (self.action_id, self.attach_key),
+            cursor,
+        })
+    }
+
+    /// The pose of an after-image taken at `at`, decoded again on this
+    /// player's loop counter. `None` once the actor plays another clip.
+    // REF: FUN_8004998C (`0x80049A28..0x80049A78`)
+    pub fn window_end_pose(&self, at: WindowEnd) -> Option<PoseFrame> {
+        (at.clip == (self.action_id, self.attach_key)).then(|| self.pose_at_sixteenths(at.cursor))
+    }
+
     /// The pose at node cursor `sixteenths` (retail's 12.4 `+0x68` unit) of
     /// the playing clip, without moving the cursor: what the weapon-trail
     /// sweep `FUN_80048310` reads when it stores a rewound cursor and calls
@@ -912,6 +942,29 @@ mod tests {
                 }],
             ],
         }
+    }
+
+    /// An after-image past its loop window's end blends on the laps the actor
+    /// has left now: back to the window's start while some are, on to the
+    /// next frame once they are spent.
+    #[test]
+    fn a_window_end_ghost_reads_the_live_loop_counter() {
+        let mut anim = anim_2frame();
+        let third = anim.frames[0].clone();
+        anim.frames.push(third);
+        anim.frame_count = 3;
+        let mut p = MonsterAnimPlayer::new(&anim).expect("three frames");
+        p.loop_end = 2 * PHASE_ONE;
+        p.phase = PHASE_ONE + PHASE_ONE / 2;
+        let at = p.window_end().expect("past the window's last frame");
+        assert_eq!(
+            p.window_end_pose(at).unwrap().bone_outputs,
+            p.pose_at_sixteenths(0x18).bone_outputs
+        );
+        p.phase = PHASE_ONE / 2;
+        assert!(p.window_end().is_none(), "between the window's own frames");
+        p.action_id = 9;
+        assert!(p.window_end_pose(at).is_none(), "another clip");
     }
 
     #[test]

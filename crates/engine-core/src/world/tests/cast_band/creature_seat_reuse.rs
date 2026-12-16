@@ -31,6 +31,7 @@ fn dirty_seat(world: &mut World, slot: usize) {
     b.shatter = 0x800;
     let frame = crate::world::BattleGhostFrame {
         last_key: None,
+        window_end: None,
         morphs: Vec::new(),
         pose: legaia_anm::player::PoseFrame {
             bone_outputs: Vec::new(),

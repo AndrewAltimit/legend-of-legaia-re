@@ -395,6 +395,9 @@ pub struct BattleGhostFrame {
     /// Set on a cursor past the clip's last keyframe, whose pose a ghost
     /// decodes again ([`crate::world::World::battle_ghost_pose`]).
     pub last_key: Option<legaia_engine_battle::battle_anim::LastKey>,
+    /// Set on a cursor past the clip's loop window, whose blend reads the
+    /// actor's live loop counter.
+    pub window_end: Option<legaia_engine_battle::battle_anim::WindowEnd>,
 }
 
 /// One planned weapon-trail draw, resolved by
