@@ -19,7 +19,7 @@ A **stager** is a module routine that creates more effect parts, and a part's op
 
 ## PROT 0950 (Shadow Break and Rolling Flare)
 
-The stager `FUN_801F8208` has one working arm: arm 0 seats `0x801F8610` on its caller at the caller's own scale `+0x72` (`lh a3,0x72(v0)` at `0x801F8224`), and every other arm returns.
+The module holds two casts that share one stager. The stager `FUN_801F8208` has one working arm: arm 0 seats `0x801F8610` on its caller at the caller's own scale `+0x72` (`lh a3,0x72(v0)` at `0x801F8224`), and every other arm returns.
 
 **Shadow Break** (`0xAB`) is directed per arm, and its parts call the stager repeatedly while the record `0x801F85EC` lives. Seating the whole set at arm 0 would leave one record in place of that stream. `deroa_jette_shadow_break` reads `.971` against `.937` on the whole-set seat, and `.984` against `.952` on `--retail-steps --rand-track` (arm 1 `.961` against `.737`).
 

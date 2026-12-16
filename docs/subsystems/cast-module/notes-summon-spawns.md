@@ -242,7 +242,7 @@ Arm 1 waits on the side-band applier stage `ctx[+0x276]` and arm 2 on the band t
 
 ## Juggernaut
 
-PROT 0927's stager spawn arms seat from inside the calling part's step, so the port seats them on the caller's frame. The fades, the shake word and the row sweep that the same calls make stay on the module's tick (`World::run_juggernaut_stager_calls`). On the `0x99` film arm 12 reads `.989` against `.889` and arm 27 `.947` against `.836` on `--retail-steps --rand-track`, the cues alike. Grade `capture` (the seat path is the one the disassembly gives the other stagers).
+Juggernaut (PROT 0927) sweeps the whole row. Its stager's spawn arms seat from inside the calling part's step, so the port seats them on the caller's frame. The fades, the shake word and the row sweep that the same calls make stay on the module's tick (`World::run_juggernaut_stager_calls`). On the `0x99` film arm 12 reads `.989` against `.889` and arm 27 `.947` against `.836` on `--retail-steps --rand-track`, the cues alike. Grade `capture` (the seat path is the one the disassembly gives the other stagers).
 
 The last arm (28, `0x801F81D8`) zeroes the yaw ladder `ctx[+0x6DA]` on its way out (`sh zero,0x2(t3)` at `0x801F82CC`), so the Done band's case 6 frames the caster from `0`. Left at the body's value, the exit camera would swing `222` yaw units a pass off retail's (the `0x99` film's camera error `46.8` px against `0.1`). Grade `disassembly` + `capture`.
 

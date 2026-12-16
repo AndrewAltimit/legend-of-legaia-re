@@ -124,7 +124,7 @@ Terra's arm `0xC` cut takes its TR y off the middle of the living row, as Jedo's
 
 ## Gola Gola
 
-The closing arms tint, hide and shatter (`World::apply_gola_gola_writes`):
+Gola Gola strikes every living monster in the row, then shatters. The closing arms tint, hide and shatter (`World::apply_gola_gola_writes`):
 
 - Arm `0xB` tints the creature (`+0x21C = 7`).
 - Arm `0xC` blanks the row (colour `0`, `+0x21C = 7`).
@@ -176,7 +176,7 @@ Arm `0xD` frames every pass on the focus pair `0x80089118` / `0x80089120` itself
 
 ## Spoon
 
-Spoon's director (`spoon_direct`) carries the camera, captions and the spawns of arms 2 and 7 over its holds.
+Spoon heals the party. Its director (`spoon_direct`) carries the camera, captions and the spawns of arms 2 and 7 over its holds.
 
 **Eye close-up.** Arm 4's pass stores rate `1` beside the clip it stages, and the commit raises it to `4` (`0x8004B080`), so arm 5 runs at `4` until arm 6 stores `1` again. The eye close-up depends on that cursor. The twenty parts of arm 4 follow the creature's decoded pose objects `ctx+0x6F4`, which no director can read, so the band places them on arms 5..7 (`seat_spoon_eye_parts`) from the same pool the creature's own draw reads.
 
@@ -186,7 +186,7 @@ Arm 7 turns those records to the arm's shot yaw, `0x800 - creature[+0x46]` (`0x8
 
 ## Jedo
 
-Jedo's writes are `World::apply_jedo_writes`; a retail recording's `creature.csv` reads the creature's positions directly.
+Jedo kills every living monster, or strikes the row in a scripted fight. Its writes are `World::apply_jedo_writes`; a retail recording's `creature.csv` reads the creature's positions directly.
 
 - **Arm 0** places the row at half its reach, frozen.
 - **Arm 4**'s pass raises the creature node's `+0x42 = 2` over object-effect row 1, `[-0x400, 0, 0, -0x600, 0x7FFF]` (`0x801F6E98..0x801F6EC8`), and arm 6's pass clears it as it shows the creature (`0x801F7244`). Meta makes the same pair of stores, so both go through `World::ra_seru_creature_clip`.
@@ -196,6 +196,8 @@ Jedo's writes are `World::apply_jedo_writes`; a retail recording's `creature.csv
 - **Arm 26**'s cut takes its TR y off the living row, `-4 * +0x3E` averaged (`0x801F80C8..0x801F812C`).
 
 ## Kemaro
+
+Kemaro throws a spear across the screen at one victim.
 
 **Victim tint.** Arm 16 darkens the victim and does not hide it (`+0x04 = 0x401004`, `+0x21C = 0xC8`, `0x801F81E0..0x801F825C`). The reaction arm 15 staged has to tick, and its cue is heard on arm 17. The flag is the tint pass's cursor-dim arm (colour `0x010101` at weight `0x1000`, [battle actor rendering](../battle-actor-rendering.md)), so the victim draws as a dark silhouette through arms 16 to 19.
 
@@ -216,13 +218,15 @@ Without the movement the spear stays at the creature through arms `0x12` and `0x
 
 ## Slippery and Iota
 
-Slippery's creature rises out of the floor. Arm 2's exit places it at `y = -(scalar << 8)` and stages clip 1 bare, arm 3 lifts it `4 p` a pass and puts it on the floor (`0x801F6D18..0x801F6DE0`, `World::apply_slippery_writes`), and arm 7's exit bumps clip 2.
+Both creatures strike the living monster row, Slippery with rain and Iota with a vortex. Slippery's creature rises out of the floor. Arm 2's exit places it at `y = -(scalar << 8)` and stages clip 1 bare, arm 3 lifts it `4 p` a pass and puts it on the floor (`0x801F6D18..0x801F6DE0`, `World::apply_slippery_writes`), and arm 7's exit bumps clip 2.
 
 Spoon and Mushura raise their creature's `+0x42 = 2` over object-effect row 1, as Juggernaut does, so the creature is clipped by a moving plane. Spoon's top starts at `-0x280` and climbs a frame product a pass on arm 3, so the creature rises through it. Mushura's is tilted `-0x400` and cut at the victim's plane less `0x800`.
 
 Iota hides its creature until arm 3's seat and again from arm 8, and shrinks the row into the eye of its vortex on arm 9 (`World::apply_iota_writes`).
 
 ## Palma
+
+Palma lifts the monster row into a starfield while the camera sweeps and rolls, then drops meteors on it ([its seats and starfield](notes-summon-spawns.md#palma)).
 
 **Sweep height.** Arm 3 lifts the monster row and frames on the first seat's height. Below `T = scalar * 160` each pass raises every monster with HP by `2 p` (`+0x36 -= 2 p` behind a `+0x14C` test, `0x801F7108..0x801F7138`), then stores TR y as `0x200 - 4 * actor_table[3].y` (`0x801F714C..0x801F7170`). With the first monster seat down, nothing lifts it and the camera holds at `0x200` while the sweep runs. The director's TR y climbs `8 p` a pass while the lead monster is alive and holds while `ModuleCamState::lead_monster_down` is set (`feed_seru_cam`). The differential's four-monster row with seat 3 fallen covers this case. Grade `disassembly`.
 

@@ -102,7 +102,7 @@ The `--retail-parts` recording of `battle_doman_freed_water_crystals_mid_cast` a
 
 ## PROT 0943 (Curse)
 
-Arm 2 seats two records on each party seat (`0x801F6C9C..0x801F6D30`, `capture_arm_party_records`). Its gate drains the bare frame step and its seeds are literals.
+The cast seats its effect on every party member. Arm 2 seats two records on each party seat (`0x801F6C9C..0x801F6D30`, `capture_arm_party_records`). Its gate drains the bare frame step and its seeds are literals.
 
 ## PROT 0956 (Paralyzing Wave and Water Hazard)
 
