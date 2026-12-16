@@ -89,7 +89,7 @@ PPF.
 record of the seed, options, and change counts - it embeds no game bytes, so it
 is safe to share.
 
-`randomize` and `verify` **refuse a non-USA disc**: every offset and code hook
+`randomize` and `verify` refuse a non-USA disc: every offset and code hook
 targets the USA build (SCUS-94254), and a USA-built patch "applies" to a PAL
 disc (SCES_019.44/.45/.46) but produces a corrupt hybrid. `verify` prints the
 detected `disc:` label; `--allow-region-mismatch` overrides the guard when you
@@ -119,7 +119,7 @@ the multiset is preserved), `random` (draw each slot from the valid pool), or
 | `--equip-mask` | who can equip each item | [Equip mask](equipment-arts.md#equip-mask-who-can-equip-what) |
 
 The monster-stats / move-power / element-affinity / spell-cost passes are the
-**battle-tuning** group; `--equip-bonus` and `--equip-mask` edit the equipment
+battle-tuning group; `--equip-bonus` and `--equip-mask` edit the equipment
 table's stat tuple and equip mask respectively (disjoint bytes, so they compose).
 
 **Code-hook features.** Each of these injects a same-size machine-code hook into
@@ -149,12 +149,12 @@ unless asked for:
 | `--arts-power COMBO=VALUE` | rebalance a Tactical Art's per-strike damage-power bytes, targeted by input combo (`RDLDL=0x16`); `VALUE` is a power tier `0x0C..=0x1F` or `0` to disable | repeatable / comma-separated | [Arts damage power](equipment-arts.md#arts-damage-power) |
 | `--super-art-power NAME=VALUE` | the same rebalance for a **Super Art**, targeted by name (`"Tri-Somersault"=0x1A`); Super Arts carry no combo, no arts-table row and no AP cost of their own, so name is their only key | repeatable / comma-separated | [Super Art damage power](equipment-arts.md#super-art-damage-power) |
 | `--show-super-arts` | list a character's Super Arts on the in-battle Tactical-Arts list, which retail never draws: once performed, sorted in by AP, with name, chain AP and the arrows you type; mutually exclusive with `--shiny-seru`, the arts AP overrides and `--delilas-challenge` | flag | [Show Super Arts](equipment-arts.md#show-super-arts-on-the-in-battle-move-list) |
-| `--super-arts-pack` | install the **Super Arts Pack by ZetaPhoenix**: fifteen extra Super Arts, five per character, each with its own name, hit count and animation; his block and hook words are installed byte-for-byte, parked in the `DMY.DAT` annex and streamed to `0x801FD000` at battle load. Ships with the author's name-banner fix. Mutually exclusive with `--shiny-seru`, `--show-super-arts`, the arts AP overrides and `--delilas-challenge` | flag | [Super Arts Pack](equipment-arts.md#super-arts-pack-by-zetaphoenix) |
-| `--arts-ap-grant [CHAR:]COMBO=AMOUNT` | make a Tactical Art **grant** `AMOUNT` AP (Spirit, clamped at 100) instead of costing it, admitting it at any AP level; a code hook into the party arts queue-builder. Keyed per (character, arts row). Mutually exclusive with `--shiny-seru` | repeatable / comma-separated | [Arts AP override](equipment-arts.md#arts-ap-override) |
-| `--arts-ap-cost [CHAR:]COMBO=AMOUNT` | set what a Tactical Art **costs** in AP (`1..=100`), replacing retail's computed cost. Same hook, same keying, same exclusivity; the art's menu AP number is rewritten to match | repeatable / comma-separated | [Arts AP override](equipment-arts.md#arts-ap-override) |
+| `--super-arts-pack` | install the Super Arts Pack by ZetaPhoenix: fifteen extra Super Arts, five per character, each with its own name, hit count and animation; his block and hook words are installed byte-for-byte, parked in the `DMY.DAT` annex and streamed to `0x801FD000` at battle load. Ships with the author's name-banner fix. Mutually exclusive with `--shiny-seru`, `--show-super-arts`, the arts AP overrides and `--delilas-challenge` | flag | [Super Arts Pack](equipment-arts.md#super-arts-pack-by-zetaphoenix) |
+| `--arts-ap-grant [CHAR:]COMBO=AMOUNT` | make a Tactical Art grant `AMOUNT` AP (Spirit, clamped at 100) instead of costing it, admitting it at any AP level; a code hook into the party arts queue-builder. Keyed per (character, arts row). Mutually exclusive with `--shiny-seru` | repeatable / comma-separated | [Arts AP override](equipment-arts.md#arts-ap-override) |
+| `--arts-ap-cost [CHAR:]COMBO=AMOUNT` | set what a Tactical Art costs in AP (`1..=100`), replacing retail's computed cost. Same hook, same keying, same exclusivity; the art's menu AP number is rewritten to match | repeatable / comma-separated | [Arts AP override](equipment-arts.md#arts-ap-override) |
 | `--spirit-ap AP` | set how much AP the Spirit command charges into the battle gauge (retail 32): `0` = defence boost only, `100` = one press fills the gauge, negative = Spirit drains the gauge | single value -100..=100 | [Spirit AP](equipment-arts.md#spirit-ap) |
 | `--damage-ap AP` | set how much AP taking damage charges into the battle gauge, per 100% of max HP lost (retail 100): `0` = damage never feeds the gauge, negative = being hit drains it | single value -200..=200 | [Enemy-damage AP](equipment-arts.md#enemy-damage-ap) |
-| `--oscillating-ap [DAMAGE_PCT]` | every battle, deal each Tactical Art at random onto the **cost** side (retail) or the **grant** side (castable at any AP, gives its AP back, deals `DAMAGE_PCT` percent of its damage); re-rolled per art per battle, and the in-battle arts list shows a grant-side art as `0` AP. Mutually exclusive with every other arena feature | single value 0..=100, default 20 | [Oscillating AP costs](equipment-arts.md#oscillating-ap-costs) |
+| `--oscillating-ap [DAMAGE_PCT]` | every battle, deal each Tactical Art at random onto the cost side (retail) or the grant side (castable at any AP, gives its AP back, deals `DAMAGE_PCT` percent of its damage); re-rolled per art per battle, and the in-battle arts list shows a grant-side art as `0` AP. Mutually exclusive with every other arena feature | single value 0..=100, default 20 | [Oscillating AP costs](equipment-arts.md#oscillating-ap-costs) |
 | `--enemy-stat-scale MULT`, `STAT=MULT,...` or `GROUP:SCALE\|...` | scale enemy combat stats (HP / MP / ATK / UDF / LDF / INT / SPD), story bosses included; one number scales all seven, a `stat=mult` list scales only what it names, and a `regular:`/`boss:` split gives random encounters and set-pieces their own scale. Nothing moves between monsters, and EXP / gold / drops are untouched | each value 0.1..=5 | [Enemy difficulty scale](battle-tuning.md#enemy-difficulty-scale) |
 | `--exp-scale MULT` | scale every monster's base EXP reward - the victory payout, its party split and the `--flee-exp` grant all read the scaled field; gold and drops stay retail | 0.1..=5 | [Experience multiplier](battle-tuning.md#experience-multiplier) |
 | `--gold-scale MULT` | scale every monster's base gold reward - the victory payout's halvings and the Golden Book bonus apply on top; EXP and drops stay retail | 0.1..=5 | [Gold multiplier](battle-tuning.md#gold-multiplier) |
@@ -166,7 +166,7 @@ unless asked for:
 | Option | Meaning |
 |---|---|
 | `--encounter-scope` | Pool an encounter roll draws from: `scene` (default), `kingdom`, or `world`. |
-| `--no-solo-strong-encounters` | Opt out of the solo-strong pass, which is **on by default whenever `--encounters` is set**: it forces an over-strong randomized fight down to a lone enemy. See [Random encounters](encounters.md#random-encounters). |
+| `--no-solo-strong-encounters` | Opt out of the solo-strong pass, which is on by default whenever `--encounters` is set: it forces an over-strong randomized fight down to a lone enemy. See [Random encounters](encounters.md#random-encounters). |
 | `--solo-strong-threshold N` | Cut-off for "over-strong", as a percent of the area's native average (default 200). |
 | `--door-coupling` | `coupled` (default, bidirectional) or `decoupled` (one-way). |
 
@@ -201,7 +201,7 @@ refuses a non-USA disc unless `--allow-region-mismatch` is passed (see above).
 
 The `drops`, `chests`, `shops`, `casino`, `steals`, `arts`, `doors`,
 `starting-items`, `monster-stats`, `move-powers`, `affinity`, `spell-costs`,
-`equip-bonuses`, `weapon-specialty`, and `equipment` subcommands **write nothing**. They
+`equip-bonuses`, `weapon-specialty`, and `equipment` subcommands write nothing. They
 decode the randomizable populations off the user's disc and print them, with item
 ids and names resolved from the disc's own SCUS table, and chests and doors
 grouped by scene via CDNAME.

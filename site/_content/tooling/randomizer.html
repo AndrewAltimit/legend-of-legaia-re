@@ -19,7 +19,7 @@
 
 <section class="doc-section" id="how">
   <h2>How a patch reaches the disc</h2>
-  <p>A PlayStation disc is not a folder of files. Almost every value the randomizer changes sits inside a compressed block, on a sector whose checksums must be recomputed, at an address nothing else may move. Every feature on this page uses one of six techniques, from &ldquo;overwrite a byte in a table&rdquo; up to &ldquo;host new machine code in space the game never uses&rdquo;.</p>
+  <p>A PlayStation disc is not a folder of files. Almost every value the randomizer changes is inside a compressed block, on a disc sector whose checksums must be recomputed, and other files depend on its address staying the same. Every feature on this page uses one of six techniques, from &ldquo;overwrite a byte in a table&rdquo; up to &ldquo;host new machine code in space the game never uses&rdquo;.</p>
   <figure class="diagram">
     <svg viewBox="0 0 780 360" role="img" aria-label="The six patch tiers, top to bottom: A static tables, B inside LZS slots, C script operands (all same-size in place), D MAN relocation (resizes one record), E rodata-gap code and F overlay dead space (new machine code), each with the features that use it">
       <defs><marker id="tl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -258,7 +258,7 @@
 
 <section class="doc-section" id="monster-stats">
   <h3>Monster combat stats</h3>
-  <p>Each stat column is dealt out again across the roster, so the total difficulty budget is unchanged but nobody is where you remember; tutorial enemies and story bosses keep their numbers.</p>
+  <p>Each stat column is dealt out again across the roster, so the total difficulty budget is unchanged but individual monsters are stronger or weaker than in retail; tutorial enemies and story bosses keep their numbers.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--monster-stats</td><td>shuffle / random / none</td><td>HP / MP / ATK / DEF&uarr; / DEF&darr; / INT / SPD; AGL untouched.</td></tr></tbody>
@@ -280,7 +280,7 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot), same seven halfwords as the stat shuffle. Integer permille arithmetic (<code>(v * permille + 500) / 1000</code>), zero stays zero, non-zero floors at 1, saturates at <code>u16</code>. Bosses <em>are</em> scaled - a difficulty knob that skipped the set-pieces would miss the hardest fights - except the unwinnable Rim Elm sparring partner, pinned in both directions. AGL is left alone so a 5x run is harder, not a slideshow of enemy turns; EXP, gold and drops never move.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot), same seven halfwords as the stat shuffle. Integer permille arithmetic (<code>(v * permille + 500) / 1000</code>), zero stays zero, non-zero floors at 1, saturates at <code>u16</code>. Bosses <em>are</em> scaled - a difficulty knob that skipped the set-pieces would miss the hardest fights - except the unwinnable Rim Elm sparring partner, pinned in both directions. AGL is left alone because scaling it would give enemies many more actions per round; EXP, gold and drops never move.</p>
     <p>Which enemies are bosses is read off the disc through the encounter randomizer's mask (a monster seen only in script-started formations), unioned with the curated story-boss list for the mid-battle forms no formation names, and with the tutorial enemies forced back to regular. The loader's own fixed ATK / DEF / INT boost applies on top when a record becomes a live actor.</p>
   </div></details>
 </section>
@@ -293,7 +293,7 @@
     <tbody><tr><td>--exp-scale</td><td>0.1 &ndash; 5 (retail 1)</td><td>Seedless. Browser: Experience multiplier slider.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot). One field is the whole feature: the base EXP halfword at decoded-record <code>+0x46</code>, which the victory-spoils routine (&times;3/4, split among living members) and the <a href="#flee-exp">run-away EXP</a> hook both read. Same permille arithmetic and clamps as the difficulty scale.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot). The edit changes one field: the base EXP halfword at decoded-record <code>+0x46</code>, which the victory-spoils routine (&times;3/4, split among living members) and the <a href="#flee-exp">run-away EXP</a> hook both read. Same permille arithmetic and clamps as the difficulty scale.</p>
   </div></details>
 </section>
 
@@ -305,7 +305,7 @@
     <tbody><tr><td>--gold-scale</td><td>0.1 &ndash; 5 (retail 1)</td><td>Seedless. Browser: Gold multiplier slider. Engine: the Gold rate row.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot). One field: the base gold halfword at decoded-record <code>+0x44</code>, which the victory-spoils routine sums halved, raises by the Golden Book's quarter and halves again. Same permille arithmetic and clamps as the experience multiplier.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot). The edit changes one field: the base gold halfword at decoded-record <code>+0x44</code>, which the victory-spoils routine sums halved, raises by the Golden Book's quarter and halves again. Same permille arithmetic and clamps as the experience multiplier.</p>
   </div></details>
 </section>
 
@@ -455,7 +455,7 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier E</a> (rodata-gap code). Retail has no per-art AP number - it computes the cost from the art's position in the character's list - so one code hook into the party arts queue-builder (PROT 0898; party slots only) reads a <code>4 &times; 32</code> <code>i8</code> config table keyed by (character, arts row) hosted in the verified-dead SCUS arena, which is why it is exclusive with the other arena features. Each targeted art's menu AP byte (<code>+2</code> of the arts-name record) is rewritten to match. Sites and AP math: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge</a>. Disc-verified; a live battle playtest is what would make it runtime-verified.</p>
+    <p><a href="#how">Tier E</a> (rodata-gap code). Retail has no per-art AP number - it computes the cost from the art's position in the character's list - so one code hook into the party arts queue-builder (PROT 0898; party slots only) reads a <code>4 &times; 32</code> <code>i8</code> config table keyed by (character, arts row) hosted in the verified-dead SCUS arena, which is why it is exclusive with the other arena features. Each targeted art's menu AP byte (<code>+2</code> of the arts-name record) is rewritten to match. Sites and AP math: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge</a>. It is verified against the disc; it has not been tested in a live battle.</p>
   </div></details>
 </section>
 
@@ -616,7 +616,7 @@
 
 <section class="doc-section" id="enemy-ally">
   <h3>Enemy ally (charm)</h3>
-  <p>Some battles open with one enemy already on your side, attacking its former friends - a charmed enemy for that fight, not a fourth party member; never in one-enemy fights.</p>
+  <p>Some battles open with one enemy already on your side, attacking the other enemies. It stays charmed for that fight and does not join the party. This does not happen in fights with one enemy.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -690,7 +690,7 @@
 
 <section class="doc-section" id="approach-softlock-fix">
   <h3>Approach-softlock fix</h3>
-  <p>Retail can freeze a boss fight forever - the boss walks toward you, its walking animation dies, and the camera circles the party for eternity; this makes the boss start walking again.</p>
+  <p>Retail can freeze a boss fight forever - the boss's walking animation ends before it reaches you, and the camera circles the party forever. With the fix, the boss starts walking again.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--approach-softlock-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. Healthy fights are byte-identical.</td></tr></tbody>

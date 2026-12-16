@@ -1,9 +1,10 @@
 # Randomizer / disc patcher
 
-`legaia-patcher` turns a **user-supplied** retail disc image into a modified
-one. Given a `.bin` and a seed, it changes gameplay data such as monster drops, chest
-contents, where doors lead and how hard enemies hit. It writes a small **PPF
-patch** that contains no game data and can be shared. The patched disc runs on an emulator or a console, and in the project's own engine.
+`legaia-patcher` makes a modified copy of the user's own retail disc image.
+Given a `.bin` and a seed, it changes gameplay data such as monster drops, chest
+contents, where doors lead and how hard enemies hit. It writes a small PPF patch
+that contains no game data and can be shared. The patched disc runs on an
+emulator or a console, and in the project's own engine.
 
 The patcher also tests the format documentation, since the retail game only loads
 a re-packed record if every byte of its format is right.
@@ -31,7 +32,7 @@ There is also a [browser build](#in-the-browser), which does not upload the disc
 | Game bytes shipped | none - the crate is code only, and a PPF holds only deltas against the user's own disc |
 | Other discs | `randomize` and `verify` refuse a non-USA disc unless `--allow-region-mismatch` is passed |
 
-Every edit follows one write path. Most values live inside a compressed
+Every edit takes the same path to the disc. Most values are inside a compressed
 (Legaia LZS) stream inside a `PROT.DAT` entry, so an edit is
 decompress, change, recompress, write back in place, then repair the CD sector's
 error-correction bytes:
@@ -48,14 +49,15 @@ flowchart LR
     ecc --> bin["patched .bin + .cue"]
 ```
 
-Almost every edit is **same-size in place**: it never changes a byte count, so
-no sector address, PROT table-of-contents row or ISO 9660 directory record
-shifts. Scene-transition doors are the one resize inside an entry, handled by
-the [MAN relocation engine](../formats/man-relocation.md) within the entry's
-existing footprint. The few features that need more room than their slot has
-park data in the unused `DMY.DAT` annex. The image's total size never changes.
+Almost every edit is same-size in place: it never changes a byte count, so no
+sector address, PROT table-of-contents row or ISO 9660 directory record shifts.
+Scene-transition doors are the exception. They change size inside an entry, and
+are handled by the [MAN relocation engine](../formats/man-relocation.md) within
+the entry's existing footprint. The few features that need more room than their
+slot has park data in the unused `DMY.DAT` annex. The image's total size never
+changes.
 
-This page is the **feature and flag reference**. Two companion pages hold the
+This page is the feature and flag reference. Two companion pages hold the
 implementation detail:
 
 - [`randomizer-internals.md`](randomizer-internals.md) - the write path
