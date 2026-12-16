@@ -1,19 +1,18 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; <a href="expansion-packs.html">expansion packs</a> &middot; modding SDK</div>
   <h1>The modding SDK</h1>
-  <p class="lede"><code>legaia-mod</code> builds a mod for the port from a directory of text files - the <a href="../formats/expansion-pack.html">expansion-pack</a> TOML a pack is made of, plus readable event scripts - so a mod can be written in any editor, kept in git, and written or iterated by a coding agent, with no workbench in the loop. It compiles to the same <code>.lxpack</code> the <a href="../tooling/expansion-workbench.html">expansion workbench</a> exports and every host loads, and opens any <code>.lxpack</code> back into source.</p>
+  <p class="lede"><code>legaia-mod</code> is a command-line tool that builds an expansion pack from a folder of text files: the <a href="../formats/expansion-pack.html">expansion-pack</a> TOML files and event scripts, which are a readable form of cutscenes. You can write a mod in any editor, keep it in git, or have a coding agent work on it. The result is the same <code>.lxpack</code> that the <a href="../tooling/expansion-workbench.html">expansion workbench</a> exports. The tool can also turn an <code>.lxpack</code> back into source files.</p>
 </header>
 
-<section class="doc-section" id="start" data-doc="from-nothing-to-a-working-pack">
-  <h2>From nothing to a working pack</h2>
-  <p>A release archive carries <code>legaia-mod</code> in <code>command-line-tools/</code>, beside <code>legaia-engine</code>; from source, <code>cargo build --release -p legaia-mod-sdk</code> builds it.</p>
-<pre><code>cargo build --release -p legaia-mod-sdk         # target/release/legaia-mod
-legaia-mod new my-harbor --template event      # a project, schemas and AGENTS.md
+<section class="doc-section" id="start" data-doc="getting-started">
+  <h2>Getting started</h2>
+  <p>The release archive has <code>legaia-mod</code> in <code>command-line-tools/</code>, beside <code>legaia-engine</code>. To build it from source, run <code>cargo build --release -p legaia-mod-sdk</code>, which writes <code>target/release/legaia-mod</code>. These commands create a project, check it, build it, test it and play it:</p>
+<pre><code>legaia-mod new my-harbor --template event      # a project, schemas and AGENTS.md
 legaia-mod validate my-harbor                  # every problem as file:line
 legaia-mod build my-harbor                     # my-harbor/build/&lt;id&gt;-&lt;version&gt;.lxpack
 legaia-mod run my-harbor --disc game.bin       # played headless against your disc
 legaia-engine play-window --disc game.bin --expansion my-harbor/build/my_harbor-0.1.0.lxpack</code></pre>
-  <p>Each template is one of the committed example mods, cover image included (<code>assets/cover.png</code>, original art: replace it with your own), and a test builds every one clean (and, with a disc, resolves and runs each in the engine):</p>
+  <p><code>legaia-mod new --list</code> shows the templates. Each is one of the repository's example mods:</p>
   <table>
     <thead><tr><th>Template</th><th>Example</th><th>What it shows</th></tr></thead>
     <tbody>
@@ -23,10 +22,11 @@ legaia-engine play-window --disc game.bin --expansion my-harbor/build/my_harbor-
       <tr><td><code>minimal</code></td><td>-</td><td>A manifest and nothing else</td></tr>
     </tbody>
   </table>
+  <p>Each example has a cover image, <code>assets/cover.png</code>, named by <code>cover</code> in its <code>pack.toml</code>. A new project starts with its template's cover; replace it with your own.</p>
 </section>
 
-<section class="doc-section" id="project" data-doc="a-project">
-  <h2>A project</h2>
+<section class="doc-section" id="project" data-doc="project-files">
+  <h2>Project files</h2>
 <pre><code>pack.toml            the manifest (required)
 battle.toml ...      the section files of the pack format
 maps/&lt;id&gt;.toml       one file per map
@@ -35,7 +35,17 @@ events/*.event       event scripts: compiled into cutscenes.toml (source only)
 mod.toml             SDK settings (source only)
 AGENTS.md            the rules for coding agents (source only)
 schema/, build/      generated: JSON Schemas, built bundles</code></pre>
-  <p>Everything in the pack layout goes into the bundle as written; the source-only files never do, so a shared <code>.lxpack</code> holds only the data the <a href="../formats/expansion-pack.html">format</a> defines and no script reaches a player. <code>mod.toml</code> holds <code>[build] out</code> (where bundles go) and <code>[disc_patch]</code> (<a href="#characters">character mods</a>).</p>
+  <p>The files in the pack layout go into the bundle unchanged. The files marked source only are never included, so a shared <code>.lxpack</code> holds only the data that the <a href="../formats/expansion-pack.html">format</a> defines, and no scripts. The <a href="../formats/expansion-pack.html#sharing-and-trust">sharing checks</a> are the same as for any pack.</p>
+  <p>The optional <code>mod.toml</code> has two settings:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>[build] out</code></td><td>The folder <code>build</code> writes the bundle to (default <code>build</code>)</td></tr>
+      <tr><td><code>[disc_patch]</code></td><td>A disc patch the mod needs beside its pack (<a href="#characters">character mods</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="commands" data-doc="commands">
@@ -54,18 +64,25 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
     </tbody>
   </table>
   <h3>Diagnostics</h3>
-  <p>Every problem prints as <code>file:line:column: severity: message [field]</code>, and <code>--json</code> prints the same list as JSON. The line is the one that wrote the problem: a script step, the <code>on</code> line that hooked a cutscene, or the TOML key the validator's field path names. Without <code>--disc</code> a coordinate is range-checked only; with it, each one is resolved against your disc by the same resolver the workbench uses.</p>
+  <p>Every problem prints as <code>file:line:column: severity: message [field]</code>, a form most editors can parse. <code>--json</code> prints the same list as JSON. The line is where the problem was written: a script step, the <code>on</code> line that attaches a cutscene, or the TOML key that the field path refers to (<code>quests.toml:8:1</code> for <code>quests[1].objectives[0].formation</code>). An error stops <code>build</code>. A warning does not, unless you pass <code>--strict</code>.</p>
+  <p>Without <code>--disc</code>, the tool only checks that each disc number is in range (monster <code>1..=186</code>, PROT entry <code>0..=1232</code>). With <code>--disc</code>, it looks each one up on the disc with the same code the workbench uses: the scene must exist, the placement must be there and the monster record must hold data.</p>
   <h3>Checking a set of packs</h3>
-  <p><code>legaia-mod validate my-mod --with sample.lxpack --with other-pack/</code> checks the project beside packs it is meant to play with, the way the launcher and the play page compose a set: the load order, a missing <code>requires</code>, an active <code>conflicts</code>, the same id in two packs, and two packs changing the same game data under different ids - the encounters of one scene, an art on the same arrows, entrances on the same tiles (<a href="../formats/expansion-pack.html#clashes-by-target">clashes by target</a>). A clash that refuses the set is an error on the project's own file; an override the set plays with is a warning.</p>
+  <p><code>legaia-mod validate my-mod --with sample.lxpack --with other-pack/</code> checks the project together with other packs, the way the launcher and the play page load a set. It checks the load order, missing <code>requires</code> entries, active <code>conflicts</code>, ids used by two packs, and two packs that change the same game data under different ids: one scene's encounters, an art on the same arrows, or entrances on the same tiles (<a href="../formats/expansion-pack.html#clashes-by-target">clashes by target</a>).</p>
+  <p>A clash that would stop the set from loading is an error on the project's own file. A clash where one pack overrides the other is a warning. For example:</p>
+<pre><code>battle.toml: error: my_mod (battle.toml [[encounters]]) and sample ... both change the encounters of scene "chitei2"</code></pre>
   <h3>Schemas</h3>
-  <p><code>legaia-mod schema</code> writes one JSON Schema per source file, generated from the parser's own types, with each key's description taken from the format's documentation. The templates open every TOML file with a taplo <code>#:schema</code> line, which gives completion and checking in editors with a TOML language server.</p>
-  <h3>Running headless and unpacking</h3>
-  <p><code>run</code> boots the engine on your disc (a New Game in Rim Elm, no audio), activates the built pack, enters every map at every spawn and plays every cutscene to its end, paging dialogue. A cutscene with menus plays once per branch - every first option, then again from a fresh New Game for each other option of each menu it met (<code>harbor_master_talk [2]</code> took the second option), up to <code>--branches</code> plays (default 32) and eight menus deep; each check says what the cutscene ended on and the options it took, and the last line gives the branch coverage. <code>unpack</code> writes a pack's files as they are and each cutscene as event script, when that script compiles back to exactly the same steps; the whole sample pack converts.</p>
+  <p><code>legaia-mod schema</code> writes one JSON Schema per source file. The schemas are generated from the parser's own types, so a schema accepts what the engine loads, and each key's description comes from the format's documentation. Every TOML file in a template starts with a <a href="https://taplo.tamasfe.dev/" target="_blank" rel="noopener">taplo</a> schema line (<code>#:schema schema/battle.schema.json</code>), which gives completion and checking in editors with a TOML language server.</p>
+  <h3 id="running-headless">Running without a window</h3>
+  <p><code>run</code> starts the engine on your disc without a window or sound, at a New Game standing in Rim Elm. It activates the built pack, enters every map at every spawn, and plays every cutscene to its end on its own map, pressing Cross through the dialogue. The run fails if a map does not load, if the engine refuses something, or if a cutscene does not finish within <code>--frames</code> frames (default 3600, one minute).</p>
+  <p>A cutscene with menus (<code>ask</code>) plays once per branch. The first play takes every first option; each further play starts from a fresh New Game and takes one other option. <code>harbor_master_talk [2]</code> is the play that took the second option at the first menu. Menus past the eighth in one play take their first option, and <code>--branches N</code> (default 32) limits the plays per cutscene.</p>
+  <p>Each check reports what the cutscene ended on and the options it took, for example <code>(options 2), stays on map harbor</code> or <code>then in a battle</code>. The last line gives the branch coverage: how many cutscenes branch, how many branches were played over how many menus and options, and how many the limit left out.</p>
+  <h3 id="unpacking">Unpacking</h3>
+  <p><code>unpack</code> copies the pack's files unchanged and writes each cutscene as event script in <code>events/cutscenes.event</code>. A cutscene whose script would not compile back to the same steps stays in <code>cutscenes.toml</code>. Every cutscene in the sample pack converts. Comments in the original <code>cutscenes.toml</code> are not carried over, but the <code>.lxpack</code> still has them.</p>
 </section>
 
 <section class="doc-section" id="events" data-doc="event-scripts">
   <h2>Event scripts</h2>
-  <p>An event script is the readable form of <a href="../formats/expansion-pack-cutscenes.html"><code>cutscenes.toml</code></a>: one step per line, the same steps, compiled through the format's own types.</p>
+  <p>An event script is the readable form of <a href="../formats/expansion-pack-cutscenes.html"><code>cutscenes.toml</code></a>. It has one step per line and compiles to the same steps.</p>
 <pre><code>cutscene harbor_master_talk {
     map harbor
     on talk harbor_master
@@ -84,7 +101,7 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
     label thanks
     say "The docks are quiet again."
 }</code></pre>
-  <p>A line is a verb, its values in order, then <code>key=value</code> pairs; a value is TOML or a bare word, read as a string. <code>#</code> starts a comment.</p>
+  <p>Each line is a verb, its values in order, then <code>key=value</code> pairs. A value is TOML (<code>12</code>, <code>true</code>, <code>"text"</code>, <code>[7, 9]</code>, <code>{ kind = "map", map = "deck" }</code>) or a bare word, which is read as a string. <code>#</code> starts a comment.</p>
   <h3>Blocks and properties</h3>
   <table>
     <thead><tr><th>Line</th><th>Meaning</th></tr></thead>
@@ -98,7 +115,8 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
       <tr><td><code>letterbox true</code></td><td>Cinematic bars</td></tr>
     </tbody>
   </table>
-  <h3>Hooks: what plays it</h3>
+  <h3 id="hooks-what-plays-it">Hooks</h3>
+  <p>A hook is an <code>on</code> line that sets what starts the cutscene. Without <code>map=&lt;id&gt;</code>, <code>arrive</code> and <code>zone</code> use the cutscene's own <code>map</code>. <code>requires</code> takes the <a href="../formats/expansion-pack-quests.html">prerequisite form</a>: quests, flags, story flags, bosses and level.</p>
   <table>
     <thead><tr><th>Line</th><th>Compiles to</th></tr></thead>
     <tbody>
@@ -110,6 +128,7 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
     </tbody>
   </table>
   <h3>Steps</h3>
+  <p>This table is generated from the SDK's list of verbs. <code>legaia-mod reference events</code> prints it.</p>
   <table>
     <thead><tr><th>Verb</th><th>In order</th><th>As <code>key=value</code></th><th>What it does</th></tr></thead>
     <tbody>
@@ -154,7 +173,8 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
       <tr><td><code>end</code></td><td>-</td><td>-</td><td>End the cutscene here.</td></tr>
     </tbody>
   </table>
-  <h3>Readable forms</h3>
+  <h3 id="readable-forms">Short forms</h3>
+  <p>These forms stand for longer steps. The compiler expands them:</p>
   <table>
     <thead><tr><th>Write</th><th>Compiles to</th></tr></thead>
     <tbody>
@@ -169,14 +189,28 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
     </tbody>
   </table>
   <p>A condition is <code>flag X</code>, <code>not flag X</code>, <code>quest Q</code> (completed), <code>story_flag N</code>, <code>not story_flag N</code>, <code>boss B</code>, <code>not boss B</code>, <code>level &gt;= N</code> or <code>counter C &gt;= N</code>.</p>
-  <h3>What events can and cannot do</h3>
-  <p>They can show dialogue and menus, branch on pack flags, counters, completed quests, beaten bosses, retail story flags and party level, give and take retail and pack items, gold and cards, start quests, walk and turn actors, move the camera, fade, flash, tint and shake the screen, play sounds and music, start a fight or a boss, and leave for another map or a retail scene.</p>
-  <p>They cannot write a retail story flag or run field-VM bytecode: a pack's cutscenes run on the engine's own sequencer. They cannot move the other party members: the field draws the leader only, so there is no follower to move (pack NPCs and a retail scene's placements move with <code>move</code>). A cutscene plays on one scene, so <code>warp</code> is always its last step; its <code>then=</code> names the cutscene that carries the scene on after arrival. There is no general scripting: each step is a fixed verb.</p>
+  <h3>Capabilities and limits</h3>
+  <p>Event scripts can:</p>
+  <ul class="bullets">
+    <li>show dialogue and menus</li>
+    <li>branch on pack flags, counters, completed quests, beaten bosses, the game's story flags and party level</li>
+    <li>give and take items (the game's or the pack's), gold and cards, and start quests</li>
+    <li>walk and turn actors, and move the camera</li>
+    <li>fade, flash, tint and shake the screen, and play sounds and music</li>
+    <li>start a fight or a boss, and leave for another map or one of the game's scenes</li>
+  </ul>
+  <p>They have these limits:</p>
+  <ul class="bullets">
+    <li>They cannot write one of the game's story flags or run field-VM bytecode (the game's own script language). A pack's cutscenes run on the engine's own sequencer, so a pack cannot change the state of the game's scripts (<a href="../formats/expansion-pack-cutscenes.html#why">why</a>).</li>
+    <li>They cannot move the other party members. The field draws only the leader, in the original and in the port. <code>move</code> works on pack NPCs and on a scene's own characters (<code>retail:&lt;slot&gt;</code>).</li>
+    <li>A cutscene plays in one scene, so <code>warp</code> is always its last step. <code>then=</code> on the warp names the cutscene that continues after the player arrives.</li>
+    <li>There is no general scripting language. Each step is one of the verbs above, and a loop must wait at least a frame.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="characters" data-doc="character-mods">
   <h2>Character mods</h2>
-  <p>A pack's <a href="../formats/expansion-pack.html#party-toml"><code>party.toml</code></a> dresses the heroes in other models, and the engine applies it when it boots with the pack: the play-as-Delilas swap runs over the boot files in memory, from your own disc, writing nothing to it.</p>
+  <p>A pack's <a href="../formats/expansion-pack.html#party-toml"><code>party.toml</code></a> gives the heroes other characters' models. The engine applies it when it starts with the pack. It runs the patcher's play-as-Delilas change on the boot files in memory, from the player's own disc, and does not write to the disc image.</p>
 <pre><code>moves = "hybrid"            # or "delilas": the whole arts kit from the sibling
 
 [[slots]]
@@ -184,14 +218,35 @@ hero = "vahn"
 wears = { kind = "monster", id = 162 }   # Gi
 name = "Gi"
 # ... noa wearing 164 (Lu), gala wearing 163 (Che)</code></pre>
-  <p>The heroes wear the siblings in the field and in battle, with their names on a new game, victory poses, grunts, signature art and save portraits. In the native port the voices come too (the rewritten XA banks replace the disc's), matching the patcher's swap, and the pass is cached after the first boot. The play page keeps the disc's XA banks. <code>arts_voice</code> (<code>original</code>, the default, <code>adjusted</code> or <code>removed</code>) picks the arts shouts, <code>moves</code> defaults to <code>hybrid</code>, and <code>che_hammer = true</code> keeps Che's welded hammer on his mesh. A slot's <code>name</code> is at most 9 characters and defaults to the worn sibling's. <code>wears</code> takes monsters 162, 163 and 164, and the three heroes swap together: the validator wants a slot for each of <code>vahn</code>, <code>noa</code> and <code>gala</code>.</p>
-  <p><code>mod.toml</code>'s <code>[disc_patch]</code> still declares the patcher's swap for a patched disc image (for an emulator), and <code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> applies it to a copy (never the disc's own directory).</p>
+  <p>The heroes use the siblings' models in the field and in battle. The siblings' names on a new game, victory poses and clips, grunts, signature arts and save portraits come with them. <code>legaia-mod run</code> checks the party names of the new game.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Values</th></tr></thead>
+    <tbody>
+      <tr><td><code>moves</code></td><td><code>hybrid</code> (default), or <code>delilas</code> for the sibling's whole set of arts</td></tr>
+      <tr><td><code>arts_voice</code></td><td>Voices for the arts: <code>original</code> (default), <code>adjusted</code> or <code>removed</code></td></tr>
+      <tr><td><code>che_hammer</code></td><td><code>true</code> keeps the hammer that is part of Che's model</td></tr>
+      <tr><td><code>wears</code></td><td>Monster 162, 163 or 164. The change is built for these three models only</td></tr>
+      <tr><td><code>name</code></td><td>At most 9 characters; defaults to the sibling's name</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The three heroes change together, so the file needs a slot for each of <code>vahn</code>, <code>noa</code> and <code>gala</code>.</p>
+  <p>In the native port the voices change too, because the rewritten XA voice banks replace the disc's, and the result matches the patcher's <code>--delilas-party</code>. The work is cached after the first start. <code>legaia-mod run</code> keeps its cache in the project's <code>build/party-cache</code>, which must not be committed. The play page keeps the disc's own voice banks.</p>
+  <p>For an emulator or a console, <code>mod.toml</code> can declare the same change as a disc patch:</p>
+<pre><code>[disc_patch]
+delilas_party = "gi,lu,che"        # Gi on Vahn, Lu on Noa, Che on Gala
+delilas_moves = "hybrid"           # or "delilas"
+delilas_arts_voice = "original"    # or "adjusted", "removed"
+delilas_che_hammer = false</code></pre>
+  <p><code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> runs <code>legaia-patcher randomize --delilas-party ...</code> and writes the PPF and a patched copy of the image to <code>DIR</code>. It refuses the folder that holds the original disc image, because an emulator applies a <code>.ppf</code> it finds beside an image. <code>--print</code> shows the patcher command instead of running it. On a patched disc, the engine finds the change already applied and skips <code>party.toml</code>.</p>
+  <p>The rest of a party mod uses the ordinary pack files: quests, cutscenes, the level curve, level-up rewards, items, arts and Seru magic.</p>
 </section>
 
 <section class="doc-section" id="agents" data-doc="rules-for-agents">
   <h2>Rules for agents</h2>
-  <p><code>legaia-mod new</code> writes these into the project as <code>AGENTS.md</code>:</p>
-  <ul>
+  <p><code>legaia-mod new</code> writes these rules for coding agents into the project as <code>AGENTS.md</code>:</p>
+  <ul class="bullets">
     <li>No bytes from the game disc, ever: no extracted files, no decompressed data, no text or tables copied out of the game. Name disc content by coordinate (<code>{ kind = "monster", id = 12 }</code>, <code>{ kind = "scene", name = "town01" }</code>, <code>{ kind = "npc", scene = "town01", index = 10 }</code>); the engine reads it from the player's own disc.</li>
     <li>Files under <code>assets/</code> are your own work: PNG, glTF, Ogg, WAV or text.</li>
     <li>Edit the source files (<code>pack.toml</code>, the section TOML files, <code>maps/</code>, <code>events/*.event</code>, <code>mod.toml</code>), never the built <code>.lxpack</code>.</li>
@@ -204,9 +259,9 @@ name = "Gi"
 
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
-  <ul>
-    <li><a href="../formats/expansion-pack.html">Expansion-pack format</a> - every section file the SDK builds.</li>
-    <li><a href="../formats/expansion-pack-cutscenes.html">Cutscenes</a> - the steps an event script compiles to.</li>
-    <li><a href="making-expansion-packs.html">Making an expansion pack</a> - the same packs in the browser workbench.</li>
+  <ul class="bullets">
+    <li><a href="../formats/expansion-pack.html">Expansion-pack format</a>: every file the SDK builds.</li>
+    <li><a href="../formats/expansion-pack-cutscenes.html">Cutscenes</a>: the steps an event script compiles to.</li>
+    <li><a href="making-expansion-packs.html">Making an expansion pack</a>: the same packs in the browser workbench.</li>
   </ul>
 </section>
