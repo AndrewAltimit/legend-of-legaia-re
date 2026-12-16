@@ -1,13 +1,11 @@
 # Capture coverage
 
-The [retail comparison corpus](retail-compare.md) scores the engine at every
-captured moment, and its headline is only as broad as the moments it holds: a
-median image score over states that all stand in a handful of scenes, fighting
-a handful of monsters, says nothing about the rest of the game. This report
-takes the denominator from the **disc**, the way
-[disc coverage](disc-coverage.md) does for code, and asks of every item the
-disc defines whether at least one retail corpus state shows it. Its output is a
-ranked worklist of what to capture next.
+This report lists which parts of the game the [retail comparison
+corpus](retail-compare.md) does not show yet. The corpus scores the engine only at
+captured moments, so a good score says nothing about scenes and monsters without a
+save state. The report takes every item that the disc defines and checks whether at
+least one corpus state shows it, as [disc coverage](disc-coverage.md) does for code.
+Its output is a ranked list of what to capture next.
 
 | Piece | Lives in | Role |
 |---|---|---|
@@ -27,7 +25,9 @@ both stay under the gitignored `captures/` directory. Like the corpus driver,
 the script exits 0 with a `[skip]` line when the save library or the extracted
 disc is missing.
 
-## What counts as covered
+<a id="what-counts-as-covered"></a>
+
+## Covered items
 
 Three tiers, per item:
 
@@ -104,7 +104,9 @@ placements and those with a motion stream, the tracks its scripts name, its
 palette fades, morphs, lights and tints, the story flags its spawn sections
 test, and how many settings of those flags the corpus holds.
 
-### Which module a cast pages
+<a id="which-module-a-cast-pages"></a>
+
+### Modules of a cast
 
 `spell_module_prot` mirrors the two loader paths of the
 [cast-module](../subsystems/cast-module.md) page:

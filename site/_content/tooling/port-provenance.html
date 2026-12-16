@@ -2,11 +2,11 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; port provenance</div>
   <h1>Port provenance</h1>
   <p class="lede">Every Rust function that reimplements one of the game's routines says so with a comment, <code>// PORT: FUN_&lt;addr&gt;</code>, where the address is that routine's address in the original game. The <a href="port-catalog.html">port catalog</a> asks whether such a tag exists and whether the Rust carrying it is reachable. Neither asks the third question: <em>does that address name the routine this Rust code implements?</em></p>
-  <p class="lede">A live, tested port can wear the wrong address with every other gate green, and <a href="disc-coverage.html">disc coverage</a> then credits the wrong retail bytes. <code>scripts/ci/check-port-provenance.py</code> asks the third question.</p>
+  <p class="lede">A port with a wrong address can pass every other check, and <a href="disc-coverage.html">disc coverage</a> then credits the wrong retail bytes. <code>scripts/ci/check-port-provenance.py</code> asks the third question.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>How a tag is judged</h2>
+  <h2>Checking a tag</h2>
   <p>The checker reads the disassembly of every tagged routine, ranks how suspicious each tag looks, and hands the top of the list to a person. The words it uses:</p>
   <dl class="kv terms">
     <dt>Dump, corpus</dt><dd>A <em>dump</em> is the text file holding one routine's disassembly, written by <a href="ghidra.html">Ghidra</a>. The <em>corpus</em> is all of them.</dd>
@@ -66,11 +66,11 @@
   </dl>
 </section>
 
-<section class="doc-section" id="defect" data-doc="the-defect-this-exists-for">
-  <h2>The defect this exists for</h2>
+<section class="doc-section" id="defect" data-doc="example-of-a-wrong-address">
+  <h2>Example of a wrong address</h2>
   <p>The prize list's ink kernel carried <code>PORT: FUN_801D5DE0</code> while live on both hosts. That routine is the <strong>casino prize list's</strong> row renderer: it indexes the prize table at <code>0x801E4518</code> and gates affordability on the coin bank, and the party's gold purse appears nowhere in its instructions.</p>
   <p>The mis-attribution came from a dump filename that names the <em>image the routine was dumped from</em>, an overlay that carries menu, save, shop and casino code alike. And it travelled: three subsystem pages described the one routine three ways, none aware of the others.</p>
-  <h3 id="why-nothing-noticed">Why nothing noticed</h3>
+  <h3 id="why-nothing-noticed">Why other checks missed it</h3>
   <p>Every text agreed with the disassembly about the <em>operands</em>. Only the subsystem label was invented. A checker that verifies cited addresses against the disassembly passes all three texts; the contradiction is only visible between them.</p>
   <p>The same law for load bases is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md" target="_blank" rel="noopener">dump-corpus integrity</a>; this page applies it to function identity.</p>
 </section>
@@ -97,14 +97,14 @@
   </ul>
 </section>
 
-<section class="doc-section" id="deleted" data-doc="what-was-tried-and-deleted">
-  <h2>What was tried and deleted</h2>
+<section class="doc-section" id="deleted" data-doc="rejected-signals">
+  <h2>Rejected signals</h2>
   <p>A signal reporting every pair of tagged routines that shared a rare table across unrelated modules produced hundreds of findings, and none of the top ones was a defect. Sharing a subsystem's own tables is the normal case, and a dispatcher module pairs with everything it dispatches.</p>
   <p>It survives only as corroboration on a <code>module-orphan</code> row. It is recorded because the premise is the attractive one, and the next person to build this instrument will reach for it first.</p>
 </section>
 
-<section class="doc-section" id="precision" data-doc="precision-measured">
-  <h2>Precision, measured</h2>
+<section class="doc-section" id="precision" data-doc="precision">
+  <h2>Precision</h2>
   <p>The first run raised seven citation findings. Triaged by hand against the disassembly, six were checker defects and one was real.</p>
   <p>Among the defects:</p>
   <ul class="bullets">
@@ -144,7 +144,7 @@ python3 scripts/ci/check-port-provenance.py \
     <li><strong><code>--funcs</code> / <code>--extracted</code></strong> point a worktree at another checkout's copies of the two corpora. Both are gitignored, and copying either in would stage Sony bytes.</li>
     <li><strong><code>--live-only</code> is the one to prefer.</strong> A wrong tag on an inert port (one nothing calls) is a doc bug; a wrong tag on a live one also mis-credits disc coverage.</li>
   </ul>
-  <h3 id="gate">The gate: a new finding owes a read</h3>
+  <h3 id="gate">The gate</h3>
   <p>The report is a worklist. <code>--check</code> turns it into a gate:</p>
   <ul class="bullets">
     <li>It fails when the unwaived count of any signal, or the count of waivers matching no finding, rises above the baseline. The baseline sits at zero, so a commit that adds a finding owes it a read.</li>
@@ -178,7 +178,7 @@ python3 scripts/ci/check-port-provenance.py \
     <li>the composite named for the leaf it inlines.</li>
   </ul>
   <p><code>non-entry</code> reads the first two from verdicts already committed elsewhere (the ignore list, the dump-extent attribution, the overlay-band floor).</p>
-  <h3 id="tag-rules">Three rules for writing a tag</h3>
+  <h3 id="tag-rules">Rules for writing a tag</h3>
   <ul class="bullets">
     <li><strong>An image-qualified tag is checked from the bytes.</strong> <code>overlay_&lt;label&gt;_&lt;NNNN&gt;_&lt;addr&gt;</code> is accepted when that image, at its recorded base, opens a stack frame at the address.</li>
     <li><strong>A second address named in passing on a tag line counts as a port of it.</strong> Spell it <code>0x&lt;addr&gt;</code> or move it to a <code>REF:</code> line.</li>
@@ -190,8 +190,8 @@ python3 scripts/ci/check-port-provenance.py \
   </aside>
 </section>
 
-<section class="doc-section" id="caller-sites" data-doc="a-caller-site-citation-is-checkable-from-the-bytes">
-  <h2>A caller-site citation is checkable from the bytes</h2>
+<section class="doc-section" id="caller-sites" data-doc="caller-site-citations">
+  <h2>Caller-site citations</h2>
   <p>A row saying "called from the <code>jal</code> at <code>0x801E4B1C</code>" (<code>jal</code> is the MIPS call instruction) cites evidence that lives in somebody else's body. The dump corpus therefore read it as unsupported, and each such row carried a waiver.</p>
   <p>But the word at that address either is a call to the subject or it is not. So the checker decodes the extracted images at their recorded bases and accepts six byte-derived relations. The citation:</p>
   <ul class="bullets">
@@ -211,8 +211,8 @@ python3 scripts/ci/check-port-provenance.py \
   </ul>
 </section>
 
-<section class="doc-section" id="known-good" data-doc="known-good-shapes-excluded-by-construction">
-  <h2>Known-good shapes, excluded by construction</h2>
+<section class="doc-section" id="known-good" data-doc="excluded-cases">
+  <h2>Excluded cases</h2>
   <p>Five situations look like a mismatch and are not, so the checker is built never to report them:</p>
   <ul class="bullets">
     <li>One routine linked into two overlays: identical bodies at different VAs never produce a finding.</li>
@@ -223,15 +223,15 @@ python3 scripts/ci/check-port-provenance.py \
   </ul>
 </section>
 
-<section class="doc-section" id="differential" data-doc="a-differential-is-evidence">
-  <h2>A differential is evidence</h2>
+<section class="doc-section" id="differential" data-doc="evidence-from-a-differential">
+  <h2>Evidence from a differential</h2>
   <p>A <a href="retail-kernel-differential.html#declaring-what-a-test-runs">retail kernel differential</a> runs one of the game's own routines off the disc in an interpreter, beside the Rust function that claims to port it. It fails unless the routine at the declared entry ran off the named image and a Rust kernel computed what it wrote.</p>
   <p>The checker reads those declarations (no disc needed) and reports every tag site whose address a differential runs as <strong>verified</strong>. A <code>module-orphan</code> or citation finding there is settled by the run, not by a waiver.</p>
   <p>The two divide the work: provenance ranks every tag cheaply and gates on the delta, and the differential proves the ones it runs. They are two rungs of <a href="verification-ladder.html">the verification ladder</a>.</p>
 </section>
 
-<section class="doc-section" id="empty-corpus" data-doc="an-empty-corpus-is-not-a-clean-run">
-  <h2>An empty corpus is not a clean run</h2>
+<section class="doc-section" id="empty-corpus" data-doc="empty-corpora">
+  <h2>Empty corpora</h2>
   <p>A fresh clone or a worktree has no dumps, and every port looks unimpeachable. The tool refuses to read that as a pass:</p>
   <ul class="bullets">
     <li>A report run with no corpus exits <strong>2</strong> and names the directory it looked in and the flag that fixes it.</li>
@@ -241,8 +241,8 @@ python3 scripts/ci/check-port-provenance.py \
   </ul>
 </section>
 
-<section class="doc-section" id="register" data-doc="the-sibling-question-for-the-register-does-a-disassembly-row-cite-an-address">
-  <h2>The sibling question for the register: does a row cite an address?</h2>
+<section class="doc-section" id="register" data-doc="addresses-in-the-settled-register">
+  <h2>Addresses in the settled register</h2>
   <p>The site keeps registers of settled questions, each row graded by what its answer rests on. A <a href="../reference/re-settled-threads.html">settled thread</a> graded <code>disassembly</code> may name only a function and a behaviour, and then reads exactly like a row checked against the listing.</p>
   <p><code>scripts/ci/check-register-address-cites.py</code> lists every such row with no instruction-shaped address in its answer or its write-up.</p>
   <ul class="bullets">

@@ -98,17 +98,23 @@ The topic pages under `docs/tooling/host-drift/`:
 
 ## Tier 1 - reachability
 
+Checks whether a screen reaches both hosts.
+
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
 <a id="tier-2---paired-constants-do-paired-values-agree"></a>
 
 ## Tier 2 - paired constants
 
+Checks whether paired values agree.
+
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
 <a id="tier-3---simulation-do-both-hosts-feed-the-same-kernel"></a>
 
 ## Tier 3 - simulation
+
+Checks whether both hosts feed the same kernel.
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
@@ -120,11 +126,15 @@ The topic pages under `docs/tooling/host-drift/`:
 
 ## Tier 5 - input
 
+Checks whether any page carries its own keyboard table.
+
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
 <a id="tier-6---diagnostics-is-a-debug-draw-off-on-both-hosts"></a>
 
 ## Tier 6 - diagnostics
+
+Checks whether a debug draw is off on both hosts.
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
@@ -132,11 +142,15 @@ The topic pages under `docs/tooling/host-drift/`:
 
 ## Tier 7 - render kernels
 
+Checks that every surface draws the same list through the same kernel.
+
 - [Host drift: tier 7, render kernels](host-drift/tier-7.md) - the render-kernel rules, their kinds, `blocked_on` and `exempt`.
 
 <a id="tier-8---ownership-does-the-host-hold-the-engine-type-or-only-read-it"></a>
 
 ## Tier 8 - ownership
+
+Checks whether the host holds the engine type or only reads it.
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
@@ -144,11 +158,15 @@ The topic pages under `docs/tooling/host-drift/`:
 
 ## Tier 9 - variant coverage
 
+Checks whether each host handles every variant.
+
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
 <a id="tier-10---entry-symmetry-is-the-phase-armed-only-from-a-debug-key"></a>
 
 ## Tier 10 - entry symmetry
+
+Checks whether a phase is started only from a debug key.
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
@@ -156,11 +174,15 @@ The topic pages under `docs/tooling/host-drift/`:
 
 ## Tier 11 - frame path
 
+Checks whether an early exit skips a kernel that the frame still draws.
+
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
 <a id="tier-12---content-do-two-paired-kernels-call-the-same-engine"></a>
 
 ## Tier 12 - content
+
+Checks whether two paired kernels call the same engine.
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
@@ -168,11 +190,15 @@ The topic pages under `docs/tooling/host-drift/`:
 
 ## Tier 13 - boot installs
 
+Checks whether the page's boot installs what the native boot installs.
+
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
 <a id="tier-14---save-routing-does-every-save-go-through-the-retail-screen"></a>
 
 ## Tier 14 - save routing
+
+Checks whether every save goes through the retail screen.
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
@@ -184,11 +210,15 @@ The topic pages under `docs/tooling/host-drift/`:
 
 ## Tier 16 - minigame cues
 
+Checks that minigame cues key the live SPU.
+
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
 <a id="tier-17---page-state-the-gl-state-and-frame-order-the-page-owes"></a>
 
 ## Tier 17 - page state
+
+Checks the GL state and the frame order that the page has to set.
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
@@ -247,6 +277,8 @@ Each shared decision lives in one kernel both hosts call; the pages below list w
 <a id="gaps-absent-from-both-hosts-overworld-curvature-ground-shadow"></a>
 
 ## Features missing from both hosts
+
+Examples are the overworld curvature and the ground shadow.
 
 Retail draws missing from **both** hosts fail no tier, because a drift gate
 compares two hosts and a symmetric absence is parity. The reach export finds

@@ -558,7 +558,7 @@ unless `--allow-kept-hammer` is passed.
 
 ### Runtime readers of the layout
 
-**The face animator is a writer.** The per-frame facial animator
+**The face animator writes to the texture page.** The per-frame facial animator
 (`FUN_8004C7B4`) MoveImages the character's eye and mouth frames onto fixed
 rows of **section 1's** band tile every battle frame. The neutral face is
 re-stamped even when no track record is active, and the frame strips ride

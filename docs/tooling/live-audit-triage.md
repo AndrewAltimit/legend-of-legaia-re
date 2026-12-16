@@ -3,10 +3,9 @@
 `port-catalog.py --live-audit` lists every Rust port (a symbol carrying a
 `// PORT: FUN_<addr>` tag) that no host entry point reaches. Each such row is
 one of three things: a wiring gap, a missing disclosure, or a mistake in the
-audit's own call graph. This page is how a row gets settled: the verdict
-vocabulary, the checks that decide a verdict, the audit defects that produce
-false rows, and the recurring ways a `NOT WIRED:` reason turns out wrong.
-Reach for it when the audit shows a row you did not expect, or before writing a
+audit's own call graph. This page describes how to decide which it is: the verdicts, the checks behind them, the
+audit defects that produce false rows, and the common errors in a `NOT WIRED:` reason.
+Read it when the audit shows a row you did not expect, or before writing a
 `NOT WIRED:` / `REPLACED-BY:` tag.
 
 ## At a glance
@@ -85,7 +84,9 @@ Three independent checks, because the audit's own graph is one of the suspects:
 A correction to the pass should only ever move anchors from inert to live.
 Then nothing becomes a newly claimed wiring gap and `--not-live` stays a floor.
 
-### Which crate an anchor sits in decides whether it can be wired at all
+<a id="which-crate-an-anchor-sits-in-decides-whether-it-can-be-wired-at-all"></a>
+
+### Crate of the anchor
 
 `engine-core` has no `[[bin]]` and no `#[wasm_bindgen]` entry point, and neither
 do the other library crates. Reachability is measured from *host* roots

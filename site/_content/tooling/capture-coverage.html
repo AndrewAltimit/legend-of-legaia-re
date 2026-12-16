@@ -52,8 +52,8 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
   <p>The census itself is <code>legaia-engine retail-compare --census &lt;json&gt;</code>. Like the corpus driver, the script exits cleanly with a <code>[skip]</code> line when the save library or the extracted disc is missing.</p>
 </section>
 
-<section class="doc-section" id="covered" data-doc="what-counts-as-covered,the-dimensions">
-  <h2>What counts as covered, dimension by dimension</h2>
+<section class="doc-section" id="covered" data-doc="covered-items,the-dimensions">
+  <h2>Covered items</h2>
   <p>Three tiers per item. <strong>Held</strong>: some corpus state made on a retail disc shows it (a state that replays a patched executable never covers anything). <strong>Scored</strong>: that state also carries an image score in the corpus baseline. <strong>Filmed</strong> (attacks, casts, arts, items and modules): a film of the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>'s sets plays it, so its motion, pacing and sound are measured and not one instant of it. A held item that is not scored is a capture the corpus cannot yet seed, or one whose frame is a fade.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -85,7 +85,7 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
 </section>
 
 <section class="doc-section" id="ranking" data-doc="ranking-the-worklist">
-  <h2>Ranking the worklist: what to capture next</h2>
+  <h2>Ranking the worklist</h2>
   <p>A cutscene ranks by its length on screen, and its row names what opens it: a state of the scene whose story flags pass the record&rsquo;s gates, and the world position of its walk-on tile. The report ends on a scene table: placements with a motion stream, tracks, palette fades, morphs, lights and tints, and how many settings of its story flags the corpus holds.</p>
   <ul class="bullets">
     <li><strong>Monsters and enemy attacks</strong> by how many formation rows across all scenes hold the monster, with the scenes it is met in - the places to walk to capture it. A monster no row holds is a scripted fight.</li>

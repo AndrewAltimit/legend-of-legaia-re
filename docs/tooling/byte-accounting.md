@@ -6,10 +6,10 @@ number does not cover - no parser reports consumed-versus-unconsumed bytes, so t
 upper bound. Knowing entry `0867` is a monster archive and `0893` / `0894` are battle side-band
 streaming files says nothing about which bytes *inside* them are understood.
 
-Byte accounting is the sibling measurement, one entry at a time. It runs every parser this workspace
+Byte accounting measures that, one entry at a time. It runs every parser this workspace
 already has that applies to the entry's class, collects the byte ranges those parsers consume, and
 reports the complement - classified by shape, largest run first. The result is a worklist: a large
-run of bytes that no parser claims and that does not look like padding is a format nobody has walked.
+run of bytes that no parser claims and that does not look like padding is an undocumented format.
 
 Module `legaia_disc_audit::byte_account`; CLI `asset account`.
 
@@ -57,7 +57,9 @@ asset account 0086 --depth 2 --json > kingdom.json
    nested pass. Both figures are reported: an LZS stream is 100 % accounted on the outer pass by
    construction, and the number worth reading is what the decoded side accounts to.
 
-### What the number means
+<a id="what-the-number-means"></a>
+
+### The accounted share
 
 `accounted` is the share of the entry's bytes that some parser in this workspace consumes. It is not
 the share whose meaning is understood. A fixed-region file such as a
@@ -97,7 +99,9 @@ An owner says what kind of thing consumes the bytes, not which module claimed th
 | `inherited_tail` | Another entry's bytes, at the same file offset - the run from where this overlay stops being its own content. |
 | `scan` | Found by a magic sweep over the residue, not by a structural walk. |
 
-### The `lzs_container` class fits a count it never reads
+<a id="the-lzs_container-class-fits-a-count-it-never-reads"></a>
+
+### The `lzs_container` class
 
 The class name says descriptor bundle and the class membership does not mean
 that. Its detector never consults the header's `count` word: it tries a fixed
@@ -247,7 +251,9 @@ The encodable grammar is small on purpose - `nop`, `jr ra`, `addiu`, `li`, `lui`
 from it. A mnemonic outside the grammar yields *unverifiable*, never a mismatch: the instrument's
 silence must never read as a refutation.
 
-#### A zero match is not a match
+<a id="a-zero-match-is-not-a-match"></a>
+
+#### Matches on zeros
 
 `nop` is in that grammar and it encodes to `0x00000000`, so a dump whose head is
 `nop` **agrees with zero fill** - in any image, at any base. That is not a
@@ -278,7 +284,9 @@ A code image's non-code regions - string pools, jump tables, data segments - fal
 classifier, which is the right answer for them. `ascii_text` and `pointer_dense` runs in an overlay
 entry are the segments the dump corpus is not about.
 
-### An entry can be an overlay *and* a container
+<a id="an-entry-can-be-an-overlay-and-a-container"></a>
+
+### Overlays that are also containers
 
 The overlay selection above is an override: with a dump directory and a row in
 the map, the code walker replaces whatever walker the entry's class would have
@@ -300,7 +308,9 @@ inside the fourth logo's pixel block, which is the magic-sweep false positive
 this tiering exists to keep visible. And the residue that is left is the head
 pointer table, the executable-name string, and the tail past the last logo.
 
-### A pinned offset is not a magic sweep
+<a id="a-pinned-offset-is-not-a-magic-sweep"></a>
+
+### Pinned offsets
 
 The dump corpus says nothing about a code image's data segment, so a sub-asset
 that lives there falls to the magic sweep - which finds it, tags the claim
@@ -320,7 +330,9 @@ The general rule this instrument wants: when the sweep finds something, check
 whether a constant for it already exists. A `scan` claim beside a named offset
 is a missing binding, not a discovery.
 
-#### The same gap, without a magic to find it
+<a id="the-same-gap-without-a-magic-to-find-it"></a>
+
+#### Gaps without a magic number
 
 A sub-asset at a pinned offset at least announces itself to the sweep. A
 **table** does not: a stride of small integers carries no magic, so it never
@@ -357,7 +369,9 @@ the payload's magic is `pQES`. The owner comes from the **magic** where the two
 disagree: a type byte selects the runtime's handler, and an owner names what the
 bytes are.
 
-### A base is not a dump, and a dump is not a caller
+<a id="a-base-is-not-a-dump-and-a-dump-is-not-a-caller"></a>
+
+### Evidence for a base address
 
 PROT `0896` produced two wrong readings in a row here, one about its base and
 one about what a base buys, and the second outlived the first.
@@ -384,7 +398,9 @@ carry - none of its SCUS-range calls lands on a `SCUS_942.54` function entry -
 so no capture can show it resident and no port is owed for any of it. A dump
 credits bytes; it does not make them reachable.
 
-### A pointer table is not its pool
+<a id="a-pointer-table-is-not-its-pool"></a>
+
+### Pointer tables and string pools
 
 `pinned_overlay_tables` binds a table by `offset + count * stride`, and a table
 of **pointers** then reads as fully accounted while everything it points at
@@ -409,7 +425,9 @@ walker NUL-scans from the pinned offset and claims nothing when there is no
 terminator in the image. Same rule as the tables: the start is a `pub const` of
 the module that reads it, and only the extent comes from the disc.
 
-#### A filename is not corroboration on its own
+<a id="a-filename-is-not-corroboration-on-its-own"></a>
+
+#### File names as evidence
 
 Committing that row surfaced a second gap, in the walker rather than on the
 disc. An extent whose printed instructions are outside the encodable grammar is
@@ -446,7 +464,9 @@ between them. It is not zero fill - the builder left its previous sector
 buffer's contents there, and two banks carry a third bank's bytes at the same
 buffer offset.
 
-### A fixed-stride streaming slot is transferred whole
+<a id="a-fixed-stride-streaming-slot-is-transferred-whole"></a>
+
+### Streaming slots with a fixed stride
 
 Three entries are a flat array of fixed-size slots, and each one's residue used
 to be the largest of its class: the monster archive (`0867`, `0x14000` per
@@ -495,7 +515,9 @@ instrument, while bracketing a run between two declared bounds reads the
 container. Anything a sector or more past the terminator stays residue, so the
 rule cannot swallow a region.
 
-### An overlay's uninitialised data region travels with its code
+<a id="an-overlays-uninitialised-data-region-travels-with-its-code"></a>
+
+### Uninitialised data in overlays
 
 The same fixed-length argument settles the largest zero runs in the overlay
 images, and it is the loader itself that makes it: `FUN_8003EBE4` asks
@@ -534,7 +556,9 @@ already `zero_pad`, which `work_bytes` never counted; what changes is that the
 instrument stops ranking the disc's own `.bss` as the largest unwalked region on
 it.
 
-#### The STR overlay's hole, region by region
+<a id="the-str-overlays-hole-region-by-region"></a>
+
+#### The STR overlay
 
 PROT `0970` carried the disc's largest single unclaimed run, 131172 bytes of
 zeros between the overlay's initialised data and the unpacker at the top of the
@@ -555,7 +579,9 @@ the compressed blob (claimed instead as last-sector slack) and a 256-byte hole
 inside the data segment. Neither carries a formed address, which is the answer
 the rule is supposed to give.
 
-### A compressed table whose extent nothing else states
+<a id="a-compressed-table-whose-extent-nothing-else-states"></a>
+
+### Compressed tables without a stated extent
 
 The rest of `0970`'s residue was its second-largest run, 3597 `mixed` bytes at
 file `0x232D0` - and `mixed` is what a compressed stream looks like to a shape
@@ -572,7 +598,9 @@ bytes do state twice over is the *output*: the unpacker's `ori a2, zero, 0x87ff`
 bound says `0x8800` halfwords, the retail blob decodes to exactly that many, and
 the destination plus that length lands on the unpacker's own entry.
 
-### A dev module's roster is one stride, not one string pool
+<a id="a-dev-modules-roster-is-one-stride-not-one-string-pool"></a>
+
+### Rosters in developer modules
 
 PROT `0974`, the `OTHER3` dev module, read as 10904 bytes of `ascii_text` in two
 runs - which invites the verdict "a text blob nobody claims" and is wrong about
@@ -594,7 +622,9 @@ SCUS-range `jal` targets land on a `SCUS_942.54` function head, where PROT
 `0896` - the image that really is from another build - scores 0 of 42. The dev
 modules were simply never localised.
 
-### What the overlay residue that is left actually is
+<a id="what-the-overlay-residue-that-is-left-actually-is"></a>
+
+### Remaining overlay residue
 
 With the zero regions, the data-segment structures above, the formed-address
 strings and the jump tables below claimed, what remains in the overlay entries
@@ -669,7 +699,9 @@ scan cannot find; unlike the cast band, this module calls it with an internal
 `jal` (at `0x801F7184` and `0x801F7460`), and it is dumped
 (`see ghidra/scripts/funcs/overlay_battle_tutorial_0967_801f7628.txt`).
 
-### A string is claimed by the address its image forms
+<a id="a-string-is-claimed-by-the-address-its-image-forms"></a>
+
+### Strings
 
 An overlay's rodata string pool has no header and no count, so no walker can
 reach it the way a container walker reaches a record. What makes a byte run a
@@ -707,7 +739,9 @@ what closed the largest ASCII runs in the overlay set: `0967`'s prompt pool
 (1893 to 206 bytes of residue), `0899`'s option strings, and the name tables of
 `0980` and `0976`.
 
-### The `0898` head is twenty-two jump tables
+<a id="the-0898-head-is-twenty-two-jump-tables"></a>
+
+### Jump tables at the head of `0898`
 
 The battle overlay's first `0xDF8` bytes are a short C-string pool and then
 **twenty-two** `switch` jump tables, back to back, with a zero word of alignment
@@ -744,7 +778,9 @@ attribution sweep already called that extent `data`; the byte account now
 refuses it too ([below](#a-dump-over-data-is-not-code)), and the generic
 switch-table rule finds all twenty-four.
 
-### A switch table is read off its dispatch
+<a id="a-switch-table-is-read-off-its-dispatch"></a>
+
+### Switch tables
 
 The `0898` idiom is the compiler's, not the overlay's, so it is also a rule:
 [`legaia_disc_audit::switch_tables`](../../crates/disc-audit/src/switch_tables.rs) walks
@@ -760,7 +796,9 @@ row `battle_jump_tables` pins by hand plus the two above
 overlays it claims the field overlay's thirty-one tables, the menu's, the
 minigame images' and the slot-B modules' `switch`es by the same measurement.
 
-### A global is sized by its load
+<a id="a-global-is-sized-by-its-load"></a>
+
+### Size of a global
 
 What is left of an initialised data segment is mostly scalars, and a scalar
 has no header either. What pins one is its reader: a `lui` pair whose second
@@ -773,7 +811,9 @@ parser gives the array one. The forming site must be inside a dumped
 function of this image, both site and target below the inherited tail, and
 the target aligned to its width.
 
-#### A dump over data is not code
+<a id="a-dump-over-data-is-not-code"></a>
+
+#### Dumps over data
 
 The overlay walker credits a dump's extent as `code` when its instructions
 re-encode to the image's bytes - and a dump taken over a table re-encodes
@@ -786,7 +826,9 @@ pair). An extent whose first 24 words are at least half loads or stores off
 signature". On `0898` that is 68 extents, one of which (`FUN_801CF5D0`)
 covered two switch tables and a string pool.
 
-#### A dump that opens on fill is not code either
+<a id="a-dump-that-opens-on-fill-is-not-code-either"></a>
+
+#### Dumps that start on fill
 
 A label-credited extent - one whose bytes no re-encoding confirms, credited
 because its filename names this image - is refused when its first eight words
@@ -803,7 +845,9 @@ correction moves `0976`'s residue up by about 14 KB and `0972`'s by about
 1.3 KB. A byte-confirmed extent keeps its credit - the confirmation is about
 the words after the fill.
 
-#### A dump whose words write `$zero` is not code either
+<a id="a-dump-whose-words-write-zero-is-not-code-either"></a>
+
+#### Dumps that write `$zero`
 
 The two guards above read a dump's opening words. A third reads what its
 non-`nop` words **do**: a compiler never writes `$zero` except with the
@@ -821,7 +865,9 @@ now and `disc-coverage.py` stops crediting them too; the two instruments agree
 about these bytes. The rule moves a handful of other extents from `short` or
 `zero_window` to `data`, none of them credited either way.
 
-### The formed-address test follows the register
+<a id="the-formed-address-test-follows-the-register"></a>
+
+### Formed addresses
 
 Every claim above that rests on "the image's own code forms this address" reads
 it off [`lui_forms`](../../crates/disc-audit/src/byte_account/code_scan.rs): the `lui`
@@ -844,7 +890,9 @@ extent, see an offset past its end, and call code "not code". The intervals are
 merged first now; on the field overlay that alone lifted the data-segment
 globals sized by their load from 63 to 70.
 
-### A record is sized by the call that receives it
+<a id="a-record-is-sized-by-the-call-that-receives-it"></a>
+
+### Size of a record
 
 Five callees take a pointer to a record whose extent they fix:
 
@@ -892,7 +940,9 @@ mapped images this closes the slot-B residue of `0957`, `0929`, `0907`,
 battle intro's effect records), and `0897`'s nine effect scripts and twenty
 templates.
 
-### A counted loop states its array's length
+<a id="a-counted-loop-states-its-arrays-length"></a>
+
+### Arrays in counted loops
 
 [`loop_bounded_arrays`](../../crates/disc-audit/src/byte_account/code_scan.rs) claims an array
 when the loop that walks it states the count: a backward `bnez`/`beqz` whose
@@ -909,7 +959,9 @@ elsewhere - is left alone. The largest array the shape pins alone is `0976`'s
 seventeen words at `0x801DB8B8` (bound `sltiu v0,s7,0x11` at `0x801D5754`); a
 pointer bump and a runtime index have rules of their own, below.
 
-### A runtime index states its stride, and a consumer its count
+<a id="a-runtime-index-states-its-stride-and-a-consumer-its-count"></a>
+
+### Arrays with a runtime index
 
 Most of an overlay's data segment is indexed at a **runtime** value - an actor
 field, a menu cursor, a script operand - so the counted-loop rule above sees
@@ -961,7 +1013,9 @@ the `'X'` sentinel the consumer wraps on). Where the rule's arithmetic does not
 close it claims nothing; the tables it cannot close but whose consumers pin
 them are [below](#a-table-its-consumers-pin).
 
-### A table its consumers pin
+<a id="a-table-its-consumers-pin"></a>
+
+### Tables found through their readers
 
 Some tables defeat both array rules for reasons the rules are right to refuse,
 and each is pinned instead by the instructions that consume it, re-checked
@@ -1017,7 +1071,9 @@ would take its shot byte from the guard masks. The one arm that stages such
 ids, the boss-sibling mapping at `0x801EB814` ([`spell-table.md`](../formats/spell-table.md)),
 writes `actor[+0x1DF]` and jumps to `0x801EBDAC`, past the read.
 
-### A pointer-bump loop states its array's length
+<a id="a-pointer-bump-loop-states-its-arrays-length"></a>
+
+### Arrays in pointer loops
 
 A counted loop can walk an array without scaling an index at all: it bumps a
 pointer, `addiu p,p,S`, once per iteration. The loop test is the counted
@@ -1042,7 +1098,9 @@ The seventeen blocks tile `0x801D7E28..0x801DB788` exactly, and the three
 `0x20`-byte camera records at `0x801D7DC8` below them are sized by the
 runtime-index rule against the first block's claim.
 
-### A record chain pinned at both ends
+<a id="a-record-chain-pinned-at-both-ends"></a>
+
+### Record chains
 
 A module lays its spawn records back to back and hands only some of them to a
 spawn call; the rest are reached by a route the static walk does not see. A
@@ -1062,7 +1120,9 @@ That the landing is exact is the evidence: PROT `0972`'s records from
 (`find-address-word-refs.py --prot`: `0x801F37D0` has no reference in any
 image; `0x801F8988`'s one `lui` pair is PROT `0954`'s, a different image).
 
-### The window programs are read off their interpreters' calls
+<a id="the-window-programs-are-read-off-their-interpreters-calls"></a>
+
+### Window programs
 
 Three overlays carry a window-program interpreter of their own, and the programs
 they run are handed to it in `$a0`:
@@ -1084,7 +1144,9 @@ delay slot of a `j` to one shared call, outside the eight-word window
 interpreter is image-local, so each row applies to its own entry alone - at any
 other image the same `jal` word names whatever that image holds at the VA.
 
-### A residue run that is another image's code
+<a id="a-residue-run-that-is-another-images-code"></a>
+
+### Code from another image
 
 PROT `0975`'s 1760-byte `plausible_mips` run at file `0x5920` has no prologue, no
 `jr ra` and no caller, and it runs to the last byte of the entry. None of the
@@ -1130,7 +1192,9 @@ pointer it forms. Four band images report slightly *more* residue for that
 reason - without the cut the record chain runs past it and claims the donor's
 bytes - and that is the instrument being strict, not worse.
 
-### A bundle's last sector is the packer's buffer
+<a id="a-bundles-last-sector-is-the-packers-buffer"></a>
+
+### The last sector of a bundle
 
 Every `scene_asset_table` bundle on the disc carried exactly one residue run,
 between about 30 bytes and 2 KB, and together they were the largest class on
@@ -1176,7 +1240,9 @@ its 83 cuts, and differs from it only in **naming**: the comparison names the
 image that first wrote the bytes, the buffer the image it last held them from.
 Where both cut at one offset the sibling's donor is kept.
 
-#### PROT 0901: the consumer settles it
+<a id="prot-0901-the-consumer-settles-it"></a>
+
+#### PROT 0901
 
 The one offset that differs is PROT `0901` (`world_map_render`): the buffer
 puts its tail at `0x252A` with PROT `0900` as donor, the comparison at
@@ -1203,7 +1269,9 @@ So the run is `0900`'s bytes in the buffer, and the cut is the buffer's. The
 routine at `0x801F8F28` is `0900`'s alone; the dump-extent attribution now
 reads it `unique` to `0900` rather than `identical` to both.
 
-### The residue run **count** was capped, and read as a measurement
+<a id="the-residue-run-count-was-capped-and-read-as-a-measurement"></a>
+
+### The cap on the run count
 
 Three entries reported "64 runs" in the sweep, which is not a coincidence: the
 report keeps only the 64 longest runs, and the sweep was reading the length of
@@ -1295,7 +1363,9 @@ dropped - under `target/byte-account/` (gitignored). Nothing about that file is 
 committed: the numbers move with every parser that lands, so what belongs on this page is the
 *shape* of the residue, which does not.
 
-### What the rollup says
+<a id="what-the-rollup-says"></a>
+
+### Reading the summary
 
 Read the classes in three groups; only the first is work.
 
@@ -1347,7 +1417,9 @@ the same figure, so no part of the accounted share rests on a guessed magic.
 | `summon_readef` | Tens of bytes of inter-record alignment. Each slot's fill is claimed out to the stride the stream SM transfers. | Closed. |
 | `field_map` | Nothing: all 101 entries account fully. | Closed. |
 
-### Three families that read as unwalked format and were not
+<a id="three-families-that-read-as-unwalked-format-and-were-not"></a>
+
+### False leads
 
 Each of these headed the ranking at some point and none of them turned out to
 be an unrecognised format. All three were bindings: the bytes were already
@@ -1363,7 +1435,9 @@ read the per-class verdict column before starting work on a row.
 | `vab_multi_bank`, 1 entry | 206 VAB banks on a sector index the entry's own head carries, each a two-chunk stream ([`vab.md`](../formats/vab.md#the-multi-bank-archive-monstersnd)). | A walker. The detector already read the count and the sector table - it just never claimed anything with them. |
 | `init_pak`, 1 entry | The boot overlay's four publisher-logo TIMs, at offsets `legaia_ui_formats::init_pak` already knew. | Nothing about the format: a **dispatch** rule dropped the walker. See below. |
 
-### Two ways the headline number lies, both visible in the sweep
+<a id="two-ways-the-headline-number-lies-both-visible-in-the-sweep"></a>
+
+### Errors in the overall figure
 
 **A low percentage that is finished.** Every `scene_v12_table` entry accounts in the single digits,
 and every unclaimed byte across all of them is `zero_pad`. The [walk-on trigger
@@ -1382,7 +1456,9 @@ the lesson has to be read off the tier rather than off that entry: quote `struct
 `scan_bytes` beside the accounted share, because the two numbers can differ by five points of the
 whole disc without the headline saying so.
 
-### The figure counts a parser's claims, not a host's reads
+<a id="the-figure-counts-a-parsers-claims-not-a-hosts-reads"></a>
+
+### Parser claims and host reads
 
 A third thing the headline cannot say, and it is the one that makes an
 unchanged number easy to misread. The sweep runs `asset account` per entry, so
@@ -1435,7 +1511,9 @@ measures the disc, but its DATA half is format **recognition** - "this entry is 
 `scene_vab_stream`" - which an entry satisfies fully while most of its bytes have never been walked.
 That gap is exactly what `asset account` reports, and the ratchet is what keeps it from sliding.
 
-### What ratchets, in which direction
+<a id="what-ratchets-in-which-direction"></a>
+
+### What is ratcheted
 
 | figure | direction | why |
 |---|---|---|
@@ -1455,7 +1533,9 @@ Slack shapes stay out of `work_bytes` for the reason the rollup keeps them apart
 `alignment` and `repeated_fill` are the disc's own padding, most of the residue by bytes, and
 counting them as work produces a worklist nobody can act on.
 
-### A stale binary is the same failure, one layer down
+<a id="a-stale-binary-is-the-same-failure-one-layer-down"></a>
+
+### Outdated binaries
 
 The sweep's CSV is a cache and the page says so below. The `asset` binary the
 sweep runs is a cache too, and that one fails more quietly, because nothing
@@ -1474,7 +1554,9 @@ answer. And when two figures disagree, check whether the lower one is a number
 this page already explains, because a documented historical figure reappearing
 is a stale *instrument*, not a finding about the disc.
 
-### The input is a cache, and a stale one passes
+<a id="the-input-is-a-cache-and-a-stale-one-passes"></a>
+
+### Outdated input
 
 The sweep needs the disc, the `asset` binary and the dump corpus, so the gate does not run it - it
 consumes the CSV, and with no CSV it SKIPS and exits 0, which is what keeps CI green without disc

@@ -2,7 +2,7 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; field-op census</div>
   <h1>The field-VM opcode census: does any scene on the disc use op X?</h1>
   <p class="lede">The census answers one question for any opcode of the <a href="../reference/glossary.html#t-field-vm">field VM</a>, the game's scene-script interpreter: does a shipped scene carry it at a decoded instruction boundary?</p>
-  <p class="lede"><code>asset field-op-census</code> walks every <em>carrier</em> (a file that holds field-VM bytecode) on the disc, decodes it, and counts opcode occurrences. The opcodes that dispatch again on a second byte (<code>0x4C</code>, <code>0x43</code>, <code>0x45</code>, <code>0x49</code>, <code>0x34</code>) are broken out by that second byte, their <em>sub-arm</em>. The zeros are the point: they separate "no test drives this handler yet" from "the disc has nothing to drive it".</p>
+  <p class="lede"><code>asset field-op-census</code> walks every <em>carrier</em> (a file that holds field-VM bytecode) on the disc, decodes it, and counts opcode occurrences. The opcodes that dispatch again on a second byte (<code>0x4C</code>, <code>0x43</code>, <code>0x45</code>, <code>0x49</code>, <code>0x34</code>) are broken out by that second byte, their <em>sub-arm</em>. The zeros are the useful part, because they separate "no test drives this handler yet" from "the disc has nothing to drive it".</p>
 </header>
 
 <section class="doc-section" id="running" data-doc="-">
@@ -21,8 +21,8 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
   <p>Before it, three censuses each covered one family of ops (system flags, motion flags, the op-<code>0x49</code> windows), and an op outside those had no instrument at all.</p>
 </section>
 
-<section class="doc-section" id="why-decode" data-doc="why-a-byte-scan-is-not-the-instrument,the-three-carrier-kinds">
-  <h2>Decode, don't scan</h2>
+<section class="doc-section" id="why-decode" data-doc="limits-of-a-byte-scan,the-three-carrier-kinds">
+  <h2>Limits of a byte scan</h2>
   <p>A field-VM record embeds Shift-JIS message text, and every opcode byte value occurs in prose. Scanning <code>PROT.DAT</code>, the game's archive, for the bytes <code>4C EA</code> finds the pair inside dialogue at whatever rate two bytes occur.</p>
   <p>The census instead walks each record from its first-opcode offset with the field-VM disassembler and counts only on an instruction boundary.</p>
   <p>It walks three kinds of carrier, and each holds scripts the others do not. A <a href="../reference/glossary.html#t-man">MAN</a> is a scene's script-and-placement file:</p>
@@ -39,7 +39,7 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
   <p>Inside a MAN every record of all three partitions is walked, each from the first-opcode offset its own partition's header shape gives. The three shapes differ, and one formula applied to all of them starts a whole record class three bytes late. That is how an entire class of door records once went missing from a count.</p>
 </section>
 
-<section class="doc-section" id="clean-total" data-doc="clean-versus-total-and-what-a-zero-means,cross-validation">
+<section class="doc-section" id="clean-total" data-doc="clean-and-total,cross-validation">
   <h2><code>clean</code> versus <code>total</code>, and what a zero means</h2>
   <p>Each op gets two counts. An occurrence is <code>clean</code> when the walk reached it without a decode error earlier in the same record, and <code>total</code> counts every occurrence, including those after an error, where the instruction boundaries are guesses:</p>
   <figure class="diagram dg-has-alt">
@@ -81,8 +81,8 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
   <p>The counts are cross-checked: the camera tests' own per-arm counter over the same corpus reports the census's <code>total</code> exactly for four <code>0x4C</code> arms, and the same scene counts for the two rare ones.</p>
 </section>
 
-<section class="doc-section" id="settled" data-doc="what-the-census-settled">
-  <h2>What the census settled</h2>
+<section class="doc-section" id="settled" data-doc="findings">
+  <h2>Findings</h2>
   <p>Four questions it has answered, one per op:</p>
   <dl class="kv terms stack">
     <dt><code>4C EA</code>, the scripted game-over</dt>

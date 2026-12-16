@@ -99,7 +99,7 @@
     <li>The JP discs (<code>SCPS_*</code>) are refused: their text is not the Latin codec.</li>
   </ul>
   <h3 id="mastering-metadata-quirks">Mastering metadata</h3>
-  <p>Both matter to anything that identifies a disc from its headers.</p>
+  <p>Two irregularities matter to anything that identifies a disc from its headers.</p>
   <ul class="bullets">
     <li><strong>The PAL executables carry the North America region mark.</strong> The <code>PS-X EXE</code> header string at <code>+0x4C</code> names the North America area on all three PAL discs. The system-area licence text (sectors 0..15) is the authority: it names Europe, and it is what the console validates. So region identification must not trust the exe header string.</li>
     <li><strong>France's PVD creation date has a zeroed year</strong> (<code>0000</code>). A parser treats a <code>0000</code> year as absent, not as data.</li>

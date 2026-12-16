@@ -1,12 +1,11 @@
 # Runtime reach triage
 
-The port catalog says which ported functions a host *can* reach. This page is
-about which ones a scripted playthrough actually **executes**.
+The port catalog says which ported functions a host *can* reach. This page lists the ones that a scripted playthrough does not execute, and why.
 [`replay-port-coverage.py`](../../scripts/ci/replay-port-coverage.py) joins
 `cargo llvm-cov` output for the replay ladders against the catalog's
 `// PORT:` anchors, and the set it calls *live but never entered* is the reach
 worklist. Each address in that set gets one verdict here - a gap in the port, a
-gap in the ladders, or neither - so the answer is not re-derived per reader.
+gap in the ladders, or neither - so nobody has to work it out again.
 
 ```mermaid
 flowchart LR
