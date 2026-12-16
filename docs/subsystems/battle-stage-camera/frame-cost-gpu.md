@@ -95,13 +95,13 @@ The engine adds all three to the ring's push (`World::battle_frame_load_cost`): 
 parts of every effect scene, the effect pool's live children (`effect_pool_cost`), and for each
 ghost `battle_afterimage::plan_ghosts` plans (the plan both hosts draw) its body's triangles at
 `.092` (`ghost_draw_cost`; the scene host reads a monster's count off its archive mesh,
-`MonsterMesh::triangle_count`). A party member's ghost costs the objects its seat draws (the model
-table's drawn set over the assembled form's triangles, `Actor::battle_object_triangles`, counted
-at the form's install), and a body whose count the world does not hold keeps the flat
-`GHOST_DRAW_COST` ([a party member's ghosts](#a-party-members-ghosts)). The strike rows
-`0x1E..=0x20` of a lone member and a full party are the strike recordings' frames with no part
-live (`393` / `389` / `386` and `622` / `596` / `596`); the library's full-party `700` and `667`
-held a party strike's load in the base.
+`MonsterMesh::triangle_count`). A party member's ghost costs the flat `PARTY_GHOST_DRAW_COST` ([a
+party member's ghosts](#ghosts-of-a-party-member)) when the world holds its seat's count (the
+model table's drawn set over the assembled form's triangles, `Actor::battle_object_triangles`,
+counted at the form's install), and a body whose count the world does not hold keeps the flat
+`GHOST_DRAW_COST`. The strike rows `0x1E..=0x20` of a lone member and a full party are the strike
+recordings' frames with no part live (`393` / `389` / `386` and `622` / `596` / `596`); the
+library's full-party `700` and `667` held a party strike's load in the base.
 
 <a id="an-arts-keyframe-decode"></a>
 ## Keyframe decode of an art
