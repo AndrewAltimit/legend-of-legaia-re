@@ -57,7 +57,7 @@ stateDiagram-v2
     state "0x28..0x2E Magic / Item cast" as Magic
     state "0x32..0x38 Summon" as Summon
     state "0x6E..0x71 Capture cast module" as Module
-    state "0x3C..0x40 Spirit / Item apply" as Item
+    state "0x3C..0x40 Item or support spell" as Item
     state "0x46..0x48 Spirit" as Spirit
     state "0x64..0x66 Run" as Run
     state "0x68..0x6B Monster takedown" as Flee

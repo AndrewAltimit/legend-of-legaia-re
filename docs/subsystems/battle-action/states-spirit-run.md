@@ -1,8 +1,10 @@
 # Battle action states: spirit, done, run and capture
 
-Part of [the battle action state machine](../battle-action.md): states `0x3C` to `0xFF` in detail. The states `0x3C..0x40` are named after Spirit in the dumps, but they run item uses and the spells of the same class as well. A **pass** is one call of the state machine.
+Part of [the battle action state machine](../battle-action.md): states `0x3C` to `0xFF` in detail. The states `0x3C..0x40` run item uses and the monsters' heal and buff spells. Other pages call them the Spirit / Item band, but a Spirit command does not enter them: it runs `0x46..0x48`. A **pass** is one call of the state machine.
 
-## State `0x3C` - Spirit / Item - pre-arm
+<a id="state-0x3c---spirit--item---pre-arm"></a>
+
+## State `0x3C` - Item - pre-arm
 
 This state starts an item use or an applier-class spell. A party caster is framed at the near depth first (`ctx[+0x6D0] = 0x800`, `0x801E3B34..0x801E3B3C`), then posed with `FUN_801D5854(actor, 6)`. The state sets `actor[+0x1DA] = actor[+0x1E7]` (queued anim), the ring commit's [clip](../battle-action-helpers.md#the-commit-clip-actor0x1e7) (`9` for Item), and `ctx[+0x243] = 1` (the "action in progress" marker). It also seeds the `(class, tier)` pair `actor[+0x1E8]` / `+0x1E9`, described under [the class-tier seed](../battle-action-exit-gates.md#the-class-tier-seed-at-state-0x3c).
 
@@ -13,7 +15,9 @@ Both cases end with `FUN_801D8DE8(0x4C, 0)` (HUD label).
 
 **Next:** `0x3D`.
 
-## State `0x3D` - Spirit - wait
+<a id="state-0x3d---spirit---wait"></a>
+
+## State `0x3D` - Item - wait
 
 This state waits for the queued clip to start and then raises the cast sound. It calls `FUN_801D5854(actor, 6)` and holds while `actor[+0x1DA] != actor[+0x1D9]`. `0x3C` staged that byte with neither `+0x1DC` commit bit, so the clip commits only at the idle's natural end. For example, an Orb's Heal waits `51` vsyncs here on the last `384` cursor units of its idle (port `World::spirit_stage_waits_for_cycle`).
 
@@ -21,7 +25,9 @@ When the two match, it clears `actor[+0x1DA]` and calls `func_0x801F3990`, the [
 
 **Next:** `0x3E`.
 
-## State `0x3E` - Spirit - fire
+<a id="state-0x3e---spirit---fire"></a>
+
+## State `0x3E` - Item - fire
 
 This state waits for the caster's clip to end, then shows the target panels and sets the delay before the effect lands. It calls `FUN_801D5854(actor, 6)` and holds while `actor[+0x1D9] != 0`. It then calls `func_0x800319A8(0x21)` and `FUN_801D8DE8(0x4C, 1)`. A party member's spell (`+0x1DE == 2`) also sends its name plate out, `FUN_801D8DE8(0x34, 1)` (`0x801E3E78`). Every path sets the post-cast timer `ctx[+0x6D8] = 0x20`.
 
@@ -36,7 +42,9 @@ This state waits for the caster's clip to end, then shows the target panels and 
 
 **Next:** `0x3F`.
 
-## State `0x3F` - Spirit - wait & fire damage
+<a id="state-0x3f---spirit---wait--fire-damage"></a>
+
+## State `0x3F` - Item - apply the effect
 
 This state counts down and then applies the effect. It calls `FUN_801D5854(target, 6)` on the stacked `+0x1DD` (`lw a0,0x20(sp)` at `0x801E40D8`), so the camera turns from the caster to the target here. It uses the same arm as `0x40`.
 
@@ -46,7 +54,9 @@ The call does not test the actor's side. A monster's heal or buff (a spell recor
 
 **Next:** `0x40`.
 
-## State `0x40` - Spirit - post-damage
+<a id="state-0x40---spirit---post-damage"></a>
+
+## State `0x40` - Item - post-apply
 
 This state holds on the target while the effect plays, with `FUN_801D5854(target, 6)` each pass.
 
@@ -92,11 +102,11 @@ The hold does not count down. The compare is the reverse of a normal drain (`0x8
 
 ## State `0x50` - Done - cleanup phase
 
-This state closes the action: it applies revives, recomputes the turn order if anyone is left, and credits the actor's Spirit. In order:
+This state closes the action: it applies revives, recomputes the turn order if anyone is left, and credits the actor's AP gauge `actor[+0x170]` (the Spirit gauge). In order:
 
 1. It calls `FUN_801E6968`, the Lost Grail **Final Heal** auto-revive (engine `World::apply_final_heal_revives`).
 2. It counts living party and monster actors (`+0x14C != 0 && (+0x16E & 4) == 0`). With any survivors it calls `FUN_801DABA4`, which recomputes the battle ordering.
-3. It resets `actor[+0x224] = 8` (`0x20` for a Spirit action, `+0x1DE == 4`), adjusts `actor[+0x170]` (HP-bar target) by ability-flag bits `0x100`/`0x200` and clamps it at 100.
+3. It settles the AP gauge `actor[+0x170]`. The action's accrued art cost `actor[+0x224]` is subtracted, and that byte is reloaded with the gain: `8`, or `0x20` for a Spirit action (`+0x1DE == 4`). A party member's ability bits `0x200` and `0x100` add a quarter and a tenth of the gain. The gain is then added and the gauge clamped at 100 (`0x801E5D60..0x801E5E8C`, [every writer](../battle-formulas.md#battle-ap-gauge)).
 4. It sets `actor[+0x1DC] |= 4`.
 5. It frames by category. A run (`+0x1DE == 5`) turns the orbit yaw by `2 * step` with no pose. An attack (`+0x1DE == 3`), or a party actor with a dead `s8`, takes pose 8. Anything else takes pose 6.
 6. It sets `ctx[+0x6D8] = 0x3C` (or `0x96` when the level-up banner byte `ctx[+0x26]` is set). If `ctx[7] == 0x50`, it advances to `0x51`.

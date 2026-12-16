@@ -8,9 +8,9 @@ Part of [the battle action state machine](../battle-action.md): the `ctx[7]` act
 |---|---|---|
 | `0x00`, `0x0A`–`0x0C` | Init / re-entry | (any) |
 | `0x14`–`0x20` | Attack chain | Attack (`+0x1DE == 3`) |
-| `0x28`–`0x2E` | Magic / Item flow | Item (`+0x1DE == 1`) or Magic (`+0x1DE == 2`) |
+| `0x28`–`0x2E` | Magic flow | Magic (`+0x1DE == 2`), or Item (`+0x1DE == 1`) for ids `0x98` / `0x99` |
 | `0x32`–`0x38` | Summon flow | Magic with summon flag |
-| `0x3C`–`0x40` | Spirit flow | Spirit (`+0x1DE == 4`) |
+| `0x3C`–`0x40` | Item band (the Spirit / Item band) | Item (`+0x1DE == 1`), or Magic of a class below `0x14` and an id below `0x65` |
 | `0x46`–`0x48` | Spirit band | Spirit (`+0x1DE == 4`, unconditionally - `li v0,0x46` at `0x801E2F5C`) |
 | `0x50`–`0x52`, `0x5A` | Done / cleanup / end-of-action | (any) |
 | `0x64`–`0x6B` | Run / Defend / capture-fail | Flee (`+0x1DE == 5`) |
@@ -50,11 +50,11 @@ One line per handled state; the full per-state behaviour is under [State detail]
 | `0x36` | Summon - return | Holds while the summon stager is busy, un-hides actors, spell level-up check | `0x37` |
 | `0x37` | Summon - verify | Waits for every actor to settle, writes the fade sentinel | `0x38` |
 | `0x38` | Summon - done | Kills the fade primitive | `0x50` |
-| `0x3C` | Spirit / Item pre-arm | Stages the commit clip, seeds the `(class, tier)` pair, labels the HUD, debits MP for a non-item | `0x3D` |
-| `0x3D` | Wait | Waits for the clip to commit, fires the cast audio cue | `0x3E` |
-| `0x3E` | Fire | Waits for the clip to end, raises result elements, arms the post-cast timer | `0x3F` |
-| `0x3F` | Apply | On timer expiry calls the applier `FUN_800402F4(class, tier, target, ...)` | `0x40` |
-| `0x40` | Post-apply | Ramps the HP bar to its target | `0x50` |
+| `0x3C` | Item - pre-arm | Stages the commit clip, seeds the `(class, tier)` pair, labels the HUD, debits MP for a non-item | `0x3D` |
+| `0x3D` | Item - wait | Waits for the clip to commit, fires the cast audio cue | `0x3E` |
+| `0x3E` | Item - fire | Waits for the clip to end, raises result elements, arms the post-cast timer | `0x3F` |
+| `0x3F` | Item - apply | On timer expiry calls the applier `FUN_800402F4(class, tier, target, ...)` | `0x40` |
+| `0x40` | Item - post-apply | Holds on the target; for a gauge extension, ramps the AP bar and gauge to their targets | `0x50` |
 | `0x46` | Spirit - entry | Close-up depth, stages the Spirit clip and the gauge targets | `0x47` |
 | `0x47` | Spirit - sustain | Ramps the gauge and bar | `0x48` |
 | `0x48` | Spirit - flush | Finishes the ramp, drains the hold | `0x50` |
