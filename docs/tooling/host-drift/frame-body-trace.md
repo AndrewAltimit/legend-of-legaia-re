@@ -119,10 +119,12 @@ fails on a switch it does not name or a name the window no longer takes, so a
 new switch lands with its answer for the page (a name ending in `*` covers a
 family).
 
-## Remembered between runs
+<a id="remembered-between-runs"></a>
+
+## Settings kept between runs
 
 A launch switch with no `OptionsState` row behind it is remembered by the
-native **launcher**, not by `play-window` itself: the launcher's settings file
+native launcher, not by `play-window` itself: the launcher's settings file
 stores it and turns it into the flag on the next Play. The page is both
 launcher and game, so it remembers the same set itself. Both store one type,
 `legaia_engine_session::session_switches::PersistedSwitches` - flattened into

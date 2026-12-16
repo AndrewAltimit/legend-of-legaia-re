@@ -2,7 +2,9 @@
 
 Part of [host drift](../host-drift.md): the differences the host pair run has found and the cross-mesh blend merge.
 
-## What it has found
+<a id="what-it-has-found"></a>
+
+## Findings
 
 Each of these had every drift tier green and the frame-body trace agreeing, because
 the world was right and the picture was not:

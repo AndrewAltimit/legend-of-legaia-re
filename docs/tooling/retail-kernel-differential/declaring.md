@@ -35,7 +35,7 @@ not follow imports into other crates by design: that means compiling, or
 re-parsing the engine's const expressions, and a declaration is meant to be
 read as typed. The run's guard still checks the literal against the bytes.
 
-**The run checks the declaration.** `Cpu::call` notes every entry it is asked
+The run checks the declaration. `Cpu::call` notes every entry it is asked
 to run in a thread-local ledger (`psx_retail_exec::ledger`), with the bytes at
 that entry. The macro plants a guard whose `Drop` runs when the test ends
 without a panic and with the disc present, and fails the test unless each
@@ -45,7 +45,7 @@ entry. A declaration naming the wrong address, or the right VA in the wrong
 overlay, fails the test that carries it. A test may enter more than it declares
 (a setup call); it may not declare what it did not run.
 
-**The count needs no disc.** `scripts/ci/differential-coverage.py` reads the
+The count needs no disc. `scripts/ci/differential-coverage.py` reads the
 declarations and the `// PORT:` tags and reports how many tagged addresses a
 differential runs:
 
@@ -70,7 +70,7 @@ filter (the ported routines no test runs, with `--live` the live ones). The
 [provenance checker](../port-provenance.md#a-differential-is-evidence) counts a
 differential-run address as verified.
 
-**Writing the declaration for an existing test.** A test written before the
+Writing the declaration for an existing test. A test written before the
 macros, or one whose author wants the declaration derived rather than typed,
 can take it from a run:
 

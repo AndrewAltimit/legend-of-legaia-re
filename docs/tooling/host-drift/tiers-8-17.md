@@ -2,12 +2,14 @@
 
 Part of [host drift](../host-drift.md): ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 8 - ownership: does the host hold the engine type, or only read it?
+<a id="tier-8---ownership-does-the-host-hold-the-engine-type-or-only-read-it"></a>
+
+## Tier 8 - ownership
 
 `OWNED_TYPES` in
 [`rows/owned_types.py`](../../../scripts/ci/ui_host_drift/rows/owned_types.py).
 
-Every tier above asks whether a host **reaches** something: a builder, a
+Every tier above asks whether a host reaches something: a builder, a
 constant, a kernel, a gate, a hook. None can see a host that reaches an engine
 type's *outputs* while holding none of the type - there is no builder to miss,
 no constant to pair, and an injection site that does not exist cannot diverge
@@ -33,7 +35,7 @@ Declared rather than derived, for the same reason tiers 2 and 3 are: "which
 engine types must a host own" is a judgement about the architecture. The
 derived version of the question - every `engine-core` type one host constructs
 and the other only names - reports 26 rows over this tree, and reading them is
-what settles it: they are types **both** hosts use, where one happens to name a
+what settles it: they are types both hosts use, where one happens to name a
 constructor (`PadButton::from_name`) or to hold a session the other reaches
 through its runtime. None is a Camera-shaped absence, and a tier that failed on
 all 26 would be asserting 26 architectural claims nobody made. A row here is a
@@ -42,22 +44,24 @@ pinned juncture and does not claim to be a census.
 Scope: it proves each named type is constructed or held by both hosts, and that
 the type still exists. It proves nothing about how either host drives it.
 
-## Tier 9 - variant coverage: does each host answer every variant?
+<a id="tier-9---variant-coverage-does-each-host-answer-every-variant"></a>
+
+## Tier 9 - variant coverage
 
 `ENUM_COVERAGE` in [`rows/enum_coverage.py`](../../../scripts/ci/ui_host_drift/rows/enum_coverage.py).
 
-A shared enum's variant can be **entered on both hosts and answered on one**:
+A shared enum's variant can be entered on both hosts and answered on one:
 the shared scene host drains the mode-24 door warp into a minigame `SceneMode`
 for either host, and a host with no arm for it lands on a frozen field with no
 screen. A minigame's presentation (text lines and a hand-rolled 3D scene) is no
 `engine-ui` builder tier 1 enumerates, so only this tier sees the gap.
 
-The variant list is **derived from the enum's own source**, so a variant added
+The variant list is derived from the enum's own source, so a variant added
 tomorrow is measured; what is declared is the enum and the per-(variant, host)
 waivers. Both waiver directions are validated: a waiver for a variant the host
 now names fails, and so does one naming a variant or host that does not exist.
 
-A host "answers" a variant by naming it **qualified** (`SceneMode::Fishing`).
+A host "answers" a variant by naming it qualified (`SceneMode::Fishing`).
 The qualification is the whole rule - an unqualified `Fishing` matches a
 session type, a module name and half the fishing HUD, and a detector that
 accepted it would report every host as covering everything.
@@ -66,7 +70,9 @@ Scope: it proves each host's shipped code mentions the variant. It does not
 prove the arm draws anything, that two arms agree, or that the variant is
 reachable at runtime.
 
-## Tier 10 - entry symmetry: is the phase armed only from a debug key?
+<a id="tier-10---entry-symmetry-is-the-phase-armed-only-from-a-debug-key"></a>
+
+## Tier 10 - entry symmetry
 
 `HOTKEY_SOURCES` / `HOTKEY_ONLY_WAIVERS` in
 [`rows/entry_symmetry.py`](../../../scripts/ci/ui_host_drift/rows/entry_symmetry.py).
@@ -75,7 +81,7 @@ A gap that reads as "one host has it" can turn out to be "one host's *debug
 path* has it", and no tier above can tell those apart because both end at a
 live call site. The dance count-in is the case: a complete shared kernel the
 native window drove from a count-in driver of its own, reached only by the `K`
-/ `U` hotkeys, so **neither** host counted in when a player walked into the
+/ `U` hotkeys, so neither host counted in when a player walked into the
 hall.
 
 For every `world.<method>()` the native key arms call, this asks whether any
@@ -88,7 +94,9 @@ a bare match counts the method's own `pub fn` as its caller and makes the tier
 vacuous. `#[cfg(test)]` bodies and `tests/` files are out of the scan for the
 same reason they are out of tier 1: a unit test is not a host.
 
-### What a hotkey waiver may say, and the distinction it has to keep
+<a id="what-a-hotkey-waiver-may-say-and-the-distinction-it-has-to-keep"></a>
+
+### Hotkey waivers
 
 Two different answers put a row here, and only one of them is work:
 
@@ -102,23 +110,25 @@ Two different answers put a row here, and only one of them is work:
   hosts; `World::spawn_summon` parses a stager overlay while the battle cast
   band produces `casting.active_summon` through `SummonScene::spawn_parts`.
 
-Both take a waiver naming the ARM or the mechanism. What neither may say is
-"not wired yet" - that is the third answer, a phase whose shared caller is
-genuinely **missing**, and it belongs in `HOTKEY_ONLY_BLOCKED`, which is
-validated like every other pending marker here: an entry that goes clean fails.
-The dict is empty: every candidate has had a live replacement. "The shared caller is elsewhere" is not "the shared caller is
-missing", and collapsing the two is how a superseded probe acquires a wiring
-task nobody owes.
+Both take a waiver naming the ARM or the mechanism. What neither may say is "not
+wired yet" - that is the third answer, a phase whose shared caller is genuinely
+missing, and it belongs in `HOTKEY_ONLY_BLOCKED`, which is validated like every
+other pending marker here: an entry that goes clean fails. The dict is empty:
+every candidate has had a live replacement. "The shared caller is elsewhere" is
+not "the shared caller is missing", and collapsing the two is how a superseded
+probe acquires a wiring task nobody owes.
 
-## Tier 11 - frame path: does an early exit skip a kernel the frame still draws?
+<a id="tier-11---frame-path-does-an-early-exit-skip-a-kernel-the-frame-still-draws"></a>
+
+## Tier 11 - frame path
 
 `FRAME_PATHS` / `WEB_PAGE_FRAME` in
 [`rows/frame_paths.py`](../../../scripts/ci/ui_host_drift/rows/frame_paths.py), `[[frame_arm]]` and
 `[[frame_kernel]]` rows in `scripts/ci/ui-host-drift-waivers.toml`.
 
-Every tier above measures what a host **has**: a builder it reaches, a
+Every tier above measures what a host has: a builder it reaches, a
 constant it declares, a kernel it names, a type it owns, a variant it answers,
-an entry it arms. This one measures what a host **runs this frame**, and the
+an entry it arms. This one measures what a host runs this frame, and the
 difference is a failure class none of them can see.
 
 Both hosts drive the engine through one frame path - the native window's
@@ -128,7 +138,7 @@ paths short-circuit. The native body `return`s out of the arms that own
 a whole tick (the boot UI, the naming prompt, the prologue hand-off, the two
 pause-menu open arms, a shop); the browser runtime `return`s out of its own
 (no session, the naming prompt, a movie); the page's own `_frame` gates the
-whole call to `tick_frame` behind one more kind of arm in JavaScript. The **draw** does
+whole call to `tick_frame` behind one more kind of arm in JavaScript. The draw does
 not short-circuit with them: the native draw passes run after the loop
 whatever an iteration did, and `tick_frame` returns to a page that draws
 either way. So an arm that skips a per-frame kernel does not skip the draw
@@ -139,14 +149,16 @@ The case it was written for is the field party readout. `FUN_801D0D38` reads
 its suppress global at its first instruction and jumps to its epilogue when it
 is set; the port splits that into a decision kernel stepped once per tick and
 a draw pass that reads the decision back. The native window's boot-UI arm
-`continue`d **before** the step, so on every pause-menu frame the kernel never
+`continue`d before the step, so on every pause-menu frame the kernel never
 saw the state its predicate was written to suppress on, and the readout stayed
 painted under the menu. Tiers 1-10 were green throughout: no builder was
 missing (both hosts call the same one), no constant was paired, no injection
 site diverged (both hosts *have* the call), no render kernel was absent, no
 type unowned, no variant unanswered, no entry hotkey-only.
 
-### The two questions, and the third source the first one needs
+<a id="the-two-questions-and-the-third-source-the-first-one-needs"></a>
+
+### Questions and sources
 
 1. **Completeness.** For each early exit, the fall-through kernels that come
    after it are the ones that arm skips. Each must either be called inside the
@@ -162,7 +174,7 @@ type unowned, no variant unanswered, no entry hotkey-only.
    work*. The claim a `host_only` row makes is about the frame path, which is
    what the checker measures, not about a capability.
 
-The browser's frame path is **two** files, and the Rust half is the one
+The browser's frame path is two files, and the Rust half is the one
 without the interesting arm. `site/js/play-view-frame.js::_frame` calls
 the frame's ticks inside `if (advance)` (the page's own pause control) and
 calls `this._drawOverlay()` outside it, so a guarded frame
@@ -173,7 +185,9 @@ tier therefore walks the JS function too, takes the guards `tick_frame` sits
 inside and the draw does not, and treats each as an arm of the browser host
 whose skip list is the whole Rust path.
 
-### What the tier does not prove
+<a id="what-the-tier-does-not-prove"></a>
+
+### Limits of tier 11
 
 That a kernel an arm runs runs *correctly* there, that the draw pass reads
 what the kernel wrote, or that two paired kernels do the same thing - that
@@ -207,13 +221,15 @@ kernel added to the fall-through path lands in no arm's list and fails on
 every arm at once - which is exactly the moment to decide, per arm, whether
 the new step belongs there.
 
-### The fix a disclosure does not replace
+<a id="the-fix-a-disclosure-does-not-replace"></a>
+
+### Disclosures and fixes
 
 An arm's waiver says the frame may draw without those kernels. It does not
 say the frame may draw their *stale answers*, and for a decision kernel the
 two are different claims. The page's guard is the page's field freeze and
 cannot move, so the reader carries the gate: both hosts' field-party-readout
-and passive-badge draw builders ask the suppress gate on the **draw** path as
+and passive-badge draw builders ask the suppress gate on the draw path as
 well as on the tick, so a decision that went stale on a guarded frame
 cannot reach the screen whichever host skipped the step.
 
@@ -228,13 +244,15 @@ the readout's suppression exactly (see `ghidra/scripts/funcs/overlay_0897_801d0d
 Each host answers only the term the world cannot: whether a host-side panel
 with no `World` state behind it owns the frame.
 
-## Tier 12 - content: do two paired kernels call the same engine?
+<a id="tier-12---content-do-two-paired-kernels-call-the-same-engine"></a>
+
+## Tier 12 - content
 
 `check_frame_content` / `frame_kernel_pairs` in
 [`tiers/frame_content.py`](../../../scripts/ci/ui_host_drift/tiers/frame_content.py),
 `[[frame_content]]` rows in `scripts/ci/ui-host-drift-waivers.toml`.
 
-Tier 11 pairs a frame path's kernels by **name** (or by an alias row). That
+Tier 11 pairs a frame path's kernels by name (or by an alias row). That
 answers "does each host take this step", and it is silent on what the step
 does on each side - which is exactly the question the pairing invites a reader
 to assume it answered: an empty native body aliased to a browser step that
@@ -246,21 +264,22 @@ the `[[frame_content]]` row carries the one remaining difference, the page
 advancing its clip players inside the step.
 
 This tier asks the next question with the only evidence a source scan carries:
-for each paired kernel, the set of **engine functions** each host's body
-reaches. Engine means the wgpu-free crates both hosts link
-(`ENGINE_API_CRATES`: `engine-core`, `engine-battle`, `engine-effects`,
-`engine-field`, `engine-menus`, `engine-mode`, `engine-dialog`,
-`engine-system`, `engine-minigames`, `engine-fishing`,
-`engine-minigame-scenes`, `engine-vm`, `engine-battle-vm`,
-`engine-motion-vm`, `engine-ui`, `render-kernels`, `engine-audio`,
-`engine-session`, `engine-screens`). A host's own
-helpers are followed transitively, so a step spelled as five private methods
-is compared against a twin that inlines them.
+for each paired kernel, the set of engine functions each host's body reaches.
+Engine means the wgpu-free crates both hosts link (`ENGINE_API_CRATES`:
+`engine-core`, `engine-battle`, `engine-effects`, `engine-field`,
+`engine-menus`, `engine-mode`, `engine-dialog`, `engine-system`,
+`engine-minigames`, `engine-fishing`, `engine-minigame-scenes`, `engine-vm`,
+`engine-battle-vm`, `engine-motion-vm`, `engine-ui`, `render-kernels`,
+`engine-audio`, `engine-session`, `engine-screens`). A host's own helpers are
+followed transitively, so a step spelled as five private methods is compared
+against a twin that inlines them.
 
-### What it proves, and the blind spot it is built on
+<a id="what-it-proves-and-the-blind-spot-it-is-built-on"></a>
+
+### Limits of tier 12
 
 It proves that two paired bodies reach the same engine surface, or that the
-difference is written down with a reason and both lists. It does **not** prove
+difference is written down with a reason and both lists. It does not prove
 they call it with the same arguments, in the same order, or under the same
 guard - those are tier 3's question and the side-by-side audit's, and a
 difference this tier cannot see is not evidence of agreement.
@@ -272,18 +291,22 @@ collection / iterator methods are therefore excluded wholesale
 is invisible. Stating the hole is the point - the alternative is a report
 where two thirds of every row is `len`, which is a report nobody reads.
 
-### The ratchet is the difference, not the pair
+<a id="the-ratchet-is-the-difference-not-the-pair"></a>
+
+### The ratchet
 
 A `[[frame_content]]` row carries the exact `native_only` / `web_only` lists
 it was written against. When the difference moves - a call added to either
 side, or one half closed - the row goes stale and fails, which is what stops a
 content waiver from outliving the thing it described. A row is not a licence
-for the difference; it is a statement of **where the other host does the same
-work**, in the form the waiver rules above require.
+for the difference; it is a statement of where the other host does the same
+work, in the form the waiver rules above require.
 
 <a id="a-boot-install-only-one-host-ran"></a>
 
-## Tier 13 - boot installs: does the page's boot install what the native boot installs?
+<a id="tier-13---boot-installs-does-the-pages-boot-install-what-the-native-boot-installs"></a>
+
+## Tier 13 - boot installs
 
 `[[boot_install]]` rows in `ui-host-drift-waivers.toml`.
 
@@ -306,25 +329,26 @@ Blind spot: a table the boot writes as a **field assignment**, which is the
 argument for the single entry - a table installed through a method both boots
 must call is one the tier can pair.
 
-## Tier 14 - save routing: does every save go through the retail screen?
+<a id="tier-14---save-routing-does-every-save-go-through-the-retail-screen"></a>
+
+## Tier 14 - save routing
 
 `check_save_io_routes` in [`tiers/save_io.py`](../../../scripts/ci/ui_host_drift/tiers/save_io.py), `SAVE_IO_ROUTES` /
 `PAGE_CARD_RACK_RULES` in [`rows/save_io.py`](../../../scripts/ci/ui_host_drift/rows/save_io.py).
 
 Retail moves save bytes in one place, the card driver behind the save screen
 ([`save-screen.md`](../../subsystems/save-screen.md)). Each host owns the bytes
-behind that screen - the native save directory and `--card` image, the
-page's card rack - and one **commit applier** that turns the screen's
-`SaveCommit` into I/O (`apply_save_commit` / `apply_card_save_commit`
-natively, `apply_card_outcome` on the page), plus the write a Save's commit
-beat asks for (`write_save_commit` / `service_card_save`). The tier pins every
-shipped call of each rack primitive (`read_slot_save`, `write_save_into_card`,
-the save-number-addressed `write_save_into_cell` / `MountedCard::save_numbered`,
-`MountedCard::save_at`, the page's `write_session_into_cell` /
-`load_session_from_card`) to its applier, so a
-hotkey or page button that saves or loads around the screen fails as `SAVE
-BYPASS`. A primitive with no shipped call at all fails too: a renamed applier
-must not leave the tier checking nothing.
+behind that screen - the native save directory and `--card` image, the page's
+card rack - and one commit applier that turns the screen's `SaveCommit` into I/O
+(`apply_save_commit` / `apply_card_save_commit` natively, `apply_card_outcome`
+on the page), plus the write a Save's commit beat asks for (`write_save_commit`
+/ `service_card_save`). The tier pins every shipped call of each rack primitive
+(`read_slot_save`, `write_save_into_card`, the save-number-addressed
+`write_save_into_cell` / `MountedCard::save_numbered`, `MountedCard::save_at`,
+the page's `write_session_into_cell` / `load_session_from_card`) to its applier,
+so a hotkey or page button that saves or loads around the screen fails as
+`SAVE BYPASS`. A primitive with no shipped call at all fails too: a renamed
+applier must not leave the tier checking nothing.
 
 The page half is a text check on `site/_content/play.html`: port 1 starts
 with the browser card, the card is formatted by the engine
@@ -369,7 +393,9 @@ non-literal name is never allowed. Out of scope, because no browser host links
 them: `engine-shell`, `engine-render`, `engine-export`, `engine-capture`, and
 `engine-session`'s `native` module.
 
-## Tier 16 - minigame cues key the live SPU
+<a id="tier-16---minigame-cues-key-the-live-spu"></a>
+
+## Tier 16 - minigame cues
 
 `check_page_cues` in [`tiers/page_cues.py`](../../../scripts/ci/ui_host_drift/tiers/page_cues.py), rows in
 [`rows/page_cues.py`](../../../scripts/ci/ui_host_drift/rows/page_cues.py).
@@ -382,7 +408,9 @@ Web Audio buffer anywhere except the BGM render in `site/js/minigame-bgm.js`. Th
 `crates/web-minigames/tests/live_spu_cues_disc.rs`, which compares each cue's mix with the
 director's sample for sample.
 
-## Tier 17 - page state: the GL state and frame order the page owes
+<a id="tier-17---page-state-the-gl-state-and-frame-order-the-page-owes"></a>
+
+## Tier 17 - page state
 
 The Rust tiers cannot read the page's GL state, and the page's frame is one
 function over one context, so a piece of state one branch leaves behind or a

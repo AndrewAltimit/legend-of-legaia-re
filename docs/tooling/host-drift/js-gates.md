@@ -96,8 +96,8 @@ Three rules that follow from rows that went wrong:
   puts script `0x801E4DC8` on sub-screen `0x14`, the candidate list, which
   opens 24 and 25 on top of four windows already up. One sentence held two rows
   shut.
-- **Re-derive a `[[frame_content]]` reason whenever you touch its pair.** The
+- Re-derive a `[[frame_content]]` reason whenever you touch its pair. The
   gate ratchets the two lists; it cannot check the sentence beside them.
-- **A `host_only` reason says where the other host does the same work.** On the
+- A `host_only` reason says where the other host does the same work. On the
   minigames page that is usually "this kernel hangs off `World`, which the page
   does not hold".

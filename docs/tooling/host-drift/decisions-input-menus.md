@@ -186,9 +186,10 @@ and the page's `menu_parity` / `title_backdrop_parity` Continue runs.
 | the port's own save words across hosts | the run rules (`LGXF`), a pack's `LXP1` block and dance free play's song counter (SC `+0x328`) ride the same `save_full` / `load_full` and card kernels on both hosts, so a card or `.lgsf` either host writes loads on the other with all three (`cards::tests::the_ports_own_save_words_cross_between_the_hosts`; the disc-gated `cross_host` test adds the scene entries) |
 | save persistence on the page | `localStorage`, not IndexedDB: the port-1 card under `legaia.card.v1.browser`, up to twelve `.lgsf` sessions under the save bar's keys (`site/js/legaia-saves.js`); a refused store reads "Unable to save." in the save beat (`card_store_handshake`) |
 
-Shop windows 35 and 39 are the tier-1 denominator case
-([the tier's denominator is `engine-ui`, and a screen can live outside it](tiers-1-6.md#the-tiers-denominator-is-engine-ui-and-a-screen-can-live-outside-it)).
-Retail's title menu is **two** rows: its tick wraps the row counter with
+Shop windows 35 and 39 are the tier-1 denominator case ([the tier's denominator
+is `engine-ui`, and a screen can live outside
+it](tiers-1-6.md#the-tiers-denominator-is-engine-ui-and-a-screen-can-live-outside-it)).
+Retail's title menu is two rows: its tick wraps the row counter with
 `andi v1,v1,0x1` at `0x801DDC00` (see
 `ghidra/scripts/funcs/overlay_title_801dd6b8.txt`), so `TitleSession` steps
 `TITLE_MENU_ROWS` and never yields `TitleOutcome::Options`; the screen retail

@@ -119,7 +119,7 @@ retail cast raised (`capture`, N = 2;
 [`cast-module.md`](../../subsystems/cast-module/cast-voice.md#the-casts-own-cd-xa-voice)), so
 both hosts decline it (`voice_declined`).
 
-The voice is a property of the spell's **module**. Each of the 64 slot-B cast
+The voice is a property of the spell's module. Each of the 64 slot-B cast
 modules (PROT `0903..0966`) calls the cue dispatcher `FUN_8004FCC8` with its
 own cue id - a literal in 62 (PROT `0936` and `0937` form it at runtime). PROT
 `0903` names cue `0x134`, which `classify_cue` resolves through `DAT_800788B8`
@@ -192,7 +192,9 @@ launcher reaches) and fishing (`Ctrl+L`, and the page picker's Fishing row throu
 `SceneHost::enter_fishing_from_disc`, the overlay read the door warp makes). The picker offers every playable slot
 (`play_minigames::tests::the_page_picker_offers_every_playable_minigame`).
 
-## The minigame side-channel step is paired; its contents are not
+<a id="the-minigame-side-channel-step-is-paired-its-contents-are-not"></a>
+
+## Minigame side-channel step
 
 Tier 11 pairs `tick_minigame_extras` (native) with `tick_minigame_ui` (page) as
 one frame kernel, which is true of the *step* and says nothing about the work
@@ -223,7 +225,9 @@ inside it. Tier 12 measures the inside, and the pair carries a
 | effect parts | `legaia_engine_minigames::minigame_fx::MinigameFxPool` on `World::minigames.fx`, drawn by `engine-ui::minigame_fx::fx_part_draws` over `engine-screens::minigame_hud::fx_part_views` (the dance run's own parts: `dance_sprite_part_views`) | The minigames page keeps its own instance of the type. |
 | status rows | `engine-minigame-scenes::minigame_status::caption` (rows as data: kind + clauses, no stage position) | where the caption shows, and `StatusHost` |
 
-### The status rows are a caption, not a draw
+<a id="the-status-rows-are-a-caption-not-a-draw"></a>
+
+### Status rows
 
 They are the port's readout of
 the rules state plus the key hints, authored once per game in
@@ -266,13 +270,13 @@ Retail facts the minigame rows rest on:
   overlay's routine and is not borrowed for other games' parts. A plain matched
   note is tier 0 in `FUN_801d1af4`; `Good!` + two stars is tier 2
   ([`minigame-dance.md`](../../subsystems/minigame-dance.md#rating-banners-per-tier-fun_801d1af4-body)).
-- **Baka Fighter.** Every cabinet exit runs through state `0x1F4`, so the
-  ladder needs no save representation
+- **Baka Fighter.** Every cabinet exit runs through state `0x1F4`, so the ladder
+  needs no save representation
   ([`minigame-baka-fighter.md`](../../subsystems/minigame-baka-fighter.md#the-ladder-in-the-port)).
-  The afterimage (`FUN_801D49E8`) and the round-start cameo (`FUN_801D6310`,
-  on a held Triangle) drive **models** through the scene's type-`0x05` / `0x0B`
-  ANM clip banks `_DAT_8007B888` / `_DAT_8007B840`, resolved by `FUN_800204F8`.
-  The impact pair (`FUN_801D4DF8`) spawns four `FUN_80021B04` templates, one a
+  The afterimage (`FUN_801D49E8`) and the round-start cameo (`FUN_801D6310`, on
+  a held Triangle) drive models through the scene's type-`0x05` / `0x0B` ANM
+  clip banks `_DAT_8007B888` / `_DAT_8007B840`, resolved by `FUN_800204F8`. The
+  impact pair (`FUN_801D4DF8`) spawns four `FUN_80021B04` templates, one a
   draw-kind-4 node on the render dispatcher's `0x4000` sprite arm (flash quads
   through `FUN_8002A5A4`'s port, prop flashes as additive copies of stage TMDs
   `1` / `2`). Cabinets seed from `BAKA_RNG_BASE` folded with a frame count;

@@ -8,9 +8,9 @@ table or a zero word, and the game silently misbehaves. Nothing panics, so only
 a player on that exact path notices. `scripts/ci/unset-state.py` is the
 instrument. It walks the audit's two call graphs from the play hosts alone
 (`play-window` and the wasm play exports, with no parity, CLI or viewer root)
-and prints three tiers: **A**, a setter (`install_*`, `set_*`, `seed_*`, `load_*`,
-`with_*` and kin) no play host reaches, writing a field live code reads; **B**, a
-field live code reads whose every writer is unreached; **C**, a field live code
+and prints three tiers: A, a setter (`install_*`, `set_*`, `seed_*`, `load_*`,
+`with_*` and kin) no play host reaches, writing a field live code reads; B, a
+field live code reads whose every writer is unreached; C, a field live code
 reads that nothing writes beyond its zero value.
 
 It prints and asserts nothing, because it cannot be precise. Fields match by name

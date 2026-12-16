@@ -26,7 +26,7 @@ Traps, each of which has produced a false drift report:
 | Trap | Rule |
 |---|---|
 | stale bundle | The served `wasm/SOURCE_STAMP.json` must equal the tree's own (`check-wasm-freshness.py`). A detached `http.server` on a port another worktree's server holds exits silently and the driver reads that other tree. |
-| wall-clock waits | Match by engine frame: `window.__playState.frame` counts the sim ticks `--screenshot-tick` names. In a scripted span pair by **state** (which prompt is up), not by tick. |
+| wall-clock waits | Match by engine frame: `window.__playState.frame` counts the sim ticks `--screenshot-tick` names. In a scripted span pair by state (which prompt is up), not by tick. |
 | canvas size | Clip to the canvas at a device scale that makes it 960 wide; at its CSS size every glyph is resampled. |
 | native stage | The stage is integer-scaled and centred (2x at 960x699): crop it out and halve before comparing. The 3D pass draws inside the same rect. |
 | page key layout | `Mapping::web_default`: `X` is Circle, `V` Square, `C` Triangle, the d-pad `WASD`. |
@@ -43,7 +43,9 @@ Traps, each of which has produced a false drift report:
 | startup `SIGSEGV` | A native child killed by `SIGSEGV` with empty stdout and stderr died in libXi before its event loop opened; spawn it through `legaia_parity::window_child`, which retries exactly that death once ([below](#a-native-child-that-dies-before-its-event-loop-opens)). |
 | startup hang | A native child at 0 CPU that never maps is waiting on a wedged input-method server; scripted windows opt out of XIM ([below](#a-native-child-that-hangs-before-its-window-maps)). |
 
-## A native child that dies before its event loop opens
+<a id="a-native-child-that-dies-before-its-event-loop-opens"></a>
+
+## Native process that exits at startup
 
 On an X11 display, `play-window` can die of `SIGSEGV` inside
 `EventLoop::new`, before it has written a byte to stdout or stderr. The fault
@@ -121,7 +123,9 @@ same, so no desktop program opens its window outside it.
 
 A `SIGSEGV` after the line is a different crash and is never relaunched.
 
-## A native child that hangs before its window maps
+<a id="a-native-child-that-hangs-before-its-window-maps"></a>
+
+## Native process that hangs at startup
 
 The second startup failure is a hang, not a death. `winit`'s X11 backend opens
 an XIM input context at startup and waits for the input-method server

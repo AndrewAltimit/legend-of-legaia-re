@@ -6,8 +6,8 @@ Part of [host drift](../host-drift.md): the row files each tier reads and the ho
 
 `scripts/ci/check-ui-host-drift.py` is an entry point: it calls the
 [`ui_host_drift`](../../../scripts/ci/ui_host_drift/__init__.py) package, whose
-docstring is the text `--help` prints. The package keeps three things apart: the **rows** a contributor edits, the
-**analysis** that reads them, and the **report**.
+docstring is the text `--help` prints. The package keeps three things apart: the
+rows a contributor edits, the analysis that reads them, and the report.
 
 | File | Holds |
 |---|---|
@@ -37,7 +37,9 @@ docstring is the text `--help` prints. The package keeps three things apart: the
 A Rust file that moves or splits is one edit: its path constant in
 `rows/host_files.py`, or the row of the one table that names it directly.
 
-### A row that names a missing file checks nothing
+<a id="a-row-that-names-a-missing-file-checks-nothing"></a>
+
+### Rows that name a missing file
 
 Most tiers read a file that is not there as a file with nothing in it, so a
 rule whose surface was moved away reports that surface clean and no line of
@@ -69,17 +71,19 @@ database, which it fetches over the network, and a new advisory is news about
 the world rather than about the commit being made. It and its `deny.toml` are
 described in [`dependency-policy.md`](../dependency-policy.md).
 
-### The one class of gate allowed to be hook-only
+<a id="the-one-class-of-gate-allowed-to-be-hook-only"></a>
+
+### Gates that run only in the hook
 
 "Every gate runs in both places" is the rule, not a description of the whole
 gate corpus, and the exception has to be stated or it becomes an excuse. A
-gate may be hook-only when **its input is gitignored** - the Ghidra dump
+gate may be hook-only when its input is gitignored - the Ghidra dump
 corpus under `ghidra/scripts/funcs/`, or `extracted/`. Such a gate cannot
 measure anything on a runner, and the hook is the only place the bytes exist,
 so "it cannot run in CI" argues for wiring it into the hook rather than for
 wiring it nowhere.
 
-Two obligations come with that exemption. The gate must **self-skip** where
+Two obligations come with that exemption. The gate must self-skip where
 its inputs are absent, so a clone without disc data passes rather than fails.
 And where skipping is free it should appear in CI anyway - a step that reports
 `SKIPPED` is a step whose deletion someone would notice, which a hook-only
@@ -91,15 +95,17 @@ checks (`check-dump-stat-drift.py`, `check-dump-base-integrity.py`,
 [`dump-corpus-integrity.md`](../dump-corpus-integrity.md) and
 [`call-target-integrity.md`](../call-target-integrity.md).
 
-### The browser host is also the one nothing here compiles
+<a id="the-browser-host-is-also-the-one-nothing-here-compiles"></a>
+
+### Compiling the browser host
 
 Every tier below reads sources. Every cargo gate beside them - `cargo fmt`,
 `cargo clippy --all-targets --workspace`, `cargo test`, `cargo build` - builds
-for the **host** triple, so the `#[cfg(target_arch = "wasm32")]` blocks that
-run through much of `crates/web-play/` and `crates/web-viewer/` are code none of those four ever
-sees. A page feature written inside one can name a private field, a moved
-method or a deleted type and stay green through the whole ladder; the first
-thing that compiles it is a wasm build, which is where one was found.
+for the host triple, so the `#[cfg(target_arch = "wasm32")]` blocks that run
+through much of `crates/web-play/` and `crates/web-viewer/` are code none of
+those four ever sees. A page feature written inside one can name a private
+field, a moved method or a deleted type and stay green through the whole ladder;
+the first thing that compiles it is a wasm build, which is where one was found.
 
 [`scripts/ci/check-wasm-target.sh`](../../../scripts/ci/check-wasm-target.sh)
 closes that: `cargo check --release --target wasm32-unknown-unknown -p
@@ -113,7 +119,9 @@ crate, and the `pr-lint` job of `.github/workflows/main-ci.yml` runs it on
 every push to a pull request, beside `cargo fmt` and `cargo clippy`, so the
 browser host is compiled before a merge rather than only after one.
 
-### A wasm export is a property of its impl block, and no compiler reads that
+<a id="a-wasm-export-is-a-property-of-its-impl-block-and-no-compiler-reads-that"></a>
+
+### Methods exported to JavaScript
 
 Compiling the browser host is still not the same as exporting from it. A
 method the page calls through `wasm-bindgen` exists in JavaScript only if it
@@ -122,5 +130,5 @@ sits in the `#[wasm_bindgen] impl` block; the same method in a plain
 drift tiers, and is `not a function` in the browser. That is how the play
 page's save-select backdrop accessor shipped undrawn - the page's call sat
 behind a `try` that fell back to `null`, so nothing reported it. The only
-instrument that sees this is a headless run of the **built** bundle, which is
+instrument that sees this is a headless run of the built bundle, which is
 therefore the check a new page export owes before it counts as wired.

@@ -79,19 +79,25 @@ seat's HP, Steal's thief voices match `steal_voice`, and Water Column's hit clam
 on a live victim's clip and a fallen one's down clip or fade, match the band.
 
 <a id="the-band-shadow"></a>
-**The band shadow.** Each capture cast also runs on an engine `World` seated off the same actor records
-(`World::drive_arm_capture_cast_module`), stepped through `World::run_cast_module_code` while the band walks
-retail's phase, so every layer that writes a seat (director, tick body, band, impact table) is in the comparison.
-Retail's HP as each pass opens and the colour words the harness stages between passes (a defeat fade, a settle)
-reach the shadow as they reach retail, and every seat `0..7`'s `+0x04` and `+0x21C` must agree. Seats rest on
-`0x20080200`, and on one round in four a party member lies fallen on clip `8` and a monster is faded to `0`. It
-found the seven-seat walk the band did not keep, the roster-byte and HP-less walks, Guilty Cross's and Mystic
-Circle's hides, Void Accessories' show a pass early, the hit tints of Chaos Breath, Mystic Circle and Element
-Strike's Wind loop, and party-row tints that missed a seat the hit felled
-([the seat walks](../../subsystems/cast-module/port.md#the-seat-walks)). Two things stay outside it, each named in the
-test: the creature seat of PROT 0964 and 0966, which a stubbed `FUN_801F19EC` seats, and Death Game past its spin,
-whose pad reaches retail alone. A cast whose band leaves retail's phase walk stops being compared at that pass;
-most of those are a band holding an arm one pass longer on a clip settle the harness does not stage.
+The band shadow. Each capture cast also runs on an engine `World` seated off the
+same actor records (`World::drive_arm_capture_cast_module`), stepped through
+`World::run_cast_module_code` while the band walks retail's phase, so every
+layer that writes a seat (director, tick body, band, impact table) is in the
+comparison. Retail's HP as each pass opens and the colour words the harness
+stages between passes (a defeat fade, a settle) reach the shadow as they reach
+retail, and every seat `0..7`'s `+0x04` and `+0x21C` must agree. Seats rest on
+`0x20080200`, and on one round in four a party member lies fallen on clip `8`
+and a monster is faded to `0`. It found the seven-seat walk the band did not
+keep, the roster-byte and HP-less walks, Guilty Cross's and Mystic Circle's
+hides, Void Accessories' show a pass early, the hit tints of Chaos Breath,
+Mystic Circle and Element Strike's Wind loop, and party-row tints that missed a
+seat the hit felled ([the seat
+walks](../../subsystems/cast-module/port.md#the-seat-walks)). Two things stay
+outside it, each named in the test: the creature seat of PROT 0964 and 0966,
+which a stubbed `FUN_801F19EC` seats, and Death Game past its spin, whose pad
+reaches retail alone. A cast whose band leaves retail's phase walk stops being
+compared at that pass; most of those are a band holding an arm one pass longer
+on a clip settle the harness does not stage.
 
 The shadow also compares each seat's status word `+0x16E` against `World::raw_status_word`. For the rolled bits to
 be comparable the shadow draws from retail's `rand()` stream as each pass opens, carries every seat's AGL `+0x168`,
@@ -101,18 +107,24 @@ wrapper stops being compared for the cast: PROT 0956's arm 2 marks only a living
 Paralyzing Wave's Numb, Kiss of Death's bits and Curse All's mark agree.
 
 <a id="the-summon-band-shadow"></a>
-**The summon band shadow.** The summon walk (`summon_cameras`) runs the same shadow beside each summon image: a
-`World` seated off the records, its summon stager armed, runs the band's module half
-(`World::drive_summon_module_pass`: the creature feeds, the module's pass, the creature and seat writes) on retail's
-phase, and every seated seat's `+0x04`, `+0x21C` and `+0x16E` must agree after each pass. The summon band's shown
-word is the engine's resting `0` under a lowered marker, where retail writes `0x20080200`. Every run opens on state
-`0x34`'s hide loop (`0x801E4B30..0x801E4B6C`, every party seat and living monster hidden), which the module's first
-pass finds; the fallen runs also stand the last monster in Stone, so each module's Stone skip is driven. It found
-Gilium's arm `0x11` leaving the row hidden and its row strike an arm early, Slippery's arm 8 framing the victim of a
-row the band had hidden and its hit tint relighting dead and Stoned seats, Jedo's kill arms missing the dissolve
-state, the defeat fade and the spell XP, Aluru's last arm hiding only a dead victim, Ultimate Rave's row loop (it
-tests `actor_table[3 + i]` and stores through `actor_table[i]`), and the row hits of Viguro, Gola Gola, Gilium,
-Palma and Mule that lit a Stoned seat ([the seat walks](../../subsystems/cast-module/port.md#the-seat-walks)).
+The summon band shadow. The summon walk (`summon_cameras`) runs the same shadow
+beside each summon image: a `World` seated off the records, its summon stager
+armed, runs the band's module half (`World::drive_summon_module_pass`: the
+creature feeds, the module's pass, the creature and seat writes) on retail's
+phase, and every seated seat's `+0x04`, `+0x21C` and `+0x16E` must agree after
+each pass. The summon band's shown word is the engine's resting `0` under a
+lowered marker, where retail writes `0x20080200`. Every run opens on state
+`0x34`'s hide loop (`0x801E4B30..0x801E4B6C`, every party seat and living
+monster hidden), which the module's first pass finds; the fallen runs also stand
+the last monster in Stone, so each module's Stone skip is driven. It found
+Gilium's arm `0x11` leaving the row hidden and its row strike an arm early,
+Slippery's arm 8 framing the victim of a row the band had hidden and its hit
+tint relighting dead and Stoned seats, Jedo's kill arms missing the dissolve
+state, the defeat fade and the spell XP, Aluru's last arm hiding only a dead
+victim, Ultimate Rave's row loop (it tests `actor_table[3 + i]` and stores
+through `actor_table[i]`), and the row hits of Viguro, Gola Gola, Gilium, Palma
+and Mule that lit a Stoned seat ([the seat
+walks](../../subsystems/cast-module/port.md#the-seat-walks)).
 
 The shadow also compares HP and each monster's staged reaction `+0x1DA`. The damage wrapper `FUN_801DD0AC`
 answers each seat's calls with a scripted run of rolls (small, middling, past HP) and the shadow's module rolls
@@ -135,7 +147,7 @@ once with the band word `ctx[+0x6D8]` out and once with it standing, beside a sh
 Theeder's arm 1 stepping to 2 where retail stores 3.
 
 <a id="the-fold-on-the-hit-arm"></a>
-**The fold on the hit arm.** The shadow arms the cast the Magic submenu arms (the
+The fold on the hit arm. The shadow arms the cast the Magic submenu arms (the
 spell record off the executable, on the targets its shape names) and runs the
 stager's strike (`World::drive_summon_strike`) on the pass that leaves each
 director's hit arm, the pass retail's module lands the same hit in. That pass

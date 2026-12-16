@@ -162,18 +162,80 @@ A film paged with a Cross mash reads a dialogue's pace as well as its sound: a b
 
 What the set shows:
 
-- **A committed swap plays three passes after its commit.** `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3`; `garmel`'s pre-Songi commit closes on `32` and plays on `38` at step `2`. The engine's attach and its first key-on read `0` on both.
-- **A mid-scene side-band load is counted in game frames.** `nilboa`'s Delilas intro requests `2093` on vsync `313`: its opening passes fall on frames of `4`, `3` and `3` vsyncs, the read runs `323..379`, and the acknowledge lands on `383`, `70` vsyncs after the store. The record behind its barrier then stores the track word on `395` and rings its hop cues on `603` and `605`; the engine reads `-1`, `0`, `0` and `0`.
-- **A walked door that restarts the music fades it under the load.** `korout` into `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108` to `214`, the source closed on `235`, the new track playing on `291`, its first key on `307`, the side-band bank acknowledged on `345` and mode `3` on `346`. The engine's volume walks the same steps; its close, attach and first key read `-2`, the door's own walk-out. `korb2` into `doman`, `juui1` into `rugi` and `dolk` into `map01` hold the same `55` vsyncs from the attach to mode `3`, and the engine's attach is within three of each.
-- **A door behind sub-op 6 changes no sound.** `map01`'s Genesis Tree record into `vozz` and `koin2`'s door into `kor` cross their load with the source open and playing on both sides, and neither side closes, attaches or keys.
-- **A boxed beat keeps the pager's pace.** With the pager's rest and press laws ([mes](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest)) `garmel`'s pre-Zeto cue rings on retail's vsync and its commit three off, `kor5`'s late cues on it too, and a three-page town talk reaches every page wait within a vsync over three talks. A mash amplifies any frame of phase ahead of a box, so these films also hold the field frame-cost model to retail: `nilboa`'s intro pairs its thirteen cues within two vsyncs.
-  `garmel`'s pre-Songi box is the open case: it opens on vsync `118` under a press, retail's frames there cost `263` to `269` hblanks, so the opening call (state `2`) spends that press, the page skips on the next (`0x0D` on `126`) and turns on the one after (`0x19` on `132`, the collapse from `134`). The engine's pass grid is retail's through the film, but it reads the first press a frame later, types the page through (`0x0D` on `128`, the wait on `134`) and turns on the press at `140`: both cues ring eight vsyncs late. [Which call reads a press](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest) is the frame before's cost against `263`, and retail's two frames there read `263` exactly.
-  The engine prices those frames `250..251`, a hblank under the `252` that takes the vblank; the interpreter's work for them is `252..254` (`captures/film-retail/_w80-s1/songi_box`). With the work outside the passes at its measured figure (`LEGAIA_FIELD_COST_OTHER_MEASURED=1`, [the derived model](../subsystems/engine/derived-frame-cost.md)) both cues ring on retail's vsync.
-- **An inn stay stops and replays its track.** `retock`'s stay arms the timed release on vsync `142`: the volume walks `107 -> 16`, the sequence stops on `240`, replays on `356` and keys its first chord on `372`. The frames under the rest clip's read run four vsyncs each, the last of them the frame its `Pause` falls in (`734` hblanks on a `--cd-trace` recording, the `Pause` `2.5` vsyncs in), so the replay's own frame runs four as well. The engine prices that frame from where the read stood as the frame opened, on the re-price too (`World::field_cost_open_xa_left`), and both stays' stops, replays, chords and confirm cues read `0`.
-- **A placed emitter follows the player through a door.** Rim Elm's shore loop (cue voices `18..20`) falls silent on vsync `32` as the player walks into a house, and the engine's within a vsync of it.
-- **An emitter's off edge is read off the driver's envelope, two rows behind the voice.** Retail's `cv` is the voice record's `+0x06`, the `ENVX` the flush read last (`FUN_80065BAC`): a key-on raises it as it is staged, a key-off leaves it (`FUN_80067480` clears `+0x00`, `+0x04` and the held mark), and the release it stages is written at the next blank's flush. `map01`'s revival frees its emitter's part on the pass at vsync `556`, the tone's linear release (`ADSR2` `0x5FCD`) runs `22.3` vsyncs, and the record reads zero on `580`, the pass plus `24`.
-  The engine's voice reads zero `22` rows past the same pass, so its `cv` column holds each cue voice sounding two rows past its envelope's zero: the flush's read, and the one flush the port's voice writes run ahead of retail's. That lead is the whole driver's: a ring cue, an emitter and a score note key in one flush, as retail's do, so a cue stands where it does against the score. What the emitter rows keep is pass phase: `kor5`'s two off edges `-3` and `-4` at step `3`, `map01`'s `-2` behind retail's four-vsync frame at `543`.
-- **A rolled fight stores its start cue in the intro.** `karisto_sol_pre_encounter` leaves mode `3` on vsync `39` and stores `0x1F` on `46`; the engine's intro stores it on `43`. The film reads the engine's battle cue queue while the intro owns the frame, since that cue rides it and not the ring.
+- A committed swap plays three passes after its commit. `kor5` `P2[5]` closes
+  the old track on vsync `41`, opens the source on `47` and plays on `50` at
+  frame step `3`; `garmel`'s pre-Songi commit closes on `32` and plays on `38`
+  at step `2`. The engine's attach and its first key-on read `0` on both.
+- A mid-scene side-band load is counted in game frames. `nilboa`'s Delilas intro
+  requests `2093` on vsync `313`: its opening passes fall on frames of `4`, `3`
+  and `3` vsyncs, the read runs `323..379`, and the acknowledge lands on `383`,
+  `70` vsyncs after the store. The record behind its barrier then stores the
+  track word on `395` and rings its hop cues on `603` and `605`; the engine
+  reads `-1`, `0`, `0` and `0`.
+- A walked door that restarts the music fades it under the load. `korout` into
+  `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108`
+  to `214`, the source closed on `235`, the new track playing on `291`, its
+  first key on `307`, the side-band bank acknowledged on `345` and mode `3` on
+  `346`. The engine's volume walks the same steps; its close, attach and first
+  key read `-2`, the door's own walk-out. `korb2` into `doman`, `juui1` into
+  `rugi` and `dolk` into `map01` hold the same `55` vsyncs from the attach to
+  mode `3`, and the engine's attach is within three of each.
+- A door behind sub-op 6 changes no sound. `map01`'s Genesis Tree record into
+  `vozz` and `koin2`'s door into `kor` cross their load with the source open and
+  playing on both sides, and neither side closes, attaches or keys.
+- A boxed beat keeps the pager's pace. With the pager's rest and press laws
+  ([mes](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest))
+  `garmel`'s pre-Zeto cue rings on retail's vsync and its commit three off,
+  `kor5`'s late cues on it too, and a three-page town talk reaches every page
+  wait within a vsync over three talks. A mash amplifies any frame of phase
+  ahead of a box, so these films also hold the field frame-cost model to retail:
+  `nilboa`'s intro pairs its thirteen cues within two vsyncs. `garmel`'s
+  pre-Songi box is the open case: it opens on vsync `118` under a press,
+  retail's frames there cost `263` to `269` hblanks, so the opening call (state
+  `2`) spends that press, the page skips on the next (`0x0D` on `126`) and turns
+  on the one after (`0x19` on `132`, the collapse from `134`). The engine's pass
+  grid is retail's through the film, but it reads the first press a frame later,
+  types the page through (`0x0D` on `128`, the wait on `134`) and turns on the
+  press at `140`: both cues ring eight vsyncs late. [Which call reads a
+  press](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest) is the
+  frame before's cost against `263`, and retail's two frames there read `263`
+  exactly. The engine prices those frames `250..251`, a hblank under the `252`
+  that takes the vblank; the interpreter's work for them is `252..254`
+  (`captures/film-retail/_w80-s1/songi_box`). With the work outside the passes
+  at its measured figure (`LEGAIA_FIELD_COST_OTHER_MEASURED=1`, [the derived
+  model](../subsystems/engine/derived-frame-cost.md)) both cues ring on retail's
+  vsync.
+- An inn stay stops and replays its track. `retock`'s stay arms the timed
+  release on vsync `142`: the volume walks `107 -> 16`, the sequence stops on
+  `240`, replays on `356` and keys its first chord on `372`. The frames under
+  the rest clip's read run four vsyncs each, the last of them the frame its
+  `Pause` falls in (`734` hblanks on a `--cd-trace` recording, the `Pause` `2.5`
+  vsyncs in), so the replay's own frame runs four as well. The engine prices
+  that frame from where the read stood as the frame opened, on the re-price too
+  (`World::field_cost_open_xa_left`), and both stays' stops, replays, chords and
+  confirm cues read `0`.
+- A placed emitter follows the player through a door. Rim Elm's shore loop (cue
+  voices `18..20`) falls silent on vsync `32` as the player walks into a house,
+  and the engine's within a vsync of it.
+- An emitter's off edge is read off the driver's envelope, two rows behind the
+  voice. Retail's `cv` is the voice record's `+0x06`, the `ENVX` the flush read
+  last (`FUN_80065BAC`): a key-on raises it as it is staged, a key-off leaves it
+  (`FUN_80067480` clears `+0x00`, `+0x04` and the held mark), and the release it
+  stages is written at the next blank's flush. `map01`'s revival frees its
+  emitter's part on the pass at vsync `556`, the tone's linear release (`ADSR2`
+  `0x5FCD`) runs `22.3` vsyncs, and the record reads zero on `580`, the pass
+  plus `24`. The engine's voice reads zero `22` rows past the same pass, so its
+  `cv` column holds each cue voice sounding two rows past its envelope's zero:
+  the flush's read, and the one flush the port's voice writes run ahead of
+  retail's. That lead is the whole driver's: a ring cue, an emitter and a score
+  note key in one flush, as retail's do, so a cue stands where it does against
+  the score. What the emitter rows keep is pass phase: `kor5`'s two off edges
+  `-3` and `-4` at step `3`, `map01`'s `-2` behind retail's four-vsync frame at
+  `543`.
+- A rolled fight stores its start cue in the intro. `karisto_sol_pre_encounter`
+  leaves mode `3` on vsync `39` and stores `0x1F` on `46`; the engine's intro
+  stores it on `43`. The film reads the engine's battle cue queue while the
+  intro owns the frame, since that cue rides it and not the ring.
 - **A chest, a picker confirm and a shop's cancel ring on retail's vsync** (`chest_open_trace_pcsx` `0x2D` and `0x2C`, `retock_inn_stay_prompt` `0x20`, `shop_arms_root_retock_retail` `0x37`): offset `0` each. The shop's cancel is Circle; Triangle closes it in the port only.
 
 The first pass differs by construction: a state saved mid-walk has one more
@@ -335,15 +397,40 @@ A shop or prize-counter state opens its screen on a menu-overlay runtime the fil
 A shop state is saved under the merchant's talk, its record parked on the op `0x49` that opened the shop (`retock`'s Arms Shop keeper, flat `59`, cursor `91`); the drive seats that talk behind the arm (`retail_engaged_talk`, `World::seed_engaged_talk`), so the record resumes past the op when the shop closes and holds the scene's wanderers stood, as retail's does. Unseated, `shop_leave`'s ten wanderers walked off at vsync `122` and the keeper never turned into his closing line; seated, one row of the keeper's turn is off, the film's game-frame phase.
 Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's; the film's column carries them by the hosts' rule (above).
 
-### What the menu sound set reads
+<a id="what-the-menu-sound-set-reads"></a>
+
+### Menu sound set
 
 [`film-sets/menu-sound.txt`](../../scripts/ci/film-sets/menu-sound.txt) films shops, the prize counter, item and spell use, a picker and the doors a menu leads to, report only. The shop films (buy, sell, equip, back), the prize counter, the quiz, the town's pause menu and a walked door behind a menu visit pair every cue on retail's vsync. What the others read:
 
-- **A use overwrites the picker's pick.** Retail's column shows a cue `0` beside each use: the apply screens call `FUN_80035BD0(0)` on the slot the picker's `0x36` went to and push `0x25` (or the refusal `0x23`) into the next, and descriptor `0` is silent outside a battle ([the closed slot](../formats/sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another)). The port drops the pick instead of rewriting it, so the rows read retail-only (`menu_use` `1`, `menu_incense` `4`, `menu_heal` `7`) and nothing sounds differently.
-  An item's two applies (`FUN_801D8308`, `FUN_801D7FF8`) overwrite on the confirm's call and push `0x25` from the next call's sub-state (`0x801D84B8`, `0x801D8120`), a vsync on at the menu's step `1`; the port keys it there too (`PauseItemsSession::use_cue_pending`, both hosts), and `menu_use` pairs its `0x25` at `0`. A spell's cast and the Incense Yes push theirs on the confirm's call.
-- **A picker's answer rings on the confirm's vsync.** `doman`'s quiz pushes its confirm `0x20` and the record's `0x206` on one vsync: the commit stores the pager's `0` / `3` / `6` / `9` as a page's press does, so the dialog SM takes the option's jump (`FUN_80038050`, `0x27..0x2A`) and runs the branch in the same call (`FUN_80039B7C`, `0x80039BB4..0x80039C8C`). The port's talk and prop runners go on into the branch on the commit's call, and the film pairs all seven cues at `0`.
-- **A Door of Light is three vsyncs early from its load on.** The old score's ramp, the close, the attach and the new score's first key all read `-3` (retail's close on vsync `609`), the offset the film already holds when mode `2` opens.
-- **A Door of Wind's lift is priced a rung low.** Of the forty-four game frames between the door's cue and the wind's loop, retail runs nine at four vsyncs and the port runs every one at three, so the loop, the close, the attach and the first key read `-9`. The frames are the same frames; the cost is the overworld's under the lift.
+- A use overwrites the picker's pick. Retail's column shows a cue `0` beside
+  each use: the apply screens call `FUN_80035BD0(0)` on the slot the picker's
+  `0x36` went to and push `0x25` (or the refusal `0x23`) into the next, and
+  descriptor `0` is silent outside a battle ([the closed
+  slot](../formats/sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another)).
+  The port drops the pick instead of rewriting it, so the rows read retail-only
+  (`menu_use` `1`, `menu_incense` `4`, `menu_heal` `7`) and nothing sounds
+  differently. An item's two applies (`FUN_801D8308`, `FUN_801D7FF8`) overwrite
+  on the confirm's call and push `0x25` from the next call's sub-state
+  (`0x801D84B8`, `0x801D8120`), a vsync on at the menu's step `1`; the port keys
+  it there too (`PauseItemsSession::use_cue_pending`, both hosts), and
+  `menu_use` pairs its `0x25` at `0`. A spell's cast and the Incense Yes push
+  theirs on the confirm's call.
+- A picker's answer rings on the confirm's vsync. `doman`'s quiz pushes its
+  confirm `0x20` and the record's `0x206` on one vsync: the commit stores the
+  pager's `0` / `3` / `6` / `9` as a page's press does, so the dialog SM takes
+  the option's jump (`FUN_80038050`, `0x27..0x2A`) and runs the branch in the
+  same call (`FUN_80039B7C`, `0x80039BB4..0x80039C8C`). The port's talk and prop
+  runners go on into the branch on the commit's call, and the film pairs all
+  seven cues at `0`.
+- A Door of Light is three vsyncs early from its load on. The old score's ramp,
+  the close, the attach and the new score's first key all read `-3` (retail's
+  close on vsync `609`), the offset the film already holds when mode `2` opens.
+- A Door of Wind's lift is priced a rung low. Of the forty-four game frames
+  between the door's cue and the wind's loop, retail runs nine at four vsyncs
+  and the port runs every one at three, so the loop, the close, the attach and
+  the first key read `-9`. The frames are the same frames; the cost is the
+  overworld's under the lift.
 
 ## Cutscene films
 

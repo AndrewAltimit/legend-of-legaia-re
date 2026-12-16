@@ -117,29 +117,31 @@ side, so they pair by call rather than by step name:
 | `BootSession::step_name_entry_frame` | `BootSession::claim_tick`, from `sim_tick` | `BootSession::claim_tick`, from `frame_ticks` |
 | `BootSession::step_field_fog` | `tick_frame_tail_effects` | `tick_field_fog_prims`, inside `tick_frame` |
 
-`step_audio_frame` is the tick's **audio frame**: the duck ramp toward the
-world's configured level, the delay scheduler, and the cues that matured
-(`AudioDirector::tick_audio_frame`). Both hosts call it after every step of
-the tick that queues a cue - the battle-event step last among them - and ahead
-of the field-event drain, so a zero-delay cue sounds on its own tick on either
+`step_audio_frame` is the tick's audio frame: the duck ramp toward the world's
+configured level, the delay scheduler, and the cues that matured
+(`AudioDirector::tick_audio_frame`). Both hosts call it after every step of the
+tick that queues a cue - the battle-event step last among them - and ahead of
+the field-event drain, so a zero-delay cue sounds on its own tick on either
 host. The battle's audio - the duck target, the strike / cast cues, the
 cast-voice prestage, the CD-XA clips and the arts shouts - is routed in the
 battle-event step, ahead of it, by `BootSession::route_battle_audio`. Walking
-queues no cue: retail fires no footstep ([`sfx-table.md`](../../formats/sfx-table.md));
-the per-frame kernel `FUN_80018db0` is the rumble actuator, which both hosts
-read through `BootSession::rumble_frame`. Under
-a screen that freezes the field neither host reaches the audio frame;
-`step_overlay_sfx` steps the scheduler alone there.
+queues no cue: retail fires no footstep
+([`sfx-table.md`](../../formats/sfx-table.md)); the per-frame kernel
+`FUN_80018db0` is the rumble actuator, which both hosts read through
+`BootSession::rumble_frame`. Under a screen that freezes the field neither host
+reaches the audio frame; `step_overlay_sfx` steps the scheduler alone there.
 
-The clip players are the world's (`World::npc_clip_players`), not each host's: both draw from one set, and the headless frame tail steps it too, so a walk film's frame-cost model reads the pose a host draws. The step asks `World::field_npc_clips_advance` **per tick**.
-Retail reaches the per-actor anim tick (`FUN_800204F8`) once per field frame,
-so a display frame that drains several ticks across a mode edge advances the
-clips for exactly the ticks the field owned. Asked once per redraw by the
-frame's tick count instead, the whole batch would run under whichever mode the
-last tick left (the redraw that enters a battle dropping its field ticks). A
-host's draw pass only reads the playheads.
+The clip players are the world's (`World::npc_clip_players`), not each host's:
+both draw from one set, and the headless frame tail steps it too, so a walk
+film's frame-cost model reads the pose a host draws. The step asks
+`World::field_npc_clips_advance` per tick. Retail reaches the per-actor anim
+tick (`FUN_800204F8`) once per field frame, so a display frame that drains
+several ticks across a mode edge advances the clips for exactly the ticks the
+field owned. Asked once per redraw by the frame's tick count instead, the whole
+batch would run under whichever mode the last tick left (the redraw that enters
+a battle dropping its field ticks). A host's draw pass only reads the playheads.
 
-`pass_name_entry_frames` runs the camera's half once per **sim step** under
+`pass_name_entry_frames` runs the camera's half once per sim step under
 the naming prompt. The name-entry actor holds the frame-step floor at `1`
 while it is up (`FUN_801F03F0`), so a retail frame there is one vsync and the
 field frame around the prompt steps the camera mover once per vsync, never once

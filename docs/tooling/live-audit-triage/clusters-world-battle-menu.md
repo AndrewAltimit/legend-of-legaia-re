@@ -33,7 +33,7 @@ section.
 
 ## The battle-camera rows
 
-- **`build_camera_angle_tween`** (`801d829c`) emits per-frame **increments**,
+- **`build_camera_angle_tween`** (`801d829c`) emits per-frame increments,
   not step counts. The arming routine `FUN_80021248` signs each record's first
   halfword by comparing the endpoint against the live global (`0x80021378`,
   `0x800213D8`), which is meaningful only for an increment; the builder's fourth
@@ -49,7 +49,7 @@ section.
   `World::camera.shake_amplitude`). The global's second reader is the field
   follow camera `FUN_801DB510`, which loads it at `0x801DB850` and folds the
   shake into its zone ease; the port's follow camera consumes it too.
-- The battle action SM arm at `0x801E4938..0x801E497C` is **not** a shake: it
+- The battle action SM arm at `0x801E4938..0x801E497C` is not a shake: it
   tests the camera pitch `DAT_8007B790` against `0x191` and, at or above,
   zeroes the pitch and stores the absolute `0x500` into `_DAT_800840BC` - a
   framing snap to the close-up pose. The battle camera applies it on the
@@ -73,7 +73,7 @@ Six rows in the `engine-vm` battle band, with the blocker their disclosure named
   `0x801E4334..0x801E43A4` in `magic_cast_begin` runs: the single-target arm and
   the `target_group_aim` group arm, which `FUN_801E7320`'s class-`7` / class-`8`
   target codes reach.
-- `FUN_801DCEAC`'s extent output is **floored** at `0x400`, not capped (`slti` /
+- `FUN_801DCEAC`'s extent output is floored at `0x400`, not capped (`slti` /
   `beq` at `0x801DD094`).
 - The group walk's monster liveness gate reads the actor's `+0x4` prim word. The
   summon-fade sweep at `0x801E4B50` zeroes `+0x4` and writes `+0x21C = 0xFF` in
@@ -109,7 +109,7 @@ Facts owned by
 [`save-screen.md`](../../subsystems/save-screen.md) and
 [`field-menu.md`](../../subsystems/field-menu.md#top-level-pause-menu):
 
-- The pause root's gated rows are **Load then Save**. `FUN_801CFD68` hands the
+- The pause root's gated rows are Load then Save. `FUN_801CFD68` hands the
   string primitive `0x801CEA00` for row 5 and `0x801CEA08` for row 6; those
   cells hold `@Load` and `@Save`. So `0x18` loads and `0x19` saves, and the
   entry-context byte `0x01` is a field script's save point.
@@ -130,8 +130,8 @@ Facts owned by
   are two distinct `0x2000` regions (`0x801E5120` / `0x801E7120`).
   `FUN_801DAFD4` is the shop's Buy / Sell / Quit picker.
 - **Card filenames.** `classify_card_directory`'s class array is keyed by the
-  save number in a directory frame's **filename**; a 5x3 preview grid is keyed
-  by **physical block**, and on a real card the two disagree (`-03` can sit in
+  save number in a directory frame's filename; a 5x3 preview grid is keyed
+  by physical block, and on a real card the two disagree (`-03` can sit in
   block 1). Filenames must be unique, so a host that addresses a block asks this
   walk which numbers are taken: `engine-menu-runtime::card_write::card_save_index`.
 - The save filename separator is `PRO-`, not `PRO_`: the retail literals are at
@@ -139,13 +139,13 @@ Facts owned by
   matcher takes it from `legaia_save::card::LEGAIA_SAVE_FILENAME_PREFIX`. A test
   fixture built from the constant under test cannot see a wrong literal.
 - **`card_message_rows`.** `FUN_801E2EE4` draws no text. Its 4th argument is
-  `(index & 0x3FF)` into a 20-byte-stride **sprite descriptor** table at
+  `(index & 0x3FF)` into a 20-byte-stride sprite descriptor table at
   `0x801E50A8` (PROT 0899 file `0x16890`). It builds one `0x34`-byte four-vertex
-  GP0 packet - tpage `+0x04`, CLUT `+0x06`, texel origin `+0x08`, extent `+0x0A`,
-  two RGB triples at `+0x0C` / `+0x10` scaled by the caller's brightness - and
-  links it into the ordering table through `FUN_8003D2C4`. The first two
-  records are `254x148` and `254x16`: the messages are pre-rendered strips of
-  the title TIM (PROT 0890), live as `engine-ui::title_strip_rows`
+  GP0 packet - tpage `+0x04`, CLUT `+0x06`, texel origin `+0x08`, extent
+  `+0x0A`, two RGB triples at `+0x0C` / `+0x10` scaled by the caller's
+  brightness - and links it into the ordering table through `FUN_8003D2C4`. The
+  first two records are `254x148` and `254x16`: the messages are pre-rendered
+  strips of the title TIM (PROT 0890), live as `engine-ui::title_strip_rows`
   ([`save-screen.md`](../../subsystems/save-screen.md#the-title-strips-behind-the-load-window)).
 
 ## The op-`0x49` submode actor family (`submode_hub_actors`)
@@ -174,20 +174,21 @@ low. Every dump at `0x801F90DC` is class `misbased`: the bytes are the menu
 overlay's shared item-info panel `FUN_801D0F1C` printed `0x281C0` high, which is
 ported live in `engine-ui`'s pause lists.
 
-### What still chooses which painter runs
+<a id="what-still-chooses-which-painter-runs"></a>
 
-Retail picks a painter through a panel **descriptor**: a state machine
-installs one (`FUN_801E9B3C`) and the descriptor names the records. The port
-does the same. A state machine's frame carries
-`HubAction::InstallPanel(<descriptor VA>)`, `World::tick_submode_screen` reads
-the records it names (`submode_hub_actors::panel_windows`, plus the flag window's
-and the code lock's own descriptors through
-`field_submode_flag_window::installed_windows`), replaces or adds to the
-installed set by whether the program opens with the close-all sub-op
-(`descriptor_closes_all`), and calls `HubPainter::for_window` on each. An
-opener's pinned window is drawn alongside, not instead.
+### Painter selection
 
-What no production frame reaches is record `7`, the **entry list**
+Retail picks a painter through a panel descriptor: a state machine installs one
+(`FUN_801E9B3C`) and the descriptor names the records. The port does the same. A
+state machine's frame carries `HubAction::InstallPanel(<descriptor VA>)`,
+`World::tick_submode_screen` reads the records it names
+(`submode_hub_actors::panel_windows`, plus the flag window's and the code lock's
+own descriptors through `field_submode_flag_window::installed_windows`),
+replaces or adds to the installed set by whether the program opens with the
+close-all sub-op (`descriptor_closes_all`), and calls `HubPainter::for_window`
+on each. An opener's pinned window is drawn alongside, not instead.
+
+What no production frame reaches is record `7`, the entry list
 (`FUN_801F16C0`, whose rows call the equip sub-panel), and retail does not
 reach it either. Its one install is the installer's own sub-op `12`
 (jump table `0x801CF25C`, case `0x801E9D50`): it sizes record `7` off the
@@ -224,8 +225,8 @@ Rows with their own findings:
 
 - **`expand_battle_id`.** Retail's caller is the battle-init formation resolve
   `FUN_80055B6C`, which the engine has no analogue of (it resolves a typed
-  `FormationDef`). The non-zero-id arm reads `DAT_8007b7fc`, a global with **no
-  writer anywhere in retail**.
+  `FormationDef`). The non-zero-id arm reads `DAT_8007b7fc`, a global with no
+  writer anywhere in retail.
 - **`spawn_arc_helper`** (`801d5780`) is inert in retail: `FUN_801D5780` has no
   `jal`, no `j` and no literal address word in `SCUS_942.54`, the overlay images
   or the PROT entries. Its siblings are the controls: `FUN_801D2404` and
@@ -236,7 +237,7 @@ Rows with their own findings:
   resolves `entry=801d56fc`, and in the cutscene images the VA is a different
   function's entry.
 - **The ledge hop** (`field_ledge_hop_arc`). `advance_hop_session`
-  (`FUN_801d2298`) **writes no position**: it is the tick of the paired helper,
+  (`FUN_801d2298`) writes no position: it is the tick of the paired helper,
   the phase / SFX / movement-lock machine. The record that moves the player is
   the arc helper, ticked by `FUN_801d5c08`. Neither tick has a caller; an actor
   template's `+0x08` is its tick pointer, and reading the three templates the
@@ -336,16 +337,18 @@ five-form reference scan
 ([`address-reference-scan.md`](../address-reference-scan.md)) before its
 disclosure is read.
 
-### Two anchors are retail-unreachable
+<a id="two-anchors-are-retail-unreachable"></a>
+
+### Anchors that retail cannot reach
 
 `FUN_801CFE20` and `FUN_801CFE5C` - the FMV overlay's `DecDCTinSync` /
-`DecDCToutSync`-shaped wrappers, ported as `engine-system::movie::mdec_dma_sync` - have
-**no reference of any form** across all 1234 images (SCUS and the 1233 PROT entries), including the raw bytes of
-every extracted PROT entry. The decode loop reaches the
-blocking waits through the DMA kick routines `FUN_801CFFDC` / `FUN_801D0070`
-instead, which call `FUN_801D0100` / `FUN_801D0198` directly. The wrappers are
-code the game links and never calls: no host call could correspond to anything,
-so the verdict is neither `WIRE` nor a prerequisite.
+`DecDCToutSync`-shaped wrappers, ported as `engine-system::movie::mdec_dma_sync`
+- have no reference of any form across all 1234 images (SCUS and the 1233 PROT
+entries), including the raw bytes of every extracted PROT entry. The decode loop
+reaches the blocking waits through the DMA kick routines `FUN_801CFFDC` /
+`FUN_801D0070` instead, which call `FUN_801D0100` / `FUN_801D0198` directly. The
+wrappers are code the game links and never calls: no host call could correspond
+to anything, so the verdict is neither `WIRE` nor a prerequisite.
 
 ### Disclosures whose blocker already exists
 
@@ -354,7 +357,7 @@ so the verdict is neither `WIRE` nor a prerequisite.
 | `801dea50` `action_effect_script` | the caller is the battle-action SM `FUN_801E295C` | no reference of any form inside that overlay image; both `jal`s are in the anim-node tick `FUN_80047430`, ported and live |
 | `800265e8` `seed_boot_offset_table` | nothing in the corpus indexes `0x800917B0` | `FUN_8002630C` indexes it by VAB slot for `SsVabOpenHead`; the words are the per-slot SPU bases, already ported |
 | `80020224` `walk_descriptor_pairs` | MAIN_INIT is documented but not ported | MAIN_INIT is ported, as `engine-system::mode_entry_init` |
-| `80031ae4` `float_tween` | the label emitter `FUN_80032434` is not ported | it is ported; and the sibling draw pass `FUN_80031D00` named alongside it is ported **and live** |
+| `80031ae4` `float_tween` | the label emitter `FUN_80032434` is not ported | it is ported; and the sibling draw pass `FUN_80031D00` named alongside it is ported and live |
 | `801d841c` `save_screen_spawn` | nothing wants a flash element at all | it is not a flash element - descriptor `0x800706BC` names the save/load screen driver; and `FUN_801ED308` calls it, ported and live |
 | `801d5e20` `shift_primitive_colours` | no caller | the field VM's op `0x4C` nibble-E sub-6 arm, whose host hook has an empty body |
 | `801e5b4c` `aggregate_slot_stats` | the engine's equip screen has its own aggregator | the retail consumer is the hub entry list's sub-draw; its live port is the sub-draw itself |
@@ -376,7 +379,7 @@ as disclosed), `effect_ribbon` (`FUN_8001ADA4` case 4, as disclosed),
 `move_no_effect_guard`, `spawn_move_actor`, `actor_node_pool`,
 `monster_archive::animation`, `new_game`, `player_anm`, `strv2_decode` and
 `seq_events`. `mode::other_warp_init_stage` is honest with a sharper edge: it
-has **no `jal` anywhere**, and its one reference is the mode-table slot
+has no `jal` anywhere, and its one reference is the mode-table slot
 `mode_table[24] + 0x10` at `0x800709DC`, a table `legaia_game_tables::mode_table`
 already parses from the disc.
 
@@ -384,9 +387,10 @@ already parses from the disc.
 
 `save_screen_spawn` (`801d841c`) is wired from `PanelActorHost`'s handler for
 the fade/flash actor's phase-1 arm in
-`crates/engine-field/src/world_map_panel_host.rs`. `FUN_801D841C` allocates from descriptor `0x800706BC`, whose handler word is the in-field
-save/load screen driver, and writes `1` to `+0x5C` of the **returned** actor -
-that driver's save-vs-load discriminator. So the arm is a save-screen hand-off.
-The actor's parking releaser is the menu overlay's save-side UI, which is the only other writer of the two globals
-the two halves share. Both are written up in
+`crates/engine-field/src/world_map_panel_host.rs`. `FUN_801D841C` allocates from
+descriptor `0x800706BC`, whose handler word is the in-field save/load screen
+driver, and writes `1` to `+0x5C` of the returned actor - that driver's
+save-vs-load discriminator. So the arm is a save-screen hand-off. The actor's
+parking releaser is the menu overlay's save-side UI, which is the only other
+writer of the two globals the two halves share. Both are written up in
 [`world-map.md`](../../subsystems/world-map/panel-subpanels.md#the-save-screen-hand-off).

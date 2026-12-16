@@ -1,6 +1,6 @@
 # Byte accounting inside a PROT entry
 
-[`disc-coverage.md`](disc-coverage.md) measures **format recognition**: for every PROT entry, which
+[`disc-coverage.md`](disc-coverage.md) measures format recognition: for every PROT entry, which
 named format class the bytes fall into, weighted by size. That page says in its own output what the
 number does not cover - no parser reports consumed-versus-unconsumed bytes, so the data figure is an
 upper bound. Knowing entry `0867` is a monster archive and `0893` / `0894` are battle side-band
@@ -49,10 +49,11 @@ asset account 0086 --depth 2 --json > kingdom.json
    on the extraction index instead of the class: the monster archive (whose head is a `dec_size`
    word, so no detector fires on it) and any entry with a row in
    [`static-overlays.toml`](../../crates/asset/data/static-overlays.toml) plus a dump directory.
-2. Run the walker. It emits **claims** - half-open `[start, end)` ranges, each tagged with an owner
-   from the vocabulary below plus a free-form detail naming the instance.
-3. Merge the claims (they overlap and arrive out of order) and take the complement. Each maximal
-   uncovered run is one **residue**, classified by shape.
+2. Run the walker. It emits claims - half-open `[start, end)` ranges, each
+   tagged with an owner from the vocabulary below plus a free-form detail naming
+   the instance.
+3. Merge the claims (they overlap and arrive out of order) and take the
+   complement. Each maximal uncovered run is one residue, classified by shape.
 4. Where a claim covers a compressed span, the walker decodes it and accounts the payload in a
    nested pass. Both figures are reported: an LZS stream is 100 % accounted on the outer pass by
    construction, and the number worth reading is what the decoded side accounts to.
@@ -111,13 +112,13 @@ the class with a count nothing on the disc states.
 
 Two consequences, both measured over the 18 retail members.
 
-- **The reported count was wrong on eleven of them.** The fitted list's
+- The reported count was wrong on eleven of them. The fitted list's
   per-descriptor floor of 32 bytes rejects the 4-byte ANM slot that the
   count-4 bundles carry, so every one of them fitted at `n = 1` - validating
   one descriptor is vacuously easy. Reading the count word first, and
   validating it the way `FUN_80020224` walks it, reports 4 / 5 / 3 / 1 as the
   headers state. Nothing on the disc changes class either way.
-- **Three members are not bundles at all.** `0485` is an offset pack behind a
+- Three members are not bundles at all. `0485` is an offset pack behind a
   DATA_FIELD chunk header, `0872` is a bare offset pack, and `0981` is a code
   image that opens with a string pool. The first two are recovered from the
   offset-pack anchor `offsets[0] == 4 + 4 * count`, which is a layout law
@@ -127,14 +128,14 @@ So read `lzs_container` as "nothing earlier claimed it and the first words fit
 a descriptor shape". The walker behind it, `descriptor_bundle`, is the one that
 transcribes the runtime walk - `count` off `+0x00`, descriptor `i` at
 `+0x08 + 8i`, payload at `base + data_offset`, no count bound - and every
-payload extent it claims is **measured** by what the LZS decoder consumed, not
+payload extent it claims is measured by what the LZS decoder consumed, not
 inferred from the next descriptor's offset.
 
 ### Walking a bundle's sections
 
 A [scene bundle](../formats/scene-bundles.md) is accounted twice: the outer pass
 claims each descriptor's LZS span, and a nested pass accounts the decoded
-payload with the walker its **type byte** selects. Three of those types had no
+payload with the walker its type byte selects. Three of those types had no
 walker, so a town bundle's decoded MOVE / VDF / MES sections read 0.0 % and the
 shortfall looked like unwalked format. It was not - all three are containers
 this workspace already parses:
@@ -142,8 +143,8 @@ this workspace already parses:
 | Type | Section | Walker | What the claims are |
 |---|---|---|---|
 | `0x04` | MES | `mes` | The compact form's magic + fixed header region, then the dialog bytecode; the records form's per-record extents. Several retail bundles carry a 40-byte *empty* compact MES - the magic and 36 zero bytes. |
-| `0x05` | MOVE | `clip_bank` | Per clip: the 8-byte header, `bone_count * frame_count` 8-byte transforms, and the 8-byte record trailer. Despite the dispatcher's "MOVE" label the content is an ANM clip bank ([`anm.md`](../formats/anm.md)), **not** a Tactical-Arts [move table](../formats/mdt.md). |
-| `0x07` | VDF | `offset_pack` | `[u32 count][u32 byte_offset[count]]` with **absolute** byte offsets - the same container as the clip bank, without the `0x080C` record header. |
+| `0x05` | MOVE | `clip_bank` | Per clip: the 8-byte header, `bone_count * frame_count` 8-byte transforms, and the 8-byte record trailer. Despite the dispatcher's "MOVE" label the content is an ANM clip bank ([`anm.md`](../formats/anm.md)), not a Tactical-Arts [move table](../formats/mdt.md). |
+| `0x07` | VDF | `offset_pack` | `[u32 count][u32 byte_offset[count]]` with absolute byte offsets - the same container as the clip bank, without the `0x080C` record header. |
 
 The clip-bank walker claims a clip's three parts separately rather than its
 whole offset-table extent, so a record that does not satisfy
@@ -175,7 +176,7 @@ load-bearing.
 | `zero_pad` | Every byte is `0x00`. Sector or record padding. |
 | `alignment` | Shorter than 16 bytes and not all zero. Inter-record alignment, not a finding. |
 | `repeated_fill` | The run is one short pattern (period 1, 2, 4, 8 or 16) repeated. Dev fill. |
-| `ascii_text` | At least 80 % printable ASCII **or NUL**. A string pool - or a mostly-empty region with strings in it; see the note below. |
+| `ascii_text` | At least 80 % printable ASCII or NUL. A string pool - or a mostly-empty region with strings in it; see the note below. |
 | `pointer_dense` | At least 20 % of words land in `0x80000000..0x80200000`. A pointer or jump table. |
 | `bgr555` | Nearly every halfword is below `0x8000`, over a wide high-entropy spread. PSX 15-bit colour with the STP bit clear: a CLUT block, a 16bpp page, raw VRAM. |
 | `plausible_mips` | Plausible primary opcodes, spread over at least four of them, almost no pointers, and no SPECIAL landslide. Un-dumped code. |
@@ -186,27 +187,30 @@ load-bearing.
 Three ordering traps are built into that sequence, and each has a one-sided failure mode that a
 naive classifier walks straight into.
 
-- **A pointer table decodes as code.** A word like `0x801C1234` has primary opcode `0x20`, a
-  plausible `lb`, so a table of overlay pointers passes an opcode-plausibility test with a perfect
-  score. `pointer_dense` is therefore tested first, the same order
+- A pointer table decodes as code. A word like `0x801C1234` has primary opcode
+  `0x20`, a plausible `lb`, so a table of overlay pointers passes an
+  opcode-plausibility test with a perfect score. `pointer_dense` is therefore
+  tested first, the same order
   [`disc-coverage.py`](../../scripts/ci/disc-coverage.py) uses for code gaps.
-- **A small-value table decodes as code.** A sparse 16-bit table has primary opcode `0` (SPECIAL) in
-  every word, which is also plausible. Opcode plausibility alone therefore reports every such table
-  as un-dumped code. `plausible_mips` additionally requires the run to spread across at least four
-  distinct primary opcodes and to keep SPECIAL below 60 % of its words - real code mixes loads,
+- A small-value table decodes as code. A sparse 16-bit table has primary opcode
+  `0` (SPECIAL) in every word, which is also plausible. Opcode plausibility
+  alone therefore reports every such table as un-dumped code. `plausible_mips`
+  additionally requires the run to spread across at least four distinct primary
+  opcodes and to keep SPECIAL below 60 % of its words - real code mixes loads,
   stores, immediates and branches; a table does not.
-- **A colour page decodes as code too.** A BGR555 halfword pair forms a word whose primary opcode is
-  in the low, plausible range, and colour data spreads across enough of them to clear the
-  distinct-opcode floor as well. `bgr555` is therefore tested first, and it is discriminating in the
-  other direction: real MIPS puts a halfword at or above `0x8000` in every load, store and
-  `lui`-pair word, so code never passes the STP-clear test.
+- A colour page decodes as code too. A BGR555 halfword pair forms a word whose
+  primary opcode is in the low, plausible range, and colour data spreads across
+  enough of them to clear the distinct-opcode floor as well. `bgr555` is
+  therefore tested first, and it is discriminating in the other direction: real
+  MIPS puts a halfword at or above `0x8000` in every load, store and `lui`-pair
+  word, so code never passes the STP-clear test.
 
-A run's **boundaries** are drawn by the claims around it, not by its content, so
+A run's boundaries are drawn by the claims around it, not by its content, so
 one run can be two findings glued together - and the vocabulary then has to name
 both with one word. A kilobyte of unwalked content followed by a hundred
 kilobytes of fill arrives as a single run and reads as `ascii_text`, because the
 NUL asymmetry below takes it and `zero_pad` will not. A residue run is therefore
-**cut** wherever a sector or more of fill sits inside it. Each piece still earns
+cut wherever a sector or more of fill sits inside it. Each piece still earns
 its own shape and the residue total does not move; only the reporting changes,
 and the fill stops being counted as work. Entry `0970` is the case: 3924 bytes
 of unwalked content and a 131172-byte hole came out as one 135096-byte
@@ -256,7 +260,7 @@ silence must never read as a refutation.
 #### Matches on zeros
 
 `nop` is in that grammar and it encodes to `0x00000000`, so a dump whose head is
-`nop` **agrees with zero fill** - in any image, at any base. That is not a
+`nop` agrees with zero fill - in any image, at any base. That is not a
 property of the disc; it is the one encoding that carries no information.
 
 The corpus contains such dumps, taken over an image's own zero region rather
@@ -286,7 +290,9 @@ entry are the segments the dump corpus is not about.
 
 <a id="an-entry-can-be-an-overlay-and-a-container"></a>
 
-### Overlays that are also containers
+<a id="overlays-that-are-also-containers"></a>
+
+### Overlays that are containers
 
 The overlay selection above is an override: with a dump directory and a row in
 the map, the code walker replaces whatever walker the entry's class would have
@@ -302,7 +308,7 @@ is the shape indexed pixel data takes (see the NUL note above). The walker now
 owns the entry and calls the code walker itself, the way the slot-B module
 walker does, and the entry accounts nearly whole.
 
-Two smaller corrections came out of the same read. The pack has **four** logo
+Two smaller corrections came out of the same read. The pack has four logo
 TIMs, not five: the fifth offset that had been recorded is a `10 00 00 00` word
 inside the fourth logo's pixel block, which is the magic-sweep false positive
 this tiering exists to keep visible. And the residue that is left is the head
@@ -344,8 +350,8 @@ descriptors, the Baka Fighter roster, the slot-machine and dance tables. Each
 already had a parser with a `pub const` offset and a decoded record layout.
 
 `byte_account::pinned_overlay_tables` is the binding, one row per table,
-carrying the offset and the `count * stride` **from the owning module's own
-constants** - so a row cannot be widened here without widening the parser that
+carrying the offset and the `count * stride` from the owning module's own
+constants - so a row cannot be widened here without widening the parser that
 reads it, and re-pinning a table in the parser moves the claim with it. The
 rows are asserted against the disc: every row is in bounds, the rows are
 disjoint from each other, and no row overlaps a dump extent the bytes confirm
@@ -365,7 +371,7 @@ arm - the rest of the `generic` population is all-zero filler plus the un-based
 `0896` - and with it the disc's `scan` share is zero.
 
 The chunk's type byte is `0x02`, which the asset dispatcher reads as TMD while
-the payload's magic is `pQES`. The owner comes from the **magic** where the two
+the payload's magic is `pQES`. The owner comes from the magic where the two
 disagree: a type byte selects the runtime's handler, and an owner names what the
 bytes are.
 
@@ -385,8 +391,8 @@ The call-graph recovery lands on `0x801D4DF0`, and the entry has a map row.
 What this page then said was that the residue does not move: a base answers
 *where the bytes go* and says nothing about whether anything has read them, so
 the whole entry would stay `plausible_mips` residue. The first half is true and
-the conclusion was not. The parser for a code image's code is the **dump
-corpus**, and a base is exactly what lets the image be imported and dumped -
+the conclusion was not. The parser for a code image's code is the dump
+corpus, and a base is exactly what lets the image be imported and dumped -
 which is a separate step from recovering the base, and the step nobody had
 taken. Imported at `0x801D4DF0` the image's whole code region dumps, and the
 entry's accounted share rises accordingly; what remains is its data segment and
@@ -403,12 +409,12 @@ credits bytes; it does not make them reachable.
 ### Pointer tables and string pools
 
 `pinned_overlay_tables` binds a table by `offset + count * stride`, and a table
-of **pointers** then reads as fully accounted while everything it points at
-stays residue. The battle overlay's effect-prototype table `0x801F6324` was that
-case: its sixty-one `u32`s were claimed and the fifty-four unique records behind
-them - three and a half kilobytes, packed, ending at the table itself - ranked as
-one unbroken `low_entropy` run, which is what a completely decoded structure
-looks like when only its index is claimed.
+of pointers then reads as fully accounted while everything it points at stays
+residue. The battle overlay's effect-prototype table `0x801F6324` was that case:
+its sixty-one `u32`s were claimed and the fifty-four unique records behind them
+- three and a half kilobytes, packed, ending at the table itself - ranked as one
+unbroken `low_entropy` run, which is what a completely decoded structure looks
+like when only its index is claimed.
 [`move_power::parse_effect_proto_records`](../formats/move-power.md#effect-prototype-records---the-spawn-path)
 had been decoding them the whole time.
 
@@ -433,7 +439,7 @@ Committing that row surfaced a second gap, in the walker rather than on the
 disc. An extent whose printed instructions are outside the encodable grammar is
 *unverifiable*, and the walker credits it when the dump's filename names this
 entry. That is sound where other extents in the same image confirm by bytes -
-the filename is then one claim among corroborated ones. Where **nothing** in an
+the filename is then one claim among corroborated ones. Where nothing in an
 image confirms, the filename is the whole of the evidence, and that is exactly
 the case in which the dump program's base was wrong: the extents then land at
 arbitrary offsets in a file that never held them. Three such extents landed
@@ -488,7 +494,7 @@ boundary a bound the container states.
 The claims are therefore `pad`, with the boundary as their end. Two guard rails
 keep that from being a way to buy percentage points, and both are asserted by
 `crates/disc-audit/tests/byte_account_entries.rs` against the raw file rather than
-against the parser: a claim covers only the slot's maximal all-zero **suffix**,
+against the parser: a claim covers only the slot's maximal all-zero suffix,
 so a walker that stopped early inside live content leaves that content as
 residue; and every claim ends on a multiple of the stride. The same rule, one
 sector wide, covers what is left of a PROT entry's last sector past a stream
@@ -504,7 +510,7 @@ unwalked region turns out to have been the disc's own padding, and the
 instrument now says so instead of ranking it.
 
 The last-sector rule does move `work_bytes`, and by a lot - the three streaming
-classes' non-slack residue goes to zero. Those bytes were **not** zero: they are
+classes' non-slack residue goes to zero. Those bytes were not zero: they are
 the builder's sector buffer, the same thing the multi-bank VAB's per-bank slack
 is, and they had been ranking as the largest `mixed` / `low_entropy` figure on
 the disc under the verdict "walker tails". They were not walker tails; every one
@@ -524,7 +530,7 @@ images, and it is the loader itself that makes it: `FUN_8003EBE4` asks
 `FUN_8003E8A8` for the entry's sector count - `toc[i+3] - toc[i+2]`, the gap to
 the next entry, which is `FUN_8003E68C`'s own expression - and hands it straight
 to `FUN_8003E800`. The transfer length is therefore the whole PROT extent, and a
-linked image's **uninitialised data region** rides into RAM with its code as
+linked image's uninitialised data region rides into RAM with its code as
 zero fill. Those bytes are not a format nobody has walked; they are the buffers
 the image writes at runtime.
 
@@ -532,7 +538,7 @@ Shape cannot establish that, because zero fill looks the same whoever wrote it.
 The claim rests on the image's own code instead, and the walker
 (`claim_uninitialised_data`) applies two rules:
 
-- the claim is exactly one maximal **all-zero** run of at least 256 bytes, so it
+- the claim is exactly one maximal all-zero run of at least 256 bytes, so it
   can never grow into live content and a single non-zero byte splits it in two;
 - the image's own code must address the run, and once is not enough. A lone
   `lui` pair landing somewhere in a multi-kilobyte window is a coincidence an
@@ -545,9 +551,9 @@ sparse data segment out of the figure. Three runs in the worked entry below are
 refused by it, and so is the menu overlay's largest data-segment hole - one
 address, one site.
 
-The pair scan walks **forward** from each `lui` for sixteen instructions and
+The pair scan walks forward from each `lui` for sixteen instructions and
 abandons the window the moment something redefines the register. Forward matters:
-the STR overlay hands its VLC unpacker the destination in a `jal` **delay slot**
+the STR overlay hands its VLC unpacker the destination in a `jal` delay slot
 (`801cf214 jal 0x801f1a00` / `801cf218 _addiu a0,a0,0xa00`), which a backward-only
 scan from the second instruction never sees.
 
@@ -574,7 +580,7 @@ the six regions sum to the run exactly:
 | `0x801E09F0` | `0x10` | four overlay globals, among them the demuxer's end-frame latch `DAT_801E09F8` and the decoder selector `DAT_801E09FC` |
 | `0x801E0A00` | `0x11000` | the [STRv2 VLC lookup table](../subsystems/cutscene/playback-engine.md#strv2-vlc-lookup-table-fun_801f1a00) destination, ending flush against the unpacker `FUN_801F1A00` |
 
-Two other zero runs in the same entry are **refused**: the 1827-byte tail past
+Two other zero runs in the same entry are refused: the 1827-byte tail past
 the compressed blob (claimed instead as last-sector slack) and a 256-byte hole
 inside the data segment. Neither carries a formed address, which is the answer
 the rule is supposed to give.
@@ -589,7 +595,7 @@ test. It is the source the VLC table above is unpacked from, which
 [`psx_mdec::strv2_table`](../../crates/mdec/src/strv2_table.rs) already
 walks; the accounting measures the extent with that walk rather than
 re-implementing it, so `unpack_lz_tracked` reports what the control-byte walk
-**consumed** the way `decompress_tracked` does for an LZS span.
+consumed the way `decompress_tracked` does for an LZS span.
 
 Measuring it is the only option here. The blob sits at the top of the image with
 nothing after it but the entry's last-sector slack, so no next-offset bounds it,
@@ -617,10 +623,10 @@ the stride is what the loop advances by.
 
 The labels are Japanese, stored as little-endian `u16` Shift-JIS code units
 (four lead bytes in use: `0x81` / `0x82` fullwidth, `0x83` katakana, `0x88` /
-`0x8F` kanji), and that is **not** evidence of a foreign build: 34 of `0974`'s 37 distinct
-SCUS-range `jal` targets land on a `SCUS_942.54` function head, where PROT
-`0896` - the image that really is from another build - scores 0 of 42. The dev
-modules were simply never localised.
+`0x8F` kanji), and that is not evidence of a foreign build: 34 of `0974`'s 37
+distinct SCUS-range `jal` targets land on a `SCUS_942.54` function head, where
+PROT `0896` - the image that really is from another build - scores 0 of 42. The
+dev modules were simply never localised.
 
 <a id="what-the-overlay-residue-that-is-left-actually-is"></a>
 
@@ -659,27 +665,25 @@ it.
 | `0970` | `0x801D0E9C`, 2816 B, claimed as dead data | an AC VLC lookup table - every word is zero or `(len << 26) \| (run << 10) \| level`, the MPEG-1 run / level form - directly above the MDEC / DMA register-pointer block, running to the uninitialised region at `0x801D199C` | nothing reads it: no word, `jal`, `j` or `lui` pair names an address in it in any image (`find-address-word-refs.py --prot`), no `gp`, `lui` + load or base-plus-displacement access reaches it, the register block's own loads stop at `0x801D0E98`, and the overlay's decoder reads the separate table `FUN_801F1A00` unpacks at `0x801E0A00`. It is claimed shape-checked under that name ([`byte_account`](../../crates/disc-audit/src/byte_account/pinned.rs), `claim_str_dead_vlc_table`), not as a structure a consumer walks |
 
 The `0970` row used to start at `0x2534` and was taken by one reading for
-uninitialised data and by the shape classifier for code; it is neither. Its
-head is the one-shot init flag at `0x801D0D4C` and then two **MDEC command
-packets** the table upload builds and sends: `FUN_801CFCDC` copies the caller's
-luma and chroma quantisation matrices into `0x801D0D5C` / `0x801D0D9C` (sixteen
-words each) behind the header `0x4000_0001` at `0x801D0D58`, and hands
-`0x801D0D58` to `FUN_801CFFDC` with `a1 = 0x20`. The IDCT packet does not ride
-the same way: nothing copies into it. `0x6000_0000` at `0x801D0DDC` and the
-matrix behind it at `0x801D0DE0` are static initialised data, and the same
-routine's second `FUN_801CFFDC` call (`a1 = 0x20` again, at `0x801CFD58`) sends
-them as linked. Both are claimed off
-`legaia_game_tables::fmv_dispatch::MDEC_*_PACKET_VA`, each after its header word
-checks.
+uninitialised data and by the shape classifier for code; it is neither. Its head
+is the one-shot init flag at `0x801D0D4C` and then two MDEC command packets the
+table upload builds and sends: `FUN_801CFCDC` copies the caller's luma and
+chroma quantisation matrices into `0x801D0D5C` / `0x801D0D9C` (sixteen words
+each) behind the header `0x4000_0001` at `0x801D0D58`, and hands `0x801D0D58` to
+`FUN_801CFFDC` with `a1 = 0x20`. The IDCT packet does not ride the same way:
+nothing copies into it. `0x6000_0000` at `0x801D0DDC` and the matrix behind it
+at `0x801D0DE0` are static initialised data, and the same routine's second
+`FUN_801CFFDC` call (`a1 = 0x20` again, at `0x801CFD58`) sends them as linked.
+Both are claimed off `legaia_game_tables::fmv_dispatch::MDEC_*_PACKET_VA`, each
+after its header word checks.
 
-The `0897` row's head is claimed now. Its first 192 bytes are **three**
-tables, not one twelve-row block: the actor-collision probes at `0x801F21B4`
-(six rows, formed at `0x801CFE74` in `FUN_801CFE4C` and `0x801D5A70` in
-`FUN_801D5A68`), the leading-edge wall probes at `0x801F2214` (four rows,
-formed at `0x801CFEE8`, `0x801CFFC0`, `0x801D009C`) and the interact facing
-compass at `0x801F2254` (eight points, formed at `0x801D0834`); each extent
-runs to the next formed base, and the last ends at the `lw`/`sw` scalar
-`0x801F2274`. The bases are
+The `0897` row's head is claimed now. Its first 192 bytes are three tables, not
+one twelve-row block: the actor-collision probes at `0x801F21B4` (six rows,
+formed at `0x801CFE74` in `FUN_801CFE4C` and `0x801D5A70` in `FUN_801D5A68`),
+the leading-edge wall probes at `0x801F2214` (four rows, formed at `0x801CFEE8`,
+`0x801CFFC0`, `0x801D009C`) and the interact facing compass at `0x801F2254`
+(eight points, formed at `0x801D0834`); each extent runs to the next formed
+base, and the last ends at the `lw`/`sw` scalar `0x801F2274`. The bases are
 [`legaia_disc_audit::field_probe_tables`](../../crates/disc-audit/src/field_probe_tables.rs)
 consts, claimed only when `check` re-derives each from its `lui` pairs.
 
@@ -744,10 +748,10 @@ what closed the largest ASCII runs in the overlay set: `0967`'s prompt pool
 ### Jump tables at the head of `0898`
 
 The battle overlay's first `0xDF8` bytes are a short C-string pool and then
-**twenty-two** `switch` jump tables, back to back, with a zero word of alignment
-between a few of them. Counting runs of in-image VA words finds **nine**, an
-artifact: tables with no padding between them merge into one run. What separates them is their consumers, not
-their bytes.
+twenty-two `switch` jump tables, back to back, with a zero word of alignment
+between a few of them. Counting runs of in-image VA words finds nine, an
+artifact: tables with no padding between them merge into one run. What separates
+them is their consumers, not their bytes.
 
 Every consumer has the same five-instruction shape - `sltiu $v0,$vN,arms`,
 `beqz` to the default arm, `lui`/`addiu` forming the table base, `sll` by two,
@@ -772,7 +776,7 @@ above it, below the first real function at `0x801CFA48`: nine arms at
 `0x801CF614` (after the head's closing zero word, `jr` at `0x801F3AC0`) and
 seven at `0x801CFA2C` (`jr` at `0x801F3EB4`), with the Seru side-effect banner
 pool between them - the strings the side-effect table's `+4` words name. All of
-it was credited as **code**: the dump `FUN_801CF5D0` walks 3264 bytes from
+it was credited as code: the dump `FUN_801CF5D0` walks 3264 bytes from
 inside the head and prints the table words as `lb ra,0xNNNN(zero)`. The
 attribution sweep already called that extent `data`; the byte account now
 refuses it too ([below](#a-dump-over-data-is-not-code)), and the generic
@@ -850,7 +854,7 @@ the words after the fill.
 #### Dumps that write `$zero`
 
 The two guards above read a dump's opening words. A third reads what its
-non-`nop` words **do**: a compiler never writes `$zero` except with the
+non-`nop` words do: a compiler never writes `$zero` except with the
 canonical `nop`, and never emits a word that decodes to no R3000 instruction,
 so an extent where at least half the non-zero words do one or the other is a
 table (`no_instruction_signature`). It catches a fill-headed window shorter
@@ -992,7 +996,7 @@ which:
 - **a bound check** on the same leaf - `sltiu t, leaf, N` feeding a branch
   within two words, below the leaf's own writer - states `N` outright;
 - otherwise the array runs from its base to the next address the image forms
-  that is **not** one of its own elements' fields, or to the next claim, and is
+  that is not one of its own elements' fields, or to the next claim, and is
   kept only when that distance is a whole number of elements give or take
   word-alignment padding. An address counts as the array's when it is a field
   of element 0, when it is a fixed load or store of a nonzero field at a width
@@ -1103,22 +1107,21 @@ runtime-index rule against the first block's claim.
 ### Record chains
 
 A module lays its spawn records back to back and hands only some of them to a
-spawn call; the rest are reached by a route the static walk does not see. A
-run the pointer-credited records leave unclaimed is read as a chain - each
-record ends where its move-VM program stops
-([`move_program_end`](../../crates/overlay-images/src/slot_b_module.rs)) and the next
-opens there - and it is claimed only when **both** ends are structural: it
+spawn call; the rest are reached by a route the static walk does not see. A run
+the pointer-credited records leave unclaimed is read as a chain - each record
+ends where its move-VM program stops
+([`move_program_end`](../../crates/overlay-images/src/slot_b_module.rs)) and the
+next opens there - and it is claimed only when both ends are structural: it
 starts at a credited record's end (or at the first word above code or another
-claim, when it sits below a credited record), and it lands exactly on a
-credited record's start or on eight zero bytes of padding. A chain that dies on
-a program that does not terminate, or lands anywhere else, claims nothing.
-That the landing is exact is the evidence: PROT `0972`'s records from
-`0x801D89E8` chain from the credited `0x801D899C` onto the credited
-`0x801D8CDC`, nine records and not a byte over; PROT `0895`'s from
-`0x801F37D0` land on `0x801F3918`, and PROT `0927`'s from `0x801F8988` on
-`0x801F8BA4`. None of the three starts is formed anywhere
-(`find-address-word-refs.py --prot`: `0x801F37D0` has no reference in any
-image; `0x801F8988`'s one `lui` pair is PROT `0954`'s, a different image).
+claim, when it sits below a credited record), and it lands exactly on a credited
+record's start or on eight zero bytes of padding. A chain that dies on a program
+that does not terminate, or lands anywhere else, claims nothing. That the
+landing is exact is the evidence: PROT `0972`'s records from `0x801D89E8` chain
+from the credited `0x801D899C` onto the credited `0x801D8CDC`, nine records and
+not a byte over; PROT `0895`'s from `0x801F37D0` land on `0x801F3918`, and PROT
+`0927`'s from `0x801F8988` on `0x801F8BA4`. None of the three starts is formed
+anywhere (`find-address-word-refs.py --prot`: `0x801F37D0` has no reference in
+any image; `0x801F8988`'s one `lui` pair is PROT `0954`'s, a different image).
 
 <a id="the-window-programs-are-read-off-their-interpreters-calls"></a>
 
@@ -1148,15 +1151,15 @@ other image the same `jal` word names whatever that image holds at the VA.
 
 ### Code from another image
 
-PROT `0975`'s 1760-byte `plausible_mips` run at file `0x5920` has no prologue, no
-`jr ra` and no caller, and it runs to the last byte of the entry. None of the
+PROT `0975`'s 1760-byte `plausible_mips` run at file `0x5920` has no prologue,
+no `jr ra` and no caller, and it runs to the last byte of the entry. None of the
 three readings that invites - a jump-table body, data, or the interior of a
-neighbouring function - is right: those bytes are **PROT `0972`'s**, byte-identical
-at the same file offset, and `0972` is nearly twice as long. It is an
-[inherited tail](disc-coverage.md#content_bytes-is-longer-than-the-images-own-code-the-inherited-tail) - the packer wrote
-the shorter module into a buffer it did not clear, and the residue is whatever
-the longer module left there. The run is a mid-function slice of the fishing
-overlay, which is exactly why it has no entry and no exit.
+neighbouring function - is right: those bytes are PROT `0972`'s, byte-identical
+at the same file offset, and `0972` is nearly twice as long. It is an [inherited
+tail](disc-coverage.md#content_bytes-is-longer-than-the-images-own-code-the-inherited-tail)
+- the packer wrote the shorter module into a buffer it did not clear, and the
+residue is whatever the longer module left there. The run is a mid-function
+slice of the fishing overlay, which is exactly why it has no entry and no exit.
 
 Both instruments cut those bytes now, and they cut them by the same
 measurement. `legaia_disc_audit::inherited_tail` is the Rust side of
@@ -1165,22 +1168,24 @@ same `0x40` minimum, the same gated equal-extent leg and the same
 cut / own-content fixpoint, run over the images named by
 `crates/asset/data/static-overlays.toml`. Every row there is `form = "raw"`
 with `content_source = "prot_entry_extent"` and each row's `content_bytes`
-equals its extracted entry's file length exactly, so the entry file **is** the
+equals its extracted entry's file length exactly, so the entry file is the
 as-loaded image and the walk needs no `extracted/overlays/` tree - only
 `--prot-dir`, which `asset account` already takes. Without it the report says
 so in a note rather than silently counting a donor's code as this entry's
 residue.
 
 The two sides are held to each other cut for cut
-(`crates/disc-audit/tests/inherited_tail_real.rs`) and they agree on every mapped
-image. PROT `0944` is the case that needs both rules, in the own-content figure
-both sides call rather than in either tail implementation: a walker without the
-zero-padding rule chains `0944`'s top record's **zero padding** (`0x1988..0x199C`)
-as a `[model_sel 0]` record whose program is `0x00` opcodes and walks on through
-PROT `0942`'s records to `0x1EC8`, and one without the `WAIT 0x0FFF` bound leaves
-that top record unbounded and stops at `0x1948`. Both walkers carry the same two rules - the forever-`WAIT` fallback and
-"eight zero bytes are padding, never a record header" - and both cut `0944` at
-`0x199C` with `0942` as donor ([`slot-b-module-layout.md`](../formats/slot-b-module-layout.md#the-chain-stops-at-zero-padding)).
+(`crates/disc-audit/tests/inherited_tail_real.rs`) and they agree on every
+mapped image. PROT `0944` is the case that needs both rules, in the own-content
+figure both sides call rather than in either tail implementation: a walker
+without the zero-padding rule chains `0944`'s top record's zero padding
+(`0x1988..0x199C`) as a `[model_sel 0]` record whose program is `0x00` opcodes
+and walks on through PROT `0942`'s records to `0x1EC8`, and one without the
+`WAIT 0x0FFF` bound leaves that top record unbounded and stops at `0x1948`. Both
+walkers carry the same two rules - the forever-`WAIT` fallback and "eight zero
+bytes are padding, never a record header" - and both cut `0944` at `0x199C` with
+`0942` as donor
+([`slot-b-module-layout.md`](../formats/slot-b-module-layout.md#the-chain-stops-at-zero-padding)).
 The byte account claims 1636 bytes of tail there.
 
 The claim is made before any walker runs, so a walker that reaches into the
@@ -1206,37 +1211,38 @@ the entry's end, always inside its last sector. The loader transfers the whole
 sector extent and the walk never reads past the stream, so no consumer reads
 those bytes.
 
-They are an earlier entry's bytes. The packer used **one** buffer for all of
+They are an earlier entry's bytes. The packer used one buffer for all of
 `PROT.DAT`, in extraction order, and never cleared it, so file offset `k` of an
-entry's slack holds the byte that the **nearest earlier entry whose extent
-reaches `k`** holds at `k`. That prediction has no free parameter - the donor is
+entry's slack holds the byte that the nearest earlier entry whose extent
+reaches `k` holds at `k`. That prediction has no free parameter - the donor is
 fixed by TOC order and entry lengths, not chosen as the best-matching sibling -
 and it reproduces every byte of the slack in all 90 bundles (80337 bytes). The
 first bundle, `0004`, has no earlier entry long enough, and its slack is zero,
 the buffer as first allocated. The donors are ordinary neighbours: PROT `0013`'s
 slack is PROT `0005`'s bytes, `0061`'s is `0053`'s.
 
-The claim is [`inherited_tail::buffer_run`](../../crates/disc-audit/src/inherited_tail.rs):
-after the walkers run, the slack above an entry's highest claim is tested
-**whole** against the prediction, and claimed `inherited_tail` naming each
-donor, or not at all. All-zero slack stays the `zero_pad` it already is. It
-applies to every entry with no `static-overlays.toml` row, because those
-entries' parsers state their content end outright; it closed the fifteen
-`lzs_container` tails, the `pack` tail and the `bse_bank` tail by the same
-measurement. A mapped overlay is cut by the same rule both instruments share
-([`inherited_tail::tails_in`](../../crates/disc-audit/src/inherited_tail.rs), the
-Python `tail_cuts` in `disc-coverage.py`): the sibling comparison above, then
-the buffer suffix (`buffer_suffix_start`, at least `0x40` bytes) wherever it
-cuts lower or no sibling cuts at all. That is how PROT `0898`'s last 1605 bytes
-(from file `0x281BB`, just below the slot-B base `0x801F69D8`) and PROT
-`0895`'s last 344 are found to be PROT `0894`'s bytes - a donor the
-overlay-only comparison cannot see. The suffix search is not confined to the
-last sector: PROT `0976`'s tail starts `0x98C` bytes below its end and is PROT
-`0970`'s code at the same offsets, so the packer's extent for an overlay can
-exceed its content by more than a sector.
+The claim is
+[`inherited_tail::buffer_run`](../../crates/disc-audit/src/inherited_tail.rs):
+after the walkers run, the slack above an entry's highest claim is tested whole
+against the prediction, and claimed `inherited_tail` naming each donor, or not
+at all. All-zero slack stays the `zero_pad` it already is. It applies to every
+entry with no `static-overlays.toml` row, because those entries' parsers state
+their content end outright; it closed the fifteen `lzs_container` tails, the
+`pack` tail and the `bse_bank` tail by the same measurement. A mapped overlay is
+cut by the same rule both instruments share
+([`inherited_tail::tails_in`](../../crates/disc-audit/src/inherited_tail.rs),
+the Python `tail_cuts` in `disc-coverage.py`): the sibling comparison above,
+then the buffer suffix (`buffer_suffix_start`, at least `0x40` bytes) wherever
+it cuts lower or no sibling cuts at all. That is how PROT `0898`'s last 1605
+bytes (from file `0x281BB`, just below the slot-B base `0x801F69D8`) and PROT
+`0895`'s last 344 are found to be PROT `0894`'s bytes - a donor the overlay-only
+comparison cannot see. The suffix search is not confined to the last sector:
+PROT `0976`'s tail starts `0x98C` bytes below its end and is PROT `0970`'s code
+at the same offsets, so the packer's extent for an overlay can exceed its
+content by more than a sector.
 
 The buffer reproduces the sibling comparison's cut offset for offset on 82 of
-its 83 cuts, and differs from it only in **naming**: the comparison names the
+its 83 cuts, and differs from it only in naming: the comparison names the
 image that first wrote the bytes, the buffer the image it last held them from.
 Where both cut at one offset the sibling's donor is kept.
 
@@ -1253,7 +1259,7 @@ same offset. The bytes around the boundary settle it, not the gate:
 
 - `0901`'s own code ends with `jr ra` at file `0x24DC` and a data word at
   `0x24E4`, then zero words to `0x2528`.
-- The run from `0x252C` opens **mid-routine**: `sra v0,a1,0xc; sh v0,0x26(v1);
+- The run from `0x252C` opens mid-routine: `sra v0,a1,0xc; sh v0,0x26(v1);
   lw ra,0x20(sp) ... jr ra; addiu sp,sp,0x28` - an epilogue with no prologue
   in `0901`. In `0900` the same bytes close the routine at `0x801F8E6C`
   (prologue at file `0x2494`), whose `beqz v1` at `0x24D4` targets the
@@ -1261,7 +1267,7 @@ same offset. The bytes around the boundary settle it, not the gate:
 - An address-reference sweep over `0x801F8F00..0x801F9090`
   (`find-address-word-refs.py --prot`) finds `0900` code forming addresses in
   the run from well below it (the `beqz` above; `lui`/`addiu` pairs at file
-  `0xF64`, `0x1638`, `0x1F30`, `0x23C8`), and **no** `0901` instruction below
+  `0xF64`, `0x1638`, `0x1F30`, `0x23C8`), and no `0901` instruction below
   the run forming any of them - `0901`'s only hits are branches inside the run
   itself.
 
@@ -1271,7 +1277,9 @@ reads it `unique` to `0900` rather than `identical` to both.
 
 <a id="the-residue-run-count-was-capped-and-read-as-a-measurement"></a>
 
-### The cap on the run count
+<a id="the-cap-on-the-run-count"></a>
+
+### Run-count limit
 
 Three entries reported "64 runs" in the sweep, which is not a coincidence: the
 report keeps only the 64 longest runs, and the sweep was reading the length of
@@ -1283,8 +1291,8 @@ a reporting bound - never derive a statistic from its length.
 
 ### The slot-B images
 
-An image is walked this way when its `static-overlays.toml` row is **linked at
-the slot-B base** `0x801F69D8` - not when its index falls in a range, and not on
+An image is walked this way when its `static-overlays.toml` row is linked at
+the slot-B base `0x801F69D8` - not when its index falls in a range, and not on
 a class or on the presence of a dump directory. The three regions this walk
 recovers are each resolved by comparing a word against that base, so the base is
 what makes the walk apply; the structural regions come out of the image itself,
@@ -1309,27 +1317,28 @@ in the residue and `0968`'s seven spawn records with it.
 |---|---|---|
 | head jump table | `toc` | the leading run of in-image VA words (stacked tables and the zero word between two), bounded by the first frame-matched function |
 | spawn record `i` | `record` | `[i16 model_sel][u16 reserved][move-VM bytecode]`, bounded by the next record pointer or by the next function's prologue |
-| spawn record `i`, *chained* | `record` | a record **above** the highest pointer-credited one, its start taken from the record below it and its end from its own program |
+| spawn record `i`, *chained* | `record` | a record above the highest pointer-credited one, its start taken from the record below it and its end from its own program |
 
 The first two rest on addresses the module's own code computes and hands to
 `FUN_80021B04` / `FUN_80050ED4` in `$a2`, which is why they are structural claims
 and not `scan` ones. The third rests on the move-VM width walk instead - the
 reason line says so per claim, so the two kinds of evidence never blur. The
-image's **highest** record is bounded by its own program's terminator, and on
+image's highest record is bounded by its own program's terminator, and on
 retail every image that has one is bounded; where a walk does not terminate the
 record stays residue and the walker's note names the offset.
 
 What the set measures, and why it is the cleanest class on the disc: all 70
 images select this walker, over 653312 bytes, and every claim is structural -
-`scan_bytes` is **zero** across the set, so nothing in the figure rests on a
-magic guess. Residue is 8187 bytes (1.25%), and 3262 of those bytes are
-`zero_pad`. Per entry the accounted share runs 91.2% to 100.0% with a median of
-99.2%; the floor is `0954`, whose largest run is a mostly-zero `ascii_text`
-stretch below its tail. `0967`'s string pool, whose consumer is the module's own
-code, is claimed by the address its image forms
-([above](#a-string-is-claimed-by-the-address-its-image-forms)); without that rule it reads 69.2%. The classes the entries carry
-(`overlay_ptr_table` 42, `mips_overlay` 22, `overlay_data_blob` 6) are a
-statistic over the bytes and do **not** select the walker - the link base does.
+`scan_bytes` is zero across the set, so nothing in the figure rests on a magic
+guess. Residue is 8187 bytes (1.25%), and 3262 of those bytes are `zero_pad`.
+Per entry the accounted share runs 91.2% to 100.0% with a median of 99.2%; the
+floor is `0954`, whose largest run is a mostly-zero `ascii_text` stretch below
+its tail. `0967`'s string pool, whose consumer is the module's own code, is
+claimed by the address its image forms
+([above](#a-string-is-claimed-by-the-address-its-image-forms)); without that
+rule it reads 69.2%. The classes the entries carry (`overlay_ptr_table` 42,
+`mips_overlay` 22, `overlay_data_blob` 6) are a statistic over the bytes and do
+not select the walker - the link base does.
 
 ## Interpreting a report
 
@@ -1439,22 +1448,25 @@ read the per-class verdict column before starting work on a row.
 
 ### Errors in the overall figure
 
-**A low percentage that is finished.** Every `scene_v12_table` entry accounts in the single digits,
-and every unclaimed byte across all of them is `zero_pad`. The [walk-on trigger
-sidecar](../formats/scene-v12-table.md) is one `0x800` sector whose records occupy a small head and
-whose rest is padding the format declares. Nothing is owed there, and ranking a worklist by
-accounted share alone would put all 97 of them near the top. Rank by *non-slack* residue instead,
-which is what the rollup's own ordering does.
+A low percentage that is finished. Every `scene_v12_table` entry accounts in the
+single digits, and every unclaimed byte across all of them is `zero_pad`. The
+[walk-on trigger sidecar](../formats/scene-v12-table.md) is one `0x800` sector
+whose records occupy a small head and whose rest is padding the format declares.
+Nothing is owed there, and ranking a worklist by accounted share alone would put
+all 97 of them near the top. Rank by *non-slack* residue instead, which is what
+the rollup's own ordering does.
 
-**A high percentage that walked nothing.** Entry `0891` (`vab_multi_bank`) used to account for
-almost all of its bytes and structurally for none of them: every claim came from the magic sweep over
-the residue, which is evidence that VAG bodies are *there* and nothing more. That is the shape the
-`scan` tier exists to expose, and it was the largest instance on the disc - 206 banks' worth of VAG
-bodies found by magic while the container's own index table went unread. The entry is walked now
-(the index is 206 sector spans; [`vab.md`](../formats/vab.md#the-multi-bank-archive-monstersnd)), so
-the lesson has to be read off the tier rather than off that entry: quote `structural`, or carry
-`scan_bytes` beside the accounted share, because the two numbers can differ by five points of the
-whole disc without the headline saying so.
+A high percentage that walked nothing. Entry `0891` (`vab_multi_bank`) used to
+account for almost all of its bytes and structurally for none of them: every
+claim came from the magic sweep over the residue, which is evidence that VAG
+bodies are *there* and nothing more. That is the shape the `scan` tier exists to
+expose, and it was the largest instance on the disc - 206 banks' worth of VAG
+bodies found by magic while the container's own index table went unread. The
+entry is walked now (the index is 206 sector spans;
+[`vab.md`](../formats/vab.md#the-multi-bank-archive-monstersnd)), so the lesson
+has to be read off the tier rather than off that entry: quote `structural`, or
+carry `scan_bytes` beside the accounted share, because the two numbers can
+differ by five points of the whole disc without the headline saying so.
 
 <a id="the-figure-counts-a-parsers-claims-not-a-hosts-reads"></a>
 
@@ -1505,15 +1517,19 @@ scripts/ci/byte-account-coverage.py --check          # ratchet (hook + CI)
 scripts/ci/byte-account-coverage.py --update-baseline
 ```
 
-It is the third denominator, and the reason it exists beside the other two is that they cannot ask
-this question. `port-catalog.py` measures the addresses this project has cited. `disc-coverage.py`
-measures the disc, but its DATA half is format **recognition** - "this entry is a
-`scene_vab_stream`" - which an entry satisfies fully while most of its bytes have never been walked.
-That gap is exactly what `asset account` reports, and the ratchet is what keeps it from sliding.
+It is the third denominator, and the reason it exists beside the other two is
+that they cannot ask this question. `port-catalog.py` measures the addresses
+this project has cited. `disc-coverage.py` measures the disc, but its DATA half
+is format recognition - "this entry is a `scene_vab_stream`" - which an entry
+satisfies fully while most of its bytes have never been walked. That gap is
+exactly what `asset account` reports, and the ratchet is what keeps it from
+sliding.
 
 <a id="what-ratchets-in-which-direction"></a>
 
-### What is ratcheted
+<a id="what-is-ratcheted"></a>
+
+### The ratchet
 
 | figure | direction | why |
 |---|---|---|
@@ -1521,9 +1537,9 @@ That gap is exactly what `asset account` reports, and the ratchet is what keeps 
 | `accounted_pct` | up only | structural plus magic-sweep hits - always the larger number, never the headline |
 | `work_bytes` | down only | unconsumed runs whose shape is not slack |
 
-Every figure is re-weighted by **bytes**, not averaged over entries: a mean over 1233 entries makes
-one 15 MB archive weigh the same as one 2 KB filler sector, which is a statement about entries and
-not about the disc.
+Every figure is re-weighted by bytes, not averaged over entries: a mean over
+1233 entries makes one 15 MB archive weigh the same as one 2 KB filler sector,
+which is a statement about entries and not about the disc.
 
 Each is carried per class as well as whole-disc, for every class holding at least 1 MB. A per-class
 row is what makes a regression attributable - one class losing its walker moves the whole-disc
@@ -1588,10 +1604,11 @@ family: every filler slot carries the same fill file and a tail that appears in 
 the same offset, every count-4 / 5 bundle's `FLAG` slot decompresses to that fill file, and both
 stills are covered entirely by their four band claims.
 
-One of those replaced a test that **asserted the defect**: it required entries `1221` / `1222` to
-report walker `generic`, which was a true statement about the instrument and a false one about the
-disc, and it would have failed the moment a walker landed. Pin the absence of a binding only where
-the absence is itself the finding.
+One of those replaced a test that asserted the defect: it required entries
+`1221` / `1222` to report walker `generic`, which was a true statement about the
+instrument and a false one about the disc, and it would have failed the moment a
+walker landed. Pin the absence of a binding only where the absence is itself the
+finding.
 
 `crates/disc-audit/tests/packer_buffer_slack_real.rs` holds the packer-buffer prediction to every
 scene bundle: each bundle's content ends inside its last sector, and the slack above it is

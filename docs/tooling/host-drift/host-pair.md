@@ -2,7 +2,9 @@
 
 Part of [host drift](../host-drift.md): the field image check and the host pair run on the built page.
 
-## Output level: the field image
+<a id="output-level-the-field-image"></a>
+
+## Field image
 
 The frame-body trace samples what the two worlds hold. The field's texture
 image is outside it, and it is where the hosts are built differently: the
@@ -26,10 +28,11 @@ compares the two images row by row after every display frame outside a fight
 The headless window installs its CLUT-walk animator with the image it steps against, as a
 windowed run does. Two rules the image check holds the hosts to:
 
-- **The field-character atlas is an underlay, never an overlay.** Both hosts and a pack map's
-  occupancy image call `scene::underlay_field_texture_pool`: Frozen Buma (`bubu2`) ships its own
-  party palettes on CLUT row 478 (45 cells) and `other4` its own texels on the atlas pages at
-  `(832, 256)`, which a PCSX-Redux field state of `bubu2` holds as the scene's words.
+- The field-character atlas is an underlay, never an overlay. Both hosts and a
+  pack map's occupancy image call `scene::underlay_field_texture_pool`: Frozen
+  Buma (`bubu2`) ships its own party palettes on CLUT row 478 (45 cells) and
+  `other4` its own texels on the atlas pages at `(832, 256)`, which a PCSX-Redux
+  field state of `bubu2` holds as the scene's words.
 - **Render state is rebuilt right after the session tick**, on both hosts. Rebuilt at the end of
   the entry tick instead, the old scene's CLUT-walk animator runs against the new scene's image in
   the tail between (its 16x1 copies blank the palettes the new scene keeps on those cells), and the

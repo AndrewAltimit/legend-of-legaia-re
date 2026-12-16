@@ -21,7 +21,7 @@ python3 scripts/ci/branch-coverage.py --worksheet 801D0748  # with tag ranges an
 python3 scripts/ci/branch-coverage.py --check-scope   # the scope file's rows
 ```
 
-Each branch is **both** (taken and fell through), **one** (only one way) or
+Each branch is both (taken and fell through), one (only one way) or
 **unreached**, and direction coverage is `(2*both + one) / (2*branches)`. The
 walk follows fall-through and both arms of a branch, and does not follow calls,
 so a routine's branches are its own. A `j` stays in the routine when it lands
@@ -39,16 +39,16 @@ agree except where the dump itself is short of the routine.
 
 Not every branch is a test gap. The `scripts/ci/branch-coverage-scope/*.toml`
 files take arms out of scope, one row per range with a verdict and a
-disassembly-grounded reason: `unported` (no port implements the arm, by decision), `unreachable` (no
-game state reaches it) or `cannot-drive` (the interpreter cannot run it). The
-report gives coverage over all branches and over the **ported arms**, the
-branches no row covers; what stays below 100% there is the worklist, arms a
-port claims and no test exercises. `--worksheet` lists a routine's branches
-beside the address ranges its `PORT:` tags cite and the rows that cover them.
-A slot-B VA holds different routines in different images, so a row at a
-VA-aliased entry also gives `image`, the image hash `--worksheet` prints;
-without it a row applies to every image at its entry. The rows are split by
-area across the directory's files so that branches adding rows in parallel
+disassembly-grounded reason: `unported` (no port implements the arm, by
+decision), `unreachable` (no game state reaches it) or `cannot-drive` (the
+interpreter cannot run it). The report gives coverage over all branches and over
+the ported arms, the branches no row covers; what stays below 100% there is the
+worklist, arms a port claims and no test exercises. `--worksheet` lists a
+routine's branches beside the address ranges its `PORT:` tags cite and the rows
+that cover them. A slot-B VA holds different routines in different images, so a
+row at a VA-aliased entry also gives `image`, the image hash `--worksheet`
+prints; without it a row applies to every image at its entry. The rows are split
+by area across the directory's files so that branches adding rows in parallel
 touch different files; `--check-scope` flags a range two rows both claim.
 
 Not every direction a test misses matters equally. The
@@ -151,7 +151,7 @@ An unchecked direction falls in one of these, read from the disassembly:
   cleared that was already zero, a distance `|a - b|` compared with
   `|b - a|`, and the compiler's divide-overflow guard (`bne` on `-1` ahead of
   `break 6`), which only a divisor of `-1` tells apart.
-- **Equivalent on the shipped data.** The arms differ only for a table entry
+- Equivalent on the shipped data. The arms differ only for a table entry
   the disc does not hold (a spell-0 guard ahead of a test of spell 0's
   description byte, which is zero).
 - **Equivalent under the harness.** The arms differ only in a call the test

@@ -21,11 +21,13 @@ draw list and only one runs the kernel that makes it correct.
 The last one is tier 2's; the other four are this tier's, and each was
 invisible in a diff because no file held two of the columns.
 
-## Why this is not another `SIM_PAIRS` row
+<a id="why-this-is-not-another-sim_pairs-row"></a>
 
-The denominator. A tier-3 row names **two** function bodies by hand, so a
+## Difference from `SIM_PAIRS`
+
+The denominator. A tier-3 row names two function bodies by hand, so a
 third surface that grows the same draw list is outside the measurement by
-construction - and this tree has **five** render surfaces, not two:
+construction - and this tree has five render surfaces, not two:
 
 | surface | assembles |
 |---|---|
@@ -37,7 +39,7 @@ construction - and this tree has **five** render surfaces, not two:
 
 The last two resolve `EnvDraw`s and instance env-pack meshes exactly like the
 first three, and the tier-3 coplanar rows named three of the five. So here the
-surface is **derived**: every non-test source under the render roots. A new
+surface is derived: every non-test source under the render roots. A new
 surface joins the measurement by existing.
 
 That holds only while the roots name where the surfaces live. The roots are
@@ -51,7 +53,9 @@ A rule whose surface count drops to the shared crate's `1` is the
 lost surface; a count that drops to `0` is a rule pointed at a directory
 that no longer holds its draw list.
 
-## The two rule kinds
+<a id="the-two-rule-kinds"></a>
+
+## Rule kinds
 
 | kind | assertion |
 |---|---|
@@ -78,14 +82,16 @@ naming `coplanar_draw_offsets` is prose, not a wiring, and under-counting
 | field attached lights through the shared prim kernel | reading `field_light_draws` requires `light_pool_prims` |
 | retained field ground pass gated off in battle | a file that both uploads a field ground (`uploadGround`) and drives a battle frame (`play_battle_active`) requires `setGroundEnable(false)` |
 
-**The ground-pass rule is about a retained pass, which no draw list shows.**
+The ground-pass rule is about a retained pass, which no draw list shows.
 The WebGL renderer draws `uploadGround`'s mesh inside `renderAssembled`
 before the placements, so a draw-list bisect that filters every battle draw
 out still paints it. Its trigger is an `\A`-anchored lookahead over both
 halves (the uploader and the battle driver) so one scan decides it; the
 unanchored form re-scans the file from every position.
 
-### The heightfield rule triggers on the emitter, not the type
+<a id="the-heightfield-rule-triggers-on-the-emitter-not-the-type"></a>
+
+### Heightfield rule
 
 Keying on
 `WalkHeightfield` / `walk_heightfield` would report files that only pass the
@@ -93,7 +99,9 @@ struct on (one of them a log line reading `hf.positions.len()`). The trigger is
 the vertex walk (`for p in &hf.positions`, `.clone()`), which is what a render
 site for the ground looks like.
 
-### The white-fill rule is a prohibition because there is no legal case
+<a id="the-white-fill-rule-is-a-prohibition-because-there-is-no-legal-case"></a>
+
+### White-fill rule
 
 The
 shader reads `a_flat_rgba` as `texel * rgb * 255/128`, so a fabricated stream
@@ -103,7 +111,9 @@ is `MODULATION_NEUTRAL` (`0x80`). The rule has to distinguish that from the
 `[c[0], c[1], c[2], 255]` is correct and `[255u8; 4]` is not, and the control
 suite pins both.
 
-### A retired rule is worth one line: the fade quad
+<a id="a-retired-rule-is-worth-one-line-the-fade-quad"></a>
+
+### Retired rule for the fade quad
 
 No rule covers the
 intro fade ramp. The whole transition emission, fade included, has one
@@ -111,7 +121,9 @@ assembler (`engine-ui`'s `battle_intro`, ticked by both hosts), so no surface
 can hand-roll the packet and a rule would match nothing. See
 [the section below](#the-version-of-this-tier-that-needs-no-rule).
 
-### A shared layout is not a shared draw
+<a id="a-shared-layout-is-not-a-shared-draw"></a>
+
+### Shared layouts
 
 The battle damage numerals and the
 `N HIT` / `TOTAL` counter resolve through one kernel
@@ -123,7 +135,9 @@ a surface that resolves the layout must also reach `engine-ui::battle_numerals`
 and one of its prim builders, so a font path is an explicit before-the-atlas
 fallback rather than the draw.
 
-### The tilt rule earns its place on measured data, not on plausibility
+<a id="the-tilt-rule-earns-its-place-on-measured-data-not-on-plausibility"></a>
+
+### Tilt rule
 
 Over 49 field
 scenes, 94 of 1667 placements carry a real X/Z tilt, and `juui1` tilts all nine
@@ -133,16 +147,18 @@ of its by a quarter turn about X.
 
 `blocked_on` marks a divergence that is known and being closed elsewhere, and
 is validated in both directions exactly like a waiver: an entry whose file has
-gone clean **fails**, demanding the entry be deleted, and so does one whose
+gone clean fails, demanding the entry be deleted, and so does one whose
 file no longer assembles that draw list at all.
 
 `exempt` is the stronger claim - the rule does not apply to that file - and it
-must rest on the **data**, not on the schedule. The two on the surface are the
+must rest on the data, not on the schedule. The two on the surface are the
 world-map walk placements, whose records carry `rot_x = rot_z = 0` across the
 retail corpus: the yaw-only path there is not a shortcut, it is what the disc
 says.
 
-## What tier 7 does not prove
+<a id="what-tier-7-does-not-prove"></a>
+
+## Limits of tier 7
 
 It asks whether a file that assembles a draw list *names* the kernel. It says
 nothing about the arguments, the order, or whether the call runs. A host can
@@ -151,10 +167,12 @@ report it clean - that is tier 3's shape of question, one function body down.
 It also cannot see a kernel nobody has written a rule for; the rule list is
 the claim, and it grows one defect at a time.
 
-## The version of this tier that needs no rule
+<a id="the-version-of-this-tier-that-needs-no-rule"></a>
+
+## Deriving the rules
 
 A rule is what you write when two surfaces each assemble the list. When there
-is only **one** assembler, the question this tier asks cannot be posed - and
+is only one assembler, the question this tier asks cannot be posed - and
 that is the cheaper fix wherever the surfaces are genuinely the same screen.
 
 The pause menu went that way: two assemblies can diverge in *ordering and

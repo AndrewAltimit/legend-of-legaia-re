@@ -1,14 +1,14 @@
 # Static overlay-extraction pipeline
 
-Most of Legaia's gameplay code lives in RAM **overlays** paged into the
+Most of Legaia's gameplay code lives in RAM overlays paged into the
 `0x801C0000+` overlay window per game mode (title / field / battle / menu /
 world-map / cutscene / minigames). The established way to reverse them is to
 capture an emulator save state and import the live RAM image into Ghidra at its
 runtime base - see [`overlay-capture.md`](overlay-capture.md).
 
-This page documents the **static** complement: extracting each overlay directly
+This page documents the static complement: extracting each overlay directly
 from `PROT.DAT` and disassembling it at its load base, with identity attached
-from the first byte. It **complements** the dynamic captures; it does not
+from the first byte. It complements the dynamic captures; it does not
 replace them (see [Scope + limits](#scope--limits)).
 
 Implementation: [`legaia_overlay_images::static_overlay`](../../crates/overlay-images/src/static_overlay.rs);
@@ -17,13 +17,13 @@ CLI `asset overlay …`; committed map
 
 ## Why static extraction works
 
-PSX overlays are normally **clean copies** of a fixed-VA-linked blob: the loader
+PSX overlays are normally clean copies of a fixed-VA-linked blob: the loader
 DMAs the bytes into the overlay window, runs `FlushCache`, and jumps in - there
 is no per-load relocation. Legaia's overlay code ships as MIPS-code entries
 inside `PROT.DAT` (the [`mips_overlay`](../formats/mips-overlay.md) /
 [`overlay_ptr_table`](../formats/overlay-ptr-table.md) detectors flag the small
 ones; the big scene overlays are raw too, just data-section-first). So the
-on-disc entry **is** the loaded code, modulo the runtime-written `.bss`.
+on-disc entry is the loaded code, modulo the runtime-written `.bss`.
 
 This is proved two ways:
 
@@ -41,11 +41,11 @@ This is proved two ways:
 
 ## What it buys (and the limit)
 
-- **Solves the VA-aliasing identity problem structurally.** Many overlays link
+- Solves the VA-aliasing identity problem structurally. Many overlays link
   to the same VA range - `0x801DD864` is a battle-action function in one overlay
   and a muscle-dome function in another - which is why the repo disambiguates
   with `overlay_<label>_<addr>` naming + behavioural fingerprints. Statically,
-  an overlay is **"PROT entry N at base X"**: identity from the source entry, not
+  an overlay is "PROT entry N at base X": identity from the source entry, not
   a guessed label.
 - **Reproducible from the user's disc**, with no curated save state - including
   overlays nobody ever captured.
@@ -57,53 +57,54 @@ This is proved two ways:
 
 ## Base recovery
 
-The load base is recovered **statically** from the overlay's own internal `jal`
-call graph ([`static_overlay::recover_base`](../../crates/overlay-images/src/static_overlay.rs)).
+The load base is recovered statically from the overlay's own internal `jal` call
+graph
+([`static_overlay::recover_base`](../../crates/overlay-images/src/static_overlay.rs)).
 For the true base `B`, every internal call target `T` maps to file offset
 `T - B`, which begins a function prologue (`addiu sp, sp, -X`). Tallying
 `B = T - prologue_offset` over every (distinct-call-target, prologue-offset)
 pair, the true base wins by a landslide (the field overlay recovers `0x801CE818`
-with 59 corroborating call targets; battle with 44). `asset overlay scan`
-prints the winning base and its vote count per entry, so the recovery is
-reproducible from the disc rather than taken on trust.
+with 59 corroborating call targets; battle with 44). `asset overlay scan` prints
+the winning base and its vote count per entry, so the recovery is reproducible
+from the disc rather than taken on trust.
 
-This is decisive enough to **catch and correct mislabelled overlays**. The
+This is decisive enough to catch and correct mislabelled overlays. The
 historical "PROT 0896 = options/pause-menu overlay" label is wrong: PROT 0896
 (CDNAME `bat_back_dat`) is not an options/menu overlay at all (the options-menu
-equipment aggregator `FUN_801CF650` lands in its over-read *string* section,
-not on code; see the cautionary tale below for what its recovered base really
-was). The **real
-options/menu overlay is PROT 0899** at base `0x801CE818` - found by byte-searching
-the corpus for `FUN_801CF650`'s instruction signature (`0x801CF650` ↔ PROT 0899
-file `0xe38`), corroborated by 101/139 captured menu-dump functions aligning as
-prologues and by jal-recovery (30 votes). PROT 0899 and the field overlay
-(PROT 0897) are **VA-alias siblings in slot A** - both load at `0x801CE818` at
-different times, so `0x801CF650` is a `"Give"` string in 0897 but the equip
-aggregator in 0899. That is the exact aliasing this pipeline exists to
-disambiguate. (PROT 0896 is the pipeline's **cautionary tale**: recovered over
-the old over-reading window it returned a convincing 60-vote base
+equipment aggregator `FUN_801CF650` lands in its over-read *string* section, not
+on code; see the cautionary tale below for what its recovered base really was).
+The real options/menu overlay is PROT 0899 at base `0x801CE818` - found by
+byte-searching the corpus for `FUN_801CF650`'s instruction signature
+(`0x801CF650` ↔ PROT 0899 file `0xe38`), corroborated by 101/139 captured
+menu-dump functions aligning as prologues and by jal-recovery (30 votes). PROT
+0899 and the field overlay (PROT 0897) are VA-alias siblings in slot A - both
+load at `0x801CE818` at different times, so `0x801CF650` is a `"Give"` string in
+0897 but the equip aggregator in 0899. That is the exact aliasing this pipeline
+exists to disambiguate. (PROT 0896 is the pipeline's cautionary tale: recovered
+over the old over-reading window it returned a convincing 60-vote base
 `0x801C5818`, but the votes came from the FIELD overlay's bytes carried in
 0896's over-read tail from file `+0x9000` - that code's self-consistency at
 `0x801CE818` fixes the result to `0x801CE818 − 0x9000` *by construction*.
-Scanned over its own `0x9000`-byte entry it yields no landslide, so 0896's
-true link base is
-unrecovered, and a live mode-24 entry capture refuted the old "mode-24 OTHER
-overlay" reading (the SCUS-resident OTHER INIT streams each minigame's own
-overlay directly into slot A; 0896's bytes appear nowhere in RAM across the
-window or in any parked library state - probe
+Scanned over its own `0x9000`-byte entry it yields no landslide, so 0896's true
+link base is unrecovered, and a live mode-24 entry capture refuted the old
+"mode-24 OTHER overlay" reading (the SCUS-resident OTHER INIT streams each
+minigame's own overlay directly into slot A; 0896's bytes appear nowhere in RAM
+across the window or in any parked library state - probe
 [`autorun_minigame_overlay_capture.lua`](../../scripts/pcsx-redux/autorun_minigame_overlay_capture.lua)
 + [`overlay_residency.py`](../../scripts/pcsx-redux/overlay_residency.py)).
 Moral: when an entry's footprint over-reads a KNOWN overlay, subtract the
 aliased region before trusting a recovered base. See
 [`open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).)
 
-### One prologue is not a landslide
+<a id="one-prologue-is-not-a-landslide"></a>
+
+### Minimum evidence for a base address
 
 The tally degenerates when an image has only a few function prologues. Every
 internal call target `T` votes for `B = T - prologue_offset`, so with a single
 prologue every target votes for a *different* base and nothing can win by more
 than one vote - and the winner is then decided by whichever target happens to be
-**external**, because an external target is the one that lands on that prologue
+external, because an external target is the one that lands on that prologue
 at an implausible base.
 
 PROT `0981` (the dev monster-test harness) is the case on this disc. The image
@@ -126,7 +127,9 @@ reproducibility test from asserting a recovery that is known to be wrong. A
 one-vote recovery is not evidence of a base; below the map's `--min-votes`
 floor, read the operands instead.
 
-### A resolution ratio is not a base test
+<a id="a-resolution-ratio-is-not-a-base-test"></a>
+
+### Limits of the resolution ratio
 
 There is a second failure mode, and the reading it produced was wrong. Take
 every address the image's own `lui`+`addiu` pairs and `j` / `jal` targets form
@@ -140,7 +143,7 @@ self-consistent.
 That conclusion does not follow, and on this image it is false.
 
 A ratio over `lui` pairs is not a base test. It is one-sided in the direction
-that matters here: a base whose two high halves catch **few** pairs scores
+that matters here: a base whose two high halves catch few pairs scores
 perfectly on all of them. `pointer_resolution` on `0896` reports 65 of 65 at
 the refuted slot-A base `0x801CE818` and 110 of 177 at the base the call graph
 recovers - so on this image the metric ranks the wrong answer first. It also
@@ -168,7 +171,7 @@ flag at all. Three further signals, each independent of that vote:
   ([`phantom-print-index.md`](phantom-print-index.md)).
 
 The image is in the map now, and what makes it unusual is not its base. Of its
-322 calls into the SCUS address range, **zero** land on a function entry of
+322 calls into the SCUS address range, zero land on a function entry of
 this disc's `SCUS_942.54`, where the two slot-A controls score 1203 of 1307
 (`0897`) and 793 of 884 (`0899`) under the same entry test; no constant shift
 of the executable within +-`0x20000` brings more than 7 of its 42 distinct SCUS
@@ -189,24 +192,26 @@ is the entry→base map - one record per overlay:
 | `form` | `raw` (entry bytes are the as-loaded bytes) or `lzs` (decompress; needs `decompressed_size`). |
 | `content_bytes` | The overlay's own content length: its PROT entry's sector extent, `(toc[p+3] - toc[p+2]) * 2048`. Present on every row; the denominator every byte-denominated instrument over the image uses. |
 | `content_source` | How `content_bytes` was derived. `prot_entry_extent` on every row today. |
-| `clean_copy_bytes` | Length of the RAM-verified `.text`+`.rodata` prefix (for `verified` rows). A strength-of-evidence figure, **not** a length - see below. |
+| `clean_copy_bytes` | Length of the RAM-verified `.text`+`.rodata` prefix (for `verified` rows). A strength-of-evidence figure, not a length - see below. |
 | `eligibility` | `verified` (RAM byte-matched) / `static` (base-recovered + function-anchored, not RAM-prefix-verified) / `ineligible` (runtime-relocated - keep on the dynamic path). |
 | `base_source` | How `base_va` was determined: `jal` (internal call-graph recovery - default; the reproducibility test asserts the recovery agrees), `capture` (byte-matched a resident RAM anchor/region), `cross_ref` (taken from another pinned RE result in-tree). |
 | `anchor_va` | Optional known function VA that must land on a function prologue (`addiu sp, sp, -X`) at `base_va` - a capture-free, disc-reproducible base cross-check. Decisive for `cross_ref`/`capture` rows where the jal-recovery assertion is skipped (e.g. a slot-A minigame sibling anchored by a documented minigame function). |
 | `fingerprint_sha256` | sha256 of the as-loaded bytes - the disc-derived reproducibility anchor. |
 | `notes` | Which subsystems / entry points live here. |
 
-### `content_bytes` is not `clean_copy_bytes`
+<a id="content_bytes-is-not-clean_copy_bytes"></a>
+
+### `content_bytes` and `clean_copy_bytes`
 
 The two fields look interchangeable and are not, and the failure mode is silent
 in the flattering direction.
 
-- `content_bytes` says **how long the image is**. It comes from the entry's own
+- `content_bytes` says how long the image is. It comes from the entry's own
   sector extent ([`prot.md`](../formats/prot.md)), which is exactly the slice the
   runtime loader streams into the overlay window, and it needs neither a dump
   corpus nor a capture to derive.
-- `clean_copy_bytes` says **how much of the image a resident RAM capture has
-  byte-verified**. On PROT 0898 the two coincide, because every byte of the entry
+- `clean_copy_bytes` says how much of the image a resident RAM capture has
+  byte-verified. On PROT 0898 the two coincide, because every byte of the entry
   matches RAM. On PROT 0899 they differ by `0x_f174` bytes.
 
 Using `clean_copy_bytes` as a length makes an overlay's measured coverage look
@@ -230,43 +235,43 @@ The overlay loaders manage two independently swappable slots (`*DAT_8001038C`
 and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel-slots)).
 
 - **Slot A** (`~0x801CE818`) holds the big scene overlays - field (0897), battle
-  (0898), menu (0899), the STR/MDEC **cutscene** overlay (0970), the mode-0
-  **DEBUG MODE** overlay (0971), and the
-  **minigame** overlays (fishing 0972, slot machine 0975, baka fighter 0976,
-  dance 0980 - the mode-24 door-warp sub-id slots, see
+  (0898), menu (0899), the STR/MDEC cutscene overlay (0970), the mode-0 **DEBUG
+  MODE** overlay (0971), and the **minigame** overlays (fishing 0972, slot
+  machine 0975, baka fighter 0976, dance 0980 - the mode-24 door-warp sub-id
+  slots, see
   [`script-vm.md § 0x3E WARP`](../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
-  These are VA-alias siblings (same base, resident at different
-  times). The field/battle/menu/cutscene rows have dense internal call graphs
+  These are VA-alias siblings (same base, resident at different times). The
+  field/battle/menu/cutscene rows have dense internal call graphs
   (`base_source = jal`); the minigame rows are cross-checked instead by a
   documented minigame function landing on a prologue at the base (`anchor_va`),
   since their footprints over-read each other (one minigame's code is duplicated
   across consecutive entries at `base + N×0x800`, so jal-recovery can latch a
-  phantom base - the canonical entry is the one recovering `0x801CE818`, which is
-  also the entry the warp actually streams; the historical "slot machine = 0973
-  with a `0x4000` over-read prefix at `0x801CA818`" row was that phantom - the
-  same image matched inside 0973's over-read tail). Note: the "world-map", "save", and "shop" UIs are **not**
-  separate entries - the overworld controller `FUN_801E76D4` lives in the field
-  overlay (0897) and the save + shop sessions live in the menu overlay (0899);
-  `asset overlay find-sig` confirms each function's signature byte-matches only
-  that entry.
+  phantom base - the canonical entry is the one recovering `0x801CE818`, which
+  is also the entry the warp actually streams; the historical "slot machine =
+  0973 with a `0x4000` over-read prefix at `0x801CA818`" row was that phantom -
+  the same image matched inside 0973's over-read tail). Note: the "world-map",
+  "save", and "shop" UIs are not separate entries - the overworld controller
+  `FUN_801E76D4` lives in the field overlay (0897) and the save + shop sessions
+  live in the menu overlay (0899); `asset overlay find-sig` confirms each
+  function's signature byte-matches only that entry.
 - **Slot B** (link base `0x801F69D8`,
   `summon_overlay::SUMMON_OVERLAY_LINK_BASE`) holds the player-summon / effect /
-  minigame-data blobs from the `0900..0969` PROT cluster. These **timeshare one
-  buffer**, so a save state catches an inseparable *mix* of two overlays (e.g. in
-  a mid-cast Gimard save the 0900 render overlay has overwritten the
-  stager) - there is no clean whole-overlay RAM prefix, and most have too sparse
-  an internal call graph to jal-recover. Their base comes from a capture anchor
+  minigame-data blobs from the `0900..0969` PROT cluster. These timeshare one
+  buffer, so a save state catches an inseparable *mix* of two overlays (e.g. in
+  a mid-cast Gimard save the 0900 render overlay has overwritten the stager) -
+  there is no clean whole-overlay RAM prefix, and most have too sparse an
+  internal call graph to jal-recover. Their base comes from a capture anchor
   (`base_source = capture`; the 0900 render region `0x801F79D8..0x801F8DD8`
   byte-matches RAM, pinning the base) or a cross-referenced RE result
-  (`base_source = cross_ref`). The base is cross-checked the **slot-B way**: a
-  high fraction of the overlay's internal absolute self-pointers (`lui
-  0x801f/0x8020 ; addiu`) must resolve in-file at the committed base. This is
-  precisely where static extraction earns its keep: the *disc* entry
+  (`base_source = cross_ref`). The base is cross-checked the slot-B way: a high
+  fraction of the overlay's internal absolute self-pointers
+  (`lui 0x801f/0x8020 ; addiu`) must resolve in-file at the committed base. This
+  is precisely where static extraction earns its keep: the *disc* entry
   disassembles cleanly at the link base even though the *runtime* buffer is
   unusable.
 
-  **A reference that leaves the image is not automatically evidence against
-  the base.** Counting every one of them against it - which the check did -
+  A reference that leaves the image is not automatically evidence against
+  the base. Counting every one of them against it - which the check did -
   rejects three modules whose entry VAs the PROT 0898 tables place exactly like
   their neighbours', and rejects them for doing two things a cast module is
   supposed to do. `0x801F6978` / `0x801F6980` (PROT 0915, seven pairs) are
@@ -282,11 +287,11 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   no noise for a lower floor to accommodate. The bounds come from the map itself: a
   committed slot-A row's span, and the longest committed slot-B image.
 
-  **`pointer_resolution` is one-sided and needs the string-anchor
-  counterpart.** The metric scans only pointers whose `lui` half matches the
+  `pointer_resolution` is one-sided and needs the string-anchor
+  counterpart. The metric scans only pointers whose `lui` half matches the
   candidate base's own two hi-halves and counts any in-window hit - so an
-  overlay that densely references **fixed structures of a co-resident overlay
-  in the rival slot's VA band** can score high at a base it never loads to.
+  overlay that densely references fixed structures of a co-resident overlay
+  in the rival slot's VA band can score high at a base it never loads to.
   The GAME OVER overlay (PROT 0902) is the case that proved it: 44/48 of its
   `lui 0x801f/0x8020` pairs are external references to fixed battle-band
   structures at `0x801F7724..0x801F90FC` that happen to fall inside
@@ -296,8 +301,8 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   the first prologue) and by in-file string anchors (`0x801CE820` → the
   `gameover.pak` path string at `+0x8`, `0x801CEC48` → the `GAME OVER` caption
   at `+0x430`). The hardened check is `static_overlay::string_anchor_votes`: a
-  pointer that decodes to the **start of one of the file's own NUL-terminated
-  string literals** only does so at the true base, so the reproducibility test
+  pointer that decodes to the start of one of the file's own NUL-terminated
+  string literals only does so at the true base, so the reproducibility test
   compares votes at the committed base against the rival slot base and fails
   any anchor-less row the rival wins (0902 scores 2 at slot A vs 0 at slot
   B). One caveat bounds the metric: references to a **co-resident** overlay's
@@ -308,35 +313,36 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   pinned prologue anchor outranks the raw vote count and exempts the row from
   the comparison.
 
-  **The slot-B cluster is heterogeneous.** The summon-stager arithmetic range
+  The slot-B cluster is heterogeneous. The summon-stager arithmetic range
   `0903..=0913` (spell ids `0x81..=0x8B` under the corrected loader index math
-  `param + 0x37F` in extraction space - the historical "Gimard = 0905" label
-  was the `+ 0x381` off-by-2) is **fully capture-pinned, with zero
-  exceptions**: every spell id in the block was observed mid-cast loading its
-  arithmetic slot (loader-B current id at `0x8007BC4C`). 0907 inside the range
-  is **Nighto's stager** - its ASCII head title "Hell's Music" is the attack's
-  display name (the SCUS spell table carries the same string; `summon.dat`
-  lists it among the attack-name records, parallel to Gimard's "Burning
-  Attack"); the earlier "Disco King dance-song" identity is **refuted** (the
-  dance overlay, 0980, contains no slot-B loader callsite - its music is
-  sequenced BGM via the sound streaming loader). The same correction reframes
-  0924 "Ultimate Rave" / 0927 "Dark Eclipse": attack-titled, stager-shaped
-  (`FUN_80021B04` part-spawn census), loader callsites computed - which action
-  ids drive them is the open piece. The cluster also holds summon-effect data
-  (0957 - its head is a summon string table, `Puera` +
-  `Damage`/`Recover`/`Both` effect labels, NOT a dance song; correcting an
-  earlier `overlay-ptr-table` reading). The **GAME OVER** overlay (0902) is
-  **not** slot B - its old slot-B row was the `pointer_resolution` false
-  positive dissected above; it is a slot-A row. The Delilas cast modules
-  `0958..0960` are the decoded members of the band: RAM-anchored at the
-  slot-B link base `0x801F69D8` (scenario `nivora_duel_mid_blazing_slash`
-  holds 958 byte-resident there), module anatomy on
+  `param + 0x37F` in extraction space - the historical "Gimard = 0905" label was
+  the `+ 0x381` off-by-2) is fully capture-pinned, with zero exceptions: every
+  spell id in the block was observed mid-cast loading its arithmetic slot
+  (loader-B current id at `0x8007BC4C`). 0907 inside the range is Nighto's
+  stager - its ASCII head title "Hell's Music" is the attack's display name (the
+  SCUS spell table carries the same string; `summon.dat` lists it among the
+  attack-name records, parallel to Gimard's "Burning Attack"); the earlier
+  "Disco King dance-song" identity is refuted (the dance overlay, 0980, contains
+  no slot-B loader callsite - its music is sequenced BGM via the sound streaming
+  loader). The same correction reframes 0924 "Ultimate Rave" / 0927 "Dark
+  Eclipse": attack-titled, stager-shaped (`FUN_80021B04` part-spawn census),
+  loader callsites computed - which action ids drive them is the open piece. The
+  cluster also holds summon-effect data (0957 - its head is a summon string
+  table, `Puera` + `Damage`/`Recover`/`Both` effect labels, NOT a dance song;
+  correcting an earlier `overlay-ptr-table` reading). The GAME OVER overlay
+  (0902) is **not** slot B - its old slot-B row was the `pointer_resolution`
+  false positive dissected above; it is a slot-A row. The Delilas cast modules
+  `0958..0960` are the decoded members of the band: RAM-anchored at the slot-B
+  link base `0x801F69D8` (scenario `nivora_duel_mid_blazing_slash` holds 958
+  byte-resident there), module anatomy on
   [`cast-module.md`](../subsystems/cast-module.md); `static-overlays.toml`
   carries them as `cast_blazing_slash`, `cast_megaton_press` and
   `cast_plasma_strike`. See
   [`open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).
 
-### A slot-B image is based by its own operands, not by `scan`
+<a id="a-slot-b-image-is-based-by-its-own-operands-not-by-scan"></a>
+
+### Base address of a slot-B image
 
 The cast-band images carry no internal `jal`, so `asset overlay scan` recovers
 nothing for any of them and reports a blank base (PROT 0967, at the same base, is
@@ -350,7 +356,7 @@ load base, which is what makes them evidence.
   in-window is a per-word test that a wrong base fails for all of them at once,
   and the word after the run is the first body's prologue. PROT `0968` has seven
   such words followed by `addiu sp,sp,-0x50`.
-- **`j` targets and spawn-record pointers.** A `j` encodes its destination, and
+- `j` targets and spawn-record pointers. A `j` encodes its destination, and
   a spawn record's address is materialised by a `lui`/`addiu` pair and handed to
   `FUN_80050ED4` in `$a2`. PROT `0969` has no head table at all, and every one
   of its three internal `j` targets and both of its spawn records lands inside
@@ -363,7 +369,9 @@ three PROT `0898` entry tables reach
 ([`cast-module.md`](../subsystems/cast-module.md)), and neither's game-facing
 identity is pinned.
 
-### A small overlay does not clear the slot
+<a id="a-small-overlay-does-not-clear-the-slot"></a>
+
+### Leftover code after a small overlay
 
 Slot A is a buffer, not a container: a load DMAs `size` bytes to `0x801CE818`
 and nothing zeroes the remainder. An overlay smaller than its predecessor
@@ -386,7 +394,7 @@ the reading structural rather than a guess. Two consequences worth carrying:
 
 - **A capture's slot-A bytes are not one overlay's**, so "this dump came from
   the DEBUG MODE capture" bounds nothing. Resolve the bytes per VA.
-- **The strata are also what once made jal-recovery mis-fire here.** Over the
+- The strata are also what once made jal-recovery mis-fire here. Over the
   old over-reading window, PROT 0971's image ran into PROT 0972 from `+0x1800`,
   and 0972's code is self-consistent at `0x801CE818`, so the recovery landed on
   `0x801CE818 - 0x1800 = 0x801CD018` with a comfortable 29 votes - the same
@@ -434,9 +442,9 @@ asset overlay generate extracted/PROT.DAT --index 897 --index 898
 `asset overlay extract` writes `overlay_<label>_<prot>.bin` (the as-loaded form)
 and `asset overlay ghidra` writes the matching import driver
 (`import_static_overlays.sh`). The driver imports each blob from `/data/<bin>`,
-and `/data` is `./extracted` bind-mounted **read-only** - so the blobs reach the
-container by being placed in `extracted/` on the host, not by `docker compose
-cp`. Run the driver from the repo root (mirrors
+and `/data` is `./extracted` bind-mounted read-only - so the blobs reach the
+container by being placed in `extracted/` on the host, not by
+`docker compose cp`. Run the driver from the repo root (mirrors
 [`overlay-capture.md`](overlay-capture.md), but sourced from the disc):
 
 ```bash
@@ -452,7 +460,7 @@ re-created sees an empty `/data` no matter what is in `extracted/` now, and the
 `cp` above then reaches nothing. Check with `docker compose exec ghidra ls
 /data` before trusting the driver. The route that does not depend on the bind is
 `docker compose cp <blob> ghidra:/tmp/<blob>` followed by an `-import
-/tmp/<blob>`; `/data` is mounted read-only, so a `docker compose cp` **into it**
+/tmp/<blob>`; `/data` is mounted read-only, so a `docker compose cp` into it
 is refused rather than silently dropped.
 
 Each overlay imports at its recovered base with the program named
@@ -460,7 +468,9 @@ Each overlay imports at its recovered base with the program named
 attached from the source PROT entry. The Jython scripts carry the
 `# @runtime Jython` / `# @category Legaia` headers and are ASCII-only.
 
-### Verification that closes the loop
+<a id="verification-that-closes-the-loop"></a>
+
+### Verification
 
 A statically-extracted-and-disassembled overlay reproduces the same functions at
 the same addresses as the existing captured `overlay_<label>_<addr>.txt` dumps:
@@ -471,7 +481,9 @@ anchors are asserted against the disc bytes in
 [`crates/overlay-images/tests/static_overlay_extract.rs`](../../crates/overlay-images/tests/static_overlay_extract.rs)
 and against live RAM in the clean-copy test.
 
-### A map row is not an import
+<a id="a-map-row-is-not-an-import"></a>
+
+### Map rows and imports
 
 The map is the committed artifact and the Ghidra project is not, so the two go
 out of step silently and in one direction: a row added to
@@ -489,7 +501,9 @@ completely and 0926 in eight bytes, which is all the code that module has.
 When a row is added to the map, import its image in the same pass. The tell that
 one was missed is a `code_floor` of `0.0%` on a row whose image is on disk.
 
-### PROT 0896: the image with a map row and no loader
+<a id="prot-0896-the-image-with-a-map-row-and-no-loader"></a>
+
+### PROT 0896
 
 The map's one foreign-build row is also the last one to be imported, and its
 function map is worth recording because nothing else on this disc will ever
@@ -502,9 +516,9 @@ Analysis at that base creates fifty-one functions spanning `0x801D5214` to
 `0x801DD260` and leaves two holes. The larger, file `+0x5EA0..+0x6FF8`, holds
 four more: `0x801DAC90`, `0x801DAFC8`, `0x801DB35C` and `0x801DB70C`, each named
 by the image's own twenty-one-word handler table at file `+0x8960` and each
-opening four instructions **above** its `addiu sp, sp, -X`, which is why a
-prologue scan does not see them and why the walk's `jr ra` + delay-slot split
-lands on all four (`WALK_RANGES` row in `ghidra/scripts/dump/dump_static_overlay.py`).
+opening four instructions above its `addiu sp, sp, -X`, which is why a prologue
+scan does not see them and why the walk's `jr ra` + delay-slot split lands on
+all four (`WALK_RANGES` row in `ghidra/scripts/dump/dump_static_overlay.py`).
 The smaller hole, file `+0x7E08`, is a lone `jr ra; nop` - a null routine whose
 address the image holds as a word at file `+0x8708`.
 
@@ -519,7 +533,7 @@ in the strings:
 
 - **Character-status pages**, file `+0x424..+0x3B7C`. `FUN_801D5214` is their
   record loader - it scales its argument by `0x414` and reads a record array at
-  `0x801CF86C`, i.e. **below** this image's own base, in the companion image
+  `0x801CF86C`, i.e. below this image's own base, in the companion image
   occupying `0x801CE818..0x801D4DF0` - copying the halfwords at record `+0x00`,
   `+0x04`, `+0x0C`, `+0x0E`, `+0x10`, `+0x12`, `+0x14` and `+0x16` into the
   eight-word scratch at `0x801DD7B0`. `0x414` is the USA build's per-character
@@ -530,18 +544,19 @@ in the strings:
   single SCUS-range draw call at `0x8003D38C`.
 
 Nothing here is a port target, and the reason is stronger than "no host calls
-it": **no address this image names in the SCUS range denotes anything on this
-disc.** Of the twenty-nine SCUS-range `jal` targets its dumps cite, not one is a
+it": no address this image names in the SCUS range denotes anything on this
+disc. Of the twenty-nine SCUS-range `jal` targets its dumps cite, not one is a
 function entry in this disc's `SCUS_942.54` - none opens a frame and none
 follows a `jr ra` + delay slot; every one lands mid-body, which is what a
-foreign build's link edits look like read through the wrong executable. The
-same caution applies to its SCUS-range *data* references: `0x8007AA14` and
+foreign build's link edits look like read through the wrong executable. The same
+caution applies to its SCUS-range *data* references: `0x8007AA14` and
 `0x8007B124` are heavily used here and are not evidence about the USA globals at
-those addresses. The rows are filed in
-`scripts/ci/port-catalog-ignore.toml` under `[jp_options_status_overlay]` and
-`[worklist_foreign_build_scus]`.
+those addresses. The rows are filed in `scripts/ci/port-catalog-ignore.toml`
+under `[jp_options_status_overlay]` and `[worklist_foreign_build_scus]`.
 
-### The link-time tables are corroboration, not a discriminator
+<a id="the-link-time-tables-are-corroboration-not-a-discriminator"></a>
+
+### Link-time tables
 
 PROT 0898 carries three tables that name an entry point in every slot-B module
 ([`cast-module.md`](../subsystems/cast-module.md#the-entry-tables-and-where-the-addresses-live)),
@@ -550,7 +565,7 @@ which module owns it. `attribute-dump-extents.py` decodes all three and emits a
 `resolved_by_table` class, and the shape of that rule is set by what the tables
 turn out to be worth:
 
-- They are applied **only** below the window floor - an extent whose dump
+- They are applied only below the window floor - an extent whose dump
   carries one or two instructions, where the byte test alone declines to name an
   image. Above the floor the window is its own evidence.
 - The table's verdict is never taken on its own. A table VA routinely names
@@ -558,9 +573,9 @@ turn out to be worth:
   a dump printed at a table VA can hold some *other* module's bytes, which is the
   case at `0x801F69EC` - the entry of PROT 0910, where five RAM-capture dumps
   hold neither 0910's bytes nor any other extracted image's. The rule therefore
-  fires only when the table names exactly one module **and** that module's own
+  fires only when the table names exactly one module and that module's own
   content reproduces the window at that VA.
-- It does **not** override `identical`. Byte-identical content in several
+- It does not override `identical`. Byte-identical content in several
   sibling modules is genuinely present in each of them, and a coverage figure
   has to credit each; the table names only the module whose *entry* the VA is.
 
@@ -572,7 +587,7 @@ two-instruction window is exactly backwards here.
 
 ## Scope + limits
 
-- **An overlay image is exactly its entry, and older dumps are not.**
+- An overlay image is exactly its entry, and older dumps are not.
   [`Archive::read_entry`](../../crates/prot/src/archive.rs) returns
   `[entry start, next entry start)` - `size_sectors` and nothing belonging to a
   neighbour - and that is what the `asset overlay` commands read, so an
@@ -593,7 +608,7 @@ two-instruction window is exactly backwards here.
   taken from an over-read image still carries that flaw - re-derive it from the
   entry rather than trusting the printed VA.
 
-- Static extraction is for overlays that are **clean copies**. The byte-match
+- Static extraction is for overlays that are clean copies. The byte-match
   catches the exceptions: an overlay whose on-disc bytes do not match the
   resident image is runtime-relocated/constructed - mark it `ineligible` and
   keep it on the dynamic path. Don't force it static.
@@ -602,8 +617,8 @@ two-instruction window is exactly backwards here.
   short of its entry (a small overlay padded out to the next sector boundary)
   still hashes the whole entry; the padding is harmless noise in the Ghidra
   disassembly - the real functions land at their real addresses.
-- **An image with no internal `jal` still partitions - by frame, not by call
-  graph.** Most slot-B modules call nothing inside themselves, so base recovery
+- An image with no internal `jal` still partitions - by frame, not by call
+  graph. Most slot-B modules call nothing inside themselves, so base recovery
   has no votes to count and Ghidra's analysis has no entry points to follow;
   the image reads as one undifferentiated blob and every dump of it is
   unattributable. The bytes still carry the partition: walk from each prologue
@@ -613,18 +628,18 @@ two-instruction window is exactly backwards here.
   named by a row of the host overlay's own entry tables, and it is named in
   that image and in no other.
 
-  The refinement the band forced: **the table is the authority, not the
-  prologue.** A module's entry can sit a few instructions *above* its prologue,
+  The refinement the band forced: the table is the authority, not the
+  prologue. A module's entry can sit a few instructions *above* its prologue,
   where the routine materialises a global before setting up the frame (PROT
   0946 and 0953 both enter at `0x801F69FC` with the prologue at `0x801F6A0C`).
   A prologue scan alone reports the later address and quietly disagrees with
   the caller.
-- **A reference that leaves the image is not evidence against the base.** The
+- A reference that leaves the image is not evidence against the base. The
   pointer-resolution vote counts in-file pointers that land on plausible
   content; a module legitimately points at its host overlay's data and at the
   `.bss` past its own end, and those misses are not base errors. Three rows
   (PROT 0915 / 0926 / 0935) stay unmapped on that gate alone.
-- This pipeline does **not** address runtime values. The dynamic-capture
+- This pipeline does not address runtime values. The dynamic-capture
   workflow ([`overlay-capture.md`](overlay-capture.md),
   [`pcsx-redux-automation.md`](pcsx-redux-automation.md)) remains essential and
   authoritative for `gp`-relative globals, watchpoint results, and any value

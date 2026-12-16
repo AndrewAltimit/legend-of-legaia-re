@@ -140,7 +140,9 @@ row `240` there. PSX mode already read the bias past its half texel; the clean f
 (`psx_sample_uv`, `psxSampleUv`), pinned by `the_clean_texel_is_past_the_tie_bias_on_both_hosts`. A
 256th of a texel moves no texel a real UV does not already sit on.
 
-## The minigames page has no `World`
+<a id="the-minigames-page-has-no-world"></a>
+
+## Minigames page without a `World`
 
 That page drives the `World`-free rules engines against JS state, so a kernel that hangs off `World`
 reaches two hosts, not three. That is what a `host_only` row there means, and the practical way to
