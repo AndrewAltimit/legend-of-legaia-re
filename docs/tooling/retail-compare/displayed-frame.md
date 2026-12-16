@@ -300,14 +300,12 @@ the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
 (`53..=55`) stands on `54`. Over the battle stills it
 moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
 `1.000`, `battle_map02_high_gomboo_steal_mid_cast` `1.000`,
-`cort_evil_seru_magic_mid_cast` `1.000`, `battle_deene_lapis_strike` `1.000`). The even runs move seven more, all up:
-`battle_bubu2_wailing_bird_power_up_mid_cast` reads `.9997`,
-`nivora_duel_mid_blazing_slash` `.9988`, `player_steal_skeleton_pre` `.9573`
-(TR y admitted on `1020..=1021` under `1024`; a sweep reads `.9573` on `1020`,
-`.9157` on `1021` and `.8252` on the endpoint), the two flute summons `.9357`
-and `.9302`, `battle_jou_mad_golem_forced_earthcrush_mid_cast` `.9723` and
-`battle_garmel_zenoir_fire_claw_mid_cast` `.9066` (TR y and focus x, six
-values each). A word an older task landed keeps its value, whether the
+`cort_evil_seru_magic_mid_cast` `1.000`, `battle_deene_lapis_strike` `1.000`). The even runs move seven more, all up.
+Those seven read `.9999` (`battle_bubu2_wailing_bird_power_up_mid_cast`), `.9998`
+(`nivora_duel_mid_blazing_slash`, `battle_garmel_zenoir_fire_claw_mid_cast`),
+`.9997` (`player_steal_skeleton_pre`), `.9998` and `.9999` (the two flute
+summons) and `.9579` (`battle_jou_mad_golem_forced_earthcrush_mid_cast`, whose
+TR y the [floor pin](displayed-frame-floor.md) seats a unit off). A word an older task landed keeps its value, whether the
 live task then held it (increment `0`) or walked it on: the middle there loses
 as often as it wins (`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on
 the endpoint and `.9721` on the middle,
