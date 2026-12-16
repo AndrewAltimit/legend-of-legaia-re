@@ -6,7 +6,7 @@ There is no standalone encounter file. Records live in each scene's **MAN** asse
 
 ## At a glance
 
-**Encounter record** (one formation-table row; stride 8 in retail):
+Encounter record (one formation-table row; stride 8 in retail):
 
 | Offset | Size | Field | Meaning | Confidence |
 |---|---|---|---|---|
@@ -16,7 +16,7 @@ There is no standalone encounter file. Records live in each scene's **MAN** asse
 | `+0x04` | u8[count] | `monster_ids` | Monster-archive ids, one per formation slot | Confirmed |
 | after | - | stride padding | Not consumed by the formation copy | Confirmed (unread) |
 
-**MAN section 0** (the encounter section, carved by `FUN_8003A110`):
+MAN section 0 (the encounter section, carved by `FUN_8003A110`):
 
 | Offset | Size | Field | Meaning |
 |---|---|---|---|
@@ -27,9 +27,9 @@ There is no standalone encounter file. Records live in each scene's **MAN** asse
 | next | u8 + rows | condition table | `[u16 flag_id][s16 region_count]` per row; `0xFFFF` = unconditional |
 | next | u8 + rows | region table | Tile AABB, rate increment, formation slice, backdrop byte |
 
-**Camera-region record** (MAN section 3, `[u8 count]` then 18-byte rows): `[kind][4 box bytes][mode byte][12 parameter bytes]` - [decoded below](#man-section-3-the-camera-region-table).
+Camera-region record (MAN section 3, `[u8 count]` then 18-byte rows): `[kind][4 box bytes][mode byte][12 parameter bytes]` - [decoded below](#man-section-3-the-camera-region-table).
 
-**Visible tile window** (`0x1F8003E8..EB`): four signed tile offsets `[near X, near Z, far X, far Z]` from the camera's tile - [decoded below](#the-scratchpad-window-0x1f8003e8eb).
+Visible tile window (`0x1F8003E8..EB`): four signed tile offsets `[near X, near Z, far X, far Z]` from the camera's tile - [decoded below](#the-scratchpad-window-0x1f8003e8eb).
 
 ```mermaid
 flowchart TD
@@ -72,7 +72,7 @@ flowchart TD
 Confirmed (record shape, reader, install paths, section 0 tables, camera-region table) - Inferred (per-opcode header bytes of the inline arm).
 
 - The reader (`FUN_801DA51C` body at `0x801DA5F8..0x801DA678`) is decoded instruction by instruction.
-- Three arms install the pointer: the random roll, the scripted `3E FF <row>` op, and the field VM's halt-acquire opcodes (`0x37`/`0x41`, `0x38`, `0x43`, `0x47`, `0x4C`). The first two point at a MAN formation row. The third stores the **current opcode pointer** (`s0 = bytecode + pc`), so its "record" is the bytes overlaying the install opcode itself.
+- Three arms install the pointer: the random roll, the scripted `3E FF <row>` op, and the field VM's halt-acquire opcodes (`0x37`/`0x41`, `0x38`, `0x43`, `0x47`, `0x4C`). The first two point at a MAN formation row. The third stores the current opcode pointer (`s0 = bytecode + pc`), so its "record" is the bytes overlaying the install opcode itself.
 - How each halt-acquire opcode packs its own bytes into `+0x0..+0x2` varies per opcode and is decoded case by case in [`subsystems/script-vm.md`](../subsystems/script-vm.md).
 
 The carriers are the per-scene field-VM script bundles ([`scene-v12-table.md`](scene-v12-table.md) sister pairs and [`scene-bundles.md`](scene-bundles.md) `scene_event_scripts`) and the scene MAN.
@@ -134,8 +134,8 @@ After the copy the reader clears `entity[+0x94]` and advances the entity's 5-sta
 
 What `record[+0]` holds depends on the arm:
 
-- An **inline-script** arm points `+0x94` at the install opcode, so `record[+0]` *is* that opcode - non-zero by construction, and the bit is always raised.
-- The **`3E FF <row>`** arm and the **random roll** point `+0x94` at a MAN formation row (`ctrl[+0x20] + 1 + row * ctrl[+0x5D]`), so the predicate is authored per row. Retail's boss rows are the rows with a non-zero byte, with one late-game exception - `deene` row 11 (Lapis) reads `00 00 00 01 A7 00 00 00` - and four early scripted rows that are also zero (`town01` row 4, `town0b` / `town0c` row 3, `town0b` row 2, `stone` row 3): `rikuroa` rows 16 and 17 (the lone Caruban fight) read `01 00 00`, while its sixteen random rows read `00 00 00`.
+- An **inline-script** arm points `+0x94` at the install opcode, so `record[+0]` is that opcode. It is never zero, and the bit is always raised.
+- The **`3E FF <row>`** arm and the **random roll** point `+0x94` at a MAN formation row (`ctrl[+0x20] + 1 + row * ctrl[+0x5D]`), so the predicate is authored per row. Retail's boss rows are the rows with a non-zero byte, with one late-game exception - `deene` row 11 (Lapis) reads `00 00 00 01 A7 00 00 00` - and four early scripted rows that are also zero (`town01` row 4, `town0b` / `town0c` row 3, `town0b` row 2, `stone` row 3): `rikuroa` rows 16 and 17 (Caruban alone) read `01 00 00`, while its sixteen random rows read `00 00 00`.
 
 What the raised bit changes is tabulated under [the per-battle flags byte](#the-per-battle-flags-byte-dat_8007bd60).
 
@@ -150,7 +150,7 @@ There is no dedicated "encounter" opcode.
 - The random path enters that state through the `FUN_801D9E1C` roll in state 0.
 - The general scripted arm is op **`0x3E` with `op0 = 0xFF`** (`3E FF <row>`; every `op0 < 100` runs the same body). The handler sets `entity[+0x8A] = 1` and `entity[+0x94] = ctrl[+0x20] + row * ctrl[+0x5D] + 1`. Disc sites: `garmel` rows 8 / 9 = Songi / Zeto, `rikuroa` row 17 = Caruban; boss rows sit outside every region's rollable slice. Full arm in [battle.md](../subsystems/battle.md#scripted-battle-entry-3e-ff-row).
 
-**Engine port.** The field VM mirrors the split:
+Engine port: the field VM mirrors the split:
 
 - The bare arm op (`0x37` / `0x41`) calls `FieldSceneHost::is_scripted_encounter_armed()` and, only when armed, hands `FieldSceneHost::install_scripted_encounter()` the bounded window overlaying the opcode (`[opcode][op1][op2][count][<=4 ids]`).
 - `World` parses the window as an `EncounterRecord`, registers the formation and forces the next `on_field_step` roll (`World::install_scripted_encounter` / `arm_scripted_encounter`). A successful install disarms, matching the retail `entity[+0x94]` clear.
@@ -189,7 +189,7 @@ if (actor[+0x94] != 0  ||  actor == _DAT_8007C364) &&
 
 The actor already has a record (re-arm) or is the player context, and the armed flag is clear or the scene allows re-arm.
 
-Case `0x34` also writes `actor[+0x94]` (`pbVar47 + 0xe` and `pbVar47 + 3`). Those writes do **not** raise `0x400` and pair with `actor[+0x9c]` / `actor[+0x9e]` zero-writes; they are a separate callback pattern, not encounter arms.
+Case `0x34` also writes `actor[+0x94]` (`pbVar47 + 0xe` and `pbVar47 + 3`). Those writes do not raise `0x400` and pair with `actor[+0x9c]` / `actor[+0x9e]` zero-writes; they are a separate callback pattern, not encounter arms.
 
 <a id="formation-cell--battle-data-variant-selector"></a>
 
@@ -205,7 +205,7 @@ The cell keeps its last formation until the next install; victory does not clear
 
 ### The per-battle flags byte (`DAT_8007BD60`)
 
-One byte carries two unrelated things, written by the two halves of the encounter path:
+One byte holds two unrelated values, written by the two halves of the encounter path:
 
 - Low bits - the stage id. The random roll overwrites the whole byte with `region[+8] & 0x1F` (`FUN_801D9E1C`, `0x801DA064..0x801DA070`). The backdrop picker reads `word[0x80084540] + (byte[0x8007BD60] & 0x7F)` to select the battle stage; see [`legaia_scene_formats::battle_backdrop`](../../crates/scene-formats/src/battle_backdrop.rs).
 - Bit `0x80` - "this fight is scripted". Raised by the confirm state when `record[+0]` is non-zero. The roll writes the byte first and the confirm state ORs into it afterwards, so the two never race.
@@ -221,13 +221,13 @@ Consumers of bit `0x80`:
 | Escape roll (`FUN_801E791C` via `ctx[+0x287]`) | Blocks the party's escape ([battle-action.md](../subsystems/battle-action.md)). |
 | Summon instant-death / status resist (PROT 0907 / 0908 / 0916 via `ctx[+0x287]`) | Lets a monster whose record `+0x20` is set abandon the summon's outcome ([battle.md](../subsystems/battle.md#the-instant-death--status-resist-gate-record-0x20)). |
 
-The engine carries the bit on the *formation row* rather than as a global: `legaia_engine_battle::monster_catalog::FormationDef` keeps the row's `record[+0]` as `header_flags` and derives `per_battle_flags()` from it.
+The engine stores the bit on the formation row: `legaia_engine_battle::monster_catalog::FormationDef` keeps the row's `record[+0]` as `header_flags` and derives `per_battle_flags()` from it.
 
 ### Worked example: the Rim Elm training fight
 
 The opening battle in Rim Elm (`town01`) is a scripted single-monster fight against monster id `0x4F` ("Tetsu"). The cell reads `00 00 00 00` in the field before the fight and `4F 00 00 00` from battle load (`game_mode 0x15`) onward, including after the return to the field.
 
-The id is **not** an inline script literal. It is **town01 MAN formation index 4**; the scene's formation table reads:
+The id comes from town01 MAN formation index 4; the scene's formation table reads:
 
 ```text
 [0] 00 00 00 01 04            [4] 00 00 00 01 4f   <- Tetsu (count 1, id 0x4F)
@@ -244,21 +244,21 @@ Not an inline `[count=1][0x4F]` operand: an opcode-aware walk of town01's partit
 
 The actor that installs this fight is the one town01 partition-1 placement at **tile (76, 65)** with **model byte `0x6A`**, mirrored as `RIM_ELM_SPARRING_CARRIER_TILE` / `RIM_ELM_SPARRING_CARRIER_MODEL` in [`encounter_record.rs`](../../crates/scene-formats/src/encounter_record.rs) and locked by `crates/engine-scene/tests/rim_elm_sparring_carrier.rs`.
 
-**The install is disc-visible.** The sparring prompt is an ordinary MES-embedded **option picker** (`legaia_mes::scan_pickers` / `Picker::jump_target`; runner in [`script-vm/dialogue.md`](../subsystems/script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts)), four options wide. The fight option's branch runs `3E FF 04`: partition-1 **record 10**, offset `+0x07F7`, three instructions past the `4A 10 00` `WaitFrames 16` at `+0x07EE`. It is the only `3E FF` in the scene's talk records. The other three options run a talk reply and no fight.
+The install can be read from the disc. The sparring prompt is an ordinary MES-embedded **option picker** (`legaia_mes::scan_pickers` / `Picker::jump_target`; runner in [`script-vm/dialogue.md`](../subsystems/script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts)), four options wide. The fight option's branch runs `3E FF 04`: partition-1 **record 10**, offset `+0x07F7`, three instructions past the `4A 10 00` `WaitFrames 16` at `+0x07EE`. It is the only `3E FF` in the scene's talk records. The other three options run a talk reply and no fight.
 
 Interaction records are mostly message text whose bytes alias opcodes (a literal `>` is `0x3E`), so a linear disassembly desyncs inside them. Dialog text is recovered structurally as `0x1F`-lead / `0x00`-terminated segments (`man_field_scripts::first_inline_dialog_offset`).
 
-**Engine port.**
+Engine port:
 
 - `man_field_scripts::derive_field_carriers` walks the partition-1 placements and maps each interactable actor to a `FieldCarrierConfig`: the sparring partner becomes a `ScriptedEncounter` for formation `4`, every other talk NPC a plain `Npc`.
-- Tile and model alone do not make the carrier. `town0b`, `town0c` and `town0d` place Tetsu on the same tile with talk-only records, so the carrier is installed only when the placement's own record names row `4` in a scripted-battle op (`man_field_scripts::record_battle_entry_rows`; `crates/parity/tests/town0b_battle_softlock.rs`).
+- Tile and model alone do not identify the carrier. `town0b`, `town0c` and `town0d` place Tetsu on the same tile with talk-only records, so the carrier is installed only when the placement's own record names row `4` in a scripted-battle op (`man_field_scripts::record_battle_entry_rows`; `crates/parity/tests/town0b_battle_softlock.rs`).
 - `World::install_field_carriers_from_man` installs the set on every field entry (`enter_field_scene`).
 - Talking to the carrier opens its dialogue. `spar_menu_of` scans each option's branch for the `3E FF` prefix, and `World::carriers.menu` engages only when the cursor sits on the fight option (`world/types.rs`, `world/field_carriers.rs`). Keying on the disc op rather than a label keeps it correct on PAL discs and translation packs.
 - `World::install_man_formation(RIM_ELM_TRAINING_FORMATION_ID)` installs the existing row as the forced next encounter, so the scene's merged stats stand (Tetsu's HP 999). `EncounterRecord::rim_elm_training()` is the equivalent hand-built window for the arm-seam path.
 
 ## Scripted-battle id path (`FUN_8005567c`)
 
-A second way to fill the formation cell exists in the executable: a global **battle id** at `DAT_8007b7fc`, consumed at battle init by `FUN_80055b6c`, which calls `FUN_8005567c` (`SCUS_942.54`) to expand it.
+A second way to fill the formation cell exists in the executable: a global battle id at `DAT_8007b7fc`, consumed at battle init by `FUN_80055b6c`, which calls `FUN_8005567c` (`SCUS_942.54`) to expand it.
 
 | Address | Store | Effect |
 |---|---|---|
@@ -281,22 +281,22 @@ No retail battle is known to use this path. Sweeps of all 47 loaded programs (SC
 
 Bosses whose ids sit in a bespoke band still use the **record path**, so "boss id in band ⇒ battle-id path" does not hold:
 
-- **Zeto** (id `0x4B`; PROT 867: HP 5000, gold 8000, exp 9000) fights in scene `garmel`. A live PCSX-Redux capture shows `FUN_801DA51C` storing `[0x4B,0,0,0]` at battle launch, with a write-watch on `0x8007b7fc` silent across the whole fight. The engine enters through `3E FF 09` (`World::trigger_scripted_battle`).
-- **Caruban** (id `0x49`) is staged by the `rikuroa` P1[3] placement, park-gated on first-visit flag `0x142`: `3E FF 11` → formation row 17. The engine runs it on approach (`World::run_boss_stager_record`).
+- Zeto (id `0x4B`; PROT 867: HP 5000, gold 8000, exp 9000) fights in scene `garmel`. A live PCSX-Redux capture shows `FUN_801DA51C` storing `[0x4B,0,0,0]` at battle launch, with a write-watch on `0x8007b7fc` silent across the whole fight. The engine enters through `3E FF 09` (`World::trigger_scripted_battle`).
+- Caruban (id `0x49`) is staged by the `rikuroa` P1[3] placement, park-gated on first-visit flag `0x142`: `3E FF 11` → formation row 17. The engine runs it on approach (`World::run_boss_stager_record`).
 
 The cell shape tells the two paths apart: the id path writes `[id, id, id, 0]` for a plain id, while a count-1 record leaves `[id, 0, 0, 0]`.
 
-**Port status.** `encounter_record::expand_battle_id` decodes this path and no host calls it. That is a replacement, not a wiring gap: the engine resolves a battle through a typed `FormationDef` in `World::tables.formation_table`, so there is no four-byte cell to find empty, and the id arm depends on a global with no retail writer. The live path is `EncounterRecord::parse`.
+Port status: `encounter_record::expand_battle_id` decodes this path and no host calls it. The engine resolves a battle through a typed `FormationDef` in `World::tables.formation_table`, so it has no four-byte cell, and the battle-id path depends on a global that nothing in retail writes. The live path is `EncounterRecord::parse`.
 
 ## Random-encounter trigger path
 
 Random encounters come from `FUN_801D9E1C`, in the world-map overlay and co-resident under the dance / fishing / slot-machine / cutscene / debug-menu overlays (same code each time). Provenance: `ghidra/scripts/funcs/overlay_world_map_801d9e1c.txt`.
 
-**Cadence.** State 0 of `FUN_801DA51C` calls it at `0x801DA5B0`, after the roll hold `DAT_8007B604` and a non-zero rate setting `DAT_8007B5F8`. While the hold is non-zero the state spends a tick of it instead (`0x801DA58C..0x801DA598`), so no step is sampled, counted or rolled and the reader's tile cache stands; the touch post `FUN_801D5B5C` arms `8` on every talk and prop touch, a record spawn `FUN_8003BDE0` arms `4` (engine `EncounterState::roll_hold`). The actor pool fires once every `DAT_1F800393` vsyncs - 2 in a field scene, 3 on the overworld - so the tile is sampled per **game tick**, not per display frame (engine `FrameClock::game_tick_fired`).
+Cadence: state 0 of `FUN_801DA51C` calls it at `0x801DA5B0`, after the roll hold `DAT_8007B604` and a non-zero rate setting `DAT_8007B5F8`. While the hold is non-zero the state spends a tick of it instead (`0x801DA58C..0x801DA598`), so no step is sampled, counted or rolled, and the cached tile does not change; the touch post `FUN_801D5B5C` arms `8` on every talk and prop touch, a record spawn `FUN_8003BDE0` arms `4` (engine `EncounterState::roll_hold`). The actor pool fires once every `DAT_1F800393` vsyncs - 2 in a field scene, 3 on the overworld - so the tile is sampled per game tick, not per display frame (engine `FrameClock::game_tick_fired`).
 
-**Step test.** The roll caches the player's tile (`world >> 7`) in `entity[+0x8E]` / `[+0x8F]` and leaves unless the new tile differs from the cached one by at most one on each axis (`slti 0x2` at `0x801D9EF0` / `0x801D9F08`). A scripted seat or warp landing is therefore not a step: it neither drains the counter nor rolls (engine `region_encounter::is_region_step`).
+Step test: the roll caches the player's tile (`world >> 7`) in `entity[+0x8E]` / `[+0x8F]` and leaves unless the new tile differs from the cached one by at most one on each axis (`slti 0x2` at `0x801D9EF0` / `0x801D9F08`). A scripted placement or a warp landing is therefore not a step: it neither lowers the counter nor rolls (engine `region_encounter::is_region_step`).
 
-**Region match.** The [condition walk](#the-condition-array-story-flag-gated-region-groups) picks the live slice of the region table at `*(_DAT_801C6EA4 + 0x28) + 1`; the player's tile is matched against each region's AABB within that slice only.
+Region match: the [condition walk](#the-condition-array-story-flag-gated-region-groups) picks the live slice of the region table at `*(_DAT_801C6EA4 + 0x28) + 1`; the player's tile is matched against each region's AABB within that slice only.
 
 | Region offset | Field |
 |---|---|
@@ -311,19 +311,19 @@ Random encounters come from `FUN_801D9E1C`, in the world-map overlay and co-resi
 
 ### Condition groups
 
-The condition array partitions the region array into consecutive groups, one per story state; exactly one group is live. Each 4-byte record is `[u16 flag_id][s16 region_count]`.
+The condition array partitions the region array into consecutive groups, one per story state, and one group is live at a time. Each 4-byte record is `[u16 flag_id][s16 region_count]`.
 
 The walk (`0x801d9f30..0x801d9fd8`) holds a region cursor starting at region 0:
 
 - `flag_id == 0xFFFF` - stop; this group is the unconditional default.
-- `FUN_8003CE64(flag_id)` non-zero (story flag **set**) - stop; this group wins.
+- `FUN_8003CE64(flag_id)` non-zero (story flag **set**) - stop; this group is used.
 - otherwise - advance the cursor by `region_count` and continue.
 
-Running off the end of the list **returns without rolling** (`0x801d9fc8`); it is not a fallback to the whole array. No retail scene has an empty condition list. The winning group's `region_count` bounds the AABB search, so regions outside it are invisible in that story state.
+Running off the end of the list returns without rolling (`0x801d9fc8`); that step has no encounter. No retail scene has an empty condition list. The winning group's `region_count` bounds the AABB search, so regions outside it have no effect in that story state.
 
-Corpus-wide invariants: group lengths tile the region array exactly (`sum(region_count) == region_count byte`), and each list ends with exactly one `0xFFFF` record. A mid-playthrough RAM image reproduces the carve (`ctrl[+0x24] - ctrl[+0x20] == 1 + formation_count * formation_stride`) and the predicted group: in Drake Castle the `0x0142`-gated leading group is skipped and the 14-region tail is live.
+Corpus-wide invariants: group lengths tile the region array exactly (`sum(region_count) == region_count byte`), and each list ends with one `0xFFFF` record. A mid-playthrough RAM image reproduces the carve (`ctrl[+0x24] - ctrl[+0x20] == 1 + formation_count * formation_stride`) and the predicted group: in Drake Castle the `0x0142`-gated leading group is skipped and the 14-region tail is live.
 
-A group commonly ends with a whole-map `rate 0` catch-all, and a *gated* group is often nothing but that row - which is how a scene is silent in one story state and noisy in another. Reading the array flat lands on group 0's placeholder and makes most scenes look encounter-free.
+A group commonly ends with a whole-map `rate 0` catch-all, and a gated group often contains only that row. A scene can therefore have no random fights in one story state and many in another. Reading the array flat lands on group 0's placeholder and makes most scenes look encounter-free.
 
 ### Rate modifiers
 
@@ -355,7 +355,7 @@ The only static writer is the world-map debug menu's `ENCOUNT` row (`FUN_801EA9B
 
 #### Roll conditions
 
-The reader leaves at its very top when the formation table's count byte is zero (`beq` at `0x801D9E68`) or when bit `0x8000` of the transient flag word `0x1F800394` is set (`andi v0,v0,0x8000` / `bne` at `0x801D9E7C..0x801D9E80`). That bit is up only while a menu or op-`0x49` submode is open: the installer `FUN_801F1278` clears it on entry (`0x801F12D0`) and sets it at `0x801F1360`, and `FUN_801F159C` clears it at `0x801F167C..0x801F1684` when the subsystem's `ctrl[+0x3E]` returns to zero.
+The reader returns immediately when the formation table's count byte is zero (`beq` at `0x801D9E68`) or when bit `0x8000` of the transient flag word `0x1F800394` is set (`andi v0,v0,0x8000` / `bne` at `0x801D9E7C..0x801D9E80`). That bit is up only while a menu or op-`0x49` submode is open: the installer `FUN_801F1278` clears it on entry (`0x801F12D0`) and sets it at `0x801F1360`, and `FUN_801F159C` clears it at `0x801F167C..0x801F1684` when the subsystem's `ctrl[+0x3E]` returns to zero.
 
 The same installer raises the player's engaged bit, so the pad cannot walk the player while the bit is up, and the return comes ahead of the tile resync: a tile a script seat moves the player to under the screen is the step the first call after it closes samples. The engine reads the bit as `World::region_reader_suspended` (a field-script screen is up; the pause menu leaves the field for `SceneMode::Menu`, which samples nothing) and leaves the sampled tile standing under it.
 
@@ -368,7 +368,7 @@ Before the rate scale, it also returns without touching the counter on any of th
 | `_DAT_8007B6B0 > 0` | The kind-0 warp timer between a teleport tile and its landing. |
 | `_DAT_8007B600 != 0` | The Incense window (`0x801DA174`). |
 
-The zero-second-argument exit is at `0x801DA16C`. Apart from op `0x3E`'s region re-read, which passes a literal `0`, the caller passes the return of `FUN_800243F0`, which is `0` only on the frame the party's battle-file streaming finishes (`jal 0x80052770` / `bne` / clear at `0x80024C50..0x80024C60`), `-1` while streaming and `0x80` once done (`0x80024BB4..0x80024BB8`). A capture of a walked run sees exactly one zero-argument call. The port has no such frame: its battle files are read whole at the fight, not streamed behind the walk, so nothing stands in for the one step retail's counter can sit out, and where that frame falls in retail is the drive's timing.
+The zero-second-argument exit is at `0x801DA16C`. Apart from op `0x3E`'s region re-read, which passes a literal `0`, the caller passes the return of `FUN_800243F0`, which is `0` only on the frame the party's battle-file streaming finishes (`jal 0x80052770` / `bne` / clear at `0x80024C50..0x80024C60`), `-1` while streaming and `0x80` once done (`0x80024BB4..0x80024BB8`). A capture of a walked run has one zero-argument call. The port has no such frame: its battle files are read whole at the fight, not streamed behind the walk, so nothing stands in for the one step retail's counter can sit out, and where that frame falls in retail is the drive's timing.
 
 A step onto a door therefore never also starts a fight, and a step that does roll raises the same engaged bit, stopping the player for the battle intro. The engine reads the first three as `World::encounter_roll_held` and the trigger's lock as `World::encounter_owns_player`; `world_map_door_encounter_disc` pins both on `map01`'s door to `dolk2`.
 
@@ -394,7 +394,7 @@ The roll is ported as [`region_encounter`](../../crates/engine-battle/src/region
 - `RegionEncounterTracker::select_group(flag_test)` re-runs the condition walk each step from the live flag bank, so a flag set mid-scene swaps the region set on the next step.
 - `RegionEncounterTracker::on_step(world_x, world_z, rng)` reduces the position to a tile, picks the first matching region of the active group, subtracts the scaled rate and, at `<= 0`, rolls uniformly from `[base, base + count)` with the one-step anti-repeat and the `0x3ce + rng%0x1e7 - rng%0x1e7` reset. The no-trigger path consumes no RNG, as in retail.
 - The **overworld** installs the tracker through `World::set_world_map_regions` (rolled in `live_world_map_tick`). A **field** scene installs it at entry through `World::set_field_regions`; `World::on_field_step` feeds a trigger into the [`EncounterSession`](../../crates/engine-battle/src/encounter.rs) transition / grace state machine. A MAN with no region section falls back to the mean-rate session. Pinned by `crates/engine-scene-host/tests/field_region_encounter_disc.rs`.
-- Scripted formations override the roll. `World::install_man_formation` and `World::install_encounter_from_record` set `scripted_formation_pending`, which `on_field_step` checks before the region path. That is what starts the Tetsu fight in town01, whose effective random rate is 0% (`crates/engine-session/tests/training_battle.rs`).
+- Scripted formations override the roll. `World::install_man_formation` and `World::install_encounter_from_record` set `scripted_formation_pending`, which `on_field_step` checks before the region path. The Tetsu fight in town01, whose effective random rate is 0%, starts this way (`crates/engine-session/tests/training_battle.rs`).
 
 ### Encounter control block (`_DAT_801C6EA4`)
 
@@ -411,7 +411,7 @@ A 100-byte block allocated by `FUN_8003A024` and filled per scene by `FUN_8003A1
 
 ## The MAN header and section chain
 
-The encounter data is the `Man` asset in each scene's [`scene_asset_table`](scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle) bundle, descriptor index 2. The asset dispatcher `FUN_8001F05C` LZS-decompresses it into the heap buffer at `_DAT_8007B898`. `FUN_8003AEB0` (called from `FUN_801D6704` and the sibling scene loaders) walks the header, writes the section-0 pointer into `ctrl[+0x20]` and calls `FUN_8003A110`. The header is byte-exact across all 80 retail `scene_asset_table` bundles. Parser: [`legaia_scene_formats::man_section`](../../crates/scene-formats/src/man_section.rs).
+The encounter data is the `Man` asset in each scene's [`scene_asset_table`](scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle) bundle, descriptor index 2. The asset dispatcher `FUN_8001F05C` LZS-decompresses it into the heap buffer at `_DAT_8007B898`. `FUN_8003AEB0` (called from `FUN_801D6704` and the sibling scene loaders) walks the header, writes the section-0 pointer into `ctrl[+0x20]` and calls `FUN_8003A110`. The layout is byte-exact for all 80 retail `scene_asset_table` bundles. Parser: [`legaia_scene_formats::man_section`](../../crates/scene-formats/src/man_section.rs).
 
 | Offset | Size | Field | Meaning |
 |---|---|---|---|
@@ -425,7 +425,7 @@ The encounter data is the `Man` asset in each scene's [`scene_asset_table`](scen
 | `+0x2B` | 3 × (N0+N1+N2) | record table | Concatenated `[P0][P1][P2]`; each record is a u24 LE offset into the data region. |
 | after | - | data region | Record payloads, then the section chain. |
 
-`+0x22` / `+0x24` / `+0x26` are record **counts**, not section offsets, and `+0x28` is a u24, not a fourth s16 (traced through `0x8003B04C..0x8003B120`: `lbu` pairs with `sll 16` / `sra 16`, a three-byte assembly for the u24).
+`+0x22` / `+0x24` / `+0x26` are record counts, not section offsets, and `+0x28` is a u24, not a fourth s16 (traced through `0x8003B04C..0x8003B120`: `lbu` pairs with `sll 16` / `sra 16`, a three-byte assembly for the u24).
 
 Section 0 starts at `records_end + u24_28`. Each section is `[u24 LE length][payload]`, and the next starts at `current + 3 + length`.
 
@@ -450,7 +450,7 @@ flowchart LR
 | 4 | `DAT_80073ED8` | Field-fog region table ([`field-ambient-fx.md`](../subsystems/field-ambient-fx.md#the-fog-pool-spawner-records-render-pass)). Advances by 4; the byte at `+3` is copied to `DAT_80073EDC`, and a zero there detaches the pointer. |
 | 5 | `DAT_80073EE0` | Zero-length chain terminator in every scene. The pointer is live: kingdom MANs park the world-map label table in the bytes after it ([`place-names.md`](place-names.md)). |
 
-**Worked example - `0086_map01`.** The MAN descriptor sits at file offset `0x3B238` (LZS 6537 → 11274 bytes):
+Worked example - `0086_map01`: the MAN descriptor sits at file offset `0x3B238` (LZS 6537 → 11274 bytes):
 
 ```text
 status_flags=0x01B2, N0=12, N1=9, N2=42, u24_28=0x21D8,
@@ -480,16 +480,16 @@ Section 3 is `[u8 count]` then `count × 18-byte` records. Each record is a per-
 | `+0x05` | u8 | mode byte | → `DAT_8007B607`; high nibble selects the split below | Confirmed |
 | `+0x06` | u8[12] | parameters | Split by mode into `0x8007B608..0x8007B627` | Confirmed |
 
-**Query.** `FUN_801DBA20` walks the table with `tile = (player_pos - 0x40) >> 7`; first match wins ([`reference/functions.md`](../reference/functions.md)).
+Query: `FUN_801DBA20` walks the table with `tile = (player_pos - 0x40) >> 7`; first match wins ([`reference/functions.md`](../reference/functions.md)).
 
 - Kind `0`: the anchor `(rec[1], rec[2])` and the player tile are both inside the scratch attribute box.
 - Kind `1`: inclusive tile-bbox match.
 - Kinds `2..=0x1F`: region-type mask bit. When `byte[1] != 0`, the loader also copies `bytes[3],[4],[1],[2]` to scratchpad `0x1F8003E8..EB` and the mirror words `0x801F2778/80/7C/84` - the [visible tile window](#the-scratchpad-window-0x1f8003e8eb).
 
-**Who queries.** The re-query helper `FUN_801DE3E0(tile_x, tile_z)` runs the query and hands the hit to the loader **`FUN_801DBC20`**. It is script-driven, reached from three field-VM arms: `[4C 38]` (query at the player's tile), `[4C 39]` (query, re-conform the footing, snap) and `[4C C4 x z]` (query at an explicit tile). Op `0x45` LOAD hands the loader an inline record. The field camera arrival actor `FUN_801DBE9C` queries only on its `_DAT_8007B868 != 0` leg; retail boots that dev gate at `0`, so the retail leg never touches the block: an unengaged player (`+0x10 & 0x80000` clear) is re-pinned and snapped (`FUN_801DB8EC`) on the actor's first tick, while an engaged one only runs the `+0x54` countdown, which retires the actor at `-1` without a snap.
+Who queries: the re-query helper `FUN_801DE3E0(tile_x, tile_z)` runs the query and hands the hit to the loader **`FUN_801DBC20`**. It is script-driven, reached from three field-VM arms: `[4C 38]` (query at the player's tile), `[4C 39]` (query, re-conform the footing, snap) and `[4C C4 x z]` (query at an explicit tile). Op `0x45` LOAD hands the loader an inline record. The field camera arrival actor `FUN_801DBE9C` queries only on its `_DAT_8007B868 != 0` leg; retail boots that dev gate at `0`, so the retail leg never touches the block: an unengaged player (`+0x10 & 0x80000` clear) is re-pinned and snapped (`FUN_801DB8EC`) on the actor's first tick, while an engaged one only runs the `+0x54` countdown, which retires the actor at `-1` without a snap.
 The MAN loader spawns the actor as `FUN_801DE478(0xF)`, so the countdown spans sixteen game passes: a lock that lifts inside them is snapped on that pass, one that outlasts them leaves the scene-reset camera for the follow ease.
 
-**Parameter split.** `byte[5]`'s high nibble selects the split and the build branch in `FUN_801DAB90`; the low nibble is a mode-specific strength. Mode `6` = *keep current camera*: the loader returns without writing. `s16` = signed 16-bit LE through the operand reader `FUN_8003CE9C`. `B6xx` = `0x8007B6xx`.
+Parameter split: `byte[5]`'s high nibble selects the split and the build branch in `FUN_801DAB90`; the low nibble is a mode-specific strength. Mode `6` = *keep current camera*: the loader returns without writing. `s16` = signed 16-bit LE through the operand reader `FUN_8003CE9C`. `B6xx` = `0x8007B6xx`.
 
 | Offset | Sweep split (every mode but 3 / 5 / 6) | Mode 3 (look-at anchor) | Mode 5 (fixed shot) |
 |---|---|---|---|
@@ -505,12 +505,12 @@ The MAN loader spawns the actor as `FUN_801DE478(0xF)`, so the countdown spans s
 
 Mode-5 `B620` is an s8: the loader ORs `0xFFFFFF00` in when `byte[8] >= 0x80`.
 
-**Global roles** (consumer `FUN_801DAB90` unless noted; angles in `4096 = 360°`, one tile = `0x80` world units):
+Global roles (consumer `FUN_801DAB90` unless noted; angles in `4096 = 360°`, one tile = `0x80` world units):
 
 - `B607` - mode byte. High nibble `1` / `2`: anchor-follow with a position-proportional yaw sweep, `yaw = B610 ± (B607 & 0xF) · lerp(player X across the attribute box at scratchpad 0x1F800384/386)`, sign by nibble. `3` = look-at anchor, `4` = pad-analog yaw (pitch `B60C`, depth `B614`), `5` = fixed scripted shot, `6` = keep current.
 - `B608` - pitch sweep. High nibble `1` / `2` = sweep sign about the box Z midpoint (`pitch = B60C ± (B608 & 0xF) · lerp(player Z)`); other values pin pitch to `0x1B8`.
 - `B609` - depth sweep. High nibble `n ∈ 1..=5` anchors the sweep `(n−1)/4` of the Z span from the box max (`depth = B614 + (B609 & 0xF) · lerp(player Z)`); else depth = `B614`.
-- `B60A` - floor-height pitch coupling. High nibble `1..=4`: `pitch += (B60A & 0xF) · floor / 4`. `5`: `/ 8`, then the player's footing `+0x16` is rotated by the new pitch out of the eye height and depth: `dy -= cos(pitch) · footing · 6 >> 12` (halved when `DAT_8007B6A8` is set), `depth -= sin(pitch) · footing >> 12`. `floor` is the floor-height sampler `FUN_80019278(player)` (not a heading), run with the MAN's own elevation LUT swapped into scratchpad `0x1F80035C` so a scripted floor-tier bob never moves the camera. `_DAT_8007B81C` is the sine table and `_DAT_8007B7F8` the same table a quarter turn on (cosine).
+- `B60A` - floor-height pitch coupling. High nibble `1..=4`: `pitch += (B60A & 0xF) · floor / 4`. `5`: `/ 8`, then the player's footing `+0x16` is rotated by the new pitch out of the eye height and depth: `dy -= cos(pitch) · footing · 6 >> 12` (halved when `DAT_8007B6A8` is set), `depth -= sin(pitch) · footing >> 12`. `floor` is the floor-height sampler `FUN_80019278(player)` (not a heading), run with the MAN's own elevation LUT swapped into scratchpad `0x1F80035C` so a scripted floor-tier motion does not move the camera. `_DAT_8007B81C` is the sine table and `_DAT_8007B7F8` the same table a quarter turn on (cosine).
 - `B60B` - high nibble `1..=0xB`: eye-space `dy = 0x200 − floor · (B60B & 0xF)`; else `dy = 0x200`. The same nibble indexes the ease shift table (below).
 - `B610` / `B60C` - base yaw / base pitch (staging struct `+0x06` / `+0x02`).
 - `B614` - eye-space depth (`tr_eye.z`, staging `+0x16`). Mode 3 treats it as a bias.
@@ -518,7 +518,7 @@ Mode-5 `B620` is an s8: the loader ORs `0xFFFFFF00` in when `byte[8] >= 0x80`.
 - `B61C` / `B624` - anchor / focus tile X / Z. Mode 3: the look-at target is world `(B61C·0x80+0x40, B620·0x20, B624·0x80+0x40)`, with yaw and pitch aimed from it at the player (`FUN_80019B28` arctangent). Mode 5: the focus tile; `FUN_801DB8EC` writes focus `−(tile << 7) − 0x40` and `FUN_801DB510` scrolls toward it.
 - `B620` - mode 3: anchor height (`× 0x20` world units). Mode 5: s8 height offset rotated by pitch into `(dy, depth)`.
 
-**Query-miss defaults** (`FUN_801DE3E0`'s miss arm at `0x801DE408..0x801DE464`; the same nine stores sit in `FUN_801DBE9C`'s dev-only leg): `B607 = 0x10`, `B608 = 0x10`, `B609 = 0x30`, `B60A = 0x51`, `B60B = 0x20`, `B610 = 0`, `B60C = 0x1B8`, `B614 = 0x4000`, `B618 = 0x300`.
+Query-miss defaults (`FUN_801DE3E0`'s miss arm at `0x801DE408..0x801DE464`; the same nine stores sit in `FUN_801DBE9C`'s dev-only leg): `B607 = 0x10`, `B608 = 0x10`, `B609 = 0x30`, `B60A = 0x51`, `B60B = 0x20`, `B610 = 0`, `B60C = 0x1B8`, `B614 = 0x4000`, `B618 = 0x300`.
 
 Provenance: loader `ghidra/scripts/funcs/overlay_fishing_801dbc20.txt` (byte-identical across the fishing / dance / debug_menu / slot_machine captures; the `overlay_0897` and `overlay_baka_fighter` captures alias different bytes at this VA). Consumers: `overlay_cutscene_dialogue_801dab90.txt` (builder), `overlay_cutscene_dialogue_801dbe9c.txt` (arrival handler + defaults).
 
@@ -526,7 +526,7 @@ Provenance: loader `ghidra/scripts/funcs/overlay_fishing_801dbc20.txt` (byte-ide
 
 ### Applying the camera preset
 
-Three routines in the field overlay (PROT 0897) stand between the block and the live camera globals. All are disassembly-traced (`overlay_cutscene_dialogue_801dab90.txt`, `overlay_0897_801db510.txt`, `overlay_0897_801db8ec.txt`) and ported in `camera_zone`.
+Three routines in the field overlay (PROT 0897) apply the block to the live camera globals. All are disassembly-traced (`overlay_cutscene_dialogue_801dab90.txt`, `overlay_0897_801db510.txt`, `overlay_0897_801db8ec.txt`) and ported in `camera_zone`.
 
 ```mermaid
 flowchart LR
@@ -537,13 +537,13 @@ flowchart LR
     LIVE -->|"clamp FUN_801DAA50"| FOC["Focus 0x80089118 / 20"]
 ```
 
-**Compose - `FUN_801DAB90(player, staging)`.** Seeds the staging pose from the live globals (pitch `_DAT_8007B790`, yaw `_DAT_8007B792`, eye trio `_DAT_800840B8/BC/C0`, `H` `_DAT_8007B6F4`), stores the negated player X / Z and the footing as the focus, forces roll `0`, samples the floor, then overwrites pitch / yaw / eye / `H` per the mode. Every store is a halfword (`sh`); the `mult` / `div` steps wrap and truncate at 32 bits.
+Compose - `FUN_801DAB90(player, staging)`: seeds the staging pose from the live globals (pitch `_DAT_8007B790`, yaw `_DAT_8007B792`, eye trio `_DAT_800840B8/BC/C0`, `H` `_DAT_8007B6F4`), stores the negated player X / Z and the footing as the focus, forces roll `0`, samples the floor, then overwrites pitch / yaw / eye / `H` per the mode. Every store is a halfword (`sh`); the `mult` / `div` steps wrap and truncate at 32 bits.
 
-- Mode 4 aims the yaw from the centre of the walk-region box `((x_lo + x_hi) << 6, (z_lo + z_hi) << 6)` at the player (`FUN_80019B28` bearing, `0` = +X, `0x400` = +Z: the routine's `0` is its first argument pair's axis, and the composer passes X first at `0x801DAD18`, where the motion and battle callers that read `0` = +Z pass Z first). Before returning it masks the live yaw and the target to one turn and adds `0x1000` to whichever is below `0x400` while the other is above `0xC00`, so the ease takes the short way round. This is the only live global the composer writes.
+- Mode 4 aims the yaw from the centre of the walk-region box `((x_lo + x_hi) << 6, (z_lo + z_hi) << 6)` at the player (`FUN_80019B28` bearing, `0` = +X, `0x400` = +Z: the routine's `0` is its first argument pair's axis, and the composer passes X first at `0x801DAD18`, where the motion and battle callers that read `0` = +Z pass Z first). Before returning it masks the live yaw and the target to one turn and adds `0x1000` to whichever is below `0x400` while the other is above `0xC00`, so the ease takes the shorter direction. This is the only live global the composer writes.
 - Mode 3 depth is `sqrt0(dx² + dz² + (anchor_h·0x20 + footing)²) · (strength + 1) · 6 >> 10 + B614 − 0x4000`, with `strength = B607 & 0xF`. `sqrt0` is the PsyQ-shaped `FUN_8005B0B8` (`√a · 64`, from a 192-entry mantissa table at `0x80078E84` = `trunc(√((64+i)/64) · 4096)`).
 - The bearing's 2049-entry arctangent table at `0x8006F4C8` is `trunc(atan(i/2048) · 4096/2π)`. Both tables are reproduced trigonometrically and pinned entry for entry by the disc-gated oracle.
 
-**Ease - `FUN_801DB510(player)`**, from the player actor's per-frame handler `FUN_801D2298`. Gated on `DAT_8007B606` (retail boots it to `1`: `FUN_80034A6C` stores `_DAT_8007B868 == 0`) and on scratch lock `_DAT_1F800394 & 0x400` clear. Then, **only on a frame the player's `(X, footing, Z)` changed** (or `_DAT_1F800394 & 0x40000` is set), it composes and walks a six-entry descriptor list at `0x801F2798` - `[live ptr][staging ptr][u16][u16 width]`, 12 bytes each, zero-pointer terminated:
+Ease - `FUN_801DB510(player)`, from the player actor's per-frame handler `FUN_801D2298`. Gated on `DAT_8007B606` (retail boots it to `1`: `FUN_80034A6C` stores `_DAT_8007B868 == 0`) and on scratch lock `_DAT_1F800394 & 0x400` clear. Then, **only on a frame the player's `(X, footing, Z)` changed** (or `_DAT_1F800394 & 0x40000` is set), it composes and walks a six-entry descriptor list at `0x801F2798` - `[live ptr][staging ptr][u16][u16 width]`, 12 bytes each, zero-pointer terminated:
 
 | Live global | Staging field | Width |
 |---|---|---|
@@ -567,18 +567,18 @@ The stationary test reads the pair the actor iterator copied at the top of the p
 
 Each value steps by `delta >> s` plus `sign(delta)`, where `s` comes from the 16-byte table at `0x801F2804` indexed by `B60B >> 4`: `[0, 5, 4, 3, 2, 6, 7, 8, 0, 0x45, 0x44, 0x43, 0, 0, 0, 0]`. A code `>= 0x40` selects the two-shift form `delta >> (s − 0x40)` + `delta >> (s − 0x40 + 1)`; code `0` is a one-frame snap. A mode-5 block also eases the focus X / Z (`_DAT_80089118/20`) toward `−(anchor_tile << 7) − 0x40`. Because the walk is gated on movement, a player who stops mid-glide leaves the camera wherever the ease had reached.
 
-**Snap - `FUN_801DB8EC(player)`.** The same compose and list walk with a plain copy (a halfword target sign-extends into the word eye globals), then `FUN_8003D254(H)`. Mode 5 sets the focus to the anchor tile outright; every other mode to the negated player position. Called by the arrival actor's retail leg, by `[4C 39]` / `[4C 3E]`, and by the leader-swap flow.
+Snap - `FUN_801DB8EC(player)`: the same compose and list walk with a plain copy (a halfword target sign-extends into the word eye globals), then `FUN_8003D254(H)`. Mode 5 sets the focus to the anchor tile outright; every other mode to the negated player position. Called by the arrival actor's retail leg, by `[4C 39]` / `[4C 3E]`, and by the leader-swap flow.
 
 ### Engine port
 
 [`camera_zone`](../../crates/engine-field/src/camera_zone.rs) (`legaia_engine_field::camera_zone`) carries the loader (`CameraZoneConfig::load_record`), the composer, the ease step and the snap. `Camera::zone` owns the block and runs them from the per-frame camera tick. Both hosts read the result through `camera_view::field_follow_view`, so the native window and the browser play page frame each scene from the same record.
 
-- **Query sites are retail's.** The four `0x4C` arms queue a `CameraZoneRequest` (`engine-core::world::camera_hooks`) the camera tick drains; the player seat arms the same query-conform-snap; the per-frame re-query honours scratchpad flag bit `22` ([`script-vm-menuctrl.md`](../subsystems/script-vm-menuctrl.md#0x4c-nibble-0x380x3e---the-camera-zone-arms)). Nothing re-queries on a bare tile crossing.
-- **Floor sampling** goes through the MAN-header ladder, so a scripted floor-tier bob never shakes the camera; a `4C 9E` whole-ladder install writes that copy too, so the camera does follow it.
+- Query sites are retail's: the four `0x4C` arms queue a `CameraZoneRequest` (`engine-core::world::camera_hooks`) the camera tick drains; the player seat arms the same query-conform-snap; the per-frame re-query honours scratchpad flag bit `22` ([`script-vm-menuctrl.md`](../subsystems/script-vm-menuctrl.md#0x4c-nibble-0x380x3e---the-camera-zone-arms)). Nothing re-queries on a bare tile crossing.
+- Floor sampling goes through the MAN-header ladder, so a scripted floor-tier motion does not move the camera; a `4C 9E` whole-ladder install writes that copy too, so the camera does follow it.
 - The composed eye trio is divided by the base matrix's `6x` world scale ([`renderer.md`](../subsystems/renderer.md#the-field-view-matrix-where-tr-comes-from)).
 - The focus clamp `FUN_801DAA50` runs after the ease or snap. Its script override `_DAT_8007B628` / `_DAT_8007B62A` has no port-side writer.
-- **One divergence:** a scripted shot handing the camera back snaps, as a backstop for a script that ends a shot without a `[4C 39]` / `[4C 3E]` arm. A shot whose record has let the player go is the exception: it is not snapped but left for the ease, which takes it on the first pass the player moves, as retail's does ([script-vm.md](../subsystems/script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths)).
-- **The visible tile window** follows retail's order: re-stamped from the field draw-context primer `FUN_801DE37C` (`mode_entry_init::field_draw_context`) on every field entry through `Camera::reset_globals_for_scene_entry`, then replaced by a mask-kind record's side-write or by op `0x46` (`Camera::route_camera_events` → `ZoneFollow::view_window`).
+- One divergence: a scripted shot handing the camera back snaps, as a backstop for a script that ends a shot without a `[4C 39]` / `[4C 3E]` arm. A shot whose record has let the player go is the exception: the ease handles it on the first pass the player moves, as in retail ([script-vm.md](../subsystems/script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths)).
+- The visible tile window follows retail's order: re-stamped from the field draw-context primer `FUN_801DE37C` (`mode_entry_init::field_draw_context`) on every field entry through `Camera::reset_globals_for_scene_entry`, then replaced by a mask-kind record's side-write or by op `0x46` (`Camera::route_camera_events` → `ZoneFollow::view_window`).
 
 Oracles: `crates/parity/tests/field_camera_zone_oracle.rs` grades the port per walkable save state in three tiers (zone selection, compose against retail's staging descriptor, live pose with mid-glide states classified separately). `crates/engine-scene-host/tests/field_camera_zone_arms_disc.rs` censuses the arms disc-wide and asserts the hold-across-a-walk rule on `edbylon`.
 
@@ -593,7 +593,7 @@ The four bytes are the **visible tile window**: signed tile offsets from the cam
 | `0x1F8003EA` | far X offset | `rec[1]` |
 | `0x1F8003EB` | far Z offset | `rec[2]` |
 
-So a mask-kind record's `bytes[1..4]` are **not** the kind-1 query bbox, and the loader's `[3],[4],[1],[2]` order is the permutation that lands them in `[E8, E9, EA, EB]`.
+So a mask-kind record's `bytes[1..4]` are not the kind-1 query bbox, and the loader's `[3],[4],[1],[2]` order is the permutation that lands them in `[E8, E9, EA, EB]`.
 
 Field-VM op `0x46` writes the same four slots (`0x801DF2AC..0x801DF350`): either from four operands (`sub-op 0x24`: `[E8, E9, EA, EB] = op[1..4]`) or, in its 3-byte form, as a symmetric window of half-width `op[0] >> 1` in X about tile offset `-1` and `op[1] >> 1` in Z about `+2`.
 
@@ -606,24 +606,24 @@ Consumers, all disassembly-traced:
 | `FUN_801D6058`, the ambient particle emitter | Samples spawn points across `(EA − E8) − 1` by `(EB − E9) − 1` tiles. |
 | `FUN_801EAD98` dev-menu rows `0x12..0x15` | Prints all four as signed decimals; `FUN_801E9F64` is the `±1` editor. |
 
-**How the decoration pass turns the window into cells** (`FUN_801F7088`, `overlay_dance_801f7088.txt`):
+How the decoration pass turns the window into cells (`FUN_801F7088`, `overlay_dance_801f7088.txt`):
 
-1. **First cell.** With `s = fx - (E8 << 7)` and `fx` the stored (negated) focus `_DAT_80089118`, the column is `(0x7F - s) >> 7` - the world focus plus `E8` tiles, rounded up on either sign (`0x801F722C..0x801F72D8`). The row is the same over `_DAT_80089120` and `E9`. They land in scratchpad `0x1F8002BC` / `0x1F8002C0`; the focus's sub-tile remainders `& 0x7F` go to `0x1F80030C` / `0x1F800310`.
-2. **Clamp and write back** (`0x801F7304..0x801F7408`). A first column left of `0x384` moves right to it and `E8` grows by the same amount; a last column past `0x386` shrinks `EA`. In Z the bounds are `0x385 + 2` and `0x387 + 1`, each capped at `0x7E`, adjusting `E9` / `EB`. The write-back is scoped to the pass: the prologue saves `0x384`, `0x385` and `E8..EB` to `0x801F9064..0x801F9078` (`0x801F7178..0x801F71A4`) and the epilogue restores them (`0x801F7A00..0x801F7A5C`). Only the ground emitter called at the end sees the clipped window.
-3. **Walk.** The emit origin is the sub-tile remainder plus `(E8 << 7) - 0x40` in X and `(E9 << 7) - 0x140` in Z (`0x801F7434..0x801F746C`). The start cell steps back one column and three rows, and the pass walks the **pre-clamp** `(EA - E8) + 10` columns by `(EB - E9) + 10` rows (`sp+0x18` / `sp+0x20`, `0x801F78D4..0x801F7900`), skipping cells outside the region box (`[0x384, 0x386)` in X, `[0x385 - 1, 0x387)` in Z). A drawn cell must also sit inside the clipped window widened by its record's `+0x1E` cull radius `r`: `1 - r < i < (EA - E8) + 1 + r` and `-r < j < (EB - E9) + 2 + r` (`0x801F7594..0x801F75D8`).
-4. **Ground.** The pass ends by calling the ground emitter - `FUN_801F6D48`, or its twin `FUN_801F69EC` when `_DAT_8007BB4C` is non-zero - with the clipped first column and the clipped first row minus one. It draws the `0x1000` ground quads over `EA - E8` columns by `EB - E9` rows, both loops `do`-`while` (a non-positive count still runs once), the row wrapping `& 0x7F`, with no region test of its own.
+1. First cell: with `s = fx - (E8 << 7)` and `fx` the stored (negated) focus `_DAT_80089118`, the column is `(0x7F - s) >> 7` - the world focus plus `E8` tiles, rounded up on either sign (`0x801F722C..0x801F72D8`). The row is the same over `_DAT_80089120` and `E9`. They land in scratchpad `0x1F8002BC` / `0x1F8002C0`; the focus's sub-tile remainders `& 0x7F` go to `0x1F80030C` / `0x1F800310`.
+2. Clamp and write back (`0x801F7304..0x801F7408`). A first column left of `0x384` moves right to it and `E8` grows by the same amount; a last column past `0x386` shrinks `EA`. In Z the bounds are `0x385 + 2` and `0x387 + 1`, each capped at `0x7E`, adjusting `E9` / `EB`. The write-back is scoped to the pass: the prologue saves `0x384`, `0x385` and `E8..EB` to `0x801F9064..0x801F9078` (`0x801F7178..0x801F71A4`) and the epilogue restores them (`0x801F7A00..0x801F7A5C`). Only the ground emitter called at the end sees the clipped window.
+3. Walk: the emit origin is the sub-tile remainder plus `(E8 << 7) - 0x40` in X and `(E9 << 7) - 0x140` in Z (`0x801F7434..0x801F746C`). The start cell steps back one column and three rows, and the pass walks the **pre-clamp** `(EA - E8) + 10` columns by `(EB - E9) + 10` rows (`sp+0x18` / `sp+0x20`, `0x801F78D4..0x801F7900`), skipping cells outside the region box (`[0x384, 0x386)` in X, `[0x385 - 1, 0x387)` in Z). A drawn cell must also sit inside the clipped window widened by its record's `+0x1E` cull radius `r`: `1 - r < i < (EA - E8) + 1 + r` and `-r < j < (EB - E9) + 2 + r` (`0x801F7594..0x801F75D8`).
+4. Ground: the pass ends by calling the ground emitter - `FUN_801F6D48`, or its twin `FUN_801F69EC` when `_DAT_8007BB4C` is non-zero - with the clipped first column and the clipped first row minus one. It draws the `0x1000` ground quads over `EA - E8` columns by `EB - E9` rows, both loops `do`-`while` (a non-positive count still runs once), the row wrapping `& 0x7F`, with no region test of its own.
 
-**Engine port.** `legaia_engine_scene::field_view_window`: `view_cells` is steps 1-2, `ViewCells::decoration_visible` step 3's gate over the terrain draw list, `ViewCells::ground_visible` step 4's loop, and `field_ground::crop_indices` applies it to the heightfield's index list. Both play hosts ask the one policy entry `field_view_cells` per frame ([host-drift](../tooling/host-drift.md)).
+Engine port: `legaia_engine_scene::field_view_window`: `view_cells` is steps 1-2, `ViewCells::decoration_visible` step 3's gate over the terrain draw list, `ViewCells::ground_visible` step 4's loop, and `field_ground::crop_indices` applies it to the heightfield's index list. Both play hosts ask the one policy entry `field_view_cells` per frame ([host-drift](../tooling/host-drift.md)).
 
 The crop walks retail's window at retail framing and a widened one under a distance preset alone (knob in the [fidelity section](../subsystems/engine.md#fidelity-and-enhancements), policy in [engine.md](../subsystems/engine/fidelity.md#the-visible-tile-crop-follows-the-framing)); it holds under a scripted shot as retail's does ([engine.md](../subsystems/engine/fidelity.md#the-crop-and-the-cull-hold-under-a-scripted-shot)) and is lifted when a follow camera's focus tile falls outside the latched region box (a scripted shot keeps it there too).
 
-**The walk-region AABB `0x1F800384..87`** is a different box with a different writer. `FUN_800180EC` latches it from the kind-3 `.MAP` region table ([`field-map.md`](field-map.md)). The camera re-centre pair `FUN_80017DD4` / `FUN_80017EC8` runs that latch, then hands the box to the sub-area window sweep `FUN_801D7B50`, which re-plans the scene's windowed static-object list ([`field-locomotion/object-records.md`](../subsystems/field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose)). One re-centre moves both the ground clamp and the set of window-owned props.
+The walk-region AABB `0x1F800384..87` is a different box with a different writer. `FUN_800180EC` latches it from the kind-3 `.MAP` region table ([`field-map.md`](field-map.md)). The camera re-centre pair `FUN_80017DD4` / `FUN_80017EC8` runs that latch, then hands the box to the sub-area window sweep `FUN_801D7B50`, which re-plans the scene's windowed static-object list ([`field-locomotion/object-records.md`](../subsystems/field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose)). One re-centre moves both the ground clamp and the set of window-owned props.
 
 The box is a latch like the region-type mask ([field-locomotion](../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)): `FUN_800180EC` is its only writer, reached from the re-centres, the MAN load and `[4C 3D]`, so a walk keeps the box of the last landing and the zone query `FUN_801DBA20` tests kind-0 records against that box, not the walked-to tile's. The render passes' stores at PROT 0900 `0x801F7A34` / 0901 `0x801F737C` put back the bytes they saved on entry. The port's camera reads the world's latch (`CameraWorld::region_attributes`) and does not re-latch on a tile crossing.
 
-**The mirror words `0x801F2778 / 7C / 80 / 84`** are `i32` copies with **no reader**. All three writers (the loader, and op `0x46`'s two arms) store the byte and the word from the same register. A sweep in every reference form over `SCUS_942.54` and 31 based overlay images returns those three store sites only.
+The mirror words `0x801F2778 / 7C / 80 / 84` are `i32` copies with no reader. All three writers (the loader, and op `0x46`'s two arms) store the byte and the word from the same register. A sweep in every reference form over `SCUS_942.54` and 31 based overlay images returns those three store sites only.
 
-**Finding the readers.** Retail forms every scratchpad access as `lui rX,0x1f80; ori rX,rX,0x314; sb/lb rY,0xd4(rX)`, so neither `0x1F8003E8` nor `0x3e8` appears in any instruction. The base-plus-displacement walk in [`find-gp-relative-refs.py`](../../scripts/ghidra-analysis/find-gp-relative-refs.py) is what sees them ([`address-reference-scan.md`](../tooling/address-reference-scan.md#the-gp-relative-and-luiload-forms)).
+Finding the readers: retail forms every scratchpad access as `lui rX,0x1f80; ori rX,rX,0x314; sb/lb rY,0xd4(rX)`, so neither `0x1F8003E8` nor `0x3e8` appears in any instruction. The base-plus-displacement walk in [`find-gp-relative-refs.py`](../../scripts/ghidra-analysis/find-gp-relative-refs.py) is what sees them ([`address-reference-scan.md`](../tooling/address-reference-scan.md#the-gp-relative-and-luiload-forms)).
 
 Provenance: `ghidra/scripts/funcs/overlay_fishing_801daa50.txt` (clamp), `overlay_dance_801f7088.txt` (decoration pass), `overlay_cutscene_dialogue_801d6058.txt` (ambient emitter), `overlay_0897_801ead98.txt` + `overlay_cutscene_mapview_801e9f64.txt` (dev menu).
 
@@ -651,8 +651,8 @@ Section 4 is not encounter data: it is the field-fog region table (`DAT_80073ED8
 ## Open points
 
 - Per-opcode header bytes of the inline arm. Each halt-acquire opcode packs its first 3 bytes differently (target selector / sub-op / flag bits). The count + ids layout at `+0x3..` is fixed by the reader.
-- **Whether anything writes `DAT_8007b7fc`** ([above](#scripted-battle-id-path-fun_8005567c)).
-- **A live mid-armed pointer.** No catalogued save state holds an actor with `+0x94` armed; capturing one needs the one-tick window between the roll and the `FUN_801DA51C` copy.
+- Whether anything writes `DAT_8007b7fc` ([above](#scripted-battle-id-path-fun_8005567c)).
+- A live mid-armed pointer: no catalogued save state holds an actor with `+0x94` armed; capturing one needs the one-tick window between the roll and the `FUN_801DA51C` copy.
 
 <a id="random-vs-scripted-formations-the-man-encounter-section"></a>
 

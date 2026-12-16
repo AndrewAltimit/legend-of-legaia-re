@@ -380,7 +380,7 @@ The detector tests both halves:
 
 ## tmd_size_prefix
 
-Sister to `scene_tmd_stream` for the truncated case: the leading word claims more bytes than the entry holds. It matches no retail entry. Every entry that opens with a type-`0` chunk header and the TMD magic at `+4` - the 182 [`scene_tmd_stream`](#scene_tmd_stream---bare-tmd-prefix) entries - holds its whole TMD chunk inside its own sectors (`(header & 0xFFFFFF) + 4 <= len` in all 182), and no 12 KB entry carries the magic at all. There is no truncated mesh for a runtime consumer to complete, so no loader zero-fills or streams a tail. 
+Sister to `scene_tmd_stream` for the truncated case: the leading word claims more bytes than the entry holds. It matches no retail entry. Every entry that opens with a type-`0` chunk header and the TMD magic at `+4` - the 182 [`scene_tmd_stream`](#scene_tmd_stream---bare-tmd-prefix) entries - holds its whole TMD chunk inside its own sectors (`(header & 0xFFFFFF) + 4 <= len` in all 182), and no 12 KB entry carries the magic at all. There is no truncated mesh for a runtime consumer to complete, so no loader zero-fills or streams a tail. An earlier count of 34 entries came from the over-reading entry size. 
 
 The shape it tests for:
 
