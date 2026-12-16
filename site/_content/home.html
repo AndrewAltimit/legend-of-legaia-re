@@ -1,23 +1,23 @@
 <header class="page-header visually-hidden-header" id="top" style="display:none">
   <h1>Legend of Legaia RE</h1>
   <p class="lede">
-    <em>Legend of Legaia</em> (PSX, 1998) reverse engineered end to end: play the from-scratch engine port in your browser, browse every asset on the disc, patch your disc with the randomizer, and read byte-level format docs. Bring your own disc image - no Sony data is distributed.
+    Play a from-scratch port of <em>Legend of Legaia</em> (PSX, 1998) in your browser, browse the assets on the disc, patch your disc with the randomizer, and read how the game and its file formats work. You supply your own disc image; no Sony data is distributed.
   </p>
 </header>
 
 <div class="hero-tile">
   <div class="hero-copy">
     <div class="hero-eyebrow">PSX &middot; SCUS-94254 &middot; 1998</div>
-    <h1>Legend of Legaia, taken apart and running again.</h1>
-    <p class="hero-sub-line">A from-scratch Rust port of the 1998 PlayStation RPG that you can play in
-    this tab, every model, texture, tune and cutscene on the disc laid open, a patcher that mods your
-    own copy, and the documentation of how the game works underneath.</p>
+    <h1>Legend of Legaia in your browser</h1>
+    <p class="hero-sub-line">A from-scratch Rust port of the 1998 PlayStation RPG. Play it here or on your
+    desktop, browse the game's models, textures, music and cutscenes, randomize or mod your own disc, and
+    read how the game works.</p>
     <p class="hero-status">
       <span class="status-badge sb-works">playable</span>
-      <span>The whole game runs in the port, New Game to the credits: towns and dungeons, battles,
-      menus, shops, saves, minigames, music and cutscenes. <a href="#status">Where it stands</a>
-      has the measured detail and the known gaps. It plays your own USA disc, or the French, German,
-      Italian or Spanish one <a href="guides/faq.html#pal-disc">as an experiment</a>.</span>
+      <span>The whole game runs, from New Game to the credits. You need a disc image of your own USA
+      disc, or of the French, German, Italian or Spanish one
+      (<a href="guides/faq.html#pal-disc">experimental</a>). <a href="#status">Port status</a> lists
+      what works and the known gaps.</span>
     </p>
     <div class="cta-row">
       <a class="btn btn-primary" href="play.html">
@@ -28,11 +28,11 @@
       <a class="btn btn-ghost" href="viewer.html">Browse the assets</a>
       <a class="btn btn-ghost" href="guides/desktop-apps.html">Download for desktop</a>
       <a class="cta-tertiary" href="guides/faq.html">Player FAQ &rarr;</a>
-      <a class="cta-tertiary" href="architecture.html">Read the docs &rarr;</a>
+      <a class="cta-tertiary" href="architecture.html">Technical docs &rarr;</a>
     </div>
     <span class="legal-pill">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg>
-      No Sony data shipped &mdash; bring your own disc image
+      No Sony data is included. You supply the disc image.
     </span>
   </div>
   <div class="hero-media">
@@ -54,9 +54,9 @@
      chip) instead of as a warning label repeated on every tile. -->
 <div class="disc-slot" id="disc-slot">
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.4"/></svg>
-  <span class="slot-line"><b>Insert your disc image</b> &mdash; pick your <code>.bin</code> once and every
-  page on this site reads from it.<span class="sub">Read locally, cached in this browser, shared across
-  pages. Nothing is ever uploaded. <a href="guides/desktop-apps.html#disc-image">No image yet? Make one from your disc.</a></span></span>
+  <span class="slot-line"><b>Insert your disc image.</b> Choose your <code>.bin</code> once and every
+  page on this site can use it.<span class="sub">The file is read and cached in this browser and is
+  never uploaded. <a href="guides/desktop-apps.html#disc-image">No image yet? Make one from your disc.</a></span></span>
   <button type="button" class="browse">Choose .bin file</button>
 </div>
 
@@ -64,7 +64,7 @@
      not autoplayed, and loaded only when played. -->
 <section class="doc-section" id="tour">
   <div class="group">
-    <div class="group-head"><h2>The tour</h2><span class="rule"></span><span class="count">the whole project in 72 seconds</span></div>
+    <div class="group-head"><h2>Video tour</h2><span class="rule"></span><span class="count">72 seconds, with sound</span></div>
   </div>
   <div class="tour-video">
     <video controls preload="none" playsinline width="1280" height="720" poster="img/teaser-poster.jpg"
@@ -72,36 +72,34 @@
       <source src="assets/teaser.mp4" type="video/mp4">
     </video>
   </div>
-  <p class="hint">Sound on: in each scene the clip ringed in gold is the one you hear. Every frame comes
-  from the port, this site or the desktop apps, recorded by a script in the repository.</p>
+  <p class="hint">The clip outlined in gold is the one you hear. All footage is recorded from the port,
+  this site and the desktop apps.</p>
 </section>
 
 <section class="doc-section" id="status">
   <div class="group">
-    <div class="group-head"><h2>Where it stands</h2><span class="rule"></span><span class="count">the port, measured</span></div>
+    <div class="group-head"><h2>Port status</h2><span class="rule"></span><span class="count">what works, and the known gaps</span></div>
   </div>
   <ul class="status-list cols-2">
     <li><span class="status-badge sb-works">works</span>
-      <div><b>Towns, dungeons and the world map</b><span>Walk, talk, open chests, ride the story scripts from a New Game to the credits. The same scene scripts the original runs, interpreted by the port.</span></div></li>
+      <div><b>Towns, dungeons and the world map</b><span>Every scene loads and runs the game's own scripts, from New Game to the credits.</span></div></li>
     <li><span class="status-badge sb-works">works</span>
       <div><b>Battles</b><span>Random and boss encounters, Tactical Arts, Seru magic and summons, items, spoils and level-ups.</span></div></li>
     <li><span class="status-badge sb-works">works</span>
-      <div><b>Menus, shops, inns and saves</b><span>The pause menu, equipment, shops and inns, and saving and loading - including real memory-card saves.</span></div></li>
+      <div><b>Menus, shops, inns and saves</b><span>The pause menu, equipment, shops and inns, and saving and loading, including real memory-card saves.</span></div></li>
     <li><span class="status-badge sb-works">works</span>
-      <div><b>Minigames</b><span>Fishing, the slot machine, Baka Fighter, Noa's dance and the Muscle Dome, each on <a href="minigames.html">its own page</a> too, beside the port's own <a href="modes.html">custom game modes</a>.</span></div></li>
+      <div><b>Minigames</b><span>Fishing, the slot machine, Baka Fighter, Noa's dance and the Muscle Dome. You can also play them <a href="minigames.html">on their own</a>, along with the port's <a href="modes.html">custom game modes</a>.</span></div></li>
     <li><span class="status-badge sb-works">works</span>
-      <div><b>Music, sound and cutscenes</b><span>Sequenced music and sound effects through a recreated sound chip, voice streams, and the full-motion videos.</span></div></li>
+      <div><b>Music, sound and cutscenes</b><span>Music and sound effects through an emulation of the PlayStation sound chip, voices, and the full-motion videos.</span></div></li>
     <li><span class="status-badge sb-partial">known gaps</span>
-      <div><b>Still being polished</b><span>Expect the occasional bug, and some scenes and effects do not yet match the original frame for frame. The numbers below are measured against the retail game, not estimated.</span></div></li>
+      <div><b>Accuracy</b><span>You may meet an occasional bug, and some scenes and effects do not yet match the original frame for frame. The measurements below compare the port with the retail game.</span></div></li>
   </ul>
-  <p class="hint">Beyond the original: widescreen at any aspect (the world widens at the sides and the HUD and menus move out toward the edges), enhanced lighting with a time-of-day mood, see-through walls
-  around the player, ambient occlusion (off by default on Android), free-angle movement, smooth motion (cameras, walkers and
-  townsfolk drawn every screen refresh), instant controls, no loading pauses and a photosensitivity
-  guard on the flashing palettes are on by default; bloom,
-  volumetric ground fog and VR are a toggle away, and so is the retail look
-  (<a href="subsystems/engine.html#fidelity">every knob</a>). For a
-  playthrough on real hardware or an emulator, the <a href="tooling/rom-patcher.html">ROM patcher</a>'s
-  mods apply to your own disc.</p>
+  <p>The port adds features the original did not have. On by default: widescreen, enhanced lighting with a
+  time-of-day mood, see-through walls around the player, ambient occlusion (except on Android), free-angle
+  movement, smoother motion on fast displays, faster controls, no loading pauses, and a photosensitivity
+  guard that softens flashing colours. Bloom, volumetric ground fog and VR are optional. You can turn any of
+  them off, or play with the original look
+  (<a href="subsystems/engine.html#fidelity">all settings</a>).</p>
   <figure class="screenshot wipe-compare">
     <div class="wipe-stage">
       <video class="wipe-video" loop muted playsinline preload="none" width="1280" height="720"
@@ -120,7 +118,7 @@
         <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
       </button>
     </div>
-    <figcaption>Widescreen by default: drag the divider across Rim Elm, the world map and a Gimard summon. Left of it is the original <strong>4:3</strong> picture, right of it the port at <strong>16:9</strong>, the same frames with more of the world at the sides. The clip keeps the HUD where the original puts it (the <em>Original</em> UI layout); the default, <em>Wide Large</em>, moves it out toward the edges. The <a href="guides/playing-and-viewing-options.html#widescreen">options guide</a> says what widens.</figcaption>
+    <figcaption>Drag the divider to compare the original 4:3 picture (left) with the port at 16:9 (right) in Rim Elm, on the world map and during a Gimard summon. The clip uses the <em>Original</em> UI layout, which keeps the HUD where the original puts it; the default, <em>Wide Large</em>, moves it out toward the edges. See the <a href="guides/playing-and-viewing-options.html#widescreen">options guide</a>.</figcaption>
   </figure>
   <script src="js/wipe-compare.js"></script>
   <!-- `#progress` is linked from the measurement pages; keep the id. -->
@@ -132,7 +130,7 @@
 
 <section class="doc-section" id="explore">
   <div class="group">
-    <div class="group-head"><h2>Play</h2><span class="rule"></span><span class="count">the engine, in this tab</span></div>
+    <div class="group-head"><h2>Play</h2><span class="rule"></span><span class="count">in this browser</span></div>
     <div class="tiles cols3">
       <a class="tile lg" href="play.html">
         <div class="collage">
@@ -145,7 +143,7 @@
         </div>
         <div class="tile-body">
           <h3>Play the port</h3>
-          <p>New Game to the credits: the from-scratch engine running the real game, flat or in VR, with saves kept in your browser.</p>
+          <p>The whole game, from New Game to the credits, on a screen or in VR. Saves stay in your browser.</p>
         </div>
       </a>
       <a class="tile lg" href="minigames.html">
@@ -159,7 +157,7 @@
         </div>
         <div class="tile-body">
           <h3>Minigames &amp; Sol Tower</h3>
-          <p>Slots, Noa's dance, Baka Fighter, the Muscle Dome, fishing &mdash; playable with retail data.</p>
+          <p>Play the slot machine, Noa's dance, Baka Fighter, the Muscle Dome and fishing on their own, using the data on your disc.</p>
         </div>
       </a>
       <a class="tile lg" href="modes.html">
@@ -173,7 +171,7 @@
         </div>
         <div class="tile-body">
           <h3>Custom game modes</h3>
-          <p>The port's own games: Hold'em, the Grid Duel card game, mini-golf, racing and prop hunt, in a built-in practice set or from an expansion pack, played in 3D from your disc.</p>
+          <p>Games made for the port: Hold'em, the Grid Duel card game, mini-golf, racing and prop hunt. Play the built-in practice set or an expansion pack's.</p>
         </div>
       </a>
     </div>
@@ -188,8 +186,8 @@
         <div class="tile-body">
           <h3>ROM patcher and randomizer</h3>
           <p>Shuffle drops, encounters, chests, shops, doors and arts combos, tune the difficulty,
-          fix an original softlock, or add code-injected extras like the in-shop Seru-trading vendor.
-          You get a patched image and a shareable patch file that plays on an emulator or a console.</p>
+          fix a softlock in the original, or add extras such as a shop vendor who trades Seru.
+          You get a patched image, plus a patch file you can share, for an emulator or a console.</p>
         </div>
       </a>
     </div>
@@ -214,7 +212,7 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C5.5 4.5 7.5 4 9 4s3 .5 3 .5V19s-1.5-.5-3-.5-3.5.5-5 1.5zM20 5.5C18.5 4.5 16.5 4 15 4s-3 .5-3 .5V19s1.5-.5 3-.5 3.5.5 5 1.500z"/></svg></span>
         <div>
           <h3>Modding and translation guide</h3>
-          <p>Every mod family, hand-editing a monster, swapping a texture, and building a language pack.</p>
+          <p>The available mods, editing a monster by hand, replacing a texture, and building a language pack.</p>
           <span class="meta">Read the guide &rarr;</span>
         </div>
       </a>
@@ -252,7 +250,7 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><ellipse cx="12" cy="12" rx="7.5" ry="3.2"/><path d="M12 4.5v15"/></svg></span></div>
         <div class="tile-body">
           <h3>World overview</h3>
-          <p>Each kingdom's overworld in real-time WebGL.</p>
+          <p>Each kingdom's overworld map in 3D.</p>
         </div>
       </a>
       <a class="tile" href="disc-map.html">
@@ -260,7 +258,7 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M11 4v16M11 11h9M15.5 11v9"/></svg></span></div>
         <div class="tile-body">
           <h3>Disc map</h3>
-          <p>Every sector of the disc as nested boxes: files, PROT entries, formats.</p>
+          <p>What is stored in each sector of the disc, drawn as nested boxes.</p>
         </div>
       </a>
       <a class="tile" href="characters.html">
@@ -268,7 +266,7 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="2.5"/><path d="M12 9v5M12 10.5l-3.5 2.7M12 10.5l3.5 2.7M12 14l-2.7 5M12 14l2.7 5"/></svg></span></div>
         <div class="tile-body">
           <h3>Characters</h3>
-          <p>Vahn, Noa, and Gala &mdash; dress the battle model, play every action and Tactical Art.</p>
+          <p>Equip Vahn, Noa and Gala, and play their battle actions and Tactical Arts.</p>
         </div>
       </a>
       <a class="tile" href="npcs.html">
@@ -276,7 +274,7 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="7.5" r="2"/><path d="M8.5 9.5v4M8.5 10.7l-2.3 2M8.5 10.7l2.3 2M8.5 13.5l-2 4M8.5 13.5l2 4"/><circle cx="16.5" cy="9" r="1.7"/><path d="M16.5 10.7v3.3M16.5 12l-2 1.6M16.5 12l2 1.6M16.5 14l-1.6 3.5M16.5 14l1.6 3.5"/></svg></span></div>
         <div class="tile-body">
           <h3>NPCs</h3>
-          <p>Every townsperson in 3D, posed straight from your disc.</p>
+          <p>Every townsperson in 3D.</p>
         </div>
       </a>
       <a class="tile" href="monsters.html">
@@ -284,7 +282,7 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 9.5h16M4 14h16M10 5v14"/></svg></span></div>
         <div class="tile-body">
           <h3>Enemy table</h3>
-          <p>Stats, drops, steals &mdash; click a row to spin the 3D model.</p>
+          <p>Stats, drops and steals. Click a row to see the 3D model.</p>
         </div>
       </a>
       <a class="tile" href="shops.html">
@@ -292,7 +290,7 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="13.5" r="3.7"/><circle cx="9" cy="13.5" r="1.6"/><path d="M13.5 6.5H18l1.5 1.5-6 6.5-3-3z"/></svg></span></div>
         <div class="tile-body">
           <h3>Shops &amp; vendors</h3>
-          <p>Every shop's priced inventory, town by town.</p>
+          <p>What every shop sells and for how much, town by town.</p>
         </div>
       </a>
       <a class="tile" href="arts.html">
@@ -300,7 +298,7 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 2.6h-3.6zM12 20l-1.8-2.6h3.6zM4 12l2.6-1.8v3.6zM20 12l-2.6 1.8v-3.6z"/><rect x="9.7" y="9.7" width="4.6" height="4.6" rx="0.8"/></svg></span></div>
         <div class="tile-body">
           <h3>Tactical Arts</h3>
-          <p>Inputs, AP costs &mdash; each art performed by the battle model.</p>
+          <p>Inputs and AP costs, with each art performed by the battle model.</p>
         </div>
       </a>
       <a class="tile" href="magic.html">
@@ -308,15 +306,15 @@
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.1 4.6 4.9.6-3.6 3.4.95 4.9L12 14.6l-4.35 2.4.95-4.9L5 8.7l4.9-.6z"/><circle cx="12" cy="19.5" r="1.6"/></svg></span></div>
         <div class="tile-body">
           <h3>Seru Magic &amp; Summons</h3>
-          <p>Every cast animated, and the seven Ra-Seru bodies in 3D.</p>
+          <p>Every spell's animation, and the seven Ra-Seru in 3D.</p>
         </div>
       </a>
       <a class="tile" href="guides/desktop-apps.html">
         <div class="shot"><img src="img/tiles/explorer.jpg" alt="Legaia Explorer showing Gimard Lv3's textured battle model beside the monster list" loading="lazy">
           <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="12" rx="1.5"/><path d="M3.5 8.5h17M9 21h6M12 17v4"/></svg></span></div>
         <div class="tile-body">
-          <h3>Desktop Apps</h3>
-          <p>Legaia Explorer and the native port, in every release archive: browse and export your disc, or play it.</p>
+          <h3>Desktop apps</h3>
+          <p>Download the desktop port, and Legaia Explorer for browsing and exporting your disc.</p>
         </div>
       </a>
     </div>
@@ -325,23 +323,23 @@
 
 <section class="doc-section" id="writeups">
   <div class="group">
-    <div class="group-head"><h2>Stories from the dig</h2><span class="rule"></span><span class="count">write-ups</span></div>
+    <div class="group-head"><h2>Write-ups</h2><span class="rule"></span><span class="count">longer articles</span></div>
     <div class="stories">
       <a class="story" href="writeups/disc-patching/index.html">
         <span class="kicker">7-part series</span>
         <h3>Patching a sealed disc</h3>
-        <p>Modding a retail CD with no source and no SDK &mdash; a seven-tier ladder from byte edits to
-        hand-assembled MIPS hosted in an overlay's dead space.</p>
+        <p>How the patcher modifies a retail CD without the source code, from simple byte edits to
+        hand-assembled MIPS code placed in unused space.</p>
       </a>
       <a class="story" href="writeups/gaza-orbit-softlock.html">
         <span class="kicker">write-up</span>
         <h3>The endless orbit</h3>
-        <p>A softlock as old as the game: why the Gaza rematch can stall forever after Kemaro, and the nine-word fix.</p>
+        <p>Why the Gaza rematch in the original game can stall after Kemaro, and the nine-word fix.</p>
       </a>
       <a class="story" href="writeups/spirit-fish.html">
         <span class="kicker">write-up</span>
         <h3>The Spirit fish gate</h3>
-        <p>The fish that couldn't be caught &mdash; tracing a minigame gate nobody understood.</p>
+        <p>What the fishing minigame requires before the Spirit fish can be caught.</p>
       </a>
     </div>
   </div>
@@ -349,27 +347,25 @@
 
 <section class="doc-section" id="understand">
   <div class="group">
-    <div class="group-head"><h2>Read how it works</h2><span class="rule"></span><span class="count">guides and technical docs</span></div>
-    <p>The project runs on two tracks that feed each other. <strong>Preservation</strong> gets every
-    asset off the disc and writes down each file format, with every claim traced back to the game's
-    own code. <strong>Reimplementation</strong> is a from-scratch rewrite of the engine in Rust, built
-    from those documents rather than from Sony's executable - so it can run the game faithfully and
-    also go beyond it (dynamic lighting, see-through walls, VR) with the retail look one toggle away.
-    The technical docs are the shared ground truth for both; the guides need no programming.</p>
+    <div class="group-head"><h2>Guides and technical docs</h2><span class="rule"></span><span class="count">how to use it, and how it works</span></div>
+    <p>The guides explain how to play, mod and translate the game, and need no programming. The technical
+    docs cover the project's two halves: <strong>preservation</strong>, which extracts every asset from
+    the disc and documents each file format from the game's own code, and
+    <strong>reimplementation</strong>, the new Rust engine written from those documents.</p>
     <div class="doc-tiles">
       <a class="doc-tile" href="guides/index.html">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C5.5 4.5 7.5 4 9 4s3 .5 3 .5V19s-1.5-.5-3-.5-3.5.5-5 1.5zM20 5.5C18.5 4.5 16.5 4 15 4s-3 .5-3 .5V19s1.5-.5 3-.5 3.5.5 5 1.5z"/></svg></span>
         <div>
           <h3>Guides</h3>
-          <p>Play the port, use the tools, mod and translate your disc, and read the game's glitches explained.</p>
+          <p>Play the port, use the tools, mod and translate your disc, and read about the game's glitches.</p>
           <span class="meta">Guides &rarr;</span>
         </div>
       </a>
       <a class="doc-tile" href="architecture.html">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h10M4 18h7"/></svg></span>
         <div>
-          <h3>Technical docs: how the game is put together</h3>
-          <p>The layer diagram from raw sectors to runtime VMs &mdash; disc &rarr; ISO9660 &rarr; PROT.DAT &rarr; containers &rarr; formats &rarr; engine.</p>
+          <h3>Architecture</h3>
+          <p>An overview of the layers, from the raw disc sectors through the file formats to the running engine.</p>
           <span class="meta">Architecture &rarr;</span>
         </div>
       </a>
@@ -377,7 +373,7 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></span>
         <div>
           <h3>Subsystems</h3>
-          <p>How the running game works: boot, the script engines, rendering, sound, battle, the world map, menus, shops, inns, level-ups and the minigames.</p>
+          <p>How the running game works: boot, scripts, rendering, sound, battle, the world map, menus, shops, inns, level-ups and the minigames.</p>
           <span class="meta">Subsystems &rarr;</span>
         </div>
       </a>
@@ -385,7 +381,7 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 15.5h5"/></svg></span>
         <div>
           <h3>Formats</h3>
-          <p>Byte-level specs for everything on the disc &mdash; each traced to the game code that reads it, with a confidence badge.</p>
+          <p>Byte-level specs for the files on the disc, each traced to the game code that reads it and marked with a confidence level.</p>
           <span class="meta">Formats &rarr;</span>
         </div>
       </a>
