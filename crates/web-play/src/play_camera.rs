@@ -67,16 +67,14 @@ impl LegaiaRuntime {
         out
     }
 
-    /// This frame's resolved camera, with the cutscene glide advanced.
+    /// This frame's resolved camera.
     ///
     /// The cutscene gate is the native window's
     /// ([`camera_view::cutscene_owns_camera`]): a running timeline owns the
     /// camera once a beat has staged a param; a record with no camera beats
     /// keeps the field (or overworld walk) camera.
     ///
-    /// Read-only sibling: [`Self::cutscene_owns_frame`] answers the gate
-    /// alone, for the exports that need the answer without advancing the
-    /// glide - this one is a per-frame STEP, not a query.
+    /// [`Self::frame_cutscene_view`] answers the scripted shot alone.
     pub(crate) fn resolve_camera_frame(&mut self) -> FieldCameraFrame {
         if self.scene_host.host().is_none() {
             return FieldCameraFrame::HostDebugOrbit;
@@ -88,17 +86,13 @@ impl LegaiaRuntime {
         // framed the world origin instead of the map.
         let aabb = self.scene_aabb();
         let scripted = self.cutscene_owns_frame();
+        let cutscene = self.frame_cutscene_view(aabb);
         let target = self
             .host_view_at(aabb)
             .expect("checked above")
             .scripted_target();
         let (host, camera) = self.scene_host.host_cam().expect("checked above");
-        // The smooth camera's draw lead (`camera_view::camera_present_lead`):
-        // the frame draws an in-flight glide a vsync further along each
-        // vsync; none off and on the vsync a game frame opens.
         let lead = legaia_engine_world_views::camera_view::camera_present_lead(&host.world, camera);
-        let cutscene = scripted
-            .then(|| legaia_engine_field::frame_step::scripted_view_led(camera, target, lead));
         // The fog pool's next render step projects through this shot
         // (`BootSession::step_field_fog`). It is simulation, so it takes the
         // shot as the camera stored it, never the draw's lead.

@@ -19,6 +19,7 @@ mod battle_vram_channel;
 mod boot_logos_ladder;
 mod cast_pace_page;
 mod commit_log_all_target_page;
+mod cutscene_shadow_view_page;
 mod dev_menu_equip_ladder;
 mod door_entry_vram_page;
 mod dream_mother_light_page_prims;
