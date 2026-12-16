@@ -67,7 +67,7 @@ Both sides unless the row says otherwise.
 | `--target <seat>` | Target seat (default `3`); `8` is the whole party, `9` every monster |
 | `--item <id>` / `--spirit` | Film a party member's battle item or Spirit turn instead of a spell: the probe writes category `1` or `4` and the commit clip `+0x1E7`, and the engine seeds the same action ([item films](other-films.md#item-and-spirit-films)) |
 | `--every <n>` | Retail vsyncs between frames (default `2`; the engine records every tick) |
-| `--battle-end <vsyncs>` | Both sides: film through the battle's end and this many vsyncs of the field after it ([the battle-end films](battle-end.md#the-battle-end-films)). Retail records on the breakpoint core, and `--tail` is the cap (`3000` by default here) |
+| `--battle-end <vsyncs>` | Both sides: film through the battle's end and this many vsyncs of the field after it ([the filming the end of a battle](battle-end.md#the-battle-end-films)). Retail records on the breakpoint core, and `--tail` is the cap (`3000` by default here) |
 | `--end-presses <spec>` | With `--battle-end`, both sides: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses, comma separated, each counted from `s` (the end signal), `r` (the results frame), `x` (the battle's exit) or `f` (the field's first vsync) |
 | `--run-away` | With `--physical --battle-end`, from a state on the round prompt: both sides pick Run until the roll is granted, and the film starts on the run band's wait `0x65` |
 | `--party-hp <hp>` / `--level-up <chars>` | Both sides, RAM pokes on retail's: every standing member's HP from the cast begin (`1` lets one strike wipe a lone member); roster slots (`0` Vahn, `1` Noa, `2` Gala) whose experience stands one short of the next level, so the win levels them on the results frame |
