@@ -114,7 +114,8 @@ def scene_cases(exe: Path) -> list[dict]:
     out = []
     for scene, _ in scenes_with_scripts(exe):
         if scene.startswith(OPENING_AND_CREDITS):
-            out.append(case(f"staged_{scene}", ["--scene", scene], 2400))
+            out.append(case(f"staged_{scene}", ["--scene", scene],
+                            6000 if scene.startswith("op") else 2400))
         elif scene.startswith("map0"):
             out.append(case(f"world_{scene}", ["--scene", scene, "--world-map", "--seed-party"], 900, 30, pad=walk))
         else:
@@ -134,7 +135,7 @@ def battle_cases() -> list[dict]:
     out = []
     for caster, spells, target in ((0, PARTY_CASTS, 3), (3, ENEMY_CASTS, 0)):
         for s in spells:
-            out.append(case(f"cast_{s:02X}", ["--scene", "map01", "--battle", "0", *party], 1500, 30,
+            out.append(case(f"cast_{s:02X}", ["--scene", "map01", "--battle", "0", *party], 1380, 60,
                             env={"LEGAIA_BATTLE_INFLIGHT": f"{caster},{s},{target}"}))
     for scene in ("map01", "map02", "map03", "rikuroa", "vozz", "garmel", "dohaty", "nilboa", "jou", "uru2",
                   "kor3", "tunnela", "cave01", "keikoku", "retona", "deroa", "chitei2", "noaru"):

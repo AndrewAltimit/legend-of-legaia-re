@@ -27,7 +27,10 @@ reaches the widened frame's edge instead - a quad spanning the display
 (`0..=319` or `0..=320`: a fade, a wash, a flash, a tint, the cast wash's
 gradient bands) and a fill in one flat colour that runs out to column `0` or
 `320` (the lantern darkness mask's side fills, `FUN_801E3894`, in `jiji` and
-`cave01`). A projected shape's corner lands on those columns only by chance,
+`cave01`). Both need a side standing on the edge: a full-width quad is a wash
+only with upright sides, so a light pool seen from close up, its ring segments
+wider than the display, keeps its shape
+(`widened_geometry_keeps_a_shape_wider_than_the_display_in_place`). A projected shape's corner lands on those columns only by chance,
 so moving geometry keeps its place, and a shaded quad short of the full width
 is a shape: an attached light's gouraud fan (`FUN_801E3658`) has its apex on
 the light's centre, which stands on column `0` whenever the light does, and
@@ -57,9 +60,13 @@ first monster is `0x4C`, `0x88` or `0xB3`, and the spin-up of a flags-`0x80`
 fight) seed up to thirty margin columns each side the same way
 (`battle_intro_particles::seed_margin_particles`: each cell's heading,
 velocity, delay and `v` by the retail grid's rules, its `texel_page` word
-pointing into the same two margin pages), integrate them on the retail
+pointing into margin pages of their own: the shatter's right one, and
+`(320, 0)` on the left, since the shatter's left page lies in the rect the
+particle styles keep their display model in), integrate them on the retail
 grid's clock and draw them only in a widened view; they stay out of the
-display model the trails draw from, which is the 320-pixel page. The curtain
+display model the trails draw from, which is the 320-pixel page; the captured
+margin stands under them instead (`BattleIntro::margin_backdrop_prims`), so a
+patch that flies off uncovers the frame there as it does in the column. The curtain
 and the swirl draw over the 4:3 column only.
 
 **The view, the resolution and the target.** The aspect (`4:3`, `16:9`,
@@ -140,6 +147,26 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   It holds no slot, draws no `rand()` and never reaches the quad count the
   frame-cost model prices; a widened host draws its sheets beside the
   pool's (`HostView::fog_prims_spanning`).
+
+## A scripted shot's window
+
+A script sets the visible-tile window for its shot (op `0x46`), and some
+windows are there to hide: `urudre1` `P2[2]` puts Vahn alone among the stars
+by ending the window just behind him, `dolk` `P2[9]` the Ra-Seru's dark the
+same way. A wider view adds to the sides only, so under a scripted shot the
+draw copy grows across the line of sight and keeps retail's depth
+(`CropFraming::Shot`, `field_view_window::shot_window_scale` on the shot's
+staged yaw: one axis up to twenty degrees off it, both whole from
+forty-five). Grown both ways, the room Vahn had left hung at the top of the
+stars. The follow camera keeps the even growth: there the window only ends
+the scenery.
+
+## Other passes
+
+**The field ripple.** The row warp of `ropeway`, `rugi` and `uru`
+([the field ripple](../renderer-port.md#the-field-ripple)) carries each row's
+two slopes on to the view's edges. Held to the column, the column swayed
+between two still margins with black slivers where a row fell short.
 
 **Rooms that end past the old edge.** Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
