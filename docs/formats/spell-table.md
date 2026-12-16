@@ -133,9 +133,9 @@ and the per-module damage-wrapper census
 ([battle-formulas.md](../subsystems/battle-formulas.md)) - the status-only
 modules it found (940 Glare / Divide / Mystic Shield / Clone, 954 Fatal
 Decision, 955 the White Shield band) are exactly the cells above with no
-damage spells. Two identities this map settles: **0957** heads with the
+damage spells. Two identities this map settles: 0957 heads with the
 string table `Dies / Puera / Both / Damage / Recover` - Death Game's roulette
-outcome labels, not a summon-effect descriptor - and **0965** is the Doomsday
+outcome labels, not a summon-effect descriptor - and 0965 is the Doomsday
 module (it shares no content with the battle-tutorial overlay 0967).
 
 ### Description index (`+4`) and the `0x80075DB0` pointer table
@@ -209,7 +209,7 @@ spells.
 Two independent bits over a side/scope pair, read relative to the **caster**:
 
 - bit `0x40` = the caster's **opponents** (clear = its own side)
-- bit `0x20` = **all** targets on that side (clear = single)
+- bit `0x20` = all targets on that side (clear = single)
 
 | Value | Shape | Carried by |
 |---|---|---|
@@ -278,11 +278,11 @@ to the pinned `retail_seru_magic_catalog` on a disc-free build); the disc-gated
 | `0x25..=0x7f` | **named monster attacks** (`Fire Breath` `0x25`, `Tail Fire` `0x27`, …) + capture-class spells (`'c'` at `+0`) |
 | `0x80` | "Flip Frog" - boundary entry below the player block (`mp`/`anim` both 0), not part of the sequential set |
 | `0x81..=0x8b` | first 11 **player Seru-magic** spells - the engine-pinned block (`retail_magic::SERU_MAGIC`), `anim` ids `0x25..=0x2f` |
-| `0x8c..=0x95` | the rest of the player Seru-magic spells: the named block actually runs `0x81..=0x95`, the **21** curated `seru`-family entries (`Gimard` … `Gilium`), every MP byte-exact |
+| `0x8c..=0x95` | the rest of the player Seru-magic spells: the named block actually runs `0x81..=0x95`, the 21 curated `seru`-family entries (`Gimard` … `Gilium`), every MP byte-exact |
 | `0x9a..=0xa0` | **Ra-Seru summons** - `Palma`, `Mule`, `Horn`, `Jedo`, `Meta`, `Terra`, `Ozma` (egg-derived; the hidden 8th, `Juggernaut`, is not in this contiguous named region) |
 
 The `0x00..=0x24` records carry MP / element / target but their `name_ptr` is an
-empty string. These are **not** the ids a monster's archive spell entries store
+empty string. These are not the ids a monster's archive spell entries store
 (those local `+0x4C` entry ids in `0x0C..=0x1F` only gate the AGL/action cost). The
 named monster attacks live at **`0x25..`** in this same table, and an enemy is
 named exactly like a party caster: the AI spell picker (`FUN_801E9FD4`,
@@ -297,7 +297,7 @@ CLI `asset spell-names <SCUS> [--json]`.
 
 ### Special-cast switch
 
-The `+0x21` array is **not** the only cast source: the picker's tail runs a
+The `+0x21` array is not the only cast source: the picker's tail runs a
 hardcoded `switch` on the **formation monster id** (`DAT_8007BD0C[slot]`,
 dump `overlay_battle_action_801e9fd4.txt` `0x801EB0xx..0x801EBD24`, ~30
 cases) that queues boss- and species-specific casts **directly into
@@ -344,7 +344,7 @@ the PROT 0898 image.
 #### Delilas casts
 
 `0xA2`, `0xA3` and `0xA4` are three consecutive jump-table slots pointing at
-the **same** arm, `0x801EB7C0`, and that arm names no spell of its own - it
+the same arm, `0x801EB7C0`, and that arm names no spell of its own - it
 computes one from the formation id:
 
 ```text
@@ -418,7 +418,7 @@ What the table and its readers do carry:
 - State `0x28` of the action SM (`overlay_0898_801e295c.txt` case `0x28`) reads only `+3` (MP), `+0` (the `'c'` capture test) and the name pointer.
 - State `0x29` dispatches the per-summon effect by `spell_id - 0x81`: it sets `_DAT_8007ba2c = (&PTR_s_re_check_801f6734)[spell_id - 0x81]` and calls `func_0x8003ec70(spell_id - 0x79, 0)`.
 - The attack-vs-defence kernel `FUN_801ec3e4` (`power = stat[+0x164] + (stat[+0x158]*4)/5 + buff`) is melee / arts only: it returns early unless the action-queue head is in `0xC..=0x1F`, which magic (`ActionConstant::Magic = 0x02`) never enters.
-- The jump table `FUN_801f2d68` reads (`jr *(0x801F69D8 + state*4)`, `state < 7`) resolves to PROT **0900** file offset 0, the resident render overlay. Its five entries are staggered entry points into one per-frame routine that lerps move-VM anim banks (`FUN_8003ce9c` / `ce64` / `ceb8`) and emits GPU packets into scratchpad `0x1F800314`. It holds no `mult` / `div`, no `actor+0x14c` write and no power read: animation and rendering only.
+- The jump table `FUN_801f2d68` reads (`jr *(0x801F69D8 + state*4)`, `state < 7`) resolves to PROT 0900 file offset 0, the resident render overlay. Its five entries are staggered entry points into one per-frame routine that lerps move-VM anim banks (`FUN_8003ce9c` / `ce64` / `ceb8`) and emits GPU packets into scratchpad `0x1F800314`. It holds no `mult` / `div`, no `actor+0x14c` write and no power read: animation and rendering only.
 
 The magnitude is applied by each summon module's **tick body** - the routine PROT 0898's `0x801CF4EC` table names, not the spawn stager ([`functions/battle.md`](../reference/functions/battle.md#801dd0ac)). Across the player Seru modules (PROT 0903..0915):
 
@@ -437,9 +437,9 @@ The magnitude is applied by each summon module's **tick body** - the routine PRO
 
 The damage a summon deals is the `attacker_roll - defender_roll` margin after three stages. Stat names follow the port's kernels; the actor field behind "AGL" is `+0x168` and "HP" is `+0x14c`.
 
-1. **Roll** - `FUN_801dd0ac`, summon branch (`param_2 == 7`), builds an attacker roll `rand % (summon_AGL + 1) + summon_HP + caster_AGL*2` (the caster term is `DAT_801C9370[ctx+0x13]`'s `+0x168`) and a defender roll `rand % ((target_AGL >> 1) + 1) + (target_HP >> 8) + (target_DEFa >> 4) + (target_DEFb >> 4) + target_AGL*2`.
-2. **Scale** - `FUN_801dd864` scales the attacker roll by the element-affinity percent from the 8x8 byte matrix at `0x801F53E8`, then by the status-weaken bits (`+0x16e & 1` → 9/10, `& 2` → 7/10; a defender guard `+0x1de == 4` doubles its roll first), and - summon only - by the caster's magic level byte: `roll += roll*(level - 1) >> 3`. `FUN_801dd0ac` then re-rolls the attacker as `defender_roll + rand % ((summon_AGL >> 1) + 1) + summon_HP` whenever the scaled attacker has not already overwhelmed the defender.
-3. **Finish** - `FUN_801ddb30` applies the per-element resistance bits (the defender's ability words `+0x6bc` / `+0x6c0`), a `rand % 9 + 8` floor, the 9999 cap, the spirit-gauge fill, the damage-popup accumulator, MP drain, and the per-element stat debuff for the active field type (`*(DAT_801c9358 + 0x1d)`).
+1. Roll - `FUN_801dd0ac`, summon branch (`param_2 == 7`), builds an attacker roll `rand % (summon_AGL + 1) + summon_HP + caster_AGL*2` (the caster term is `DAT_801C9370[ctx+0x13]`'s `+0x168`) and a defender roll `rand % ((target_AGL >> 1) + 1) + (target_HP >> 8) + (target_DEFa >> 4) + (target_DEFb >> 4) + target_AGL*2`.
+2. Scale - `FUN_801dd864` scales the attacker roll by the element-affinity percent from the 8x8 byte matrix at `0x801F53E8`, then by the status-weaken bits (`+0x16e & 1` → 9/10, `& 2` → 7/10; a defender guard `+0x1de == 4` doubles its roll first), and - summon only - by the caster's magic level byte: `roll += roll*(level - 1) >> 3`. `FUN_801dd0ac` then re-rolls the attacker as `defender_roll + rand % ((summon_AGL >> 1) + 1) + summon_HP` whenever the scaled attacker has not already overwhelmed the defender.
+3. Finish - `FUN_801ddb30` applies the per-element resistance bits (the defender's ability words `+0x6bc` / `+0x6c0`), a `rand % 9 + 8` floor, the 9999 cap, the spirit-gauge fill, the damage-popup accumulator, MP drain, and the per-element stat debuff for the active field type (`*(DAT_801c9358 + 0x1d)`).
 
 Stages 1 and 2 are pure kernels in [`legaia_engine_battle_vm::battle_formulas`](../subsystems/battle-formulas.md) (`summon_attacker_roll` / `summon_defender_roll` / `summon_predamage` / `apply_element_affinity` / `apply_status_weaken` / `apply_magic_power` / `heal_summon_amount`). Stage 3 reads about twenty battle globals and mutates live battle state, so it lives in the battle context. The summon roll runs in the live battle (`World::player_summon_predamage`), so the `base_power` figures in `legaia_engine_battle::retail_magic` are not what a cast deals. `FUN_801dd0ac` is dumped at `ghidra/scripts/funcs/overlay_battle_action_801dd0ac.txt`; see also the `FUN_801dd0ac` / `FUN_801dd864` / `FUN_801ddb30` rows in [`reference/functions.md`](../reference/functions.md).
 

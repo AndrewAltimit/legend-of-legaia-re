@@ -19,7 +19,7 @@
 
 <section class="doc-section" id="record-layout">
   <h2>Record layout</h2>
-  <p>The table is the equipment analogue of the <a href="item-effect-table.html">item-effect descriptor table</a>: both hang off the shared item property table (<code>DAT_80074368</code>) and are reached through the item's <code>+1</code> byte, which is overloaded per <code>kind</code> - effect subtype for consumables, bonus-table index for equipment.</p>
+  <p>The table plays the same role for equipment as the <a href="item-effect-table.html">item-effect descriptor table</a> does for consumables. Both are reached from the shared item property table (<code>DAT_80074368</code>) through the item's <code>+1</code> byte: an effect subtype for consumables, a bonus-table index for equipment.</p>
   <p>An item whose <code>kind</code> byte is <code>1</code> (equipment) uses its <code>+1</code> byte as the index into this table:</p>
   <pre><code>kind        = item_table[id].byte(+0)            ; 1 = equipment
 bonus_index = item_table[id].byte(+1)
@@ -49,11 +49,11 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
   </tbody>
   </table>
   <ul class="bullets">
-    <li>UDF and LDF are the two defence stats the melee damage kernel chooses between by where the blow lands (<a href="../subsystems/battle-formulas.html">battle formulas</a>); they are not a raise / lower pair.</li>
+    <li>UDF and LDF are the two defence stats the melee damage kernel chooses between by where the hit lands (<a href="../subsystems/battle-formulas.html">battle formulas</a>).</li>
     <li>The <code>+7</code> slot byte cleanly partitions weapons / body / head / footwear, with the Ra-Seru upgrade flag in bit <code>0x01</code>.</li>
   </ul>
   <h3 id="walkthrough-numbers">UDF and LDF</h3>
-  <p>Boots and shoes spread bonuses across <code>+1</code> (ATK), <code>+3</code> (LDF) and <code>+4</code> (SPD), and helmets across <code>+0</code> (INT) and <code>+2</code> (UDF). The walkthroughs list "two defense numbers" for each piece, which for a boot are <code>+1</code> and <code>+3</code> and for a helmet <code>+2</code> and <code>+0</code>. The byte positions here are the ground truth, and the curated table follows them.</p>
+  <p>Boots and shoes spread bonuses across <code>+1</code> (ATK), <code>+3</code> (LDF) and <code>+4</code> (SPD), and helmets across <code>+0</code> (INT) and <code>+2</code> (UDF). The walkthroughs list "two defense numbers" for each piece, which for a boot are <code>+1</code> and <code>+3</code> and for a helmet <code>+2</code> and <code>+0</code>. This page and the curated table use the byte positions.</p>
   <p>All five stat targets are pinned from the accumulator &rarr; record-offset mapping below. The curated gamedata carries every record's five magnitudes (<code>int</code>, <code>atk</code>, <code>udf</code>, <code>ldf</code>, <code>spd</code> on armour; <code>attack</code> on weapons), its <code>+6</code> wearer mask and its <code>+7</code> slot, and <code>crates/gamedata/tests/equip_slots_vs_disc.rs</code> pins all of them byte-exact for every weapon and armour piece.</p>
 </section>
 
@@ -71,10 +71,10 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
     </tbody>
   </table>
   <p>The accumulators are pre-loaded from the active character record by <code>FUN_801CF5D0</code> (<code>ghidra/scripts/funcs/overlay_shop_save_801cf5d0.txt</code>) before the equipment bytes are added. The aggregator's record base is <code>0x80084140 + idx*0x414</code>; the live <a href="save-record.html">character record</a> is <code>0x80084708 + idx*0x414</code>, <code>0x5C8</code> further, and its live-stat block is (AGL, ATK, UDF, LDF, SPD, INT) at <code>+0x110..+0x11B</code>, pinned in <code>legaia_save</code> by the "Max AGL / Max ATK / ..." GameShark cheats.</p>
-  <p>So equipment modifies ATK / UDF / LDF / SPD / INT and <strong>never</strong> AGL: the AGL accumulator <code>DAT_801EF088</code> takes no equipment add. <code>+0</code> / <code>+4</code> are not an "agility / speed pair": <code>+0</code> is the INT bonus (head gear), <code>+4</code> is the SPD bonus (footwear).</p>
+  <p>Equipment therefore modifies ATK / UDF / LDF / SPD / INT and never AGL: the AGL accumulator <code>DAT_801EF088</code> takes no equipment add. <code>+0</code> / <code>+4</code> are unrelated: <code>+0</code> is the INT bonus (head gear), <code>+4</code> is the SPD bonus (footwear).</p>
   <aside class="callout callout-trap">
-    <p class="callout-title"><code>equip +0</code> lands on the last accumulator</p>
-    <p>The <code>+0</code> add is out of sequence with <code>+1..+4</code>, which march in step. That asymmetry is in the instructions and does not survive a reading lifted from linearised decompiled C, where the five adds render as a uniform run. Anyone who assumes the five bytes map to the five accumulators in order gets every stat wrong by one.</p>
+    <p class="callout-title">Order of the accumulators</p>
+    <p>The <code>+0</code> byte is added to the last accumulator, while <code>+1..+4</code> go to consecutive ones. The decompiled C shows the five adds as a uniform run and hides this; assuming that order shifts every stat by one.</p>
   </aside>
   <details class="disclosure">
     <summary>The aggregator's walk and its five adds, instruction by instruction</summary>
@@ -104,15 +104,15 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
           <tr><td><code>801cf72c</code></td><td><code>lbu v1,0x4(a0)</code></td><td><code>sw 0x18(a1)</code></td><td><code>+4</code></td><td><code>+0x6E0</code></td><td>SPD</td></tr>
         </tbody>
       </table>
-      <p>The rows are taken straight from the instruction stream (<code>overlay_menu_801cf650.txt</code>; <code>overlay_shop_save_*</code> is byte-identical, which is what rules out a VA-aliasing mix-up).</p>
-      <p>There is <strong>no</strong> store to <code>0x8(a1)</code> anywhere in the function's 68 instructions, which is the positive form of the "never AGL" claim rather than an absence-of-evidence argument.</p>
+      <p>The rows are taken straight from the instruction stream (<code>overlay_menu_801cf650.txt</code>; <code>overlay_shop_save_*</code> is byte-identical, which rules out a mix-up between overlays at the same address).</p>
+      <p>There is no store to <code>0x8(a1)</code> anywhere in the function's 68 instructions, which confirms that equipment never changes AGL.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="slot-model">
   <h2>Slot model</h2>
-  <p>The four <code>+7</code> categories <em>are</em> Legaia's four armour/weapon equip slots - there is no missing "8-slot" disambiguation. Cross-referencing against the curated gamedata by item name pins it exactly:</p>
+  <p>The four <code>+7</code> categories are Legaia's four armour and weapon equip slots. A comparison with the curated gamedata by item name confirms it:</p>
   <table>
   <thead><tr><th><code>+7</code> category</th><th>Slot</th><th>Count (disc = gamedata)</th><th>Examples</th></tr></thead>
   <tbody>
@@ -123,8 +123,8 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
   </tbody>
   </table>
   <ul class="bullets">
-    <li>The disc "head" bucket is <em>exactly</em> the 15 gamedata helmets (Legaia's seals / clips / crowns / bands / earring / helmet / plume), not a helmet + accessory mix - so there is no helmet-vs-ring-vs-accessory collision to resolve.</li>
-    <li>Weapon is the only non-1:1 category, because the disc enumerates the upgradeable Ra-Seru weapon as ~24 per-tier entries that the curated table collapses; every disc weapon-slot item is still a weapon.</li>
+    <li>The disc "head" category is the 15 gamedata helmets (Legaia's seals / clips / crowns / bands / earring / helmet / plume) and contains no accessories.</li>
+    <li>Weapon is the only category that does not match one to one, because the disc lists the upgradeable Ra-Seru weapon as ~24 per-tier entries that the curated table combines. Every disc weapon-slot item is a weapon.</li>
     <li>None of the 77 accessories ("Goods") appear in this table at all. They are a separate system, so the <code>+7</code> byte was never meant to classify them: accessories are <code>kind == 2</code> items whose descriptor <code>+3</code> byte indexes the 64-slot <a href="accessory-passive-table.html">passive-effect space</a>.</li>
   </ul>
   <p>The partition is pinned by the disc-gated <code>legaia-gamedata</code> test <code>equip_slots_vs_disc</code>.</p>
@@ -147,7 +147,7 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
 
 <section class="doc-section" id="plus5-two-readers">
   <h2>The <code>+5</code> byte</h2>
-  <p>Two retail readers reach the byte, and both find the sentinel: the <code>kind == 1</code> arm of the passive aggregator <code>FUN_80042558</code> (<a href="accessory-passive-table.html">accessory passives</a>), and the menu overlay's item-detail renderer <code>FUN_801D5AE8</code> (shop window 39, the sell list's panel), which reads the byte directly.</p>
+  <p>Two retail routines read the byte, and both find the sentinel: the <code>kind == 1</code> arm of the passive aggregator <code>FUN_80042558</code> (<a href="accessory-passive-table.html">accessory passives</a>), and the menu overlay's item-detail renderer <code>FUN_801D5AE8</code> (shop window 39, the sell list's panel), which reads the byte directly.</p>
   <ol class="bullets">
     <li>At <code>0x801D5C90..0x801D5CA0</code> the renderer takes the item property record's <code>+0</code> class byte.</li>
     <li>On class <code>1</code> it does <code>sll v0,a0,0x3; addu v0,v0,v1; lbu a0,0x5(v0)</code> with <code>v1 = 0x80074F68</code> - the same stride-8 record the item's <code>+1</code> bonus index selects.</li>
@@ -155,11 +155,11 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
     <li>Class <code>2</code> takes the item-effect record's <code>+3</code> instead.</li>
   </ol>
   <aside class="callout callout-trap">
-    <p class="callout-title">The chain exists, the data does not</p>
-    <p>Because every retail row carries the <code>0x40</code> sentinel, the class-<code>1</code> arm never produces a passive on an unmodified disc: every passive line window 39 prints comes from the class-<code>2</code> arm. A reader who finds the chain and not the data will go looking for equipment passives that are not missing.</p>
+    <p class="callout-title">Equipment passives are unused</p>
+    <p>The code supports equipment passives, but no retail row has one. Because every row carries the <code>0x40</code> sentinel, the class-<code>1</code> arm never produces a passive on an unmodified disc: every passive line window 39 prints comes from the class-<code>2</code> arm.</p>
   </aside>
-  <p>The byte is <strong>row</strong>-keyed, not item-id-keyed: several item ids resolve to one bonus row, so a per-id view of this column is a coarser map than the renderer's.</p>
-  <p>The disc-gated <code>equip_stats_real</code> pins the column at the sentinel across all parsed rows, so the premise stays measured rather than assumed. Parser side: <code>legaia_game_tables::equip_stats::EquipBonus::passive_index</code> / <code>has_passive</code>, mirrored row-keyed at <code>legaia_engine_menus::equipment::DiscEquipInfo::row_passive_index</code>.</p>
+  <p>The byte belongs to the bonus row. Several item ids resolve to one row, so a table keyed by item id repeats values.</p>
+  <p>The disc-gated <code>equip_stats_real</code> measured across all parsed rows, the column always holds the sentinel. Parser side: <code>legaia_game_tables::equip_stats::EquipBonus::passive_index</code> / <code>has_passive</code>, mirrored row-keyed at <code>legaia_engine_menus::equipment::DiscEquipInfo::row_passive_index</code>.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
