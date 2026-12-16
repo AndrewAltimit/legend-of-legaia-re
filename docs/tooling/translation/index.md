@@ -1,17 +1,17 @@
 # Translation / language packs
 
-`legaia-patcher translate` turns the user-facing text of a retail disc you
-supply into an editable **YAML language pack**, and applies a filled pack back
-onto a copy of that disc. It is built for community translations: export,
-edit the `translation:` fields in any text editor or script, import.
+`legaia-patcher translate` exports the text of a retail disc you supply as an
+editable YAML language pack, and applies a filled pack to a copy of that disc.
+It is made for community translations: export the pack, fill in its
+`translation:` fields in any text editor, and import it.
 
-Nothing is redistributed. The pack is generated from your own disc, and what
-you share is a PPF patch or, better, a *filled* distributable pack plus these
-instructions.
+The pack comes from your own disc, and no game data is redistributed. To share a
+translation, share a PPF patch or a distributable pack
+([below](#two-pack-shapes)).
 
-New to this? Start with the beginner guide,
-[Translating the game](../../guides/translating.md). This folder is the
-reference:
+If you are new to this, start with the beginner guide,
+[Translating the game](../../guides/translating.md). The pages in this folder are
+the reference:
 
 | Page | Covers |
 |---|---|
@@ -34,38 +34,37 @@ A pack comes in two shapes that share one schema:
 
 | Shape | `source:` | Holds | Lives |
 |---|---|---|---|
-| **working** | yes | the disc's own text (for the translator to read) | your machine only - never redistributed |
-| **distributable** | no | only the *new* translated text, keyed by disc coordinates | shareable / committable |
+| working | yes | the disc's own text (for the translator to read) | your machine only |
+| distributable | no | only the *new* translated text, keyed by disc coordinates | shareable / committable |
 
 `translate strip` turns a filled working pack into a distributable one. It
-drops every `source:` and `context:` field and every unfilled entry, leaving a
-pure `key -> translation` lookup table plus the byte-budget hint.
+drops every `source:` and `context:` field and every unfilled entry. What is left is
+a list of keys and translations with their byte-budget hints.
 
 The `key` (`scus:str:0x<va>`, `scus:party:<n>`, `man:<prot>:0x<off>`,
 `raw:<prot>:0x<off>`, ...; all shapes in
 [`pack-format.md`](pack-format.md#sections-and-key-shapes)) is a disc
 coordinate, not text, so a distributable pack carries none of the original
-script. **That is the only shape it is safe to commit or publish.** The shipped
-packs at [`site/lang/`](../../../site/lang/) are exactly this, and a disc-free
+script. Commit or publish only this shape. The
+packs in [`site/lang/`](../../../site/lang/) have it, and a disc-free
 test (`translation_shipped_packs.rs`) fails the build if any tracked pack
 still carries a `source:` field.
 
-A `source:` field is not the only way the game's text gets into a pack. A bulk
-fill can hand back the English line itself with its words in reverse order,
-and nothing disc-free can tell, because the shipped pack has nothing to compare
-against. The same test file therefore carries a disc-gated check
-(`shipped_translations_are_not_the_source_reversed`) that reads the source off
-the disc and fails on a translation that is its own line reversed, whole or
-with words dropped. A line nobody translated is left out of the pack - the
-importer leaves it byte-identical - rather than filled with English.
+The game's text can also get into a pack without a `source:` field. For example,
+an automatic fill can return the English line with its words in reverse order,
+and a test without a disc has nothing to compare it with. The same test file
+therefore has a disc-gated check
+(`shipped_translations_are_not_the_source_reversed`), which reads the source
+from the disc and fails on a translation that is its own line reversed, whole or
+with words dropped. A line that nobody has translated is left out of the pack
+and not filled with English. The importer leaves such a line byte-identical.
 
-A distributable pack has no source to self-check against, so its `budget` is
-only a *hint*. `import` (and `translate stats --input`) re-measures every
-target on the disc being patched - the string's own span, the segment's own
-`0x1F .. 0x00` framing - and rejects any entry that doesn't fit, or whose
-on-disc length disagrees with the hint. That length check is the wrong-disc
-guard a working pack gets from its `source`. Same-size in place is enforced
-from the disc, never from the pack.
+A distributable pack has no source to check against, so its `budget` is only a
+hint. `import` (and `translate stats --input`) measures every target on the disc
+being patched, by the string's own span or the segment's own `0x1F .. 0x00`
+framing. It rejects an entry that does not fit, or whose length on the disc
+disagrees with the hint. The length check detects a wrong disc, as the `source`
+does for a working pack.
 
 ## Workflow
 
@@ -106,19 +105,20 @@ legaia-patcher translate import --input "Legend of Legaia (USA).bin" \
 Entries with an empty `translation:` are left byte-identical on the disc, so a
 partially filled pack is always playable.
 
-Import is **idempotent**: re-running the same pack over a patched image
-applies nothing. It is also **incremental**: fill more entries, re-import onto
-a fresh copy. What import does when a scene's lines have moved, or when a
+Running the same pack again on a patched image changes nothing. To add to a
+translation, fill in more entries and import onto a fresh copy. What import does when a scene's lines have moved, or when a
 scene's dialog no longer fits, is on
 [`dialog-import.md`](dialog-import.md).
 
-### What may / may not be committed
+<a id="what-may--may-not-be-committed"></a>
 
-- **Distributable packs may be committed** - they are new authored text plus a
-  coordinate table, and the shipped `site/lang/*.yaml` packs are tracked.
-- **Working packs must not** - they carry the game's script. `/translations/`
-  and `legaia_*.yaml` stay gitignored; keep every source-bearing pack there.
-- No disc / exe / asset bytes, ever.
+### What may be committed
+
+- Distributable packs may be committed. They contain new text and a table of
+  disc positions, and the `site/lang/*.yaml` packs are tracked.
+- Working packs may not, because they contain the game's script. `/translations/`
+  and `legaia_*.yaml` are gitignored; keep every pack with `source:` text there.
+- No bytes from the disc, the executable or the assets may be committed.
 
 ### On the site
 
@@ -139,15 +139,14 @@ button. The page's controls map onto the CLI:
 
 The relayout checkbox runs in the dialog phase, before every randomizer pass,
 and the check dry-runs it too, so the check predicts what the patch lands. The
-download is then the grown `.bin`; the page ships no PPF in any case, so
-nothing changes for the output shape.
+download is then the larger `.bin`.
 
 The skipped-lines CSV has three columns: `key`, `reason` and `message`. A
 translator editing the YAML in their own tools can find each line by its key.
 The `reason` column is the grouped reason the coverage report counts (see
 [Why did my line stay English?](../../guides/translating.md#why-did-my-line-stay-english)).
 
-The page applies the language pack in **two phases around** the randomizer
+The page applies the language pack in two phases, before and after the randomizer
 passes ([ordering](dialog-import.md#ordering-dialog-before-the-randomizer-names-after))
 via `patch_rom`'s `lang_pack` argument, and validates a chosen pack against
 the user's disc with `validate_lang_pack` before patching.
@@ -157,20 +156,20 @@ disc - an official PAL localization or a fan-patched disc of any Latin build
 (see [`pal-localizations.md`](../pal-localizations.md#lifting-a-fan-translation)).
 It runs `translate lift-official` in the tab via `lift_official_pack` -
 neither disc is uploaded - then feeds the lifted pack through the same
-`lang_pack` argument. It is honest about the fit: most of the official dialog
-does **not** fit the USA disc's sector-aligned scenes, and the coverage report
-says how much landed and why the rest did not. See
+`lang_pack` argument. Most of the official dialog
+does not fit the USA disc's sector-aligned scenes. The coverage report
+says how much was applied and why the rest was not. See
 [`pal-localizations.md`](../pal-localizations.md#in-the-browser).
 
-After a patch (and on validate) the page shows the **per-section coverage
-report**: applied / skipped counts per section plus a skip-reason breakdown
+After a patch (and on validate) the page shows a coverage
+report for each section: applied / skipped counts per section plus a skip-reason breakdown
 (over budget, scene does not recompress, not on this disc, not encodable),
 from the `lang` / `report` object `patch_rom` / `validate_lang_pack` return.
 Nothing is uploaded; the packs are static assets fetched from `site/lang/`.
 
 ## Coverage
 
-Covered:
+A pack covers:
 
 - the SCUS name tables: items, item types, spells, Tactical Arts, accessory
   passives, party names;
@@ -182,7 +181,7 @@ Covered:
 - the world-map place-name cells (`place_names`);
 - the enemy names (`monster_names`).
 
-Not covered (out of scope for this pipeline):
+A pack does not cover:
 
 - textures with baked-in text (title screen, save/load UI, boot logos, the
   opening's `It was the Seru.` caption); these are enumerated with their
@@ -192,7 +191,7 @@ Not covered (out of scope for this pipeline):
   two of the three carriers a place name has; only the SCUS quick-travel
   cells are in the pack;
 - raw lines the segment scanner declines. Outside a walked MAN the scanner is
-  conservative by design: a raw line that fails its quality gate is simply
+  conservative: a raw line that fails its quality gate is simply
   not exported and stays English
   ([which segments count as dialog](pack-format.md#which-segments-count-as-dialog)).
   Junk entries the scanner does export (dev-debug strings, menu-chrome labels
@@ -204,14 +203,14 @@ Not covered (out of scope for this pipeline):
 
 ### Measuring coverage
 
-The coverage rule is: **every line a scene script reaches is in the pack**.
-The denominator is the script walk, not the exporter's own scanner. For each
+Every line that a scene script reaches should be in the pack. To check that,
+coverage is measured against the scripts and not against the exporter's own scanner. For each
 scene MAN and each streaming dungeon scene's MAN chunk, every partition
 record's script is decoded from its first opcode to its end, and every
 instruction that carries a line - a bare line, an op-`0x49` sub-0 inline MES,
 an op-`0x4C` `E1` balloon - names that line. `translate coverage` compares that
 set with the keys the export writes and prints, per scene, what is missing
-and why. It also counts three things no walk decides:
+and why. It also counts three things that the scripts do not decide:
 
 - text-shaped lines past the byte where a record's walk stops (what a decoder
   gap could hide);
@@ -222,7 +221,7 @@ and why. It also counts three things no walk decides:
 On the retail discs the only missing walked lines are the blank spacer rows,
 no walk stops before its record's end, and the Japanese disc misses only a
 handful of leads the walk reaches over operand bytes. The disc-gated test
-`crates/patcher/tests/translation_export_coverage_real.rs` holds that line on
+`crates/patcher/tests/translation_export_coverage_real.rs` checks this on
 each build it is given: `LEGAIA_DISC_BIN` (USA), `LEGAIA_DISC_BIN_JP` (the
 Japanese `SCPS_100.59` disc) and `LEGAIA_DISC_BIN_PAL` (any PAL `SCES_*`
 disc). It also checks that every Japanese source re-encodes to its disc bytes
@@ -395,7 +394,6 @@ MANs remain sector-crossers. Counts only, safe to log.
 
 ## AI example packs
 
-Machine-translated packs built with this pipeline are **examples / starting
-points only** - the tooling exists so communities can produce and iterate on
-real human translations. Prefer community packs; treat any AI-filled pack as a
-draft to correct, and credit editors in `contributors`.
+Machine-translated packs made with this tool are only starting points. The tool is
+meant for translations made by people. Prefer community packs, treat an
+AI-filled pack as a draft to correct, and credit editors in `contributors`.
