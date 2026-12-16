@@ -4805,6 +4805,36 @@ mod tests {
         }
     }
 
+    /// Gimard's line polls from its seek's answer to its `Pause`, timed on the
+    /// clip's own span: `712` vsyncs and a part from the cue's pass
+    /// (`--cd-trace`: the cue's pass at vsync `496`, `CdlReadS` at `499`, the
+    /// `Pause` in `1207`), and the busy word covers it.
+    #[test]
+    fn a_summon_line_is_timed_on_its_own_span() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        let mut spans = vec![0u16; 0x40];
+        spans[0x20] = 686;
+        w.audio.xa_cue_durations = Some(spans);
+        w.casting.drive_arms = Some((
+            legaia_engine_battle_vm::battle_cast_cue::ModuleDriveArms {
+                seek_arm: 2,
+                poll_arm: 3,
+                slot: 0,
+            },
+            true,
+        ));
+        w.battle.summon_own_cost = true;
+        w.emit_battle_xa_cue(0x120);
+        assert!(w.audio.battle_xa_frame_load);
+        assert_eq!(w.audio.battle_xa_load_frames, 713);
+        assert!(w.audio.battle_xa_busy_frames >= 713);
+        // Off its own cost the line leaves the frame its table.
+        w.battle.summon_own_cost = false;
+        w.emit_battle_xa_cue(0x120);
+        assert!(!w.audio.battle_xa_frame_load);
+    }
+
     /// The summon opening's census opt-in prices `0x33` / `0x34` on the
     /// census on the console clock alone: PCSX-Redux's timing keeps the
     /// band's row, and the rest of the band keeps it on either.

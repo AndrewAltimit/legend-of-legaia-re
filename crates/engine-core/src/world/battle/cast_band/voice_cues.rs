@@ -424,7 +424,9 @@ impl World {
             // every later band line on the shout's ratio and spans.
             self.audio.battle_xa_poll_wait = None;
             if self.casting.drive_arms.is_some() && self.battle.summon_own_cost {
-                self.time_summon_line(self.audio.battle_xa_busy_frames);
+                // The clip's own span: the busy word holds the read tail by
+                // now.
+                self.time_summon_line(req.duration_sectors.min(u16::MAX as u32) as u16);
             }
             self.audio
                 .battle_xa_cues
