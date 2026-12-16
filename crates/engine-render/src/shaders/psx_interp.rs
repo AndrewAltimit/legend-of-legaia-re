@@ -344,8 +344,16 @@ fn prim_colour(
     if (n < 3u || z < 1.5) {
         return psx_packet_colour(c, z);
     }
+    let t = prim_tri_walked(qx, qy, n, prim_host_point(frag, z), vec2<i32>(floor(frag)), widened);
+    return prim_colour_on(t, c, dx, dy, qx, qy, n, frag, z, widened);
+}
+
+// `prim_colour` with the packet's triangle named.
+fn prim_colour_on(
+    t: PrimTri, c: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
+    qx: vec4<f32>, qy: vec4<f32>, n: u32, frag: vec2<f32>, z: f32, widened: bool,
+) -> vec3<f32> {
     let host = prim_host_point(frag, z);
-    let t = prim_tri_walked(qx, qy, n, host, vec2<i32>(floor(frag)), widened);
     let at = prim_drawn_at(t, qx, qy, n, widened);
     var out = vec3<f32>(0.0);
     for (var i = 0; i < 3; i = i + 1) {

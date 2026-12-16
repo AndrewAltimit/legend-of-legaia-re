@@ -1132,13 +1132,52 @@ fn split_quad_corner_colours(fb: vec4<f32>, at: array<vec3<f32>, 4>, tsb: u32) -
     return out;
 }
 
+// Whether the walk of triangle `t` fills pixel `p`.
+fn tri_span_has(t: PrimTri, p: vec2<i32>) -> bool {
+    let s = pcsx_tri_span(t, p.y);
+    return p.x >= s.x && p.x < s.y;
+}
+
+// The packet's triangle a fragment is drawn for. A folded quad's halves lie
+// on one side of their shared edge and overlap, so no side test tells them
+// apart there. The GPU draws each in turn, so a fragment is its own host
+// triangle's half. PCSX-Redux draws the second half first: where both walks
+// fill an opaque pixel it is the first's, unless `own` asks for the half the
+// fragment came from (a blended pixel takes both, and a clear texel of the
+// first shows the second).
+fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
+    let p = vec2<i32>(floor(in.clip_pos.xy));
+    if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        return prim_tri_walked(in.quad_x, in.quad_y, in.prim_n, host, p, pcsx_exact_spans());
+    }
+    let first = PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz));
+    let second = PrimTri(vec3<i32>(in.quad_x.yzw), vec3<i32>(in.quad_y.yzw));
+    // A host triangle's corner weights hold a zero for the corner it lacks. A
+    // ground cell's record lists its corners in another order, its first and
+    // last in the same places.
+    var take_second = in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
+    if u.psx_params.z > 2.5 && in.prim_n == 4u {
+        let a = tri_span_has(first, p);
+        let b = tri_span_has(second, p);
+        if take_second {
+            take_second = !a || (b && own);
+        } else {
+            take_second = b && !a;
+        }
+    }
+    if take_second {
+        return second;
+    }
+    return first;
+}
+
 // The packet colour of a split quad's fragment that the walk handed from the
 // other half's host triangle (`quad_split_known`): the walked half's corners
 // read from the packet, as `fragment_sample_uv` reads its UVs, where the
 // fragment's own plane extrapolated to the corner it lacks reads a step
 // apart (a battle ground cell's tip). `prim` otherwise.
 fn split_quad_colour(
-    in: VsOut, prim: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, z: f32, widened: bool,
+    in: VsOut, prim: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, z: f32, widened: bool, own: bool,
 ) -> vec3<f32> {
     if !quad_split_known(in) || (in.wound.x & QUAD_C_STAGED) == 0u || z < 1.5 {
         return prim;
@@ -1152,7 +1191,7 @@ fn split_quad_colour(
     );
     let frag = in.clip_pos.xy;
     let host = prim_host_point(frag, z);
-    let t = prim_tri_walked(in.quad_x, in.quad_y, in.prim_n, host, vec2<i32>(floor(frag)), widened);
+    let t = fragment_tri(in, host, own);
     let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
         && !(all(t.x == vec3<i32>(in.quad_x.xyz)) && all(t.y == vec3<i32>(in.quad_y.xyz)));
     let host_second = in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
@@ -1198,6 +1237,7 @@ fn fragment_sample_uv(
     uv_dy: vec2<f32>,
     bary_dx: vec4<f32>,
     bary_dy: vec4<f32>,
+    own: bool,
 ) -> vec2<f32> {
     if tri_walked(in) {
         let t = PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz));
@@ -1214,7 +1254,7 @@ fn fragment_sample_uv(
         let z = u.psx_params.z;
         let host = prim_host_point(in.clip_pos.xy, z);
         let walked = pcsx_exact_spans();
-        let t = prim_tri_walked(in.quad_x, in.quad_y, in.prim_n, host, vec2<i32>(floor(in.clip_pos.xy)), walked);
+        let t = fragment_tri(in, host, own);
         let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
         var cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
         var cv = prim_corner_bytes(at, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
@@ -1343,15 +1383,25 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // texel is the nearest one, or the opt-in filter's (`sample_prim_texel`).
     let palette_on = u.palette.w > 0.5;
     var tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
-    var sample_uv = fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy);
+    var sample_uv = fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy, false);
     if (ground_diag & 2u) != 0u {
         sample_uv = vec2<f32>(208.5);
         tin.uv_affine = sample_uv;
     }
-    let texel = sample_prim_texel(
+    var texel = sample_prim_texel(
         sample_uv,
         tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
     );
+    // Where a folded quad's first half has a clear texel its second, drawn
+    // before it, shows through (`fragment_tri`).
+    var own_half = false;
+    if texel.color.a <= 0.0 && quad_split_known(in) {
+        own_half = true;
+        texel = sample_prim_texel(
+            fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy, true),
+            tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
+        );
+    }
     let word = texel.word;
     let color = texel.color;
 
@@ -1383,7 +1433,8 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // runtime-emitted neutral words stay neutral).
     var prim = in.prim_color;
     if in.prim_n >= 3u {
-        prim = prim_colour(
+        prim = prim_colour_on(
+            fragment_tri(in, prim_host_point(in.clip_pos.xy, u.psx_params.z), own_half),
             in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
             in.clip_pos.xy,
             prim_colour_rule(
@@ -1396,7 +1447,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
             prim_colour_rule(
                 u.psx_params.z,
                 draw_dither(in.clip_pos.z) < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
-            ), pcsx_exact_spans(),
+            ), pcsx_exact_spans(), own_half,
         );
     } else {
         prim = psx_packet_colour(
@@ -1543,7 +1594,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     let palette_on = u.palette.w > 0.5;
     let tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
     let texel = sample_prim_texel(
-        fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy),
+        fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy, true),
         tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
     );
     let word = texel.word;
@@ -1559,11 +1610,12 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // (identity when disabled) so lit water/glass composites consistently.
     var prim = in.prim_color;
     if in.prim_n >= 3u {
-        prim = prim_colour(
+        prim = prim_colour_on(
+            fragment_tri(in, prim_host_point(in.clip_pos.xy, u.psx_params.z), true),
             in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
             in.clip_pos.xy, u.psx_params.z, pcsx_exact_spans(),
         );
-        prim = split_quad_colour(in, prim, prim_dx, prim_dy, u.psx_params.z, pcsx_exact_spans());
+        prim = split_quad_colour(in, prim, prim_dx, prim_dy, u.psx_params.z, pcsx_exact_spans(), true);
     } else {
         prim = psx_packet_colour(
             pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),
