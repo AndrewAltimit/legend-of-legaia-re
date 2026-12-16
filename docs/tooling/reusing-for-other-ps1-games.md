@@ -1,11 +1,9 @@
 # Reusing this repo for other PS1 games
 
-Most of this repository describes one game, but a fair share of it describes
-the PlayStation: the disc sector layout, Sony's file formats (TIM, VAB, SEQ,
-XA, STR), the GTE and SPU hardware, emulator save states. This page sorts the
-crates and scripts by how far they carry to another title, names every Legaia
-assumption that would trip a second game, and then lays out the working method
-the project runs on, which transfers whole.
+Part of this repository describes the PlayStation and not one game: the disc sector layout, Sony's file formats (TIM, VAB, SEQ,
+XA, STR), the GTE and SPU hardware, emulator save states. This page says which crates and scripts can be reused for another title, and lists
+the assumptions about Legaia in them that would be wrong for a second game. It then
+describes the project's working method, which can be reused as a whole.
 
 The classification below is read off each crate's source, not its README. Three
 classes:
@@ -262,8 +260,7 @@ The SEQ step is the one to read closely. It builds the shape `psx-seq`
 parses (a 13-byte header with a `u16` version, meta events without a length
 byte), which is what libsnd's reader in Legaia's executable consumes. No
 other title's SEQ file is tested in this repository, so the step is not
-evidence that a second game ships this shape. It also demonstrates the trap:
-an SMF-style tempo event (`FF 51 03 tt tt tt`) does not read as the right
+evidence that a second game ships this shape. It also shows a common error: an SMF-style tempo event (`FF 51 03 tt tt tt`) does not read as the right
 tempo, so check one tempo event of your own files by hand first.
 
 ### `legaia-engine-audio`
@@ -377,7 +374,9 @@ state holds; [`ratchet-integrity.md`](ratchet-integrity.md)
 covers keeping a ratchet honest (a baseline may not loosen silently, and a
 skipped test is not a passing one).
 
-### How far each instrument carries
+<a id="how-far-each-instrument-carries"></a>
+
+### Reusing the checks
 
 The method pages transfer as method. The code behind them does not transfer
 evenly: some of it describes the PlayStation or nothing but git, and some of
@@ -440,7 +439,9 @@ which turns every bug report into a regression test.
 [`soak-harness.md`](soak-harness.md) generates such scripts from seeded random
 play and reduces each finding to the input that matters.
 
-### Do not trust the decompiler's C
+<a id="do-not-trust-the-decompilers-c"></a>
+
+### Decompiled C
 
 [`ghidra.md` § decompiler artifacts](ghidra.md#decompiler-artifacts-that-have-produced-false-claims)
 lists the ways Ghidra's C has put false claims into these docs: intra-function
@@ -451,7 +452,9 @@ MIPS- and Ghidra-specific, not Legaia-specific.
 [`dump-corpus-integrity.md`](dump-corpus-integrity.md) cover what a wrong
 overlay base does to `jal` targets and to printed addresses.
 
-### Traps any PS1 project meets
+<a id="traps-any-ps1-project-meets"></a>
+
+### Common errors in PS1 projects
 
 - A save state replays the RAM of the disc that booted it, so a state loaded
   onto a patched image still runs the old code and data; verify disc edits from

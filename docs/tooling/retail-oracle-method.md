@@ -1,25 +1,23 @@
 # The retail-oracle method
 
-A reimplementation of a console game has one judge: the original running on
-its own hardware, or an emulator faithful enough to stand in for it. This page
-describes how this project turns that judge into a measurement that runs on
-every change, in terms that do not depend on the game, the console or the
-engine. Every step names the page where this repository does it, as a worked
-example; none of the method needs anything those pages are specific to.
+A reimplementation of a console game can only be checked against the original,
+running on its own hardware or in an accurate emulator. This page describes how this
+project does that automatically, on every change. The method does not depend on the
+game, the console or the engine. Each step links to the page where this repository
+applies it, as an example.
 
-The shape is short to state. Capture moments of the original as emulator save
+In outline: capture moments of the original as emulator save
 states. For each one, read what the original was doing out of the state's own
 memory, put the reimplementation into the same situation, and score what it
 does against what the original did, channel by channel. Commit the scores as a
-baseline that may only rise. Around that loop sit the practices that keep it
-honest: an evidence grade on every claim, a register of disproved readings, a
-coverage denominator taken from the original's data rather than from the work
-done so far, and runs that replay bit for bit.
+baseline that may only rise. Four practices support this: an evidence grade on every claim, a register of disproved
+readings, coverage counted against the original's data instead of the work done so
+far, and runs that replay bit for bit.
 
-A state is one instant with the inputs it happened to hold, so four kinds of
-instrument reach where the loop cannot: the original's routines run beside
-their ports, films of what unfolds over time, sound scored against what was
-played, and checks of the port against itself. Each has a section below.
+A save state covers one instant and one set of inputs. Four other kinds of check cover
+the rest: the original's routines run beside their ports, films of what happens over
+time, sound compared with what was played, and checks of the port against itself. Each
+has a section below.
 
 A static recompilation inherits retail behaviour by running the original's
 translated code, as far as its hardware model is faithful; a reimplementation
@@ -54,7 +52,7 @@ the manifest schema in `psx_ram_image::scenarios`).
 **Record what was done to the machine.** A state made after a debugger poke,
 or on a patched disc, is not the original's behaviour. The manifest names the
 poke and the patch, and the scoring leaves such states out of the headline.
-Two traps make this subtle: a state replays the memory of the disc that booted
+Two things can go wrong here: a state replays the memory of the disc that booted
 it, so loading it onto a different image keeps the old executable resident;
 and an emulator may apply a patch file sitting beside the image without saying
 so ([patched-disc taint](pcsx-redux-automation.md#patched-disc-taint)). Read
@@ -162,7 +160,7 @@ Three things make a film worth more than its picture score.
   pixel count under one pinned configuration
   ([the strict film score](cast-sequence-oracle.md#the-strict-film-score)).
 
-A recorded input stream cannot run blind on the original for long: the two
+A recorded input stream cannot simply be played on the original for long: the two
 sides reach a door a few frames apart and every later press lands somewhere
 else. Replay it beat by beat instead, cutting the run at state gates (a scene
 change, a dialogue page, a battle command) and waiting for the original at
@@ -243,7 +241,7 @@ cannot disagree about.
   a state, and compare waveforms with the engine's mix of the same bars
   ([real retail PCM](../subsystems/audio/pcm.md)).
 
-The last level exists because of a trap in the others: a "retail" waveform
+The last level is needed because the others have a limit: a "retail" waveform
 rendered by the engine's own mixer from a snapshot has no way to disagree with
 that mixer. An oracle is only as independent as its retail side.
 
@@ -286,8 +284,7 @@ before changing the code back: a test written beside a port encodes the port's
 reading, and it may be asserting the defect rather than the original
 ([one routine, end to end](../porting-by-reimplementation.md#one-routine-end-to-end)).
 
-Two smaller rules follow from the same idea. **No instrument blesses
-itself**: a driver's `--propose` writes a candidate baseline to another path,
+Two smaller rules follow from the same idea. **No tool updates its own baseline**: a driver's `--propose` writes a candidate baseline to another path,
 and the committed file changes only in a reviewed edit. And **a merge can undo
 a fix with every test green**, since nothing pins a fix to the commit that
 made it; a scan that blames each removed line against the branch's own earlier

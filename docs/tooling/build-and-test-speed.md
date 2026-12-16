@@ -1,6 +1,6 @@
 # Build and test speed
 
-What a build and a test run spend their time on, and what to run so an edit does not wait for them. Everything here changes how fast a result arrives, never the result: the optimiser's choices do not move a simulation that runs on integers, and the ladder's trace comes out byte-identical under every profile below.
+This page describes what a build and a test run spend their time on, and which command gives the shortest wait after an edit. None of the options change a result. The simulation runs on integers, so the optimiser does not affect it, and the ladder's trace is byte-identical under every profile below.
 
 ## Contents
 
@@ -134,7 +134,7 @@ A gate that is slow is usually repeating itself. `check-css-cascade-order.py` ke
 
 ## The full gate
 
-[`scripts/ci/full-gate.py`](../../scripts/ci/full-gate.py) is the end-of-work gate as one command. It reports and never decides: nothing it runs blesses, proposes or pushes, and a command that carries such a flag is refused before the run starts.
+[`scripts/ci/full-gate.py`](../../scripts/ci/full-gate.py) is the end-of-work gate as one command. It only reports. Nothing it runs updates a baseline, proposes one or pushes, and a command that carries such a flag is refused before the run starts.
 
 ```bash
 scripts/ci/full-gate.py                       # everything

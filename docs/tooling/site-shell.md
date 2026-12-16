@@ -1,11 +1,10 @@
-# Static-site app shell + its silent-shadowing gates
+# Site shell
 
 The pages under `site/` share one chrome, injected at runtime by
-`site/js/layout.js` and styled by `site/css/styles.css`. This page covers what
-that chrome is at each viewport width, the navigation invariant the narrow
-layout has to preserve, and two gates against code that keeps reading like a
-working feature after it has stopped being one: a breakpoint that loses to a
-later rule, and a case fold that covers one operand instead of the string.
+`site/js/layout.js` and styled by `site/css/styles.css`. This page describes that chrome at each viewport width, the navigation that the
+narrow layout has to keep, and the gates for mistakes that leave a feature in the
+source but stop it from working, such as a breakpoint that a later CSS rule
+overrides.
 
 ## The four chrome pieces
 
@@ -259,7 +258,9 @@ Three widths, each dropping one piece:
 - **≤800px / ≤620px / ≤420px** - the top bar sheds the zone tabs, then the
   GitHub link (both live in the drawer), then collapses the disc chip to its status dot.
 
-### The rail's destinations do not disappear with the rail
+<a id="the-rails-destinations-do-not-disappear-with-the-rail"></a>
+
+### Navigation on narrow screens
 
 `buildZoneShortcuts()` renders the rail's six entries a second time as
 `.sidebar-zones` at the top of the drawer. The strip is built on every page and
@@ -277,7 +278,9 @@ scrolls with the list is carried up behind the top bar. The pin is structural: t
 a scroller, so the check for it is the strip's rectangle at a non-zero list
 `scrollTop`.
 
-### The drawer is sized by its insets, never by a height
+<a id="the-drawer-is-sized-by-its-insets-never-by-a-height"></a>
+
+### Drawer size
 
 On Chrome and Firefox for Android the strip went up under the top bar while
 every desktop engine and every emulated phone showed it in place. The strip was
@@ -317,7 +320,9 @@ without the newer units keeps the first declaration. The drawer and the top bar
 also pad by `env(safe-area-inset-*)`, which is zero unless a page opts into
 drawing under a notch.
 
-### A fixed box that does not fit has to scroll
+<a id="a-fixed-box-that-does-not-fit-has-to-scroll"></a>
+
+### Fixed boxes that scroll
 
 The rail and the drawer are `position: fixed`, so nothing the page does brings
 back a part of them that falls outside the screen. Each therefore scrolls what
@@ -382,7 +387,9 @@ because the page is laid out to its widest min-content:
   cap lays out at 600px. Cap it with `max-width: 100%` - hit-testing that
   already scales by `canvas.width / rect.width` costs nothing.
 
-### A sticky header needs a wrapper that is not a scroller
+<a id="a-sticky-header-needs-a-wrapper-that-is-not-a-scroller"></a>
+
+### Sticky table headers
 
 A table header can stick to the page only if no ancestor of the table is a
 scroll container, and `.table-wrap` is one by design. `fitTables()` resolves
@@ -391,7 +398,9 @@ drops the scroller and turns on `position: sticky` under the top bar; where it
 is too wide the wrapper keeps the horizontal scroller and a static header. It
 runs in the docs zone only, on load, on resize and once fonts settle.
 
-### A touch target clears 44px, a mouse target need not
+<a id="a-touch-target-clears-44px-a-mouse-target-need-not"></a>
+
+### Touch target size
 
 Below the drawer breakpoint every top-bar control and every drawer row is a
 44px target: the hamburger, the brand mark, search, the disc chip, the theme
@@ -451,7 +460,9 @@ every block container in `.content`, report a child narrower than 70% of the
 container while a sibling spans it; then look at the flagged pages, since a
 `.prose-page` section beside its breakout is flagged by design.
 
-## The cascade-order trap
+<a id="the-cascade-order-trap"></a>
+
+## CSS cascade order
 
 A `@media` block contributes **nothing** to specificity. These two rules are
 both specificity `(0,1,0)`, and the shipped stylesheet had them 2500 lines
@@ -503,7 +514,9 @@ on **every** invocation - a "clean" verdict from a detector that never matches
 is the exact failure the gate exists to prevent. Wired into CI and into the
 pre-commit hook when staged changes touch `site/`.
 
-## One disc, one delivery
+<a id="one-disc-one-delivery"></a>
+
+## Loading the disc
 
 `site/js/rom-cache.js` holds the user's picked disc in IndexedDB so one pick
 serves the whole site. `RomCache.attach(input, { onLoad })` therefore has **two
@@ -538,7 +551,9 @@ the file again, start New Game from the title the load boots, and read
 the HUD ten seconds later. Re-picking leaves the HUD's Scene at `-` (the engine
 never ticked); skipping the re-pick, same profile and same timing, boots to `opdeene`.
 
-## One AudioContext per page, opened by the first gesture
+<a id="one-audiocontext-per-page-opened-by-the-first-gesture"></a>
+
+## AudioContext
 
 The cached-disc auto-load above runs with no user input at all, so anything a
 page builds at disc load runs before the visitor's first gesture. A browser
@@ -570,7 +585,9 @@ policy. Playwright launches Chromium with `--autoplay-policy=no-user-gesture-req
 unless told not to (`ignoreDefaultArgs`), and every `page.evaluate` runs as a user
 gesture, so the pre-gesture state has to be read from a page-side console report.
 
-## The 3D pages are WebGL2-only, and they now say so
+<a id="the-3d-pages-are-webgl2-only-and-they-now-say-so"></a>
+
+## WebGL2 requirement
 
 Every 3D surface on the site takes a `webgl2` context and there has never been
 a WebGL1 path. Three entry points ask for one: `webgl-tmd.js` (the shared
@@ -623,7 +640,9 @@ await ctx.addInitScript(() => {
 });
 ```
 
-## Script cache-busting is content-addressed
+<a id="script-cache-busting-is-content-addressed"></a>
+
+## Script cache-busting
 
 `site/_gen.py` rewrites every `js/*.js` reference and every linked `css/*.css`
 stylesheet in every generated page to carry `?v=<content hash>`, discarding
@@ -683,7 +702,9 @@ definition under one of those names - or the local names the old copies wore
 (`triggerDownload`, `escHtml`) - anywhere else in the site sources; a
 `// shared-helper-ok: <reason>` comment on the line waives one.
 
-## A case fold binds to one operand, not to the concatenation
+<a id="a-case-fold-binds-to-one-operand-not-to-the-concatenation"></a>
+
+## Case folds on concatenated strings
 
 A filter box has two halves that must agree on case: the query, and the
 haystack it is matched against. JavaScript makes it easy to write a fold that
@@ -731,7 +752,9 @@ Ten positive/negative controls ship inside the file and the positive ones run
 on every invocation. Wired into CI and into the pre-commit hook when staged
 changes touch `site/`.
 
-## Module-only syntax kills a classic script whole
+<a id="module-only-syntax-kills-a-classic-script-whole"></a>
+
+## Module syntax in classic scripts
 
 `import.meta`, static `import ... from` and `export` declarations are legal
 only inside `<script type="module">`. In a classic `<script src=...>` any one
@@ -767,7 +790,9 @@ installed, since a plain syntax error kills the file the same way. Controls ship
 inside the file and the positive ones run on every invocation. Wired into CI and into the pre-commit hook when staged changes
 touch `site/`.
 
-## A `_content` mirror of a `docs/` page rots silently
+<a id="a-_content-mirror-of-a-docs-page-rots-silently"></a>
+
+## Site mirrors of docs pages
 
 Several `site/_content/` fragments are *mirrors*: a page under `docs/` is the
 source of record and the fragment restates it for the public site. Nothing
@@ -800,7 +825,9 @@ deliberately merges them; a section that exists only on the site claims
 is what a *renamed* heading looks like, and it is the half a "did you cover
 everything" check on its own would miss.
 
-### A section is the wrong unit for a page made of rows
+<a id="a-section-is-the-wrong-unit-for-a-page-made-of-rows"></a>
+
+### Mirrors of pages made of rows
 
 Heading coverage is necessary and not sufficient, and the same mirror proved it
 a second time with every `##` area claimed. `open-rev-eng-threads.md` is a page
@@ -840,7 +867,9 @@ claims. Either can be present and wrong. It answers exactly two questions - is
 a whole area, or a live hunt, missing from the public page - because those are
 the failures that survived review.
 
-### The registers are rendered, not mirrored
+<a id="the-registers-are-rendered-not-mirrored"></a>
+
+### Generated register pages
 
 The settled and falsified registers showed that "present and wrong" is not
 hypothetical. Both hand mirrors claimed every area and still stated verdicts
@@ -974,7 +1003,9 @@ found it, or the screenshot lands after it expires: poll
 `play_overlay_draws_json`, then `window.__playView.setPaused(true)`, then
 shoot.
 
-### The play page's minigame status rows sit under the canvas
+<a id="the-play-pages-minigame-status-rows-sit-under-the-canvas"></a>
+
+### Minigame status rows on the play page
 
 The engine's minigame status rows (`engine-minigame-scenes::minigame_status`) are the
 port's own readout of the rules state plus the key hints - not retail chrome.

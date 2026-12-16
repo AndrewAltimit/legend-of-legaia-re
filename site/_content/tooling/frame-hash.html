@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; browser frame hash</div>
   <h1>Browser frame hash: did this bundle draw the same picture?</h1>
-  <p class="lede">Some changes to the browser build should move how fast a frame arrives and nothing else. <code>scripts/ci/frame-hash-web.mjs</code> is the browser&rsquo;s equivalence proof for such a change: did the new bundle (the built WebAssembly engine and its page) draw exactly what the old one drew?</p>
+  <p class="lede">Some changes to the browser build should only affect speed. <code>scripts/ci/frame-hash-web.mjs</code> checks such a change: it tests whether the new bundle (the built WebAssembly engine and its page) draws exactly what the old one drew.</p>
   <p class="lede">It steps the play page one simulation tick at a time on a scripted controller, reads every frame back, hashes it and compares two bundles line for line. Hashes are never committed: they differ between graphics drivers.</p>
 </header>
 
@@ -94,8 +94,8 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
   </aside>
 </section>
 
-<section class="doc-section" id="what-makes-agreeing-mean-something" data-doc="what-makes-agreeing-mean-something">
-  <h2>What makes agreeing mean something</h2>
+<section class="doc-section" id="what-makes-agreeing-mean-something" data-doc="control-runs">
+  <h2>Control runs</h2>
   <p>Two builds that agree prove nothing if neither drew anything. So a run fails if a scene is <em>vacuous</em>:</p>
   <ul class="bullets">
     <li>under a tenth of its frames distinct;</li>
@@ -120,8 +120,8 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
   </div>
 </section>
 
-<section class="doc-section" id="what-was-not-repeatable-and-what-was" data-doc="what-was-not-repeatable-and-what-was">
-  <h2>What was not repeatable, and what was</h2>
+<section class="doc-section" id="what-was-not-repeatable-and-what-was" data-doc="sources-of-variation">
+  <h2>Sources of variation</h2>
   <p>Two things did not repeat from run to run, and each has a fix built into the driver. Nothing else moved a frame.</p>
   <h3 id="msaa">Not repeatable: a hardware GPU&rsquo;s MSAA resolve</h3>
   <p>MSAA is the GPU's edge smoothing. On the real driver, the same frame on the same bundle comes back now and then with a few pixels off by a little, a different frame each run, in both modes and with every enhancement off.</p>
