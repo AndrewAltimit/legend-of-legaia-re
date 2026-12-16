@@ -33,6 +33,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [No second bse dat record family](#no-second-bse-dat-record-family)
 - [When does a ring cue sound against the frame that pushed it?](#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it)
 - [How long does a summon's seek hold its voice?](#how-long-does-a-summons-seek-hold-its-voice)
+- [What keyed Theeder's held notes apart?](#what-keyed-theeders-held-notes-apart)
 
 ## Threads
 
@@ -637,6 +638,35 @@ The summon's duck does not move the keying. `seq-differential --duck START:FROM:
 vsync the level moves, as `FUN_8002657C` does, against the port's `Sequencer::set_master_vol`:
 over track `2013` with ramps down to `0`, `60` and `90` every note keys on the same vsync on both
 sides.
+
+### What keyed Theeder's held notes apart?
+
+*Status:* resolved (one lost calc) - grade `capture` (the state's SPU against the replay's) + `disassembly` (the lock)
+
+`theeder_summon_mid_cast` holds nine score voices. A replay of track `2013` from its top,
+stopped where the state's sequencer stands, holds the same nine, and seven of them stand
+`771` to `777` samples ahead of the state's, the render's own lead. The two others are the pad's
+low notes (tone `0x8008`, pitches `0x272` and `0x1A2`), keyed together `813` vsyncs before the
+state, and they stand off that lead by a vsync. The seven were all keyed in the last `97` vsyncs.
+
+A calc lost between the two keyings does that and nothing else has to: the score's clock stands
+a vsync while the voices already sounding play on, and every later note comes a vsync late.
+Replayed with one calc lost anywhere from `810` to `99` vsyncs back
+(`legaia-engine pcm-retail --pass 0 --verbose --lost-calc N`), all nine voices stand `771` to `781`
+samples ahead. Lost before the two low notes, the two stay off; lost at `95`, two of
+the later seven go off instead. With it the plain track render's median correlation against the
+recording rises from `0.455` to `0.621`, the rest being the duck and the cast, which that
+render has not got.
+
+The loss is the one [the calc's lock](#does-the-scores-calc-run-once-a-vsync-across-a-summon)
+makes: a vblank inside a cue's key-on. Which cue of the fight's last `13` seconds took it is the
+emulated frame's CPU time, which no state carries. The cast channel stands the
+replay's held voices on the state's, so the row does not need it
+([the held notes](../../subsystems/audio/pcm-cast.md#the-cast-channel-seats-the-scores-held-notes)).
+
+The reading it replaces took each note's age from its voice's place in the tone. The pad loops
+every `666` blocks, so an age read that way is good only to a loop
+([falsified](../re-do-not-re-walk/audio.md#one-note-of-theeders-score-was-not-keyed-late-on-its-own)).
 
 ### Where in its vsync does the score's calc run?
 

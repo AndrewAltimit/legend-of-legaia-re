@@ -113,6 +113,12 @@ pub struct PcmRetailArgs {
     /// state's own phase, searched over [`EXACT_PASS_SEARCH`] passes.
     #[arg(long, default_value_t = 1)]
     pub pass: u32,
+    /// Lose one sequencer calc this many vsyncs before the state's instant, as
+    /// a calc entered under its own lock is lost (a vblank inside a cue's
+    /// key-on): the score's clock stands a vsync while its voices sound on.
+    /// Read against `--verbose`'s held-voice lags.
+    #[arg(long)]
+    pub lost_calc: Option<usize>,
     #[arg(long)]
     pub library: Option<PathBuf>,
     #[arg(long)]
@@ -211,6 +217,8 @@ pub fn render_aligned(
     seq_vols: Option<&[u8]>,
     emitter: EmitterStaging,
     reseat: Option<(&psx_mednafen::SaveState, usize)>,
+    state: Option<&psx_mednafen::SaveState>,
+    lost_calc: Option<usize>,
 ) -> Result<Vec<i16>> {
     let fresh = || {
         let mut d = TraceBgmDirector::new();
@@ -283,8 +291,36 @@ pub fn render_aligned(
         s.set_silent_ring_phase(usize::from(pos.silent_phase) + 16 - stepped % 16);
     }
     carry = 0.0;
-    for _ in 0..stepped {
+    // The vsync each voice was last keyed on, for the verbose ages.
+    let mut keyed = [(0u32, 0usize); psx_mednafen::spu::NUM_VOICES];
+    for at in 0..stepped {
+        if lost_calc == Some(stepped - at) {
+            carry += vsync_samples;
+            let n = carry.floor() as usize;
+            carry -= n as f64;
+            d.spu_mut().render_into(&mut vec![0i16; n * 2]);
+        }
         step(&mut d, &mut carry, None);
+        for (k, v) in keyed.iter_mut().zip(&d.spu().voices) {
+            if v.key_on_count() != k.0 {
+                *k = (v.key_on_count(), at);
+            }
+        }
+    }
+    if verbose && let Some(st) = state {
+        for l in held_voice_lags(d.spu(), st)? {
+            println!(
+                "held v{} pitch {:x} start {:x} {:?}: keyed {} vsyncs back, retail v{} {} samples",
+                l.voice,
+                l.pitch,
+                l.start,
+                l.phase,
+                stepped - keyed[l.voice].1,
+                l.retail,
+                l.lag
+                    .map_or("over two vsyncs off".into(), |n| format!("{n:+}")),
+            );
+        }
     }
     if let Some((st, ahead)) = reseat {
         let n = reseat_sounding_voices(d.spu_mut(), st, ahead)?;
@@ -810,6 +846,71 @@ fn reseat_sounding_voices(
         }
     }
     Ok(seated)
+}
+
+/// Where one held note of the replay stands against the state's
+/// ([`held_voice_lags`]).
+struct HeldLag {
+    voice: usize,
+    retail: usize,
+    pitch: u16,
+    start: u32,
+    phase: Phase,
+    /// Output samples retail's voice stands past the replay's (negative:
+    /// retail keyed it later); `None` past two vsyncs either way.
+    lag: Option<i64>,
+}
+
+/// Source samples a voice stands past its tone's start.
+fn voice_source_at(v: &Voice) -> i64 {
+    let off = i64::from(v.block_addr()) - i64::from(v.start_addr);
+    off / 16 * 28 + i64::from(v.sample_index())
+}
+
+/// Output samples `b` stands past `a`, two voices on one tone at one pitch:
+/// the one behind is run until it reads the other's source sample. `None` when
+/// neither gets there in two vsyncs.
+fn voice_lag(a: (&Voice, &SpuRam), b: (&Voice, &SpuRam)) -> Option<i64> {
+    const REACH: i64 = 1600;
+    let reach = |(v, ram): (&Voice, &SpuRam), to: i64| {
+        let mut v = v.clone();
+        (0..=REACH).find(|_| {
+            let here = voice_source_at(&v) == to;
+            v.tick(ram);
+            here
+        })
+    };
+    reach(a, voice_source_at(b.0)).or_else(|| reach(b, voice_source_at(a.0)).map(|n| -n))
+}
+
+/// Every sounding voice of a replay against the state's voice of the same tone
+/// and pitch: how many output samples apart the two stand, found by running
+/// the one behind until it reads the other's sample. Which of a state's held
+/// notes was keyed off the render's vsync, read off the SPU and not off a fit.
+fn held_voice_lags(spu: &Spu, st: &psx_mednafen::SaveState) -> Result<Vec<HeldLag>> {
+    let retail = spu_resumed_from_retail(st)?;
+    let mut out = Vec::new();
+    for (voice, e) in spu.voices.iter().enumerate().filter(|(_, v)| !v.is_off()) {
+        let near = |r: &Voice| (voice_source_at(r) - voice_source_at(e)).abs();
+        let Some((i, r)) = retail
+            .voices
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| !r.is_off() && r.adsr_cfg.raw == e.adsr_cfg.raw && r.pitch == e.pitch)
+            .min_by_key(|(_, r)| near(r))
+        else {
+            continue;
+        };
+        out.push(HeldLag {
+            voice,
+            retail: i,
+            pitch: e.pitch,
+            start: e.start_addr,
+            phase: e.adsr.phase,
+            lag: voice_lag((e, &spu.ram), (r, &retail.ram)),
+        });
+    }
+    Ok(out)
 }
 
 /// libsnd's per-voice driver records (24 x `0x36`), `+0x10` the note owner.
@@ -1417,6 +1518,10 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                 );
             }
         }
+        let held_from = args
+            .verbose
+            .then(|| psx_mednafen::SaveState::from_path(&path))
+            .transpose()?;
         let mut pcm = render_aligned(
             &track_bytes,
             &pos,
@@ -1428,6 +1533,8 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
             None,
             emitter_staged,
             None,
+            held_from.as_ref(),
+            args.lost_calc,
         )?;
         if args.cue_voices {
             let retail = read_wav(args.retail_wav.as_deref().context("--retail-wav")?)?;
@@ -1467,6 +1574,8 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                     (!vols.is_empty()).then_some(vols.as_slice()),
                     emitter_staged,
                     ahead.map(|n| (&st, n)),
+                    None,
+                    args.lost_calc,
                 )?;
             }
             let (mixed, drive, piece) = mix_cast_best(
@@ -1856,6 +1965,35 @@ mod tests {
         // At the engine's own start the schedule is the engine's level halved.
         let same = duck_schedule(&engine, 215, 0, RETAIL_VSYNC_SAMPLES);
         assert!(same.iter().zip(&engine).all(|(v, l)| *v == l >> 1));
+    }
+
+    /// Two voices of one looped tone at one pitch, one keyed `737` samples on.
+    #[test]
+    fn a_held_voices_lag_is_the_samples_between_its_key_ons() {
+        let mut spu = Spu::new();
+        // Forty blocks, the first a loop start and the last its repeat.
+        let mut tone = vec![0u8; 40 * 16];
+        tone[1] = 4;
+        tone[39 * 16 + 1] = 3;
+        spu.ram.set_transfer_start_bytes(0x1000);
+        spu.ram.write(&tone);
+        let v = &mut spu.voices[0];
+        v.start_addr = 0x1000;
+        v.pitch = 0x400;
+        v.adsr_cfg = AdsrConfig::from_words(0x80FF, 0x5FCD);
+        v.key_on(&spu.ram);
+        let mut late = v.clone();
+        for _ in 0..5000 {
+            v.tick(&spu.ram);
+        }
+        for _ in 0..5000 - 737 {
+            late.tick(&spu.ram);
+        }
+        let v = &spu.voices[0];
+        let lag = voice_lag((v, &spu.ram), (&late, &spu.ram)).unwrap();
+        assert!((lag + 737).abs() <= 4, "{lag}");
+        let lag = voice_lag((&late, &spu.ram), (v, &spu.ram)).unwrap();
+        assert!((lag - 737).abs() <= 4, "{lag}");
     }
 
     #[test]

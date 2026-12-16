@@ -99,6 +99,25 @@ state has no cue voice sounding at its first sample (no voice record owned `0x21
 whole-window energy ratio, and the [`cast` channel](../../subsystems/audio/pcm.md#the-cast-channel),
 which renders it, reads `+0.01` dB.
 
+### One note of Theeder's score was not keyed late on its own
+
+Three held notes of one pad tone in `theeder_summon_mid_cast` read `151`, `91` and `69` vsyncs
+old, with the middle one a vsync behind the other two. A lost calc delays every later note alike,
+so it cannot shorten the gap between two notes, and the note looked keyed late by something that
+left the score's clock alone: a write racing the flush, a re-key, a parked KON. The ages were
+the voices' places in the sample. The tone loops every `18648` samples, and the two "on-time" notes
+had been sounding for `813` vsyncs, through several loops. Dated off the replay's own key-ons the
+order is two notes, one lost calc, then every later note a vsync late
+([settled](../re-settled-threads/audio.md#what-keyed-theeders-held-notes-apart)). Date a
+looped voice by the event that keyed it, never by its cursor.
+
+The sweep made on the way stands: no routine writes the key-on accumulator `0x801CDB48` off the calc's
+lock while a cast's score plays. The cue key-on `FUN_80065034` holds the lock from `0x800650A4`, the
+release `FUN_800653C8` takes it at `0x800653D4..0x800653F0`, and the sequencer's own writers
+(`FUN_80066308`, `FUN_8006688C`, `FUN_800684CC`) are called from inside `FUN_80062F98`. `SsSeqClose`
+(`FUN_80061D18`) and the all-voice reset `FUN_80064BD0` take no lock and run on no such cast. Retail
+playing `2013` outside a fight keys every flush of its first `42` s on the render's vsync.
+
 ### Retail does not park a key-on behind an SPU transfer
 
 `FUN_8006B854` forks on `_DAT_8007AF38 & 1` into shadow accumulators instead of the KON

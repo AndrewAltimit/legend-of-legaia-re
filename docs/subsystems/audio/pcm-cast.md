@@ -33,8 +33,9 @@ same tone and pitch, at the track's lag (`pcm_retail::reseat_sounding_voices`,
 `Voice::take_position_from`): the decoder, the pitch counter and the envelope move, while the registers
 and the note's owner stay the replay's, so its note-offs still find it. Seated, Theeder's seconds `1..13`
 read `0.82..0.99`; every other cast row holds within `0.0005` of its unseated score. Harness-only: the
-replay is the oracle's reconstruction of the state, not the engine's battle. Why the replay's held pad
-stands off the state's phase is not established.
+replay is the oracle's reconstruction of the state, not the engine's battle. The replay's held pad
+stands off the state's phase because retail's score lost one calc between keying the pad and the notes after
+it ([settled](../../reference/re-settled-threads/audio.md#what-keyed-theeders-held-notes-apart)).
 
 ## The cast offset reaches a frame step
 
