@@ -1794,7 +1794,8 @@ impl World {
         // from the `CdlReadS` to the `Pause` past the clip's end sector
         // (`FUN_8003D764`, `slt` at `0x8003D9E0`, the `Pause` at `0x8003DA6C`).
         let line_now = self.module_line_loading();
-        let own_cost = self.summon_band_priced();
+        let own_cost = band && self.summon_band_priced();
+        self.battle.summon_own_cost = own_cost;
         let measured = self
             .casting
             .summon_stager

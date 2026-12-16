@@ -1079,6 +1079,10 @@ pub struct BattleState {
     /// (`World::apply_cast_arm_frame_step`), to go back to the default when
     /// the band ends.
     pub cast_arm_step_on: bool,
+    /// Whether the last staged pass ran a summon band on its own frames' cost
+    /// (`World::summon_band_priced`): what the module's line reads as it cues,
+    /// while the stager that names the module is lent to its own tick.
+    pub summon_own_cost: bool,
     /// The frame driver's cost history (`FrameCostRing`), one push a pass.
     pub frame_cost_ring: crate::frame_clock::FrameCostRing,
     /// The ring as it stood before the last pass's push, while that pass
@@ -2374,6 +2378,7 @@ impl BattleState {
             frame_clock: Default::default(),
             frame_stretch: None,
             cast_arm_step_on: false,
+            summon_own_cost: false,
             frame_cost_ring: Default::default(),
             frame_cost_ring_before: None,
             last_push: None,

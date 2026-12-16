@@ -423,7 +423,7 @@ impl World {
             // own `CdlReadS`. Left standing, the shout's spent offset priced
             // every later band line on the shout's ratio and spans.
             self.audio.battle_xa_poll_wait = None;
-            if self.casting.drive_arms.is_some() && self.summon_band_priced() {
+            if self.casting.drive_arms.is_some() && self.battle.summon_own_cost {
                 self.time_summon_line(self.audio.battle_xa_busy_frames);
             }
             self.audio
