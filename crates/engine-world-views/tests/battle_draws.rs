@@ -602,3 +602,61 @@ fn a_placed_clip_keeps_the_mesh_space_corners() {
         assert!(((mesh - clip.hi) - (world - placed.hi)).abs() < 1e-3);
     }
 }
+
+/// The table renderer's clip on a raised body's mesh: a quad the slab keeps
+/// whole is fanned from its first corner (`v0, v1, v3` and `v0, v3, v2`),
+/// and a quad half past the bound comes back as the kept half's ring, each
+/// crossing named by the corner it replaced.
+#[test]
+fn the_table_clip_fans_what_the_slab_keeps() {
+    use legaia_engine_world_views::battle_draws::{BattleTableClip, table_clip_vram_mesh};
+    let quad = |ys: [i16; 4]| {
+        legaia_tmd::mesh::VramMesh {
+            positions: vec![[0.0; 3]; 4],
+            uvs: vec![[0, 0], [100, 0], [0, 100], [100, 100]],
+            cba_tsb: vec![[1, 2]; 4],
+            indices: vec![0, 1, 2, 1, 3, 2],
+            normals: vec![[0.0; 3]; 4],
+            colors: vec![[128; 3]; 4],
+        }
+        .with_corners(ys)
+    };
+    let clip = BattleTableClip {
+        scale: 0x1000,
+        row: [0; 3],
+        lo: -100,
+        hi: 0,
+        pos: [0; 3],
+        node: [0; 3],
+    };
+    let effect = vec![clip.object(([0; 3], [0; 3]))];
+    let place = |_: usize, v: [i16; 3]| v.map(f32::from);
+    // Whole: two triangles of their own corners.
+    let (mut m, corners) = quad([-10, -10, -50, -50]);
+    let src = table_clip_vram_mesh(&mut m, &corners, &effect, &clip, &place);
+    assert_eq!(m.indices, (0..6).collect::<Vec<u32>>());
+    assert_eq!(src, vec![0, 1, 3, 0, 3, 2]);
+    // The top pair past `lo`: v2 and v3 give way to their crossings.
+    let (mut m, corners) = quad([-10, -10, -190, -190]);
+    let src = table_clip_vram_mesh(&mut m, &corners, &effect, &clip, &place);
+    assert_eq!(src, vec![0, 1, 3, 0, 3, 2]);
+    // t = (90 << 12) / 180 = 2048: halfway up, texel V 50.
+    assert_eq!(m.positions[2][1], -100.0);
+    assert_eq!(m.uvs[2], [100, 50]);
+}
+
+trait WithCorners {
+    fn with_corners(self, ys: [i16; 4]) -> (legaia_tmd::mesh::VramMesh, Vec<(usize, [i16; 3])>);
+}
+
+impl WithCorners for legaia_tmd::mesh::VramMesh {
+    fn with_corners(
+        mut self,
+        ys: [i16; 4],
+    ) -> (legaia_tmd::mesh::VramMesh, Vec<(usize, [i16; 3])>) {
+        let xs = [0i16, 100, 0, 100];
+        let corners: Vec<_> = (0..4).map(|i| (0usize, [xs[i], ys[i], 0])).collect();
+        self.positions = corners.iter().map(|c| c.1.map(f32::from)).collect();
+        (self, corners)
+    }
+}

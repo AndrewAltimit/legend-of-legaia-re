@@ -852,11 +852,27 @@ impl PlayWindowApp {
             let eye_log: std::cell::RefCell<Vec<(usize, [i32; 3])>> = Default::default();
             let eye_diag =
                 std::env::var_os("LEGAIA_DIAG_BATTLE_EYE").filter(|_| battle_bones.is_some());
+            // A raised body under PSX mode clips on the CPU as the table
+            // renderer does (`battle_draws::BattleTableClip`): each corner's
+            // object and object-local vertex, for the clip's effect `Y` and
+            // the placement of the corners it synthesises.
+            let table_clip = battle_bones
+                .and(
+                    legaia_engine_world_views::battle_draws::battle_actor_table_clip(
+                        &self.session.host.world,
+                        ai,
+                    ),
+                )
+                .filter(|_| std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_none());
+            let corner_log: std::cell::RefCell<Vec<(usize, [i16; 3])>> = Default::default();
             let at_logged = |o: usize, v: [i16; 3]| {
                 if eye_diag.is_some()
                     && let Some(b) = battle_bones.and_then(|b| b.get(o))
                 {
                     eye_log.borrow_mut().push((o, b.eye_point(v)));
+                }
+                if table_clip.is_some() {
+                    corner_log.borrow_mut().push((o, v));
                 }
                 at(o, v)
             };
@@ -1035,7 +1051,39 @@ impl PlayWindowApp {
                     plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
                 }
             }
-            if fans {
+            let corners = corner_log.into_inner();
+            if let Some(tc) = table_clip.filter(|_| corners.len() == vmesh.positions.len()) {
+                static LOGGED: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    log::info!("battle body {ai}: the table renderer's slab clip runs on the CPU");
+                }
+                let effect: Vec<_> = pose.bone_outputs.iter().map(|&k| tc.object(k)).collect();
+                let sources = legaia_engine_world_views::battle_draws::table_clip_vram_mesh(
+                    &mut vmesh,
+                    &corners,
+                    &effect,
+                    &tc,
+                    &|o, v| at(o, v),
+                );
+                // A body the slab keeps none of draws nothing, not its rest
+                // mesh: one triangle of no area holds its place.
+                if vmesh.indices.is_empty() {
+                    vmesh.positions = vec![[0.0; 3]; 3];
+                    vmesh.uvs = vec![[0; 2]; 3];
+                    vmesh.cba_tsb = vec![[0; 2]; 3];
+                    vmesh.normals = vec![[0.0; 3]; 3];
+                    vmesh.colors = vec![[0; 3]; 3];
+                    vmesh.indices = vec![0, 1, 2];
+                    cue_skip.clear();
+                }
+                if !cue_skip.is_empty() {
+                    cue_skip = sources
+                        .iter()
+                        .map(|&v| cue_skip.get(v as usize).copied().unwrap_or(false))
+                        .collect();
+                }
+            } else if fans {
                 for v in vmesh.fan_quads_from_first_corner_sources() {
                     if let Some(&k) = cue_skip.get(v as usize) {
                         cue_skip.push(k);

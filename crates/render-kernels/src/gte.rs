@@ -60,7 +60,9 @@ mod draw_matrix;
 pub use draw_matrix::*;
 
 mod actor_pose;
+mod table_clip;
 pub use actor_pose::*;
+pub use table_clip::*;
 
 mod gte_core;
 pub use gte_core::*;

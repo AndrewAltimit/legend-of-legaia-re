@@ -371,6 +371,139 @@ pub fn battle_actor_placed_floor_clip(
     ))
 }
 
+/// What the table renderer clips a raised battle body by, in retail's
+/// integers ([`legaia_render_kernels::gte::EffectTransform`]): the node scale
+/// `+0x72`, the object-effect row's angles and bounds, and the node's
+/// position and angles as the body's GTE placement reads them
+/// ([`battle_body_gte_inputs`]). `None` for a body that draws unclipped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BattleTableClip {
+    pub scale: u16,
+    pub row: [i16; 3],
+    pub lo: i32,
+    pub hi: i32,
+    pub pos: [i16; 3],
+    pub node: [i16; 3],
+}
+
+impl BattleTableClip {
+    /// The effect transform of an object posed by keyframe `key`.
+    pub fn object(&self, key: ([i16; 3], [i16; 3])) -> legaia_render_kernels::gte::EffectTransform {
+        legaia_render_kernels::gte::EffectTransform::compose(
+            self.scale, self.row, self.pos, self.node, key,
+        )
+    }
+}
+
+/// [`BattleTableClip`] for battle body `actor_idx`: its node `+0x42` raised
+/// ([`battle_actor_floor_clip`] names the row) and a clip playing.
+// REF: FUN_8001C204
+pub fn battle_actor_table_clip(world: &World, actor_idx: usize) -> Option<BattleTableClip> {
+    if world.mode != SceneMode::Battle {
+        return None;
+    }
+    let actor = world.actors.get(actor_idx)?;
+    if !actor.battle.floor_clip {
+        return None;
+    }
+    let kind = match world.casting.module_creature_clip_kind {
+        k if k > 1 && world.casting.summon_actor_slot == Some(actor_idx as u8) => k,
+        _ => 1,
+    };
+    let row = world
+        .object_effect
+        .row(i16::try_from(kind).ok()?.checked_sub(1)?)?;
+    let (pos, angles, scale) = battle_body_gte_inputs(world, actor_idx)?;
+    Some(BattleTableClip {
+        scale: (scale * 4096.0).round() as u16,
+        row: [row[0], row[1], row[2]],
+        lo: i32::from(row[3]),
+        hi: i32::from(row[4]),
+        pos: pos.map(|c| c.round() as i16),
+        node: angles.map(|a| a as i16),
+    })
+}
+
+/// A raised body's posed textured mesh clipped as the table renderer clips
+/// it, in place: each primitive's ring (`v0, v1, v3, v2` for a quad,
+/// `[a, a+1, a+2, a+1, a+3, a+2]` in the mesh) is walked against the slab
+/// on its corners' effect `Y` ([`legaia_render_kernels::gte::clip_ring`]),
+/// what is kept is fanned from its first corner, one triangle of its own
+/// corners each, and every corner is placed by `place` from its object and
+/// object-local vertex. `corners` holds each mesh vertex's object and vertex
+/// (the build's placement calls, in order), `effect` each object's transform.
+/// Returns the source vertex of each new one (a crossing names the corner
+/// it replaced), for the caller's per-vertex streams.
+// PORT: FUN_80027F00, FUN_80029724
+// REF: FUN_80027C6C
+pub fn table_clip_vram_mesh(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    corners: &[(usize, [i16; 3])],
+    effect: &[legaia_render_kernels::gte::EffectTransform],
+    clip: &BattleTableClip,
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> Vec<u32> {
+    use legaia_render_kernels::gte::{ClipCorner, clip_ring};
+    let src = std::mem::replace(
+        mesh,
+        legaia_tmd::mesh::VramMesh {
+            positions: Vec::new(),
+            uvs: Vec::new(),
+            cba_tsb: Vec::new(),
+            indices: Vec::new(),
+            normals: Vec::new(),
+            colors: Vec::new(),
+        },
+    );
+    let mut sources = Vec::new();
+    let idx = &src.indices;
+    let corner = |i: u32| {
+        let (o, v) = corners[i as usize];
+        ClipCorner {
+            v,
+            uv: src.uvs[i as usize],
+            rgb: src.colors.get(i as usize).copied().unwrap_or([128; 3]),
+            y: effect.get(o).map_or(0, |e| e.y(v)),
+        }
+    };
+    let mut k = 0;
+    while k + 3 <= idx.len() {
+        let a = idx[k];
+        let quad = k + 6 <= idx.len() && idx[k..k + 6] == [a, a + 1, a + 2, a + 1, a + 3, a + 2];
+        let ring: Vec<u32> = if quad {
+            vec![a, a + 1, a + 3, a + 2]
+        } else {
+            idx[k..k + 3].to_vec()
+        };
+        k += if quad { 6 } else { 3 };
+        let ring_c: Vec<ClipCorner> = ring.iter().map(|&i| corner(i)).collect();
+        let kept = clip_ring(&ring_c, clip.lo, clip.hi, true, true);
+        if kept.len() < 3 {
+            continue;
+        }
+        let o = corners[ring[0] as usize].0;
+        for t in 1..kept.len() - 1 {
+            for j in [0, t, t + 1] {
+                let (r, c) = &kept[j];
+                let s = ring[*r];
+                mesh.positions.push(place(o, c.v));
+                mesh.uvs.push(c.uv);
+                mesh.cba_tsb.push(src.cba_tsb[s as usize]);
+                if let Some(&n) = src.normals.get(s as usize) {
+                    mesh.normals.push(n);
+                }
+                if !src.colors.is_empty() {
+                    mesh.colors.push(c.rgb);
+                }
+                sources.push(s);
+            }
+            let b = mesh.positions.len() as u32 - 3;
+            mesh.indices.extend_from_slice(&[b, b + 1, b + 2]);
+        }
+    }
+    sources
+}
+
 /// Every battle body's [`battle_ground_shadow`], each judged by the
 /// host's own draw plan (`plan_of`, the same call its actor pass makes).
 /// Both hosts' battle FX passes draw this list after the draw-kind-4

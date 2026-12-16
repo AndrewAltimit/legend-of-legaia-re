@@ -179,10 +179,33 @@ math. `World::object_effect_clips` lists every raised context and
 draw's model matrix. Both hosts discard outside that slab per draw: the
 native mesh shaders through `EFFECT_CLIP_WGSL` (three half-float lanes of the
 draw's uniform, staged by `Renderer::set_draw_clips`), the play page through
-`u_eclip_m` / `u_eclip_b` (`play_effect_clip`). A fragment discard keeps the
-same pixels as retail's per-edge clip, and since each draw clips in its own
-mesh space - the posed mesh for an animated actor - both brackets agree with
-retail.
+`u_eclip_m` / `u_eclip_b` (`play_effect_clip`). Since each draw clips in its own
+mesh space - the posed mesh for an animated actor - both brackets keep the
+same side of the slab as retail.
+
+A fragment discard does not keep retail's texels, though. Retail's clip
+writes new corners: each crossing is the inside end moved toward the outside
+one by the q12 fraction `((y_other - bound) << 12) / (y_other - y_here)`
+(`div`, toward zero), its object-local vertex halfwords, texel bytes and
+colour bytes each stepped by `((here - other) * t) >> 12` (`FUN_80029724`),
+and the corner is then projected as a vertex of the object. The GPU maps each
+kept triangle by its own corners, so on a clipped primitive the texels move
+by the rounding of the new corner, and the clip edge stands where the
+whole-unit vertex projects, not on the plane. Under PSX mode the native
+window clips a raised battle body's textured half on the CPU in those
+integers (`battle_draws::table_clip_vram_mesh` over
+`render_kernels::gte::EffectTransform` and `clip_ring`): `FUN_8001C204`'s
+effect transform per object, the corners' effect `Y`, the ring walk, the fan
+from the first corner, every corner placed through the object's GTE state.
+The shader clip then stays on the body's untextured half only, and
+`LEGAIA_DIAG_TABLE_CLIP_SHADER=1` puts the textured half back on it.
+Juggernaut's emergence (`s99`, row 1's slab `-0x300..0`) reads `exact`
+`.9991` on retail's steps and words: a `--gte-at 0x80048E60` recording holds
+every object's draw `RT` / `TR` equal to the port's through arms 11..14, and
+a RAM image of arm 14 drawn by `ot-soft` holds the dome's triangles cut to
+new corners (`(174,63)` / `(145,1)` / `(176,1)`, texel `V` `93` where the
+uncut corner reads `95`). Not yet on the play page, which keeps the
+fragment discard. Grade `disassembly` + `capture`.
 
 ### A raised actor's quads are two triangles from the first corner
 

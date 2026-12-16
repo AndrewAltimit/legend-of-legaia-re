@@ -651,6 +651,7 @@ impl<'m> DrawCtx<'_, 'm> {
                             | legaia_engine_render::DRAW_ORDER_NEAR_CLEAN,
                     ));
                 }
+                let mut body_clip: Option<legaia_engine_render::DrawClip> = None;
                 // A body the defeat fade is sinking draws clipped at the
                 // stage floor (its node's `+0x42`, object-effect row 0 as
                 // battle setup seeds it) - `legaia_engine_world_views::battle_draws::battle_actor_floor_clip`,
@@ -672,14 +673,25 @@ impl<'m> DrawCtx<'_, 'm> {
                         )
                     }
                 {
-                    clip_marks.push((
-                        draws.len(),
-                        legaia_engine_render::DrawClip {
-                            m: c.m,
-                            lo: c.lo,
-                            hi: c.hi,
-                        },
-                    ));
+                    let c = legaia_engine_render::DrawClip {
+                        m: c.m,
+                        lo: c.lo,
+                        hi: c.hi,
+                    };
+                    body_clip = Some(c);
+                    // A placed body's textured half was clipped on the CPU as
+                    // the table renderer clips it
+                    // (`battle_draws::table_clip_vram_mesh`).
+                    let cpu_clipped = exact_body
+                        && std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_none()
+                        && legaia_engine_world_views::battle_draws::battle_actor_table_clip(
+                            &app.session.host.world,
+                            i,
+                        )
+                        .is_some();
+                    if !cpu_clipped {
+                        clip_marks.push((draws.len(), c));
+                    }
                 }
                 // Retail draws a battle body single-sided unless its
                 // colour word carries the double-sided bit
@@ -700,7 +712,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     if let Some(p) = battle_plan {
                         color_nclip_marks.push((color_draws.len(), p.nclip_mode()));
                     }
-                    if let Some(&(_, c)) = clip_marks.last().filter(|(d, _)| *d == draws.len()) {
+                    if let Some(c) = body_clip {
                         color_clip_marks.push((color_draws.len(), c));
                     }
                     let color_exact = store
