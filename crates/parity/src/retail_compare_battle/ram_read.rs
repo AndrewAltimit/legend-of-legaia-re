@@ -1863,18 +1863,19 @@ impl RetailBattle {
                 shown = p;
             }
             let chained = chained.is_some();
-            // A table built once walks its own increments; a law that widens
-            // them as a re-arm does stands elsewhere a pass back. The floor
-            // the pass before the RAM's drew says which
-            // (`battle_taiku_thermo_void_accessories_mid_cast`, arm 2: TR z
-            // `1675` a pass back of `1647` on `-7` a vsync at step `4`, where
-            // the re-arm's share stands it on `1679`).
+            // A re-arm every pass leaves increment `0` on a word already on
+            // its endpoint. So a table that still carries one for a word the
+            // floor of the pass before the RAM's shows landed was not armed
+            // since: it was built once, and walks its own increments back, not
+            // a re-arm's widening share
+            // (`battle_taiku_thermo_void_accessories_mid_cast`, arm 2: pitch
+            // `3936` on `-1` a pass back, TR z `1703` two passes back of
+            // `1647` on `-7` at step `4`, `1715` by the share).
             let shown_once = (!chained && lag_steps.len() == usize::from(DISPLAY_LAG_PASSES))
                 .then(|| {
-                    let first = &lag_steps[..1];
-                    let once = displayed_module_cam_live(ram, ctx, first);
-                    (super::camera_pool::on_older_floor(ram, &once) == Some(true)
-                        && super::camera_pool::on_older_floor(ram, &walk(first)) == Some(false))
+                    let first = displayed_module_cam_live(ram, ctx, &lag_steps[..1]);
+                    (camera_align::table_holds_a_landed_word(ram, ctx)
+                        && super::camera_pool::on_older_floor(ram, &first) == Some(true))
                     .then(|| displayed_module_cam_live(ram, ctx, &lag_steps))
                 })
                 .flatten();

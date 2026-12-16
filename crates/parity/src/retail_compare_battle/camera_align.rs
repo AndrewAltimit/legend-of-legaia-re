@@ -1770,6 +1770,22 @@ pub(super) fn displayed_module_cam_live(
     }
 }
 
+/// Whether the RAM's tween table holds an increment for a pitch or eye word
+/// that stands on its endpoint: armed off it, and not armed since (the
+/// builder's `ceil(|gap| / d)` is `0` on no gap, `0x801D8438..0x801D8474`).
+pub(super) fn table_holds_a_landed_word(ram: &[u8], ctx: u32) -> bool {
+    [
+        (0u32, game_anchors::u16_at(ram, 0x8007_B790)),
+        (4, game_anchors::u32_at(ram, 0x8008_40BC) as u16),
+        (5, game_anchors::u32_at(ram, 0x8008_40C0) as u16),
+    ]
+    .iter()
+    .any(|&(k, live)| {
+        let at = ctx + TWEEN_TABLE + k * 4;
+        game_anchors::u16_at(ram, at) != 0 && game_anchors::u16_at(ram, at + 2) == live
+    })
+}
+
 /// A capture-band `0x70` arm that writes the camera globals itself on every
 /// pass, ahead of its gate, while no shot of its own walks: the frame the
 /// display shows stood that drift times the vsyncs back, not on the table.
