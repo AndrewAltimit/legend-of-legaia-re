@@ -678,18 +678,17 @@ impl<'m> DrawCtx<'_, 'm> {
                         lo: c.lo,
                         hi: c.hi,
                     };
-                    body_clip = Some(c);
-                    // A placed body's textured half was clipped on the CPU as
-                    // the table renderer clips it
+                    // Both halves of a placed body were clipped on the CPU as
+                    // the table renderer clips them
                     // (`battle_draws::table_clip_vram_mesh`).
                     let cpu_clipped = exact_body
-                        && std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_none()
-                        && legaia_engine_world_views::battle_draws::battle_actor_table_clip(
+                        && super::super::redraw_passes::table_clip_on_cpu(
                             &app.session.host.world,
                             i,
                         )
                         .is_some();
                     if !cpu_clipped {
+                        body_clip = Some(c);
                         clip_marks.push((draws.len(), c));
                     }
                 }

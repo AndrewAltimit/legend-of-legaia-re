@@ -319,14 +319,23 @@ impl PlayWindowApp {
         .map(|d| legaia_engine_battle::battle_attach_swap::mask_tmd(tmd, &d));
         let tmd = masked.as_ref().unwrap_or(tmd);
         let (mut local, object_ids) = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw);
-        if actor.battle_animation.is_some() {
-            legaia_engine_world_views::battle_draws::dim_posed_battle_mesh(
+        // A Rot-dimmed limb's shards draw on its baked cue, as its whole
+        // corners do: one mark a shard corner, off the vertex it came from.
+        let mut cue_skip: Vec<bool> = Vec::new();
+        if actor.battle_animation.is_some()
+            && let Some(dimmed) = legaia_engine_world_views::battle_draws::dim_posed_battle_mesh(
                 &self.session.host.world,
                 ai,
                 tmd,
                 raw,
                 &mut local.colors,
-            );
+            )
+        {
+            cue_skip = local
+                .indices
+                .iter()
+                .map(|&v| dimmed.get(v as usize).copied().unwrap_or(false))
+                .collect();
         }
         // The drawn pose (`World::battle_draw_pose_frame`, the field's
         // `World::field_draw_pose_frame`).
@@ -400,13 +409,15 @@ impl PlayWindowApp {
         if vmesh.indices.is_empty() {
             return None;
         }
-        r.upload_vram_mesh(
+        r.upload_vram_mesh_linked(
             &vmesh.positions,
             &vmesh.uvs,
             &vmesh.cba_tsb,
             &vmesh.normals,
             &vmesh.colors,
             &vmesh.indices,
+            None,
+            &cue_skip,
         )
         .map_err(|e| log::warn!("shattered mesh upload: {e:#}"))
         .ok()
@@ -521,6 +532,8 @@ impl PlayWindowApp {
             .filter(|d| !d.iter().all(|&drawn| drawn))
             .map(|d| self.masked_body_tmd(unmorphed, tmd_idx, tmd, raw, &d));
             let tmd = masked.as_deref().unwrap_or(tmd);
+            // The vertex each corner of a CPU-clipped half came from.
+            let mut clip_sources: Option<Vec<u32>> = None;
             let mesh = match pose {
                 Some(pose) => {
                     let rotate = actor.battle_animation.is_some()
@@ -532,24 +545,49 @@ impl PlayWindowApp {
                         .as_ref()
                         .filter(|p| self.battle_body_bones(p, ai, &pose.bone_outputs, gte))
                         .map(|_| &*gte);
-                    let at = |o: usize, v: [i16; 3]| match (&place, &bones) {
+                    let placed = |o: usize, v: [i16; 3]| match (&place, &bones) {
                         (Some(p), Some(b)) => p.world(b.get(o), v),
                         _ => [0.0; 3],
+                    };
+                    // A raised body's corners, for the table renderer's
+                    // clip below (`build_posed_actor_overrides` logs the
+                    // textured half's the same way).
+                    let clip = bones.and(table_clip_on_cpu(world, ai));
+                    let log: std::cell::RefCell<Vec<(usize, [i16; 3])>> = Default::default();
+                    let at = |o: usize, v: [i16; 3]| {
+                        if clip.is_some() {
+                            log.borrow_mut().push((o, v));
+                        }
+                        placed(o, v)
                     };
                     if bones.is_some() {
                         mark_exact(&mut exact_out, ai, world.actors.len());
                     }
-                    legaia_engine_world_views::battle_draws::battle_body_color_mesh_placed(
-                        world,
-                        ai,
-                        tmd,
-                        raw,
-                        &pose.bone_outputs,
-                        rotate,
-                        bones
-                            .is_some()
-                            .then_some(&at as &dyn Fn(usize, [i16; 3]) -> [f32; 3]),
-                    )
+                    let mut mesh =
+                        legaia_engine_world_views::battle_draws::battle_body_color_mesh_placed(
+                            world,
+                            ai,
+                            tmd,
+                            raw,
+                            &pose.bone_outputs,
+                            rotate,
+                            bones
+                                .is_some()
+                                .then_some(&at as &dyn Fn(usize, [i16; 3]) -> [f32; 3]),
+                        );
+                    let corners = log.into_inner();
+                    if let (Some(tc), Some(m)) = (clip, mesh.as_mut())
+                        && corners.len() == m.positions.len()
+                    {
+                        let effect: Vec<_> =
+                            pose.bone_outputs.iter().map(|&k| tc.object(k)).collect();
+                        clip_sources = Some(
+                            legaia_engine_world_views::battle_draws::table_clip_color_mesh(
+                                m, &corners, &effect, &tc, &placed,
+                            ),
+                        );
+                    }
+                    mesh
                 }
                 None => legaia_engine_world_views::battle_draws::battle_body_color_mesh(tmd, raw)
                     .map(|(m, _)| m),
@@ -565,8 +603,19 @@ impl PlayWindowApp {
                         world, ai, tmd, raw,
                     )
                 })
+                .map(|k| match &clip_sources {
+                    Some(from) => from
+                        .iter()
+                        .map(|&v| k.get(v as usize).copied().unwrap_or(false))
+                        .collect(),
+                    None => k,
+                })
                 .filter(|k| k.len() == mesh.positions.len())
                 .unwrap_or_default();
+            // The slab keeps none of it.
+            if mesh.indices.is_empty() {
+                continue;
+            }
             // A raised `+0x42` draws through the table renderer, which sets
             // each page's rule from the word and fans each quad from its
             // first corner.
@@ -575,7 +624,7 @@ impl PlayWindowApp {
             if let Some(plan) = plan.as_ref() {
                 plan.apply_body_blend_color_on(&mut mesh, fans);
             }
-            if fans {
+            if fans && clip_sources.is_none() {
                 for v in mesh.fan_quads_from_first_corner_sources() {
                     if let Some(&k) = cue_skip.get(v as usize) {
                         cue_skip.push(k);
@@ -856,14 +905,7 @@ impl PlayWindowApp {
             // renderer does (`battle_draws::BattleTableClip`): each corner's
             // object and object-local vertex, for the clip's effect `Y` and
             // the placement of the corners it synthesises.
-            let table_clip = battle_bones
-                .and(
-                    legaia_engine_world_views::battle_draws::battle_actor_table_clip(
-                        &self.session.host.world,
-                        ai,
-                    ),
-                )
-                .filter(|_| std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_none());
+            let table_clip = battle_bones.and(table_clip_on_cpu(&self.session.host.world, ai));
             let corner_log: std::cell::RefCell<Vec<(usize, [i16; 3])>> = Default::default();
             let at_logged = |o: usize, v: [i16; 3]| {
                 if eye_diag.is_some()
@@ -1883,6 +1925,19 @@ impl PlayWindowApp {
         }
         out
     }
+}
+
+/// The table renderer's clip for a raised, GTE-placed battle body `ai`, which
+/// both its halves take on the CPU (`battle_draws::battle_actor_table_clip`).
+/// `LEGAIA_DIAG_TABLE_CLIP_SHADER=1` leaves them on the fragment discard.
+pub(super) fn table_clip_on_cpu(
+    world: &legaia_engine_core::world::World,
+    ai: usize,
+) -> Option<legaia_engine_world_views::battle_draws::BattleTableClip> {
+    static SHADER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    legaia_engine_world_views::battle_draws::battle_actor_table_clip(world, ai).filter(|_| {
+        !*SHADER.get_or_init(|| std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_some())
+    })
 }
 
 /// Mark actor `i` of `n` GTE-placed in a per-slot flag list that starts empty

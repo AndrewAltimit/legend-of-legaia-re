@@ -886,13 +886,7 @@ fn prologue_temps(img: &Image, lo: u32, load: u32) -> [V; 32] {
 /// run from `seed` (which holds the value in the loaded register), delay
 /// slots included. `None` when a branch on the way does not fold or the path
 /// does not reach `entry`.
-fn switch_state(
-    img: &Image,
-    load: u32,
-    phase: u8,
-    entry: u32,
-    seed: &Tracker,
-) -> Option<Tracker> {
+fn switch_state(img: &Image, load: u32, phase: u8, entry: u32, seed: &Tracker) -> Option<Tracker> {
     let mut t = seed.clone();
     let reg = img.ins(load)?.rt();
     t.r[reg] = V::C(u32::from(phase));

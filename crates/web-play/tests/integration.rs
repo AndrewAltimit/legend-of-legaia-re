@@ -13,6 +13,7 @@ mod battle_hud_badges;
 mod battle_overlay_parity;
 mod battle_render_ladder;
 mod battle_render_scene;
+mod battle_table_clip_page;
 mod battle_tutorial_page;
 mod battle_vram_channel;
 mod boot_logos_ladder;

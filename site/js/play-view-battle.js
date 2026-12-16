@@ -406,6 +406,7 @@
             this.renderer.updateSceneMeshPositions(a.meshId, src);
           }
           a.morphed = src !== a.base || !!(hidden && hidden.length && !pose.length);
+          a.rig = src;
           /* The untextured half takes the same pose, morph and hidden
            * objects through its own rig. */
           if (a.color) {
@@ -415,6 +416,7 @@
               const cm = rt.play_battle_actor_color_morph(i);
               if (cm.length === c.base.length) csrc = cm;
             }
+            c.rig = csrc;
             const ckey = key && csrc === c.base ? key : null;
             if (ckey && this.renderer.sceneMeshPositionsKey(c.meshId) === ckey) {
               this.renderer.keepSceneMeshPositions(c.meshId);
@@ -500,6 +502,37 @@
             drawMeshId = a.shard.meshId;
           }
         }
+        /* Under PSX mode the table renderer's slab clip writes new corners,
+         * their vertices, texels and colours stepped in retail's integers:
+         * both halves of a placed raised body are the engine's clipped
+         * corners, uploaded as companions of this frame and drawn without
+         * the shader clip (`play_battle_clip_build`, the native window's
+         * `table_clip_vram_mesh`). A count of 0 is a half the slab keeps
+         * none of. Guarded against a cached WASM without the export. */
+        let cut = null;
+        if (placed && exactOn && drawMeshId === a.meshId && a.rig
+            && typeof rt.play_battle_clip_build === 'function') {
+          const hid = Uint32Array.from(hiddenOf(rt, i) || []);
+          const half = (color, rig, ids, meshId) => {
+            const n = rt.play_battle_clip_build(i, color, rig, ids, hid);
+            if (n > 0) {
+              this.renderer.uploadSceneMesh(meshId, rt.play_battle_clip_positions(),
+                rt.play_battle_clip_uvs(), rt.play_battle_clip_cba_tsb(),
+                rt.play_battle_clip_indices(), rt.play_battle_clip_flat_rgba());
+            }
+            return n;
+          };
+          const n = half(false, a.rig, a.objectIds, BATTLE_MESH_BASE + 192 + i);
+          if (n >= 0) {
+            a.fan = null;   /* its mesh slot holds the clipped corners now */
+            const c = a.color;
+            cut = {
+              body: n,
+              color: c && c.rig ? half(true, c.rig, c.objectIds, BATTLE_MESH_BASE + 224 + i) : 0,
+            };
+            drawMeshId = BATTLE_MESH_BASE + 192 + i;
+          }
+        }
         /* A body whose node's `+0x42` is raised draws through the table
          * renderer, which links each quad as two triangles fanned from its
          * first corner, each its own primitive
@@ -552,7 +585,7 @@
           rotY: -tf[o + 3],
           scale: (c >= 0) ? S * cursor[c + 5] : S,
           nclip: (nclip && i < nclip.length) ? nclip[i] : undefined,
-          effectClip: clipOf(placed && placedClips ? placedClips : floorClips, i),
+          effectClip: cut ? undefined : clipOf(placed && placedClips ? placedClips : floorClips, i),
           cue: (c >= 0 && cursor[c] > 0.5)
             ? {
               far: [cursor[c + 1], cursor[c + 2], cursor[c + 3]],
@@ -572,7 +605,7 @@
             new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         }
         const pitch = (pitches && i < pitches.length) ? pitches[i] : 0;
-        if (placed && (drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
+        if (placed && (cut || drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
           /* Placed corners are the world-scaled render frame already. The
            * table renderer's fan companion holds the body mesh's corners of
            * this frame, so it is placed whenever the body is: under the
@@ -592,7 +625,12 @@
         }
         /* The body's untextured half: the same draw (placement, cue, clip,
          * NCLIP word) on its companion mesh. A shattering body draws none. */
-        if (a.color && drawMeshId === a.meshId) {
+        if (cut) {
+          const body = cut.body > 0 ? draws[draws.length - 1] : draws.pop();
+          if (cut.color > 0) {
+            draws.push(Object.assign({}, body, { meshId: BATTLE_MESH_BASE + 224 + i }));
+          }
+        } else if (a.color && (drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
           draws.push(Object.assign({}, draws[draws.length - 1], { meshId: a.color.meshId }));
         }
         /* Arts after-image ghosts: the engine's ghost plan (rate-scheduled

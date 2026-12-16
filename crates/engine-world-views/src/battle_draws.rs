@@ -443,7 +443,6 @@ pub fn table_clip_vram_mesh(
     clip: &BattleTableClip,
     place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
 ) -> Vec<u32> {
-    use legaia_render_kernels::gte::{ClipCorner, clip_ring};
     let src = std::mem::replace(
         mesh,
         legaia_tmd::mesh::VramMesh {
@@ -456,28 +455,100 @@ pub fn table_clip_vram_mesh(
         },
     );
     let mut sources = Vec::new();
-    let idx = &src.indices;
-    let corner = |i: u32| {
-        let (o, v) = corners[i as usize];
-        ClipCorner {
-            v,
-            uv: src.uvs[i as usize],
-            rgb: src.colors.get(i as usize).copied().unwrap_or([128; 3]),
-            y: effect.get(o).map_or(0, |e| e.y(v)),
-        }
-    };
+    table_clip_walk(
+        &src.indices,
+        corners,
+        effect,
+        clip,
+        &|i| {
+            let rgb = src.colors.get(i as usize).copied().unwrap_or([128; 3]);
+            (Some(src.uvs[i as usize]), rgb)
+        },
+        &mut |o, s, c| {
+            mesh.indices.push(mesh.positions.len() as u32);
+            mesh.positions.push(place(o, c.v));
+            mesh.uvs.push(c.uv);
+            mesh.cba_tsb.push(src.cba_tsb[s as usize]);
+            if let Some(&n) = src.normals.get(s as usize) {
+                mesh.normals.push(n);
+            }
+            if !src.colors.is_empty() {
+                mesh.colors.push(c.rgb);
+            }
+            sources.push(s);
+        },
+    );
+    sources
+}
+
+/// [`table_clip_vram_mesh`] for the body's untextured half: the same walk
+/// with no texels to step.
+pub fn table_clip_color_mesh(
+    mesh: &mut legaia_tmd::mesh::ColorMesh,
+    corners: &[(usize, [i16; 3])],
+    effect: &[legaia_render_kernels::gte::EffectTransform],
+    clip: &BattleTableClip,
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> Vec<u32> {
+    let src = std::mem::take(mesh);
+    let mut sources = Vec::new();
+    table_clip_walk(
+        &src.indices,
+        corners,
+        effect,
+        clip,
+        &|i| (None, src.colors[i as usize]),
+        &mut |o, s, c| {
+            mesh.indices.push(mesh.positions.len() as u32);
+            mesh.positions.push(place(o, c.v));
+            mesh.colors.push(c.rgb);
+            if let Some(&b) = src.blend.get(s as usize) {
+                mesh.blend.push(b);
+            }
+            sources.push(s);
+        },
+    );
+    sources
+}
+
+/// Walk every primitive of `indices` against the slab and hand `emit` the
+/// corners of what is kept, three to a triangle: the object, the source
+/// vertex and the corner. `attr` reads a vertex's texel (`None` for an
+/// untextured primitive) and colour.
+fn table_clip_walk(
+    indices: &[u32],
+    corners: &[(usize, [i16; 3])],
+    effect: &[legaia_render_kernels::gte::EffectTransform],
+    clip: &BattleTableClip,
+    attr: &dyn Fn(u32) -> (Option<[u8; 2]>, [u8; 3]),
+    emit: &mut dyn FnMut(usize, u32, &legaia_render_kernels::gte::ClipCorner),
+) {
+    use legaia_render_kernels::gte::{ClipCorner, clip_ring};
     let mut k = 0;
-    while k + 3 <= idx.len() {
-        let a = idx[k];
-        let quad = k + 6 <= idx.len() && idx[k..k + 6] == [a, a + 1, a + 2, a + 1, a + 3, a + 2];
+    while k + 3 <= indices.len() {
+        let a = indices[k];
+        let quad = indices.get(k..k + 6) == Some(&[a, a + 1, a + 2, a + 1, a + 3, a + 2]);
         let ring: Vec<u32> = if quad {
             vec![a, a + 1, a + 3, a + 2]
         } else {
-            idx[k..k + 3].to_vec()
+            indices[k..k + 3].to_vec()
         };
         k += if quad { 6 } else { 3 };
-        let ring_c: Vec<ClipCorner> = ring.iter().map(|&i| corner(i)).collect();
-        let kept = clip_ring(&ring_c, clip.lo, clip.hi, true, true);
+        let textured = attr(a).0.is_some();
+        let ring_c: Vec<ClipCorner> = ring
+            .iter()
+            .map(|&i| {
+                let (o, v) = corners[i as usize];
+                let (uv, rgb) = attr(i);
+                ClipCorner {
+                    v,
+                    uv: uv.unwrap_or_default(),
+                    rgb,
+                    y: effect.get(o).map_or(0, |e| e.y(v)),
+                }
+            })
+            .collect();
+        let kept = clip_ring(&ring_c, clip.lo, clip.hi, textured, true);
         if kept.len() < 3 {
             continue;
         }
@@ -485,23 +556,10 @@ pub fn table_clip_vram_mesh(
         for t in 1..kept.len() - 1 {
             for j in [0, t, t + 1] {
                 let (r, c) = &kept[j];
-                let s = ring[*r];
-                mesh.positions.push(place(o, c.v));
-                mesh.uvs.push(c.uv);
-                mesh.cba_tsb.push(src.cba_tsb[s as usize]);
-                if let Some(&n) = src.normals.get(s as usize) {
-                    mesh.normals.push(n);
-                }
-                if !src.colors.is_empty() {
-                    mesh.colors.push(c.rgb);
-                }
-                sources.push(s);
+                emit(o, ring[*r], c);
             }
-            let b = mesh.positions.len() as u32 - 3;
-            mesh.indices.extend_from_slice(&[b, b + 1, b + 2]);
         }
     }
-    sources
 }
 
 /// Every battle body's [`battle_ground_shadow`], each judged by the

@@ -150,6 +150,9 @@ export const SCENES = {
   cast_kemaro: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x90, 3] },
   cast_slippery: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x92, 3] },
   cast_mule: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x9B, 3] },
+  /* Juggernaut (0x99): its body rises out of the ground through the table renderer's slab clip
+   * (node +0x42 raised), which PSX mode runs on the CPU on both hosts. */
+  cast_juggernaut: { scene: 'map01', ticks: 1800, every: 30, battle: 30, inflight: [0, 0x99, 3] },
   /* The round prompt's Begin, then the command ring's Item window (Up), its cursor,
    * back out, the Magic direction, and an item picked: engine-screens' battle windows. */
   battle_menus: { scene: 'map01', ticks: 640, every: 10, battle: 30, taps: [[380, 'Cross'], [420, 'Up'], [450, 'Down'], [470, 'Down'], [500, 'Circle'], [530, 'Right'], [560, 'Circle'], [590, 'Up'], [620, 'Cross']] },

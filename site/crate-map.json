@@ -5205,6 +5205,7 @@
     "play_battle_fx",
     "play_battle_limb_dim",
     "play_battle_render",
+    "play_battle_table_clip",
     "play_battle_vram",
     "play_bgm",
     "play_camera",

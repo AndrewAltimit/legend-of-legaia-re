@@ -191,21 +191,23 @@ colour bytes each stepped by `((here - other) * t) >> 12` (`FUN_80029724`),
 and the corner is then projected as a vertex of the object. The GPU maps each
 kept triangle by its own corners, so on a clipped primitive the texels move
 by the rounding of the new corner, and the clip edge stands where the
-whole-unit vertex projects, not on the plane. Under PSX mode the native
-window clips a raised battle body's textured half on the CPU in those
-integers (`battle_draws::table_clip_vram_mesh` over
+whole-unit vertex projects, not on the plane. Under PSX mode both hosts
+clip a raised battle body on the CPU in those integers, its textured half
+and its untextured one (`battle_draws::table_clip_vram_mesh` and
+`table_clip_color_mesh` over
 `render_kernels::gte::EffectTransform` and `clip_ring`): `FUN_8001C204`'s
 effect transform per object, the corners' effect `Y`, the ring walk, the fan
 from the first corner, every corner placed through the object's GTE state.
-The shader clip then stays on the body's untextured half only, and
-`LEGAIA_DIAG_TABLE_CLIP_SHADER=1` puts the textured half back on it.
+The play page uploads the clipped corners as the body's companion meshes
+for the frame (`play_battle_clip_build`). The shader clip then draws a body
+off PSX mode only, and the window's `LEGAIA_DIAG_TABLE_CLIP_SHADER=1` puts
+both halves back on it.
 Juggernaut's emergence (`s99`, row 1's slab `-0x300..0`) reads `exact`
 `.9998` on retail's steps and words: a `--gte-at 0x80048E60` recording holds
 every object's draw `RT` / `TR` equal to the port's through arms 11..14, and
 a RAM image of arm 14 drawn by `ot-soft` holds the dome's triangles cut to
 new corners (`(174,63)` / `(145,1)` / `(176,1)`, texel `V` `93` where the
-uncut corner reads `95`). Not yet on the play page, which keeps the
-fragment discard. Grade `disassembly` + `capture`.
+uncut corner reads `95`). Grade `disassembly` + `capture`.
 
 ### A raised actor's quads are two triangles from the first corner
 

@@ -740,7 +740,7 @@ fn shatter_corners(
 }
 
 /// A battle body's placement inputs: `(camera, pos, angles, scale, bones)`.
-type BattleExact<'a> = (
+pub(crate) type BattleExact<'a> = (
     legaia_engine_camera::projection::BattleCamPose,
     [f32; 3],
     [u16; 3],
@@ -752,7 +752,7 @@ impl LegaiaRuntime {
     /// Everything [`Self::play_battle_actor_exact_positions`] places actor
     /// `i` from: `(camera, pos, angles, scale, bones)`; `None` where it
     /// answers empty (no fight, a shatter, no clip).
-    fn battle_actor_exact_inputs(&self, i: u32) -> Option<BattleExact<'_>> {
+    pub(crate) fn battle_actor_exact_inputs(&self, i: u32) -> Option<BattleExact<'_>> {
         let (br, host) = (self.battle_render.as_ref()?, self.scene_host.host()?);
         let a = br.actors.get(i as usize)?;
         if host.world.mode != legaia_engine_mode::mode::SceneMode::Battle

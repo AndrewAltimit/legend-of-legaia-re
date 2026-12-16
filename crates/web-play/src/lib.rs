@@ -25,6 +25,7 @@ pub mod play_battle_body_color;
 pub mod play_battle_fx;
 pub mod play_battle_limb_dim;
 pub mod play_battle_render;
+pub mod play_battle_table_clip;
 pub mod play_battle_vram;
 pub mod play_bgm;
 pub mod play_camera;

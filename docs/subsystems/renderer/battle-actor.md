@@ -92,8 +92,9 @@ Both vertex stages are held equal by
 With the body's grey tint cue stacked on top, Noa's rotted arms on
 `teien_berserker_strike` drew about two five-bit steps too bright; without it,
 and with the Rot word read off the tint pass's depth-cued word, that film
-scores `exact` .9999. A shattered body's kernel rebuilds the vertex
-walk and carries no mark, so a rotted limb that shatters still takes both cues.
+scores `exact` .9999. The shatter renderer is handed the same two words
+(`gp[+0x9D8]` / `gp[+0x9DC]`, `0x80048F2C` / `0x80048F50`), so a rotted limb's
+shards carry the mark of the corners they came from on both hosts.
 
 ### The ground shadow
 
