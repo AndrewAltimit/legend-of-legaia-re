@@ -60,18 +60,18 @@ The topic pages under `docs/tooling/full-game-ladder/`:
 | [The spine](full-game-ladder/spine.md) | The main-story milestone sequence and how each milestone is anchored. |
 | [The continuous run](full-game-ladder/continuous-run.md) | What a cold New Game run exercises, its budget, the carried-state diff and later starts. |
 | [How the continuous hand plays](full-game-ladder/continuous-hand.md) | The continuous hand's choices: chests, MP, aim, bag, running, options and clocks. |
-| [Talks and mazes](full-game-ladder/story-gates.md) | Talks that depend on other scenes, and the `korb3` maze. |
+| [Talks and mazes](full-game-ladder/story-gates.md) | Talks that depend on other scenes or on where the player stands, switches and doors, and the `korb3` maze. |
 | [Errands, bosses and rests](full-game-ladder/story-waits.md) | Required errands, arriving at a boss, inns and beds that stop working, closed shops. |
-| [How to run](full-game-ladder/running.md) | The commands, the seed set, what re-deals a seed and where the time goes. |
-| [How to read a stall](full-game-ladder/stalls.md) | Reading a stall: unresolved battles, pad wipes, bosses the anchor's party cannot beat, lifts. |
+| [How to run](full-game-ladder/running.md) | The commands and switches, the seed set, what changes a seed's run and where the time goes. |
+| [How to read a stall](full-game-ladder/stalls.md) | Stall lines, unresolved battles, wipes that depend on luck, bosses that the anchor's party cannot beat, lifts. |
 | [The seated tier](full-game-ladder/seated-tier.md) | Seated traversal, the beats pass, latches and talk-carried hops. |
 | [How the pad tier walks](full-game-ladder/pad-tier.md) | The pad tier's walk planner. |
 | [The pad follower and its beats](full-game-ladder/pad-follower.md) | The follower, pad beats, budget and plan memory, overworld diagonals and scene crossings. |
 | [How fights are played](full-game-ladder/fights.md) | The fighter's turn, random encounters and tick caps. |
 | [Guards and boss reads](full-game-ladder/boss-reads.md) | Guards, boss cadence reads, the races and shield tells. |
 | [Duels and heals](full-game-ladder/duels-and-heals.md) | The Delilas duels and how the fighter sizes and spends heals. |
-| [Input conventions](full-game-ladder/input.md) | The input conventions both passes keep. |
-| [Shortcuts](full-game-ladder/shortcuts.md) | The shortcuts the ladder takes and why each is safe. |
+| [Input conventions](full-game-ladder/input.md) | When the hand presses a button and how it answers pickers. |
+| [Shortcuts](full-game-ladder/shortcuts.md) | What the hand does without the pad, how it is counted, and when a placement is refused. |
 | [Diagnostics and solid NPCs](full-game-ladder/diagnostics.md) | The trace switches and the pad tier's solid NPCs. |
 | [What it cannot measure](full-game-ladder/limits.md) | What the ladder's tiers do not prove. |
 | [Route notes](full-game-ladder/route-notes.md) | Split parties, pickers and staged fights, Sol Tower and Nivora. |
@@ -135,13 +135,13 @@ snapshot at `0x80084568` / `0x8008456C`, where the resume seats the party.
 
 The anchor's **Field Move** word (`0x800846CC`, SC `+0x58C`) comes in with
 the block's other options words, as retail's card load restores it, so the
-ladder's player runs or walks as the anchor's player did. Timed scripts are paced for it -
+ladder's player runs or walks as the anchor's player did. Timed scripts are paced for it:
 `jouind`'s switch pair resets unless the second switch is reached within 50
 vsyncs of free walk (system script slot `0`, `4C CB 00 FF FF` against
 `4E 00 50 32`), which a walking pad hand misses by a few frames.
 
-The other thing the ladder adds is for a **state** anchor taken mid-field: its
-live position is not the snapshot, so the ladder arms
+A **state** anchor taken mid-field has a live position that differs from its
+snapshot, so the ladder arms
 `SceneHost::set_entry_seat` with the live one. A card save seats from its own
 snapshot, as a card load does.
 

@@ -12,7 +12,7 @@
   <dl class="kv">
     <dt>Test</dt><dd><code>crates/engine-shell/tests/full_game_ladder.rs</code> (part C in <code>full_game_ladder/continuous.rs</code>)</dd>
     <dt>Spine</dt><dd><code>scripts/replays/full_game_spine.toml</code> - the milestone list, New Game (<code>opdeene</code>) to the credits crawl (<code>edlast</code>)</dd>
-    <dt>Baseline</dt><dd><code>scripts/replays/full_game_baseline.toml</code> - every score is asserted <code>&gt;=</code>; a drop is a finding</dd>
+    <dt>Baseline</dt><dd><code>scripts/replays/full_game_baseline.toml</code> - every score is asserted <code>&gt;=</code>; a lower score fails the test</dd>
     <dt>Part A</dt><dd>The spine is anchored, ordered and routed through the disc's scene graph</dd>
     <dt>Part B</dt><dd>The segmented ladder: each segment seeded from its milestone's retail save and scored on four cumulative tiers</dd>
     <dt>Part C</dt><dd>The continuous run: one New Game, never re-seeded, reloading only its own saves after a wipe</dd>
@@ -31,7 +31,7 @@
     <dt>The hand</dt><dd>The part of the test that chooses the button presses: the walker that follows a planned path, and the fighter that plays battles. The <em>pad hand</em> plays the pad tier; the <em>continuous hand</em> plays the continuous run.</dd>
     <dt>Beat, beats pass</dt><dd>A beat is one story event a scene must play (a talk, a boss, a touched prop). The <em>beats pass</em> is the test going round a scene triggering them.</dd>
     <dt>Part A, B, C</dt><dd>The test's three parts: A checks the spine itself, B is the segmented ladder, C is the continuous run.</dd>
-    <dt>Stream, deal</dt><dd>Every random draw in a run comes off one <code>rand()</code> stream, started from a seed. The <em>deal</em> is what that stream handed out: which fights, which rolls. A change that shifts one draw re-deals everything after it.</dd>
+    <dt>Stream</dt><dd>Every random draw in a run comes from one <code>rand()</code> stream, started from a seed. A change that shifts one draw changes every later fight and roll, so the page measures some results on several <em>streams</em>, each with its own seed.</dd>
     <dt>Shortcut</dt><dd>A place where the hand writes the world directly instead of pressing buttons. Each one is named and counted (<a href="#shortcuts">shortcuts</a>).</dd>
     <dt>Partition</dt><dd>A scene's script records live in partitions: <code>P0[n]</code> holds placed props and doors, <code>P1[n]</code> NPC and entry records, <code>P2[n]</code> walk-on and spawned records.</dd>
     <dt>Walk-on band</dt><dd>A run of tiles that starts a <code>P2</code> record when stepped on.</dd>
@@ -47,20 +47,20 @@
     <thead><tr><th>Instrument</th><th>Question</th></tr></thead>
     <tbody>
       <tr><td><code>critical_path_replay</code></td><td>How far a pad run gets along the chapter-1 route, with no seating.</td></tr>
-      <tr><td><code>chapter1_frontier_ladder</code> (parity)</td><td>Which chapter-1 scenes load, script, walk and leave - breadth.</td></tr>
+      <tr><td><code>chapter1_frontier_ladder</code> (parity)</td><td>Which chapter-1 scenes load, run their scripts, can be walked and can be left.</td></tr>
       <tr><td>Chapter-2 / chapter-3 / boss spine oracles</td><td>Whether the pinned gates of one story arc sequence through the engine.</td></tr>
       <tr><td><strong>This ladder</strong></td><td>How far each stretch of the <em>whole</em> story gets from a real save there, and how far a cold New Game gets without help.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The chapter ladders are deeper where they reach; this one is shallow and wide. A stall here names where to point the deep instruments.</p>
+  <p>The chapter ladders check their part of the story in more detail. This one covers the whole story, and a stall here shows where to use the detailed ones.</p>
 </section>
 
 <section class="doc-section" id="spine" data-doc="-">
   <h2>The spine</h2>
   <p>The spine is the main-story milestone sequence. Each milestone names its scene and a <strong>retail anchor</strong>: a save on one of the library's memory cards (card file and save name) or a catalogued save state (scenario label and backup fingerprint). The ladder reads the anchor's <strong>SC save window</strong>: <code>0x2000</code> bytes from RAM <code>0x80084140</code>, the size of a memory-card save block (<a href="../formats/save-record.html">save record</a>). The game's save composer copies the first <code>0x1A18</code> of those bytes - the <a href="../reference/glossary.html#t-save-block">save block</a>, <code>0x80084140..0x80085B57</code> - to the front of the card block, and its loader copies only those bytes back, so a card save and a live state agree on that span. Everything the ladder reads lies inside it: party records, bag, gold, the system-flag bank at <code>0x80085758</code>, the scene label and the field position snapshot.</p>
-  <p>The order is the anchors' own. The two playthrough cards are one run whose play-time counters and flag populations rise together; chapter-1 anchors, which come from several sessions, are ordered by flag inclusion; the ending anchor is a debug credits run that anchors the scene but is excluded from the order check.</p>
-  <p><strong>Part A</strong> re-derives all of it: every anchor loads into the scene the spine names, the flag-inclusion order holds pair by pair, every reach flag is set in its own anchor, and a route between consecutive milestones exists in the disc's scene graph. It prints that route with its hop kinds:</p>
+  <p>The order comes from the anchors. The two playthrough cards are one run, whose play-time counters and flag populations rise together. Chapter-1 anchors come from several sessions and are ordered by flag inclusion. The ending anchor is a debug credits run, so it anchors the scene but is excluded from the order check.</p>
+  <p><strong>Part A</strong> derives all of this again: every anchor loads into the scene the spine names, the flag-inclusion order holds pair by pair, every reach flag is set in its own anchor, and a route between consecutive milestones exists in the disc's scene graph. It prints that route with its hop kinds:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Arrow</th><th>Hop</th></tr></thead>
@@ -74,7 +74,7 @@
   </div>
   <p>Routes are cheapest-first with walk-on hops preferred, so a <code>=&gt;</code> in a route means no all-walk-on route exists. What "reached" means is per milestone: <code>scene</code> (in the scene, walking), <code>control</code> (and the pad is back) or <code>flags</code> (and every reach flag is set). A reach flag is one the anchor gained over its predecessor that a clean partition-2 SET site in that scene writes, per the disc-wide system-flag census; entry-script writes are excluded because they fire on every visit.</p>
   <h3>Waypoints</h3>
-  <p>The cheapest route is not always the story's. A milestone can name <code>via</code> scenes - story waypoints the anchors show the retail run passed through - and they are visited in order, each with its beats pass played, before the route heads for the milestone itself. Each is justified in the spine by the flags that put it there. Typical reasons:</p>
+  <p>The cheapest route does not always follow the story. A milestone can name <code>via</code> scenes - story waypoints the anchors show the retail run passed through - and they are visited in order, each with its beats pass played, before the route heads for the milestone itself. Each is justified in the spine by the flags that put it there. Typical reasons:</p>
   <ul>
     <li>An item behind a detour. The Fire Path milestone goes through <code>stone</code>, which holds the Star Pearl that opens the <code>tunnela</code> door; the cheaper elevator route only opens after Xain.</li>
     <li>A flag another scene waits on. <code>conc3</code> P2[10] sets the <code>0x3E5</code> the <code>juui1</code> hand-off in <code>conc2</code> tests; <code>dohaty</code> P2[13] sets the <code>0x1D4</code> every <code>station</code> placement waits on.</li>
@@ -82,7 +82,7 @@
     <li>A shortcut that leaves the dungeon. In <code>garmel</code> and <code>vozz</code> the cheapest route walks back out to the overworld; the story's way on is a boss or a scripted flight.</li>
   </ul>
   <p>A milestone may instead name <code>continuous_via</code>: waypoints only the continuous run plays, where a seeded segment starts past the story or its seated hand cannot play it.</p>
-  <p>Dr. Usha's research and Nivora are the case, and so is Biron (<code>bylon</code>) on both sides of the West Voz Genesis Tree: its first-visit talks turn to the mist once the tree has revived, so a run plays them on the way to the forest and the mist chain, where Gala goes ahead and rejoins, on the way back.</p>
+  <p>Dr. Usha's research and Nivora use it, and so does Biron (<code>bylon</code>), which is visited on both sides of the West Voz Genesis Tree. Its first-visit talks change to the mist once the tree has revived, so a run plays them on the way to the forest, and on the way back the mist chain, in which Gala goes ahead and rejoins.</p>
   <p>With Biron's doors shut on arrival, as in retail, the seeded pad tier plays that chain too (<code>pad_via</code>): the hall door into the west wing opens only once the first-visit talks are done, and the door to East Voz only once the tree has revived.</p>
 </section>
 
@@ -132,7 +132,7 @@
       <text class="dg-label" x="837" y="214">4</text><text class="dg-sub" x="837" y="231">pad</text>
       <text class="dg-sub" x="440" y="282">The headline: how many leading segments, in spine order, each clear tier 3 and tier 4.</text>
     </svg>
-    <figcaption>Tiers 3 and 4 are two separate passes over the same route. The seated pass proves doors, scripts, gates and the scene graph; the pad pass repeats the route from a fresh seed as a player would, and is the locomotion claim.</figcaption>
+    <figcaption>Tiers 3 and 4 are two separate passes over the same route. The seated pass tests doors, scripts, gates and the scene graph. The pad pass repeats the route from a fresh seed as a player would, so it also tests movement.</figcaption>
   </figure>
   <div class="table-wrap">
   <table>
@@ -149,13 +149,13 @@
   <p>The <strong>headline</strong> is how many milestones a cold New Game reaches contiguously at <code>progresses</code> and at <code>pad</code>, plus the tier sum over all segments.</p>
   <h3>Seeding</h3>
   <p>A seed goes through the host's own resume path, <code>BootSession::resume_save</code>, so a segment is a load of a real save. The import carries the whole system-flag bank, the party count and roster, and the field position snapshot where the resume seats the party.</p>
-  <p>The anchor's <strong>Field Move</strong> option comes in with the other options words, as retail's card load restores it, so the ladder's player runs or walks as the anchor's player did - timed scripts are paced for it.</p>
+  <p>The anchor's <strong>Field Move</strong> option comes in with the other options words, as retail's card load restores it, so the ladder's player runs or walks as the anchor's player did. Timed scripts are paced for it.</p>
   <p>A <em>state</em> anchor taken mid-field has a live position that differs from its snapshot, so the ladder arms <code>SceneHost::set_entry_seat</code> with the live one; a card save seats from its own snapshot.</p>
 </section>
 
 <section class="doc-section" id="continuous" data-doc="-">
   <h2>The continuous run (part C)</h2>
-  <p>Every segment above starts from the retail save at its milestone, so it plays with the party, bag and gold a retail player had there. That scores each stretch's doors and scripts; it does not say whether the engine's own run <em>arrives</em> at a stretch able to clear it. <strong>Part C</strong> asks that. It seeds one session with <code>start_new_game</code> and plays the pad pass toward each milestone in turn, never re-seeding.</p>
+  <p>Every segment above starts from the retail save at its milestone, so it plays with the party, bag and gold a retail player had there. That scores each stretch's doors and scripts; it does not show whether the engine's own run reaches a stretch able to clear it. <strong>Part C</strong> tests that. It starts one session with <code>start_new_game</code> and plays the pad pass toward each milestone in turn, and never loads an anchor.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seeded segments versus the continuous run. Top row: each segment between milestones starts from its own retail save, so every stretch begins with a retail player's party and bag. Bottom row: one New Game plays every stretch in order, carrying its own party, bag and gold; at each milestone it keeps its own save, and after a party wipe it reloads that save, as a player would. Only the next anchor's flags steer it, as route knowledge.">
       <defs><marker id="fgl-arrow2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -183,20 +183,20 @@
       <text class="dg-edge-label" x="610" y="215">wipe: reload own save</text>
       <text class="dg-edge-label" x="120" y="205">party, bag, gold and levels are whatever the run earned</text>
     </svg>
-    <figcaption>The continuous score, <code>[continuous] reached</code>, is the count of milestones reached in order. Its distance from the segmented headline is the measurement: how much of each stretch rests on arriving with a retail player's party.</figcaption>
+    <figcaption>The continuous score, <code>[continuous] reached</code>, is the count of milestones reached in order. The difference from the segmented headline shows how much each stretch depends on arriving with a retail player's party.</figcaption>
   </figure>
-  <ul>
-    <li>The story state is the engine's from the first frame. The next anchor's flags still steer the beats pass - they are route knowledge - but nothing of an anchor's party or bag reaches the session.</li>
-    <li>It keeps its own saves. At each milestone reached it takes <code>World::save_full</code>; after a party wipe it reloads that save, with the same guard retry the pad tier has and twice its reload allowance.</li>
-    <li><strong>It stops at the first milestone it cannot reach</strong> and prints the stall.</li>
+  <ul class="bullets">
+    <li>The story state is the engine's from the first frame. The next anchor's flags still steer the beats pass, as knowledge of the route, but nothing of an anchor's party or bag reaches the session.</li>
+    <li>It keeps its own saves. At each milestone it takes <code>World::save_full</code>, and after a party wipe it reloads that save, with the same guard retry as the pad tier and twice its reload allowance.</li>
+    <li>It stops at the first milestone that it cannot reach and prints the stall.</li>
   </ul>
   <h3>What the continuous run adds</h3>
-  <p>A seeded segment starts from state retail wrote, so anything the engine would have had to write itself before that point is never asked of it. The continuous run is the only pass in which those writes are load-bearing:</p>
-  <ul>
-    <li><strong>Scripted grants.</strong> A flag, item or equipment change an earlier script makes is in every later anchor whether or not the port runs the op correctly. Op <code>0x3B</code> (<code>SET_EQUIP_SLOT</code>, how a Ra-Seru is put on and grows a stage) is the case in point: a mis-applied port still passed every segment, because each seed already wore the Ra-Seru.</li>
-    <li><strong>Joins after a reload.</strong> A member who joins takes a level-1 record from the starting-party template, which a seeded save (already holding all four records) never reads.</li>
-    <li>The pause menu, the shop screen and the Point Card. No seeded pass buys; the continuous hand drives the merchant's op <code>0x49</code>, the buy list, the quantity stepper and the recipient picker, and with the card held every purchase runs its accrual and toast.</li>
-    <li><strong>Growth and captured Seru.</strong> Levels, gold and the bag are what the run earned, and a party that fights learns Seru magic and casts it into rounds where a target may already have died - the turn picker's dead-target redirect.</li>
+  <p>A seeded segment starts from state that retail wrote, so it never tests anything that the engine would have had to write before that point. Only the continuous run does:</p>
+  <ul class="bullets">
+    <li><strong>Scripted grants.</strong> A flag, item or equipment change that an earlier script makes is in every later anchor, whether or not the port runs the op correctly. Op <code>0x3B</code> (<code>SET_EQUIP_SLOT</code>, which puts on a Ra-Seru and grows it a stage) is an example: a port that applied it wrongly would pass every segment, because each seed already wears the Ra-Seru.</li>
+    <li><strong>Joins after a reload.</strong> A member who joins takes a level-1 record from the starting-party template. A seeded save already holds all four records and never reads it.</li>
+    <li><strong>The pause menu, the shop screen and the Point Card.</strong> No seeded pass buys. The continuous hand drives the merchant's op <code>0x49</code>, the buy list, the quantity stepper and the recipient picker, and with the card held every purchase runs its accrual and toast.</li>
+    <li><strong>Growth and captured Seru.</strong> Levels, gold and the bag are what the run earned. A party that fights learns Seru magic and casts it in rounds where its target may already have died, which tests the turn picker's dead-target redirect.</li>
   </ul>
   <h3>How the continuous hand plays</h3>
   <p>The continuous hand is the pad tier's hand plus what a player who means to finish does between fights. On arrival in a field scene it runs one upkeep pass, in this order:</p>
@@ -205,31 +205,46 @@
     <li><strong>Equipment.</strong> Start, Equip, the Best Equipment row for each member; empty Goods slots are filled best passive first. Because Best Equipment ranks a weapon by stats alone and an off-class weapon raises the arm command's AP cost (<a href="../subsystems/arts-command-gauge.html">arts command gauge</a>), the hand then swaps in a weapon that swings cheaper.</li>
     <li><strong>Rest.</strong> Under four fifths of its HP (or low MP) in a scene that rolls no encounters, it takes the scene's rest: a bed's walk-on band or a keeper whose record runs the <code>4C 82</code> restore.</li>
     <li><strong>The scene's story.</strong> It plays the beats pass without waiting for a door to refuse, for further rounds while a round still raises a new flag.</li>
-    <li><strong>Training.</strong> While a member is more than a level short of the target - the anchors' own level curve a few milestones ahead - it trains from the bed, taking the fights it prices as winnable. The longest training stop is Conkram's (<code>conc3</code>), the last bed before Rogue's tower, Jette's fortress and Cort: a party arrives there about fifteen levels under the target and trains the difference, millions of frames of fights, so that stretch outlasts every other stretch of the run.</li>
+    <li><strong>Training.</strong> While a member is more than a level short of the target - the anchors' own level curve a few milestones ahead - it trains from the bed, taking the fights it prices as winnable. The longest training stop is Conkram's (<code>conc3</code>), the last bed before Rogue's tower, Jette's fortress and Cort: a party arrives there about fifteen levels under the target and trains the difference, millions of frames of fights, so that stretch is the longest of the run.</li>
   </ol>
-  <p>In a fight it takes the random encounters it expects to win, pricing each from what the run's fights have cost so far, and runs from the rest; it saves MP for fights it cannot flee, aims its strikes and casts at the foe they land hardest on (stepping retail's angular target ring with Right), and runs past encounters on the way to a staged boss so the party's HP and bag are the boss's. Its options travel with its saves, and it switches Field Move to Run when walking is what holds it - the playthrough's player had by Mt. Rikuroa.</p>
+  <p>In a fight the hand takes the random encounters that it expects to win, pricing each from what the run's fights have cost so far, and runs from the rest. It saves MP for fights that it cannot flee, and aims its strikes and casts at the foe on which they land hardest (stepping retail's angular ring with Right). It runs past encounters on the way to a staged boss, to keep the party's HP and bag for the boss. Its options travel with its saves, and it switches Field Move to Run when walking is what holds it up; the playthrough's player had done so by Mt. Rikuroa.</p>
   <details class="disclosure">
-    <summary>The cases the continuous hand had to learn</summary>
+    <summary>Rules for particular scenes</summary>
     <div class="disclosure-body">
-      <ul>
-        <li>Talks the story reaches from elsewhere. A talk that ran and raised nothing is asked again once a later talk has moved a flag its record tests; a record that polls a box (<code>CD F8</code>) is stood in after its talk arms it.</li>
-        <li>A maze of stones and closers. A gate stone (<code>4C 70</code>) is examined only from a tile the walk reaches, so <code>korb3</code>'s maze opens gate by gate from the hall the party arrives in. Where the hand would leave such a scene with a band the story needs unwalked, it plans over the stones and gates together and goes back for it.</li>
-        <li>Switches first, keys before locks. A prop whose script opens another placed object (<code>B1 &lt;object&gt; 00</code>) plays first each round: <code>bylon</code>'s wing switches open the south doors the north entrance shut, the way out to West and East Voz. The pad hand walks to each lever before it pulls it, nearest first, and goes back to its walk at the first press that moves a door: the west wing is an airlock, and its switch only lets the party out when pressed from inside. A prop that tests a flag another prop raises plays after it: <code>dolk</code>'s Sunrise Gate takes the key the case gives.</li>
-        <li>A dial gets the same answer every time. Where every option of a question sets its own flag and the last answer stands, the hand gives the story's answer at each opening. The Shadow Gate's four statues are read in passing as well as on purpose, and a hand that answered in rotation turned one that already stood right.</li>
-        <li>A door that carries the party off waits. A prop on a teleport's source tile plays only when a round gains nothing else: <code>taiku</code>'s Mist Generator door, played first, left the party where Zora's escape could not reach the lift before the clock ran out.</li>
-        <li>An errand the story waits on. <code>kor</code>'s guard dogs wait on <code>0x40A</code>, which the Sage's Gate spawns once all eight chests in <code>koin2</code> have each been handed a Soru Bread.</li>
-        <li>A rest that stops resting. A keeper restores on one branch of its story only; a rest that lifts nobody is remembered as dry, and a bed that stops working leaves the bag in its place.</li>
-        <li>A counter the story has closed. <code>dolk2</code>'s dealers sell nothing while the festival flag <code>0x27D</code> is up; the hand finds and plays the record that lowers it, then returns.</li>
-        <li><strong>Budget.</strong> A stretch has the pad segment's walking budget plus a share per waypoint, and four times its battle allowance, since this hand fights.</li>
-        <li>A milestone reached with a fight committed. A save between a record's <code>3E FF</code> and the fight it commits (Cort's arrival in <code>jouine</code>) would skip the boss on reload, so the run keeps its earlier save and walks into such a door ready. The stretch after that door counts its reloads apart: wipes before the boss falls draw on an allowance of their own, a failure on the walk after the win on a fresh one, and the headline prints the boss-door reloads beside the total, so a change that moves how often Cort wins shows in that one count. The walk to the door runs from its random encounters: <code>jouind</code>'s Puera triples wiped parties on the way there, and those wipes, not Cort, were most of the reloads at that beat.</li>
-        <li>The heal reserve gives way to a member near death. On the walk to a boss, or where rests no longer work, the bag keeps three heals a member for the fight, but not past a member under a quarter of its HP: <code>concnow</code> after Zora held its last nine heals through its road's fights and wiped with five Healing Fruits in the bag.</li>
-        <li><strong>Nivora's solo duels.</strong> Gala, Noa and Vahn each fight a Delilas sibling alone out of one bag of heals, and Che's duel (Gala's) is the one the bag runs out on. Before it Gala swaps his least wanted worn accessories for better ones the bag holds (the upkeep only ever fills empty slots), keeping any element guard, and puts the old ones back after the duels; the fight itself is planned turn by turn. Each sibling's special falls on every third round and is met in the Spirit stance; an open turn is taken only from HP that still meets the next heal, which may land behind the foe's swing; a heal has to gain on the round it costs, and Spoon goes ahead of the bag; and an open turn goes on the Fury Boost and one Wonder Elixir first, then on whichever is worth most of a Miracle Art, an entry, a spell and the Point Card. Defence is not drunk for: the siblings' swings already sit under the member's, where a hit is sized off the swing alone. He walks onto the duel band at full HP, whatever reserve the bag was holding for the boss, and a killing blow waits out a special, or a round that might finish him first.</li>
-        <li><strong>A later start.</strong> <code>LEGAIA_FGL_CONTINUOUS_FROM</code> seeds the run once from a later anchor; its stalls read against the anchor's position before its flags.</li>
-      </ul>
+  <p><strong>Talks, props and doors</strong> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/story-gates.md" target="_blank" rel="noopener">talks and mazes</a>)</p>
+  <ul class="bullets">
+    <li>A talk that ran and raised nothing is asked again once a later talk has moved a flag that its record tests. A record that polls a box (<code>CD F8</code>) is stood in after its talk arms it.</li>
+    <li>A gate stone (<code>4C 70</code>) is examined only from a tile that the walk reaches, so <code>korb3</code>'s maze opens gate by gate from the hall in which the party arrives. If the hand would leave such a scene with a band that the story needs not yet walked, it plans over the stones and gates together and goes back for it.</li>
+    <li>Switches play first each round: a prop whose script opens another placed object (<code>B1 &lt;object&gt; 00</code>). <code>bylon</code>'s wing switches open the south doors that the north entrance shut, the way out to West and East Voz. The pad hand walks to each lever, nearest first, and goes back to its walk at the first press that moves a door. The west wing is an airlock, and its switch lets the party out only when pressed from inside.</li>
+    <li>A prop that tests a flag which another prop raises plays after it: <code>dolk</code>'s Sunrise Gate takes the key that the case gives.</li>
+    <li>Where every option of a question sets its own flag and the last answer stands, the hand gives the story's answer at each opening. The Shadow Gate's four statues are read in passing as well as deliberately, and a rotating answer would turn one that is already right.</li>
+    <li>A prop on a teleport's source tile plays only when a round gains nothing else. <code>taiku</code>'s Mist Generator door, played first, would leave the party where Zora's escape cannot reach the lift before the clock runs out.</li>
+  </ul>
+  <p><strong>Errands, rests and shops</strong> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/story-waits.md" target="_blank" rel="noopener">errands, bosses and rests</a>)</p>
+  <ul class="bullets">
+    <li><code>kor</code>'s guard dogs wait on <code>0x40A</code>, which the Sage's Gate spawns once all eight chests in <code>koin2</code> have each been handed a Soru Bread.</li>
+    <li>A keeper restores on one branch of its story only. A rest that lifts nobody is remembered as dry, and the bag is used in its place.</li>
+    <li><code>dolk2</code>'s dealers sell nothing while the festival flag <code>0x27D</code> is up. The hand finds and plays the record that lowers it, then returns.</li>
+    <li>The bag keeps three heals a member for a boss, but not past a member under a quarter of its HP. Otherwise a party can be wiped with heals left in the bag, as in <code>concnow</code> after Zora with five Healing Fruits.</li>
+  </ul>
+  <p><strong>Boss doors</strong> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/continuous-run.md" target="_blank" rel="noopener">the continuous run</a>)</p>
+  <ul class="bullets">
+    <li>A save between a record's <code>3E FF</code> and the fight that it commits (Cort's arrival in <code>jouine</code>) would skip the boss on reload, so the run keeps its earlier save and walks into such a door ready.</li>
+    <li>The stretch after that door counts its reloads apart: wipes before the boss falls draw on an allowance of their own, a failure on the walk after the win on a fresh one, and the headline prints the boss-door reloads beside the total.</li>
+    <li>The walk to the door runs from its random encounters. Most reloads at Cort's door came from <code>jouind</code>'s Puera triples on the way there.</li>
+    <li>A stretch has the pad segment's walking budget plus a share per waypoint, and four times its battle allowance, since this hand fights.</li>
+  </ul>
+  <p><strong>Nivora's solo duels</strong> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/duels-and-heals.md" target="_blank" rel="noopener">duels and heals</a>)</p>
+  <ul class="bullets">
+    <li>Gala, Noa and Vahn each fight a Delilas sibling alone out of one bag of heals. The bag runs out in Che's duel (Gala's), so before it Gala swaps his least wanted worn accessories for better ones that the bag holds, keeping any element guard, and puts the old ones back after the duels. He walks onto the duel band at full HP.</li>
+    <li>Each sibling's special falls on every third round and is met in the Spirit stance. An open turn is taken only from HP that still meets the next heal, which may land behind the foe's swing. A heal has to gain more than the round costs, and Spoon goes ahead of the bag.</li>
+    <li>An open turn goes on the Fury Boost and one Wonder Elixir first, then on whichever is worth most of a Miracle Art, an Arts entry, a spell and the Point Card. Defence items are not used, because the siblings' swings are already under the member's defence, where a hit is sized from the swing alone. A killing blow waits out a special, or a round that might finish him first.</li>
+  </ul>
+  <p><code>LEGAIA_FGL_CONTINUOUS_FROM</code> seeds the run once from a later anchor. Read its stalls against the anchor's position before its flags.</p>
     </div>
   </details>
   <h3>The carried-state diff</h3>
-  <p>Under <code>LEGAIA_FGL_TRACE</code> the run prints, at each milestone and at the stall, the engine's own state beside the retail anchor's: levels, XP, HP, MP and equipment bytes, the party, gold and bag, and the flags each side holds that the other does not. It is what tells an engine defect from a weak party:</p>
+  <p>Under <code>LEGAIA_FGL_TRACE</code> the run prints, at each milestone and at the stall, the engine's own state beside the retail anchor's: levels, XP, HP, MP and equipment bytes, the party, gold and bag, and the flags each side holds that the other does not. It separates an engine defect from a weak party:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>The diff shows</th><th>Reading</th></tr></thead>
@@ -243,85 +258,99 @@
   </table>
   </div>
   <div class="callout callout-warn">
-    <p class="callout-title">A ratchet, not a guarantee</p>
-    <p>Every random draw - the encounter step, the formation, the escape roll, enemy targeting - comes off one world rand stream, so a change that shifts one draw re-deals every later fight. The baseline therefore records the continuous score on several dealt streams (<code>[continuous_seeds]</code>, one row per <code>LEGAIA_FGL_RNG_SEED</code>), and each dealt run asserts its own row.</p>
+    <p class="callout-title">The score depends on the random stream</p>
+    <p>Every random draw (the encounter step, the formation, the escape roll, enemy targeting) comes from one world rand stream, so a change that shifts one draw changes every later fight. The baseline therefore records the continuous score on several streams (<code>[continuous_seeds]</code>, one row per <code>LEGAIA_FGL_RNG_SEED</code>), and each such run asserts its own row.</p>
   </div>
 </section>
 
 <section class="doc-section" id="passes" data-doc="-">
   <h2>The two passes of a segment</h2>
-  <p>A segment is played twice: once seated, to prove the doors and scripts, and once on the pad, to prove a player can walk it.</p>
+  <p>A segment is played twice: once seated, to test the doors and scripts, and once on the pad, to test that a player can walk it.</p>
   <h3>The seated tier</h3>
   <p><strong>Seated traversal</strong> follows the route hop by hop. On a field scene it seats the player one tile off a walk-on door and then onto it, so the engine's own tile-change dispatch fires the door record; on the overworld it seats the player on the installed portal. The engine does the scene change; the ladder only places the player. A hop that still fails after the scene's beats have run marks its edge dead, and the route is recomputed around it.</p>
   <p>The <strong>beats pass</strong> runs once per scene visit - and again when the story returns to a scene with new flags - when the scene is the target with its reach flags unset, at a waypoint, or when a hop's door does not fire. It approaches every boss stager whose park gate is clear, every round until a contact gains nothing, and talks to the NPCs whose records reach a flag the next anchor carries or a destination the route needs.</p>
   <h3>The pad tier</h3>
-  <p>The pad tier repeats the route from a fresh seed with the random-encounter roll armed, and plays the same waypoints and beats with pad input only, on what players play: the hosts' default options (precise movement on) and the players' CD timing (console pacing in the field and in battle). It plans with an A* search over the collision lattice (<code>World::field_dir_blocked</code> and the actor boxes) and follows the plan with a walker that inverts the live camera remap. The planner models the two ways a field map joins its own parts - a town's house interiors sit in the same map as its street:</p>
+  <p>The pad tier repeats the route from a fresh seed with the random-encounter roll armed, and plays the same waypoints and beats with pad input only, with the settings that players have: the hosts' default options (precise movement on) and the players' CD timing (console pacing in the field and in battle). It plans with an A* search over the collision lattice (<code>World::field_dir_blocked</code> and the actor boxes) and follows the plan with a walker that inverts the live camera remap. A town's house interiors are in the same map as its street, and the planner models the two ways in which a field map joins its own parts:</p>
   <ul>
     <li>a <strong>kind-0 teleport</strong> tile is an edge to its landing cell, and a closed door prop standing over one counts as open, since pressing into it is the touch that opens it (<code>31 00</code>);</li>
     <li>an <strong>object door</strong> - a touch-class or interact-class prop whose record reaches <code>31 00</code> - opens itself on contact or on the action button, which the follower taps when held against it (turned to the door first).</li>
   </ul>
   <p>Where the start's walk component cannot reach the door, a pad hop tries a crossing scene. Ledge hops, warp pads that read their own floor list, clocks and timed switches are each modelled where the route needs them.</p>
-  <h3>Input conventions in both passes</h3>
-  <ul>
-    <li>Every press goes through the hosts' pad gate. The play window and the browser page hand the field a neutral pad while a narration crawl or a title card is up, and the hand does the same, in <code>claim_tick</code>'s order (the pause menu and the naming prompt read the pad first); <code>critical_path_replay</code> gates its presses the same way. A hand that wrote the world's pad directly passed the card over Gala's box in Uru Mais that players could not (#653).</li>
-    <li>The opening is watched, not skipped. Once the opening chain arms its intro hand-off, a held Select ends the opening on both play hosts. The hand never holds Select and presses no Cross while the hand-off is armed, so the run plays the whole chain.</li>
-    <li><strong>Scripted sequences</strong> get Cross on a press-2-release-14 duty cycle, and nothing while no script holds the frame.</li>
-    <li><strong>The naming prompt's Yes/No confirm</strong> gets Up first, since it opens on No.</li>
-    <li><strong>A menu press waits out the field pad hold</strong> (<code>_DAT_8007B6B4</code>): every map install seats <code>0x28</code> frames of it, the field-back load after each fight included, and a conversation's release <code>0x10</code>. The pad controller and its menu accept sit it out, so a Start sent into it is lost; the heal and dress passes after a fight press only once it is out.</li>
-    <li><strong>An all-party restorative</strong> (Healing Bloom, Magic Fruit) is confirmed on its party-wide confirm, which picks no row.</li>
+  <h3 id="input-conventions">Input conventions in both passes</h3>
+  <p>The hand has to press as a player on a real host would, or the ladder would pass where a player is stuck (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/input.md" target="_blank" rel="noopener">all the rules</a>):</p>
+  <ul class="bullets">
+    <li>Every press goes through the hosts' pad gate. The play window and the browser page give the field a neutral pad while a narration crawl or a title card is up, and so does the hand, in <code>claim_tick</code>'s order (the pause menu and the naming prompt read the pad first). <code>critical_path_replay</code> gates its presses the same way. A hand that wrote the world's pad directly would pass the card over Gala's box in Uru Mais, where players were stuck (#653).</li>
+    <li>The opening plays in full. Once the opening chain arms its intro hand-off, a held Select ends the opening on both play hosts. The hand never holds Select and presses no Cross while the hand-off is armed.</li>
+    <li>Scripted sequences get Cross for 2 ticks in every 16, and no press while no script holds the frame.</li>
+    <li>The naming prompt's Yes/No confirm gets Up first, because it opens on No.</li>
+    <li>A menu press waits for the field pad hold to end (<code>_DAT_8007B6B4</code>). Every map install sets <code>0x28</code> frames of it, the field-back load after each fight included, and the release of a conversation <code>0x10</code>. A Start sent during it is lost, so the heal and dress passes after a fight wait for it.</li>
+    <li>An all-party restorative (Healing Bloom, Magic Fruit) is confirmed on its party-wide confirm, which picks no row.</li>
     <li><code>BootSession::tick</code> routes the naming prompt's pad edges and drains the per-tick queues as both play hosts do, so a headless driver that only ticks crosses the opening.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="shortcuts" data-doc="-">
   <h2>Shortcuts</h2>
-  <p>A <strong>shortcut</strong> is a world write the pad hand makes that a player can make only through the pad:</p>
+  <p>A <strong>shortcut</strong> is a world write by the pad hand that a player can make only through the pad:</p>
   <ul class="bullets">
     <li>a placement beside a prop;</li>
     <li>a facing set by hand;</li>
     <li>a teleport back to where the player stood;</li>
     <li>an option set without its screen.</li>
   </ul>
-  <p>A shortcut can hide a defect that only the play hosts show. The Uru Mais softlock was missed because the hand wrote the pad straight into the world.</p>
-  <p>Each one is named and counted, and part C prints the tally per stretch and for the run (<code>[shortcuts] N use(s): ...</code>). The tally is a ratchet: the baseline holds one row per prop mode and stream, and a run whose count in any category rises above its row fails.</p>
+  <p>A shortcut can hide a defect that only the play hosts show, as a hand that writes the pad directly into the world hid the Uru Mais softlock.</p>
+  <p>Each one is named and counted, and part C prints the tally per stretch and for the run (<code>[shortcuts] N use(s): ...</code>). The baseline holds one row per prop mode and stream, and a run whose count in any category rises above its row fails.</p>
   <p><code>LEGAIA_FGL_SHORTCUT_SITES=1</code> prints which line of the hand took each one, and where and why each placement fell back.</p>
   <h3 id="walked-props">Walking to props</h3>
-  <p>The pad hand walks to each prop it examines or touches, in the seated tier's order of sides (a statue that turns to face its examiner answers by the side), and leans in until the retail probe lands or the prop's record starts (last, under the players' wall footprint, from a tile two out on each axis, since an object's box can fill the seat beside it and the probe still reaches it from the tile beyond); it places the player on a seat only where its walk reaches none, and counts each placement. An examine lean that a diagonal press leaves short, pinned against a body beside the seat, leans along each axis alone, as a player squares up. A box talk leans straight at its speaker, as a player presses, and a talk the lean has opened is not placed again. A far prop is walked to as well, unless the walker is a lone member or the party is saving its HP and bag for a boss ahead. A seat reached on the step that rolls an encounter is leaned on again after the fight; a door whose every side is out of reach, one of them past a band that leaves the scene, and a prop behind a talk that keeps the way shut (<code>bylon</code>'s gate to West Voz) wait until the way is open.</p>
+  <p>The pad hand walks to each prop that it examines or touches, in the seated tier's order of sides, and leans in until the retail probe lands or the prop's record starts. It places the player on a seat only where its walk reaches none, and counts each placement (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/shortcuts.md" target="_blank" rel="noopener">details</a>).</p>
+  <ul class="bullets">
+    <li><strong>Seats.</strong> The last seat tried is a tile two out on each axis, since under the players' wall footprint an object's box can fill the seat beside it, and the probe still reaches it from the tile beyond. A statue that turns to face its examiner answers by the side.</li>
+    <li><strong>Leans.</strong> An examine that a diagonal press leaves short, stopped by a body beside the seat, leans along each axis alone. A box talk leans straight at its speaker, and a talk that the lean has opened is not placed again.</li>
+    <li><strong>Far props</strong> are walked to as well, unless the walker is a lone member or the party is saving its HP and bag for a boss ahead.</li>
+    <li><strong>Encounters.</strong> A seat reached on the step that rolls an encounter is leaned on again after the fight.</li>
+    <li><strong>Closed ways.</strong> A door whose every side is out of reach, one of them past a band that leaves the scene, and a prop behind a talk that keeps the way shut (<code>bylon</code>'s gate to West Voz) wait until the way is open.</li>
+  </ul>
   <p>Walked props are the measured configuration and reach the credits on every stream of the seed set; <code>LEGAIA_FGL_PAD_PROPS=0</code> places the player beside every prop instead.</p>
-  <p>The Field Move switch goes through the pause menu's Options screen. <code>LEGAIA_FGL_NO_SHORTCUTS=1</code> refuses every fallback, so a stretch is played on the pad alone and a stall it shows is a candidate engine defect.</p>
+  <p>The Field Move switch goes through the pause menu's Options screen. <code>LEGAIA_FGL_NO_SHORTCUTS=1</code> refuses every fallback, so a stretch is played on the pad alone, and a stall that it shows may be an engine defect.</p>
   <h3 id="harness-writes">Direct writes that remain</h3>
   <p>Some writes are not shortcuts but part of what the test is. They are marked <code>Harness</code> in the code:</p>
   <ul class="bullets">
-    <li>the rand stream's deals;</li>
+    <li>the rand stream's seeds;</li>
     <li>a reload from the engine's own save;</li>
     <li>a segment's seed from retail's save;</li>
     <li>the movie skip;</li>
     <li>the shop screen, which the hand steps with the calls both hosts make.</li>
   </ul>
-  <p>The ladder plays what players play: each session takes the hosts' default options (precise movement on) and the players' CD timing (console pacing in field and battle); <code>LEGAIA_FGL_RETAIL_DECODE=1</code> walks retail's quantised decode instead.</p>
+  <p>Each session takes the hosts' default options (precise movement on) and the players' CD timing (console pacing in field and battle); <code>LEGAIA_FGL_RETAIL_DECODE=1</code> walks retail's quantised decode instead.</p>
 </section>
 
 <section class="doc-section" id="fights" data-doc="-">
   <h2>Fights</h2>
-  <p>A battle is fought through the command ring, one pad edge at a time, by a fighter shaped like a player. For each member, in priority order:</p>
+  <p>A battle is fought through the command ring, one pad edge at a time. For each member, in priority order (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/fights.md" target="_blank" rel="noopener">how fights are played</a>):</p>
   <ol class="steps steps-vertical">
     <li><strong>Revive</strong> a member who is down.</li>
     <li><strong>Heal</strong> a member in danger - a party heal when two or more are, else the smallest single heal that lifts the worst-off clear. Heals already committed this round count as landed.</li>
     <li><strong>Cast</strong> the strongest affordable damaging Seru spell.</li>
-    <li><strong>Attack</strong> through Command, entering the longest art the command pool pays for and spending the rest on plain directions; whether a matched art fires is the queue builder's call. Rotted limbs (<code>+0x16E &amp; 0x38</code>) close their own directions, and the plan keeps to the open ones.</li>
+    <li><strong>Attack</strong> through Command, entering the longest art the command pool pays for and spending the rest on plain directions; the queue builder decides whether a matched art fires. Rotted limbs (<code>+0x16E &amp; 0x38</code>) close their own directions, and the plan keeps to the open ones.</li>
   </ol>
-  <p>A member is <strong>in danger</strong> when it is under 45% of its HP (three fifths against a boss far above the party's HP), or cannot survive another loss the size of the biggest it took between two of the party's command windows - a round, not a hit.</p>
-  <p><strong>Random encounters</strong> that interrupt a segmented pad walk are fled through the round prompt's Run, unless the fight forbids running; after two failed runs (rounds in which a member committed Run and the battle went on) with nothing to heal with, against foes the party can plausibly beat, the hand fights instead. <strong>Guards and boss reads:</strong> a foe that winds up - a charge body that sets its caster's ability latch and deals nothing - is guarded against on the turn its blow lands, and a boss lost to once is retried with its element guarded.</p>
-  <p><strong>A race against a timed finisher</strong> (Koru: 20&#8239;000 HP, then a flat 9999 to every member) is planned, not read turn by turn. At each member's command window the hand walks every sequence of its options to the finisher - its Miracle where the pool and the gauge pay for it, plain presses, a spell the MP pays for, a Fury Boost, an MP drink, the Spirit stance, the Point Card - carrying the pool, the gauge and the MP from turn to turn, and takes the first step of the sequence that deals the most; a Power Elixir is weighed against the strikes of the member it goes to. What each option deals is measured as the race goes and kept across reloads; until then a spell is priced at the middle of its own roll through the port's damage kernels. From the save where a party lost the race twelve times running, the planner wins it on the first attempt.</p>
-  <p><strong>Cycles and tells.</strong> A boss that hits the whole party every other round or every third round (Rogue, Dohati) is guarded against on the heavy round once the cycle has shown twice. Against the evolved Cort's charged cast a member guards whenever the cast would leave it under the heal line, since the heal it would then need costs the same turn. In a boss fight the heavy hitter leaves the round's heal to an ally whose swing is worth well under its own.</p>
-  <p>The stance buys the Miracle. A Miracle Art is nine presses, 270 AP, and most members hold about 200. The round after a Spirit turn opens on two fifths more, which pays. Against a boss the hand takes the stance one turn and types the Miracle the next, as long as that beats two ordinary strings. The stance also halves the round it is held through.</p>
-  <p><strong>Margins.</strong> Every fight that forbids running prints a <code>[fight]</code> line: rounds, the lowest HP any member reached, members that fell, and the foes' HP at each of the first command windows. Across the seed set these lines are the table of how close each boss came.</p>
-  <p><strong>Tick caps.</strong> A fight runs at least 60&#8239;000 ticks and continues while a foe's HP is still dropping, up to 600&#8239;000; it is unresolved only once 36&#8239;000 ticks pass with no foe losing HP.</p>
+  <p>A member is <strong>in danger</strong> when it is under 45% of its HP (three fifths against a boss far above the party's HP), or cannot survive another loss the size of the biggest that it took between two of the party's command windows. That is measured per round and not per hit.</p>
+  <h3 id="fights-encounters">Random encounters</h3>
+  <p>Random encounters that interrupt a segmented pad walk are fled through the round prompt's Run, unless the fight forbids running. After two failed runs (rounds in which a member committed Run and the battle went on) with nothing to heal with, against foes that the party can plausibly beat, the hand fights instead.</p>
+  <h3 id="fights-bosses">Bosses</h3>
+  <ul class="bullets">
+    <li><strong>Guards.</strong> A foe that winds up (a charge body that sets its caster's ability latch and deals nothing) is guarded against on the turn on which its blow lands. A boss that beat the party once is retried with its element guarded. A boss that hits the whole party every other round or every third round (Rogue, Dohati) is guarded against on the heavy round once the cycle has shown twice. Against the evolved Cort's charged cast a member guards whenever the cast would leave it under the heal line, since the heal that it would then need costs the same turn.</li>
+    <li><strong>Heals.</strong> The heavy hitter leaves the round's heal to an ally whose swing is worth well under its own.</li>
+    <li><strong>Miracle Arts.</strong> A Miracle Art is nine presses, 270 AP, and most members hold about 200. The round after a Spirit turn opens on two fifths more, which pays for it. The hand takes the stance one turn and types the Miracle the next, as long as that beats two ordinary strings. The stance also halves the damage of the round through which it is held.</li>
+    <li><strong>Races.</strong> Koru has 20&#8239;000 HP, and then deals a flat 9999 to every member. At each member's command window the hand walks every sequence of its options to that finisher, carrying the pool, the gauge and the MP from turn to turn, and takes the first step of the sequence that deals the most. The options are its Miracle where the pool and the gauge pay for it, plain presses, a spell that the MP pays for, a Fury Boost, an MP drink, the Spirit stance and the Point Card; a Power Elixir is weighed against the strikes of the member to whom it goes. What each option deals is measured during the race and kept across reloads. Until then a spell is priced at the middle of its own roll through the port's damage kernels. From a save where a party without the planner lost the race twelve times running, the planner wins on the first attempt.</li>
+  </ul>
+  <h3 id="fights-limits">Margins and tick caps</h3>
+  <p>Every fight that forbids running prints a <code>[fight]</code> line: rounds, the lowest HP that any member reached, members that fell, and the foes' HP at each of the first command windows. Across the seed set these lines show how close each boss came.</p>
+  <p>A fight runs at least 60&#8239;000 ticks and continues while a foe's HP is still dropping, up to 600&#8239;000. It is unresolved only once 36&#8239;000 ticks pass with no foe losing HP.</p>
 </section>
 
 <section class="doc-section" id="stall" data-doc="-">
   <h2>Reading a stall</h2>
-  <p>Part B prints one table row per segment and a stall list. Each stall line is one level down from the tier that failed:</p>
+  <p>Part B prints one table row per segment and a stall list. Each stall line explains the tier that failed:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Line shape</th><th>Meaning</th></tr></thead>
@@ -340,20 +369,24 @@
     </tbody>
   </table>
   </div>
-  <p>Under each failed seated segment the ladder lists the flags the next anchor has that the engine never set, each with the disc sites that set it (scene, partition, record) from the system-flag census - usually naming the record to look at next.</p>
+  <p>Under each failed seated segment the ladder lists the flags the next anchor has that the engine never set, each with the disc sites that set it (scene, partition, record) from the system-flag census. This usually names the record to look at next.</p>
   <div class="callout callout-trap">
-    <p class="callout-title">Two misleading stalls</p>
-    <p>An unresolved battle is not proof of a parked engine. The line prints the action state on the tick the budget ran out; a fight still trading blows reaches the cap as readily as one that froze. <code>LEGAIA_FGL_TRACE=1 LEGAIA_FGL_TRACE_HITS=1</code> settles it: a parked engine shows no <code>[commit]</code> and no <code>[hit]</code> after some tick, an outlasted hand shows commits to the end.</p>
-    <p>A pad wipe that moves with an unrelated change is first a rand-stream question. Any change in how many draws happen before a fight - gating a fog region, say - deals every later fight another hand. Run the segment under a spread of <code>LEGAIA_FGL_RNG_SEED</code> values and count the wipes; the fragility is often a property of the anchor (a lone member at low HP) rather than of the hand.</p>
+    <p class="callout-title">Stalls that can mislead</p>
+  <p>An unresolved battle does not show that the engine froze. The line prints the action state of the tick on which the budget ran out, and a fight that is still trading blows can reach the cap too. <code>LEGAIA_FGL_TRACE=1 LEGAIA_FGL_TRACE_HITS=1</code> separates the two: a parked engine shows no <code>[commit]</code> and no <code>[hit]</code> after some tick, and a hand that cannot win shows commits to the end.</p>
+  <p>When a pad wipe appears or disappears with an unrelated change, check the random stream first. Any change in how many draws happen before a fight (gating a fog region, say) changes every later fight. Run the segment under a spread of <code>LEGAIA_FGL_RNG_SEED</code> values and count the wipes. The fragility is often a property of the anchor (a lone member at low HP) and not of the hand.</p>
   </div>
-  <p>A third shape is a <strong>boss the anchor's party cannot outlast</strong>: the hand's damage rolls are right - every term reads off the disassembly - but the party saved at that anchor cannot survive the boss's turns, and the fix belongs in what the fighter chooses (guards, healing order, MP top-ups) rather than in the engine.</p>
-  <h3>Diagnostics</h3>
-  <p id="what-the-time-goes-to">With its wall-clock fields stripped, the trace of part C and of part B is byte-identical across runs of one binary on one stream. Nothing the hand does may follow a std <code>HashMap</code>'s iteration order, which is drawn per process: <code>town0d</code> has three talks that lead to <code>jou</code>, and the order they are walked in moves every later frame number in a run that still reaches every milestone. A trace that moves on one binary is checked first by preloading a <code>getrandom</code> that returns a fixed stream, which pins the hash keys and leaves time, threads and heap addresses live.</p>
-  <p>The deal is a function of the stream's seed, the pad and what the code means, and of nothing else.</p>
-  <p>Each <code>[run N]</code> line ends on the deal so far, the session's frame and the world rand state on arrival. Builds that only move code (a dead function, a codegen change inside the rand call, the hand's line numbers) play whole seeds to the credits with identical traces; a change that re-deals moved a frame or a draw, and the first milestone whose pair differs bounds where.</p>
-  <p>Retail has one <code>rand()</code> stream for every caller, presentation included, and the engine keeps it one, so a retail-faithful change to an effect's draws re-deals the run as it would on the console.</p>
-  <p><code>the_opening_deals_alike_in_two_processes</code> guards it: two processes of one binary play New Game to Drake Castle side by side and must print the same pairs.</p>
-  <p>Trace switches, all environment variables:</p>
+  <p>A boss can also be too strong for the party saved at the anchor, although the hand's damage rolls are right. The fix then belongs in what the fighter chooses (guards, healing order, MP top-ups) and not in the engine (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/stalls.md#songi" target="_blank" rel="noopener">example: Songi</a>).</p>
+  <h3 id="what-the-time-goes-to">Determinism</h3>
+  <p>For one binary, a run depends on the stream's seed and the pad and on nothing else. With its wall-clock fields stripped, the trace of part C and of part B is byte-identical across runs.</p>
+  <ul class="bullets">
+    <li>Each <code>[run N]</code> line ends on the session's frame and the world rand state on arrival. To find where two runs part, compare these lines: the first milestone whose pair differs bounds the stretch.</li>
+    <li>Builds that only move code (a dead function, a codegen change inside the rand call, the hand's line numbers) play whole seeds to the credits with identical traces.</li>
+    <li>Retail has one <code>rand()</code> stream for every caller, presentation included, and the engine keeps it one. A retail-faithful change to an effect's draws therefore changes the rest of the run, as it would on the console.</li>
+    <li>Nothing that the hand does may follow a std <code>HashMap</code>'s iteration order, which is drawn per process. <code>town0d</code> has three talks that lead to <code>jou</code>, and the order in which they are walked moves every later frame number in a run that still reaches every milestone. If a trace differs between runs of one binary, preload a <code>getrandom</code> that returns a fixed stream: this pins the hash keys and leaves time, threads and heap addresses live.</li>
+    <li><code>the_opening_deals_alike_in_two_processes</code> tests this: two processes of one binary play New Game to Drake Castle side by side and must print the same pairs.</li>
+  </ul>
+  <h3 id="diagnostics">Diagnostics</h3>
+  <p>Trace switches, all environment variables (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/diagnostics.md" target="_blank" rel="noopener">full list</a>):</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Variable</th><th>Prints</th></tr></thead>
@@ -363,7 +396,7 @@
       <tr><td><code>LEGAIA_FGL_CAPS=1</code></td><td>Each script context the engine's anti-hang timeline cap ends. Retail has no such cap, so each line is a record the engine cut short.</td></tr>
       <tr><td><code>LEGAIA_FGL_PAD_DEBUG</code>, <code>_SHOP_DEBUG</code>, <code>_HEAL_DEBUG</code></td><td>The fighter's pad and menu windows in a stuck fight; each shop and field-heal pad edge.</td></tr>
       <tr><td><code>LEGAIA_FGL_WALK_DEBUG</code>, <code>_PLAN_DEBUG</code>, <code>_COMP_DEBUG</code>, <code>_JUMP_DEBUG</code>, <code>_CLOCK_DEBUG</code>, <code>_POS_TRACE</code></td><td>A stalled walk's wall map, the planner's door edges, the tile map of a failed walk component, door and lift rides, clock flags, scripted movement.</td></tr>
-      <tr><td><code>LEGAIA_FGL_PROBE_AT=&lt;scene&gt;:&lt;x&gt;,&lt;z&gt;;U;R;...</code></td><td>Seats the player and holds each listed direction, printing where it went - asking the engine, not the lattice, whether a spot can be walked off.</td></tr>
+      <tr><td><code>LEGAIA_FGL_PROBE_AT=&lt;scene&gt;:&lt;x&gt;,&lt;z&gt;;U;R;...</code></td><td>Seats the player and holds each listed direction, printing where it went. It tests with the engine, and not with the lattice, whether a spot can be walked off.</td></tr>
       <tr><td><code>LEGAIA_FGL_EDGES</code>, <code>_GAINED</code>, <code>_SITES</code></td><td>Part A: a scene's in- and out-edges; the flags a milestone's anchor gained with their disc SET sites; every site that sets or clears a named flag.</td></tr>
     </tbody>
   </table>
@@ -380,12 +413,12 @@
     <tbody>
       <tr><td><code>LEGAIA_FGL_ONLY=&lt;id&gt;,...</code></td><td>Runs only the segments ending at those milestones; no baseline assert.</td></tr>
       <tr><td><code>LEGAIA_FGL_NO_PAD=1</code></td><td>Skips the pad tier.</td></tr>
-      <tr><td><code>LEGAIA_FGL_RNG_SEED=&lt;u32&gt;</code></td><td>Deals the pad segments and part C another hand of the world rand stream; part C asserts the matching <code>[continuous_seeds]</code> row.</td></tr>
+      <tr><td><code>LEGAIA_FGL_RNG_SEED=&lt;u32&gt;</code></td><td>Starts the pad segments and part C on another random stream; part C asserts the matching <code>[continuous_seeds]</code> row.</td></tr>
       <tr><td><code>LEGAIA_FGL_SEATED_RNG_SEED=&lt;u32&gt;</code></td><td>The same for the seated pass.</td></tr>
       <tr><td><code>LEGAIA_FGL_PIN_RETAIL=1</code></td><td>Pins every fidelity toggle to retail (<code>WorldToggles::pin_retail</code>), so both parts measure the retail-faithful mode.</td></tr>
       <tr><td><code>LEGAIA_FGL_RETAIL_DECODE=1</code></td><td>Walks retail's quantised direction decode instead of the hosts' default precise movement.</td></tr>
       <tr><td><code>LEGAIA_FGL_PAD_PROPS=0</code> / <code>_NO_SHORTCUTS=1</code></td><td>Places the player beside examined and touched props instead of walking there / refuses every placement.</td></tr>
-      <tr><td><code>LEGAIA_FGL_SKIP_OPENING=1</code></td><td>Presses through the opening; the gate takes the intro hand-off on the first Cross, standing in for the hosts' held Select.</td></tr>
+      <tr><td><code>LEGAIA_FGL_SKIP_OPENING=1</code></td><td>Presses through the opening; the gate takes the intro hand-off on the first Cross, in place of the hosts' held Select.</td></tr>
       <tr><td><code>LEGAIA_FGL_LEAD_IN_HEAL=0</code></td><td>Leaves out the heal before the walk to a boss door.</td></tr>
       <tr><td><code>LEGAIA_FGL_EDGE_PROBES=0</code></td><td>Tests the hand's step at the player's centre alone instead of the three-point wall footprint players walk with (the default); the centre test can walk a line no player can, so it is a probe.</td></tr>
       <tr><td><code>LEGAIA_FGL_SOLID_NPCS=0</code></td><td>Lets the pad tier walk through NPC bodies. The default keeps them solid, as both play hosts do; a run with them off is a probe, not the measured configuration.</td></tr>
@@ -394,46 +427,54 @@
     </tbody>
   </table>
   </div>
-  <p>The ratchet asserts every per-segment tier, both headline counts and the tier sum <code>&gt;=</code> the baseline. Raise the baseline in a reviewed edit from the block the run prints; never lower it to make a red run green. A full continuous run is a whole New Game, so the seed set is run one seed at a time.</p>
+  <p>The ratchet asserts every per-segment tier, both headline counts and the tier sum <code>&gt;=</code> the baseline. Raise the baseline in a reviewed edit from the block the run prints; never lower it to make a failing run pass. A full continuous run is a whole New Game, so the seed set is run one seed at a time.</p>
 </section>
 
 <section class="doc-section" id="solid-npcs" data-doc="-">
   <h2>Solid NPCs</h2>
-  <p>Both play hosts make NPC bodies solid, and so does the ladder (<code>LEGAIA_FGL_SOLID_NPCS=0</code> turns them off). A body stops the walk exactly as it stops a player, and the pad hand has to go round it or be let past by the story:</p>
-  <ul>
-    <li>A person is walked round, not spoken to. A press held against an NPC re-plans from where the body stands instead of tapping the action button, which in the misty Rim Elm starts a fight.</li>
-    <li><strong>The planner reads the bodies the walk collides with</strong>, and leaves out the one on the goal tile: that is who the walk is going to.</li>
-    <li>A body the camera's window hides is still planned round. It is solid again by the time the walker reaches it, and some are plugs: in the Bio Castle corridor an invisible item stands in a gap the scene opens in the wall, and on retail it still blocks the gap after it is picked up. A body outside the room's latched region box stays passable until the next warp, and is left out.</li>
-    <li><strong>Bodies that seal a route are dropped in stages</strong>, first all but those within eight tiles, then all of them, and a failed plan is remembered only while the bodies stand where they stood.</li>
-    <li><strong>A gate stone no reachable seat leans onto waits</strong> for a round whose gates lead to it: under the players' footprint the seats the Sol Tower maze's hall reaches face the ring stones through a wall, and a placement there pressed them through it.</li>
-    <li><strong>A talk side inside a wall is skipped</strong>, and a lean another body stops short steps along the counter and leans again.</li>
-    <li><strong>An NPC no side faces is talked to through its talk proxies</strong> (under the players' wall footprint), the undrawn placements whose touch runs another actor's conversation, once the NPC's own sides have failed. Sol's baker stands in a pocket whose mouth a customer fills, and the players' footprint keeps the probe short of him; the hand talks to him over the counter through the proxy north of him.</li>
-    <li><strong>A door contact that lands on the tile it is pressed from is not an exit</strong>, and one a stalled walk pressed for without being carried is dropped until the story moves on.</li>
-    <li>A wall corner the planner reads open is stepped off sideways. The walk's leading probes reach past the player's own column, so a walk a few units off a narrow corridor's line presses into the wall beside it; after eight frames without moving it takes one sideways step and goes on.</li>
+  <p>Both play hosts make NPC bodies solid, and so does the ladder (<code>LEGAIA_FGL_SOLID_NPCS=0</code> turns them off). A body stops the walk as it stops a player, and the pad hand has to go round it or be let past by the story (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder/diagnostics.md#solid-npcs" target="_blank" rel="noopener">all the rules</a>).</p>
+  <p><strong>Planning.</strong> The planner reads the bodies with which the walk collides, and leaves out the one on the goal tile.</p>
+  <ul class="bullets">
+    <li>A body that the camera's window hides is still planned round, because it is solid again by the time the walker reaches it. In the Bio Castle corridor an invisible item stands in a gap that the scene opens in the wall, and on retail it still blocks the gap after it is picked up. A body outside the room's latched region box stays passable until the next warp, and is left out.</li>
+    <li>If the bodies seal a route, the search is repeated with only those within eight tiles, then with none. A failed plan is remembered only while the bodies stand where they stood.</li>
+    <li>A door contact that lands on the tile from which it is pressed is not an exit, and one that a stalled walk pressed without being carried is dropped until the story moves on.</li>
   </ul>
-  <p>A body can also be a story gate, and then no route is the right answer: some guards stand in the only way on until a story branch moves them, and the route plays the scenes that do. Nivora Ravine is one: sixteen <code>BLOCK</code> placements stand round the landing until Dr. Usha's research is done, and the entry script retires them only then. A run that left Dr. Usha's lab town without that flag reached Nivora boxed in, which is how the solid-body run found that its hand stood in the intercom's box a few units short of where the intercom answers.</p>
-  <p>Sol Tower's guard dogs are another. They hold a doorway until eight chests have each been fed a loaf of bread the party has to buy, 48,000 gold in all. With bodies passable the walk went through the dogs, so a run that never fed the chests still scored the stretch; with them solid it has to earn the gold. When fighting out of the bag leaves the purse short, the hand walks back up to the last keeper who rested the party, fights from that bed until the coin in hand pays for the bread and the heals a counter sells first, and only then goes shopping.</p>
+  <p><strong>Walking.</strong> A person is walked round. A press held against an NPC plans again from where the body stands, because a tap of the action button starts a fight in the misty Rim Elm.</p>
+  <ul class="bullets">
+    <li>A wall corner that the planner reads as open can stop the walk, because its leading probes reach past the player's own column. After eight frames without moving it takes one sideways step and goes on.</li>
+  </ul>
+  <p><strong>Talking.</strong> A talk side inside a wall is skipped, and a lean that another body stops steps along the counter and leans again.</p>
+  <ul class="bullets">
+    <li>An NPC that no side faces is talked to through its talk proxies (under the players' wall footprint), the undrawn placements whose touch runs another actor's conversation, once the NPC's own sides have failed. Sol's baker stands in a pocket whose mouth a customer fills, and the players' footprint keeps the probe short of him; the hand talks to him over the counter through the proxy north of him.</li>
+    <li>A gate stone onto which no reachable seat leans waits for a round whose gates lead to it. Under the players' footprint, the seats that the Sol Tower maze's hall reaches face the ring stones through a wall, and a placement there would press them through it.</li>
+  </ul>
+  <h3 id="solid-gates">Bodies that are story gates</h3>
+  <p>Some bodies close a way until the story moves them. The ladder should then find no route, and the route plays the scenes that move them.</p>
+  <ul class="bullets">
+    <li><strong>Nivora Ravine.</strong> Sixteen <code>BLOCK</code> placements stand round the landing until Dr. Usha's research is done, and the entry script retires them only then. A run that leaves her lab town without that flag is boxed in at Nivora. To raise it, the hand has to stand in the intercom's box within the few units from which the intercom answers.</li>
+    <li><strong>Sol Tower's guard dogs.</strong> They hold a doorway until eight chests have each been fed a loaf of bread that the party has to buy, 48,000 gold in all. With passable bodies the walk would go through the dogs, so the stretch tests the purchase only with solid ones. When fighting out of the bag leaves the purse short, the hand walks back up to the last keeper who rested the party, fights from that bed until it can pay for the bread and the heals, and only then goes shopping.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="limits" data-doc="-">
   <h2>Limits</h2>
   <aside class="callout callout-limit">
-    <p class="callout-title">What it cannot see</p>
+    <p class="callout-title">What the ladder does not test</p>
     <ul>
-      <li>The seated tier places the player. It proves doors, scripts, gates and the scene graph, not locomotion; the pad tier is the locomotion claim.</li>
+      <li>The seated tier places the player. It tests doors, scripts, gates and the scene graph; only the pad tier tests movement.</li>
       <li>The segmented hands do not shop, and pick conversation options by rotation. A beat that waits on a purchase or an equip reads as a stall there; only the continuous hand buys.</li>
-      <li>The segmented fighter is narrow. It guards only a foe that hits hard every other round, takes the target cursor where it opens, changes equipment only to guard a boss's element after losing, and flees random encounters. A fight that needs anything else reads as a wipe.</li>
+      <li>The segmented fighter has few tactics. It guards only a foe that hits hard every other round, takes the target cursor where it opens, changes equipment only to guard a boss's element after losing, and flees random encounters. A fight that needs anything else reads as a wipe.</li>
       <li>Crossings are found by trial. The pad planner does not read which side each door of a crossing scene lands on, and a crossing whose side is story state needs that beat played first.</li>
       <li>Transports a script spawns on a flag are not graph edges. Routes follow <code>0x3F</code> names and FMV hand-offs; a flight or cart an entry script spawns is taken on arrival, which the graph does not model.</li>
       <li><strong>Waypoints are hand-set</strong> from the anchors' flag differences; a stretch whose retail path left no flag the census can place has none.</li>
-      <li><strong>Chapter-1 anchors come from several sessions</strong>, some with cheat-seeded parties, so they seed faithfully to that session rather than to one canonical playthrough.</li>
+      <li><strong>Chapter-1 anchors come from several sessions</strong>, some with cheat-seeded parties, so each seeds the state of its own session and not of one playthrough.</li>
     </ul>
   </aside>
 </section>
 
 <section class="doc-section" id="route" data-doc="-">
   <h2>Route notes</h2>
-  <p>The full page keeps a long list of scene-specific facts the route and the pad hand depend on, each a property of the disc's scripts cited by scene and record. They fall into four groups:</p>
+  <p>The source pages list the scene-specific facts on which the route and the pad hand depend, each cited by scene and record:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Group</th><th>What it covers</th></tr></thead>
