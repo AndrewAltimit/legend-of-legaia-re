@@ -40,15 +40,17 @@ pub enum TimerInk {
     Safe = 7,
 }
 
-/// The retail ink logic: `2` at zero, `6` while non-zero and `<= 0x707`,
-/// `7` above `0x707`.
-///
-/// PORT: FUN_801D2EBC
+/// The retail ink logic on the NTSC-U overlay's threshold: `2` at zero, `6`
+/// while non-zero and `<= 0x707`, `7` above `0x707` ([`timer_ink_with`]).
 pub fn timer_ink(remaining: i32) -> TimerInk {
     timer_ink_with(remaining, &EscapeTimerLimits::NTSC)
 }
 
-/// [`timer_ink`] on a clock's own threshold ([`EscapeTimerLimits::safe_from`]).
+/// The retail ink logic on a clock's own threshold
+/// ([`EscapeTimerLimits::safe_from`]): `2` at zero, `6` below the threshold,
+/// `7` from it up. The HUD actor's caller.
+///
+/// PORT: FUN_801D2EBC
 pub fn timer_ink_with(remaining: i32, limits: &EscapeTimerLimits) -> TimerInk {
     if remaining == 0 {
         TimerInk::Neutral
