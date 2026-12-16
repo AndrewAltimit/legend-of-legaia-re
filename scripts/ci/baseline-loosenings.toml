@@ -3278,3 +3278,19 @@ changes = [
   ["shortcuts/walked/seed_3/examine_far", 12, 13],
   ["shortcuts/walked/seed_3/restore_xz", 12, 13],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The play page now orders a clean fight's effects against the stage by retail's link, as the window does (f6cf3396d; counted commit by commit over the wave, the one step in both scenes). It costs a key pass over the stage on the frames where an effect reaches behind it; a1e9fdaf3 skips the pass on the frames where every effect stands clear, which took the fight back from 42.66 to 40.31 draws a frame and the cast from 35.40 to 34.00. The retail mode draws no more than before, and town01 falls (enhanced 77.05 -> 76.11, retail 33.44 -> 33.37), taken in by the same commit."
+changes = [
+  ["counts/browser/battle/enhanced/gl_draws_per_frame", 40.16, 40.31],
+  ["counts/browser/cast/enhanced/gl_draws_per_frame", 33.06, 34.0],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Code growth: the bundles gain about 40 KB gzip each (tool +42666, play +38785, .5% and .7%) for the wave's engine and render code the pages share with the window, among it the battle table renderer's clip, the entry-linked depth and stage link keys, the dance hall's per-record draws and the widened tile window. No data was added to either bundle."
+changes = [
+  ["counts/bundle/gzip_bytes", 7944483, 7987149],
+  ["counts/bundle/play_gzip_bytes", 5781971, 5820756],
+]
