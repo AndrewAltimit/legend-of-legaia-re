@@ -124,7 +124,7 @@ Gimard easiest at 55/60/80, Gilium hardest at 1/1/1). Ra-Seru summons
 are egg-derived and don't have an absorption mechanic.
 
 The magic-levelling curve (XP-to-level, damage / heal scaling per
-level) lives in [`legaia_gamedata::magic_leveling`](../../crates/gamedata/src/lib.rs):
+level) is in [`legaia_gamedata::magic_leveling`](../../crates/gamedata/src/lib.rs):
 
 - `XP_TO_LEVEL`: 18, 51, 93, 145, 209, 289, 393, 537 (cumulative cost
   Lv2 -> Lv9).

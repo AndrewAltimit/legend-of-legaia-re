@@ -6,19 +6,19 @@ What a fight shows and sounds: the HUD and banners, the camera, the Muscle Dome 
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [The flash ramp is the Arts announcement banner](#the-flash-ramp-is-the-arts-announcement-banner)
-- [The battle message banner has no interior fill](#the-battle-message-banner-has-no-interior-fill)
-- [A kind named by its seat can name the wrong record](#widget-kinds-named-after-the-wrong-record)
-- [`FUN_801DBC30` is not the battle name plate](#fun_801dbc30-is-not-the-battle-name-plate)
-- [Muscle Dome was never a card battle](#muscle-dome-was-never-a-card-battle)
-- [The attack camera was never an arm choice](#the-attack-camera-was-never-an-arm-choice)
-- [The case-6 party arm is the battle-over framing](#the-case-6-party-arm-is-the-battle-over-framing)
-- [The Done band is not idle](#the-done-band-is-not-idle)
-- [The battle-intro banner is raised from a top-seated `0x0303` placement record](#the-battle-intro-banner-is-raised-from-a-top-seated-0x0303-placement-record)
-- [`_DAT_8007BD84` is a mode word the melee kernel branches on](#_dat_8007bd84-is-a-mode-word-the-melee-kernel-branches-on)
-- [A phase-gated effect draw is the candidate for the arena's object-1 dust decal](#a-phase-gated-effect-draw-is-the-candidate-for-the-arenas-object-1-dust-decal)
+- [The flash ramp](#the-flash-ramp)
+- [Fill of the battle message banner](#fill-of-the-battle-message-banner)
+- [Widget kinds named after the wrong record](#widget-kinds-named-after-the-wrong-record)
+- [`FUN_801DBC30`](#fun_801dbc30)
+- [Muscle Dome as a card battle](#muscle-dome-as-a-card-battle)
+- [The attack camera](#the-attack-camera)
+- [The case-6 party arm](#the-case-6-party-arm)
+- [The Done band](#the-done-band)
+- [Placement of the battle-intro banner](#placement-of-the-battle-intro-banner)
+- [`_DAT_8007BD84`](#_dat_8007bd84)
+- [The arena's object-1 dust decal](#the-arenas-object-1-dust-decal)
 
 ## Threads
 
@@ -36,7 +36,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | Which pass draws the ringside still is unsettled on the retail side | falsified (`FUN_801D00F8`, two `POLY_FT4` packets at texture pages `0x106` / `0x109`, measured live) | Plausible: the still's loader (`FUN_801F6B24`, PROT 0978) is traceable without its consumer. The draw is the contest hub's `FUN_801D00F8` (PROT 0977); port `engine_ui::ringside_backdrop` ([`ringside-still.md`](../../formats/ringside-still.md)). |
 | `FUN_801D65F8` is a positional SFX helper | falsified (it is a VRAM blit) | Plausible: it takes a small packed argument from the Baka Fighter round SM. It blits a `6 x 0x18` VRAM `RECT` from `(0x340 + (byte0 >> 2), 0x80 + byte1)` to `(0x340, 0x86)` through `MoveImage` - the same error class as `FUN_80058490`: an id-shaped argument into a graphics routine. |
 | No dome round raises the magic bit, so magic is *not* forbidden on the Master course | falsified (`FUN_801CEA6C` seeds the word per course) | Plausible: the `0x200` bit's SCUS writers key on the first enemy monster id, the dome ladder tops out at monster `0xAA`, and `FUN_801D0088` writes only the low byte - true, but not the whole writer set. `FUN_801CEA6C` seeds the word itself - `0x101` / `0x111` / `0x321` over a zero at `0x801CEBA0` / `0x801CEBB4` / `0x801CEBC8` on story flags `0x536` / `0x537` / `0x538`, last match winning - so retail bars Item on every seeded course and crosses out the Ra-Seru chip on the top one. |
-| The battle exit (the `0x66` escape teardown / the results sequencer's `+335` frame) is a **white-out** | falsified (a fade to black) | Plausible: the fade template ramps black -> white. The template is kind `2`, and the fade actor's tick passes the kind as `FUN_80024EE4`'s second argument, which the emitter folds into the draw-mode packet's ABR bits (`sll a3,a1,0x5; ori a3,a3,0xe` at `0x80024FB0`) - the law the intro styles obey (`abr == 1` white-out, `abr == 2` to black). Kind 2 is `B - F`, so a rising ramp subtracts more each frame and the scene, result windows included, darkens to black. |
+| The battle exit (the `0x66` escape teardown / the results sequencer's `+335` frame) is a **white-out** | falsified (a fade to black) | Plausible: the fade template ramps black -> white. The template is kind `2`, and the fade actor's tick passes the kind as `FUN_80024EE4`'s second argument, which the emitter folds into the draw-mode packet's ABR bits (`sll a3,a1,0x5; ori a3,a3,0xe` at `0x80024FB0`) - the rule the intro styles obey (`abr == 1` white-out, `abr == 2` to black). Kind 2 is `B - F`, so a rising ramp subtracts more each frame and the scene, result windows included, darkens to black. |
 | Retail plays a victory **fanfare BGM** when a battle is won | falsified (the battle theme runs through the results; the only jingle is cue `0x50` on a level-up) | Plausible: `FUN_8003CE08(0x35)` at `0x8004EECC` in `FUN_8004E568`'s results frame looks like a music start. It is the story-flag setter (`DAT_80085758[idx >> 3] \|= 0x80 >> (idx & 7)`). The frame's only cue is `FUN_8004FCC8(0x50)` behind the level-up test; the hero's "fanfare" is a `monster.snd` voice clip streamed into slot 7. |
 | A strike recording's low cue score is wrong cues | falsified (it is the deal) | Plausible: plain strikes read about `.6` where casts read about `.97`, with ids missing on both sides. Dealt retail's queue, approach terms, ATK and hit words, most of the same recordings match cue for cue: [the oracle](../../tooling/cast-sequence-oracle.md#a-monsters-physical-attack). |
 | A heal's voice `0x20C` is late | falsified (the seat's idle phase) | Plausible: it reads `+6..+49` while other lines read `+1`. It fires on the commit state `0x3D` waits for, and that waits out the idle clip; the recording's cursor and the child's start apart (`256` and `16`), and the clip is the same: [the oracle](../../tooling/cast-sequence-oracle.md#the-sound-channel). |
@@ -73,11 +73,13 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | Charging an arts shout's cost on the pass that issues it closes Tri-Somersault's late cue | falsified as a fix on its own (it costs Super Ironhead four cues) | Plausible: Tri-Somersault's `--cd-trace` recording issues the shout's `SeekL` inside two frames over the `0x2D0` clamp, and charged there cue `0x019` lands in its window. The same charge drops Super Ironhead to `14` of `18` cues through the base under its close shot. The census prices that base, and the seek timing loads the shout's own pass, so both films play every cue without the charge ([the party arts' frame cost](../open-rev-eng-threads.md#the-party-arts-frame-cost)). |
 | A voice line stops loading the frames once the action reaches its Done band | falsified as a rule for every line (only a spent line stops) | Plausible: of the film recordings' `2144` full-party `0x51` frames only `17` read the ring's clamp, and loaded settles pan at step `4` where retail's run `3` or `2`. Cutting every line at the Done band puts the replays behind four strike films, `noaru_gilium_lv2_strike` among them: a line cued a few passes before the settle still loads it in retail. The load lasts for what the line has left, counted on retail's frames ([a spent voice line](../../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)). |
 | The command cluster's D-pad glyph is drawn as a one-to-one fifteen-texel crop of its cell | not shown (the two emulators disagree) | Plausible: the leaf `FUN_801DB8F4` draws the 16-texel cell into a 15 x 15 seat, and the PCSX-Redux commit-confirm frame matches the crop (`209` of `225` pixels, `128` for the squeeze). The two Mednafen command-menu frames go the other way (`222` and `220` for the squeeze, `144` and `140` for the crop). One leaf draws both seats, so the split is the emulators' rasterisers; the clusters keep the squeeze ([the command chips](../../subsystems/battle-hud/chrome.md#the-command-chips)). |
-| The Muscle Dome's hand-over waits out a timer in game mode `0x14` that the port skips | falsified (it is drive time) | Plausible: the hub film agrees with retail on every game frame through the hand-over, then retail spends `48` vsyncs in mode `0x14` before the fight's `0x15` where the engine enters at once. Retail's `BattleInit` (`FUN_80055B6C`) stands on CD loads, the loader machine `FUN_80052770` and the drive-status test `FUN_8003DE7C`, so those vsyncs are the drive's; the port's loads are synchronous ([Muscle Dome](../../subsystems/minigame-muscle-dome.md), [minigame film](../../tooling/minigame-film.md#what-the-hub-film-pins)). |
+| The Muscle Dome's hand-over waits out a timer in game mode `0x14` that the port skips | falsified (it is drive time) | Plausible: the hub film agrees with retail on every game frame through the hand-over, then retail spends `48` vsyncs in mode `0x14` before the fight's `0x15` where the engine enters at once. Retail's `BattleInit` (`FUN_80055B6C`) waits on CD loads, the loader machine `FUN_80052770` and the drive-status test `FUN_8003DE7C`, so those vsyncs are the drive's; the port's loads are synchronous ([Muscle Dome](../../subsystems/minigame-muscle-dome.md), [minigame film](../../tooling/minigame-film.md#what-the-hub-film-pins)). |
 
-### The flash ramp is the Arts announcement banner
+<a id="the-flash-ramp-is-the-arts-announcement-banner"></a>
 
-**Tempting reading.** `FUN_801E2650` scales a percent into grey, replicates it into RGB, picks GP0
+### The flash ramp
+
+**The reading.** `FUN_801E2650` scales a percent into grey, replicates it into RGB, picks GP0
 `0x2C` or `0x2E`, and emits quads whose extent a level byte drives: on the arithmetic alone, a
 full-screen flash / fade walked by a "brightness level".
 
@@ -94,9 +96,11 @@ the moving word. Geometry:
 [`battle-hud.md`](../../subsystems/battle-hud.md#arts-announcement-banner-fun_801e2524--fun_801e2650);
 sheet layout: [`effect.md`](../../formats/effect.md#the-battle-value-readouts-glyph-sheet-lives-here-too).
 
-### The battle message banner has no interior fill
+<a id="the-battle-message-banner-has-no-interior-fill"></a>
 
-**Tempting reading.** A walk of the `rim_elm_gimard_seru_capture_after` and `noa_levelup_banner`
+### Fill of the battle message banner
+
+**The reading.** A walk of the `rim_elm_gimard_seru_capture_after` and `noa_levelup_banner`
 display lists finds the class-0 border sprites and the glyph run and nothing else inside the frame
 rect, so the scene shows through the banner - and through the battle-intro enemy-name labels, which
 share the frame.
@@ -109,14 +113,14 @@ emitter is `FUN_8002BDC4`, called for every class-0 node from `0x8002D7E8`, and 
 framebuffer shows the navy fill under the text.
 
 **What is true.** A gold border over a blue marbled interior; "nothing else" needs every GP0 code
-checked. Geometry and the band law:
+checked. Geometry and the band rule:
 [`battle.md`](../../subsystems/battle.md#the-full-width-message-banner).
 
 <a id="a-kind-named-by-its-seat-can-name-the-wrong-record"></a>
 
 ### Widget kinds named after the wrong record
 
-**Tempting reading.** Name each undecoded `+0x0E` kind value by the surface it sits under: `0x0303`
+**The reading.** Name each undecoded `+0x0E` kind value by the surface it sits under: `0x0303`
 "full-width message rows", `0x0404` "framed windows", `0x2B2B` "the status bar", `0x32`/`0x33` "the
 roster panels".
 
@@ -130,9 +134,11 @@ same pixels, and no further capture can either.
 `0x8002C7A0`). The other seat names survive the decode. Resolution:
 [`re-settled-threads.md`](../re-settled-threads/battle/hud.md#the-chrome-kind-byte-is-an-index-into-the-widget-class-table).
 
-### `FUN_801DBC30` is not the battle name plate
+<a id="fun_801dbc30-is-not-the-battle-name-plate"></a>
 
-**Tempting reading.** `FUN_801DBC30` sits next to the party-name panel's open and teardown leaves,
+### `FUN_801DBC30`
+
+**The reading.** `FUN_801DBC30` sits next to the party-name panel's open and teardown leaves,
 takes an `(x, y)`, and lays down one `0x40 x 0x10` textured quad: a fixed-size strip at a
 caller-supplied seat. Its `x-8` bias even seems to explain the panels' 8-pixel text inset.
 
@@ -146,25 +152,27 @@ Muscle Dome's forbidden Item chip.
 `(896, 256)`, and the party readout draws no bar at all. See
 [battle.md](../../subsystems/battle.md#battle-screen-chrome-packet-pinned).
 
-### Muscle Dome was never a card battle
+<a id="muscle-dome-was-never-a-card-battle"></a>
+
+### Muscle Dome as a card battle
 
 Four readings, each wrong for a different reason.
 
-- **"A hand of four cards."** *Tempting:* `FUN_801d388c` case `9` builds four slots in a
+- **"A hand of four cards."** *The reading:* `FUN_801d388c` case `9` builds four slots in a
   `do { } while (< 4)` loop, which reads like a deal. *True:* the four slots are the four **d-pad
   directions**, always command ids `0xC..=0xF`, each carrying that fighter's own AP cost. Nothing is
   drawn, discarded or reshuffled; the arena is an ordinary battle whose command string is bounded by
   AP, presented in the standard battle command cluster.
-- **"A score of `hp * 0x6C / max`."** *Tempting:* the compiler renders `x 100` as a shift-add chain -
+- **"A score of `hp * 0x6C / max`."** *The reading:* the compiler renders `x 100` as a shift-add chain -
   `sll 1` (2x), `addu` (3x), `sll 3` (24x), `addu` (25x), `sll 2` (**100x**) at
   `0x801d0f38..0x801d0f4c` - and stopping at the fourth instruction yields 25, folding the wrong
   pair `0x6C` (108). *True:* `x 100`; Ghidra's C prints `* 100`, and a second dump of the same code
   at another load base (`overlay_0896_801f04b0.txt`) reproduces it.
-- **"Rendered in phase `0x6e`, per fighter."** *True:* the computation lives in the phase-`0x14` arm;
+- **"Rendered in phase `0x6e`, per fighter."** *True:* the computation is in the phase-`0x14` arm;
   `0x6e` only re-stamps the two globals `0x14` wrote. The record read is `DAT_801c937c` - actor-table
   index 3, the first **enemy** slot - so there is one number on screen, the opponent's. The match SM
   contains exactly two ratio computations and both are that `x 100`.
-- **"Four turns is the whole dome leg."** *Tempting:* the arm draws a `Turns Left / HP Left` strip
+- **"Four turns is the whole dome leg."** *The reading:* the arm draws a `Turns Left / HP Left` strip
   (format string at PROT 0898 file offset `0x0`): `4 - ctx[+0x28a]` (the shared battle turn counter,
   bumped by `FUN_801e295c` case `0xff`) and the first enemy's HP percentage. *True:* the arm is gated
   on `*(u8*)0x8007BD0C == 0xB6`, and `0x8007BD0C` is the four-slot **monster-id formation cell**, not
@@ -177,9 +185,11 @@ A separate widget must not be folded into this one: `FUN_801d8de8` is the **shar
 plate** (dumped under ten overlays), drawing each fighter's own HP/MP `cur`/`max` numerals from
 `+0x172`/`+0x14e` and `+0x174`/`+0x152`. It computes no percentage and is not dome-specific.
 
-### The attack camera was never an arm choice
+<a id="the-attack-camera-was-never-an-arm-choice"></a>
 
-**Tempting reading.** `FUN_801D71B8` dispatches the per-art attack camera through three
+### The attack camera
+
+**The reading.** `FUN_801D71B8` dispatches the per-art attack camera through three
 per-character jump tables. The arms differ in choreography - one framing for the whole swing, or two
 or three shot changes - and 37 of the tables' 54 slots point at a bare return, so an art that films
 flat looks fixable by pointing its slot at a richer arm.
@@ -202,9 +212,11 @@ is safe. The arms differ in shot count and agree on clip length, so the choice o
 to the defect. Full account in
 [`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#delilas-party-swap).
 
-### The case-6 party arm is the battle-over framing
+<a id="the-case-6-party-arm-is-the-battle-over-framing"></a>
 
-**Tempting reading.** `FUN_801D5854` case 6 forks at `0x801D5CF4` on `DAT_8007BD71 == 0xFE` and at
+### The case-6 party arm
+
+**The reading.** `FUN_801D5854` case 6 forks at `0x801D5CF4` on `DAT_8007BD71 == 0xFE` and at
 `0x801D5CFC` on `ctx[+0x13] < 3`. The fork is keyed on a party seat, the `0x801D5CFC` arm reads the
 acting actor's anim id (`actor[+0x1DB]`) through a per-character script - eye `prescale(0x500)`
 straight behind the actor at `-5 x actor[+0x3E]` - and `0xFE` beside `0xFF` reads as one live state
@@ -226,9 +238,11 @@ battle-over arm puts the eye 2048 projection units behind the actor - inside a c
 melee range - with `ndc.y` past `-2` for the other actor. See
 [battle.md](../../subsystems/battle.md#battle-camera-exact).
 
-### The Done band is not idle
+<a id="the-done-band-is-not-idle"></a>
 
-**Tempting reading.** `FUN_801E295C`'s Done band (`0x50` cleanup, `0x51` fade-down) holds about half
+### The Done band
+
+**The reading.** `FUN_801E295C`'s Done band (`0x50` cleanup, `0x51` fade-down) holds about half
 an auto-resolved fight's frames, and treating it as "an action is executing" keeps the per-action
 close-up up that long, so the band looks idle and belongs on the far framing (case 9).
 
@@ -245,11 +259,13 @@ over a dead target -> case 8, else case 6, re-armed every pass. `zora_glare_petr
 [battle.md](../../subsystems/battle.md#battle-camera-exact) and
 [re-settled-threads.md](../re-settled-threads/battle/camera-stage.md#the-done-band-framing-and-the-two-orbit-writers).
 
-### The battle-intro banner is raised from a top-seated `0x0303` placement record
+<a id="the-battle-intro-banner-is-raised-from-a-top-seated-0x0303-placement-record"></a>
+
+### Placement of the battle-intro banner
 
 *Falsified by capture.*
 
-**Tempting reading.** The intro banner is one of the kind-`0x0303` placement records that park at
+**The reading.** The intro banner is one of the kind-`0x0303` placement records that park at
 `(16, -24)` and live at `(16, 14)` - records 67, 69..75, 89, 101, 102 - with the runtime overwriting
 the disc width with the measured enemy name and sliding it down from the park seat. Every other
 battle-HUD element does come from that table through `FUN_801D8DE8`, which glides it park-to-live,
@@ -263,11 +279,13 @@ appear and vanish at one seat. See
 [`battle.md`](../../subsystems/battle.md#the-battle-intro-enemy-name-banner) and
 [`re-settled-threads.md`](../re-settled-threads/battle/hud.md#the-battle-intro-enemy-name-banner).
 
-### `_DAT_8007BD84` is a mode word the melee kernel branches on
+<a id="_dat_8007bd84-is-a-mode-word-the-melee-kernel-branches-on"></a>
+
+### `_DAT_8007BD84`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The melee kernel tests the word against zero and forks on it, so it reads as a
+**The reading.** The melee kernel tests the word against zero and forks on it, so it reads as a
 mode flag; and "the grunt's `s7` latch always passes".
 
 **Why it is wrong.** Its only non-zero writer disc-wide is PROT 0940's Cort "Mystic Shield" stager
@@ -280,11 +298,13 @@ definitions loads it.
 handle for null. See
 [`re-settled-threads.md`](../re-settled-threads/battle/camera-stage.md#what-a-normal-party-attack-sounds-like).
 
-### A phase-gated effect draw is the candidate for the arena's object-1 dust decal
+<a id="a-phase-gated-effect-draw-is-the-candidate-for-the-arenas-object-1-dust-decal"></a>
+
+### The arena's object-1 dust decal
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The decal is absent from a mist-free arena capture, so an effect draw gated on
+**The reading.** The decal is absent from a mist-free arena capture, so an effect draw gated on
 a battle phase must put it there.
 
 **Why it is wrong.** No effect path touches it.

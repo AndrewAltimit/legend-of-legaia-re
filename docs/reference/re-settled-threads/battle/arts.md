@@ -11,12 +11,12 @@ The command ring and commit log, Arts and the Super / Miracle chain, AP costs an
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
 - [Super / Miracle Arts trigger chain](#super--miracle-arts-trigger-chain)
-- [Super Art connectors and physical inputs - the tokenizer keeps the leading arrows](#super-art-connectors-and-physical-inputs---the-tokenizer-keeps-the-leading-arrows)
-- [The runtime art-record chase - the `+4` and the `- 0x10` grid origin](#the-runtime-art-record-chase---the-4-and-the---0x10-grid-origin)
+- [Super Art connectors and physical inputs](#super-art-connectors-and-physical-inputs)
+- [Runtime art-record lookup](#runtime-art-record-lookup)
 - [Character-record HP/MP/AP pair order](#character-record-hpmpap-pair-order)
-- [The Miracle marker is an equipment byte](#the-miracle-marker-is-an-equipment-byte)
+- [The Miracle marker](#the-miracle-marker)
 - [Attack x2, the swing class and the apply-mode arms](#attack-x2-the-swing-class-and-the-apply-mode-arms)
-- [What an art body costs in AP](#what-an-art-body-costs-in-ap)
+- [AP cost of an art](#ap-cost-of-an-art)
 
 ## Threads
 
@@ -67,7 +67,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 Owning page:
 [battle-action-queue.md](../../../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
 
-### Super Art connectors and physical inputs - the tokenizer keeps the leading arrows
+<a id="super-art-connectors-and-physical-inputs---the-tokenizer-keeps-the-leading-arrows"></a>
+
+### Super Art connectors and physical inputs
 
 *Status:* resolved. Evidence: `disassembly` (`FUN_801EED1C` `0x801EF2EC..0x801EF858`) + `capture`
 (reproduces the in-the-wild Tri-Somersault queue byte-exact) + an independent table (fourteen of
@@ -96,7 +98,9 @@ arts themselves: the queue builder does not compact a matched arrow run down to 
 Port: [`legaia_art::tokenize`](../../../../crates/art/src/tokenize.rs). Owning page (table + citations):
 [art-data.md](../../../formats/art-data.md#super-arts).
 
-### The runtime art-record chase - the `+4` and the `- 0x10` grid origin
+<a id="the-runtime-art-record-chase---the-4-and-the---0x10-grid-origin"></a>
+
+### Runtime art-record lookup
 
 *Status:* resolved - `record(c) = *(*(DAT_801C9360[char]) + 0x58) + 4 + (c - 0x10) * 0xD0`, with
 `+0x10` the name field and `+0x24` the power bytes.
@@ -142,7 +146,9 @@ Port: [`legaia_art::tokenize`](../../../../crates/art/src/tokenize.rs). Owning p
 Port: `legaia_save::HpMpSp` and every consumer carry the `(max, cur)` order; the status AP gauge reads
 the AP current at `+0x10E`.
 
-### The Miracle marker is an equipment byte
+<a id="the-miracle-marker-is-an-equipment-byte"></a>
+
+### The Miracle marker
 
 *Status:* resolved - there is no input recognizer. Evidence: `disassembly` (+ `capture` for the card
 corroboration)
@@ -176,7 +182,9 @@ corroboration)
 - Across the archive's 186 records the class reads `0` x127, `1` x1, `2` x52, `3` x6, so both arms
   are ordinary play; both kernel copies gate everything on a monster target.
 
-### What an art body costs in AP
+<a id="what-an-art-body-costs-in-ap"></a>
+
+### AP cost of an art
 
 *Status:* resolved - computed, not disc data. Evidence: `disassembly`
 

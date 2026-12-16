@@ -10,12 +10,12 @@ How a fight is set up from the field: encounter records, scripted fights and tut
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [kor-family op-0x49 flag window [0x138..0x13F] - Uru Mais warp-pad picker](#kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker)
+- [Uru Mais warp-pad flags `0x138..0x13F`](#uru-mais-warp-pad-flags-0x1380x13f)
 - [Encounter MAN sub-section layout](#encounter-man-sub-section-layout)
 - [Scripted Tetsu encounter → Battle (v0.1 oracle Battle leg)](#scripted-tetsu-encounter--battle-v01-oracle-battle-leg)
-- [The _DAT_8007BA78 census is closed](#the-_dat_8007ba78-census-is-closed)
+- [Census of `_DAT_8007BA78`](#census-of-_dat_8007ba78)
 - [The 0xF8 halt-acquire handshake](#the-0xf8-halt-acquire-handshake)
-- [Op `0x23` MOVE_TO keys on ctx identity](#op-0x23-move_to-keys-on-ctx-identity)
+- [Target of op `0x23` MOVE_TO](#target-of-op-0x23-move_to)
 
 ## Threads
 
@@ -35,7 +35,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | dolk2/rikuroa MAN source (the "v12-embedded MAN" was an over-read) | resolved (streaming carrier) | `capture` | Their own `base+3` bundles are the MAN-less count=4 form `[1,2,6,0x14]`; the "embedded MAN at 0x1000" inside their SceneV12Table entries is an over-read onto the next scene's bundle (suimon's / geremi's; [scene-v12-table.md](../../../formats/scene-v12-table.md) § over-read). Retail sources their partition scripts from the block's standalone `data_field_streaming` entry's type-3 chunk (`dolk2` ext 70 `[29,73,17]`, `rikuroa` ext 157 `[13,29,64]`; live script-heap byte-match at the Caruban beat). Engine: `field_man_payload` streaming fallback (`streaming_man_payloads`) + retail-frame `Scene::load` windows; pins `v12_bundle_man_disc.rs`. |
 | kor-family op-0x49 flag window `[0x138..0x13F]` - what the 8 flags gate | resolved (Uru Mais warp-pad destination memory) | `disassembly` | [details ↓](#kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker) |
 
-### kor-family op-0x49 flag window [0x138..0x13F] - Uru Mais warp-pad picker
+<a id="kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker"></a>
+
+### Uru Mais warp-pad flags `0x138..0x13F`
 
 *Status:* resolved. Evidence: `disassembly`.
 
@@ -159,7 +161,9 @@ carrier reposition.
   `v0_1_battle_leg_walk_talk_accept` (walk → talk → accept, no teleport; it places the carrier at
   `RIM_ELM_SPARRING_CARRIER_TUTORIAL_POS` first, a ~6-tile reachable hop from the spawn).
 
-### The _DAT_8007BA78 census is closed
+<a id="the-_dat_8007ba78-census-is-closed"></a>
+
+### Census of `_DAT_8007BA78`
 
 *Status:* resolved. Evidence: `disassembly`
 
@@ -197,7 +201,9 @@ Owning page: [cutscene.md](../../../subsystems/cutscene.md).
 
 Owning page: [cutscene.md](../../../subsystems/cutscene.md).
 
-### Op `0x23` MOVE_TO keys on ctx identity
+<a id="op-0x23-move_to-keys-on-ctx-identity"></a>
+
+### Target of op `0x23` MOVE_TO
 
 *Status:* resolved. Evidence: `disassembly`
 

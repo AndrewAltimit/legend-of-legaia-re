@@ -68,7 +68,7 @@ follows different case bodies in each dump.
 is why its delta differs from every neighbour. A correct base tag does not make
 a printed VA real.
 
-`0x801F8D0C` is the independent check on the whole law. Read on its own terms,
+`0x801F8D0C` is the independent check on the whole rule. Read on its own terms,
 that body is a per-frame pass over battle-context bytes `+0x28B` (selector) and
 `+0x28C` (clock), emitting up to four `FUN_801E2650` layers gated at
 `0xF0`/`0xE0`/`0xD0` and walking the clock by `DAT_1F800393 << 3` to a `0xF0`
@@ -101,7 +101,7 @@ inherit their parent's re-keying rather than being measured separately.
 ### A re-key describes the dump, not the address
 
 Both tables above say what a *dump* printed at a VA really contains. That is not
-the same claim as "no function lives at this VA", and for one class of row the
+the same claim as "no function is at this VA", and for one class of row the
 two come apart: a printed VA **below `0x801F3818`** is inside PROT 0897's own
 `0x25000` of content, so the `0x25000` over-read half of the `0x167E8` delta
 explains the dump's bytes but says nothing about the address. The field overlay
@@ -148,7 +148,7 @@ Each was checked against a **base-correct** dump of the target
 
 ### The inverse direction
 
-The law runs backwards too. `overlay_0897_xxx_dat_801cf408.txt` prints a body at
+The rule runs backwards too. `overlay_0897_xxx_dat_801cf408.txt` prints a body at
 `0x801CF408` whose stream is identical to the 133-instruction body that seven
 independent RAM captures place at `0x801DDC20` - exactly `+ 0xE818`. Inside
 0897's own content the untagged import is simply `0xE818` low; the over-read
@@ -271,7 +271,7 @@ no exceptions, no ambiguous rows:
 The byte-level partition and the header tags identify the same split
 independently: exactly the twelve dumps that resolve into 0896's own content
 at `- 0x801C5818` carry the `[overlay_0896 base=0x801C5818]` tag, and every
-untagged dump obeys the three-band law. `0x801C5818` is the phantom 60-vote
+untagged dump obeys the three-band rule. `0x801C5818` is the phantom 60-vote
 jal-recovered base recorded in
 [`static-overlay-pipeline.md`](../tooling/static-overlay-pipeline.md) - the
 tagged program is an import performed at it.
@@ -297,9 +297,9 @@ Its functions therefore have addresses and no write-ups, which is why
 [`functions.md`](functions.md) carries a note about the image instead of rows.
 
 The trap the split creates: five tagged dumps print in
-`0x801C9000..0x801CE818`, where the untagged law reads "`+ 0x5818` = field" -
+`0x801C9000..0x801CE818`, where the untagged rule reads "`+ 0x5818` = field" -
 their bytes are 0896's own content, so the three-band table is a
-**per-program** law, not a per-prefix one. A `overlay_0896_*` printed VA
+**per-program** rule, not a per-prefix one. A `overlay_0896_*` printed VA
 re-keys only after the dump's header tag (or its bytes) picks the program.
 
 ### `0x801FD4C0`

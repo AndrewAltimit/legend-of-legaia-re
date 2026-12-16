@@ -640,6 +640,40 @@ def stamp(kind: str) -> str:
     return f"<!--register:{kind} sha={h.hexdigest()[:16]}-->"
 
 
+OLD_ID_RE = re.compile(r'^<a id="([^"]+)"></a>$')
+
+
+def old_ids(md: str) -> dict[str, list[str]]:
+    """Heading slug -> the `<a id>` lines directly above it. A renamed heading
+    keeps its former slug there, and the site keeps the matching id."""
+    out: dict[str, list[str]] = {}
+    pend: list[str] = []
+    for line in md.splitlines():
+        m = OLD_ID_RE.match(line.strip())
+        if m:
+            pend.append(m.group(1))
+        elif line.startswith("#"):
+            if pend:
+                out[slug(line.lstrip("#"))] = pend
+            pend = []
+        elif line.strip():
+            pend = []
+    return out
+
+
+def add_old_anchors(anchors: dict) -> None:
+    """Point every former slug at the write-up its heading names now."""
+    for doc in {d for d, s in anchors if s}:
+        path = REPO / doc
+        if not path.is_file():
+            continue
+        for new, olds in old_ids(_read(doc)).items():
+            hit = anchors.get((doc, new))
+            for old in olds:
+                if hit:
+                    anchors.setdefault((doc, old), hit)
+
+
 def build_anchors() -> dict:
     """(repo doc path, lower-case slug) -> (site page, element id) for every
     area and write-up the three pages render, plus each doc's page itself."""
@@ -678,6 +712,7 @@ def build_anchors() -> dict:
                         anchors[(doc, slug(sub))] = (page, ident)
                         if hub:
                             anchors[(hub, slug(sub))] = (page, ident)
+    add_old_anchors(anchors)
     return anchors
 
 
@@ -685,8 +720,10 @@ def _writeups(sections: list[tuple[str, list[str]]], ctx: Ctx, ids_map: dict, do
     if not sections:
         return ""
     items = []
+    former = old_ids(_read(doc))
     for title, lines in sections:
         ident = ids_map[(doc, slug(title))][1]
+        items += [f'<span id="{Ids().make("w-", old)}"></span>' for old in former.get(slug(title), [])]
         body = render_blocks(parse_blocks(lines), ctx)
         items.append(f'<details class="disclosure reg-writeup" id="{ident}"><summary>'
                      f'{inline(title, ctx)}</summary><div class="disclosure-body">{body}'

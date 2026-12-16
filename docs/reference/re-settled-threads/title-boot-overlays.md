@@ -6,7 +6,7 @@ The evidence grades (`disassembly` / `capture` / `decompiled-C` / `inference`) a
 
 This area covers what happens between power-on and the first playable scene - the boot logos, the
 title screen and the New Game opening - and the code overlays the game pages into RAM on top of the
-executable. Most game logic lives in those overlays, and several of them share one load address, so
+executable. Most game logic is in those overlays, and several of them share one load address, so
 knowing which disc entry an overlay is, where it links, and what loads it is the footing every other
 subsystem's function addresses stand on. The entries below also settle the build-mode and debug
 flags, the Muscle Dome's place inside the battle engine, and the bounds of the item bag.
@@ -15,20 +15,20 @@ flags, the Muscle Dome's place inside the battle engine, and the bounds of the i
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [A cold boot always shows title sub-mode `0x10`](#a-cold-boot-always-shows-title-sub-mode-0x10)
-- [`_DAT_8007B98F` is byte +3 of the debug-mode word `_DAT_8007B98C`](#_dat_8007b98f-is-byte-3-of-the-debug-mode-word-_dat_8007b98c)
+- [Title sub-mode after a cold boot](#title-sub-mode-after-a-cold-boot)
+- [`_DAT_8007B98F` and the debug-mode word](#_dat_8007b98f-and-the-debug-mode-word)
 - [New-Game opening chain + narration roller](#new-game-opening-chain--narration-roller)
-- [Overlay-loader index off-by-2 - remaining ripple](#overlay-loader-index-off-by-2---remaining-ripple)
-- [Muscle Dome match shape: an ordinary battle ladder, not a card battle](#muscle-dome-match-shape-an-ordinary-battle-ladder-not-a-card-battle)
-- [The dome runs two state machines; the outer one is the contest](#the-dome-runs-two-state-machines-the-outer-one-is-the-contest)
-- [Battle arts-input UI decomposition (dome = standard battle input)](#battle-arts-input-ui-decomposition-dome--standard-battle-input)
+- [Overlay-loader index offset of 2](#overlay-loader-index-offset-of-2)
+- [Muscle Dome match structure](#muscle-dome-match-structure)
+- [The Muscle Dome's two state machines](#the-muscle-domes-two-state-machines)
+- [Battle arts-input UI](#battle-arts-input-ui)
 - [Slot-B overlay cluster (`0900..0969`) per-entry identity](#slot-b-overlay-cluster-09000969-per-entry-identity)
-- [`0x80010390` is the slot-B overlay destination pointer](#0x80010390-is-the-slot-b-overlay-destination-pointer)
+- [`0x80010390`, the slot-B overlay destination pointer](#0x80010390-the-slot-b-overlay-destination-pointer)
 - [PROT 0968 - the Cort battle stage overlay](#prot-0968---the-cort-battle-stage-overlay)
 - [PROT 0977 / 0978 extraction + the dump re-key](#prot-0977--0978-extraction--the-dump-re-key)
 - [Slot-B capture-module band `0935..0966` per-entry identity](#slot-b-capture-module-band-09350966-per-entry-identity)
 - [New-game world-state seed store widths](#new-game-world-state-seed-store-widths)
-- [`_DAT_8007B8C2` polarity, and its writer](#_dat_8007b8c2-polarity-and-its-writer)
+- [`_DAT_8007B8C2` polarity and writer](#_dat_8007b8c2-polarity-and-writer)
 - [Key-item area consumers](#key-item-area-consumers)
 - [`title.pak` PROT entry](#titlepak-prot-entry)
 - [Title screen mode-table PROT](#title-screen-mode-table-prot)
@@ -39,7 +39,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [Full-window item-add OOB reachability](#full-window-item-add-oob-reachability)
 - [Phantom-VA sweep of the PROT 0897 imports](#phantom-va-sweep-of-the-prot-0897-imports)
 - [The publisher-logo quads](#the-publisher-logo-quads)
-- [The title menu's law](#rules-of-the-title-menu)
+- [Rules of the title menu](#rules-of-the-title-menu)
 - [`FUN_801E5A08`, the per-slot equip applier](#fun_801e5a08-the-per-slot-equip-applier)
 - [The dead Return view mode](#the-dead-return-view-mode)
 
@@ -68,7 +68,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Actor-VM (`FUN_801D6628`) program source - which carrier, what selects one | resolved (menu-overlay-resident program table) | `disassembly` | The interpreted programs are data in PROT 0899's own data segment (file `0x16260..0x16740`), one per `jal FUN_801D6628` caller via `lui`+`addiu` (or a forwarded register); byte 1 of each instruction indexes the window descriptor table at `0x801E4738`, making the VM the menu's window-widget choreographer. No per-scene carrier exists - resolution is per-boot. Spec [window-script.md](../../formats/window-script.md); scanner `legaia_game_tables::widget_script::scan`; engine wiring `engine-menus::menu_widget`. Sprite-VM readings: [re-do-not-re-walk.md](../re-do-not-re-walk.md#menus--ui). |
 | `title.pak` PROT entry | resolved | `capture` | [details ↓](#titlepak-prot-entry) |
 | Does `FUN_801CE9C0` pin the per-logo quads? | resolved (no - it uploads; the quads are a descriptor table in the same image) | `disassembly` | [details ↓](#the-publisher-logo-quads) |
-| The title menu's law (`FUN_801DD35C` sub-mode `0x10`) | resolved + ported on both hosts | `disassembly` | [details ↓](#rules-of-the-title-menu) |
+| The title menu's rule (`FUN_801DD35C` sub-mode `0x10`) | resolved + ported on both hosts | `disassembly` | [details ↓](#rules-of-the-title-menu) |
 | `FUN_801D71F0` and its "shared armament placer" `0x801E5AE8` | resolved (one routine, `FUN_801E5A08`, unreferenced) | `disassembly` | [details ↓](#fun_801e5a08-the-per-slot-equip-applier) |
 | Save-screen info-panel view mode `4` ("Return") | resolved (dead - the grid has 15 cells) | `disassembly` | [details ↓](#the-dead-return-view-mode) |
 | Title screen mode-table PROT | resolved (no row is named for it - it runs under the `CARD` mode pair 22/23; `FUN_801DD35C` is PROT 0899 `+0xEB44`) | `disassembly` | [details ↓](#title-screen-mode-table-prot) |
@@ -81,7 +81,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Options/menu overlay PROT entry | resolved (RAM-verified; PROT 0899 @ `0x801CE818`) | `capture` | The options/pause/inventory-equipment-status menu overlay is **PROT 0899**, not 0896: `FUN_801CF650`'s signature byte-matches PROT 0899 file `0xe38`, and the `.text`+`.rodata` prefix is byte-identical across six menu-open saves. It is the VA-alias sibling of the field overlay 0897 in slot A - the menu overlay replaces the field overlay at the base. |
 | PROT 0896 (`bat_back_dat`) identity | resolved | `capture` | The unique ~`0x9000`-byte head is the **vestigial Japanese-build field-menu / config / status overlay** - the debug-string sibling of the English retail menu overlay PROT 0899 (same `~0x801D0000` window-renderer VA family, a `"FWIN ERR %d"` printf at file `0x3D4`, `0x414`-byte char-record indexing). 0899 ships the English label set with zero `FWIN`; a signature scan finds 0896 resident in **0** of 140 states (control: English "Battle Voices" resident in 10), so the USA build never loads it. [details ↓](#prot-0896-bat_back_dat-identity) |
 | Slot-A scene-overlay family beyond field/battle/menu | resolved (in the static map) | `disassembly` | The rest of the slot-A (`0x801CE818`) VA-alias family is read from the disc: **0970 cutscene_str** (STR/MDEC FMV, modes 26/27) and the minigame overlays **0972 fishing / 0975 slot_machine / 0976 baka_fighter / 0980 dance** (the mode-24 `0x3E` door-warp sub-id slots 0/3/4/6), each cross-checked by a documented function landing on a prologue at the base. Found with `asset overlay scan` + the leading dev string. "slot_machine = 0973 @ `0x801CA818`" is a phantom base: that image sits in 0973's over-read tail, and the canonical entry 0975 recovers `0x801CE818` and is the one the warp streams. |
-| "world-map / save / shop" overlay PROT entries | resolved (not separate entries) | `disassembly` | The world-map / overworld controller `FUN_801E76D4` lives in the **field overlay 0897** (base+0x18EBC), and the save-slot dispatcher `FUN_801DC6B4` + the shop/buy session live in the **menu overlay 0899** (save at base+0xDE9C) - each function's instruction signature byte-matches only that one entry (`asset overlay find-sig`; the 32-byte window from `lui v0,0x8008` at `0x801E76D4` and from `lui a0,0x801E` at `0x801DC6B4` occurs in no other PROT entry). So "world-map", "save", and "shop" are *subsystems* of existing slot-A overlays, not separate PROT entries; recorded in the 0897 / 0899 map notes. |
+| "world-map / save / shop" overlay PROT entries | resolved (not separate entries) | `disassembly` | The world-map / overworld controller `FUN_801E76D4` is in the **field overlay 0897** (base+0x18EBC), and the save-slot dispatcher `FUN_801DC6B4` + the shop/buy session are in the **menu overlay 0899** (save at base+0xDE9C) - each function's instruction signature byte-matches only that one entry (`asset overlay find-sig`; the 32-byte window from `lui v0,0x8008` at `0x801E76D4` and from `lui a0,0x801E` at `0x801DC6B4` occurs in no other PROT entry). So "world-map", "save", and "shop" are *subsystems* of existing slot-A overlays, not separate PROT entries; recorded in the 0897 / 0899 map notes. |
 | PROT 0977 / 0978 extraction + the dump re-key | resolved | `disassembly` | [details ↓](#prot-0977--0978-extraction--the-dump-re-key) |
 | Slot-B capture-module band `0935..0966` per-entry identity | resolved (statically derived, capture-corroborated) | `disassembly` | [details ↓](#slot-b-capture-module-band-09350966-per-entry-identity) |
 | Phantom-VA sweep of the PROT 0897 imports | resolved | `disassembly` | [details ↓](#phantom-va-sweep-of-the-prot-0897-imports) |
@@ -104,7 +104,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | What are PROT 0899's options-screen tables? | resolved (four, each bound to a consumer) | `disassembly` | The display layout `0x801E4404` (ten `[u16 row_id, u16 advance]`), the string-pointer table `0x801E442C`, the row-node list `0x801E44B8` (eight-byte nodes, zero-terminated - `lw` / `bnez` at `0x801D2A0C`) and the casino prize table `0x801E4518` (`0x60`-byte blocks of eight-byte rows). All four are formed by `lui`/`addiu` pairs in the options row renderer and the prize-exchange session. [`field-menu.md`](../../subsystems/field-menu.md#options-screen) |
 | Where does PROT 0901's own content end? | resolved (file `0x252A`, donor PROT 0900) | `disassembly` | 0901's code ends at `jr ra` on file `0x24DC` (`0x801F8EB4`), and the run from `0x252A` opens mid-routine on 0900's epilogue of the routine at `0x801F8E6C` (its prologue at 0900 file `0x2494`); only 0900 references it. That is the packer-buffer inheritance shape; a cut at `0x26B0` is not the boundary, and 0900 / 0901 are not shifted copies of each other (an entry-size over-read artifact). |
 
-### A cold boot always shows title sub-mode `0x10`
+<a id="a-cold-boot-always-shows-title-sub-mode-0x10"></a>
+
+### Title sub-mode after a cold boot
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
@@ -133,7 +135,9 @@ Falsified readings:
 [the slider clamp](../re-do-not-re-walk/title-boot-overlays.md#the-title-slider-state-0xeb4-is-clamped-to-0-0x2c).
 Owning page: [`boot.md`](../../subsystems/boot.md#a-cold-boot-always-shows-sub-mode-0x10-never-0x02).
 
-### `_DAT_8007B98F` is byte +3 of the debug-mode word `_DAT_8007B98C`
+<a id="_dat_8007b98f-is-byte-3-of-the-debug-mode-word-_dat_8007b98c"></a>
+
+### `_DAT_8007B98F` and the debug-mode word
 
 *Status:* resolved - no byte-granular reader exists; the 32-bit word is the consumer surface.
 Evidence: `disassembly` + `capture`.
@@ -242,7 +246,9 @@ Owning page: [`cutscene.md`](../../subsystems/cutscene.md#in-engine-3d-opening-t
 [roller operands](../../subsystems/cutscene/narration.md#roller-op-operands-ghidra-traced),
 [sepia grade](../../subsystems/cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look).
 
-### Overlay-loader index off-by-2 - remaining ripple
+<a id="overlay-loader-index-off-by-2---remaining-ripple"></a>
+
+### Overlay-loader index offset of 2
 
 *Status:* resolved - slot A reconciled; per-spell slot-B identity capture-pinned for every block
 (player, evolved, flutes, enemy). Evidence: `capture` + `disassembly`.
@@ -300,7 +306,7 @@ mode 0, the seven `0x3E` minigame slots, efect-test 0979 = mode 8.
 
 **The 0977 sub-id-5 minigame.** 0977 ("Ronginus") is the mode-24 case-5 door/init slot: the
 `0x801CEA6C` init prologue, the arena monster-name roster and `other6` dev paths. The Muscle Dome
-match SM `FUN_801D0748` and all its data live in the battle-action overlay PROT 0898 - the arena
+match SM `FUN_801D0748` and all its data are in the battle-action overlay PROT 0898 - the arena
 is a mode of the battle engine. `asset overlay find-sig` of the controller prologue
 (`lui v0,0x8008; lw v0,-0x42dc(v0)`, reading the ctx `_DAT_8007bd24`) lands on 0898 at base
 `0x801CE818`, file offset `0x1F30`, and the deck / sub-draw / victory tables resolve in-overlay
@@ -312,7 +318,9 @@ is that overlay's slot.
 at raw dword 2), with a unit test documenting the raw-vs-extraction shift.
 `engine-effects::summon::summon_stager_prot_entry` maps spell id to stager entry.
 
-### Muscle Dome match shape: an ordinary battle ladder, not a card battle
+<a id="muscle-dome-match-shape-an-ordinary-battle-ladder-not-a-card-battle"></a>
+
+### Muscle Dome match structure
 
 *Status:* resolved. Evidence: `disassembly`.
 
@@ -337,7 +345,9 @@ resolve through). Falsified readings:
 Owning page:
 [`minigame-muscle-dome.md § Course ladder`](../../subsystems/minigame-muscle-dome.md#course-ladder-the-opponent-per-course-round).
 
-### The dome runs two state machines; the outer one is the contest
+<a id="the-dome-runs-two-state-machines-the-outer-one-is-the-contest"></a>
+
+### The Muscle Dome's two state machines
 
 *Status:* resolved. Evidence: `disassembly`.
 
@@ -365,7 +375,9 @@ Port: `engine-minigames::muscle_dome::DomeContest`, driven by `World::report_mus
 `World::settle_muscle_contest` and the browser's `muscle_contest_*` bindings. Owning page:
 [`minigame-muscle-dome.md § Two state machines`](../../subsystems/minigame-muscle-dome.md#two-state-machines-not-one).
 
-### Battle arts-input UI decomposition (dome = standard battle input)
+<a id="battle-arts-input-ui-decomposition-dome--standard-battle-input"></a>
+
+### Battle arts-input UI
 
 *Status:* resolved. Evidence: `capture`.
 
@@ -424,7 +436,9 @@ has reached zero - so 0969 is paged when a Cort form dies. The `0xB5` is not the
 id: the byte the branch reads is the formation id, and formation `0xB5` is Cort (monster-archive
 id 181).
 
-### `0x80010390` is the slot-B overlay destination pointer
+<a id="0x80010390-is-the-slot-b-overlay-destination-pointer"></a>
+
+### `0x80010390`, the slot-B overlay destination pointer
 
 *Status:* resolved - a slot constant, not a lead on 0968. Evidence: `disassembly`.
 
@@ -615,7 +629,9 @@ symbol-size heuristic and is not width evidence
 Owning page:
 [`new-game-table.md`](../../formats/new-game-table.md#world-state-seed-code-literals-not-a-table).
 
-### `_DAT_8007B8C2` polarity, and its writer
+<a id="_dat_8007b8c2-polarity-and-its-writer"></a>
+
+### `_DAT_8007B8C2` polarity and writer
 
 *Status:* resolved - **`!= 0` is retail, `== 0` is dev**. Evidence: `disassembly` + `capture`.
 

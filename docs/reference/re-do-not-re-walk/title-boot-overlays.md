@@ -6,19 +6,19 @@ Boot order, the title screen and overlay identity.
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [The title sub-mode word lives at `0x801DD920`, and `0x02` is a screen a player can see](#the-title-sub-mode-word-lives-at-0x801dd920-and-0x02-is-a-screen-a-player-can-see)
-- [The attract sequence can be armed from any title sub-mode](#the-attract-sequence-can-be-armed-from-any-title-sub-mode)
-- [There is exactly one master-mode-`2` writer, at `0x801DFC00`](#there-is-exactly-one-master-mode-2-writer-at-0x801dfc00)
-- [The title slider `state[-0xEB4]` is clamped to `[0, 0x2C]`](#the-title-slider-state-0xeb4-is-clamped-to-0-0x2c)
-- [The title screen is loaded before the mode table is consulted](#the-title-screen-is-loaded-before-the-mode-table-is-consulted)
-- [`FUN_801DD35C` lives in an unindexed PROT.DAT gap between entries 899 and 900](#fun_801dd35c-lives-in-an-unindexed-protdat-gap-between-entries-899-and-900)
-- [`FUN_8003EAE4`'s flags are consumed by an untraced CD driver](#fun_8003eae4s-flags-are-consumed-by-an-untraced-cd-driver)
-- [`0x801CE9C0` is an entry point in no image, so mode 16 is a stripped dev path](#0x801ce9c0-is-an-entry-point-in-no-image-so-mode-16-is-a-stripped-dev-path)
-- [`FUN_801CE9C0` draws the publisher logos](#fun_801ce9c0-draws-the-publisher-logos)
-- [SCEA unfolds as a 2x2 grid of 32-row strips](#scea-unfolds-as-a-2x2-grid-of-32-row-strips)
-- [`0x801D06E0` is a SHARED_TAIL with no `jr ra`](#0x801d06e0-is-a-shared_tail-with-no-jr-ra)
+- [The title sub-mode word](#the-title-sub-mode-word)
+- [Arming the attract sequence](#arming-the-attract-sequence)
+- [Writers of master mode `2`](#writers-of-master-mode-2)
+- [Range of the title slider](#range-of-the-title-slider)
+- [Load order of the title screen](#load-order-of-the-title-screen)
+- [Location of `FUN_801DD35C`](#location-of-fun_801dd35c)
+- [Consumers of `FUN_8003EAE4`'s flags](#consumers-of-fun_8003eae4s-flags)
+- [Mode 16 and `0x801CE9C0`](#mode-16-and-0x801ce9c0)
+- [Drawing of the publisher logos](#drawing-of-the-publisher-logos)
+- [Layout of the SCEA logo](#layout-of-the-scea-logo)
+- [`0x801D06E0`](#0x801d06e0)
 
 ## Threads
 
@@ -37,11 +37,13 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | `init.pak`'s `title.pak` string is only a debug-print referent | falsified (a dev-branch load operand; its retail twin is extraction entry 0) | Plausible: `SCUS_942.54` never names `title.pak`, and the title art the overlay draws is fingerprinted to PROT 0890 / 0899. The string is `FUN_8003E6BC`'s operand at `0x801CEED8` in arm 6 of `FUN_801CECD0`, on the dev side of the gate whose retail side calls `FUN_8003EB98(2, ..)`; raw 2 is extraction 0. |
 | Title sub-mode `0x10` selects between a prompt and a menu | falsified (it is one state) | Plausible: the screen visibly changes between a "press start" prompt and a two-row menu. Retail's `0x10` is one state that polls the card, polls Start and runs the cursor; the prompt-vs-menu split is a port-side phase. |
 
-### The title sub-mode word lives at `0x801DD920`, and `0x02` is a screen a player can see
+<a id="the-title-sub-mode-word-lives-at-0x801dd920-and-0x02-is-a-screen-a-player-can-see"></a>
+
+### The title sub-mode word
 
 *Falsified by disassembly, with a cold-boot capture agreeing.*
 
-**Tempting reading.** `FUN_801DD35C`'s init writes sub-mode `0x02`, so `0x02`
+**The reading.** `FUN_801DD35C`'s init writes sub-mode `0x02`, so `0x02`
 is the cold-boot screen, and the word is at `0x801DD920`, the address the dump
 prints on that line. `0x02` really is a complete two-row menu (rows at
 y 107 and 120, confirm mask `0x44`, advancing to `0x14`).
@@ -56,11 +58,13 @@ raises unconditionally at `0x801CEB84`.
 poll never observes `0x02`. See
 [`re-settled-threads.md`](../re-settled-threads/title-boot-overlays.md#a-cold-boot-always-shows-title-sub-mode-0x10).
 
-### The attract sequence can be armed from any title sub-mode
+<a id="the-attract-sequence-can-be-armed-from-any-title-sub-mode"></a>
+
+### Arming the attract sequence
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The attract countdown at `0x801EF16C` is a state-struct
+**The reading.** The attract countdown at `0x801EF16C` is a state-struct
 field, and several arms of the tick touch state-struct words, so any idle
 sub-mode lets a global timer fire.
 
@@ -72,11 +76,13 @@ other arm reaches the shared epilogue without touching it.
 preceding sub-mode `0x11` spends a different accumulator (`_DAT_8007BAB4`) and
 hands to `0x10`, so in a capture the two look like one timer.
 
-### There is exactly one master-mode-`2` writer, at `0x801DFC00`
+<a id="there-is-exactly-one-master-mode-2-writer-at-0x801dfc00"></a>
+
+### Writers of master mode `2`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** `0x801DFC00` is in `LaunchGame` (`0x06`), the NEW GAME
+**The reading.** `0x801DFC00` is in `LaunchGame` (`0x06`), the NEW GAME
 exit, and a single "leave the title into the field" writer is the shape the
 mode graph suggests.
 
@@ -86,12 +92,14 @@ mode graph suggests.
 **What is true.** There are two writers, one per route (the second is
 CONTINUE, a save-file boot), and both clear `_DAT_8007BB00`.
 
-### The title slider `state[-0xEB4]` is clamped to `[0, 0x2C]`
+<a id="the-title-slider-state-0xeb4-is-clamped-to-0-0x2c"></a>
+
+### Range of the title slider
 
 *Falsified by disassembly.*
 
-**Tempting reading.** `0x2C` appears as a bound in both of the slider's arms,
-and with a natural floor of `0` it reads as a range.
+**The reading.** `0x2C` appears as a bound in both of the arms that move the slider
+cell `state[-0xEB4]`, and with a natural floor of `0` it reads as a clamp to `[0, 0x2C]`.
 
 **Why it is wrong.** The decreasing arm subtracts `frame_scalar << 3`, then
 `slti v0,v0,0x2c` / `beqz`: a result **below** `0x2C` is forced back **up** to
@@ -103,11 +111,13 @@ forces anything at or above `0x2D` back **down** to `0x2C`
 **What is true.** Both arms converge on `0x2C` from their own side: the cell
 is a settling animation parameter, not a slider position.
 
-### The title screen is loaded before the mode table is consulted
+<a id="the-title-screen-is-loaded-before-the-mode-table-is-consulted"></a>
+
+### Load order of the title screen
 
 *Falsified by disc bytes and `main()`'s disassembly.*
 
-**Tempting reading.** None of the 28 mode-table rows carries a name resembling
+**The reading.** None of the 28 mode-table rows carries a name resembling
 "title", so the screen runs ahead of the dispatcher from its own
 pre-mode-dispatch boot load.
 
@@ -120,11 +130,13 @@ pre-mode-dispatch boot load.
 See
 [`re-settled-threads.md`](../re-settled-threads/title-boot-overlays.md#title-screen-mode-table-prot).
 
-### `FUN_801DD35C` lives in an unindexed PROT.DAT gap between entries 899 and 900
+<a id="fun_801dd35c-lives-in-an-unindexed-protdat-gap-between-entries-899-and-900"></a>
+
+### Location of `FUN_801DD35C`
 
 *Falsified by TOC arithmetic and a byte search.*
 
-**Tempting reading.** The tick's bytes sit past where entry 899 seems to end
+**The reading.** The tick's bytes sit past where entry 899 seems to end
 and before 900 begins, so they occupy a gap the TOC does not index.
 
 **Why it is wrong.** An entry's size is the sector span to the next, so the TOC
@@ -134,11 +146,13 @@ begins); the coordinate comes from the superseded entry-size expression.
 **What is true.** The tick's 48-byte prologue occurs exactly once on the disc,
 inside entry **0899** at file `+0xEB44`.
 
-### `FUN_8003EAE4`'s flags are consumed by an untraced CD driver
+<a id="fun_8003eae4s-flags-are-consumed-by-an-untraced-cd-driver"></a>
+
+### Consumers of `FUN_8003EAE4`'s flags
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The routine stores three flag cells and nothing visible
+**The reading.** The routine stores three flag cells and nothing visible
 reads them, so a CD driver outside the dumped corpus must.
 
 **Why it is wrong.** `gp+0x910` and `gp+0x890` have no reader anywhere in SCUS
@@ -150,11 +164,13 @@ none of the three cells; it dispatches on `gp+0x928`, which only
 gate. See
 [`re-settled-threads.md`](../re-settled-threads/battle/timing.md#fun_8003eae4-is-a-seek-plus-bookkeeping---and-the-driver-is-not-untraced).
 
-### `0x801CE9C0` is an entry point in no image, so mode 16 is a stripped dev path
+<a id="0x801ce9c0-is-an-entry-point-in-no-image-so-mode-16-is-a-stripped-dev-path"></a>
+
+### Mode 16 and `0x801CE9C0`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** SCUS `FUN_8002612C` (mode 16) jumps to `0x801CE9C0`,
+**The reading.** SCUS `FUN_8002612C` (mode 16) jumps to `0x801CE9C0`,
 mid-way through the debug-menu overlay's `FUN_801CE97C`, so the mode is a
 stripped path jumping into slot A blind.
 
@@ -165,11 +181,13 @@ menu is only one tenant of that address.
 (`init.pak`, file `+0x1A8`), the publisher-logo pass that mode 16 exists to
 run. See [`boot.md`](../../subsystems/boot.md).
 
-### `FUN_801CE9C0` draws the publisher logos
+<a id="fun_801ce9c0-draws-the-publisher-logos"></a>
+
+### Drawing of the publisher logos
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The routine handles all four logo TIMs, so it is the
+**The reading.** The routine handles all four logo TIMs, so it is the
 logo draw.
 
 **Why it is wrong.** Its four `FUN_800198E0` calls are `LoadImage` wrappers
@@ -180,11 +198,13 @@ primitive emit.
 table at `0x801F369C`, emitted by `FUN_801CFBB8`
 ([settled](../re-settled-threads/title-boot-overlays.md#the-publisher-logo-quads)).
 
-### SCEA unfolds as a 2x2 grid of 32-row strips
+<a id="scea-unfolds-as-a-2x2-grid-of-32-row-strips"></a>
+
+### Layout of the SCEA logo
 
 *Falsified by disassembly.*
 
-**Tempting reading.** A `(2, 2)` strip grid fits the visible content, and it
+**The reading.** A `(2, 2)` strip grid fits the visible content, and it
 is pixel-equivalent on screen.
 
 **Why it is wrong.** The fit is to the pixels, not to the descriptors retail
@@ -193,11 +213,13 @@ emits.
 **What is true.** Retail's descriptors 2 and 3 are two 64-row halves of the
 256x128 TIM, and PROKION's halves are 127 rows, not 128.
 
-### `0x801D06E0` is a SHARED_TAIL with no `jr ra`
+<a id="0x801d06e0-is-a-shared_tail-with-no-jr-ra"></a>
+
+### `0x801D06E0`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** A worklist row classifies it as a tail exiting
+**The reading.** A worklist row classifies it as a tail exiting
 `j 0x801dee50`, which is what the address holds in another slot-A tenant.
 
 **Why it is wrong.** As with `0x801CE9C0` above, the address is read in the

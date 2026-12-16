@@ -6,33 +6,29 @@ Battle load, the action state machine, damage, the HUD, Muscle Dome, boss softlo
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [The scripted boost profile is "the international release's" profile for every fight](#the-scripted-boost-profile-is-the-international-releases-profile-for-every-fight)
-- [`FUN_801F3D3C` installs a queued-magic follow-up routine](#fun_801f3d3c-installs-a-queued-magic-follow-up-routine)
-- [The dynamic-slot rewrite was never "`0x10` and `0x1A` only"](#the-dynamic-slot-rewrite-was-never-0x10-and-0x1a-only)
-- [A level-up is not a heal](#a-level-up-is-not-a-heal)
-- [Record `+0x9C` is not a magic-rank counter](#record-0x9c-is-not-a-magic-rank-counter)
-- [`FUN_801DBB8C` is not the party readout's registration](#fun_801dbb8c-is-not-the-party-readouts-registration)
-- [The item window shows the pill](#the-item-window-shows-the-pill)
-- [A monster strike's displayed focus needs another endpoint](#a-monster-strikes-displayed-focus-needs-another-endpoint)
-- [The magic chip's gate reads the weapon byte](#the-magic-chips-gate-reads-the-weapon-byte)
-- [Op-0x4E sub-op family - every sub-op 0..9 is a compare](#op-0x4e-sub-op-family---every-sub-op-09-is-a-compare)
-- [Gaza 2 0x51 park - the two falsified generators](#gaza-2-0x51-park---the-two-falsified-generators)
-- [`0x801CFA48` is a mid-function citation aliased to another overlay](#0x801cfa48-is-a-mid-function-citation-aliased-to-another-overlay)
-- [The slot cabinet is in neither the art pack nor any prim a traced slot function emits](#the-slot-cabinet-is-in-neither-the-art-pack-nor-any-prim-a-traced-slot-function-emits)
-- [The slot's `DAT_801d4134 * 0x10` is a sub-row landing nudge](#the-slots-dat_801d4134--0x10-is-a-sub-row-landing-nudge)
-- [`ctx[+0x26]` is a boss phase counter and `ctx[+0xD]` is a dead store](#ctx0x26-is-a-boss-phase-counter-and-ctx0xd-is-a-dead-store)
-- [`0x801E3A20..0x801E3A64` is the Miracle continuation](#0x801e3a200x801e3a64-is-the-miracle-continuation)
-- [The Miracle marker is armed by an input recognizer (`FUN_801E91E8`'s caller)](#the-miracle-marker-is-armed-by-an-input-recognizer-fun_801e91e8s-caller)
-- [`DAT_8007BD10` is a per-slot control-mode byte](#dat_8007bd10-is-a-per-slot-control-mode-byte)
-- [The spell record's `+0x01` effect-class byte is undecoded](#the-spell-records-0x01-effect-class-byte-is-undecoded)
+- [The scripted-fight stat boost](#the-scripted-fight-stat-boost)
+- [`FUN_801F3D3C`](#fun_801f3d3c)
+- [The dynamic-slot rewrite](#the-dynamic-slot-rewrite)
+- [HP and MP at a level-up](#hp-and-mp-at-a-level-up)
+- [Record `+0x9C`](#record-0x9c)
+- [`FUN_801DBB8C`](#fun_801dbb8c)
+- [HUD shown with the item window](#hud-shown-with-the-item-window)
+- [Camera focus of a monster's strike](#camera-focus-of-a-monsters-strike)
+- [Gate of the magic chip](#gate-of-the-magic-chip)
+- [Op-`0x4E` sub-ops `0..9`](#op-0x4e-sub-ops-09)
+- [The Gaza 2 stop at state `0x51`](#the-gaza-2-stop-at-state-0x51)
+- [`0x801CFA48`](#0x801cfa48)
+- [Source of the slot machine's cabinet](#source-of-the-slot-machines-cabinet)
+- [The slot machine's `DAT_801d4134 * 0x10`](#the-slot-machines-dat_801d4134--0x10)
+- [`ctx[+0x26]` and `ctx[+0xD]`](#ctx0x26-and-ctx0xd)
+- [`0x801E3A20..0x801E3A64`](#0x801e3a200x801e3a64)
+- [Source of the Miracle marker](#source-of-the-miracle-marker)
+- [`DAT_8007BD10`](#dat_8007bd10)
+- [The spell record's `+0x01` byte](#the-spell-records-0x01-byte)
 
 ## Threads
-
-Function extents in the band come from frame matching, not from counting prologues against `jr ra`
-words - a frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail breaks the count. See
-[`cast-module.md`](../../subsystems/cast-module.md).
 
 | Thread | Verdict | Why |
 |---|---|---|
@@ -41,7 +37,7 @@ words - a frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail bre
 | The anim commit's `+0x1F7` test is a counter / guard (parry) window | falsified (it seeds the sound-cue cursor) | Plausible: it sits in the commit beside the reaction-entry compares and reads the juggle byte. The store it gates is `sb v0,0x1f6(s1)` at `0x8004B05C`, and `+0x1F6` is the cursor `FUN_800508DC` walks the entry's `+0x54` cue track with; no damage or guard path reads it. ([settled](../re-settled-threads/battle.md)) |
 | A monster action entry's `+0x04` / `+0x08` are runtime keyframe pointers, zero on disc, sampled as per-bone curves | falsified (1-based indices to two clip-morph lanes) | Plausible: the loader writes both words, and the battle draw's `FUN_800495C8` reads `entry+4` right before the pose decode. The words hold indices on 313 entries, and `FUN_800495C8` walks the target as envelope keys plus `[object, first_vertex, count]` vertex-delta runs it blends into the mesh (`0x800497DC`); its sibling `FUN_80049858` is the restore, not a second pose copy. |
 | Melt Spray takes a fifth off each stat and underflows a stat of `0` or `1` to `0xFFFF` | falsified (a tenth, floored at `1`) | Plausible: the `0x66666667` reciprocal is the compiler's divide-by-five as well as by-ten, and `x + 9` then `x - q` read as a rounded fifth whose zero test misses a `-1`. The shift after `mfhi` is `sra 2` (`0x801F8374`), a tenth; the cut never exceeds the stat, so nothing goes negative, and the `bnez` floors the zero of `0` and `1` at `1`. |
-| Battle status bit `0x400` has no retail setter | falsified (PROT 0955's Kiss of Death miss arm sets it) | Plausible: a word-level sweep of `SCUS_942.54` and every static overlay finds only clears. The setter lives in a slot-B cast image loaded at `0x801F69D8`, outside that sweep: `lhu v0,0x16e(s0)` at `0x801F8CF4`, `ori v0,v0,0x400` at `0x801F8CFC`, `sh v0,0x16e(s0)` at `0x801F8D04`. |
+| Battle status bit `0x400` has no retail setter | falsified (PROT 0955's Kiss of Death miss arm sets it) | Plausible: a word-level sweep of `SCUS_942.54` and every static overlay finds only clears. The setter is in a slot-B cast image loaded at `0x801F69D8`, outside that sweep: `lhu v0,0x16e(s0)` at `0x801F8CF4`, `ori v0,v0,0x400` at `0x801F8CFC`, `sh v0,0x16e(s0)` at `0x801F8D04`. |
 | The loss window is a pause-menu window descriptor | falsified (a SCUS placement record) | Plausible: it opens and closes like a pause-menu window. `FUN_801D8DE8` ids index the placement table `0x80076C10`, not the menu's descriptor table, and `0x41` / `0x42` share one record shape. |
 | The battle pose decoder unwraps angles as `FUN_8001D088` does | falsified (the guards differ at half a turn) | Battle tests `> 0x800` (`slti 0x801`), the field helper `>= 0x800`, so the battle blend has its own kernel. |
 | A second Rot replaces the first limb | falsified (limbs accumulate) | Plausible: one status word per actor reads as one slot. The applier ORs into `+0x16E` at `0x801E173C`; a tracker that overwrites makes the special-battle wipe rule's `0x38` test unreachable. |
@@ -59,7 +55,7 @@ words - a frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail bre
 | The commit-confirm `Reselect` returns to the first party member | falsified (the last member that can act) | Plausible: "reselect" reads as starting over. By `0x6E` the forward walk has moved the cursor past the party, and `FUN_801D32BC(1)` steps one member back - the capture holds `ctx[+0x13] = 1`, `ctx[+0x1F] = 1` on a one-member party. |
 | Retail pre-picks the arts target | falsified (state `0x5A` is a target cursor) | Plausible: an art has a default target. `0x5A` walks `+0x1DD` with Left / Right through `FUN_801D8D00` (`0x801D21D4..0x801D2268`). |
 | The Begin / Reselect confirm follows each member's arts entry | falsified (one party-wide screen after the last able member) | Plausible: it follows an arts entry on screen. It is raised once, from any command (Magic and Item included), when `FUN_801DB81C` equals the party count. |
-| The in-battle steal is a command, or rolls on the hit | falsified (it rolls on the kill, once per strike chain) | Plausible: the steal table is per-monster like the drop table, and "steal" reads as an action. The roll lives in `FUN_8004AD80`'s knockdown-end arm, and the latch it sets before looking at the killer means an action's first kill spends that action's attempt ([settled](../re-settled-threads/battle.md)). |
+| The in-battle steal is a command, or rolls on the hit | falsified (it rolls on the kill, once per strike chain) | Plausible: the steal table is per-monster like the drop table, and "steal" reads as an action. The roll is in `FUN_8004AD80`'s knockdown-end arm, and the latch it sets before looking at the killer means an action's first kill spends that action's attempt ([settled](../re-settled-threads/battle.md)). |
 | The steal latch `ctx[+0x27]` is set once per battle and has one writer | falsified (the action SM clears it at every strike chain's exit) | Plausible: a byte scan for a store to `+0x27` finds exactly one `sb`. The clear is `sb zero, 0x16(s5)` at `0x801E3A84` with `s5 = ctx + 0x11`, in the delay slot of the `0x1E -> 0x1F` arm - a displacement no `0x27(reg)` scan matches; a write-watch sees it go `1 -> 0` at the chain's end. |
 | `FUN_801DD4B0` is the physical-damage wrapper and `FUN_801DD6B4` the spell one | falsified (the other way round) | Plausible: the two wrappers are near-identical and sit next to each other. The stat each loads decides it: `+0x168` (INT) in `801DD4B0`, `+0x158` (ATK) in `801DD6B4`. |
 | `battle_map01_frog_strike`'s left Lippian is a body dimmed by the solo sweep, and leaves the ordering table at a non-zero word | falsified (near-camera ghost: opaque until the pass reads a pose in range) | Plausible: the capture holds `+0x21C = 1` on it and the body reads dark on screen. It is Lippian's own dark texture, drawn plainly, and the sweep's word has moved only two ease steps. The RAM holds it under the ghost's `+0x08 = 0x83000000`, node word `0x87808080`. |
@@ -75,7 +71,7 @@ words - a frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail bre
 | Move-VM op `0x2F` extension dispatcher - per-overlay copies? | falsified (one copy, field overlay 0897 only) | Plausible: the call VA is fixed, and every slot-A overlay loads there. Every other mapped slot-A overlay and the title overlay carry unrelated bytes at the call VA and no JT at `0x801CE868`, so op `0x2F` runs only while 0897 is resident and battle-side move records cannot use it. The capture-derived `_801d362c` dumps (world-map / dialog / cutscene labels) are identical; the `0897` static dump is a strict subset (Ghidra does not follow the JT flow). See [move-vm-overlay-ext.md](../../subsystems/move-vm-overlay-ext.md#overlay-residency---one-copy-in-the-field-overlay-only). |
 | "`FUN_801F3894` spirit/magic damage roll" (state-`0x3D` chain caller) | falsified (VA-aliased dump) | Plausible: a dump exists at that entry and its body is a damage roll. The `overlay_0897_801f3894` dump is `FUN_801DD0AC` byte-for-byte under a double VA shift. The real state-`0x3D` callee `FUN_801F3990` is a cast **audio-cue dispatcher**; spirit damage is state `0x3E`'s inline formula. `801Exxxx` dumps are suspect too: `801f0348` and `801e23ec` are aliased (the latter's reading drops all three initiative modifier terms); `0x801F1ED4` holds (verified from the 0898 image); `0x801F45A4` is unverified. See [battle-formulas.md](../../subsystems/battle-formulas.md#initiative-key-seeding-fun_801da780). |
 | A level-up **refills** the live HP / MP pools (the captures' "settle" phase at `+0x106` / `+0x10A`) | falsified (the settle write is the battle-end resync; both currents stand still) | [details ↓](#a-level-up-is-not-a-heal) |
-| Navmesh / per-scene navigation data | falsified | `0x80108EA4..0x80109550` is per-scene GPU primitive scratch, not a 24-byte stride navmesh. Pointer hunts find zero RAM cells pointing into the window. Per-scene region / collision / event-trigger data lives in the field-file preamble (a count + `u16` offset table + records), not the scene texture pack at block `+4`, which is a `container-formats::pack` of TIMs ([field-pack](../../formats/field-pack.md)); the collision grid is the `+0x4000` MAP region; the encounter-record path lives at `actor[+0x94]`. |
+| Navmesh / per-scene navigation data | falsified | `0x80108EA4..0x80109550` is per-scene GPU primitive scratch, not a 24-byte stride navmesh. Pointer hunts find zero RAM cells pointing into the window. Per-scene region / collision / event-trigger data is in the field-file preamble (a count + `u16` offset table + records), not the scene texture pack at block `+4`, which is a `container-formats::pack` of TIMs ([field-pack](../../formats/field-pack.md)); the collision grid is the `+0x4000` MAP region; the encounter-record path is at `actor[+0x94]`. |
 | Op-`0x4E` sub-ops 4..8 "absolute jump" / "rand -> next PC" readings | falsified (all sub-ops 0..9 are the 7-byte compare-and-skip) | [details ↓](#op-0x4e-sub-op-family---every-sub-op-09-is-a-compare) |
 | `801d58f0` / `801d63b0` as single shared port blockers | falsified (VA-aliasing artifact) | Plausible: a bare-VA catalog key aggregates every overlay's references into two blockers. The two addresses host different code in different overlays (byte-verified: 80/228/124/308/1 B and 208/1036 B across 0897/baka/cutscene/debug-menu/fishing/slot/dance). They are tracked per overlay as `overlay_<label>_<addr>` identities; catalog ignore category `va_aliased_overlay_local`. |
 | Charm battle softlock = unbounded reroll in `FUN_801E7320` | falsified (cannot spin from any reachable state) | Plausible: the reroll loops are unbounded in isolation. Every reachable caller state has an exit: the scheduler `FUN_801DABA4` never seeds a dead actor (predicate `+0x14C != 0 && !(+0x16E & 0x4)`), the acting `0x380` monster is itself an in-band self-pick exit (`0x801E73E8` clears `+0x1DE`), and a band with zero living members means the previous `0x5A` already fired the wipe. The defect is downstream, in the `0x5A` victory arm's roster indexing ([battle.md](../../subsystems/battle.md#enemy-ally-charm-at-the-end-of-action-gate-the-charm-battle-softlock)). |
@@ -83,7 +79,7 @@ words - a frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail bre
 | Gaza 2 `0x51` park: the Final Heal revive lands "at the worst possible moment" (mid-drain) | falsified on the Gaza 2 move set (12/12 revives found the accumulator already drained) | [details ↓](#gaza-2-0x51-park---the-two-falsified-generators) |
 | Battle `ctx[+0xD]` is two independent bits, and bit 1 drops `TR.y` by `0x100` | falsified (a compare ladder over `1` / `2` / `3`, and a literal `0x400`) | Plausible: the arms compose as two bits would for the values the game writes, and `0x400` is `0x100` below the assumed default. `FUN_801D5854` tests equality (`0x801D6510..0x801D6540`), so a value above `3` does nothing, and the arm stores `TR.y = 0x400` outright (`0x801D6564..0x801D6568`). |
 | `_DAT_801F69D0` is the counter-attack flag, and its reader hands out the round's turns | falsified (a turns-begun counter with one cosmetic reader) | Plausible: it sits beside the counter latch `_DAT_801F6970` and moves once per turn. `FUN_801E295C` zeroes it at `0x801E2ABC` and `0x801E2E08` and increments it in the turn-seed arm (`0x801E2C24..0x801E2C38`); its one read in the dumped corpus (`0x801E2B9C`) is a zero test that picks a camera yaw step. |
-| The Spirit **halving** flag is a battle-actor `+0x16E` bit | falsified (it is the character record's `+0xF8` bit `0x800`) | `+0x16E` is where every other per-battle affliction bit lives. The halving is passive `0x2B` (*AP Used Down*), an accessory bit in the persistent per-character ability bitfield at record `+0xF8`, tested at `0x801EF364` in the queue builder and by the status panel at `0x801D4520`; it survives the save, which a per-battle bit could not. |
+| The Spirit **halving** flag is a battle-actor `+0x16E` bit | falsified (it is the character record's `+0xF8` bit `0x800`) | `+0x16E` is where every other per-battle affliction bit is. The halving is passive `0x2B` (*AP Used Down*), an accessory bit in the persistent per-character ability bitfield at record `+0xF8`, tested at `0x801EF364` in the queue builder and by the status panel at `0x801D4520`; it survives the save, which a per-battle bit could not. |
 | `FUN_801DBF9C` (the `0x29` party trigger) applies the spell's outcome | falsified (it stages the anim stream and the summon sub-route) | No store in it reaches HP, MP or a target; it writes `+0x1E0..+0x1E2` (`9`, `0x12`, `0xFF`) for any id `>= 0x25` and copies an overlay anim-pair list below that. The outcome is the streamed module's - the summon stager's strike for a Seru id. [details](../re-settled-threads/battle/casts.md#the-party-cast-trigger-is-a-params-stager) |
 | "The port never latches the art id, so `actor[+0x1DB]` reads `0x00` all fight" | falsified (it latches `0x01`, then `0x0D`, then `0x0C`) | Those are the rolled arm swings a basic Attack queues, and a retail mid-swing Attack state reads the same band. `0x1A..=0x2D` - the per-art camera's band - is reached by action-constant queue bytes, i.e. an arts chain, so the camera not arming on two arm swings is retail. [details](../../subsystems/battle-action/melee-sound.md#three-readings-the-port-already-satisfied) |
 | "The port's `0x51` Done-band residency is unbounded" | falsified (bounded at `ctx[+0x6D8] = 0x3C`, as retail) | The 60-70 frames a sample shows is one action's countdown plus the HP-bar settle freeze; a multi-action sample sums several of them. [details](../../subsystems/battle-action/melee-sound.md#three-readings-the-port-already-satisfied) |
@@ -109,9 +105,11 @@ words - a frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail bre
 | The Auto command replays the saved command string | falsified (the Auto flag rebuilds the queue) | Plausible: `FUN_801DA34C` reloads the record's string on the Attack confirm, and the review screen shows it. The fighter's swings come from `FUN_801F0450`'s rebuild under `ctx[+0x266 + seat]` at every round's state `0x00`. |
 | Battle action state `0x00` runs once per battle | falsified (every round) | Plausible: the formation arm reads like battle setup. Begin sets flow `0xFE`, whose arm clears `ctx[7]` at `0x801D3224`. |
 
-### The scripted boost profile is "the international release's" profile for every fight
+<a id="the-scripted-boost-profile-is-the-international-releases-profile-for-every-fight"></a>
 
-**Tempting reading.** The battle loader `FUN_80054CB0` boosts an enemy's ATK / UDF / LDF / INT as it
+### The scripted-fight stat boost
+
+**The reading.** The battle loader `FUN_80054CB0` boosts an enemy's ATK / UDF / LDF / INT as it
 installs the record, choosing between two profiles on `ctx[+0x287]`. A live Gaza capture reproduces
 the flag-set profile (`ATK x5/4, UDF/LDF x2, INT x9/8`) byte-for-byte and the curated bestiary
 matches it for 120+ enemies, so it reads as the US/PAL build's profile for every fight.
@@ -125,9 +123,11 @@ INT x5/4`): a world-map Gobu Gobu with record `17/15/14/10` fights as `17/25/24/
 `MonsterRecord::battle_stats_random` the flag-clear one; see
 [battle.md](../../subsystems/battle.md#monster-record-source-layout).
 
-### `FUN_801F3D3C` installs a queued-magic follow-up routine
+<a id="fun_801f3d3c-installs-a-queued-magic-follow-up-routine"></a>
 
-**Tempting reading.** `FUN_801F3C34` / `FUN_801F3D3C` are a "queued-magic follow-up" latch: the
+### `FUN_801F3D3C`
+
+**The reading.** `FUN_801F3C34` / `FUN_801F3D3C` are a "queued-magic follow-up" latch: the
 installer picks a record out of `0x801F6870` by `[actor class][level band]`, stores its byte `0` as a
 follow-up id and its word `1` as a **routine pointer** at `0x800775B4`, and the reader stays silent
 while a follow-up is pending.
@@ -142,9 +142,11 @@ compare inside the same function.
 target on every hit - the Seru-magic element debuffs. Mechanism:
 [battle-formulas.md](../../subsystems/battle-formulas.md#seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch).
 
-### The dynamic-slot rewrite was never "`0x10` and `0x1A` only"
+<a id="the-dynamic-slot-rewrite-was-never-0x10-and-0x1a-only"></a>
 
-**Tempting reading.** The decompiled C of `FUN_8004AD80` shows two `0x11` assignments, read as the
+### The dynamic-slot rewrite
+
+**The reading.** The decompiled C of `FUN_8004AD80` shows two `0x11` assignments, read as the
 whole set.
 
 **Why it is wrong.** The slot register `s2` is written in **delay slots**, which the C folds away:
@@ -161,9 +163,11 @@ A live Tri-Somersault capture agrees: `+0x1D9` reads `0x11` under `0x27`, `0x1F`
 **What is true.** As the row states (`resolve_staged_anim`). The `+0x1D9 == +0x1DA` equality checks
 compare slot numbers, so the slot an id lands on decides whether the SM sees its clip as committed.
 
-### A level-up is not a heal
+<a id="a-level-up-is-not-a-heal"></a>
 
-**Tempting reading.** A multi-level capture triplet's third frame writes the live current-pool cells
+### HP and MP at a level-up
+
+**The reading.** A multi-level capture triplet's third frame writes the live current-pool cells
 (`+0x106` / `+0x10A`) right after a level-up, which reads as a refill
 (`capture_observations::char_level_up`).
 
@@ -180,9 +184,11 @@ compare slot numbers, so the slot an id lands on decides whether the SM sees its
 grant ([level-up.md](../../subsystems/level-up.md)); a frame-window capture cannot tell a write near
 an event from a write by it.
 
-### Record `+0x9C` is not a magic-rank counter
+<a id="record-0x9c-is-not-a-magic-rank-counter"></a>
 
-**Tempting reading.** A save pair taken across a magic rank-up moves record `+0x9C` from `9` to
+### Record `+0x9C`
+
+**The reading.** A save pair taken across a magic rank-up moves record `+0x9C` from `9` to
 `10` beside the spell's XP and level bytes, which reads as a rank counter.
 
 **Why it is wrong.**
@@ -192,12 +198,14 @@ an event from a write by it.
   once per monster it fells. The records page `FUN_801ED710` prints the word under Monsters Defeated.
   No rank-up path writes it.
 
-**What is true.** The pair's cast felled a monster. The rank lives in the spell-level array
+**What is true.** The pair's cast felled a monster. The rank is in the spell-level array
 `+0x161..` ([save-record.md](../../formats/save-record.md#the-battle-records-words)).
 
-### `FUN_801DBB8C` is not the party readout's registration
+<a id="fun_801dbb8c-is-not-the-party-readouts-registration"></a>
 
-**Tempting reading.** `FUN_801DBB8C` registers one retained SCUS text actor through `FUN_8003541C`,
+### `FUN_801DBB8C`
+
+**The reading.** `FUN_801DBB8C` registers one retained SCUS text actor through `FUN_8003541C`,
 stashes the handle at `_DAT_801F4E0C`, and sits among the party-panel build and teardown leaves, so
 it reads as the readout's registration, the actor the arts input parks at `y = 230`.
 
@@ -209,9 +217,11 @@ arm, immediately after `FUN_801D388C(9)` has built the arts-entry screen. The ar
 are placement records 7 and 6 / 78 / 79, opened by the sub-draw script through `FUN_801D8DE8` like
 every other chrome element.
 
-### The item window shows the pill
+<a id="the-item-window-shows-the-pill"></a>
 
-**Tempting reading.** Retail's item-use action shows the full-width pill (`captures/tetsu_idle`), and
+### HUD shown with the item window
+
+**The reading.** Retail's item-use action shows the full-width pill (`captures/tetsu_idle`), and
 so does the ring the window opens from, so the window looks like it shows it too.
 
 **Why it is wrong.** The sub-draw step the `0x28 -> 0x3C` arm runs (`FUN_801D388C(5)`, `0x801D13F0`)
@@ -220,17 +230,21 @@ is `06/0 4E/0 4F/0 07/1`: the roster panels come **back up** and the bar parks.
 **What is true.** The bar returns at the window's target step (`0x64`, step `0x18`), re-pointed at
 the member the cursor names. The magic window (step 7) has the same shape.
 
-### A monster strike's displayed focus needs another endpoint
+<a id="a-monster-strikes-displayed-focus-needs-another-endpoint"></a>
 
-**Tempting reading.** `battle_korb2_aluru_strike` walks back from the table to focus `(276, 320)`, while a fit of the frame gives yaw `2188` but focus `(256, 304)`, which reads as an arm on an endpoint near `(117, 107)` that no walk-clip pose reaches.
+### Camera focus of a monster's strike
 
-**Why it is wrong.** The child never stands on `(276, 320)`. The alignment keeps the replay's focus plus retail's gap to its endpoint unless the two endpoints agree, and the replay's case 7 reads a body pair a pass newer than the arm does. Stood on outright, the walked-back pose reads `.999`.
+**The reading.** `battle_korb2_aluru_strike` walks back from the table to focus `(276, 320)`, while a fit of the frame gives yaw `2188` but focus `(256, 304)`, which reads as an arm on an endpoint near `(117, 107)` that no walk-clip pose reaches.
+
+**Why it is wrong.** The child is never on `(276, 320)`. The alignment keeps the replay's focus plus retail's gap to its endpoint unless the two endpoints agree, and the replay's case 7 reads a body pair a pass newer than the arm does. Stood on outright, the walked-back pose reads `.999`.
 
 **What is true.** The table is the pass's own in the strike loop, so the walk back is retail's pose (`RetailBattle::stand_on_displayed_pose`). A fit that runs through the alignment measures the alignment.
 
-### The magic chip's gate reads the weapon byte
+<a id="the-magic-chips-gate-reads-the-weapon-byte"></a>
 
-**Tempting reading.** `FUN_80053CB8` writes `ctx[+0x25F + member]` after an `lbu` at `+0x760` off
+### Gate of the magic chip
+
+**The reading.** `FUN_80053CB8` writes `ctx[+0x25F + member]` after an `lbu` at `+0x760` off
 `0x80084140 + (char_id - 1) * 0x414`, and `0x80084140 + 0x760` is the live record's `+0x198` - the
 equipment byte the save-record table names `weapon_id`. So "the element chip is live when a weapon is
 equipped".
@@ -242,9 +256,11 @@ equipped".
 **What is true.** The first arm (`0x800541E0..0x80054218`) reads `+0x761` = record `+0x199`, the
 Ra-Seru slot, and in twenty-nine states the gate equals that byte's non-zero test.
 
-### Op-0x4E sub-op family - every sub-op 0..9 is a compare
+<a id="op-0x4e-sub-op-family---every-sub-op-09-is-a-compare"></a>
 
-**Tempting reading.** The decompiled C shows bare-`break` arms for sub-ops 2..9, which read as
+### Op-`0x4E` sub-ops `0..9`
+
+**The reading.** The decompiled C shows bare-`break` arms for sub-ops 2..9, which read as
 "absolute jump" (5..8) and "rand -> next PC" (4).
 
 **Why it is wrong.** Those arms are Ghidra's collapsed switch: each raw loader ends `j 0x801e0b40` /
@@ -269,7 +285,9 @@ Sub-ops 10/11 keep the 9-byte u32 gold/coin form; 12..15 fall through (PC += 7).
 `FieldPartyInventoryHost::char_level` / `slot_table_read`. cave01's `P2[12]` spawn gate is the live sub-5
 exemplar.
 
-### Gaza 2 0x51 park - the two falsified generators
+<a id="gaza-2-0x51-park---the-two-falsified-generators"></a>
+
+### The Gaza 2 stop at state `0x51`
 
 Two "ordinary play" generators of the `0x51` HP-readout desync, both falsified. What is true instead
 is in
@@ -277,7 +295,7 @@ is in
 
 **Clamp asymmetry as a standalone generator.**
 
-- *Tempting:* `FUN_801EC3E4` has two overkill clamps (accumulator vs displayed bar at `0x801EDB70`,
+- *The reading:* `FUN_801EC3E4` has two overkill clamps (accumulator vs displayed bar at `0x801EDB70`,
   live HP vs itself at `0x801EEA10`), and a capture shows "live HP 266 / bar 0 / zero accumulator".
 - *Wrong:* the clamps disagree only when the bar already lags live HP at action start, which the
   previous party-targeted action's `0x51` settle wait rules out. From a synced
@@ -290,7 +308,7 @@ is in
 
 **The Final Heal revive "at the worst possible moment".**
 
-- *Tempting:* the assigning seed (`0x800410BC`) is real and the discard arithmetic stands, so a
+- *The reading:* the assigning seed (`0x800410BC`) is real and the discard arithmetic stands, so a
   revive landing mid-drain (readout mid-drop at state `0x50`) would strand the readout.
 - *Wrong:* credits land per strike *early* in the resolution; `0x50` arrives after the remaining
   targets resolve and effects tear down; and the quarter-step drain empties any accumulator within
@@ -299,11 +317,13 @@ is in
   across cast-path, kernel-path, single-target and party-wide kills: every assign hits `+0x10 == 0`,
   with margins of 143-280 vsyncs.
 
-### `0x801CFA48` is a mid-function citation aliased to another overlay
+<a id="0x801cfa48-is-a-mid-function-citation-aliased-to-another-overlay"></a>
+
+### `0x801CFA48`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The world-map per-actor render dispatcher's `0x2000` arm targets
+**The reading.** The world-map per-actor render dispatcher's `0x2000` arm targets
 `FUN_801CFA48`, a mid-function address inside `FUN_801CF88C` in the menu / battle-action dumps, so it
 looks VA-aliased to another overlay's routine. Slot-A overlays share base `0x801CE818`, and
 `overlay_0897` dumps do print label artifacts at nearby VAs.
@@ -317,11 +337,13 @@ resident only with the battle overlay. The artifact is the neighbouring name `FU
 branch label inside this routine colliding with a real entry in PROT 0970. See
 [`battle-action-helpers.md`](../../subsystems/battle-action-helpers.md#overlay-local-prng-fun_801d0290).
 
-### The slot cabinet is in neither the art pack nor any prim a traced slot function emits
+<a id="the-slot-cabinet-is-in-neither-the-art-pack-nor-any-prim-a-traced-slot-function-emits"></a>
+
+### Source of the slot machine's cabinet
 
 *Falsified by a second read of the container.*
 
-**Tempting reading.** PROT 1200's TIM list holds no cabinet art, and no slot function emits a large
+**The reading.** PROT 1200's TIM list holds no cabinet art, and no slot function emits a large
 untextured quad - both true.
 
 **Why it is wrong.** PROT 1200 has **three** descriptors; the TIM list is only descriptor 0.
@@ -330,11 +352,13 @@ untextured quad - both true.
 ordinary actor by the slot init and drawn by the shared TMD renderer - which is why no slot function
 emits it. See [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machine.md).
 
-### The slot's `DAT_801d4134 * 0x10` is a sub-row landing nudge
+<a id="the-slots-dat_801d4134--0x10-is-a-sub-row-landing-nudge"></a>
+
+### The slot machine's `DAT_801d4134 * 0x10`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** `rand % 5` scaled by `0x10` reads like a fraction of a reel row (rows are
+**The reading.** `rand % 5` scaled by `0x10` reads like a fraction of a reel row (rows are
 `0x100` apart), added so a stop does not look mechanical.
 
 **Why it is wrong.** The product is a row index into the 16-byte-stride table at `0x801D3630`.
@@ -343,11 +367,13 @@ emits it. See [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machin
 on; there is no visual offset. See
 [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machine.md#reel-landing---fun_801d2114--fun_801d2440).
 
-### `ctx[+0x26]` is a boss phase counter and `ctx[+0xD]` is a dead store
+<a id="ctx0x26-is-a-boss-phase-counter-and-ctx0xd-is-a-dead-store"></a>
+
+### `ctx[+0x26]` and `ctx[+0xD]`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** `ctx[+0x26]` has one increment site (`0x801E6D3C`) in the Cort form-change
+**The reading.** `ctx[+0x26]` has one increment site (`0x801E6D3C`) in the Cort form-change
 arm, so it counts boss phases; `ctx[+0xD]` has "no port field and no reader".
 
 **Why it is wrong.** `ctx[+0x26]`'s unload reader `0x801E61B4` passes it as a UI element id, and its
@@ -358,11 +384,13 @@ only assignment anywhere is `0x65`, the level-up banner. `ctx[+0xD]` has three r
 variant. Both in
 [`re-settled-threads.md`](../re-settled-threads/battle/actions.md#two-battle-context-bytes-read-wrong).
 
-### `0x801E3A20..0x801E3A64` is the Miracle continuation
+<a id="0x801e3a200x801e3a64-is-the-miracle-continuation"></a>
+
+### `0x801E3A20..0x801E3A64`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The block sits at the end of the strike stream and re-arms a counter, the
+**The reading.** The block sits at the end of the strike stream and re-arms a counter, the
 shape of a Miracle Art's continuation.
 
 **Why it is wrong.** `s5` is `ctx + 0x11`, so `0x5(s5)` is `ctx[+0x16]`, and the guard chain
@@ -371,11 +399,13 @@ shape of a Miracle Art's continuation.
 **What is true.** It is the War God Icon's Attack x2 refill, one of `ctx[+0x16]`'s two writers; the
 stage site's bump at `0x801E37AC..0x801E37BC` is the other.
 
-### The Miracle marker is armed by an input recognizer (`FUN_801E91E8`'s caller)
+<a id="the-miracle-marker-is-armed-by-an-input-recognizer-fun_801e91e8s-caller"></a>
+
+### Source of the Miracle marker
 
 *Falsified by disassembly.*
 
-**Tempting reading.** `ctx[+0x25F + slot]` gates the Miracle path, and `FUN_801E91E8` reads it, so
+**The reading.** `ctx[+0x25F + slot]` gates the Miracle path, and `FUN_801E91E8` reads it, so
 that routine's caller is the recognizer that arms it.
 
 **Why it is wrong.** `+0x25F` has one `sb` in the corpus, in `FUN_80053CB8` at battle-actor seeding,
@@ -385,11 +415,13 @@ from the Ra-Seru equipment byte.
 absorb; it stages the absorbed Seru into `ctx[+0x269]`, which the Done band teaches (port field
 `absorbed_seru`).
 
-### `DAT_8007BD10` is a per-slot control-mode byte
+<a id="dat_8007bd10-is-a-per-slot-control-mode-byte"></a>
+
+### `DAT_8007BD10`
 
 *Falsified by disassembly.*
 
-**Tempting reading.** A per-seat byte compared against `4` to pick out an AI-driven member reads as a
+**The reading.** A per-seat byte compared against `4` to pick out an AI-driven member reads as a
 control mode.
 
 **Why it is wrong.** Three routines index character records with it as
@@ -398,12 +430,14 @@ control mode.
 **What is true.** It is the slot -> roster character id table; `== 4` picks character 4, the AI
 companion.
 
-### The spell record's `+0x01` effect-class byte is undecoded
+<a id="the-spell-records-0x01-effect-class-byte-is-undecoded"></a>
+
+### The spell record's `+0x01` byte
 
 *Falsified by this repo's own source (`inference`), with the bytes confirmed against the disc
 (`disassembly`).*
 
-**Tempting reading.** Nothing turns the spell record's `+1` byte into a module, and the player
+**The reading.** Nothing turns the spell record's `+1` byte into a module, and the player
 Seru-magic block "all shares `cat = 0x32 / sub = 0`".
 
 **Why it is wrong.** `legaia_game_tables::spell_names::SpellEntry::sub_class` reads `+1` beside `+0`, and

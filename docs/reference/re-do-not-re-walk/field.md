@@ -6,13 +6,13 @@ Field overlay: locomotion, move-VM opcodes, the prologue grade, phantom function
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [The reachable band's record force-walks the player through the wall](#the-reachable-bands-record-force-walks-the-player-through-the-wall)
+- [Walk record in the reachable band](#walk-record-in-the-reachable-band)
 - [`FUN_801F12D0` read from the `overlay_0897` dump](#fun_801f12d0-read-from-the-overlay_0897-dump)
-- [A second stage-id writer "at `0x801FD514` in the 0897 band"](#a-second-stage-id-writer-at-0x801fd514-in-the-0897-band)
-- [`0x801D84B4` is inter-function padding](#0x801d84b4-is-inter-function-padding)
-- [A frontier-ladder scene that will not walk is a scene or a seat problem](#a-frontier-ladder-scene-that-will-not-walk-is-a-scene-or-a-seat-problem)
+- [Stage-id writer at `0x801FD514`](#stage-id-writer-at-0x801fd514)
+- [`0x801D84B4`](#0x801d84b4)
+- [Frontier-ladder scenes that do not walk](#frontier-ladder-scenes-that-do-not-walk)
 
 ## Threads
 
@@ -20,7 +20,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 |---|---|---|
 | No shipped scene script issues op `0x43` sub-`0x12` | falsified (nine ending scenes do, twelve sites) | Plausible: a widget census of the spawn and tween sub-ops never lists `0x12`, the VRAM rect copy. `asset field-op-census --only "43 12"` finds twelve clean sites over eleven MAN carriers - every ending vignette but `edlast` - each `43 12 00 00 00 00 40 01 E0 00 00 02 00 00` directly before the `43 13` panel that shows `(512, 0)`, so the copy is what stages the photo. |
 | Nine scenes ship developer flag-setting menus | falsified as a total (it is the text-named floor) | Plausible: nine bundle MANs label their pickers as flag menus. The streaming carriers hold more - `rikuroa` `P1[10..=12]` and `dolk2` `P1[1]` are pinned by `spine_flag_writers_surface_in_the_carrier_census`, plus `dolk` `P1[26]` - and the arm classifier `debug_flag_menu_arm` marks 2,500 flag sites over 74 scenes, so nine is a lower bound, not a count. |
-| The field's frame-step law is wrong, since the port's walks part on scenes retail runs at `3` | falsified (the law holds; it needs each frame's cost fed to it) | Plausible: about a quarter of the library's field states run at `3` on cost, above the floor of `2`. `FUN_80016B6C` steps by the longest of the last sixteen frame times against the `0xF0` / `0x1FE` / `0x2D0` rungs over the floor `DAT_8007B9D8`, and fed a state's own ring the ported law gives retail's step. It needs each frame's cost, which the port prices off what the frame draws ([the field frame-cost model](../../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)). |
+| The field's frame-step rule is wrong, since the port's walks part on scenes retail runs at `3` | falsified (the rule holds; it needs each frame's cost fed to it) | Plausible: about a quarter of the library's field states run at `3` on cost, above the floor of `2`. `FUN_80016B6C` steps by the longest of the last sixteen frame times against the `0xF0` / `0x1FE` / `0x2D0` rungs over the floor `DAT_8007B9D8`, and fed a state's own ring the ported rule gives retail's step. It needs each frame's cost, which the port prices off what the frame draws ([the field frame-cost model](../../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)). |
 | `s2_rimelm_town01`'s walk film parts ahead of its scene load because the port does not wait out a CD load there | falsified (a step floor and a harness ring) | Plausible: the parting passes sit ahead of the load, where a drive wait would, with the engine's `3` ticks apart against retail's `2` vsyncs. The field init stores the floor `2` on a world map as on any field scene (`0x801D6990`), and retail runs the opening's pan over `map01` at `2` (`406..457` hblanks); an entry that installs `3` cannot hold that step. With the floor of `2` and the state's frame-time ring seated, the film opens its passes on retail's vsyncs and parts later, on the fog pool ([walk film](../../tooling/walk-film.md#the-game-frames-phase)). |
 | Zeto's facing on the `garmel_zeto_appears_*` stills is a heading store the port misses | falsified (the shown pose is the display lag, which the still already seats) | Plausible: the engine's Zeto faces another way than the capture's. In a retail film of the rise his node holds heading and tilts `0` and no placement heading moves. The displayed cursor `196` is the saved `220` two passes back (rate `4` x step `3` x `2`), and the image child's `retail_object_clips` seat already draws clip `55` there. Clip `55`'s blend bit (header `+1` bit `0`) is clear, so `FUN_8001BE80` draws keyframe `12` unblended, as the port's `pose_key` does. The still's remainder is the vertical light-beam particles. Grade `disassembly` + `capture`. |
 | The player walks slower than retail on the field | falsified (the walk films drove Walk on states saved on Run) | Plausible: a walk film reads retail moving `36` units a `3`-vsync pass where the engine moves `8` a vsync. Most library states hold Field Move on Run (`0x800846CC`), while a new game, and the films, start on Walk. Driven on the state's own option, distance per vsync matches retail on step-`2` and step-`3` scenes alike, as the move `((base_step * +0x72) >> 12) * step` gives. Grade `capture` + `disassembly`. |
@@ -73,7 +73,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | The `.PCH` sidecar's `+N` fixup words are filled in at runtime | falsified (nothing writes them) | Plausible: the header is a runtime-fixup header and the words are zero on disc, like unfilled fixup slots. All 97 on-disc tables carry zero there and no writer exists, so the words are reserved, not deferred. |
 | Rim Elm's reachable south-gate band force-walks the player through the wall | falsified (the record is five inert bytes) | [details ↓](#the-reachable-bands-record-force-walks-the-player-through-the-wall) |
 | Extraction-0874 §2 F-variant pixels are written by a pause-menu-path uploader (and then: are a parked wrap-scroll phase) | falsified twice | Plausible: 6 of 6 pause captures hold the variant, and its 3 words equal row 273's content, which reads as a +2-row scroll park. The whole pause walk issues zero image transfers (DMA2 chain-walk + GP0 PIO hook) and plain field saves carry the variant; the strip is not shift-invariant and the wrap-scroll installer ops never fire across the s2 -> s3 flip window, so the row-273 equality is coincidence. The writer is the town01 opening record's one-shot `4C 60` face-frame stamp ([settled](../re-settled-threads/field.md)). |
-| Prologue gold grade = per-node `+0x74`/`+0x78` depth-cue crush | falsified (grade is a palette-space collapse; the nodes carry no `IR0`) | Plausible: `FUN_8002735C` does load per-node DPCS far colour + `IR0`, and the motion / move VMs carry op `0x0C` writers of those fields. The opening never uses them: a live recomp capture reads node `+0x78` (`IR0`) = 0 on every node at every beat, and the `opdeene` MAN motion section has no op `0x0C`. The grade is a load-time CLUT / TMD palette collapse `L=max(r,g,b) -> (L, max(L-1,0), L>>1)` ([cutscene.md](../../subsystems/cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look)); the far-field crush is that law seen through dark authored gouraud. |
+| Prologue gold grade = per-node `+0x74`/`+0x78` depth-cue crush | falsified (grade is a palette-space collapse; the nodes carry no `IR0`) | Plausible: `FUN_8002735C` does load per-node DPCS far colour + `IR0`, and the motion / move VMs carry op `0x0C` writers of those fields. The opening never uses them: a live recomp capture reads node `+0x78` (`IR0`) = 0 on every node at every beat, and the `opdeene` MAN motion section has no op `0x0C`. The grade is a load-time CLUT / TMD palette collapse `L=max(r,g,b) -> (L, max(L-1,0), L>>1)` ([cutscene.md](../../subsystems/cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look)); the far-field crush is that rule seen through dark authored gouraud. |
 | `FUN_801DD784` is a cinematic **letterbox** | falsified (it is the scene **shutter blackout**) | Plausible: the tick eases two full-width bars in from the top and bottom of the screen, as a letterbox does. The bars do not stop: they meet in the middle and hold, and the template it ticks is `0x801F2858`, the one the field VM installs for a scene-change blackout. |
 | `0x801F27EC` is the fade family | falsified (it is one rung of the scene floor-height ladder) | Plausible: the address ticks a small monotone value toward a target, like every fade in this overlay, and sits in the fade actors' allocation band. The tick writes `0x1F800314 + 0x48 + actor[+0x50] * 2` = `0x1F80035C + rung * 2`, the scene's 16-entry elevation LUT, so what oscillates is a floor height. Installed by field-VM op `0x4C` nibble-9 subs `0..2` via `FUN_801DDE34`; see [`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md#nibble-9-is-the-floor-height-ladder-not-a-fade). |
 | `FUN_801CFF3C` is a second spawner for the bar template `0x801F2858` | falsified (it is `FUN_801DE754` printed `0xE818` low) | Plausible: the dump writes `+0x54` / `+0x9E` and the operand triple exactly as the known spawner does, and a scene-entry default spawner is a reasonable shape. It is the known spawner: `0x801DE754 - 0x801CFF3C = 0xE818`, the field overlay's base-offset re-key, and the two dumps match instruction for instruction. The bar template has one spawn site, field-VM op `43 0C`. |
@@ -112,9 +112,11 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | The effect ribbon's trig tables are `1 << 13` fixed point | falsified (`1 << 12`, and `_DAT_8007B7F8` is the cosine view) | Plausible: the lateral offset shifts by 13. The tables are the standard `1 << 12` pair and `lw v1,-0x4808(t8)` at `0x801CFD0C` walks X on the cosine, so the `>> 13` halves the offset rather than normalising it. |
 | `concnow`'s hop to `conc2` stalls two tiles short of a door | falsified (the tiles are past the scene's own exit) | Plausible: a door tile reads as a wall from inside, so a plan toward a door band routinely ends short. The `.PCH` names `P2[18]` on `(15, 41)` and `(37, 104)`, outside the town wall; the story reaches the record through `P2[17]`'s spawn (`44 62`) ([a door past an exit](../../tooling/full-game-ladder/pad-tier.md#a-door-past-an-exit)). |
 
-### The reachable band's record force-walks the player through the wall
+<a id="the-reachable-bands-record-force-walks-the-player-through-the-wall"></a>
 
-**Tempting reading.** Record 10 covers the only band a player can stand in; its timeline runs two
+### Walk record in the reachable band
+
+**The reading.** Record 10 covers the only band a player can stand in; its timeline runs two
 frames and the player moves `+8` in `z` (one locomotion step) before it ends. So the record
 force-walks the player through the sealed band and runs the `0x3F`, explaining how retail crosses a
 wall that blocks ordinary locomotion.
@@ -124,7 +126,7 @@ two-frame end is the choreography-wrap rule acting on a `Nop` + `JmpRel`-to-self
 is one frame of the player's own pad locomotion, visible only because the modal-timeline install
 stops it.
 
-**What is true.** The `0x3F` lives in record 0, on the other band, and that band is opened by a
+**What is true.** The `0x3F` is in record 0, on the other band, and that band is opened by a
 collision paint rather than crossed by a scripted walk - see
 [Rim Elm's south gate](../re-settled-threads/field/movement-doors.md#rim-elms-south-gate). A timeline that ends
 without doing the thing is evidence about the runner only if the record contains the thing:
@@ -132,7 +134,7 @@ disassemble the record first.
 
 ### `FUN_801F12D0` read from the `overlay_0897` dump
 
-**Tempting reading.** `0x801F12D0` falls inside several overlays' load windows, so the routine has
+**The reading.** `0x801F12D0` falls inside several overlays' load windows, so the routine has
 dumps under several labels, and the readef / summon applier's slot sequencing reads off
 `ghidra/scripts/funcs/overlay_0897_801f12d0.txt`, whose tail `jal 0x801daba4` looks right.
 
@@ -147,9 +149,11 @@ instruction count is the first filter; a missing prologue with unmatched callee-
 the fragment test. Corpus-wide picture:
 [`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md).
 
-### A second stage-id writer "at `0x801FD514` in the 0897 band"
+<a id="a-second-stage-id-writer-at-0x801fd514-in-the-0897-band"></a>
 
-**Tempting reading.** The base-tag-less dump `overlay_0897_xxx_dat_801fd150.txt` shows a routine at
+### Stage-id writer at `0x801FD514`
+
+**The reading.** The base-tag-less dump `overlay_0897_xxx_dat_801fd150.txt` shows a routine at
 `0x801FD150` that writes `_DAT_8007B64A` mid-battle and scans records for `0xE7`. Its clean
 prologue, sane guards and real (base-independent) SCUS `jal` targets make it read as a new function
 with an unknown "`0xE7` record scan".
@@ -168,9 +172,11 @@ never coordinates ([`dump-corpus-integrity.md`](../../tooling/dump-corpus-integr
 naming a function in an aliased band, grep the reference indexes for the re-keyed address as well
 as the printed one.
 
-### `0x801D84B4` is inter-function padding
+<a id="0x801d84b4-is-inter-function-padding"></a>
 
-**Tempting reading.** The VA is alignment `nop` in every overlay that maps it: padding in the fishing, dance, debug-menu and slot-machine extractions (17 consecutive
+### `0x801D84B4`
+
+**The reading.** The VA is alignment `nop` in every overlay that maps it: padding in the fishing, dance, debug-menu and slot-machine extractions (17 consecutive
 `nop`) and in the baka-fighter image (32, with one stray `sllv zero,zero,zero`); the one dump
 resolving an entry here is the field overlay's, whose header reads `entry=801d8308` - interior.
 
@@ -184,9 +190,11 @@ the entry-context word `_DAT_8007BB00 = 1` and returns - the overlay-local twin 
 game-over trigger `FUN_8003C7EC`. A padding verdict is per image: slot A holds a different overlay
 per game mode, so `nop` in four of them says nothing about the fifth.
 
-### A frontier-ladder scene that will not walk is a scene or a seat problem
+<a id="a-frontier-ladder-scene-that-will-not-walk-is-a-scene-or-a-seat-problem"></a>
 
-**Tempting reading.** Twenty-eight consecutive scenes of the chapter-1 closure report zero driven
+### Frontier-ladder scenes that do not walk
+
+**The reading.** Twenty-eight consecutive scenes of the chapter-1 closure report zero driven
 tiles, so either those scenes or the engine's scene-entry path (the destination case fold, the
 wait-discounting timeline cap) is broken.
 

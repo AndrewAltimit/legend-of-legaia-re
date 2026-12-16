@@ -6,7 +6,7 @@ Slot A begins at `0x801CE818`; a "function" printed below it belongs to no runti
 
 ## Threads
 
-**Tempting reading.** An undocumented address in the `0x801C0164`..`0x801CE000` band is an
+**The reading.** An undocumented address in the `0x801C0164`..`0x801CE000` band is an
 overlay-resident function awaiting a doc entry. Overlay code is usually described as living "at
 `0x801C0000+`", and dumps in that band disassemble cleanly, carry function-shaped prologues and
 epilogues, and are filed under `overlay_<label>_801c....txt` names.

@@ -52,7 +52,7 @@ The nibble-9 arm's own write-up is in
 
 ## `0x8007B83C` - the front-end mode chain
 
-Six stores carry a cold boot from the logo to the field, and each one lives in
+Six stores carry a cold boot from the logo to the field, and each one is in
 the handler that hands off - there is no table field naming the next mode. A
 trace that samples the mode word once, early, sees `0x10`; the title screen
 runs under `0x17`.
@@ -92,7 +92,7 @@ A hit on the `pc=0x800422BC` store is not out-of-window evidence by itself: it e
 
 **The primitive is unreachable through the retail add call sites in normal play.** A `[0,256)` window holds at most 255 distinct ids (the merge pass keys on the id byte, `0` is the empty sentinel), so a hole always remains and the free-slot scan exits in-window; the half-windows are a transient solo phase whose real item population is well below 128. Only a non-add path (debug menu / cheat / crafted save) can force the `i == end` exit. See [`re-settled-threads.md`](../re-settled-threads/title-boot-overlays.md#full-window-item-add-oob-reachability).
 
-A memory-safe model of this accessor family, with the primitive surfaced as `AddOutcome::OobIdWrite { oob_target, written_id }`, lives in [`legaia_save::retail_inventory`](../../../crates/save/src/retail_inventory.rs).
+A memory-safe model of this accessor family, with the primitive surfaced as `AddOutcome::OobIdWrite { oob_target, written_id }`, is in [`legaia_save::retail_inventory`](../../../crates/save/src/retail_inventory.rs).
 
 ## `0x8007C018` - Global TMD pointer table
 

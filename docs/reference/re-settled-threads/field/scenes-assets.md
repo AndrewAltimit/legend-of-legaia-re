@@ -15,14 +15,14 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [The upper-case destination fold](#the-upper-case-destination-fold)
 - [The count-5 asset tables](#the-count-5-asset-tables)
 - [The ledge-hop lock leak](#the-ledge-hop-lock-leak)
-- [Field `.MAP` PROT resolution - `define − 2`, universal](#field-map-prot-resolution---define--2-universal)
+- [Field `.MAP` PROT resolution](#field-map-prot-resolution)
 - [game_mode 0x03 = field/town gameplay](#game_mode-0x03--fieldtown-gameplay)
 - [Engine VRAM byte-exactness for town01](#engine-vram-byte-exactness-for-town01)
-- [World-map CLUT cycling beyond the ocean head - CLOSED (operand table + emitter + cadence all pinned)](#world-map-clut-cycling-beyond-the-ocean-head---closed-operand-table--emitter--cadence-all-pinned)
-- [`init_data` UI-tile pages - journey-dependent residency (resolved); map03 texture column (resolved - "not uploaded" premise falsified)](#init_data-ui-tile-pages---journey-dependent-residency-resolved-map03-texture-column-resolved---not-uploaded-premise-falsified)
-- [CLUT row 510 population (boot-resident system-UI strip band)](#clut-row-510-population-boot-resident-system-ui-strip-band)
+- [World-map CLUT cycling](#world-map-clut-cycling)
+- [`init_data` UI-tile pages and the `map03` texture column](#init_data-ui-tile-pages-and-the-map03-texture-column)
+- [Contents of CLUT row 510](#contents-of-clut-row-510)
 - [Scene-transition (`0x3F` door) destination indexing](#scene-transition-0x3f-door-destination-indexing)
-- [Extraction-0874 §2 (`player.lzs`) F-variant pixels - a one-shot opening face-frame stamp, not a menu writer](#extraction-0874-2-playerlzs-f-variant-pixels---a-one-shot-opening-face-frame-stamp-not-a-menu-writer)
+- [Face-frame pixels of PROT 0874 section 2 (`player.lzs`)](#face-frame-pixels-of-prot-0874-section-2-playerlzs)
 
 ## Threads
 
@@ -52,7 +52,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | What do the asset-table `Flag(0x0A / 0x0F / 0x14)` descriptors do? | resolved (they are the streamed-file loader's mode argument) | `disassembly` | `FUN_8001F05C` returns `(case << 8)` for those types (`0x8001F574` / `0x8001F60C` / `0x8001F658`), `FUN_80020224` ORs the returns, and `0x801D6BF8` shifts right by 8 before `jal FUN_8002541C`. Corpus: 28 blocks `Flag(0x14)` carry a DATA_FIELD stream at `+4`, 4 `Flag(0x0A)` a bare pack, 64 without a flag a pochi filler. |
 | Which prescript copy does `FUN_800252EC` install from - the sister entry or the `.PCH` `+0x800` copy? | resolved (the next PROT entry, through the `efect.dat` window; there is no split) | `disassembly` | `FUN_800252EC` reads its `[count][offsets]` table from `_DAT_8007B8D0` (`0x800252F4`), which the field asset loader sets to `*(0x1F8003EC) + 0x12800` at `0x8001F864` - one sector past the `.PCH`, so the `.PCH` window at `+0x12000` is never the source. Writers of `gp+0x5B8`: `0x8001F864`, `0x8001FAC8` (the `bse.dat` battle buffer), `0x801CF018` (0975), `0x801CEEFC` (0977). |
 | Is the resident scene-name string an input to the loader? | resolved (no - it is the loader's output) | `capture` | Overwriting `0x8007050C` leaves it reading the replacement for the rest of the run while the game loads the original scene anyway; a capture that reads a scene name out of RAM is reading what the loader said, not what it will do. |
-| What does `edbylon` select when the tile query misses? | resolved (nothing selects - the block is **held** from an earlier tile) | `disassembly` + `capture` | The ending-vignette state stands on tile `(94, 43)`, outside the attribute box `[77, 34, 104, 50]`, and all three of the scene's section-3 records are kind `0` with anchors outside it, so no record covers the tile (12,655 of 16,384 tiles select record `#0`). The scene's one `[4C 38]` site (arm `0x801E1048`, `jal 0x801DE3E0` at `0x801E1068`) is the only query, so the block survives from wherever the player last crossed a queried tile; a query run there would miss and install the fixed zone-miss set (`0x801DE408..0x801DE464`). |
+| What does `edbylon` select when the tile query misses? | resolved (nothing selects - the block is **held** from an earlier tile) | `disassembly` + `capture` | The ending-vignette state is on tile `(94, 43)`, outside the attribute box `[77, 34, 104, 50]`, and all three of the scene's section-3 records are kind `0` with anchors outside it, so no record covers the tile (12,655 of 16,384 tiles select record `#0`). The scene's one `[4C 38]` site (arm `0x801E1048`, `jal 0x801DE3E0` at `0x801E1068`) is the only query, so the block survives from wherever the player last crossed a queried tile; a query run there would miss and install the fixed zone-miss set (`0x801DE408..0x801DE464`). |
 | Does retail walk the morph block with one record pitch? | resolved (**three**, and they agree only on a one-record block) | `disassembly` | The spawner's size sum steps `0xC` (`0x801D78D0..0x801D7900`), its rest-pose copy `n_vert * 8` (`0x801D792C..0x801D799C`), and the apply pass `FUN_8002174C` `n_vert * 0x60` (`0x800217B4`, `0x80021860`). Every block the disc ships is one record naming TMD object `0`, so the disagreement is unobservable - a different claim from the pitches being equal. [`script-vm-menuctrl.md`](../../../subsystems/script-vm-menuctrl.md#three-record-pitches-over-one-morph-block) |
 
 ### Chapter-1 scene frontier
@@ -99,7 +99,7 @@ cross-checked against the capture library's main RAM and all nine enter in-engin
 
 *Status:* resolved - grade `disassembly` + `capture` (the `uru` exit fired live).
 
-All five scenes carry a walk-on exit, and every exit band lives in the scene's `.PCH` sidecar
+All five scenes carry a walk-on exit, and every exit band is in the scene's `.PCH` sidecar
 ([`scene-v12-table.md`](../../../formats/scene-v12-table.md)), not its `.MAP`; only `urudre2`'s is doubled
 into the `.MAP`.
 
@@ -178,7 +178,9 @@ always finishes before a transition.
   scenes after it report the flag with zero driven tiles while each walks normally on a fresh host.
 - Fix: `SceneHost::enter_field_scene` drops the hop and the lock together.
 
-### Field `.MAP` PROT resolution - `define − 2`, universal
+<a id="field-map-prot-resolution---define--2-universal"></a>
+
+### Field `.MAP` PROT resolution
 
 *Status:* resolved (census-pinned; engine resolver corrected)
 
@@ -277,7 +279,9 @@ passes byte-exact on every static pixel it uploads.
   506 / 508 / 509 in place. `vram_oracle::WORLD_MAP_CLUT_CYCLE_CELLS` excludes exactly those columns for
   world-map scenes; row 507 and the static columns of 506 / 508 / 509 are asserted.
 
-### World-map CLUT cycling beyond the ocean head - CLOSED (operand table + emitter + cadence all pinned)
+<a id="world-map-clut-cycling-beyond-the-ocean-head---closed-operand-table--emitter--cadence-all-pinned"></a>
+
+### World-map CLUT cycling
 
 *Status:* closed. The head-walk operands are a literal disc table - **kingdom-bundle slot 5** (type byte `0x06`), a 516-byte 8-entry CLUT-walk animation table byte-identical across all three kingdoms; the emitter is the SCUS actor walker, not the script-driven CLUT-cell family; the cadence is the table's own per-frame hold bytes.
 
@@ -315,7 +319,9 @@ The chain, each link byte-verified against live RAM and the disc:
 Owning page: [`world-map.md`](../../../subsystems/world-map.md) "Ocean animation"; parser
 `legaia_scene_formats::clut_walk`.
 
-### `init_data` UI-tile pages - journey-dependent residency (resolved); map03 texture column (resolved - "not uploaded" premise falsified)
+<a id="init_data-ui-tile-pages---journey-dependent-residency-resolved-map03-texture-column-resolved---not-uploaded-premise-falsified"></a>
+
+### `init_data` UI-tile pages and the `map03` texture column
 
 *Status:* the keikoku oracle drift is resolved (residency class pinned); the map03 texture divergence is resolved - the "engine fails to upload PROT 0392" premise is **falsified**, the current pre-pass does write the real terrain
 
@@ -342,7 +348,9 @@ The `map03` terrain rect is `map03`'s own content, and the engine pre-pass write
 - Limit of the evidence: the comparison is a pre-pass measurement, not a full VRAM oracle, because the
   capture corpus has no `map03`-WorldMap-resident save.
 
-### CLUT row 510 population (boot-resident system-UI strip band)
+<a id="clut-row-510-population-boot-resident-system-ui-strip-band"></a>
+
+### Contents of CLUT row 510
 
 *Status:* resolved (source + upload semantics + retail residency pinned; engine pre-pass uploads the bundle - `legaia_ui_formats::system_ui_bundle`); residue = the exact boot-time walker call site only
 
@@ -409,7 +417,9 @@ destination scene name inline and is selected by partition-2 slot, never by abso
 Owning page:
 [`script-vm.md § 0x3E warp`](../../../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp).
 
-### Extraction-0874 §2 (`player.lzs`) F-variant pixels - a one-shot opening face-frame stamp, not a menu writer
+<a id="extraction-0874-2-playerlzs-f-variant-pixels---a-one-shot-opening-face-frame-stamp-not-a-menu-writer"></a>
+
+### Face-frame pixels of PROT 0874 section 2 (`player.lzs`)
 
 *Status:* resolved - the installing event is named
 

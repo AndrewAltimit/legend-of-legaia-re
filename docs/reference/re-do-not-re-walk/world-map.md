@@ -6,12 +6,12 @@ Kingdom bundles and the slot-4 animation bank.
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [Slot 4 is a GTE vertex pool walked by an unpinned "cluster-A command stream"](#slot-4-is-a-gte-vertex-pool-walked-by-an-unpinned-cluster-a-command-stream)
-- [The world-map slot-4 landmark meshes are the consumer of the lit prim handlers](#the-world-map-slot-4-landmark-meshes-are-the-consumer-of-the-lit-prim-handlers)
-- [Op `4C 12` is the scene-entry screen fade](#op-4c-12-is-the-scene-entry-screen-fade)
-- [The field runs no hardware light source](#the-field-runs-no-hardware-light-source)
+- [Slot 4 as a vertex pool](#slot-4-as-a-vertex-pool)
+- [Consumer of the lit prim handlers](#consumer-of-the-lit-prim-handlers)
+- [Op `4C 12`](#op-4c-12)
+- [Hardware light in the field](#hardware-light-in-the-field)
 
 ## Threads
 
@@ -21,14 +21,16 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | `FUN_801E3E00` is a world-map atmospheric fog-RGB actor tick whose `+0x74` is the per-kingdom haze | falsified (it is the attached light's keyframe script) | Plausible: the word sat in an overworld actor's tick slot in one capture and `+0x74` holds a colour. Its only reference is a `jal` at `0x801E450C` inside `FUN_801E4470`, the tick of the op-`0x34` sub-1 attached light; `+0x74` / `+0x88` are the light pool's two colours, and 0 of 98 states hold the word in RAM. The port's `field_actor_billboard::attached_sprite_script_tick` is that tick. |
 | The overworld ground's far colour comes from `0x1F800398` or a script | falsified (a literal `0x100` per channel) | Plausible: the emitter reads its colour from that scratch word and sets no far colour itself. `0x1F800398` is `RGBC`, rewritten per frame from `0x8007B7B0`; the far colour is `SetFarColor(0x100, 0x100, 0x100)` at `0x801F729C`. The fitted value near `0xEF` was low because a bucket is keyed on the cell's farthest corner while `IR0` reads corner `(x1, z0)` (inference). |
 | The overworld walk camera is its own pose, sliding between two zoom anchors | falsified (it is the field zone camera) | Plausible: two resident overworld states held two different pitch / depth pairs, and the top-view controller has a zoom input. The overworld is a mode-`0x03` field-run scene; on all three resident overworld states the live camera words equal the zone composer `FUN_801DAB90`'s staging descriptor at `0x801F3580`, and the two "anchors" are two region records' compositions ([`world-map.md`](../../subsystems/world-map/walk-camera.md#walk-view-camera-retail-model-ram-pinned)). |
-| A kingdom scene reaches `ClutWalkAnim::Ocean` | falsified (it is the arm for a bundle whose slot-5 CLUT-walk table fails to parse) | Plausible: the arm is named for the ocean and lives on the kingdom path. All three retail kingdoms ship a slot-5 table and install the CLUT walker; only a modified or damaged disc reaches the fallback. |
+| A kingdom scene reaches `ClutWalkAnim::Ocean` | falsified (it is the arm for a bundle whose slot-5 CLUT-walk table fails to parse) | Plausible: the arm is named for the ocean and is on the kingdom path. All three retail kingdoms ship a slot-5 table and install the CLUT walker; only a modified or damaged disc reaches the fallback. |
 | Slot-4 → cluster-A converter site | falsified | There is no converter. The cluster-A pool (`DAT_8007C018`) is filled only by `FUN_80026B4C`, reached only from `FUN_8001f05c` case `0x02` (TMD pack) and case `0x09` (bare TMD). Slot 4's type byte is `0x05`, whose case only allocates the MOVE buffer `_DAT_8007B888`. The kingdom's `DAT_8007C018` entries are the scene's own type-`0x02` TMD pack(s), installed by the `FUN_80020224` descriptor walk. |
 | World-map outline / coastline reading | falsified | Visual inspection and the slot-4 record semantics refute the "outlines / coastline wireframe" reading, and the "small object-local 3D meshes" one: slot 4 is the scene's animation bank (below). Treat any "kingdom border lines" claim with suspicion. |
 | Walk-view decoration layer = walk-bit (`0x1000`) cells plus a `FLAG_MESH_DRAWN` test | falsified (the gate is `0x2000` alone) | Plausible: every tree / prop cell carries both bits, and the one family a walk-bit sweep wrongly admits (record 408, a wall down every river) lacks flag `0x2`, so a flag test appears to fix it. The resident kernel (`FUN_801F69D8`, PROT 0901, `andi 0x2000` at `0x801F6ECC`) tests only the draw bit, never `+0x12 & 0x2`; the big enterable mountains sit on cells with `0x2000` and no `0x1000` (the mesh is the ground there), so a walk-bit sweep draws every tree and drops every mountain ([world-map.md](../../subsystems/world-map/terrain-placing.md)). |
 | `FUN_80024E08` performs the `0xF0` model-id split | falsified (the split is in its callers) | Plausible: the resolver is the routine that turns a model id into a pool pointer, so the id space's one discontinuity looks like its business. It does no splitting. Two callers do - `0x800393B8`, and `0x8003A2DC` inside the placement installer `FUN_8003A1E4` - each picking `DAT_8007B824` or the scene base `DAT_8007B6F8` before the call. |
 | `FUN_80026B4C` is the TMD pointer table's only writer | falsified (PROT 0976 writes it directly) | Plausible: every install path goes through the registrar, so "only writer" and "only installer" agree wherever an install happens. `0x801CF1E0` in PROT 0976 stores a zero into a slot without it, so a liveness rule that enumerates the registrar's calls misses a cleared slot. |
 
-### Slot 4 is a GTE vertex pool walked by an unpinned "cluster-A command stream"
+<a id="slot-4-is-a-gte-vertex-pool-walked-by-an-unpinned-cluster-a-command-stream"></a>
+
+### Slot 4 as a vertex pool
 
 *Falsified by disassembly, with a live state agreeing.*
 
@@ -48,7 +50,9 @@ addresses sit inside the animated-mesh renderer `FUN_8001B964`, not a prim
 handler. See
 [`re-settled-threads.md`](../re-settled-threads/world-map.md#kingdom-slot-4---per-record-semantic).
 
-### The world-map slot-4 landmark meshes are the consumer of the lit prim handlers
+<a id="the-world-map-slot-4-landmark-meshes-are-the-consumer-of-the-lit-prim-handlers"></a>
+
+### Consumer of the lit prim handlers
 
 *Falsified twice over.*
 
@@ -61,7 +65,9 @@ replacements) fire in the same run. A kingdom overworld never enters the SCUS
 prim-dispatch family at all. See
 [`re-settled-threads.md`](../re-settled-threads/battle.md).
 
-### Op `4C 12` is the scene-entry screen fade
+<a id="op-4c-12-is-the-scene-entry-screen-fade"></a>
+
+### Op `4C 12`
 
 *Falsified by a reference scan.*
 
@@ -71,7 +77,9 @@ reads like a fade from black over the whole field frame. Its one reader disc-wid
 full-brightness frame. See
 [`cutscene/tint-sepia.md`](../../subsystems/cutscene/tint-sepia.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0).
 
-### The field runs no hardware light source
+<a id="the-field-runs-no-hardware-light-source"></a>
+
+### Hardware light in the field
 
 *Falsified by a frame.*
 

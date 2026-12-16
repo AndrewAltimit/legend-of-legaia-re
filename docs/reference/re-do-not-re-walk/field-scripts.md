@@ -6,14 +6,14 @@ Field-VM and motion-VM opcodes, script flags and MAN records.
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [Op-0x43 sub-3..6 as a timed sound-register ramp](#op-0x43-sub-36-as-a-timed-sound-register-ramp)
-- [270 undumped field-overlay functions (recomp dispatch-entry seeds)](#270-undumped-field-overlay-functions-recomp-dispatch-entry-seeds)
-- [`FUN_801dfb10` is a scripted player-turn state machine](#fun_801dfb10-is-a-scripted-player-turn-state-machine)
-- [A scene with no `0x3F` in its MAN has no door](#a-scene-with-no-0x3f-in-its-man-has-no-door)
-- [Field-VM op `0x45` sub `0xC0` returns the operand `s16` as the next PC](#field-vm-op-0x45-sub-0xc0-returns-the-operand-s16-as-the-next-pc)
-- [Op `0x43` subs 0/1/A/B resume at an operand `s16`](#op-0x43-subs-01ab-resume-at-an-operand-s16)
+- [Op-`0x43` subs 3..6](#op-0x43-subs-36)
+- [The 270 undumped field-overlay entries](#the-270-undumped-field-overlay-entries)
+- [`FUN_801dfb10`](#fun_801dfb10)
+- [Scenes with no `0x3F` in their MAN](#scenes-with-no-0x3f-in-their-man)
+- [Field-VM op `0x45` sub `0xC0`](#field-vm-op-0x45-sub-0xc0)
+- [Op `0x43` subs 0/1/A/B](#op-0x43-subs-01ab)
 
 ## Threads
 
@@ -58,13 +58,15 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | Move-VM op `0x13` spawns a render-mode-6 keyframe-mesh child | falsified (it sets draw kind 4) | Plausible: the op stages a child-looking block. It writes `+0x5A = 2` and `+0x56 = 4`; `+0x56` is the draw kind `FUN_8001ADA4` switches on (`lhu v0,0x56(s0)` at `0x8001AE60`), and `+0x5A` the part-tick mode. The `+0x9E` bits then pick the emitter (`0x4000` -> `0x8002A5A4`, `0x2000` -> `0x801CFA48`). |
 | The move-VM's anim-block stores below `+0xAC` land where their offsets say | falsified (six arms wrapped their offsets to 8 bits) | Plausible: each store's displacement reads as an actor offset. Six arms of `FUN_80023070` (`0x13`, `0x1F`, `0x23`, `0x24`, `0x26`, `0x42`) address the block through `s1 = actor + 0x80` (`0x80023088`); an offset wrapped to 8 bits (`0xFC` for `+0xA8`) sends every store below `+0xAC` to a slot nothing reads. Take the offsets from the `sh` / `sw` stores. |
 | `conc2` `P2[12]`'s cut view is priced about ten hblanks low in its decoration and ground passes | falsified (the frame's length was counted from the wrong edge) | Plausible: `retail-exec frame-cost` reads the decoration pass rising `87` to `196` hblanks and the ground `26` to `66` on the frame the box collapses, and the port ran the frame a vsync short. The passes price to retail's; the frame is `522` hblanks from the `VSync` return, which is past the vblank `526` hblanks into the pair, so it runs three vsyncs ([settled](../re-settled-threads/field/camera-render.md#threads)). |
-| `uru` `P2[30]` / `[32]` / `[34]`'s residual is one actor pass, about eight hblanks short over ten bodies | falsified (every pass is a little short, under a biased anchor) | Plausible: the heavy beat draws ten bodies and the model reads under retail there. On states of the beat the tick passes read `46` against `51` hblanks, the actor pass `380` against `384`, the decoration `112` against `114`, the ground `162` against `163.5`; the anchor state, saved on the interpreter core, stands `7` hblanks over the films and hid it ([open](../open-rev-eng-threads.md#the-cutscene-films-that-end-off-retail)). |
+| `uru` `P2[30]` / `[32]` / `[34]`'s residual is one actor pass, about eight hblanks short over ten bodies | falsified (every pass is a little short, under a biased anchor) | Plausible: the heavy beat draws ten bodies and the model reads under retail there. On states of the beat the tick passes read `46` against `51` hblanks, the actor pass `380` against `384`, the decoration `112` against `114`, the ground `162` against `163.5`; the anchor state, saved on the interpreter core, is `7` hblanks over the films and hid it ([open](../open-rev-eng-threads.md#the-cutscene-films-that-end-off-retail)). |
 | `nilboa`'s Delilas intro needs a press to swap the leader | falsified (the script raises the leader's flag) | Plausible: the swap controller `FUN_801D27E0` answers a Square edge, and the port's leader stayed whoever walked in. Its state-0 arm also fires on the leader's presence flag under a stepping script (`0x801D294C..0x801D2990`), which the intro's spawner sets ([settled](../re-settled-threads/field/scripts.md#threads)). |
 | A lag that jumps on one op of a cutscene film is that op | falsified for three jumps (they were frame cost) | Plausible: the film reads the lag at the record's stops, so a jump names an op. `noaru` `P2[31]`'s `95` vsyncs at `+0xC00` are a `WaitFrames` on frames of `6` vsyncs against the port's `5`, and `bubu2` `P2[2]`'s steps are frames at step `3` where tinted models draw through the depth-cued leaves. |
 
-### Op-0x43 sub-3..6 as a timed sound-register ramp
+<a id="op-0x43-sub-36-as-a-timed-sound-register-ramp"></a>
 
-**Tempting reading.** `FUN_8003C6A4` scales four byte operands `* 0x80 + 0x40` and stores two
+### Op-`0x43` subs 3..6
+
+**The reading.** `FUN_8003C6A4` scales four byte operands `* 0x80 + 0x40` and stores two
 trailing halfwords - "four targets, a `ticks` duration and a `curve`". The destinations are unnamed
 `0x8007Bxxx` globals and the op's sub-dispatcher neighbours do sound work.
 
@@ -83,9 +85,11 @@ field entry. Details:
 [script-vm.md](../../subsystems/script-vm/opcodes-actor-ctrl.md#0x43-sub-36---the-camera-register-zone-ramp),
 [motion-vm.md](../../subsystems/motion-vm.md#fun_80037018-is-not-a-slot-of-this-pool).
 
-### 270 undumped field-overlay functions (recomp dispatch-entry seeds)
+<a id="270-undumped-field-overlay-functions-recomp-dispatch-entry-seeds"></a>
 
-**Tempting reading.** A PSXRecomp runtime capture of the slot-A overlay window over a boot-to-town
+### The 270 undumped field-overlay entries
+
+**The reading.** A PSXRecomp runtime capture of the slot-A overlay window over a boot-to-town
 session yields ~312 "call targets" in the `0x801CC000+0x29000` band, ~270 of them absent from
 `ghidra/scripts/funcs/` and [`functions.md`](../functions.md) - a large undumped-function backlog for
 PROT 0897.
@@ -114,9 +118,11 @@ mode-gated `dirty_exec_hot` window) before any identity claim, and a "new functi
 prologue or a static-call witness in the image that was resident. The undumped-code question for
 0897 is answered by the [port-catalog dashboard](../../tooling/port-catalog.md).
 
-### `FUN_801dfb10` is a scripted player-turn state machine
+<a id="fun_801dfb10-is-a-scripted-player-turn-state-machine"></a>
 
-**Tempting reading.** A dump at `0x801DFB10` decodes to a coherent routine - a player-input lock, a
+### `FUN_801dfb10`
+
+**The reading.** A dump at `0x801DFB10` decodes to a coherent routine - a player-input lock, a
 per-frame `+0x16` angle rotation, a story-flag `0xb` gate - and the behaviour it describes is
 accurate.
 
@@ -130,9 +136,11 @@ actor, documented and ported under that VA. The `overlay_0896` batch prints the 
 `0x801E8B10` (its `+0x5818` delta), and the two phantoms resolving to one VA is the check that pins
 it - see [`phantom-print-index.md`](../../tooling/phantom-print-index.md).
 
-### A scene with no `0x3F` in its MAN has no door
+<a id="a-scene-with-no-0x3f-in-its-man-has-no-door"></a>
 
-**Tempting reading.** The chapter-1 frontier ladder's per-partition walk finds no `0x3F` in `uru` /
+### Scenes with no `0x3F` in their MAN
+
+**The reading.** The chapter-1 frontier ladder's per-partition walk finds no `0x3F` in `uru` /
 `urudre1..3` and nothing in `jouine`, its tile sweep fires no transition, and 160 executed record
 bodies reach no scene change. Three instruments agree that the five scenes are sealed.
 
@@ -150,9 +158,11 @@ live. `jouine` has no `0x3F` because its exit is the FMV hand-off `4C E2 08`, on
 table. Ask the `.PCH` before calling a scene sealed. See
 [the uru / mais chain and jouine exits](../re-settled-threads/field/scenes-assets.md#the-uru-mais-chain-and-jouine-exits).
 
-### Field-VM op `0x45` sub `0xC0` returns the operand `s16` as the next PC
+<a id="field-vm-op-0x45-sub-0xc0-returns-the-operand-s16-as-the-next-pc"></a>
 
-**Tempting reading.** The decompiled C renders the arm as "APPLY ... then absolute jump": the `s16`
+### Field-VM op `0x45` sub `0xC0`
+
+**The reading.** The decompiled C renders the arm as "APPLY ... then absolute jump": the `s16`
 operand looks like the next PC.
 
 **Why it is wrong.** Retail's arm at `overlay_0897` `0x801DF210` exits `j 0x801E3624` with
@@ -165,9 +175,11 @@ absolute PC, so every control-flow field shifts with its record and `man_edit` m
 containing this op. The jump reading restarts every record whose trigger is `0` from byte 0 (making
 `urudre2` one-way and four `keikoku` records inert) and makes the op an unrelocatable `AbsoluteRef`.
 
-### Op `0x43` subs 0/1/A/B resume at an operand `s16`
+<a id="op-0x43-subs-01ab-resume-at-an-operand-s16"></a>
 
-**Tempting reading.** The arm carries three `s16` operands, and one reads as a resume PC, giving
+### Op `0x43` subs 0/1/A/B
+
+**The reading.** The arm carries three `s16` operands, and one reads as a resume PC, giving
 instruction widths of 5 / 9 bytes.
 
 **Why it is wrong.** The sub table at `0x801CEDA8` vectors subs 0/1/A/B to `0x801DF384`, whose

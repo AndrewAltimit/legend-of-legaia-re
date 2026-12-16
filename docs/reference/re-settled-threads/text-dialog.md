@@ -14,9 +14,9 @@ branch as retail's do.
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [Pause Items/Magic screens - remaining sub-flows](#pause-itemsmagic-screens---remaining-sub-flows)
+- [Pause menu Items and Magic sub-flows](#pause-menu-items-and-magic-sub-flows)
 - [Inline dialog-box format (`0x1F`-lead segments)](#inline-dialog-box-format-0x1f-lead-segments)
-- [PROT 0892 is the card-screen kanji font](#prot-0892-is-the-card-screen-kanji-font)
+- [PROT 0892, the card-screen kanji font](#prot-0892-the-card-screen-kanji-font)
 
 ## Threads
 
@@ -40,7 +40,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | How does a localized build lay out its UI strings? | resolved (by length, so pools move while their references stay) | `disassembly` | The Spanish build's `Automatico` sits in another pool from the USA `Auto` while the placement record pointing at it is the same record: strings of up to eight bytes land in the `$gp` small-data pool, longer ones in read-only data. On the USA executable (`$gp = 0x8007B318`, set at `0x80026CA8`) all 42 data-pointed strings in the `$gp` window are at most eight bytes with the terminator, all 704 longer ones lie outside it, and the short ones outside are PsyQ `libcd` names and two code-word false hits. The lift pairs a pool string through the code and data words that reference it ([`pal-localizations.md`](../../tooling/pal-localizations.md)). |
 | Do PAL builds keep the narration crawls' page counts? | resolved (no - they reflow with blank pages) | `capture` (disc read of both builds) | A crawl's page count is part of the script (`CC F8 80 N`), and the PAL builds reflow a block into more pages with blank `" "` pages between paragraphs - `opdeene` is 14 + 8 pages on USA and 16 + 9 on the Spanish disc ([`pal-localizations.md`](../../tooling/pal-localizations.md)). |
 | Where does the narration crawl's geometry come from? | resolved (a scene config block seeded by `CC F8 E8`) | `disassembly` + `capture` | `FUN_80037174` reads `*0x801C6EA4` `+0x4C` top, `+0x4E` line slots, `+0x50` divisor and `+0x52` release count; `FUN_8003A024` resets them to `0x40 / 8 / 4 / 0` and a seed op before each block overwrites the first three. Line pitch is a fixed 16 (`addiu s3,s3,0x10`). The cold-boot `opdeene` capture holds the frame-step floor `DAT_8007B9D8` at 3, so at divisor 4 the crawl climbs a pixel every two frames ([`cutscene.md`](../../subsystems/cutscene.md)). |
-| Dialog font extraction | resolved | `capture` | The glyph page lives at VRAM `(896, 0)..(960, 256)`; its on-disc carrier is a plain 4bpp TIM at `PROT.DAT` offset `0x7F40` (framebuffer `(896, 0)`, CLUT `(0, 510)`), byte-identical to the save-state page. Two extractors: `legaia-font`'s `font-extract` from any in-game save state, and `legaia_font::Font::from_disc_tim_and_scus` from the disc alone (the browser pause menu uses it). [`dialog-font.md`](../../formats/dialog-font.md). |
+| Dialog font extraction | resolved | `capture` | The glyph page is at VRAM `(896, 0)..(960, 256)`; its on-disc carrier is a plain 4bpp TIM at `PROT.DAT` offset `0x7F40` (framebuffer `(896, 0)`, CLUT `(0, 510)`), byte-identical to the save-state page. Two extractors: `legaia-font`'s `font-extract` from any in-game save state, and `legaia_font::Font::from_disc_tim_and_scus` from the disc alone (the browser pause menu uses it). [`dialog-font.md`](../../formats/dialog-font.md). |
 | Inline dialog-box format (`0x1F`-lead segments) | resolved | `disassembly` | [details ↓](#inline-dialog-box-format-0x1f-lead-segments) |
 | Tetsu 4-option spar menu mechanism | resolved | `capture` | The menu is a standard `0x29` 4-option **MES inline picker** in the sparring partner's dialogue (cursor `*(0x801C6EA4)+0x0C`; confirming **index 2** "I want to practice with you." starts the spar - live `0x03->0x09->0x15`, driven by the dialog SM not the field VM). It uses the **immediate-labels** form (labels straight after the N jump entries, no continuation byte), which `legaia_mes::picker::parse_picker_at` accepts. Engine: a `CarrierMenu` on `World::carriers.menu` presents the picker and engages the carrier only on the index-2 fight option. Tests: `parses_immediate_labels_picker`, `tetsu_spar_picker_disc`, `carrier_spar_menu_*` ([`mes.md`](../../formats/mes.md#picker-control-region-layout)). |
 | Pause Items/Magic screens: remaining sub-flows | resolved | `disassembly` + `capture` | [details ↓](#pause-itemsmagic-screens---remaining-sub-flows) |
@@ -53,7 +53,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | When does the field pager finish a typed row? | resolved (one call after the reveal counter passes the glyph count) | `disassembly` + `capture` | The row gate compares with `slt v1,s0,v1` at `0x801D8A7C`, so a row ends once the count is below the counter, not when they meet. Each typing call adds `min(dt, 4)` capped at three units; a short row then holds `(0x22 - count) * 4` in `_DAT_801F275C`, drained `32 * dt` per call (`0x801D866C..0x801D8690`), and a page's last row never holds (state `0x19` clears it at `0x801D865C`). A town01 trace matches the engine's `dialog_pacing` for 61 of 61 vsyncs ([`dialog-font.md`](../../formats/dialog-font.md#typewriter-pacing)). |
 | What does the field pager do when a page holds more rows than the box? | resolved (it scrolls; a page ends only at a control byte) | `disassembly` + `capture` | After a row, `(b & 0x7F) < 0x20` at `0x801D8AB4` looks for another line; with the three slots full the window scrolls (state `0x0C`, scroll word `_DAT_801F2738`) and typing continues with no press. A `0x24` page turn keeps the row table and types beneath the old rows (state 5); at the page end state `0x0F` scrolls the carried rows away. A confirm while typing latches `_DAT_801F2750 = 0x25` and state `0x0D` completes the page in two calls; the page wait is `0x19`. Engine `dialog_window`; the disc test matches retail for 411 of 411 and 335 of 335 vsyncs ([`mes.md`](../../formats/mes.md)). |
 
-### Pause Items/Magic screens - remaining sub-flows
+<a id="pause-itemsmagic-screens---remaining-sub-flows"></a>
+
+### Pause menu Items and Magic sub-flows
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
@@ -198,7 +200,9 @@ field VM over it, handing a text byte to the pager `FUN_801D84D0`.
 Owning page: [`mes.md`](../../formats/mes.md#dialog-window-pager---fun_801d84d0) (pager and
 [picker layout](../../formats/mes.md#picker-control-region-layout)).
 
-### PROT 0892 is the card-screen kanji font
+<a id="prot-0892-is-the-card-screen-kanji-font"></a>
+
+### PROT 0892, the card-screen kanji font
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 

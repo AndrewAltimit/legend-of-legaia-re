@@ -91,7 +91,7 @@ onto two contiguous extraction ranges with a 2-entry gap between them:
 - indices `68..=80` -> extraction PROT `990 + index` (`1058..=1070`).
 
 The low range starts at extraction **988**, not 990: the first two tracks
-(`M01`/`M02`) live in the entries whose `prot-extract` filename label reads
+(`M01`/`M02`) are in the entries whose `prot-extract` filename label reads
 `monster_test`, because the `music_01` CDNAME `#define` number is a *raw* TOC
 index and the named content sits two entries earlier (the +2 filename skew,
 see [`../formats/cdname.md`](../formats/cdname.md)). Pinned by on-disc SEQ
@@ -109,7 +109,7 @@ residency (`engine-system/tests/music_bank_residency_disc.rs`):
   988 and not otherwise. (The title #65 is at extraction `1053`; it is **not**
   in the battle bank.)
 
-Scenes carry **no local SEQ data** - every SEQ stream on the disc lives in
+Scenes carry **no local SEQ data** - every SEQ stream on the disc is in
 this bank + the `sound_data2` banks (+ the `monster_test` dev bank and
 `teien`'s scene-local copy of `M01`) - so the scene-local id space (`< 2000`)
 is the rare exception. The engine's resolver is

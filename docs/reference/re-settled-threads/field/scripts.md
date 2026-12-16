@@ -10,9 +10,9 @@ Field-VM ops and their sub-dispatchers, script contexts and slices, record spawn
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [Which op-`0x34` sub-3 installs fire at scene entry](#which-op-0x34-sub-3-installs-fire-at-scene-entry)
-- [What the op-`0x49` entry-context kind byte is, and which screens it selects](#what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects)
-- [What the wedge at a party member's wrist is](#wedge-at-a-party-members-wrist)
+- [Op-`0x34` sub-3 installs at scene entry](#op-0x34-sub-3-installs-at-scene-entry)
+- [The op-`0x49` entry-context kind byte](#the-op-0x49-entry-context-kind-byte)
+- [Wedge at a party member's wrist](#wedge-at-a-party-members-wrist)
 
 ## Threads
 
@@ -62,7 +62,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | How often does an arc jump (`C3`) step? | resolved (once a game frame, by the frame step) | `disassembly` + `capture` | The arc helper steps as `FUN_801D5C08`'s pool visit does, and its heights land on retail's samples frame for frame (`-121`, `-285`, `-344`, `-387` on `kor5` `P2[3]`'s first frames). Both sides land on the arc's eleventh frame. |
 | What is `noaru` `P2[31]`'s `95`-vsync stop at `+0xC00`? | resolved (the `WaitFrames 380` at `+0xB5D`, on dearer frames) | `capture` | The wait is `94` frames on both sides, of `6` vsyncs on retail: the frame draws Songi's tree through the shatter renderer under a voiced line's CD polls ([a shattering model](../../../subsystems/engine/derived-frame-cost.md)). The same record's title card at `+0x70B` loads its box whole behind the `4C E0 00` between the card's press and its line. |
 
-### Which op-`0x34` sub-3 installs fire at scene entry
+<a id="which-op-0x34-sub-3-installs-fire-at-scene-entry"></a>
+
+### Op-`0x34` sub-3 installs at scene entry
 
 *Status:* resolved - decoded from the disassembly and ported
 
@@ -90,7 +92,9 @@ coverage `crates/engine-core/tests/ambient_entry_install_census_disc.rs`.
 Owning page:
 [`field-ambient-fx.md`](../../../subsystems/field-ambient-fx.md#which-installs-fire-at-scene-entry).
 
-### What the op-`0x49` entry-context kind byte is, and which screens it selects
+<a id="what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects"></a>
+
+### The op-`0x49` entry-context kind byte
 
 *Status:* resolved (disassembly + disc measurement) -
 [`save-screen.md § Root command picker`](../../../subsystems/save-screen.md#root-command-picker-fun_801d6b20)

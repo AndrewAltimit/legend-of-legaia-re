@@ -206,7 +206,7 @@ How close a view comes to the USA image is measurable with both discs: inside th
 | Battle overlay (`0898`) | 92.0% | 91.8% | 91.8% | 91.8% |
 | Menu overlay (`0899`) | 89.3% | 89.3% | 88.9% | 89.3% |
 
-Without the address moves the executable text stands at 87.1% on the French build. The map records each build's `$gp`, and the executable view moves a `$gp`-relative offset to its USA value where the cell it names has a USA counterpart in the image. That is a small share of them (148 words on the French build): most small-data accesses name cells past the end of the image, which no file-to-file alignment places. What still differs is mostly those, the other RAM-cell addresses, and data that was changed in place. An overlay's `$gp` offsets are left alone: an overlay mixes code and data, and measured against USA the move loses more words there than it gains.
+Without the address moves the executable text is at 87.1% on the French build. The map records each build's `$gp`, and the executable view moves a `$gp`-relative offset to its USA value where the cell it names has a USA counterpart in the image. That is a small share of them (148 words on the French build): most small-data accesses name cells past the end of the image, which no file-to-file alignment places. What still differs is mostly those, the other RAM-cell addresses, and data that was changed in place. An overlay's `$gp` offsets are left alone: an overlay mixes code and data, and measured against USA the move loses more words there than it gains.
 
 Bytes the USA build has and the PAL build lacks read as zero. An address that points at a RAM cell, or from one overlay slot into another outside the battle overlay, is left naming the PAL address.
 

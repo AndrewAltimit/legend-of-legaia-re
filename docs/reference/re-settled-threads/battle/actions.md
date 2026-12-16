@@ -10,30 +10,30 @@ The action state machine's states and arms, the battle context bytes, and how a 
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [The action SM's idle request keeps a playing idle](#the-action-sms-idle-request-keeps-a-playing-idle)
-- [Battle end - the results sequencer's timeline, and who strikes the pose](#battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose)
-- [Formation species limit - what the battle setup does with 3 distinct monster ids](#formation-species-limit---what-the-battle-setup-does-with-3-distinct-monster-ids)
-- [Who calls the battle on-screen test `FUN_8005126C`?](#who-calls-the-battle-on-screen-test-fun_8005126c)
-- [Action-SM state `0xFF` treated as battle end by the port](#action-sm-state-0xff-treated-as-battle-end-by-the-port)
+- [Idle request while an idle plays](#idle-request-while-an-idle-plays)
+- [Battle end: results timeline and victory pose](#battle-end-results-timeline-and-victory-pose)
+- [Formation species limit](#formation-species-limit)
+- [Callers of the on-screen test `FUN_8005126C`](#callers-of-the-on-screen-test-fun_8005126c)
+- [Action state `0xFF`](#action-state-0xff)
 - [The in-fight action framing and the yaw-counter ladder](#the-in-fight-action-framing-and-the-yaw-counter-ladder)
 - [The fade actor's hold word](#the-fade-actors-hold-word)
 - [Per-spell magic power / multiplier](#per-spell-magic-power--multiplier)
 - [MP-cost ability-bit priority (half vs quarter)](#mp-cost-ability-bit-priority-half-vs-quarter)
-- [Two battle-context bytes read wrong](#two-battle-context-bytes-read-wrong)
-- [A spell its caster has not learned rolls `9999`](#a-spell-its-caster-has-not-learned-rolls-9999)
-- [Why a monster's strike gate read a short age](#why-a-monsters-strike-gate-read-a-short-age)
-- [How long `0x6E` and `0x6F` hold, and what the hold moves](#how-long-0x6e-and-0x6f-hold-and-what-the-hold-moves)
+- [Two battle-context bytes](#two-battle-context-bytes)
+- [Damage of an unlearned spell](#damage-of-an-unlearned-spell)
+- [Age of a monster's strike gate](#age-of-a-monsters-strike-gate)
+- [The holds at `0x6E` and `0x6F`](#the-holds-at-0x6e-and-0x6f)
 - [A battle target surface's replay](#a-battle-target-surfaces-replay)
-- [Which frame the effect-script walk reads as a loop ends](#which-frame-the-effect-script-walk-reads-as-a-loop-ends)
-- [A walk that arrives on its crossing stomps once](#a-walk-that-arrives-on-its-crossing-stomps-once)
+- [Effect-script frame at a loop end](#effect-script-frame-at-a-loop-end)
+- [Walk ring at the end of an approach](#walk-ring-at-the-end-of-an-approach)
 
 ## Threads
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
 | Does the action SM's idle request restart a body's idle? | resolved (no: setup seats the phase, and the request keeps the loop) | `disassembly` + `capture` | `FUN_801D5854` writes no anim field, and battle setup seats clip `0` at `(rand() % frames) << 4` (`0x80051574`), so a request keeps the seated loop. [Write-up](#the-action-sms-idle-request-keeps-a-playing-idle) |
-| Why does `battle_geremi_ogre_strike`'s replay reach its gate on the idle? | resolved (it reaches it on the walk; the film's residue was two harness seats) | `capture` | The replay gates on the walk (clip `1`). Unseated, the film's Ogre walks from cursor `72` where the state holds `96` and the replay's pick swings `09` where retail's queue holds `07 07`; the film driver seats the state's own cursor and queue at the gate, and every segment runs retail's length (`.983`; `battle_korb2_medusa_strike` `.959`). No law changes. [cast-sequence oracle](../../../tooling/cast-sequence-oracle.md#a-monsters-physical-attack) |
-| What does a four-slot event list read? | resolved (a byte the fight's heap placement picks, which the disc decides) | `disassembly` + `capture` | The tick reads `entry[0x10 + ((entry + 0x13) & 0xFF)]` in RAM, and the block address follows a law: ids load upward (`0x800543EC..0x800549F0`), each block takes `block[+0x08]` bytes (`0x80054668`) from the top of the free node, and the first ends at `0x800B9A50` with one member seated, `0xA8` lower per further member. The `+0x88` relocation (`0x8005473C`) puts `0x80` under `k = 0x1A`. 145 placements and 22 reads in 86 retail states match ([monster-animation.md](../../../formats/monster-animation.md#event-frame-list-entry-0x100x13)). |
+| Why does `battle_geremi_ogre_strike`'s replay reach its gate on the idle? | resolved (it reaches it on the walk; the film's residue was two harness seats) | `capture` | The replay gates on the walk (clip `1`). Unseated, the film's Ogre walks from cursor `72` where the state holds `96` and the replay's pick swings `09` where retail's queue holds `07 07`; the film driver seats the state's own cursor and queue at the gate, and every segment runs retail's length (`.983`; `battle_korb2_medusa_strike` `.959`). No rule changes. [cast-sequence oracle](../../../tooling/cast-sequence-oracle.md#a-monsters-physical-attack) |
+| What does a four-slot event list read? | resolved (a byte the fight's heap placement picks, which the disc decides) | `disassembly` + `capture` | The tick reads `entry[0x10 + ((entry + 0x13) & 0xFF)]` in RAM, and the block address follows a rule: ids load upward (`0x800543EC..0x800549F0`), each block takes `block[+0x08]` bytes (`0x80054668`) from the top of the free node, and the first ends at `0x800B9A50` with one member seated, `0xA8` lower per further member. The `+0x88` relocation (`0x8005473C`) puts `0x80` under `k = 0x1A`. 145 placements and 22 reads in 86 retail states match ([monster-animation.md](../../../formats/monster-animation.md#event-frame-list-entry-0x100x13)). |
 | What does `FUN_801EFE44` do at an action seed? | resolved (it moves the combatants: a formation recentre) | `disassembly` + `capture` | Called from state `0x0C` for every category but Run (`jal` at `0x801E2D44`). It squashes an axis span over `0x800`, boxes the formation - for an Attack only its target `+0x1DD` - and subtracts the box's centroid from every included slot's `+0x34` / `+0x38`, so a melee opens with its target on the stage origin (empty party seats are moved and boxed too). The Cort capture reads Vahn `(0, -812) -> (0, -1625)` and Cort `(0, 813) -> (0, 0)` across the seed pass. Port `battle_action::seed_formation_recentre` ([battle-action-helpers.md](../../../subsystems/battle-action-helpers.md#fun_801efe44---the-action-seeds-formation-recentre)). |
 | Do a melee's bystanders move out of the attacker's lane? | resolved (yes - the make-way step) | `disassembly` + `capture` | State `0x14` (`0x801E30CC..0x801E3198`) gives each slot that is neither attacker nor target a heading a quarter turn off the attack line, on its own side, into `ctx[+0x6E6 + slot*2]`, and seeds the countdown `ctx[+0x6D6]` with the melee monster's size class; the SM's shared tail (`0x801E6824..0x801E6934`) steps them `(lut * step) >> 9` while it drains. Port `battle_action::arm_make_way` / `make_way_step` ([battle-action-helpers.md](../../../subsystems/battle-action-helpers.md#the-make-way-step-state-0x14-and-the-sm-tail)). |
 | What do the monster spell entries' `+0x04` / `+0x08` descriptors hold? | resolved (two clip-morph lanes over the monster's own mesh) | `disassembly` + `capture` | The battle draw's `FUN_800495C8` (`jal` at `0x80048A7C`) reads both lanes off the playing entry (`0x800495FC`): keys `+0x01..=+0x04` give a trapezoid weight over the clip phase (`0x80049634..0x80049704`), `+0x08` counts `[object, first_vertex, count, deltas]` records it blends in place through `FUN_8005B038` (`0x800497DC`) after saving the authored vertices; `FUN_80049858` restores them, lane `+0x08` first. All 313 disc lanes parse with every run inside its object. Both hosts draw it through `World::battle_morphed_tmd`. [`monster-animation.md`](../../../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858). |
@@ -78,12 +78,14 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Is `0x801F6950` read across overlays (the `overlay_0897_*` dumps)? | resolved (no - three machine references on the disc, all in PROT 0898) | `disassembly` | The field overlay's content ends at `0x801F3818`, below the word. Three of the four `overlay_0897_*` hits are the address as an *instruction* address in a mis-based print; the fourth is the seed store re-keyed by `0x167E8` into `FUN_801CFA48`. |
 | What calls `FUN_801E91E8`, and what reads its result? | resolved (one `jal`, and half the result is unconsumed) | `disassembly` | Its single call site is `0x801EE2C0` inside `FUN_801EC3E4` (PROT 0898), and the routine contains zero data words. The unconsumed half of what it returns is `ctx[+0x269]` - staged and never read on the capture leg. Row in [`functions/battle.md`](../../functions/battle.md). |
 | What is the battle attack angle `ctx[+0x6D2]`? | resolved (a bounded framing term, zeroed after the first hit) | `disassembly` | It holds `[0, 0x800]`: term `0` frames the strike face-on and the from-behind case contributes `atk / 32`. The battle SM zeroes it at `0x801EC888` once the first hit lands, so it shapes the approach, not the exchange. |
-| Which spells are `0x27` and `0x81`? | resolved (`0x27` Tail Fire, `0x81` Gimard / Burning Attack) | `disassembly` | The two ids live in different spaces. `0x27` is the enemy special *Tail Fire*; `0x81` is the first player Seru-magic id, whose loader-B call `FUN_8003EC70(0x81 - 0x79)` (`jal` at `0x801E463C`, `addiu a0,a0,-0x79` in its delay slot) pages extraction PROT 903: the loader adds raw `0x381` (`0x8003ECC4`), and `8 + 0x381` is raw `905`. |
+| Which spells are `0x27` and `0x81`? | resolved (`0x27` Tail Fire, `0x81` Gimard / Burning Attack) | `disassembly` | The two ids are in different spaces. `0x27` is the enemy special *Tail Fire*; `0x81` is the first player Seru-magic id, whose loader-B call `FUN_8003EC70(0x81 - 0x79)` (`jal` at `0x801E463C`, `addiu a0,a0,-0x79` in its delay slot) pages extraction PROT 903: the loader adds raw `0x381` (`0x8003ECC4`), and `8 + 0x381` is raw `905`. |
 | What is battle `ctx[+0xD]`? | resolved (a four-value ladder whose arms compose like two bits) | `disassembly` | `FUN_801D5854` compares the byte against `1`, `2` and `3` (`0x801D6510..0x801D6540`, again at `0x801D6698..0x801D66C4` and `0x801D689C`): `1` and `3` add `0x800` of camera yaw; `2` and `3` add `0x80` of pitch **and** store `TR.y = 0x400` - a literal, not a `0x100` drop (`li v1,0x400` / `sh` at `0x801D6564` / `68`). No arm tests a bit, so a value above `3` changes nothing. Nothing in any arm writes a Z angle. See [`battle-action.md`](../../../subsystems/battle-action.md#the-three-movers). |
 | What are battle `ctx[+0x17]`, `ctx[+0x18]` and `ctx[+0x19]`? | resolved (a once-per-action teardown latch, a HUD element id, and a per-battle Spirit latch) | `disassembly` | `ctx[+0x17]` is the action teardown's once-per-action latch and `ctx[+0x18]` the id of the HUD element that action raised, both at `0x801E2F50`. `ctx[+0x19]` is read at exactly one site, `0x801E61CC`, which unloads HUD elements `0x0F` / `0x52` - so it latches "Spirit was used this battle" and nothing else. |
 | What is battle `ctx[+0x270]`? | resolved (`FUN_801D5854`'s second camera ramp) | `disassembly` | Written over `0x801D5960..0x801D59B8` and read by one consumer, case 8's death re-frame. The clamp is `sb`-truncated, so values above a byte wrap rather than saturate: the behaviour to port. |
 
-### The action SM's idle request keeps a playing idle
+<a id="the-action-sms-idle-request-keeps-a-playing-idle"></a>
+
+### Idle request while an idle plays
 
 Grade: `disassembly` + `capture`. The port answers the action SM's `FUN_801D5854(seat, 6..9)` calls with an idle request on the body (`World::apply_battle_pose`). Retail's routine is the battle camera: across `overlay_battle_action_801d5854.txt` its stores go to its own frame and the battle context's framing words, none to the actor's `+0x1D9..+0x1DC` or the node's cursor `+0x68`, so a request never moves a body's idle.
 
@@ -99,7 +101,9 @@ On `battle_bylon_theeder_v2_thunderbolt_mid_cast` the phase moves the harness's 
 
 The `super_queue_replace_*` drives meet the Attack arm's seed pass on its yaw rung rather than gating it on `ctx[+0x87C]`, which counts from the acting seat's last idle re-commit (`0x8004BF50..0x8004BF78`). A caster idling in the capture band's entry `0x6E` is seated on the capture's cursor, as in `0x6F..=0x71` ([retail-compare](../../../tooling/retail-compare.md#battle-states)).
 
-### Battle end - the results sequencer's timeline, and who strikes the pose
+<a id="battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose"></a>
+
+### Battle end: results timeline and victory pose
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
@@ -123,7 +127,9 @@ The `super_queue_replace_*` drives meet the Attack arm's seed pass on its yaw ru
 Port: `world::battle::victory`. Owning page:
 [battle.md](../../../subsystems/battle.md#battle-end-retails-way---the-results-sequencer).
 
-### Formation species limit - what the battle setup does with 3 distinct monster ids
+<a id="formation-species-limit---what-the-battle-setup-does-with-3-distinct-monster-ids"></a>
+
+### Formation species limit
 
 *Status:* resolved. Evidence: `capture` (write watchpoints + cell readback + heap walk; the rebuild
 loop also read in disassembly).
@@ -145,7 +151,9 @@ A formation `[a,b,c]` of three distinct species loads as `[c,c,a]` on half of al
 - **Randomizer.** The safety pass `enforce_species_limits` (`crates/patcher/src/encounter.rs`) caps
   every random formation at 2 distinct species and the disc's authored heap-cost maximum.
 
-### Who calls the battle on-screen test `FUN_8005126C`?
+<a id="who-calls-the-battle-on-screen-test-fun_8005126c"></a>
+
+### Callers of the on-screen test `FUN_8005126C`
 
 *Status:* resolved - exhaustive negative. Evidence: `disassembly`.
 
@@ -171,7 +179,7 @@ A formation `[a,b,c]` of three distinct species loads as `[c,c,a]` on half of al
   not a `lui`+`addiu` pair.
 - **The one positive.** `FUN_8004DA00`'s spawner is the battle scene-loader `FUN_800513F0`.
 
-Port: `battle_on_screen` stays inert on purpose. The three rows are unreachable retail code, settled
+Port: `battle_on_screen` is inert by design. The three rows are unreachable retail code, settled
 under the ignore list's `unreferenced` section
 ([`worklist-classification.md`](../../../tooling/worklist-classification.md#the-reachability-claim)).
 Write-ups:
@@ -179,7 +187,9 @@ Write-ups:
 The closed list of retail-unreachable port anchors, SCUS and overlay alike, is on
 [`address-reference-scan.md`](../../../tooling/address-reference-scan.md#the-retail-unreachable-set).
 
-### Action-SM state `0xFF` treated as battle end by the port
+<a id="action-sm-state-0xff-treated-as-battle-end-by-the-port"></a>
+
+### Action state `0xFF`
 
 *Status:* resolved. Evidence: `disassembly` (retail half); the port path is live-reachable and fixed.
 
@@ -272,7 +282,7 @@ monster special attacks, not to magic or party arts.
 
 **Where the magnitude is applied**
 
-- Each module's **tick body** applies it, not its stager: the `actor+0x14c` write lives in the
+- Each module's **tick body** applies it, not its stager: the `actor+0x14c` write is in the
   `ctx+0x279` phase machine the `0x801CF4EC` table arms. PROT 0903, 0910 and 0913 are damage modules
   (per-module classification, PROT 0909 included: [`cast-module.md`](../../../subsystems/cast-module.md)).
 - Not the 7-entry jump table `FUN_801f2d68` reads (`jr *(0x801F69D8 + state*4)`): that is PROT 0900
@@ -329,7 +339,7 @@ monster special attacks, not to magic or party arts.
 
 - Kernels in `legaia_engine_battle_vm::battle_formulas`: `summon_attacker_roll` / `summon_defender_roll` /
   `summon_predamage` / the `apply_*` helpers / `heal_summon_amount` / `damage_finish` /
-  `spirit_gauge_fill`; the finisher's state-mutating tail lives in the live battle context.
+  `spirit_gauge_fill`; the finisher's state-mutating tail is in the live battle context.
 - Monster special attacks: the table loads onto `World::tables.move_power`
   (`engine-battle::move_power::MovePowerCatalog`), and `cast_spell_on_slots` takes a damaging monster
   cast's magnitude from `World::enemy_move_predamage` (`arts_physical_predamage_lazy` on the move's
@@ -399,7 +409,9 @@ no-bit path's `beq` to `0x801E4584` jumps the one `subu s0,s0,v0` at `0x801E4580
 - Port: `battle_formulas::mp_cost_after_ability_bits`, shared by all three cast paths (the two SM
   blocks + `cast_spell_on_slots`); `MpCostModifier::from_ability_flags`. MP cost consumes no RNG.
 
-### Two battle-context bytes read wrong
+<a id="two-battle-context-bytes-read-wrong"></a>
+
+### Two battle-context bytes
 
 *Status:* resolved. Evidence: `disassembly`
 
@@ -412,7 +424,9 @@ no-bit path's `beq` to `0x801E4584` jumps the one `subu s0,s0,v0` at `0x801E4580
   switch at `0x801D6510` / `0x801D6698` / `0x801D689C`), seeded `rand() % 4` at ActionSeed and
   narrowed per category from jump table `0x801CF144`.
 
-### A spell its caster has not learned rolls `9999`
+<a id="a-spell-its-caster-has-not-learned-rolls-9999"></a>
+
+### Damage of an unlearned spell
 
 `disassembly` + `capture`. An injected Zenoir or Gola Gola reads `9998` / `9999` in retail. The
 summon roll looks the spell up on the caster's list (`FUN_801DD864`); a spell off the list reads list
@@ -421,9 +435,11 @@ artefact of the injection; no cast in play gets there.
 
 Owning page: [`battle-formulas.md`](../../../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned).
 
-### Why a monster's strike gate read a short age
+<a id="why-a-monsters-strike-gate-read-a-short-age"></a>
 
-Evidence: `disassembly` for the laws, `capture` for the states. Three separate faults read as one `camera` of about `.87`.
+### Age of a monster's strike gate
+
+Evidence: `disassembly` for the rules, `capture` for the states. Three separate faults read as one `camera` of about `.87`.
 
 - **The replay's stream.** The strike loop stages a byte and tests the terminator at the new cursor on the same pass (`0x801E3998..0x801E39AC`), so a one-byte queue leaves for `0x1F` on its first pass. `battle_cave01_mushroom_strike` holds `06 06 00`, cursor `1`, the swing staged over the arrival's idle (`+0x1DC` bit 1); a replay that draws `05 00` leaves `0x1E` at age `0`, and `age_short` re-runs it on the state's first tick, ahead of the first case-7 arm. Such a capture takes the [stream fallback](../../../tooling/retail-compare/battle-camera-ease.md#a-swing-staged-behind-the-capture).
 - **A walk-clip capture's accumulator does not date the arrival.** It counts from the walk's last loop re-commit. `battle_nilboa_warfish_strike` reads `288` at gap `1490`, increment `150`, one pass under case 7. The increments fall on a ladder from `0x700` (`ceil(gap / 0xC)`, then `gap -= inc * step`), so the increment names the pass (`strike_passes_off_table`).
@@ -431,19 +447,23 @@ Evidence: `disassembly` for the laws, `capture` for the states. Three separate f
 
 Owning pages: [`retail-compare.md`](../../../tooling/retail-compare.md), [`battle-stage-camera.md`](../../../subsystems/battle-stage-camera/camera-action-shots.md#post-strike-shots-cases-7-and-8).
 
-### How long `0x6E` and `0x6F` hold, and what the hold moves
+<a id="how-long-0x6e-and-0x6f-hold-and-what-the-hold-moves"></a>
 
-Grade `capture` for the lengths, `disassembly` for what runs through them. `0x6E` polls the read `0x28` queued (`jal 0x8003DE7C` at `0x801E4F08`) and `0x6F` the seek to the monster's voice file `0x6E` then issues (`FUN_8003F2B8(1)`). Over the PCSX-Redux harvest-state casts they hold `14..=17` and `4..=6` vsyncs whatever the module or fight; under mednafen's drive `0x6F` holds the seek's length, `20` and `31` vsyncs left at the two states that stand in it, and the port takes that drive's law ([audio](../../../subsystems/audio/pcm-drive.md#the-capture-bands-seek)).
+### The holds at `0x6E` and `0x6F`
+
+Grade `capture` for the lengths, `disassembly` for what runs through them. `0x6E` polls the read `0x28` queued (`jal 0x8003DE7C` at `0x801E4F08`) and `0x6F` the seek to the monster's voice file `0x6E` then issues (`FUN_8003F2B8(1)`). Over the PCSX-Redux harvest-state casts they hold `14..=17` and `4..=6` vsyncs whatever the module or fight; under mednafen's drive `0x6F` holds the seek's length, `20` and `31` vsyncs left at the two states that stand in it, and the port takes that drive's rule ([audio](../../../subsystems/audio/pcm-drive.md#the-capture-bands-seek)).
 The polls are not idle, so a load the engine answers at once still costs retail's look: `0x6E` walks the framing each pass (`0x801E4F00`) and `0x6F` pulls `ctx[+0x6D0]` in. Held in the engine, the walk matches retail to the unit through `0x6E`, and the shots built on `ctx[+0x6D0]` land where retail's do.
 
 ### A battle target surface's replay
 
 Grade `disassembly` for the states, `capture` for the frames. The command-flow dispatch tree tests eight sub-cursor values the selection band does not hold (`0x801D0D30..0x801D0DA4`): `0x5B..=0x5E` and `0x64..=0x67`, one per window and target shape, each with its own handler, confirm and cancel. `BattleFlowState` decodes all eight, the World stands the flow byte on the one the open window's session is in, and the magic window's all-target spells wait for their confirm as `0x5E` / `0x67` do. The menu drive walks the window's cursor onto the row the seat's `+0x1DF` names before it confirms.
-`battle_magic_target_gaza2_retail` (`0x5C`) and `battle_item_allparty_gaza2_retail` (`0x66`) are catalogued and reached on `phase` `1.000`. On the second, the `All Allies` plate stands on record `0x3E`'s seat, which `FUN_801D57E8` copies onto the target plaque (`image` `.996`); on the first, the breadcrumb's third tab reads `Magic`, spell `0`'s name, for a Seru spell (`.991`).
+`battle_magic_target_gaza2_retail` (`0x5C`) and `battle_item_allparty_gaza2_retail` (`0x66`) are catalogued and reached on `phase` `1.000`. On the second, the `All Allies` plate is on record `0x3E`'s seat, which `FUN_801D57E8` copies onto the target plaque (`image` `.996`); on the first, the breadcrumb's third tab reads `Magic`, spell `0`'s name, for a Seru spell (`.991`).
 
 Owning page: [`battle-command-flow.md`](../../../subsystems/battle-command-flow.md#the-window-target-sub-cursors).
 
-### Which frame the effect-script walk reads as a loop ends
+<a id="which-frame-the-effect-script-walk-reads-as-a-loop-ends"></a>
+
+### Effect-script frame at a loop end
 
 *Status:* resolved - the advanced cursor, on the walk ahead of the commit. Evidence: `disassembly` + `capture`
 
@@ -453,7 +473,7 @@ Owning page: [`battle-command-flow.md`](../../../subsystems/battle-command-flow.
 evolved Cort's first approach stomp its walk entry's gates `1`, `4`, `7`, `10` and then gate `13` on
 frame `12` of the 12-keyframe clip (cursor `200`), on the pass the arrival's staged idle cuts the walk.
 `battle_jou_cort_181_strike` holds the same walk: three rings `12` vsyncs apart, the newest on the
-ground Cort arrived on, spaced as the body pair stands at keyframes `6`, `9` and `12`.
+ground Cort arrived on, spaced as the body pair is at keyframes `6`, `9` and `12`.
 
 On that pass the cut commits the staged idle, so the walk is not re-committed and the new cycle's
 gate `1` does not fire beside gate `13`. A walk past its clip's end without arriving re-commits the
@@ -462,7 +482,9 @@ no recording holds that pass.
 
 Owning page: [`battle-action.md`](../../../subsystems/battle-action.md#the-per-action-effect-script-fun_801dea50).
 
-### A walk that arrives on its crossing stomps once
+<a id="a-walk-that-arrives-on-its-crossing-stomps-once"></a>
+
+### Walk ring at the end of an approach
 
 *Status:* resolved - the engine re-committed the loop ahead of the cut, and the replay crossed a pass early. Evidence: `disassembly` + `capture`
 

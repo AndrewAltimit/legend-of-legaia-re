@@ -361,7 +361,7 @@ over are the ones recomputed under the stripped equipment.
 
 ### `801CFE20` / `801CFE5C`
 
-**MDEC in / out DMA sync.** Both live in the slot-A STR/FMV overlay and are
+**MDEC in / out DMA sync.** Both are in the slot-A STR/FMV overlay and are
 byte-identical in PROT 0970 (`cutscene_str`) and PROT 0971 (`debug_menu`) -
 the same co-residency the MDECin DMA-callback hook `FUN_801CFE98` shows (see
 [`subsystems/cutscene.md`](../../subsystems/cutscene.md)). They are **not**

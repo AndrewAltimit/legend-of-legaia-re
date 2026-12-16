@@ -6,15 +6,15 @@ Cast and summon modules in the slot-B band, their arms, spawns, damage shapes an
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [The dome victory caption is not a prize](#the-dome-victory-caption-is-not-a-prize)
-- [The cast-module blocker was named wrong](#wrongly-named-cast-module-blocker)
-- [The slot-B module band shares a library tail](#the-slot-b-module-band-shares-a-library-tail)
-- [The slot-B band: four readings the whole-band dump overturned](#four-slot-b-band-readings-disproved-by-the-whole-band-dump)
-- [The summon draw runs 35-64 times a frame](#the-summon-draw-runs-35-64-times-a-frame)
-- [Iota's dark frame as a plane fight](#iotas-dark-frame-as-a-plane-fight)
-- [Thunder Storm's bright centre as a ribbon drawn several times](#thunder-storms-bright-centre-as-a-ribbon-drawn-several-times)
+- [The dome victory caption](#the-dome-victory-caption)
+- [The cast-module blocker](#the-cast-module-blocker)
+- [A shared library tail in the slot-B modules](#a-shared-library-tail-in-the-slot-b-modules)
+- [Four readings of the slot-B band](#four-readings-of-the-slot-b-band)
+- [Summon draws per frame](#summon-draws-per-frame)
+- [Iota's dark frame](#iotas-dark-frame)
+- [Thunder Storm's bright centre](#thunder-storms-bright-centre)
 
 ## Threads
 
@@ -63,19 +63,14 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | `0x801F90DC` is retail-unreachable, so its port owes no host | falsified (five slot-B images reference it) | Plausible: it sits among retail-unreachable wiring rows. Two `lui` materialisations and three branches reach it across PROT `0913` / `0927` / `0928` / `0934` / `0951`. What blocks the port is image **ownership** - which module the code belongs to - not reachability. |
 | A set `ctx[+0x269]` routes the Done band into the capture cinematic `0x68..0x6B` | falsified (it is the absorbed Seru, taught in the same action) | Plausible: the byte is set only when a Seru is involved, and the capture states sit next door. The Done band reads it at `0x801E6224` and calls `FUN_801E92DC` at `0x801E6234` to teach it; nothing branches to `0x68` on it. The absorb roll reads record `+0x3E` / `+0x3F`; the port's field is `absorbed_seru` ([settled](../re-settled-threads/battle.md)). |
 | The steal's second strike commits its hit pass a frame early | falsified (the frames behind an under-priced commit pass open a vsync ahead) | Plausible: from the second strike's hit every cue keys two vsyncs early while both strikes enter their states on retail's vsyncs. A Mednafen film of the voices keys each cue a vsync after its drain on step `2` and two on step `3`; the commit is on time and the port's frames ran ahead ([settled](../re-settled-threads/battle/timing.md#threads)). |
-| A ring cue should key at the drain's vsync rounded up on the port's own prices | falsified (it loses more cast channels than it gains) | Plausible: retail keys on the first blank after the drain. Rounded up (`LEGAIA_DIAG_RING_DRAIN_ROUND_UP`), `battle_melee_hit_spark`'s core falls `.998` to `.953` and the cast states' channels lose `0.27` net: the law is right and the port's frame prices were what parted the keys. |
+| A ring cue should key at the drain's vsync rounded up on the port's own prices | falsified (it loses more cast channels than it gains) | Plausible: retail keys on the first blank after the drain. Rounded up (`LEGAIA_DIAG_RING_DRAIN_ROUND_UP`), `battle_melee_hit_spark`'s core falls `.998` to `.953` and the cast states' channels lose `0.27` net: the rule is right and the port's frame prices were what parted the keys. |
 | Zenoir's arm 7 holds retail's rays, and its residual is their edges | falsified (the ray groups stood a pass ahead on the creature's centroid) | Plausible: paired frames show the same creature and the same fan of rays, parting along the rays' edges. A RAM image reads each ray's radii, spin and phase equal to the port's and the groups one to two units off in height and depth: the stager reads the display trio the pass before drew with ([settled](../re-settled-threads/battle/casts.md#threads)). |
 
-| Reading | What is true |
-|---|---|
-| "No hard-coded `jal` into the capture-class band was found" | The sweep looked for a table keyed `id - 0x81`; the capture-class dispatcher `FUN_801F2160` keys on the spell record's `+1` sub-id and jumps through `0x801CF56C` |
-| "0957's trampoline `0x801F9BA8` is reached by nothing" | It is arm 22 of `0x801CF56C`, at `0x801F233C` |
-| "A slot-B module is two functions and has no internal `jal`" | 196 framed functions across the 64 images, 25 of them with internal calls; the two-function shape holds for the first thirteen only |
-| "PROT 0965 is a shifted sibling of 0967" | An over-read past the entry's real size; 0965 is the Doomsday module |
+<a id="the-dome-victory-caption-is-not-a-prize"></a>
 
-### The dome victory caption is not a prize
+### The dome victory caption
 
-**Tempting reading.** `FUN_801D8DE8` case `0x59` composes a victory line from a per-character
+**The reading.** `FUN_801D8DE8` case `0x59` composes a victory line from a per-character
 label (table `0x801F4DFC`) and a spell name from the shared spell-name table at
 `ctx[+0x269] + 0x80` - the player Seru-magic block - which reads as an award: a won dome leg grants
 a Seru.
@@ -94,10 +89,11 @@ and, once per save on the Master-course final fight, hands over item `0xCD`. The
 [minigame-muscle-dome.md](../../subsystems/minigame-muscle-dome.md#contest-settlement--the-one-shot-prize).
 
 <a id="the-cast-module-blocker-was-named-wrong"></a>
+<a id="wrongly-named-cast-module-blocker"></a>
 
-### Wrongly named cast-module blocker
+### The cast-module blocker
 
-**Tempting reading.** A streamed signature-attack module "stages the caster's monster-block entries
+**The reading.** A streamed signature-attack module "stages the caster's monster-block entries
 by raw index, and a party actor has no monster block", so it cannot run from a party slot.
 
 **Why it is wrong.** `FUN_8004AD80` resolves `actor+0x1DA` down two arms - monster seats through
@@ -119,11 +115,13 @@ single clip's root-motion field.
 Full account in
 [`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#casting-a-sibling-signature-attack-from-a-party-slot).
 
-### The slot-B module band shares a library tail
+<a id="the-slot-b-module-band-shares-a-library-tail"></a>
+
+### A shared library tail in the slot-B modules
 
 *Falsified by disassembly and byte comparison.*
 
-**Tempting reading.** PROT 0958 and 0959 hold the same words past file `~+0x2A00`, which reads as a
+**The reading.** PROT 0958 and 0959 hold the same words past file `~+0x2A00`, which reads as a
 library object linked into several modules.
 
 **Why it is wrong.** Every one of the 64 module images ends in a byte-identical, same-file-offset
@@ -136,16 +134,30 @@ printed VA `0x801F9458` is the menu overlay's at `0x801D1298`. See
 [`cast-module.md`](../../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes).
 
 <a id="the-slot-b-band-four-readings-the-whole-band-dump-overturned"></a>
+<a id="four-slot-b-band-readings-disproved-by-the-whole-band-dump"></a>
 
-### Four slot-B band readings disproved by the whole-band dump
+### Four readings of the slot-B band
 
 *Falsified by disassembly.*
 
-### The summon draw runs 35-64 times a frame
+| Reading | What is true |
+|---|---|
+| "No hard-coded `jal` into the capture-class band was found" | The sweep looked for a table keyed `id - 0x81`; the capture-class dispatcher `FUN_801F2160` keys on the spell record's `+1` sub-id and jumps through `0x801CF56C` |
+| "0957's trampoline `0x801F9BA8` is reached by nothing" | It is arm 22 of `0x801CF56C`, at `0x801F233C` |
+| "A slot-B module is two functions and has no internal `jal`" | 196 framed functions across the 64 images, 25 of them with internal calls; the two-function shape holds for the first thirteen only |
+| "PROT 0965 is a shifted sibling of 0967" | An over-read past the entry's real size; 0965 is the Doomsday module |
+
+Function extents in the slot-B band come from frame matching, not from counting prologues against `jr ra`
+words. A frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail breaks the count. See
+[`cast-module.md`](../../subsystems/cast-module.md).
+
+<a id="the-summon-draw-runs-35-64-times-a-frame"></a>
+
+### Summon draws per frame
 
 *Falsified by capture.*
 
-**Tempting reading.** An exec-breakpoint run counts the battle per-actor draw `FUN_80048A08` at
+**The reading.** An exec-breakpoint run counts the battle per-actor draw `FUN_80048A08` at
 35-64 calls per frame during a player Seru-magic summon, and a summon has many mesh groups, so it
 reads as a per-part driver walking them.
 
@@ -158,11 +170,15 @@ in a 3-vs-3 and 2 in a 1-vs-1.
 and the move-VM / `FUN_801F7088` driver hypothesis is retired. See
 [`effect-vm.md`](../../subsystems/effect-vm.md).
 
-### Iota's dark frame as a plane fight
+<a id="iotas-dark-frame-as-a-plane-fight"></a>
+
+### Iota's dark frame
 
 Reading: two records on one camera-relative plane fight in the depth buffer and darken the frame. `ot-raster.py` on a retail table reproduces the screen with both layers in chain order, two buckets apart, and the depth order is not the cause: the dark frame comes from the layers' textures scrolling at three times retail's speed and from a part the arm kills still standing on the screen. Measure the pages' shift against a retail VRAM before reading a depth order into a frame's colour.
 
-### Thunder Storm's bright centre as a ribbon drawn several times
+<a id="thunder-storms-bright-centre-as-a-ribbon-drawn-several-times"></a>
+
+### Thunder Storm's bright centre
 
 Reading: the render dispatcher stores the built ribbon into every slot of the node's model list (`0x8001B08C..0x8001B0B4`), so a longer list would draw each ray several times and explain retail's centre standing about `40` of luma above the engine's through PROT 0957's arms 4 to 6. A RAM image of arm 4 (`LEGAIA_RAM_AT`, `battle_noaru_gilium_lv2_thunder_storm_mid_cast`) holds a count word of `1` in all six `0x801FA194` nodes' `+0x44` lists, one slot each.
 The centre is the arm's wash: arm 4 arms it every pass, so frames build on each other and each pass's ribbons pile up to white, where a cleared frame holds one pass's ribbons ([Thunder Storm](../../subsystems/cast-module/camera-capture-band.md#prot-0957-thunder-storm)). A retail ordering table of the arm rasterised on black looks like the cleared engine frame, not like the screen.

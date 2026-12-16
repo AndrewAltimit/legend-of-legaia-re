@@ -79,7 +79,7 @@ current MP set to 0 and the maximum left at 27, Lapis attacks physically and nev
 (captured on a poked state).
 
 Leaving a battle writes each member's current MP back to the character record and never writes the
-maximum. A party that has taken one Lapis Wave and then fled therefore stands at zero current MP
+maximum. A party that has taken one Lapis Wave and then fled therefore is at zero current MP
 with its real maximum intact. On the second visit Lapis sees nobody with MP and never casts the
 wave, an MP item now works because the maximum is no longer zero, and a restored caster who acts
 before Lapis's next turn can cast.

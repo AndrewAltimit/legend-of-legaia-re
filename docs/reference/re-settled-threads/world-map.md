@@ -8,14 +8,14 @@ This area covers the kingdom overworld - the `map01` / `map02` / `map03` world-m
 kingdom bundles that feed it: how the continent ground and its decorations are drawn, depth-cued and
 ordered, which camera frames the walk view, and what the bundle slots and the TMD pool hold. Anyone
 porting, modding or re-rendering the overworld finds here which questions are closed and on what
-evidence; the working detail lives on [`world-map.md`](../../subsystems/world-map.md).
+evidence; the working detail is on [`world-map.md`](../../subsystems/world-map.md).
 
 ## Detailed write-ups
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
 - [World-map walk-view continent ground render](#world-map-walk-view-continent-ground-render)
-- [Field decoration path - does it dispatch the NCC light handlers?](#field-decoration-path---does-it-dispatch-the-ncc-light-handlers)
+- [Field decorations and the NCC light handlers](#field-decorations-and-the-ncc-light-handlers)
 - [Kingdom slot 4 - per-record semantic](#kingdom-slot-4---per-record-semantic)
 - [DAT_8007C018 liveness rule](#dat_8007c018-liveness-rule)
 
@@ -41,7 +41,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Kingdom slot 4 - per-record semantic + consumer | resolved (the world-map scene's type-`0x05` **ANM animation bank**; the "vertex pool + cluster-A stream" reading is falsified) | `disassembly` + `capture` | [details ↓](#kingdom-slot-4---per-record-semantic) |
 | The placed-actor mesh resolver on the world map | resolved (`FUN_80020F88`, at spawn time - not in the draw loop) | `disassembly` | Called from the allocator `FUN_80020DE0` at `0x80020F18` and from `FUN_80024E08` at `0x80024E60`: `actor+0x64 = .MAP_record[actor+0x60][+0x10] + DAT_8007B6F8`, render mode from `rec[+0x12] & 3`, then `FUN_80024D78` fills the `0x9C`-byte chain at `actor+0x44` from `DAT_8007C018[actor+0x64]`. The port's `field_objects::pack_mesh_index` + `FIELD_ACTOR_PACK_BIAS` implement it. See [`world-map.md`](../../subsystems/world-map/terrain-load.md#placed-actors-and-the-mesh-resolver). |
 | MAN sections 2 and 5 - what do `_DAT_801C6EA0` / `DAT_80073EE0` carry? | resolved (both are place-name carriers) | `disassembly` + `capture` | Section 2's body is the **scene display name** the on-entry banner draws (and the save screen's location row); section 5, the universal zero-length terminator, leaves its pointer on the **world-map location table** the kingdom MANs trail - 29 records of `region + map x/y + discovery flag + 24-byte name`, walked by the label pass that draws each place's name at its map position. Readers: the banner at `0x8003BB44`, PROT 0981's label loop at `0x801CF34C` (stride `0x20`). With the SCUS quick-travel cells that is **three** carriers of one name, so a rename edits all three. Layout + provenance: [place-names.md](../../formats/place-names.md). |
-| Where does the model-pool id space split at `0xF0`? | resolved (in the **callers**, not in the resolver) | `disassembly` | `FUN_80024E08` resolves a model id against the pool and does no splitting at all. The `0xF0` fork lives at `0x800393B8` and at `0x8003A2DC` - the latter inside `FUN_8003A1E4`'s placement installer (`0x8003A2CC..0x8003A328`) and its op-`0x0E` sibling - each choosing between `DAT_8007B824` and the scene base `DAT_8007B6F8` before it calls. A port that documents the split on the resolver names a routine that cannot perform it. |
+| Where does the model-pool id space split at `0xF0`? | resolved (in the **callers**, not in the resolver) | `disassembly` | `FUN_80024E08` resolves a model id against the pool and does no splitting at all. The `0xF0` fork is at `0x800393B8` and at `0x8003A2DC` - the latter inside `FUN_8003A1E4`'s placement installer (`0x8003A2CC..0x8003A328`) and its op-`0x0E` sibling - each choosing between `DAT_8007B824` and the scene base `DAT_8007B6F8` before it calls. A port that documents the split on the resolver names a routine that cannot perform it. |
 | Is `FUN_80026B4C` the only writer of the TMD pointer table? | resolved (**no** - PROT 0976 zeroes a slot directly) | `disassembly` | The registrar is the only routine that *installs* an entry, but `0x801CF1E0` inside PROT 0976 stores zero into the table without going through it. A liveness rule derived from the registrar alone therefore has one hole; `DAT_8007B6F8` is stored with `sw` and read back with `lhu`, which is the other thing a pool walk has to respect. |
 | What is PROT 0981? | resolved (the overworld **map display**, game mode `0x0D`) | `disassembly` | A `0x1000`-byte slot-A image at `0x801CE818`. Its `monster_test` label is CDNAME inheritance from the block opening at extraction 0978; the image's own operands are world-map ones throughout - `DAT_80073EE0`, the kingdom filter `uRam8007b970`, the camera pair `_DAT_80089118` / `_DAT_80089120`, the eye trio `0x800840B8`. Retail reaches it from the L1 edge, with no dev gate: the mode-12 handler `FUN_80025DA0` loads it and calls `0x801CF4AC`, the mode-13 handler `FUN_80025F2C` calls the tick `0x801CE850` every frame. One framed function and three leaves. [details](../../subsystems/world-map/frame.md#the-top-view-image-on-the-disc-is-prot-0981) |
 | Which image holds the dev-menu row strings at `0x801CF344`? | resolved (PROT 0897, the field overlay) | `disassembly` + `capture` | File offset `0xB2C` at base `0x801CE818`. The argument is formed by `lui`/`addiu` pairs inside the renderer's own body - `0x801EAE44` / `0x801EAE48` and `0x801EB320` / `0x801EB324` - and a `map03` state's `0x801CE818..0x801D0000` RAM window is byte-identical to 0897's first `0x17E8` bytes. PROT 0981 aliases the same VA as the other slot-A occupant, and the two are never co-resident, so the address is attributable only by image contents. |
@@ -90,7 +90,9 @@ meshes; the slot-1 pack meshes are only the sparse placed landmarks.
 Owning page: [`world-map.md`](../../subsystems/world-map/terrain-placing.md)
 (texturing under [Ground texturing](../../subsystems/world-map/ground-texturing.md#ground-texturing)).
 
-### Field decoration path - does it dispatch the NCC light handlers?
+<a id="field-decoration-path---does-it-dispatch-the-ncc-light-handlers"></a>
+
+### Field decorations and the NCC light handlers
 
 *Status:* resolved (yes - the light-source rows) - Evidence: `capture` (`cave01_attached_light` exec
 breakpoints and frame) with the dispatcher disassembly.

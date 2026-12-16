@@ -139,7 +139,7 @@ four separate tools, spread over two overlays:
 | Character-parameter editor | `FUN_801D6E18` | menu overlay (0899) |
 | Equip commit | `FUN_801E5A08` | field overlay (0897) |
 
-The row list's cursor lives at `ctx + 0x9E` and `FUN_801E9F64` dispatches on
+The row list's cursor is at `ctx + 0x9E` and `FUN_801E9F64` dispatches on
 `cursor - 3`; each arm edits one row's backing value from the frame's
 newly-pressed pad word, Right (`0x2000`) stepping up and Left (`0x8000`) down.
 The two editors take the whole pad instead: both read the **packed** words
