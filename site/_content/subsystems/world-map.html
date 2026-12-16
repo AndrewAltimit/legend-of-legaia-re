@@ -1,36 +1,36 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; world map</div>
-  <h1>World Map</h1>
-  <p class="lede">The overworld: the kingdom-sized map you walk between towns and dungeons, where random battles interrupt the trip. Under the hood it is the same field engine as a town - same walk controller, same collision grid, same script VM, same follow camera - plus a small state machine that turns a step into a battle, its own ground and horizon renderers, and the developers' fly-over camera and debug menu, both shipped on the retail disc. This page is the tour; addresses and register detail live on <a href="world-map-internals.html">world map internals</a>.</p>
+  <h1>World map</h1>
+  <p class="lede">The world map is the kingdom-sized map the party walks between towns and dungeons. It runs on the same field engine as a town, with the same walk controller, collision grid, script VM and follow camera. It adds random battles, its own ground and horizon renderers, and a map display on L1. This page describes each part. Addresses and register detail are on <a href="world-map-internals.html">world map internals</a>, and notes on particular places are on <a href="world-map-case-notes.html">world map case notes</a>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
   <h2>At a glance</h2>
-  <p>A few terms recur on this page:</p>
-  <ul class="bullets">
-    <li>A <strong>scene</strong> is one loadable location - a town, a dungeon or a kingdom map - with a short name such as <code>map01</code>.</li>
-    <li><strong>PROT</strong> is the disc's main archive of numbered entries. A <em>kingdom bundle</em> is the entry that holds one kingdom's textures, landmark meshes and tables.</li>
-    <li>The <strong><code>.MAP</code></strong> is a scene's grid of 128-unit tiles: walkability, floor heights and walk-on triggers.</li>
-    <li>The <strong>MAN</strong> is a scene's script-and-data bundle. Its partition 1 holds placement records (actors on the map) and its partition 2 holds event-script records, written <code>P2[n]</code> on this page.</li>
-    <li>An <strong>overlay</strong> is a chunk of code streamed into RAM on demand; the always-resident part is the executable. A town and a kingdom map both run under the <em>field overlay</em>.</li>
-    <li>A <strong>vsync</strong> is one display refresh, a sixtieth of a second. A game frame lasts a whole number of <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</li>
-    <li>The <strong>play hosts</strong> are the two programs that run the port: the native window and the browser page.</li>
-  </ul>
+  <p>Terms used on this page:</p>
+  <dl class="kv terms">
+    <dt>Scene</dt><dd>One loadable location, such as a town, a dungeon or a kingdom map, with a short name such as <code>map01</code>.</dd>
+    <dt>PROT, kingdom bundle</dt><dd>PROT is the disc's main archive of numbered entries. A kingdom bundle is the entry that holds one kingdom's textures, landmark meshes and tables.</dd>
+    <dt><code>.MAP</code></dt><dd>A scene's grid of 128-unit tiles: walkability, floor heights and walk-on triggers.</dd>
+    <dt>MAN</dt><dd>A scene's script-and-data bundle. Partition 1 holds placement records (actors on the map) and partition 2 holds event-script records, written <code>P2[n]</code>.</dd>
+    <dt>Overlay</dt><dd>Code loaded into RAM on demand, in addition to the executable that is always resident. A town and a kingdom map both run under the <em>field overlay</em>.</dd>
+    <dt>Vsync</dt><dd>One display refresh, a sixtieth of a second. A game frame lasts a whole number of <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</dd>
+    <dt>Play hosts</dt><dd>The two programs that run the port: the native window and the browser page.</dd>
+  </dl>
   <dl class="kv">
     <dt>Scenes</dt><dd>Three kingdoms: <code>map01</code> / <code>map02</code> / <code>map03</code> (Drake / Sebucus / Karisto). Kingdom bundles PROT 0086 / 0245 / 0392; the walk <code>.MAP</code> is the first entry of each scene block.</dd>
-    <dt>Game mode</dt><dd><code>0x03</code> - the ordinary field-run mode a town uses, with the field <a href="../reference/glossary.html#t-overlay">overlay</a> resident. The overworld is recognised by scene name, not by mode.</dd>
-    <dt>Walking</dt><dd>Byte-for-byte the <a href="field-locomotion.html">field locomotion</a>, against the same kind of walkability grid.</dd>
+    <dt>Game mode</dt><dd><code>0x03</code> - the ordinary field-run mode a town uses, with the field <a href="../reference/glossary.html#t-overlay">overlay</a> resident. The game recognises the overworld by its scene name.</dd>
+    <dt>Walking</dt><dd>The <a href="field-locomotion.html">field locomotion</a> code, byte for byte, with the same kind of walkability grid.</dd>
     <dt>Camera</dt><dd>The field zone camera: per-region pitch and eye distance from the kingdom MAN, projected at a 6x world scale.</dd>
     <dt>Encounters</dt><dd>A region-keyed roll on every 128-unit tile crossing; a carrier entity installs the formation and launches the battle in one tick (<a href="../formats/encounter.html#random-engine-port-region-keyed-roll">encounter record</a>).</dd>
     <dt>Entrances</dt><dd>Walk-on tile triggers spawn scene-script records, each with its own story-flag gates and a named scene change.</dd>
-    <dt>Ground</dt><dd>A heightfield from the <code>.MAP</code>'s floor nibbles, textured per cell; landmarks from the bundle's slot-1 mesh pack; the horizon bends through a curvature table; the sea shimmers by palette animation from slot 5.</dd>
+    <dt>Ground</dt><dd>A heightfield from the <code>.MAP</code>'s floor nibbles, textured per cell; landmarks from the bundle's slot-1 mesh pack; the horizon is curved by a table; the sea is animated by palette changes from slot 5.</dd>
     <dt>In the port</dt><dd><code>engine-field::world_map_entity</code> (carrier), <code>engine-core</code>&rsquo;s <code>World</code> (walk, regions, the L1 display), <code>engine-scene-host</code> (scene entry and portals), <code>engine-world-views</code> (camera, markers, sky gate). Both <a href="../reference/glossary.html#t-host">play hosts</a> run it; the static <a href="../world-overview.html">world overview</a> is a separate viewer.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="how-it-works" data-doc="how-a-world-map-frame-runs">
-  <h2>How a step on the map is handled</h2>
-  <p>Every frame the field frame driver runs the walk tick and the locomotion controller, which moves the player. Crossing into a new 128-unit tile triggers two checks. The region roll can arm the carrier entity, which installs a formation and switches to battle mode. The walk-on trigger tables can spawn a gated script record that ends in a scene change.</p>
+  <h2>Frame overview</h2>
+  <p>Every frame the field frame driver runs the walk tick and the locomotion controller, which moves the player. When the player enters a new 128-unit tile, the game makes two checks. The region roll can start a battle through an entity called the carrier. The walk-on trigger tables can start a script record that ends in a scene change.</p>
   <figure class="diagram">
     <svg viewBox="0 0 820 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Per-frame overworld chain: the field frame driver runs the walk tick and the locomotion controller, which moves the player. Crossing into a new 128-unit tile triggers two checks: the region roll, which can arm the carrier entity, install a formation and switch to battle mode; and the walk-on trigger tables, which spawn a gated script record that ends in a scene change.">
       <defs><marker id="wm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -68,24 +68,17 @@
       <path class="dg-edge" d="M725 186 L725 208" marker-end="url(#wm-arrow)"/>
       <path class="dg-edge" d="M725 266 L725 280" marker-end="url(#wm-arrow)"/>
       <path class="dg-edge-dim" d="M690 20 L690 8 L130 8 L130 18" marker-end="url(#wm-arrow)"/>
-      <text class="dg-edge-label" x="20" y="130">The same chain a town runs.</text>
+      <text class="dg-edge-label" x="20" y="130">Same sequence as in a town.</text>
       <text class="dg-edge-label" x="20" y="148">Only the region table and the</text>
       <text class="dg-edge-label" x="20" y="166">kingdom-sized grid are new.</text>
     </svg>
-    <figcaption>One overworld frame; the dashed line is the loop into the next. Battles and town entrances are both consequences of crossing a tile: the region roll decides whether a fight starts, the trigger tables decide whether a door opens. Neither is a world-map subsystem of its own.</figcaption>
+    <figcaption>One overworld frame. The dashed line leads to the next frame. Battles and town entrances both start from a tile crossing: the region roll decides whether a fight starts, and the trigger tables decide whether a door opens.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="walking" data-doc="walking-the-overworld">
-  <h2>Walking and the camera</h2>
-  <p>Everything on <a href="field-locomotion.html">field locomotion</a> applies:</p>
-  <ul class="bullets">
-    <li>the same held-pad remap,</li>
-    <li>the same wall-slide resolver (a direction held into a ridge skids along it rather than stopping),</li>
-    <li>the same 2-unit stepping,</li>
-    <li>the same per-axis collision against the walkability grid.</li>
-  </ul>
-  <p>The camera is the same follow camera a town has, too - the kingdom MAN's camera-region records, composed per region and eased between them.</p>
+  <h2>Walking and camera</h2>
+  <p>Movement is the same as in a town (<a href="field-locomotion.html">field locomotion</a>): the pad remap, wall sliding, the 2-unit step and the per-axis collision test against the walkability grid. The camera is the town's follow camera. It uses the camera-region records in the kingdom MAN and eases between regions.</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side view of the walk camera: the eye sits behind and above the player, looking down at a per-region pitch of roughly 32 to 42 degrees; the focus is the player's position; the world is scaled 6x before projection with distance H 368.">
       <defs><marker id="wm-arrow3" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -106,16 +99,12 @@
       <text class="dg-edge-label" x="20" y="148">world scale 6x</text>
       <text class="dg-edge-label" x="20" y="166">(battle uses 4x)</text>
     </svg>
-    <figcaption>The walk camera on the three kingdoms, from live RAM: pitch 370 / 360 / 476 (of 4096 per turn) on <code>map01</code> / <code>map02</code> / <code>map03</code>, the eye pulled back along the view axis and its height compensated for the terrain under the player. The 6x scale rides the rotation, so the world scales about the focus; that is the player on a plain walk, and a script that moves the focus off the player (the credits' walk away from Rim Elm) scales about the focus it set.</figcaption>
+    <figcaption>Walk camera on the three kingdoms, from live RAM: pitch 370 / 360 / 476 (of 4096 per turn) on <code>map01</code> / <code>map02</code> / <code>map03</code>. The eye is pulled back along the view axis and its height is corrected for the terrain under the player. The 6x scale is part of the rotation matrix, so the world scales about the focus. That is normally the player; a script can move it, as in the walk away from Rim Elm in the credits.</figcaption>
   </figure>
-  <ul class="bullets">
-    <li><strong>Camera-relative d-pad.</strong> The remap is not trigonometry: the held direction is looked up in an eight-entry compass ring and rotated by a whole number of 45-degree octants, so "screen up" always walks toward the top of the screen (<a href="#compass-ring">the ring</a>).</li>
-    <li><strong>Two walk components.</strong> <code>map01</code>'s walls split Drake into two walkable areas that do not connect. Rim Elm's side never reaches the Ravine (<code>keikoku</code>) mouths; the crossing is a scene - <code>suimon</code>, the sluice-gate puzzle - whose far exit opens only after its own entry script sets flag <code>0x27B</code>. So the chapter-1 route to the Ravine is <code>map01 &rarr; suimon &rarr; map01 &rarr; keikoku</code>.</li>
-    <li><strong>The opening fly-in.</strong> During the New Game descent onto Rim Elm the cutscene timeline owns the camera instead: a snap to a high aerial shot, then a quadratic-ease-out glide down over 900 frames (<a href="cutscene.html#timeline-execution-engine-port">cutscenes</a>).</li>
-  </ul>
+  <p>During the New Game descent onto Rim Elm, the cutscene timeline controls the camera: it cuts to a high aerial shot and glides down over 900 frames with a quadratic ease-out (<a href="cutscene.html#timeline-execution-engine-port">cutscenes</a>).</p>
 
-  <h3 id="compass-ring">Which way is up: the pad remap</h3>
-  <p>Retail's pad remap is not a trigonometric rotation. It looks the held direction up in an eight-entry compass ring, adds a whole number of 45-degree steps for the camera, and writes the ring entry back over the pad's direction bits. With a step count of zero it is the identity: Up walks world <code>Z+</code>, Right walks world <code>X+</code>.</p>
+  <h3 id="compass-ring">Pad remap</h3>
+  <p>The d-pad is relative to the camera, so Up always walks toward the top of the screen. Retail looks the held direction up in an eight-entry compass ring, adds a whole number of 45-degree steps for the camera, and writes the resulting entry back over the pad's direction bits. With zero steps, Up walks world <code>Z+</code> and Right walks world <code>X+</code>.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Ring index</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead>
@@ -125,18 +114,17 @@
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>One axis per bit.</strong> The integrator then steps each held axis by 2 units, each step gated on its own collision probe - so a diagonal slides along a wall instead of stopping.</li>
-    <li><strong>A diagonal is not slowed.</strong> The walk trims a diagonal by a quarter only under camera mode 4, and every kingdom camera holds mode 1, so an overworld diagonal walks the full step on each axis: a retail film held Up+Right moves 10 units on both axes every three vsyncs.</li>
-    <li><strong>Facing is offset by half a turn.</strong> The facing angle is written from the ring index plus four, so retail's heading 0 is world <code>Z&minus;</code>; the port's is <code>Z+</code>, compensated where the animation sector is looked up.</li>
-    <li><strong>The overworld figure is three quarters size.</strong> Each kingdom's entry script sets the player's scale word to <code>0xC00</code> where a town holds <code>0x1000</code>; the same word is the speed multiplier the pad step folds in.</li>
+    <li><strong>Diagonals.</strong> The walk code moves each held axis by 2 units, with a separate collision probe for each, so a diagonal slides along a wall. It reduces a diagonal by a quarter only under camera mode 4. Every kingdom camera uses mode 1, so an overworld diagonal moves the full step on each axis: in a retail film, holding Up+Right moves 10 units on both axes every three vsyncs.</li>
+    <li><strong>Facing.</strong> The facing angle is the ring index plus four, so retail's heading 0 is world <code>Z&minus;</code>. The port's heading 0 is <code>Z+</code>, which is corrected where the animation sector is looked up.</li>
+    <li><strong>Player scale.</strong> The overworld figure is three quarters of its town size. Each kingdom's entry script sets the player's scale word to <code>0xC00</code>, where a town holds <code>0x1000</code>. The same word multiplies the walking speed.</li>
   </ul>
-  <p>Two tests pin the convention, one of which fails on a single-axis sign flip because a reflection and a rotation project differently.</p>
+  <p>Two tests check these conventions. One of them fails if the sign of a single axis is flipped, because a reflection and a rotation project differently.</p>
 </section>
 
 <section class="doc-section" id="entity-sm" data-doc="entity-tick-and-encounters" data-doc-sub="fun_801da51c---world-map-entity-tick">
-  <h2>How a step becomes a battle</h2>
-  <p>On each tile crossing the player's tile selects the first <strong>region</strong> whose box contains it. The region's rate drains a step counter, and when the counter reaches zero a formation (the set of monsters for one fight) is rolled from the region's slice of rows.</p>
-  <p>The roll does not start the battle itself. It hands the formation to a <strong>carrier entity</strong> - one script-placed entity per scene, distinct from the player - that runs a five-state machine every frame:</p>
+  <h2>Random battles</h2>
+  <p>On each tile crossing, the player's tile selects the first <strong>region</strong> whose box contains it. The region's rate reduces a step counter. When the counter reaches zero, a formation (the set of monsters for one fight) is rolled from the region's rows.</p>
+  <p>The formation is passed to a <strong>carrier entity</strong>, one script-placed entity per scene, separate from the player. The carrier runs a five-state machine every frame:</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Carrier entity states: Idle, Activating, Transitioning, Terminal. Activating and Transitioning run inside one frame.">
       <defs><marker id="wm-arrow2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -162,86 +150,48 @@
       <path class="dg-edge" d="M440 78 L458 78" marker-end="url(#wm-arrow2)"/>
       <path class="dg-edge" d="M640 78 L678 78" marker-end="url(#wm-arrow2)"/>
     </svg>
-    <figcaption>The formation install and the battle launch happen in the same tick the carrier reaches state 1 - there is no frame in between where the encounter is armed but not yet started.</figcaption>
+    <figcaption>Carrier entity states. The formation is installed and the battle is launched in the same frame in which the carrier reaches state 1.</figcaption>
   </figure>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>State</th><th>What it does</th></tr></thead>
+    <thead><tr><th>State</th><th>Action</th></tr></thead>
     <tbody>
       <tr><td>0 Idle</td><td>Polls the BGM (background music) poller and the pad. The region roll or a scripted "trigger encounter" op moves it to state 1 and points it at an encounter record.</td></tr>
-      <tr><td>1 Activating</td><td>Clears the four formation cells, copies the record's monster ids in, raises the player's "encounter active" flag, moves to state 2 - and keeps executing.</td></tr>
+      <tr><td>1 Activating</td><td>Clears the four formation cells, copies the record's monster ids in, raises the player's "encounter active" flag, moves to state 2 and continues in the same frame.</td></tr>
       <tr><td>2 / 3 Transitioning</td><td>Writes game mode 8 (battle), sets state 4, clears the encounter-active flag.</td></tr>
-      <tr><td>4 Terminal</td><td>Parked; the battle's return path puts the overworld back.</td></tr>
+      <tr><td>4 Terminal</td><td>Waits. The return from battle restores the overworld.</td></tr>
     </tbody>
   </table>
   </div>
-  <p id="encounter-installation">The formation cells are what the <a href="battle.html#scene-loader">battle loader</a> reads.</p>
-  <p>While an <strong>Incense</strong> window is open the roll is skipped and the step counter does not move; the field walk tick drains the window and shows the wear-off notice, exactly as in a town.</p>
-  <p>Scene and town transitions are <em>not</em> in this machine - they are the field VM's scene-change op (<a href="#entrances">entrances</a>). Install sequence and the scripted arming ops: <a href="world-map-internals.html#install">internals</a>.</p>
+  <p id="encounter-installation">The <a href="battle.html#scene-loader">battle loader</a> reads the formation cells.</p>
+  <p>While an <strong>Incense</strong> is active the roll is skipped and the step counter does not change. The field walk tick counts the Incense down and shows the notice when it ends, as in a town.</p>
+  <p>Scene changes do not go through this state machine. They use the field VM's scene-change op (<a href="#entrances">entrances</a>). The install sequence and the script ops that can start a fight are on <a href="world-map-internals.html#install">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="entrances" data-doc="scenes-and-entrances" data-doc-sub="scene-destinations">
-  <h2>Where the towns are: entrances and story gates</h2>
-  <p>How does stepping on a tile mean "enter Rim Elm"? The kingdom <code>.MAP</code> holds walk-on tile triggers. Each points at a partition-2 record in the scene MAN, and that record is a small script: a named scene change (op <code>0x3F</code>), a one-shot cutscene beat, or both. Two story-flag lists stand in front of it:</p>
+  <h2>Entrances and story gates</h2>
+  <p>The kingdom <code>.MAP</code> holds walk-on tile triggers. Each points at a partition-2 record in the scene MAN, a small script that contains a named scene change (op <code>0x3F</code>), a one-time cutscene, or both. Two lists of story flags control whether the record runs:</p>
   <ul class="bullets">
-    <li><strong>C1</strong> blocks the record if <em>any</em> listed flag is set;</li>
-    <li><strong>C2</strong> requires <em>all</em> of its listed flags.</li>
+    <li><strong>C1</strong> blocks the record if any listed flag is set.</li>
+    <li><strong>C2</strong> requires all of its listed flags.</li>
   </ul>
+  <p>An entrance is processed in five steps:</p>
   <ol class="steps">
     <li><b>Tile</b><span>The player's tile matches a walk-on trigger: the <code>.MAP</code>'s table first, then the <code>.PCH</code> sidecar's.</span></li>
     <li><b>Record</b><span>The trigger names a partition-2 record in the scene MAN.</span></li>
-    <li><b>Gate</b><span>C1 / C2 story-flag lists decide whether the record runs at all.</span></li>
-    <li><b>Beat</b><span>Optional cutscene - the mist-wall band records are inert, with no destination.</span></li>
-    <li><b>Destination</b><span>Op <code>0x3F</code> names the scene and the arrival tile; a two-armed form (two branches) picks between them on a flag.</span></li>
+    <li><b>Gate</b><span>C1 / C2 story-flag lists decide whether the record runs.</span></li>
+    <li><b>Event</b><span>Optional cutscene. The mist-wall records do nothing and have no destination.</span></li>
+    <li><b>Destination</b><span>Op <code>0x3F</code> names the scene and the arrival tile. A form with two branches chooses between two destinations on a flag.</span></li>
   </ol>
-  <p>Drake's hub, <code>map01</code>, as the disc lays it out:</p>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Destination</th><th>Record</th><th>Gate</th><th>Note</th></tr></thead>
-    <tbody>
-      <tr><td><code>town01</code> (Rim Elm), <code>cave01</code>, <code>vell</code>, <code>vozz</code></td><td>one P2 record each</td><td>none</td><td>reachable on a fresh arrival</td></tr>
-      <tr><td><code>jou</code> (the Bio Castle)</td><td>P2[37]</td><td>in-record test on flag <code>0x3BA</code></td><td>shut until Rim Elm fuses into the castle; then the door opens from the west only (from any side under the port's default approach cue)</td></tr>
-      <tr><td><code>suimon</code></td><td>P2[18]</td><td>arrival tile on flag <code>0x27B</code></td><td>clear: the dead-end chamber; set: the chamber that crosses to the south side</td></tr>
-      <tr><td><code>dolk</code> / <code>dolk2</code></td><td>P2[1] / P2[2]</td><td>selector on flag <code>0x142</code></td><td>same trigger and arrival tile; clear = pre-boss, set = post-boss interior</td></tr>
-      <tr><td><code>keikoku</code> (the Ravine)</td><td>P2 portals</td><td>C1 = [<code>0x193</code>]</td><td>drops out of the portal set once the Ravine is cleared</td></tr>
-      <tr><td>mist-wall bands</td><td>P2[34..36]</td><td>C1 = [<code>0x482</code>]</td><td>inert records (<code>21 26 FE FF</code>: a <code>Nop</code> and a jump onto itself), no destination; spawned and ended in one slice</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p id="the-bio-castle-door"><strong>The Bio Castle door.</strong> Once flag <code>0x3BA</code> is up, <code>map01</code>'s system script does three things:</p>
-  <ul class="bullets">
-    <li>it paints the castle's body into the collision grid (tiles <code>(94..98, 25)</code>, <code>(95..97, 24..27)</code> and <code>(97, 23)</code>);</li>
-    <li>Rim Elm's landmark moves to tile <code>(96, 25)</code> wearing the castle;</li>
-    <li>the walk-on trigger at <code>(95, 23)</code> enters <code>jou</code>.</li>
-  </ul>
-  <p>That trigger tile is the castle's north-west corner, with cliffs to its north, so the door is reached from the west only; a walk from the south or the east stops on the castle. Every way back onto the map - the <code>jou</code> exit, the Door of Light, the Door of Wind - puts the party on <code>(94, 23)</code>, the tile west of the door.</p>
-  <p>A PCSX-Redux run of seven pad walks around the castle ends each one where the port does with the port's retail settings, and dumps a collision grid identical to the port's.</p>
-  <p>By default the port adds an approach cue ("Bio Castle from any side"; <code>--no-bio-castle-approach</code> turns it off): walking into the castle from any side crosses the same door, through the same door record, while the castle stays solid.</p>
-  <p>The interior legs - what each town's exits lead to, which deeper rooms are gated - are on the <a href="history-world-map.html">chapter-1 hub sweep</a>.</p>
-  <p>NPCs, signposts and the two fishing signboards on the map are partition-1 placement records. The action button runs the record of the placement in front of the player through the same talk runner a town uses, so a signboard checks the lake, the rod and the lure and asks before it opens the fishing minigame.</p>
-  <h3 id="sidecar">Doors that live in the other trigger table</h3>
-  <p>Every scene has <em>two</em> walk-on trigger tables: one inside the <code>.MAP</code>, and a one-sector <code>.PCH</code> sidecar staged just past it in memory, searched second. Five scenes put every door in the sidecar, which made them look one-way to any tool reading the map alone: Uru Mais (<code>uru</code>), its three dream rooms (<code>urudre1..3</code>) and <code>jouine</code>, the deepest Drake Castle room.</p>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Scene</th><th>Exit record</th><th>Walk-on band</th><th>Ends with</th><th>Leads to</th></tr></thead>
-    <tbody>
-      <tr><td><code>uru</code></td><td>P2[42]</td><td>tiles (36..39, 5)</td><td><code>0x3F</code> scene change</td><td><code>MAP03</code> (Karisto overworld)</td></tr>
-      <tr><td><code>uru</code></td><td>P2[37]</td><td>tiles (37..39, 44)</td><td>movie 7</td><td><code>uru2</code>, after <code>MV5.STR</code></td></tr>
-      <tr><td><code>urudre1</code></td><td>P2[2]</td><td>tiles (35..37, 22..24)</td><td><code>0x3F</code></td><td>back to <code>uru</code></td></tr>
-      <tr><td><code>urudre2</code></td><td>P2[9]</td><td>tiles (26, 14) and (24, 13)</td><td><code>0x3F</code></td><td><code>map01</code></td></tr>
-      <tr><td><code>urudre3</code></td><td>P2[0]</td><td>tile (51, 90)</td><td><code>0x3F</code></td><td>back to <code>uru</code></td></tr>
-      <tr><td><code>jouine</code></td><td>P2[16]</td><td>tiles (17, 17..19)</td><td>movie 8</td><td><code>town0e</code>, after <code>MV6.STR</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p><code>uru</code> is the hub of that chain, with six sidecar doors - the two in the table plus one dream entrance per room at tiles (110..112, 35), (10..12, 98) and (80..82, 99).</p>
-  <p>None of the three can be walked to from the hub: each sits in a wing behind a door object that stays a wall until the voice beat (which needs Dr. Usha's talk and Mrs. Usha's quiz) raises flag <code>0x3FC</code>, and touching the opened door moves the party into its wing.</p>
-  <p><code>jouine</code> has no named scene change anywhere: its record fires a movie, and the movie player picks the next scene. Why three decoders read these scenes as sealed: <a href="world-map-internals.html#sidecar-instruments">internals</a>.</p>
+  <p>For example, <code>dolk</code> and <code>dolk2</code> share one trigger and arrival tile on Drake's map, and flag <code>0x142</code> selects the interior before or after the boss. All of Drake's entrances are listed on <a href="world-map-case-notes.html#drake-entrances">case notes</a>, and the exits of each town are on the <a href="history-world-map.html">chapter-1 hub sweep</a>.</p>
+  <p>NPCs, signposts and the two fishing signboards on the map are partition-1 placement records. The action button runs the record of the placement in front of the player through the same conversation code as in a town. A signboard checks the lake, the rod and the lure and asks for confirmation before it opens the fishing minigame.</p>
+  <h3 id="sidecar">Sidecar trigger table</h3>
+  <p>Every scene has two walk-on trigger tables: one inside the <code>.MAP</code>, and a one-sector <code>.PCH</code> sidecar loaded just after it in memory and searched second. Five scenes have all their doors in the sidecar (<a href="world-map-case-notes.html#sidecar-doors">list</a>), so a tool that reads only the <code>.MAP</code> finds no exits in them.</p>
 </section>
 
 <section class="doc-section" id="terrain" data-doc="terrain-and-geometry">
-  <h2>What the continent is built from</h2>
-  <p>The walk view is four layers over one <code>.MAP</code> object grid. Each grid cell is a 16-bit word: the low nine bits index a <code>0x20</code>-byte object record, bit <code>0x1000</code> says the cell is ground you can stand on, bit <code>0x2000</code> says it carries a mesh. The two are independent - a river cell is ground with no mesh, an enterable mountain is a mesh with no ground.</p>
+  <h2>Terrain and landmarks</h2>
+  <p>The walk view consists of four layers. Three come from the <code>.MAP</code> object grid, in which each cell is a 16-bit word. The low nine bits index a <code>0x20</code>-byte object record, bit <code>0x1000</code> marks ground the player can stand on, and bit <code>0x2000</code> marks a cell with a mesh. The bits are independent: a river cell is ground with no mesh, and a mountain that can be entered is a mesh with no ground. The fourth layer is the scene's actors.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One .MAP cell word feeds three of the four walk-view layers. The ground bit and the floor-nibble grid give the heightfield ground quad; the draw bit with an unplaced record gives a decoration mesh from the kingdom pack; a record carrying the placed flag and a MAN bind for its cell spawns a landmark actor. The fourth layer, scene actors, comes from the MAN's partition-1 placements and script spawns, not from the grid.">
       <defs><marker id="wmt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -261,38 +211,27 @@
       <path class="dg-edge-dim" d="M550 124 L628 124" marker-end="url(#wmt-arrow)"/>
       <path class="dg-edge-dim" d="M550 202 L600 202 L600 140 L628 140" marker-end="url(#wmt-arrow)"/>
     </svg>
-    <figcaption>The fourth layer, scene actors, is not on the grid: the kingdom MAN&rsquo;s partition-1 placements and script spawns, drawn like any town&rsquo;s actors.</figcaption>
+    <figcaption>How a <code>.MAP</code> cell selects its layers. The fourth layer, scene actors, comes from the kingdom MAN&rsquo;s partition-1 placements and script spawns.</figcaption>
   </figure>
   <ul class="bullets">
-    <li><strong>The ground is a heightfield.</strong> The executable&rsquo;s floor sampler (<code>FUN_80019278</code>) bilinearly interpolates the four corner nibbles of the <code>.MAP</code>&rsquo;s floor grid through a height table, so the continent is a smooth surface; the port builds one quad per cell with the same corner heights.</li>
-    <li id="placed-actors-and-the-mesh-resolver"><strong>The mesh resolver runs inside the allocator.</strong> Spawning a placed actor reads its object record and picks <code>record[+0x10]</code> plus the scene pack&rsquo;s base index out of the global mesh table; a placed spawn is also gated on the MAN interaction record for its cell.</li>
-    <li><strong>A landmark whose bind names a clip is posed by it.</strong> As in a town, a multi-object landmark draws each part at its bone&rsquo;s transform for the actor&rsquo;s clip frame.
-      <ul class="bullets">
-        <li><strong>Conkram&rsquo;s giant shell</strong> on the Karisto map is one. The lid is a one-bone clip whose first frame lifts it, moves it north and pitches it back so it stands open behind the town, and the bind script picks the first or the last frame on a <a href="../reference/glossary.html#t-story-flag">story flag</a>. Drawn unposed, the lid lay flat in front of the town; posed off both script arms at once it lay over the town.</li>
-        <li><strong>The other clip-bound landmarks</strong> are on the Drake and Sebucus maps. Both play hosts pose them, and the shell, from the clip. Those pick their arm on a flag too: Sebucus&rsquo;s three stamps hold their first frame once flag <code>0x1D5</code> is up and loop while it is down, and every retail Sebucus state holds them still.</li>
-      </ul>
-    </li>
-    <li><strong>An overworld actor&rsquo;s height is the actor driver&rsquo;s, as in a town.</strong> The driver&rsquo;s height arm (its height branch) runs on every mode-3 actor with no world-map exception: a culled actor keeps its Y, one carrying a hover bit holds a scripted height, and the rest settle on the floor sample.
-      <ul class="bullets">
-        <li>Zora&rsquo;s Floating Castle is the case: its <code>map03</code> placement picks one of four seats (authored positions) on the story word, raises the hover bit and sets a height of 900, and its motion stream drifts it across the kingdom.</li>
-        <li>The Karisto cart holds its height the same way.</li>
-        <li>The port runs the same per-tick height pass on the overworld as in a field.</li>
-      </ul>
-    </li>
-    <li><strong>The sky band</strong> is five 128&times;128 sprites linked into the farthest bucket of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the PlayStation's depth-sorted draw list), scrolled by the player&rsquo;s X and the camera yaw and dimmed once a story flag is set. It shows only where the coast or the visible-tile window leaves the top of the frame open.</li>
-    <li><strong>The visible-tile window bounds the ground and the landmarks.</strong> The ground emitter walks only the window's cells and has no far cull, so the window's far edge is where the continent stops; a landmark is an actor, culled outside the window widened by its radius. Drawn past it, Sebucus&rsquo;s far wall and causeway stamps rose over the horizon as a bright line where retail shows the sky. The decorations (trees, mountain groups) are no actors, but the sweep reaches each one through the same window widened by its record's radius. Both play hosts crop the ground, cull the landmarks and gate the decorations by that window, and a wider view never grows its far edge.</li>
+    <li><strong>Ground.</strong> The executable&rsquo;s floor sampler (<code>FUN_80019278</code>) interpolates the four corner nibbles of the <code>.MAP</code>&rsquo;s floor grid through a height table, which gives a smooth surface. The port builds one quad per cell with the same corner heights.</li>
+    <li id="placed-actors-and-the-mesh-resolver"><strong>Mesh lookup.</strong> Spawning a placed actor reads its object record and takes mesh <code>record[+0x10]</code> plus the scene pack&rsquo;s base index from the global mesh table. The spawn also depends on the MAN interaction record for its cell.</li>
+    <li><strong>Landmark poses.</strong> A landmark with several objects can be bound to an animation clip, as in a town. Each part is then drawn at its bone&rsquo;s transform for the actor&rsquo;s clip frame (<a href="world-map-case-notes.html#landmark-poses">landmarks that use this</a>).</li>
+    <li><strong>Actor height.</strong> The actor driver sets heights in the same way as in a town. A culled actor keeps its Y, one with the hover bit holds a height set by script, and the rest are placed on the floor sample. The port runs the same height pass every tick.</li>
+    <li><strong>Sky band.</strong> Five 128&times;128 sprites are linked into the farthest bucket of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the PlayStation's depth-sorted draw list). They scroll with the player&rsquo;s X and the camera yaw and are dimmed once a story flag is set. They are visible only where the coast or the visible-tile window leaves the top of the frame empty.</li>
+    <li><strong>Visible-tile window.</strong> The ground emitter draws only the cells of this window and has no other far limit, so the continent ends at the window's far edge. Landmarks are culled outside the window widened by their radius, and decorations (trees, mountain groups) outside the window widened by their record's radius. Both play hosts apply the same window to all three, and a wider view does not extend its far edge.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="render-pipeline" data-doc="render-pipeline">
-  <h2>What you see: the render pipeline</h2>
-  <p>The ground, the landmarks, the horizon and the shimmering sea come from four different mechanisms. The frame starts in the always-resident executable and calls into the overlay only for the horizon plane and, in the top view, for the terrain renderers.</p>
+  <h2>Rendering</h2>
+  <p>The executable draws the frame and calls into the overlay only for the horizon plane and, in the top view, for the terrain renderers.</p>
   <ol class="steps">
     <li><b>Mode tick</b><span>The per-mode handler enters the world-map render tick once a frame (<code>FUN_80016444</code>).</span></li>
     <li><b>Five passes</b><span>The actor-list iterator walks five linked lists, one pass each, calling each actor's tick (<code>FUN_8002519C</code>).</span></li>
-    <li><b>Render dispatch</b><span>Per actor, a switch on its render mode; mode 5 walks the mesh chain (<code>FUN_8001ADA4</code>).</span></li>
-    <li><b>Mesh leaf</b><span>Each primitive goes through the per-primitive dispatcher, its screen Y bent by the curvature table.</span></li>
-    <li><b>Horizon</b><span>When the submode reads 2, one direct call emits the rotating sky plane (<code>FUN_801D7EA0</code>). Its gate words are armed by field-VM op <code>4C</code> subs A&ndash;C, which only three scenes carry (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>, ramping a full-screen ripple up and back down); retail&rsquo;s recordings of those scenes show every edge broken into one-row steps. The port keeps those words only on the world map, so it never draws it.</span></li>
+    <li><b>Render dispatch</b><span>A switch on each actor's render mode. Mode 5 walks the mesh chain (<code>FUN_8001ADA4</code>).</span></li>
+    <li><b>Mesh leaf</b><span>Each primitive goes through the per-primitive dispatcher, and its screen Y is adjusted by the curvature table.</span></li>
+    <li><b>Horizon</b><span>When the submode reads 2, one direct call emits the rotating sky plane (<code>FUN_801D7EA0</code>).</span></li>
   </ol>
   <div class="table-wrap">
   <table class="data-table">
@@ -301,45 +240,39 @@
       <tr><td>Continent ground</td><td><code>.MAP</code> floor nibbles</td><td>A smooth heightfield: one quad per object-grid cell, corner heights through the floor-height table.</td></tr>
       <tr><td>Ground texture</td><td>object record <code>+0x14..+0x16</code></td><td>Per cell: 8&times;8 atlas tile index, texture page (grass, mountain, water and forest are different pages), palette word.</td></tr>
       <tr><td>Landmarks</td><td>kingdom bundle slot 1 (Drake 40 / Sebucus 36 / Karisto 56 meshes)</td><td>Placed by object records; drawn as ordinary mesh actors.</td></tr>
-      <tr><td>Curvature</td><td>a <code>0x2000</code>-entry table built at scene load</td><td>Added to every vertex's screen Y by depth, so the continent falls away toward a rounded horizon.</td></tr>
-      <tr><td>Horizon / sky plane</td><td>cosine table + three globals</td><td>A one-shot emitter behind a self-clearing gate: 224 steps, about 670 primitives, rotating with the camera.</td></tr>
-      <tr><td>Sea shimmer</td><td>kingdom bundle slot 5</td><td>Palette animation - see <a href="#ambient">ambient effects</a>.</td></tr>
+      <tr><td>Curvature</td><td>a <code>0x2000</code>-entry table built at scene load</td><td>Added to every vertex's screen Y by depth, which curves the continent toward the horizon.</td></tr>
+      <tr><td>Horizon / sky plane</td><td>cosine table + three globals</td><td>An emitter controlled by a flag that it clears itself: 224 steps, about 670 primitives, rotating with the camera.</td></tr>
+      <tr><td>Sea animation</td><td>kingdom bundle slot 5</td><td>Palette animation (<a href="#ambient">ambient effects</a>).</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Three things follow from that table:</p>
   <ul class="bullets">
-    <li>Cells with no object record have no ground quad in retail either - an environment mesh covers them, so a hole there means a missing mesh, not a texturing bug.</li>
-    <li>No overworld mesh carries a light-source row, so nothing on the continent is lit; colour is all baked.</li>
-    <li>Slot 4 of the kingdom bundle holds no geometry: it is the scene's animation bank (<a href="../formats/world-map-overlay.html">slot-4 records</a>).</li>
+    <li>Cells with no object record have no ground quad in retail either, because an environment mesh covers them. A hole in such a place means the mesh is missing.</li>
+    <li>No overworld mesh has a light-source row, so nothing on the continent is lit. All colour is stored in the meshes.</li>
+    <li>Slot 4 of the kingdom bundle holds no geometry. It is the scene's animation bank (<a href="../formats/world-map-overlay.html">slot-4 records</a>).</li>
+    <li>The horizon's control words are also set by field-VM op <code>4C</code> subs A&ndash;C in three scenes, where they produce a <a href="world-map-case-notes.html#field-ripple">full-screen ripple</a>.</li>
   </ul>
 
-  <h3 id="ambient">Ambient effects: why the ocean shimmers</h3>
-  <p>Nothing moves on the overworld but you, yet the sea glitters. A table in the kingdom bundle's slot 5 tells a walker to copy 16-pixel palette strips onto the water and shoreline palette cells on a fixed cadence, so the same texels cycle through a ring of colours. The ocean head steps every 9 vsyncs and completes its cycle in about 2.7 seconds.</p>
+  <h3 id="ambient">Ambient effects</h3>
+  <p>The sea is animated through its palette. A table in slot 5 of the kingdom bundle lists 16-pixel palette strips to copy onto the water and shoreline palette cells at fixed intervals, so the same texels cycle through a ring of colours. The first ocean cell changes every 9 vsyncs and completes its cycle in about 2.7 seconds.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Family</th><th>Source</th><th>Animates</th></tr></thead>
     <tbody>
-      <tr><td>Slot-5 palette-walk table</td><td>kingdom bundle slot 5 (type <code>0x06</code>), identical across the three kingdoms</td><td>the ocean head plus seven shoreline / terrain cells</td></tr>
+      <tr><td>Slot-5 palette-walk table</td><td>kingdom bundle slot 5 (type <code>0x06</code>), identical across the three kingdoms</td><td>the first ocean cell plus seven shoreline / terrain cells</td></tr>
       <tr><td>Script palette ops</td><td>MAN <code>4C 61</code> ops (one-shot copy, cross-fade)</td><td>only the row-498 one-shots on <code>map01</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>The same type-6 table drives ambient walks in twelve carriers, not only kingdoms. Format and cadence arithmetic: <a href="world-map-internals.html#clut-walk">internals</a>.</p>
+  <p>The same type-6 table is used in twelve bundles, including some that are not kingdoms. The format and timing are on <a href="world-map-internals.html#clut-walk">internals</a>.</p>
 
-  <h3 id="bulk-continent-terrain-emit-mechanism-pinned">Overlay-replaced terrain renderers</h3>
-  <p>With the world-map overlay paged in, a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag swaps the per-primitive dispatcher onto the overlay's own table. Its eight depth-cued slots point at overlay copies of the executable's renderers with one insertion between the projection and the packet write:</p>
-  <ul class="bullets">
-    <li>a depth-cue pass (<code>dpcs</code> / <code>dpct</code> toward the far colour), plus</li>
-    <li>a per-depth screen-Y nudge read from the curvature table. That table is the horizon bend, not a fog ramp.</li>
-  </ul>
-  <p>That is why a breakpoint sweep of the executable's own handlers sees nothing on a kingdom overworld. Per-slot table on <a href="world-map-internals.html#overlay-leaves">internals</a>; the <a href="world-overview-viewer.html">world-overview viewer</a> draws its own stand-in for the distance cue.</p>
+  <h3 id="bulk-continent-terrain-emit-mechanism-pinned">Overlay terrain renderers</h3>
+  <p>With the world-map overlay loaded, a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag makes the per-primitive dispatcher use the overlay's own table. Its eight depth-cued slots point at copies of the executable's renderers with two additions between the projection and the packet write: a depth-cue pass (<code>dpcs</code> / <code>dpct</code> toward the far colour), and a change to the screen Y by depth, read from the curvature table. Because the copies are used, breakpoints on the executable's own handlers are never hit on a kingdom overworld. The table per slot is on <a href="world-map-internals.html#overlay-leaves">internals</a>. The <a href="world-overview-viewer.html">world-overview viewer</a> uses its own approximation of the distance cue.</p>
 </section>
 
 <section class="doc-section" id="map-display" data-doc="overlay-structure" data-doc-sub="the-map-display---prot-0981">
-  <h2>The map on L1</h2>
-  <p>Press L1 on a kingdom map and the view lifts into a top-down survey with the names of the places you have found. That is not a camera trick inside the walk frame: it is a separate game mode with its own small code image (PROT 0981, a <code>0x1000</code>-byte module of one function and three leaves) swapped in over the head of the field overlay.</p>
-  <p>While it is up the walk frame does not run - the player, the field VM and the encounter roll all stand still.</p>
+  <h2>Map display</h2>
+  <p>Pressing L1 on a kingdom map opens a top-down view with the names of the places the party has found. It is a separate game mode with its own code (PROT 0981, a <code>0x1000</code>-byte module) loaded over the start of the field overlay. While it is open the walk frame does not run, so the player, the field VM and the encounter roll are stopped.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="State machine of the map display. The walk frame, on an L1 press, starts a fade ramp that draws a grey quad until it reaches full; game mode 12 then swaps the map module in. Inside the module: mode 0 seeds a timer, mode 1 stages the survey camera, mode 2 fades in and seats the camera over the player, the interactive mode pans and steps the place cursor, and on L2 or Circle modes 3, 4 and 5 fade out, restore the walk camera and hand game mode 12 back, which restores the field overlay's head and returns to the walk frame.">
       <defs><marker id="wm-md-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -361,12 +294,11 @@
       <path class="dg-edge-dim" d="M410 76 L410 124 L90 124 L90 78" marker-end="url(#wm-md-arrow)"/>
       <text class="dg-edge-label" x="104" y="142">field overlay head restored</text>
     </svg>
-    <figcaption>Game mode 12 is the hinge in both directions: it pages the map module in over the field overlay's first <code>0x4000</code> bytes, and puts them back on the way out. The two never coexist.</figcaption>
+    <figcaption>Map display states. Game mode 12 loads the map module over the field overlay's first <code>0x4000</code> bytes and restores them on the way out, so the two are never resident together.</figcaption>
   </figure>
-  <p id="the-top-view-image-on-the-disc-is-prot-0981"><strong>Two occupants of one slot.</strong> The world map has no overlay of its own: the walk is the field overlay (PROT 0897) running a kingdom scene. PROT 0981 holds one framed function - the display tick, a six-arm dispatcher on its own mode word (an arm is one numbered case of a state machine) - and three leaves: enter / reset (which snapshots the walk camera into the module&rsquo;s own block), the place-record stepper and the camera clamp. All four are ported in <code>legaia_engine_field::map_display</code>.</p>
-  <p>The six arms, and the interactive mode that runs between them:</p>
+  <p id="the-top-view-image-on-the-disc-is-prot-0981">The world map has no overlay of its own. The walk is the field overlay (PROT 0897) running a kingdom scene. PROT 0981 contains one function with a stack frame, the display tick, which is a dispatcher with six arms (numbered cases) on its own mode word. It also contains three leaf routines: enter / reset (which saves the walk camera into the module&rsquo;s own block), the place-record stepper and the camera clamp. All four are ported in <code>legaia_engine_field::map_display</code>.</p>
   <table class="data-table compact narrow">
-    <thead><tr><th>Mode</th><th>What the frame does</th></tr></thead>
+    <thead><tr><th>Mode</th><th>Action per frame</th></tr></thead>
     <tbody>
       <tr><td>0</td><td>Seeds the fade timer.</td></tr>
       <tr><td>1</td><td>Stages the survey camera and spawns the player's pointer.</td></tr>
@@ -378,21 +310,15 @@
     </tbody>
   </table>
 
-  <h3>Opening it: L1, the ramp and the load</h3>
-  <ul class="bullets">
-    <li><strong>Arming it.</strong> The locomotion controller tests the newly-pressed L1 bit only on scenes whose per-scene flag marks them as a kingdom map; it cues a blip and starts the ramp.</li>
-    <li><strong>The ramp</strong> suppresses movement, brightens a full-screen grey quad, and at full stores game mode 12.</li>
-    <li><strong>When L1 does nothing.</strong> Only L1 arms it, and not while the player is engaged (a script record running, a fight committed, a door being crossed) or in the post-load hold after a scene loads: the controller skips its arm then, so the press cues nothing.</li>
-  </ul>
+  <h3>Opening the display</h3>
+  <p>The locomotion controller tests for a new press of L1, only in scenes whose flag marks them as a kingdom map. It plays a sound and starts a fade that suppresses movement and brightens a full-screen grey quad. When the fade is complete the controller stores game mode 12. The test is skipped while the player is engaged (a script record running, a fight committed, a door being crossed) and during the pad hold after a scene loads, so a press then has no effect and plays no sound.</p>
 
-  <h3>The survey camera pans on a slower clock</h3>
-  <ul class="bullets">
-    <li><strong>The survey camera</strong> is a fixed pose: a steep pitch, a long pull-back, its own projection distance, and the curvature table flattened so the continent lies flat. The d-pad pans it one tile a frame inside a clamped rectangle.</li>
-    <li><strong>The display runs at twelve frames a second.</strong> Drawing the whole kingdom takes five vsyncs a frame, so the fades, the pan and the pad all step on that slower clock: a held d-pad pans one tile every five vsyncs, and a tap shorter than a frame can go unread. Before the first frame the game spends about 25 vsyncs on black loading the module, which the port's retail mode waits out.</li>
-    <li><strong>The port's display is smooth by default.</strong> It keeps the original's speeds - a tile of pan per five vsyncs, the same fade lengths - but moves the camera a fifth of a tile every vsync, steps the fades every vsync and reads the pad every vsync, so no tap is lost. Retail-faithful (<code>--retail</code>) runs the twelve-frame display exactly.</li>
-  </ul>
+  <h3>Survey camera</h3>
+  <p>The camera has a fixed pose with a steep pitch, a long distance and its own projection distance, and the curvature table is flattened so that the continent is flat. The d-pad pans it one tile a frame inside a limited rectangle.</p>
+  <p>Drawing the whole kingdom takes five vsyncs a frame, so the display runs at twelve frames a second. The fades, the pan and the pad all use that rate: a held d-pad pans one tile every five vsyncs, and a tap shorter than a frame can be missed. Before the first frame the game shows black for about 25 vsyncs while it loads the module. The port's retail mode waits for the same time.</p>
+  <p>By default the port draws the display at the full rate. It keeps the original's speeds, a tile of pan per five vsyncs and the same fade lengths, but moves the camera a fifth of a tile, steps the fades and reads the pad every vsync. The retail-faithful mode (<code>--retail</code>) runs the twelve-frame display exactly.</p>
 
-  <h3>Buttons while the map is up</h3>
+  <h3>Controls</h3>
   <table class="data-table compact narrow">
     <thead><tr><th>Button</th><th>Effect</th></tr></thead>
     <tbody>
@@ -402,38 +328,25 @@
       <tr><td>Triangle or Select</td><td>Cycles the overlay mode.</td></tr>
     </tbody>
   </table>
-  <ul class="bullets">
-    <li><strong>The place cursor snaps.</strong> Square steps the cursor back through this kingdom's places and the camera jumps to each. The forward step on Circle is unreachable, because the leave test consumes the same button first. The stepper does not read the discovery flag, so the cursor visits a place whose label is still hidden.</li>
-    <li><strong>Triangle or Select</strong> cycles three overlay modes: mini-map with labels, labels only, bare map.</li>
-  </ul>
+  <p>Square moves the cursor back through this kingdom's places, and the camera jumps to each. A forward step exists on Circle but cannot be reached, because the test for leaving uses the same button first. The stepper does not read the discovery flag, so the cursor also visits places whose label is hidden. The three overlay modes are mini-map with labels, labels only, and the map alone.</p>
 
-  <h3 id="map-display-panel">The mini-map panel and the labels</h3>
-  <p>The corner panel is five pieces at fixed screen positions:</p>
-  <ul class="bullets">
-    <li>a subtractive grey backing,</li>
-    <li>the kingdom's own 96&times;96 mini-map drawn additively,</li>
-    <li>a 48&times;48 view box that follows the camera,</li>
-    <li>a 3&times;3 player dot,</li>
-    <li>four compass letters each on a small plate.</li>
-  </ul>
-  <p>The mini-map texture belongs to the kingdom's scene pack and is resident for the whole overworld.</p>
-  <p>The labels come from one table: 29 fixed-size records trailing every kingdom's scene file, each holding a name, a map cell, a kingdom number and a discovery flag (<a href="../formats/place-names.html">place names</a>). All three kingdoms carry the whole table and filter it by kingdom.</p>
-  <p>A visible record is projected from its cell, half a tile-height above the plane. Its name is drawn in a window as wide as the text, in the class-0 frame - opaque blue marble under a gold border, the frame the battle message banner and the place-name balloon wear - not the dialogue box's translucent gradient.</p>
-  <p>A marker's label, position and visibility are therefore one record. Renaming a place is a same-size overwrite, which the randomizer does in all three kingdoms at once.</p>
-  <p>Both play hosts open the display on L1 with its labels and panel through one shared module (<code>legaia_engine_field::map_display</code>). The port draws the kingdom whole instead of applying the survey's visible tile window.</p>
+  <h3 id="map-display-panel">Mini-map and labels</h3>
+  <p>The corner panel has five parts at fixed screen positions: a subtractive grey backing, the kingdom's own 96&times;96 mini-map drawn additively, a 48&times;48 view box that follows the camera, a 3&times;3 player dot, and four compass letters on small plates. The mini-map texture belongs to the kingdom's scene pack and is resident for the whole overworld.</p>
+  <p>The labels come from a table of 29 fixed-size records at the end of every kingdom's scene file. Each record holds a name, a map cell, a kingdom number and a discovery flag (<a href="../formats/place-names.html">place names</a>). All three kingdoms contain the whole table and filter it by kingdom. Because the label, position and visibility of a place are in one record, renaming a place is a same-size overwrite, which the randomizer does in all three kingdoms at once.</p>
+  <p>A visible record is projected from its cell, half a tile-height above the plane. Its name is drawn in a window as wide as the text, with the class-0 frame: opaque blue marble under a gold border, also used by the battle message banner and the place-name balloon.</p>
+  <p>Both play hosts use one shared module for the display (<code>legaia_engine_field::map_display</code>). The port draws the whole kingdom, where retail applies the survey's visible-tile window.</p>
 
-  <h3>The player's pointer</h3>
-  <p>The pointer is the move-VM part the module attaches to the leader from its spawn record at <code>0x801CF6E8</code>: the last mesh of the kingdom pack, turning steadily, drawn by both hosts through the field part pass.</p>
-  <p>Its colour word asks for an add, but the dispatcher hands a word's blend equation only to textured packets. The pointer's flat red facets carry the semi-transparency bit alone and blend on the draw mode the frame left, an average, which is the dark red retail shows.</p>
+  <h3>Player pointer</h3>
+  <p>The pointer is a move-VM part that the module attaches to the leader from its spawn record at <code>0x801CF6E8</code>. It is the last mesh of the kingdom pack, rotates at a constant rate, and is drawn by both hosts through the field part pass. Its colour word requests additive blending, but the dispatcher applies a word's blend mode only to textured packets. The pointer's flat red facets have only the semi-transparency bit and use the draw mode left by the rest of the frame, which averages. This gives the dark red seen in retail.</p>
 
-  <h3>The port's developer panel chords are opt-in</h3>
-  <p>The port's own developer panel chords (single-button installs on Square, L1, L2, R1, R2 and Start) are an explicit dev-menu opt-in on both hosts. A scene picked by name does not arm them: armed, L1 whitens the screen and a second press sends the party off on the Riremito travel art, which is not a map.</p>
+  <h3>Developer panel shortcuts</h3>
+  <p>The port's developer panel shortcuts (single buttons on Square, L1, L2, R1, R2 and Start) are off unless the dev menu option is enabled on either host. A scene picked by name does not enable them. With them on, L1 whitens the screen and a second press starts the Riremito travel art in place of the map.</p>
 </section>
 
 <section class="doc-section" id="party-readout" data-doc="-">
-  <h2>The party HP readout</h2>
-  <p>Stand still in a town, a dungeon or on the overworld and the party's HP and MP panel fades in at the screen's edge; take a step and it goes. It is not a menu and not a phase machine: <code>FUN_801D0D38</code> is called from the player's own tick every frame (<code>0x801D1660</code>), and builds the panel once an idle countdown runs out.</p>
-  <p>The routine makes three decisions in order. The <em>suppress terms</em> stop it drawing anything. The <em>entry arm</em> - the branch taken while something else owns the player - re-arms the countdown. Otherwise the <em>idle countdown</em> runs: it loses the frame step (how many vsyncs one game frame lasts) on every frame the player has not moved.</p>
+  <h2>Party HP readout</h2>
+  <p>When the player stands still in a town, a dungeon or on the overworld, the party's HP and MP panel fades in at the edge of the screen. It disappears when the player moves. The player's tick calls <code>FUN_801D0D38</code> every frame (<code>0x801D1660</code>), and the routine builds the panel once an idle countdown reaches zero.</p>
+  <p>The routine makes three tests in order. If a suppress condition holds, it draws nothing. If something else controls the player, it resets the countdown. Otherwise it reduces the countdown by the frame step (the number of vsyncs in a game frame) on every frame in which the player has not moved.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The party readout's per-frame decision. First the suppress terms: a held direction, the Field HP Display option set to Off, the script menu lock, or another image in the field overlay's slot, and nothing is drawn. Otherwise the entry arm: while the player is engaged by a script, the system lock is up, the pad hold is up or the warp timer runs, the countdown is re-armed, to 0x28 frames under Immediate or 0xA0 under Gradual, or 0 and 0x50 when the short-idle marker from an encounter is set. Otherwise the idle countdown: a position change re-arms it, an unchanged position takes the frame step off it, and at zero the panel is drawn.">
       <defs><marker id="wmh-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -462,12 +375,12 @@
       <text class="dg-edge-label" x="616" y="68">every frame, from the</text>
       <text class="dg-edge-label" x="616" y="84">player's tick</text>
     </svg>
-    <figcaption>The suppress terms bail before anything else; the entry arm holds the countdown full while something else owns the player; only then does standing still count. The Field HP Display option is the pause menu's: Immediate, Gradual or Off.</figcaption>
+    <figcaption>Decision order of the party readout. The Field HP Display option is in the pause menu: Immediate, Gradual or Off.</figcaption>
   </figure>
-  <p>The value the countdown is armed to depends on the pause menu's Field HP Display option:</p>
+  <p>The countdown's starting value depends on the Field HP Display option and on the short-idle marker, which an encounter sets:</p>
   <div class="table-wrap">
   <table class="data-table compact narrow">
-    <thead><tr><th>Field HP Display</th><th>Countdown armed to</th><th>With the short-idle marker set</th></tr></thead>
+    <thead><tr><th>Field HP Display</th><th>Countdown starts at</th><th>With the short-idle marker set</th></tr></thead>
     <tbody>
       <tr><td>Immediate</td><td><code>0x28</code> frames</td><td><code>0</code></td></tr>
       <tr><td>Gradual</td><td><code>0xA0</code> frames</td><td><code>0x50</code></td></tr>
@@ -475,31 +388,31 @@
     </tbody>
   </table>
   </div>
-  <p>The short-idle marker is raised by an encounter. Five consequences follow from those rules:</p>
+  <p>These rules have the following results:</p>
   <ul class="bullets">
-    <li><strong>After a door or a load</strong> the readout comes up <code>0x28</code> frames after the pad comes back, because every map install leaves the pad hold at <code>0x28</code> and the entry arm keeps the countdown full until it drains (<a href="field-locomotion-internals.html#post-load-hold">the post-load hold</a>).</li>
-    <li><strong>After a fight</strong> it comes up on the first frame the pad does. The encounter hand-off raises a short-idle marker, the battle and its intro replace the HUD's overlay so nothing clears it, and the entry arm reads it and arms a countdown of zero.</li>
-    <li><strong>No ending scene shows it.</strong> The script runner raises the player's engaged bit on every frame it steps a spawned context, so a script that holds the player keeps the countdown re-arming. The bit is read a frame late, so the frame a script first engages the player still draws the panel.</li>
-    <li><strong>Some scenes never show it</strong>: those whose script raises the menu lock with op <code>2E 1B</code>, such as <code>town0e</code> and <code>urudre1</code>.</li>
-    <li><strong>None over the battle transition.</strong> The routine lives in the field overlay's slot, and the field-to-battle intro (PROT 0979) loads into that slot, so no readout appears over the intro.</li>
+    <li><strong>After a door or a load</strong> the readout appears <code>0x28</code> frames after the player regains control. Every map install sets the pad hold to <code>0x28</code>, and the countdown stays full until the hold ends (<a href="field-locomotion-internals.html#post-load-hold">the post-load hold</a>).</li>
+    <li><strong>After a fight</strong> it appears on the first frame the player has control. The encounter sets the short-idle marker, and nothing clears it because the battle and its intro replace the HUD's overlay, so the countdown starts at zero.</li>
+    <li><strong>In scripted scenes</strong> it does not appear. The script runner raises the player's engaged bit on every frame it steps a spawned context, which keeps resetting the countdown. This includes every ending scene. The bit is read one frame late, so the panel is still drawn on the frame a script first engages the player.</li>
+    <li><strong>With the menu lock</strong> (op <code>2E 1B</code>) it never appears (<a href="world-map-case-notes.html#menu-lock-scenes">examples</a>).</li>
+    <li><strong>During the battle transition</strong> it does not appear, because the field-to-battle intro (PROT 0979) is loaded into the field overlay's slot.</li>
   </ul>
-  <p><strong>In the port.</strong> One suppress kernel answers every term for both hosts (<code>world_map_panel_host::field_hud_rearm_held</code>, <code>field_hud_warp_rearm</code>), and <code>FieldPartyHud</code> runs the countdown, its frame-late engaged term and the short-idle marker (<code>tick_marked</code>, raised from <code>EncounterState::hud_short_idle_raises</code>).</p>
+  <p>In the port, one function evaluates every suppress condition for both hosts (<code>world_map_panel_host::field_hud_rearm_held</code>, <code>field_hud_warp_rearm</code>). <code>FieldPartyHud</code> runs the countdown, the engaged test with its one-frame delay, and the short-idle marker (<code>tick_marked</code>, raised from <code>EncounterState::hud_short_idle_raises</code>).</p>
 </section>
 
 <section class="doc-section" id="controller" data-doc="key-functions">
-  <h2>The developers' tooling: top view and debug menu</h2>
-  <p>The shipped game carries the tooling the designers used to fly over the map: a top-down camera behind a pad combo, and a scrolling dev menu with entries such as <code>MAP CHANGE</code>, <code>ENCOUNT</code> and <code>BGM CALL</code>. Both need a debug flag retail leaves clear, so no player reaches them, but the code is all there. The top-down view a player <em>does</em> reach is a different thing - the <a href="#map-display">map display</a> on L1, whose image is PROT 0981.</p>
+  <h2>Developer top view and debug menu</h2>
+  <p>The shipped game still contains the developers' tools for the map: a top-down camera opened by a button combination, and a scrolling debug menu with entries such as <code>MAP CHANGE</code>, <code>ENCOUNT</code> and <code>BGM CALL</code>. Both require a debug flag that retail leaves clear. The top-down view available to players is the <a href="#map-display">map display</a>, which is separate code in PROT 0981.</p>
   <ul class="bullets">
-    <li><strong>Only a camera.</strong> With the view flag clear the top-view controller returns immediately; the overworld's real per-frame update is the ordinary field chain, the same one a town runs.</li>
-    <li><strong>Toggle and controls.</strong> Debug flag + pad combo flips the view flag and snapshots the camera; the d-pad scrolls X/Z by 8 a frame, Circle/Square turn the azimuth, R1/L1 zoom.</li>
-    <li><strong>Dev menu.</strong> At least 24 rows; <code>MAP CHANGE</code> and <code>CARD OPTION</code> read <code>CLOSED</code> on a retail flag; <code>CAMERA</code>, <code>ENCOUNT</code> and <code>BGM CALL</code> show live readouts. <code>CAMERA</code> is the follow-camera switch, drawn <code>OFF</code> or <code>ON</code> plus the walk region's centre tile; the port's dev menu carries it on both hosts.</li>
-    <li><strong>In the port.</strong> The dev-menu bodies - row model, list picker, value steps and the row-action dispatcher <code>FUN_801EA9B0</code> - live in <code>engine-dev-menu</code>, one crate below both the field kernels and the pause-menu front end that opens it. The panel window system stays in <code>engine-field::world_map_panel</code>. The cheat arms&rsquo; (the dispatcher's cheat cases') global pokes are not modelled.</li>
+    <li><strong>Scope.</strong> The top-view controller is only a camera, and returns immediately when the view flag is clear. The overworld's per-frame update is the ordinary field one.</li>
+    <li><strong>Controls.</strong> The debug flag and the button combination toggle the view flag and save the camera. The d-pad scrolls X/Z by 8 a frame, Circle/Square turn the azimuth, and R1/L1 zoom.</li>
+    <li><strong>Debug menu.</strong> It has at least 24 rows. <code>MAP CHANGE</code> and <code>CARD OPTION</code> read <code>CLOSED</code> on a retail flag. <code>CAMERA</code>, <code>ENCOUNT</code> and <code>BGM CALL</code> show live values. <code>CAMERA</code> is the follow-camera switch, drawn <code>OFF</code> or <code>ON</code> plus the walk region's centre tile. The port's dev menu has it on both hosts.</li>
+    <li><strong>In the port.</strong> The menu code (row model, list picker, value steps and the row-action dispatcher <code>FUN_801EA9B0</code>) is in <code>engine-dev-menu</code>, one crate below both the field kernels and the pause-menu front end that opens it. The panel window system is in <code>engine-field::world_map_panel</code>. The writes to globals made by the dispatcher's cheat cases are not modelled.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="details" data-doc="globals-used,world-overview-viewer">
-  <h2>Where the detail lives</h2>
-  <p>The globals the overworld reads - the debug and view-mode flags, the map-display fade ramp, the per-scene kingdom byte, the camera translation pair, the horizon emitter&rsquo;s gate and angle - are tabulated with addresses on <a href="world-map-internals.html">world map internals</a>. The site&rsquo;s own 3D <a href="../world-overview.html">world overview</a>, which lays out each kingdom from your disc in WebGL, is documented on the <a href="world-overview-viewer.html">world-overview viewer</a> page.</p>
+  <h2>Further reading</h2>
+  <p>The globals used by the overworld are tabulated with addresses on <a href="world-map-internals.html">world map internals</a>: the debug and view-mode flags, the map-display fade ramp, the per-scene kingdom byte, the camera translation pair, and the horizon emitter&rsquo;s gate and angle. The site&rsquo;s 3D <a href="../world-overview.html">world overview</a>, which draws each kingdom from your disc in WebGL, is documented on the <a href="world-overview-viewer.html">world-overview viewer</a> page.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
@@ -507,6 +420,7 @@
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="world-map-internals.html">World map internals</a>
+    <a href="world-map-case-notes.html">World map case notes</a>
     <a href="history-world-map.html">Chapter-1 hub sweep</a>
     <a href="field-locomotion.html">Field locomotion</a>
     <a href="script-vm.html">Field/event VM</a>
