@@ -138,12 +138,11 @@ dl.dm-kv dd { margin: 0; font-family: var(--font-mono); color: var(--text); over
   <div class="breadcrumb"><a href="index.html">home</a> &middot; disc map</div>
   <h1>Disc map</h1>
   <p class="lede">
-    Every sector of the Legend of Legaia disc, laid out as nested boxes. Each box is one region of
-    the image, sized by its sector count: the disc's files, then inside <code>PROT.DAT</code> (the
-    game's one big archive) its 1233 entries, grouped by the named blocks the disc's name list
-    <code>CDNAME.TXT</code> gives them (one scene, one battle set, one sound bank) and coloured by
-    the format each one parses as. Hover a box
-    to see what it is and where it is documented; click to zoom in.
+    A map of every sector on the Legend of Legaia disc, drawn as nested boxes. Each box is one region of
+    the disc image, and its area is its sector count. The largest box is <code>PROT.DAT</code>, the
+    game's main archive. Its 1233 entries are grouped by the blocks that the disc's name list,
+    <code>CDNAME.TXT</code>, gives them (one scene, one battle set, one sound bank) and coloured by
+    file format. Hover over a box to see what it is and where it is documented. Click it to zoom in.
   </p>
 </header>
 
@@ -178,32 +177,32 @@ dl.dm-kv dd { margin: 0; font-family: var(--font-mono); color: var(--text); over
 </section>
 
 <section class="doc-section" id="about">
-  <h2>What the boxes are</h2>
+  <h2>How to read the map</h2>
   <p>
     The outer square is the whole <a href="reference/glossary.html#t-disc-image">Mode 2/2352 image</a>, one unit of area per 2048-byte sector. Its
-    children are the ISO9660 directory extents and files in disc order: the boot configuration,
+    children are the files and directory records of the ISO9660 file system, in disc order: the boot configuration,
     the <code>SCUS_942.54</code> executable, <code>CDNAME.TXT</code>, the <code>PROT.DAT</code>
     asset archive, the CD-XA audio streams, the STR movies and the <code>DMY.DAT</code> fixture
-    archive, plus the system area ahead of the volume descriptors and any sectors no directory
-    record claims. See <a href="formats/disc.html">disc geometry</a>.
+    archive. The system area before the volume descriptors and any sectors that no directory
+    record covers have boxes too. See <a href="formats/disc.html">disc geometry</a>.
   </p>
   <p>
     Inside <code>PROT.DAT</code>, the first boxes are the header and TOC (the archive's <a href="reference/glossary.html#t-extraction-index">table of contents</a>) and the two raw TOC rows
-    below extraction entry 0; the rest are the 1233 TOC entries, each sized by the sector gap to the
-    next entry (<a href="formats/prot.html">PROT.DAT TOC</a>), grouped by the
-    <a href="formats/cdname.html">CDNAME block</a> they belong to. An entry's index is its
-    extraction index - the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code> - and its
-    block is resolved in the raw-TOC frame, two rows ahead.
+    below extraction entry 0. The rest are the 1233 TOC entries, each sized by the sector gap to the
+    next entry (<a href="formats/prot.html">PROT.DAT TOC</a>) and grouped by its
+    <a href="formats/cdname.html">CDNAME block</a>. An entry's index is its
+    extraction index, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>. Its
+    block is looked up by the raw TOC index, which is two higher.
   </p>
   <p>
-    An entry's colour is the format family of the class the workspace categoriser assigns its bytes
-    (<code>legaia_disc_audit::categorize</code>). That says what an entry <em>is</em>, not how much
-    of it a parser consumes - <a href="tooling/byte-accounting.html">byte accounting</a> answers
-    that. Grey boxes are padding, filler slots and entries no named detector claims yet.
+    An entry's colour is the format family that the project's categoriser gives it
+    (<code>legaia_disc_audit::categorize</code>). The colour shows what an entry is. How much
+    of each entry a parser reads is on the <a href="tooling/byte-accounting.html">byte accounting</a>
+    page. Grey boxes are padding, filler slots and entries that no detector recognises yet.
   </p>
   <p>
-    The map is drawn from <code>disc-map.json</code>, layout metadata only - names, LBAs (a sector's index on the disc), sector
-    counts and class names, no disc bytes - written by <code>asset disc-map &lt;disc.bin&gt; --out
-    site/disc-map.json</code>.
+    The map is drawn from <code>disc-map.json</code>, which holds names, LBAs (a sector's index on the disc), sector
+    counts and class names, and no bytes from the disc. <code>asset disc-map &lt;disc.bin&gt; --out
+    site/disc-map.json</code> writes it.
   </p>
 </section>
