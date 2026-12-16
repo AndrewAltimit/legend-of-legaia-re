@@ -137,7 +137,10 @@ Two more seats stand the gate on the state's own instant rather than on the stil
   `rates.csv` / `seats.csv` row under `0x28` / `0x3C`, on engine slots): its replay idles the
   bodies through a fresh fight (`teien_berserker_pre_spore_gas`'s party reaches the begin on
   `72`, `36`, `72` where retail's stands on `0`, `0`, `96`). `--no-body-seat` leaves them on the
-  replay's. A harness seat.
+  replay's. A gate film hands over each body's walk cursors beside its clip cursor (`+0x1F5`
+  over the effect script, `+0x1F6` over the cue track): put back on the clip cursor alone, the
+  second Lizard of `map03_scale_lizard_strike` sheds a puff on the film's first pass that the
+  state's has shed already, three `rand()` words retail never draws. A harness seat.
 
 A cursor inside a loop's last keyframe span seats where it stands
 (`MonsterAnimPlayer::seek_sixteenths` clamps on the last sixteenth, not the last keyframe's

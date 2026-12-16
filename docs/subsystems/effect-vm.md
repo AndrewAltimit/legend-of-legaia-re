@@ -336,7 +336,7 @@ scripts out. A `--fx-spawns` recording of `battle_map03_scale_lizard_strike` sea
 and then effect `1` on one seed word, deals effect `1`'s `32` leg words, and only then the
 burst's `36` (`ra` `0x801F3154..0x801F34F0`); the walker's mirrors follow. Run inside its own
 spawn, the burst took the legs' words, so every spark and every dust puff of a hit that spawns
-both flew another way (that film reads `.9991`). Port:
+both flew another way (that film reads `.9997`). Port:
 `World::seat_queued_pool_spawns_ahead_of_walker`. Grade `disassembly` (the trigger's program) +
 `capture`.
 
