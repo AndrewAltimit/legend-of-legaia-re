@@ -1,34 +1,50 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; <a href="expansion-packs.html">expansion packs</a> &middot; sample pack</div>
   <h1>Sample Expansion Pack</h1>
-  <p class="lede">The example expansion pack for the port, made for modders to learn from. The sample pack gives levelling to 99 a purpose: Genesis Tower, an endgame climb of new fights and superbosses tuned for a late-game party, a quest chain that threads them through the world you know, custom maps built from the disc's own scenery, trading cards won in battle and traded or sold, and modes the original never had. It is also the worked example of the format - nothing in the engine knows the pack by name, so anything the sample pack does, another pack can do.</p>
+  <p class="lede">The Sample Expansion Pack adds Genesis Tower, an area for a late-game party with new fights, superbosses, quests, maps, trading cards and game modes up to level 99. It comes with every release, and it is also an example for anyone who wants to make a pack.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
+  <h2>Overview</h2>
   <dl class="kv">
     <dt>Pack id</dt><dd><code>sample</code></dd>
-    <dt>Needs</dt><dd>Your own Legend of Legaia (NA, <code>SCUS-94254</code>) disc. The pack carries no game data.</dd>
-    <dt>Where</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/sample" target="_blank" rel="noopener"><code>packs/sample/</code></a> in the repository; the <a href="../tooling/expansion-workbench.html">workbench</a> offers it as its example.</dd>
-    <dt>Aimed at</dt><dd>A late-game party: its entrances open once the party is strong enough (the level gates are in the maps table below), and its fights and rewards grow with the party toward 99.</dd>
+    <dt>Needs</dt><dd>Your own USA disc (<code>SCUS-94254</code>). The pack contains no game data.</dd>
+    <dt>Source files</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/sample" target="_blank" rel="noopener"><code>packs/sample/</code></a> in the repository; the <a href="../tooling/expansion-workbench.html">workbench</a> offers it as its example.</dd>
+    <dt>Aimed at</dt><dd>A late-game party. Its entrances open at certain party levels (see the maps table below), and its fights and rewards grow with the party up to level 99.</dd>
   </dl>
 </section>
 
+<section class="doc-section" id="play" data-doc="-">
+  <h2>How to play it</h2>
+  <ol>
+    <li>Turn the pack on. On the desktop, click <em>Mods...</em> in the launcher, select the sample pack and press <kbd>Enter</kbd>. On the play page, load your disc, open the <em>Mods</em> panel and press <em>Enable</em>.</li>
+    <li>Continue a late save, or start a new game and play to level 30. The entrance is in Rim Elm, and opens for a party of level 30 or more.</li>
+    <li>From level 30, you can also go to the tower with <em>Travel</em> in the Journal (Select on the pause menu).</li>
+    <li>The Journal lists the quests, the challenges with your best scores, and your cards.</li>
+  </ol>
+  <p>To look around earlier, choose one of the pack's maps in the play page's Scenes list, use the <em>Unlock all Travel maps</em> cheat, or start on a map from a terminal:</p>
+<pre><code># Native, straight onto the tower's first floor
+legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
+    --expansion packs/sample --map genesis_1f</code></pre>
+  <p>The release archive contains the pack as <code>packs/sample.lxpack</code>. From a source checkout, make it with <code>asset expansion bundle packs/sample -o sample.lxpack</code>, or load the sample pack on the workbench and use <em>Save .lxpack</em> or <em>Play pack</em>.</p>
+  <p><a href="playing-expansion-packs.html">Playing an expansion pack</a> has more on loading, the Journal and saves.</p>
+</section>
+
 <section class="doc-section" id="story" data-doc="-">
-  <h2>The story</h2>
+  <h2>Story</h2>
   <p>On the cliffs past Rim Elm stands Genesis Tower, a sea tower older than the Mist. The islanders say its foundation stone was cut from a root of the first Genesis Tree. Its bell once called the fishing boats home through the fog, until the Mist's first breath came in off the sea and the last Warden, Ysolde, sealed it under that stone and bound herself there to hold it. The bell has been silent ever since, and Rim Elm half forgot the tower.</p>
   <p>Now the Genesis Trees are pushing the Mist back, and what is left of it sinks toward the tower, carrying what it swallowed. Each floor has a keeper that will not let go. The party climbs to make the Mist release the tower floor by floor, crosses to the Lantern Isles behind its sea gate, and at the top meets the Hollow Sovereign. The last step is Ysolde's own: once someone stands ready to meet the First Breath, she can let go of her seal.</p>
 </section>
 
 <section class="doc-section" id="contents" data-doc="-">
-  <h2>What is in it</h2>
-  <p>The tables below are generated from the pack's files when the site is built, so they show the pack as it stands rather than as it was planned. Every retail monster, scene, item and cue is named by its coordinate, exactly as the pack names it.</p>
+  <h2>Contents</h2>
+  <p>These tables are generated from the pack's files when the site is built. Monsters, scenes, items and sounds from the original game are named by their position on the disc, as in the pack itself.</p>
   <!--SAMPLE_PACK_CONTENTS-->
 </section>
 
 <section class="doc-section" id="climb" data-doc="-">
-  <h2>The climb</h2>
-  <p>The quest chain admits each area at a party level, and every keeper's parting line names the level the next one asks for. The fights are tuned for those levels, and a test (<code>crates/engine-expansion/tests/sample_pack_balance.rs</code>) checks it on the engine's battle rules (the <a href="../reference/glossary.html#t-kernel">battle kernels</a>) at Normal, Hard and Nightmare: each keeper falls in under a dozen rounds, nothing one-shots a full-HP member, and each floor's keeper outweighs the last.</p>
+  <h2>Party levels</h2>
+  <p>The quests open each area at a party level. When you beat a floor's boss, its last line names the level for the next one.</p>
   <table>
     <thead><tr><th>Level</th><th>Where</th><th>What opens it</th></tr></thead>
     <tbody>
@@ -42,25 +58,12 @@
       <tr><td>99</td><td>Under the Warden's Stone</td><td>The Last Vigil, then the First Breath</td></tr>
     </tbody>
   </table>
-</section>
-
-<section class="doc-section" id="play" data-doc="-">
-  <h2>How to play it</h2>
-  <ol class="steps steps-vertical">
-    <li><b>Get the pack</b><span>It comes with the game: the release archive carries it as <code>packs/sample.lxpack</code>, and the play page has it built in. From a checkout, bundle it yourself (<code>asset expansion bundle packs/sample -o sample.lxpack</code>), or open the <a href="../tooling/expansion-workbench.html">workbench</a>, load the sample pack and <em>Save .lxpack</em> - or press <em>Play pack</em> and skip the file entirely.</span></li>
-    <li><b>Load it</b><span>Desktop: the launcher's <em>Mods...</em> button, then <kbd>Enter</kbd> on the sample pack. Browser: the play page's <em>Mods</em> panel (its button is in the row above the picture), once your disc is loaded.</span></li>
-    <li><b>Play to the tower</b><span>Continue a late save, or start a new game and play to it. The way in is an entrance in Rim Elm that opens for a party of level 30 or more. From that level the Journal's <em>Travel</em> page (Select on the pause menu) lists the tower too, so you can go straight there from wherever the save stands; once you have been on a map, Travel takes you back to it from anywhere. To look around sooner: <code>--map genesis_1f</code> on the desktop, the pack's section of the play page's Scenes list, or the <em>Unlock all Travel maps</em> cheat.</span></li>
-    <li><b>Follow the Journal</b><span>Select on the pause menu: the quest chain, the challenges with their best scores, your cards.</span></li>
-  </ol>
-<pre><code># Native, straight onto the tower's first floor
-legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion packs/sample --map genesis_1f</code></pre>
-  <p>More on loading, the Journal and saves: <a href="playing-expansion-packs.html">playing an expansion pack</a>.</p>
+  <p>The fights are balanced for these levels. A test (<code>crates/engine-expansion/tests/sample_pack_balance.rs</code>) runs them with the engine's battle rules (the <a href="../reference/glossary.html#t-kernel">battle kernels</a>) at Normal, Hard and Nightmare. It checks that each boss falls in under a dozen rounds, that no attack defeats a member with full HP in one hit, and that each boss is stronger than the last.</p>
 </section>
 
 <section class="doc-section" id="built-with" data-doc="-">
   <h2>How it is built</h2>
-  <p>The sample pack is written with exactly the files and tools any modder uses: plain TOML, checked by the same validator, editable on the same workbench. Opening it on the workbench is the quickest way to see how each piece is made.</p>
+  <p>The sample pack uses the same files and tools as any other pack: TOML files, checked by the same validator. The engine does not treat it specially, so your own pack can do anything it does. To see how a part is made, open the pack on the <a href="../tooling/expansion-workbench.html">workbench</a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How the sample pack is built. The pack's TOML files in packs/sample are edited by hand or on the workbench with the disc's pickers. The validator checks them, in CI without a disc and on the workbench with one. The bundle step makes sample.lxpack, which both play hosts load. The site build reads the same files to generate this page's tables and the workbench's example.">
       <defs><marker id="rb-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -79,13 +82,13 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
       <path class="dg-edge" d="M540 48 L568 48" marker-end="url(#rb-arrow)"/>
       <path class="dg-edge" d="M280 76 L280 122" marker-end="url(#rb-arrow)"/>
     </svg>
-    <figcaption>One set of files feeds the game, the checks and this page.</figcaption>
+    <figcaption>The game, the checks and this page all use the same files.</figcaption>
   </figure>
   <table>
     <thead><tr><th>Piece</th><th>How it is written</th><th>Reference</th></tr></thead>
     <tbody>
-      <tr><td>Endgame monsters</td><td>Retail monsters with scaled stats and new names; the engine reads their meshes and moves off the disc.</td><td><a href="../formats/expansion-pack-battle.html#monsters">monsters</a></td></tr>
-      <tr><td>Boss AI</td><td>Each boss's own script: phases at HP thresholds, telegraphed ultimates, guards summoned into empty seats, an enrage timer, a last stand - every move the base monster's own swing or a disc spell.</td><td><a href="../formats/expansion-pack-battle.html#boss-scripts">boss scripts</a></td></tr>
+      <tr><td>Endgame monsters</td><td>Monsters from the original with new names and changed stats. The engine reads their models and moves from the disc.</td><td><a href="../formats/expansion-pack-battle.html#monsters">monsters</a></td></tr>
+      <tr><td>Boss AI</td><td>A script for each boss, with phases at HP thresholds, announced special attacks, summoned guards, an enrage timer and a final phase. Every move is an attack of the base monster or a spell from the disc.</td><td><a href="../formats/expansion-pack-battle.html#boss-scripts">boss scripts</a></td></tr>
       <tr><td>A gauntlet fight</td><td>A formation whose later monsters arrive in waves as seats free up.</td><td><a href="../formats/expansion-pack-battle.html#waves">waves</a></td></tr>
       <tr><td>Levels 60 to 99</td><td>A banded XP curve over retail's steps, multiplied EXP and gold, pack enemies that scale with the party.</td><td><a href="../formats/expansion-pack-battle.html#progression">progression</a></td></tr>
       <tr><td>The quest chain</td><td>Quests gated on party level and on each other, with dialogue lines and a once-only superboss.</td><td><a href="../formats/expansion-pack-quests.html">quests</a></td></tr>
@@ -94,5 +97,5 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
       <tr><td>Modes</td><td>A poker table, a duel, a golf course, a race track and a prop-hunt arena, each a few lines of numbers and layout.</td><td><a href="../formats/expansion-pack.html#modes-toml">modes</a></td></tr>
     </tbody>
   </table>
-  <p class="callout callout-tip">Check it yourself: <code>asset expansion validate packs/sample</code> runs the same checks the game runs before it loads the pack.</p>
+  <p><code>asset expansion validate packs/sample</code> runs the checks that the game runs before it loads the pack.</p>
 </section>

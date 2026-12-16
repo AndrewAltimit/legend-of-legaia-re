@@ -1,54 +1,65 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; expansion packs</div>
   <h1>Expansion packs</h1>
-  <p class="lede">An expansion pack is new content made for the port - custom maps, fights and bosses, a level curve that makes level 99 worth reaching, quests and challenges, dialogue, trading cards, and game modes the original never had - that plays beside your own Legend of Legaia disc. It carries no game data: everything it borrows from the game, it names by coordinate, and the engine reads it off your disc. This page is the tour; the guides below it cover playing one, making one and playing online, and the format pages are the specification.</p>
+  <p class="lede">An expansion pack adds new content to the port: maps, fights and bosses, quests, dialogue, trading cards, game modes and a level curve up to 99. It plays with your own disc image and contains no data from the game. This page gives an overview and links to the guides for playing and making packs.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
+  <h2>Overview</h2>
   <dl class="kv">
-    <dt>What it is</dt><dd>A folder of TOML files, a plain-text settings format (or one <code>.lxpack</code> file) the engine loads next to your disc. Nothing on the disc changes.</dd>
+    <dt>What it is</dt><dd>A folder of text files in the TOML format, or the same folder as one <code>.lxpack</code> file. The engine loads it beside your disc and does not change the disc.</dd>
     <dt>What it can add</dt><dd>Monsters derived from retail ones, formations with waves, bosses, encounter overrides, an XP curve and enemy scaling, quests, challenges, dialogue, trading cards and dealers, poker / Grid Duel / golf / racing / prop-hunt instances, custom maps with NPCs, props and entrances.</dd>
-    <dt>Where it plays</dt><dd>The native port (launcher or <code>play-window --expansion</code>) and the browser play page.</dd>
+    <dt>Where it plays</dt><dd>The port on the desktop (the launcher or <code>play-window --expansion</code>) and in the browser.</dd>
     <dt>How it is made</dt><dd>By hand in any text editor, or on the <a href="../tooling/expansion-workbench.html">expansion workbench</a> in the browser.</dd>
-    <dt>Without a pack</dt><dd>The game as it shipped, bit for bit: every pack hook leaves the game unchanged when no pack is loaded.</dd>
-    <dt>Example</dt><dd><a href="sample-pack.html">Sample Expansion Pack</a>, written with exactly the format and tooling any modder uses.</dd>
+    <dt>Without a pack</dt><dd>The game is unchanged.</dd>
+    <dt>Example</dt><dd><a href="sample-pack.html">Sample Expansion Pack</a>, which comes with every release.</dd>
   </dl>
   <div class="card-grid cols-3">
     <a class="card card-primary" href="playing-expansion-packs.html">
       <div class="card-title">Play a pack</div>
-      <div class="card-body">Load an <code>.lxpack</code> on the desktop or in the browser; entrances, the Journal, toasts and saves.</div>
+      <div class="card-body">Turn on a pack on the desktop or in the browser, and find its quests and maps.</div>
     </a>
     <a class="card" href="making-expansion-packs.html">
       <div class="card-title">Make a pack</div>
-      <div class="card-body">The workbench step by step, the files by hand, validating and bundling from the command line.</div>
+      <div class="card-body">Use the workbench, or write the files in a text editor.</div>
     </a>
     <a class="card" href="playing-online.html">
       <div class="card-title">Play online</div>
-      <div class="card-body">Host a world, walk a town together, sit down at poker, golf, a race or prop hunt.</div>
+      <div class="card-body">Walk around a town with friends and play poker, golf, a race or prop hunt.</div>
     </a>
   </div>
 </section>
 
+<section class="doc-section" id="what-a-pack-can-do" data-doc="-">
+  <h2>Content you can add</h2>
+  <ul class="bullets">
+    <li>Larger fights. A battle has room for four monsters, and <a href="../formats/expansion-pack-battle.html#waves">waves</a> bring in more as earlier ones fall.</li>
+    <li>Progress up to level 99, with a new XP curve, EXP and gold multipliers, and enemies that grow with the party above a level you choose.</li>
+    <li><a href="../formats/expansion-pack-maps.html">Maps</a> painted tile by tile with the scenery of an original scene, with their own walls, heights, props, NPCs, encounter zones and entrances.</li>
+    <li>Quests that follow the story flags of the game and the pack, challenges with scores, trading cards from battles and dealers, and five <a href="../subsystems/expansion-modes.html">game modes</a>, several of them playable <a href="playing-online.html">online</a>.</li>
+  </ul>
+  <p>To start, play the <a href="sample-pack.html">sample pack</a>, then open it on the <a href="../tooling/expansion-workbench.html">workbench</a> to see how each part is written.</p>
+</section>
+
 <section class="doc-section" id="pack-vs-patch" data-doc="-">
-  <h2>A pack is not a ROM patch</h2>
-  <p>The project has two ways to change the game, and they point opposite ways. The <a href="../tooling/rom-patcher.html">randomizer and disc patcher</a> rewrite bytes on your copy of the disc, so any emulator or console plays the result. An expansion pack leaves the disc alone and adds to the <em>port</em>: it can do what no disc edit can - more enemies than a battle has seats, a map that exists on no disc, a poker table - because the engine is the one reading it.</p>
+  <h2>Expansion packs and ROM patches</h2>
+  <p>The <a href="../tooling/rom-patcher.html">randomizer and disc patcher</a> change a copy of your disc, so the result plays on any emulator or console. An expansion pack does not change the disc and plays only in the port, so it can add things that the original game has no room or code for, such as new maps or a poker table.</p>
   <table>
     <thead><tr><th></th><th>ROM patch</th><th>Expansion pack</th></tr></thead>
     <tbody>
       <tr><td>Changes</td><td>Your <code>.bin</code> (or a <code>.ppf</code> beside it)</td><td>Nothing on the disc</td></tr>
       <tr><td>Plays on</td><td>Any emulator or console</td><td>The port, native or browser</td></tr>
-      <tr><td>Bound by</td><td>Retail's code, sector sizes, free space</td><td>The engine's own limits</td></tr>
+      <tr><td>Limited by</td><td>The original's code, sector sizes and free space</td><td>The engine</td></tr>
       <tr><td>Shared as</td><td>A seed or a PPF</td><td>A pack folder or one <code>.lxpack</code></td></tr>
       <tr><td>Turned off by</td><td>Using the unpatched disc</td><td><em>Disable</em> (the play page) or turning it off on the Mods page</td></tr>
     </tbody>
   </table>
-  <p>Both share one rule: nothing that ships contains the disc's bytes.</p>
+  <p>Neither a PPF patch nor a pack contains data from the disc.</p>
 </section>
 
 <section class="doc-section" id="coordinates" data-doc="-">
-  <h2>Coordinates, not copies</h2>
-  <p>A pack monster is always <strong>derived</strong> from a retail one: the pack writes <code>base = { kind = "monster", id = 109 }</code> and new numbers, and the engine reads that monster's mesh, textures, animations and attacks off your disc. A pack map names the retail scene whose scenery it reuses; an NPC names the retail placement whose model it wears; a card's portrait names the monster it shows. Each of those is a <a href="../formats/expansion-pack.html#disc-references"><code>DiscRef</code></a>, a coordinate into the disc.</p>
+  <h2>Using content from the disc</h2>
+  <p>A pack refers to content on the disc by its position, and the engine reads it from your disc. For example, every pack monster is based on one from the original: the pack writes <code>base = { kind = "monster", id = 109 }</code> with new numbers, and the engine uses that monster's model, textures, animations and attacks. A map names the original scene whose scenery it uses, an NPC names the character whose model it uses, and a card names the monster in its picture. Such a reference is called a <a href="../formats/expansion-pack.html#disc-references"><code>DiscRef</code></a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The coordinate model. On the left, the shareable expansion pack holds TOML files: battle, maps, cards. Each names disc content by a DiscRef coordinate: monster 109, scene town01, npc town01 slot 12, tmd PROT 874 object 3, bgm 30. In the middle the engine's resolver checks each coordinate and reads the asset. On the right, the player's own disc image supplies the monster archive, scene bundles, MAN placements and music. Only the left side is ever shared; the disc bytes stay on the player's machine.">
       <defs><marker id="xh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -92,14 +103,14 @@
       <path class="dg-edge" d="M436 186 L486 230" marker-end="url(#xh-arrow)"/>
       <path class="dg-edge" d="M436 200 L486 286" marker-end="url(#xh-arrow)"/>
     </svg>
-    <figcaption>Pack to coordinate to disc. The validator range-checks a coordinate with no disc at all; with a disc (in the engine, or on the workbench) it also checks that the coordinate names something real.</figcaption>
+    <figcaption>From the pack, through a reference, to the disc. Without a disc, the validator checks that the reference is in range. With one, in the engine or on the workbench, it also checks that the content exists.</figcaption>
   </figure>
-  <p>The validator backs the rule up: a file under <code>assets/</code> must be a PNG, glTF, Ogg, WAV or plain text file and must not look like any disc format, and no file in a pack may be named like a disc file (<a href="../formats/expansion-pack.html#the-no-disc-bytes-rule">the no-disc-bytes rule</a>). That is what makes a pack safe to post anywhere.</p>
+  <p>The validator also refuses files that could come from the disc. Files in <code>assets/</code> must be PNG, glTF, Ogg, WAV or plain text, and must not look like a disc format, and no file may have the name of a disc file (<a href="../formats/expansion-pack.html#the-no-disc-bytes-rule">the no-disc-bytes rule</a>).</p>
 </section>
 
 <section class="doc-section" id="layout" data-doc="-">
-  <h2>What is in a pack</h2>
-  <p>Every file but the manifest is optional, and every key in a file is optional: a pack writes only what it changes.</p>
+  <h2>Files in a pack</h2>
+  <p>Only <code>pack.toml</code> is required. A pack contains the other files, and the settings in them, only for what it changes.</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">required</span><span class="bm-name">pack.toml</span><span class="bm-size">id, name, version</span></div>
     <div class="bm-cell" style="--w:3"><span class="bm-off">fights</span><span class="bm-name">battle.toml progression.toml</span><span class="bm-size">monsters, curve</span></div>
@@ -108,7 +119,7 @@
     <div class="bm-cell" style="--w:2"><span class="bm-off">places</span><span class="bm-name">maps/*.toml</span><span class="bm-size">one per map</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">own files</span><span class="bm-name">assets/</span><span class="bm-size">png, ogg, ...</span></div>
   </div>
-  <p class="dg-note">The pack as a directory, by what each file is for; as an <code>.lxpack</code> the same files sit in one deterministic archive.</p>
+  <p class="dg-note">The files of a pack by purpose. An <code>.lxpack</code> contains the same files in one archive.</p>
   <div class="card-grid cols-2">
     <a class="card" href="../formats/expansion-pack.html">
       <div class="card-title">The format</div>
@@ -139,7 +150,7 @@
 
 <section class="doc-section" id="reaching-the-engine" data-doc="-">
   <h2>How a pack reaches the engine</h2>
-  <p>Both hosts end in the same call. The native window takes a pack folder or an <code>.lxpack</code>; the browser page takes an <code>.lxpack</code> (a file pick, or the bundle the workbench hands over). Each validates it - a pack with errors is refused, with the first few named - and activates it through <code>SceneHost::activate_expansion_pack</code>, which is <code>World::activate_expansion</code>: the battle tables compile, the XP curve swaps, the quest runtime adopts any progress a save kept for the pack.</p>
+  <p>The desktop version loads a pack folder or an <code>.lxpack</code>; the browser loads an <code>.lxpack</code>, from a file or from the workbench. Both validate the pack, refuse it if it has errors, and activate it through <code>SceneHost::activate_expansion_pack</code>, which is <code>World::activate_expansion</code>. This builds the battle tables, replaces the XP curve and loads any progress that the save has for the pack.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two hosts, one activation path. Native: the launcher's Mods page or play-window --expansion with a folder or an .lxpack. Browser: the play page's Mods panel, or the workbench's Play pack hand-off through IndexedDB, both reaching LegaiaRuntime.load_expansion. Both validate the files and call SceneHost.activate_expansion_pack, which is World.activate_expansion. From there New Game, Continue, entrances, the Journal's Travel page and the direct map entries play with the pack.">
       <defs><marker id="xh-arrow2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -175,17 +186,6 @@
       <path class="dg-edge" d="M325 190 L360 142" marker-end="url(#xh-arrow2)"/>
       <path class="dg-edge" d="M490 105 L528 120" marker-end="url(#xh-arrow2)"/>
     </svg>
-    <figcaption>Two hosts, one activation path. A save made with the pack keeps its progress in its own block, so loading it without the pack keeps that progress for later rather than losing it.</figcaption>
+    <figcaption>Both versions activate a pack in the same way. A save stores the pack's progress separately, so it is kept when you load the save without the pack.</figcaption>
   </figure>
-</section>
-
-<section class="doc-section" id="what-a-pack-can-do" data-doc="-">
-  <h2>What a pack can do that retail cannot</h2>
-  <ul class="bullets">
-    <li><strong>Fights past the seat limit.</strong> A battle has four monster seats; a formation's <a href="../formats/expansion-pack-battle.html#waves">waves</a> bring more in as seats free up, and one victory pays for all of them.</li>
-    <li><strong>A reason to reach 99.</strong> A banded or explicit XP curve, EXP and gold multipliers, and enemies that scale with the party past a level.</li>
-    <li><strong>New places.</strong> A <a href="../formats/expansion-pack-maps.html">map</a> painted tile by tile over a retail scene's scenery, with its own walls, heights, props, NPCs and encounter zones, reached through an entrance in the retail world.</li>
-    <li><strong>New things to do.</strong> Quests that track retail story flags and the pack's own, challenges with scores, trading cards dropped in battle and sold at dealers, and five <a href="../subsystems/expansion-modes.html">game modes</a> - several of them playable <a href="playing-online.html">online</a>.</li>
-  </ul>
-  <p class="callout callout-tip">Start with the <a href="sample-pack.html">sample pack</a>: load it, play it, then open it on the <a href="../tooling/expansion-workbench.html">workbench</a> and see how each piece is written.</p>
 </section>
