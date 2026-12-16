@@ -42,13 +42,13 @@ assets/...         the modder's own files (art, models, sound, text)
 README.md, LICENSE, LICENSE.md, LICENSE.txt, CHANGELOG.md
 ```
 
-The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning so a misspelt section name does not vanish silently. A section file that is absent is the section's default (empty). `maps/` is flat: `maps/a/b.toml` is not a map.
+The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning, so a misspelt section name is noticed. A section file that is absent is the section's default (empty). `maps/` is flat: `maps/a/b.toml` is not a map.
 
 The whole tree is one `PackFiles` value (`BTreeMap<path, bytes>`). The directory walker, the bundle reader and the browser workbench each produce one, so a pack parses the same way whichever form it arrived in.
 
 ## The manifest
 
-`pack.toml` is `manifest::PackManifest`. Unknown keys are an error, so a typo fails loudly.
+`pack.toml` is `manifest::PackManifest`. Unknown keys are an error, so a typo is reported.
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
@@ -85,7 +85,7 @@ Three versions meet when a pack loads: the pack's own `version`, the **pack form
 | Pack format | `schema` is in `MIN_SCHEMA_VERSION..=SCHEMA_VERSION` (`1..=3`) | "written in pack format N, newer than this engine reads ... update the engine" |
 | Engine | `min_engine` is absent, or not newer than `ENGINE_VERSION` | "needs engine X or newer; this engine is Y" |
 
-`ExpansionPack::from_files` runs both gates first, on a lenient read of `pack.toml` (`manifest::ManifestPeek`), before the strict parse. A pack from a newer format may carry keys this build has never heard of, and `deny_unknown_fields` would otherwise report the first of them as a typo; the gate reports the real reason instead. Since every reader parses through `from_files` - the native `--expansion`, the launcher, the play page, the workbench - every host refuses the same way. Old packs keep loading: schemas 2 (`cover`, `min_engine`) and 3 (`short_name`) only added optional keys, so an older pack is a valid newer one with them absent. The validator warns when a manifest uses a key newer than its `schema`, since an older engine would trip on it.
+`ExpansionPack::from_files` runs both gates first, on a lenient read of `pack.toml` (`manifest::ManifestPeek`), before the strict parse. A pack from a newer format may carry keys this build does not know, and `deny_unknown_fields` would otherwise report the first of them as a typo. The version check reports the real reason. Since every reader parses through `from_files` - the native `--expansion`, the launcher, the play page, the workbench - every host refuses the same way. Old packs keep loading: schemas 2 (`cover`, `min_engine`) and 3 (`short_name`) only added optional keys, so an older pack is a valid newer one with them absent. The validator warns when a manifest uses a key newer than its `schema`, since an older engine would trip on it.
 
 ### Dependencies
 
@@ -466,7 +466,7 @@ Every file under `assets/` must pass all of these:
 
 Anywhere in the pack, a file named like a disc file is refused: `PROT.DAT`, `DMY.DAT`, `SCUS_942.54`, `SYSTEM.CNF`, `CDNAME.TXT`, a disc image (`.bin`, `.iso`, `.cue`, `.img`, `.ccd`, `.sub`, `.mdf`, `.mds`, `.chd`, `.ecm`, `.pbp`), streamed media (`.str`, `.xa`), or a retail format's extension (`.dat`, `.exe`, `.tim`, `.tmd`, `.vab`, `.vag`, `.seq`, `.lzs`, `.man`, `.mes`, `.anm`, `.mdt`, `.dpk`, `.spk`, `.pch`).
 
-The rule exists because packs are made to be shared, and the disc's bytes are not the project's to share. A coordinate costs the modder nothing - the engine reads the mesh, texture or cue from the player's own disc - and it keeps every pack legal to post. The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch. The checks are a guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.
+The rule exists because packs are made to be shared, and the game's data may not be. With a coordinate, the engine reads the mesh, texture or cue from the player's own disc, and the pack can be posted publicly. The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch. The checks are a guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.
 
 ## Sharing and trust
 
@@ -483,7 +483,7 @@ A pack is downloaded from strangers and opened in a browser tab or beside a game
 
 A pack that passes them is opened; ordinary validation errors (a dangling reference, a value out of range) are left for the workbench to show and keep the engine from activating the pack. The play page never trusts its own stored copy either: every activation re-reads the bytes through the gates and the validator.
 
-What the checks do not promise: they guard against accidents and obvious lures, not against every way to hide data in a valid PNG or Ogg file, and they cannot tell whether text a modder pasted in came from the game. A pack's author answers for its content; the engine's part is that opening one can do nothing but add content to the game. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.
+The checks catch accidents and obvious attempts to disguise a file. They do not detect data hidden in a valid PNG or Ogg file, and they cannot tell whether pasted text came from the game. The author is responsible for a pack's content. The engine ensures that opening a pack only adds content to the game. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.
 
 ## Save compatibility
 
@@ -497,11 +497,11 @@ The save's expansion block ([`expansion-pack-quests.md`](expansion-pack-quests.m
 | Pack item held or worn, art, spell | Dropped; a worn slot falls empty (the retail record's byte under pack gear is already `0`). |
 | Pack flags and counters | Kept: free-form names, not definitions. |
 
-Nothing fails and nothing is invented. The report (`CompatReport`) is logged line by line and shown as one toast on both hosts (`Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped`), and the play page's expansion status repeats it (`World::expansion_compat_report`). The next save writes the reconciled progress under the new version.
+The load always succeeds, and no progress is made up for missing entries. The report (`CompatReport`) is logged line by line and shown as one toast on both hosts (`Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped`), and the play page's expansion status repeats it (`World::expansion_compat_report`). The next save writes the reconciled progress under the new version.
 
 ## Diff and changelog
 
-`diff::diff_packs(old, new)` compares two versions of a pack through each file's TOML value, so it is blind to comments, key order and layout. Within a file every top-level key that holds a table of entries (`monsters`) or an array of tables with an `id` (`quests`, `cards`) is a collection, its entries matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value. Other top-level keys are entries of the file's `settings`; each map file is an entry of `maps`, each asset of `assets` (by content), and the manifest one entry of its own.
+`diff::diff_packs(old, new)` compares two versions of a pack through each file's TOML value, so it ignores comments, key order and layout. Within a file every top-level key that holds a table of entries (`monsters`) or an array of tables with an `id` (`quests`, `cards`) is a collection, its entries matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value. Other top-level keys are entries of the file's `settings`; each map file is an entry of `maps`, each asset of `assets` (by content), and the manifest one entry of its own.
 
 `PackDiff::bump` reads the change as semver: a removal is major (it can break saves and dependent packs; below `1.0.0` it bumps the minor), an addition minor, a change alone a patch, and the manifest's own fields do not count. `suggested_version` applies it to the old version, and `changelog` drafts a Markdown section (`## 0.2.0`, then Added / Changed / Removed lines naming each entry and its file) for the top of `CHANGELOG.md`. The workbench's Share panel and `asset expansion diff` both run it.
 

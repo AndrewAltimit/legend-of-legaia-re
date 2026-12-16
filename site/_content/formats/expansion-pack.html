@@ -23,7 +23,7 @@
   </dl>
   <aside class="callout callout-tip">
     <p class="callout-title">No disc bytes</p>
-    <p>A pack carries <strong>no bytes from the disc</strong>. Every disc asset it uses is named by a coordinate (<a href="#disc-references"><code>DiscRef</code></a>) and resolved against the disc the player supplies - the same rule a shareable <a href="../tooling/translation.html">language pack</a> follows.</p>
+    <p>A pack carries <strong>no bytes from the disc</strong>. Every disc asset it uses is named by a coordinate (<a href="#disc-references"><code>DiscRef</code></a>) and read from the disc the player supplies, as with a shareable language pack.</p>
     <p><a href="../guides/sample-pack.html">The sample pack</a> (<code>packs/sample/</code>) is written with exactly the format and tooling on this page.</p>
   </aside>
 </section>
@@ -50,7 +50,7 @@
   assets/...         the modder's own files (art, models, sound, text)
   README.md  LICENSE[.md|.txt]  CHANGELOG.md</code></pre>
   <ul class="bullets">
-    <li>Anything else is ignored, loudly. The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning, so a misspelt section name does not vanish silently.</li>
+    <li>The loader reads the files above and ignores anything else. The validator reports an ignored file as a warning, so a misspelt section name is noticed.</li>
     <li><code>maps/</code> is flat: <code>maps/a/b.toml</code> is not a map.</li>
   </ul>
   <p>The whole tree is one <code>PackFiles</code> value (<code>BTreeMap&lt;path, bytes&gt;</code>). The directory walker, the bundle reader and the browser workbench each produce one, so a pack parses the same way whichever form it arrived in.</p>
@@ -58,7 +58,7 @@
 
 <section class="doc-section" id="the-manifest" data-doc="the-manifest">
   <h2>The manifest: <code>pack.toml</code></h2>
-  <p>The manifest identifies the pack and states what it needs. <code>pack.toml</code> is <code>manifest::PackManifest</code>. Unknown keys are an error, so a typo fails loudly.</p>
+  <p>The manifest identifies the pack and states what it needs. <code>pack.toml</code> is <code>manifest::PackManifest</code>. Unknown keys are an error, so a typo is reported.</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -97,8 +97,8 @@ version = "0.1.0"</code></pre>
     </tbody>
   </table>
   <ul class="bullets">
-    <li>The gates run before the strict parse. <code>ExpansionPack::from_files</code> runs both gates first, on a lenient read of <code>pack.toml</code> (<code>manifest::ManifestPeek</code>). A pack from a newer format may carry keys this build has never heard of, and <code>deny_unknown_fields</code> would otherwise report the first of them as a typo; the gate reports the real reason instead.</li>
-    <li>Every reader refuses alike: every reader parses through <code>from_files</code>, so the native <code>--expansion</code>, the launcher, the play page and the workbench all give the same refusal.</li>
+    <li>The version checks run before the strict parse. <code>ExpansionPack::from_files</code> runs both gates first, on a lenient read of <code>pack.toml</code> (<code>manifest::ManifestPeek</code>). A pack from a newer format may carry keys this build does not know, and <code>deny_unknown_fields</code> would otherwise report the first of them as a typo. The version check reports the real reason.</li>
+    <li>Every reader gives the same refusal: every reader parses through <code>from_files</code>, so the native <code>--expansion</code>, the launcher, the play page and the workbench report it in the same way.</li>
     <li>Old packs keep loading: Schemas 2 (<code>cover</code>, <code>min_engine</code>) and 3 (<code>short_name</code>) only added optional keys, so an older pack is a valid newer one with them absent.</li>
     <li>A key newer than its schema is a warning. The validator warns when a manifest uses a key newer than its <code>schema</code>, since an older engine would trip on it.</li>
   </ul>
@@ -193,7 +193,7 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
       <text class="dg-label" x="610" y="168">never shared</text>
       <text class="dg-sub" x="610" y="188">the disc's bytes</text>
     </svg>
-    <figcaption>A coordinate costs the modder nothing: the engine reads the asset from the player's own disc, and the pack stays legal to post.</figcaption>
+    <figcaption>The engine reads the asset from the player's own disc, so the pack contains no game data and can be posted publicly.</figcaption>
   </figure>
   <p>Each <code>kind</code> has its own fields and its own coordinate space:</p>
   <table>
@@ -212,7 +212,7 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
     <p class="callout-title">Which PROT index</p>
     <p>PROT numbers are <strong>extraction</strong> indices, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>, not raw TOC indices (<a href="cdname.html#numbering-space">numbering space</a>).</p>
   </aside>
-  <p>Checking happens in two halves:</p>
+  <p>References are checked in two steps:</p>
   <ul class="bullets">
     <li>Without a disc: <code>DiscRef::check_range</code> needs no disc and rejects a coordinate no NA disc can satisfy.</li>
     <li>Against the player's disc: <code>refs::DiscResolver</code> is the disc-backed half: the engine (and the workbench) implement <code>resolve(&amp;DiscRef) -&gt; Result&lt;(), String&gt;</code> over the player's disc - does entry 874 hold a TMD with an object 3 - and <code>validate::validate_with</code> runs every coordinate a section recorded through it.</li>
@@ -358,7 +358,7 @@ name = "Gi"
   <p>It warns on a dealer stocking an unpriced booster and on a dealer paying over the sell value. The runtime is on <a href="../subsystems/expansion-modes.html#trading-cards">game modes</a>.</p>
 
   <h3 id="modes-toml">modes.toml</h3>
-  <p>Instances of the port's own game modes: a pack picks the numbers and the layout, and the rules live in <code>legaia_engine_modes</code> (<a href="../subsystems/expansion-modes.html">game modes</a>).</p>
+  <p>Instances of the port's own game modes: a pack picks the numbers and the layout, and the rules are in `legaia_engine_modes (<a href="../subsystems/expansion-modes.html">game modes</a>).</p>
   <p>The section is six arrays of tables, one per mode: <code>[[poker]]</code>, <code>[[card_duels]]</code>, <code>[[golf]]</code>, <code>[[races]]</code>, <code>[[prop_hunt]]</code> and <code>[[party_nights]]</code>. Every instance starts with the same three keys:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
@@ -625,12 +625,12 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
   <h4 id="seated-npcs">Seated NPCs</h4>
   <p>A table NPC with <code>sit</code> sits. The stage draws a wooden chair at its seat (seat, legs, a back on the side away from the table, in the table's wood), and the NPC plays the <code>sit</code> clip in place of its idle while the game is seated. It goes back to its own clip and tile when the seat closes.</p>
   <ul class="bullets">
-    <li>The chair is part of the stage. Like the built-in table, it needs no prop on the map and stands only while someone sits on it.</li>
+    <li>The chair is drawn by the game mode. Like the built-in table, it needs no prop on the map, and it is shown only while someone sits on it.</li>
     <li><code>sit</code> must be a seated clip. It is a clip id of the NPC's borrowed placement (the <code>clip</code> numbering) that the posture table (<a href="expansion-pack-maps.html#npcs">map NPCs</a>) lists as <code>seated</code>; the validator warns on any other, and on <code>sit</code> given to a spectator.</li>
     <li>Reactions follow the pose: a reaction clip still plays over <code>sit</code>, so a seated NPC's <code>think</code> / <code>cheer</code> / <code>slump</code> / <code>fold</code> / <code>all_in</code> should be seated clips too, or left out; a standing NPC's should be standing clips.</li>
     <li>What the validator warns on. A reaction clip the posture table measures in the other pose (or as a walk), and one the NPC's model does not play.</li>
-    <li>What it cannot see: the posture table cannot see a clip that flings the limbs while keeping the head, so a reaction is picked from the table's close-up: the duel's reaction shot frames the opponent at the end.</li>
-    <li>The party leader stands: the party leader stands at the player's side: the party's field bank has no seated clip, and no scene bank a pack map borrows from has one for its rig.</li>
+    <li>The posture table looks only at the head, so it does not notice a clip that throws the limbs about. Check reactions by eye in the close-up at the end of a duel, which frames the opponent.</li>
+    <li>The party leader stands at the player's side: the party's field bank has no seated clip, and no scene bank a pack map borrows from has one for its rig.</li>
   </ul>
 
   <h4 id="modes-checked-when">What is checked when</h4>
@@ -697,14 +697,14 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
       <tr><td><code>+0x2C</code></td><td>path length</td><td>Path, UTF-8</td></tr>
     </tbody>
   </table>
-  <h3 id="bundle-rules">What the writer and the reader hold to</h3>
+  <h3 id="bundle-rules">Rules for the writer and the reader</h3>
   <ul class="bullets">
     <li>The writer deflates an entry only when that makes it smaller.</li>
-    <li>The reader trusts nothing first. Before it trusts the table it checks the magic, the file size against <code>MAX_BUNDLE_LEN</code>, the version, the flags and the trailer. The version is checked before the checksum, so a bundle from a newer writer says so whatever else changed.</li>
+    <li>Before it uses the table, the reader checks the magic, the file size against <code>MAX_BUNDLE_LEN</code>, the version, the flags and the trailer. The version is checked before the checksum, so a bundle from a newer writer is reported as such.</li>
     <li>Then the table: the reader refuses unsorted or duplicate paths, unknown methods, a stored entry whose lengths differ and trailing bytes, inflates each entry to exactly its declared length, and checks each entry's digest.</li>
-    <li>Paths stay inside the output directory. A path must be relative, <code>/</code>-separated, at most 255 bytes, with no empty, <code>.</code> or <code>..</code> component and none of <code>\</code>, <code>:</code> or NUL, which keeps an unpacked bundle inside its output directory on every host.</li>
+    <li>A path must be relative, <code>/</code>-separated, at most 255 bytes, with no empty, <code>.</code> or <code>..</code> component and none of <code>\</code>, <code>:</code> or NUL, which keeps an unpacked bundle inside its output directory on every host.</li>
     <li>Limits: 16384 entries, 64 MiB per entry and 512 MiB in total once decompressed.</li>
-    <li>Error kinds: every refusal carries a <code>bundle::BundleErrorKind</code> inside its error - <code>not_a_bundle</code>, <code>corrupt</code>, <code>unsupported_version</code>, <code>too_large</code> or <code>bad_path</code> - so a reader can word it for a person rather than print the parser's message.</li>
+    <li>Error kinds: every refusal carries a <code>bundle::BundleErrorKind</code> inside its error - <code>not_a_bundle</code>, <code>corrupt</code>, <code>unsupported_version</code>, <code>too_large</code> or <code>bad_path</code> - so that a program can show its own message to the user.</li>
     <li>Layout only: <code>asset expansion bundle</code> writes only the files of the <a href="#layout">layout</a>, which is everything the loader reads, so a bundle unpacks to exactly the editable tree and the workbench's import-and-export reproduces it byte for byte.</li>
   </ul>
 </section>
@@ -735,7 +735,7 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
   </table>
 
   <h3 id="flow-lints">Flow lints</h3>
-  <p>The flow lints (<code>flow::lint</code>) look for content a player can never meet and state nothing uses. Each is a warning:</p>
+  <p>The flow lints (<code>flow::lint</code>) look for content the player cannot reach and for state that nothing uses. Each is a warning:</p>
   <ul class="bullets">
     <li>a pack flag or counter read and never written, or written and never read;</li>
     <li>a map, quest or challenge the player cannot reach;</li>
@@ -799,18 +799,18 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
     </tbody>
   </table>
   <aside class="callout callout-provenance">
-    <p class="callout-title">Why the rule, and what it cannot do</p>
-    <p>Packs are made to be shared, and the disc's bytes are not the project's to share. A coordinate costs the modder nothing - the engine reads the mesh, texture or cue from the player's own disc - and it keeps every pack legal to post.</p>
+    <p class="callout-title">Reasons for the rule, and its limits</p>
+    <p>Packs are made to be shared, and the game's data may not be. With a coordinate, the engine reads the mesh, texture or cue from the player's own disc, and the pack can be posted publicly.</p>
     <p>The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch.</p>
-    <p>The checks are a guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.</p>
+    <p>The checks prevent accidents and cannot prove that a pack is clean. Text a modder pastes in from the game is still the modder's responsibility.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="sharing-and-trust" data-doc="sharing-and-trust">
   <h2>Sharing and trust</h2>
-  <p>A pack is downloaded from strangers and opened in a browser tab or beside a game, so its contents are <strong>data only</strong>.</p>
+  <p>Players download packs from people they do not know, so a pack's contents are <strong>data only</strong>.</p>
   <ul class="bullets">
-    <li>Nothing is executed: nothing in a pack is ever executed or interpreted as code: the engine reads TOML into typed structures, decodes PNG, glTF, Ogg and WAV with its own decoders, and shows text as text.</li>
+    <li>Nothing in a pack is executed or interpreted as code: the engine reads TOML into typed structures, decodes PNG, glTF, Ogg and WAV with its own decoders, and shows text as text.</li>
     <li>No scripting language: a cutscene, a boss script or a quest is a fixed vocabulary of steps the engine's own kernels run, bounded by the validator.</li>
     <li>No fetches: no field holds a URL the engine fetches; <code>homepage</code> is shown, never followed.</li>
   </ul>
@@ -828,9 +828,8 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
   <p>A pack that passes them is opened; ordinary validation errors (a dangling reference, a value out of range) are left for the workbench to show and keep the engine from activating the pack.</p>
   <p>The play page never trusts its own stored copy either: every activation re-reads the bytes through the gates and the validator. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.</p>
   <aside class="callout callout-warn">
-    <p class="callout-title">What the checks do not promise</p>
-    <p>They guard against accidents and obvious lures, not against every way to hide data in a valid PNG or Ogg file, and they cannot tell whether text a modder pasted in came from the game.</p>
-    <p>A pack's author answers for its content; the engine's part is that opening one can do nothing but add content to the game.</p>
+    <p class="callout-title">Limits of the checks</p>
+    <p>The checks catch accidents and obvious attempts to disguise a file. They do not detect data hidden in a valid PNG or Ogg file, and they cannot tell whether pasted text came from the game. The author is responsible for a pack's content. The engine ensures that opening a pack only adds content to the game.</p>
   </aside>
 </section>
 
@@ -848,12 +847,12 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
       <tr><td>Pack flags and counters</td><td>Kept: free-form names, not definitions.</td></tr>
     </tbody>
   </table>
-  <p>Nothing fails and nothing is invented. The report (<code>CompatReport</code>) is logged line by line and shown as one toast on both hosts (<code>Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped</code>), and the play page's expansion status repeats it (<code>World::expansion_compat_report</code>). The next save writes the reconciled progress under the new version.</p>
+  <p>The load always succeeds, and no progress is made up for missing entries. The report (<code>CompatReport</code>) is logged line by line and shown as one toast on both hosts (<code>Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped</code>), and the play page's expansion status repeats it (<code>World::expansion_compat_report</code>). The next save writes the reconciled progress under the new version.</p>
 </section>
 
 <section class="doc-section" id="diff-and-changelog" data-doc="diff-and-changelog">
   <h2>Diff and changelog</h2>
-  <p><code>diff::diff_packs(old, new)</code> compares two versions of a pack through each file's TOML value, so it is blind to comments, key order and layout. It sorts what it finds into entries:</p>
+  <p><code>diff::diff_packs(old, new)</code> compares two versions of a pack through each file's TOML value, so it ignores comments, key order and layout. It sorts what it finds into entries:</p>
   <ul class="bullets">
     <li>Collections: Within a file, every top-level key that holds a table of entries (<code>monsters</code>) or an array of tables with an <code>id</code> (<code>quests</code>, <code>cards</code>) is a collection. Its entries are matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value.</li>
     <li>Settings: Other top-level keys are entries of the file's <code>settings</code>.</li>
@@ -873,7 +872,7 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
 
 <section class="doc-section" id="tooling" data-doc="tooling">
   <h2>Tooling</h2>
-  <p>The command line covers the whole loop: validate, bundle, unpack, compare, list and play.</p>
+  <p>The command line covers every step: validate, bundle, unpack, compare, list and play.</p>
 <pre><code>asset expansion info                                   # schema, bundle version, layout
 asset expansion validate packs/sample [--strict]      # a directory or an .lxpack
 asset expansion bundle packs/sample -o sample.lxpack # refuses a pack with errors
