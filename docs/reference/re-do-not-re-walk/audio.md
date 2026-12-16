@@ -90,7 +90,7 @@ seconds only, where the cast's own cues sound, and within `0.03` dB of the engin
 every window after; the channel renders the score and nothing the cast keys, and the
 state has no cue voice sounding at its first sample (no voice record owned `0x21`), so
 `--cue-voices` changes nothing. The level is the cast's CD-XA voice (`XA11` channel `0`) in a
-whole-window energy ratio, and the [`cast` channel](../../subsystems/audio/pcm.md#the-cast-channel),
+whole-window energy ratio, and the [`cast` channel](../../subsystems/audio/pcm-cast.md#the-cast-channel),
 which renders it, reads `+0.01` dB.
 
 <a id="one-note-of-theeders-score-was-not-keyed-late-on-its-own"></a>

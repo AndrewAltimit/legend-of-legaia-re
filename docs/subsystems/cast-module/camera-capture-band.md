@@ -182,7 +182,7 @@ Zeto's two casts share one body. Call Wave is the warning, and Big Wave is the s
 
 **Call Wave.** Arm 1 tints the caster soft red, storing arm `7` of the tint SM into `caster[+0x21C]` (`0x801F6D8C..0x801F6D98`). Arms 2 and 3 store `0` on their passes (`0x801F6E44`, `0x801F6E7C`), after which arm 0 of the SM eases the body back. Big Wave's branch makes no such store.
 
-Call Wave deals no damage. It never reaches arm 7, the module's one damage site (`jal 0x801DD4B0` at `0x801F73DC`): arms 1 and 2 step on, and arm 3 ends the module once its countdown drains (`s6` cleared at `0x801F6E84`). The band folds nothing for it (`cast_module_ticks::call_wave_folds`), and the baked power `0x120` in `CAPTURE_SITE_POWERS` is Big Wave's alone. A folded hit would land on the cast's own target, Zeto himself, and sound knockback cues where retail is silent ([real retail PCM](../audio/pcm.md#the-cast-channel)).
+Call Wave deals no damage. It never reaches arm 7, the module's one damage site (`jal 0x801DD4B0` at `0x801F73DC`): arms 1 and 2 step on, and arm 3 ends the module once its countdown drains (`s6` cleared at `0x801F6E84`). The band folds nothing for it (`cast_module_ticks::call_wave_folds`), and the baked power `0x120` in `CAPTURE_SITE_POWERS` is Big Wave's alone. A folded hit would land on the cast's own target, Zeto himself, and sound knockback cues where retail is silent ([real retail PCM](../audio/pcm-cast.md#the-cast-channel)).
 
 **Big Wave's caster.** Its arm-0 branch halves the caster's animation rate `+0x21D` beside its stage store (`0x801F6BFC..0x801F6C08`; `zeto_big_wave_mid_cast` holds Zeto at `4`), so Zeto sways at half speed until the Done arm's restore.
 
