@@ -52,7 +52,7 @@ the file bytes, so it resolves the same way as the
 
 ## Who reads it
 
-Two routines on the disc read the table, and nothing else does: the
+Two routines on the disc read the table: the
 `lui`/`addiu` pair forming `0x80077828` occurs twice across
 `SCUS_942.54` and every PROT entry (`find-gp-relative-refs.py --va 0x80077828
 --prot`), at `0x8004B53C` in `SCUS_942.54` and at `0x801F79F0` in PROT 0941.

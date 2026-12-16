@@ -46,13 +46,13 @@
   <p>Every field is Confirmed. One spell id flows through the record like this: the queued id on the acting actor (<code>+0x1DF</code>) selects the record; <code>+0</code> picks the cast band, <code>+1</code> the module within it, <code>+2</code> the target shape, <code>+3</code> the MP cost, <code>+4</code> the description and <code>+8</code> the name.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Table length</p>
-    <p>The 12-byte walk does not stop at record <code>0xBD</code>; only the reader bounds it. A tool that sweeps ids up to 255 walks straight into the neighbouring tables, and a <em>write</em> there corrupts the description pointers and the arts-name table on a patched disc. <code>SPELL_COUNT</code> is 190 (<a href="#past-the-extent">reading past the extent</a>).</p>
+    <p>The last record is <code>0xBD</code>, and the table has no end marker. A tool that goes through ids up to 255 reads into the neighbouring tables, and a write there corrupts the description pointers and the arts-name table on a patched disc. <code>SPELL_COUNT</code> is 190 (<a href="#past-the-extent">reading past the extent</a>).</p>
   </aside>
 </section>
 
 <section class="doc-section" id="id-ranges">
   <h2>Id ranges</h2>
-  <p>The one shared numbering splits into these bands:</p>
+  <p>The numbering is divided into these bands:</p>
   <table>
   <thead><tr><th>Ids</th><th>Contents</th></tr></thead>
   <tbody>
@@ -82,7 +82,7 @@
     <tr><td><code>0x8B</code></td><td>Nova</td><td>wind</td><td>48</td><td>one enemy</td><td><code>0x32</code></td><td><code>0x00</code></td></tr>
   </tbody>
   </table>
-  <p>The nine enemy-side spells share <code>+0 = 0x32, +1 = 0x00</code>: the table cannot tell Gimard from Nova, which is the first sign that damage lives elsewhere. The two ally-side spells break the pattern (<code>0x83</code> Vera is <code>0x00 / 0x03</code>, <code>0x89</code> Orb is <code>0x01 / 0x04</code>).</p>
+  <p>The nine enemy-side spells share <code>+0 = 0x32, +1 = 0x00</code>: so the table does not distinguish Gimard from Nova, and their damage must be defined elsewhere. The two ally-side spells differ (<code>0x83</code> Vera is <code>0x00 / 0x03</code>, <code>0x89</code> Orb is <code>0x01 / 0x04</code>).</p>
   <p>The engine mirror of the player block is <code>legaia_engine_battle::retail_magic</code> (<code>SERU_MAGIC</code> + <code>retail_seru_magic_catalog</code>); the Seru that teach these ids are wired in <code>legaia_engine_battle::seru_learning::SeruRegistry::retail</code>.</p>
 </section>
 
@@ -103,16 +103,16 @@
     <tr><td><code>0x66</code> / <code>0x46</code></td><td>all / one of the party</td><td>the capture-class boss specials (Mystic Circle <code>0xB7</code>, Final Crisis <code>0xB4</code>, Evil Seru Magic <code>0xAD</code>, Ultra Charge <code>0xA5</code>)</td></tr>
   </tbody>
   </table>
-  <p>Both runtime target pickers test exactly these bits: the monster AI branches on <code>byte &amp; 0x60</code> and the player picker on <code>0x40</code> then <code>0x20</code> - the same ladder the <a href="item-effect-table.html#flags">item-effect descriptors</a>' <code>+2</code> byte runs.</p>
+  <p>Both runtime target pickers test these bits: the monster AI branches on <code>byte &amp; 0x60</code> and the player picker on <code>0x40</code> then <code>0x20</code> - the same ladder the <a href="item-effect-table.html#flags">item-effect descriptors</a>' <code>+2</code> byte runs.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Bit <code>0x02</code> is not the side bit</p>
-    <p>Bit <code>0x02</code> is a third, independent flag, <strong>field-castable</strong>. The field Magic list's build tests it (<code>andi v0,v0,0x2</code> at <code>0x800311D0</code>, <code>FUN_80030628</code>) and greys every row without it (<a href="../subsystems/field-menu.html">field menu</a>); no target picker reads it. It is set on the player block's heals (<code>0x06</code> / <code>0x26</code>) and, harmlessly, on the boss specials, which never reach a player list.</p>
+    <p class="callout-title">Bit <code>0x02</code></p>
+    <p>Bit <code>0x02</code> is an independent flag, field-castable. The field Magic list's build tests it (<code>andi v0,v0,0x2</code> at <code>0x800311D0</code>, <code>FUN_80030628</code>) and greys every row without it (<a href="../subsystems/field-menu.html">field menu</a>); no target picker reads it. It is set on the player block's heals (<code>0x06</code> / <code>0x26</code>) and on the boss specials, which never appear in a player's list.</p>
     <p>Read as the side bit, it agrees on the four player-block values and misreads every other byte that carries one bit without the other:</p>
     <ul class="bullets">
       <li>the boss specials' <code>0x66</code> / <code>0x46</code> as ally-side - an engine seat that took that reading aimed Mystic Circle at Cort himself, where retail's capture holds <code>+0x1DD = 8</code>;</li>
       <li>Horn's <code>0x24</code> and the buff tier's <code>0x04</code> as enemy-side.</li>
     </ul>
-    <p>Horn's byte is therefore not an exception: <code>0x24</code> is all allies, which is what the revive does (<code>horn_summon_mid_cast</code> holds <code>+0x1DD = 8</code> on a party caster).</p>
+    <p>Horn's byte follows the rule: <code>0x24</code> is all allies, which is what the revive does (<code>horn_summon_mid_cast</code> holds <code>+0x1DD = 8</code> on a party caster).</p>
   </aside>
   <h3 id="target-pickers">Target pickers</h3>
   <p>The monster picker <code>FUN_801E9FD4</code> loads the byte and branches on <code>andi 0x60</code> at <code>0x801EA5A4</code>. Its result goes to the actor's target byte <code>+0x1DD</code>:</p>
@@ -126,7 +126,7 @@
     </tbody>
   </table>
   <p>The player picker <code>FUN_801D0748</code> tests <code>andi 0x40</code> at <code>0x801D1C50</code> / <code>0x801D1C58</code> (PROT 0898) and then <code>0x20</code>, the same ladder the item-effect descriptors' <code>+2</code> bit <code>0x40</code> runs at <code>0x801D18E0</code>.</p>
-  <p>The per-monster <code>switch</code> after the picker can override the shape. Slime Divide <code>0x50</code> carries <code>0x24</code>, and its arms store the caster's own seat (<code>addiu v0,s7,0x3; sb v0,0x1dd(s4)</code> at <code>0x801EB9AC</code>), which PROT 0940's split saves and restores around its <code>9</code>; the cast-begin's facing store skips a self target (<code>0x801E4350</code>).</p>
+  <p>The per-monster <code>switch</code> after the picker can override the shape. Slime Divide <code>0x50</code> carries <code>0x24</code>, and its arms store the caster's own position (<code>addiu v0,s7,0x3; sb v0,0x1dd(s4)</code> at <code>0x801EB9AC</code>), which PROT 0940's split saves and restores around its <code>9</code>; the cast-begin's facing store skips a self target (<code>0x801E4350</code>).</p>
   <h3 id="heal-magnitude">Heal magnitude</h3>
   <p>A class byte below <code>0x14</code> sends the cast to the Spirit band, whose state <code>0x3F</code> hands <code>+0x1E8</code> / <code>+0x1E9</code> (the record's class and <code>+1</code> tier) to the item applier <code>FUN_800402F4</code> (<code>0x801E4108..0x801E4138</code>).</p>
   <p>Classes <code>0</code> and <code>1</code> restore <code>min(max - hp, 0x8007655C[tier])</code> with a signed compare - the heal-amount table the consumables read (<a href="item-effect-table.html#heal-amounts">item-effect table</a>). Heal (<code>0x2E</code>, class <code>0</code> tier <code>0</code>) restores up to <code>200</code> and Hyper Heal (<code>0x2F</code>, tier <code>1</code>) up to <code>800</code>. Every heal film agrees (<code>battle_balden_orb_v2_hyper_heal_mid_cast</code>'s Orb goes <code>266</code> to <code>800</code>).</p>
@@ -149,18 +149,18 @@
     <tr><td><code>0x63</code> (<code>'c'</code>)</td><td>Capture-class</td><td><code>0x28 &rarr; 0x6E..0x71</code></td><td>Pages the per-spell <a href="../subsystems/cast-module.html">cast module</a> <code>FUN_8003EC70(record[+1] + 0x28)</code> (PROT <code>935..966</code>) and starts the XA cue <code>FUN_8003EAE4(0, record[+1])</code></td></tr>
   </tbody>
   </table>
-  <p>The capture class covers Seru capture, the item-capture Amulet, <strong>and the boss cinematic casts</strong>. Its module carries its own baked damage constants and picks the guard-respecting or guard-bypassing finisher wrapper (<a href="../subsystems/battle-formulas.html">battle formulas</a>); module anatomy - image shapes, phase machine, staging ABI - is on the <a href="../subsystems/cast-module.html">cast module</a> page.</p>
+  <p>The capture class covers Seru capture, the item-capture Amulet, and the boss cinematic casts. Its module carries its own baked damage constants and picks the guard-respecting or guard-bypassing finisher wrapper (<a href="../subsystems/battle-formulas.html">battle formulas</a>); module anatomy - image shapes, phase machine, staging ABI - is on the <a href="../subsystems/cast-module.html">cast module</a> page.</p>
   <h3 id="sub-index-readers">Module byte (<code>+1</code>)</h3>
-  <p>For a capture-class record the <code>+1</code> sub-id is a module index: the cast pages extraction PROT entry <code>935 + sub_id</code> into the slot-B overlay buffer (<code>FUN_8003EC70(sub_id + 0x28)</code>, loader arithmetic <code>extraction = param + 0x37F</code>). Two readers dispatch a module on the byte, and both land on the same entry - once to stream it in, once to tick it:</p>
+  <p>For a capture-class record the <code>+1</code> sub-id is a module index: the cast pages extraction PROT entry <code>935 + sub_id</code> into the slot-B overlay buffer (<code>FUN_8003EC70(sub_id + 0x28)</code>, loader arithmetic <code>extraction = param + 0x37F</code>). Two readers dispatch a module on the byte, and both select the same entry, once to load it and once to run it:</p>
   <ul class="bullets">
     <li>The pager <code>FUN_8003EC70(record[+1] + 0x28)</code> streams the module in.</li>
     <li>The battle image&#39;s cast-tick dispatcher <code>FUN_801F2160</code> loads the acting actor&#39;s queued id <code>actor[+0x1DF]</code>, indexes this table at <code>id * 0xC</code>, takes <code>+1</code>, bounds it with <code>sltiu &hellip;, 0x20</code> and jumps through the 32-slot table at <code>0x801CF56C</code> (<code>0x801F2160..0x801F21D8</code>). The battle state machine's single call site is <code>jal 0x801f2160</code> at <code>0x801E50C8</code>, whose <code>bne v0,zero</code> is battle phase <code>0x70</code>'s per-frame hold.</li>
   </ul>
-  <p>Outside the capture class the byte is still a sub-index and nothing dispatches on it, because no other class reaches <code>FUN_801F2160</code>. It is not constant per class either: in the player Seru block the nine enemy-side spells carry <code>+1 = 0</code>, while the two ally-side ones carry a different <code>+0</code> as well.</p>
+  <p>Outside the capture class the byte is still a sub-index, but no routine dispatches on it, because no other class reaches <code>FUN_801F2160</code>. It also varies within a class: in the player Seru block the nine enemy-side spells carry <code>+1 = 0</code>, while the two ally-side ones carry a different <code>+0</code> as well.</p>
   <p>The battle-action commit also copies the <code>+0</code> / <code>+1</code> pair into <code>actor[+0x1E8]</code> / <code>[+0x1E9]</code> for every non-Item category (<code>0x801E3B70..0x801E3CB0</code>), where it selects the cue group an executing cast expands to (<a href="../subsystems/battle-action.html">battle action</a>).</p>
   <p>Decoders: <code>legaia_game_tables::spell_names::SpellEntry::sub_class</code> (the byte), <code>legaia_overlay_images::cast_effect_pool::capture_module_prot</code> (the byte &rarr; PROT entry), <code>legaia_engine_battle::retail_magic::RetailSpell::effect_class</code> (the pinned player-block column).</p>
   <h3 id="capture-module-index" data-doc-sub="capture-class-module-index-prot-09350966">Capture-class modules</h3>
-  <p>Because the sub-id is static spell-table data, the per-entry identity of the whole module band is a disc fact readable straight out of <code>SCUS_942.54</code>: enumerate every <code>'c'</code>-class record and group by sub-id (<code>legaia_game_tables::spell_names::capture_class_records</code> / <code>capture_module_prot</code>; disc-gated test <code>spell_names_real</code>). The 32 modules (PROT 935..966) are shared: a multi-spell module dispatches per spell id at the module-head switch.</p>
+  <p>Because the sub-id is static spell-table data, the module of each PROT entry in the band can be read from <code>SCUS_942.54</code>: enumerate every <code>'c'</code>-class record and group by sub-id (<code>legaia_game_tables::spell_names::capture_class_records</code> / <code>capture_module_prot</code>; disc-gated test <code>spell_names_real</code>). The 32 modules (PROT 935..966) are shared: a multi-spell module dispatches per spell id at the module-head switch.</p>
   <details class="disclosure">
     <summary>Capture-class module index (PROT 935..966)</summary>
     <div class="disclosure-body">
@@ -187,13 +187,13 @@
     </tbody>
     </table>
     </div>
-    <p>The sub-id space covers the band <code>0935..=0966</code> exactly - every entry is some cast's module, so the band holds no orphan slots. The map agrees with every independently pinned leg:</p>
+    <p>The sub-id space covers the band <code>0935..=0966</code> , and every entry in it is the module of some cast. The map agrees with the modules identified independently:</p>
     <ul class="bullets">
       <li>the six capture-pinned boss stagers (938 / 940 / 944 / 961 / 962 / 966, mid-cast slot-B residency);</li>
       <li>the playtest-pinned Delilas trio (958 / 959 / 960) and Xain pair (952 / 953);</li>
       <li>the per-module damage-wrapper census: the status-only modules it found (940 Glare / Divide / Mystic Shield / Clone, 954 Fatal Decision, 955 the White Shield band) are exactly the cells above with no damage spells.</li>
     </ul>
-    <p>Two identities this map settles. 0957 heads with the string table <code>Dies / Puera / Both / Damage / Recover</code> - Death Game's roulette outcome labels, not a summon-effect descriptor. 0965 is the Doomsday module; it shares no content with the battle-tutorial overlay 0967.</p>
+    <p>The map also identifies two entries. 0957 starts with the string table <code>Dies / Puera / Both / Damage / Recover</code> - the roulette outcome labels of Death Game. 0965 is the Doomsday module; it shares no content with the battle-tutorial overlay 0967.</p>
     <p>An older attribution of 965 as a sibling of the battle-tutorial overlay was an entry-size over-read (<a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>).</p>
     </div>
   </details>
@@ -201,7 +201,7 @@
 
 <section class="doc-section" id="enemy-casts">
   <h2>Enemy cast ids</h2>
-  <p>An enemy is named exactly like a party caster. Two selection mechanisms both end in the same byte on the live actor, and the banner reads the row that byte names:</p>
+  <p>Enemy casts use the same ids as party casts. The id is chosen in one of two ways and stored in one byte of the live actor, and the banner reads the table row for that byte:</p>
   <ol class="steps">
     <li><b>Record array</b><span>The AI picker <code>FUN_801E9FD4</code> reads a global spell id from the monster record's magic-attack array at <code>+0x21..=+0x23</code> (values <code>&gt; 1</code> are live).</span></li>
     <li><b>Special-cast switch</b><span>The picker's tail runs a hardcoded switch on the monster's formation id - about 30 boss and species cases gated on HP fraction, MP, round counter, RNG cadence and a not-charmed check.</span></li>
@@ -210,11 +210,11 @@
   </ol>
   <aside class="callout callout-trap">
     <p class="callout-title">Monster archive action ids</p>
-    <p>The ids a monster's archive spell entries store (the local <code>+0x4C</code> entry ids in <code>0x0C..=0x1F</code>) only gate the AGL / action cost - they are not this table's id space. Nor are the unnamed <code>0x00..=0x24</code> records what those entries name: the named monster attacks live at <code>0x25..</code>, keyed by the record's global id.</p>
+    <p>The ids a monster's archive spell entries store (the local <code>+0x4C</code> entry ids in <code>0x0C..=0x1F</code>) only select the AGL / action cost. They are a different id space from this table, and they do not refer to the unnamed <code>0x00..=0x24</code> records. The named monster attacks are at <code>0x25..</code>, keyed by the record's global id.</p>
   </aside>
   <p>The <code>0xC5</code> MES substitution table at <code>DAT_80075EC4</code> is a different table again: the <a href="art-data.html">Tactical Arts name table</a> - per-character art names, no spells.</p>
   <h3 id="special-cast-switch">Special-cast switch</h3>
-  <p>The record array is not the only cast source. The picker's tail runs a hardcoded <code>switch</code> on the <strong>formation monster id</strong> (<code>DAT_8007BD0C[slot]</code>; dump <code>overlay_battle_action_801e9fd4.txt</code>, <code>0x801EB0xx..0x801EBD24</code>, about 30 cases) that queues boss- and species-specific casts directly into <code>actor+0x1DF</code>. The cases are gated on:</p>
+  <p>Some casts come from code. The end of the picker runs a hardcoded <code>switch</code> on the <strong>formation monster id</strong> (<code>DAT_8007BD0C[slot]</code>; dump <code>overlay_battle_action_801e9fd4.txt</code>, <code>0x801EB0xx..0x801EBD24</code>, about 30 cases) that queues boss- and species-specific casts directly into <code>actor+0x1DF</code>. The cases are gated on:</p>
   <ul class="bullets">
     <li>HP fraction and MP;</li>
     <li>the battle round counter (byte <code>+0x28A</code> of the context at <code>*0x8007BD24</code>);</li>
@@ -222,7 +222,7 @@
     <li>the not-charmed check (<code>+0x16E &amp; 0x380 == 0</code>);</li>
     <li>per-slot chain-state cells at <code>DAT_801C8FE0[slot+4]</code>, plus the one-shot counter <code>DAT_801C8FE4</code>.</li>
   </ul>
-  <p>The Zeto mid-cast states show the switch at work: they hold <code>+0x1DF = 0x55/0x56</code> while the record's array still reads its disc value <code>{0x28, 0x01, 0x00}</code>.</p>
+  <p>In the Zeto mid-cast states the switch has replaced the record's choice: they hold <code>+0x1DF = 0x55/0x56</code> while the record's array still reads its disc value <code>{0x28, 0x01, 0x00}</code>.</p>
   <p>Two spells, Curse <code>0x40</code> and Curse All <code>0x53</code>, come from the switch alone: no record's magic slots name them. The cases for Skull Knight (<code>0x0E</code>, <code>0x801EAE14</code>, <code>li v0,0x40</code> at <code>0x801EAF04</code>) and Dead Bone (<code>0x0F</code>, <code>0x801EAF08</code>, <code>li v0,0x53</code> at <code>0x801EAFF8</code>) queue them. <code>battle_kor_dead_bone_curse_all_mid_cast</code> holds Dead Bone's <code>+0x1DF = 0x53</code> with PROT 0944 loaded, and the disc-gated <code>the_ai_switch_queues_both_curse_ids</code> in <code>crates/engine-cast/tests/cast_arm_retail_gating.rs</code> reads the two cases off the PROT 0898 image.</p>
   <details class="disclosure">
     <summary>Notable special-cast switch cases</summary>
@@ -245,7 +245,7 @@
     </div>
     <p>Songi: at or below half HP with MP &ge; 255, a turn on which the core picked a physical strike arms record <code>+0x1C</code> (half the time); once armed, every turn is the cannon.</p>
     <p>Rogue: Rogue's arm (<code>0x801EB910</code>) splits on the round counter's parity: an even round queues Element Change, an odd one the attack <code>DAT_801C8FE4 - 0x50</code> aimed at the whole party (<code>+0x1DD = 8</code>). The counter is written by Element Change itself - PROT 0964 re-draws <code>rand() % 3</code> while it equals the word at <code>0x801C8FE4</code> (<code>0x801F8A20</code>, <code>0x801F8A4C</code>) and stores the accepted draw there (<code>0x801F8A90</code>). So each Element Change both recolours the record and picks the next attack, which never repeats the last one. Battle init zeroes the counter, so the first attack is Thunder or Flame, never Wind.</p>
-    <p>The Delilas arm: three ids, one body, an arithmetic cast id. <code>0xA2</code>, <code>0xA3</code> and <code>0xA4</code> are three consecutive jump-table slots pointing at the same arm, <code>0x801EB7C0</code>, and that arm names no spell of its own - it computes one from the formation id:</p>
+    <p>The Delilas siblings share one case. <code>0xA2</code>, <code>0xA3</code> and <code>0xA4</code> are three consecutive jump-table slots pointing at the same arm, <code>0x801EB7C0</code>, which computes the spell id from the formation id:</p>
     <table>
       <thead><tr><th>Address</th><th>Instruction</th><th>Effect</th></tr></thead>
       <tbody>
@@ -263,8 +263,8 @@
         <tr><td><code>801eb818</code> / <code>801eb81c</code></td><td><code>j 0x801ebdac</code> / <code>sb v0,0x1df(s4)</code> (delay slot)</td><td><code>actor[+0x1DF] = id - 0x29</code></td></tr>
       </tbody>
     </table>
-    <p>So monsters <code>162</code> / <code>163</code> / <code>164</code> resolve to spells <code>0x79</code> / <code>0x7A</code> / <code>0x7B</code> - Blazing Slash, Megaton Press, Plasma Strike - and the entire mapping is one literal, <code>0x2442FFD7</code> (<code>addiu v0,v0,-0x29</code>) at PROT 0898 file offset <code>0x1CFFC</code> (VA <code>0x801EB814</code>). Nothing in the arm is otherwise per-sibling: the three casters share one body, and which cast fires is a function of the id the formation seats. The name the banner prints then comes from this table at that resolved id, exactly as it does for a party caster.</p>
-    <p>Two id spaces collide on <code>0xB5</code> (spell Lapis Wave, formation Cort); the branch at <code>0x801E6D04</code> is a formation test, not a spell test - <a href="../reference/re-do-not-re-walk.html#x-battle-dat_8007bd0c--0xb5-at-0x801e6d04-is-a-test-on-the-lapis-wave-spel">do-not-re-walk</a>.</p>
+    <p>Monsters <code>162</code> / <code>163</code> / <code>164</code> resolve to spells <code>0x79</code> / <code>0x7A</code> / <code>0x7B</code> (Blazing Slash, Megaton Press, Plasma Strike). The mapping is one literal, <code>0x2442FFD7</code> (<code>addiu v0,v0,-0x29</code>) at PROT 0898 file offset <code>0x1CFFC</code> (VA <code>0x801EB814</code>). Nothing else in the arm differs between the siblings. The banner prints the name from this table at the computed id.</p>
+    <p>Two id spaces collide on <code>0xB5</code> (spell Lapis Wave, formation Cort); the branch at <code>0x801E6D04</code> tests the formation id: <a href="../reference/re-do-not-re-walk.html#x-battle-dat_8007bd0c--0xb5-at-0x801e6d04-is-a-test-on-the-lapis-wave-spel">do-not-re-walk</a>.</p>
     </div>
   </details>
 </section>
@@ -276,23 +276,23 @@
   <p>The pause menu's spell info window (<code>FUN_801D2E74</code>, menu overlay; see the <a href="../subsystems/field-menu.html">field menu</a>'s Magic screen) resolves each spell's description by reading the <code>+4</code> byte and indexing a flat <code>u32 string_ptr[]</code> array at <code>0x80075DB0</code>. Index <code>0</code> means "no description"; the internal enemy-attack tiers <code>0x00..=0x24</code> carry <code>0</code>.</p>
   <p>The strings use the MES <code>0x7C</code> line-break token; the retail shape for the player block is two lines - a title line, then an effect line. Parser: <code>legaia_game_tables::spell_names</code> (<code>SpellEntry::desc</code>).</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The <code>+4</code> byte is not an animation id</p>
+    <p class="callout-title">Animation selection</p>
     <p>The summon effect / animation is dispatched by <code>spell_id - 0x81</code> (<a href="#no-power-scalar">below</a>), not by this byte.</p>
   </aside>
   <h3 id="name-icon">Element-plate icon</h3>
-  <p>A player Seru spell's display name opens with an <strong>icon escape</strong> (<code>0xCE</code>, an operand, a space) before the ASCII name - not a colour control. The operand indexes the dialog font's escape table (<a href="dialog-font.html#inline-control-bytes">dialog font</a>): <code>0x14..=0x1A</code> are the element plates, so Gimard (<code>0x81</code>) carries <code>0xCE 0x14</code>, the fire plate, which is the authoring <code>^A</code> the preprocessor <code>FUN_80036514</code> expands.</p>
+  <p>A player Seru spell's display name opens with an <strong>icon escape</strong> (<code>0xCE</code>, an operand, a space) before the ASCII name. The operand indexes the dialog font's escape table (<a href="dialog-font.html#inline-control-bytes">dialog font</a>): <code>0x14..=0x1A</code> are the element plates, so Gimard (<code>0x81</code>) carries <code>0xCE 0x14</code>, the fire plate, which is the authoring <code>^A</code> the preprocessor <code>FUN_80036514</code> expands.</p>
   <p>Every surface that copies the raw name draws the plate in front of it: the battle banner's <code>&lt;spell&gt;'s magic level increased.</code> (element <code>0x65</code>) and the Seru absorb line (<code>0x59</code>).</p>
   <p>The parser keeps the operand as <code>SpellEntry::icon</code> and drops the escape from <code>name</code>; the port's banner composer puts it back as <code>^X</code> (<code>World::spell_banner_name</code>), which <code>engine-ui::battle_hud_chrome</code> expands.</p>
   <h3 id="name-field">Name storage</h3>
-  <p>The <code>+8</code> word is a pointer, and the string it names is followed by a run of NUL bytes before the next pointed-at object begins. That run is the record's whole edit budget, and it is <strong>word alignment, not a fixed slot</strong>: across the named block every extent is <code>4 * ceil((len + 1) / 4)</code> bytes, so a 13-byte name has three spare bytes and a 15-byte name one.</p>
-  <p>A replacement of the same length always fits, a slightly longer one sometimes does, and the difference is per-row. <code>legaia_game_tables::spell_names::name_field</code> measures the run rather than assuming it - the slack ends at the first non-zero byte after the terminator - and returns <code>(file_offset, len, budget)</code>, with <code>budget</code> counting the string plus its padding, one byte of which the replacement needs for its own NUL.</p>
+  <p>The <code>+8</code> word is a pointer, and the string it names is followed by a run of NUL bytes before the next pointed-at object begins. That run is all the spare room for an edit. It comes from word alignment: across the named block every extent is <code>4 * ceil((len + 1) / 4)</code> bytes, so a 13-byte name has three spare bytes and a 15-byte name one.</p>
+  <p>A replacement of the same length always fits. Whether a longer one fits depends on the row. <code>legaia_game_tables::spell_names::name_field</code> measures the run, up to the first non-zero byte after the terminator, and returns <code>(file_offset, len, budget)</code>, with <code>budget</code> counting the string plus its padding, one byte of which the replacement needs for its own NUL.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Do not find a name by searching for its text</p>
-    <p>These names nest: a text search of the image for <code>Hurricane</code> finds the <code>Hurricane Kick</code> that contains it, so a search-and-replace rename is one table row away from corrupting a neighbour. Reaching a name through its record's own pointer is the only safe way to rewrite one.</p>
+    <p class="callout-title">Locating a name</p>
+    <p>Locate a name through its record's pointer. A text search is unsafe, because some names contain others: a search for <code>Hurricane</code> finds <code>Hurricane Kick</code>.</p>
     <p><code>legaia_art::arts_table::name_field</code> is the same accessor for the <a href="art-data.html#arts-name-table">arts-name table</a>, and both exist because a name change that has to stay consistent across the party and enemy paths touches both tables.</p>
   </aside>
   <h3 id="past-the-extent">Ids past the end of the table</h3>
-  <p>The table's 12-byte walk does not stop at record <code>0xBD</code>; nothing bounds it but the reader. An id above the extent resolves into whatever static data follows, and on the retail disc that is two known tables:</p>
+  <p>The table has no end marker after record <code>0xBD</code>. An id above the extent resolves into the static data that follows, which on the retail disc is two known tables:</p>
   <table>
   <thead><tr><th>Ids</th><th>What the walk lands in</th></tr></thead>
   <tbody>
@@ -300,15 +300,15 @@
     <tr><td><code>0xD5..</code></td><td>the <a href="art-data.html#arts-name-table">arts-name table</a> <code>0x80075EC4</code> (stride <code>0x14</code>, name pointer at <code>+0xC</code>)</td></tr>
   </tbody>
   </table>
-  <p>Both boundaries fall on exact multiples of the stride (<code>0x80075DB0 &minus; 0x800754C8 = 0xBE &times; 0xC</code>, <code>0x80075EC4 &minus; 0x800754C8 = 0xD5 &times; 0xC</code>), so an over-read reads whole neighbouring words rather than straddling them.</p>
+  <p>Both boundaries fall on exact multiples of the stride (<code>0x80075DB0 &minus; 0x800754C8 = 0xBE &times; 0xC</code>, <code>0x80075EC4 &minus; 0x800754C8 = 0xD5 &times; 0xC</code>), so an over-read returns whole neighbouring words.</p>
   <p>The arts record's <code>+0xC</code> name pointer coincides with a spell record's <code>+8</code> name pointer whenever the arts record index is <code>1 mod 3</code>. So spell <code>0xD7</code>'s name pointer word and arts record 1's are the same four bytes at <code>0x80075EE4</code>, and on the retail disc they both read <code>0x80014220</code>, <code>Burning Flare</code>. The next such pair is <code>0x80075EF4</code> / spell <code>0xDC</code> / arts record 4, <code>Cyclone</code>.</p>
-  <p>A rename addressed through either coordinate is one write, not two - a trap for anything that enumerates "every spell id" and a shortcut for nothing, since ids that far up name no cast.</p>
-  <p><code>legaia_game_tables::spell_names</code> stops at the extent (<code>SPELL_COUNT = 190</code>). A reader that sweeps a full 256 ids prints the aliased rows too: <code>Spin Combo</code>, <code>Hurricane Kick</code>, <code>Mirage Lancer</code> and their description strings all appear above <code>0xD4</code>. They are Tactical Art names read through the wrong table, not spells.</p>
+  <p>A tool that enumerates every spell id can therefore rename the same string twice. Ids that high belong to no cast.</p>
+  <p><code>legaia_game_tables::spell_names</code> stops at the extent (<code>SPELL_COUNT = 190</code>). A reader that sweeps a full 256 ids prints the aliased rows too: <code>Spin Combo</code>, <code>Hurricane Kick</code>, <code>Mirage Lancer</code> and their description strings all appear above <code>0xD4</code>. They are Tactical Art names read through the wrong table.</p>
 </section>
 
 <section class="doc-section" id="no-power-scalar">
   <h2>Damage</h2>
-  <p>There is <strong>no per-spell power or multiplier field in this table</strong>, and no separate static per-spell array either. A summon's magnitude comes from the caster's and the summon body's battle stats. What the table and its readers do carry:</p>
+  <p>This table has no per-spell power or multiplier field, and there is no separate per-spell array. A summon's damage or healing comes from the caster's and the summon body's battle stats. The table and its readers hold the following:</p>
   <ul class="bullets">
     <li>Record bytes <code>+5..+8</code> are zero for every spell, and <code>+0</code> / <code>+1</code> are class selectors. The whole player block <code>0x81..=0x8b</code> shares class <code>0x32</code>, so the table cannot distinguish Gimard from Nova.</li>
     <li>State <code>0x28</code> of the action SM (<code>overlay_0898_801e295c.txt</code> case <code>0x28</code>) reads only <code>+3</code> (MP), <code>+0</code> (the <code>'c'</code> capture test) and the name pointer.</li>
@@ -319,13 +319,13 @@
   <p>Magnitude is computed at cast time by whichever overlay runs the spell:</p>
   <ul class="bullets">
     <li>Damage summons (PROT 0903 / 0904 / 0906 / 0908 / 0909 / 0910 / 0912 / 0913, plus 0914 and one arm of 0915) roll <code>rand % (summon AGL + 1) + summon HP + caster AGL &times; 2</code> against a defender roll, then apply element affinity, status weakening and the 9999 cap - the kernels on the <a href="../subsystems/battle-formulas.html">battle-formulas</a> page, ported in <code>engine-battle-vm::battle_formulas</code>.</li>
-    <li>Heal summons are just two of the eleven, and their formulas differ: Vera (PROT 0905) restores <code>level &times; 0x20 + 0xE0</code> on one ally, Orb (PROT 0911) restores <code>(level &lt;&lt; 6) + 0x1C0</code> across the party and cleanses status from level 3. Both read the caster's per-magic <em>level</em> byte out of the character record, not a power byte.</li>
-    <li>Neither: Nighto (PROT 0907) computes no amount at all - a kill roll zeroes the target's HP outright, otherwise it sets the confuse bits.</li>
+    <li>Two of the eleven are heal summons, with different formulas: Vera (PROT 0905) restores <code>level &times; 0x20 + 0xE0</code> on one ally, Orb (PROT 0911) restores <code>(level &lt;&lt; 6) + 0x1C0</code> across the party and cleanses status from level 3. Both read the caster's per-magic <em>level</em> byte from the character record.</li>
+    <li>Nighto (PROT 0907) computes no amount: a kill roll sets the target's HP to zero, and otherwise it sets the confuse bits.</li>
     <li>Capture-class casts carry baked constants in their <a href="../subsystems/cast-module.html#port">cast module</a>.</li>
-    <li>The per-move power scalar that <em>does</em> exist - the <a href="move-power.html">move-power table</a> - feeds the arts / physical branch and shares this id space (<code>0x25..=0x74</code> are the named monster attacks).</li>
+    <li>A per-move power value exists in the <a href="move-power.html">move-power table</a>. It is used by the arts / physical branch and shares this id space (<code>0x25..=0x74</code> are the named monster attacks).</li>
   </ul>
   <h3 id="summon-tick-bodies">Player summon modules</h3>
-  <p>The magnitude is applied by each summon module's <strong>tick body</strong> - the routine PROT 0898's <code>0x801CF4EC</code> table names, not the spawn stager. Across the player Seru modules (PROT 0903..0915):</p>
+  <p>The amount is applied by each summon module's tick body, the routine listed in PROT 0898's <code>0x801CF4EC</code> table. Across the player Seru modules (PROT 0903..0915):</p>
   <table>
     <thead><tr><th>Modules</th><th>Kind</th><th>Behaviour</th></tr></thead>
     <tbody>
@@ -349,8 +349,8 @@
     <li>Finish - <code>FUN_801ddb30</code> applies the per-element resistance bits (the defender's ability words <code>+0x6bc</code> / <code>+0x6c0</code>), a <code>rand % 9 + 8</code> floor, the 9999 cap, the spirit-gauge fill, the damage-popup accumulator, MP drain, and the per-element stat debuff for the active field type (<code>*(DAT_801c9358 + 0x1d)</code>).</li>
   </ol>
   <p>Between the scale and the finish, <code>FUN_801dd0ac</code> re-rolls the attacker as <code>defender_roll + rand % ((summon_AGL &gt;&gt; 1) + 1) + summon_HP</code> whenever the scaled attacker has not already overwhelmed the defender.</p>
-  <p>The roll and scale stages are pure kernels in <code>legaia_engine_battle_vm::battle_formulas</code> (<code>summon_attacker_roll</code> / <code>summon_defender_roll</code> / <code>summon_predamage</code> / <code>apply_element_affinity</code> / <code>apply_status_weaken</code> / <code>apply_magic_power</code> / <code>heal_summon_amount</code>). The finish stage reads about twenty battle globals and mutates live battle state, so it lives in the battle context.</p>
-  <p>The summon roll runs in the live battle (<code>World::player_summon_predamage</code>), so the <code>base_power</code> figures in <code>legaia_engine_battle::retail_magic</code> are not what a cast deals. <code>FUN_801dd0ac</code> is dumped at <code>ghidra/scripts/funcs/overlay_battle_action_801dd0ac.txt</code>; see also the <code>FUN_801dd0ac</code> / <code>FUN_801dd864</code> / <code>FUN_801ddb30</code> rows in the <a href="../reference/functions.html">function directory</a>.</p>
+  <p>The roll and scale stages are pure kernels in <code>legaia_engine_battle_vm::battle_formulas</code> (<code>summon_attacker_roll</code> / <code>summon_defender_roll</code> / <code>summon_predamage</code> / <code>apply_element_affinity</code> / <code>apply_status_weaken</code> / <code>apply_magic_power</code> / <code>heal_summon_amount</code>). The finish stage reads about twenty battle globals and mutates live battle state, so it is part of the battle context.</p>
+  <p>The summon roll runs in the live battle (<code>World::player_summon_predamage</code>), and does not use the <code>base_power</code> figures in <code>legaia_engine_battle::retail_magic</code>. <code>FUN_801dd0ac</code> is dumped at <code>ghidra/scripts/funcs/overlay_battle_action_801dd0ac.txt</code>; see also the <code>FUN_801dd0ac</code> / <code>FUN_801dd864</code> / <code>FUN_801ddb30</code> rows in the <a href="../reference/functions.html">function directory</a>.</p>
   <h3 id="move-power-join">Per-move power</h3>
   <p><code>FUN_801dd0ac</code>'s <strong>non-summon</strong> branch (<code>param_2 != 7</code>, the arts / physical path) reads the 26-byte-stride <a href="move-power.html">move-power table</a> at <code>0x801F4F5C</code> (PROT 0898 file offset <code>0x26744</code>), through the 128-byte id &rarr; index map at <code>0x801F4E63</code> (file <code>0x2664B</code>): <code>power_table[map[actor[+0x1df]]]</code>. That page owns the record layout and the map.</p>
   <p>Because the move id is this table's id space, joining the two labels every power record. Records <code>0x10..=0x2b</code> (move ids <code>0x25..=0x74</code>) are the <strong>named monster special attacks</strong> - each resolves to a non-empty name here. Records <code>0x01..=0x0f</code> (move ids <code>0x04..=0x1f</code>) are the unnamed <strong>internal enemy-attack tiers</strong>. The disc-gated <code>move_power_real</code> test pins that boundary against the live spell table.</p>

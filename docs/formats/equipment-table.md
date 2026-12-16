@@ -91,12 +91,7 @@ byte-identical, which is what rules out a VA-aliasing mix-up):
 801cf72c  lbu v1,0x4(a0)   ->  sw 0x18(a1)    equip +4  ->  record +0x6E0  SPD
 ```
 
-Order of the accumulators, out of sequence with `+1..+4`,
-which march in step. That asymmetry is the load-bearing detail: it is present in
-the instructions and would not survive a reading lifted from linearised
-decompiled C, where the five adds render as a uniform run. It is also why the
-INT target is easy to lose - anyone who assumes the five bytes map to the five
-accumulators in order gets every stat wrong by one.
+The `equip +0` byte is added to the last accumulator, while `+1..+4` go to consecutive ones. The linearised decompiled C shows the five adds as a uniform run and hides this; assuming that order shifts every stat by one.
 
 There is no store to `0x8(a1)` anywhere in the function's 68 instructions,
 which is the positive form of the "never AGL" claim above rather than an

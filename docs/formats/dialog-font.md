@@ -154,8 +154,8 @@ struct EscapeEntry {
 
 There are 38 entries (table indices `0x00..=0x25`). An operand past `0x25` reads whatever follows the table.
 
-- **Sprite escapes** (`string_id != 0`): `FUN_80036888` calls `FUN_8002C488(x, y + y_offset, string_id)`. The `string_id` is not a string: it is a **UI-icon sprite id** into the 12-byte records at `0x800732A4` (U/V/W/H and a CLUT byte; the record layout and the CLUT-byte encoding are in [`field-menu.md`](../subsystems/field-menu.md)). None of the ids here takes the special `0x86..=0x88` / `0x8A` path.
-- **Number escapes** (`string_id == 0`): the renderer prints the signed halfword at `0x801C6460 + y_offset * 2` through `FUN_80034B78` (`0x80036A54..0x80036A94`),
+- Sprite escapes (`string_id != 0`): `FUN_80036888` calls `FUN_8002C488(x, y + y_offset, string_id)`. The `string_id` is not a string: it is a **UI-icon sprite id** into the 12-byte records at `0x800732A4` (U/V/W/H and a CLUT byte; the record layout and the CLUT-byte encoding are in [`field-menu.md`](../subsystems/field-menu.md)). None of the ids here takes the special `0x86..=0x88` / `0x8A` path.
+- Number escapes (`string_id == 0`): the renderer prints the signed halfword at `0x801C6460 + y_offset * 2` through `FUN_80034B78` (`0x80036A54..0x80036A94`),
   only for `y_offset < 4` (`slti v0,v1,0x4` at `0x80036A6C`); a larger operand draws nothing and advances nothing.
   The pen then moves `8` px per digit, the digit count taken from a threshold ladder on the value (`0x80036A9C..0x80036B0C`). That array is the field VM's script-counter slot table, written by `4C CA/CB/CC` ([`script-vm-menuctrl.md`](../subsystems/script-vm-menuctrl.md)). The writer is called with a minimum width of `0`, suppresses leading zeros and always draws the units digit, so any value `<= 0` prints a single `0`. On the disc only `0x0B` and `0x0E` occur, in the `koin1` and `koin3` dialogue.
   The port resolves them when a box opens (`World::dialog_substitutions` -> `dialog::script_counter_digits`), keeps the number in the page as one `0xCE, 0xF0 + digit` pair per digit (`legaia_font::numeral_escape_run`, still one reveal unit), and the pager row draw `dialog_row_draws_into` puts a menu-numeral cell at the pen for each and steps 8 px, as the writer does. `crates/retail-exec/tests/text_writer.rs` holds the draws to retail's.
@@ -211,7 +211,7 @@ Per-glyph GP0 packet (variable-size textured rectangle, opaque, with raw-texture
 [u16 W=14][u16 H=15]         // sprite size in pixels
 ```
 
-The texture page is set earlier by a separate GP0 0xE1 (DRAWMODE) primitive - it is **not** embedded in the per-glyph packet.
+The texture page is set earlier by a separate GP0 0xE1 (DRAWMODE) primitive - it is not embedded in the per-glyph packet.
 
 ## Inline control bytes
 
@@ -243,7 +243,7 @@ field NPC's text is its inline interaction-script MES (retail `actor[+0x90]`),
 shown by the per-frame actor-dialog SM `FUN_80039b7c` + the dialog pager
 `FUN_801D84D0`, triggered by the touch / button-press interaction (no opcode;
 op `0x3E` with `op0 < 100` is the scripted-battle install, not a talk) - see [`subsystems/script-vm.md` § Field dialogue](../subsystems/script-vm.md#field-dialogue-has-no-opcode).
-(`FUN_8001FD44` is **not** the opener - it is the scene-change packet, reached
+(`FUN_8001FD44` is not the opener - it is the scene-change packet, reached
 by the `0x3F` named scene-change. The
 `_DAT_1F800394 |= 0x40` it sets is a scene-transition-pending flag, not a
 "dialog active" lock.)
@@ -260,11 +260,11 @@ Its only bound is `a2`, an optional cap on **units drawn** - the counter steps o
 
 A line's width is its pen advance, computed on the **expanded** string. `FUN_80036888` first runs the source through `FUN_80036514` into the buffer at `0x800740EC`, and the walk then sees:
 
-- **Glyph bytes** advance `widths[c] + DAT_800740E8 + 1`, spaces included.
-- **Substitution tokens** `0xC1..=0xC5` and `0xC7` are replaced by their text before the walk, so they count at the full width of what they splice in: `0xC1` a party member's display name (record `+0x2A7`; argument `0x63` = the character `DAT_80084597` names), `0xC2` / `0xC4` an item name (`0x8007436C + id*0xC`), `0xC3` a spell name (`0x800754D0 + id*0xC`), `0xC5` an arts name (the `0x80075EC4` table, 20-byte stride, matched on `[character, art]`), `0xC7` one of the 8-byte SCUS names at `0x80073F24`. A `0xC1` inside a spliced string is expanded once more; no other nested token is.
-- **`0xC0` and `0xC6`** have no arm in the expander's jump table (`0x80036694` branches them to the copy loop at `0x800367D0`), so they splice in whatever the previous token pointed at. Treat them as undefined.
-- **`0xCE` escapes** advance the table's `+2` byte for a string escape. A numeric escape (`string_id == 0`) draws through `FUN_80034B78` and advances `8` px per digit - not the table's `32`, which only the measurer `FUN_80035F04` uses.
-- **`0xCF`** (and its author alias `0xFF`) changes ink and adds nothing.
+- Glyph bytes advance `widths[c] + DAT_800740E8 + 1`, spaces included.
+- Substitution tokens `0xC1..=0xC5` and `0xC7` are replaced by their text before the walk, so they count at the full width of what they splice in: `0xC1` a party member's display name (record `+0x2A7`; argument `0x63` = the character `DAT_80084597` names), `0xC2` / `0xC4` an item name (`0x8007436C + id*0xC`), `0xC3` a spell name (`0x800754D0 + id*0xC`), `0xC5` an arts name (the `0x80075EC4` table, 20-byte stride, matched on `[character, art]`), `0xC7` one of the 8-byte SCUS names at `0x80073F24`. A `0xC1` inside a spliced string is expanded once more; no other nested token is.
+- `0xC0` and `0xC6` have no arm in the expander's jump table (`0x80036694` branches them to the copy loop at `0x800367D0`), so they splice in whatever the previous token pointed at. Treat them as undefined.
+- `0xCE` escapes advance the table's `+2` byte for a string escape. A numeric escape (`string_id == 0`) draws through `FUN_80034B78` and advances `8` px per digit - not the table's `32`, which only the measurer `FUN_80035F04` uses.
+- `0xCF` (and its author alias `0xFF`) changes ink and adds nothing.
 
 `FUN_80036044` is not a width. It returns the string's **glyph count** - one per glyph, `0x7C` or `0xCE`, zero per `0xCF`, the spliced length per substitution - which is what a typewriter reveal steps through (`FUN_80036888`'s third argument caps the count drawn). Retail's pixel measurer is `FUN_80035F04`: the same expansion into a 256-byte stack buffer, then the widest `0x7C`-separated line. The count is ported as `legaia_font::typewriter_glyph_count`; its consumer, the pager's row gate at `0x801D8A6C`, compares it against the reveal counter `_DAT_801F2748` and holds a short row for `(0x22 - count) * 4` units of `_DAT_801F275C` - see [Typewriter pacing](#typewriter-pacing).
 
@@ -272,10 +272,10 @@ A line's width is its pen advance, computed on the **expanded** string. `FUN_800
 
 The pager `FUN_801D84D0` runs once per game tick, every `DAT_1F800393` vsyncs (`2` in field and town scenes), and keeps three words for the row it is typing: the reveal counter `_DAT_801F2748`, the accumulator `_DAT_801F2758` and the short-row hold `_DAT_801F275C`. The draw caps the typed row at the counter (`FUN_80036888`'s third argument), so the counter is how many units of the row show.
 
-- **Opening call.** The call that opens a box, or re-opens one after a page turn, stores counter `1` and accumulator `0` (`0x801D8980..0x801D8990`): one glyph shows at once. The pager is a list-0 actor, ticked ahead of the actor tick that runs the dialog SM `FUN_80039B7C`, so the frame whose SM reaches a `0x1F` line leaves the pager in state `2` with no box drawn, and the opening call is the next frame's. That call reads no press, and the call after it sees no fresh edge, so a confirm on the frame a box opens is spent: the page types on at the typing pace. A per-vsync capture of `chapter2_garmel_pre_zeto` reads state `2` on the record's text frame and counter `1` one frame later at every box.
-- **Typing call.** Adds `min(DAT_1F800393, 4)` to the accumulator and moves the counter by as many whole speed units as it holds, capped at three when it reaches four (`0x801D8A08..0x801D8A70`). The speed word `_DAT_801F2754` is `1` on every pager open (`0x801D9118`, `0x801D91D0`, `0x801D9268`, `0x801D9CA4`), so the counter gains one unit per vsync - at the field's step, two every other vsync.
-- **Row gate.** The same call counts the row with `FUN_80036044` (above) and finishes it once the count is **below** the counter (`slt v1,s0,v1` at `0x801D8A7C`) - one call after the counter reaches the count, not on reaching it. A colour escape costs no unit and each two-byte unit's post-`NUL` overrun costs one. The finish zeroes counter and accumulator, and a row under `0x22` units stores the hold `(0x22 - count) * 4` (`0x801D8A88..0x801D8AA8`).
-- **Hold.** A call that finds the hold non-zero runs dispatch case `0x10` instead of typing and drains it by `32 * min(DAT_1F800393, 4)`, clamping at zero (`0x801D866C..0x801D8690`): `ceil((0x22 - count) / (8 * step))` calls, at most three at the field's step. A row that ends its page clears the hold on the next call (state `0x19`, `0x801D865C`), so the last row of a page never holds.
+- Opening call: the call that opens a box, or re-opens one after a page turn, stores counter `1` and accumulator `0` (`0x801D8980..0x801D8990`): one glyph shows at once. The pager is a list-0 actor, ticked ahead of the actor tick that runs the dialog SM `FUN_80039B7C`, so the frame whose SM reaches a `0x1F` line leaves the pager in state `2` with no box drawn, and the opening call is the next frame's. That call reads no press, and the call after it sees no fresh edge, so a confirm on the frame a box opens is spent: the page types on at the typing pace. A per-vsync capture of `chapter2_garmel_pre_zeto` reads state `2` on the record's text frame and counter `1` one frame later at every box.
+- Typing call: Adds `min(DAT_1F800393, 4)` to the accumulator and moves the counter by as many whole speed units as it holds, capped at three when it reaches four (`0x801D8A08..0x801D8A70`). The speed word `_DAT_801F2754` is `1` on every pager open (`0x801D9118`, `0x801D91D0`, `0x801D9268`, `0x801D9CA4`), so the counter gains one unit per vsync - at the field's step, two every other vsync.
+- Row gate: the same call counts the row with `FUN_80036044` (above) and finishes it once the count is **below** the counter (`slt v1,s0,v1` at `0x801D8A7C`) - one call after the counter reaches the count, not on reaching it. A colour escape costs no unit and each two-byte unit's post-`NUL` overrun costs one. The finish zeroes counter and accumulator, and a row under `0x22` units stores the hold `(0x22 - count) * 4` (`0x801D8A88..0x801D8AA8`).
+- Hold: a call that finds the hold non-zero runs dispatch case `0x10` instead of typing and drains it by `32 * min(DAT_1F800393, 4)`, clamping at zero (`0x801D866C..0x801D8690`): `ceil((0x22 - count) / (8 * step))` calls, at most three at the field's step. A row that ends its page clears the hold on the next call (state `0x19`, `0x801D865C`), so the last row of a page never holds.
 
 A PCSX-Redux trace of `town01` placement `P1[16]`'s conversation (`scripts/pcsx-redux/autorun_dialog_typewriter_trace.lua`, one CSV row per vsync of those words) shows exactly this: the counter runs `1, 3, 5, ...` on a box's first row and `2, 4, 6, ...` after a finish, a count-25 row finishes on the call whose counter would be 27 and holds `36` for one call, and a count-11 row holds `92`, then `28`, then `0`.
 
@@ -321,8 +321,8 @@ In battle, the message banner and the formation line draw from pen `(16, 12)` in
 
 A description line is drawn in full from the info window's left edge, like every other surface: no routine on its path tests a width.
 
-- **Item info** (window 17). `FUN_801D0F1C` hands the item-table `+8` string to `FUN_800337B0` at `(WX, WY+0x10)` (`0x801D0F94..0x801D0FB8`). `FUN_800337B0` draws a non-empty description through `FUN_8003CD00` (`0x80033818`, and `0x8003388C` on the equipment arm, which then prints its stat block).
-- **Spell info** (window 20). `FUN_801D2E74` draws the `0x80075DB0` description through `FUN_8003CD00` at `(WX, WY+0xE)` (`0x801D3004..0x801D3018`), then "MP Used" at `WY+0x2A` (`0x801D3020`), so two rows fit above it.
+- Item info (window 17). `FUN_801D0F1C` hands the item-table `+8` string to `FUN_800337B0` at `(WX, WY+0x10)` (`0x801D0F94..0x801D0FB8`). `FUN_800337B0` draws a non-empty description through `FUN_8003CD00` (`0x80033818`, and `0x8003388C` on the equipment arm, which then prints its stat block).
+- Spell info (window 20). `FUN_801D2E74` draws the `0x80075DB0` description through `FUN_8003CD00` at `(WX, WY+0xE)` (`0x801D3004..0x801D3018`), then "MP Used" at `WY+0x2A` (`0x801D3020`), so two rows fit above it.
 - `FUN_8003CD00` is not a wrapper. Its only comparisons are `slt v0,s2,v1` at `0x8003CD50`, which keeps the widest `FUN_80036888` result it returns, and `sltiu v0,v0,0x20` at `0x8003CD68`: when the string's first byte is below `0x20` it steps the pointer by the `FUN_80036044` unit count (`0x8003CD74..0x8003CD7C`) and draws again `0xD` lower (`0x8003CD84`); any other string is drawn once.
   The loop never draws a `0x1F`-lead string, though: `FUN_80036888` refuses a first byte below `0x20` (`0x800368C4`), and the unit count of a `0x1F` segment counts the lead, so the step lands on the segment's own terminator and the next count is `0`. No retail item or spell description starts below `0x20`, so every description is one draw. Breaks inside it are the author's `0x7C` (`0xE` lower, in `FUN_80036888`).
 
@@ -341,7 +341,7 @@ Speaker names, the world-map place-name labels, the title and save screens and t
 - One call expands one string. The first pass walks the source to its `NUL`, counting units; the second copies until it reads the `NUL` (`beq v1,zero` at `0x800365FC`) and terminates the output (`0x80036870`). A dialog row is `1F <glyphs> 00`, so a row expands alone, never its page.
 - Only the renderer writes it. Across all 88 code images the address is formed once, by the `lui` / `addiu` at `0x800368D8` in `FUN_80036888`, and the expander has two `jal` sites: that one, and `FUN_80035F04`, which expands into a 256-byte stack buffer instead. The renderer passes `a2 = 1` (`0x800368EC`), so `0xCF` colour pairs are copied (`0x80036610..0x8003662C`); the measurer passes `0` and drops them.
 - The longest string is a tutorial line, not dialogue. Expanding each of the 31333 strings a `translate export` carries, each with its own substitution operand and a party name at its nine-glyph maximum, the longest is the sparring tutorial's lesson line at PROT 0967 `0x801F7CA8`: 178 bytes with no substitutions. `FUN_801F747C` seats it as a text widget through `FUN_8003541C`, which stores the string at widget `+0x18` (`0x80035590`), and the widget list `FUN_80031D00` draws that pointer with `FUN_80036888` (`0x800321E0`). It fills `0xB3` bytes, `NUL` included, to `0x8007419E`. The next four are lines of the same overlay (155, 114, 112, 100).
-- **Dialogue stays short.** The longest scene-dialog row expands to 43 bytes with its own operands, and to 103 with every substitution at its table's longest entry.
+- Dialogue stays short: the longest scene-dialog row expands to 43 bytes with its own operands, and to 103 with every substitution at its table's longest entry.
 
 Strings the game joins at run time - the `FUN_8003CAC4` concatenation sites, 14 in PROT 0898, 8 across the steal, Fatal Decision, Nighto and Aluru modules and 2 in SCUS - are concatenations of census strings and names, so they are bounded by their parts rather than measured. The shipped game never needs more than `0xB3` of the run; the buffer overrun in [the Spikefish Flute escape freeze](../reference/glitches/field-oddities.md#spikefish-flute-escape-can-freeze-the-game) comes from a source string with no terminator, not from a long one.
 
@@ -398,8 +398,8 @@ A cold-boot capture of the French disc confirms it: `autorun_pal_glyph_cells.lua
 
 Two differences from the USA path live in the same code:
 
-- **The French ligature fold.** Only the French preprocessor folds the two-letter sequences `oe` to `0x9C` (`œ`) and `OE` to `0x9D` (`Œ`) before drawing (`0x80036D14..0x80036D5C`, and again inside substituted names). The French script spells `coeur` with both letters (no lifted French line carries `0x9C` or `0x9D`), so the ligature exists only on screen; the fold is unconditional, so it fires inside any word with that letter pair.
-- **An x-tab escape.** In all four PAL renderers `0xC1 n` with `n >= 8` sets the pen to the line's start x plus `n` (French `0x80037138..0x8003714C`); the French and Italian preprocessors pass such a pair through unexpanded (French `0x80036DD0..0x80036DF8`, Italian `0x80037374..0x8003739C`), where `n < 8` and `n = 0x63` still select a name.
+- The French ligature fold: only the French preprocessor folds the two-letter sequences `oe` to `0x9C` (`œ`) and `OE` to `0x9D` (`Œ`) before drawing (`0x80036D14..0x80036D5C`, and again inside substituted names). The French script spells `coeur` with both letters (no lifted French line carries `0x9C` or `0x9D`), so the ligature exists only on screen; the fold is unconditional, so it fires inside any word with that letter pair.
+- An x-tab escape: in all four PAL renderers `0xC1 n` with `n >= 8` sets the pen to the line's start x plus `n` (French `0x80037138..0x8003714C`); the French and Italian preprocessors pass such a pair through unexpanded (French `0x80036DD0..0x80036DF8`, Italian `0x80037374..0x8003739C`), where `n < 8` and `n = 0x63` still select a name.
 
 ### The layout
 

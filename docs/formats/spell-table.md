@@ -40,7 +40,7 @@ What a higher id resolves to is in [Reading past the extent](#reading-past-the-e
 | `+8` | u32 | `name_ptr` | pointer to the display-name C string | Confirmed |
 
 A player Seru spell's display name opens with an **icon escape** (`0xCE`, an
-operand, a space) before the ASCII name - not a colour control. The operand
+operand, a space) before the ASCII name. The operand
 indexes the dialog font's escape table
 ([dialog-font.md](dialog-font.md#escape-table-0x80074050)): `0x14..=0x1A` are
 the element plates, so Gimard (`0x81`) carries `0xCE 0x14`, the fire plate,
@@ -67,9 +67,7 @@ cast-tick dispatcher `FUN_801F2160`, which loads the acting actor's queued id
 per-frame hold). Both land on the same entry - PROT `935 + sub_id` - so the
 byte names the module twice: once to stream it in, once to tick it.
 
-Outside the capture class the byte is still a sub-index and nothing dispatches
-on it, because no other class reaches `FUN_801F2160`. It is not constant per
-class either: in the player Seru block (`0x32` cast class) the nine enemy-side
+Outside the capture class the byte is still a sub-index, but no routine dispatches on it, because no other class reaches `FUN_801F2160`. It also varies within a class: in the player Seru block (`0x32` cast class) the nine enemy-side
 spells carry `+1 = 0`, while the two ally-side ones carry a different `+0` as
 well - `0x83` Vera is `0x00 / 0x03` and `0x89` Orb is `0x01 / 0x04`.
 
@@ -123,9 +121,7 @@ shared: a multi-spell cell dispatches per spell id at the module-head switch
 | 949 | `0x59` Water Crystals | 965 | `0xB6` Doomsday |
 | 950 | `0x5A` Rolling Flare; `0xAB` Shadow Break | 966 | `0xAD` Evil Seru Magic |
 
-The sub-id space covers the band `0935..=0966` exactly - every entry is some
-cast's module, so the band holds no orphan slots. The map agrees with every
-independently pinned leg: the six capture-pinned boss stagers (938 / 940 /
+The sub-id space covers the band `0935..=0966` , and every entry in it is the module of some cast. The map agrees with the modules identified independently: the six capture-pinned boss stagers (938 / 940 /
 944 / 961 / 962 / 966, mid-cast slot-B residency -
 [battle-action-helpers.md](../subsystems/battle-action-helpers.md#enemy-boss-stagers--the-record-table-trim)),
 the playtest-pinned Delilas trio (958 / 959 / 960) and Xain pair (952 / 953),
@@ -156,14 +152,9 @@ Parser: `legaia_game_tables::spell_names` (`SpellEntry::desc`).
 ### Name field (`+8`)
 
 The `+8` word is a pointer, and the string it names is followed by a run of
-NUL bytes before the next pointed-at object begins. That run is the record's
-whole edit budget, and it is **word alignment, not a fixed slot**: across the
+NUL bytes before the next pointed-at object begins. That run is all the spare room for an edit. It comes from word alignment: across the
 named block every extent is `4 * ceil((len + 1) / 4)` bytes, so a 13-byte name
-has three spare bytes and a 15-byte name one. A replacement of the same length
-always fits, a slightly longer one sometimes does, and the difference is
-per-row. `legaia_game_tables::spell_names::name_field` measures the run rather than
-assuming it - the slack ends at the first non-zero byte after the terminator -
-and returns `(file_offset, len, budget)` with `budget` counting the string
+has three spare bytes and a 15-byte name one. A replacement of the same length always fits. Whether a longer one fits depends on the row. `legaia_game_tables::spell_names::name_field` measures the run, up to the first non-zero byte after the terminator, and returns `(file_offset, len, budget)` with `budget` counting the string
 plus its padding, one byte of which the replacement needs for its own NUL.
 
 Reaching a name through its record's own pointer is the only safe way to
@@ -176,9 +167,7 @@ party and enemy paths touches both tables.
 
 ### Reading past the extent
 
-The table's 12-byte walk does not stop at record `0xBD`; nothing bounds it but
-the reader. An id above the extent resolves into whatever static data follows,
-and on the retail disc that is two known tables:
+The table has no end marker after record `0xBD`. An id above the extent resolves into the static data that follows, which on the retail disc is two known tables:
 
 | Ids | What the walk lands in |
 |---|---|
@@ -187,22 +176,17 @@ and on the retail disc that is two known tables:
 
 Both boundaries fall on exact multiples of the stride
 (`0x80075DB0 − 0x800754C8 = 0xBE × 0xC`, `0x80075EC4 − 0x800754C8 = 0xD5 ×
-0xC`), so an over-read reads whole neighbouring words rather than straddling
-them. The arts table's stride is `0x14` and its name pointer sits at `+0xC`,
+0xC`), so an over-read returns whole neighbouring words. The arts table's stride is `0x14` and its name pointer sits at `+0xC`,
 which coincides with the spell record's `+8` name pointer whenever the arts
 record index is `1 mod 3` - so **spell `0xD7`'s name pointer word and arts
 record 1's are the same four bytes** at `0x80075EE4`, and on the retail disc
 they both read `0x80014220`, `Burning Flare` (`0x80075EF4` / spell `0xDC` /
-arts record 4 is the next such pair, `Cyclone`). A rename addressed through
-either coordinate is one write, not two - which is a trap for anything that
-enumerates "every spell id" and a shortcut for nothing, since ids that far up
-name no cast.
+arts record 4 is the next such pair, `Cyclone`). A tool that enumerates every spell id can therefore rename the same string twice. Ids that high belong to no cast.
 
 `legaia_game_tables::spell_names` stops at the extent (`SPELL_COUNT = 190`). A reader
 that sweeps a full 256 ids prints the aliased rows too: `Spin Combo`,
 `Hurricane Kick`, `Mirage Lancer` and their description strings all appear
-above `0xD4`. They are Tactical Art names read through the wrong table, not
-spells.
+above `0xD4`. They are Tactical Art names read through the wrong table.
 
 ### Target shape (`+2`)
 
@@ -239,7 +223,7 @@ Every heal film agrees (`battle_balden_orb_v2_hyper_heal_mid_cast`'s Orb goes `2
 `800`).
 
 The per-monster `switch` after it overrides the shape. Slime Divide `0x50`
-carries `0x24`, and its arms store the caster's own seat
+carries `0x24`, and its arms store the caster's own position
 (`addiu v0,s7,0x3; sb v0,0x1dd(s4)` at `0x801EB9AC`), which PROT 0940's split
 saves and restores around its `9`; the cast-begin's facing store skips a self
 target (`0x801E4350`).
@@ -248,12 +232,12 @@ Bit `0x02` is a third, independent flag: **field-castable**. The field Magic
 list's build tests it (`andi v0,v0,0x2` at `0x800311D0`, `FUN_80030628`) and
 greys every row without it ([field menu](../subsystems/field-menu.md)); no
 target picker reads it. It is set on the player block's heals (`0x06` / `0x26`)
-and, harmlessly, on the boss specials, which never reach a player list. Read as
+and on the boss specials, which never appear in a player's list. Read as
 the side bit, it agrees on the four player-block values and misreads every
 other byte that carries one bit without the other: the boss specials' `0x66` / `0x46` as ally-side (an engine
 seat that took that reading aimed Mystic Circle at Cort himself, where retail's
 capture holds `+0x1DD = 8`), and Horn's `0x24` and the buff tier's `0x04` as
-enemy-side. Horn's byte is therefore not an exception: `0x24` is all allies,
+enemy-side. Horn's byte follows the rule: `0x24` is all allies,
 which is what the revive does (`horn_summon_mid_cast` holds `+0x1DD = 8` on a
 party caster).
 
@@ -343,9 +327,7 @@ the PROT 0898 image.
 
 #### Delilas casts
 
-`0xA2`, `0xA3` and `0xA4` are three consecutive jump-table slots pointing at
-the same arm, `0x801EB7C0`, and that arm names no spell of its own - it
-computes one from the formation id:
+`0xA2`, `0xA3` and `0xA4` are three consecutive jump-table slots pointing at the same arm, `0x801EB7C0`, which computes the spell id from the formation id:
 
 ```text
 801eb7c0  lui   v0,0x8008
@@ -372,13 +354,8 @@ computes one from the formation id:
 801eb81c  _sb   v0,0x1df(s4)     ; actor[+0x1DF] = id - 0x29
 ```
 
-So monsters `162` / `163` / `164` resolve to spells `0x79` / `0x7A` / `0x7B` -
-Blazing Slash, Megaton Press, Plasma Strike - and the entire mapping is one
-literal, `0x2442FFD7` (`addiu v0,v0,-0x29`) at PROT 0898 file offset
-`0x1CFFC` (VA `0x801EB814`). Nothing in the arm is otherwise per-sibling: the
-three casters share one body, and which cast fires is a function of the id the
-formation seats. The name the banner prints then comes from this table at that
-resolved id, exactly as it does for a party caster.
+Monsters `162` / `163` / `164` resolve to spells `0x79` / `0x7A` / `0x7B` (Blazing Slash, Megaton Press, Plasma Strike). The mapping is one literal, `0x2442FFD7` (`addiu v0,v0,-0x29`) at PROT 0898 file offset
+`0x1CFFC` (VA `0x801EB814`). Nothing else in the arm differs between the siblings. The banner prints the name from this table at the computed id.
 
 (The `0xC5` MES substitution table at `DAT_80075EC4` is the [Tactical Arts name
 table](art-data.md#arts-name-table-dat_80075ec4) - per-character art names, no
@@ -410,9 +387,9 @@ the save-state pin recorded in `legaia_parity::capture_observations::seru_captur
 
 ### Spell damage power
 
-There is **no per-spell power or multiplier field in this table**, and no separate static per-spell array either. A summon's magnitude comes from the caster's and the summon body's battle stats.
+This table has no per-spell power or multiplier field, and there is no separate per-spell array. A summon's damage or healing comes from the caster's and the summon body's battle stats.
 
-What the table and its readers do carry:
+The table and its readers hold the following:
 
 - Record bytes `+5..+8` are zero for every spell, and `+0` / `+1` are class selectors. The whole player block `0x81..=0x8b` shares class `0x32`, so the table cannot distinguish Gimard from Nova.
 - State `0x28` of the action SM (`overlay_0898_801e295c.txt` case `0x28`) reads only `+3` (MP), `+0` (the `'c'` capture test) and the name pointer.
@@ -441,7 +418,7 @@ The damage a summon deals is the `attacker_roll - defender_roll` margin after th
 2. Scale - `FUN_801dd864` scales the attacker roll by the element-affinity percent from the 8x8 byte matrix at `0x801F53E8`, then by the status-weaken bits (`+0x16e & 1` → 9/10, `& 2` → 7/10; a defender guard `+0x1de == 4` doubles its roll first), and - summon only - by the caster's magic level byte: `roll += roll*(level - 1) >> 3`. `FUN_801dd0ac` then re-rolls the attacker as `defender_roll + rand % ((summon_AGL >> 1) + 1) + summon_HP` whenever the scaled attacker has not already overwhelmed the defender.
 3. Finish - `FUN_801ddb30` applies the per-element resistance bits (the defender's ability words `+0x6bc` / `+0x6c0`), a `rand % 9 + 8` floor, the 9999 cap, the spirit-gauge fill, the damage-popup accumulator, MP drain, and the per-element stat debuff for the active field type (`*(DAT_801c9358 + 0x1d)`).
 
-Stages 1 and 2 are pure kernels in [`legaia_engine_battle_vm::battle_formulas`](../subsystems/battle-formulas.md) (`summon_attacker_roll` / `summon_defender_roll` / `summon_predamage` / `apply_element_affinity` / `apply_status_weaken` / `apply_magic_power` / `heal_summon_amount`). Stage 3 reads about twenty battle globals and mutates live battle state, so it lives in the battle context. The summon roll runs in the live battle (`World::player_summon_predamage`), so the `base_power` figures in `legaia_engine_battle::retail_magic` are not what a cast deals. `FUN_801dd0ac` is dumped at `ghidra/scripts/funcs/overlay_battle_action_801dd0ac.txt`; see also the `FUN_801dd0ac` / `FUN_801dd864` / `FUN_801ddb30` rows in [`reference/functions.md`](../reference/functions.md).
+Stages 1 and 2 are pure kernels in [`legaia_engine_battle_vm::battle_formulas`](../subsystems/battle-formulas.md) (`summon_attacker_roll` / `summon_defender_roll` / `summon_predamage` / `apply_element_affinity` / `apply_status_weaken` / `apply_magic_power` / `heal_summon_amount`). Stage 3 reads about twenty battle globals and mutates live battle state, so it is part of the battle context. The summon roll runs in the live battle (`World::player_summon_predamage`), and does not use the `base_power` figures in `legaia_engine_battle::retail_magic`. `FUN_801dd0ac` is dumped at `ghidra/scripts/funcs/overlay_battle_action_801dd0ac.txt`; see also the `FUN_801dd0ac` / `FUN_801dd864` / `FUN_801ddb30` rows in [`reference/functions.md`](../reference/functions.md).
 
 <a id="where-a-per-move-power-scalar-does-exist"></a>
 

@@ -217,7 +217,7 @@ on the `>> 2` branch and power `< 8` on the `>> 3` branch. The half and eighth
 scales belong to the retry arm, which re-floors a too-low attacker score
 rather than clamping it.
 
-The kernel's operand is therefore the **whole** word: every shift above is
+The kernel's operand is therefore the whole word: every shift above is
 taken inside `FUN_801dd0ac`, and the unshifted word is the largest term of the
 attacker roll. The `power` column `asset move-power` prints (and the figures
 quoted on this page, such as record 3's `1500` from raw `0x1770`) is the `>> 2`
@@ -278,7 +278,7 @@ Engine: `game-tables::move_power::EffectListEntry::classify` - `Spawn`
 The two consumers frame the list differently, so a parser must say which it
 models.
 
-- **`FUN_801DEA50`** (action setup) walks one contiguous run from `+0x0E`,
+- `FUN_801DEA50` (action setup) walks one contiguous run from `+0x0E`,
   stopping only on a zero byte. `0xFF` is not a terminator there: bit 7 is set,
   so it routes to the 2D sprite path with id `0x7F`.
   That walk runs on the terminator's pass, before the flight's first phase: a
@@ -286,7 +286,7 @@ models.
   handle, a bit-7 id goes to `FUN_801DFDF0` at slot `k`'s position and heading
   (`0x801DF3E0..0x801DF508`). Aluru Cannon's `2C 29` is the muzzle's charge and
   ring. Port: `World::spawn_launch_run`.
-- **`FUN_801E09F8`** (per-frame tick) reads `+0x12` and `+0x16` as two separate
+- `FUN_801E09F8` (per-frame tick) reads `+0x12` and `+0x16` as two separate
   4-byte lists and treats `+0x0E == 0xFF` as a broadcast to all four party
   arms.
 
@@ -294,15 +294,15 @@ models.
 
 Both lists index the same tables, which follow the power table in PROT 0898:
 
-- **`0x801f6324`** - effect-prototype pointer table. One `u32` overlay VA per
+- `0x801f6324` - effect-prototype pointer table. One `u32` overlay VA per
   id, pointing at a variable-length move-VM scene-graph record (ids `0x27` /
   `0x28` → `0x801F5BBC` / `0x801F5BDC`). The records are packed, not a fixed
   `0x20` stride. `(0x6418 - 0x6324) / 4 = 61` entries; the runtime's `< 100`
   spawn guard is looser than the table.
-- **`0x801f6418`** - per-effect CLUT source x (`u8`, `0` = no palette copy).
+- `0x801f6418` - per-effect CLUT source x (`u8`, `0` = no palette copy).
   It is not a sound id; its readers end in `MoveImage`
   ([art-data.md](art-data.md#the-cue-tables)).
-- **`0x801f6470`** - the cue-group table, below.
+- `0x801f6470` - the cue-group table, below.
 
 `legaia_game_tables::move_power::EffectAuxTables` parses all three.
 
@@ -420,7 +420,7 @@ descriptor: every field past `+0`, the `+0x0a` selector's config word, and
 each list byte as an `EffectListEntry` with its prototype VA and CLUT source
 x.
 
-- **Scene graph.** `World::spawn_move_fx(move_id, origin)` parses the move's
+- Scene graph: `World::spawn_move_fx(move_id, origin)` parses the move's
   `Spawn` records with the summon-record reader and stages them as a
   `SummonScene`, ticked by `World::tick_move_fx` and drawn from
   `active_move_fx_part_draws`. The engine registers the PROT 0871 effect-model
@@ -428,7 +428,7 @@ x.
   `party_count + 2`; `model_sel` is library-relative, so the same models
   resolve. The per-part transform composition is shared with the summon path
   (`FUN_801F811C` / PROT 0900).
-- **Trigger.** The shared cast path `World::cast_spell_on_slots` (player
+- Trigger: the shared cast path `World::cast_spell_on_slots` (player
   spells and monster-AI specials) calls `World::request_move_fx_spawn` for any
   non-summon move with a spawnable entry
   (`MovePowerCatalog::move_has_spawn_fx`), at the target's battle position.
@@ -436,16 +436,16 @@ x.
   `0x81..=0x8b` go to the summon path; plain physical attacks carry no move
   id. In `play-window`, `H` cycles the renderable moves
   (`MovePowerCatalog::spawnable_move_ids()`).
-- **2D effects.** `AltEffect` entries spawn through the `efect.dat` pool:
+- 2D effects: `AltEffect` entries spawn through the `efect.dat` pool:
   `World::try_spawn_effect` (`spawn_by_ui_id`, `FUN_801dfdf0`) by 7-bit id, a
   no-op when `efect.dat` is not loaded. They fire whether or not a 3D scene
   stages.
-- **Trail.** `+0x0b` surfaces as `World::active_move_fx_trail_texpage()`.
+- Trail: `+0x0b` surfaces as `World::active_move_fx_trail_texpage()`.
   `FUN_801e1ab0` is ported as
   `legaia_render_kernels::afterimage::build_afterimage_quad` (the jittered
   semi-transparent `POLY_FT4`); the GTE projection of its corners stays
   caller-side.
-- **Sound cue.** `+0x0d` surfaces as `World::take_pending_move_fx_cue()`,
+- Sound cue: `+0x0d` surfaces as `World::take_pending_move_fx_cue()`,
   routed through the ported `FUN_8004fcc8` decode
   (`legaia_engine_audio::classify_cue` → `CueDispatch::Ring` / `Voice`). A
   ring cue resolves through the [SFX descriptor table](sfx-table.md) and keys
@@ -459,7 +459,7 @@ The trail texpage and sound cue surface only when a scene-graph spawn stages.
 part of the dump corpus carries no disassembly
 ([dump-corpus-integrity.md](../tooling/dump-corpus-integrity.md)).
 
-**Corpus.** `SCUS_942.54` (text base `0x80010000`, exhaustive over the
+Corpus: `SCUS_942.54` (text base `0x80010000`, exhaustive over the
 segment) plus every overlay image in
 [`static-overlays.toml`](../../crates/asset/data/static-overlays.toml), each at
 its recorded base, every 4-byte word decoded independently. PROT 0965 and 0971
@@ -467,14 +467,14 @@ are in the map. PROT 0896 is covered by base-independent encodings: neither
 the `lui` materialisation nor an `lw …,0x1014(…)` deref occurs in
 `0896_bat_back_dat.BIN`.
 
-**Soundness.** Every word whose primary opcode is a valid R3000 load or store
+Soundness: every word whose primary opcode is a valid R3000 load or store
 decodes, so the sweep is sound for
 `lb/lbu/lh/lhu/lw/lwl/lwr/sb/sh/sw/swl/swr` and `j` / `jal` targets (about 95%
 of words decode; the rest is data and COP2 ops, which cannot address a
 record). `gp`-relative access is impossible: `$gp = 0x8007B318` reaches
 `0x80073318..0x80083317`, and the table is about 1.5 MB outside that.
 
-**Access shapes matched.**
+Access shapes matched:
 
 | Shape | How |
 |---|---|
@@ -485,7 +485,7 @@ record). `gp`-relative access is impossible: `$gp = 0x8007B318` reaches
 | Straddling load | a wide load at displacement `0xc` is in the same match set |
 | Data-resident pointer | all corpus words scanned for a literal in-table address |
 
-**Result.** The table base is materialised at three sites: `0x801dd1a0` and
+Result: the table base is materialised at three sites: `0x801dd1a0` and
 `0x801dd36c` (`FUN_801dd0ac`) and `0x801df27c` (`FUN_801dea50`). No reference
 lands at a shifted offset. Per consumer:
 
@@ -508,15 +508,15 @@ Supporting checks:
   at `0x801DF284`, 26 readers), none in SCUS. The split form (`addiu rD,rS,A`
   then `B(rD)` with `A + B == 0x1014`) finds nothing over 38 785 candidate
   bases.
-- **No pre-linked pointer exists.** A byte-granular scan for every 4-byte
+- No pre-linked pointer exists: a byte-granular scan for every 4-byte
   value in `[0x801F4F5C, 0x801F53D4)` over 1317 images / 123.1 MB returns 46
   hits, all in base-less PROT data entries (34 unaligned), none in SCUS or a
   based overlay - coincidental payload bytes.
-- **Literal `0xc` byte loads.** PROT 0898 has five byte-width loads at
+- Literal `0xc` byte loads: PROT 0898 has five byte-width loads at
   displacement `0xc` (of 134 memory operations there, 43 byte-width, 38 of
   them `sb`). Two write `actor[+0x1dd]` from an unrelated struct; three sit on
   a base written at `+0xc` just before, a RAM working struct.
-- **Table extent.** `0x801F4F5C + 44*26 = 0x801F53D4`, where the impact-config
+- Table extent: `0x801F4F5C + 44*26 = 0x801F53D4`, where the impact-config
   table begins, so the record count is pinned by the next referenced address.
 
 <a id="the-split-lui-addiu-site"></a>
