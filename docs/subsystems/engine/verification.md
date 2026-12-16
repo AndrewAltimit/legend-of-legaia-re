@@ -5,6 +5,7 @@ Part of [the engine reimplementation](../engine.md): the engine integration scen
 <a id="engine-integration-scenarios"></a>
 
 ## Engine scenarios
+
 [`scripts/engine/scenarios.toml`](../../../scripts/engine/scenarios.toml) declares scenarios that drive the headless `BootSession` for a fixed frame count and assert the SHA-256 of the resulting `SaveFile` byte stream against a recorded baseline. It mirrors the byte-level [mednafen scenarios manifest](../../tooling/mednafen-automation.md#the-scenarios-manifest), so a feature touching either layer has regression coverage on the other to consider.
 
 The schema is in [`crates/engine-shell/src/scenarios.rs`](../../../crates/engine-shell/src/scenarios.rs); the disc-gated runner [`crates/engine-shell/tests/scenarios.rs`](../../../crates/engine-shell/tests/scenarios.rs) exercises every entry. The CLI runner is `legaia-engine scenarios [--bless]`; `--bless` rewrites the manifest in place with the observed hashes.
@@ -23,6 +24,7 @@ Pair it with `mednafen-state vram-dump --out-bin` for the ground-truth blob, and
 <a id="static-mask-parity-vram_oracle_e1"></a>
 
 ### Static mask (`vram_oracle_e1`)
+
 A save state's VRAM is a live snapshot: much of the texture-page region is dynamic or residual (animation frames, battle leftovers, scroll position). Two captures of the same scene (town01 before and after a battle) differ over roughly 40% of the primary texture band, so a stateless engine pre-pass cannot be byte-exact against one snapshot.
 
 The disc-gated `vram_oracle_e1` test therefore asserts against the **static mask** - the words identical across every same-scene capture. For each scene with at least two captures it builds the engine VRAM with the field-mode DMA-every-TIM pre-pass (`upload_all_tims`) and asserts the engine never uploads a *wrong* texel on a static pixel in the texture-page region, excluding the runtime-managed NPC / character CLUT band (`vram_oracle::NPC_CLUT_BAND_ROWS`, around row 479). It checks correctness of what is uploaded, not completeness: boot-resident textures the scene pre-pass does not assemble (font / menu atlases) are not flagged. `compute_static_mask` / `first_static_upload_divergence` have disc-free unit tests.

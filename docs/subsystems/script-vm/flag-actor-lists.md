@@ -5,6 +5,7 @@ Part of [the field script VM](../script-vm.md): the two `+0x0C` actor-list leave
 <a id="the-two-actor-list-leaves-the-vm-keys-on-0x0c"></a>
 
 ## List helpers keyed on `+0x0C`
+
 Several opcodes reach the actor list not by index but by **per-frame handler
 address** - the function pointer at `actor[+0x0C]` that `FUN_80020DE0` stamps
 from a spawn descriptor's `+8` word. Two 15-instruction SCUS leaves are the
@@ -45,6 +46,7 @@ over the handler identity `engine-field::actor_handler::ActorHandler`.
 <a id="ascii-text-aliases-survive-the-clean-tag---outside-a-framed-segment"></a>
 
 ### ASCII text aliases
+
 A
 `0x1F <text> 0x00` dialogue line is one decoded stride to the walk
 ([text segments and pickers are strides of the stream](man-format.md#text-segments-and-pickers-are-strides-of-the-stream)), so its
@@ -95,6 +97,7 @@ Worked cases for these rules:
 <a id="the-census-marks-the-prose-aliases-itself"></a>
 
 ### The `TEXT-ALIAS?` mark
+
 Every site also carries
 `GFlagSite::text_alias` (CLI marker `TEXT-ALIAS?`, on both the census and
 `--gflag-partition` rows), `true` when all three hold:
@@ -143,6 +146,7 @@ being story progress.
 <a id="drake-castle-interior-beat-band-jouinb-0x44e0x450--the-0x461-record-state-flag"></a>
 
 ## Drake Castle interior flags (`0x44E..0x450`, `0x461`)
+
 `jouinb`'s records `P2[6..8]` are the castle's **rapids**: "Do you wish to dive into the rapids
 before you?", Yes / No, then a ride. The ride is a lap of walk-to-tile yields on the player
 (`C7 F8 <x> <z> <mode>`, each followed by `B3 F8 0A`, the wait on the player's walk bit) that a
@@ -171,6 +175,7 @@ the rider on the lap's `MoveTo` seat with the region roll live again. Disc test
 <a id="mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging"></a>
 
 ## Scenes rearranged during a visit
+
 A scene's NPC arrangement can change **mid-visit** without a scene reload. The mechanism is always a
 partition-2 beat record re-seating the partition-1 placement actors through three cross-context
 primitives (all in `overlay_0897_801de840.txt`; channel id = partition-0 count + placement index,
@@ -196,6 +201,7 @@ visit (nothing re-seats a placement until the next scene load):
 <a id="dolk2-market-swap---walk-on-trigger"></a>
 
 ### `dolk2` market swap
+
 The `.MAP` fallback trigger table (`+0x12000` block) rows
 `(69..71, 94) → record 11 gate 1` spawn `P2[11]` when the player crosses the market threshold, header-gated
 C2=[`0x142`] (the post-Caruban story flag) + C1=[`0x27C`] (its own one-shot latch, SET at body `+0x14`
@@ -214,6 +220,7 @@ post-swap state reads (`P1[2]`'s seat selector at `+0x18`, the exit door `P2[0]`
 <a id="garmel-boss-staging---entry-script-flag-consume-arms"></a>
 
 ### `garmel` boss staging
+
 The entry system script `P1[0]` ends in three
 one-shot arms that *consume* a story flag and spawn a re-arrangement beat: `Test 0x196 → Clear + 44 40`
 (`P2[13]`), `Test 0x199 → Clear + 44 41` (`P2[14]`), `Test 0x2C5 → Clear + 44 42` (`P2[15]`), at body

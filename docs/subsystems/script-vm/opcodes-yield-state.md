@@ -302,6 +302,7 @@ Sub-id → overlay dispatch (init VAs are entries in the loaded overlay at slot-
 <a id="these-vas-alias"></a>
 
 ### Aliased addresses
+
 Every sub-id loads into the *same* slot-A base
 `0x801CE818`, so a single init VA names a different function in each
 overlay image - and in the field overlay it usually names no function at

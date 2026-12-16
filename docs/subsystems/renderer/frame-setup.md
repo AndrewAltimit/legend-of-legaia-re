@@ -39,6 +39,7 @@ lit kinds and every overworld mesh the disc ships bends. See
 <a id="the-table-carries-the-ofy-of-the-frame-that-built-it"></a>
 
 ### `OFY` in the table
+
 The builder sets
 `H` and the matrix but not the screen offset, and stores `SY - 0x78`, so
 every entry is offset by whatever `OFY` the GTE held at the call, less `120`.
@@ -81,6 +82,7 @@ GLSL `u_curve_bias`.
 <a id="fun_8003daa8-is-a-cd-driver-not-a-present-driver"></a>
 
 ## `FUN_8003DAA8`
+
 Despite the counters it advances, `FUN_8003DAA8` is the CD load-kick /
 completion driver the asset queue drains through. The four routines it calls
 are **libcd**, not libgpu: `FUN_8005C42C` is the LBA to BCD-MSF conversion,
@@ -95,6 +97,7 @@ See `ghidra/scripts/funcs/8003daa8.txt`.
 <a id="the-battle-backdrop-is-built-by-a-different-mesh-builder-on-each-host"></a>
 
 ## Battle backdrop mesh builders
+
 One TMD and one second-copy transform go through two builders:
 
 | | native `play-window` | browser play page |
@@ -127,6 +130,7 @@ unreachable in the browser.
 <a id="the-screen-the-gte-projects-onto-is-320x224-not-320x240"></a>
 
 ## Screen dimensions
+
 | Quantity | Retail value | Where it is read |
 |---|---|---|
 | `OFX` | `160` (`160 << 16` in the control word) | GTE control file, save state |

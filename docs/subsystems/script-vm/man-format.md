@@ -29,6 +29,7 @@ synchronous-spawn census in
 <a id="record-headers-are-per-partition-the-record-index-space-is-flat"></a>
 
 ## Record headers and the record index
+
 Every partition prefixes its script with a **different** header, so the offset
 of a record's first opcode (`pc0`) depends on which partition the record is in:
 
@@ -56,6 +57,7 @@ its operand is also flat, and the dispatcher re-bases it into partition 2
 <a id="text-segments-and-pickers-are-strides-of-the-stream"></a>
 
 ## Text segments and pickers
+
 Field dialogue has no opcode (see [§ Field dialogue](dialogue.md)),
 but the bytes are still in the script stream, between the ops: a bare `0x1F
 <glyphs> <terminator>` text segment where the actor-dialog SM parks the VM, and
@@ -80,6 +82,7 @@ says which is which (`man_edit::text_site`).
 <a id="placement-header-model--animation-resolution"></a>
 
 ## Placement header
+
 The 4-byte header after the locals block is `[model][anim_id][bx][bz]`
 (`legaia_scene_formats::man_section::ActorPlacement`). Runtime-pinned against the
 town01 field anchor (live actor pool at stride `0xD8`, 53/53 animated actors

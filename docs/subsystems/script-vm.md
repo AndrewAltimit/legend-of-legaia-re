@@ -34,6 +34,7 @@ This page covers dispatch, the opcode table, the context struct and the host int
 <a id="dispatch-at-a-glance"></a>
 
 ## Dispatch
+
 One call to `FUN_801DE840` executes one instruction and returns the new program counter (PC). The loop is in the caller: a runner re-enters the dispatcher until the script yields for the frame.
 
 ```mermaid
@@ -109,6 +110,7 @@ Two stream elements are not opcodes but sit between them: a `0x1F` text segment 
 <a id="on-disc-form-the-scene-man---not-scene_event_scripts"></a>
 
 ## On-disc form
+
 The scripts live in the scene MAN (per-scene script and actor-placement asset), not in the `scene_event_scripts` entries.
 
 - [Field script VM: the scene MAN on disc](script-vm/man-format.md) - record headers, the flat record index space, text segments and the placement header.
@@ -248,6 +250,7 @@ The disc-gated test `crates/engine-core/tests/field_vm_branch_targets_disc.rs` h
 <a id="default-case-extension-opcodes---the-fourth-flag-bank"></a>
 
 ## Story-flag opcodes
+
 Bytes `0x5x` / `0x6x` / `0x7x` fall through the opcode switch into the story-flag bank's set / clear / test route.
 
 - [Field script VM: the fourth flag bank](script-vm/flag-bank.md) - the extension opcodes, live position tests, spoke arrival writes and the flag census tooling.
@@ -257,6 +260,7 @@ Bytes `0x5x` / `0x6x` / `0x7x` fall through the opcode switch into the story-fla
 <a id="bgm-lookup-table"></a>
 
 ## BGM ids
+
 The game has no table that maps BGM ids to files. A global BGM id is an offset into one bank. `FUN_800243F0` (the per-frame BGM/asset poller) reads the id at `_DAT_8007BAC8` (set by op `0x35` sub-1) and branches on `slti ... 0x7d0`:
 
 | Id | Index stored to `_DAT_8007BAB8` (the change test) | Index the loader reads |
@@ -309,6 +313,7 @@ The functions in PROT 0897 beside the dispatcher that the command and submenu op
 <a id="field-dialogue-has-no-opcode"></a>
 
 ## Field dialogue
+
 Text sits between instructions; a separate state machine shows it.
 
 - [Field script VM: field dialogue](script-vm/dialogue.md) - how text between instructions is shown and the interaction cursor.
@@ -316,6 +321,7 @@ Text sits between instructions; a separate state machine shows it.
 <a id="host-surface"></a>
 
 ## Host interface
+
 `step` is generic over one bound, [`FieldHost`](../../crates/engine-vm/src/field/host.rs). It declares
 no methods; it combines the supertraits below, each in its own file under
 `crates/engine-vm/src/field/host/`, and is implemented for every type that implements all of
@@ -351,6 +357,7 @@ into.
 <a id="connection-to-other-crates"></a>
 
 ## Related crates
+
 - [`crates/engine-vm`](../../crates/engine-vm/src/field.rs) - the port. `legaia_engine_vm::field::step` executes one instruction per call and returns a `StepResult` (`Advance` / `Yield` / `Halt`); side effects go through the `FieldHost` trait, implemented in `engine-core` (`world/vm_hosts/field_host.rs`) - see [§ Host surface](#host-surface). The per-frame runners, the dialogue SM and the cutscene timeline that drive it live in `engine-core`, `engine-field` and `engine-dialog`.
 - [`crates/asset`](../../crates/asset/README.md) - `legaia_scene_formats::field_disasm`, the static decoder ([below](#disassembler-tool-asset-field-disasm)), and `man_section` / `man_edit`, the MAN parser and relocator.
 - [`mdt.md`](../formats/mdt.md) - opcode `0x22` `EXEC_MOVE` drives the clip driver `FUN_800204F8` over the scene's clip bank (retail's "MOVE" buffer); the script's id is the clip id.
@@ -360,6 +367,7 @@ into.
 <a id="decompile-quirks-worth-knowing"></a>
 
 ## Reading the decompiled C
+
 The C decompile of the dispatcher turns intra-function jump labels into fake calls.
 
 - [Field script VM: decompile quirks and tooling](script-vm/quirks-tooling.md) - the intra-function label catalogue, `asset field-disasm` and the FMV-trigger sweep.
@@ -373,6 +381,7 @@ The C decompile of the dispatcher turns intra-function jump labels into fake cal
 <a id="fmv-trigger-sites---exhaustive-backward-sweep"></a>
 
 ## FMV-trigger sites
+
 Every site that starts an FMV, found by a backward sweep.
 
 - [Field script VM: decompile quirks and tooling](script-vm/quirks-tooling.md) - the intra-function label catalogue, `asset field-disasm` and the FMV-trigger sweep.

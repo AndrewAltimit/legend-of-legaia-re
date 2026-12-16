@@ -5,6 +5,7 @@ Part of [the renderer](../renderer.md): what issues a colour op, the light-sourc
 <a id="retail-has-no-general-light-source"></a>
 
 ## Light sources in retail
+
 Nearly every primitive is shaded by a
 colour word baked into its TMD, run through the GTE depth cue and multiplied
 into the texel by the GPU (`out = texel * colour / 128`). The one exception is
@@ -26,6 +27,7 @@ only when the wasm bundle carries no colour stream, for exactly this trap.
 <a id="what-issues-a-colour-op"></a>
 
 ## Colour operations
+
 - The two table-driven renderers issue one. `FUN_8002735C` and its
   light-source sibling `FUN_80029888` between them issue exactly one GTE
   colour op: `DPCS` (`cop2 0x780010`; command `0x10`, `sf = 1`), the depth
@@ -174,6 +176,7 @@ prologue's per-node pull is a view-depth `IR0` ramp
 <a id="the-same-shading-in-an-exported-glb"></a>
 
 ## Vertex colours in `.glb` files
+
 An export is one more surface the packet colour has to survive. The three
 exporters (`legaia_actor_formats::monster_gltf` / `scene_gltf` / `character_gltf`)
 carry it as a **`COLOR_0` vertex attribute** under the one convention in
@@ -208,6 +211,7 @@ and compares its `COLOR_0` accessors against the stream the canvas uploads.
 <a id="no-handler-in-the-lit-set-executes-on-a-kingdom-overworld"></a>
 
 ## Lit handlers and the overworld
+
 The lit kinds 8..11 run for field light-source rows and, as far as capture
 shows, for nothing else. Battle, summon and `map01` samples never catch them,
 and the `map01`-class world map dispatches through its own jump table

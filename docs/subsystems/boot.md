@@ -16,6 +16,7 @@ virtual address; **SCUS** is the main executable `SCUS_942.54`.
 <a id="at-a-glance"></a>
 
 ## Summary
+
 | Stage | Retail routine | Where it lives | Port counterpart |
 |---|---|---|---|
 | Entry + init | `FUN_80026C28` → `main()` `FUN_80015E90` | SCUS | `engine-session`'s `BootSession` construction |
@@ -308,6 +309,7 @@ Per-row detail:
 <a id="three-init-handlers-stage-nothing"></a>
 
 ##### INIT handlers that stage no overlay
+
 Modes 4, 16 and 20 carry no overlay request at all.
 
 | Mode | Handler | Whole body |
@@ -341,6 +343,7 @@ All three are mirrored as `mode_init_bare` in `engine-mode::mode`, beside
 <a id="two-debug-modes-that-cannot-run-on-a-retail-console"></a>
 
 ##### Debug modes that fail on a retail console
+
 Mode 6 `TMD TEST` writes its draw buffers over the kernel. The init handler
 `0x801CF730` (PROT 0971 file `+0xF18`) calls `FUN_8001E3B8` at `0x801CF758`
 while the master mode still reads `6`, and `FUN_8001E3B8` calls `FUN_8001F690`
@@ -374,6 +377,7 @@ empty handler forever.
 <a id="mode-23-runs-no-frame-driver"></a>
 
 ##### Mode 23 and the frame driver
+
 The in-field pause menu runs under the CARD pair, not field mode 3: every
 menu-open capture in the save library (equipment / status / options, from
 `map01` and `town01`) holds `_DAT_8007B83C = 0x17`.
@@ -405,6 +409,7 @@ snapshot).
 <a id="the-mode-word-does-not-determine-the-scene"></a>
 
 ##### Minigame sub-id
+
 Modes 24 / 25 host **all five** warp minigames. Retail's discriminator is a
 second register, the signed halfword `_DAT_8007BA34`: the field VM's op-`0x3E`
 arm writes `sub_id = op0 - 100` there (`sh v1,-0x45cc(v0)` at `0x801E07B8`) in
@@ -523,6 +528,7 @@ retail roster, and a NEW GAME reseeds it.
 <a id="the-title-screen-runs-under-the-card-pair-modes-2223"></a>
 
 #### Title screen mode (`CARD`, 22/23)
+
 No mode-table row is named for the title: the table is a fixed 28-record array
 and its `+0x00` pointers yield the fourteen name pairs above and nothing else.
 The title is still mode-table-driven:
@@ -565,6 +571,7 @@ menu share one mode pair and one overlay. The title *wordmark* TIM is in PROT
 <a id="the-boot-mode-chain-end-to-end"></a>
 
 #### Boot mode chain
+
 Six stores carry a cold boot from reset to the field; each is a `sh` of a
 literal into `_DAT_8007B83C`.
 
@@ -593,6 +600,7 @@ sub-mode `0x11`.
 <a id="the-ports-seat-at-the-mode-table"></a>
 
 #### Mode table in the port
+
 The engine's counterpart of `_DAT_8007B83C` is `ModeSeat`
 (`crates/engine-mode/src/mode.rs`), owned
 by `engine-session`'s `BootSession` and driven once per frame from
@@ -1098,6 +1106,7 @@ onto NEW GAME, which reads as dead arrow keys. `TitleSession::without_save_data`
 <a id="a-cold-boot-always-shows-sub-mode-0x10-never-0x02"></a>
 
 #### Sub-mode on a cold boot
+
 `Init` (`0x00`) writes `state[+0x204] = 0x02` and then overwrites it with
 `0x11` when the entry word `_DAT_8007BB00` reads non-zero. On retail that
 overwrite always happens, so the `0x02` two-row menu is unreachable from a cold
@@ -1501,6 +1510,7 @@ font-rendered "PRESS START" so the band is not duplicated.
 <a id="pad-mask-layout-important"></a>
 
 ### Pad-mask layout
+
 The per-frame mask `_DAT_8007B850` and the newly-pressed mask `_DAT_8007B874`
 use a **packed** layout built by `FUN_8001822C`, not the raw 16-bit PSX pad
 word. The builder does `~((pad[2] << 8) | pad[3]) & 0xFFFF`, so the libpad
@@ -1656,6 +1666,7 @@ records' own `w` byte.
 <a id="the-health-warning-is-never-drawn"></a>
 
 ### Health warning
+
 Retail uploads the WARNING TIM and never displays it - not from this overlay and
 not from any other.
 
@@ -1794,6 +1805,7 @@ page's SCEA hold is the native window's frame pixel for pixel. Off PSX rasterisa
 <a id="the-code-region-and-where-it-ends"></a>
 
 ### Code region
+
 The entry is mapped in
 [`static-overlays.toml`](../../crates/asset/data/static-overlays.toml) as
 `boot_init_pak`, slot A, base `0x801CE818`. The base is recovered from the

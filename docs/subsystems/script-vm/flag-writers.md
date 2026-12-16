@@ -67,6 +67,7 @@ The CLI prints `DESYNCED?` on non-clean rows - treat those as byte noise until v
 <a id="native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative"></a>
 
 ## Minigame result flags `0x50A` and `0x5D6`
+
 The script censuses cover script-op operand spaces only. The bank's helpers are also called from **native overlay code**, and that space is statically enumerable: a decoded `jal`/`j` word is a property of the bytes, not of the load base (see [call-target-integrity.md](../../tooling/call-target-integrity.md)), so a disc-wide sweep of every call word targeting `FUN_8003CE08`/`_CE34`/`_CE64` across `SCUS_942.54` + every PROT entry, with the `a0` operand classified at each site (constant `li` vs computed), enumerates every native caller. Constant-operand story-flag writers exist in exactly one family: the mode-24 minigame overlays.
 
 One computed-operand writer sets script-chosen story flags: the `4C D3` clock actor `FUN_801D2EBC` in PROT entry 0897 calls `FUN_8003CE08` with the expiry flag at `0x801D2F60` and with the below-threshold flag at `0x801D2F84`, both loaded from the save block (`+0x482`, `+0x480`). That is flags `0x396` and `0x15` in the Floating Castle and `0x4C7` in the Fortress collapse, and it is why flag `0x396` has a script test and clear but no script setter.
@@ -74,6 +75,7 @@ One computed-operand writer sets script-chosen story flags: the `4C D3` clock ac
 <a id="0x50a-is-the-won-the-last-minigame-session-result-toggle-of-the-sol-game-hall-venues"></a>
 
 ### `0x50A`: last minigame won
+
 Its writers:
 
 - **Muscle Dome** (PROT 0977, dev module `other6`; the file carries the mastering path `h:\prot\field\koin1\efect.dat`, pinning `koin1` as its host scene). The post-match settle routine CLEARs `0x50A` (`jal` at `0x801CE818`-based VA `0x801D0FF8`, file `0977+0x27E8`) and re-SETs it (`0x801D101C`) iff the win global `0x801D1ADC` is set - the overlay's `WIn on` / `WIn off` debug strings label exactly this pair. The same routine mirrors the battle-victory low flag `0x35`, SETs the per-class victory latches `0x130`/`0x131`/`0x132`, pays prize gold from the table at `0x801D1860`, and past round 13 grants item `0xCD` once, gated on flag `0x6CB`.
@@ -100,6 +102,7 @@ On return from mode 24 the venue scene re-enters and its gates re-evaluate: `koi
 <a id="0x5d6-the-koin4-c1-gate--p115-dialogposition-variant-is-a-script-self-latch"></a>
 
 ### `0x5D6`: script self-latch
+
 `koin4` P1[15] sets the flag it gates on: behind the "If you have money, go inside / and buy something." line sit `48` (a one-byte no-op) and `55 D6`, followed by a coherent cross-context actor run - the same shape as the town01 P2[3] latch and flag 549. Its P2[3] twin carries the same block. A walk that stops at the record's first text segment never reaches it. The sweep of the other spaces is a negative for native writers:
 
 - Script ops: two clean SETs (`koin4` P1[15] and P2[3]) plus the two `P1[15]` TESTs. A flag op encodes as opcode then operand (`55 D6`), so a raw scan for the little-endian id bytes `D6 05` finds nothing.
@@ -116,6 +119,7 @@ Verdict: `0x5D6` is a `koin4`-local self-latch, not the `0x482` class. The gated
 <a id="door-choreography-record-families-the-0x00f-busy-mutex--the-jouind-per-visit-band"></a>
 
 ## Door flags
+
 Two partition-2 record shapes in the Drake-castle cluster (`jouinc` `[43,18,60]`, `jouind` `[.,.,17]`) look
 like story-gate families in the `--p2-gates` output but are **mechanism state, not story state**. Both rest
 on the C1 polarity: a C1 flag **blocks the record while SET** (the one-shot mechanism, see
@@ -209,6 +213,7 @@ Under the pinned widths the spine verdicts hold: `0x482` stays all-alias,
 <a id="rim-elms-gate-paints-are-carried-by-an-object-record-not-an-entry-script"></a>
 
 ### Rim Elm's gate paints
+
 The Rim Elm gate is not carried the same way in every rendition. `town0c`
 holds it twice - once in its scene-entry `P1[0]` and again in `P0[20]` - but
 `town01` holds it **only** in `P0[20]`, and that is not an entry script. It is
@@ -228,6 +233,7 @@ their `327`/`321` branch and the resulting grid are in
 <a id="none-of-the-four-paints-ends-the-dispatch-slice"></a>
 
 #### Paints and the dispatch slice
+
 There is no label-call
 idiom in the nibble-7 arms: all four subs perform an ordinary `return`, with
 two different advances:

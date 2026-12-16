@@ -9,6 +9,7 @@ Part of [the field script VM](../script-vm.md): the actor-band command loops, th
 <a id="neither-address-is-a-portable-entry"></a>
 
 ### Entry addresses
+
 The body above is real code; the two
 entry points it is filed under are not.
 
@@ -53,6 +54,7 @@ function. `see ghidra/scripts/funcs/overlay_0897_801da0f0.txt`.
 <a id="the-overlay_0897_801dbc30-dump-is-a-chimera-of-two-prot-entries"></a>
 
 ## The `overlay_0897_801dbc30` dump
+
 `0x801DBC30` and `0x801DBB8C` are real entries - in **PROT 0898**, where they
 are the command ring's chip cross-out mark and the battle message box's open
 half (the "party-name panel" reading is
@@ -85,6 +87,7 @@ not a table pointer.
 <a id="the-seeding-loop-and-what-it-really-seeds"></a>
 
 ### The seeding loop
+
 The loop belongs to PROT 0898's `FUN_801D3894` (prologue
 `addiu sp,sp,-0x38`), which carries thirteen loops of this family - one per
 HUD layout it installs - of which `0x801D3FC0` is the one the dump picked up:

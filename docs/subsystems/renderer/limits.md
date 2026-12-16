@@ -64,6 +64,7 @@ CPU ([`minigame-dance.md`](../minigame-dance.md#the-camera-keyframe-track)).
 <a id="clean-and-enhanced-frames-keep-the-long-primitives"></a>
 
 ### Limit outside PSX mode
+
 The limit is the
 console's hardware, and clean rasterisation is not bound by it. A frame without
 the PSX snap skips an oversize half only when it is an artefact the limit keeps
@@ -94,6 +95,7 @@ capture's emulator's.
 <a id="a-near-body-that-survives-the-limit"></a>
 
 ### Near bodies within the limit
+
 `theeder_summon_mid_cast` puts
 monster `0xA1` (Gilium) between the eye and the caster. Its render node's
 colour word reads `0x87FF2020` - Venom's `0xFF2020`, the ghost's `0x83` and
@@ -111,6 +113,7 @@ under twenty a channel - which is why the single-sided
 <a id="a-kill-camera-through-the-monster"></a>
 
 ### Cameras inside a monster
+
 The defeat camera sweeps from the
 dying monster to the victor, and on the way it passes close enough that the
 body's near faces fill half the frame for a couple of frames. A PCSX-Redux film

@@ -57,6 +57,7 @@ The window bytes are relative tile offsets, so the double loop runs
 <a id="the-far-bucket-draws-under-everything"></a>
 
 ## The far bucket
+
 The far bucket is the last ordering-table slot, which the GPU walks first, so
 a far-bucket ground cell is painted over by every other primitive in the
 frame, nearer or not. A depth buffer agrees for a **flat** cell but not for a
@@ -102,6 +103,7 @@ Disc-gated pin: `crates/engine-scene/tests/field_ground_far_bucket_disc.rs`.
 <a id="a-sorted-cell-draws-two-buckets-behind-its-farthest-corner"></a>
 
 ## Depth of a sorted cell
+
 A cell **with** the sort bit is not depth-tested either. `FUN_801F6D48`
 takes the largest of its four corner `SZ`s (the three `sub` / `bgez` /
 `move` steps at `0x801F6FAC..0x801F6FD8`) and links the packet at
@@ -129,6 +131,7 @@ continent cells already draw at their bucket the same way, at `+ 14`
 <a id="off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower"></a>
 
 ## Ground depth outside retail's framing
+
 The two buckets are faithful only under retail's camera. They let every
 primitive outside the bucket paint over the floor, nearer or not, and the
 scenes keep meshes below the floor plane that retail's steep follow camera
@@ -229,6 +232,7 @@ whatever the vantage.
 <a id="no-draw-channel-is-gated-on-object-grid-bit-0x0800"></a>
 
 ## Object-grid bit `0x0800`
+
 Bit `0x0800` marks a **kind-2 tile-trigger** cell (the elevation override
 `FUN_80017BEC` stamps as `0x200 << kind`). Retail has no ground channel keyed
 on it, and the search space is small enough to say so exhaustively:
@@ -264,6 +268,7 @@ are a solid `6 x 6` block at tiles `(40..45, 46..51)`, a ten-cell run along
 <a id="a-decoration-cell-with-record-flag-0x800-sorts-at-its-farthest-corner"></a>
 
 ## Decoration record flag `0x800`
+
 The object **record's** `0x800` flag is a different bit from the cell's. The
 decoration pass `FUN_801F7088` ORs `0x10000000` into the cell's
 `FUN_80043390` colour word when its record carries it (`andi v0,v0,0x800` /

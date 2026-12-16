@@ -36,6 +36,7 @@ The disc-gated sweep `crates/engine-scene-host/tests/picker_door_arrival_disc.rs
 <a id="reviewed-picker-seats"></a>
 
 ## Reviewed arrival positions
+
 A few scenes defeat the ranked rule, and `PICKER_SEAT_OVERRIDES` (`engine-scene-host`, `scene_entry::entry_seat`) seats them instead. Each row is one scene, a `PickerSeatRule` and a comment saying why the default fails and where the seat comes from:
 
 - `Arrival { from, tile, step }` - a named `0x3F` arrival from the catalog, stepped whole tiles, taken without the enclosure and trigger tests. The party faces the arrival's sector and inherits the home track, as on a ranked arrival. A row whose arrival the disc does not carry falls through to the ranked rule.
@@ -47,6 +48,7 @@ The failures the rows answer come in four shapes. A door that lands behind a clo
 <a id="selector-entry-beats"></a>
 
 ## Opening a scene on its cutscene
+
 The ranked rule steps off every gate-1 trigger and raises no door's flags, so a picked scene never opens on the cutscene a door plays there. For the play hosts' selectors that is the wrong first impression: walking into Garmel, the Rogue's Tower or Noaru through the story entrance opens on a beat. Retail starts a scene's opening beat in one of three ways, and the selector stages each:
 
 | `BeatTrigger` | How retail starts it | How the selector stages it |

@@ -65,6 +65,7 @@ Under `SceneMode::Menu` the effect pool and the move-VM pass are skipped as well
 <a id="how-world-is-laid-out"></a>
 
 ## Layout of `World`
+
 `World` keeps the VM contexts, the actor table and the scene-flow latches as direct fields. Everything else is one plain-data sub-struct per subsystem, reached as `world.<group>.<field>` (`world.party.money`, `world.battle.command`):
 
 | Group | Holds |

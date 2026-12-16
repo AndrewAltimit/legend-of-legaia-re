@@ -50,6 +50,7 @@ and took the near arm every time ([`world-map.md`](../world-map.md)).
 <a id="the-disc-does-ship-writers-of-0x42"></a>
 
 ## Writers of `+0x42`
+
 The census is a statement about the sampled states, not about the disc.
 Four writer families put a non-zero value in that halfword:
 
@@ -94,6 +95,7 @@ block at `0x1F80xxxx`, a different struct that reuses the displacement.
 <a id="what-a-raised-0x42-draws"></a>
 
 ## Effect of `+0x42`
+
 The far arm is not only a different leaf. `FUN_8001ADA4` zeroes two scratch
 triples at `0x1F8002C0` (`0x8001B570..0x8001B588`), calls `FUN_8001C204`, and
 only then hands the object to `FUN_8002735C`.
@@ -130,6 +132,7 @@ front of the two NPCs their beat raises.
 <a id="the-table-renderers-take-the-cue-level-as-it-stands"></a>
 
 ### Depth-cue level
+
 The dispatcher raises the low bit of the cue level it is handed whenever the
 colour word's top byte is non-zero (`ori a2,a2,1` at `0x800433CC`), so a node at
 level `0` is cued at `IR0 = 1`, and toward a darker far colour the op's floor
@@ -158,6 +161,7 @@ Grade `disassembly` + `capture`.
 <a id="the-clip-reads-the-posed-vertex"></a>
 
 ### Clip test
+
 `FUN_8002735C` copies each prim's
 object-local vertices to the stack and `MVMVA`s them through `0x1F800314`
 (`0x800275A8..0x800275D0`); what that transform holds depends on the bracket:
@@ -216,6 +220,7 @@ uncut corner reads `95`). Grade `disassembly` + `capture`.
 <a id="a-raised-actors-quads-are-two-triangles-from-the-first-corner"></a>
 
 ### Quad split
+
 The
 renderer's quad arm hands every primitive to the clip as the ring
 `(v0, v1, v3, v2)` (`a0 = 4` at `0x80027864`), and the packet call
@@ -238,6 +243,7 @@ over the other pair of triangles. The field's raised actors are not re-cut yet.
 <a id="a-raised-effect-part"></a>
 
 ### Effect parts with `+0x42` set
+
 Move-VM op `0x10` raises `+0x42` on a part as well,
 and the far arm then replaces more than the clip. `FUN_8002735C` runs `NCLIP`
 on a quad's first three corners and drops it on a negative area

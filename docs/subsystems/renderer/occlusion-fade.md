@@ -161,6 +161,7 @@ disarms it). A scripted shot or a script holding the player answers
 <a id="the-browser-play-page-ships-the-same-fade"></a>
 
 ## Browser play page
+
 `occl_keep` / `occl_bayer`
 have GLSL twins in `site/js/webgl-shaders.js` (tunables mirrored at the top
 of that file, in lockstep with `occlusion_fade.rs`), staged through

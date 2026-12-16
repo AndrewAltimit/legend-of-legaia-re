@@ -73,6 +73,7 @@ minigame-overlay code the script census cannot see
 <a id="a-system-flag-can-be-a-live-position-test-not-progress"></a>
 
 ## Position flags
+
 A flag the census reports as "set in one scene, tested in another" is usually a
 progress latch, but the same ops build a **continuously re-evaluated predicate**
 when the entry script's per-frame body owns them, and the two are
@@ -142,6 +143,7 @@ party outside the plaza box.
 <a id="what-arriving-in-a-spoke-writes"></a>
 
 ## Flags written on arrival
+
 The region story-flag families are C1/C2 gates on partition-2 records, and a
 family's SETs come from the records a visit plays - walk-on beats, talks - not
 from the scene load. A tile-poke route with the SET / CLEAR helpers under exec
@@ -187,6 +189,7 @@ Three things follow:
 <a id="disc-wide-system-flag-census-tooling"></a>
 
 ## Flag census
+
 An overworld progress gate reads a SYSTEM flag (`0x7x` TEST) in one scene, but the **setter** that opens it (`0x5x` SET / `0x6x` CLEAR) almost always lives in a *different* scene's MAN. To resolve a gate to its writer, `legaia_engine_scene::man_census` walks the flag ops out of the decoded MAN:
 
 - `walk_partition_gflag_sites` reports every flag site in a MAN partition at real opcode boundaries, tagging each with its bank (`FlagBank::Scratchpad` for the `0x2E`/`0x2F` global ops, `FlagBank::System` for the `0x50..=0x7F` ops), the full flag number (`(lead & 0x8F) << 8 | operand` for system flags), and the SET/CLEAR/TEST kind.
@@ -197,6 +200,7 @@ CLI: `legaia-engine man-scripts --scene <name> --gflag-partition <N>` lists both
 <a id="shipped-scene-scripts-carry-developer-flag-setting-menus"></a>
 
 ### Developer flag menus
+
 Not every clean SET in a scene's MAN is a story writer. Several shipped
 records hold a **debug picker whose options write that scene's own story
 flags**, and once the walk crosses text
@@ -251,5 +255,6 @@ which can write any index. These menus are per-scene and write named flags.
 <a id="a-second-script-byte-carrier-the-streaming-variant-man"></a>
 
 ## Variant MANs
+
 A live whole-playthrough capture (PCSX-Redux exec-bps on `0x8003CE08`/`0x8003CE34`, probe `autorun_flag_firehose.lua`) shows every story-flag write across the chapter-1 scenes returning to the dispatcher's own `0x5x`/`0x6x` arms (`ra 0x801E3598` / `0x801E35C0`, field overlay resident) - the ops above are the **only** story-flag writers observed. The remaining callers touch only low system indices: `0`/`3` staged by the world-map entity SM (`FUN_801DA51C`), `0x35` set at battle-end victory (`FUN_8004E568`) and cleared by the entity SM, `0xB`/`0xC`/`0x18` interaction/engagement locks, `0xE` by two dispatcher spawn ops.
 That result is chapter-1-scoped: the mode-24 minigame overlays add native story-flag writers that are simply not resident in chapter 1 ([native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).

@@ -38,6 +38,7 @@ filter runs in engine scene loads through
 <a id="a-clut-rows-width-says-nothing-about-a-prim"></a>
 
 ### CLUT row width
+
 The status enum keeps a
 `ClutDepthMismatch` variant (and the diagnostics keep its `depth_mm` /
 `DEPTH MISMATCH` column), but nothing produces it and the count is always
@@ -97,6 +98,7 @@ and suppressing CLUT uploads on such an overlap drops 388 prims as
 <a id="where-the-players-data-comes-from"></a>
 
 ### Source of the player's data
+
 `player_data` (PROT 876) is a
 streaming file - VAB + an empty `TIM_LIST` + a SEQ trailer - and carries
 neither the character meshes nor their textures. Both come from **PROT
@@ -112,6 +114,7 @@ and
 <a id="render-set-vs-parity-set"></a>
 
 ### Render set and parity set
+
 The targeted upload writes only the texture
 bytes the current meshes sample, which keeps the prim filter and the uploaded
 set consistent. The retail field loader DMAs **every** scene TIM. The VRAM
@@ -126,6 +129,7 @@ from about 11.5k to about 250. The flag defaults `false`.
 <a id="kingdom-overworlds-overwrite-clut-zeros"></a>
 
 ### CLUT zeros on the overworlds
+
 An overworld's slot-0 atlas is
 a known, ordered DMA list, and retail's `LoadImage` replaces every word of
 each CLUT block, transparent zeros included. After the merge pass the build
@@ -139,6 +143,7 @@ Both hosts build the overworld VRAM through this kernel. Test:
 <a id="the-merge-stops-at-the-shared-block-layer"></a>
 
 ### Extent of the CLUT merge
+
 The shared blocks' TIMs
 (`init_data`) are uploaded before the scene's own and stand for content
 resident before the scene loads, so the build hands them to
@@ -159,6 +164,7 @@ this kernel. Test: `engine-core/tests/scene_clut_over_shared_layer.rs`.
 <a id="the-merge-is-one-rects-race-not-a-rows"></a>
 
 ### CLUT merge per rectangle
+
 The over-collected race the
 merge settles is one palette rect written by several TIMs. A 16-colour palette
 laid inside another scene TIM's wider CLUT block is a palette of its own, and
@@ -192,6 +198,7 @@ test on the obj-114 case.
 <a id="untextured-props-take-the-colour-pipeline"></a>
 
 #### Untextured props
+
 A prop whose prims carry no
 UVs is skipped by the VRAM-textured builder. `legaia_tmd::mesh::tmd_to_color_mesh`
 builds a `ColorMesh` from those prims (the per-prim colour block: F4 / G3 /
@@ -206,6 +213,7 @@ built unconditionally and is disjoint from the VRAM mesh, because
 <a id="some-env-prims-sample-the-boot-resident-page-not-a-scene-tim"></a>
 
 #### Primitives that use the boot-resident page
+
 Pack 74 /
 obj 347's four prims sample texture page `(960, 256)` + CLUT `(64, 510)`.
 The atlas TIM at `PROT.DAT[0x11218]` supplies the page and, through the
@@ -223,6 +231,7 @@ row patches).
 <a id="a-placed-object-draws-at-its-actors-render-scale"></a>
 
 #### Render scale of a placed object
+
 A bound placement is
 an actor, and the per-actor draw composes `actor[+0x72]` into the model
 matrix whenever it is not `0x1000`: `FUN_8001ADA4` case 5 reads it at
@@ -244,6 +253,7 @@ lists, so a script that ramps it mid-scene is not followed. Pinned by
 <a id="a-placed-object-draws-at-its-actors-angles"></a>
 
 #### Rotation of a placed object
+
 The scene-init sweep copies
 the record's `+0x08 / +0x0A / +0x0C` into the actor's `+0x24 / +0x26 / +0x28`
 (`FUN_8003A55C`), and case 5 composes those actor words, so a script that
@@ -265,6 +275,7 @@ difference (`World::object_draw_turn_matrices`,
 <a id="a-placed-object-can-lose-its-map-lift"></a>
 
 #### Height of a placed object
+
 The scene-init sweep seats a
 bound object at `lut[nibble] + y_off` (`FUN_8003A55C`, `0x8003A640`), but the
 field actor tick `FUN_8003BC08` rewrites `+0x16` with the floor sample under
@@ -285,6 +296,7 @@ per-frame displacement of a follower is the floor's rise between the two
 <a id="the-tick-samples-the-live-ladder"></a>
 
 #### Floor-height ladder changes
+
 `FUN_80019278` reads the rungs at
 `0x1F80035C`, so a ladder a script installs after the scene came up (`4C 9E`,
 [script-vm-menuctrl.md](../script-vm-menuctrl.md#nibble-9-is-the-floor-height-ladder-not-a-fade))
@@ -306,6 +318,7 @@ floor at scene setup stood at `-256`, and the player and both chests drew
 <a id="a-scripted-height-is-absolute-not-a-lift"></a>
 
 #### Scripted height
+
 The same sweep stores the seat
 `ladder[nibble] + y_off` in the actor's `+0x16` (`0x8003A62C..0x8003A64C`),
 so every later write to `+0x16` replaces it: op `4C 42`'s immediate mirror

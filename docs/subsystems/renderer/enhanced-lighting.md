@@ -17,6 +17,7 @@ the CPU by `scene_lighting::shade`.
 <a id="the-mood"></a>
 
 ## Mood
+
 A frame is lit under one `LightingMood` - ambient floor, key
 light colour and direction, screen-pool weight, lamp strength, emissive gain,
 glow strength - picked by `TimeOfDay::mood`. `auto` (the default) follows the

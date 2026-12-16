@@ -139,6 +139,7 @@ invocation's entry PC (`s4`) instead of advancing.
 <a id="the-op-is-a-scripted-jump"></a>
 
 #### Arc motion
+
 `FUN_801D25EC(actor, &landing, apex = +3,
 frames = +5, release_ctx, 0x400, follow)` (`jal` at `0x801DF5AC`) builds the
 same quadratic-Bezier clip as the player's ledge hop - peak `apex` units above
@@ -180,6 +181,7 @@ calls `FUN_801DB8EC`). A glide in flight keeps the frame.
 <a id="the-acquire-refuses-an-actor-already-mid-arc"></a>
 
 #### An actor already in an arc
+
 The arm's acquire
 (`0x801DF384..0x801DF40C`) fails when the target carries the halt bit `0x400`
 and the scene word `*(_DAT_801C6EA4) + 8` is zero, and a failed acquire
@@ -196,6 +198,7 @@ other clause (an NPC target with no `+0x94` owner) is not modelled.
 <a id="a-second-arc-flies-beside-the-first"></a>
 
 #### Two arcs at once
+
 `FUN_801D25EC` allocates a fresh
 helper and watcher pair (`0x801D2634`, `0x801D2760`) and looks for no helper
 already on the parent, and each helper writes its parent's position every

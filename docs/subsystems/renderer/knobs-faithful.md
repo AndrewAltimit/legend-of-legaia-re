@@ -51,9 +51,11 @@ artefacts that are off by default: the GTE's register limits
 <a id="retails-dither-law-stated-separately-from-the-ports-default"></a>
 
 ### Dithering
+
 <a id="retail-dither-is-on-at-boot-and-script-controlled"></a>
 
 #### Dithering in retail
+
 The GPU's `dtd` bit
 lives in the DRAWENV byte at `+0x2A` of each of the two draw environments the
 frame-begin driver swaps. Four sites, read off the disassembly:
@@ -73,6 +75,7 @@ the mode-`0x15` STR packet submit, so the FMV blit path honours the same bit.
 <a id="port-off-by-default-by-choice"></a>
 
 #### Dithering in the port
+
 That is a project decision about the
 default look; turning `set_psx_mode` on reproduces the retail bit.
 
@@ -230,6 +233,7 @@ draws.
 <a id="psx-mode-blends-at-the-gpus-5-bit-precision"></a>
 
 ### Blending at 5-bit precision
+
 The GPU blends on 5-bit channels and truncates
 ([shading](../shading.md#step-6-semi-transparency)); a float blend over the same
 two pixels keeps the half step mode 0 drops and the fraction mode 3's `F / 4`
@@ -286,6 +290,7 @@ has laid a smooth term over it. The play page's blend passes write the console's
 <a id="ordering-is-per-primitive-mirroring-the-ordering-table"></a>
 
 #### Ordering per primitive
+
 Each semi
 prim's depth key is its model-space centroid's clip-space `w` under the draw
 MVP (`psx_blend::prim_depth_key`) - equal, by MVP linearity, to the average

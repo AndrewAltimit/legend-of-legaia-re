@@ -77,6 +77,7 @@ COP2 oracle is pinned against.
 <a id="on-screen-probes-two-tests-that-are-not-the-same-test"></a>
 
 ## Visibility tests
+
 Retail has two GTE-backed "is this thing visible" probes. Both project a box
 about an actor and return a boolean, and they are not interchangeable:
 
@@ -192,6 +193,7 @@ The per-actor `OBJECT[i]` is a 28-byte struct copied into
 <a id="fun_8001e890-does-not-load-the-player-meshes"></a>
 
 ### `FUN_8001E890`
+
 Its name is inherited
 from the dev string `data\field\player.lzs`, which maps to PROT 876
 (`player_data`) - a streaming VAB + TIM_LIST + SEQ payload, not a TMD pack.

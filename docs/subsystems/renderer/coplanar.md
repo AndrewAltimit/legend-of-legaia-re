@@ -98,6 +98,7 @@ sim-pair rows pin all three call sites).
 <a id="the-lift-is-taken-in-depth"></a>
 
 ## Depth lift
+
 A lift moves the draw's whole surface, and
 most lifted ground tiles also meet a neighbour they do not overlap. There the
 lift opens a step, and from the angles that look into it the step is a crack

@@ -106,6 +106,7 @@ including frames where the staging trio differs from the live one;
 <a id="the-rotations-precision-q312-against-the-ports-f32"></a>
 
 ## Rotation precision
+
 `FUN_80026988` forms the camera rotation in q3.12 from the truncating sin
 LUT, with every product shifted down on its own. Both play hosts build the camera
 from the shared `engine-camera::psx_camera::camera_rotation`. In PSX mode that is
@@ -163,6 +164,7 @@ times a plain part's size.
 <a id="the-node-matrix-lives-on-halfword-lanes"></a>
 
 ### Halfword overflow in the node matrix
+
 Every stage that builds it keeps
 `4096 = 1.0` in a signed halfword. `ScaleMatrix` (`FUN_8005B4E8`) shifts each
 product down 12 and keeps its low halfword, so a lane past `8.0` wraps to its
@@ -184,6 +186,7 @@ every other node draws as it would without it. Grade `disassembly` + `capture`
 <a id="who-carries-the-flags"></a>
 
 ### Nodes that carry the flags
+
 Across the 98 mednafen states, 334 of the 3956
 nodes on the actor lists carry one, nearly all move-VM parts (`FUN_80021DF4`,
 written by move-VM op `0x15`): `0x380` (a screen-aligned billboard) on
@@ -206,6 +209,7 @@ record 14 as a run of `0x4000` sprite-arm quads
 <a id="a-0x400-nodes-0x14-is-an-eye-space-offset"></a>
 
 ### Position of a `0x400` node
+
 It comes from the part's
 own op `0x07` WORLD_SET, moved on by the part tick's motion block
 (`FUN_80021DF4` `0x800228A0..0x80022B90`, which integrates `+0x3C..+0x40` as
@@ -229,6 +233,7 @@ forest trees (`0x180`), the `0x380` billboards of `deene` and `retona`.
 <a id="a-cells-own-tilt-is-authored-and-it-rests-on-the-floor"></a>
 
 ### Rotation of decoration cells
+
 The record
 rotations are applied whatever the flags (`0x801F779C..0x801F77E4`:
 `RotMatrixX(+0x08)`, `RotMatrixY(+0x0A)`, `RotMatrixZ(+0x0C)`, each skipped

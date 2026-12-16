@@ -43,6 +43,7 @@ A survey of the high-reference `0x801F` VA band the field overlay shares with th
 <a id="0x801d9d3c-is-two-functions-and-the-battle-one-is-the-real-entry"></a>
 
 ## `0x801D9D3C`
+
 The `0x801D9D3C` row above is the field-overlay (0897) occupant, and it is a fragment. The **battle**-overlay (0898) occupant of the same VA is a 388-instruction function with its own prologue and `jr ra` - the **enemy target-selection-menu builder**, documented in [`functions/battle.md`](../../reference/functions/battle.md#battle-command-block-persistence--target-menu-overlay-0898-trace-surfaced). Four dumps of it agree byte for byte (`overlay_battle_action_801d9d3c.txt`, `overlay_magic_capture_…`, `overlay_magic_level_up_…`, `overlay_muscle_dome_…`), which is what makes it a real entry rather than an alias artifact.
 
 Two structural facts about it are worth stating where the address is first met, because both invite a wrong reading:
@@ -76,6 +77,7 @@ The STATE_RESUME "Done writer (field-overlay `FUN_801F159C`-class)" named above 
 <a id="which-screen-a-sub-op-opens-the-table-at-0x801f33a4"></a>
 
 ### Sub-screen table at `0x801F33A4`
+
 `&DAT_801F33A4` is **the sub-op to handler-slot map** - 14 signed bytes, one
 per op-`0x49` sub-op, `-1` where the sub-op opens no screen. The enter half
 reads it straight off the parked operand pointer, so this is what decides
@@ -160,6 +162,7 @@ hosts through `legaia_engine_screens::field_messages`.
 <a id="the-panel-windows-slide"></a>
 
 ### Panel window motion
+
 A panel window does not appear in place. It travels from its record's park
 position to its rest over twelve display frames (`pos = rest + (park - rest) *
 left / 12`, truncating) and back out when its screen closes it, and the latch
@@ -203,6 +206,7 @@ driver, the flag write, the window's lines), drawn on both play hosts through
 <a id="the-panel-window-records-and-the-descriptors-that-install-them"></a>
 
 ### Panel-window records and descriptors
+
 A state machine draws by installing a **panel descriptor** through
 `FUN_801E9B3C`. The descriptor is a list of 8-byte entries
 `[i16 op][i16 window][u32]` terminated by a zero op; the walk indexes the

@@ -34,6 +34,7 @@ refill, the teleport rule and the recentre.
 <a id="which-scenes"></a>
 
 ## Scenes with fog
+
 A tuned style per CDNAME label for the scenes whose own art
 reads as mist or night - `town0b` (Rim Elm under the Mist), `dolk`, `vell`,
 `vozz`, `keikoku` - and a default style for any other field scene whose
@@ -50,6 +51,7 @@ starts a new bank; a style eases in and out over about a second and a half.
 <a id="where-in-a-scene-outdoors-only"></a>
 
 ## Placement within a scene
+
 A town's house rooms and a castle's
 halls are walk areas of the same scene map, and a door is an intra-scene
 warp to one
@@ -113,6 +115,7 @@ the boot UI, the minigame venues and a VR session draw no bank.
 <a id="on-the-drawn-ground-spilling-off-its-rims"></a>
 
 ## Fog height and ground edges
+
 The walk grid covers the
 whole `0x80 x 0x80` tile map, so on its own it cannot say where the floor
 ends: `teien` (the Sky Gardens, a tower top ringed by open sky) reads as one
@@ -189,6 +192,7 @@ before.
 <a id="reading-scene-depth-differs-per-host"></a>
 
 ## Reading scene depth
+
 The native renderer splits its
 scene pass around a fog pass that attaches the depth target read-only and
 samples it as a texture (the target carries `TEXTURE_BINDING` and is stored
@@ -214,6 +218,7 @@ of popping from one density to the other.
 <a id="brightness-follows-the-scene"></a>
 
 ## Brightness
+
 The style's colour keeps its hue but is
 dimmed until its luma sits at most `FOG_LUMA_FLOOR + FOG_LUMA_OVER_SCENE *
 L`, with `L` the scene's measured luminance (`fog_volume::scene_luminance`):

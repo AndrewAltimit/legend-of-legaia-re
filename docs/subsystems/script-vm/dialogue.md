@@ -59,6 +59,7 @@ NPC is the **interaction pipeline**, not a text-carrying instruction:
 <a id="the-interaction-cursor-one-record-two-consecutive-scripts"></a>
 
 ## The interaction cursor
+
 A partition-1 placement record is a single byte stream carrying **two**
 consecutive scripts under **one** cursor, and the split is what decides where an
 interaction begins.
@@ -97,6 +98,7 @@ as a terminator).
 <a id="the-port-applies-it-to-every-placement-talk-npcs-included"></a>
 
 ### The cursor in the port
+
 Entering a
 talk record at `script_pc0` would re-run its spawn section on every talk - its
 seat pokes, and any story-flag write it carries - then trip the terminator and
@@ -110,6 +112,7 @@ sweeps).
 <a id="the-cursor-is-the-load-slices-and-it-moves"></a>
 
 ### Where the cursor starts and stops
+
 The spawn section stops at
 the first `0x21` it *executes*, which is not the first one in the bytes when the
 section is flag-dispatched. The pickup spots are the common shape (`dolk2`
@@ -140,6 +143,7 @@ and skip to their closing `0x21` outside it. Pinned disc-wide by
 <a id="which-talkers-say-nothing"></a>
 
 ### Records with no dialogue
+
 A disc sweep talks to every talkable placement
 of every field scene from every standable tile around it, under a cold flag
 bank and under the bank of each milestone of the playthrough spine
@@ -199,6 +203,7 @@ cross-context op into a `Halt` and end an inn stay before its gold gate.
 <a id="where-retail-ends-it-capture"></a>
 
 ### Capture: end of a talk
+
 `retock_innkeeper_talk_open`, a Cross
 cadence, exec-BPs on the arm's entry and on `0x801E21D0`
 ([`autorun_w5b_field_watch.lua`](../../../scripts/pcsx-redux/autorun_w5b_field_watch.lua)):
@@ -219,6 +224,7 @@ is not a modal-window flag.
 <a id="what-ends-the-halt-capture"></a>
 
 ### Capture: end of the halt
+
 The two `0x400` bits the acquire set are
 cleared by the walk kernel `FUN_8003774C`, which the same bit dispatches
 (`FUN_8003BC08` runs the dialog SM at `0x8003BD34` and then, on `+0x10 &
@@ -247,6 +253,7 @@ parks a player-targeted op while it is open.
 <a id="the-face-at-bind-names-an-actor-not-the-conversation"></a>
 
 ### Face-at targets
+
 The kernel's
 FaceTarget arm reads the bind at op `+3` and resolves it like any
 cross-context id: `0xF8` to the player, `0xFB` to the world-map entity, anything
@@ -267,6 +274,7 @@ only for an id no channel carries. The census is
 <a id="the-end-rule-is-the-dialog-sms-not-the-acquires"></a>
 
 ### End of a talk
+
 Once a box's lines are
 scanned, `FUN_80039B7C` hands the byte after them to `FUN_80038050`
 (`jal 0x80038050` at `0x80039C84`) and ends the talk when it returns `0`
@@ -325,6 +333,7 @@ context, and its boxes are followed by `0x48` or `0x24`.
 <a id="a-continue-runs-on-the-frame-the-box-is-seen-done"></a>
 
 ### Timing of a continue
+
 The SM's box-done arm walks the
 cursor past the text, clears `+0x9C`, raises the box-close byte `+0x62 = 0x20` and takes
 `FUN_80038050`'s verdict (`0x80039C5C..0x80039C8C`); a continue branches to `0x80039D64`,
@@ -356,6 +365,7 @@ is the `0x4C` nibble-5 sub-4 poll.
 <a id="option-choice-effects-run-to-completion"></a>
 
 ### Effects of a menu choice
+
 A MES-embedded option picker's
 confirm advances the PC to `Picker::jump_target(choice)` and keeps stepping, so
 the chosen option's branch reaches its scripted effect. Two refinements keep the

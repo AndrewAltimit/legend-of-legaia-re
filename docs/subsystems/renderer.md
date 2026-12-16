@@ -13,6 +13,7 @@ culling, the port's render passes and knobs. How a pixel gets its colour is
 <a id="at-a-glance"></a>
 
 ## Summary
+
 Retail geometry is drawn by the per-primitive dispatcher `FUN_80043390`. The
 table-driven renderer `FUN_8002735C` (60 GTE ops, descriptor table
 `DAT_8007326C`) and its sibling `FUN_80029888` run only when the drawn actor's
@@ -123,6 +124,7 @@ The topic pages under `docs/subsystems/renderer/`:
 <a id="which-mesh-leaf-a-frame-actually-enters"></a>
 
 ## Primitive handlers used in a frame
+
 - [Renderer: which mesh leaf a frame enters](renderer/mesh-leaf.md) - the mesh leaves, the `+0x42` writers and what a raised `+0x42` draws.
 
 ## Per-mode descriptor table
@@ -140,6 +142,7 @@ The topic pages under `docs/subsystems/renderer/`:
 <a id="the-shatter-renderer-fun_80029888--fun_80029dd8"></a>
 
 ## Shatter effect (`FUN_80029888` + `FUN_80029DD8`)
+
 - [Renderer: the shatter renderer](renderer/shatter.md) - `FUN_80029888` and `FUN_80029DD8`, the screen shatter.
 
 ## Lighting
@@ -155,6 +158,7 @@ Retail draws each TMD primitive's baked colour word through the GTE depth cue wi
 <a id="the-field-ground-pass-two-emitters-one-gate"></a>
 
 ## The field ground pass
+
 - [Renderer: the field ground pass](renderer/field-ground.md) - the two ground emitters, their buckets, the floor's depth test and the object-grid flags.
 
 ## The billboard projector (`FUN_800195A8`)
@@ -164,6 +168,7 @@ Retail draws each TMD primitive's baked colour word through the GTE depth cue wi
 <a id="on-screen-probes-two-tests-that-are-not-the-same-test"></a>
 
 ## Visibility tests
+
 - [Renderer: other emitters, probes and the TMD pointer table](renderer/other-emitters.md) - the other SCUS-band emitters, the billboard projector, the on-screen probes, the 2D and HUD emitters and the TMD pointer table.
 
 ## The battle per-actor draw
@@ -177,6 +182,7 @@ Retail draws each TMD primitive's baked colour word through the GTE depth cue wi
 <a id="the-field-view-matrix-where-tr-comes-from"></a>
 
 ## The field view matrix
+
 - [Renderer: the field view matrix](renderer/view-matrix.md) - where `TR` comes from, the rotation's precision and camera-relative nodes.
 
 ## Frame setup + present
@@ -201,6 +207,7 @@ Both hosts draw against an emulated 1024x512 VRAM page that the port uploads per
 <a id="no-distance-culling-every-loaded-body-is-drawn"></a>
 
 ## Culling
+
 Every loaded body is drawn; what a frame loses is to back-face culling, the near rejects and the GPU and GTE limits.
 
 - [Renderer: culling and near rejects](renderer/culling.md) - no distance culling, stub meshes, back-face culling and the near rejects.
@@ -209,6 +216,7 @@ Every loaded body is drawn; what a frame loses is to back-face culling, the near
 <a id="coplanar-surfaces-retails-ordering-model-the-ports-depth-policy"></a>
 
 ## Coplanar surfaces
+
 - [Renderer: coplanar surfaces](renderer/coplanar.md) - retail's ordering model and the port's depth policy for coplanar surfaces.
 
 ## Render kernels by surface
@@ -233,6 +241,7 @@ is the gate that measures it.
 <a id="the-structural-split-what-a-browser-surface-can-share"></a>
 
 ### Kernels a browser surface can share
+
 `engine-render` links wgpu, so neither `web-play` nor `web-viewer` can depend on it. Every kernel
 that lives there - `psx_dither`, `psx_blend`, `dyn_light`, the shadow half of
 `scene_lights`, `occlusion_fade` - is native-only as code, and its browser
@@ -251,6 +260,7 @@ rendered frame from each host compares those
 <a id="kernels-expressed-twice-by-intent"></a>
 
 ### Kernels implemented twice
+
 Three asymmetries are deliberate:
 
 - **`set_psx_mode`** (vertex snap + 15-bit dither) is opt-in and defaults off
@@ -266,6 +276,7 @@ Three asymmetries are deliberate:
 <a id="placement-rotation-is-three-angles-on-every-surface"></a>
 
 ### Placement rotation
+
 A `.MAP` object record carries three authored angles (`+0x08` pitch, `+0x0A`
 yaw, `+0x0C` roll), and retail composes all three as `Rx * Ry * Rz`
 (`FUN_80026988`; the port's pinned copy is
@@ -286,6 +297,7 @@ reads only the yaw loses those scenes.
 <a id="rendering-knobs-what-is-faithful-what-is-a-choice"></a>
 
 ## Rendering knobs
+
 Each rendering knob is either the faithful behaviour or a labelled choice; the faithful mode stays bit-identical with the choices off.
 
 - [Renderer: the faithful knobs](renderer/knobs-faithful.md) - `set_psx_mode`, affine UV interpolation and `set_semi_blend`.

@@ -32,6 +32,7 @@ The topic pages under `docs/subsystems/engine/`:
 <a id="at-a-glance"></a>
 
 ## Components
+
 | Question | Answer |
 |---|---|
 | What runs it | `legaia-engine` (native: launcher, `play-window`, headless `play`) and the site's play and minigames pages (WASM). |
@@ -132,6 +133,7 @@ flowchart LR
 <a id="the-ported-vms"></a>
 
 ## Ported VMs
+
 Each VM is ported one handler at a time: the handler is dumped from Ghidra, written in Rust, and unit-tested with synthetic bytecode (so the suite ships no Sony bytes). The port matches the behaviour of each opcode, not byte-exactness of the VM's internals. The full census, including dispatchers that switch on a state byte rather than bytecode, is [vm-inventory](vm-inventory.md).
 
 | VM | Retail entry | Port | Page |
@@ -188,6 +190,7 @@ The PROT browser dispatch handles `tim_passthrough`, `tim_pack`, `data_field_str
 <a id="legal-posture"></a>
 
 ## Legal boundary
+
 The user supplies their own disc, as with ScummVM, OpenRCT2, OpenMW and OpenLara. The project follows three rules, and CI enforces them:
 
 - no Sony bytes ship in the repo or in any released binary;
@@ -201,6 +204,7 @@ The project does not describe this as "clean-room". That term formally means two
 <a id="how-it-is-verified"></a>
 
 ## Verification
+
 None of the original code runs in the port, so its fidelity has to be measured ([why](../porting-by-reimplementation.md#fidelity-is-measured-not-inherited)). [The verification ladder](../tooling/verification-ladder.md) orders the checks below by the question each answers, from format docs to the full game. Open work is tracked by the [port catalog](../tooling/port-catalog.md), which cross-references every dumped function against its docs page and its `// PORT:` tag in `crates/`, and by the list of [open RE threads](../reference/open-rev-eng-threads.md).
 
 | Instrument | What it measures | Page |

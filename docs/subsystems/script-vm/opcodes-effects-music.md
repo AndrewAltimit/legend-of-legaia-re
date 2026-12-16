@@ -47,6 +47,7 @@ The three banks line up with conventional event-script roles:
 <a id="0x2d-is-a-spin-not-an-end"></a>
 
 ### `0x2D` as a wait
+
 `ctx[+0x62]` is also the **clip-control
 word** the actor tick `FUN_800204F8` reads (hold / clamp / reverse / end /
 restart - the bit table is in
@@ -90,6 +91,7 @@ These are sub-dispatchers - the operand byte selects a sub-command.
 <a id="0x34-sub-1-is-an-attached-light"></a>
 
 #### 0x34 sub-1: attached light
+
 The sub-1 arm (`0x801DFEFC..0x801E0018`) walks the actor list at
 `_DAT_8007C354` for an actor ticked by `FUN_801E4470` whose `+0x90` is
 already the target (`FUN_8003CF04`), and skips the spawn when one exists.
@@ -142,6 +144,7 @@ scenes (`asset field-op-census`).
 <a id="the-extents-are-view-space-units-retail-capture"></a>
 
 #### Units of the extents
+
 `FUN_800195A8` adds the two extents to the parent point **after**
 `FUN_8003D344` has MVMVA'd it through the field view matrix, then projects
 the four corners through an identity rotation (`FUN_8003D178`,
@@ -209,6 +212,7 @@ PC += 4.
 <a id="sub-op-9-selects-its-commit-starts-the-track"></a>
 
 #### Sub-op 9: track selection
+
 Sub-op 9 is the op a **cutscene** changes music with part-way through a
 scene - the scene's *entry* track is sub-op 1. Its arm at `0x801E0224` is two
 halves:
@@ -257,6 +261,7 @@ the slot holding `2043` stopped and `2033` / `2052` pending).
 <a id="sub-op-0xa-is-the-swap-commit"></a>
 
 #### Sub-op 0xA: swap-commit
+
 Sub-op 9 selects; sub-op `0xA` commits. Its arm at `0x801E0264`:
 
 ```text
@@ -317,6 +322,7 @@ at PC). Otherwise bit 15 of `sel` picks the arm:
 <a id="the-seek-ahead-holds-the-script"></a>
 
 ### Seek-ahead wait
+
 `FUN_80019794` is a five-stage starter on the state word `0x8007B9C8`, stepped
 once per call through the jump table at `0x800103E4`. Stage `0` arms the busy
 byte `0x8007B648` (`0x80`), `1` waits out a read in flight (`FUN_8003DE7C(1)`),
@@ -365,6 +371,7 @@ behind it.
 <a id="the-stream-gates-on-op-0x36"></a>
 
 ### Waiting on the stream
+
 Two globals ride on top of that sub-switch, and both the bit-15-set and the
 bit-15-clear arms consult them (disassembly `0x801E030C..0x801E0444`): the
 gate covers subs `0`/`1`/`2`, leaves sub `3` ungated, and also sits on the
