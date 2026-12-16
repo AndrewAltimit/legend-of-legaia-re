@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-command-flow.html">battle command flow</a> &middot; arts command gauge</div>
   <h1>Arts command gauge - weapon-specialty arm width</h1>
-  <p class="lede">When a character's turn opens the Arts input, the battle UI draws an <strong>action gauge</strong>: a per-turn pool the player spends by pressing directional commands. The weapon-hand swing costs more with an off-class weapon - the "longer arm input" players see. Two myths fall on this page: the off-class penalty is <strong>not a flat &times;2</strong>, and the cost is <strong>not computed at runtime at all</strong> - it is per-(character, weapon) data on the disc, which is what makes it editable. A named art is paid for separately, out of the Spirit gauge.</p>
+    <p class="lede">When a character starts the Arts input, the battle UI shows an <strong>action gauge</strong>: a number of points for the turn, spent by pressing directions. With some weapons, the swing of the weapon hand costs more than the other commands, and its button on the gauge is longer. The cost is stored on the disc for each character and weapon. It is not computed by the game, and it can be edited. Named arts are paid for separately, from the Spirit gauge.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -10,21 +10,21 @@
   <p>Offsets below are into two structs: <code>actor</code> is one combatant's battle actor record and <code>ctx</code> is the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct behind the pointer at <code>0x8007BD24</code>.</p>
   <dl class="kv">
     <dt>Turn pool</dt><dd>The acting actor's <strong>AGL</strong> (<code>actor+0x154</code>), copied into <code>ctx+0x6DC</code>; input ends when the next command would not fit</dd>
-    <dt>Command cost</dt><dd>Runtime command record <code>DAT_801C9360[char][cmd] + 0x74</code> - one byte is both the AP price and the pennant width</dd>
-    <dt>Tiers</dt><dd>30 favored / 42 off-class / 54 far tier - authored data, no class comparison in code</dd>
+    <dt>Command cost</dt><dd>Runtime command record <code>DAT_801C9360[char][cmd]  + 0x74</code>. The same byte gives the AP price and the pennant width</dd>
+    <dt>Tiers</dt><dd>30 favored / 42 off-class / 54 far tier, stored as data; the code does not compare classes</dd>
     <dt>Disc source</dt><dd>The equipped weapon's section in the character's <a href="../formats/battle-data-pack.html">player battle file</a> (extraction 863..865), copied verbatim at battle load</dd>
     <dt>Input state</dt><dd><code>FUN_801D0748</code> state <code>0x50</code>; it ends on auto-end, the confirm mask, or a cancel with nothing typed (<a href="#leaving-state-0x50">leaving the entry</a>)</dd>
     <dt>Auto string</dt><dd>One remembered command string per character, preseeded into the entry and replayed on a bare confirm (<a href="#auto-command-string">the auto command string</a>)</dd>
     <dt>Art cost</dt><dd>A second gauge: the Spirit gauge <code>actor+0x170</code> (0..100), which carries between fights</dd>
     <dt>Editor</dt><dd>The <a href="../tooling/rom-patcher.html">ROM patcher</a>'s equipment editor and the randomizer's <code>--weapon-specialty</code> rewrite the cost bytes in place</dd>
-    <dt>Confidence</dt><dd>Confirmed - live-pinned and byte-validated against the disc; "command <code>0x0C</code> = the arm" is Inferred (<a href="#how-we-know">how we know</a>)</dd>
+    <dt>Confidence</dt><dd>Confirmed by live reads and byte-validated against the disc; "command <code>0x0C</code> = the arm" is Inferred (<a href="#how-we-know">how we know</a>)</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="what-the-bar-does">
-  <h2>What the AP bar does</h2>
-  <p>On your turn the Arts bar fills with a row of pennants, one per direction you press, and stops accepting input when the next pennant would not fit. The pool is the character's AGL.</p>
-  <p>Every direction has a price; three of the four never change. The fourth - the weapon-hand swing - is authored per weapon. Because the price is also the pennant's width, an off-class weapon <em>looks</em> wider and <em>fits</em> fewer commands in the same turn.</p>
+    <h2>Overview</h2>
+  <p>The Arts bar shows one pennant for each direction pressed and stops accepting input when the next one would not fit. The length of the bar is the character's AGL.</p>
+  <p>Three of the four directions always cost the same. The cost of the fourth, the swing of the weapon hand, depends on the weapon. Because the cost is also the width of the pennant, an unsuitable weapon has a wider button and allows fewer commands per turn.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three turns with the same 150 AGL pool: with a favored weapon five commands fit; with an off-class weapon the two arm presses cost 42 each and only four commands fit with 6 AP left; with a far-tier weapon the arms cost 54 and only three commands fit with 12 AP left">
       <text class="dg-label" x="80" y="48">favored weapon</text><text class="dg-sub" x="80" y="65">arm costs 30</text>
@@ -51,11 +51,11 @@
       <text class="dg-edge-label" x="740" y="12" text-anchor="middle">AGL 150</text>
       <text class="dg-edge-label" x="170" y="12">turn pool = the character's AGL</text>
     </svg>
-    <figcaption>The same 150-AGL turn with three weapons, pressing Arm, Arm, then the legs. Only the weapon-hand arm changes width; the wider it is, the fewer commands the turn admits.</figcaption>
+    <figcaption>The same 150-AGL turn with three weapons, pressing Arm, Arm, then the legs. Only the weapon-hand command changes width.</figcaption>
   </figure>
   <p>The weapon-hand price falls on one of three tiers:</p>
   <table class="data-table">
-    <thead><tr><th>Tier</th><th>Arm cost</th><th>Over base</th><th>Who lands here</th></tr></thead>
+    <thead><tr><th>Tier</th><th>Arm cost</th><th>Over base</th><th>Examples</th></tr></thead>
     <tbody>
       <tr><td>Favored class</td><td>30</td><td>-</td><td>Vahn with a sword, Noa with a claw, Gala with a club</td></tr>
       <tr><td>Off-class</td><td>42</td><td>+12 (&times;1.4)</td><td>e.g. Gala holding a claw</td></tr>
@@ -63,11 +63,11 @@
     </tbody>
   </table>
   <p>Only the <strong>weapon hand</strong> depends on equipment - Left for Vahn and Gala, Right for Noa. The Ra-Seru arm and the two leg commands are always 30.</p>
-  <p>The "off-class doubles the arm" folklore counts <em>penalties</em>: the Astral penalty (+24) is twice the off-class penalty (+12); the cost itself is &times;1.4, not &times;2.</p>
+    <p>A common claim is that an off-class weapon doubles the cost. The cost is multiplied by 1.4. The claim may come from the penalties: the Astral Sword's (+24) is twice the off-class one (+12).</p>
 </section>
 
 <section class="doc-section" id="how-the-gauge-consumes-it">
-  <h2>How the gauge consumes it</h2>
+    <h2>Use in the gauge</h2>
   <p>One battle-overlay routine builds the gauge and spends it:</p>
   <ol class="steps">
     <li><b>Seed</b><span>pool <code>ctx+0x6DC</code> = the acting actor's AGL <code>+0x154</code></span></li>
@@ -77,8 +77,8 @@
   </ol>
   <p>A <strong>chip</strong> is one of the entry's four direction windows (Left, High, Low, Right), each labelled with a word. A committed pennant carries its chip's word onto the bar.</p>
 
-  <h3>One byte is both price and width</h3>
-  <p>A larger button and a more expensive command are the same value. The pennant is a text window and its label has to fit, which bounds how cheap a command can be made:</p>
+    <h3>Cost and width</h3>
+  <p>The same byte is used for the cost and for the width of the button. The button contains a text label, which limits how low the cost can be set:</p>
   <table class="data-table">
     <thead><tr><th>Cost</th><th>How the label reads</th></tr></thead>
     <tbody>
@@ -89,35 +89,34 @@
   </table>
   <p>The re-centre term only moves the pennant; the AP fill bar is unaffected at any cost.</p>
 
-  <h3>The chips do not read Left / Right</h3>
+    <h3>Labels</h3>
   <p>Each chip's label is an icon id into the label-strip words <code>RaSeru</code>, <code>Arms</code>, <code>Right</code>, <code>Left</code>, <code>High</code>, <code>Low</code>.</p>
   <ul class="bullets">
-    <li>The entry opener stamps them so the Left chip reads <code>Arms</code> and the Right chip <code>RaSeru</code>.</li>
+          <li>When the entry opens, the Left chip reads <code>Arms</code> and the Right chip <code>RaSeru</code>.</li>
     <li>Noa's two arm seats (the Left and Right chip positions) are swapped, because her record holds the Ra-Seru in equipment index 2 and the weapon in index 3.</li>
     <li>An arm whose equipment byte is empty takes the plain direction word instead.</li>
     <li>A committed pennant copies its chip's word, so the bar reads <code>RaSeru</code> / <code>Arms</code> too.</li>
   </ul>
 
-  <h3>The Low chip's cost byte has a second reader</h3>
-  <p>The Low chip's cost byte (<code>ctx+0x16</code>) is also the byte the battle action state machine uses as the War God Icon's Attack x2 pass counter, so every manual command entry leaves that counter non-zero. The Auto path does not build the gauge and leaves the byte alone.</p>
-
-  <h3>Three neighbours share the machinery</h3>
+    <h3>War God Icon</h3>
+  <p>The byte that holds the Low chip's cost (<code>ctx+0x16</code>) is also used by the battle action state machine as the pass counter for the War God Icon's Attack x2 effect. Every manual command entry therefore leaves the counter non-zero. The Auto path does not build the gauge and does not change the byte.</p>
+  <h3>Other uses of the cost</h3>
   <ul class="bullets">
-    <li>The <strong>Muscle Dome hand</strong> deals and spends the same records: a dome card is a direction command, its cost is the same byte, the commit debits the same pool (<a href="../minigames.html">minigames</a>).</li>
-    <li>The <strong>enemy analogue</strong> is not an analogue at all - it is the same mechanic. A monster fills its per-turn action queue by paying each move's <code>+0x74</code> cost out of the same AGL gauge, so a turn admits <code>AGL / cost</code> actions on either side (<a href="battle-action.html">battle action</a>).</li>
+          <li><strong>Muscle Dome.</strong> A card in the Muscle Dome is a direction command. It has the same cost byte and is paid from the same pool (<a href="../minigames.html">minigames</a>).</li>
+      <li><strong>Monsters.</strong> A monster fills its action queue by paying the <code>+0x74</code> cost of each move from its own AGL gauge, so the number of actions per turn is <code>AGL / cost</code> on both sides (<a href="battle-action.html">battle action</a>).</li>
     <li>A <strong>Spirit turn</strong> lengthens the next turn's pool to <code>min(base AGL &times; 7/5 + 8, 288)</code> (<a href="battle-formulas.html#small-formulas">formula</a>).</li>
   </ul>
   <div class="notice">
-    <p class="notice-title">Two budgets, not one</p>
-    <p>The AP pool bounds a turn by <em>cost</em>; the committed command buffer (<code>actor+0x1DF..+0x1EE</code>) bounds it by <em>count</em> - sixteen bytes.</p>
+        <p class="notice-title">Limit on the number of commands</p>
+    <p>The AP pool limits the total cost of a turn. The command buffer (<code>actor+0x1DF..+0x1EE</code>) also limits the number of commands, to sixteen bytes.</p>
     <p>A plain press is one byte; a matched art replaces its last arrow with a two-byte starter pair, so an N-arrow art occupies N+1 bytes.</p>
-    <p>At retail costs the pool binds long before sixteen tokens do; a mod that prices commands low enough hits the buffer instead.</p>
+        <p>At retail costs the AP pool runs out well before sixteen commands. A mod with much lower costs reaches the limit of the buffer.</p>
   </div>
 </section>
 
 <section class="doc-section" id="leaving-state-0x50">
   <h2>Leaving the entry</h2>
-  <p>The Arts input is state <code>0x50</code> of the command-menu state machine <code>FUN_801D0748</code> (the <a href="battle-command-flow.html#the-commit-confirm-screen-0x6e">command flow</a>). It has three exits, two of them pad-driven, and all three consult the committed count <code>ctx+0x19</code>:</p>
+  <p>The Arts input is state <code>0x50</code> of the command-menu state machine <code>FUN_801D0748</code> (the <a href="battle-command-flow.html#the-commit-confirm-screen-0x6e">command flow</a>). It can be left in three ways, all of which depend on the number of commands entered, <code>ctx+0x19</code>:</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="State 0x78, the attack-mode prompt, enters state 0x50 Arts input on Command. Presses stay in 0x50 and debit the pool; a cancel with a typed buffer restarts 0x50; auto-end or confirm go to 0x5A review and target, then 0x6E Begin or Reselect; a cancel with an empty buffer returns to 0x78.">
       <defs><marker id="acg-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -141,7 +140,7 @@
     <figcaption>The Arts entry and its exits. A cancel with a typed buffer is a restart inside <code>0x50</code>, not an exit; Begin / Reselect opens once, after the last member that can act has committed.</figcaption>
   </figure>
 
-  <h3>The three exits</h3>
+    <h3>Exits</h3>
   <h4 id="auto-end">Auto-end</h4>
   <p>The arm walks the four costs at <code>ctx+0x14</code> against the pool; when none is affordable it writes <code>0x5A</code>.</p>
   <p>The walk runs only on a pass with no direction pressed, so the entry ends on the pass after the exhausting press - and stays open while a direction is held.</p>
@@ -152,23 +151,22 @@
   <p>With nothing typed it leaves to the attack-mode prompt <code>0x78</code> (<code>0x28</code> instead when <code>_DAT_800846C4</code> is set).</p>
   <p>With a typed buffer it restarts the entry: the gauge handler's case <code>0x26</code> wipes all sixteen queue bytes, re-seeds the pool from AGL and zeros the count, and the flow byte stays at <code>0x50</code>.</p>
 
-  <h3>What the player sees around an exit</h3>
-  <h4 id="a-gliding-pennant-holds-the-cancel">A gliding pennant holds the cancel</h4>
+    <h3>Display during an exit</h3>
+  <h4 id="a-gliding-pennant-holds-the-cancel">Cancelling while a pennant moves</h4>
   <p>Each committed pennant slides from its chip to the bar over 24 frames, and a restart slides the pennants back off over 16.</p>
   <p>Their glides do not hold the pass the way a window's do, but while one is still moving the entry and its review do not read the cancel at all: a Circle pressed straight after a direction is dropped. Directions and the confirm still go through.</p>
-  <h4 id="the-target-cursor-is-up-before-you-press-anything">The target cursor is up before you press anything</h4>
-  <p>Every way out of the entry - the auto-end, the confirm, the replay - raises the cursor on the same pass, standing on the member's current target: the camera swings onto that monster, its name plaque slides in and the other monsters dim.</p>
-  <p>Left and Right step it; a bare Cross strikes the monster it already shows.</p>
+    <h4 id="the-target-cursor-is-up-before-you-press-anything">Opening of the target cursor</h4>
+  <p>When the entry ends, by auto-end, confirm or replay, the target cursor opens on the same pass, on the member's current target. The camera moves to that monster, its name plaque slides in and the other monsters are dimmed. Left and Right change the target, and Cross confirms it.</p>
   <p>A retail capture on the Barra fight shows the camera on Barra A, under its plaque, before any press.</p>
-  <h4 id="one-cancel-leaves-the-target-cursor">One cancel leaves the target cursor</h4>
+    <h4 id="one-cancel-leaves-the-target-cursor">Cancelling the target cursor</h4>
   <p>After the entry ends you pick the target; a single Circle there, even after moving the cursor, wipes the string and goes back to the entry.</p>
-  <h4 id="a-restarts-pennants-drop-off-the-bottom">A restart's pennants drop off the bottom</h4>
-  <p>When a cancel wipes the typed string, the pennants do not vanish: each slides straight down from its place on the bar and out below the screen over 16 frames.</p>
+    <h4 id="a-restarts-pennants-drop-off-the-bottom">Pennants after a restart</h4>
+  <p>When a cancel clears the typed string, each pennant slides straight down from its place on the bar and out below the screen over 16 frames.</p>
 
-  <h3>Which pad word the entry reads</h3>
+    <h3>Pad input</h3>
   <p>The four direction tests read the <em>packed</em> pad word (<code>_DAT_8007B874 | _DAT_8007B938</code>), whose byte halves are swapped against the raw BIOS word.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The masks are directions, not face buttons</p>
+        <p class="callout-title">Meaning of the masks</p>
     <p>Because the halves are swapped, the masks <code>0x8000 / 0x1000 / 0x4000 / 0x2000</code> are Left / Up / Down / Right, not Square / Triangle / Cross / Circle.</p>
   </aside>
   <p>The second word, <code>_DAT_8007B938</code>, is the pad's held window: a button held for 32 vsyncs reads as pressed on every pass.</p>
@@ -181,7 +179,7 @@
 
 <section class="doc-section" id="auto-command-string">
   <h2>The auto command string</h2>
-  <p>Retail has no "pick a saved art" list. It remembers <strong>one command string per character</strong>, opens the entry with it already laid out, and replays it on a bare confirm.</p>
+    <p>Retail stores one command string per character. The entry opens with this string already shown, and confirming without pressing a direction repeats it. There is no list of saved arts.</p>
   <ol class="steps">
     <li><b>Save</b><span>at the target confirm, into the character record</span></li>
     <li><b>Preseed</b><span>when the attack-mode prompt takes Command</span></li>
@@ -203,13 +201,12 @@
   <p>So the entry opens with the string's pennants over a full bar and a committed count of 0.</p>
   <p>Captured example: Gala's off-class entry with a saved six-press string, a 197 pool and a 42-AP arm opens as five pennants - the window is cut to the prefix one full pool affords.</p>
 
-  <h3>First press wipes it</h3>
-  <p>A direction press with the count at 0 zeroes the window and retires the preseeded pennants before storing the press - the pad replaces the preseed, it does not edit it.</p>
-
-  <h3>Bare confirm replays it</h3>
+    <h3>First press</h3>
+  <p>A direction press with the count at 0 clears the stored string and its pennants before storing the press. The string cannot be edited, only replaced.</p>
+  <h3>Confirm without input</h3>
   <p>With no direction pressed, a zero count, a non-empty window and the confirm mask, the arm measures the string, stores its length as the count and enters <code>0x5A</code> as a typed confirm does.</p>
   <div class="notice">
-    <p class="notice-title">A replay costs no pool AP, but its arts still cost Spirit</p>
+        <p class="notice-title">Cost of a replay</p>
     <p>The replay never runs the press case, so the turn pool is not debited; the gauge build only measured the string against one full pool.</p>
     <p>The two-band save keeps a string recorded under a raised gauge from replaying under the base one.</p>
     <p>The <em>Spirit</em> cost of the arts the string spells is charged again, because the queue builder re-tokenizes the raw arrows at the dispatch.</p>
@@ -221,37 +218,37 @@
 </section>
 
 <section class="doc-section" id="art-cost" data-doc-sub="what-an-art-costs-in-ap">
-  <h2>What a named art costs</h2>
-  <p>The number of directions is paid from the AGL pool; the <em>art</em> those directions spell is paid from a different gauge - the Spirit gauge, <code>actor+0x170</code>, capped at 100. The game stores no per-art price. The arts queue builder computes it:</p>
+    <h2>Cost of named arts</h2>
+  <p>The directions are paid from the AGL pool. The art they form is paid from the Spirit gauge, <code>actor+0x170</code>, which is capped at 100. The cost of an art is not stored; the arts queue builder computes it:</p>
 <pre class="formula">art cost = multiplier &times; command count
 multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4 on
-             (halved while the AP Used Down passive - the Mettle Gem - is worn)</pre>
+             (halved while the AP Used Down passive, from the Mettle Gem, is worn)</pre>
   <p><strong>Example.</strong> Noa's Vulture Blade is a five-command art on a multiplier-10 row: 50 Spirit, 25 with the Mettle Gem.</p>
 
-  <h3>The price is charged when the action ends</h3>
+    <h3>Time of payment</h3>
   <ul class="bullets">
-    <li><strong>When it is paid.</strong> The price leaves the gauge once, when the action ends: the action&rsquo;s cleanup arm (<code>0x801E5D74</code>, in the Done band, action states <code>0x50..0x52</code>) subtracts it. So the AP plate holds its figure until the art ends, and an art typed short of its price stays plain swings.</li>
-    <li><strong>Where the charge lands.</strong> The builder only adds the price to an accumulator, <code>actor+0x224</code>, and that accumulator is the real charge. The debit the builder makes on the gauge itself is tentative: it is there so a chained second art sees what the first committed. A mod that changes an art's cost has to move the accumulator.</li>
+    <li><strong>When it is paid.</strong> The price leaves the gauge once, when the action ends: the action&rsquo;s cleanup arm (<code>0x801E5D74</code>, in the Done band, action states <code>0x50..0x52</code>)  subtracts it. The AP plate keeps its value until the art ends. If the gauge is too low for an art, its directions are played as ordinary swings.</li>
+        <li><strong>How it is computed.</strong> The builder adds the price to an accumulator, <code>actor+0x224</code>, which is what the cleanup arm subtracts. The builder also lowers the gauge temporarily, so that a second art in the same chain is tested against what remains. A mod that changes an art's cost has to change the accumulator.</li>
   </ul>
 
-  <h3>Where the Spirit gauge comes from</h3>
-  <p>Every action pays +8 into Spirit at its Done step, a Spirit turn +32. The gauge is saved in the character record at the end of a fight and reloaded at the next, so a full gauge carries over.</p>
+    <h3>Filling the Spirit gauge</h3>
+  <p>Every action adds 8 to the Spirit gauge when it ends, and a Spirit turn adds 32. The gauge is saved in the character record at the end of a fight and reloaded at the next, so a full gauge carries over.</p>
 
   <aside class="callout callout-warn">
-    <p class="callout-title">The pause menu's number is a second source</p>
-    <p>The AP the arts list shows is a byte of the static arts-name table, kept equal to the formula by hand for all 45 arts. A mod that changes one has to change the other.</p>
+        <p class="callout-title">AP shown in the pause menu</p>
+    <p>The AP value in the arts list is a byte in the static arts-name table. It equals the result of the formula for all 45 arts, but it is stored separately. A mod that changes one has to change the other.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="who-writes-it">
-  <h2>Where the cost comes from</h2>
-  <p>The game performs <strong>no class comparison</strong>. The cost is written once at battle load as a verbatim 43-word block copy out of the assembled battle-character buffer. There is no arithmetic between load and store, confirmed by a live write-watch across a field&rarr;battle transition.</p>
+    <h2>Source of the cost</h2>
+  <p>The game does not compare the weapon's class with the character. The cost is written once at battle load, as part of a 43-word block copied from the assembled battle-character buffer. A live write-watch across a field&rarr;battle transition confirms that there is no arithmetic between load and store.</p>
   <p>The source is the equipped weapon's section of the character's player battle file:</p>
   <dl class="kv">
     <dt>Section <code>+0x04</code></dt><dd>u32 offset to the swing (arm) command record, in the LZS-decoded section</dd>
     <dt>Record <code>+0x74</code></dt><dd>u8 arm cost - the weapon-specialty byte</dd>
   </dl>
-  <p>The descriptor table keys sections by item id, so each weapon has its own swing record <em>per character's file</em> - a claw is cheap in Noa's file and expensive in Gala's. Decoding all four files gives the byte-exact picture:</p>
+  <p>The descriptor table keys sections by item id, so each character's file has its own swing record for each weapon. A claw is cheap in Noa's file and expensive in Gala's. The decoded files contain these values:</p>
   <table>
     <thead><tr><th>Character (file)</th><th>Favored &rarr; 30</th><th>Off-class &rarr; 42</th><th>Far &rarr; 54</th></tr></thead>
     <tbody>
@@ -263,14 +260,14 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
   <p>Cross-checked live: Gala + Nail Glove reads 42, Gala + Ra-Seru Club reads 30, matching his file's sections.</p>
   <p>The cost lives inside an LZS-compressed stream, so an editor decompresses the section, rewrites one byte, recompresses, and writes back within the slot footprint.</p>
 
-  <h3>Where "off-class" is written down</h3>
-  <p>"Off-class" itself is legible from the static item records: the description pointer is shared per weapon class and carries a <code>Best:&lt;character&gt;</code> token - knife/sword &rarr; Vahn, claw &rarr; Noa, club/axe &rarr; Gala.</p>
-  <p>The Astral Sword has its own description, matches no character, and simply sits on the tier Noa reaches with any club.</p>
+    <h3>Weapon classes</h3>
+  <p>The class a weapon is meant for can be read from the static item records. The description pointer is shared per weapon class and carries a <code>Best:&lt;character&gt;</code> token - knife/sword &rarr; Vahn, claw &rarr; Noa, club/axe &rarr; Gala.</p>
+  <p>The Astral Sword has its own description,  matches no character, and has the same cost as a club used by Noa.</p>
 </section>
 
 <section class="doc-section" id="status-limb-gating">
-  <h2>Status limb gating</h2>
-  <p>A <strong>Rot</strong>-class status stamps a hand-lettered "Rot" mark over individual command arrows and refuses their input. The stamp pass and the input gate read the same status bits, bit-for-bit - and the retail assignment is not one bit per arrow:</p>
+    <h2>Effect of Rot and Curse</h2>
+  <p>A <strong>Rot</strong> status draws a "Rot" mark over some of the command arrows and blocks them. The mark and the input test use the same status bits:</p>
   <table class="data-table">
     <thead><tr><th>Status bit</th><th>Stamps</th><th>Blocks</th></tr></thead>
     <tbody>
@@ -286,7 +283,7 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
 </section>
 
 <section class="doc-section" id="every-weapon">
-  <h2>Every weapon, every character</h2>
+    <h2>Cost by weapon and character</h2>
   <p>Weapon-hand swing cost from each character's file; all other commands read 30. A dash means the file has no section for the weapon (the equip mask stops them equipping it anyway).</p>
   <p>Classes are finer than blade / claw / club: Gala swings a Short Sword at 30 but a knife at 42; Vahn swings light clubs at 30 but the Power Club and every axe at 42.</p>
   <table>
@@ -303,21 +300,20 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
     </tbody>
   </table>
   <details class="disclosure">
-    <summary id="if-the-astral-sword-is-forced-onto-another-character">If the Astral Sword is forced onto another character</summary>
+    <summary id="if-the-astral-sword-is-forced-onto-another-character">Astral Sword on another character</summary>
     <div class="disclosure-body">
-      <p>The value 54 exists in exactly one place on the disc - the Astral section of Vahn's file - and the other files have no section for that id.</p>
+            <p>The section for the Astral Sword exists only in Vahn's file, where its value is 54. The other files have no section for that id.</p>
       <p>Forced into Noa's slot by a cheat, the section selector finds no match and takes the id-0 default entry: default mesh, default swing record, cost 30. She swings at the favored price and does not visibly hold the sword. The attack bonus still applies, because attack folds in at execution from the static equipment table, keyed by item id alone.</p>
-      <p>A mod that wants the penalty to travel would have to add a section, and there is no room - every player file ends flush against its last slot. The in-place knob is the default record's own cost, which the ROM patcher's equipment editor exposes per section (not yet confirmed with a live capture of an edited save).</p>
+      <p>A mod that wants the penalty to travel would have to add a section,  and there is no free space, because every player file ends directly after its last slot. The value that can be changed in place is the cost in the default record, which the ROM patcher's equipment editor exposes per section (not yet confirmed with a live capture of an edited save).</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="execution-path">
-  <h2>At execution: a different weapon read</h2>
-  <p>The gauge cost is not the only thing the game reads from the weapon. Once a combo is committed, the execution resolver replays it one command per step and folds <em>half the equipment slot's attack</em> into the working ATK per swing - a read distinct from the gauge cost, covered in full on <a href="battle-formulas.html#physical-damage">battle formulas</a>.</p>
-  <p>The battle loader deliberately folds no ATK at load; the fold happens here, per committed command.</p>
+    <h2>Weapon attack during execution</h2>
+  <p>The game also reads the weapon's attack value. When the combo is played, half of the attack of the equipment slot used is added to ATK for each swing. The battle loader does not add it at load. See <a href="battle-formulas.html#physical-damage">battle formulas</a>.</p>
   <details class="disclosure">
-    <summary>Deep dive: dispatch bounds and the admission gate</summary>
+        <summary>Details: dispatch bounds and the admission gate</summary>
     <div class="disclosure-body">
       <p>The resolver <code>FUN_801EC3E4</code> advances the input cursor at <code>actor+0x1F4</code> and dispatches through <code>PTR_801CF4B4[(actor+0x1D9) - 0xC]</code>, bounded at six arms (commands <code>0x0C..=0x11</code>).</p>
       <p>The head admission gate tests a different band from a different place - <code>(cmd - 0x0C) &lt; 0x14</code> - so a command in <code>0x12..=0x1F</code> is admitted and then folds nothing.</p>
@@ -326,22 +322,22 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
         <li><code>0x10</code>'s slot is the same address the bounds check bails to - a live table entry that folds nothing.</li>
         <li>Retail applies no empty-slot test here.</li>
       </ul>
-      <p>The call comes from <code>SCUS_942.54</code> at <code>0x800478A0</code>, which is why the resolver has no caller inside the overlay.</p>
+      <p>The call comes from <code>SCUS_942.54</code> at <code>0x800478A0</code>. There is no caller inside the overlay.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="misconceptions">
   <h2>Common misconceptions</h2>
-  <p>Five claims that circulate about the gauge, each against what the disc holds:</p>
+    <p>The table compares common claims about the gauge with the data on the disc:</p>
   <table>
-    <thead><tr><th>Claim</th><th>What the bytes say</th></tr></thead>
+    <thead><tr><th>Claim</th><th>Finding</th></tr></thead>
     <tbody>
       <tr><td>"An off-class weapon doubles the arm command."</td><td>Off-class is 30 &rarr; 42 (&times;1.4); the far tier is 30 &rarr; 54 (&times;1.8). The "double" counts penalties: +24 is twice +12.</td></tr>
       <tr><td>"The game checks the weapon's class against the character."</td><td>No comparison exists; the value is authored data. The equipment, item-property and accessory tables were each checked - none carries the cost.</td></tr>
       <tr><td>"The cost is recalculated when equipment changes."</td><td>Changing equipment alters only id bytes in the character record; the cost is read from the disc at the next battle load.</td></tr>
       <tr><td>"The Astral Sword has a unique penalty."</td><td>Its 54 is the same far tier Noa receives from any club or axe.</td></tr>
-      <tr><td>"The AP shown next to an art is what the bar charges."</td><td>Two different gauges: a named art is paid from the <em>Spirit</em> gauge (<code>actor+0x170</code>), not the bar's pool - see <a href="#art-cost">what a named art costs</a>.</td></tr>
+      <tr><td>"The AP shown next to an art is what the bar charges."</td><td>Two different gauges: a named art is paid from the <em>Spirit</em> gauge (<code>actor+0x170</code>), not the bar's pool ; see <a href="#art-cost">cost of named arts</a>.</td></tr>
     </tbody>
   </table>
 </section>
