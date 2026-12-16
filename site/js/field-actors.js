@@ -118,7 +118,7 @@
    * takes vertex `idx[k]`'s UV, CBA/TSB, flat colour and bone - and return
    * the record the per-frame pose writes into. The engine's shatter export
    * then hands one object-local position per index each frame. */
-  function shardMesh(renderer, meshId, idx, uvs, cba, flat, objectIds) {
+  function shardMesh(renderer, meshId, idx, uvs, cba, flat, objectIds, whole) {
     const n = idx.length;
     const uv2 = new Uint8Array(n * 2);
     const ct2 = new Uint16Array(n * 2);
@@ -134,6 +134,11 @@
       ind[k] = k;
     }
     renderer.uploadSceneMesh(meshId, new Float32Array(n * 3), uv2, ct2, ind, fl2);
+    /* A shard has no smooth neighbour: zero normals, the shader's cue for the
+     * facet's own, as the native `shatter_vram_mesh` leaves them. A body cut
+     * but `whole` (the table renderer's fan) keeps the smoothed ones. */
+    const rec = !whole && renderer.sceneMeshes && renderer.sceneMeshes.get(meshId);
+    if (rec) rec.cpuNormals = new Float32Array(n * 3);
     return { meshId, objectIds: oid, out: new Float32Array(n * 3) };
   }
 

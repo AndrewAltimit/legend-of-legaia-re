@@ -572,7 +572,7 @@
                 : ((typeof rt.play_battle_actor_flat_rgba === 'function')
                   ? rt.play_battle_actor_flat_rgba(i) : null);
               a.fan = window.LegaiaFieldActors.shardMesh(this.renderer,
-                BATTLE_MESH_BASE + 192 + i, fidx, rt.play_battle_actor_uvs(i), ct, fl, a.objectIds);
+                BATTLE_MESH_BASE + 192 + i, fidx, rt.play_battle_actor_uvs(i), ct, fl, a.objectIds, true);
               a.fan.idx = fidx;
               a.fan.key = fanKey;
             }
