@@ -13,7 +13,9 @@ The `.MAP` file's `+0x10000..+0x12000` region is a per-tile trigger block. For k
 
 The per-tile lookup `FUN_801D5630(kind, x, z)` scans the `+0x10000` block first and **falls back to the `+0x12000` window**. Port: [`field_regions::TileTrigger` / `parse_tile_triggers` / `lookup_tile_trigger`](../../../crates/engine-field/src/field_regions.rs), `IntraSceneTeleport`, `RegionTable`, and [`Scene::field_tile_triggers`](../../../crates/engine-scene/src/scene/scene_ty.rs). See [`cutscene/opening.md`](../cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned) for the opening-chain use.
 
-## The region-type mask is a latch
+<a id="the-region-type-mask-is-a-latch"></a>
+
+## Region-type mask
 
 `_DAT_8007B8F4` (bit `n` set when a type-`n` kind-3 box holds a tile) is what field-VM op `0x42` mode 0 tests, and scene system scripts use it as a **room selector**: each pass tests the room bits in turn and installs the first room whose bit is set and whose band flag is clear - its floor ladder (`4C 9E`), view window (`0x46`) and oscillators (`4C 90`). See also [the region selector band](../../tooling/retail-compare/divergence-field.md#the-region-selector-band-and-the-entry-order).
 
@@ -63,7 +65,9 @@ flowchart TD
 
 <a id="a-crossing-made-under-the-movement-lock-is-consumed"></a>
 
-### A crossing made under the movement lock is consumed
+<a id="a-crossing-made-under-the-movement-lock-is-consumed"></a>
+
+### Crossings under the movement lock
 
 The compare records the new tile before it decides whether to act: both the `cell & 0x600` filter (`0x801D2144`) and the lock test `+0x10 & 0x80000` (`0x801D214C..0x801D2158`) land on `0x801D226C` / `0x801D2270`, which store the tile without a lookup. A crossing made while a cutscene holds the player is spent; when the lock lifts, standing on the tile fires nothing, only a further crossing does. The same exit is reachable in free walking: the walk tick `FUN_801D0B90` sets the lock at `0x801D0D14` on the tick the Incense window reaches zero, after the frame's gate at `0x801D1694` and before the mover and this compare, so a tile entered on that frame is consumed ([field sequence breaks](../../reference/glitches/field-sequence-breaks.md)).
 
@@ -86,7 +90,9 @@ On an unchanged tile the dispatcher re-runs the tile's kind-1 record every tick 
 
 Its only setter is field-VM op `2E 13`, its script clear `2F 13`, and every mode entry clears it. The users are Rim Elm's "stand here and press" beats - `town01` P2[12..14] on tiles `(30..32, 19)` and their `town0b..0e` twins: each record raises the bit, tests the held pad (`42 01 00 05 00`), and on a press clears it and runs its beat.
 
-### A committed battle holds the compare
+<a id="a-committed-battle-holds-the-compare"></a>
+
+### Crossings during battle entry
 
 Between a `3E FF` and the fight, the intro overlay (PROT 0979) sits over the field overlay's head, this dispatcher included, so no trigger tile fires in that window.
 
@@ -94,11 +100,15 @@ Between a `3E FF` and the fight, the intro overlay (PROT 0979) sits over the fie
 
 A gate-1 hit spawns its partition-2 record as a new field-VM context. This is how town exits work - Rim Elm's south-gate tiles reference the record whose script runs the `0x3F` named scene change to `map01` - and how walk-on story beats and the opening-cutscene records launch (`map01` / `town01`: the entry seat lands on the trigger tile and fires the same tick).
 
-### The gate bitmap is the system-flag bank
+<a id="the-gate-bitmap-is-the-system-flag-bank"></a>
+
+### Gate bitmap
 
 `DAT_80085758` is the field VM's `0x50` / `0x60` / `0x70` flag bank, one store shared by the record dispatcher's C1 / C2 test and the VM's flag writes, so a `set` is immediately visible to the next record's gate. It overlaps the saved story-flag window at byte `+0x158` (`0x80085758 - 0x80085600`).
 
-### The C1 one-shot latch
+<a id="the-c1-one-shot-latch"></a>
+
+### One-shot records
 
 A beat that should play once `0x50 SET`s the very flag its `C1` lists. The `town01` dinner chain is the canonical example: `P2[4]` (`C1=[550]`, sets `550`), `P2[5]` (`C1=[551]` `C2=[550]`, sets `551`). Two variants: a record with **empty** C1 / C2 is spawned on every crossing and self-manages through an internal `0x70 TEST` / `0x50 SET` on a private flag (`town01` `P2[6]`, flag `558`); and the overworld mist-wall bands (`map01` P2[34..36], `C1=[0x482]`) carry no `set` (their script is an inert `21 26 FE FF` park), staying live until an external story event sets `0x482`.
 
@@ -115,7 +125,9 @@ A beat that should play once `0x50 SET`s the very flag its `C1` lists. The `town
 
 Disc-gated: `crates/engine-scene-host/tests/walk_on_trigger_dispatch_disc.rs` (opening-to-free-roam progression, south-gate exit to `map01`, house-door contact teleport, ambient no-lock, gate-flag save round-trip, `a_repoll_record_reruns_until_the_press`, `a_crossing_under_a_running_helper_is_consumed`).
 
-### How the port runs a spawned record
+<a id="how-the-port-runs-a-spawned-record"></a>
+
+### Spawned records in the port
 
 On-disc partition-2 records have **no end opcode**. Retail leaves finished records spinning as parallel contexts; the port's modal cutscene-timeline stepper (`World::step_cutscene_timeline`) recovers a completion point three ways:
 
@@ -140,9 +152,9 @@ Port: `man_field_scripts::object_script_bind_objects` -> `field_channels::spawn_
 
 The sweep spawns an actor for **every** bound object, so two objects whose key tiles name one record are two contexts running one script under one script id. 855 of the disc's 2291 bound objects share a record with an earlier one: `kor` binds 31 objects to record 1, `rikuroa` 46 to record 0, `koin1` four door pieces to record 1.
 
-- **A shared id answers the first object.** The spawn `FUN_80024C88` appends to the actor list at `*0x8007C354` (`FUN_80020454` links the node at the tail) and `FUN_8003C83C` walks it from the head, so a cross-context op (`A3 <id>`, `B1 <id> 03`, `CC <id> 40`, ...) lands on the first object the sweep spawned with that id, never on its siblings. Placements are seated before the sweep, so a flat index at or past `N0` still answers the placement.
-- **A retired object leaves the walk.** `B1 <id> 03` raises bit `0x8` on that actor; `FUN_8002519C` marks it `0x2000000` on its next walk and unlinks it on the one after, so the next `B1 <id> 03` reaches the record's next object. `rikuroa`'s summit beat (`P2[57]`) is written for this: six `B1 00 03` eight frames apart take six of record 0's props away one at a time.
-- **Each object keeps its own actor words.** Seat and seat height are the object's (handed to the spawn `FUN_80024C88`, the rung read at `0x8003A62C..0x8003A64C`), and so are its angles (`0x8003A780..0x8003A7FC`); a move, turn, tint, scale or park reaches the one actor the op resolved.
-- **A record past the MAN's count still binds.** The sweep sums the three partition counts at `MAN +0x22` and, for an index at or past that, keeps the SCUS default record `0x80073EE8` as the script while still writing the index into `+0x50` (`0x8003A774..0x8003A87C`). The default record is zeros, so the context runs nothing but answers its id: `edbalden` binds five objects to records past its 14.
+- A shared id answers the first object. The spawn `FUN_80024C88` appends to the actor list at `*0x8007C354` (`FUN_80020454` links the node at the tail) and `FUN_8003C83C` walks it from the head, so a cross-context op (`A3 <id>`, `B1 <id> 03`, `CC <id> 40`, ...) lands on the first object the sweep spawned with that id, never on its siblings. Placements are seated before the sweep, so a flat index at or past `N0` still answers the placement.
+- A retired object leaves the walk. `B1 <id> 03` raises bit `0x8` on that actor; `FUN_8002519C` marks it `0x2000000` on its next walk and unlinks it on the one after, so the next `B1 <id> 03` reaches the record's next object. `rikuroa`'s summit beat (`P2[57]`) is written for this: six `B1 00 03` eight frames apart take six of record 0's props away one at a time.
+- Each object keeps its own actor words. Seat and seat height are the object's (handed to the spawn `FUN_80024C88`, the rung read at `0x8003A62C..0x8003A64C`), and so are its angles (`0x8003A780..0x8003A7FC`); a move, turn, tint, scale or park reaches the one actor the op resolved.
+- A record past the MAN's count still binds. The sweep sums the three partition counts at `MAN +0x22` and, for an index at or past that, keeps the SCUS default record `0x80073EE8` as the script while still writing the index into `+0x50` (`0x8003A774..0x8003A87C`). The default record is zeros, so the context runs nothing but answers its id: `edbalden` binds five objects to records past its 14.
 
 Port: `spawn_object_channels` keys a record's first object by the record and every later one by `field_channels::object_instance_key` (past `0x1000`, from the object's own tile); `World::executing_object` and the object ramp, glide, tint and prop tables carry that key. A retired object channel leaves `field_vm.channels` and its key stays in `World::hidden_object_records`. Both hosts look a bound placed draw's actor state up by its own cell (`field_env::placed_object_keys`, `field_env::placed_object_key_of`); the record-wide tables (motion-stream model swaps, VDF morph meshes) stay keyed by record. Held against the sweep, in order, on every scene by the `object_spawn` retail-exec differential.

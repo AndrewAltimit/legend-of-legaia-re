@@ -12,7 +12,9 @@ The player's spawn position is set by the per-scene initializer `FUN_801D6704` (
 
 <a id="who-writes-the-word"></a>
 
-## Who writes the word
+<a id="who-writes-the-word"></a>
+
+## Writers of the entry word
 
 Census over `SCUS_942.54` + the 83 mapped overlay images. Every reference is a `lui 0x8008` + `-0x4748` pair or the one `0x5a0(gp)` store (the five-form absolute scan reports nothing at `0x8007b8b8`). **Ten writers, twenty-five readers.**
 
@@ -30,7 +32,9 @@ Census over `SCUS_942.54` + the 83 mapped overlay images. Every reference is a `
 
 `FUN_80016230` writes `1` when the next game mode is `8`, `0x14`, `0x18` or `0x1A` (battle intro, battle, minigame warp, STR cutscene) **and** `_DAT_8007b7ac == 3`, and in the same block snapshots the player's X / Z into `_DAT_80084568` / `_DAT_8008456C` (`0x800163e0..0x80016418`). Each of those modes' return handlers renormalises `1` to `2`.
 
-## What the initializer does with it
+<a id="what-the-initializer-does-with-it"></a>
+
+## Use by the initializer
 
 Three tests, not one predicate:
 
@@ -42,7 +46,9 @@ Three tests, not one predicate:
 
 A cold entry lands on the door's operand; a warp lands where the party left. The New Game seat is `_DAT_80073EF4/EF8 = 0xE40 / 0x2DC0`, taken by the prologue scene `opdeene` ([`new-game-table.md`](../../formats/new-game-table.md)).
 
-### `(0xA40, 0, 0xA40)` is the ambient emitter, not the player
+<a id="0xa40-0-0xa40-is-the-ambient-emitter-not-the-player"></a>
+
+### The actor at `(0xA40, 0, 0xA40)`
 
 The cold-only `func_0x80024c88` call at `0x801d6fd8` spawns template `0x801F271C`, whose handler word is `0x801D6058` - the ambient particle emitter ([`cutscene.md`](../cutscene.md)), started with `actor+0x1a = 1` at `0x801d6fe0`. `$s7` and `$fp` are still `0` on that arm (`move $fp,$zero` at `0x801d6994`, `move $s7,$fp` at `0x801d69f8`), so its seat is the view-window centre.
 
@@ -59,7 +65,9 @@ The second form is unreachable in retail. `0x8007bacc` has two references on the
 
 Provenance: `ghidra/scripts/funcs/overlay_dialog_mc4_801d6704.txt` (the base-`0x801C0000` live-RAM capture; 901 instructions, epilogue at `0x801d7510`) and `ghidra/scripts/funcs/80024c88.txt`. Do not cite `overlay_0897_801d6704.txt`: it is base-correct but incomplete (its stream jumps `0x801d71b4 -> 0x801d72d4`, dropping the two-part-BGM arm, and carries no `jr ra`); see [`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md).
 
-## The port's cold seat
+<a id="the-ports-cold-seat"></a>
+
+## Starting position in the port
 
 `legaia_engine_system::mode_entry_init::field_spawn` ports the initializer's seat logic, applied in `SceneHost::enter_field_scene`. Its `FIELD_COLD_SPAWN` (= `world::FIELD_COLD_SPAWN_XZ`, `0xA40`) is retail's **ambient emitter** seat. The engine also keeps it as a *player* fallback, because its scene picker can enter a scene with no door operand, which retail never does. `0xA40` is `tile 20 * 128 + 0x40`.
 

@@ -41,7 +41,9 @@ Read any of them with `scripts/ghidra-analysis/disasm-overlay-fn.py --base 0x801
 
 A 38-state jump-table dispatcher on the actor's `+0x54`: bound `sltiu v1,0x26`, table at `0x801CE960` (`0x801D0000 - 0x16A0`), one word per state, `jr v0`, out-of-range falls to the epilogue. It is not a locomotion handler: it is **four voice-over cutscene programs** that play the two world-map travel arts. Port: [`field_actor_program` in `engine-field`](../../../crates/engine-field/src/field_actor_program.rs).
 
-### `+0x50` is a program selector
+<a id="0x50-is-a-program-selector"></a>
+
+### Program selector `+0x50`
 
 The entry state computes its own successor (`sll v1,a0,2; addu v1,v1,a0; sll v1,v1,1`):
 
@@ -69,7 +71,9 @@ The openers belong to the two travel arts: the only `jal 0x801D5A24` sites on th
 | 2 (Rula closer) | `21..=26` | Engage the player, park its speed on the actor's `+0x72`; wait for the bank acknowledge then seek **XA17** (`FUN_80019794(0x10)`); at `0x28` set scratchpad story bit `0x01000000`, seed the lift, stage the `0x801F2580` / `0x801F25EC` pair and fire the voice cue `FUN_8003D53C(0x10, 7, 0x135)`; wind the lift down; wait out the clip; clear flag `0x17` and the story bit, release, retire. |
 | 3 (Riremito closer) | `31..=37` | Engage as program 2 does; SFX `0x1B` at `0x28`; the same two part-pair beats as program 1; restore the parked speed and drop `0x200000`; a `0x40` beat; clear flag `0x0C`, release, retire. |
 
-### Three shapes that make the 23 live arms short
+<a id="three-shapes-that-make-the-23-live-arms-short"></a>
+
+### Common shapes of the 23 live arms
 
 - **snapshot** (prologue, and again inside state `0x18`): copy the player's `+0x14..+0x1B` and `+0x24..+0x2B` into two stack vectors through unaligned `lwl` / `lwr` pairs, then bias the position's Y by `-0x40`. Those are the `(pos, rot)` arguments of every `FUN_80021B04(pos, rot, record, 0x1000)` part stage.
 - **stage-per-vsync**: `for _ in 0..DAT_1F800393 { stage }`, so the emission rate is cadence-invariant.
@@ -97,7 +101,9 @@ The openers are seated by the travel arts. Phase 0 of each handler raises flag `
 
 The "flash" both arts spawn is one stack template handed to `FUN_80024E80(template, 1)`: kind `2`, a `0x20`-frame ramp from black to white, hold `-1` - under the kind-`2` `B - F` blend, a fade to black that holds until the destination loads. The warp seats the player at the stored tile with arrival facing `0` (`*0x80073EFC = 0`) and then runs the MAN loader's resume (`World::man_load_resume_programs`); the engine's warp stays on the loaded map, so that stands in for the scene load `FUN_8001FD44` stages.
 
-#### How a Door item reaches them
+<a id="how-a-door-item-reaches-them"></a>
+
+#### Door items
 
 Both arts are what the **Door of Light** (`0x88`) and **Door of Wind** (`0x89`) items run:
 
@@ -114,7 +120,9 @@ Both play hosts run the chain through the world tick. A host that closes its pau
 
 The handler-`7` hop is `legaia_engine_field::field_state_pick::state_pick` behind `World::field_menu_button_state`; `World::field_menu_open_allowed` opens only when it picks `0x30` (the debug word is the overworld controller's `debug_enabled`). Two differences: the menu itself is the hosts' `MenuRuntime`, so the session starts at its park phase, not phase 0; and a destination that does not resolve drops the use before the art is installed, where retail would run the art and park in `UNFIND MAP NUMBER` with the opener still holding the player. The world-map debug sub-list's hand-off still installs Riremito on the overworld panel host.
 
-### A Door use, captured
+<a id="a-door-use-captured"></a>
+
+### Capture of a Door item
 
 `scripts/pcsx-redux/autorun_door_item_use.lua` pokes a Door into the bag, walks the pause menu and logs, per field tick, the subsystem actor's handler id `+0x50`, phase `+0x54` and dwell `+0x9E` at the dispatcher's `jalr` (`0x801F1634`), with `_DAT_8007B43C`, `_DAT_8007B440` and every `FUN_80024E80` fade spawn. A Door of Light in cave01 (`cave01_attached_light`, frame step 2), from the first field tick after the menu overlay swaps out:
 
@@ -132,13 +140,17 @@ The handler-`7` hop is `legaia_engine_field::field_state_pick::state_pick` behin
 
 The scene load (game mode `2`) follows 36 ticks later. A Door of Wind on map03 (`karisto_sol_pre_encounter`, frame step 3) runs the same session with the counter at `5 + 3`, phase 7 and handler `0x2B`; Rula's phase 1 waits on its own opener and dwells to `0x28`, phase 2 lifts, and the fade spawns on the lift's exit ([against the settle](#the-lift-fights-the-settle)). The session's park phase reads 2: phase 2's saturating path (counter already `>= 6`) jumps into phase 3's body, so the two seeds are indistinguishable after one tick.
 
-#### The lift fights the settle
+<a id="the-lift-fights-the-settle"></a>
+
+#### Lift and height controller
 
 The player's own tick leads the frame, and its [settle](settle-hop.md#fun_801d1ba0---settle-then-trigger) glides `+0x16` back toward the ground by `12` a vsync before Rula subtracts its velocity. Until the velocity passes that glide the player is back on the ground every pass and hangs only the velocity above it. A film of a Door of Wind on `map03` (`menu_door_wind_map03_retail`) reads `-51, -54, -58, ..., -87` over the first eleven passes off a ground of `-48`, and `136` vsyncs to the fade.
 
 The port's overworld walk snaps to its footing and has no settle, so the art settles the height itself there (`World::overworld_lift_footing`), with the load pauses kept; with them skipped the player rises at once and the art is about half a second shorter. In the film the port's lift then stands on retail's height pass for pass until retail's first step-`4` frame, and the load starts `10` vsyncs early, the step-`4` frames retail spends and the port prices at `3`.
 
-#### The Door of Light's destination is not where the party last stood on the world map
+<a id="the-door-of-lights-destination-is-not-where-the-party-last-stood-on-the-world-map"></a>
+
+#### Destination of the Door of Light
 
 The resolve reads `0x80084628` / `24` / `2C`, and in cave01 those hold `0x55 @ (37, 109)` - what cave01's long-layout region record stored (`region[+9..+0xB]`, [`script-vm.md`](../script-vm.md)) - although the party entered the cave from `(37, 110)`. The menu's installer refreshes that record before the menu opens: `FUN_801F1278` presets the player's `+0x8E` / `+0x8F` to `0xFF` and calls `FUN_801D9E1C(player, 0)` at `0x801F12F8`. The seat lands at `(37 << 7) + 0x40, (109 << 7) + 0x40` on map01.
 
@@ -167,7 +179,9 @@ The **menu lock** `_DAT_1F800394 & 0x8000000` is the one refusal inside the acce
 
 <a id="where-the-294-vsyncs-go"></a>
 
-#### Where the 294 vsyncs go
+<a id="where-the-294-vsyncs-go"></a>
+
+#### Breakdown of the 294 vsyncs
 
 The record parks three times:
 
@@ -183,13 +197,17 @@ The long wait is the gesture. `B2 F8 18` drops the party-bank bit, so `A2 F8 0D`
 
 The three sum to 296 against the capture's 294 (the capture reads the span off the spawn write and the engaged-bit clear, and retail steps the record once per two-vsync game tick). The engine's timeline parks on the walk leg (`CutsceneTimeline::player_glide`) and on the latch spin while the poked clip's length runs (`player_clip_ticks`, from the per-record end-latch lengths `SceneHost::load_scene` stores in `FieldLocomotion::scene_clip_ticks`; see [`anm.md`](../../formats/anm.md#the-frame-blender-two-entries-one-gate)). A party-bank clip gets no timed latch - the locomotion loops latch every cycle - so a spin after one steps past.
 
-#### Retail has one pad rule for every spawned context
+<a id="retail-has-one-pad-rule-for-every-spawned-context"></a>
+
+#### Pad lock for spawned contexts
 
 A record `FUN_8003BDE0` spawns gets `+0x10 |= 0x100` and its script pointer (`0x8003C088..0x8003C0AC`), so the per-actor tick `FUN_8003BC08` steps it through `FUN_80039B7C` every frame (`jal` at `0x8003BD34`; the only other caller is the world-map entity SM at `0x801DA7BC`).
 
 A concurrent helper record therefore refuses the pad - walking, the action button and the menu button - from its first slice to its closing `0x21`, exactly as a modal cutscene does; "modal" decides only the camera and the opening chain's beat sequencing. The engine's predicate is `World::script_context_engages_player` (the modal timeline or any live helper), which gates locomotion, the menu open and a prop touch. `korout`'s first-visit record (`P2[3]`, `C1 F8 04 90`: eight tiles along `+Z` over 256 vsyncs) is the helper case.
 
-#### A record a script spawns holds the player from its spawn
+<a id="a-record-a-script-spawns-holds-the-player-from-its-spawn"></a>
+
+#### Start of the pad lock
 
 The runner adds one to the modal depth `*(_DAT_801C6EA4)+0xA` and to the context's own share `+0x2A` on every slice (`0x80039D98..0x80039DB4`), raises the player's `0x80000` (`0x80039DB8..0x80039DD4`), and on the context's closing `0x21` takes back its share and clears the bit only if the depth is then zero (`0x80039ECC..0x80039F14`). `FUN_8003BDE0` bumps the depth too and seeds the new context's share at `1` (`0x8003C080..0x8003C0CC`).
 

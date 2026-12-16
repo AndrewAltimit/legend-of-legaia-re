@@ -35,7 +35,9 @@ With the clip keyed, the `town01` walk bench (`cost-ratchet.py`) stays within it
 
 Not retail. `WorldToggles::action_movement` (default off, off under `pin_retail` and `--retail`) swaps the walk controller and its settle for a platformer-style body: momentum, a sprint, a jump with a double jump, a dash, air control, coyote time and jump buffering, with gravity onto the scene's floor levels. It exists for the expansion modes that want a faster, more responsive player (prop hunt, racing, co-op roaming) and as a play enhancement. Off, `World::step_field_locomotion` and `World::step_field_vertical` run exactly the retail-shaped code ([per-frame flow](per-frame-flow.md), [settle and hop](settle-hop.md)); `field_action_movement.rs` pins a digest of the walk over a scripted pad stream, the action buttons included, with and without the vertical settle.
 
-### Where it takes over
+<a id="where-it-takes-over"></a>
+
+### Scope
 
 The switch is read **after** every gate the walk has: an input-owning dialogue, the tile board, a committed battle, a script context engaging the player, the movement-disabled bit `+0x10 & 0x80000` and the kind-0 warp's pad hold. A frame any of them refuses is a frame the action model does not run either. It also stands aside while something scripted owns the player's height (a scripted arc, a ledge hop in flight, the `+0x8E` mirror), off `SceneMode::Field`, and on the kingdom world maps (`_DAT_8007B6A8` set), whose walk is the world-map controller's.
 

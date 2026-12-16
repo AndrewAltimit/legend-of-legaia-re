@@ -16,7 +16,9 @@ The port's collision is the same per-axis stepper over the same tables. What eac
 | Touch post `FUN_801d5b5c` | engaged flag, parked-script resume (`world/prop_interact.rs`), facing save / restore | Modelled except the touch counters (see [Open](../field-locomotion.md#open)). |
 | `FUN_801cfc40`'s `+0x98` link bookkeeping and the table-full delegation | - | Not modelled; no return value depends on them. |
 
-## Captures the wall model rests on
+<a id="captures-the-wall-model-rests-on"></a>
+
+## Captures behind the wall model
 
 Two cheat-free Rim Elm wall-press captures (scenarios `rimelm_wall_press_left` / `rimelm_wall_press_down`, parked in the `town0c` variant, whose `.MAP` is byte-identical to `town01`'s) pin the derivation; disc-gated `parity/tests/field_collision_discriminator.rs`:
 
@@ -31,7 +33,9 @@ Two cheat-free Rim Elm wall-press captures (scenarios `rimelm_wall_press_left` /
 
 Each row is classed by its bind record's spawn-prologue `0x31` ops (`interact` / `moving_box` / born-exempt). A placement the **window sweep** creates (anchor cell without `CELL_BIND_OWNED`) is built non-solid: `FUN_801D7B50` puts it on the `+0x24` list, which no collision routine reads, so retail walks through it. Octam's gondola is one - `ropeway` `P2[6]` seats the player on its footprint.
 
-## Prop bind records run through the field VM
+<a id="prop-bind-records-run-through-the-field-vm"></a>
+
+## Prop bind records
 
 A static-class touch or an interact-class confirm press (`World::field_interact_prop_anchor`) starts `World::start_prop_interaction`: the bind record runs through the inline field-VM runner from the prop's parked cursor (`PropAnimState::parked_pc`, the engine's `actor+0x9E`), with the context bridged to the prop actor - `ctx.local_flags` is `+0x62`, `ctx.flags` is `+0x10`, `ctx.field_6a` is `+0x6A`.
 
@@ -61,25 +65,35 @@ A `.MAP` object bind applies no decoded effect at all: every one is a bank entry
 
 Disc-gated: `engine-core/tests/field_walk_touch_disc.rs` (koin1 cabinets, cave01 guard throw-backs) and `engine-shell/tests/casino_floor_softlock.rs`, which walks the player into every koin1 cabinet and NPC from four sides and asserts the scene mode never leaves the field. (koin1 seats its NPCs inside neighbouring cabinets' +-`0x50` boxes, so the two inputs overlap; leaving a minigame is an engine affordance, [`engine.md`](../engine.md#fidelity-and-enhancements).)
 
-## Door placements are probe-able
+<a id="door-placements-are-probe-able"></a>
+
+## Door placements
 
 Retail runs the touched placement's record through the dialog SM whatever it contains ([`script-vm/dialogue.md`](../script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts)), so `install_field_carriers_from_man` seeds a `World::npcs.dialog_prologue` entry for every genuine `0x3E` placement as well as every talk NPC, and `field_interact_probe_slot` admits those slots off their walk-touch anchors. Disc-gated: `engine-core/tests/placement_interact_disc.rs`.
 
-## A talk proxy answers for the actor it touches
+<a id="a-talk-proxy-answers-for-the-actor-it-touches"></a>
+
+## Talk proxies
 
 An undrawn placement can stand in for a speaker the probe cannot reach: its interaction raises the other actor's touched mark (`B1 <id> 08`), and the context runner `FUN_80039B7C` then steps that actor's record. The port reads such placements at scene entry (`placement_talk_proxy_target`). `concnow` P1[26] is the gate guards' proxy. Disc-gated: `engine-scene-host/tests/talk_proxy_disc.rs`.
 
-## A shop counter is a talk proxy too
+<a id="a-shop-counter-is-a-talk-proxy-too"></a>
+
+## Shop counters
 
 Market keepers stand a tile behind their counters, out of the probe's reach from the front, and the counter is a placed object of the interact class (`31 1E`) whose bind record carries the same `B1 <keeper> 08`. The probe meets the counter's own 80-unit box, the touch post runs the counter's record, and the mark it raises makes the context runner step the keeper's conversation, so the shop opens from in front of the counter. `dolk2` P0[26..=28] serve P1[11..=13] (arms, items, inn); `geremi`, `retock`, `ropeway` and `station` carry the same shape. Port: a prop run hands the press to the marked placement (`FieldPropState::proxy_talk`). Disc-gated: `engine-session/tests/dolk2_counter_talk_proxy_disc.rs`.
 
-## A prop record that walks the player carries them
+<a id="a-prop-record-that-walks-the-player-carries-them"></a>
+
+## Prop records that walk the player
 
 A cross-context walk-to-tile on the player (`C7 F8 <tx> <tz> <mode>`) parks the calling record until the walk kernel lands the player (`FUN_801DE840` `0x801DF034..0x801DF044`, `FUN_8003774C` case `0x47`); the prop run arms the same player leg the cutscene timeline does and resumes on arrival.
 
 `taiku` P0[6], Zora Castle's lift, walks the player onto its platform and off the far side this way. A door bind whose record also teleports the player keeps its decoded `MoveTo` and plays no walk leg on top of it (`tower`'s floor doors). Disc-gated: `engine-scene-host/tests/prop_ride_player_walk_disc.rs`.
 
-## A prop record that turns the player turns them
+<a id="a-prop-record-that-turns-the-player-turns-them"></a>
+
+## Prop records that turn the player
 
 An acquire on the player (`CC F8 85|8E|8F <lo> <hi> <bind>`) hands the player the walk kernel's FaceTarget leg toward the actor bind and lets the record run on; the record's next op on the player waits until the leg's terminal frame (`0x801E2148..0x801E21DC`, the halted-target early-out `0x801DE90C..0x801DE944`). A turn on the player (`B8 F8 <dir> <frames>`) with a budget parks the record on the RotateToAngle leg; a zero budget writes the compass heading at once. The prop runner arms the talk runner's legs (`InlineDialogue::face_ramp`, `InlineDialogue::player_turn`).
 
@@ -87,7 +101,9 @@ An acquire on the player (`CC F8 85|8E|8F <lo> <hi> <bind>`) hands the player th
 
 The census `engine-scene/tests/prop_record_actor_ops_disc.rs` lists every object-record body that turns the player or writes its own object: `B8 F8` turns in Rim Elm's and Uru's doors, `tower`'s floor doors, `balden`, `bylon` and others, `CC F8 85` acquires at `jiji`'s and `dolk`'s counters, `nilboa`, `stone` and `taiku`, and the own `4B` arms of `stone`'s four keys (`P0[2..=5]`). `engine-session/tests/prop_player_turn_spot_disc.rs` plays two of them: `taiku` `P0[9]` turns the player to compass `4` over 15 frames and then toward an actor, and `jiji`'s inn counter turns the player toward the keeper before the greeting.
 
-## A prop record that walks or turns another actor runs on past it
+<a id="a-prop-record-that-walks-or-turns-another-actor-runs-on-past-it"></a>
+
+## Prop records that move another actor
 
 A walk on an NPC (`C7 <id> <tx> <tz> <mode>`, a `B7` / `C1` compass leg), a timed turn (`B8 <id> <dir> <frames>`) or an acquire (`CC <id> 85 ..`) parks that actor (`+0x10 |= 0x400`) and lets the caller run on; the caller's next op on the same actor waits at the dispatcher's halted-target early-out (`0x801DE90C..0x801DE944`) until the walk kernel's terminal frame clears the bit (`FUN_8003774C`).
 
@@ -99,7 +115,9 @@ A seat aimed at a placement (`A3 <id> x z`, `CC <id> 51 ..`) runs on the placeme
 
 <a id="a-prop-record-that-animates-another-actor"></a>
 
-## A prop record that animates another actor writes that actor's words
+<a id="a-prop-record-that-animates-another-actor-writes-that-actors-words"></a>
+
+## Prop records that animate another actor
 
 An `A2 <id> <clip>` ExecMove, a clip-control `AB` / `AC` / `AD <id> <bit>` and a class-bit `B1` / `B2 <id> <bit>` aimed at a placement resolve, as every cross-context id does, to the actor whose `+0x50` holds it (`FUN_8003C83C`), so they write the NPC's `+0x5C`, `+0x62` and `+0x10`, and an `AD <id> 08` waits on the NPC's own clip latching its end (`FUN_800204F8`). The prop runner steps them on the placement's channel context with the channel marked executing, as a spawned record does; the retire (`3`), engage (`8`) and halt (`0xA`) bits keep their own paths, and an end-latch wait on an NPC with no clip cursor is taken as a clip of no length.
 
