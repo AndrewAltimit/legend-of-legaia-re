@@ -76,7 +76,7 @@
     </dd>
   </dl>
   <p>The loop prints <code>"NOT_CARD"</code>, <code>"card_sts:%d old:%d"</code> and <code>"not card count:%d"</code> as it runs.</p>
-  <p class="provenance"><code>ghidra/scripts/funcs/overlay_menu_801e3294.txt</code>. Port: <code>save_select::CardIoMachine</code> (states, retry law, latch, result codes); the BIOS thunk calls surface as <code>CardIoEffect</code> values.</p>
+  <p class="provenance"><code>ghidra/scripts/funcs/overlay_menu_801e3294.txt</code>. Port: <code>save_select::CardIoMachine</code> (states, retry rule, latch, result codes); the BIOS thunk calls surface as <code>CardIoEffect</code> values.</p>
 
   <h3 id="status-poll">Status poll</h3>
   <p><code>FUN_801E3900</code> calls the <code>TestEvent</code> thunk <code>FUN_80056658</code> on four card event handles in turn (<code>0x8007B9F0</code>, <code>..F4</code>, <code>..F8</code>, <code>..FC</code>) and overwrites its status with <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code> whenever a handle reports <code>1</code>. The overwrites are unconditional, so when several handles have fired the last one sets the status. It then applies a backstop on the frame counter <code>DAT_801EF17C</code>:</p>

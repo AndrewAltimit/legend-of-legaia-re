@@ -394,15 +394,15 @@
 
   <h4 id="knob-battle-cadence">Retail battle cadence</h4>
   <p>The whole battle pass runs once a battle frame, retail's cadence, instead of once a vsync: the action state machine, the cast tick, the animation tick after them, the fades and the effect pool, each by the frame step. Off runs the per-vsync state machine (<a href="battle-stage-camera.html#the-frame-step">battle stage and camera</a>).</p>
-  <p class="provenance"><code>World::toggles.battle_sm_frame_cadence</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_FRAME_CADENCE</code>, <code>0</code> lowers it, on a native session; the "Retail battle cadence" checkbox on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.battle_sm_frame_cadence</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_FRAME_CADENCE</code>, <code>0</code> turns it off, on a native session; the "Retail battle cadence" checkbox on the browser play page.</p>
 
   <h4 id="knob-battle-census">Battle census cost and frame span</h4>
   <p>The battle frame's cost is computed from the primitives it links (the census), and each frame's span from retail's <code>VSync</code> rule, including a voice line's frames under the CD stop watch's polls. The step then agrees with retail's frame by frame. Off uses a price per action state and runs a loaded frame one vsync past its step (<a href="battle-stage-camera.html#the-census">battle stage and camera: the census</a>).</p>
-  <p class="provenance"><code>World::toggles.battle_poly_frame_cost</code> / <code>battle_frame_span_law</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_FRAME_SPAN</code>; <code>0</code> lowers either, on a native session.</p>
+  <p class="provenance"><code>World::toggles.battle_poly_frame_cost</code> / <code>battle_frame_span_law</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_FRAME_SPAN</code>; <code>0</code> turns either off, on a native session.</p>
 
   <h4 id="knob-battle-surface">Command-surface cost</h4>
   <p>Each battle frame on which a command surface is up (the round prompt, the ring, a target cursor, an item or magic window) is priced once, on the census line plus the surface's packets. A full party's prompt therefore runs at retail's step <code>3</code> (<a href="battle-command-flow.html#the-flow-reads-the-pad-once-a-battle-frame">battle command flow: the flow reads the pad once a battle frame</a>). Off, a prompt keeps the step the last action pass left.</p>
-  <p class="provenance"><code>World::toggles.battle_surface_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SURFACE_COST</code>, <code>0</code> lowers it, on a native session.</p>
+  <p class="provenance"><code>World::toggles.battle_surface_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SURFACE_COST</code>, <code>0</code> turns it off, on a native session.</p>
 
   <h4 id="knob-battle-opening">Battle opening cost</h4>
   <p>The battle opening's passes, the entry sweep and the name hold, are priced as the pacer measures every frame. The passes ahead of the stage load cost the frame driver's bare work, and the rest are priced on the census. A full party's opening therefore runs at retail's step <code>3</code> for about thirty passes after the load (<a href="battle-stage-camera.html#the-battle-entry-sweep">battle stage and camera: the battle-entry sweep</a>). The sweep's first pass runs on the step the intro's completion frame leaves, priced from the intro's style and the battle track it attaches. Off, the opening runs on the entry's step <code>2</code>.</p>
@@ -410,32 +410,32 @@
 
   <h4 id="knob-battle-opening-rand">Battle opening rand order</h4>
   <p>A fight's opening uses its <code>rand()</code> words in retail's order. These are the stage loader's behind the discards of the entry sweep's passes ahead of it, the initiative keys at the round start, and a back attack's round on the pass its intro timer expires. Off, the loader's words and the initiative keys are drawn at entry. The stream is then on the same word at the first steady pass, but its words have been used at different places. The retail comparison's battle lead-in runs it too.</p>
-  <p class="provenance"><code>World::toggles.battle_opening_rand_order</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_OPENING_RAND_ORDER</code>, <code>0</code> lowers it, on a native session.</p>
+  <p class="provenance"><code>World::toggles.battle_opening_rand_order</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_OPENING_RAND_ORDER</code>, <code>0</code> turns it off, on a native session.</p>
 
   <h4 id="knob-battle-sideband-passes">Battle side-band stage on passes</h4>
   <p>Picking the next turn starts a side-band read, which holds the Done band's twelve-frame floor for two slot reads of 33 sectors, timed as the drive would take. Each step of the loader's stage falls on a battle pass, so the band runs retail's length at frame step 3 as well as at 2 (<a href="battle-action-exit-gates.html#sideband-stage">battle-action exit gates</a>). Off, the stage lasts a fixed count fitted at step 2.</p>
-  <p class="provenance"><code>World::toggles.battle_sideband_turn_passes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SIDEBAND_PASSES</code>, <code>0</code> lowers it, on a native session.</p>
+  <p class="provenance"><code>World::toggles.battle_sideband_turn_passes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SIDEBAND_PASSES</code>, <code>0</code> turns it off, on a native session.</p>
 
   <h4 id="knob-battle-idle-commit-keyframe">Battle idle commit keyframe</h4>
   <p>The frame that hands a body to its idle shows the idle's first keyframe, as every other clip change does. A party member arriving at its target is drawn on the idle, not on the walk's next step. Off, that one frame shows the outgoing clip. Retail's frame cadence only.</p>
-  <p class="provenance"><code>World::toggles.battle_idle_commit_first_keyframe</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME</code>, <code>0</code> lowers it, on a native session.</p>
+  <p class="provenance"><code>World::toggles.battle_idle_commit_first_keyframe</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME</code>, <code>0</code> turns it off, on a native session.</p>
 
   <h4 id="knob-field-battle-prestage">Field battle pre-stage</h4>
   <p>The music poller streams the party's battle files while the field still runs, on retail's CD clock, and with the load holds kept (<code>skip_load_holds</code> off) the staged mode switch and a departing door wait for that read to finish (<a href="cutscene.html#timeline-execution-engine-port">cutscene: camera, actors and the engine port</a>). A timing model, so <code>pin_retail</code> leaves it alone.</p>
-  <p class="provenance"><code>World::toggles.field_battle_prestage</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_BATTLE_PRESTAGE</code>, <code>0</code> lowers it, on a native session.</p>
+  <p class="provenance"><code>World::toggles.field_battle_prestage</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_BATTLE_PRESTAGE</code>, <code>0</code> turns it off, on a native session.</p>
 
   <h4 id="knob-battle-derived">Derived battle frame cost</h4>
   <p>Prices a battle frame from the derived table instead of the census lines (<a href="battle-stage-camera.html">battle stage and camera: the derived pricing</a>). It is off because some films score lower with it than with the census line (Cort's strike, Thunder Blast). Each set's mean is within <code>.0013</code> of the line's.</p>
-  <p class="provenance"><code>World::toggles.battle_derived_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code> raises it.</p>
+  <p class="provenance"><code>World::toggles.battle_derived_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code> turns it on.</p>
 
   <h4 id="knob-battle-grounded">Grounded battle frame cost</h4>
   <p>Prices a battle frame as one additive table of retail's own routines, each priced on the path the frame takes through it. The table covers a primitive's leaf pass and the edge it leaves the off-screen test at, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank (<a href="battle-stage-camera.html#the-grounded-table">battle stage and camera: the grounded table</a>).</p>
   <p>Its work figure is within a hblank or two of the retail interpreter's, its step agrees with retail's on more passes of every film set, and the films score higher on every set. It is off because twelve of <code>458</code> films drop by more than <code>.01</code> and two lose identical frames.</p>
-  <p class="provenance"><code>World::toggles.battle_grounded_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code> raises it, and it prices PCSX-Redux's battle timing alone (a player's session runs on a console's). It takes precedence over the derived pricing when both are on.</p>
+  <p class="provenance"><code>World::toggles.battle_grounded_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code> turns it on, and it prices PCSX-Redux's battle timing alone (a player's session runs on a console's). It takes precedence over the derived pricing when both are on.</p>
 
   <h4 id="knob-field-frame-cost">Field frame cost</h4>
   <p>Each field frame's step is computed from the frame-cost model's price with retail's pacer rule, which turns a frame's cost into its step. A scene that retail runs at <code>3</code> because of its cost then runs at <code>3</code> here. Off holds the field floor of <code>2</code> (<a href="engine-runtime.html#the-field-frame-cost-model">engine internals: the field frame-cost model</a>). This is a timing model and does not change how the game looks, so <code>--retail</code> leaves it on.</p>
-  <p class="provenance"><code>World::toggles.field_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_FRAME_COST</code>, <code>0</code> lowers it, on a native session.</p>
+  <p class="provenance"><code>World::toggles.field_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_FRAME_COST</code>, <code>0</code> turns it off, on a native session.</p>
 
   <h4 id="knob-derived-frame-cost">Derived field frame cost</h4>
   <p>Prices a field frame from the per-unit cycle table derived from the retail passes' instruction counts (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived field frame-cost model</a>) instead of the fitted weights. Both settings are models of retail's timing.</p>
@@ -443,27 +443,27 @@
 
   <h4 id="knob-placed-walk">Placed objects counted by the draw walk</h4>
   <p>The field frame-cost model counts a placed object only where retail's draw walk reaches it: an actor holds it and its origin clears the near reject (<a href="engine-runtime.html#the-placed-objects-the-draw-walk-reaches">engine internals: the placed objects the draw walk reaches</a>). Off counts the tile cull alone.</p>
-  <p class="provenance"><code>World::toggles.field_cost_placed_walk</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_PLACED_WALK</code>, <code>0</code> lowers it.</p>
+  <p class="provenance"><code>World::toggles.field_cost_placed_walk</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_PLACED_WALK</code>, <code>0</code> turns it off.</p>
 
   <h4 id="knob-deco-outcomes">Decoration primitives by outcome</h4>
   <p>Under the derived field frame cost, each decoration (scenery) primitive is priced by the path its leaf routine takes under the frame's camera (turned away, off screen or drawn) and not at its kind's average over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A view that turns most of its scenery away, such as the Conkram ceremony's mist, then prices at the original's three vsyncs a frame, not four. A timing model, so <code>--retail</code> leaves it on.</p>
-  <p class="provenance"><code>World::toggles.field_cost_prim_outcomes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_H_DECO_OUTCOMES</code>, <code>0</code> lowers it.</p>
+  <p class="provenance"><code>World::toggles.field_cost_prim_outcomes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_H_DECO_OUTCOMES</code>, <code>0</code> turns it off.</p>
 
   <h4 id="knob-placed-outcomes">Placed primitives by outcome</h4>
   <p>Under the derived field frame cost, each placed-object primitive is priced by the path its leaf routine takes under the frame's camera, as the scenery's are, and not at its kind's average (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). It is on together with the dialogue box, the models' outcomes and the object paths. The four together bring the measured cutscenes' cameras and Zeto's voiced line closer to the original (<a href="engine-runtime.html#the-field-cost-terms-together">engine internals: the terms together</a>).</p>
-  <p class="provenance"><code>World::toggles.field_cost_placed_outcomes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_PLACED_OUTCOMES</code>, <code>0</code> lowers it.</p>
+  <p class="provenance"><code>World::toggles.field_cost_placed_outcomes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_PLACED_OUTCOMES</code>, <code>0</code> turns it off.</p>
 
   <h4 id="knob-object-paths">Model objects by path</h4>
   <p>Under the derived field frame cost, each object of an animated model is priced by the path the original's draw takes on it, and not at one mean over every object. The path depends on whether its clip blends between frames and how many of its posed angles turn (<a href="engine-runtime.html#term-a-model-objects-path">engine internals: a model object's path</a>). It is on together with the other three field cost terms; on its own it is not a net gain.</p>
-  <p class="provenance"><code>World::toggles.field_cost_object_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_OBJECT_PATHS</code>, <code>0</code> lowers it.</p>
+  <p class="provenance"><code>World::toggles.field_cost_object_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_OBJECT_PATHS</code>, <code>0</code> turns it off.</p>
 
   <h4 id="knob-field-ripple-cost">Field ripple cost</h4>
   <p>Under the derived field frame cost, prices the full-screen ripple some cutscenes draw (Uru Mais, Rugi, the ropeway) on the frames it runs (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). It is on because those frames then match the original's cost, and with the dialogue pager on the game frames and the colour-table fades priced the ripple cutscenes land closer to the original's timing.</p>
-  <p class="provenance"><code>World::toggles.field_cost_ripple</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_RIPPLE=0</code> lowers it.</p>
+  <p class="provenance"><code>World::toggles.field_cost_ripple</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_RIPPLE=0</code> turns it off.</p>
 
   <h4 id="knob-exact-paths">Field loops priced by path</h4>
   <p>Under the derived field frame cost, the scenery's draw routines, the map cells outside the walk box, the stair-tile floor samples and a script's burst of commands are each priced by the path they take, not at a mean over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A timing model, so <code>--retail</code> leaves it on.</p>
-  <p class="provenance"><code>World::toggles.field_cost_exact_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_EXACT_PATHS</code>, <code>0</code> lowers it.</p>
+  <p class="provenance"><code>World::toggles.field_cost_exact_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_EXACT_PATHS</code>, <code>0</code> turns it off.</p>
 
   <h4 id="knob-field-cd-timing">Field voice pacing (field CD timing)</h4>
   <p>This selects which machine's CD response time a voiced field frame uses under the frame-span rule (<a href="cutscene-internals.html#pacing">cutscenes: record pacing, the 60 Hz sub-clock</a>). Play uses <code>PLAY_FIELD_CD_TIMING</code>, a console's, so a voice line runs at a console's pace. The films, parity runs and retail-compare children keep PCSX-Redux's, which the recordings come from.</p>
@@ -476,7 +476,7 @@
 
   <h4 id="knob-fishing-frame-cost">Fishing frame cost</h4>
   <p>Each fishing-venue frame's step is computed from its per-phase price with retail's pacer rule: <code>3</code> on the shore and through a reeled wait and the fight, <code>2</code> with the line idle, <code>4</code> through the close-up. Off holds the venue floor of <code>2</code> (<a href="minigame-fishing.html#pace">fishing: the venue's game tick</a>).</p>
-  <p class="provenance"><code>World::toggles.fishing_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FISHING_FRAME_COST</code>, <code>0</code> lowers it, on a native session.</p>
+  <p class="provenance"><code>World::toggles.fishing_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FISHING_FRAME_COST</code>, <code>0</code> turns it off, on a native session.</p>
 
   <h4 id="knob-more-cost-switches">Other measurement switches</h4>
   <p><code>WorldToggles</code> carries further switches of the same kind. Each is a timing model or a diagnostic that <code>pin_retail</code> does not change, set on a native session by its environment variable (<code>crates/engine-session/src/native.rs</code>, <code>apply_env_world_toggles</code>); the play page runs each at its default.</p>
