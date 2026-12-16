@@ -94,7 +94,9 @@ turn length    ~ floor(AGL / cost), and never more than the 16-byte command buff
 
 The third of the cost bytes, `ctx[+0x16]` (the Low command), is the same byte the battle action state machine uses as the War God Icon's Attack x2 pass counter, so every manual command entry leaves that counter non-zero until an attacker passes the state `0x19` exit (`0x801E35B4`). The "Auto" path does not build the gauge and leaves the byte alone.
 
-## How the gauge consumes it
+## Use in the gauge
+
+<a id="how-the-gauge-consumes-it"></a>
 
 `FUN_801D388C` is the battle action/animation event handler, driven by the battle main dispatcher [`FUN_801D0748`](../reference/functions.md). Its **case `9` / `0x2C`** builds the gauge and reads the cost:
 
@@ -162,13 +164,17 @@ The two arm chips do not read `Left` / `Right`. Each chip's window record (`0x80
 
 Port: `arts_command_input::retail_chip_icons` (`crates/engine-battle`), drawn by `engine-ui::arts_input` on both hosts.
 
-### Other users of the same machinery
+### Other users of the gauge code
+
+<a id="other-users-of-the-same-machinery"></a>
 
 - **Muscle Dome hand.** A dome card is one of the four direction commands (`0xC..=0xF`, the deck table `DAT_801f4b8c`), its cost is this same `+0x74` byte, and the commit debits the same `ctx+0x6DC` pool. See [`minigame-muscle-dome.md`](minigame-muscle-dome.md#hand-deck-decoded).
 - **Input screen draw.** The High / Left / Right / Low chips, the pennant bar, the Triangle "Hyper Arts list" overlay and their texture sources are packet-pinned in [`minigame-muscle-dome.md` § Arts command input](minigame-muscle-dome.md#arts-command-input-packet-pinned). The dome runs the standard battle input verbatim, so that decomposition is the battle one.
 - **Enemy AGL budget.** `FUN_801E9FD4` fills a monster's per-turn action queue by rolling candidate moves and paying each move's `+0x74` cost from `actor[+0x154]`. See [Enemy AGL action-budget](battle-action-helpers.md#enemy-agl-action-budget-fun_801e9fd4).
 
-## Where the gauge pool comes from
+## Gauge pool
+
+<a id="where-the-gauge-pool-comes-from"></a>
 
 The pool `ctx + 0x6DC` is the acting actor's AGL, the same `actor + 0x154` gauge the enemy action budget spends. `FUN_801D388C` seeds it straight off the actor-pointer table:
 
@@ -291,7 +297,9 @@ One bit (`0x20`) greys two arrows; the assignment is not one bit per arrow. Rot 
 
 **Port.** Both play hosts draw these out of the chrome atlas, where `save_menu_atlas::add_cross_out_mark` (`crates/engine-menus`) bakes the two marks from the effect page beside the red X. The ring's go through `battle_command_ui::battle_command_menu_sprites` switched by `battle_hud::battle_ring_marks`; the entry's through `arts_input::arts_input_rot_stamp_draws` off `ArtsInputView::status`.
 
-## Where the cost comes from
+## Source of the cost
+
+<a id="where-the-cost-comes-from"></a>
 
 <a id="who-writes-the-cost"></a>
 
@@ -343,7 +351,9 @@ The classes are finer than three families: Gala swings a Short Sword at the favo
 
 Live RAM agrees with the file: Gala + Nail Glove reads `0x2A` and Gala + Ra-Seru Club reads `0x1E`, matching that file's `0x28` and `0x21` sections. The cost lives inside the section's **LZS-compressed** stream, so an editor decompresses the section, rewrites the byte at `swing_rec_a + 0x74`, recompresses, and writes back within the slot footprint.
 
-### Reading it
+### Reading the value
+
+<a id="reading-it"></a>
 
 `legaia_actor_formats::battle_char_assembly::swing_command_costs(buf, pack, equipped)` returns the four costs for one equipped set, in direction-command byte order (`Left, Right, Down, Up` = runtime action slots `0xC..=0xF`). It follows the splice path, not a descriptor-id lookup: `select_sections` matches an equipped id positionally inside its own section, so the equipment index that re-prices a swing is whichever section the file keys the weapon under. That differs per character:
 
@@ -437,7 +447,9 @@ gate = t4 * command_count    mult t4,s1 / mflo t7  (0x801EF40C)  compared agains
 cost = t4 * command_count    mult t4,v0 / mflo a2  (0x801EF474)  the amount charged
 ```
 
-### Where the `0x800` halving flag comes from
+### The `0x800` halving flag
+
+<a id="where-the-0x800-halving-flag-comes-from"></a>
 
 It is not on the battle actor. The builder resolves the acting slot's roster character id through `DAT_8007BD10` and indexes the live character record:
 
@@ -458,7 +470,9 @@ The menu renderer reads the same word the same way: `lw v0,0x6c0(v0)` / `andi v0
 
 Port: `ap_gauge::AP_USED_DOWN_BIT` / `AP_USED_DOWN_PASSIVE` (`crates/engine-battle`); `World::charge_art_spirit` reads word 1 off the caster's roster record and passes it as the `halved` argument.
 
-### Where the charge actually lands
+### Charging the cost
+
+<a id="where-the-charge-actually-lands"></a>
 
 The site-C debit (`subu v0,v0,a2` at `0x801EF498`) is not the spend. The builder's own tail undoes it (`Spirit += actor[+0x224]` at `0x801EF988`); it exists so a *chained* art's affordability gate accounts for what earlier arts in the same run already committed. The real spend is the accumulator `actor[+0x224]`, subtracted once in the battle-action cleanup arm:
 
@@ -471,7 +485,9 @@ The site-C debit (`subu v0,v0,a2` at `0x801EF498`) is not the spend. The builder
 
 Anything that changes an art's cost has to move the accumulator, not just the in-builder debit.
 
-### The menu number is a separate source
+### AP value in the menu
+
+<a id="the-menu-number-is-a-separate-source"></a>
 
 The AP the pause menu's arts list shows is the `+2` byte of the static [arts-name table](../formats/art-data.md#arts-name-table-dat_80075ec4) (`DAT_80075EC4 + n*0x14`). Exactly one site reads it: `lbu a0,0x2(s2)` at `0x801D4524` in the menu overlay's status-panel renderer `FUN_801D33D8` (PROT 0899). That routine applies the same record `+0xF8` `0x800` halving (`sra a0,a0,0x1`) and hands the value to the 3-cell decimal drawer `FUN_80034B78`.
 
@@ -498,7 +514,9 @@ The randomizer's **arts AP override** (`--arts-ap-grant` / `--arts-ap-cost`) det
 
 Port: [`legaia_arts_patch::arts_ap_grant`](../../crates/arts-patch/src/arts_ap_grant.rs).
 
-## If the Astral Sword is forced onto another character
+## Astral Sword on another character
+
+<a id="if-the-astral-sword-is-forced-onto-another-character"></a>
 
 The wide command does not follow the sword. The value `0x36` exists in exactly one place on the disc, the `0xBA` section of Vahn's file; Noa's and Gala's files contain no section for `0xBA`.
 

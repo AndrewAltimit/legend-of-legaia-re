@@ -192,7 +192,9 @@ their creatures shed draw smaller than a melee hit's. Port:
 `cast_module_ticks::effect_sprite_scale_store` onto `Pool::head`; the battle
 teardown re-inits the pool as the battle load does.
 
-### Blending comes from the prim code
+### Blending
+
+<a id="blending-comes-from-the-prim-code"></a>
 
 `0x2E` is GP0 `0x20 | quad | textured | semi-transparent`, so every effect
 child blends, whatever page it names. The page's own ABR bits then choose how.
@@ -212,7 +214,9 @@ called by the native window's billboard builder and the play page's battle and
 field FX builders. Pinned by `packet_tsb_forces_the_prim_semi_enable` and a
 `SIM_PAIRS` row of the host-drift gate (`scripts/ci/ui_host_drift/rows/sim_pairs.py`).
 
-### The half-extent is a view-space quantity
+### Half-extent units
+
+<a id="the-half-extent-is-a-view-space-quantity"></a>
 
 `FUN_800195A8` transforms the sprite **centre** through the GTE camera matrix
 (`FUN_8003D344`, one `MVMVA`), forms the four corners by adding the
@@ -228,7 +232,9 @@ is `effect_billboard::world_half_extents(size, view_scale)`
 (`crates/render-kernels`); the native window
 passes its `fx_scale` into `effect_sprite_corners`.
 
-### A battle billboard's centre is Y-flipped
+### Billboard centre sign
+
+<a id="a-battle-billboards-centre-is-y-flipped"></a>
 
 The pool integrates in raw PSX units, **Y down**: a spark climbing off the
 floor runs negative. The battle view-projection both hosts share
@@ -266,7 +272,9 @@ and the inline sprite atlas.
 - **The last two producers share the bit-7 multiplex** ([`effect.md`](../formats/effect.md#how-a-move-reaches-this-2d-pool---the-bit-7-multiplex)). The cue-group expander is reached from the action SM's item / spirit applier band; each expanded cue routes into `World::try_spawn_effect` / `World::spawn_action_table_effect` and its SFX byte into `World::audio.battle_sfx_cues`.
 - **`ui_element` raises do not spawn here.** `FUN_801D8DE8` is the HUD screen-element spawner and calls no effect routine ([`battle-action-helpers.md`](battle-action-helpers.md#fun_801dfdf8---effect-bundle-public-spawn-api)).
 
-### Effect ids have no names
+### Effect ids
+
+<a id="effect-ids-have-no-names"></a>
 
 No string table maps an id to "fireball / thunder / heal". To name one, trace
 the call sites of `FUN_801DFDF0` in damage / battle-action code: each caller
@@ -388,7 +396,9 @@ page through the same shape in `web-play::play_battle_fx`.
 `play-window`). It is not a retail path; dev spawns keep a fixed budget and
 live outside the pool in `World::debug_effects`, so the walker never sees them.
 
-### The billboard outline is a diagnostic and defaults off on both hosts
+### Billboard outline option
+
+<a id="the-billboard-outline-is-a-diagnostic-and-defaults-off-on-both-hosts"></a>
 
 Each host carries a **tinted outline** builder: a flat rectangle around the
 quad, faded by animation age. Retail draws no such rectangle. The strips are
@@ -498,7 +508,9 @@ section 0) only when the library is not resident.
 mesh for it and draws it at the effect origin. The production effect-id ->
 model selection is the move / art-VM path, `World::spawn_move_fx`.
 
-## The three render-mode-4 emitters, and which one the disc uses
+## Render-mode-4 emitters
+
+<a id="the-three-render-mode-4-emitters-and-which-one-the-disc-uses"></a>
 
 The pool's quads are not the only primitive path an effect actor can take. The
 per-actor render dispatcher `FUN_8001ADA4` switches on `actor[+0x56]` (loaded

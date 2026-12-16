@@ -13,7 +13,9 @@ Part of [the battle action state machine](../battle-action.md): staged-anim play
 
 `engine-core`'s `World` composes this with the move VM and effect kernels; `World::step_battle` drives it once per battle frame.
 
-## Staged-anim playback (the attack band plays in-engine)
+## Staged animation playback
+
+<a id="staged-anim-playback-the-attack-band-plays-in-engine"></a>
 
 The ids the SM stages into `actor.queued_anim` play on the battle actors. The id → slot/record ladder of the retail commit `FUN_8004AD80` is
 `legaia_engine_vm::anim_vm::resolve_staged_anim`: ids `< 0x10` play their
@@ -61,7 +63,9 @@ The sentinel `0xFF` additionally marks the eight base-archive records
 
 The port reads it: `MonsterAnimPlayer::new` seeds `loop_budget = count << 4` and the `[+0x85, +0x86]` window from the entry head (`MonsterAnimation::entry_loop_window`), and `apply_loop_window` runs the window test before the natural-end test exactly as the tick does - a `start == end` window parks the cursor and spends the overshoot, a real window rewinds by the span once per whole unit. `release_loop_window` is the `+0x176` / `+0x21B` clear a cast module performs to end an authored park early.
 
-## Where an action leaves its combatants
+## Positions after an action
+
+<a id="where-an-action-leaves-its-combatants"></a>
 
 An action does **not** return its combatants to their authored formation seats. Retail leaves each one standing on the ground the action put it on. `World::tick_battle_locomotion` therefore drives exactly one leg - the approach - and no walk-home leg at all.
 

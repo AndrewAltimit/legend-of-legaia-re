@@ -175,7 +175,9 @@ PCSX-Redux film of `gaza2_card_first_menu` (Right, Cross, then Circle under
 Not drawn as retail yet: the logged members' launched rows steps `0x21` /
 `0x24` raise (`0x2E..`) are the commit log's own launch.
 
-## The leaving arm stores the flow byte on its own pass
+## Flow byte on leaving a step
+
+<a id="the-leaving-arm-stores-the-flow-byte-on-its-own-pass"></a>
 
 Every arm that leaves a command surface for the ring or the attack-mode
 prompt stores `ctx[+0x06]` and runs its sub-draw step in one go: the target

@@ -78,7 +78,9 @@ One line per handled state; the full per-state behaviour is under [State detail]
 
 Unhandled values are listed under [Unhandled states](../battle-action.md#unhandled-states).
 
-### `0xFF` is the round boundary, not the battle's end
+### State `0xFF`: round end
+
+<a id="0xff-is-the-round-boundary-not-the-battles-end"></a>
 
 `0xFF` has exactly one writer: the **non-wipe** arm of `0x5A`, reached when every living actor has acted and both sides still stand. The wipe arms write no state byte at all - they raise the battle-end *signal* `DAT_8007BD71 = 0xFE` (with `_DAT_8007BD2C` = `5` party wipe / `0` monster wipe), which the successful-escape teardown `0x66` also raises. Battle end is signalled through `DAT_8007BD71`, never through the state byte.
 

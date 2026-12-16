@@ -71,7 +71,9 @@ The item and magic windows commit through their own target sub-cursors (`0x5B..0
 
 ## Flow states
 
-### The command-flow byte `ctx[+0x06]` - what the hook table indexes
+### Command-flow byte `ctx[+0x06]`
+
+<a id="the-command-flow-byte-ctx0x06---what-the-hook-table-indexes"></a>
 
 `ctx[+0x06]` is the cursor of the menu half of the battle, `FUN_801D0748`; the action SM's cursor is `ctx[+0x07]`. Both are byte cursors over the same context struct and their value spaces collide: `ctx[7] == 0x64` is `RunBegin`, `ctx[6] == 0x64` is target confirm. The tutorial hook table ([below](#the-sparring-tutorial-prompt-machine-overlay-967)) is indexed by `ctx[+0x06]`.
 
@@ -239,7 +241,9 @@ The formation banner comes up with the names, at the lead's end, and the camera
 stays on the sweep's close-in until the round starts. The boss stage
 modules' `0x0C` baton keeps its own path.
 
-### The round loop - what re-arms `0x1E`
+### Round loop
+
+<a id="the-round-loop---what-re-arms-0x1e"></a>
 
 `0x14` is the round-start arm and the **only** writer of `0x1E`:
 
@@ -297,7 +301,9 @@ binary-search `beq` ladder at `0x801D0C84`, and every chip's seat and label
 comes from the [screen-element placement table](battle-hud/chrome.md#the-widget-class-table---where-every-chrome-sprite-comes-from)
 plus the two string pools below.
 
-### Each surface is a D-pad map
+### D-pad menus
+
+<a id="each-surface-is-a-d-pad-map"></a>
 
 There is no face-button map. Every chip is seated on a **D-pad arm** and its
 `s2` test is the **packed direction mask** for that arm (packed = byte-swapped against the raw BIOS word; read raw, the masks look like face buttons - see [below](#s2-is-not-the-pad-and-how-a-command-commits)). That is why a **D-pad glyph** sits
@@ -349,7 +355,9 @@ attack-mode prompt, and option `0x800846C4` decides whether that prompt is shown
 (`0`), skipped straight to auto-target (`1`), or skipped straight to the
 directional entry (`2`).
 
-### `s2` is not the pad, and how a command commits
+### Committing a command
+
+<a id="s2-is-not-the-pad-and-how-a-command-commits"></a>
 
 Every handler in `FUN_801D0748` tests `s2`, and `s2` is built two different ways
 before the state switch runs.
@@ -479,7 +487,9 @@ the special word's `0x100`, the magic arm for a member with no Ra-Seru marker
 `0x200`, and `Attack` with all three limbs rotted. The press-by-press table
 and the port: [`audio/sfx-battle-blips.md`](audio/sfx-battle-blips.md#every-press-surface-by-surface).
 
-### The flow reads the pad once a battle frame
+### Pad polling rate
+
+<a id="the-flow-reads-the-pad-once-a-battle-frame"></a>
 
 The flow builds its pad word from the edge word the
 pad builder latched at the previous frame's end (`_DAT_8007B874 |
@@ -737,7 +747,9 @@ on, `All` for a party-wide or every-enemy item. The differential
 `crates/retail-exec/tests/commit_log.rs` lands every commit arm against the
 layout.
 
-### Where the words come from
+### Text sources
+
+<a id="where-the-words-come-from"></a>
 
 Two pools, and which one a label lives in follows from who writes it into the
 placement record's `+0x14` payload pointer. Parser
@@ -1228,7 +1240,9 @@ glide in the same state (the suppressed path clears the latch) is not
 modelled. The sparring caption is the other hold, and it is the side-band's
 ([below](#the-opening-caption---the-scus-side-band-not-overlay-967)).
 
-### The opening caption - the SCUS side-band, not overlay 967
+### Opening caption
+
+<a id="the-opening-caption---the-scus-side-band-not-overlay-967"></a>
 
 The first thing the sparring fight says is not a 967 prompt. It is the
 caption at SCUS `0x80078CB4` (label `BattleUiLabel::SparringIntro`, read off
@@ -1327,7 +1341,9 @@ retail's 360-vsync hold after a wrong-lesson box and its synthetic Cancel are
 not reproduced. Not staged either: the `FUN_801D829C` camera aim at party
 seat 0 (`0x801F7368`).
 
-## What the two boss-stage modules do (overlays 968 / 969)
+## Boss stage modules (overlays 968 / 969)
+
+<a id="what-the-two-boss-stage-modules-do-overlays-968--969"></a>
 
 Both modules are **one function over the whole of their own code**, and each is
 a phase machine on the battle context's `ctx[+0x289]` byte driving the **first
@@ -1476,7 +1492,9 @@ draw-kind-4 parts both hosts draw (`World::active_effect_kind4_draws`). Each
 retires itself by its own program; the engine's last column halts about a
 hundred ticks past the hand-back.
 
-### Flow `0x0C` is the boss stage module's baton
+### Flow state `0x0C`
+
+<a id="flow-0x0c-is-the-boss-stage-modules-baton"></a>
 
 The evolved-Cort fight is the one battle whose intro leaves `ctx[+0x06]` on `0x0C`, a value the comparison tree has no arm for. The byte that releases it is written from outside the battle overlay, by the stage module. `scripts/pcsx-redux/autorun_w4d_cort_flow_writer.lua` watches the byte from the pre-battle field state:
 

@@ -2,7 +2,9 @@
 
 Part of [the battle action state machine](../battle-action.md): the swing's sound cues and which half of them the port plays.
 
-## The sound a melee swing makes, and which half of it the port has
+## Melee swing sounds
+
+<a id="the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has"></a>
 
 The melee kernel `FUN_801EC3E4` makes one submit to the battle overlay's sound funnel: `li a0,0x10c` / `jal 0x8004fe5c` at `0x801EEBD8`. Its second argument is the **target's** actor-table index - `move a1,s1` with `s1 = s4 & 0xFF`, and `s4` is the ticked attacker's `+0x1DD` (`0x801EC450`) - and because [`FUN_8004FE5C`](port.md) switches legs on `category < 3` the two sides of a fight sound different by construction:
 
@@ -73,7 +75,9 @@ after each cursor advance. The damage roll still reads the two terms as zero,
 and the blocked branch's own apply-mode walk (`0x801EE720..0x801EE918`) is the
 port's ordinary apply mode.
 
-### The strike band re-faces the attacker every pass
+### Attacker facing in the strike band
+
+<a id="the-strike-band-re-faces-the-attacker-every-pass"></a>
 
 States `0x1E` and `0x1F` each end their framing call with the same store the
 approach states make - `actor[+0x46] = (FUN_80019B28(...) + 0x800) & 0xFFF` -
@@ -205,7 +209,9 @@ through `WebAudioOut::play_xa_shout`. The monster leg's `0x2A8` goes out on the 
 ring and resolves against the battle's `bse.dat` row, keyed through the struck
 monster's `monster.snd` slot, which both hosts stage per battle.
 
-## Three readings the port already satisfied
+## Checked readings
+
+<a id="three-readings-the-port-already-satisfied"></a>
 
 Three behaviours that look like port gaps and are not (falsified-hypothesis index: [re-do-not-re-walk.md](../../reference/re-do-not-re-walk.md)):
 

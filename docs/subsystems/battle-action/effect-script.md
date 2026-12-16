@@ -116,7 +116,9 @@ Per-code behaviour of the two arms:
   summon creature runs the walk too, on the clip `FUN_801F19EC` hung on its
   node without a commit (PROT 0913's landing ring).
 
-### `0x801F6418` is a CLUT-row map, not an SFX map
+### The CLUT-row map `0x801F6418`
+
+<a id="0x801f6418-is-a-clut-row-map-not-an-sfx-map"></a>
 
 Two consumers read the byte table at `0x801F6418` - the effect-script walker's table arm above and the cue-group expander `FUN_801E22C8` - and both hand it to `FUN_80058490`, which is **`MoveImage`**, not a sound-driver call.
 

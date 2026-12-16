@@ -180,7 +180,7 @@
   <p>The head holds the motion scale (<code>0x1000</code>) and the sprite scale (<code>0xA00</code>) the init writes. A child slot mirrors the master's shape: frame count (doubling as the active flag), mirror bits, frame cursor, wait, i16 velocity, 16.8 position and an animation cursor.</p>
 </section>
 
-<section class="doc-section" id="render-mode-4" data-doc="the-three-render-mode-4-emitters-and-which-one-the-disc-uses">
+<section class="doc-section" id="render-mode-4" data-doc="render-mode-4-emitters">
   <h2>The other effect primitives: render mode 4</h2>
   <p>The pool's quads are not the only way an effect draws. Some effects are full <strong>actors</strong> - entries on the game&rsquo;s actor lists, animated by the <a href="move-vm.html">move VM</a> - and an actor picks how it is drawn by a render mode. Mode 4 of the per-actor render dispatcher picks one of three emitters off a selector halfword at <code>actor+0x9E</code>. The move VM writes both the mode and the selector:</p>
   <table class="data-table">

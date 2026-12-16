@@ -133,7 +133,9 @@ image holds there), then the module's word 0 at paging. Word 0 is **not** an
 entry VA: it is arm 0 of the head jump table where the image has one, and the
 first instruction where it does not.
 
-### The three tables in PROT 0898
+### Tables in PROT 0898
+
+<a id="the-three-tables-in-prot-0898"></a>
 
 | Table | Dispatcher | Index | Entry it reaches | Battle-SM call sites |
 |---|---|---|---|---|
@@ -254,7 +256,9 @@ the eleven player-Seru arms, and `0x801F69D8` alone is the arm for six of them
 dispatcher, a damage-shape lookup, a port tag) carries the owning entry beside
 the VA.
 
-#### PROT 0955 is a six-spell cell
+#### PROT 0955
+
+<a id="prot-0955-is-a-six-spell-cell"></a>
 
 `0x801F92A4` is the one trampoline that dispatches through a jump table. It
 bounds `id - 0x60` with `sltiu 0x14` and indexes the module's **head table**,
@@ -311,7 +315,9 @@ Per-module notes, grouped by family:
 - [Module notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md) - Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle.
 - [Module notes: enemy cell stagers and late monster casts](cast-module/notes-enemy-casts-late.md) - the enemy cells' stagers, Cross Beam, Scythe Wind, Chaos Flare, Fatal Decision, Terror Scream, Death Game and Evil Seru Magic.
 
-## The module owns the camera
+## Camera
+
+<a id="the-module-owns-the-camera"></a>
 
 Neither band's tick state calls a framing case of the action SM: the camera is the module's, moved with two kernels.
 
@@ -382,7 +388,9 @@ an existing id retargeted, and only about 131 contiguous bytes of slack exist.
 Its lift and camera live in the module's phase machine, reachable only through
 the capture-class `0x63` action arm, so a full reskin is a module edit.
 
-## What the port runs
+## Port coverage
+
+<a id="what-the-port-runs"></a>
 
 Both hosts (native `play-window` and the browser play page) run the band from the same kernels.
 

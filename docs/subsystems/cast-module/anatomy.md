@@ -498,7 +498,9 @@ Capture-class bodies pass the caster's seat: PROT 0959's three sites set
 `a1` from `lbu a1, 0x13(...)` (`0x801F71E4`, `0x801F7A8C`, `0x801F7EB8`), and
 its tick returns to `0x801F8838`, inside slot B, not to a 0898 arm.
 
-### `ctx[+0]` is the party count, not the actor count
+### Party count in `ctx[+0]`
+
+<a id="ctx0-is-the-party-count-not-the-actor-count"></a>
 
 The two bytes bound disjoint halves of `actor_table`:
 

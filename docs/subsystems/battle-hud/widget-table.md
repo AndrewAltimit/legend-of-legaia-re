@@ -46,7 +46,9 @@ That split is why the status marker lands at `pen + (0x3B, 2)` - its caller
 `FUN_8002C2E4` supplies the offset - while the roster panel's `HP` label lands
 at `pen + (-1, 17)` because record `0x07` carries it.
 
-## The palette byte is a packed CLUT address
+## Palette byte
+
+<a id="the-palette-byte-is-a-packed-clut-address"></a>
 
 Both routines decode `+0x03` with the same six instructions, and it has two
 forms:
@@ -67,7 +69,9 @@ Bit 7 selects the GP0 code: `0x66` (semi-transparent sprite) instead of `0x64`
 `0x8002C5C4..0x8002C5CC`) - colour `0x808080`, the neutral multiply, so a
 widget sprite shows its palette colours unchanged.
 
-## Chains: a widget is a run of records
+## Record chains
+
+<a id="chains-a-widget-is-a-run-of-records"></a>
 
 `+0x02` is a signed hop, so one style draws several sprites:
 
@@ -206,7 +210,9 @@ element byte would give Fire Gimard (element `2`) strip cell `2`, the green
 Wind badge, and would badge every unescaped monster where retail draws
 `Skeleton A` bare.
 
-## Four ids are not on this sheet at all - they are the save-slot portraits
+## Save-slot portrait ids
+
+<a id="four-ids-are-not-on-this-sheet-at-all---they-are-the-save-slot-portraits"></a>
 
 `FUN_8002C488` has a second arm for ids `0x86`, `0x87`, `0x88` and `0x8A`. They
 draw through texture page `0x1F` (VRAM `(960, 256)`) instead of `0x1E`

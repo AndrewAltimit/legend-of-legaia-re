@@ -31,7 +31,9 @@ compares the freshly bumped `+0x1A` against the result - a seated-combatant
 count less a skipped tail. The quantity being compared is a position in an
 ordering, which no per-actor counter could be.
 
-### The three bytes the bound is built from
+### Bytes that set the cursor bound
+
+<a id="the-three-bytes-the-bound-is-built-from"></a>
 
 `ctx[+0x00]` is the **seated party count**: the `0x00` seed arm reads it for a
 back attack (`0x801E2B0C`), and the settle gate `FUN_801E7250`'s all-target arm
@@ -73,7 +75,9 @@ modelled too: `BattleActionCtx::round_skip` is `ctx[+0x25]`, cleared by
 
 The cursor itself is `legaia_engine_battle_vm::battle_action::BattleActionCtx::turn_cursor`. `ctx[+0x00]` / `ctx[+0x01]` are not modelled on the port's context; the host's party count and the slots above it stand in.
 
-### A dead actor never dispatches - and where each side enforces it
+### Dead actors
+
+<a id="a-dead-actor-never-dispatches---and-where-each-side-enforces-it"></a>
 
 The same `FUN_801DABA4` sweep is retail's whole guarantee that a **dead actor
 never runs a staged action**. The dispatcher's own state `0x0C` has no
@@ -171,7 +175,9 @@ Beyond `actor[+0x1DE]` (category), these per-actor bytes are read or written by 
 | `+0x890..+0x893` (ctx) | u8 × 4 | 4-byte fade-back sentinel `84 10 42 08`. Written by the summon `0x37` and capture `0x71` paths. |
 | `+0x102C`/`+0x1080`/`+0x1074` (ctx) | int* | Scratch pointers to live UI widgets (fade primitive, HP-bar, damage-popup). |
 
-### `+0x4` is a tint, not a flag - and it has a per-frame driver
+### Tint word `+0x4`
+
+<a id="0x4-is-a-tint-not-a-flag---and-it-has-a-per-frame-driver"></a>
 
 `+0x4` reads like a visibility bit everywhere it is tested, and five separate
 routines do test it that way, but the value itself is a **packed RGB tint**:
@@ -240,7 +246,9 @@ arms `render_flag = 2` from the neutral word in the same arm
   but the randomizer's enemy-ally charm widens that mask to `0x384` and breaks the invariant.
   Full chain + the randomizer's disc-side fix (`legaia_patcher::charm_fix`, a single-word `0x801E6690` detour widening the keep-condition to a living party slot): [battle.md](../battle-round-loop.md#enemy-ally-charm-at-the-end-of-action-gate-the-charm-battle-softlock).
 
-## Decompile quirks worth knowing
+## Decompiler artifacts
+
+<a id="decompile-quirks-worth-knowing"></a>
 
 - The decompile shows `_DAT_8007BD24` typed as `int*`. `_DAT_8007BD24[N]` is therefore byte N of the **pointed-to** struct (Ghidra resolves the pointer dereference as part of the indexing) - not byte N of the pointer itself. See [battle.md](../battle.md#battle-context-struct).
 - `ctx[+0x6DA]` and `ctx[+0x6DB]` look like u8 fields but are read as a u16 pair (the `0x6DA` access at line 4147 of the dump uses `*(short *)(_DAT_8007bd24 + 0x6da)`). Treat as packed `(timer_lo, timer_hi)` or `i16`.
@@ -248,7 +256,9 @@ arms `render_flag = 2` from the neutral word in the same arm
 - `func_0x80056798()` returns the PSX `rand` BIOS call. Its veneer reads `li t2,0xA0; jr t2; li t1,0x2F`, so the vector is **A0 `0x2F`** - not `0x2E`, which is `memchr` and belongs to the separate veneer at `FUN_80057014`. It's used for combat RNG (combo timing, capture chance, run angle).
 - Signed-vs-unsigned comparisons appear pervasively (`(int)((uVar10 - uVar16) * 0x10000) < 0` is the idiom for "i16 went negative this frame"). The compiler emitted these as explicit casts to satisfy Ghidra; the underlying MIPS is a `bgez`/`bltz` on a sign-extended halfword.
 
-### Interior addresses cited as if they were entries
+### Interior addresses
+
+<a id="interior-addresses-cited-as-if-they-were-entries"></a>
 
 The corpus stores mid-function citations as their own `<addr>.txt` files whose
 whole body is a pointer at the enclosing dump. Three land in this overlay's

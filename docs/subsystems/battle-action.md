@@ -123,7 +123,9 @@ See [Battle action: the turn cursor, the facing store and the per-actor sub-stat
 
 See [Battle action: the turn cursor, the facing store and the per-actor sub-state](battle-action/turn-cursor.md#notes-for-the-engine-port).
 
-## Decompile quirks worth knowing
+## Decompiler artifacts
+
+<a id="decompile-quirks-worth-knowing"></a>
 
 See [Battle action: the turn cursor, the facing store and the per-actor sub-state](battle-action/turn-cursor.md#decompile-quirks-worth-knowing).
 

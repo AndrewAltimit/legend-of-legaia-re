@@ -5,7 +5,9 @@ Part of [the battle HUD and screen chrome](../battle-hud.md): the sheet and its 
 The actor-name plaque, the party status readout and the command-chip cluster.
 Port pins: [`engine-ui::battle_chrome`](../../../crates/engine-ui/src/battle_chrome.rs).
 
-## One sheet, one 3-slice, two palettes
+## Sprite sheet and palettes
+
+<a id="one-sheet-one-3-slice-two-palettes"></a>
 
 The whole chrome samples the **resident system-UI TIM**
 ([`title_pak::OVERLAY_SYSTEM_UI_TIM_OFFSET`](../../../crates/ui-formats/src/title_pak.rs),
@@ -36,7 +38,9 @@ A run is composed left to right: cap at `x`, 16-wide body tiles from `x + 8`
 with the **final tile clipped** to the remainder, cap at `x + 8 + interior`. A
 27-pixel interior emits a 16-wide and an 11-wide tile.
 
-## One placement record derives every plate
+## Plate placement
+
+<a id="one-placement-record-derives-every-plate"></a>
 
 The plate is not stored anywhere. It is derived from a **content box**, and the
 box is a record of the
@@ -294,7 +298,9 @@ writes the code back, and retail's film holds `Gobu Gobu` to the Done band. Port
 `battle_hud::battle_panels_visible` / `battle_target_plaque`; the module raise
 is `BattleState::action_panels_glide`.
 
-## Numbers are cells, names are glyphs
+## Numbers and names
+
+<a id="numbers-are-cells-names-are-glyphs"></a>
 
 Every **number** on the battle screen is a run of fixed 8x12 cells - `v = 208`,
 `u = digit * 8` on the font page, sub-palette `tier + 6` (13 on the normal

@@ -150,7 +150,9 @@ style `2` and the Attack base `0x218` eight frames into the strike loop
 the clip's `entry_solo_flag`), writing the live byte and handing the coin to
 the camera (`BattleCamera::observe_swing_reseed`).
 
-## Magic in the port: which half of the cast the SM owns
+## Magic in the port
+
+<a id="magic-in-the-port-which-half-of-the-cast-the-sm-owns"></a>
 
 States `0x28`–`0x2E` contain **no damage application**. The only
 `jal func_0x800402F4` (the damage primitive) in `FUN_801E295C` is at
@@ -177,7 +179,9 @@ a cast that leaves the bands by another door (the capture branch, a dead
 caster) folds at the band's end, so no turn spends MP for nothing. An escape spell that folds this way ends the encounter from the
 live loop on the same frame, as the item path's fold already did.
 
-### A monster's cast lands from its homing flight
+### Monster casts and homing flight
+
+<a id="a-monsters-cast-lands-from-its-homing-flight"></a>
 
 Retail's one damage site for a monster's non-capture cast is the effect-child
 hit arm of the per-frame cast tick `FUN_801E09F8` (`0x801E1844..0x801E1A68`):
@@ -217,7 +221,9 @@ pairs, where the melee strike's turn reads the defender's body pair. Both Tail
 Fire captures hold Vahn at `4068`, turned onto Gimard. The port turns the
 victim after its fold (`World::fold_pending_cast_target`).
 
-### The monster's cast is only as real as the catalog
+### Monster casts and the spell catalog
+
+<a id="the-monsters-cast-is-only-as-real-as-the-catalog"></a>
 
 A monster's cast is picked before the band is armed: `pick_monster_action`
 rolls the record's `+0x21..=+0x23` magic ids (retail's generic core of
