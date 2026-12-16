@@ -332,12 +332,10 @@ Over the battle states it names a pose on most re-armed framings and moves the
 image on about a hundred: `battle_bubu2_spoon_white_shield_mid_cast`
 `1.000` (TR z `410` nearer the endpoint than the capture band's walk back), `battle_kor_shade_strike` `1.000`,
 `battle_map02_wolf_terror_scream_mid_cast` `1.000`, `koru_pre_*` `1.000`, `battle_vozz_mushrin_strike` `1.000`, net about
-`+.4`. The frame's mean error falls on nearly every moved still. Two stills
-lose pixels within tolerance while their mean error falls:
-`battle_deene_ironman_jagged_earth_mid_cast` (down `.016`, mean error `8.9` to `8.2`) and
-`battle_deene_lapis_strike` (down `.009`, `8.6` to `5.7`);
-on both the backdrop lands and the residue left is on the bodies, which the
-walk back's camera had been covering. Grade `disassembly` for the tasks and
+`+.4`. The frame's mean error falls on nearly every moved still. A word an
+intervening pass landed is read off the older table's floor
+([what the RAM proves](displayed-frame-floor.md#a-word-landed-inside-the-lag)).
+Grade `disassembly` for the tasks and
 the walker, `capture` for the sweeps and the film it meets.
 
 ## A results table the walker has not stepped

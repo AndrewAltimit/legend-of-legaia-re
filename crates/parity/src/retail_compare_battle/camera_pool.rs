@@ -179,6 +179,12 @@ pub(super) fn on_older_floor(ram: &[u8], pose: &BattleCamPose) -> Option<bool> {
 /// read alike.
 // REF: FUN_80026F50, FUN_801D02C0
 pub(super) fn floor_hits(w: &[i32; 9], corners: &[(i16, i16)]) -> usize {
+    let held = floor_corners(w);
+    corners.iter().filter(|c| held.contains(c)).count()
+}
+
+/// Every lattice corner the grid pass puts on screen space under `w`.
+pub(super) fn floor_corners(w: &[i32; 9]) -> std::collections::HashSet<(i16, i16)> {
     const H: u16 = 256;
     const CENTRE: [i64; 2] = [160, 114];
     let m = legaia_engine_camera::psx_camera::euler_q12([w[0], w[1], 0]);
@@ -210,7 +216,7 @@ pub(super) fn floor_hits(w: &[i32; 9], corners: &[(i16, i16)]) -> usize {
             held.insert((at(0), at(1)));
         }
     }
-    corners.iter().filter(|c| held.contains(c)).count()
+    held
 }
 
 /// [`ground_error`] for the shot retake: how far `pose` stands from the

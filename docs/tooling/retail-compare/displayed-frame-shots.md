@@ -150,6 +150,10 @@ The two rows that read lowest disagree on which pass turned. `battle_kor_shade_s
 The walker tasks name both frames without the heading: `battle_kor_shade_strike`'s pass before the RAM's ran a task that left the yaw at `2098` and set out from `2548`, and `battle_vozz_mushrin_strike`'s set out from `700` ([the walker tasks](displayed-frame.md#the-walker-tasks-name-the-root); `1.000`, `1.000`).
 Grade `capture`.
 
+The tasks name the body's heading too: each endpoint holds the one the pass before it drew
+([the striker's heading](displayed-frame-floor.md#the-strikers-heading)).
+The ring laws below stand where a turn is too wide to be the loop's own.
+
 The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
 The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)`;
 `battle_garmel_vera_v2_strike` `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `1.000`, `battle_map02_death_wings_strike` `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.

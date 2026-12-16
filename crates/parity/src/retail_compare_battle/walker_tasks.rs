@@ -660,7 +660,8 @@ fn pin_landed_words(
 /// the endpoint it landed on: seven stills hold the word one unit off it five
 /// times (`battle_stone_zenoir_v2_strike`'s TR z `5733` under `5734`,
 /// `battle_jou_freed_v3_strike`'s focus x `53` under `54`) and three off it
-/// twice (`battle_retona_hells_rat_strike`, `battle_map02_high_gomboo_strike`).
+/// twice (`battle_retona_hells_rat_strike`, `battle_map02_high_gomboo_strike`),
+/// and an eighth, at step `2`, two off it (`rim_elm_gimard_victory`'s TR y).
 /// Grade capture: nothing in the RAM parts those.
 /// `cort_evil_seru_magic_mid_cast`'s focus x, admitted `60..=62`, stands on
 /// `62`: 21 differing pixels, 4317 on the middle.

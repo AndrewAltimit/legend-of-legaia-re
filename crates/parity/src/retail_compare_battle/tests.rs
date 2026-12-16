@@ -5380,3 +5380,108 @@ fn a_walked_in_cast_shows_the_cast_begin_heading() {
     );
     assert_eq!(ram_read::displayed_cast_begin_heading(&ram, ctx), None);
 }
+
+/// The floor proves a pose to the unit: the corners a grid pass under one set
+/// of camera words draws are all held under them, and not under a word a unit
+/// off. An eye word and a focus word that move the view alike read alike.
+#[test]
+fn a_floor_holds_its_own_camera_words_alone() {
+    let w = [0, 2, 0, 0, 1280, 4906, -59, 0, -749];
+    let corners = camera_pool::floor_corners(&w);
+    let seen: Vec<(i16, i16)> = corners
+        .into_iter()
+        .filter(|(x, y)| (0..320).contains(x) && (0..240).contains(y))
+        .collect();
+    assert!(seen.len() > 64);
+    assert_eq!(camera_pool::floor_hits(&w, &seen), seen.len());
+    for (k, by) in [(1, 1), (4, 1), (5, 1), (6, 1), (8, 1)] {
+        let mut off = w;
+        off[k] += by;
+        assert!(
+            camera_pool::floor_hits(&off, &seen) < seen.len(),
+            "word {k} a unit off"
+        );
+    }
+    // At yaw 0 a focus step of one is an eye step of four.
+    let mut flat = w;
+    flat[1] = 0;
+    let mut twin = flat;
+    twin[3] += 4;
+    twin[6] -= 1;
+    let drawn: Vec<(i16, i16)> = camera_pool::floor_corners(&flat).into_iter().collect();
+    assert_eq!(camera_pool::floor_hits(&twin, &drawn), drawn.len());
+}
+
+/// `battle_jou_party_gala_chain_mid`: case 7's yaw endpoint is the counter
+/// plus `0x900` less the heading the pass before stored, so the task armed a
+/// pass back of the RAM's names the heading the displayed frame drew.
+#[test]
+fn the_camera_tasks_name_the_strikers_older_headings() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let actor = 0x800E_C000;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 7, 0x1E);
+    put8(&mut ram, ctx + 0x13, 2);
+    put16(&mut ram, ctx + 0x6DA, 646);
+    put32(&mut ram, ACTOR_TABLE + 8, actor);
+    put16(&mut ram, actor + 0x46, 157);
+    put16(&mut ram, 0x8007_B792, 2903);
+    let table = |yaw: (i16, i16)| {
+        let mut t = [(0, 0); 9];
+        t[1] = yaw;
+        t
+    };
+    put_walker_task(&mut ram, ctx, 0, false, table((-10, 2821)), [0, 82, 0]);
+    put_walker_task(&mut ram, ctx, 1, true, table((-13, 2816)), [0, 117, 0]);
+    put_walker_task(&mut ram, ctx, 2, true, table((2, 3407)), [0, 9, 0]);
+    let back = |ram: &[u8], steps: &[u8]| walker_tasks::strike_heading_back(ram, ctx, steps);
+    assert_eq!(back(&ram, &[3]), Some(129));
+    assert_eq!(back(&ram, &[3, 3]), Some(130));
+    // Another state's arm reads another law.
+    put8(&mut ram, ctx + 7, 0x19);
+    assert_eq!(back(&ram, &[3, 3]), None);
+}
+
+/// `battle_taiku_thermo_void_accessories_mid_cast`: a table built once over a
+/// framing one vsync short of its endpoint. The pitch's `128` vsyncs and TR
+/// z's reach leave one age, `132`, so the pitch had four units to go on the
+/// displayed frame.
+#[test]
+fn a_once_built_table_dates_its_landed_words() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put16(&mut ram, 0x8007_B790, 3936);
+    put16(&mut ram, 0x8007_B792, 122);
+    put32(&mut ram, 0x8008_40BC, 1856);
+    put32(&mut ram, 0x8008_40C0, 1647);
+    put32(&mut ram, 0x8008_9118, (-392i32) as u32);
+    put32(&mut ram, 0x8008_9120, (-908i32) as u32);
+    let live = [
+        (-1, 3936),
+        (1, 122),
+        (0, 0),
+        (0, 0),
+        (3, 1856),
+        (-7, 1587),
+        (0, -392),
+        (0, 0),
+        (-1, -908),
+    ];
+    let prior = [
+        (-3, 4064),
+        (10, 122),
+        (0, 0),
+        (0, 0),
+        (23, 1536),
+        (-192, 2380),
+        (-7, -392),
+        (0, 0),
+        (-12, -908),
+    ];
+    put_walker_task(&mut ram, ctx, 3, false, live, [0, 0, 0]);
+    put_walker_task(&mut ram, ctx, 4, true, prior, [0, 6, 0]);
+    let shown = walker_tasks::once_built_pose(&ram, ctx, 8, 4).expect("one age");
+    assert_eq!(shown, [3940, 122, 0, 0, 1856, 1703, -392, 0, -908]);
+}

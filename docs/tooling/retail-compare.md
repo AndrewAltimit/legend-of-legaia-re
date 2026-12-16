@@ -82,6 +82,7 @@ stubs further down route to them by section.
 | [Channels](retail-compare/channels.md) | Every scored channel's rule, including the facing and npcs channels |
 | [The image channel](retail-compare/image.md) | How retail's displayed frame and the engine's frame are made comparable, and the pixel scores |
 | [A drive's frame is the one the display showed](retail-compare/displayed-frame.md) | The display-lag retake of a battle drive: which pose, camera and step the image child draws |
+| [The displayed frame: what the RAM proves](retail-compare/displayed-frame-floor.md) | The older table's floor, once-built tables, the striker's heading, stale rings, the camera probe |
 | [The displayed frame: casters, strikes and shots](retail-compare/displayed-frame-shots.md) | Per-case rules for casters, strikes and camera shots on the displayed frame |
 | [Divergence shapes](retail-compare/divergence.md) | The shapes a low score takes and what each indicates, with the framebuffer and ghost cases |
 | [Divergence shapes: field scripts, flags and geometry](retail-compare/divergence-field.md) | Field divergences from script history, entry flags and wall / floor geometry |
@@ -431,6 +432,7 @@ rasteriser rules, the same instant.
 
 - [The image channel](retail-compare/image.md) - how retail's displayed frame and the engine's frame are made comparable, and the pixel scores.
 - [A drive's frame is the one the display showed](retail-compare/displayed-frame.md) - the display-lag retake of a battle drive: which pose, camera and step the image child draws.
+- [The displayed frame: what the RAM proves](retail-compare/displayed-frame-floor.md) - the older table's floor, once-built tables, the striker's heading and stale rings.
 - [The displayed frame: casters, strikes and shots](retail-compare/displayed-frame-shots.md) - per-case rules for casters, strikes and camera shots on the displayed frame.
 
 ## Divergence shapes
