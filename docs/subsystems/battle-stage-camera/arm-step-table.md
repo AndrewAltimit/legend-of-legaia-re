@@ -431,15 +431,21 @@ module's line polls. The line is timed as the drive runs it: `CdlSetloc` and `Cd
 the cue's pass, `CdlReadS` `3.24` vsyncs later when the seek answers, and the `Pause` where the
 sector law puts it (`World::time_summon_line`). Two fights' `--cd-trace` recordings read `186211`
 to `186311` hblanks from `CdlReadS` to `Pause`, and the law gives `186394`. The share is the arts
-shouts' measured one (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`). Retail's frame lengths and
-the port's, in vsyncs, on the polled arms:
+shouts' measured one (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`). Retail against the port, passes and
+the vsyncs they last:
 
-| Arm | Gobu Gobu, retail / port | Gaza, retail / port |
-|---|---|---|
-| `4` (after its first two frames) | `8` / `7` to `8` | `9` / `8` |
-| `6`, its first `16` frames | `4` / `4` | `4` / `5` |
-| `11` | not read | `4` to `6` / `4` to `6` |
-| `12`, under the line | `8` / `7` to `8` | `8` to `10` / `8` |
+| Arm | Gobu Gobu, retail | Port | Gaza, retail | Port |
+|---|---|---|---|---|
+| `2`, before the line | `64` in `64` | `64` in `64` | `33` in `64` | `38` in `66` |
+| `4`, the line's cue | `10` in `66` | `10` in `63` | `10` in `75` | `10` in `66` |
+| `6` | `100` in `180` | `99` in `180` | `103` in `180` | `99` in `196` |
+| `10` | `25` in `96` | `25` in `96` | `25` in `96` | `25` in `96` |
+| `11` | `17` in `77` | `17` in `77` | `16` in `74` | `16` in `73` |
+| `12` | `67` in `293` | `67` in `287` | `97` in `306` | `83` in `290` |
+
+On the Gobu Gobu fight the port draws retail's `rand()` words through all `677` passes of the
+film, as it did on the table read from that film. On Gaza's the cheap arms sit a few hblanks
+over the step-`2` edge where retail's sit under it, which is what is left of arms `2` and `12`.
 
 The creature [breaking up](frame-cost-census.md#a-body-breaking-up) is what makes arm `12` open
 dear, and it has to be priced before the arm can leave the table.
