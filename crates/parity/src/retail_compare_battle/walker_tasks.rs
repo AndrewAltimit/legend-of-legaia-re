@@ -422,7 +422,7 @@ pub(super) fn displayed_raw_pose_on(
             // chain reaches it through `task`'s own walk.
             if t == rest && found.iter().all(|f| f.1 == prior) {
                 chain.push((task, t, d));
-                pin_landed_words(&mut out, &word, &chain, prior, divisor, &all);
+                pin_landed_words(&mut out, &word, &chain, prior, divisor, &all, (ram, &steps));
             }
             return Some(out);
         }
@@ -444,7 +444,15 @@ pub(super) fn displayed_raw_pose_on(
         pose = b;
         task = *prior;
     }
-    pin_landed_words(&mut pose, &word, &chain, &task, divisor, &all);
+    pin_landed_words(
+        &mut pose,
+        &word,
+        &chain,
+        &task,
+        divisor,
+        &all,
+        (ram, &steps),
+    );
     Some(pose)
 }
 
@@ -453,6 +461,78 @@ thread_local! {
     /// pass ([`with_displayed_words`]).
     static DISPLAYED_WORDS: std::cell::Cell<Option<[i32; 9]>> = const { std::cell::Cell::new(None) };
 }
+
+/// The heading a strike-loop attacker was drawn on, `back` passes before the
+/// RAM's, as the camera's own tasks name it.
+///
+/// Every pass of `0x1E` arms case 7 on yaw `ctx[+0x6DA] + 0x900 - heading`
+/// (a half turn off on an odd style) and then re-faces the attacker
+/// (`0x801E36E8`, `0x801E36F0..0x801E371C`), so a pass's endpoint holds the
+/// heading the pass before it stored and drew. The actor keeps no heading
+/// ring; the pool keeps the endpoints. `battle_jou_party_gala_chain_mid`'s
+/// Gala: RAM `157`, the task a pass back ends on `2816` under counter `642`,
+/// so the frame on screen drew him on `130`.
+///
+/// `steps` are the lag's passes, newest first. The counter is the RAM's less
+/// the prologue's drift, `max(1, 4 * step / 3)` a pass. `None` off the strike
+/// loop, where the chain is not one task a pass, or where the newest endpoint
+/// reads more than [`HEADING_SLACK`] off the RAM's heading or the older off
+/// the newest: a pass of another state armed it (the approach poll's case 6),
+/// or a commit re-seeded the counter.
+// REF: FUN_801E295C, FUN_801D5854
+pub(super) fn strike_heading_back(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<u16> {
+    const CASE7_YAW: i32 = 0x900;
+    if game_anchors::u8_at(ram, ctx + 7) != 0x1E {
+        return None;
+    }
+    let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + seat.min(7) * 4);
+    if !in_ram(actor) {
+        return None;
+    }
+    let turn = |a: i32, b: i32| (a - b + 2048).rem_euclid(4096) - 2048;
+    let facing = i32::from(game_anchors::u16_at(ram, actor + 0x46) & 0xFFF);
+    let yaw = i32::from(game_anchors::u16_at(ram, 0x8007_B792) & 0xFFF);
+    let all = tasks(ram, ctx);
+    let mut live = all.iter().filter(|t| !t.marked);
+    let mut task = *live.next().filter(|_| live.next().is_none())?;
+    if task.angle_after(1) != yaw {
+        return None;
+    }
+    let mut counter = i32::from(game_anchors::i16_at(ram, ctx + 0x6DA));
+    let mut near = facing;
+    let mut seen = vec![task];
+    for (n, &step) in steps.iter().enumerate() {
+        let step = i32::from(step.max(1));
+        let read = [CASE7_YAW, CASE7_YAW + 0x800]
+            .map(|base| (counter + base - task.end[1]).rem_euclid(4096))
+            .into_iter()
+            .min_by_key(|h| turn(*h, near).abs())?;
+        if turn(read, near).abs() > HEADING_SLACK {
+            return None;
+        }
+        near = read;
+        if n + 1 == steps.len() {
+            break;
+        }
+        let from = task.angle_before(1, step)?;
+        let mut priors = all
+            .iter()
+            .filter(|t| !seen.contains(t) && t.angle_after(1) == from);
+        let prior = *priors.next()?;
+        if priors.any(|t| t.end[1] != prior.end[1]) {
+            return None;
+        }
+        counter -= (4 * step / 3).max(1);
+        task = prior;
+        seen.push(prior);
+    }
+    Some(near as u16)
+}
+
+/// The widest turn [`strike_heading_back`] reads between two passes' headings
+/// as the re-face's own.
+const HEADING_SLACK: i32 = 0x40;
 
 /// The battle camera's words in a RAM image, in the walker's raw space and
 /// the table's order: pitch, yaw, roll (`0`, the walker never rolls), the eye
@@ -532,10 +612,164 @@ fn pin_landed_words(
     oldest: &Task,
     divisor: Option<i32>,
     pool: &[Task],
+    (ram, steps): (&[u8], &[i32]),
 ) {
     if fill_from_displayed_source(pose) {
         return;
     }
+    let chained = *pose;
+    guess_landed_words(pose, word, chain, oldest, divisor, pool);
+    stand_open_words_on_floor(pose, &chained, ram, steps, chain, oldest, divisor);
+}
+
+/// The words `chained` leaves open, read off the floor the pass before the
+/// RAM's drew.
+///
+/// The display shows the pass two back, and its successor's ordering table is
+/// still whole in the RAM beside the newest one: static ground, so its
+/// corners hold the camera that pass stood on
+/// ([`super::camera_pool::floor_hits`]). Each displayed value the arms admit
+/// ([`admitted_words`]) is walked on to that pass by the chain's own tasks,
+/// and only the ones whose floor is the table's stay. Where several do (an
+/// eye word and a focus word that move the view alike, the focus height,
+/// which the grid never takes), the one nearest the laws' guess, `pose`.
+/// `cort_evil_seru_magic_mid_cast`'s focus x, admitted `60..=62`, stands on
+/// `62`: 21 differing pixels, 4317 on the middle.
+fn stand_open_words_on_floor(
+    pose: &mut [Option<i32>; 9],
+    chained: &[Option<i32>; 9],
+    ram: &[u8],
+    steps: &[i32],
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+    divisor: Option<i32>,
+) {
+    const MOST: usize = 1 << 14;
+    if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+        eprintln!(
+            "floor pin in: chained {chained:?} chain {:?} oldest {oldest:?} steps {steps:?} div {divisor:?}",
+            chain
+                .iter()
+                .map(|c| (c.0.inc, c.0.end, c.1, c.2))
+                .collect::<Vec<_>>()
+        );
+    }
+    if std::env::var_os("LEGAIA_DIAG_S2C_NO_FLOOR_PIN").is_some()
+        || chain.is_empty()
+        || (3..9).all(|k| chained[k].is_some())
+    {
+        return;
+    }
+    let words = camera_words(ram);
+    let Some(corners) = super::camera_pool::older_floor_corners(ram, &words) else {
+        if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+            eprintln!("floor pin: no older floor");
+        }
+        return;
+    };
+    let chain: Vec<(Task, i32, (i32, i32))> = chain
+        .iter()
+        .map(|c| match divisor {
+            Some(d) if (c.2.0..=c.2.1).contains(&d) => (c.0, c.1, (d, d)),
+            _ => *c,
+        })
+        .collect();
+    let sets: Vec<Vec<i32>> = (3..9)
+        .map(|k| match chained[k] {
+            Some(v) => vec![v],
+            None => admitted_words(k, words[k], &chain, oldest),
+        })
+        .collect();
+    let total: usize = sets.iter().map(Vec::len).product();
+    if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+        eprintln!("floor pin: sets {sets:?}");
+    }
+    if total == 0 || total > MOST {
+        return;
+    }
+    // The pass before the RAM's, along the chain from the displayed one.
+    let on = chain.iter().map(|c| c.1).sum::<i32>() - steps.first().copied().unwrap_or(0);
+    if on < 0 {
+        return;
+    }
+    let mut angles = [oldest.angle_after(0), oldest.angle_after(1)];
+    let mut legs: Vec<(Task, i32)> = Vec::new();
+    let mut left = on;
+    for (task, t, _) in chain.iter().rev() {
+        let run = left.min(*t);
+        if run == 0 {
+            break;
+        }
+        for (k, a) in angles.iter_mut().enumerate() {
+            match task.angle_before(k, t - run) {
+                Some(v) if run < *t => *a = v,
+                _ if run == *t => *a = task.angle_after(k),
+                _ => return,
+            }
+        }
+        legs.push((*task, run));
+        left -= run;
+    }
+    let mut seen: std::collections::HashMap<[i32; 9], usize> = std::collections::HashMap::new();
+    let mut best = (0, Vec::new());
+    for n in 0..total {
+        let mut at = n;
+        let shown: [i32; 6] = std::array::from_fn(|i| {
+            let v = sets[i][at % sets[i].len()];
+            at /= sets[i].len();
+            v
+        });
+        let mut w = [angles[0], angles[1], 0, 0, 0, 0, 0, 0, 0];
+        for (i, v) in shown.iter().enumerate() {
+            w[3 + i] = legs.iter().fold(*v, |v, (task, t)| {
+                walks(task.inc[3 + i], task.end[3 + i], v, *t)
+            });
+        }
+        w[7] = 0;
+        let hits = *seen
+            .entry(w)
+            .or_insert_with(|| super::camera_pool::floor_hits(&w, &corners));
+        match hits.cmp(&best.0) {
+            std::cmp::Ordering::Greater => best = (hits, vec![shown]),
+            std::cmp::Ordering::Equal => best.1.push(shown),
+            std::cmp::Ordering::Less => {}
+        }
+    }
+    if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+        eprintln!(
+            "floor pin: {}/{} of {total}, {} left {:?}, guess {pose:?}",
+            best.0,
+            corners.len(),
+            best.1.len(),
+            best.1.first()
+        );
+    }
+    // Every corner, or the pose before the RAM's is not the chain's.
+    if best.0 < corners.len() {
+        return;
+    }
+    let far = |s: &[i32; 6]| -> i32 {
+        (0..6)
+            .map(|i| pose[3 + i].map_or(0, |g| (g - s[i]).abs()))
+            .sum()
+    };
+    if let Some(s) = best.1.iter().min_by_key(|s| far(s)) {
+        for i in 0..6 {
+            pose[3 + i] = Some(s[i]);
+        }
+    }
+}
+
+/// The open words' guess where nothing holds them: the arms' pins, else the
+/// laws below.
+fn guess_landed_words(
+    pose: &mut [Option<i32>; 9],
+    word: &impl Fn(u32) -> i32,
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+    divisor: Option<i32>,
+    pool: &[Task],
+) {
     // Without the arm's divisor the arcs' range would leave the pins open.
     let Some(dv) = divisor else {
         if std::env::var_os("LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT").is_none() {

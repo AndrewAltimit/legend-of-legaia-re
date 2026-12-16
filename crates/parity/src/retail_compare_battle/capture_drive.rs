@@ -1230,8 +1230,44 @@ impl RetailBattle {
         &self,
     ) -> Vec<legaia_engine_capture::ground_snap::GroundSnap> {
         let mut seats = self.displayed_attacker_seats();
+        self.face_displayed_attacker(&mut seats);
         seats.extend(self.displayed_target_seat());
         seats
+    }
+
+    /// Turn the striking seat onto the heading the displayed frame drew it on
+    /// ([`RetailBattle::displayed_loop_heading`]), on the seat `seats` holds
+    /// for it or on one of its own where it stood still.
+    fn face_displayed_attacker(
+        &self,
+        seats: &mut Vec<legaia_engine_capture::ground_snap::GroundSnap>,
+    ) {
+        let pool = usize::from(self.active_actor);
+        let Some(heading) = self.displayed_loop_heading else {
+            return;
+        };
+        if let Some(s) = seats.first_mut() {
+            s.facing = Some(heading);
+            return;
+        }
+        let pc = self.party_count.clamp(1, 3);
+        let slot = if pool < 3 {
+            pool as u8
+        } else {
+            pc + (pool - 3) as u8
+        };
+        let turned = self.facing.get(pool).copied().flatten() != Some(heading);
+        if let Some(Some(at)) = self.displayed_ground.get(pool)
+            && turned
+        {
+            seats.push(legaia_engine_capture::ground_snap::GroundSnap {
+                slot,
+                x: at[0],
+                z: at[1],
+                facing: Some(heading),
+                body: None,
+            });
+        }
     }
 
     /// The struck body of an attack in its strike loop, on the displayed

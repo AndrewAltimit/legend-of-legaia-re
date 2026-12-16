@@ -42,9 +42,9 @@
 use super::*;
 
 /// The double buffer's records, their stride, and the bucket-array word.
-const DOUBLE_BUFFER: u32 = 0x8007_BF30;
-const DOUBLE_BUFFER_STRIDE: u32 = 0x74;
-const DOUBLE_BUFFER_OT: u32 = 0x70;
+pub(super) const DOUBLE_BUFFER: u32 = 0x8007_BF30;
+pub(super) const DOUBLE_BUFFER_STRIDE: u32 = 0x74;
+pub(super) const DOUBLE_BUFFER_OT: u32 = 0x70;
 /// The current record's index (`gp+0x434`).
 const DOUBLE_BUFFER_INDEX: u32 = 0x8007_B74C;
 

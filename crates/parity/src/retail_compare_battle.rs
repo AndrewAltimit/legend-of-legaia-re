@@ -955,6 +955,10 @@ pub struct RetailBattle {
     /// ([`ram_read::displayed_walk_heading`]), or stood before a module
     /// cast's first walk pass ([`ram_read::displayed_cast_begin_heading`]).
     pub displayed_walk_heading: Option<u16>,
+    /// The heading a strike-loop attacker was drawn on in the displayed
+    /// frame, off the camera tasks' yaw endpoints
+    /// ([`walker_tasks::strike_heading_back`]).
+    pub displayed_loop_heading: Option<u16>,
     /// Each pool slot's playing clip `+0x1D9` and the cursor of its anim
     /// node (`*(+0x22C) + 0x68`, 12.4 sixteenths of a keyframe) taken back
     /// to the **displayed** frame, two game frames before the RAM's: as

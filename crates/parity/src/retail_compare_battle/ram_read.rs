@@ -2383,6 +2383,17 @@ impl RetailBattle {
             },
             approach_start: approach_start(ram, ctx),
             displayed_strike_heading: walk_heading(ram, ctx).map(|h| h.displayed),
+            displayed_loop_heading: std::env::var_os("LEGAIA_DIAG_S2C_NO_LOOP_HEADING")
+                .is_none()
+                .then(|| {
+                    walker_tasks::strike_heading_back(
+                        ram,
+                        ctx,
+                        &display_pass_steps(ram)
+                            [..usize::from(display_phase(ram).back.clamp(1, 2))],
+                    )
+                })
+                .flatten(),
             displayed_walk_heading: displayed_walk_heading(ram, ctx)
                 .or_else(|| displayed_cast_begin_heading(ram, ctx)),
             displayed_clips: (0..8u32)
