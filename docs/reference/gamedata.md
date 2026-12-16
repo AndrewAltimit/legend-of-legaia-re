@@ -1,16 +1,17 @@
 # Curated game-data tables
 
-The repo ships a curated dataset of *Legend of Legaia* (NTSC-U) game
-data - arts, magic, items, weapons, armor, accessories, enemies,
-shops, casino prizes, fishing prizes, and character profiles -
-mined from public walkthroughs and exposed as typed Rust accessors.
+The repository contains a curated dataset of *Legend of Legaia* (NTSC-U) game
+data: arts, magic, items, weapons, armor, accessories, enemies, shops, casino
+prizes, fishing prizes and character profiles. It was taken from public
+walkthroughs, is checked against the disc, and is available through typed Rust
+accessors.
 
 This page documents:
 
 1. the source of every table,
 2. the on-disk schema,
 3. the cross-validation invariants the test suite enforces, and
-4. how the rest of the codebase is expected to consume it.
+4. how the rest of the codebase uses it.
 
 ## Source attribution
 
@@ -32,18 +33,16 @@ mined; see [`music-tracks.md`](music-tracks.md). So are the scene
 identifications behind the scene-name table; see
 [`scene-names.md`](scene-names.md).
 
-Only the *factual* columns are committed (item names, prices, art
-command sequences, MP costs, monster locations, drop tables). No prose
-passages from any guide are reproduced in the repo - lawyer-friendly,
-since prices and stats are not independently copyrightable but the prose
-is.
+Only the *factual* columns are committed (item names, prices, art command
+sequences, MP costs, monster locations, drop tables). No prose passages from
+any guide are reproduced in the repository, because the prose is copyrightable
+and the prices and stats are not.
 
 Psycho Penguin's guide is the primary source for the item / art / shop
-columns; Tan Yong Hua fills in gaps and contributes the boss-HP
-estimates from its Master Course commentary. Meth962's stat columns
-carry more weight than either where they overlap: they were extracted
-from in-RAM memory dumps rather than estimated from play, which is why
-they are the ones the binary records get cross-validated against.
+columns; Tan Yong Hua fills in gaps and contributes the boss-HP estimates from
+its Master Course commentary. Where they overlap, Meth962's stat columns are
+preferred. They were read from memory dumps rather than estimated from play,
+so the binary records are cross-validated against them.
 
 Sony-owned bytes (asset data, executable, raw ROM bytes) remain
 out of the repo entirely.
@@ -150,14 +149,12 @@ An armour row carries the equipment record's five stat bonuses: `udf` /
 non-zero. The walkthrough these were mined from printed two numbers per
 piece, which for helmets and footwear were not UDF and LDF.
 
-`accessories.toml` carries an informal `effect_class` taxonomy
-(`hp_max_pct`, `ap_accrual_pct`, `mp_cost_pct`, `attack_pct`,
-`speed_pct`, `revive_once`, `protect_status`, `elemental_def`,
-`summon_seru`, …). This is *not* retail data - it's a structured
-re-encoding of the walkthrough effect text designed for the engine
-to dispatch on. As individual cheats / battle-formula reverse-
-engineering pins exact retail mechanics, `effect_class` rows can
-be promoted to retail-confirmed data.
+`accessories.toml` carries an informal `effect_class` taxonomy (`hp_max_pct`,
+`ap_accrual_pct`, `mp_cost_pct`, `attack_pct`, `speed_pct`, `revive_once`,
+`protect_status`, `elemental_def`, `summon_seru`, …). This is *not* retail
+data - it's a structured re-encoding of the walkthrough effect text designed
+for the engine to dispatch on. A row can be marked as retail-confirmed once
+its exact mechanic is traced.
 
 ### Enemies
 
@@ -241,8 +238,8 @@ Run with `cargo test -p legaia-gamedata`. Enforced rules:
 
 ### Disc-gated cross-checks (skip when the extracted disc files are absent)
 
-These join the curated tables to the disc record each field comes from, so
-the disc is the tie-breaker when the two disagree. A disagreement is fixed in
+These tests match the curated tables to the disc record each field comes from.
+Where the two disagree, the disc's value is used. A disagreement is fixed in
 the TOML (with a comment naming the disc source), not allow-listed; the few
 rows with no disc counterpart are named in the test that skips them.
 
@@ -352,49 +349,39 @@ cargo run -p legaia-gamedata --bin gamedata-tool -- shop "Sol"
 cargo run -p legaia-gamedata --bin gamedata-tool -- dump-json arts > arts.json
 ```
 
-## How this helps decompilation
+<a id="how-this-helps-decompilation"></a>
 
-The walkthrough data acts as ground-truth labels for the binary
-records being reverse-engineered:
+## Use in the reverse engineering
+
+The walkthrough data supplies names and expected values for the binary
+records:
 
 - **Art records** in PROT entry `0x05C4` (per-character RAM tables
   at `0x80160EFC` / `0x80176998` / `0x8018BA54`) parse into
   command-byte sequences. The gamedata supplies the human name
   for each sequence so `crates/art` extracted output can be
   validated against retail.
-- **Spell records** can be linked to MP costs, elements, and
-  display names - anchoring the offsets that the
-  `battle-formulas` reverse-engineering pins for damage / MP-cost
-  arithmetic.
-- **Inventory item-modifier values** seen in cheat databases will
-  one day map to the byte IDs in `0x80085958..0x80085A40`. The
-  gamedata's stable snake_case keys give every item a permanent
-  identifier so when that mapping does land, it can be one extra
-  TOML column without churning every consumer.
-- **Enemy drop / steal tables** encode part of the retail combat
-  data - once the per-encounter table lives at a known RAM offset,
-  the gamedata enables a sanity-check that the parsed bytes match
-  the published drop list.
-- **Per-enemy stat columns** + **per-boss stat blocks** ground the
-  damage-formula reverse engineering in
-  [`docs/subsystems/battle-formulas.md`](../subsystems/battle-formulas.md):
-  if the formulas predict the player needing N hits to defeat Jette
-  at level 50, that result has to land near Meth's HP-34,567 /
-  ATK-277 / UDF-412 / SPD-274 stat block. Same direction for the
-  monster-stat records `crates/actor-formats/src/monster_archive.rs` lifts
-  from PROT 0867 - the gamedata stat columns are the labels.
-- **Per-Seru absorption rates** ground the capture-roll reverse
-  engineering: a kill against a Gimard rolls capture at 55% per
-  attempt before any Ivory Book modifier; the engine's
-  `record_capture` path in
+- **Spell records** are linked to MP costs, elements and display names, which confirms the
+  offsets the damage and MP-cost formulas read.
+- **Inventory item-modifier values** seen in cheat databases are byte IDs in
+  `0x80085958..0x80085A40`. The stable snake_case keys give every item a permanent identifier,
+  so adding the byte ID to a table needs one extra TOML column and no change to the code that
+  reads it.
+- **Enemy drop / steal tables** check that the parsed monster records and steal table match the
+  published drop list.
+- **Per-enemy stat columns** and **per-boss stat blocks** check the damage formulas in
+  [`docs/subsystems/battle-formulas.md`](../subsystems/battle-formulas.md): if the formulas
+  predict the player needing N hits to defeat Jette at level 50, that result has to agree with
+  Meth's HP-34,567 / ATK-277 / UDF-412 / SPD-274 stat block. The stat columns also label the
+  monster records that `crates/actor-formats/src/monster_archive.rs` reads from PROT 0867.
+- **Per-Seru absorption rates** check the capture roll: a kill against a Gimard rolls capture at
+  55% per attempt before any Ivory Book modifier; the engine's `record_capture` path in
   [`crates/engine-battle/src/seru_learning.rs`](../../crates/engine-battle/src/seru_learning.rs)
   looks the rate up via `legaia_gamedata::Spell::absorb_lv1`.
-- **Magic XP curve** + **damage scaling tables** in
-  `legaia_gamedata::magic_leveling` close the loop for the
-  per-cast levelling code path - once the engine routes a successful
-  cast through `xp_single_target` / `xp_multi_target` and bumps a
-  level when `XP_TO_LEVEL[N]` is crossed, the `SCALING_BP[N]`
-  multiplier kicks in on the next cast.
+- **Magic XP curve** + **damage scaling tables** in `legaia_gamedata::magic_leveling` describe
+  levelling per cast: a successful cast awards `xp_single_target` / `xp_multi_target`, the level
+  rises when `XP_TO_LEVEL[N]` is crossed, and the `SCALING_BP[N]` multiplier applies from the
+  next cast.
 
 ## See also
 
