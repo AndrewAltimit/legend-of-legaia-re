@@ -349,6 +349,16 @@ ticks, so the rotations it fired over the last two game frames are
 undone (`scroll_fires_within`, `unrotate_rect`). `jouine`'s two flesh
 columns, period `2` on a step-`3` frame, fire every tick.
 
+Two parts can name one rect, and each rolls it: `keikoku`'s mist holds two
+on `(576, 0, 32, 256)`, so every part's rolls come off. A roll the GPU has not
+drawn is not in the VRAM at all. A scroller's `StoreImage`, `MoveImage` and
+`LoadImage` wait in libgpu's queue behind the table being drawn: a ring of 64
+`0x60`-byte entries at `0x801C9590`, written at `0x80078E58` and drained from
+`0x80078E5C` (`FUN_8005A1C0`). `keikoku_chest_open` holds both parts' six
+commands there, and `keikoku_chest_pre`, a pass later in the same period,
+none; `queued_scroll` reads them. Each state's own table, rasterised with
+the mist at that phase, agrees with its still on `.999` of the pixels.
+
 A flipbook's target goes the same way (`retail_flipbook_rects`): a part
 idling in a loop of `MoveImage` copies (op `0x40`) and waits alone. Which strip
 frame the target holds is time since the entry. The displayed frame sampled

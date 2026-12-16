@@ -290,6 +290,15 @@ of the draw's model, and the link order settles the two surfaces as it does on t
 console. With the pull left in, the Genesis Tree's ray quad on entry `356` came out in
 front of the ground cell on `355` (`vozz_tree_revival_return`).
 
+Nor are the primitives inside one mesh moved. The clean frame's build stands a
+primitive lying on another half a unit off it
+(`legaia_tmd::mesh::separate_coplanar_prims`), and in PSX mode that half unit puts
+corners on the next pixel, shifts texel rows and can lift the primitive an entry: it was
+all but a dozen of the last differing pixels of `keikoku_chest_pre`. Each host's PSX
+switch turns the pass off for the meshes built after it (`set_coplanar_nudge`). The
+window rebuilds the scene when the look is switched on the field; the page takes it at
+the next scene.
+
 The window's blend pass reads the same place off a sheet's or a cell's key
 (`Renderer::set_overlay_entry_places`): the whole part of the key's entry coordinate
 is the entry and the fraction a count of the frame's links, so a cell draws after the
