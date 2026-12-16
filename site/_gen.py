@@ -1036,7 +1036,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/cutscene.html",   "Cutscene (STR mode)",           "subsystems/cutscene",        "subsystems/cutscene.html"),
     ("subsystems/cutscene-internals.html","Cutscene: internals",     "subsystems/cutscene-internals","subsystems/cutscene-internals.html"),
     ("subsystems/engine.html",     "Engine reimplementation",       "subsystems/engine",          "subsystems/engine.html"),
-    ("subsystems/engine-knobs.html", "Engine: every knob in full", "subsystems/engine-knobs", "subsystems/engine-knobs.html"),
+    ("subsystems/engine-knobs.html", "Engine: settings reference", "subsystems/engine-knobs", "subsystems/engine-knobs.html"),
     ("subsystems/engine-internals.html", "Engine: crates and layering", "subsystems/engine-internals", "subsystems/engine-internals.html"),
     ("subsystems/engine-runtime.html", "Engine: runtime architecture", "subsystems/engine-runtime", "subsystems/engine-runtime.html"),
     ("subsystems/gameplay-tweaks.html","Gameplay tweaks",           "subsystems/gameplay-tweaks", "subsystems/gameplay-tweaks.html"),

@@ -1,12 +1,12 @@
 # Engine reimplementation
 
-The engine is a from-scratch Rust port of Legend of Legaia (NA, `SCUS-94254`). You give it your own disc image; it reads every asset straight off that image (`--disc`, no extraction step) and runs the game through its own ports of the retail runtime: the script VMs, field movement, battle, menus, minigames, audio and movies. It runs natively (winit + wgpu) and in the browser (WASM), and both run the same simulation code.
+The engine is a Rust port of Legend of Legaia (NA, `SCUS-94254`), written from scratch. It reads all of its assets from the user's own disc image (`--disc`, no extraction step) and reimplements the retail runtime: the script VMs, field movement, battle, menus, minigames, audio and movies. It runs natively (winit + wgpu) and in the browser (WASM), and both run the same simulation code.
 
 Most of the game works on both hosts: the title and opening, field and town scenes with their event scripts and dialogue, the world map, battles with Tactical Arts and Seru magic, the pause menu and shops, the five minigames, sequenced music and sound effects, FMV movies, and saves (the engine's own format and real memory-card blocks).
 
-The rough edge is parity detail: residual differences against retail frames and RAM are measured and ranked by the [retail comparison corpus](../tooling/retail-compare.md). The [full-game ladder](../tooling/full-game-ladder.md) clears every story segment from a retail save at its milestone, and one New Game played straight through on pad input, reloading only its own saves after a wipe, reaches the credits as well - the ladder's [continuous run](../tooling/full-game-ladder.md#the-continuous-run), measured on several dealt hands of the rand stream; a different deal meets different fights, so that figure is a ratchet, not a guarantee.
+The port is not frame-identical to retail. The remaining differences against retail frames and RAM are measured and ranked by the [retail comparison corpus](../tooling/retail-compare.md). The [full-game ladder](../tooling/full-game-ladder.md) completes every story segment from a retail save at its milestone. Its [continuous run](../tooling/full-game-ladder.md#the-continuous-run) plays one New Game to the credits on pad input, reloading only its own saves after a wipe. That run is measured on several seeds of the rand stream; another seed meets different fights, so the result is not a guarantee.
 
-The code is written from the project's own reverse-engineering record - Ghidra disassembly dumps and live emulator probes - not translated from the executable. See [Legal posture](#legal-posture).
+The code is written from the project's reverse-engineering record (Ghidra disassembly dumps and live emulator probes) and is not translated from the executable. See [Legal boundary](#legal-boundary).
 
 The topic pages under `docs/subsystems/engine/`:
 
@@ -29,8 +29,9 @@ The topic pages under `docs/subsystems/engine/`:
 | [Gameplay systems](engine/gameplay-systems.md) | The ported gameplay systems and the LGSF save format. |
 | [Integration scenarios and VRAM diffs](engine/verification.md) | The engine integration scenarios and the VRAM diff harness. |
 
-## At a glance
+<a id="at-a-glance"></a>
 
+## Components
 | Question | Answer |
 |---|---|
 | What runs it | `legaia-engine` (native: launcher, `play-window`, headless `play`) and the site's play and minigames pages (WASM). |
@@ -38,24 +39,24 @@ The topic pages under `docs/subsystems/engine/`:
 | Simulation | One `World::tick` per retail vsync, fixed 60 Hz, deterministic; shared by every host. |
 | Rendering | Native: wgpu with a software PSX VRAM. Browser: the site's WebGL renderer, fed by the same wgpu-free draw kernels. |
 | Audio | A from-scratch 24-voice SPU model plus an SsAPI-shaped sequencer; cpal natively, WebAudio in the browser. |
-| Retail vs. enhanced | Retail behaviour is measured ground truth and stays one toggle away; enhancements ship on by default where they are clearly better. See [Fidelity and enhancements](#fidelity-and-enhancements). |
+| Retail vs. enhanced | Retail behaviour is the reference and can be selected with one switch; enhancements are on by default where they are clearly better. See [Fidelity and enhancements](#fidelity-and-enhancements). |
 | How it is checked | Parity oracles against emulator save states, a record / replay determinism format, a soak harness, and host-drift gates. |
 
 ## Goals and non-goals
 
 **Goal:** a playable port of the NA release on modern systems, native and in the browser. The engine targets the NA disc; other regions are not supported by it yet. (The official PAL discs matter to the [translation toolchain](../tooling/pal-localizations.md), which works on the disc.)
 
-"Port" is grounded in retail, not bound by it. The dumps, the format docs and the parity oracles pin what the original does - damage arithmetic, RNG, script pacing, save-record layout - and the engine reproduces it in its retail-faithful mode. That ground truth is a measuring stick, not a ceiling.
+Retail behaviour is the reference for the port. The dumps, the format docs and the parity oracles establish what the original does, including damage arithmetic, RNG, script pacing and save-record layout, and the engine reproduces it in its retail-faithful mode. Outside that mode the port may improve on it.
 
 **Non-goals:**
 
-- **Decompilation or static recompilation of `SCUS_942.54`.** No byte-matching decompile is attempted and nothing is auto-translated from the MIPS.
-- **Losing retail.** The port departs from retail freely, but never silently: departures live behind toggles and the oracles keep "faithful" a testable claim. A quirk is behaviour to preserve in the faithful mode and fair game to improve outside it.
-- **Re-authoring the game's assets.** Every texture, mesh, sample and sequence comes off the user's disc at runtime. Nothing is upscaled, redrawn or bundled.
+- Decompilation or static recompilation of `SCUS_942.54`. No byte-matching decompile is attempted and nothing is auto-translated from the MIPS.
+- **Removing the retail-faithful mode.** Departures from retail are implemented as toggles, so that a claim of fidelity can still be tested. A quirk of the original is preserved in the faithful mode and may be improved outside it.
+- **Re-authoring the game's assets.** Textures, meshes, samples and sequences come from the user's disc at runtime. Nothing is upscaled, redrawn or bundled.
 
-Modding and translation are not on that list. The [randomizer](../tooling/randomizer.md) and [language packs](../tooling/translation/index.md) are shipped tracks of this repo. They patch a user-supplied `.bin` and do not touch the engine, but what the patcher proves out against retail - randomizer logic, softlock fixes, tuning sliders - is expected to graduate into engine toggles.
+Modding and translation are part of the project. The [randomizer](../tooling/randomizer.md) and [language packs](../tooling/translation/index.md) patch a user-supplied `.bin` and do not touch the engine. Features proven in the patcher, such as randomizer logic, softlock fixes and tuning sliders, are expected to become engine toggles.
 
-**Expansion packs** are the engine-side counterpart: new content made for the port - maps, fights and bosses, a level curve, quests, trading cards, game modes - loaded beside the user's disc and naming disc content only by coordinate ([expansion-pack](../formats/expansion-pack.md)). With no pack loaded every hook is the identity, so the retail game plays bit for bit. The port's own game modes ([expansion-modes](expansion-modes.md)) and [netplay](netplay.md) build on the same seat.
+**Expansion packs** add new content made for the port: maps, fights and bosses, a level curve, quests, trading cards and game modes. A pack is loaded beside the user's disc and refers to disc content only by coordinate ([expansion-pack](../formats/expansion-pack.md)). With no pack loaded the hooks have no effect and the retail game plays bit for bit. The port's own game modes ([expansion-modes](expansion-modes.md)) and [netplay](netplay.md) are built on the same interface.
 
 ## Crate layering
 
@@ -81,7 +82,7 @@ Three more rules ride on the same table. A kernel crate depends only on kernel c
 Most rows follow from the crates' roles. The ones that do not are listed in the table as `[[coupling]]` rows, each naming the items that hold the edge and why it stands. A coupling is an edge that moving a few items would not cut:
 
 - **`engine-battle -> render-kernels` is one constant,** the encounter session's default transition length `battle_intro_styles::INTRO_DURATION_FRAMES`: the battle-intro model sits with its draw half.
-- **`engine-minigames -> engine-battle-vm` is the ringside still.** The contest hub picks the still a battle end leaves resident through `panel_backread_loader`; `battle_formulas` is the Muscle Dome's by role.
+- `engine-minigames -> engine-battle-vm` is the ringside still. The contest hub picks the still a battle end leaves resident through `panel_backread_loader`; `battle_formulas` is the Muscle Dome's by role.
 - **`engine-fishing -> engine-field` is the shared minigame floor** (`minigame_floor`, over `field_regions`): a venue floor is a field `.MAP` walk grid with tile triggers.
 - **`engine-minigames -> engine-field` is the dance step markers** (`dance_marker`), tile actors the same floor spawns. Fishing and the other minigames are siblings: the effect parts fishing produces carry their own pool seat, so neither crate names the other.
 - **`engine-ui -> engine-battle-vm` is the battle HUD model** (`battle_party_panel`, `battle_commit_log`, the value readout): the draw-list builders project types defined beside the kernels that fill them. The model cannot move below the action SM - its flash ramp stamps the readout's glyph page and the commit log stages off the cursor pose - and the edge points down a rank.
@@ -93,10 +94,10 @@ Adding an edge means editing the table, which is the point: the row is where the
 Notes on the split lines:
 
 - **Format crates stay engine-agnostic.** They produce typed in-memory data; the engine turns that into GPU resources and audio buffers.
-- **`engine-ui` is the wgpu-free draw layer under `engine-render`.** It builds renderer-agnostic draw lists (`TextDraw` / `SpriteDraw`), which is what lets the browser consume them without linking wgpu. It is not a leaf of the graph: it sits on `render-kernels` and on the battle HUD model in `engine-battle-vm`. It never names a cast module: a draw packet a module body fills and a builder here projects (PROT 0904's `cast_theeder_packet::TheederPacket`) sits in `render-kernels`, below both.
+- `engine-ui` is the wgpu-free draw layer under `engine-render`. It builds renderer-agnostic draw lists (`TextDraw` / `SpriteDraw`), which is what lets the browser consume them without linking wgpu. It is not a leaf of the graph: it sits on `render-kernels` and on the battle HUD model in `engine-battle-vm`. It never names a cast module: a draw packet a module body fills and a builder here projects (PROT 0904's `cast_theeder_packet::TheederPacket`) sits in `render-kernels`, below both.
 - **`engine-ui` does not link `engine-core`,** so projecting engine state into its builders is a layer of its own. `engine-screens` is that layer for the shop-family screens (`shop_overlay_frame`), the battle HUD and its chrome (`battle_screens`) and the pause menu's sub-screens (`pause_screens`): both play hosts call the same entries and keep only input assembly, stage scale and upload.
 - **Battle splits four ways.** The action state machine and the arithmetic kernels it calls are in `engine-battle-vm` ([README](../../crates/engine-battle-vm/README.md) has the split line), and the slot-B cast module bodies it pages in are in [`engine-cast`](../../crates/engine-cast/README.md). The `World`-free kernels (monster AI script, catalogs, encounters, level-up, per-frame passes) are in `engine-battle`. The battle state and its own steps are in [`engine-battle-loop`](../../crates/engine-battle-loop/README.md); the steps that reach the rest of `World` (round loop, command flow, cast band, monster turn picker) are in `engine-core`.
-- **Minigames split the same way.** Rules engines are in `engine-minigames` / `engine-fishing` ([README](../../crates/engine-minigames/README.md)); `World` glue and scene assembly stay in `engine-core`. The two 3D surfaces that load through a `read_prot` closure rather than a `Scene` (the Baka Fighter duel, the Muscle Dome arena) are in [`engine-minigame-scenes`](../../crates/engine-minigame-scenes/README.md).
+- Minigames split the same way. Rules engines are in `engine-minigames` / `engine-fishing` ([README](../../crates/engine-minigames/README.md)); `World` glue and scene assembly stay in `engine-core`. The two 3D surfaces that load through a `read_prot` closure rather than a `Scene` (the Baka Fighter duel, the Muscle Dome arena) are in [`engine-minigame-scenes`](../../crates/engine-minigame-scenes/README.md).
 - **Sequenced music** is `crates/seq` (parser) plus the `engine-audio` `Sequencer`; the `.dpk` / `.MAP` / `.PCH` family decodes through `legaia_container_formats::sound_pack`.
 
 ## Hosts
@@ -106,11 +107,9 @@ Notes on the split lines:
 
 ## Fidelity and enhancements
 
-The port draws a hard line between the retail-faithful mode and everything layered on top, so that "faithful" stays a testable claim.
+In the retail-faithful mode no toggle changes damage, drop rolls, AP costs, encounter rates or story-flag behaviour. Three kinds of check hold the engine to that: [engine scenarios](engine/verification.md#engine-integration-scenarios) hash the resulting save bytes against a blessed baseline, the [VRAM diff harness](engine/verification.md#vram-diff-harness) diffs engine uploads against VRAM captured from save states, and the [record / replay](../tooling/determinism-replay.md) format requires the same input file to produce bit-identical state traces twice. Every parity measurement runs against that mode.
 
-**The retail simulation is the measured ground truth.** In the faithful mode no toggle changes damage, drop rolls, AP costs, encounter rates or story-flag behaviour, and the oracles hold it there: [engine scenarios](engine/verification.md#engine-integration-scenarios) hash the resulting save bytes against a blessed baseline, the [VRAM diff harness](engine/verification.md#vram-diff-harness) diffs engine uploads against VRAM captured from save states, and the [record / replay](../tooling/determinism-replay.md) format requires the same input file to produce bit-identical state traces twice. Every parity measurement runs against that mode.
-
-**The port is not bound to that mode.** Enhancements land as explicit toggles that leave the faithful mode bit-identical when off, which is why flipping one never touches replays or the oracles. Defaults follow the better experience: where an enhancement is clearly better it ships enabled; a knob that still defaults to retail marks an enhanced side that is maturing, not a policy of restraint.
+Enhancements are toggles applied after the point those checks measure, so changing one does not affect replays or the oracles, and the faithful mode is bit-identical when they are off. An enhancement is on by default where it is clearly better to play with, and off while it is still being developed.
 
 ```mermaid
 flowchart LR
@@ -130,9 +129,10 @@ flowchart LR
 - [Engine: the derived field frame-cost model](engine/derived-frame-cost.md) - the derived per-unit cost table and the loops priced by path.
 - [Engine: field cost terms, interrupts and the overworld frame](engine/frame-cost-terms.md) - the field cost terms together, a frame's interrupts, a kingdom overworld's frame and where a field frame's time goes.
 
-## The ported VMs
+<a id="the-ported-vms"></a>
 
-Every VM is ported handler by handler: the handler is dumped from Ghidra, written fresh in Rust, and unit-tested with synthetic bytecode (so the suite ships no Sony bytes). The target is behavioural fidelity per opcode, not byte-exactness of the VM's internals. The full census, including the state-byte dispatchers that are VM-shaped without being bytecode interpreters, is [vm-inventory](vm-inventory.md).
+## Ported VMs
+Each VM is ported one handler at a time: the handler is dumped from Ghidra, written in Rust, and unit-tested with synthetic bytecode (so the suite ships no Sony bytes). The port matches the behaviour of each opcode, not byte-exactness of the VM's internals. The full census, including dispatchers that switch on a state byte rather than bytecode, is [vm-inventory](vm-inventory.md).
 
 | VM | Retail entry | Port | Page |
 |---|---|---|---|
@@ -185,23 +185,23 @@ Per-VM notes that are not on the owning pages:
 
 The PROT browser dispatch handles `tim_passthrough`, `tim_pack`, `data_field_streaming`, `scene_tmd_stream`, `scene_vab_stream`, and a VAB byte-search fallback for any class with embedded banks.
 
-## Legal posture
+<a id="legal-posture"></a>
 
-The "user brings their own disc" model is the one ScummVM, OpenRCT2, OpenMW and OpenLara use. It holds as long as:
+## Legal boundary
+The user supplies their own disc, as with ScummVM, OpenRCT2, OpenMW and OpenLara. The project follows three rules, and CI enforces them:
 
-- zero Sony bytes ship in the repo or in any released binary;
-- all code is fresh Rust written from format docs and the disassembly reference - not derived assemblies, not auto-translated MIPS;
+- no Sony bytes ship in the repo or in any released binary;
+- all code is Rust written from format docs and the disassembly reference, not derived assemblies or auto-translated MIPS;
 - disc-dependent tests skip without the user's disc.
 
-CI enforces this for every track.
+The dumps in `ghidra/scripts/funcs/*.txt` are reference material and are not committed as engine code. A handler in `crates/engine-vm/` is a new Rust function written from the dump, with nothing pasted from it.
 
-The boundary to respect: **the dumps in `ghidra/scripts/funcs/*.txt` are reference material, not committable engine code.** A handler in `crates/engine-vm/` is a fresh Rust function written *from* the dump - never pasted from it.
+The project does not describe this as "clean-room". That term formally means two separate teams, and here the same people read the Ghidra output and write the Rust.
 
-The project deliberately does not call this "clean-room": the same people read the Ghidra output and write the Rust, which is not the two-team firewall that term formally means. The boundary actually enforced is narrower and checkable - the dumps stay reference material, no Sony-derived bytes are committed, and no code is mechanically translated.
+<a id="how-it-is-verified"></a>
 
-## How it is verified
-
-Nothing of the original executes in the port, so its fidelity is measured rather than inherited ([why](../porting-by-reimplementation.md#fidelity-is-measured-not-inherited)). [The verification ladder](../tooling/verification-ladder.md) orders the checks below by the question each answers, from format docs to the full game. Open work is tracked structurally rather than as a hand-maintained list. The [port catalog](../tooling/port-catalog.md) cross-references every dumped function against its docs page and its `// PORT:` tag in `crates/`; the question-level companion is [open RE threads](../reference/open-rev-eng-threads.md).
+## Verification
+None of the original code runs in the port, so its fidelity has to be measured ([why](../porting-by-reimplementation.md#fidelity-is-measured-not-inherited)). [The verification ladder](../tooling/verification-ladder.md) orders the checks below by the question each answers, from format docs to the full game. Open work is tracked by the [port catalog](../tooling/port-catalog.md), which cross-references every dumped function against its docs page and its `// PORT:` tag in `crates/`, and by the list of [open RE threads](../reference/open-rev-eng-threads.md).
 
 | Instrument | What it measures | Page |
 |---|---|---|

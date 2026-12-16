@@ -1,86 +1,76 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; engine reimplementation</div>
   <h1>Engine reimplementation</h1>
-  <p class="lede">The engine is a from-scratch Rust port of Legend of Legaia (the North American release, <code>SCUS-94254</code>). You give it your own disc image; it reads every asset straight off that image and runs the game through its own rewrites of the original runtime. It has two modes. The <strong>retail-faithful</strong> mode reproduces the original game as measured, and stays one switch away. The <strong>enhanced</strong> default layers improvements over it - lighting, widescreen, smoother motion, fixes - each of them a toggle. This page is the tour: what the engine is, how a frame runs, and the table of every toggle with its default, its key, its flag and how to turn it off. Three reference pages hold the depth: <a href="engine-knobs.html">every knob in full</a>, <a href="engine-internals.html">crates and layering</a> and <a href="engine-runtime.html">runtime architecture</a>.</p>
+  <p class="lede">The engine is a Rust port of Legend of Legaia, written from scratch for the North American release (<code>SCUS-94254</code>). It reads all of its assets from the user's own disc image and reimplements the original runtime: scripts, movement, battle, menus, sound and movies. This page explains how the engine is put together, how a frame runs, and which settings change the result. Reference pages cover the <a href="engine-knobs.html">settings</a>, the <a href="engine-internals.html">crates</a> and the <a href="engine-runtime.html">runtime</a> in detail.</p>
 </header>
 
 <section class="doc-section" id="what-it-is">
-  <h2>What the engine is</h2>
-  <p>The port reads a user-supplied disc image directly (<code>--disc</code>, with no extraction step) and runs the game through its own ports of the retail runtime: the script interpreters, field movement, battle, menus, minigames, audio and movies. It runs natively (winit + wgpu) and in the browser (WASM), and both run the same simulation code.</p>
-  <p>Most of the game works on both: the title and opening, field and town scenes with their event scripts and dialogue, the world map, battles with Tactical Arts and Seru magic, the pause menu and shops, the five minigames, sequenced music and sound effects, FMV movies, and saves (the engine's own format and real memory-card blocks).</p>
-  <p>The code is written from the project's own reverse-engineering record - Ghidra disassembly dumps and live emulator probes - and is not translated from the executable. It follows the ScummVM / OpenRCT2 model: the original PlayStation code is traced with a disassembler, documented, and rewritten fresh, never recompiled. <a href="#legal-posture">Legal posture</a> states the boundary.</p>
+  <h2>Overview</h2>
+  <p>The port opens a user-supplied disc image directly (<code>--disc</code>, with no extraction step). It runs natively on winit and wgpu, and in the browser as WASM, and both versions run the same simulation code. The repository and the releases contain no Sony data.</p>
+  <p>The code is written from the project's reverse-engineering record, which consists of Ghidra disassembly dumps and emulator captures. It is not translated from the executable and is not a recompilation of it. The approach is the same as that of ScummVM and OpenRCT2. <a href="#legal-posture">Legal boundary</a> describes what may and may not be committed.</p>
+  <p>The engine can run in two ways. The <strong>retail-faithful</strong> mode reproduces the original game as measured. The default mode adds enhancements such as lighting, widescreen and smoother motion, and each one can be switched off. The table defines the terms used on this page.</p>
   <dl class="kv terms">
     <dt>Retail</dt><dd>The original game as shipped, and its measured behaviour (<a href="../reference/glossary.html#t-retail">glossary</a>).</dd>
-    <dt>Retail-faithful mode</dt><dd>The engine with every enhancement off, reproducing retail. Every measurement against the original runs in this mode.</dd>
-    <dt>Enhancement, knob, toggle</dt><dd>A departure from retail that can be switched off. This page calls each one a knob; its off position is retail.</dd>
+    <dt>Retail-faithful mode</dt><dd>The engine with every enhancement off. All measurements against the original run in this mode.</dd>
+    <dt>Enhancement, knob, toggle</dt><dd>A change from retail behaviour that can be switched off. This page calls each one a knob; its off position is retail.</dd>
     <dt>Host</dt><dd>A program the engine runs inside: the native window, the browser play page, the minigames page, or a headless test run (<a href="../reference/glossary.html#t-host">glossary</a>).</dd>
-    <dt>Tick</dt><dd>One call of <code>World::tick</code>, which advances the simulation by exactly one vsync - one refresh of the PlayStation's 60 Hz display.</dd>
+    <dt>Tick</dt><dd>One call of <code>World::tick</code>, which advances the simulation by one vsync (one refresh of the PlayStation's 60 Hz display).</dd>
     <dt>Oracle</dt><dd>A check that compares the port with something retail produced: a save state's RAM, a recorded frame, a captured trace (<a href="../reference/glossary.html#t-oracle">glossary</a>).</dd>
     <dt>Pin</dt><dd>To set a group of knobs to their retail values in one call (<code>pin_retail</code>).</dd>
-    <dt>Scene picker</dt><dd>A host's scene selector, which drops the player into any scene without walking there: the play page's scene list, the native <code>--scene</code> flag and the window's <code>F12</code> Scenes page.</dd>
+    <dt>Scene picker</dt><dd>A host's scene selector, which starts the player in any scene: the play page's scene list, the native <code>--scene</code> flag and the window's <code>F12</code> Scenes page.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+  <h2>Components</h2>
   <dl class="kv">
-    <dt>What it is</dt><dd>A Rust runtime - boot, field, battle, menus, cutscenes, minigames, audio - reading the original disc for every asset.</dd>
-    <dt>What it is not</dt><dd>A recompile of <code>SCUS_942.54</code>, a re-authored asset set, or a build that loses the retail-faithful mode.</dd>
-    <dt>What runs it</dt><dd><code>legaia-engine</code> natively (the launcher, <code>play-window</code> on winit + wgpu, the headless <code>play</code>) and, as WASM running the same engine, the site's <a href="../play.html">play page</a> and <a href="../minigames.html">minigames page</a>.</dd>
-    <dt>What it needs</dt><dd>A user-supplied disc image. No Sony bytes ship in the repo or in any release.</dd>
+    <dt>Programs</dt><dd><code>legaia-engine</code> natively (the launcher, <code>play-window</code> on winit + wgpu, the headless <code>play</code>) and, as WASM running the same engine, the site's <a href="../play.html">play page</a> and <a href="../minigames.html">minigames page</a>.</dd>
     <dt>Simulation</dt><dd>One <code>World::tick</code> per retail vsync, fixed 60 Hz, deterministic; shared by every host.</dd>
-    <dt>One session</dt><dd><code>engine-session::BootSession</code> is the game loop both play hosts tick; hosts own only input, the draw target and audio output.</dd>
+    <dt>Session</dt><dd><code>engine-session::BootSession</code> is the game loop that both play hosts tick. A host supplies input, the draw target and audio output.</dd>
     <dt>Rendering</dt><dd>Native: wgpu with a software model of the PlayStation's video memory (VRAM). Browser: the site's WebGL renderer, fed by the same wgpu-free draw kernels.</dd>
     <dt>Audio</dt><dd>A from-scratch model of the 24-voice PlayStation sound chip (SPU) plus a sequencer shaped like Sony's SsAPI; cpal natively, WebAudio in the browser.</dd>
-    <dt>Retail vs. enhanced</dt><dd>Retail behaviour is measured ground truth and stays one toggle away; enhancements ship on by default where they are clearly better. Shading defaults to retail, rasterisation to clean; every enhancement is bit-identical to retail when off. See <a href="#fidelity">Fidelity and enhancements</a>.</dd>
-    <dt>How it is checked</dt><dd>Parity oracles against emulator save states (save-hash scenarios, a VRAM diff, mode / audio / simulation traces, a retail comparison corpus), a record / replay determinism format, a soak harness, and host-drift gates. See <a href="#how-we-know">How it is verified</a>.</dd>
-    <dt>Legal posture</dt><dd>Zero Sony bytes in the repo or any binary; disc-dependent tests skip when no disc is supplied.</dd>
+    <dt>Verification</dt><dd>Comparisons with emulator save states (save-hash scenarios, a VRAM diff, mode / audio / simulation traces, a retail comparison corpus), a record / replay determinism format, a soak harness, and host-drift gates. See <a href="#how-we-know">verification</a>.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="two-modes">
-  <h2>Two modes: retail-faithful and enhanced</h2>
-  <p>"Port" here does not mean one-to-one. Retail behaviour is the measured ground truth: the disassembly dumps, the format documents and the parity oracles pin what the original does - damage arithmetic, the random-number stream, script pacing, the layout of a save record - and the engine reproduces it in its retail-faithful mode. That ground truth is a measuring stick, not a ceiling.</p>
-  <ul class="bullets">
-    <li><strong>Retail-faithful mode</strong> is the engine with every knob at its retail value. It is what the oracles, the replays and the retail comparison measure, so "faithful" stays a claim that can be tested. One switch reaches it: <code>legaia-engine play-window --retail</code>, the window's <code>F12</code> <em>No enhancements</em> row, or the play page's <em>Retail-faithful</em> box.</li>
-    <li><strong>The enhanced default</strong> is what a player gets without asking. An enhancement ships enabled where it is clearly the better experience; a knob that still defaults to retail marks an enhanced side that is maturing, not a policy of restraint. Each knob leaves the faithful mode bit-identical when off.</li>
-  </ul>
-  <p>What the enhanced default changes, in one list: lighting with a time of day, lamp lights and shadows; ambient occlusion; walls that fade when they hide the player; a widescreen view; free-angle movement instead of 8-way; controls read on the vsync they are pressed; motion and camera moves drawn every vsync; skipped loading pauses; a further camera; a photosensitivity guard; and a handful of fixes for defects in the original. <a href="#fidelity">Fidelity and enhancements</a> lists every one with its default on each host, its key, its launch flag and how to get retail back.</p>
+  <h2>Retail-faithful and enhanced modes</h2>
+  <p>Retail behaviour is the reference for the port. The disassembly dumps, the format documents and the parity oracles establish what the original does, including its damage arithmetic, random-number stream, script pacing and save layout, and the engine reproduces that in its retail-faithful mode. <code>legaia-engine play-window --retail</code>, the <em>No enhancements</em> row of the window's <code>F12</code> panel, or the play page's <em>Retail-faithful</em> box selects it.</p>
+  <p>The default mode is enhanced. An enhancement is on by default where it is clearly better to play with, and off while it is still being developed. Turning one off restores the retail result bit for bit.</p>
+  <p>The default enhancements are lighting with a time of day, lamp lights and shadows; ambient occlusion; walls that fade when they hide the player; a widescreen view; free-angle movement instead of 8-way; controls read on the vsync they are pressed; motion and camera moves drawn every vsync; shorter loading pauses; a more distant camera; a photosensitivity guard; and fixes for several defects in the original. <a href="#fidelity">Settings and enhancements</a> lists each one with its default, its key and its launch flag.</p>
 </section>
 
 <section class="doc-section" id="status">
-  <h2>Where it stands</h2>
-  <p>The port plays the game. From a cold New Game it runs the opening, the towns and dungeons, random and boss battles, the pause menu, shops and inns, the five minigames, the movies and the save screen, on both the native window and the browser page, with sound.</p>
-  <p>The rough edge is parity detail: residual differences against retail frames and RAM are measured and ranked by the <a href="../tooling/retail-compare.html">retail comparison corpus</a>. The <a href="../tooling/full-game-ladder.html">full-game ladder</a> clears every story segment from a retail save at its milestone - it seeds the engine at each milestone and drives it to the next with pad input only, from the opening to the credits crawl. One New Game played straight through on pad input, reloading only its own saves after a party wipe, reaches the credits as well: that is the ladder's <a href="../tooling/full-game-ladder.html#continuous">continuous run</a>, measured on several dealt hands of the random-number stream. A different deal meets different fights, so that figure is a ratchet, not a guarantee.</p>
-  <p>What is still rough:</p>
+  <h2>Current state</h2>
+  <p>From a cold New Game the port runs the opening, the towns and dungeons, random and boss battles, Tactical Arts and Seru magic, the pause menu, shops and inns, the five minigames, the movies and the save screen, with sound, in both the native window and the browser. It saves in its own format and in real memory-card blocks.</p>
+  <p>Progress is measured by the <a href="../tooling/full-game-ladder.html">full-game ladder</a>. It starts the engine from a retail save at each story milestone and plays to the next one using controller input only, and it completes every segment from the opening to the credits. A <a href="../tooling/full-game-ladder.html#continuous">continuous run</a> also plays a single New Game to the credits, reloading only its own saves after a party wipe. That run is measured on several seeds of the random-number stream. Another seed produces different fights, so the result is not a guarantee for every playthrough.</p>
+  <p>Known limits:</p>
   <ul class="bullets">
-    <li><strong>It is not frame-identical to retail.</strong> The retail comparison corpus scores the engine against every catalogued save state and ranks the gaps worst first. Game state - scene, position, party, flags, bag, enemy roster - matches almost everywhere. The rendered frame is where the distance is: field, world-map and menu frames sit close to retail's, and the frame in the middle of a battle is the furthest off.</li>
-    <li><strong>One New Game reaches the credits, on the hands measured.</strong> Every ladder segment starts with a retail player's party and bag; the continuous run plays a single New Game that is never re-seeded and reloads only its own saves, and it reaches the ending on each dealt hand it is measured on. Another deal meets other fights, so the figure on the landing page is a ratchet, not a promise.</li>
-    <li><strong>The ladder proves the route, not every room.</strong> It drives the critical path. Optional content, rare script branches and long unscripted play are covered by a seeded <a href="../tooling/soak-harness.html">soak harness</a> that hunts panics, softlocks and stalled scripts.</li>
-    <li><strong>Bugs happen.</strong> Expect the occasional visual or timing glitch outside the measured states. A report naming the scene and what you did to get there is the fastest way to a fix.</li>
-    <li><strong>NA disc first.</strong> The port targets the USA release; the Japanese and PAL builds differ in the executable and are not its target yet.</li>
+    <li>The port is not frame-identical to retail. The <a href="../tooling/retail-compare.html">retail comparison corpus</a> scores it against every catalogued save state. Game state (scene, position, party, flags, bag, enemy roster) matches almost everywhere. Field, world-map and menu frames are close to retail's, and frames in the middle of a battle differ most.</li>
+    <li>The ladder covers the critical path. Optional content, rare script branches and long unscripted play are covered by a seeded <a href="../tooling/soak-harness.html">soak harness</a> that looks for panics, softlocks and stalled scripts.</li>
+    <li>Occasional visual or timing errors occur outside the measured states. A useful report names the scene and the steps that led to the problem.</li>
+    <li>The port targets the USA release. The Japanese and PAL builds have different executables and are not yet a target.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="goal-non-goals">
   <h2>Goals and non-goals</h2>
-  <p><strong>Goal:</strong> a playable port of the NA release on modern systems, native (Rust + wgpu) and in the browser (WASM). The engine targets the NA disc; other regions are not supported by it yet, and JP / EU follow once NA is solid. (The official PAL discs matter to the <a href="../tooling/pal-localizations.html">translation toolchain</a>, which works on the disc.)</p>
-  <p>"Port" is grounded in retail, not bound by it. The dumps, the format docs and the parity oracles pin what the original does, and the engine reproduces it provably in its retail-faithful mode.</p>
-  <p><strong>Non-goals:</strong></p>
+  <p>The goal is a playable port of the NA release on modern systems, native (Rust + wgpu) and in the browser (WASM). Other regions are not supported by the engine yet; JP and EU follow once NA is solid. (The official PAL discs matter to the <a href="../tooling/pal-localizations.html">translation toolchain</a>, which works on the disc.)</p>
+  <p>The simulation must be deterministic. It uses a seeded random-number generator and a fixed timestep, which record / replay depends on.</p>
+  <p>The following are outside the project's scope:</p>
   <ul class="bullets">
-    <li><strong>Decompilation or static recompilation of <code>SCUS_942.54</code>.</strong> No byte-matching decompile is attempted and nothing is auto-translated from the MIPS. Every line is fresh Rust written from format docs and the traced dumps, which stay reference material; per-opcode tests use synthetic bytecode.</li>
-    <li><strong>Losing retail.</strong> The port departs from retail freely, but never silently: departures live behind toggles and the oracles keep "faithful" a testable claim. A quirk is behaviour to preserve in the faithful mode and fair game to improve outside it.</li>
-    <li><strong>Re-authoring the game's assets.</strong> Every texture, mesh, sample and sequence comes off the user's disc at runtime. Nothing is upscaled, redrawn or bundled.</li>
+    <li>Decompilation or static recompilation of <code>SCUS_942.54</code>. No byte-matching decompile is attempted and nothing is auto-translated from the MIPS. The Rust is written from format docs and the traced dumps, and per-opcode tests use synthetic bytecode.</li>
+    <li>Removing the retail-faithful mode. Departures from retail are implemented as toggles, so that a claim of fidelity can still be tested. A quirk of the original is preserved in the faithful mode and may be improved outside it.</li>
+    <li>Re-authoring the game's assets. Textures, meshes, samples and sequences come from the user's disc at runtime. Nothing is upscaled, redrawn or bundled.</li>
   </ul>
-  <p>One property is a requirement rather than a goal: the simulation is deterministic. A seeded random-number generator and a fixed timestep are the precondition for record / replay.</p>
-  <p>Modding and translation are not on the non-goal list. The <a href="../tooling/randomizer.html">randomizer</a> (in the browser through the <a href="../tooling/rom-patcher.html">ROM patcher</a>) and the <a href="../tooling/translation.html">language packs</a> are shipped tracks of this repo. They patch a user-supplied <code>.bin</code> and do not touch the engine, but what the patcher proves out against retail - randomizer logic, softlock fixes, tuning sliders - is expected to graduate into engine toggles (<a href="#patcher-features-and-the-engine">below</a>).</p>
-  <p><strong>Expansion packs</strong> are the engine-side counterpart: new content made for the port - maps, fights and bosses, a level curve, quests, trading cards, game modes - loaded beside the user's disc and naming disc content only by coordinate (<a href="../formats/expansion-pack.html">expansion pack format</a>). With no pack loaded every hook is the identity, so the retail game plays bit for bit. The port's own game modes (<a href="expansion-modes.html">expansion modes</a>) and <a href="netplay.html">netplay</a> build on the same seat.</p>
+  <p>Modding and translation are part of the project. The <a href="../tooling/randomizer.html">randomizer</a> (in the browser through the <a href="../tooling/rom-patcher.html">ROM patcher</a>) and the <a href="../tooling/translation.html">language packs</a> patch a user-supplied <code>.bin</code> and do not touch the engine. Features proven in the patcher, such as randomizer logic, softlock fixes and tuning sliders, are expected to become engine toggles (<a href="#patcher-features-and-the-engine">below</a>).</p>
+  <p><strong>Expansion packs</strong> add new content made for the port: maps, fights and bosses, a level curve, quests, trading cards and game modes. A pack is loaded beside the user's disc and refers to disc content only by coordinate (<a href="../formats/expansion-pack.html">expansion pack format</a>). With no pack loaded, the hooks have no effect and the retail game plays bit for bit. The port's own game modes (<a href="expansion-modes.html">expansion modes</a>) and <a href="netplay.html">netplay</a> are built on the same interface.</p>
 </section>
 
 <section class="doc-section" id="crate-layout">
-  <h2>How the crates stack</h2>
-  <p>The port is a stack of small crates with one rule running through it: the lower a crate sits, the fewer things it may link. Format parsers know nothing about engines; the VMs know nothing about GPUs or speakers; the simulation draws nothing; and only the hosts at the top touch a window, a browser or an audio device. That is what lets the browser run the same engine as the native window - it links a different top row.</p>
-  <p>The <a href="../crates.html">crate map</a> draws the same stack interactively: every crate in its band, what it uses and what uses it, its scope and modules, and the path a scene takes from the disc to the screen. Its data is generated from the workspace's own manifests, so it cannot drift from them.</p>
+  <h2>Crate structure</h2>
+  <p>The port is a stack of small crates, and each crate may depend only on those below it. The format parsers contain no engine code, the script interpreters contain no GPU or audio code, and the simulation does not draw. Only the hosts at the top open a window, a browser canvas or an audio device. The browser version is therefore the same engine linked to a different host crate.</p>
+  <p>The <a href="../crates.html">crate map</a> is an interactive version of this diagram, generated from the workspace's manifests. The role of each crate is listed under <a href="engine-internals.html#engine-crates">engine crates</a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 950" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crate dependency layers, top to bottom. Hosts: engine-shell (native window and the legaia-engine binary), web-play (the browser play page) over web-minigames (the minigames page), both shipped in the web-viewer WASM bundle, asset-viewer. Host glue: parity (oracles, native only), and engine-session (BootSession and the BGM director) with engine-screens (shop, prize, inn and banner screens), both written once and ticked by both play hosts. Engine: engine-render (wgpu), engine-audio (SPU and sequencer) and engine-core (World, the tick, battle loop) with engine-scene-host (SceneHost) and engine-menu-runtime (the pause menu) directly above it, over engine-scene (scene resolution and loading, no World, also linked by engine-minigame-scenes for the dance and fishing venues). Below them the World-free kernel crates in ranks, each linking only lower-ranked ones: engine-minigame-scenes and engine-battle-loop (the battle loop's state and the steps over it alone) at rank 6, over engine-battle-menus (the battle command picker and the Muscle Dome match session), which with engine-menus sits over engine-minigames, beside engine-fishing (ranks 5 to 4); then engine-ui, engine-field, engine-effects, engine-battle and engine-cast (the slot-B cast module bodies) at rank 3; then render-kernels and engine-battle-vm at rank 2; then engine-camera, engine-motion-vm, engine-mode, engine-dev-menu (the developer-menu bodies) and engine-title (the title front end) at rank 1; then engine-vm, engine-dialog and engine-system at the bottom. Under the kernels sit the format-family crates and under those the per-format parser crates.">
       <defs><marker id="en-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -191,53 +181,15 @@
       <text class="dg-edge-label" x="143" y="350">engine-ui, render-kernels</text>
       <text class="dg-edge-label" x="16" y="212">native only</text>
     </svg>
-    <figcaption>Arrows point at what a crate links; layers are drawn as bands and only the edges that cross a layer are shown. The browser host links <code>engine-session</code>, <code>engine-screens</code> and <code>engine-ui</code> but never <code>engine-render</code>, so it carries no wgpu; <code>parity</code> and <code>engine-render</code> are reached only from the native shell. <code>engine-render</code> and <code>engine-audio</code> never depend on <code>engine-core</code>: the renderer sits on the draw-list kernels and the audio stack on the sound parsers alone. <code>engine-screens</code> also links <code>engine-ui</code>, and the crates above the kernel band link the format crates directly as well as through it. No crate re-exports another, so every path names the crate that owns the code.</figcaption>
+    <figcaption>Arrows point at what a crate links; layers are drawn as bands and only the edges that cross a layer are shown. The browser host links <code>engine-session</code>, <code>engine-screens</code> and <code>engine-ui</code> but not <code>engine-render</code>, so it carries no wgpu; <code>parity</code> and <code>engine-render</code> are reached only from the native shell. <code>engine-render</code> and <code>engine-audio</code> do not depend on <code>engine-core</code>: the renderer uses the draw-list kernels and the audio stack uses the sound parsers. <code>engine-screens</code> also links <code>engine-ui</code>, and the crates above the kernel band link the format crates directly as well as through it. No crate re-exports another, so a path always names the crate that contains the code.</figcaption>
   </figure>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Crate</th><th>Role</th></tr></thead>
-    <tbody>
-      <tr><td><code>engine-battle-vm</code></td><td>The battle-side VM kernels: the battle-action state machine, the damage / accuracy / escape formulas, the battle camera script and the battle-overlay leaves around them</td></tr>
-      <tr><td><code>engine-cast</code></td><td>The slot-B cast / summon modules the battle action SM pages in: their tick bodies, each module&rsquo;s own camera and countdown, the cast-arm kernels. One rank above <code>engine-battle-vm</code>, which never names it</td></tr>
-      <tr><td><code>engine-camera</code></td><td>The shared retail GTE camera below the battle VM, the field and the draw kernels: the camera build and projection, the battle pose and GTE constants, the cutscene camera mover, tween and shake, the camera-relative glide</td></tr>
-      <tr><td><code>engine-vm</code></td><td>The field / event, move and effect VMs and the window-widget VM. Each talks to the game through a <code>Host</code> trait, so the crate has no GPU or audio dependency</td></tr>
-      <tr><td><code>engine-motion-vm</code></td><td>The two per-actor motion VMs: pursue / patrol / face-target, and scripted motion over the scene&rsquo;s motion bytecode</td></tr>
-      <tr><td><code>engine-battle</code></td><td>The battle kernels that never touch <code>World</code>: monster AI script, death spoils, AP gauge, stat aggregator, spell / monster / move-power catalogs, encounters, level-up, Seru learning. <code>engine-battle-loop</code> holds the battle state and its own steps, <code>engine-core</code> the loop that reaches the rest of <code>World</code></td></tr>
-      <tr><td><code>engine-core</code></td><td>Where the kernels meet: <code>World</code>, the VM host implementations over it, the tick, the battle loop, saves, and the <code>World</code> side of the sessions whose rules live in the kernel crates. Draws nothing</td></tr>
-      <tr><td><code>engine-scene-host</code></td><td><code>SceneHost</code>, the owner of a running <code>World</code> and the disc index: scene entry and tick, BGM routing, the FMV hand-off, save resume and the live-scene preview. Directly above <code>engine-core</code>, which never names it</td></tr>
-      <tr><td><code>engine-menu-runtime</code></td><td>The pause menu over a running <code>World</code>: <code>MenuRuntime</code>, the field-menu sub-session dispatcher, the out-of-battle action validator host</td></tr>
-      <tr><td><code>engine-scene</code></td><td>The disc-facing half below <code>engine-core</code>: resolving a scene to its PROT entries, loading what it is built from (textures, meshes, the model bank, environment draws), the virtual filesystem. Names no <code>World</code>, so a tool that only reads scenes links it without the simulation. It is a row of the layering table like the other kernels</td></tr>
-      <tr><td><code>engine-minigames</code></td><td>The minigame rules engines that need no <code>World</code> - slot machine, Baka Fighter, dance, the prize exchange, the Muscle Dome contest ladder. Fishing is the crate below it</td></tr>
-      <tr><td><code>engine-fishing</code></td><td>The fishing rules engine below <code>engine-minigames</code>: the pond session all three hosts run, the rod / lure / line actors, the venue chrome, the hub screen and the venue floor grid</td></tr>
-      <tr><td><code>engine-minigame-scenes</code></td><td>The minigames&rsquo; 3D scene surfaces and venues, plus the <code>World</code>&rsquo;s minigame seat. The Baka Fighter duel and the Muscle Dome arena load through a PROT reader; the dance hall and the fishing venue load a scene through <code>engine-scene</code></td></tr>
-      <tr><td><code>engine-effects</code></td><td>The effect kernels that need no <code>World</code>: the action effect scripts, the ribbon and render-mode-4 emitters, the summon scene-graph driver, the screen effects and object effects</td></tr>
-      <tr><td><code>engine-system</code></td><td>The <code>World</code>-free runtime system at the bottom of the engine stack: pad input and the retail pad pump, the stream chunk installer, MDEC DMA sync, sound state, fades, mode-entry initialisers, the RAM-cell map</td></tr>
-      <tr><td><code>engine-mode</code></td><td>The game-mode seat over <code>engine-system</code>: the 28-entry mode table, its driver and the minigame door-warp ids</td></tr>
-      <tr><td><code>engine-menus</code></td><td>The <code>World</code>-free menu front end: item and equipment catalogs, the inventory-use and spell-menu sessions, the window-widget host, the memory-card flow, inn, shop, save, status and pause screens</td></tr>
-      <tr><td><code>engine-battle-menus</code></td><td>The <code>World</code>-free battle side of the menu front end: battle command input, the command-flow byte, the open banner, the timed fight and the Muscle Dome match session</td></tr>
-      <tr><td><code>engine-battle-loop</code></td><td>The battle loop&rsquo;s state below <code>World</code>: <code>BattleState</code> and <code>CastFxState</code>, the round flow and frame clock, and every step that reads or writes that state alone (stat block and buffs, tutorial flow, HUD glides, clip ladder, module stagers). Steps that reach the rest of <code>World</code> stay in <code>engine-core</code></td></tr>
-      <tr><td><code>engine-title</code></td><td>The <code>World</code>-free boot front end: the publisher-logos phase, the title state machine, the title overlay tick and its SCUS primitive helpers</td></tr>
-      <tr><td><code>engine-dialog</code></td><td>The dialog layer below <code>engine-field</code> and <code>engine-menus</code>: the dialog pager (panel, row window, typewriter pacing, the picker slide) and the text balloon</td></tr>
-      <tr><td><code>engine-field</code></td><td>The <code>World</code>-free field kernels: actor programs, the follow camera&rsquo;s parameters and eases, player clip playback, the op-<code>0x49</code> submode, the field event queue, CLUT effects, the world-map controller, the MAN field-script decoders, the inline-dialogue and cutscene-timeline context state and the field camera</td></tr>
-      <tr><td><code>engine-ui</code></td><td>Renderer-agnostic draw lists (<code>TextDraw</code> / <code>SpriteDraw</code>) over the shared render kernels and the battle HUD model - the wgpu-free draw layer both hosts link</td></tr>
-      <tr><td><code>render-kernels</code></td><td>The wgpu-free render kernels both hosts share - GTE math, the screen-primitive builder and its CPU rasteriser, VRAM capture, the effect emitters, the battle-intro transition, enhanced scene lighting. <code>engine-ui</code> builds on it</td></tr>
-      <tr><td><code>engine-render</code></td><td>The wgpu renderer with a software PSX VRAM (1024&times;512, palette decode in the fragment shader)</td></tr>
-      <tr><td><code>engine-audio</code></td><td>From-scratch 24-voice SPU, SsAPI-shaped sequencer, SFX bank; cpal output natively, WebAudio in the browser</td></tr>
-      <tr><td><code>engine-session</code></td><td><code>BootSession</code> - the scene host plus the per-frame order around its tick (mode seat, pause menu, camera, BGM and SFX routing) - and the <code>AudioDirector</code>, both generic over the audio output. Both play hosts tick it</td></tr>
-      <tr><td><code>engine-screens</code></td><td>The shop-family screens composed once for both hosts: the gold shop&rsquo;s windows, the casino prize exchange and coin counter, the Seru-trade panel, the level-up / capture banners</td></tr>
-      <tr><td><code>engine-export</code></td><td>The <code>.glb</code> world exporter behind <code>legaia-engine export-glb</code>: world, NPC, animated-prop, item and party models plus the placement manifest. It steps a scratch <code>World</code> to bake animation, so it sits above <code>engine-core</code>; only the native binary links it</td></tr>
-      <tr><td><code>parity</code></td><td>The engine measured against retail: the VRAM / mode / audio / PCM oracles, the simulation trace, the retail comparison corpus. Tool code no play host ships</td></tr>
-      <tr><td><code>engine-shell</code></td><td>The native host as library code - the <code>play-window</code> window, launcher, replay, scenario runner - plus the <code>legaia-engine</code> binary whose subcommands drive it and the parity tools</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The edges among the <code>World</code>-free kernel crates are a committed table, <code>scripts/ci/crate-layering.toml</code>, and a gate fails any <code>Cargo.toml</code> that departs from it. Each crate&rsquo;s rank is derived from its row: <code>engine-system</code>, <code>engine-dialog</code> and <code>engine-vm</code> at the bottom, then the shared camera <code>engine-camera</code>, <code>engine-mode</code> and the motion VMs, then the battle VM and <code>render-kernels</code>, then the cast modules <code>engine-cast</code> with the battle, effect and field kernels, then the draw-list kernels, fishing, the other minigames and the scene loader <code>engine-scene</code>, then the menus and the minigame scenes. A kernel crate never reaches <code>engine-core</code> or a host, and the edges a crate&rsquo;s role alone does not explain are listed in the table with the items that hold them.</p>
-  <p>The full dependency table, the layering gate and the rule each rank follows are on <a href="engine-internals.html#crate-layering">engine internals: crate layering</a> (<a href="engine-internals.html#dependency-table">dependency table</a>, <a href="engine-internals.html#the-layering-gate">the layering gate</a>).</p>
+  <p>The dependencies among the <code>World</code>-free kernel crates are listed in <code>scripts/ci/crate-layering.toml</code>, and a gate fails any <code>Cargo.toml</code> that departs from the table. Each crate&rsquo;s rank is derived from its row: <code>engine-system</code>, <code>engine-dialog</code> and <code>engine-vm</code> at the bottom, then the shared camera <code>engine-camera</code>, <code>engine-mode</code> and the motion VMs, then the battle VM and <code>render-kernels</code>, then the cast modules <code>engine-cast</code> with the battle, effect and field kernels, then the draw-list kernels, fishing, the other minigames and the scene loader <code>engine-scene</code>, then the menus and the minigame scenes. A kernel crate does not reach <code>engine-core</code> or a host. Edges that a crate&rsquo;s role alone does not explain are listed in the table with the items that need them.</p>
+  <p>See <a href="engine-internals.html#crate-layering">crate layering</a>, the <a href="engine-internals.html#dependency-table">dependency table</a> and <a href="engine-internals.html#the-layering-gate">the layering gate</a>.</p>
 </section>
 
 <section class="doc-section" id="runtime-architecture">
   <h2>Runtime architecture</h2>
-  <p>One session, one world. A host hands the session a pad word and the camera azimuth each frame; the session runs the mode seat and the scene host; the scene host ticks the world; the world drives every VM through the host trait <code>engine-core</code> implements for it. Rendering and audio hang off the side: they consume what the world reports and never reach back into it.</p>
+  <p>Each frame, the host passes the session a controller state and the camera angle. The session runs the mode seat and the scene host, the scene host ticks the world, and the world runs each VM through a host trait implemented in <code>engine-core</code>. Rendering and audio read the state that the world reports and do not write to it.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Per-frame data flow: a host (play-window or the browser) ticks BootSession in engine-session, which drives the ModeSeat (engine-mode) and the SceneHost in engine-scene-host; the SceneHost ticks World, which drives the VMs of engine-vm, engine-motion-vm and engine-battle-vm through host traits. World state is projected into draw lists by engine-ui and engine-screens and drawn by the host's renderer; the BGM director turns sound events into sequencer and SPU work in engine-audio.">
       <defs><marker id="en-rt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -282,24 +234,24 @@
       <text class="dg-edge-label" x="320" y="210" text-anchor="middle">state, read-only</text>
       <text class="dg-edge-label" x="323" y="180">BGM director</text>
     </svg>
-    <figcaption>Solid arrows are calls down the stack; dashed lines are data flowing out to presentation. The VMs see the game only through host traits implemented over <code>World</code>, which is what keeps <code>engine-vm</code>, <code>engine-motion-vm</code> and <code>engine-battle-vm</code> free of GPU and audio code. The field VM&rsquo;s <code>FieldHost</code> is an umbrella over fourteen supertraits, one per concern.</figcaption>
+    <figcaption>Solid arrows are calls; dashed lines are data read for presentation. The VMs reach the game only through host traits implemented over <code>World</code>, so <code>engine-vm</code>, <code>engine-motion-vm</code> and <code>engine-battle-vm</code> contain no GPU or audio code. The field VM&rsquo;s <code>FieldHost</code> combines fourteen supertraits, one per concern.</figcaption>
   </figure>
-  <h3 id="frame-model">The frame model: ticks, display frames and the game's frame step</h3>
-  <p>Three clocks are easy to confuse, and the port keeps them apart.</p>
+  <h3 id="frame-model">Frame timing</h3>
+  <p>The port distinguishes three rates.</p>
   <dl class="kv stack terms">
     <dt>The tick</dt><dd>One <code>World::tick</code> is one retail vsync: a sixtieth of a second of simulated time. The simulation runs at a fixed 60 Hz and is deterministic, on every host.</dd>
-    <dt>The display frame</dt><dd>What the host draws, at the monitor's refresh rate. It is not the tick: a 144 Hz monitor draws more than one frame per tick, a slow machine fewer.</dd>
-    <dt>The game's frame step</dt><dd>How many vsyncs the original game spends on one <em>game</em> frame: 2 in an ordinary town (30 game frames a second), 3 on the world map, more in a heavy scene. It sets how often the per-actor passes run, not how fast time passes.</dd>
+    <dt>The display frame</dt><dd>What the host draws, at the monitor's refresh rate. A 144 Hz monitor draws more than one display frame per tick, and a slow machine draws fewer.</dd>
+    <dt>The game's frame step</dt><dd>How many vsyncs the original game spends on one <em>game</em> frame: 2 in an ordinary town (30 game frames a second), 3 on the world map, more in a heavy scene. It sets how often the per-actor passes run and does not change how fast time passes.</dd>
   </dl>
-  <p><strong>Ticks from display frames.</strong> Retail runs one simulation step per vsync and never catches up: a slow frame makes a slow game. The hosts render at the display's refresh instead, so the engine owns the rules that turn display frames into ticks (<code>engine-field::frame_step</code>), and every host calls them rather than spelling them out. A display frame runs whole 1/60 s ticks with the remainder carried, at most four per frame; a backlog past four is dropped, not carried (<code>SimStepper::drain</code>).</p>
-  <p><strong>Frames that tick no world.</strong> The pause menu, the name-entry prompt and a movie consume a frame's ticks without ticking the world. Under the pause menu that is retail's own shape, since its mode handler runs no frame driver. Under a shop both hosts skip the whole tick tail as well and keep only the menu session and the sound-effect scheduler, as retail's shop mode does.</p>
-  <p><strong>The frame step is measured in retail and priced in the port.</strong> Retail measures how long each frame took and steps by the longest of its last sixteen frame times, over a floor of 2 for a field scene and a world map alike (<code>FUN_80016B6C</code>, the step in <code>DAT_1F800393</code>). A field scene costs what it draws, and about a quarter of the catalogued field states run at 3 on cost alone. The engine has no frame time to measure, so it prices each field frame from engine state - what the frame's render passes would walk - and runs the same law on that price. The step changes how often the per-actor passes run, never how many vsyncs a second of play contains, so it does not enter the host frame loop. The knobs that select the pricing models are in the <a href="#knobs-pacing">frame-pacing table</a> below.</p>
-  <p>The whole of it - the three frame-loop kernels, the minigame floors, the field frame-cost model and its measurements - is on <a href="engine-runtime.html#the-frame-model">engine internals: the frame model</a> and <a href="engine-runtime.html#the-field-frame-cost-model">the field frame-cost model</a>. The rest of the runtime reference is there too: <a href="engine-runtime.html#how-world-is-laid-out">how <code>World</code> is laid out</a>, <a href="engine-runtime.html#the-mode-seat">the mode seat</a>, <a href="engine-runtime.html#one-off-work-a-frames-tick-runs">one-off work a frame's tick runs</a>, <a href="engine-runtime.html#the-derived-field-frame-cost-model">the derived field frame-cost model</a>, <a href="engine-runtime.html#where-a-field-frames-time-goes">where a field frame's time goes</a> and the <a href="engine-runtime.html#architectural-principles">architectural principles</a>.</p>
+  <p>Retail runs one simulation step per vsync and does not catch up after a slow frame, so a slow frame slows the game. The port draws at the display's refresh rate instead and converts display frames into ticks with shared rules (<code>engine-field::frame_step</code>). A display frame runs as many whole 1/60 s ticks as have elapsed, up to four, and carries the remainder. A backlog beyond four is dropped (<code>SimStepper::drain</code>).</p>
+  <p>The pause menu, the name-entry prompt and a movie use up a frame's ticks without ticking the world. For the pause menu this matches retail, whose mode handler runs no frame driver. In a shop, both hosts also skip the rest of the tick and keep only the menu session and the sound-effect scheduler, as retail's shop mode does.</p>
+  <p>Retail measures how long each frame took. It steps by the longest of its last sixteen frame times, with a minimum of 2 for field scenes and the world map alike (<code>FUN_80016B6C</code>, the step in <code>DAT_1F800393</code>). A field scene's cost depends on what it draws, and about a quarter of the catalogued field states run at 3 for that reason. The engine does not run at PlayStation speed, so it estimates the cost of each field frame from what the retail render passes would walk and applies the same rule to the estimate. The models are selected in the <a href="#knobs-pacing">frame-pacing table</a> below.</p>
+  <p>Details are on the runtime page: <a href="engine-runtime.html#the-frame-model">the frame model</a>, <a href="engine-runtime.html#the-field-frame-cost-model">the field frame-cost model</a>, <a href="engine-runtime.html#the-derived-field-frame-cost-model">the derived field frame-cost model</a>, <a href="engine-runtime.html#where-a-field-frames-time-goes">where a field frame's time goes</a>, <a href="engine-runtime.html#how-world-is-laid-out">how <code>World</code> is laid out</a>, <a href="engine-runtime.html#the-mode-seat">the mode seat</a>, <a href="engine-runtime.html#one-off-work-a-frames-tick-runs">one-off work a frame's tick runs</a> and the <a href="engine-runtime.html#architectural-principles">architectural principles</a>.</p>
 </section>
 
 <section class="doc-section" id="hosts">
-  <h2>Hosts: three ways to run one engine</h2>
-  <p>Three interactive hosts run one engine, and a headless one measures it. None of them carries a second implementation of the game: each hands the engine a PlayStation pad word (the controller's buttons as one 16-bit value), ticks it, and draws what it reports.</p>
+  <h2>Hosts</h2>
+  <p>Three interactive hosts and a headless one run the same engine. A host converts input to a PlayStation pad word (the controller's buttons as one 16-bit value), ticks the engine, and draws what it reports.</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Host</th><th>Crate</th><th>Renders through</th><th>Notes</th></tr></thead>
@@ -323,13 +275,13 @@
     </tbody>
   </table>
   </div>
-  <p><code>BootSession</code> and <code>engine-screens</code> both sit on <code>World</code> and <code>SceneHost</code> (<code>engine-core</code>, <code>engine-scene-host</code>); <code>engine-screens</code> draws through <code>engine-ui</code>; and <code>World</code> runs the same minigame rules the minigames page drives by hand.</p>
-  <p>A feature wired into one host and not another is a defect class of its own. The <a href="../tooling/host-drift.html">host-drift</a> gates police it.</p>
+  <p><code>BootSession</code> and <code>engine-screens</code> both sit on <code>World</code> and <code>SceneHost</code> (<code>engine-core</code>, <code>engine-scene-host</code>); <code>engine-screens</code> draws through <code>engine-ui</code>; and <code>World</code> runs the same minigame rules that the minigames page drives directly.</p>
+  <p>The <a href="../tooling/host-drift.html">host-drift</a> gates check for features wired into one host and not another.</p>
 
-  <h3 id="browser-host" data-doc-sub="the-browser-host">The browser host runs the engine itself</h3>
-  <p>The WASM target runs the <em>engine itself</em>, not a second implementation of it. <code>legaia_web_play::runtime::LegaiaRuntime</code> owns a real <code>SceneHost</code> (<code>crates/engine-scene-host/src/scene_host.rs</code>), so the browser executes the same field / event VM, free-movement controller, floor sampler, NPC motion VMs, interaction probe and inline-dialogue runner as the native window. The play page holds a <code>BootSession</code> over its WebAudio output, built over a scene host it assembles in memory from the disc image.</p>
-  <p>The per-frame contract is small: hand the engine a pad word, tell it the camera azimuth (so the d-pad remaps camera-relative), tick it, draw what it reports. Rendering goes through the site's shared WebGL TMD renderer rather than <code>engine-render</code>'s wgpu path.</p>
-  <p>It reaches:</p>
+  <h3 id="browser-host" data-doc-sub="the-browser-host">The browser host</h3>
+  <p>The WASM target runs the engine itself. <code>legaia_web_play::runtime::LegaiaRuntime</code> holds a <code>SceneHost</code> (<code>crates/engine-scene-host/src/scene_host.rs</code>), so the browser executes the same field / event VM, free-movement controller, floor sampler, NPC motion VMs, interaction probe and inline-dialogue runner as the native window. The play page holds a <code>BootSession</code> over its WebAudio output, built over a scene host that it assembles in memory from the disc image.</p>
+  <p>Each frame, the page passes the engine a pad word and the camera azimuth (so that the d-pad is camera-relative), ticks it, and draws the result through the site's shared WebGL TMD renderer instead of <code>engine-render</code>'s wgpu path.</p>
+  <p>It runs:</p>
   <ul class="bullets">
     <li>field and town scenes - map, player, NPCs, doors, dialogue;</li>
     <li>live battles (<code>play_battle*</code>);</li>
@@ -340,20 +292,18 @@
   </ul>
   <p>Each screen is drawn from engine state through the shared <code>engine-ui</code> / <code>engine-screens</code> builders and the site's WebGL renderer.</p>
 
-  <p>What a host must do when it drops the player into a scene with no door behind them - where to seat the party, which story flags to raise, which cutscene to open on - is in <a href="#scene-picker">the scene picker</a> below.</p>
+  <p>Starting the player in a scene that was not entered through a door needs extra work from the host, described under <a href="#scene-picker">the scene picker</a>.</p>
 </section>
 
 <section class="doc-section" id="fidelity">
-  <h2 id="fidelity-and-enhancements">Fidelity and enhancements</h2>
-  <p>The port draws a hard line between the retail-faithful mode and everything layered on top, so that "faithful" stays a testable claim.</p>
-  <p><strong>The retail simulation is the measured ground truth.</strong> In the faithful mode no toggle changes damage, drop rolls, AP costs, encounter rates or story-flag behaviour, and the oracles hold it there:</p>
+  <h2 id="fidelity-and-enhancements">Settings and enhancements</h2>
+  <p>In the retail-faithful mode no toggle changes damage, drop rolls, AP costs, encounter rates or story-flag behaviour. Three kinds of check hold the engine to that:</p>
   <ul class="bullets">
     <li><a href="#engine-integration-scenarios">engine scenarios</a> hash the resulting save bytes against a blessed baseline;</li>
     <li>the <a href="#vram-diff">VRAM diff harness</a> diffs the engine's texture uploads against video memory captured from save states;</li>
     <li>the <a href="../tooling/determinism-replay.html">record / replay</a> format requires the same input file to produce bit-identical state traces twice.</li>
   </ul>
-  <p>Every parity measurement runs against that mode.</p>
-  <p><strong>The port is not bound to that mode.</strong> Enhancements land as explicit toggles that leave the faithful mode bit-identical when off, which is why flipping one never touches replays or the oracles. Defaults follow the better experience: where an enhancement is clearly better it ships enabled; a knob that still defaults to retail marks an enhanced side that is maturing, not a policy of restraint.</p>
+  <p>Enhancements are applied after the point that these checks measure, so changing one does not affect replays or the oracles.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The retail simulation of damage, RNG, scripts and saves produces the faithful frame. The parity oracles, replays and retail comparison measure that frame. Enhancement toggles are layered after it and only change what the play hosts show, so a toggle cannot move an oracle.">
       <defs><marker id="en-fid-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -375,10 +325,10 @@
       <text class="dg-edge-label" x="342" y="138">measured here</text>
       <text class="dg-edge-label" x="608" y="190" text-anchor="middle">every toggle off = this path, bit for bit</text>
     </svg>
-    <figcaption>Enhancements sit after the point the oracles measure, so switching one on cannot move a measurement, and switching all of them off gives the faithful frame back. How the two render switches combine is drawn on the <a href="renderer.html#psx-mode">renderer page</a>.</figcaption>
+    <figcaption>Enhancements are applied after the frame that the oracles measure. Switching all of them off gives the faithful frame. How the two render switches combine is drawn on the <a href="renderer.html#psx-mode">renderer page</a>.</figcaption>
   </figure>
 
-  <h3 id="one-definition-of-retail-faithful">One definition of retail-faithful</h3>
+  <h3 id="one-definition-of-retail-faithful">Selecting retail-faithful mode</h3>
   <p>The knobs live in three places: the persisted options (<code>OptionsState</code>, the file <code>legaia-options.toml</code>), the world's toggles (<code>WorldToggles</code>, reached as <code>World::toggles</code>) and the native window's launch flags. Each has one function that sets its share to retail and one that reads back what is off it:</p>
   <div class="table-wrap">
   <table class="data-table stack">
@@ -390,34 +340,31 @@
     </tbody>
   </table>
   </div>
-  <h4 id="retail-switch">The one switch: <code>--retail</code>, <em>No enhancements</em></h4>
+  <h4 id="retail-switch"><code>--retail</code> and <em>No enhancements</em></h4>
   <p><code>play-window --retail</code> turns every enhancement off and applies both pins for the session, writing nothing back: the options pin, and the world pin through the session switch set both hosts share (<code>legaia_engine_session::session_switches::SessionSwitches::apply</code>, which the browser's retail mode calls too). <code>--dynamic-lighting</code> beside it keeps enhanced lighting on (the retail-compare enhanced smoke tier); the flags that force a single enhancement, tweak or tuning value (<code>--no-ssao</code>, <code>--smart-monsters</code>, <code>--exp-rate</code> and the rest of that family) conflict with it.</p>
   <p>Both hosts also take it live. The page's <em>No enhancements</em> box and the window's <code>F12</code> row of that name pin or release the options mid-game and re-apply the launch's switch set with <code>retail</code> flipped; the page's tweak boxes and the window's tweak rows re-apply it with the switch changed.</p>
   <p>Released, the set gives back exactly what the pin lowered: the launch switches return to their launch values, and the two port guards no switch carries (the hop landing guard, the off-axis battle entry) return to the engine default (<code>retail_released_returns_every_switch_it_lowered</code>).</p>
-  <p>The window logs <code>WorldToggles::retail_deviations</code> once the launch has landed, and under <code>--retail</code> the list is empty. <code>--retail</code> is what the retail-compare image child runs under, so a new enhancement that is added to <code>LaunchFidelity::retail</code> is off in the comparison without anyone remembering a <code>--no-*</code> flag.</p>
+  <p>The window logs <code>WorldToggles::retail_deviations</code> once the launch has landed, and under <code>--retail</code> the list is empty. The retail-compare image child also runs under <code>--retail</code>, so an enhancement added to <code>LaunchFidelity::retail</code> is automatically off in that comparison.</p>
   <h4 id="look-and-feel">The <em>Look and feel</em> preset</h4>
-  <p>Both hosts also offer one row over every setting that changes how the game looks or plays: the launcher's and the <code>F12</code> panel's <em>Look and feel</em> row and the play page's selector of the same name (<code>legaia_engine_session::look_and_feel</code>). It reads <strong>Enhanced</strong> (every row it speaks for at its first-start value), <strong>Original</strong> (the retail-faithful switch plus PSX rasterisation; the rows under it keep their values) or <strong>Custom</strong> (any other mix). The window, the sound levels and the menu colours are the player's machine rather than a look, and stay out of it.</p>
+  <p>Both hosts also offer one setting over everything that changes how the game looks or plays: the launcher's and the <code>F12</code> panel's <em>Look and feel</em> row and the play page's selector of the same name (<code>legaia_engine_session::look_and_feel</code>). It reads <strong>Enhanced</strong> (every row it covers is at its first-start value), <strong>Original</strong> (the retail-faithful switch plus PSX rasterisation; the rows under it keep their values) or <strong>Custom</strong> (any other mix). The window, the sound levels and the menu colours are not part of it.</p>
   <h4 id="picture-preset">The <em>Picture</em> preset</h4>
-  <p>Under it sits a second row over the picture filters alone (texture filter, temporal AA, anti-aliasing, sharpening, colour grade, display filter): the launcher's and the <code>F12</code> panel's <em>Picture</em> row and the play page's selector (<code>legaia_engine_session::picture_preset</code>). It reads <strong>Crisp</strong> (every filter off, the first-start picture), <strong>Smooth</strong> (temporal AA, xBR textures, 20% sharpening), <strong>Scanlines</strong>, <strong>CRT</strong> (the CRT filter with CRT gamma), <strong>LCD</strong>, or <strong>Custom</strong> for any other mix. Temporal AA is read as on or off, so a stored DLSS reads as Smooth; the upscale quality is the player's machine and stays out.</p>
-  <h4 id="no-environment-reads">The engine reads no environment variable for a gameplay switch</h4>
-  <p>A <code>wasm32</code> build has no process environment, so a switch read there is one the browser can never throw. A native session raises its environment switches onto <code>WorldToggles</code> in one place (<code>legaia_engine_session::native::apply_env_world_toggles</code>, on every native session open); the play page has a setter for each player-facing one (<code>set_battle_frame_cadence</code>, <code>set_arts_saved_list</code>, <code>set_smart_monsters</code>, <code>set_world_map_markers</code>).</p>
+  <p>A second row covers the picture filters alone (texture filter, temporal AA, anti-aliasing, sharpening, colour grade, display filter): the launcher's and the <code>F12</code> panel's <em>Picture</em> row and the play page's selector (<code>legaia_engine_session::picture_preset</code>). It reads <strong>Crisp</strong> (every filter off, the first-start picture), <strong>Smooth</strong> (temporal AA, xBR textures, 20% sharpening), <strong>Scanlines</strong>, <strong>CRT</strong> (the CRT filter with CRT gamma), <strong>LCD</strong>, or <strong>Custom</strong> for any other mix. Temporal AA is read as on or off, so a stored DLSS reads as Smooth, and the upscale quality is not part of the preset.</p>
+  <h4 id="no-environment-reads">Environment variables</h4>
+  <p>Engine code does not read environment variables for gameplay switches, because a <code>wasm32</code> build has no process environment and the browser could not set them. A native session copies its environment switches onto <code>WorldToggles</code> in one place (<code>legaia_engine_session::native::apply_env_world_toggles</code>, on every native session open); the play page has a setter for each player-facing one (<code>set_battle_frame_cadence</code>, <code>set_arts_saved_list</code>, <code>set_smart_monsters</code>, <code>set_world_map_markers</code>).</p>
   <p>The frame-cost measurement switches (<code>LEGAIA_BATTLE_FRAME_SPAN</code>, <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_PARTY_STEP</code>, <code>LEGAIA_BATTLE_GPU_COST</code>, <code>LEGAIA_BATTLE_POLY_SOURCE</code>, <code>LEGAIA_BATTLE_CD_TIMING</code>, <code>LEGAIA_FIELD_FRAME_COST</code>, <code>LEGAIA_FISHING_FRAME_COST</code>) have no page setter: the page runs each at its <code>WorldToggles::new</code> value. Tier 15 of the <a href="../tooling/host-drift.html#tiers">host-drift gate</a> fails on a new environment read in an engine crate.</p>
-  <div class="callout callout-trap">
-    <p class="callout-title">A bare <code>World</code> is not retail-pinned</p>
-    <p><code>WorldToggles::new</code> holds every <code>World::toggles</code> knob at its listed default - the photosensitivity slew, the entry pulse, the load-hold skip, the immediate pad, the smooth walk and map display and the default-on tweaks among them - so a host that never plumbs options is safe by default. A headless comparison against retail calls <code>pin_retail</code>.</p>
-  </div>
+  <p>A bare <code>World</code> is not set to retail. <code>WorldToggles::new</code> holds every <code>World::toggles</code> knob at its listed default (the photosensitivity slew, the entry pulse, the load-hold skip, the immediate pad, the smooth walk and map display and the default-on tweaks among them), so that a host without options support still gets the defaults. A headless comparison against retail has to call <code>pin_retail</code>.</p>
 
   <h3 id="current-knobs-and-defaults">Current knobs and defaults</h3>
-  <p>How to read the tables:</p>
+  <p>The columns of the tables are:</p>
   <ul class="bullets">
-    <li><strong>Knob</strong> is the name the launcher, the window's <code>F12</code> panel and the play page show for it where they show one; the link goes to the full entry on <a href="engine-knobs.html">every knob in full</a>, which names the field in code and every control.</li>
-    <li><strong>Default</strong> is what a player gets on a first start. It is the same on the native window and the browser play page unless the cell says otherwise: both read the same <code>OptionsState</code> defaults and the same <code>WorldToggles</code>.</li>
-    <li><strong>Key, launch flag</strong> holds two things. A bare key name (<code>I</code>, <code>F9</code>) is the hotkey, and it works on both hosts: the keys are one table (<code>legaia_engine_session::hotkeys::HOST_HOTKEYS</code>) that the window and the page both resolve. A <code>--flag</code> is the <code>legaia-engine play-window</code> flag that forces the knob for one session. The browser has no command line; its equivalent is the checkbox or selector in the play page's settings, which is remembered.</li>
-    <li><strong>Under <code>--retail</code></strong> says what the retail-faithful switch does to the knob. "Unchanged" means the knob is not a fidelity knob (the player's machine, or a timing model that measures retail on both sides).</li>
+    <li><strong>Knob</strong>: the name shown by the launcher, the window's <code>F12</code> panel and the play page. The link goes to the full entry in the <a href="engine-knobs.html">settings reference</a>, which names the field in code and every control.</li>
+    <li><strong>Default</strong>: the value on a first start. It is the same on the native window and the browser play page unless the cell says otherwise, because both read the same <code>OptionsState</code> defaults and the same <code>WorldToggles</code>.</li>
+    <li><strong>Key, launch flag</strong>: a bare key name (<code>I</code>, <code>F9</code>) is a hotkey that works on both hosts (<code>legaia_engine_session::hotkeys::HOST_HOTKEYS</code>). A <code>--flag</code> is the <code>legaia-engine play-window</code> flag that forces the knob for one session. The browser's equivalent is the checkbox or selector in the play page's settings, which is remembered.</li>
+    <li><strong>Under <code>--retail</code></strong>: what the retail-faithful switch does to the knob. "Unchanged" means that the knob does not affect fidelity (a setting of the player's machine, or a timing model that measures retail in both positions).</li>
   </ul>
-  <p>To get retail for one knob, set it to the value in the last column: press its key, untick its row in the launcher / <code>F12</code> panel / play page, or pass its flag. To get retail for all of them, use the one switch above.</p>
+  <p>To set one knob to retail, give it the value in the last column with its key, its flag or its settings row.</p>
 
-  <h4 id="knobs-picture">Picture: lighting, post-processing, the view's shape</h4>
+  <h4 id="knobs-picture">Picture</h4>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, launch flag</th><th>Under <code>--retail</code></th></tr></thead>
@@ -441,7 +388,7 @@
   </table>
   </div>
 
-  <h4 id="knobs-movement">Movement, controls and pacing the player feels</h4>
+  <h4 id="knobs-movement">Movement and controls</h4>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, launch flag</th><th>Under <code>--retail</code></th></tr></thead>
@@ -461,7 +408,7 @@
   </table>
   </div>
 
-  <h4 id="knobs-camera">Camera and what the field draws</h4>
+  <h4 id="knobs-camera">Camera and field drawing</h4>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, launch flag</th><th>Under <code>--retail</code></th></tr></thead>
@@ -503,8 +450,8 @@
   </table>
   </div>
 
-  <h4 id="knobs-pacing">Frame pacing: the timing models</h4>
-  <p>These are not looks. Each selects how the engine works out the game's <a href="#frame-model">frame step</a>, and both positions measure retail, so <code>--retail</code> leaves every one of them alone. The <em>Switch</em> column names the environment variable that raises or lowers each on a native session (<code>0</code> lowers, <code>1</code> raises); the play page runs each at its default unless the row names a page control.</p>
+  <h4 id="knobs-pacing">Frame pacing</h4>
+  <p>Each of these selects how the engine works out the game's <a href="#frame-model">frame step</a>. Both positions measure retail, so <code>--retail</code> does not change them. The <em>Switch</em> column names the environment variable that raises or lowers each on a native session (<code>0</code> lowers, <code>1</code> raises); the play page runs each at its default unless the row names a page control.</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Switch</th></tr></thead>
@@ -528,7 +475,7 @@
   <p>The remaining measurement switches are listed <a href="engine-knobs.html#knob-more-cost-switches">with their entries</a>.</p>
 
   <h4 id="knobs-host">Sound, saving and the host</h4>
-  <p>These belong to the player's machine or to the host program. None is a fidelity knob, so <code>--retail</code> leaves the sound levels and the focus pause alone; quick save is the exception and is refused in retail mode.</p>
+  <p>These settings belong to the player's machine or to the host program. They do not affect fidelity, so <code>--retail</code> does not change the sound levels or the focus pause. Quick save is the exception and is refused in retail mode.</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, where to set it</th></tr></thead>
@@ -544,7 +491,7 @@
   </table>
   </div>
 
-  <h4 id="knobs-always-on">Port behaviours that are on and not knobs</h4>
+  <h4 id="knobs-always-on">Port behaviours without a switch</h4>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Behaviour</th><th>What the port does</th><th>What retail does</th></tr></thead>
@@ -557,8 +504,8 @@
   </table>
   </div>
 
-  <h4 id="host-hotkeys">Every host hotkey</h4>
-  <p>The whole key table, as both hosts bind it (<code>HOST_HOTKEYS</code> in <code>crates/engine-session/src/hotkeys.rs</code>). Every key is outside the set a player can bind to a pad button. The native window adds <code>F11</code> or <code>Alt+Enter</code> for fullscreen and <code>F12</code> for its settings panel.</p>
+  <h4 id="host-hotkeys">Hotkeys</h4>
+  <p>The key table is shared by both hosts (<code>HOST_HOTKEYS</code> in <code>crates/engine-session/src/hotkeys.rs</code>). No key in it can be bound to a pad button. The native window adds <code>F11</code> or <code>Alt+Enter</code> for fullscreen and <code>F12</code> for its settings panel.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Key</th><th>What it does</th></tr></thead>
@@ -583,18 +530,15 @@
     </tbody>
   </table>
   </div>
-  <p>"Only while walking around" means the key is refused while a front-end screen owns the frame - the publisher logos, the title, a save-select screen, the pause menu, the game-over panel - and the host shows a notice saying so (<code>HostHotkey::refused</code>). An options key edits the persisted options and is remembered.</p>
+  <p>"Only while walking around" means that the key is refused while a front-end screen is open (the publisher logos, the title, a save-select screen, the pause menu, the game-over panel), and the host shows a notice saying so (<code>HostHotkey::refused</code>). An options key edits the persisted options and is remembered.</p>
 
-  <h3 id="two-directions">Two directions that are not uniform: shading and rasterisation</h3>
-  <p>The render path splits in two, and the halves point opposite ways.</p>
-  <ul class="bullets">
-    <li><strong>Shading defaults to retail.</strong> The game's textured and colour mesh paths have no runtime light source: the mesh's baked colour word goes through the GTE depth cue (<code>DPCS</code>) and is applied as <code>texel * colour / 128</code>. The exception is the light-source rows (TMD group flags <code>0x10..=0x17</code>), which the field dispatcher sends to its <code>NCCS</code> / <code>NCCT</code> handlers and which shade through the GTE light (<a href="shading.html">shading</a>). The engine's pipelines draw exactly that. Enhanced lighting is layered <em>over</em> it and is an exact identity when disabled - the interactive hosts turn it on, every parity capture turns it off. See <code>crates/engine-render/src/dyn_light.rs</code> and <a href="renderer.html">renderer</a>.</li>
-    <li><strong>Rasterisation defaults to clean.</strong> <code>psx_mode</code> is off, so the default image is sharper than a PlayStation's: drawn at the window's resolution, with no sub-pixel vertex snap and no 15-bit ordered dither. Here faithfulness is the mode you opt into: PSX mode draws the whole frame on the native 240 lines - 320&times;240 at 4:3, widened to the view's ratio in widescreen (426&times;240 at 16:9) (<a href="renderer-port.html#the-native-target">renderer port: the native target</a>) - and its 4:3 frame is what the retail-compare image channel scores.</li>
-    <li><strong>Affine texturing is not gated.</strong> The PlayStation has no perspective-correct texturing and neither does the mesh path. Affine texture mapping is unconditional, and the swimming textures are the faithful behaviour on both hosts.</li>
-  </ul>
+  <h3 id="two-directions">Shading and rasterisation defaults</h3>
+  <p>Shading follows retail by default. The game's textured and colour mesh paths have no runtime light source: the mesh's baked colour word goes through the GTE depth cue (<code>DPCS</code>) and is applied as <code>texel * colour / 128</code>. The exception is the light-source rows (TMD group flags <code>0x10..=0x17</code>), which the field dispatcher sends to its <code>NCCS</code> / <code>NCCT</code> handlers and which shade through the GTE light (<a href="shading.html">shading</a>). Enhanced lighting is applied on top and has no effect when it is off. The interactive hosts turn it on, and parity captures turn it off. See <code>crates/engine-render/src/dyn_light.rs</code> and <a href="renderer.html">renderer</a>.</p>
+  <p>Rasterisation does not follow retail by default. <code>psx_mode</code> is off, so the image is sharper than a PlayStation's: it is drawn at the window's resolution, with no sub-pixel vertex snap and no 15-bit ordered dither. PSX mode draws the whole frame on the native 240 lines, which is 320&times;240 at 4:3 and wider in widescreen (426&times;240 at 16:9) (<a href="renderer-port.html#the-native-target">the native target</a>). Its 4:3 frame is what the retail-compare image channel scores.</p>
+  <p>Affine texture mapping has no switch. The PlayStation has no perspective-correct texturing, and the mesh path reproduces that on both hosts, including the texture distortion it causes.</p>
 
   <h3 id="patcher-features-and-the-engine">Patcher features and the engine</h3>
-  <p>The disc patcher's fixes and gameplay options graduate into engine switches, so the port offers them without a patched disc. The carried ones are one <code>GameplayTweaks</code> value in the session switch set both hosts apply - the gameplay rows above from Shiny Seru to the battle tuning sliders.</p>
+  <p>Fixes and gameplay options from the disc patcher become engine switches, so that the port offers them without a patched disc. The ones carried so far are held in one <code>GameplayTweaks</code> value in the session switch set that both hosts apply, and appear as the gameplay rows above from Shiny Seru to the battle tuning sliders.</p>
   <p>Every patcher feature is classified on <a href="gameplay-tweaks.html#classification">gameplay tweaks</a>:</p>
   <ul class="bullets">
     <li>retail defects the port avoids by construction and so cannot occur in it - the approach park (softlock), the Conkram freeze, the charm victory freeze, the arts banner width;</li>
@@ -602,29 +546,28 @@
     <li>the disc-content randomizers and mods, which stay with the patcher because the engine plays their output as data.</li>
   </ul>
 
-  <h3 id="leavable" data-doc-sub="every-minigame-must-be-leavable">Every minigame must be leavable</h3>
-  <p>A mode the player can enter has to be one the player can leave, on every host, or reaching it is a softlock. <code>SceneHost::drain_minigame_warp</code> states that invariant for its failure arms ("a script that armed a warp must never be left in a mode with no exit"), and it holds for the successful ones too.</p>
-  <p>Retail does not have one exit to port. Each of the five minigames quits through its own overlay's state machine: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of those arms are ported - the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match, both end the visit through the return warp on both hosts - but each is a different control in a different state, and not every game's own exit is ported.</p>
-  <p><code>World::poll_minigame_escape</code> is therefore an engine affordance rather than a port. Start leaves whichever minigame is live, through that game's own <code>exit_*</code> (so the cash-out, leg report or point bank match a deliberate exit), except on the Baka Fighter attract card, which reads Start as its own begin edge. It closes the mode-24 round trip (<code>World::minigame_return_warp</code>) when the entry came through a door warp. It lives in <code>World::tick</code>, so both hosts inherit it.</p>
-  <p class="provenance">Pinned by <code>engine-shell/tests/casino_floor_softlock.rs</code>, which enters each of the five the way the door warp does and asserts a pad press gets back out.</p>
+  <h3 id="leavable" data-doc-sub="leaving-a-minigame">Leaving a minigame</h3>
+  <p>Every mode the player can enter needs an exit on every host, or entering it is a softlock. In retail, each of the five minigames quits through its own overlay: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of these are ported on both hosts (the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match), and each ends the visit through the return warp. Not every game's own exit is ported.</p>
+  <p>The engine therefore adds one of its own. <code>World::poll_minigame_escape</code> makes Start leave whichever minigame is running, through that game's own <code>exit_*</code>, so the cash-out, leg report or point bank match a deliberate exit. The Baka Fighter attract card is the exception, because it reads Start as its own begin button. The escape closes the mode-24 round trip (<code>World::minigame_return_warp</code>) when the entry came through a door warp. It runs in <code>World::tick</code>, so both hosts have it. <code>SceneHost::drain_minigame_warp</code> covers the failure cases, where a script armed a warp that could not be entered.</p>
+  <p class="provenance">Tested by <code>engine-shell/tests/casino_floor_softlock.rs</code>, which enters each of the five through the door warp and checks that a pad press leaves it.</p>
 </section>
 
 <section class="doc-section" id="scene-picker">
-  <h2>The scene picker: entering a scene without a door</h2>
-  <p>In the game, the player reaches a scene by walking through a door, and the door's script says where they land. A scene picker has no door. Four responsibilities fall to any host that enters a scene that way - the browser's scene picker is the case that exists, and the native <code>--scene</code> entry and <code>F12</code> Scenes page share the code.</p>
-  <p>The section in full is on <a href="engine-knobs.html#scene-picker">Engine: every knob in full</a>, entry by entry:</p>
+  <h2>The scene picker</h2>
+  <p>In the game, the player reaches a scene through a door, and the door's script says where they arrive. A scene chosen from a list has no door, so the host has to decide where to place the party, which story flags to set and which cutscene to open on. The browser's scene picker, the native <code>--scene</code> flag and the <code>F12</code> Scenes page share the code for this.</p>
+  <p>The entries are in the <a href="engine-knobs.html#scene-picker">settings reference</a>:</p>
   <ul class="bullets cols-2">
-    <li id="s-scene-entry-without-a-door" data-doc-sub="scene-entry-without-a-door"><a href="engine-knobs.html#scene-entry-without-a-door">What a host owes a picked scene</a></li>
-    <li id="s-picker-door-arrivals" data-doc-sub="picker-door-arrivals"><a href="engine-knobs.html#picker-door-arrivals">Picker door arrivals: where a picked scene seats the party</a></li>
-    <li id="s-reviewed-picker-seats" data-doc-sub="reviewed-picker-seats"><a href="engine-knobs.html#reviewed-picker-seats">Reviewed picker seats: the scenes the ranked rule gets wrong</a></li>
-    <li id="s-selector-entry-beats" data-doc-sub="selector-entry-beats"><a href="engine-knobs.html#selector-entry-beats">Selector entry beats: opening a picked scene on its cutscene</a></li>
-    <li id="s-pass-through-scenes" data-doc-sub="pass-through-scenes"><a href="engine-knobs.html#pass-through-scenes">Pass-through scenes: a scene that is a passage, not a place</a></li>
+    <li id="s-scene-entry-without-a-door" data-doc-sub="scene-entry-without-a-door"><a href="engine-knobs.html#scene-entry-without-a-door">Host responsibilities</a></li>
+    <li id="s-picker-door-arrivals" data-doc-sub="picker-door-arrivals"><a href="engine-knobs.html#picker-door-arrivals">Choosing the arrival position</a></li>
+    <li id="s-reviewed-picker-seats" data-doc-sub="reviewed-arrival-positions"><a href="engine-knobs.html#reviewed-picker-seats">Reviewed arrival positions</a></li>
+    <li id="s-selector-entry-beats" data-doc-sub="opening-a-scene-on-its-cutscene"><a href="engine-knobs.html#selector-entry-beats">Opening a scene on its cutscene</a></li>
+    <li id="s-pass-through-scenes" data-doc-sub="pass-through-scenes"><a href="engine-knobs.html#pass-through-scenes">Pass-through scenes</a></li>
   </ul>
 </section>
 
 <section class="doc-section" id="ported-vms">
-  <h2>The ported VMs</h2>
-  <p>Most of the game's logic is bytecode run by small interpreters (VMs) inside the original executable and its overlays. Every VM is ported handler by handler: the handler is dumped from Ghidra, written fresh in Rust, and unit-tested with synthetic bytecode (so the suite ships no Sony bytes) and against captured traces. The target is behavioural fidelity per opcode, not byte-exactness of the VM's internals. The full census, including the state-byte dispatchers that are VM-shaped without being bytecode interpreters, is the <a href="vm-inventory.html">VM inventory</a>.</p>
+  <h2>Ported VMs</h2>
+  <p>Most of the game's logic is bytecode run by small interpreters (VMs) in the original executable and its overlays. Each VM is ported one handler at a time: the handler is dumped from Ghidra, written in Rust, and tested with synthetic bytecode (so the suite ships no Sony bytes) and against captured traces. The port matches the behaviour of each opcode, not the internal structure of the VM. The <a href="vm-inventory.html">VM inventory</a> lists them all, including dispatchers that switch on a state byte rather than bytecode.</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>VM</th><th>Retail entry</th><th>Port</th><th>Scope</th></tr></thead>
@@ -640,20 +583,12 @@
     </tbody>
   </table>
   </div>
-  <p>Per-VM notes that are not on the owning pages:</p>
-  <dl class="kv stack terms">
-    <dt>Field VM</dt><dd>Cross-context dispatch (extended-bit prefix), YIELD caller-propagation, the <code>Op49State</code> tristate, the <code>0x4C</code> outer-nibble dispatcher and the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> default-route fourth-flag-bank dispatchers are all wired.</dd>
-    <dt>Move VM</dt><dd>The per-frame entry is <code>actor_tick</code>, mirroring the gate at <code>FUN_80021DF4 + 0x80022B94</code>: skip when <code>wait_timer &gt;= 0</code>, otherwise step, then report <code>Halted</code> if the post-call <code>flags &amp; 0x8</code> bit is set.</dd>
-    <dt>Effect VM</dt><dd>A slot pool (<code>Pool</code>) of 28-byte <code>MasterSlot</code>s and 32-byte <code>ChildSlot</code>s. <code>Pool::init_head</code> / <code>Pool::spawn</code> port <code>FUN_801DE914</code> / <code>FUN_801DFDF0</code>, and the per-frame walker <code>FUN_801E0080</code> is <code>Pool::tick_retail</code> (pass 1) + <code>Pool::child_billboards</code> (pass 2). The walker's only host callback is <code>EffectHost::next_random</code>.</dd>
-    <dt>Battle action SM</dt><dd>A per-frame edge-triggered state machine with 47 explicit states across the bands Attack <code>0x14..0x20</code>, Magic / Item <code>0x28..0x2E</code>, Summon <code>0x32..0x38</code>, Spirit <code>0x3C..0x40</code> / <code>0x46..0x48</code>, Done <code>0x50..0x52</code> / <code>0x5A</code>, Run / Capture <code>0x64..0x6B</code>, Magic-capture <code>0x6E..0x71</code>, terminal <code>0xFD</code> / <code>0xFF</code>. The Tactical-Arts strike band reads per-strike power bytes, hit timing, status effects and hit cues from <code>BattleActionHost::art_record</code> and surfaces them through <code>apply_art_strike(ArtStrikeInfo)</code>.</dd>
-    <dt>Title dispatcher</dt><dd><code>TitleTickState::step</code> executes the graph, including all 56 <code>state[+0x204] = N</code> stores with their guards. Master game mode <code>0x02</code> has <strong>two</strong> writers: <code>LaunchGame</code> (<code>0x06</code>) at <code>0x801DFC00</code> on the NEW GAME route and <code>LaunchFade</code> (<code>0x16</code>) at <code>0x801DFAFC</code> on the load route.</dd>
-    <dt>SCUS sprite-emit primitives</dt><dd><code>engine-title/src/title_prim.rs</code>. The port of the sprite-descriptor dispatcher <code>FUN_800198E0</code> (tag-<code>0x11</code> + alpha-OR pre-pass + width-divisor variants) behind a <code>PrimHost</code> trait, beside forwarding shims for the libgpu wrappers <code>FUN_80058298</code> (<code>ClearImage</code>) and <code>FUN_80058490</code> (<code>MoveImage</code>, whose VRAM copy is <code>psx_tim::Vram::move_image</code>). The overlay-side helpers (<code>FUN_801E1C1C</code> and friends, shared across the menu / battle / shop / save UI overlays) are a separate port.</dd>
-  </dl>
+  <p>Implementation notes for each VM are on <a href="engine-internals.html#per-vm-notes">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="phase3">
-  <h2>Gameplay systems: the map from system to module</h2>
-  <p>The shell loop closes end to end: title &rarr; save-select &rarr; field and encounters &rarr; battle &rarr; menus &rarr; save. <code>BootSession</code> drives all of it through <code>engine-core::World</code>; the rules themselves live in the kernel crates the table names. Each system has its own page; this is the map from system to module.</p>
+  <h2>Gameplay systems</h2>
+  <p>The table maps each gameplay system to the module that implements it. <code>BootSession</code> runs the sequence from title to save-select, field, battle, menus and save through <code>engine-core::World</code>; the rules are in the kernel crates the table names.</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>System</th><th>Module</th><th>Notes</th></tr></thead>
@@ -682,7 +617,7 @@
   </div>
 
   <h3 id="the-lgsf-save-format">The LGSF save format</h3>
-  <p>LGSF is the engine's own save file (<code>crates/save/src/ext.rs</code>). It is versioned and backward-compatible: each version is a sentinel-guarded extension the previous reader stops at.</p>
+  <p>LGSF is the engine's own save file (<code>crates/save/src/ext.rs</code>). It is versioned and backward-compatible: each version adds an extension behind a sentinel, where the previous reader stops.</p>
   <div class="table-wrap">
   <table class="data-table cmd">
     <thead><tr><th>Version</th><th>Adds</th></tr></thead>
@@ -744,25 +679,21 @@
 </section>
 
 <section class="doc-section" id="legal-posture">
-  <h2>Legal posture</h2>
-  <p>The "user brings their own disc" model is the one ScummVM, OpenRCT2, OpenMW and OpenLara use. It holds as long as:</p>
+  <h2>Legal boundary</h2>
+  <p>The user supplies their own disc, as with ScummVM, OpenRCT2, OpenMW and OpenLara. The project follows three rules, and CI enforces them:</p>
   <ul class="bullets">
-    <li>zero Sony bytes ship in the repo or in any released binary;</li>
-    <li>all code is fresh Rust written from format docs and the disassembly reference - not derived assemblies, not auto-translated MIPS;</li>
+    <li>no Sony bytes ship in the repo or in any released binary;</li>
+    <li>all code is Rust written from format docs and the disassembly reference, not derived assemblies or auto-translated MIPS;</li>
     <li>disc-dependent tests skip without the user's disc.</li>
   </ul>
-  <p>CI enforces this for every track.</p>
-  <div class="callout callout-limit">
-    <p class="callout-title">The boundary to respect</p>
-    <p><strong>The dumps in <code>ghidra/scripts/funcs/*.txt</code> are reference material, not committable engine code.</strong> A handler in <code>crates/engine-vm/</code> is a fresh Rust function written <em>from</em> the dump - never pasted from it.</p>
-  </div>
-  <p>The project deliberately does not call this "clean-room": the same people read the Ghidra output and write the Rust, which is not the two-team firewall that term formally means. The boundary actually enforced is narrower and checkable - the dumps stay reference material, no Sony-derived bytes are committed, and no code is mechanically translated.</p>
+  <p>The dumps in <code>ghidra/scripts/funcs/*.txt</code> are reference material and are not committed as engine code. A handler in <code>crates/engine-vm/</code> is a new Rust function written from the dump, with nothing pasted from it.</p>
+  <p>The project does not describe this as "clean-room". That term formally means two separate teams, and here the same people read the Ghidra output and write the Rust.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How it is verified</h2>
-  <p>Nothing of the original executes in the port, so its fidelity is measured rather than inherited (<a href="../tooling/porting-by-reimplementation.html#measured">why</a>). <a href="../tooling/verification-ladder.html">The verification ladder</a> orders the checks below by the question each answers, from format docs to the full game.</p>
-  <p>Open work is tracked structurally rather than as a hand-maintained list. The <a href="../tooling/port-catalog.html">port catalog</a> cross-references every dumped function against its docs page and its <code>// PORT:</code> tag in <code>crates/</code>; the question-level companion is <a href="../reference/open-rev-eng-threads.html">open RE threads</a>.</p>
+  <h2>Verification</h2>
+  <p>None of the original code runs in the port, so its fidelity has to be measured (<a href="../tooling/porting-by-reimplementation.html#measured">why</a>). <a href="../tooling/verification-ladder.html">The verification ladder</a> orders the checks below by the question each one answers, from format docs to the full game.</p>
+  <p>Open work is tracked by the <a href="../tooling/port-catalog.html">port catalog</a>, which cross-references every dumped function against its docs page and its <code>// PORT:</code> tag in <code>crates/</code>, and by the list of <a href="../reference/open-rev-eng-threads.html">open RE threads</a>.</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Instrument</th><th>What it measures</th><th>Command</th><th>Page</th></tr></thead>
@@ -782,10 +713,10 @@
   </table>
   </div>
 
-  <h3 id="engine-integration-scenarios">Engine integration scenarios</h3>
+  <h3 id="engine-integration-scenarios">Engine scenarios</h3>
   <p><code>scripts/engine/scenarios.toml</code> declares scenarios that drive the headless <code>BootSession</code> for a fixed frame count and assert the SHA-256 of the resulting <code>SaveFile</code> byte stream against a recorded baseline. It mirrors the byte-level <a href="../tooling/mednafen-automation.html#the-scenarios-manifest">mednafen scenarios manifest</a>, so a feature touching either layer has regression coverage on the other to consider.</p>
   <p>The schema is in <code>crates/engine-shell/src/scenarios.rs</code>; the disc-gated runner <code>crates/engine-shell/tests/scenarios.rs</code> exercises every entry. The CLI runner is <code>legaia-engine scenarios [--bless]</code>; <code>--bless</code> rewrites the manifest in place with the observed hashes.</p>
-  <p>A row whose <code>expected_save_sha256</code> is empty is "unblessed": the test reports the observed hash and skips the assertion, and the CLI runner exits non-zero unless <code>--bless</code> is on. Every new scenario is therefore reviewed once before it can drift silently.</p>
+  <p>A row whose <code>expected_save_sha256</code> is empty is "unblessed": the test reports the observed hash and skips the assertion, and the CLI runner exits non-zero unless <code>--bless</code> is on. Every new scenario is therefore reviewed once before its hash is recorded.</p>
 
   <h3 id="vram-diff" data-doc-sub="vram-diff-harness">VRAM diff harness</h3>
   <p><code>legaia-engine info --runtime-vram &lt;bin&gt; --vram-diff-png &lt;path&gt;</code> and <code>legaia-engine vram-oracle --runtime-vram &lt;bin&gt;</code> compare engine VRAM (built via <code>SceneResources::build_targeted</code>) against a VRAM blob captured from a save state. <code>vram-oracle</code>, like every parity-oracle subcommand, is in the <code>oracles</code> feature build (the <code>engine-shell</code> README's "Parity oracles" section, <code>crates/engine-shell/README.md</code>). <code>vram-oracle</code> also exposes:</p>
@@ -795,22 +726,14 @@
   </dl>
   <p>Pair it with <code>mednafen-state vram-dump --out-bin</code> for the ground-truth blob, and with <code>mednafen-state prim-dispatch-survey</code> to confirm the per-primitive dispatch tables match between the saves being compared.</p>
 
-  <h4 id="static-mask-parity">Static-mask parity (<code>vram_oracle_e1</code>)</h4>
-  <p>A save state's VRAM is a live snapshot: much of the texture-page region is dynamic or residual (animation frames, battle leftovers, scroll position). Two captures of the same scene (town01 before and after a battle) differ over roughly 40% of the primary texture band, so a stateless engine pre-pass cannot be byte-exact against one snapshot.</p>
-  <p>The disc-gated <code>vram_oracle_e1</code> test therefore asserts against the <strong>static mask</strong> - the words identical across every same-scene capture. For each scene with at least two captures it builds the engine VRAM with the field-mode DMA-every-TIM pre-pass (<code>upload_all_tims</code>) and asserts the engine never uploads a <em>wrong</em> texel on a static pixel in the texture-page region, excluding the runtime-managed NPC / character CLUT band (<code>vram_oracle::NPC_CLUT_BAND_ROWS</code>, around row 479).</p>
-  <p>It checks correctness of what is uploaded, not completeness: boot-resident textures the scene pre-pass does not assemble (font / menu atlases) are not flagged. <code>compute_static_mask</code> / <code>first_static_upload_divergence</code> have disc-free unit tests.</p>
-  <p>"Stable across same-scene captures" is not always "static". Two capture-pinned exceptions each have a refinement:</p>
-  <ul class="bullets">
-    <li><strong>Global shared bands are history-dependent.</strong> The <code>befect_data</code> effect-texture band (one disc source, resident across every field scene) carries a few pixels whose boot-resident value differs from the disc copy until a battle re-uploads the disc bytes. Pinned at <code>(853, 271)</code>: pre-battle / menu captures hold <code>0xFFFF</code> where the disc TIM and every post-battle capture hold <code>0x3333</code>. <code>refine_mask_with_shared_band</code> demands staticity across <strong>all</strong> scenes' captures for cells inside <code>scene::effect_texture_image_rects</code>.</li>
-    <li><strong>World-map CLUT palette cycling.</strong> Row 506's head is the 13-frame ocean CLUT animation (<a href="world-map.html">world map</a>), so a capture holds an arbitrary phase, never the disc base CLUT. The cycling reaches further: rows 508 / 509 each animate a few entries, row 508's entries 32..47 mirror its own 0..15 head, and row 506's tail holds a runtime-generated palette found in no disc bundle. <code>WORLD_MAP_CLUT_CYCLE_CELLS</code> / <code>clear_world_map_clut_cycle_rows</code> exclude the cycled cells - <code>(500, 48..64)</code>, <code>(506, 0..48)</code>, <code>(508, 0..48)</code>, <code>(509, 32..48)</code>, the destinations of the kingdom-universal CLUT-walk operand table - for world-map scenes only. Row 507, a non-animated terrain CLUT, stays asserted.</li>
-  </ul>
+  <p id="static-mask-parity">When several captures of one scene exist, the disc-gated <code>vram_oracle_e1</code> test compares only the words that are identical in all of them. The method and its exceptions are on <a href="engine-internals.html#vram-comparison-notes">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="engine-knobs.html">Every knob in full</a>
+    <a href="engine-knobs.html">Settings reference</a>
     <a href="engine-internals.html">Crates and layering</a>
     <a href="engine-runtime.html">Runtime architecture</a>
     <a href="../architecture.html">Architecture</a>

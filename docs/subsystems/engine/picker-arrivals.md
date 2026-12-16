@@ -33,8 +33,9 @@ Rim Elm (`town01`) is the exception: it is the one scene retail enters without a
 
 The disc-gated sweep `crates/engine-scene-host/tests/picker_door_arrival_disc.rs` enters every scene the play page lists and holds every seat, whatever chose it, to one test: off the wall bits, not walled in, off every gate-1 trigger and kind-0 pad (`taiku2` and `rugi` seat on their beat's trigger by design; the selectors' [entry beats](#selector-entry-beats) are a separate arm the sweep does not take), still in the scene after the first ticks, and, for a seat away from its arrival's tile, not boxed into a pocket by walls and trigger rows. (two tiles of walled path north of `garmel`'s exit row fail it). It prints the scenes that fall back to the cold seat.
 
-## Reviewed picker seats
+<a id="reviewed-picker-seats"></a>
 
+## Reviewed arrival positions
 A few scenes defeat the ranked rule, and `PICKER_SEAT_OVERRIDES` (`engine-scene-host`, `scene_entry::entry_seat`) seats them instead. Each row is one scene, a `PickerSeatRule` and a comment saying why the default fails and where the seat comes from:
 
 - `Arrival { from, tile, step }` - a named `0x3F` arrival from the catalog, stepped whole tiles, taken without the enclosure and trigger tests. The party faces the arrival's sector and inherits the home track, as on a ranked arrival. A row whose arrival the disc does not carry falls through to the ranked rule.
@@ -43,8 +44,9 @@ A few scenes defeat the ranked rule, and `PICKER_SEAT_OVERRIDES` (`engine-scene-
 
 The failures the rows answer come in four shapes. A door that lands behind a closed grille (`conc`) passes the grid's tests, because the grille is a prop body, not a wall bit. An arrival on its own gate-1 trigger is stepped off by the ranked rule, sometimes across a warp or exit row (`geremi`), sometimes skipping the arrival beat the door plays (`rugi`, which the override seats on the door so the first tick fires it). A room whose doorway opens onto the unwalled map edge fails the enclosure test (`koin1b`). And a placeholder arrival is accepted by the grid but lands somewhere unplayable (`urudre2`, `urudre3`). The sweep checks every row seats its scene on a standable tile that is not walled in, at its floor height, and stays there.
 
-## Selector entry beats
+<a id="selector-entry-beats"></a>
 
+## Opening a scene on its cutscene
 The ranked rule steps off every gate-1 trigger and raises no door's flags, so a picked scene never opens on the cutscene a door plays there. For the play hosts' selectors that is the wrong first impression: walking into Garmel, the Rogue's Tower or Noaru through the story entrance opens on a beat. Retail starts a scene's opening beat in one of three ways, and the selector stages each:
 
 | `BeatTrigger` | How retail starts it | How the selector stages it |
@@ -61,10 +63,10 @@ Only flags that were clear are raised, and the next picker staging clears them a
 
 The table is generated, not curated. The disc-gated `crates/engine-scene-host/tests/picker_entry_beats_disc.rs` walks every selector scene's ranked arrivals and builds candidates of the three kinds, every `ArrivalTile` candidate before any `EntryScript` candidate and those before any `NearArrival` one. A trigger record that carries a `0x3F` is a door, not a beat. It stages a fresh picker visit on each in turn and takes the first that passes four tests:
 
-- **It engages the player on the first ticks.** The test is `World::script_context_engages_player`: a walk-on trigger installs the modal timeline, an entry-script spawn a helper context that holds the player.
-- **It runs its own record.** The running context's body is matched against the partition-2 records.
-- **It is a story beat.** It runs at least 20 ticks, and it speaks or runs 300. A silent record shorter than that is a door or lift animation (`kor3`'s lift, `jouinc`'s door).
-- **It hands control back in the scene.** The exceptions are the scenes in `PICKER_BEATS_THAT_LEAVE`, the one curated input: cutscene scenes retail never hands the player control in. `urudre2`'s `P2[9]` ends in an unconditional `0x3F` to `map01`, and every arm of `dream`'s return record `P2[5]` ends in a `0x3F` back to the inn its `0x58x` flag names.
+- It engages the player on the first ticks. The test is `World::script_context_engages_player`: a walk-on trigger installs the modal timeline, an entry-script spawn a helper context that holds the player.
+- It runs its own record. The running context's body is matched against the partition-2 records.
+- It is a story beat. It runs at least 20 ticks, and it speaks or runs 300. A silent record shorter than that is a door or lift animation (`kor3`'s lift, `jouinc`'s door).
+- It hands control back in the scene. The exceptions are the scenes in `PICKER_BEATS_THAT_LEAVE`, the one curated input: cutscene scenes retail never hands the player control in. `urudre2`'s `P2[9]` ends in an unconditional `0x3F` to `map01`, and every arm of `dream`'s return record `P2[5]` ends in a `0x3F` back to the inn its `0x58x` flag names.
 
 An `EntryScript` candidate is only built for a scene the overworld does not enter. A scene with an overworld entrance has its story entrance there, and a beat its entry script plays behind another door's hand-off is a later return: `rikuroa` from `noaru`, `bylon` from `garmel`. The test fails when the committed block and the disc disagree, and `LEGAIA_PICKER_BEATS_WRITE=1` rewrites it. A second test stages every row through the hosts' arm and checks its record engages the player on the first ticks, and `crates/engine-scene-host/tests/scene_selector_cutscenes_disc.rs` follows one scene of each kind (`bubu1`, `bubu2`, `jouine`, `urudre2`, `juui2`) through its whole beat.
 

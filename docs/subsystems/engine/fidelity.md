@@ -2,8 +2,9 @@
 
 Part of [the engine reimplementation](../engine.md): the one definition of retail-faithful, patcher features, the crop and cull under a scripted shot, leavable minigames.
 
-## One definition of retail-faithful
+<a id="one-definition-of-retail-faithful"></a>
 
+## Selecting retail-faithful mode
 The knobs below live in three places: the persisted options
 (`OptionsState`), the world's toggles (`WorldToggles`) and the native
 window's launch flags. Each has one function that sets its share to retail and
@@ -58,8 +59,9 @@ options is safe by default. A headless comparison against retail calls
 
 The disc patcher's fixes and gameplay options graduate into engine switches, so the port offers them without a patched disc. The carried ones are one `GameplayTweaks` value in the session switch set both hosts apply (the rows above from `shiny_seru` to the battle tuning sliders). Every patcher feature is classified on [gameplay tweaks](../gameplay-tweaks.md#classification): retail defects the port avoids by construction (the approach park, the Conkram freeze, the charm victory freeze, the arts banner width), switches carried or still open, and the disc-content randomizers and mods, which stay with the patcher because the engine plays their output as data.
 
-## The visible-tile crop follows the framing
+<a id="the-visible-tile-crop-follows-the-framing"></a>
 
+## Visible-tile crop and framing
 Retail never draws a field scene's whole map: the render library walks only the cells the camera's visible tile window reaches, and each region record sizes that window for retail's own frustum. The window does two jobs. It bounds the ground to what the frame shows, and it leaves out what retail's camera was never meant to see: scenery between the lens and the player past the window's near edge, and the placed objects of another walk region.
 
 The policy (`field_view_window::crop_framing`) has three arms:
@@ -76,8 +78,9 @@ The walk region holds in every arm because retail tests it apart from the window
 
 The placed-object near reject follows the vantage the same way (`field_view_window::retail_vantage`, which also counts a scripted shot and a battle frame as retail's): it drops a whole placed object by its origin's depth, and under a swung, tilted or zoomed follow camera that origin can sit behind the lens while a ground slab fills the view ([renderer.md](../renderer/culling.md#the-placed-object-near-reject)). The per-primitive near reject and the GPU span limit stay armed off the retail vantage.
 
-## A scripted shot keeps the follow knobs out
+<a id="a-scripted-shot-keeps-the-follow-knobs-out"></a>
 
+## Follow settings during a scripted shot
 The distance preset, the orbit, the tilt and the wheel zoom shape the follow camera only. A shot a script stages (op `0x45`) is a framing the record authored, so the knobs stand down while any script that holds the player has one staged (`World::scripted_shot_holds_camera`): a timeline, a spawned helper record, or an ordinary talk on the inline dialogue runner. The talk case is `suimon`'s Water Gate Controller, whose key-use shots (`H` 744 and 872) frame the gate towers edge to edge on retail. Pinned by `engine-shell/tests/water_gate_issues.rs`.
 
 The knobs come back with the follow camera, and the follow camera comes back when the record lets the player go, whether or not it handed the shot back. Retail's ease never asks whether a shot is staged, so a talk or door that ends on its own shot leaves it standing until the player walks, then eases off it. The port does the same: `Camera::release_unheld_shot` drops its focus latch when the record lets go, since a latch that outlives the record freezes the follow camera on the shot for the rest of the scene ([script-vm.md](../script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths)).
@@ -88,8 +91,9 @@ The follow camera also keeps up through a touch or a walk-on record the walk its
 
 The pause menu freezes the field camera too. Retail swaps the field overlay out for the menu's, so the follow ease, the edge clamp `FUN_801DAA50` and the anchor store `FUN_801DBE9C` do not run until it closes, and `Camera::tick_globals` writes nothing in `SceneMode::Menu`; the non-zone writeback there would pin the focus on the raw player without the edge clamp (`web-play/tests/water_gate_menu_wipe.rs`, at `suimon`'s seat).
 
-## The crop and the cull hold under a scripted shot
+<a id="the-crop-and-the-cull-hold-under-a-scripted-shot"></a>
 
+## Crop and cull under a scripted shot
 The crop and the field actor cull both read the cull view the follow camera publishes (focus, region box, visible tile window; `engine-field::camera::event_routing`). Retail's cull `FUN_801D79E8` runs every frame against the scratchpad globals whatever wrote them, so the view is published while the zone follow camera composes and while a script owns the shot. The one gap is a free-roam frame before the follow camera's first compose, whose focus is not yet the one retail's globals would hold. The region box in the view is the world's latch (scratchpad `0x1F800384..87`, written at every re-centre), which a beat's scripted player moves keep current while the follow tick is not running.
 
 A beat that takes the camera before the follow camera runs is cropped and culled for its whole length: `web-play/tests/rikuroa_summit_page.rs` pins the crop over `rikuroa`'s summit beat (`P2[48]`), reached on the arrival tick.
@@ -103,10 +107,11 @@ A seat no door wrote latches the region box at its tile: `World::debug_seat_play
 
 `CameraDistance::Far` is the interactive `play-window` default (1.35x retail's eye-back distance); `CameraDistance::Retail` is the pinned retail framing and the type's own `Default`. The wheel zoom and drag tilt pivot the pose about the **character's body** (`camera_frame::FOLLOW_PIVOT_LIFT` above the feet), not about retail's floor-level focus - which sits a tier under the feet in `town01` and would walk the character out of frame. The tilt clamp is widened to include the scene's own pitch, and both knobs at identity return the retail pose bit for bit.
 
-## Every minigame must be leavable
+<a id="every-minigame-must-be-leavable"></a>
 
-A mode the player can enter has to be one the player can leave, on every host, or reaching it is a softlock. `SceneHost::drain_minigame_warp` states that invariant for its failure arms ("a script that armed a warp must never be left in a mode with no exit"), and it holds for the successful ones too.
+## Leaving a minigame
+Every mode the player can enter needs an exit on every host, or entering it is a softlock. `SceneHost::drain_minigame_warp` covers the failure cases, where a script armed a warp that could not be entered.
 
-Retail does not have one exit to port. Each of the five minigames quits through its own overlay's state machine: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of those arms are ported - the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match, both end the visit through the return warp on both hosts - but each is a different control in a different state, and not every game's own exit is ported.
+In retail, each of the five minigames quits through its own overlay's state machine: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of these are ported on both hosts (the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match), and each ends the visit through the return warp. Not every game's own exit is ported.
 
-`World::poll_minigame_escape` is therefore an engine affordance rather than a port. Start leaves whichever minigame is live, through that game's own `exit_*` (so the cash-out / leg report / point bank match a deliberate exit), except on the Baka Fighter attract card, which reads Start as its own begin edge. It closes the mode-24 round trip (`World::minigame_return_warp`) when the entry came through a door warp. It lives in `World::tick`, so both hosts inherit it. Pinned by `engine-shell/tests/casino_floor_softlock.rs`, which enters each of the five the way the door warp does and asserts a pad press gets back out.
+The engine therefore adds one of its own, `World::poll_minigame_escape`. Start leaves whichever minigame is live, through that game's own `exit_*` (so the cash-out / leg report / point bank match a deliberate exit), except on the Baka Fighter attract card, which reads Start as its own begin edge. It closes the mode-24 round trip (`World::minigame_return_warp`) when the entry came through a door warp. It runs in `World::tick`, so both hosts have it. Pinned by `engine-shell/tests/casino_floor_softlock.rs`, which enters each of the five the way the door warp does and asserts a pad press gets back out.
