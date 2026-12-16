@@ -1,33 +1,34 @@
 # Asset loader
 
-How the runtime stitches per-scene assets together: given a scene name, which
-files get pulled off the disc, in what order, and how the meshes, textures and
-palettes end up wired to each other in RAM and VRAM.
+The asset loader reads the files a scene needs from the disc and installs their
+meshes, textures, palettes and scripts in RAM and VRAM. This page describes which
+files are read for a scene name, in what order, and how they are connected.
 
-**Where it lives.** There is no single loader. Each scene *type* has its own
-entry point, all sharing one dev/retail split: the dev branch loads via PROT
+Each scene type has its own loader. All of them have a development branch and a
+retail branch: the dev branch loads via PROT
 indices; the retail branch resolves the same dev path strings through
 `FUN_8003E6BC` (the path-based opener) into those same indices via
 [CDNAME.TXT](../formats/cdname.md). The main ones are the battle bundle
 (`FUN_800520F0`), the field / town chain (`FUN_8001F7C0` + `FUN_800255B8`), and
 the descriptor walker they both feed (`FUN_80020224` → `FUN_8001F05C`).
 
-**Port counterpart.** `engine-core`'s `SceneResources::build_targeted` (see
+In the port, the loader is `engine-core`'s `SceneResources::build_targeted` (see
 [CLUT-data scattering](#clut-data-scattering)) plus the format parsers -
 `legaia_scene_formats::{scene_asset_table, scene_tmd_stream}` and
 `legaia_actor_formats::battle_data_pack`.
 
-**The thing that catches people out:** the slot→asset mapping is **positional**.
-There is no slot→asset indirection table anywhere; the descriptor's own
-`data_offset` field *is* the indirection, and slot `i` is simply the `i`-th
-8-byte descriptor. People go looking for a lookup table that does not exist.
+Two general rules apply to every scene bundle:
 
-**A second one:** a scene's descriptor offsets are relative to the *extended*
-on-disc footprint, so they routinely point past what the per-PROT TOC crops off.
-An offset that looks out-of-bounds usually is not. See
+- The mapping from slot to asset is positional. Slot `i` is the `i`-th 8-byte
+  descriptor, and its `data_offset` field locates the data. There is no separate
+  lookup table.
+- Descriptor offsets are relative to the entry's extended on-disc footprint, so
+  they can point past the end that the table of contents reports. See
 [Field / town scene loader](#field--town-scene-loader-fun_8001f7c0--fun_800255b8).
 
-## The chain at a glance
+<a id="the-chain-at-a-glance"></a>
+
+## Overview
 
 A scene load is the same five steps whatever the scene type: resolve a PROT
 entry (the disc's flat asset archive) to an LBA, stream its sectors into a
@@ -83,16 +84,18 @@ One battle-scene state (in `FUN_800513F0`, around `0x80051a50`) calls `FUN_8001F
 - Loop: advance by `(prev_size & ~3) + 4` to the next chunk header. Read `header`; if `header & 0xFFFFFF == 0`, exit (terminator). Otherwise:
   - If `(header >> 24) == 0x01` -> call `FUN_800198E0(payload_ptr)` (LoadImage).
   - If `(header >> 24) == 0x02` -> exit (explicit terminator).
-  - Other types are skipped silently (the loop advances without uploading).
-- Returns once the terminator is hit. **It returns `param_1 + 1`** - a pointer to the word just past the terminating header, i.e. the start of the *next* region. The `FUN_80026B4C` TMD register call that follows hooks the parsed TMD into the per-scene mesh pointer table at `0x8007C018 + idx*4`.
+  - Other types are skipped (the loop advances without uploading).
+- Returns once the terminator is hit. It returns `param_1 + 1`, a pointer to the word just past the terminating header, i.e. the start of the next region. The `FUN_80026B4C` TMD register call that follows hooks the parsed TMD into the per-scene mesh pointer table at `0x8007C018 + idx*4`.
 
 This is the path that uploads field NPC palettes to VRAM row 479 - they're plain PSX TIMs wrapped in type-0x01 chunks, dispatched only during battle init. See [`docs/formats/npc-palette.md`](../formats/npc-palette.md) for the cross-save corroboration and [`docs/formats/scene-bundles.md`](../formats/scene-bundles.md#streaming-tail---fun_8001fe70-walker) for the type-byte table.
 
-### One entry, one sub-stream
+<a id="one-entry-one-sub-stream"></a>
 
-A scene_tmd_stream entry holds **exactly one** complete `[chunk0 TMD][type-0x01 TIM chunks][terminator]` sub-stream, then zero padding to its sector-aligned end. `FUN_8001FE70` walks that one sub-stream and returns `param_1 + 1` (past the terminator); the single static caller `FUN_800513F0` (battle init) calls it **once** - the `s3 < 4` loop above the call is the 4-party-member setup.
+### Sub-streams per entry
 
-Not two concatenated sub-streams: an apparent "second sub-stream with its own leading TMD at `0x14000`" in `0006_town01` is PROT entry **0007**, read by the superseded entry-size expression that ran every entry into its successor ([`prot.md`](../formats/prot.md)). Entry 0006 is exactly `0x14000` bytes; entry 0007's own leading TMD is `0x2c20` and its tail TIMs are at `0x2c24` / `0xae48`.
+A scene_tmd_stream entry holds one complete `[chunk0 TMD][type-0x01 TIM chunks][terminator]` sub-stream, then zero padding to its sector-aligned end. `FUN_8001FE70` walks that one sub-stream and returns `param_1 + 1` (past the terminator); the single static caller `FUN_800513F0` (battle init) calls it once; the `s3 < 4` loop above the call is the 4-party-member setup.
+
+The apparent "second sub-stream with its own leading TMD at `0x14000`" in `0006_town01` is PROT entry 0007, read by the superseded entry-size expression that ran every entry into its successor ([`prot.md`](../formats/prot.md)). Entry 0006 is exactly `0x14000` bytes; entry 0007's own leading TMD is `0x2c20` and its tail TIMs are at `0x2c24` / `0xae48`.
 
 `legaia_scene_formats::scene_tmd_stream::sub_streams` returns one block per entry and `battle_tim_chunks` reports every chunk as `Tail`; both keep their post-terminator scan as a regression detector for a buffer that spans more than one entry. The engine's field-mode loader uses `battle_tim_chunks` to **skip** these battle-only TIMs (row-479 palettes aren't field-resident - matching retail).
 
@@ -105,7 +108,9 @@ See [scene-bundles.md](../formats/scene-bundles.md#scene_asset_table---count-pre
 
 The asset chain for any given scene is "load the scene asset table, walk each descriptor, then load each typed sub-asset via the dispatcher." The slot-to-asset mapping itself is **positional + offset-based** and fully pinned (see the walker section below). Cross-references *between* already-loaded sub-assets (e.g. a placed actor in the MAN naming a TMD-pack index) are resolved at runtime from live pointers, not by the loader.
 
-### WARP opcode → minigame door-warp flow (sub_id)
+<a id="warp-opcode--minigame-door-warp-flow-sub_id"></a>
+
+### Minigame door warps (opcode `0x3E`)
 
 The field VM opcode `0x3E` with `op0 >= 100` triggers the minigame door-warp: `sub_id = op0 - 100`. This is stored in `_DAT_8007ba34` and the game mode switches to `0x18` (24, OTHER INIT), whose handler is `FUN_80025980`. Because only 7 destinations exist, a genuine warp's `op0` is always `100..=106`; this range (plus the absence of the `0x80` cross-context prefix) is what the placement classifier uses to reject text-desync phantoms - see [`world-map.md` → classifying the entity kind](world-map/scenes.md#classifying-the-entity-kind-from-its-script).
 
@@ -123,7 +128,9 @@ Key globals:
 
 The `DefaultMapIdResolver` in `engine-scene::scene` uses CDNAME blocks in ascending PROT-index order as a positional approximation. The actual retail warp only supports 7 destinations, not the full CDNAME scene list.
 
-### Name-based scene change (`FUN_8001FD44`) + the transition streamer (`FUN_80021934`)
+<a id="name-based-scene-change-fun_8001fd44--the-transition-streamer-fun_80021934"></a>
+
+### Scene change by name (`FUN_8001FD44`, `FUN_80021934`)
 
 Distinct from the map-id door-warp above, the engine has a **name-based scene-change packet** that sets the destination scene by its CDNAME string. **`FUN_8001FD44(name_ptr)`** copies the target name into `0x8007050C`, syncs it to the active buffer `0x80084548` (`FUN_8001D7F8`), and stages the destination index (`_DAT_8007B8C2 == 0`, the dev arm: `_DAT_8007B9A0` at `gp+0x688`; flag set, which is what retail boots with: directly into `DAT_8007B768`), both from the resolved halfword at `0x80084540`; `s_ERR_CHANGE_PACKET` guards re-entry while a packet is pending (`_DAT_8007BA3C`).
 This is the path the opening's intro-skip packet uses - see [`subsystems/boot.md`](boot.md#the-opening-scene-chain--the-fun_801d1344-intro-skip). Because the destination name is supplied as a code/data string (the skip's `"town01"` is the overlay literal at `0x801CE82C`), this path is **not** constrained to the 7 door-warp map_ids. `see ghidra/scripts/funcs/8001fd44.txt`.
@@ -141,7 +148,7 @@ So the descriptor table `FUN_80020224` walks at `_DAT_8007B85C` is the **raw `.L
 
 The field VM reaches this packet through **opcode `0x3F`** (named scene-change), which carries the destination name *inline in the bytecode* (`[0x3F][i16 index][u8 name_len][name][entry_x][entry_z][dir]`) and calls `FUN_8001FD44(name, index)`. So most in-game scene transitions - including overworld town/dungeon entry, which a scene's controller script lists as a table of `0x3F` ops - carry a recoverable destination name; see [`world-map.md` → scene destinations](world-map/scenes.md#scene-destinations) and [`script-vm.md`](script-vm.md). (`0x3F` is not a dialog opcode.)
 
-The port keeps the actor's timing and drops its streaming. `SceneHost::tick` parks a named transition or an overworld-portal crossing in `scene_transition_actor::SceneTransitionHold`, ticks the state machine once per world tick while the departing scene keeps running (its player engaged, as the parked door record holds it), and commits the `Scene` load on the tick state 4 writes the mode-2 hand-off - 72 ticks at a frame step of 1. Most doors issue a `0x41`-frame exit fade (`34 05 FF FF FF 41 00`) just before their `0x3F`, and it lands inside that hold.
+The port keeps the actor's timing without the streaming. `SceneHost::tick` parks a named transition or an overworld-portal crossing in `scene_transition_actor::SceneTransitionHold`, ticks the state machine once per world tick while the departing scene keeps running (its player engaged, as the parked door record holds it), and commits the `Scene` load on the tick state 4 writes the mode-2 hand-off - 72 ticks at a frame step of 1. Most doors issue a `0x41`-frame exit fade (`34 05 FF FF FF 41 00`) just before their `0x3F`, and it lands inside that hold.
 
 A request a walk-on record posts on its first slice is parked the same way. The tile compare steps the record it spawns in place, after the tick's hold has looked, so an exit record that opens on its `0x3F` (`dolk` `P2[0]`, Drake Castle's gate to `map01`) parks on the crossing tick rather than entering the destination there. A walk film of `drake_castle_to_worldmap` (`--pad 0-30:UP`) crosses at vsync `3` on both sides; retail stays in mode `3` to vsync `76`, and the engine enters `map01` at tick `75`.
 
@@ -156,16 +163,18 @@ A request a walk-on record posts on its first slice is parked the same way. The 
 
 So a door taken while a voice line still reads waits for the line, and a seek-ahead left parked would hold a departure for good. No shipped script does that: every field seek-ahead (`36` with a zero selector, about forty sites) reaches its one-shot before any `0x3F` or warp in its record (`engine-core/tests/seek_ahead_departure_disc.rs`, a linear walk, so a branch between the two is not followed). The port seats the gate on `World::field_xa_busy` (the one-shot's read span, or the seek's park), which the scene host hands `SceneTransitionHold::start_gate` before each tick, in both load-timing modes.
 
-## Asset descriptor walker (`FUN_80020224`) - the slot→asset mapping
+<a id="asset-descriptor-walker-fun_80020224---the-slotasset-mapping"></a>
 
-Walks the [asset descriptor format](../formats/asset-descriptor.md) and calls the asset-type dispatcher per descriptor. Its sole runtime caller in retail is the town overlay's `FUN_801D6704` (MAIN_INIT) at `0x801D6B0C` with `a0 = 0`. The result is stored at `0x80087AF8`. So the walker IS exercised by retail gameplay, just not from a static call site inside `SCUS_942.54`.
+## Asset descriptor walker (`FUN_80020224`)
 
-`FUN_801D6704`'s own step order, the BGM-slot resolve it does on the way, and the player seat it ends with are ported as `legaia_engine_system::mode_entry_init` (`FIELD_INIT_STEPS` / `field_bgm_plan` / `field_spawn`); the spawn arms are detailed in [`field-locomotion.md`](field-locomotion.md#spawn-position-on-scene-entry). Two things about the function are easy to get wrong from the corpus:
+Walks the [asset descriptor format](../formats/asset-descriptor.md) and calls the asset-type dispatcher per descriptor. Its sole runtime caller in retail is the town overlay's `FUN_801D6704` (MAIN_INIT) at `0x801D6B0C` with `a0 = 0`. The result is stored at `0x80087AF8`. There is no call to it inside `SCUS_942.54` itself.
 
-- **Cite the live-RAM captures, not `overlay_0897_801d6704.txt`.** The static-base dump is correctly based but has a gap - it jumps `0x801d71b4 -> 0x801d72d4` and carries no `jr ra`. The base-`0x801C0000` captures agree with each other across all 901 instructions.
-- **The BGM id is not the slot.** At or above `0x7D0` (= 2000) `_DAT_8007BAC8` is an offset into the `music_01` bank. Below it the change-test index is `id + _DAT_80084540 + 6`, but the index the loader reads is overwritten with `*(0x8007BC64) + 2` - a scene-local id plays a fallback track, never a scene-block entry ([`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank)). A global id passes through, which is the same `2000 + track` global space [`music-tracks.md`](../reference/music-tracks.md) describes. Id `0x814` is special-cased into a **two-stream** load (asset ids `0x428` then `0x422`), latched by `_DAT_8007B9B8` so a re-entry does not re-read them.
+`FUN_801D6704`'s own step order, the BGM-slot resolve it does on the way, and the player placement it ends with are ported as `legaia_engine_system::mode_entry_init` (`FIELD_INIT_STEPS` / `field_bgm_plan` / `field_spawn`); the spawn cases are detailed in [`field-locomotion.md`](field-locomotion.md#spawn-position-on-scene-entry). Notes on the function:
 
-The mapping a scene loads is **positional** - there is no separate slot→asset indirection table; the descriptor's `data_offset` field *is* the indirection. The full chain, traced from the field init at `FUN_801D6704`:
+- Cite the live-RAM captures, not `overlay_0897_801d6704.txt`. The static-base dump is correctly based but has a gap - it jumps `0x801d71b4 -> 0x801d72d4` and carries no `jr ra`. The base-`0x801C0000` captures agree with each other across all 901 instructions.
+- The BGM id is not the slot. At or above `0x7D0` (= 2000) `_DAT_8007BAC8` is an offset into the `music_01` bank. Below it the change-test index is `id + _DAT_80084540 + 6`, but the index the loader reads is overwritten with `*(0x8007BC64) + 2` - a scene-local id plays a fallback track, never a scene-block entry ([`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank)). A global id passes through, which is the `2000 + track` global space [`music-tracks.md`](../reference/music-tracks.md) describes. Id `0x814` is special-cased into a **two-stream** load (asset ids `0x428` then `0x422`), latched by `_DAT_8007B9B8` so a re-entry does not re-read them.
+
+The full chain, traced from the field init at `FUN_801D6704`:
 
 1. **`per_stage_init` (`FUN_8001E1B4`)** allocates a single 0x62C00-byte asset buffer once at boot and stores its base at `_DAT_8007b85c` (`FUN_80017888(0, 0x62c00)`).
 2. **The transition streamer `FUN_80021934`** (spawned by `FUN_8001FD44` - see the scene-change section above) has already streamed the destination's raw `.LZS` bundle (raw TOC entry `scene_base + 3`) **wholesale into `_DAT_8007b85c`** during the transition fade, so the count word sits at the buffer base with no relocation step. **`field_asset_loader` (`FUN_8001F7C0`)** separately stages the scene's three sidecars into the per-scene buffer `*(0x1F8003EC)`: `DATA\FIELD\<scene>.MAP` at `+0`, `DATA\FIELD\<scene>.PCH` (the [`scene_v12_table`](../formats/scene-v12-table.md) walk-on trigger patch; zero-fill `0x800` when absent) at `+0x12000`, and `efect.dat` at `+0x12800` (`= _DAT_8007B8D0`). `see ghidra/scripts/funcs/8001f7c0.txt`.
@@ -175,11 +184,15 @@ The mapping a scene loads is **positional** - there is no separate slot→asset 
 So **slot `i` ⇒ the `i`-th 8-byte descriptor; payload at `base + data_offset`; handler keyed by `type_size >> 24`.** `legaia_scene_formats::scene_asset_table::resolve` returns the table plus the base it is relative to for **both** the bare variant (count word at offset 0) and the prescript-prefixed [`SceneScriptedAssetTable`](../formats/scene-bundles.md) variant (count word at a 0x800-aligned offset past the event prescript); `SceneAssetTable::slots` reproduces the positional walk and `SceneAssetTable::payload_range(slot, base)` resolves a slot's payload span. A disc-gated corpus test (`scene_asset_table_walk_real`) verifies the walk against every classified entry (88 bare + 79 scripted): the first slot anchors at `base + header_end` and every slot's type is a legal dispatcher type.
 The base the walker receives is `_DAT_8007b85c` because the transition streamer put the raw bundle there (statically pinned); for the scripted variant the count word sits at its 0x800-aligned in-file offset past the prescript, which the static resolver reconstructs structurally.
 
-### The walk is what fills the mesh pool
+<a id="the-walk-is-what-fills-the-mesh-pool"></a>
+
+### Mesh pool
 
 Two dispatcher cases register into the runtime TMD pointer table `DAT_8007C018`, and the walk above is the only path to them: type `0x02` (`TMD`) decodes its payload to an [`container-formats::pack`](../formats/pack.md) and calls `FUN_80026B4C` once per member, type `0x09` (`TMD2`) registers a single bare mesh. `FUN_80026B4C` stores at `DAT_8007C018 + DAT_8007b774 * 4` and post-increments, so the pool is those registrations in walk order, past the resident 5-mesh head. Byte-level detail, and why a magic sweep of a scene block is not equivalent, in [`scene-bundles.md` § The mesh pool is the descriptor walk](../formats/scene-bundles.md#the-mesh-pool-is-the-descriptor-walk). Engine side: `legaia_scene_formats::scene_asset_table::mesh_pool` feeding `legaia-engine-scene::scene_resources`.
 
-## CLUT-data scattering
+<a id="clut-data-scattering"></a>
+
+## Texture upload
 
 Many character meshes reference CLUT rows that live in **different PROT entries** from their TMD source. The runtime asset chain stitches them together - the loader puts the relevant TIMs into VRAM before the TMD is rendered.
 
@@ -196,7 +209,9 @@ This matches what the retail field loader does (DMA only the texture bytes the c
 `FIELD_SHARED_BLOCKS = ["init_data", "player_data"]` is the set of CDNAME blocks the retail field engine keeps resident in VRAM across scene transitions. The **field-character meshes and textures both originate from PROT 0874** (the `player.lzs` container `FUN_8001E890` loads by disc index `0x36c`): §0 = the 5-TMD character mesh pack that populates `DAT_8007C018[0..4]`, §1 = effect / `vdf` models, and §2 = the field-character texture pack - eight TIMs uploaded to VRAM (the three Vahn/Noa/Gala atlas pages at texpage `(832, 256)` with per-character CLUTs on row 478). See [`character-mesh.md` § Textures (field form)](../formats/character-mesh.md#textures-field-form) and [`world-map-overlay.md` § Disc-side source of `[0..4]`](../formats/world-map-overlay.md#disc-side-source-of-04).
 PROT 876 (`player_data`) is a separate streaming file - VAB + an empty `TIM_LIST` + a SEQ trailer - and carries neither the meshes nor the player textures (the player atlas is not there at `fb=(768, 0)` / CLUT `(0, 500)`). The `init_data` block resolves through its legacy unshifted window to extraction entry 0, which is the retail twin of the dev-tree `title.pak` (two TIMs at `(704,0)` / `(704,256)` and a pack of 29 TMDs); the boot-resident UI tiles are raw TOC entry 0, CDNAME's own `init_data`, uploaded separately ([`boot.md`](boot.md#raw-toc-entries-0-and-1-init_data-gameover_data)). `SceneHost::enter_field_scene` passes both blocks to `build_targeted` so the player atlas survives every town / dungeon transition without being re-uploaded per scene.
 
-### Field vs battle dispatch (`SceneLoadKind`)
+<a id="field-vs-battle-dispatch-sceneloadkind"></a>
+
+### Field and battle sets (`SceneLoadKind`)
 
 `SceneResources::build_targeted_with_options(scene, shared, BuildOptions { kind })` lets callers pick the dispatch path the build mimics:
 
@@ -205,14 +220,16 @@ PROT 876 (`player_data`) is a separate streaming file - VAB + an empty `TIM_LIST
   - `scene_tmd_stream` entries are excluded entirely - their leading TMDs go to the battle character TMD register (`_DAT_8007B864`), never rendered from a field scene, and their type-0x01 TIM chunks upload the same mesh's textures. Retail field saves carry row 479 fb_x=0..256 = zero.
   - `battle_data` records are skipped at parse + upload time - the pack is battle-init resident, not part of field VRAM.
 
-`SceneHost::enter_field_scene` uses `SceneLoadKind::Field` so the engine port matches the retail dispatch boundary. `BuildOptions::default` is `Battle`, which is the wider of the two builds and therefore the safe default for a caller that has not stated which mode it is loading for.
+`SceneHost::enter_field_scene` uses `SceneLoadKind::Field` as retail does. `BuildOptions::default` is `Battle`, which loads more and is the safer default for a caller that does not state a mode.
 
-### Entries the sweep must never touch (all kinds)
+<a id="entries-the-sweep-must-never-touch-all-kinds"></a>
 
-The block sweep walks *entries*, and two classes in a scene's CDNAME block are not assets at all:
+### Entries the sweep skips
+
+Two classes of entry in a scene's CDNAME block hold no assets and are skipped:
 
 - **v12 trigger sidecars** (`Class::SceneV12Table`) - streamed through the conditional `.PCH` trigger channel, never the VRAM/TMD pre-pass. The exception is a sidecar that *hosts* the scene's v12-embedded asset bundle (`rikuroa` / `dolk2`).
-- **pochi-filler slots** (`Class::PochiFiller`) - reserved-but-unused slots (`pochipochi...`). A pochi slot is **one 2048-byte sector** and carries no TIM: all 266 of them are that one size, and a TIM-header sweep over the whole corpus returns nothing. The pages that erase a scene's **ground-tile atlas** at tpage `0x0C` are real, but they belong to the `scene_tmd_stream` entry that *follows* the slot, reached by the superseded entry-size expression ([`prot.md`](../formats/prot.md)); a slot sized as the sector gap to its successor has no reach at all (see [`pochi.md`](../formats/pochi.md) and [`world-map.md`](world-map/ground-texturing.md#ground-texturing)). Retail never dispatches a reserved slot; neither does the build, which is what keeps the neighbour's pages out of field VRAM.
+- **pochi-filler slots** (`Class::PochiFiller`) - reserved-but-unused slots (`pochipochi...`). All 266 of them are one 2048-byte sector, and a TIM-header scan over the whole set finds none. The `scene_tmd_stream` entry that follows a pochi slot holds pages that would overwrite a scene's ground-tile atlas at tpage `0x0C`; a superseded entry-size expression read past the slot into that entry ([`prot.md`](../formats/prot.md), see [`pochi.md`](../formats/pochi.md) and [`world-map.md`](world-map/ground-texturing.md#ground-texturing)). Retail does not dispatch a reserved slot, and neither does the port.
 
 Both skips apply in every `SceneLoadKind`. Regression: `crates/engine-scene/tests/field_ground_texture_pages_disc.rs`.
 
@@ -230,15 +247,17 @@ To find which PROT entry provides a missing CLUT row, run:
 asset clut-finder <vram_x> <vram_y> --extracted-root extracted
 ```
 
-This walks `extracted/tim_scan/<entry>/*.tim` and reports every TIM whose CLUT (or image, with `--clut-only` off) covers the requested VRAM cell. The output gives `(entry, tim, kind, fbx, fby, w, h)` rows so the user can pick the matching entry directory and pass it via `--vram-extra-dir`. This is the principled discovery step before adding a viewer overlay.
+This walks `extracted/tim_scan/<entry>/*.tim` and reports every TIM whose CLUT (or image, with `--clut-only` off) covers the requested VRAM cell. The output gives `(entry, tim, kind, fbx, fby, w, h)` rows so the user can pick the matching entry directory and pass it via `--vram-extra-dir`. 
 
 For scene-level diagnostics that don't need a pre-extracted tree, `legaia-engine clut-trace --scene <name> --disc <bin>` walks every dropping `MissingClut` prim in a CDNAME scene, identifies the unique missing CLUT rows (by `(cba, depth)`), and reports the suppliers found across the whole PROT corpus by **rectangle containment** (PSX TIMs commonly pack 16 distinct 16-entry 4bpp palettes into one 256-wide CLUT block, so a CBA's 16-pixel slot sits inside a wider supplier rect). Pair with `--runtime-vram <bin>` (mednafen save state captured via `mednafen-state vram-dump --out-bin`) to mark which missing rows are populated at runtime (engine loader gap) vs absent everywhere (mesh references unreachable CLUT - likely needs a sub-pack walker port).
 
-### Row-479 NPC CLUTs: scene_tmd_stream type-0x01, not battle_data
+<a id="row-479-npc-cluts-scene_tmd_stream-type-0x01-not-battle_data"></a>
+
+### NPC palettes on row 479
 
 The four town01 NPC TMDs at field intersections sample CLUT row y=479 slots x=128..240 (`CBA = 0x77C8..0x77CF`). Those palettes are not in the `battle_data` block (the player battle files, extraction 863..866) - the [byte-match corpus](../formats/battle-data-pack.md#vram-byte-match-corpus) rules that out. Their source is the matching `scene_tmd_stream` entries in *town01's own CDNAME block*, wrapped in type-0x01 chunk headers that `FUN_8001FE70` dispatches during battle init (see [`npc-palette.md`](../formats/npc-palette.md)). Retail field saves carry row 479 = zero because retail field-mode rendering never has those CLUTs resident either.
 
-`SceneResources::build_targeted_with_options(.. SceneLoadKind::Field)` matches this dispatch boundary: it excludes both the leading TMD and the type-0x01 TIMs from every `scene_tmd_stream` entry, so the field-mode TMD pool drops the battle character meshes that retail wouldn't render either. A field scene built in battle mode reports a block of "MissingClut" prims for exactly this reason: they belong to meshes field mode does not load, so their CLUTs are legitimately absent rather than lost.
+`SceneResources::build_targeted_with_options(.. SceneLoadKind::Field)` matches this dispatch boundary: it excludes both the leading TMD and the type-0x01 TIMs from every `scene_tmd_stream` entry, so the field-mode TMD pool drops the battle character meshes that retail wouldn't render either. A field scene built in battle mode reports a block of "MissingClut" prims for this reason: they belong to meshes field mode does not load, and their CLUTs are correctly absent.
 
 The [player battle file](../formats/battle-data-pack.md) parser remains the entry point for battle-init: `legaia_actor_formats::battle_data_pack` decompresses every TMD slot's LZS stream and exposes the embedded Legaia TMDs + 32-byte layout header. The post-TMD texture / CLUT pool descriptor at `u32[3..0x20]` points at specific palette positions, but its encoding is not pinned (see [`battle-data-pack.md`](../formats/battle-data-pack.md#open-questions)).
 
@@ -246,9 +265,11 @@ The [player battle file](../formats/battle-data-pack.md) parser remains the entr
 
 `legaia-engine vram-oracle --scene <name> --disc <bin> --runtime-vram <bin>` rebuilds the scene's targeted VRAM and reports per-band overlap counts (top half / texpage primary / texpage CLUTs) against the runtime ground truth. `--diff-png <path>` writes the same colour-coded RGBA8 diff as `info --vram-diff-png` (red = runtime-only / gap, green = engine-only / extras, blue = both non-zero with different content, greyscale = exact match). `--tiles` adds a 64x64 tile-by-tile breakdown so a specific page-X region's coverage can be inspected. The runtime VRAM blob comes from `mednafen-state vram-dump <save> --out-bin`.
 
-## Music / SFX selection (BGM lookup)
+<a id="music--sfx-selection-bgm-lookup"></a>
 
-Documented under the [field VM](script-vm.md) → "BGM lookup table" section. The short version: a global BGM id is an offset, not a literal table lookup. `FUN_800243F0` resolves `bgm_id >= 2000` to the global pool at `_DAT_8007BC64 + bgm_id - 2000`. For `bgm_id < 2000` it stores the scene-block index `_DAT_80084540 + 6 + bgm_id` only as its change test and loads `_DAT_8007BC64 + 2` (global slot 2) instead ([`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank)). There is no BGM table in `SCUS_942.54`; the `music_01` bank's order *is* the table.
+## Music selection
+
+Documented under the [field VM](script-vm.md) → "BGM lookup table" section. A global BGM id is an offset into the music bank. `FUN_800243F0` resolves `bgm_id >= 2000` to the global pool at `_DAT_8007BC64 + bgm_id - 2000`. For `bgm_id < 2000` it stores the scene-block index `_DAT_80084540 + 6 + bgm_id` only as its change test and loads `_DAT_8007BC64 + 2` (global slot 2) instead ([`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank)). There is no BGM table in `SCUS_942.54`; the order of the `music_01` bank serves that purpose.
 
 ## Sound bank loader (`FUN_8001FA88`)
 

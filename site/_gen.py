@@ -962,6 +962,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/boot.html",       "Boot path",                     "subsystems/boot",            "subsystems/boot.html"),
     ("subsystems/boot-internals.html","Boot path: internals",       "subsystems/boot-internals",  "subsystems/boot-internals.html"),
     ("subsystems/asset-loader.html","Asset loader",                 "subsystems/asset-loader",    "subsystems/asset-loader.html"),
+    ("subsystems/asset-loader-internals.html", "Asset loader: internals", "subsystems/asset-loader-internals", "subsystems/asset-loader-internals.html"),
     ("subsystems/script-vm.html",  "Field / event script VM",       "subsystems/script-vm",       "subsystems/script-vm.html"),
     ("subsystems/script-vm-internals.html","Script VM: internals",  "subsystems/script-vm-internals","subsystems/script-vm-internals.html"),
     ("subsystems/script-vm-dialogue.html", "Field VM: dialogue", "subsystems/script-vm-dialogue", "subsystems/script-vm-dialogue.html"),

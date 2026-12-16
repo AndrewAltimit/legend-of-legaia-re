@@ -152,6 +152,7 @@ const NAV = [
       { href: 'subsystems/boot.html', text: 'Boot path', key: 'subsystems/boot' },
       { href: 'subsystems/boot-internals.html', text: 'Boot path: internals', key: 'subsystems/boot-internals', indent: true },
       { href: 'subsystems/asset-loader.html', text: 'Asset loader', key: 'subsystems/asset-loader' },
+      { href: 'subsystems/asset-loader-internals.html', text: 'Asset loader: internals', key: 'subsystems/asset-loader-internals', indent: true },
       { heading: 'Field: towns and dungeons' },
       { href: 'subsystems/field-locomotion.html', text: 'Field locomotion', key: 'subsystems/field-locomotion' },
       { href: 'subsystems/field-locomotion-internals.html', text: 'Field locomotion: internals', key: 'subsystems/field-locomotion-internals', indent: true },
