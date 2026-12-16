@@ -130,7 +130,7 @@ capture's comparison child runs it. The summon bands a Mednafen recording covers
 end read that recording's steps (Theeder, Zenoir, Swordie: `MEDNAFEN_ARM_STEPS`). A frame
 priced from its own work runs on the console clock, under the polls at the `.22` share and
 behind the GPU's wait where the drawn table outlasts the CPU
-([the console's clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)).
+([the console clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)).
 
 A frame priced off a PCSX-Redux table (an arm's step, the action-state table) keeps the
 console's factor. Read there, the tables agree with Mednafen's own per-arm steps on `.64` of

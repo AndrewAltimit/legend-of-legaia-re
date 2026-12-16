@@ -425,8 +425,7 @@ Films that score lower with the law on, by cause:
   `3` once the line's read stops loading the frame, which the arm table carries on both clocks
   (`cast_module_frame_step::CAPTURE_ARM_READ_TAILS`).
 - The polls' share over a cheap fight. Spoon's Hyper Heal (`-.024`) runs its loaded frames at `8`
-  where retail's run `5` and `6`: its fight costs some `150` under the table ([a heavy fight's hit
-  frames](frame-cost-gpu.md#a-heavy-fights-hit-frames)), so the share over the table overshoots.
+  where retail's run `5` and `6`: its fight costs some `150` under the table ([hit frames of heavy fights](frame-cost-gpu.md#a-heavy-fights-hit-frames)), so the share over the table overshoots.
   Aluru's Cannon and Astral Wave read the same way.
 - The item's floor on a line that does not load. Death Game's frames under its `425`-vsync line
   run their step on retail, where the floor runs every one to five vsyncs (`136` overrun ticks

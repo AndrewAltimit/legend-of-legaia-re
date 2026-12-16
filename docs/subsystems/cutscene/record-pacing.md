@@ -43,7 +43,8 @@ the field VM's frame delta is the game frame's length on the vsyncs that are gam
 between them (`FrameClock::script_frame_delta`, keyed on the actor pool's game-tick clock). The
 wait sum then moves exactly as retail's does, and a record that reaches a wait between two game
 frames falls onto the frame grid at its first credit. Crediting one unit per vsync instead holds a
-wait for `N - 1` ticks, up to two vsyncs too long per wait at step `3`.
+wait for `N - 1` ticks, up to two vsyncs too long per wait at step `3`; over the opening record's
+waits that is some thirty vsyncs by its last vignette.
 
 The narration roller counts the same display frames, and `World::clock.display_frames` counts
 elapsed display frames for consumers that advance in retail-frame time - the camera glide diffs it

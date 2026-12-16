@@ -187,7 +187,7 @@ pass after its frame cost leaves the XA stream's clamp (`700` from vsync `37`,
 capture-3 opening, `519` ticks, the rings would run a step long for about forty
 vsyncs; the arm prices its own work once the line's read ends, and the step
 falls within four vsyncs of retail's (the film `.970`, `.941` held at the table,
-[where a line's clamp ends](../battle-stage-camera/frame-cost-cd.md#where-a-lines-clamp-ends)).
+[end of a module line's load](../battle-stage-camera/frame-cost-cd.md#where-a-lines-clamp-ends)).
 
 A draw can force semi-transparency on every prim. Retail's prim
 dispatcher `FUN_80043390` reads the actor's colour word (`+0x74`) top byte as

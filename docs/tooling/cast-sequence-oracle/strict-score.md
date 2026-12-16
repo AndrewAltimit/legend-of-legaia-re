@@ -157,8 +157,7 @@ The table and its recordings show the following (grade `capture`):
   none of it held out by film. They miss the stage, whose meshes link
   `900` to `2600` polygons from shot to shot. The
   primitives are therefore counted from world state through the dispatcher's rules, which
-  `legaia_engine_scene_host::battle_link_census` does on every host ([the
-  census](../../subsystems/battle-stage-camera/frame-cost-census.md#the-census));
+  `legaia_engine_scene_host::battle_link_census` does on every host ([the census](../../subsystems/battle-stage-camera/frame-cost-census.md#the-census));
   with `LEGAIA_DIAG_GPU_COST=<path>` the window logs it by class beside its own
   count.
 

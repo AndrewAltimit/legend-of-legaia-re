@@ -79,6 +79,7 @@ One dispatcher, `FUN_801D5854`, picks one of ten framings per frame and a tween 
 - [Frame step: the CD's share](battle-stage-camera/frame-cost-cd.md) - the CD stop watch, a line's clamp, an arts shout's seek, read and window, the polls' law, ring builds and the CD timing machine.
 - [Frame step: the GPU wait and a frame's draw load](battle-stage-camera/frame-cost-gpu.md) - the GPU frame-step source, the GPU wait on the census's packets, draw load, keyframe decodes, ghosts and heavy hit frames.
 - [Frame step: the arm step table and the action SM's cadence](battle-stage-camera/arm-step-table.md) - the per-arm step table, how arms read as a cost on two emulators, and the action SM's cadence.
+- [Frame cost: case notes](battle-stage-camera/frame-cost-case-notes.md) - the recordings, film scores and trials behind the frame-cost pages.
 - [Battle camera: screen shake, the smooth camera and world scale](battle-stage-camera/camera-shake-smooth.md) - screen shake, the smooth battle camera enhancement and the 4x world scale.
 
 ## Field-to-battle intro presentation

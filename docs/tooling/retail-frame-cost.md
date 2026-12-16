@@ -384,7 +384,7 @@ comparison past the first step change.
 
 | `--mode` | Interrupts | Use |
 |---|---|---|
-| `console` | none | runs each pass from the frame end's `VSync(n)` return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window that the ring entry measures ([what a real console's frame costs](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)). Prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`, Mednafen's CPU model) |
+| `console` | none | runs each pass from the frame end's `VSync(n)` return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window that the ring entry measures ([cost of a frame on a console](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)). Prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`, Mednafen's CPU model) |
 | `irq` | vblank (`FrameRunner::take_interrupts`) | lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls that it reached. The window then reads the interpreter's own stored ring entry to the hblank |
 | `dma` | vblank and the GPU's DMA channel | times the channel as PCSX-Redux does, a cycle a word, and takes its interrupt (`Memory::gpu_dma`). Lists each pass's transfers as `cycle:words` |
 
@@ -405,8 +405,7 @@ the interpreter with interrupts in, by a level that is nearly flat inside a figh
 
 Without the DMA interrupts the level moves with the fight. With them it is a step of `5.9` a
 blank, the pad exchange, over a pass level of about `3.5` ([the pad exchange](#the-pad-exchange)).
-[The three strikes against the
-runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner)
+[Corrections from three strikes](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner)
 explains why the count of DMA interrupts differs between fights. Grade `capture` (runner and
 recordings).
 
@@ -712,7 +711,7 @@ the party. The worst states:
 | `battle_jou_party_noa_chain_mid` | `5.7%` under |
 | `gimard_summon_visible`, the Seru summon close-up (`54` hblanks, no stage) | `23%` over; a fight's base does not fit it |
 
-[The census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census) compares the table
+[Census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census) compares the table
 with the fitted census line.
 
 ### States from inside a film

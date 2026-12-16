@@ -244,8 +244,6 @@ does a walked random encounter filmed vsync by vsync from battle init through th
 `kor_field_route_walk`).
 
 <a id="the-battle-entry-sweep"></a>
-
-<a id="the-battle-entry-sweep"></a>
 ## Battle-entry sweep
 
 The entry sweep is the first camera move of a fight: the camera rises, pulls in and closes on the

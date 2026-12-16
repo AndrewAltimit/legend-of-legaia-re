@@ -200,7 +200,6 @@ per-buffer trail may interleave at half this rate. The second is an inference; s
 retail frame capture of one of the three curtain formations.
 
 <a id="the-battle-load"></a>
-<a id="the-battle-load"></a>
 ## Battle load
 
 The screen stays black for about `160` vsyncs between the intro's last frame and the fight's first

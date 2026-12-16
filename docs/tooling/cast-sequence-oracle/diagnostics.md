@@ -76,7 +76,7 @@ radius and HP. Together with `cam.csv`'s pose, this is the input of the frame-co
 action state, whether the roster panels are up, the readout bar's seat (`-1` none), the
 multi readout's rows, and the glyphs of the move name, the acting and target plaques, the
 message bar and the banner (`-1` none). These are the surfaces that the battle template's tick
-links, and the frame-cost model prices them ([the HUD a frame shows](../../subsystems/battle-stage-camera/frame-cost-hud.md#the-hud-a-frame-shows)).
+links, and the frame-cost model prices them ([HUD packets](../../subsystems/battle-stage-camera/frame-cost-hud.md#the-hud-a-frame-shows)).
 
 ### Hiding parts
 
