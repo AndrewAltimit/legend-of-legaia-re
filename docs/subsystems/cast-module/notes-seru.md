@@ -26,7 +26,11 @@ without its store throws the body along the facing battle setup gave it.
 
 The loops that test Stone (`+0x16E & 4`) skip a Stoned seat's store with its
 hit; PROT 0921's skip also leaves the seat where arm 9 lifted it, off the floor
-and shrunk, until arm `0xB` puts the row back. PROT 0929's turn reads its point
+and shrunk, until arm `0xB` puts the row back. Arm 9's shrink takes the node
+radius `+0x58` with the scale, `32 * delta` a pass while more than that is left
+(`0x801F7834..0x801F789C`), and no store lifts it before arm `0xB`
+(`0x801F7F84`): the row comes back to full size in arm `0xA` over the shrunk
+ground shadow. PROT 0929's turn reads its point
 off the stack, `sp+0x30` / `sp+0x34`, which on the hit arm's pass hold the
 prologue's zeros (`0x801F6A58..0x801F6A60`): the arm that stores the negated
 camera focus there (`0x801F8548..0x801F856C`) leaves through the epilogue

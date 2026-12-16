@@ -452,6 +452,34 @@ fn juggernaut_halves_the_rows_radius_with_its_scale() {
     assert_eq!(world.actors[e].battle.render_radius, Some(0x140));
 }
 
+/// PROT 0921 (Iota)'s arm 9 takes `32 * delta` off each living monster's node
+/// radius a pass while more than that is left (`0x801F7834..0x801F7858`), a
+/// spent one standing at `0x20` (`0x801F787C..0x801F789C`), and arm `0xB`
+/// puts the record's back (`0x801F7F84`).
+#[test]
+fn iota_shrinks_the_rows_radius_by_the_pass() {
+    let mut world = module_code_world();
+    let e = 1usize;
+    let delta = i16::from(world.module_frame_step());
+    let fall = 32
+        * if world.toggles.battle_sm_frame_cadence {
+            delta
+        } else {
+            1
+        };
+    world.actors[e].battle.render_radius = Some(2 * fall + 1);
+    world.casting.module_cam.countdown.0 = 8 * 0x100;
+    for want in [fall + 1, 1, 1] {
+        world.apply_iota_writes(9, true, 1, 9);
+        assert_eq!(world.actors[e].battle.render_radius, Some(want));
+    }
+    world.actors[e].battle.render_radius = Some(0);
+    world.apply_iota_writes(9, true, 1, 9);
+    assert_eq!(world.actors[e].battle.render_radius, Some(0x20));
+    world.apply_iota_writes(0xB, true, 1, 9);
+    assert_eq!(world.actors[e].battle.render_radius, None);
+}
+
 /// A Ra-Seru module's creature rate store (`sb ..,0x21D(s4)`) is on the
 /// creature as the module's tick returns, ahead of the frame's anim tick:
 /// PROT 0934's arm `0x12` pass stores `4` and the same pass's clip advance
