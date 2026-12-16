@@ -308,7 +308,7 @@ So every hub variant packet blends. The variant-2 pass samples an all-white
 knockout palette (the `clut + 1` sibling: `7` under `6`, `9` under `8`, row
 503's `1` under `0`), and `B - white` clamps to black under every texel it
 covers; the variant-1 face then adds its own colours over that black. The
-pair reads as the face drawn opaque , including the plate behind each tally label. Taking the file's classes for the
+pair reads as the face drawn opaque, including the plate behind each tally label. Taking the file's classes for the
 GPU's drew the knockout opaque instead, as solid white plates, and the
 additive face over white stayed white: the "white blocks" the INTERVAL tally
 labels showed on every host.

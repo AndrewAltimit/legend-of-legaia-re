@@ -132,7 +132,7 @@ unknown type byte returns 0 having done nothing: no allocation, no
 raises no error, unlike the allocation-failure paths, which set the error word
 and print. It is a silent no-op. (The three FLAG arms differ only in writing
 `$s4` before falling into the same tail - `0xA00` at `0x8001F574`, `0xF00` at
-`0x8001F60C`, `0x1400` at `0x8001F658` , so their return values are `type << 8`.)
+`0x8001F60C`, `0x1400` at `0x8001F658`, so their return values are `type << 8`.)
 
 The table is never patched: a reference sweep over `[0x80010638, 0x8001068C)`
 across 84 images returns one hit, the `lui` at `0x8001F0BC` that indexes it.

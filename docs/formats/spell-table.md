@@ -121,7 +121,7 @@ shared: a multi-spell cell dispatches per spell id at the module-head switch
 | 949 | `0x59` Water Crystals | 965 | `0xB6` Doomsday |
 | 950 | `0x5A` Rolling Flare; `0xAB` Shadow Break | 966 | `0xAD` Evil Seru Magic |
 
-The sub-id space covers the band `0935..=0966` , and every entry in it is the module of some cast. The map agrees with the modules identified independently: the six capture-pinned boss stagers (938 / 940 /
+The sub-id space covers the band `0935..=0966`, and every entry in it is the module of some cast. The map agrees with the modules identified independently: the six capture-pinned boss stagers (938 / 940 /
 944 / 961 / 962 / 966, mid-cast slot-B residency -
 [battle-action-helpers.md](../subsystems/battle-action-helpers.md#enemy-boss-stagers--the-record-table-trim)),
 the playtest-pinned Delilas trio (958 / 959 / 960) and Xain pair (952 / 953),

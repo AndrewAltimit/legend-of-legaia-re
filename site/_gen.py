@@ -950,7 +950,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("writeups/glitches/items-and-equipment.html", "Items, stats and equipment", "writeups/glitches/items-and-equipment", "writeups/glitches/items-and-equipment.html"),
     ("writeups/glitches/field-sequence-breaks.html", "Incense, doors and the Door of Light", "writeups/glitches/field-sequence-breaks", "writeups/glitches/field-sequence-breaks.html"),
     ("writeups/glitches/field-oddities.html", "WORK ERR, missing encounters and script slips", "writeups/glitches/field-oddities", "writeups/glitches/field-oddities.html"),
-    ("writeups/disc-patching/index.html","Patching a sealed disc",   "writeups/disc-patching/index","writeups/disc-patching/index.html"),
+    ("writeups/disc-patching/index.html","Disc patching",   "writeups/disc-patching/index","writeups/disc-patching/index.html"),
     ("writeups/disc-patching/a-static-tables.html","Tier A - static-table overwrites","writeups/disc-patching/a-static-tables","writeups/disc-patching/a-static-tables.html"),
     ("writeups/disc-patching/b-lzs-slots.html","Tier B - editing inside LZS","writeups/disc-patching/b-lzs-slots","writeups/disc-patching/b-lzs-slots.html"),
     ("writeups/disc-patching/c-field-vm-operands.html","Tier C - rewriting field-VM bytecode","writeups/disc-patching/c-field-vm-operands","writeups/disc-patching/c-field-vm-operands.html"),

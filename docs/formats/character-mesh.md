@@ -585,7 +585,7 @@ and offers the 1204 / 1203 pairing as its *Baka Fighter* form. Its per-item
 
 Who installs the meshes: the generic registrar `tmd_register`
 (`FUN_80026B4C`, store at `0x80026BA8`) is called from two static SCUS
-functions, both reached indirectly through battle state dispatch , so a static xref on `0x8007C018` finds no writer. A write-watchpoint on
+functions, both reached indirectly through battle state dispatch, so a static xref on `0x8007C018` finds no writer. A write-watchpoint on
 `DAT_8007C018[0..2]` across a live field→battle transition
 ([`autorun_battle_party_mesh_install.lua`](../../scripts/pcsx-redux/autorun_battle_party_mesh_install.lua))
 catches all installs at `game_mode 0x15`:

@@ -113,7 +113,7 @@ instruction pair. The mask is the guard's meaning expressed in bits:
 Master Guard's mask is the definition of "ailment": `0x1C7F` is the union of
 the six above plus `0x0800`, the one condition with no guard of its own.
 Notably it does not clear `0x0380`, the AI-delegation group Rage
-(`0x2D`) sets . This is a passive, so a full cure does not remove it.
+(`0x2D`) sets. This is a passive, so a full cure does not remove it.
 
 The `0x2A` Maximum AP row lands in the same routine's second word
 (`+0xF8` bit `0x400`, index 42) and writes `0x64` to the actor's `+0x170`

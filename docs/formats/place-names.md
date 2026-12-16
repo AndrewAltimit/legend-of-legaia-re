@@ -58,7 +58,7 @@ data is the location table, and the pointer `DAT_80073EE0` that `FUN_8003AEB0`
 installs points at its count byte.
 
 All three kingdom MANs carry a **byte-identical copy of the whole 29-record
-table** - each is filtered by `region` at draw time , so a rename must edit every kingdom MAN.
+table** - each is filtered by `region` at draw time, so a rename must edit every kingdom MAN.
 
 ### Record layout
 

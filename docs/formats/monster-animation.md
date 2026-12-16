@@ -127,9 +127,9 @@ spell id. Its generic magic pick counts the record's live magic slots
 `k = rand() % count`, then walks the entry table from index 2 counting the
 entries tagged `0x23` (`0x801EA4C8..0x801EA4D0`). The `k`-th such entry is the
 clip, stored at `+0x1E0` behind the spell id (`sb s2,0x1e0(s4)` at
-`0x801EA540`), and the spell is magic slot `count - 1 - k` , so the pairing is in reverse order. The action SM's `0x29` arm stages that byte into `+0x1DA` and runs
+`0x801EA540`), and the spell is magic slot `count - 1 - k`, so the pairing is in reverse order. The action SM's `0x29` arm stages that byte into `+0x1DA` and runs
 the `0x2A` / `0x2B` animation chain on it. Gimard's lone Tail Fire `0x27`
-therefore , plays entry 8, his only tag-`0x23` entry (the
+therefore, plays entry 8, his only tag-`0x23` entry (the
 `battle_gimard_tail_fire_a` capture reads `+0x1E0 = 8`); no entry carries tag
 `0x27`. Engine: `World::monster_cast_clip`.
 
@@ -613,7 +613,7 @@ The commit has three consequences:
   (and `+0x1DC` bit 3 is clear), `0x80047D20..0x80047E18` advances the
   actor by `facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] >>
   0xF` per tick while out of range, and entry `+0xE` contributes a
-  phase-proportional displacement at clip end . This moves a monster toward its target during the `0x19` range poll.
+  phase-proportional displacement at clip end. This moves a monster toward its target during the `0x19` range poll.
 
 <a id="clip-morphs-fun_800495c8--fun_80049858"></a>
 
