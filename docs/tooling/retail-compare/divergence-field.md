@@ -14,8 +14,10 @@ the frame on screen drew them two ring slots back. Beside the camera that is a l
 purple band, steps `(14, -8)` a pass, and `battle_ropeway_party_noa_sonic_javelin_open`'s
 Gala `(18, 14)`, his ghost the translucent figure across the left of the frame.
 
-So while the countdown is above zero the image child stands each bystander whose ring
-moved on the displayed frame's pair (`RetailBattle::engine_image_displayed_bystanders`,
+A countdown spent inside the lag moved them as far (`player_steal_skeleton_pre`'s second
+skeleton: rings `(56, -622)`, `(56, -622)`, `(44, -611)`, and the screen on the last), so
+through the melee states the ring alone says who moved. The image child stands each
+bystander whose ring moved on the displayed frame's pair (`RetailBattle::engine_image_displayed_bystanders`,
 `LEGAIA_BATTLE_DISPLAYED_BYSTANDERS`), after every ghost bit is derived. The bits stay the
 RAM ground's: the pass that drew the frame on screen derived its bits on poses a pass older
 still, and on the RAM's ground the engine's test agrees with the RAM's own bits (Noa's

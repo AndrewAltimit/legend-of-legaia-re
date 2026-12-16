@@ -18,10 +18,10 @@ use legaia_engine_camera::projection::BattleCamPose;
 /// `+0x21C` of the capture / defeat fade, `FUN_80050120`'s arm 2.
 const RENDER_FLAG_DEFEAT_FADE: u8 = 2;
 
-/// The body radius a party seat carries at `*(actor[+0x22C]) + 0x58`:
-/// `640` on 212 of the 213 party seats read across the catalogued battle
-/// states (the tint pass's depth-cue half-range is `radius / 2`). A monster
-/// seat's is its record size class `<< 5`.
+/// The body radius a party seat carries at `*(actor[+0x22C]) + 0x58`
+/// (`0x8005151C..0x80051520`; the tint pass's depth-cue half-range is
+/// `radius / 2`). Terra's is `0x400` ([`World::battle_separation_radius`]), a
+/// monster seat's its record size class `<< 5`.
 pub const PARTY_BODY_RADIUS: i16 = 640;
 
 /// The pool slot retail seats a summon creature in (`actor_table[7]`, the
@@ -479,7 +479,7 @@ impl World {
             // (`0x801F6CB4..0x801F6CC4`), and the ground shadow reads it.
             None if actor_idx < party_count => (
                 actor_idx as i16,
-                actor.battle.render_radius.unwrap_or(PARTY_BODY_RADIUS),
+                self.battle_separation_radius(actor_idx),
                 0,
             ),
             // The summon creature: retail seats it in pool slot 7, one of the

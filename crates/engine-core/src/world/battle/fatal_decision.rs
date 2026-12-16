@@ -189,6 +189,9 @@ impl World {
                 .monster_catalog
                 .get(id)
                 .map_or(0, |d| i16::from(d.size_class) << 5),
+            None if usize::from(slot) < usize::from(self.party.party_count) => {
+                self.battle_separation_radius(usize::from(slot))
+            }
             None => PARTY_BODY_RADIUS,
         }
     }

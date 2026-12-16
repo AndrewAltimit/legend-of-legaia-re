@@ -1162,6 +1162,40 @@ impl PlayWindowApp {
                 let _ = legaia_engine_capture::ground_snap::snap_battle_ground(world, &bystanders);
             }
         }
+        self.nudge_capture_camera();
+    }
+
+    /// `LEGAIA_DIAG_BATTLE_CAM_NUDGE=pitch,yaw,tx,ty,tz,fx,fy,fz`: the pose a
+    /// battle capture's frame draws, moved by that many units after every
+    /// seat, and printed (`battle cam: ...`). All zeros prints alone. Whether
+    /// a still's loss is its camera's is one sweep of this
+    /// (`scripts/ci/still-camera-fit.py`). HARNESS.
+    fn nudge_capture_camera(&mut self) {
+        static NUDGE: std::sync::OnceLock<Option<[f32; 8]>> = std::sync::OnceLock::new();
+        let Some(d) = *NUDGE.get_or_init(|| {
+            let v: Vec<f32> = std::env::var("LEGAIA_DIAG_BATTLE_CAM_NUDGE")
+                .ok()?
+                .split(',')
+                .filter_map(|t| t.trim().parse().ok())
+                .collect();
+            v.try_into().ok()
+        }) else {
+            return;
+        };
+        if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
+            return;
+        }
+        if let Some(cam) = self.session.host.world.battle.camera.as_mut() {
+            let mut p = cam.framing_pose();
+            eprintln!("battle cam: tick {} {p:?}", self.tick_no);
+            p.pitch += d[0];
+            p.yaw += d[1];
+            for i in 0..3 {
+                p.tr[i] += d[2 + i];
+                p.focus[i] += d[5 + i];
+            }
+            cam.stand_on_pose(p);
+        }
     }
 
     /// Fold the script-animated floor-height ladder into the four baked

@@ -1346,6 +1346,12 @@ impl RetailBattle {
     /// `(14, -8)` a pass and draws at ring slot 2's `(505, -26)` where the
     /// RAM holds `(533, -42)`.
     ///
+    /// A countdown that ran out inside the lag moved them as far: the rings
+    /// of `player_steal_skeleton_pre`'s second skeleton read `(56, -622)`,
+    /// `(56, -622)`, `(44, -611)` under a spent countdown, and the screen
+    /// shows the last of them. So through the melee states the ring alone
+    /// says who moved.
+    ///
     /// The ghost bits stay the ones derived on the RAM's ground: the pass
     /// that drew the displayed frame derived its bits on the poses a pass
     /// older still, and on the RAM's ground the engine's test agrees with
@@ -1355,7 +1361,14 @@ impl RetailBattle {
     pub fn engine_image_displayed_bystanders(
         &self,
     ) -> Vec<legaia_engine_capture::ground_snap::GroundSnap> {
-        if self.make_way_countdown <= 0 {
+        let melee = matches!(
+            self.seed_plan(),
+            SeedPlan::Action {
+                state: 0x14..=0x20,
+                ..
+            }
+        );
+        if self.make_way_countdown <= 0 && !melee {
             return Vec::new();
         }
         let pc = usize::from(self.party_count.clamp(1, 3));

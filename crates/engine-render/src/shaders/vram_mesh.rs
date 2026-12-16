@@ -1074,8 +1074,12 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         }
         return !pcsx_prim_covers(in.quad_x, in.quad_y, in.prim_n, vec2<i32>(floor(in.clip_pos.xy)));
     }
-    return u.psx_params.z > 2.5 && quad_walked(in)
-        && !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+    if u.psx_params.z > 2.5 && quad_walked(in) {
+        return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+    }
+    // A split one fills what its halves' walks fill, as an unfolded one does.
+    return pcsx_exact_spans() && in.prim_n == 4u
+        && !pcsx_prim_covers(in.quad_x, in.quad_y, in.prim_n, vec2<i32>(floor(in.clip_pos.xy)));
 }
 
 // The fragment as it stands at its unjittered pixel, for the texel lookup
@@ -1176,8 +1180,7 @@ fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
         if take_second {
             take_second = !a || (b && own);
         } else {
-            // A widened quad's hair past both walks stays with the second.
-            take_second = !a && (b || pcsx_exact_spans());
+            take_second = b && !a;
         }
     }
     if take_second {
