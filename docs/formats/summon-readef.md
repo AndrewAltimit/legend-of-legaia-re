@@ -46,11 +46,11 @@ uVar5 = func_0x800558fc(s_data_battle_readef_DAT_801f64cc, 0, 0, 0x380);
 uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);
 ```
 
-In the retail build the ISO9660 open `FUN_800608F0` is a trap stub and
-`_DAT_8007B8C2 != 0` (verified live: the halfword is `1` in battle save
-states), so `FUN_800558FC` ignores the path string entirely and passes its
-fourth argument straight to `FUN_8003E8A8` as a PROT TOC index. The dev
-path is a debug-build referent only.
+In the retail build the ISO9660 open `FUN_800608F0` is a stub that only raises
+a break exception, and `_DAT_8007B8C2 != 0` (verified live: the halfword is
+`1` in battle save states), so `FUN_800558FC` ignores the path string entirely
+and passes its fourth argument straight to `FUN_8003E8A8` as a PROT TOC index.
+The dev path is a debug-build referent only.
 
 `FUN_8003E8A8` resolves `start_lba = word[(idx + 2) * 4 + 0x801C70F0]` against
 the in-RAM TOC copy. The boot TOC loader (`FUN_8003E4E8`) fills `0x801C70F0`
@@ -116,17 +116,15 @@ Three sites feed the SMs (decomps `overlay_battle_action_801daba4.txt`,
   byte; without the stream the parts draw the last monster's page and the
   pillar reads green. Port: `World::stream_party_turn_sideband`, on the
   party seat's turn dispatch.
-- At battle end the win-pose staging requests slot `3*char + 2` (the
-  **base "ME" archive**) directly through `FUN_80055B4C`, bypassing the
-  applier: `FUN_801DABA4`'s no-living-enemy branch and `FUN_801E295C`'s
-  victory arm, which re-rolls `ctx+0x13` onto a living party member **only when
-  the acting actor is dead** - a living acting actor skips the re-pick at
-  `0x801E6690` (the hole behind the enemy-ally charm softlock; see
+- At battle end the win-pose staging requests slot `3*char + 2` (the **base "ME" archive**)
+  directly through `FUN_80055B4C`, bypassing the applier: `FUN_801DABA4`'s no-living-enemy branch
+  and `FUN_801E295C`'s victory arm, which re-rolls `ctx+0x13` onto a living party member **only
+  when the acting actor is dead** - a living acting actor skips the re-pick at `0x801E6690` (this
+  gap causes the enemy-ally charm softlock; see
   [`battle.md`](../subsystems/battle.md#enemy-ally-charm-at-the-end-of-action-gate-the-charm-battle-softlock)).
-  See
-  [`battle-data-pack.md` § "ME" stream archives](battle-data-pack.md#me-stream-archives-readefdat)
-  for the archive-side consequence (win-pose records read the base archive,
-  everything else the main).
+  See [`battle-data-pack.md` § "ME" stream
+  archives](battle-data-pack.md#me-stream-archives-readefdat) for the archive-side consequence
+  (win-pose records read the base archive, everything else the main).
 - At cast time the base slot byte is computed by the battle-action SM
   `FUN_801E295C` (case `0x32` of the cast sequence) from the actor's action
   id (`actor + 0x1DF`):
@@ -159,7 +157,7 @@ the second texture upload is also skipped for `base < 0x0C` and
 ### The slot map in instructions
 
 `FUN_801E295C` splits on `sltiu v0,v0,0x9a` and stores the result with `sb`,
-so both arms are only ever meaningful modulo 256:
+so both expressions are evaluated modulo 256:
 
 ```text
 801e499c  lbu   v0,0x1df(s3)      ; the action id
@@ -179,7 +177,7 @@ so both arms are only ever meaningful modulo 256:
 801e49e4  sb    v0,0x277(v1)      ; stored as a BYTE
 ```
 
-The two documented forms follow by congruence, and the check matters because
+The two formulas above are equivalent modulo 256, which is not evident because
 the instruction constants share no digits with them:
 
 - Low arm: `3*(id - 0x81) - 0x80 ≡ 3*(id - 1)  (mod 256)`, since the two differ
@@ -228,9 +226,9 @@ by slot index:
 801F196C  jal   0x800559ec        ; read 0x10800 bytes
 ```
 
-`addiu/ori rt,zero,0x37F|0x380` adjacent to a `jal` occurs in exactly one
-image disc-wide - PROT 0898, file `+0x230DC` and `+0x23114`, the two arms
-above. `FUN_801F17F8` has two call sites, both SCUS (`0x8004E62C` inside
+`addiu/ori rt,zero,0x37F|0x380` adjacent to a `jal` occurs in one image
+disc-wide - PROT 0898, file `+0x230DC` and `+0x23114`, the two arms above.
+`FUN_801F17F8` has two call sites, both SCUS (`0x8004E62C` inside
 `FUN_8004E568`, and `0x80052750` inside the battle scene loader
 `FUN_800520F0`).
 
@@ -238,12 +236,12 @@ above. `FUN_801F17F8` has two call sites, both SCUS (`0x8004E62C` inside
 
 ### Consumer
 
-`*0x8007BD74` has **twelve** references disc-wide (`find-gp-relative-refs.py
---va 0x8007bd74 --prot`, 1234 images: SCUS and the 1233 PROT entries): the writer + its sibling derivation in
-`FUN_800513F0`, three `FUN_80017B94` free calls, five applier-side texture /
-raw uploads in `FUN_801F12D0` + the DMA destination in `FUN_801F17F8`, the
-actor-record install at `0x801F19F8` - and exactly one content read outside
-the applier, at `0x8004BCA8` inside `FUN_8004AD80`:
+`*0x8007BD74` has **twelve** references disc-wide
+(`find-gp-relative-refs.py --va 0x8007bd74 --prot`, 1234 images: SCUS and the 1233 PROT entries):
+the writer + its sibling derivation in `FUN_800513F0`, three `FUN_80017B94` free calls, five
+applier-side texture / raw uploads in `FUN_801F12D0` + the DMA destination in `FUN_801F17F8`, the
+actor-record install at `0x801F19F8` - and one content read outside the applier, at `0x8004BCA8`
+inside `FUN_8004AD80`:
 
 ```text
 8004BC8C  lw   a1,0xa24(gp)        ; decode scratch = 0x8007BD3C
@@ -508,8 +506,8 @@ decoded by the same `FUN_8004998C` bit layout, with the playback-rate byte at
 `+0x78`. That is why a cast's animation plays through the ordinary battle
 rigid-TRS draw and needs no separate decoder.
 
-What the offsets are **relative to** differs by band, and this is the part that
-hides the seven big summons from a reader who assumes one rule:
+The offsets are relative to a different base in each band. A parser that uses one
+base for all of them misreads the seven big summons:
 
 - `0x81..=0x99` (three-slot groups): relative to the **actor-record slot**
   itself. The streams tile the slot contiguously - each entry's stream ends
@@ -545,10 +543,10 @@ chain, so an archive re-authored in place may grow into that tail freely.
 
 ### The higher readef groups' `base+1` slot
 
-The aux slots of the **higher** readef groups (the enemy-special bands) carry
-no new kind. Every one is a [texture slot](#texture-slot-u32-mode--0-1-2) or an
-[actor record](#actor-record-slot-last-streamed-slot-of-a-group), and which of
-the two it is falls out of the applier's own gate.
+The aux slots of the **higher** readef groups (the enemy-special bands) use
+the same slot kinds. Each is a [texture slot](#texture-slot-u32-mode--0-1-2) or an
+[actor record](#actor-record-slot-last-streamed-slot-of-a-group), depending
+on a condition in the applier.
 
 `FUN_801F12D0` stage 4 - the consumer of `base+1` - tests the base byte before
 uploading anything:
@@ -660,9 +658,8 @@ page decodes to a legible dev "back read test" texture.
 > proper prologue). The sibling `overlay_0897_801f12d0.txt` is a **VA-aliased
 > mid-function fragment**: it opens with `lw v1,-0x6c84(v0)` and no
 > `addiu sp,sp,-N`, yet closes restoring `s0`-`s3` and `ra` it never saved. Its
-> body contains none of the slot-streaming logic described above, so anyone
-> re-walking this thread from it will conclude the applier does something else
-> entirely.
+> body contains none of the slot-streaming logic described above, so it
+> gives a wrong picture of the applier.
 
 ## See also
 
