@@ -321,6 +321,10 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="print the cases and stop")
     ap.add_argument("--report", action="store_true", help="rank the results already in --out and stop")
     a = ap.parse_args()
+    if not a.out and not a.list:
+        ap.error("--out is needed")
+    # The engine runs from the repo, so its paths are absolute.
+    a.out, a.exe = a.out and a.out.resolve(), a.exe.resolve()
     if a.report:
         report(a.out, a.filter)
         return 0

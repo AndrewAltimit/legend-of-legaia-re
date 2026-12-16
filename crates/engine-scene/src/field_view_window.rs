@@ -236,7 +236,7 @@ pub fn wide_ground_window(window: [i8; 4], widen: f32, yaw: f32) -> [i8; 4] {
 
 /// The whole tiles [`wide_window`] moves an X and a Z edge out by: the
 /// window's half extent across the line of sight times what the view gains,
-/// turned onto the axes, and a tile of slack on the axis nearer the sides.
+/// turned onto the axes, rounded up on the axis nearer the sides alone.
 fn wide_growth(window: [i8; 4], widen: f32, yaw: f32) -> [f32; 2] {
     if widen.is_nan() || widen <= 1.0 {
         return [0.0; 2];
@@ -246,8 +246,8 @@ fn wide_growth(window: [i8; 4], widen: f32, yaw: f32) -> [f32; 2] {
     let across = (x1 - x0).max(0.0) / 2.0 * c * c + (z1 - z0).max(0.0) / 2.0 * s * s;
     let side = across * (widen - 1.0);
     [c, s].map(|share| match side * share {
-        g if share > 0.7 => g.ceil() + 1.0,
-        g => g.round(),
+        g if share > 0.7 => g.ceil(),
+        g => g.floor(),
     })
 }
 
@@ -581,18 +581,19 @@ mod tests {
     /// quarter, and both, each by its share, between.
     #[test]
     fn a_wide_window_grows_across_the_line_of_sight() {
+        use std::f32::consts::FRAC_PI_2;
         let w = [-8, -6, 8, 12];
         let at = |d: f32| wide_window(w, 1.66, d.to_radians());
-        assert_eq!(at(0.0), [-15, -6, 15, 12]);
+        assert_eq!(at(0.0), [-14, -6, 14, 12]);
         assert_eq!(at(180.0), at(0.0));
-        assert_eq!(at(90.0), [-8, -13, 8, 19]);
-        assert_eq!(at(15.0), [-15, -7, 15, 13]);
+        assert_eq!(at(90.0), [-8, -12, 8, 18]);
+        assert_eq!(at(15.0), [-14, -7, 14, 13]);
         assert_eq!(wide_window(w, 1.0, 0.7), w);
         // `town01` P2[20]'s near edge holds for the scenery, not the floor.
         let held = [-10, 3, 8, 15];
-        assert_eq!(wide_window(held, 1.66, 0.0), [-17, 3, 15, 15]);
-        assert_eq!(wide_window(held, 1.66, 1.5708)[1], 3);
-        assert!(wide_ground_window(held, 1.66, 1.5708)[1] < 3);
+        assert_eq!(wide_window(held, 1.66, 0.0), [-16, 3, 14, 15]);
+        assert_eq!(wide_window(held, 1.66, FRAC_PI_2)[1], 3);
+        assert!(wide_ground_window(held, 1.66, FRAC_PI_2)[1] < 3);
     }
 
     /// A widened view only ever adds: whatever window a script sets, every
