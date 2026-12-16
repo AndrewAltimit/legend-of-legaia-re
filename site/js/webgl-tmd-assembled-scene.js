@@ -248,8 +248,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * (a generated heightfield), which then reads the neutral 0x80 constant and
    * draws at the raw texel.
    *
+   * `linkPlaces` (optional): each primitive's place in a link walk the mesh
+   * is one part of (the battle backdrop's), in place of its own order. Its
+   * placements then carry `linkOffset` and `linkSpan` (`_linkFrame`).
+   *
    * Idempotent: re-upload under the same meshId overwrites. */
-  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals, key) {
+  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals, key, linkPlaces) {
     const gl = this.gl;
     let m = this.sceneMeshes.get(meshId);
     if (!m) {
@@ -312,6 +316,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     m.indexCount = indices.length;
     /* Kept so a CBA/TSB re-upload can rebuild the semi tail. */
     m.baseIndices = indices;
+    if (linkPlaces || m.linkPlaces) m.primPlanFor = null;
+    m.linkPlaces = (linkPlaces && linkPlaces.length) ? linkPlaces : null;
     this._bindPrimRefs(m, positions, indices);
     gl.bindVertexArray(null);
     /* The dynamic light's normal source (computed lazily, see
@@ -617,7 +623,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * (setLinkEntries, PSX mode, an entry scale staged in u_prim_near.yz -
    * the near reject's, or the overworld's with the reject off): each
    * takes `_linkBase`, the primitives linked ahead of it, by its `linkClass`
-   * and then its place in the list. `Renderer::link_bases`. Returns the
+   * and then its place in the list. `Renderer::link_bases`. A placement of
+   * one part of a longer walk (`uploadSceneMesh`'s `linkPlaces`) starts
+   * `linkOffset` on and adds `linkSpan` to the count: 0 on every part but the
+   * last, which adds the walk's total (the native `LinkWalk`). Returns the
    * frame's primitive count, 0 when it keeps the exact means. */
   _linkFrame(placements) {
     this._linkTotal = 0;
@@ -628,8 +637,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let lead = 0;
     for (const [cls, , p] of list) {
       const m = this.sceneMeshes.get(p.meshId);
-      p._linkBase = total;
-      if (m && m.primLinks) total += m.primLinks.count;
+      p._linkBase = total + (p.linkOffset || 0);
+      if (p.linkSpan !== undefined) total += p.linkSpan;
+      else if (m && m.primLinks) total += m.primLinks.count;
       if (cls === 0) lead = total;
     }
     this._linkTotal = Math.max(total, 1);

@@ -400,7 +400,10 @@ impl<'m> DrawCtx<'_, 'm> {
                 } else {
                     cam * PlayWindowApp::battle_stage_model() * basis
                 };
-                if let Some(mesh) = app.battle_stage_spun_mesh.and_then(|i| store.meshes.get(i)) {
+                if let Some(mesh) = app
+                    .battle_stage_spun_mesh
+                    .and_then(|i| store.meshes.get(i + usize::from(copy_b)))
+                {
                     // Copy A culls its back faces, the mirrored copy B
                     // draws both sides (`backdrop_copy_nclip`).
                     nclip_marks.push((
@@ -412,7 +415,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 if let Some(mesh) = app
                     .battle_stage_spun_color_mesh
-                    .and_then(|i| store.color_meshes.get(i))
+                    .and_then(|i| store.color_meshes.get(i + usize::from(copy_b)))
                 {
                     color_nclip_marks.push((
                         color_draws.len(),

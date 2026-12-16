@@ -419,6 +419,16 @@ impl PlayWindowApp {
                 .map(|i| rank(i, stage.0, fx_start.0))
                 .collect();
             textured[shadow_draws].fill(Link::Body.rank());
+            // Pinned to its far bucket, the ground grid takes no place of its
+            // own: ranked out of the stage's class, whose meshes count from
+            // one base (`upload_stage_shell`).
+            if let Some(g) = self.battle_ground_mesh.and_then(|i| self.meshes.get(i))
+                && let Some(i) = draws[..stage.0]
+                    .iter()
+                    .position(|d| std::ptr::eq(d.mesh, g))
+            {
+                textured[i] = Link::Effect.rank();
+            }
             // The pool's billboards are the first effect draw
             // (`FxFrame::push_draws`), and the frame's first links.
             if billboard_draw {

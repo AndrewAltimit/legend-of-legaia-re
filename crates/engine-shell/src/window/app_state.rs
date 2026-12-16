@@ -986,7 +986,9 @@ pub(super) struct PlayWindowApp {
     /// textured prims; leaving them out punches holes in the arena shell.
     /// `None` when the stage shell has no untextured prims.
     pub(super) battle_stage_color_mesh: Option<usize>,
-    /// Mesh index of the backdrop's drawn slot 1, one copy
+    /// Mesh index of the backdrop's drawn slot 1 under copy A, copy B's the
+    /// next one: one geometry, each copy's primitives at their own places in
+    /// the link walk
     /// (`SceneHost::battle_stage_layers`): the object the backdrop draw
     /// turns about Y every frame - on a stage that keeps object 1, the
     /// horizon mist ribbon. Drawn twice a frame, once per backdrop copy,

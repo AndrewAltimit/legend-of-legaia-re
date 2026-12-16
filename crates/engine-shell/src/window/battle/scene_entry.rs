@@ -41,19 +41,94 @@ pub(super) fn stage_shell_meshes(
     (vmesh, cmesh)
 }
 
-/// One copy of the given backdrop objects, textured and untextured halves -
-/// the mesh of a slot the backdrop draw transforms per frame, so nothing is
-/// baked in ([`legaia_engine_scene_host::scene_host::BattleStageLayers`]).
-pub(super) fn stage_slot_meshes(
+/// The stage shell's meshes on the GPU ([`upload_stage_shell`]).
+pub(super) struct StageShellUpload {
+    /// The fixed slots, both copies: the textured half and the untextured.
+    pub fixed: Option<legaia_engine_render::UploadedVramMesh>,
+    pub fixed_color: Option<legaia_engine_render::UploadedColorMesh>,
+    /// The spun slot once per copy. The geometry is one copy's, so nothing is
+    /// baked in ([`legaia_engine_scene_host::scene_host::BattleStageLayers`]);
+    /// the two differ in their primitives' places in the link order.
+    pub spun: Option<[legaia_engine_render::UploadedVramMesh; 2]>,
+    pub spun_color: Option<[legaia_engine_render::UploadedColorMesh; 2]>,
+}
+
+/// Upload the stage shell of one object list, every primitive at its place in
+/// the pair's own link walk
+/// ([`legaia_engine_scene_host::scene_host::BackdropLinkWalk`]). The meshes
+/// share one link base: the last of them to link carries the walk's span.
+pub(super) fn upload_stage_shell(
+    r: &legaia_engine_render::Renderer,
     tmd: &legaia_tmd::Tmd,
     raw: &[u8],
+    second: legaia_scene_formats::battle_backdrop::SecondCopy,
     objects: &[usize],
-) -> (legaia_tmd::mesh::VramMesh, legaia_tmd::mesh::ColorMesh) {
-    let tmd0 = legaia_scene_formats::battle_backdrop::objects_tmd(tmd, objects);
-    (
-        legaia_tmd::mesh::tmd_to_vram_mesh(&tmd0, raw),
-        legaia_tmd::mesh::tmd_to_color_mesh(&tmd0, raw),
-    )
+) -> StageShellUpload {
+    use legaia_engine_render::LinkWalk;
+    use legaia_engine_scene_host::scene_host::{
+        BackdropHalf as Half, BackdropLinkWalk, BattleStageLayers,
+    };
+    let layers = BattleStageLayers::split(objects);
+    let walk = BackdropLinkWalk::new(tmd, raw, objects, second);
+    let (vmesh, cmesh) = stage_shell_meshes(tmd, raw, second, &layers.fixed);
+    let tmd1 = legaia_scene_formats::battle_backdrop::objects_tmd(tmd, &layers.spun);
+    let spun = legaia_tmd::mesh::tmd_to_vram_mesh(&tmd1, raw);
+    let spun_color = legaia_tmd::mesh::tmd_to_color_mesh(&tmd1, raw);
+    // One rank links its textured draws, then its untextured ones.
+    let last = if !spun_color.is_empty() {
+        3
+    } else if !cmesh.is_empty() {
+        2
+    } else if !spun.indices.is_empty() {
+        1
+    } else {
+        0
+    };
+    let span = |at: usize| if at == last { walk.total() } else { 0 };
+    let textured = |m: &legaia_tmd::mesh::VramMesh, places, span| {
+        if m.indices.is_empty() {
+            return None;
+        }
+        r.upload_vram_mesh_linked(
+            &m.positions,
+            &m.uvs,
+            &m.cba_tsb,
+            &m.normals,
+            &m.colors,
+            &m.indices,
+            Some(LinkWalk::placed(places, span)),
+            &[],
+        )
+        .inspect_err(|e| log::warn!("play-window: stage shell upload: {e:#}"))
+        .ok()
+    };
+    let untextured = |m: &legaia_tmd::mesh::ColorMesh, places, span| {
+        if m.is_empty() {
+            return None;
+        }
+        r.upload_color_mesh_linked(
+            &m.positions,
+            &m.colors,
+            &m.indices,
+            &m.blend,
+            Some(LinkWalk::placed(places, span)),
+        )
+        .ok()
+    };
+    StageShellUpload {
+        fixed: textured(&vmesh, walk.shell(Half::Textured), span(0)),
+        fixed_color: untextured(&cmesh, walk.shell(Half::Untextured), span(2)),
+        spun: textured(&spun, walk.spun(Half::Textured, false), 0)
+            .zip(textured(&spun, walk.spun(Half::Textured, true), span(1)))
+            .map(|(a, b)| [a, b]),
+        spun_color: untextured(&spun_color, walk.spun(Half::Untextured, false), 0)
+            .zip(untextured(
+                &spun_color,
+                walk.spun(Half::Untextured, true),
+                span(3),
+            ))
+            .map(|(a, b)| [a, b]),
+    }
 }
 
 use legaia_engine_session::battle_stage::BattleStage;
@@ -158,62 +233,28 @@ impl PlayWindowApp {
                 .battle_stage_object_indices(tmd.objects.len());
             // The shell proper is every slot but 1, baked with its second
             // copy. Slot 1 is the object the backdrop draw turns about Y
-            // each frame (`BattleStageLayers`), so it is one copy of its
-            // own, drawn twice under the frame's angle.
-            let layers = self.session.host.battle_stage_layers(tmd.objects.len());
-            let (vmesh, cmesh) = stage_shell_meshes(tmd, raw, *second, &layers.fixed);
-            let spun = (!layers.spun.is_empty()).then(|| stage_slot_meshes(tmd, raw, &layers.spun));
+            // each frame (`BattleStageLayers`), so it is a mesh of its own
+            // a copy, drawn under the frame's angle.
+            let up = upload_stage_shell(r, tmd, raw, *second, &objects);
             self.battle_stage_shell = Some((objects, *second));
-            if !cmesh.is_empty()
-                && let Ok(cm) = r.upload_color_mesh_blended(
-                    &cmesh.positions,
-                    &cmesh.colors,
-                    &cmesh.indices,
-                    &cmesh.blend,
-                )
-            {
+            if let Some(cm) = up.fixed_color {
                 self.battle_stage_color_mesh = Some(self.color_meshes.len());
                 self.color_meshes.push(cm);
             }
-            if !vmesh.indices.is_empty()
-                && let Ok(m) = r.upload_vram_mesh(
-                    &vmesh.positions,
-                    &vmesh.uvs,
-                    &vmesh.cba_tsb,
-                    &vmesh.normals,
-                    &vmesh.colors,
-                    &vmesh.indices,
-                )
-            {
+            if let Some(m) = up.fixed {
                 self.battle_stage_mesh = Some(self.meshes.len());
                 self.meshes.push(m);
                 self.scene_tmd_data.push((tmd.clone(), raw.clone()));
-                if let Some((o, oc)) = spun {
-                    if !o.indices.is_empty()
-                        && let Ok(om) = r.upload_vram_mesh(
-                            &o.positions,
-                            &o.uvs,
-                            &o.cba_tsb,
-                            &o.normals,
-                            &o.colors,
-                            &o.indices,
-                        )
-                    {
-                        self.battle_stage_spun_mesh = Some(self.meshes.len());
-                        self.meshes.push(om);
+                if let Some(spun) = up.spun {
+                    self.battle_stage_spun_mesh = Some(self.meshes.len());
+                    for m in spun {
+                        self.meshes.push(m);
                         self.scene_tmd_data.push((tmd.clone(), raw.clone())); // keep meshes/data aligned
                     }
-                    if !oc.is_empty()
-                        && let Ok(cm) = r.upload_color_mesh_blended(
-                            &oc.positions,
-                            &oc.colors,
-                            &oc.indices,
-                            &oc.blend,
-                        )
-                    {
-                        self.battle_stage_spun_color_mesh = Some(self.color_meshes.len());
-                        self.color_meshes.push(cm);
-                    }
+                }
+                if let Some(spun) = up.spun_color {
+                    self.battle_stage_spun_color_mesh = Some(self.color_meshes.len());
+                    self.color_meshes.extend(spun);
                 }
                 // Flat tiled ground grid under the actors (retail's
                 // `func_0x801d02c0` grid), textured from the constant

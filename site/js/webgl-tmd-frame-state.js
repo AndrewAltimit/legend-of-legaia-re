@@ -251,6 +251,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           try { m.primPlan = this.primPlanFn(n, indices); } catch (_) { m.primPlan = null; }
           m.primPlanFor = indices;
           m.primLinks = m.primPlan ? primLinkOrdinals(m.primPlan, indices) : null;
+          if (m.primLinks && m.linkPlaces) placeLinkOrdinals(m.primLinks.ordinals, m.linkPlaces);
         }
         if (m.primPlan && m.primPlan.length === n * 5) {
           if (!m.primRefData || m.primRefData.length !== n * 13) m.primRefData = new Float32Array(n * 13);

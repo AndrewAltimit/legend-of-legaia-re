@@ -485,6 +485,14 @@ function primLinkOrdinals(plan, indices) {
   return { ordinals, count: next };
 }
 
+/* Each vertex's ordinal to its primitive's place in the walk its mesh is one
+ * part of (the native `LinkWalk::place`); an ordinal past the walk stands. */
+function placeLinkOrdinals(ordinals, places) {
+  for (let i = 0; i < ordinals.length; i++) {
+    if (ordinals[i] < places.length) ordinals[i] = places[ordinals[i]];
+  }
+}
+
 /* `prim_near_reject::PRIM_ORDINAL_SCALE`: the count lane of a corner record
  * holds `count + ordinal / PRIM_ORDINAL_SCALE`. */
 const PRIM_ORDINAL_SCALE = 2097152;

@@ -176,6 +176,7 @@
         draws.push({
           meshId: b.backdrop, x: 0, y: 0, z: 0, rotY: 0, scale: 1.0, cue: backdropCue,
           nclip: shellNclip, meanDepth: true, linkClass: LINK_STAGE, stageKey: true,
+          linkSpan: b.backdropLinks && b.backdropSpun ? 0 : b.backdropLinks || undefined,
         });
       }
       /* The backdrop's drawn slot 1 (on a stage that keeps object 1, the
@@ -195,6 +196,8 @@
             meshId: b.backdropSpun, model: models.slice(o, o + 16), cue: backdropCue,
             nclip: (spunNclip && k < spunNclip.length) ? spunNclip[k] : undefined,
             meanDepth: true, linkClass: LINK_STAGE, stageKey: true,
+            linkOffset: k * b.backdropLinks / 2,
+            linkSpan: b.backdropLinks ? (o + 32 <= models.length ? 0 : b.backdropLinks) : undefined,
           });
         }
       }
@@ -863,10 +866,10 @@
       this.renderer.uploadVram(vram, 'battle');
       const vramSerial = (typeof rt.play_battle_vram_serial === 'function')
         ? rt.play_battle_vram_serial() : null;
-      const up = (meshId, pos, uvs, ct, idx, flat) => {
+      const up = (meshId, pos, uvs, ct, idx, flat, linkPlaces) => {
         if (!pos.length || !idx.length) return 0;
         this.renderer.uploadSceneMesh(meshId, pos, uvs, ct, idx,
-          (flat && flat.length) ? flat : null);
+          (flat && flat.length) ? flat : null, undefined, undefined, linkPlaces);
         return meshId;
       };
       const b = {
@@ -891,15 +894,22 @@
           };
         }
       } catch (e) { /* an unreadable cue just leaves the grid uncued */ }
+      /* The pair links a copy at a time, the spun slot inside its own copy's
+       * walk: the shell's and the slot's primitives take their places in it.
+       * Guarded against a cached WASM without the exports. */
+      const walked = typeof rt.play_battle_backdrop_link_places === 'function';
+      b.backdropLinks = walked ? rt.play_battle_backdrop_link_total() : 0;
       b.backdrop = up(BATTLE_MESH_BASE, rt.play_battle_backdrop_positions(),
         rt.play_battle_backdrop_uvs(), rt.play_battle_backdrop_cba_tsb(),
-        rt.play_battle_backdrop_indices(), rt.play_battle_backdrop_flat_rgba());
+        rt.play_battle_backdrop_indices(), rt.play_battle_backdrop_flat_rgba(),
+        walked ? rt.play_battle_backdrop_link_places() : undefined);
       /* Guarded against a cached WASM without the exports. */
       if (typeof rt.play_battle_backdrop_spun_positions === 'function') {
         b.backdropSpun = up(BATTLE_BACKDROP_SPUN_MESH,
           rt.play_battle_backdrop_spun_positions(), rt.play_battle_backdrop_spun_uvs(),
           rt.play_battle_backdrop_spun_cba_tsb(), rt.play_battle_backdrop_spun_indices(),
-          rt.play_battle_backdrop_spun_flat_rgba());
+          rt.play_battle_backdrop_spun_flat_rgba(),
+          walked ? rt.play_battle_backdrop_spun_link_places() : undefined);
       }
       b.groundCullKey = 0;
       b.groundCulled = null;

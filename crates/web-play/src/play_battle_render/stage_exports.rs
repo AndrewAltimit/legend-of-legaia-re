@@ -218,6 +218,38 @@ impl LegaiaRuntime {
             .to_vec()
     }
 
+    /// Where each primitive of the backdrop shell's mesh stands in the
+    /// backdrop pair's link walk
+    /// (`legaia_engine_scene_host::scene_host::BackdropLinkWalk::shell`, the
+    /// native window's `LinkWalk`): the page keys the mesh's primitives on
+    /// these in a frame drawn by entry.
+    pub fn play_battle_backdrop_link_places(&self) -> Vec<u32> {
+        use legaia_engine_scene_host::scene_host::BackdropHalf;
+        self.backdrop_walk()
+            .map(|w| w.shell(BackdropHalf::Hybrid))
+            .unwrap_or_default()
+    }
+
+    /// [`Self::play_battle_backdrop_link_places`] for the spun slot's mesh
+    /// under copy A. Copy B's stand half of
+    /// [`Self::play_battle_backdrop_link_total`] on.
+    pub fn play_battle_backdrop_spun_link_places(&self) -> Vec<u32> {
+        use legaia_engine_scene_host::scene_host::BackdropHalf;
+        self.backdrop_walk()
+            .map(|w| w.spun(BackdropHalf::Hybrid, false))
+            .unwrap_or_default()
+    }
+
+    /// The places the backdrop pair takes in a frame's link order, both
+    /// copies. `0` outside a fight with a shell.
+    pub fn play_battle_backdrop_link_total(&self) -> u32 {
+        self.backdrop_walk().map_or(0, |w| w.total())
+    }
+
+    fn backdrop_walk(&self) -> Option<&legaia_engine_scene_host::scene_host::BackdropLinkWalk> {
+        Some(&self.battle_render.as_ref()?.shell.as_ref()?.walk)
+    }
+
     pub fn play_battle_ground_positions(&self) -> Vec<f32> {
         self.battle_render
             .as_ref()
