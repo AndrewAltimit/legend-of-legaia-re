@@ -179,6 +179,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAPTURE_STATE", "additive": False, "note": "print the battle state on the --screenshot frame; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ", "additive": False, "note": "record a cast's frames + per-tick metadata for the cast-sequence oracle; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_PASS_LEFT", "additive": False, "note": "cast-sequence harness seat: start the recording on its frame phase (vsyncs left in the pass, step) at the gate; draws nothing"},
+    {"env": "LEGAIA_DIAG_FILM_GHOST_RING", "additive": False, "note": "cast-film harness seat: the state's after-image history ring, which a physical film's first ghosts are drawn off; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_FILM_GHOST_POSE", "additive": False, "note": "cast-film harness seat: the camera of retail's pass before the inject, which the first near-camera ghost pass tests; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},

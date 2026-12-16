@@ -1464,6 +1464,51 @@ def late_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
 RAND_SEED_VA = 0x80009010
 
 
+def state_ghost_ring(out: Path) -> str | None:
+    """Every body's after-image history in the state's own RAM, as
+    `slot:clip:depth:drawn:cursor:x:z` on engine slots, for a `--physical`
+    film's `LEGAIA_DIAG_FILM_GHOST_RING`: the ring id `+0x1FB`, cursor
+    `+0x17A`, live pair `+0x4C` and clip record `+0x234` the walk
+    `FUN_80049348` re-poses a ghost from, slot `0` the state's own pass. The
+    still's seat (`LEGAIA_SEAT_GHOST_RING`) holds only the two depths its
+    displayed frame drew, so a film opening mid swing drew its first passes'
+    ghosts off the replay's lead-in: `battle_nilboa_gi_delilas_strike`'s two
+    stood apart from retail's until the film had filled the ring itself. Only
+    slots of the clip the body still plays are handed over, which is what the
+    engine re-poses. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+
+    def s16(va: int) -> int:
+        v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")
+        return v - 0x10000 if v >= 0x8000 else v
+
+    bodies = {}
+    for seat in range(7):
+        a = ram_u32(ram, 0x801C9370 + 4 * seat)
+        if not RAM_BASE <= a < RAM_TOP - 0x300:
+            continue
+        if seat < 3 and int.from_bytes(ram[a - RAM_BASE + 0x14E:a - RAM_BASE + 0x150], "little") == 0:
+            continue
+        bodies[seat] = a
+    pc = max(1, sum(1 for s in bodies if s < 3))
+    seeds = []
+    for seat, a in sorted(bodies.items()):
+        clip = ram[a - RAM_BASE + 0x1D9]
+        slot = seat if seat < 3 else pc + seat - 3
+        for k in range(32):
+            # A party ring id is the clip slot; a monster's names the record.
+            same = (ram[a - RAM_BASE + 0x1FB + k] == ram[a - RAM_BASE + 0x1FB] if seat < 3
+                    else ram_u32(ram, a + 0x234 + 4 * k) == ram_u32(ram, a + 0x234))
+            if ram[a - RAM_BASE + 0x1FB + k] < 0x11:
+                seeds.append(f"{slot}:{clip}:{k}:0:0:0:0")
+            elif same:
+                cursor = int.from_bytes(ram[a - RAM_BASE + 0x17A + 2 * k:][:2], "little")
+                seeds.append(f"{slot}:{clip}:{k}:1:{cursor}:{s16(a + 0x4C + 8 * k)}:{s16(a + 0x50 + 8 * k)}")
+    return ",".join(seeds) or None
+
+
 def state_ghosts(out: Path) -> str | None:
     """The bodies the state's RAM holds as near-camera ghosts, for
     `LEGAIA_FILM_GHOSTS`: the seats of `(&DAT_801C9370)` whose `+0x08` carries
@@ -2094,6 +2139,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # the hit on its own pass, and every draw since stood apart by it.
         if (popups := state_popup_ring(out)) is not None:
             env["LEGAIA_FILM_POPUPS"] = popups
+    if a.physical and (ring := state_ghost_ring(out)) is not None:
+        env["LEGAIA_DIAG_FILM_GHOST_RING"] = ring
     if a.physical and (ghosts := state_ghosts(out)) is not None:
         env["LEGAIA_FILM_GHOSTS"] = ghosts
     if a.physical and (cue := state_backdrop_cue(out)) is not None:

@@ -1445,6 +1445,16 @@ impl PlayWindowApp {
             {
                 world.seat_battle_body_pairs(&pairs);
             }
+            // ... and the passes behind the gate in the after-image history
+            // (`LEGAIA_DIAG_FILM_GHOST_RING`): the film's first ghosts are
+            // drawn off them, where the replay's own ring holds its lead-in.
+            // A harness seat.
+            if on_gate
+                && seat_now
+                && let Some(ring) = sc.film_ghost_ring.take()
+            {
+                legaia_engine_capture::ghost_ring::apply_ghost_ring(world, &ring);
+            }
             // ... and the near-camera ghosts as its RAM holds them
             // (`LEGAIA_FILM_GHOSTS`, the ghosted slots): the gate pass's test
             // read the replay's camera, so a body beside the seated pose drew

@@ -987,6 +987,11 @@ pub struct ScreenshotConfig {
     /// near-camera ghosts (`+0x08 & 0x83000000`), by engine slot; empty for
     /// none. Seated once on the gate.
     pub film_ghosts: std::cell::Cell<Option<Vec<u8>>>,
+    /// `LEGAIA_DIAG_FILM_GHOST_RING`: the after-image history rings a gate
+    /// film's state holds, a depth a pass from the state's own (`0`), in
+    /// `LEGAIA_SEAT_GHOST_RING`'s format. Seated once on the gate.
+    pub film_ghost_ring:
+        std::cell::Cell<Option<Vec<legaia_engine_capture::ghost_ring::GhostRingSeed>>>,
     /// `LEGAIA_SEAT_MODULE_SHOT=pitch,yaw,x,y,z,fx,fy,fz,left`: retail's module
     /// shot still walking at a `0x70` capture, its endpoints and the vsyncs
     /// its table has left (`RetailBattle::module_shot_seat` in
@@ -2263,6 +2268,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_DIAG_FILM_GHOST_POSE")
                     .ok()
                     .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v)),
+            ),
+            film_ghost_ring: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FILM_GHOST_RING")
+                    .ok()
+                    .map(|v| legaia_engine_capture::ghost_ring::ghost_ring_from_env(&v)),
             ),
             film_ghosts: std::cell::Cell::new(
                 std::env::var("LEGAIA_FILM_GHOSTS")
