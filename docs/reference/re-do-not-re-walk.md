@@ -63,15 +63,15 @@ Readings: [`battle-casts.md`](re-do-not-re-walk/battle-casts.md), [`battle-prese
 | Detailed write-up |
 |---|
 | <a id="the-dome-victory-caption-is-not-a-prize"></a>[The dome victory caption is not a prize](re-do-not-re-walk/battle-casts.md#the-dome-victory-caption-is-not-a-prize) |
-| <a id="the-cast-module-blocker-was-named-wrong"></a>[The cast-module blocker was named wrong](re-do-not-re-walk/battle-casts.md#the-cast-module-blocker-was-named-wrong) |
+| <a id="the-cast-module-blocker-was-named-wrong"></a>[Wrongly named cast-module blocker](re-do-not-re-walk/battle-casts.md#wrongly-named-cast-module-blocker) |
 | <a id="the-slot-b-module-band-shares-a-library-tail"></a>[The slot-B module band shares a library tail](re-do-not-re-walk/battle-casts.md#the-slot-b-module-band-shares-a-library-tail) |
-| <a id="the-slot-b-band-four-readings-the-whole-band-dump-overturned"></a>[The slot-B band: four readings the whole-band dump overturned](re-do-not-re-walk/battle-casts.md#the-slot-b-band-four-readings-the-whole-band-dump-overturned) |
+| <a id="the-slot-b-band-four-readings-the-whole-band-dump-overturned"></a>[Four slot-B band readings disproved by the whole-band dump](re-do-not-re-walk/battle-casts.md#four-slot-b-band-readings-disproved-by-the-whole-band-dump) |
 | <a id="the-summon-draw-runs-35-64-times-a-frame"></a>[The summon draw runs 35-64 times a frame](re-do-not-re-walk/battle-casts.md#the-summon-draw-runs-35-64-times-a-frame) |
 | <a id="iotas-dark-frame-as-a-plane-fight"></a>[Iota's dark frame as a plane fight](re-do-not-re-walk/battle-casts.md#iotas-dark-frame-as-a-plane-fight) |
 | <a id="thunder-storms-bright-centre-as-a-ribbon-drawn-several-times"></a>[Thunder Storm's bright centre as a ribbon drawn several times](re-do-not-re-walk/battle-casts.md#thunder-storms-bright-centre-as-a-ribbon-drawn-several-times) |
 | <a id="the-flash-ramp-is-the-arts-announcement-banner"></a>[The flash ramp is the Arts announcement banner](re-do-not-re-walk/battle-presentation.md#the-flash-ramp-is-the-arts-announcement-banner) |
 | <a id="the-battle-message-banner-has-no-interior-fill"></a>[The battle message banner has no interior fill](re-do-not-re-walk/battle-presentation.md#the-battle-message-banner-has-no-interior-fill) |
-| <a id="a-kind-named-by-its-seat-can-name-the-wrong-record"></a>[A kind named by its seat can name the wrong record](re-do-not-re-walk/battle-presentation.md#a-kind-named-by-its-seat-can-name-the-wrong-record) |
+| <a id="a-kind-named-by-its-seat-can-name-the-wrong-record"></a>[Widget kinds named after the wrong record](re-do-not-re-walk/battle-presentation.md#widget-kinds-named-after-the-wrong-record) |
 | <a id="fun_801dbc30-is-not-the-battle-name-plate"></a>[`FUN_801DBC30` is not the battle name plate](re-do-not-re-walk/battle-presentation.md#fun_801dbc30-is-not-the-battle-name-plate) |
 | <a id="muscle-dome-was-never-a-card-battle"></a>[Muscle Dome was never a card battle](re-do-not-re-walk/battle-presentation.md#muscle-dome-was-never-a-card-battle) |
 | <a id="the-attack-camera-was-never-an-arm-choice"></a>[The attack camera was never an arm choice](re-do-not-re-walk/battle-presentation.md#the-attack-camera-was-never-an-arm-choice) |
@@ -113,8 +113,8 @@ Readings: [`audio.md`](re-do-not-re-walk/audio.md).
 | <a id="a-flees-silent-steps-are-not-the-0x800478c0-gate"></a>[A flee's silent steps are not the `0x800478C0` gate](re-do-not-re-walk/audio.md#a-flees-silent-steps-are-not-the-0x800478c0-gate) |
 | <a id="the-battle-track-does-not-start-during-the-spin"></a>[The battle track does not start during the spin](re-do-not-re-walk/audio.md#the-battle-track-does-not-start-during-the-spin) |
 | <a id="op-0x35-sub-op-9-was-never-a-queue"></a>[Op-`0x35` sub-op 9 was never a queue](re-do-not-re-walk/audio.md#op-0x35-sub-op-9-was-never-a-queue) |
-| <a id="the-256-slot-spu-address-run-that-was-really-a-clut"></a>[The 256-slot SPU-address run that was really a CLUT](re-do-not-re-walk/audio.md#the-256-slot-spu-address-run-that-was-really-a-clut) |
-| <a id="bsedat-three-readings-the-gp0x678-trace-overturned"></a>[bse.dat: three readings the gp+0x678 trace overturned](re-do-not-re-walk/audio.md#bsedat-three-readings-the-gp0x678-trace-overturned) |
+| <a id="the-256-slot-spu-address-run-that-was-really-a-clut"></a>[A CLUT read as a 256-slot SPU-address run](re-do-not-re-walk/audio.md#a-clut-read-as-a-256-slot-spu-address-run) |
+| <a id="bsedat-three-readings-the-gp0x678-trace-overturned"></a>[Three `bse.dat` readings disproved by the gp+0x678 trace](re-do-not-re-walk/audio.md#three-bsedat-readings-disproved-by-the-gp0x678-trace) |
 | <a id="bsedat-carries-a-second-record-family-with-a-resident-consumer"></a>[`bse.dat` carries a second record family with a resident consumer](re-do-not-re-walk/audio.md#bsedat-carries-a-second-record-family-with-a-resident-consumer) |
 
 ## Title / boot / overlays

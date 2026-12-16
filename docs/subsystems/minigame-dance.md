@@ -469,7 +469,7 @@ The clip index is the record's `record` byte plus one:
 
 **Pool.** `FUN_80024C88(&pos, template, list)` is called with `list` read from `0x8007C348 + 0xC` (`lw a2,0xc(t0)` at `0x801D2C1C` / `0x801D2C3C`), i.e. `_DAT_8007C354` - the field-actor list whose per-node tick is `FUN_8003BC08`. A marker tile is an ordinary field actor.
 
-**Tick.** Each marker runs `FUN_801d0640`, a mesh flipbook. It counts `+0x54` down by the frame delta and, on expiry, stages the next `[mesh, duration]` pair from `0x801D44CC + class * 0x80` through the set-model primitive `FUN_80024E08`, biased by the field actor pack base `_DAT_8007B6F8`. There are four `0x80`-byte rows of 25 pairs each, `[-1, -1]`-terminated, and the four rows are the same loop at four phase offsets, so the four marker classes flip out of step. Full read: [`minigames-debug.md`](../reference/functions/minigames-debug.md#801d0640-is-a-mesh-flipbook-on-the-marker-tiles).
+**Tick.** Each marker runs `FUN_801d0640`, a mesh flipbook. It counts `+0x54` down by the frame delta and, on expiry, stages the next `[mesh, duration]` pair from `0x801D44CC + class * 0x80` through the set-model primitive `FUN_80024E08`, biased by the field actor pack base `_DAT_8007B6F8`. There are four `0x80`-byte rows of 25 pairs each, `[-1, -1]`-terminated, and the four rows are the same loop at four phase offsets, so the four marker classes flip out of step. Full read: [`minigames-debug.md`](../reference/functions/minigames-debug.md#801d0640-marker-tile-mesh-animation).
 
 `other7`'s `.MAP` carries sixty kind-1 trigger records, ten of which land on drawn floor cells with a clip in `6..=9`, spread over the classes as `[2, 2, 2, 4]`; all ten swap mesh inside 240 frames (`crates/engine-scene/tests/dance_marker_floor_disc.rs`).
 

@@ -10,7 +10,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 
 - [The flash ramp is the Arts announcement banner](#the-flash-ramp-is-the-arts-announcement-banner)
 - [The battle message banner has no interior fill](#the-battle-message-banner-has-no-interior-fill)
-- [A kind named by its seat can name the wrong record](#a-kind-named-by-its-seat-can-name-the-wrong-record)
+- [A kind named by its seat can name the wrong record](#widget-kinds-named-after-the-wrong-record)
 - [`FUN_801DBC30` is not the battle name plate](#fun_801dbc30-is-not-the-battle-name-plate)
 - [Muscle Dome was never a card battle](#muscle-dome-was-never-a-card-battle)
 - [The attack camera was never an arm choice](#the-attack-camera-was-never-an-arm-choice)
@@ -48,7 +48,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | Muscle Dome as a **card battle** with a per-fighter "score out of 108" | falsified (it is a 4-turn battle; the readout is the opponent's HP percentage) | [details ↓](#muscle-dome-was-never-a-card-battle) |
 | `FUN_801DBC30` blits the party panels' name plate | falsified (its page + CLUT resolve to the `etim` red cross-out X) | [details ↓](#fun_801dbc30-is-not-the-battle-name-plate) |
 | The retail party HUD carries HP / MP gauge bars | falsified (no bar primitive in either readout's packet run) | [details](../../subsystems/battle.md#the-party-status-readout---and-it-has-no-gauge) |
-| Screen-element kinds named by what sits at their seat (`0x32`/`0x33` = "the roster panels") | falsified (naming by seat named the wrong record) | [details ↓](#a-kind-named-by-its-seat-can-name-the-wrong-record) |
+| Screen-element kinds named by what sits at their seat (`0x32`/`0x33` = "the roster panels") | falsified (naming by seat named the wrong record) | [details ↓](#widget-kinds-named-after-the-wrong-record) |
 | The battle message banner (and every class-0 frame) has no interior fill | falsified (a `POLY_GT4` marbled fill covers the frame; only a `SPRT`-only sweep misses it) | [details ↓](#the-battle-message-banner-has-no-interior-fill) |
 | `FUN_801E2524` / `FUN_801E2650` are a full-screen flash / fade ramp | falsified (they are the **Arts announcement banner**) | [details ↓](#the-flash-ramp-is-the-arts-announcement-banner) |
 | `ctx[+0xD]` variant `2` stamps a `0x400` camera **roll** | falsified (it is the translation `TR.y`, not a rotation) | Plausible because variant `1` is a `0x800` yaw. The byte is two independent bits, not an enum: bit 0 adds `0x800` of yaw and bit 1 adds `0x80` of pitch **and** drops `TR.y` by `0x100`. Nothing in the arm writes a Z angle. See [`battle-action.md`](../../subsystems/battle-action.md#the-three-movers). |
@@ -112,7 +112,9 @@ framebuffer shows the navy fill under the text.
 checked. Geometry and the band law:
 [`battle.md`](../../subsystems/battle.md#the-full-width-message-banner).
 
-### A kind named by its seat can name the wrong record
+<a id="a-kind-named-by-its-seat-can-name-the-wrong-record"></a>
+
+### Widget kinds named after the wrong record
 
 **Tempting reading.** Name each undecoded `+0x0E` kind value by the surface it sits under: `0x0303`
 "full-width message rows", `0x0404` "framed windows", `0x2B2B` "the status bar", `0x32`/`0x33` "the

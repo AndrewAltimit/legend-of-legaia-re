@@ -307,7 +307,7 @@ contiguous phase run the `beq`/`slti` chain or head table names, plus the
 | `801F69D8` | 905 `summon_stager_x83` (`0x83` Vera) | 5792 B | `0..=10`, `0xFF` | none - restores `level * 0x20 + 0xE0` and cures status |
 | `801F69F4` | 906 `summon_gizam` (`0x84`) | 3404 B | `0..=4`, `6..=14`, `0xFF` | `0x801F7370`, baked `0x12` in a delay slot |
 | `801F69E8` | 907 `summon_nighto` (`0x85`) | 5568 B | `0..=15`, `0xFF` | none - a kill / confuse fork |
-| `801F69D8` | 908 `summon_zenoir` (`0x86`) | 6456 B | `0..=12`, `0xFF` | three sites, [below](#prot-0908s-three-damage-sites) |
+| `801F69D8` | 908 `summon_zenoir` (`0x86`) | 6456 B | `0..=12`, `0xFF` | three sites, [below](#damage-sites-of-prot-0908) |
 | `801F69F4` | 909 `summon_viguro` (`0x87`) | 3924 B | `0,1,2,4..7,9,0x0A..0x0E`, `0xFF` | `0x801F75F4`, baked `0x12`, monster-row sweep at phase `0x0D` |
 | `801F69EC` | 910 `summon_swordie` (`0x88`) | 4652 B | `0..=0x0A`, `0xFF` | in its callee `801F81DC` only |
 | `801F69D8` | 911 `summon_orb` (`0x89`) | 5648 B | `0..=5`, `9`, `0x0A`, `0xFF` | none - a party-row heal plus a cleanse |
@@ -341,7 +341,9 @@ seats the blade `0x801F8C7C` instead (`0x801F883C`;
 stager - a different routine, not a copy: the two images' words there differ in
 the first instruction, so `(entry, VA)` is the key here too.
 
-#### PROT 0908's three damage sites
+<a id="prot-0908s-three-damage-sites"></a>
+
+#### Damage sites of PROT 0908
 
 `0x801F69D8` in PROT 0908 is the only routine in the band that scales the
 wrapper's return before clamping it, and the only one that mixes two clamp
@@ -357,7 +359,9 @@ All three call `FUN_801DD0AC` with `a1 = 7`. The third sweeps
 `actor_table[3 ..= 6]` skipping the primary victim. Clamp shapes:
 [`cast-module.md`](../../subsystems/cast-module/damage.md#the-three-clamp-shapes).
 
-#### PROT 0909's rendezvous phases
+<a id="prot-0909s-rendezvous-phases"></a>
+
+#### Rendezvous phases of PROT 0909
 
 PROT 0909's chain does not name phases `3` or `8`: both fall through to the
 epilogue with the busy register still `1`, so the tick parks. What releases
@@ -388,8 +392,8 @@ keys on the pair.
 | Address (entry / id) | Role |
 |---|---|
 | `801F7240` (940 / `0xAC`) | **Glare Divide, blind.** 8 arms, `sltiu 8`, table `0x801F69D8`. Arm 4 blanks the first monster seat's `+0x1EF..+0x1F3` reaction-clip run; arm 7 is terminal. No damage wrapper. The seat comes from `actor_table[3]` through a **reassigned** `s0` (`lui s0, 0x801d; addiu s0, s0, -0x6c90` at `0x801F7648`), not from `caster[+0x0C]`. |
-| `801F78B8` (940 / `0x50`, `0xAE`) | **Divide.** Chain over `{0,1,2,3,0xFF}`. Arm 2 allocates the seat `3 + ctx[+1]`, bumps `ctx[+1]` and `ctx[+0x1A]`, and writes the clone's `+0x16C = 0`, `+0x1DE = 2`, `+0x1DF = 0x50`, `+0x1DD = 9`, `+0x172 = +0x14C = caster[+0x14C]`. On id `0xAE` only, `rand() & 1` pins one of the two halves to HP 1 / ATK 1 / no MP / AGL `0x20`. Details [below](#the-divide-arm-allocates-a-battle-seat). |
-| `801F730C` (941 / `0x51`) | **Enemy Steal.** Chain over `{0,1,2,3,0xFF}`; **no** damage wrapper. Arm 1 resolves the theft: a party victim loses a bag slot through `FUN_80042310`, a monster victim is rolled against the static steal table `0x80077828`. Details [below](#the-steal-arm-reaches-no-damage-wrapper). |
+| `801F78B8` (940 / `0x50`, `0xAE`) | **Divide.** Chain over `{0,1,2,3,0xFF}`. Arm 2 allocates the seat `3 + ctx[+1]`, bumps `ctx[+1]` and `ctx[+0x1A]`, and writes the clone's `+0x16C = 0`, `+0x1DE = 2`, `+0x1DF = 0x50`, `+0x1DD = 9`, `+0x172 = +0x14C = caster[+0x14C]`. On id `0xAE` only, `rand() & 1` pins one of the two halves to HP 1 / ATK 1 / no MP / AGL `0x20`. Details [below](#battle-seat-allocation-in-the-divide-arm). |
+| `801F730C` (941 / `0x51`) | **Enemy Steal.** Chain over `{0,1,2,3,0xFF}`; **no** damage wrapper. Arm 1 resolves the theft: a party victim loses a bag slot through `FUN_80042310`, a monster victim is rolled against the static steal table `0x80077828`. Details [below](#damage-path-of-the-steal-arm). |
 | `801F6A04` (941 / `0xB9`) | **Whole-row sweep**, 5 arms, table `0x801F69D8`. Arm 2 rolls baked `0xC0` through `FUN_801DD4B0` per hittable seat (`0x801F6FA0` / `0x801F6FAC`), clamps unsigned at `0x801F6FD8`, stages `+0x1DA = +0x1F1` with `+0x1DC += 1` and puts every seat on `+0x21D = 2`. |
 | `801F6EF4` (943 / `0x40`) | **Curse, single target.** 5 arms, `sltiu 5`, table **`0x801F69F0`** (the module's other body owns `0x801F69D8`). Arm 3 is the whole point: `victim[+0x16E] \|= 0x1000` at `0x801F7408`. No damage wrapper. |
 | `801F6A04` (943 / `0xB5`) | **Field-wide MP drain.** 5 arms, table `0x801F69D8`. Arm 2 walks `0 .. ctx[+0]` with no liveness guard at all: `+0x178 = +0x150`, then `+0x150 = 0` (`0x801F6D08`) and `+0x152 = 0` (`0x801F6D1C`). |
@@ -407,7 +411,9 @@ rather than incrementing it, then advances again only once
 `FUN_8004E2F0(ctx[+0x13], caster[+0x1DD])` reports the caster has arrived - so
 the approach walk is a phase that re-enters itself.
 
-#### The Divide arm allocates a battle seat
+<a id="the-divide-arm-allocates-a-battle-seat"></a>
+
+#### Battle-seat allocation in the Divide arm
 
 `0x801F78B8` is the only routine in PROT 0903..0966 that adds an actor. The
 seat index is `ctx[+1]` read **before** the increment (`lbu v0, 1(v1);
@@ -440,7 +446,9 @@ Arm 3 does not advance the phase; it stores `0xFF` into `ctx[+0x279]`
 (`0x801F81EC`), and the `0xFF` arm restores the caster's `+0x1DD` from the
 image word `0x801F8658` before clearing the busy register.
 
-#### The Steal arm reaches no damage wrapper
+<a id="the-steal-arm-reaches-no-damage-wrapper"></a>
+
+#### Damage path of the Steal arm
 
 `0x801F730C`'s ten distinct `jal` targets are `0x80019B28`, `0x8003CA78`,
 `0x8003CAC4`, `0x80042310`, `0x8004E2F0`, `0x8004FE5C`, `0x80050E2C`,
@@ -553,7 +561,7 @@ Identity + base are pinned by a live-battle-RAM (`s5_tetsu_battle`) vs static-bl
 
 | Address | Role |
 |---|---|
-| `801F71E0` | **Not an entry point** - a `bne` target inside the tutorial-message routine, and the second half of a `lui`/`lw` pair split across it. [Details ↓](#801f71e0-is-a-label-not-an-entry). The **pacing tail** that begins here is what the S5 trace hits: it decrements the message timer `ctx[+0x6B4]` (`_DAT_8007BD24`) by `DAT_1F800393 * DAT_1F80037D` (frame-count × rate) each frame; on underflow it advances the tutorial step (`ctx[+0x289]`/step index `ctx[+0x28A]`, loading the next line pointer from `ctx[+0x88C]` into `_DAT_8007B874`) and clears the pad latches (`0x8007B874`/`B938`/`B850`). A confirm-press (`_DAT_8007B874 != 0`, with `ctx[+0x6B2]==0`) skips the current timer. Sets `ctx[+0x6AE]=0` (line counter) / `ctx[+0x6B0]=1` (active). |
+| `801F71E0` | **Not an entry point** - a `bne` target inside the tutorial-message routine, and the second half of a `lui`/`lw` pair split across it. [Details ↓](#801f71e0-label). The **pacing tail** that begins here is what the S5 trace hits: it decrements the message timer `ctx[+0x6B4]` (`_DAT_8007BD24`) by `DAT_1F800393 * DAT_1F80037D` (frame-count × rate) each frame; on underflow it advances the tutorial step (`ctx[+0x289]`/step index `ctx[+0x28A]`, loading the next line pointer from `ctx[+0x88C]` into `_DAT_8007B874`) and clears the pad latches (`0x8007B874`/`B938`/`B850`). A confirm-press (`_DAT_8007B874 != 0`, with `ctx[+0x6B2]==0`) skips the current timer. Sets `ctx[+0x6AE]=0` (line counter) / `ctx[+0x6B0]=1` (active). |
 | `801F6C70` / `801F6D48` | **Tutorial-step text emitters.** Call the box helper `FUN_801F747C(str, mode)` with the step's message and run the same pacing tail as `FUN_801F71E0`. `FUN_801F6D48` dispatches on the step index (`0/1/2/3` → the attack-mode / item / spirit / Hyper-Arts lessons; step 2 also calls `FUN_801F7628`). Host (VA-aliasing): these emitters are the Tetsu-tutorial-battle slot-B overlay at `0x801F69D8` (this section's header), **not** PROT 0900 — at these same VAs PROT 0900's bytes are the field render library (`0x801F6D48` is a ground/tile renderer there). See the 0900 row in `crates/asset/data/static-overlays.toml` for the byte evidence. |
 | `801F747C` | **Tutorial text-box display helper** `(str, style)`. Measures the prompt (`FUN_8003CBA8` lines, `FUN_80035F04` width) and registers it as a sized kind-`0xD` text actor: `FUN_8003541C(1 + waits, 0xD, str, x, y, width, lines*14 - 4, 0x44 - waits)`. Host (VA-aliasing): this is the PROT 0967 tutorial-battle occupant. `0x801F747C` is a genuine function head **only** in the 0967 image; in PROT 0900 the same VA falls *inside* `FUN_801F7088` (the field decoration renderer), not a callable entry, and in PROT 0897 inside the inventory-hub body - three distinct occupants at one VA. Now dumped from the based static image as `overlay_battle_tutorial_0967_801f747c.txt` (428 B, `0x801F747C..0x801F7628`; the end bound is exclusive and is `FUN_801F7628`'s own head). |
 | `801F7628` | **Tutorial-battle state reset** (PROT 0967), a frameless 92-byte leaf at file `0xC50..0xCAC`. Zeroes the globals `0x8007B938`, `0x8007B874` and `0x8007B850`, and seeds four fields of the battle context `*0x8007BD24`: `+0x6B0 = 1`, `+0x6B4 = 360 x *(u8 *)0x1F80037D`, `+0x884 = 0`, `+0x88C = *0x800846D4`. Reached by `jal` from `0x801F7184` and `0x801F7460` inside the image - so a slot-B image can call itself. `see ghidra/scripts/funcs/overlay_battle_tutorial_0967_801f7628.txt`. |
@@ -568,7 +576,9 @@ under the shared base `0x801F69D8`: PROT 0906, 0909 and 0928 through their
 `0x801F80FC`. A dump filed at this VA therefore has to name its image; the four
 in the corpus are 0906 / 0909 / 0928 / 0942, none of them PROT 0968's.
 
-### `801F71E0` is a label, not an entry
+<a id="801f71e0-is-a-label-not-an-entry"></a>
+
+### `801F71E0` (label)
 
 Read straight out of the extracted PROT 0967 image at its own base
 `0x801F69D8`, the word **at** `0x801F71E0` is `lw v1,-0x42dc(v0)` and the word
@@ -1172,7 +1182,9 @@ signed magic-with-add form (`mfhi`, `addu` the original, `sra 3`) and needs sign
 arithmetic to reproduce; it is `/15`. All are used as `x - (x / d) * d` except the
 three cosine divides.
 
-#### The two records, and how the burst is reached
+<a id="the-two-records-and-how-the-burst-is-reached"></a>
+
+#### Burst records and their caller
 
 `0x801F5DA4` and `0x801F5D0C` are **move-VM stager records**, not tables:
 `[i16 model_sel][u16 reserved][move-VM bytecode]`, the format
@@ -1194,7 +1206,9 @@ to particle spawner `FUN_80050ED4`" - they are neither tables nor direct callers
 of the spawner. They are move programs, and it is the `0x17` inside them that
 reaches it.
 
-#### Which pass the children first tick on
+<a id="which-pass-the-children-first-tick-on"></a>
+
+#### First tick of the children
 
 The trigger and the twelve children are part-list nodes, and the list walk
 `FUN_8002519C` reads a node's `next` before it calls the node's tick

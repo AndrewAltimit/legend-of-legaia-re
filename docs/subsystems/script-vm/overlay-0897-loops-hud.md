@@ -18,7 +18,7 @@ entry points it is filed under are not.
   `0x801F69D8` the same VA is a `bne` target inside the tutorial-message
   routine, with the `lui`/`lw` halves of one address load straddling it (scope
   row `worklist_interior`;
-  [`functions/battle.md`](../../reference/functions/battle.md#801f71e0-is-a-label-not-an-entry)).
+  [`functions/battle.md`](../../reference/functions/battle.md#801f71e0-label)).
   Neither reading generalises past its own image.
 - `0x801F5748`: a phantom VA of PROT 0897's own `0x25000` over-read. File
   `+0x26F30` is PROT 0898's battle dispatcher `FUN_801D0748` printed at the

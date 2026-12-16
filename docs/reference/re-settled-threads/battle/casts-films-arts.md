@@ -13,8 +13,8 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [Spine flag `0x142` (Caruban beat / dolk-dolk2 switch) writer](#spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer)
 - [Drake Castle deep interiors (`jouinc`/`jouind`) depth decode](#drake-castle-deep-interiors-jouincjouind-depth-decode)
 - [The evolved-Cort flow park](#the-evolved-cort-flow-park)
-- [Noa's stand in Scythe Wind](#noas-stand-in-scythe-wind)
-- [What stands the camera on the Windcutter frames](#what-stands-the-camera-on-the-windcutter-frames)
+- [Noa's stand in Scythe Wind](#noas-position-in-scythe-wind)
+- [What stands the camera on the Windcutter frames](#camera-position-on-the-windcutter-frames)
 - [Why Death Game's replayed deal differed from retail's](#why-death-games-replayed-deal-differed-from-retails)
 - [Caruban Fire Breath stills four yaw units off](#caruban-fire-breath-stills-four-yaw-units-off)
 - [Xain's frame at Bloody Horns' band entry](#xains-frame-at-bloody-horns-band-entry)
@@ -114,13 +114,17 @@ The boss stage module, not the flow ladder, moves flow `0x0C` on.
 
 Owning page: [`battle.md`](../../../subsystems/battle.md#flow-0x0c-is-the-boss-stage-modules-baton).
 
-### Noa's stand in Scythe Wind
+<a id="noas-stand-in-scythe-wind"></a>
+
+### Noa's position in Scythe Wind
 
 Grade: capture. The frame of `battle_jou_nova_v3_scythe_wind_mid_cast` is not on the replay's camera: PROT 0951's arms `3..=5` re-aim every pass, so the child's alignment agrees on no component and drops the pose it is given (and a yaw scan of the frame moves nothing), which stands Noa `60` px off retail's. On the walked-back pose the state reads `.942`, and the two other Scythe Wind states follow.
 
 Owning page: [`retail-compare.md`](../../../tooling/retail-compare/displayed-frame-shots.md#a-shot-that-re-aims-every-pass).
 
-### What stands the camera on the Windcutter frames
+<a id="what-stands-the-camera-on-the-windcutter-frames"></a>
+
+### Camera position on the Windcutter frames
 
 Grade `capture`, with the walk `disassembly`. Both Windcutter frames show the case-6 walk ahead of a one-frame shot. The body filling `battle_doman_boogie_pump_windcutter_mid_cast` is the walk's start, not a depth or a ghost: seats 1 and 2 have both spent a Spirit, the selector `FUN_801DABA4` leaves no order behind, and the law's default takes seat 2.
 

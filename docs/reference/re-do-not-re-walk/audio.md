@@ -15,8 +15,8 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 - [A flee's silent steps are not the `0x800478C0` gate](#a-flees-silent-steps-are-not-the-0x800478c0-gate)
 - [The battle track does not start during the spin](#the-battle-track-does-not-start-during-the-spin)
 - [Op-`0x35` sub-op 9 was never a queue](#op-0x35-sub-op-9-was-never-a-queue)
-- [The 256-slot SPU-address run that was really a CLUT](#the-256-slot-spu-address-run-that-was-really-a-clut)
-- [bse.dat: three readings the gp+0x678 trace overturned](#bsedat-three-readings-the-gp0x678-trace-overturned)
+- [The 256-slot SPU-address run that was really a CLUT](#a-clut-read-as-a-256-slot-spu-address-run)
+- [bse.dat: three readings the gp+0x678 trace overturned](#three-bsedat-readings-disproved-by-the-gp0x678-trace)
 - [`bse.dat` carries a second record family with a resident consumer](#bsedat-carries-a-second-record-family-with-a-resident-consumer)
 
 ## Threads
@@ -46,7 +46,7 @@ with `lui` + `lw`, a pair the five-form address scan does not accept. Details:
 | The sequencer's pause freezes sounding notes | falsified (it keys them off) | Plausible: a pause is a freeze in most sequencers, and the play cursor is preserved. The script's pause is sub-op 3 (`FUN_8006275C` raising slot flag `0x2`); the per-tick `FUN_80062F98` sees the flag and calls `FUN_800638D8`, which releases every voice the channel owns through `FUN_800684CC`. No script word resumes from the kept cursor: sub-op 4's `FUN_800628F0` resets it to the start for every mode, and sub-op 2 is a stop and rewind (`FUN_800641EC`). |
 | `FUN_80058490` is a sound-driver lane, so the table feeding it is a cue list | falsified (it is `MoveImage`) | Plausible: it takes a small id from a compact table in a battle context, the shape of a sound-cue dispatch, with values in a plausible cue range. It moves a VRAM rect to `(0xE0, 0x1DC)` - CLUT row `y = 476` - so `0x801F6418` holds VRAM **x** coordinates, a palette column. |
 | `FUN_80068D94` as "`SsSepOpen` / SEP loader" (with `FUN_80068B98` as "`SsSeqOpen`") | falsified (it is the VAB-open head) | Plausible: it validates a magic (read as 'VAP'), reads a count at `+0x12`, `SsSpuMalloc`s and patches a pointer table - a SEP/track loader's shape. The compare is `0x564142` against `word >> 8` plus low byte `0x70` - `pBAV`, the **VAB** magic - and `+0x12` is `ps`. The "per-track pointer table" is the ProgAtr table receiving the program -> packed-tone-page rank map ([`vab.md`](../../formats/vab.md#program-slots-vs-packed-tone-pages)). Correct roles: [`audio/libspu.md`](../../subsystems/audio/libspu.md#ssapi-seq-management-layer-above-libspu). |
-| The entry that matches "`[u32 format == 2][u16 spu_addr[256]]`, every address `>= 0x8000`" is `monster.snd` | falsified (it is `summon.dat`; `monster.snd` is a multi-bank VAB two entries away) | [details ↓](#the-256-slot-spu-address-run-that-was-really-a-clut) |
+| The entry that matches "`[u32 format == 2][u16 spu_addr[256]]`, every address `>= 0x8000`" is `monster.snd` | falsified (it is `summon.dat`; `monster.snd` is a multi-bank VAB two entries away) | [details ↓](#a-clut-read-as-a-256-slot-spu-address-run) |
 | Op-`0x35` sub-op 9 is a **queue**, triggered by the next scene entry | falsified (it is a start behind an asset-load barrier) | [details ↓](#op-0x35-sub-op-9-was-never-a-queue) |
 | `_DAT_8007B910` is the live screen brightness | falsified (it is the live **audio level**) | Plausible: the cell ramps down during a summon and back up after, and a summon visibly dims the screen. All 26 dumped read sites end in a volume setter, none in a draw primitive. The dim rides the separate accumulator `_DAT_8007B440` (`FUN_801ED308` -> the wipe emitter `FUN_8003479C`); the two ramp together. Answer: [`re-settled-threads.md`](../re-settled-threads/audio.md#_dat_8007b910-is-the-live-audio-level-not-screen-brightness). |
 | `FUN_800684CC` keys a voice off by VAB id | falsified (it keys off by owner halfword) | Plausible: a routine that takes an id and stops voices reads as a bank teardown, the shape of `SsVabClose`. The argument is the owner halfword `seq \| track << 8` that key-on stamps at `0x8006661C`, so it stops the voices one sequence's track owns. Passing a VAB id stops whatever shares the number. |
@@ -185,7 +185,9 @@ until the record's own `0xA` commit, so starting at the select plays it over the
 outgoing score's fade. Full arm and the port's routing:
 [`script-vm/opcodes-effects-music.md`](../../subsystems/script-vm/opcodes-effects-music.md#sub-op-9-selects-its-commit-starts-the-track).
 
-### The 256-slot SPU-address run that was really a CLUT
+<a id="the-256-slot-spu-address-run-that-was-really-a-clut"></a>
+
+### A CLUT read as a 256-slot SPU-address run
 
 **Tempting reading.** A `[u32 mode == 2]` header followed by 256 `u16`s all
 `>= 0x8000` is a packed monster sound bank, `h:\mpack\monster.snd`. `0x8000` is
@@ -212,7 +214,9 @@ stays named. A threshold predicate over a fixed-size run identifies a shape,
 not a format; where the shape encodes an ordering (addresses, offsets, LBAs),
 assert the ordering.
 
-### bse.dat: three readings the gp+0x678 trace overturned
+<a id="bsedat-three-readings-the-gp0x678-trace-overturned"></a>
+
+### Three `bse.dat` readings disproved by the gp+0x678 trace
 
 *Falsified by disassembly.*
 

@@ -502,7 +502,7 @@ manufactured to move a number - so the honest closure is recognising the bytes.
 band (ten exist image-wide; the other seven sit in the data segment) and one
 `constant_table`, `crt0`'s stack-pointer table at `0x80026CD4`. Both are
 documented per-window in
-[`runtime-libs.md`](../reference/functions/runtime-libs.md#what-is-left-of-the-scus_94254-code-gap-is-not-code).
+[`runtime-libs.md`](../reference/functions/runtime-libs.md#data-in-the-scus_94254-code-gap).
 
 Together they are why an image's un-dumped remainder does not asymptote to
 zero, and saying so on the report is what stops the last fraction of a percent

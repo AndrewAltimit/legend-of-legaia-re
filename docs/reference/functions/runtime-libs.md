@@ -2,16 +2,14 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
-**A row here can be right about the address while the dump file named for it is
-wrong about the body.** The overlay routines this page cites from the field
+For two rows on this page, the dump file with the matching name holds a different function. The overlay routines this page cites from the field
 overlay - `FUN_801CFC40` (the actor-collision box probe) and `FUN_801D5780`
 (the arc-hop spawner) - are both genuine entries in PROT 0897 read at its own
 base `0x801CE818`. The bare-named corpus files `801cfc40.txt` and
 `801d5780.txt` were taken from differently-based programs and open at
 `0x801CF88C` and `0x801D56FC`, neither of which begins a function in 0897 at
 all. Read those two from `overlay_0897_<addr>.txt`, and see
-[dump-corpus-integrity.md](../../tooling/dump-corpus-integrity.md) for why a
-filename is not evidence about its contents.
+[dump-corpus-integrity.md](../../tooling/dump-corpus-integrity.md) for why a file name does not identify the contents of a dump.
 
 ## PSX runtime / standard libraries
 
@@ -100,7 +98,9 @@ out, `_F118` clearing the address pair).
 `see ghidra/scripts/funcs/8006ee8c.txt`, `8006ef18.txt`, `8006efd0.txt`,
 `8006f088.txt`, `8006f118.txt`.
 
-#### The payload blocks are code that is never a function
+<a id="the-payload-blocks-are-code-that-is-never-a-function"></a>
+
+#### Payload blocks
 
 `0x8006EF78` and `0x8006F058` are the blocks the two patchers copy, and they are
 worth naming separately because of how they read to any instrument that measures
@@ -142,7 +142,9 @@ leading `nop`s are payload and the address the sweep can see is `0x8005BBB0`,
 eight bytes below the prologue proper. The block is installed; only its interior
 is unreferenced, which is what an entered-by-exception routine looks like.
 
-#### What is left of the `SCUS_942.54` code gap is not code
+<a id="what-is-left-of-the-scus_94254-code-gap-is-not-code"></a>
+
+#### Data in the `SCUS_942.54` code gap
 
 With the payload blocks dumped, the executable's byte-denominated
 [code gap](../../tooling/disc-coverage.md) leaves four windows totalling 40
@@ -415,7 +417,7 @@ Used by the sound subsystem's dev branch and elsewhere when retail-async CD read
 | `800265E8` | **Boot-time table seeder** (SCUS). Sets three enable flags (`0x80070520` / `0x80070580` / `0x800705B0` = 1) and fills the twelve-word struct at `0x800917B0` with a fixed set of ascending 32-bit offset constants (base word `0x1010`, remaining fields at `+0x4..+0x2C`). The consumer is `FUN_8002630C`, which indexes the table by VAB slot for `SsVabOpenHead`: the twelve words are the per-slot SPU transfer bases, ported as `legaia_game_tables::sfx_table::spu_base_for_slot` and written up in [`audio.md`](../../subsystems/audio.md) and [`sfx-table.md`](../../formats/sfx-table.md). `see ghidra/scripts/funcs/800265e8.txt`. |
 | `80026BE0` | **Sin/cos LUT pointer install** (SCUS). Calls `FUN_8005B818(0xA0)`, then points `DAT_8007B81C` at the static sine table `0x80070A2C` and `DAT_8007B7F8` at `+0x800` bytes (= `+0x400` entries, the quarter-revolution **cosine** view). The table is 5120 `i16` of `trunc(sin(i*2pi/4096)*4096)`, its last 1024 entries repeating the first so the offset read never wraps (disc-verified byte-exact). The earlier "double-buffer banks, consumer unidentified" reading is superseded: consumers dereference the pair as trig - the battle effect-script walker `FUN_801DEA50`, the actor push-apart `FUN_80050BB8`. Engine mirror `engine-system::rotation_lut::RetailRotationLut`. `see ghidra/scripts/funcs/80026be0.txt`. |
 | `801CFE98` | **MDECin DMA-callback wrapper.** Nine instructions: forwards its single argument to the PsyQ `DMACallback` entry `FUN_8005FDE8` with the channel hard-coded to `0` (MDECin), via `move a1,a0; clear a0`. Byte-identical at the same VA in the `debug_menu` and `str_fmv` overlay captures. Sibling of the SPU registration `FUN_8006A0E0` (channel 4). |
-| `801D5780` | **Arc-hop actor spawner** (field overlay 0897) - a complete routine that **retail never reaches**. The four-argument standalone spawn half of `FUN_801D25EC`: allocates from template `0x801F227C` through `FUN_80020DE0(template, _DAT_8007C34C)`, copies the source position with an `lwl`/`lwr` pair from `src+0x14..0x1B`, stores the target at `+0x24`/`+0x26`/`+0x28`, and writes the quadratic-Bezier control point `+0x3E = 2*apex - mid` where `apex = min(start.y, target.y) - arc_height`. Per-frame step `+0x9E = 0x1000 / duration`. See [the unreachability note](#801d5780-is-shipped-dead-code) below before treating its port's inertness as an engine gap. |
+| `801D5780` | **Arc-hop actor spawner** (field overlay 0897) - a complete routine that **retail never reaches**. The four-argument standalone spawn half of `FUN_801D25EC`: allocates from template `0x801F227C` through `FUN_80020DE0(template, _DAT_8007C34C)`, copies the source position with an `lwl`/`lwr` pair from `src+0x14..0x1B`, stores the target at `+0x24`/`+0x26`/`+0x28`, and writes the quadratic-Bezier control point `+0x3E = 2*apex - mid` where `apex = min(start.y, target.y) - arc_height`. Per-frame step `+0x9E = 0x1000 / duration`. See [the unreachability note](#801d5780-unreachable) below before treating its port's inertness as an engine gap. |
 | `801D7518` | **Scene-load actor re-hydration pass** (field overlay 0897). Called seven times from the per-scene field init `FUN_801D6704`. Walks an actor list allocating the runtime side buffers a freshly loaded record lacks - a `0x9C`-byte block into `+0x44` (plus `FUN_80024D78`), the `+0xA8` staging buffer via `StoreImage`, and a `0x18`-stride two-key interpolation table into `+0x4C` - and retires three handler classes by setting `+0x10 \| 8`. Dispatches on the handler pointer `actor[+0xC]`. |
 | `801D9C3C` | **Field-overlay MAN-load reset hook** (field overlay 0897). Called from the SCUS MAN decoder `FUN_8003AEB0` at `0x8003B444`. Reseeds the `0x801F2734..0x801F275C` and `0x801F3530..0x801F3538` globals (`0x801F2734 = 1`, `0x801F2740 = 3`, the rest zeroed), zeroes sixteen words ending at `0x801F357C`, then find-or-spawns a root actor (`FUN_8003CF04`, then `FUN_80020DE0` on template `0x801F2760`), clearing its `+0x50` / `+0x54`. |
 | `801DA390` | **Offset ease-toward-target** (field/world overlay). Skipped entirely when `_DAT_1f800394 & 0x1000000`. Eases the **vertical offset** `_DAT_8007bcac` toward `cam[+0x4a] - player[+0x16]` (camera `DAT_801c6ea4`, player `_DAT_8007c364`) - `lhu v0,0x4a(v0)` at `0x801DA3B4` and `lhu v1,0x16(a1)` at `0x801DA3B8`, and `+0x16` is the actor's Y, so this is not a yaw by a per-frame step: `0xc` when a d-pad direction is held (`_DAT_8007b850 & 0xf000`) under mode bit `0x20000`, otherwise `1`, and frozen while the player is stationary (`+0x16==+0x1e && +0x18==+0x20`); the step is also clamped to the remaining distance in `[1,0xc]`. Port `engine-field::camera_ease::ease_camera_offset`. `see ghidra/scripts/funcs/801da390.txt`. |
@@ -619,7 +621,9 @@ opcode boundaries (39 raw byte pairs; the other 8 are dialogue text):
 | `10 08 10` -> close 16, hold 8, open 16 | 29 | `balden` P1[4/5/6/38/49/56/61] (11), `balden2` (11), `town0c` P1[24] (7) - each in a photographer's dialogue beat, i.e. the camera shutter |
 | `18 08 A0` -> close 24, hold 8, open 160 | 2 | `deroa` P2[9], `station3` P2[0] - cutscene-timeline records, a blackout with a slow reveal |
 
-### `801D5780` is shipped dead code
+<a id="801d5780-is-shipped-dead-code"></a>
+
+### `801D5780` (unreachable)
 
 The section above is the reason a bare "no caller" proves nothing here - a
 tick's only disc reference is its template word. `FUN_801D5780` clears that

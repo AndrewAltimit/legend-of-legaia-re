@@ -12,7 +12,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 - [Which op-`0x34` sub-3 installs fire at scene entry](#which-op-0x34-sub-3-installs-fire-at-scene-entry)
 - [What the op-`0x49` entry-context kind byte is, and which screens it selects](#what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects)
-- [What the wedge at a party member's wrist is](#what-the-wedge-at-a-party-members-wrist-is)
+- [What the wedge at a party member's wrist is](#wedge-at-a-party-members-wrist)
 
 ## Threads
 
@@ -118,7 +118,9 @@ op-`0x49` sub-op.
 - **Port.** `World::record_op49_park` / `World::menu_entry_context_kind`,
   `FieldMenuSession::{open_entry_screen, Notice, ReadyConfirm}`.
 
-### What the wedge at a party member's wrist is
+<a id="what-the-wedge-at-a-party-members-wrist-is"></a>
+
+### Wedge at a party member's wrist
 
 *Status:* resolved (disassembly + capture)
 

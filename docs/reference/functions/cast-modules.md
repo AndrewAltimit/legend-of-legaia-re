@@ -11,28 +11,23 @@ PROT 0898 dispatchers, the two entry tables, and the per-module routine table
 with its DATA / PORT verdicts. The mechanism behind them is
 [`cast-module.md`](../../subsystems/cast-module.md).
 
-This page is the **negative** half of the same directory, and it exists because
-the grep lands here either way. Most of the addresses a byte-denominated
-instrument reports in this band are not function entries of the image they are
-reported under - and the answer to "what is at slot-B VA X in image Y" is
-usually "nothing of Y's". A reader who finds no row on `battle.md` needs a row
-somewhere saying so, rather than concluding the address is undocumented.
+This page lists the addresses in the band that are **not** function entries.
+The coverage tools report many slot-B addresses under an image in which they
+are not entry points, and usually not part of the image at all. Such an address
+has no row on `battle.md`, and this page records why, so that it is not taken
+for an undocumented function.
 
-**The split is by class, not by band, and the entry rows stay where they are.**
 `battle.md` holds every slot-B address that *is* an entry - the two 0898
 dispatchers, the two entry tables, the 21 trampolines, the twelve
 trampoline-reached tick bodies and the per-module `Tick` / `Stager` table -
-because they are battle behaviour and a reader looking for a routine looks
-under the subsystem. This page holds only addresses that are not entries of the
-image they are reported under. Moving the entry rows here would put the band's
-behaviour on a page whose whole subject is that an address means nothing, and
-would break the one property that makes the pair usable: exactly one of the two
-pages answers any given address.
+because a reader looking for a routine looks under its subsystem. Every other
+address in the band is on this page, so each address is covered by one of the
+two pages and not by both.
 
 ## The three-way test
 
-Every slot-B address falls into exactly one of three classes, and the test is
-mechanical - no judgement, no dump filename ([why a filename is not evidence:
+Every slot-B address falls into one of three classes. The test uses only the
+bytes of the image, never a dump's filename ([why a filename is not evidence:
 `dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md)):
 
 1. **A real entry of this image.** Its `addiu sp, sp, -F` prologue is inside
@@ -60,12 +55,14 @@ mechanical - no judgement, no dump filename ([why a filename is not evidence:
    which is what settles the direction. Full argument:
    [`cast-module.md`](../../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes).
 
-## Worklist runs that own no dump
+<a id="worklist-runs-that-own-no-dump"></a>
+
+## Worklist runs without a dump
 
 Each row is a run `disc-coverage.py` reports as un-dumped **code** in the image
 named. All but one are not - the exception is PROT 0949's `0x801F7630`, seven
 frameless jump-table arms that are code and are now dumped
-([below](#prot-0949s-seven-frameless-ramp-arms---entries-after-all)). `tail from` is the first byte the run's inherited half starts
+([below](#prot-0949s-seven-frameless-ramp-arms)). `tail from` is the first byte the run's inherited half starts
 at - everything below it in the run is that image's own data - and the last
 column says how much of that half a dump of the **source** image already
 covers, the balance in every partial case being the source image's own data
@@ -99,7 +96,9 @@ are menu tables - the live game-state window `0x80084140`, the equipment
 bonus table `0x80074F68`, the item-effect table `0x800752C0`, the passive
 name/description table `0x8007625C`, the menu overlay's own `0x801E46B0`.
 
-## Prologues that belong to the neighbour
+<a id="prologues-that-belong-to-the-neighbour"></a>
+
+## Prologues of the neighbouring entry
 
 A prologue scan over these images finds five `addiu sp, sp, -F` words outside
 the frame-matched partition. All five sit **inside** an inherited tail, so each
@@ -114,7 +113,9 @@ image it was found in. Read them at the owner.
 | `0x801F89D4` | 911 `summon_orb` | 910 `summon_swordie` spawn stager |
 | `0x801F9458` | 904, 912, 917, 918 | 899 `menu`, at its own VA `0x801D1298` |
 
-## Why the runs keep coming back
+<a id="why-the-runs-keep-coming-back"></a>
+
+## Origin of the runs
 
 `disc-coverage.py`'s classifier is a heuristic over bytes and cannot see any of
 the above, so it re-reports these runs on every regeneration. The record that
@@ -124,7 +125,9 @@ which now carries the band; the worklist row itself is not a defect. See
 [`disc-coverage.md`](../../tooling/disc-coverage.md) for what the worklist is
 and is not.
 
-## PROT 0949's seven frameless ramp arms - entries after all
+<a id="prot-0949s-seven-frameless-ramp-arms---entries-after-all"></a>
+
+## PROT 0949's seven frameless ramp arms
 
 These are the counter-example to this page: seven addresses a byte-denominated
 instrument reported in the band that **are** entries of the image they were
@@ -168,7 +171,9 @@ above: PROT 0949's own content ends at file `+0x1828` (VA `0x801F8200`), and the
 body at `0x801F8504` is PROT 0948's move-VM stager in 0949's inherited tail. It
 frame-matches there, which is why a dump row once named it under 0949.
 
-## The band's entry rows live on `battle.md`
+<a id="the-bands-entry-rows-live-on-battlemd"></a>
+
+## Entry rows on `battle.md`
 
 The eleven player-Seru tick bodies (PROT 0903..0913), PROT 0910's applier
 `0x801F81DC` and the fourteen trampoline-reached arms of PROT 0940..0962 are
@@ -178,7 +183,9 @@ band's other entries: [the eleven](battle.md#the-eleven-player-seru-tick-bodies)
 and [the fourteen](battle.md#the-fourteen-trampoline-reached-arms). What stays
 here is the reason a grep for one of those VAs lands on this page anyway.
 
-### The same VA, read in another image
+<a id="the-same-va-read-in-another-image"></a>
+
+### The same address in another image
 
 The eleven ticks wear only **five** distinct VAs, and every one of the five
 also has a class-2 or class-3 reading in some other image. `0x801F69D8` is the

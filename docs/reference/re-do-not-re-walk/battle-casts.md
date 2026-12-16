@@ -9,9 +9,9 @@ Cast and summon modules in the slot-B band, their arms, spawns, damage shapes an
 Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
 
 - [The dome victory caption is not a prize](#the-dome-victory-caption-is-not-a-prize)
-- [The cast-module blocker was named wrong](#the-cast-module-blocker-was-named-wrong)
+- [The cast-module blocker was named wrong](#wrongly-named-cast-module-blocker)
 - [The slot-B module band shares a library tail](#the-slot-b-module-band-shares-a-library-tail)
-- [The slot-B band: four readings the whole-band dump overturned](#the-slot-b-band-four-readings-the-whole-band-dump-overturned)
+- [The slot-B band: four readings the whole-band dump overturned](#four-slot-b-band-readings-disproved-by-the-whole-band-dump)
 - [The summon draw runs 35-64 times a frame](#the-summon-draw-runs-35-64-times-a-frame)
 - [Iota's dark frame as a plane fight](#iotas-dark-frame-as-a-plane-fight)
 - [Thunder Storm's bright centre as a ribbon drawn several times](#thunder-storms-bright-centre-as-a-ribbon-drawn-several-times)
@@ -38,7 +38,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | The eleven player-Seru arms off `0x801CF4EC` are data stagers | falsified (they are tick bodies) | Plausible: the cast-module page's per-entry verdicts say "data" for PROT 0903..0913 - but those verdicts describe each module's **stager**, and the `0x801CF4EC` table's arms are a different routine in the same image. They are 3396..7260-byte `ctx+0x279` phase machines with damage wrappers, ported in `seru_magic_ticks`. |
 | `0x801F7D34` is a body of PROT 0943 (`cast_curse`) | falsified (PROT **0942**, `cast_power_up`) | Plausible: the dump is named `overlay_cast_curse_0943_801f7d34`. The bytes are 0942's: an 876-byte four-arm tick for action `0x52` that writes the caster's `+0x156` AGL base as `record[+0x0E] * 3/2`. A dump's filename prefix does not name its image. |
 | SCUS's `jal 0x801F7B88` runs only when a battle ends mid-cast | falsified (it runs on ordinary in-battle frames) | Plausible: the call sits in a teardown-shaped neighbourhood, and no corpus state has its gate up. The arm requires `_DAT_8007BD71 == 0xFF` - battle **running**; `0xFE` is the ending state - and fires per frame while PROT 0920's effect budget is non-zero (123 hits on one victory ladder, all *before* the end signal). |
-| A streamed signature-attack cast module cannot run from a party slot because "a party actor has no monster block" | falsified (it has a first-class equivalent) | `FUN_8004AD80` resolves the staged raw anim index down two arms, and the party one (`DAT_801C9360[slot]`) carries the indices PROT 960 stages. The module's only monster-block touch is a hardcoded **seat-0** write unrelated to the caster. [details ↓](#the-cast-module-blocker-was-named-wrong) |
+| A streamed signature-attack cast module cannot run from a party slot because "a party actor has no monster block" | falsified (it has a first-class equivalent) | `FUN_8004AD80` resolves the staged raw anim index down two arms, and the party one (`DAT_801C9360[slot]`) carries the indices PROT 960 stages. The module's only monster-block touch is a hardcoded **seat-0** write unrelated to the caster. [details ↓](#wrongly-named-cast-module-blocker) |
 | Muscle Dome awards a **Seru** on a win | falsified (a leg pays nothing; a contest pays casino coins) | [details ↓](#the-dome-victory-caption-is-not-a-prize) |
 | The battle per-actor draw `FUN_80048A08` runs **35-64x per frame** during a summon | falsified (once per live actor per rendered frame) | [details ↓](#the-summon-draw-runs-35-64-times-a-frame) |
 | The slot-B cast band applies damage with **one** shape, seat-0 hardcoded | falsified (true of PROT 0958 / 0959 / 0960 only) | Plausible: the seat-0 write is the whole damage path in the three Delilas modules. The band splits: the capture-class ticks read the caster's own `+0x1DF` through the `0x801CF56C` trampoline and clamp per victim, and two images apply damage to a **row** of seats. The rule is per-module, not per-band - [cast-module.md](../../subsystems/cast-module/anatomy.md#the-seat-0-hardcode-and-where-it-does-not-hold). |
@@ -93,7 +93,9 @@ and, once per save on the Master-course final fight, hands over item `0xCD`. The
 9,999,999. Find the writer of the thing credited, not the message. See
 [minigame-muscle-dome.md](../../subsystems/minigame-muscle-dome.md#contest-settlement--the-one-shot-prize).
 
-### The cast-module blocker was named wrong
+<a id="the-cast-module-blocker-was-named-wrong"></a>
+
+### Wrongly named cast-module blocker
 
 **Tempting reading.** A streamed signature-attack module "stages the caster's monster-block entries
 by raw index, and a party actor has no monster block", so it cannot run from a party slot.
@@ -133,7 +135,9 @@ image at another base.
 printed VA `0x801F9458` is the menu overlay's at `0x801D1298`. See
 [`cast-module.md`](../../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes).
 
-### The slot-B band: four readings the whole-band dump overturned
+<a id="the-slot-b-band-four-readings-the-whole-band-dump-overturned"></a>
+
+### Four slot-B band readings disproved by the whole-band dump
 
 *Falsified by disassembly.*
 

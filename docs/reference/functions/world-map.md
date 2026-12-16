@@ -64,15 +64,17 @@ The render chain that gets the POLY_FT4 batch from the per-frame SCUS dispatch i
 | `0x801C2B2C` (phantom VA) | **Not a second copy of anything.** `FUN_801D1344` printed `0xE818` low: all 296 instructions of `overlay_0897_xxx_dat_801c2b2c.txt` match by VA `+0xE818` against the base-correct `overlay_cutscene_dialogue_801d1344.txt` / `overlay_world_map_801d1344.txt`, and its `jal 0x801D8258` at printed PC `0x801C2C58` is the same call `FUN_801D1344` makes at `0x801D1470`. There is no "relocation copy" - PSX overlays are not relocated. |
 | `0x801C9688` (phantom VA) | **Not a field-mode copy of the horizon emitter.** `FUN_801D7EA0` printed `0xE818` low: all 208 instructions match by VA `+0xE818` against `overlay_world_map_801d7ea0.txt`, operands included. "Same 224-band loop, same four packets per band, same trig-warped extents" is what one function looks like when it is compared with itself. See [`overlay-va-aliases.md`](../overlay-va-aliases.md) and `FUN_801D7EA0` above. |
 | `801F7644`..`801F8690` (PROT 0901) | **World-map per-prim draw leaves**, eight of them - the band `0x801F7644..0x801F8968`, split leaf by leaf below. Frameless, no `jr ra`; each tail-jumps into the SCUS emitter `0x80043580`. Selected through the overlay-mode handler table **based at `0x801F8968`** (slots `12..19`). |
-| `801F89B8` (PROT 0901, 1284 bytes) | The band's ninth routine, and a different shape: same frameless style, four local `j`s to its own tail at `0x801F8E54`, returning through the `jr ra` at `0x801F8EB4`. It is the **bulk terrain-cell emitter** - a hand-written GTE loop over the camera's visible-tile window that draws one textured quad per map cell - and it is `jal`'d from `0x801F733C` in this same image. Each cell links at ordering-table bucket `(max corner SZ >> 5) + 14` off `*0x1F8003F4` (`0x801F8DC8..0x801F8E20`), near-clips on `SZ1 < 0x40`, depth-cues its colour with `IR0 = max(SZ1 - 0x5000, 0) >> 3` (`dpcs` at `0x801F8DB0`), and tests no `0x1000` cell bit. [Detail](#801f89b8-draws-terrain-cells). `overlay_world_map_render_0901_801f89b8.txt`. |
-| `0x801F8968` (PROT 0901) | **Overlay-mode handler table**, twenty words indexed by the same per-prim kind the SCUS table uses - [details ↓](#the-overlay-mode-handler-table-is-based-at-0x801f8968). Slots `0..7` are zero, `8..11` are the SCUS emitters `0x8004409C` / `0x8004423C` / `0x80044434` / `0x800445B0`, and `12..19` are the eight leaves in the order `7644`, `7838`, `7F78`, `8198`, `7AA4`, `7CCC`, `8454`, `8690`. |
+| `801F89B8` (PROT 0901, 1284 bytes) | The band's ninth routine, and a different shape: same frameless style, four local `j`s to its own tail at `0x801F8E54`, returning through the `jr ra` at `0x801F8EB4`. It is the **bulk terrain-cell emitter** - a hand-written GTE loop over the camera's visible-tile window that draws one textured quad per map cell - and it is `jal`'d from `0x801F733C` in this same image. Each cell links at ordering-table bucket `(max corner SZ >> 5) + 14` off `*0x1F8003F4` (`0x801F8DC8..0x801F8E20`), near-clips on `SZ1 < 0x40`, depth-cues its colour with `IR0 = max(SZ1 - 0x5000, 0) >> 3` (`dpcs` at `0x801F8DB0`), and tests no `0x1000` cell bit. [Detail](#801f89b8-terrain-cells). `overlay_world_map_render_0901_801f89b8.txt`. |
+| `0x801F8968` (PROT 0901) | **Overlay-mode handler table**, twenty words indexed by the same per-prim kind the SCUS table uses - [details ↓](#overlay-mode-handler-table-at-0x801f8968). Slots `0..7` are zero, `8..11` are the SCUS emitters `0x8004409C` / `0x8004423C` / `0x80044434` / `0x800445B0`, and `12..19` are the eight leaves in the order `7644`, `7838`, `7F78`, `8198`, `7AA4`, `7CCC`, `8454`, `8690`. |
 | `80044798` (SCUS) | **Cluster-A primitive off-screen reject test.** Shared helper `jal`'d by the per-prim handlers in the `0x80043390` dispatcher band after RTPT projection. Reads the three projected screen-XY GTE FIFO regs `SXY0/SXY1/SXY2` (cop2 `0x6000/0x6800/0x7000`, sign-extended `>>16`) plus a fourth coord pre-loaded in `s3`; returns `1` in `s3` only when all four corners lie past one edge of the 320x240 frame, else `0`: a quad straddling an edge is kept ([details](../../subsystems/renderer.md#per-prim-dispatch-table-fun_80043390)). Callers (`FUN_800445B0`, `FUN_80044C14`, …) skip the GP0 emit when it returns nonzero. (Ghidra's decompiled C drops the `s3` return - read the disassembly.) `see ghidra/scripts/funcs/80044798.txt`. |
 | `80044C14` (SCUS) | **Cluster-A kind-16 `POLY_G4` (gouraud quad) handler** (bank-1/2 variant; `0x80043390` band, cmd stride `0x14`, GP0 stride `0x20` = 7-word packet). Per command word reads two packed vertex indices (low `& 0x7FF8`, high `>>0x10`) into the `param_3` vertex pool, runs RTPT (cop2 `0x280030`), backface-tests SZ vs `in_t2-0x2D8`, derives a fog/depth value, `jal`s `FUN_80044798` for the off-screen reject, then emits the GP0 packet at the pool cursor and advances it `0x20`; the tail dispatches the next command through the shared `0x80043614` handler table. See [`formats/world-map-overlay.md`](../../formats/world-map-overlay.md) kind-16 row. `see ghidra/scripts/funcs/80044c14.txt`. |
 | `80045BB4` (SCUS) | **Cluster-A kind-19 quad handler, subtractive bank (bank 3)** - the last arm of the per-prim dispatch table and the only one that had never been dumped. Frameless, 1272 bytes: it opens by materialising four packed `(u, v)` texture-page words into the `t2`-relative scratch window at `-0x2B4..-0x2A8`, runs the same RTPT / backface / `jal FUN_80044798` reject as its sibling banks, and ends in `j 0x80045E54` rather than `jr ra` - which is why the gap census reads its middle as two interior runs. Its address is the twelfth and last word of the **bank-3 handler table at `0x8007668C`** (kinds 8..19), whose other eleven slots are `0x8004409C`..`0x800453BC`; that table is what makes it reachable, since no `jal` names it. `see ghidra/scripts/funcs/80045bb4.txt`. |
 
 ## Function details
 
-### The overlay-mode handler table is based at `0x801F8968`
+<a id="the-overlay-mode-handler-table-is-based-at-0x801f8968"></a>
+
+### Overlay-mode handler table at `0x801F8968`
 
 `FUN_80043390` forms the table pointer with `lui s4,0x8020` /
 `addiu s4,s4,-0x7698` at `0x800435F4..0x800435F8` - that is `0x801F8968`, and it
@@ -89,7 +91,9 @@ arm adds `s2` (`lw s2,-0x2EC(t2)`) to the base at `0x800435E4` and the overlay
 arm does not, which is why the overlay variant decodes as one row of twenty and
 the SCUS variant as twenty slots per alpha bank.
 
-### The PROT 0901 draw-leaf band, split
+<a id="the-prot-0901-draw-leaf-band-split"></a>
+
+### PROT 0901 draw leaves
 
 `0x801F7644..0x801F8968` is a **tail-call family**, not one routine. It carries
 no `addiu sp, sp, -N` prologue and not one `jr ra`; every leaf finishes with
@@ -135,7 +139,9 @@ Parametric POLY_FT4 emitter. Gated by one-shot self-clearing flag `_DAT_801F351C
 
 See [world-map subsystem § bulk continent terrain emit mechanism (pinned)](../../subsystems/world-map/render-paths.md#top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers).
 
-### `801F89B8` draws terrain cells
+<a id="801f89b8-draws-terrain-cells"></a>
+
+### `801F89B8` (terrain cells)
 
 The ninth routine of the draw band is not a per-prim leaf like its eight
 neighbours. It is a nested loop that emits the ground itself, and every input

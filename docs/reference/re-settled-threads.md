@@ -264,7 +264,7 @@ Threads: [`re-settled-threads/title-boot-overlays.md`](re-settled-threads/title-
 | <a id="full-window-item-add-oob-reachability"></a>[Full-window item-add OOB reachability](re-settled-threads/title-boot-overlays.md#full-window-item-add-oob-reachability) |
 | <a id="phantom-va-sweep-of-the-prot-0897-imports"></a>[Phantom-VA sweep of the PROT 0897 imports](re-settled-threads/title-boot-overlays.md#phantom-va-sweep-of-the-prot-0897-imports) |
 | <a id="the-publisher-logo-quads"></a>[The publisher-logo quads](re-settled-threads/title-boot-overlays.md#the-publisher-logo-quads) |
-| <a id="the-title-menus-law"></a>[The title menu's law](re-settled-threads/title-boot-overlays.md#the-title-menus-law) |
+| <a id="the-title-menus-law"></a>[Rules of the title menu](re-settled-threads/title-boot-overlays.md#rules-of-the-title-menu) |
 | <a id="fun_801e5a08-the-per-slot-equip-applier"></a>[`FUN_801E5A08`, the per-slot equip applier](re-settled-threads/title-boot-overlays.md#fun_801e5a08-the-per-slot-equip-applier) |
 | <a id="the-dead-return-view-mode"></a>[The dead Return view mode](re-settled-threads/title-boot-overlays.md#the-dead-return-view-mode) |
 

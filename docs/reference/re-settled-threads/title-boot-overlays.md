@@ -39,7 +39,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [Full-window item-add OOB reachability](#full-window-item-add-oob-reachability)
 - [Phantom-VA sweep of the PROT 0897 imports](#phantom-va-sweep-of-the-prot-0897-imports)
 - [The publisher-logo quads](#the-publisher-logo-quads)
-- [The title menu's law](#the-title-menus-law)
+- [The title menu's law](#rules-of-the-title-menu)
 - [`FUN_801E5A08`, the per-slot equip applier](#fun_801e5a08-the-per-slot-equip-applier)
 - [The dead Return view mode](#the-dead-return-view-mode)
 
@@ -68,7 +68,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Actor-VM (`FUN_801D6628`) program source - which carrier, what selects one | resolved (menu-overlay-resident program table) | `disassembly` | The interpreted programs are data in PROT 0899's own data segment (file `0x16260..0x16740`), one per `jal FUN_801D6628` caller via `lui`+`addiu` (or a forwarded register); byte 1 of each instruction indexes the window descriptor table at `0x801E4738`, making the VM the menu's window-widget choreographer. No per-scene carrier exists - resolution is per-boot. Spec [window-script.md](../../formats/window-script.md); scanner `legaia_game_tables::widget_script::scan`; engine wiring `engine-menus::menu_widget`. Sprite-VM readings: [re-do-not-re-walk.md](../re-do-not-re-walk.md#menus--ui). |
 | `title.pak` PROT entry | resolved | `capture` | [details ↓](#titlepak-prot-entry) |
 | Does `FUN_801CE9C0` pin the per-logo quads? | resolved (no - it uploads; the quads are a descriptor table in the same image) | `disassembly` | [details ↓](#the-publisher-logo-quads) |
-| The title menu's law (`FUN_801DD35C` sub-mode `0x10`) | resolved + ported on both hosts | `disassembly` | [details ↓](#the-title-menus-law) |
+| The title menu's law (`FUN_801DD35C` sub-mode `0x10`) | resolved + ported on both hosts | `disassembly` | [details ↓](#rules-of-the-title-menu) |
 | `FUN_801D71F0` and its "shared armament placer" `0x801E5AE8` | resolved (one routine, `FUN_801E5A08`, unreferenced) | `disassembly` | [details ↓](#fun_801e5a08-the-per-slot-equip-applier) |
 | Save-screen info-panel view mode `4` ("Return") | resolved (dead - the grid has 15 cells) | `disassembly` | [details ↓](#the-dead-return-view-mode) |
 | Title screen mode-table PROT | resolved (no row is named for it - it runs under the `CARD` mode pair 22/23; `FUN_801DD35C` is PROT 0899 `+0xEB44`) | `disassembly` | [details ↓](#title-screen-mode-table-prot) |
@@ -1053,7 +1053,9 @@ uploads (`0x801CEA68`, `0x801CEA9C`, `0x801CEC40`, `0x801CEC54`), the display-en
 
 Owning page: [`boot.md`](../../subsystems/boot.md#the-per-logo-quads).
 
-### The title menu's law
+<a id="the-title-menus-law"></a>
+
+### Rules of the title menu
 
 *Status:* resolved + ported on both hosts. Evidence: `disassembly`.
 
