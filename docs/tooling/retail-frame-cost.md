@@ -524,7 +524,9 @@ The leaves the battle frames reach:
 
 Each path is nearly fixed. A linked primitive spreads over a few cycles, a
 culled one over the winding reject (the cheap end) and the near reject (up to
-twice that). The culled column is the two paths' mix; apart
+twice that). The columns are each leaf's own mix of paths, so two rows are not two leaves'
+prices of the same primitive: bank 1's `92` against bank 2's `68` is its near rejects, and its
+`236` against `208` holds the backdrop's off-screen tests. The culled column is the two paths' mix; apart
 (`retail-exec battle-cost --mode primhist` prints each leaf's passes by their
 cycles), a triangle leaf's winding reject is `68` cycles on every leaf and its near
 reject `127` to `152` (`140` kind `16`, `152` kind `18` bank `1`), a quad's `92` and
@@ -563,7 +565,14 @@ a leaf on a handful of cycle counts, each one a path through its loop:
 | `0x800453BC` (18, bank 1) | `68` | `152` | `176` | `199` | - |
 | `0x800457C4` (18, bank 2) | `68` | `146` | `170` | `193` | - |
 | `0x80045584` (19, bank 1) | `92` | `125` | `139` | `243` | `223` |
-| `0x80045988` (19, bank 2) | `92` | `125` | - | - | `207` |
+| `0x80045988` (19, bank 2) | `92` | `125` | `139` | `227` | `207` |
+
+Path for path, bank 2 runs `6` cycles under bank 1 on a kind-18 pass past the winding test and
+`16` under on a linked kind-19 quad, and the same cycles on every reject before that. Over `427`
+retail battle states and six inside Garmel's Tornado Flame, every one of the `1.5` million bank-2
+passes lands on these counts plus the test's exit and a second half's `6` cycles (`343` of the
+states draw on bank 2, Slippery, Caruban, Gola Gola and Gizam among them). The kind-19 bank-2 leaf's two tested paths are read off its instructions: no
+state reaches them.
 
 A quad whose first half fails the winding test and whose second decides runs
 three instructions more (`6` cycles: `mfc2` / `and` / the branch at

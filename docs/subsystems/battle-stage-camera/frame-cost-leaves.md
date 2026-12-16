@@ -370,42 +370,69 @@ offsets.
 
 ## A body on bank 2
 
-In short: a struck monster can be drawn by a shorter set of routines, the fitted prices do
-not know it, and on Garmel that is enough to lose four battle passes. The term that fixes it
-is opt-in, because it moves other films both ways.
+In short: a struck monster can be drawn by a shorter set of routines. What that saves is
+measured, but the fitted prices hold most of it already, so it is not why a fight's frames
+price over retail's. The fuller form of the same idea, every primitive at its own path, is
+closer to retail on most passes and still costs some films. Both stay opt-in.
 
-In Vahn's Tornado Flame on Garmel (`battle_garmel_party_vahn_tornado_flame_open`) the struck
-monster tumbles into the shot over about `60` vsyncs. A `--gpu-cost` recording reads retail's
-table climbing from `2537` to `3468` polygons at `689..719` hblanks, step `3`; the census links
-the same rise, but the leaves' line prices `723..730` from the creature's sixth pass and runs
-step `4` some forty vsyncs early. The `0x20` band then holds `67` passes against retail's `71`,
-and the arena's scrolling wall stands off retail's through the whole battle end.
+The dispatcher sends a body whose colour word carries `0x04000000` without `0x20000000` to
+handler bank 2 (`0x800434D8..0x800434E8`). Path for path
+([the paths through a leaf](../../tooling/retail-frame-cost.md#the-paths-through-a-leaf)) bank 2
+saves this much over bank 1, in cycles a primitive:
 
-A primitive that goes from culled to linked is not what is overpriced. Run from states inside
-the film (`captures/film-retail/_w83-s2/garmel_tornado_flame_states`, `battle-cost --mode
-parts`), the interpreter's own primitives rise `27.7` hblanks over the tumble and the fitted
-prices rise `33.8` on the same counts; the frame stays flat because the effect walker empties
-(about ten hblanks) as the body arrives. The gap that opens is the bank: the body's kind-`18` /
-kind-`19` primitives move to bank 2, whose leaves run shorter (a culled triangle `68` cycles
-against `92`, a linked quad `208` against `236`), and the census counts them there as the
-interpreter does.
+| Kind | Winding reject | Near reject | Off screen | Linked |
+|---|---:|---:|---:|---:|
+| 18 (triangle, `0x800457C4` against `0x800453BC`) | `0` | `6` | `6` | `6` |
+| 19 (quad, `0x80045988` against `0x80045584`) | `0` | `0` | `0` | `16` |
 
-`WorldToggles::battle_leaf_bank2` (`LEGAIA_BATTLE_LEAF_BANK2=1`, off by default) takes half of
-that saving off (`frame_clock::leaf_bank2_work`). After-image ghosts are left out, since the
-fitted ghost unit already stands on bank 2, and a shout's polled frames keep the work their
-ratio was fitted over. With it Garmel's and the ropeway's stream and load holds read `1.000`.
-It stays off for two reasons. Garmel's `rand()` word then differs from retail's at the end gate
-and the stream hold, where it agrees with the term off, so the pictures match on passes that
-drew other words. And five other films fall by more than `.01`:
-Maximum Blow `.043`, Gizam's strike `.025`, Zeto's Poisonous Bubbles `.019`, Kemaro's Lava
-Breath `.015` and Devil Pump's Multi Cutter `.010`. Maximum Blow, Gizam and Caruban sit on the
-step-`4` rung with or without it. The full saving in place of half trades a different set (Neo Grude's strike falls
-`.059`, Ironman's Jagged Earth `.043`). The half is a choice between variants scored on these
-same films, not a measured weight. Those scores are from the `80` films an earlier form of the
-term moved, not from whole sets.
+The leaves' mean rows read a larger saving (`24` on a culled triangle, `28` on a linked quad),
+but those compare two mixes of paths: bank 1's leaves run more near rejects, and the backdrop's
+off-screen tests.
 
-Gaza's kill by Gimard (`gaza2_s81_kill`) does not move under any form of the term: its summon
-frames are priced by the arm tables, so its stream and load holds are another cause, still open.
+Nearly half the kind-18 and kind-19 links run on bank 2, so a price fitted over them carries
+the average saving. What the fit's own terms carry is the least-squares weight of the saving on
+them over the fit's film sets, from the census's counts alone
+(`frame_clock::LEAF_BANK2_HELD_MICRO`); no recorded frame cost or film score enters it. The term
+(`frame_clock::leaf_bank2_work`, `LEGAIA_BATTLE_LEAF_BANK2=1`) is the rest, at full weight. A
+shout's polled frames keep the work their ratio was fitted over.
 
-Grade `disassembly` for the bank pick, `capture` (runner) for the cycles and counts, `capture`
-(films) for the scores.
+Vahn's Tornado Flame on Garmel (`battle_garmel_party_vahn_tornado_flame_open`) shows the size.
+The struck monster tumbles into the shot on bank 2, and the leaves' line prices `718..730`
+hblanks where retail's step-`3` frames cost `693..718`. Bank 2 saves `14.6` hblanks on those
+frames, of which the fit already holds about eleven.
+
+`LEGAIA_BATTLE_LEAF_PATHS=1` (`frame_clock::leaf_path_work`) does the same for every leaf:
+each pass at its own path, its near reject and off-screen test in, less what the fit holds
+(`LEAF_PATH_HELD_MICRO`). It takes `7` to `10` hblanks off the tumble, and that fight then runs
+retail's `111` passes from the return to the end gate.
+
+On the film sets, plain runs against both terms off (image net is the sum of the films' image
+differences; steps are the paired passes off retail's step):
+
+| Set | Bank-2 term: image net, films down `.01` or more | Its steps off | Per-path term: image net, films down `.01` or more | Its steps off | Off: steps off |
+|---|---|---:|---|---:|---:|
+| Party arts (`71`) | `-.016`, `2` | `362` | `+.008`, `2` | `364` | `366` |
+| Monster strikes (`170`) | `-.049`, `4` | `308` | `+.084`, `6` | `250` | `307` |
+| Enemy casts (`163`) | `+.097`, `1` | `1729` | `-.070`, `5` | `1724` | `1737` |
+| Battle end (`12`) | Garmel's holds `.990`, ropeway's `1.000` | `135` | both `1.000` | `115` | `141` |
+
+Neither is a default. The films that fall are single passes at a step edge, where another fitted
+term's error decides. The largest is the shadow price: `10.5` hblanks a body where the ring build
+costs `3.6`, standing in for each body's draw, decode and ticks. It reads Gizam's, Gilium's and Neo
+Grude's many-body frames `4` to `8` over retail, where the
+[grounded table](frame-cost-grounded.md#the-grounded-table) reads them `2` to `5` under. Maximum
+Blow falls although it runs fewer passes off retail's step (`6` against `9`): the line's early and
+late steps had cancelled.
+
+Garmel's `rand()` word parts from retail's at the end gate under either form, and agrees with
+them off. That agreement is a coincidence. Both runs leave retail's stream on the tenth pass of
+the return `0x20`: the engine's shout polls that pass whole, and retail's drive has stopped
+polling by then. The extra draws are then cancelled by the four passes the line runs short.
+
+Gaza's kill by Gimard (`gaza2_s81_kill`) is another cause. Its summon frames are priced by the
+arm table recorded on the Gobu fight, so phase `12` runs `74` passes against retail's `97`
+(the Gobu fight runs `67` against `67`), while the census prices Gaza's own frames there within
+about twenty hblanks of retail's after the first two dozen passes.
+
+Grade `disassembly` for the bank pick and the path difference, `capture` (runner) for the cycles
+and counts, `capture` (films) for the scores.

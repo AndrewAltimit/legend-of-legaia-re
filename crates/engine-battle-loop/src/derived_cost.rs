@@ -81,7 +81,9 @@ const fn leaf(
 /// The leaves the library's battle frames reach, mean cycles a primitive.
 /// Each path is nearly fixed: a linked primitive's cost spreads over a few
 /// cycles (a far corner's depth-cue arm), a culled one's over the winding
-/// reject (cheap) and the near reject (up to twice that). Measured over
+/// reject (cheap) and the near reject (up to twice that). A row is its
+/// leaf's own mix of paths, so two rows do not compare two leaves' price of
+/// one primitive: [`crate::grounded_cost::LEAF_PATHS`] does. Measured over
 /// `36` battle states, `8` frames each, about `800000` primitives.
 pub const LEAF_COSTS: &[LeafCost] = &[
     leaf(0x8004_48B0, 12, 1, 152, 0, 112),

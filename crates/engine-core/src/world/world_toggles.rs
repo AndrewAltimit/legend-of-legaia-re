@@ -474,7 +474,9 @@ pub struct WorldToggles {
     /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
     /// primitive at its own leaf and path, past what the fitted prices hold
     /// (`frame_clock::leaf_path_work`), in place of the bank-2 term alone.
-    /// Opt-in: the session raises it from `LEGAIA_BATTLE_LEAF_PATHS=1`.
+    /// Opt-in, since films at a step's edge fall with it
+    /// (`docs/subsystems/battle-stage-camera/frame-cost-leaves.md`, "A body
+    /// on bank 2"): the session raises it from `LEGAIA_BATTLE_LEAF_PATHS=1`.
     pub battle_leaf_paths: bool,
     /// Under [`Self::battle_census_retail_culls`], the HUD a frame shows
     /// priced through the battle template tick's packets
