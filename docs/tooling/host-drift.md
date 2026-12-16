@@ -174,11 +174,9 @@ crate that both call. These pages list the functions by area.
 
 ## Features missing from both hosts
 
-A retail feature that is missing from both hosts does not fail a tier, because
-the tiers compare the hosts with each other and not with retail. The [reach
-export](port-catalog.md) finds such a feature. The draws in this table were found
-that way. None of them is missing now: both hosts draw each one through a shared
-function.
+A retail feature that is missing from both hosts does not fail a tier, because the tiers compare
+the hosts with each other and not with retail. The [reach export](port-catalog.md) finds such a
+feature. Both hosts draw each of the following, through a shared function:
 
 | Retail draw | Routine | Port |
 |---|---|---|
@@ -209,10 +207,10 @@ exactly-black words (`2712` of `18425`) and draws those meshes dark.
 
 ## The field readout over the battle transition
 
-Retail draws no party readout over the field-to-battle transition: the intro is
-PROT 0979 `field_battle_intro`, a slot-A overlay at `0x801CE818` - the slot the
-field overlay (0897), and so `FUN_801D0D38` itself, lives in. The suppress
-kernel carries that term (`field_battle_transition_active`) for both hosts.
+Retail draws no party readout over the field-to-battle transition. The intro is PROT 0979
+`field_battle_intro`, a slot-A overlay at `0x801CE818`, which replaces the field overlay (0897)
+and with it `FUN_801D0D38`, the routine that draws the readout. The function that hides the
+readout tests for this (`field_battle_transition_active`) on both hosts.
 
 ## Adding coverage
 

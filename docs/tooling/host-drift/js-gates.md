@@ -4,49 +4,49 @@ Part of [host drift](../host-drift.md): the two JavaScript-side gates, page expo
 
 ## Two JavaScript-side gates
 
-No Rust tier reads `site/js/`. Two scripts do, in the pre-commit hook when
-`site/` is touched and in CI.
+The Rust tiers do not read `site/js/`. Two scripts do, in CI and in the pre-commit hook when
+`site/` is touched.
 
 <a id="sticky-renderer-state-staged-on-one-draw-branch"></a>
 
-**Sticky renderer state.**
-[`check-js-sticky-frame-state.py`](../../../scripts/ci/check-js-sticky-frame-state.py):
-every `TmdRenderer` `set*` method whose body makes no `gl.` call stores a value
-the renderer keeps until the next call, and every play-page call of one must
-sit in `_stageFrameState` (called ahead of every mode branch) unless the setter
-is classified `BRANCH_OWNED` with a reason. The five that motivated it - the
-NCLIP cull word, the prologue colour grade, the depth-cue ramp, the palette
-collapse and the overworld curvature - were staged in the field branch only, so
-a battle entered from the overworld kept the overworld's screen-Y bend and
-every battle kept the field's NCLIP cull on the stage dome. The native window
-stages all five once a frame ahead of its mode branches.
+### Renderer state set in one draw mode
 
-**Depth space.**
-[`check-js-depth-space.py`](../../../scripts/ci/check-js-depth-space.py): every
-GLSL fragment source under `site/js/` must write `gl_FragDepth`, unless waived
-with the reason its depth never meets the log buffer (the overworld sea
-backdrop, which draws first; a replay script no page loads). The page's mesh
-program writes `log2(w) / LOG_DEPTH_RANGE` on perspective frames
-(`LOG_DEPTH_GLSL`), because WebGL2 cannot select the native float reversed-Z
-buffer; a second program drawn into the same buffer with the rasterised
-`gl_FragCoord.z` loses nearly every depth test. The enhanced-lighting glow
-program did exactly that until it wrote the same log depth.
+[`check-js-sticky-frame-state.py`](../../../scripts/ci/check-js-sticky-frame-state.py) looks at
+every `TmdRenderer` `set*` method whose body makes no `gl.` call, since such a method stores a
+value that the renderer keeps until the next call. Every call of one on the play page must be in
+`_stageFrameState`, which runs before any mode branch, unless the setter is listed in
+`BRANCH_OWNED` with a reason. The native window also stages this state once per frame before its
+mode branches.
+
+The gate was added after five such values (the NCLIP cull word, the prologue colour grade, the
+depth-cue ramp, the palette collapse and the overworld curvature) were set in the field branch
+only. A battle entered from the overworld kept the overworld's screen-Y bend, and every battle
+kept the field's NCLIP cull on the stage dome.
+
+### Depth values
+
+[`check-js-depth-space.py`](../../../scripts/ci/check-js-depth-space.py) requires every GLSL
+fragment source under `site/js/` to write `gl_FragDepth`, unless it is waived with the reason that
+its depth is never compared with the log buffer (the overworld sea backdrop, which draws first; a
+replay script that no page loads). On perspective frames the page's mesh program writes
+`log2(w) / LOG_DEPTH_RANGE` (`LOG_DEPTH_GLSL`), because WebGL2 cannot select the native float
+reversed-Z buffer. A second program that writes the rasterised `gl_FragCoord.z` into the same
+buffer loses nearly every depth test, as the enhanced-lighting glow program did before it wrote
+the log depth.
 
 ## Page export reach
 
-Every tier above asks whether the page calls an engine kernel. None asks the
-converse: does the page call every export the runtime offers it? An export no
-page source names is either a probe a driver reads, a step the page's tick
-export already runs, a debug entry, a superseded surface - or a feature the
-page never offers. `play_fishing_start` was the last kind: exported, pinned by
-a Rust oracle and documented, with no page control calling it, so the page
-could reach fishing only by walking to a fishing spot.
+The tiers ask whether the page calls an engine function. This gate asks the reverse: whether the
+page calls every export that the runtime offers. An export that no page source names may be a
+probe that a driver reads, a step that the page's tick already runs, a debug entry or a replaced
+function, but it may also be a feature that the page never offers. `play_fishing_start` was one:
+it was exported, tested and documented, and no control on the page called it, so the page could
+reach fishing only by walking to a fishing spot.
 
-[`check-page-export-reach.py`](../../../scripts/ci/check-page-export-reach.py)
-lists every method of every `#[wasm_bindgen] impl LegaiaRuntime` block and
-requires each to be named by a `site/` source - as a whole word, or built from
-a string prefix and a called name, the way `LegaiaFieldActors.api(rt,
-'play_npc_')` binds the NPC layer - or to be covered by a row of
+[`check-page-export-reach.py`](../../../scripts/ci/check-page-export-reach.py) lists every method
+of every `#[wasm_bindgen] impl LegaiaRuntime` block. Each must be named by a `site/` source,
+either as a whole word or built from a string prefix and a called name (as
+`LegaiaFieldActors.api(rt, 'play_npc_')` binds the NPC layer), or be covered by a row of
 [`page-export-reach-waivers.toml`](../../../scripts/ci/page-export-reach-waivers.toml):
 
 | Kind | Means |
@@ -57,47 +57,39 @@ a string prefix and a called name, the way `LegaiaFieldActors.api(rt,
 | `superseded` | an older surface a newer export replaced on the page |
 | `both-absent` | a control neither host offers |
 
-A row names exports by glob. A row that matches no export, or one the page now
-names, fails the gate, so a waiver cannot outlive the export it excuses. Being
-named by a Rust test does not count as reached: that is exactly how the fishing
-gap stayed green. The first sweep wired the two real gaps it found -
-the picker's Fishing row and a Reset keys button over `pad_bindings_reset`
-(natively `legaia-engine config reset`) - and waived the rest. It runs in CI
-and the pre-commit hook.
+A row names exports by glob. A row that matches no export, or one that the page now names, fails
+the gate, so a waiver cannot outlive its export. An export named by a Rust test does not count as
+reached. The gate runs in CI and in the pre-commit hook. The picker's Fishing row and the Reset
+keys button over `pad_bindings_reset` (natively `legaia-engine config reset`) were added because
+of it.
 
-The gate holds the other direction for the play bundle. A page in
-[`page-bundles.toml`](../../../scripts/ci/page-bundles.toml) loads a module with no
-inspector, patcher or workbench exports, and naming one fails only when a player
-reaches that line, or not at all where the page tests for the export first. So no
-source such a page loads may name a class or free function only `web-viewer`,
-`web-patcher` or `web-expansion` export: its HTML, its `<script src>`s, the template's,
-and whatever those import. Comments do not count, and methods need no list, since a
-method is reachable only through its class. The rule tests itself on planted text at
-each run, so a broken export scan fails rather than reading as a clean page.
+The gate also checks the play bundle the other way round. A page in
+[`page-bundles.toml`](../../../scripts/ci/page-bundles.toml) loads a module without the inspector,
+patcher or workbench exports, and naming one of those fails only when a player reaches that line,
+or never if the page tests for the export first. No source that such a page loads (its HTML, its
+`<script src>`s, the template's, and whatever those import) may therefore name a class or free
+function that only `web-viewer`, `web-patcher` or `web-expansion` exports. Comments do not count.
+Methods need no list, since a method is reachable only through its class. The rule tests itself on
+planted text at each run.
 
 ## What a waiver may say
 
-Both waiver files are validated for staleness on every run, so they cannot
-name work that is done. What no checker validates is the *prose*: a reason
-that was true when written outlives the thing it described, and the bucket is
-re-derived while the reason is not.
+Both waiver files are checked on every run for rows that are no longer needed. The reason written
+in a row is not checked, and it can go out of date.
 
-So a waiver must name a **blocking capability** - something that does not
-exist yet and would have to, spelled concretely enough to recognise when it
-lands. "A `muscle_hud_quad_*` wasm export plus turning the page's blit into a
-quad draw" is a blocking capability. "Not wired yet" is undone work. If the
-answer is "someone has to type the method body", write the body.
+A waiver must therefore name what blocks the work: something that does not exist yet, described
+precisely enough to recognise when it does. "A `muscle_hud_quad_*` wasm export plus turning the
+page's blit into a quad draw" is such a reason. "Not wired yet" is not; it only says that the work
+is undone.
 
-Three rules that follow from rows that went wrong:
+When editing a row:
 
-- **Re-derive an inherited blocking capability**, especially when two waivers
-  share one. Two equip-screen painters were waived on the premise that retail's
-  windows `2 / 24 / 25` are *the* Equip screen; [`field-menu.md`](../../subsystems/field-menu.md)
-  puts script `0x801E4DC8` on sub-screen `0x14`, the candidate list, which
-  opens 24 and 25 on top of four windows already up. One sentence held two rows
-  shut.
-- Re-derive a `[[frame_content]]` reason whenever you touch its pair. The
-  gate ratchets the two lists; it cannot check the sentence beside them.
-- A `host_only` reason says where the other host does the same work. On the
-  minigames page that is usually "this kernel hangs off `World`, which the page
-  does not hold".
+- Check an inherited reason again, especially when two waivers share it. Two equip-screen painters
+  were waived because retail's windows `2 / 24 / 25` were taken to be the whole Equip screen.
+  [`field-menu.md`](../../subsystems/field-menu.md) puts script `0x801E4DC8` on sub-screen `0x14`,
+  the candidate list, which opens 24 and 25 on top of four windows that are already open, so
+  neither waiver was valid.
+- Check a `[[frame_content]]` reason whenever you change its pair. The gate checks the two lists
+  and not the text beside them.
+- A `host_only` reason says where the other host does the same work. On the minigames page this is
+  usually "this kernel hangs off `World`, which the page does not hold".
