@@ -3,10 +3,10 @@
 `port-catalog.py --live-audit` lists every Rust port (a symbol carrying a
 `// PORT: FUN_<addr>` tag) that no host entry point reaches. Each such row is
 one of three things: a wiring gap, a missing disclosure, or a mistake in the
-audit's own call graph. This page describes how to decide which it is: the verdicts, the checks behind them, the
-audit defects that produce false rows, and the common errors in a `NOT WIRED:` reason.
-Read it when the audit shows a row you did not expect, or before writing a
-`NOT WIRED:` / `REPLACED-BY:` tag.
+audit's own call graph. This page describes how to decide which it is: the
+verdicts, the checks behind them, the audit defects that produce false rows, and
+the common errors in a `NOT WIRED:` reason. Read it when the audit shows an
+unexpected row, or before writing a `NOT WIRED:` / `REPLACED-BY:` tag.
 
 ## At a glance
 

@@ -1,11 +1,12 @@
 # Runtime reach triage
 
-The port catalog says which ported functions a host *can* reach. This page lists the ones that a scripted playthrough does not execute, and why.
+The port catalog says which ported functions a host *can* reach. This page lists
+the ones that a scripted playthrough does not execute, and why.
 [`replay-port-coverage.py`](../../scripts/ci/replay-port-coverage.py) joins
-`cargo llvm-cov` output for the replay ladders against the catalog's
-`// PORT:` anchors, and the set it calls *live but never entered* is the reach
-worklist. Each address in that set gets one verdict here - a gap in the port, a
-gap in the ladders, or neither - so nobody has to work it out again.
+`cargo llvm-cov` output for the replay ladders against the catalog's `// PORT:`
+anchors, and the set it calls *live but never entered* is the reach worklist.
+Each address in that set gets one verdict here: a gap in the port, a gap in the
+ladders, or neither.
 
 ```mermaid
 flowchart LR
@@ -196,10 +197,9 @@ says the flee roll is "ladder-covered
 the join between them is the denominator: only the test binaries named in
 `CANONICAL_LADDERS` (`replay_port_coverage/ladders.py`) are in the union, and a
 ladder that seats the player by building a `World` by hand measures a different
-thing however pad-driven the rest of its run is. `CANONICAL_LADDERS` is the only
-statement of membership; this page deliberately does not restate it, because a
-ladder joins the union by being added there and a copy here would go stale the
-moment one is.
+thing however pad-driven the rest of its run is. `CANONICAL_LADDERS` is the list
+of members. This page does not repeat it, because a copy would go out of date
+when a ladder is added.
 
 So "a pad ladder drives it" and "no run in the denominator entered it" are
 different claims, and a row can satisfy the first while failing the second. For
@@ -280,9 +280,9 @@ collision on `ModeDriver`. The receiver-gated graph calls all six inert.
 ### Mode-driver seat
 
 "The hosts bypass the mode table" reads like architectural drift - the port
-reimplements retail's top-level dispatch spine and then runs its own. It is
-worth stating precisely what retail's spine is before proposing a seat,
-because the disassembly settles two of the three questions the framing raises.
+reimplements retail's top-level dispatch spine and then runs its own. The
+disassembly of retail's main loop answers two of the three questions about where
+the driver belongs.
 
 Retail's `main` (`FUN_80015E90`, `0x8001615C..0x8001620C`) is a mode-table
 loop and nothing else:
@@ -351,7 +351,7 @@ four clears, not three (`0x8007B938` at `0x800161F4` sits between
 are *copies of the new mode word*, not clears - `gp+0x494` being the
 previous-mode cell the loop's own `bne` compares against.
 
-**Holding a seat is not the same as driving it**, and the difference is
+A host can hold a seat without driving it, and the difference is
 invisible in the word. Both hosts also enter two INIT modes by hand -
 `MAIN INIT` at field entry and `CARD INIT` on the pause-menu open - through
 `ModeSeat::enter`, which resolves the INIT column's plan and hands the word to
@@ -381,8 +381,7 @@ and the edge counts match.
   by any retail playthrough, not by a missing wire
   ([`live-audit-triage/clusters-camera-indexed.md`](live-audit-triage/clusters-camera-indexed.md#worldclockframe_begin_skip-has-no-producer-because-retail-has-none)).
 
-**One of the laws in that unreached shape is a live gameplay divergence**, and
-it is the reason the family is worth more than its four rows. Mode 23 CARD is
+One of the unreached rules changes gameplay. Mode 23 CARD is
 what every menu-open capture holds, and `per_frame_stage` records that its body
 replaces the master frame driver rather than parameterising it. The
 disassembly is unambiguous: `FUN_80025F74` is frame-begin -> `FUN_80017978` ->
@@ -495,8 +494,8 @@ session and `SaveScreenFlow` runs the card half. Both shipped hosts own that
 flow.
 
 The decoded state walk, the cover-fill depth arithmetic and the jump table stay
-in the module as the measured spec of the retail beat - a replacement retires
-the wiring obligation, not the RE.
+in the module as the measured spec of the retail beat. A replacement removes the
+need for wiring; the reverse-engineering result stays valid.
 
 `800467e8` is the one to read before proposing a wire. `remap_pad_direction` is
 a faithful port of the retail 45-degree camera-relative pad remap, and the tag
@@ -554,19 +553,18 @@ rung that gate names: `LEGAIA_DEV_MENU` on the child, `40:L`, and R2 held
 scored against the same run without the held bit, and every pixel that
 differs must sit in the readout line's stage band.
 
-The way it was mis-credited is the general one: the cell named the *screen*
-the address is drawn on, and a rung that reaches a screen is not a rung that
-reaches every routine on it - the same distinction the two rows below draw
-for the duel tally and the prize cap. Three addresses in the group did
-convert, which is what makes a group cell dangerous: it reads as one verdict
-and is four.
+The way it was mis-credited is the general one: the cell named the *screen* the
+address is drawn on, and a rung that reaches a screen is not a rung that reaches
+every routine on it - the same distinction the two rows below draw for the duel
+tally and the prize cap. Three addresses in the group did convert. A cell that
+covers a group can hide this, because it gives one verdict for four addresses.
 
-Two of these are worth reading as a pattern rather than as rows. `801d6a18` /
-`801d6f44` and `801d092c` were not blocked by the entry at all - the duel HUD
-and the prize panel were both plainly on screen while they stayed dark, because
-the drawers sit behind a *won* match and the cap behind an *afforded* row. A
-rung that reaches the screen is not a rung that reaches the code on it, and a
-screenshot cannot tell the two apart.
+Two of these show a common pattern. `801d6a18` / `801d6f44` and `801d092c` were
+not blocked by the entry at all - the duel HUD and the prize panel were both
+plainly on screen while they stayed dark, because the drawers sit behind a *won*
+match and the cap behind an *afforded* row. A rung that reaches the screen is
+not a rung that reaches the code on it, and a screenshot cannot tell the two
+apart.
 
 <a id="no-ladder-content-not-driven"></a>
 

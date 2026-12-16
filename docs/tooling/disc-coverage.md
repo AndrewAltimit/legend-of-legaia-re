@@ -3,7 +3,8 @@
 Disc coverage measures how many of the game's bytes the project can account for. It
 counts against the disc, and not against the project's own notes.
 
-Three instruments share the work, each with its own denominator:
+Three measurements cover different parts of the disc, and each one has its own
+total:
 
 ```mermaid
 flowchart TD
@@ -79,11 +80,11 @@ extracted file runs past the entry into the following ones, and the same disc
 bytes are weighed again under each entry that overlaps them. The archive is
 roughly 121 MB; the totals this page reports are roughly 2.5x that.
 
-**This does not distort the percentages nearly as much as it distorts the
-totals** - a duplicated run is counted under whichever class claimed the
-over-long buffer, and the buffer usually still opens with the entry's real
-header, so it usually lands in the right class. The figure to distrust is the
-byte *count*; the figure to distrust *slightly* is the share.
+This changes the totals much more than the percentages: a duplicated run is
+counted under whichever class claimed the over-long buffer, and the buffer
+usually still opens with the entry's real header, so it usually lands in the
+right class. The figure to distrust is the byte *count*; the figure to distrust
+*slightly* is the share.
 
 Two habits follow. Quote the shares, not the totals, unless you have checked
 which view the total came from. And when a single entry's byte weight is what
@@ -251,7 +252,7 @@ imprecise one:
 On PROT 0899 they differ by `0x_f174` bytes. Measuring the menu overlay against
 the shorter figure reported a coverage number for its RAM-verified prefix while
 calling it the overlay, and it also hid every un-dumped run above that offset
-from the worklist - the failure is silent in both directions, because a shorter
+from the worklist. Neither error is reported, because a shorter
 denominator makes the percentage *better*.
 
 The same cut governs [byte attribution](#byte-level-attribution): with
@@ -326,12 +327,11 @@ credits a spawn pointer that belongs to the donor.
 So the pair is iterated rather than estimated once:
 `inherited_tail.tail_starts_fixpoint` re-measures every image's own-content end
 over the image cut at the previous round's tail, until the cuts stop moving. The
-band settles in two rounds, and the result is worth stating exactly because it
-is a negative: no tail cut moves - 83 of the 87 mapped images and 94,647 bytes
-either way. What changes is the standing of the claim. The asymmetry this used
-to rest on (an overshoot can only make an image look less like a recipient,
-never invent a tail) was an argument; it is now a measurement, and the residue
-paragraph it justified is gone.
+band settles in two rounds, and no tail cut moves - 83 of the 87 mapped images
+and 94,647 bytes either way. What changes is the standing of the claim. The
+asymmetry this used to rest on (an overshoot can only make an image look less
+like a recipient, never invent a tail) was an argument; it is now a measurement,
+and the residue paragraph it justified is gone.
 
 The iteration is bounded at eight rounds rather than trusted to converge: the
 two legs pull in opposite directions - cutting a recipient makes it more
@@ -391,8 +391,7 @@ being carried entirely by its sibling's dumps.
 
 ### The `SCUS_942.54` gap
 
-Worth stating as a result rather than as method, because it is the clearest
-demonstration of what this measurement is *for*.
+This result shows why the measurement is made.
 
 Working the gap list until it stopped yielding produced ~95 function entries. A
 five-form reference sweep
@@ -408,9 +407,8 @@ three ways:
 
 The first row is the point. The bytes find the class the citation graph
 structurally cannot, and they find it as a *majority* of what was left. A
-worklist built from what the project has cited can never list a routine nobody
-has cited; a worklist built from an image's own bytes lists it whether anyone
-has heard of it or not.
+worklist built from the project's citations cannot list a routine that is not
+cited. A worklist built from an image's own bytes can.
 
 Two cautions on quoting the first row. "No reference exists" is much stronger
 than "no SCUS caller" - the sweep covers the overlays and the PROT archive - but
@@ -476,13 +474,13 @@ So the worklist total is neither an upper nor a lower bound on the column.
 Read `code gap` as a denominator term - what an image's coverage percentage is
 measured against - and the worklist as the work.
 
-One consequence worth stating before it is discovered by surprise. On a row
-whose `code gap` is zero, the denominator *is* the numerator and the percentage
-is 100% however many dumps the row has - so the figure cannot fall by losing a
-dump of something that is not code. It can still fall by losing a dump of
-something that is: a real body carries a prologue and a `jr ra`, so the gap
-it leaves behind is shaped `code`, re-enters the denominator, and drops the row.
-The ratchet guards the question it is for, and is silent about the other one.
+This has one consequence. On a row whose `code gap` is zero, the denominator
+*is* the numerator and the percentage is 100% however many dumps the row has -
+so the figure cannot fall by losing a dump of something that is not code. It can
+still fall by losing a dump of something that is: a real body carries a prologue
+and a `jr ra`, so the gap it leaves behind is shaped `code`, re-enters the
+denominator, and drops the row. The ratchet guards the question it is for, and
+is silent about the other one.
 
 The first three non-`code` shapes are properties of where a function body
 ends, not of what has been analysed, so they persist however much is dumped.
@@ -495,12 +493,11 @@ The last two shapes are data the linker left inside the text segment, riding the
 tiny-gap fiat: a gap under eight words counts as code without a statistical
 test, so an 8-byte stamp or a four-word table reads as a 2-4 instruction
 "routine" no dump can ever cover. Creating a Ghidra function over one would
-assert an entry point the bytes do not support - a `zero_insns` defect
-manufactured to move a number - so the honest closure is recognising the bytes.
-`SCUS_942.54` carries exactly these instances: three `Ps` stamps in the code
-band (ten exist image-wide; the other seven sit in the data segment) and one
-`constant_table`, `crt0`'s stack-pointer table at `0x80026CD4`. Both are
-documented per-window in
+assert an entry point the bytes do not support and would add a `zero_insns`
+defect, so the correct step is to recognise the bytes. `SCUS_942.54` carries
+exactly these instances: three `Ps` stamps in the code band (ten exist
+image-wide; the other seven sit in the data segment) and one `constant_table`,
+`crt0`'s stack-pointer table at `0x80026CD4`. Both are documented per-window in
 [`runtime-libs.md`](../reference/functions/runtime-libs.md#data-in-the-scus_94254-code-gap).
 
 Together they are why an image's un-dumped remainder does not asymptote to
