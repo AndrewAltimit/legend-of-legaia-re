@@ -679,6 +679,9 @@ pub struct RetailBattle {
     /// Whether the walker tasks the pool keeps named [`Self::displayed_cam_live`]
     /// (`walker_tasks`), rather than an ease law's walk back.
     pub displayed_cam_chained: bool,
+    /// Whether that chain also leads onto the floor the pass before the RAM's
+    /// drew, to the last corner (`walker_tasks::floor_proven`).
+    pub displayed_cam_proven: bool,
     /// A walk-in body's displayed pose one pass past arm 0, per style arm 0
     /// may have rolled (`camera_align::walk_entry_poses`): the image child
     /// stands on the one nearest its own replay's pose.

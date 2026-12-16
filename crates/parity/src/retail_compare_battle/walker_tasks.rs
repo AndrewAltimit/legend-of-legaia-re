@@ -191,6 +191,7 @@ pub(super) fn displayed_raw_pose_on(
     steps: &[u8],
     divisor: Option<i32>,
 ) -> Option<[Option<i32>; 9]> {
+    FLOOR_PROVEN.with(|c| c.set(false));
     let all = tasks(ram, ctx);
     let rec = |k: u32| {
         let at = ctx + camera_align::TWEEN_TABLE + k * 4;
@@ -457,6 +458,10 @@ pub(super) fn displayed_raw_pose_on(
 }
 
 thread_local! {
+    /// Whether the last [`displayed_raw_pose_on`] chain leads onto the floor
+    /// the pass before the RAM's drew, to the last corner
+    /// ([`floor_proven`]).
+    static FLOOR_PROVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The camera words of a state of the same run saved on the displayed
     /// pass ([`with_displayed_words`]).
     static DISPLAYED_WORDS: std::cell::Cell<Option<[i32; 9]>> = const { std::cell::Cell::new(None) };
@@ -560,6 +565,13 @@ pub fn with_displayed_words<R>(words: Option<[i32; 9]>, read: impl FnOnce() -> R
     out
 }
 
+/// Whether the pose the last [`displayed_pose_over`] named walks on, by its own
+/// tasks, to the camera the pass before the RAM's drew its floor with: the RAM
+/// then proves the chain, whatever armed its shots.
+pub(super) fn floor_proven() -> bool {
+    FLOOR_PROVEN.with(|c| c.get())
+}
+
 /// Fill every word `pose` leaves open off a `displayed_source` in scope
 /// ([`with_displayed_words`]), where the source names every word the chain
 /// does: it then stands on the displayed pass, and its words are the
@@ -645,26 +657,11 @@ fn stand_open_words_on_floor(
     divisor: Option<i32>,
 ) {
     const MOST: usize = 1 << 14;
-    if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
-        eprintln!(
-            "floor pin in: chained {chained:?} chain {:?} oldest {oldest:?} steps {steps:?} div {divisor:?}",
-            chain
-                .iter()
-                .map(|c| (c.0.inc, c.0.end, c.1, c.2))
-                .collect::<Vec<_>>()
-        );
-    }
-    if std::env::var_os("LEGAIA_DIAG_S2C_NO_FLOOR_PIN").is_some()
-        || chain.is_empty()
-        || (3..9).all(|k| chained[k].is_some())
-    {
+    if std::env::var_os("LEGAIA_DIAG_S2C_NO_FLOOR_PIN").is_some() || chain.is_empty() {
         return;
     }
     let words = camera_words(ram);
     let Some(corners) = super::camera_pool::older_floor_corners(ram, &words) else {
-        if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
-            eprintln!("floor pin: no older floor");
-        }
         return;
     };
     let chain: Vec<(Task, i32, (i32, i32))> = chain
@@ -681,9 +678,6 @@ fn stand_open_words_on_floor(
         })
         .collect();
     let total: usize = sets.iter().map(Vec::len).product();
-    if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
-        eprintln!("floor pin: sets {sets:?}");
-    }
     if total == 0 || total > MOST {
         return;
     }
@@ -748,6 +742,7 @@ fn stand_open_words_on_floor(
     if best.0 < corners.len() {
         return;
     }
+    FLOOR_PROVEN.with(|c| c.set(true));
     let far = |s: &[i32; 6]| -> i32 {
         (0..6)
             .map(|i| pose[3 + i].map_or(0, |g| (g - s[i]).abs()))

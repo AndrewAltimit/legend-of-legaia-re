@@ -1587,6 +1587,7 @@ impl RetailBattle {
             displayed_cam_alt,
             walk_entry_poses,
             displayed_cam_chained,
+            displayed_cam_proven,
         ) = {
             let passes = tween_passes_back(
                 action_state,
@@ -1850,6 +1851,7 @@ impl RetailBattle {
                     )
                 })
                 .flatten();
+            let proven = chained.is_some() && unwalked.is_none() && walker_tasks::floor_proven();
             let chained = unwalked.or(chained);
             if let Some(p) = chained {
                 shown = p;
@@ -1903,6 +1905,7 @@ impl RetailBattle {
                 alt,
                 walk_entry_poses(ram, ctx, &steps),
                 chained,
+                proven,
             )
         };
         Ok(Self {
@@ -2117,6 +2120,7 @@ impl RetailBattle {
             displayed_cam_live,
             displayed_cam_alt,
             displayed_cam_chained,
+            displayed_cam_proven,
             walk_entry_poses,
             displayed_ghost_pose,
             displayed_cam_end: {

@@ -410,7 +410,15 @@ impl RetailBattle {
             && self.action_state == 0x70
             && self.queued_action == 0x70
             && (1..=4).contains(&self.module_phase);
-        strike || scythe_sweep || terror_drift || self.walk_entry_chained()
+        // A pose the pool's own tasks chain back to, walked on to the floor
+        // the pass after it drew, is the RAM's whatever armed its shot
+        // (`noa_levelup_banner`: the results table re-armed every pass, TR
+        // `(949, 1844)` where the replay's own glide stood `(946, 1840)`).
+        strike
+            || scythe_sweep
+            || terror_drift
+            || self.walk_entry_chained()
+            || self.displayed_cam_proven
     }
 
     /// A walk-in body's capture ([`Self::walk_entry_displayed`]) whose
