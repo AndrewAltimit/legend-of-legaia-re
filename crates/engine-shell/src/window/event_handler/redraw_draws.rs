@@ -326,7 +326,7 @@ impl<'m> DrawCtx<'_, 'm> {
             // step-marker tiles (the wall panels and stage screens) and the
             // animated props (the spotlight beams and their fixtures), each
             // on its own record's place and link rule.
-            let linked = self.r.link_entries_active();
+            let linked = self.r.prim_link_order_active();
             let units = g
                 .hall
                 .iter()
