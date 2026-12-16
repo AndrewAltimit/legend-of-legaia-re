@@ -15,13 +15,13 @@ The port plays all three on both hosts (native `play-window` and the browser pla
 decode through the from-scratch `crates/mdec` + `crates/xa` decoders with the audio cursor as the
 master clock, and the scripted scenes execute their retail bytecode.
 
-**The two things that catch people out:**
+**Two common misreadings:**
 
-- **Legaia movies are not STRv2.** They are the **Iki** bitstream - an LZSS-compressed per-block
-  qscale/DC table plus an AC-only entropy stream. A standard STRv2 decoder rejects them. See
+- **Legaia movies use the Iki bitstream**, an LZSS-compressed per-block qscale/DC table plus an
+  AC-only entropy stream. They are not STRv2, and a standard STRv2 decoder rejects them. See
   [MDEC decoder (Iki bitstream)](#mdec-decoder-iki-bitstream).
-- **"The opening cutscene" is mostly not a movie.** The five-scene New Game opening is rendered
-  **in-engine in 3D**; `MV1.STR` is the title-attract movie. See
+- **The New Game opening is rendered in real time.** It is a chain of five field scenes drawn
+  in-engine in 3D. `MV1.STR` is the title-attract movie. See
   [In-engine 3D opening](#in-engine-3d-opening-the-five-scene-new-game-chain).
 
 ## At a glance
@@ -80,7 +80,7 @@ flowchart LR
 ## Contents
 
 - **Movies:** [Game modes](#game-modes) · [STR sector format](#str-sector-format) · [Retail playback engine](#retail-playback-engine-str-overlay--scus-st-streaming-library) · [XA channel selection](#xa-channel-selection) · [MDEC decoder](#mdec-decoder-iki-bitstream) · [XA audio + A/V sync](#xa-audio) · [`play-str`](#playback-loop-play-str) · [overlay residency](#strmdec-fmv-overlay-residency) · [FMV-trigger op](#field-vm-fmv-trigger-op)
-- **Scripted scenes:** [In-engine 3D opening](#in-engine-3d-opening-the-five-scene-new-game-chain) · [narration](cutscene/narration.md#inline-narration-format) · [crawl roller](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174) · [timeline execution](cutscene/timeline-model.md) · [pacing](cutscene/record-pacing.md) · [engine port](cutscene/timeline-port.md) · [actor channels](cutscene/vignette-actors.md) · [tint + effect colour](cutscene/tint-sepia.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0) · [sepia grade](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look) · [script helpers](#script-cutscene-helpers-overlay_cutscene_dialogue) · [Rim Elm's day](#rim-elms-day-before-the-hunt)
+- **Scripted scenes:** [In-engine 3D opening](#in-engine-3d-opening-the-five-scene-new-game-chain) · [narration](cutscene/narration.md#inline-narration-format) · [crawl roller](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174) · [timeline execution](cutscene/timeline-model.md) · [pacing](cutscene/record-pacing.md) · [engine port](cutscene/timeline-port.md) · [actor channels](cutscene/vignette-actors.md) · [tint + effect colour](cutscene/tint-sepia.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0) · [sepia grade](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look) · [script helpers](#script-cutscene-helpers-overlay_cutscene_dialogue) · [Rim Elm event order](#rim-elm-event-order) · [case notes](cutscene/case-notes.md)
 - **Battle intro:** [Field-to-battle transition](#field-to-battle-transition-the-battle-intro-overlay)
 - [Open items](#open-items) · [Provenance](#provenance)
 
@@ -102,7 +102,7 @@ The topic pages under `docs/subsystems/cutscene/`:
 | [The field-to-battle transition](cutscene/battle-intro.md) | The transition tick and handoff, style choice and length, the frame it owns, the mode-8 window and the starburst. |
 | [What the transition styles draw](cutscene/battle-intro-styles.md) | The per-style draws and style 2's emitter. |
 | [Script-cutscene helpers](cutscene/script-helpers.md) | `overlay_cutscene_dialogue`: the leader swap, the colour-word rotation, the tween and the emitter. |
-| [Case notes](cutscene/case-notes.md) | Findings about one scene, clip or film, under the rule each one shows. |
+| [Case notes](cutscene/case-notes.md) | Measurements of individual scenes, and the order of events in Rim Elm. |
 
 ## Game modes
 
@@ -320,12 +320,12 @@ The New Game opening is five ordinary field scenes rendered in 3D, driven by the
 - [Cutscene: per-actor channels of the vignette actors](cutscene/vignette-actors.md) - the per-actor channels the vignette actors run.
 - [Cutscene: the op 0x4C 0x12 tint, the effect colour and the sepia grade](cutscene/tint-sepia.md) - the tint, op `0x34` sub-0's effect colour, the measured beat and the gold prologue grade.
 
-## Rim Elm's day before the hunt
+## Rim Elm event order
 
-`town01`'s story beats after the naming, each gated on the flags of the beat before it, are one scene's
-script rather than a rule of the subsystem:
+After the naming, `town01` plays its story events in a fixed order, each gated on the flags the previous
+one set. The order is specific to that scene's script and is documented with the case notes:
 
-- [Cutscene: case notes](cutscene/case-notes.md) - the order of Rim Elm's beats and the ops they lean on, and where each single-scene finding is recorded.
+- [Cutscene: case notes](cutscene/case-notes.md) - the order of Rim Elm's events and the ops they use, and an index of the measurements of individual scenes.
 
 ## Field-to-battle transition (the battle-intro overlay)
 

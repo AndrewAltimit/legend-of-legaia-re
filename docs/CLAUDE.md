@@ -16,12 +16,28 @@ A new page gets a row in its section's index page, not in the root `CLAUDE.md`: 
 
 ## Overview pages and case notes
 
-A subsystem's overview page (`subsystems/<x>.md`, `site/_content/subsystems/<x>.html`) is read by someone meeting the subsystem for the first time. In order: what it does and why it matters, the mental model, the parts and how they interact, the general rules, where to go next.
+A subsystem's overview page (`subsystems/<x>.md`, `site/_content/subsystems/<x>.html`) is written for a reader who does not know the subsystem. It covers, in order: what the subsystem does, how it works, its parts and how they interact, the general rules, and where to read next.
 
-- **Case notes hold what one scene, clip, cast, frame, film or save state showed**: measured vsyncs, scores, what the port drew before a fix. They go on the `-internals` page or a `-case-notes` page (`subsystems/<x>/case-notes.md`), grouped under the rule each one shows, and the overview links to them.
-- **The test:** take the scene names and measured numbers out of the passage. If a rule is left, the rule stays on the overview and the measurement moves. If nothing is left, all of it moves.
-- One short example may stay beside a rule, introduced as an example of that rule.
-- Moving is not deleting: every address, citation and evidence grade has to land on a page the overview links to.
+- **Case notes** hold what one scene, animation, cast, frame, film or save state showed: measured vsyncs, scores, earlier behaviour of the port. They go on the `-internals` page or a `-case-notes` page (`subsystems/<x>/case-notes.md`), grouped by topic, and the overview links to them.
+- **Test:** remove the scene names and measured numbers from the passage. If a general rule is left, it belongs on the overview and the measurement belongs in the case notes. If nothing is left, the whole passage belongs in the case notes.
+- One short example may stay next to a rule on the overview, labelled as an example.
+- When moving text, every address, citation and evidence grade must end up on a page the overview links to.
+
+## Style
+
+Write like a technical report by a senior engineer.
+
+- **Headings** name the topic in a few plain words. The finding goes in the first sentence under the heading.
+- **Bold** is for a term being defined or a label in a list of parallel items. Do not use it to introduce an event.
+- Name the function, field or behaviour and say what happens, when and by how much. Avoid drama, personification, riddles, nicknames, "not X but Y" contrasts used for effect, and closing one-liners.
+- Define project vocabulary (pass, record, glide, arc) on first use in a page, or use the ordinary word.
+- The same applies to figure captions and labels.
+
+| Instead of | Write |
+|---|---|
+| Vahn's walk-out: one clip bound three times | Walk-out animation |
+| **The pop.** | The restart has to be applied before the pose is drawn. |
+| A glide's wait ends a pass late | Heading "Glide wait"; text "The wait completes one frame after the mover's final step." |
 
 ## Gates that bite here
 

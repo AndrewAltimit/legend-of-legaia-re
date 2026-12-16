@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; cutscenes</div>
-  <h1>Cutscenes: movies and the 3D opening</h1>
-  <p class="lede">Legaia has two kinds of cutscene. The six pre-rendered movies on the disc are STR files - the PlayStation's standard movie container, video frames for the MDEC video-decompressor chip interleaved with XA audio the CD drive plays by itself. The famous creation-myth opening is not one of them: it is the ordinary field engine running scripts with the controller ignored. This page covers how a movie is started, streamed and decoded, then how a scripted scene runs on the field engine and what order its pieces move in. The register-level detail lives on <a href="cutscene-internals.html">cutscene internals</a>, and the findings about single scenes on <a href="cutscene-case-notes.html">case notes</a>.</p>
+  <h1>Cutscenes: movies and scripted scenes</h1>
+  <p class="lede">Legend of Legaia has two kinds of cutscene. The disc holds six pre-rendered movies in STR files, the PlayStation's standard movie container, which interleaves video for the MDEC decompression chip with XA audio played by the CD drive. All other cutscenes, including the opening, run in real time on the field engine under script control, with the controller ignored. This page describes how a movie is started, streamed and decoded, how a scripted scene runs, and the order in which the game updates the parts of a scene. Register-level detail is on <a href="cutscene-internals.html">cutscene internals</a>, and measurements of individual scenes are on <a href="cutscene-case-notes.html">cutscene case notes</a>.</p>
 </header>
 
 <section class="doc-section" id="what-is-this" data-doc="game-modes">
-  <h2>What counts as a cutscene</h2>
-  <p>Three things on this page take the controller away and play something. Two are cutscenes in the usual sense. The third is the transition into a fight, which is covered here because it loads into the same slot of memory as the movie player.</p>
+  <h2>Overview</h2>
+  <p>The table lists the three sequences covered here. The battle transition is included because it loads into the same overlay slot as the movie player.</p>
   <table>
     <thead><tr><th>Kind</th><th>Examples</th><th>Runs in</th><th>Skippable</th></tr></thead>
     <tbody>
@@ -15,7 +15,7 @@
       <tr><td>Battle-intro transition</td><td>The shatter / swirl before a fight</td><td>PROT 0979, same overlay slot</td><td>No</td></tr>
     </tbody>
   </table>
-  <p>A few terms recur on this page:</p>
+  <p>Terms used on this page:</p>
   <dl class="kv terms">
     <dt>Overlay</dt><dd>Code streamed from the disc into a shared RAM window on demand. The movie player is an <em>overlay</em>, which is why its addresses sit in the <code>0x801C0000+</code> band alongside the field, battle and menu overlays.</dd>
     <dt><code>FUN_80xxxxxx</code></dt><dd>Function names of this form are RAM addresses of routines traced in the original executable.</dd>
@@ -23,6 +23,9 @@
     <dt>Game mode</dt><dd>A numbered top-level state of the main loop: the field is mode 3, the movie player modes 26 and 27.</dd>
     <dt>Field VM, record</dt><dd>The field VM is the bytecode interpreter that runs a scene's scripts. A <em>record</em> is one of those scripts, stored in the scene's MAN (its script-and-data bundle).</dd>
     <dt>Vsync, game frame</dt><dd>A <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a> is one display refresh, a sixtieth of a second. A game frame is one step of game logic; the <em>frame step</em> is how many vsyncs it lasts.</dd>
+    <dt>Glide</dt><dd>A camera move that a script starts and the game interpolates over a number of frames. The actor that steps it is the <em>camera mover</em>.</dd>
+    <dt>Arc</dt><dd>A scripted jump: an actor moved along a curve by one script instruction.</dd>
+    <dt>Placement</dt><dd>A character, prop or door placed in the scene by its data, with a script of its own.</dd>
     <dt>Arm</dt><dd>One numbered case of a state machine or jump table.</dd>
     <dt>Retail, port, hosts</dt><dd>Retail is the original game. The port is this project's engine, which runs in two <a href="../reference/glossary.html#t-host">play hosts</a>: the native window and the browser page.</dd>
   </dl>
@@ -31,7 +34,7 @@
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Scripted scenes</dt><dd>Field-VM timeline records in the ordinary field mode (3); the port steps them with <code>World::step_cutscene_timeline</code> - <a href="#opdeene">below</a></dd>
+    <dt>Scripted scenes</dt><dd>Field VM timeline records in the ordinary field mode (3); the port steps them with <code>World::step_cutscene_timeline</code></dd>
     <dt>Movie player</dt><dd>PROT 0970 (<code>cutscene_str</code>), an overlay loaded at slot A <code>0x801CE818</code>; game modes 26 (<code>StrInit</code>) and 27 (<code>StrMode</code>)</dd>
     <dt>Movies</dt><dd>Six <code>MOV/MV*.STR</code> files, nine <code>fmv_id</code> slots (<code>MV3.STR</code> is split by frame range); <code>MV1.STR</code> is the title attract reel</dd>
     <dt>Dispatch table</dt><dd>Overlay data at <code>0x801D0A6C</code>, 23 &times; 32-byte slots; parser <code>legaia_game_tables::fmv_dispatch</code> - <a href="../formats/str-fmv-table.html#runtime-table">STR FMV table</a></dd>
@@ -68,9 +71,9 @@
       <text class="dg-sub" x="235" y="245">stereo 37.8 kHz</text>
       <rect class="dg-node" x="315" y="202" width="275" height="64" rx="5"/>
       <text class="dg-label" x="452" y="227">Retail: drive feeds the SPU</text>
-      <text class="dg-sub" x="452" y="245">CPU never sees the samples</text>
+      <text class="dg-sub" x="452" y="245">not decoded by the CPU</text>
       <rect class="dg-node-warn" x="605" y="202" width="285" height="64" rx="5"/>
-      <text class="dg-label" x="747" y="227">Port: audio cursor is the clock</text>
+      <text class="dg-label" x="747" y="227">Port: paced by the audio cursor</text>
       <text class="dg-sub" x="747" y="245">frame due = position / frame period</text>
       <path class="dg-edge" d="M140 135 L168 72" marker-end="url(#cs-arrow)"/>
       <path class="dg-edge" d="M140 165 L168 228" marker-end="url(#cs-arrow)"/>
@@ -80,15 +83,15 @@
       <path class="dg-edge" d="M735 66 L748 66" marker-end="url(#cs-arrow)"/>
       <path class="dg-edge" d="M300 234 L313 234" marker-end="url(#cs-arrow)"/>
       <path class="dg-edge-dim" d="M820 200 L820 100" marker-end="url(#cs-arrow)"/>
-      <text class="dg-edge-label" x="812" y="155" text-anchor="end">picks the frame</text>
+      <text class="dg-edge-label" x="812" y="155" text-anchor="end">selects the frame</text>
     </svg>
-    <figcaption>Video and audio share one sector stream, so they are aligned by construction. Retail hands the picture to the MDEC chip and the sound to the drive; the port decodes both in software and lets the soundtrack's playback position decide which frame is on screen.</figcaption>
+    <figcaption>Movie playback. Video and audio sectors are interleaved in one stream. Retail decodes video on the MDEC chip and audio in the drive. The port decodes both in software and selects the video frame from the audio playback position.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="fmv-trigger-op" data-doc="field-vm-fmv-trigger-op">
-  <h2>How a movie starts</h2>
-  <p>Every route into a movie ends the same way: two globals are written, and on the next frame the main mode dispatcher boots mode 26. Scene scripts do it with a 7-byte field-VM instruction, laid out in the table that follows; the title screen does it from its idle countdown.</p>
+  <h2>Starting a movie</h2>
+  <p>A movie starts when two globals are written: the movie index and the next game mode. On the following frame the main mode dispatcher enters mode 26. A scene script writes them with a 7-byte field VM instruction, shown below, and the title screen writes them when its idle countdown expires.</p>
   <table class="layout">
     <thead><tr><th>Byte</th><th>Value</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -98,9 +101,9 @@
       <tr><td>4..6</td><td>-</td><td>Padding the PC math reserves; never read</td></tr>
     </tbody>
   </table>
-  <p>The handler stores the id in the FMV-index global and sets the next-game-mode global to 26. Nothing else happens until the next frame, when <code>StrInit</code> loads the overlay and reads the id back to pick a dispatch slot. The field script is suspended for the duration.</p>
-  <h3 id="seven-mid-game-scenes">Which scene plays which movie</h3>
-  <p>The assignment is disc data: each triggering scene's MAN (its script-and-data bundle) carries exactly one trigger op, recovered by decompressing every scene and walking its scripts (<code>man_field_scripts::scene_fmv_triggers</code>). After playback the master dispatch does not return to the triggering scene - it writes a <strong>return scene</strong> from its own label table.</p>
+  <p>The handler stores the id in the FMV-index global and sets the next-game-mode global to 26. On the next frame <code>StrInit</code> loads the overlay and uses the id to select a dispatch slot. The field script is suspended for the duration.</p>
+  <h3 id="seven-mid-game-scenes">Movie assignment by scene</h3>
+  <p>The assignment is stored on the disc. Each triggering scene's MAN (its script-and-data bundle) contains exactly one trigger op, found by decompressing every scene and walking its scripts (<code>man_field_scripts::scene_fmv_triggers</code>). After playback the master dispatch writes a <strong>return scene</strong> from its own label table, which in most cases differs from the triggering scene.</p>
   <table>
     <thead><tr><th><code>fmv_id</code></th><th>Trigger scene</th><th>File</th><th>Return scene</th></tr></thead>
     <tbody>
@@ -115,33 +118,28 @@
       <tr><td>8</td><td><code>jouine</code></td><td><code>MV6.STR</code></td><td><code>town0e</code></td></tr>
     </tbody>
   </table>
-  <p>Slots 9 and above name dev files (<code>MOV15.STR</code>, <code>MV1A.STR</code>, <code>\DATA\MOV.STR</code>) that are not on the disc.</p>
-  <p>Retail writes the return-scene globals whether or not the picture played, so the port moves the player on even when a movie is skipped or cannot be decoded.</p>
+  <p>Slots 9 and above name development files (<code>MOV15.STR</code>, <code>MV1A.STR</code>, <code>\DATA\MOV.STR</code>) that are not on the disc.</p>
+  <p>Retail writes the return-scene globals whether or not the picture played, so the port also moves the player on when a movie is skipped or cannot be decoded.</p>
 </section>
 
 <section class="doc-section" id="retail-playback" data-doc="retail-playback-engine-str-overlay--scus-st-streaming-library,strmdec-fmv-overlay-residency">
-  <h2>Playing a movie: the retail path</h2>
+  <h2>Movie playback in retail</h2>
   <p>The original player runs a movie in six stages.</p>
   <ol class="steps">
     <li><b>Mode 26</b><span>Pick the 32-byte slot <code>0x801D0A6C + fmv_id &times; 0x20</code>, clear the letterbox bands, select the Iki decoder (<code>FUN_801CEA3C</code>).</span></li>
     <li><b>Seek</b><span><code>CdSearchFile</code> resolves the path; seek <code>(start_frame &minus; 1) &times; 10</code> sectors in and open the SPU CD input (<code>FUN_801CF098</code>).</span></li>
     <li><b>Stream</b><span><code>CdlReadS</code> with real-time XA on and the sector filter off, into a 32-sector ring.</span></li>
-    <li><b>Demux</b><span>Video sectors gather per frame in ring slots; XA sectors are played by the drive and never touch the CPU.</span></li>
+    <li><b>Demux</b><span>Video sectors gather per frame in ring slots; XA sectors are played directly by the drive.</span></li>
     <li><b>Decode</b><span>The Iki bitstream becomes MDEC codes, DMA'd to the chip; each 32-px strip is blitted to VRAM as it comes out.</span></li>
     <li><b>Exit</b><span>End of stream, or a pad press when <code>fmv_id == 0</code>: mute the CD mix, pause, write the return scene.</span></li>
   </ol>
-  <p>Only the intro is skippable - the mid-game movies ignore the pad (the controller).</p>
-  <p>Every retail movie takes the Iki path; the overlay also carries an STRv2/v3 decoder that only the dev slots select. The demux state machine, ring layout and MDEC feed are on <a href="cutscene-internals.html#demux">cutscene internals</a>.</p>
-  <p>While a movie plays, RAM also holds:</p>
-  <ul class="bullets">
-    <li>the CD library&rsquo;s cache of the <code>MOV</code> directory;</li>
-    <li>the overlay&rsquo;s path-string table (including the dev paths that do not ship);</li>
-    <li>its return-scene label table.</li>
-  </ul>
+  <p>Only the intro movie can be skipped. The mid-game movies ignore the pad (the controller).</p>
+  <p>Every retail movie uses the Iki decoder. The overlay also contains an STRv2/v3 decoder, which only the development slots select. The demux state machine, ring layout and MDEC feed are described on <a href="cutscene-internals.html#demux">cutscene internals</a>.</p>
+  <p>While a movie plays, RAM also holds the CD library&rsquo;s cache of the <code>MOV</code> directory, the overlay&rsquo;s path-string table (including the dev paths that do not ship) and its return-scene label table.</p>
 </section>
 
 <section class="doc-section" id="str-sector" data-doc="str-sector-format,mdec-decoder-iki-bitstream">
-  <h2>What is on the disc: STR sectors and the Iki frame</h2>
+  <h2>STR sectors and the Iki frame</h2>
   <p>A movie is a run of 2048-byte Mode 2 Form 1 sectors, each tagged with the frame it belongs to and its position within that frame. Concatenating the payloads of one frame's sectors in arrival order gives the demuxed bitstream. Each sector opens with a 32-byte header:</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">magic 0x0160</span><span class="bm-size">u16</span></div>
@@ -159,7 +157,7 @@
     <div class="bm-cell bm-accent" style="--w:6"><span class="bm-off">+0x20</span><span class="bm-name">payload chunk - concatenate a frame's chunks in order</span><span class="bm-size">2016 B</span></div>
   </div>
   <p id="mdec">The demuxed frame is the PSX <strong>Iki</strong> layout: a 10-byte header, then an LZSS-compressed table holding every block's quantisation scale and DC value, then an AC-only entropy stream.</p>
-  <p>Legaia puts the frame width and height where a strict STRv2 parser expects version and qscale, which is why generic tools reject these movies.</p>
+  <p>Legaia stores the frame width and height where a strict STRv2 parser expects the version and quantisation scale, so generic tools reject these movies.</p>
   <p>One frame decodes in six steps:</p>
   <ol class="steps">
     <li><b>Header</b><span>10 bytes: code count, magic <code>0x3800</code>, width, height, LZSS size.</span></li>
@@ -173,16 +171,16 @@
 </section>
 
 <section class="doc-section" id="xa" data-doc="xa-audio,xa-channel-selection">
-  <h2>XA audio and the sync clock</h2>
-  <p>The soundtrack never touches the CPU in retail: the drive decodes the XA-ADPCM sectors as they stream past and feeds the SPU (the sound chip). The port decodes them itself and uses the result as the clock the picture follows.</p>
+  <h2>XA audio and synchronisation</h2>
+  <p>In retail the drive decodes the XA-ADPCM sectors as they are read and feeds the SPU (the sound chip) without using the CPU. The port decodes the sectors in software and uses the audio playback position as the clock for the video.</p>
   <ul class="bullets">
-    <li><strong>Where it is.</strong> Mode 2 Form 2 sectors with <code>submode &amp; 0x24 == 0x24</code>, sharing the movie's LBA range with the video; every movie carries exactly one track at <code>(file 1, channel 0)</code>.</li>
-    <li><strong>Why the extract is silent.</strong> The Form-1 extract under <code>extracted/MOV/</code> truncates each audio sector from 2324 to 2048 bytes. Faithful playback reads the raw 2352-byte sectors from the disc image (<code>cutscene_av::decode_str_av_from_disc</code>).</li>
-    <li><strong>Sync.</strong> The PCM is staged into <code>AudioOut::play_xa</code>; the visible frame is <code>audio_position / frame_period</code> (<code>cutscene_av::due_video_frame</code>). With no audio the same function paces off the wall clock.</li>
-    <li><strong>Frame rate.</strong> STR carries no rate field; it is implied by sectors per frame at 2&times; (150 sectors/s). All six movies measure 10 sectors per frame = 15 fps (<code>analyze_str_timing</code>).</li>
+    <li><strong>Location.</strong> Mode 2 Form 2 sectors with <code>submode &amp; 0x24 == 0x24</code>, sharing the movie's LBA range with the video. Every movie carries exactly one track at <code>(file 1, channel 0)</code>.</li>
+    <li><strong>Extracted files.</strong> The Form-1 extract under <code>extracted/MOV/</code> truncates each audio sector from 2324 to 2048 bytes, so the extracted files have no usable sound. Playback with audio reads the raw 2352-byte sectors from the disc image (<code>cutscene_av::decode_str_av_from_disc</code>).</li>
+    <li><strong>Synchronisation.</strong> The PCM is staged into <code>AudioOut::play_xa</code>. The visible frame is <code>audio_position / frame_period</code> (<code>cutscene_av::due_video_frame</code>). With no audio the same function uses the wall clock.</li>
+    <li><strong>Frame rate.</strong> STR has no rate field. The rate follows from the number of sectors per frame at 2&times; speed (150 sectors/s). All six movies measure 10 sectors per frame, which is 15 fps (<code>analyze_str_timing</code>).</li>
   </ul>
   <h3 id="xa-channel-selection">XA channel selection</h3>
-  <p>The disc's <code>XA1.XA..XA34.XA</code> files carry many channels each (voice banks, streamed music), so something has to pick a channel - but not for movies.</p>
+  <p>The disc's <code>XA1.XA..XA34.XA</code> files carry many channels each (voice banks, streamed music), so playing one of them requires choosing a channel. Movies contain a single track and need no selection.</p>
   <table>
     <thead><tr><th>Source</th><th>Channel mechanism</th><th>Who selects</th></tr></thead>
     <tbody>
@@ -190,19 +188,13 @@
       <tr><td>Clip (<code>XA&lt;n&gt;.XA</code>)</td><td><code>CdlSetfilter {file 1, chan}</code> in the clip starter's CdSync state machine, from a 34-slot <code>[CdlLOC][len]</code> table at <code>0x801C6ED8</code> filled at boot</td><td>Per cue: slot <code>(id &minus; 0x100) &gt;&gt; 3</code>, channel <code>id &amp; 7</code></td></tr>
     </tbody>
   </table>
-  <p>The clip-side arithmetic (slot/channel mapping, the duration scale, the end-LBA clamp) is ported in <code>legaia_engine_shell::xa_clip</code>; the CD-control state machines stay hardware-side.</p>
-  <p>Per-channel content extracts with <code>xa demux-disc-all</code>; the cue census lives on <a href="audio.html">audio</a>.</p>
+  <p>The clip-side arithmetic (slot/channel mapping, the duration scale, the end-LBA clamp) is ported in <code>legaia_engine_shell::xa_clip</code>. The CD-control state machines are not ported.</p>
+  <p>Per-channel content can be extracted with <code>xa demux-disc-all</code>. The census of cues is on <a href="audio.html">audio</a>.</p>
 </section>
 
 <section class="doc-section" id="playback" data-doc="playback-loop-play-str,cli-reference,cdname--str-override-map">
-  <h2>The engine player</h2>
-  <p><code>legaia-engine play-str</code> is the from-scratch player on its own. It works in three steps:</p>
-  <ul class="bullets">
-    <li>it decodes the video (and, from a disc image, the audio) up front;</li>
-    <li>it stages the PCM on the first redraw so cursor and picture start together;</li>
-    <li>on each redraw it shows the frame due at the current position.</li>
-  </ul>
-  <p>The movie plays at its real rate, not the display refresh rate.</p>
+  <h2>Movie playback in the port</h2>
+  <p><code>legaia-engine play-str</code> plays a single movie in a window. It decodes the video (and, from a disc image, the audio) up front, stages the PCM on the first redraw so that sound and picture start together, and on each redraw shows the frame due at the current position. The movie plays at its authored rate, independent of the display refresh rate.</p>
   <p>Inside a game session <code>play-window</code> uses the same <code>cutscene_av</code> module: it pauses the scene BGM (background music), suspends world ticks, shows one frame per redraw, then calls <code>finish_cutscene()</code>.</p>
   <pre class="cli"><code># Frame inventory + detected frame rate
 mdec scan-str cutscene.str
@@ -216,16 +208,15 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
 </section>
 
 <section class="doc-section" id="opdeene" data-doc="in-engine-3d-opening-the-five-scene-new-game-chain">
-  <h2>Scripted scenes: the field engine plays a record</h2>
-  <p>A scripted cutscene looks like a movie, but it is a field scene in the ordinary field mode. The scene carries a <strong>timeline record</strong>: a field-VM script that stages the camera, pokes the background actors, shows any narration, and usually ends with a scene change. There is no dedicated cutscene executor.</p>
-  <p>A record needs three things from the engine: a camera that follows its orders, actors that answer its pokes, and text that plays over both. The sections below take them in turn, with the New Game opening as the worked example.</p>
-  <h3 id="timeline-execution-engine-port">Camera, actors and the engine port</h3>
-  <p><strong>Camera.</strong> Camera Configure (op <code>0x45</code>) writes up to ten masked parameters - pitch, yaw, roll, an eye-space offset trio, the focus point and the projection distance <code>H</code> of the GTE (the PlayStation's geometry coprocessor). It then either snaps or hands a mover actor a glide over <code>apply</code> display frames with one of four easing curves.</p>
-  <p>Nothing latches: a shot the record never hands back stands while the record holds the player, then the follow ease takes it on the first step the player walks. Talks and doors end on their own shots that way, and the port leaves them standing and eases off them the same way.</p>
-  <p><strong>Actors.</strong> The vignette actors are per-placement script channels the timeline halt-acquires and pokes beat by beat, waiting on a completion flag each raises.</p>
-  <p><strong>Port.</strong> The port runs the record as a second field-VM context, merges each beat's parameters into a persistent camera state, spawns the channels (<code>field_channels</code>) and renders through the exact retail GTE model. The full model - record header, parameter table, mover curves, channel handshake and the engine's completion rules - is on <a href="cutscene-internals.html#timeline">cutscene internals</a>.</p>
-  <h3 id="five-scenes">Worked example: the New Game opening, five scenes with zero input</h3>
-  <p>Start a new game and the creation myth scrolls over a rendered grove, then the Seru, then the Mist, then a fly-in to Rim Elm. Five field scenes play it, each carrying one timeline record and handing over to the next.</p>
+  <h2>Scripted scenes</h2>
+  <p>A scripted cutscene is a field scene running in the ordinary field mode. The scene contains a <strong>timeline record</strong>: a field VM script that sets the camera, directs the background actors, shows any narration, and usually ends with a scene change. The game has no separate cutscene executor.</p>
+  <h3 id="timeline-execution-engine-port">Camera and actors</h3>
+  <p>The Camera Configure instruction (op <code>0x45</code>) writes up to ten masked parameters: pitch, yaw, roll, an eye-space offset trio, the focus point and the projection distance <code>H</code> of the GTE (the PlayStation's geometry coprocessor). The camera then either changes immediately or glides to the new parameters over <code>apply</code> display frames, using one of four easing curves.</p>
+  <p>A camera position set by a record stays in effect after the record ends, unless the record explicitly returns control to the follow camera. The follow camera takes over, with easing, when the player takes his first step. Conversations and doors rely on this, and the port behaves the same way.</p>
+  <p>Background actors are per-placement script channels. The timeline halts each channel it needs, sends it instructions one beat at a time, and waits for the completion flag the channel raises.</p>
+  <p>The port runs the record as a second field VM context, merges each beat's parameters into a persistent camera state, spawns the channels (<code>field_channels</code>) and renders through the exact retail GTE model. The record header, parameter table, easing curves, channel handshake and completion rules are on <a href="cutscene-internals.html#timeline">cutscene internals</a>.</p>
+  <h3 id="five-scenes">Example: the New Game opening</h3>
+  <p>The opening consists of five field scenes that play without input. Each contains one timeline record and ends by loading the next scene.</p>
   <table>
     <thead><tr><th>Scene</th><th>What plays</th><th>Timeline spawned by</th><th>Next</th></tr></thead>
     <tbody>
@@ -236,41 +227,30 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <tr><td><code>town01</code></td><td>Establishing pan, name entry, Vahn's walk-out</td><td>Walk-on tile trigger at <code>(0x1D, 0x5B)</code>, one-shot gate</td><td>play</td></tr>
     </tbody>
   </table>
-  <p>Once the first crawl arms <a href="../reference/glossary.html#t-story-flag">story flag</a> 26, a held Select fires the <code>town01</code> packet (the scene-change request) - the <a href="cutscene-case-notes.html#intro-skip"><strong>intro skip</strong></a>.</p>
-  <p>The engine drives the whole chain by executing the same records (<code>World::step_cutscene_timeline</code>), pinned against a cold-boot pixel capture.</p>
-  <h3 id="narration-format">The narration crawl</h3>
+  <p>The first text crawl sets <a href="../reference/glossary.html#t-story-flag">story flag</a> 26. From then on, holding Select issues the scene change to <code>town01</code> and <a href="cutscene-case-notes.html#intro-skip">skips the rest of the intro</a>.</p>
+  <p>The engine plays the sequence by executing the same records (<code>World::step_cutscene_timeline</code>), checked against a cold-boot pixel capture.</p>
+  <h3 id="narration-format">Narration</h3>
   <ul class="bullets">
-    <li><strong>Text.</strong> Inline ASCII pages inside the timeline record, each framed <code>0x1F &hellip; 0x00</code>, introduced by <code>CC F8 80 N</code> (<code>N</code> = page count). Parser <code>legaia_scene_formats::cutscene_text</code>; no text is committed.
-      <ul class="bullets">
-        <li><strong>The title card.</strong> A sibling op <code>CC F8 89</code> shows a title card. It is the dialog pager&rsquo;s automatic press, so its lines are a box that holds whichever record runs it (the modal timeline or a helper) until the press lands, and the press closes the card unless its page ends on a <code>0x24</code> continuation. A <code>4C E0</code> between the press and the lines formats the card&rsquo;s box.</li>
-      </ul>
-    </li>
-    <li><strong>Any record context opens one.</strong> The crawl op is not the modal timeline&rsquo;s alone: a record the engine runs as a helper context beside the field opens the roller the same way. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record for good (<a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">script VM</a>).</li>
-    <li><strong>Presentation.</strong> A bottom-up roller actor (handler <code>FUN_80037174</code>) spawned as a child, so the camera cuts authored between crawl blocks play <em>under</em> the text. Lines are centred and enter and leave a clip window a pixel at a time. Retail's per-scene geometry (window top, visible lines, scroll cadence) comes from a 10-byte config op and is tabulated on <a href="cutscene-internals.html#roller">internals</a>.
-    </li>
-    <li><strong>Not every caption is text.</strong> &ldquo;It was the Seru.&rdquo; is a pre-rendered image drawn as sprites (<a href="cutscene-case-notes.html#seru-caption">case note</a>).</li>
-    <li><strong>Pacing.</strong> Retail counts every wait in display frames at 60 Hz, through the adaptive frame-skip factor: a logic tick that spans two or three display frames credits two or three. One engine tick is one vsync, and the script's frame delta is the game frame's length on the vsyncs that are game frames and zero between them, so a wait's sum moves exactly as retail's does (<a href="cutscene-internals.html#pacing">the wait law</a>).</li>
+    <li><strong>Text.</strong> Narration is stored as inline ASCII pages inside the timeline record, each framed <code>0x1F &hellip; 0x00</code> and introduced by <code>CC F8 80 N</code> (<code>N</code> = page count). The parser is <code>legaia_scene_formats::cutscene_text</code>. No text is committed.</li>
+    <li><strong>Title cards.</strong> A related op, <code>CC F8 89</code>, shows a title card. It issues the dialog pager&rsquo;s automatic button press. The card&rsquo;s lines are a text box that holds the record that opened it (the modal timeline or a helper) until the press arrives, and the press closes the card unless its page ends on a <code>0x24</code> continuation. A <code>4C E0</code> between the press and the lines formats the box.</li>
+    <li><strong>Record contexts.</strong> Any record can open a crawl, including one that the engine runs as a helper beside the field. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record permanently (<a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">script VM</a>).</li>
+    <li><strong>Presentation.</strong> The text is drawn by a roller actor (handler <code>FUN_80037174</code>) that scrolls it upward. It is spawned as a child of the record, so camera cuts authored between crawl blocks play while the text scrolls. Lines are centred and move through a clip window one pixel at a time. The geometry for each scene (window top, visible lines, scroll cadence) comes from a 10-byte config op and is tabulated on <a href="cutscene-internals.html#roller">internals</a>.</li>
+    <li><strong>Image captions.</strong> Some captions are images rather than text, such as the <a href="cutscene-case-notes.html#seru-caption">Seru caption</a> in the opening.</li>
+    <li><strong>Timing.</strong> Retail counts every wait in display frames at 60 Hz by adding the frame step on each game frame, so a game frame that spans two or three display frames adds two or three. One engine tick is one vsync. The port passes the script the length of the game frame on vsyncs that start one and zero on the others, which gives the same sums (<a href="cutscene-internals.html#pacing">wait formula</a>).</li>
   </ul>
-  <h3 id="color-fade">Fades and the gold grade</h3>
+  <h3 id="color-fade">Fades and colour grading</h3>
   <ul class="bullets">
-    <li><strong>Screen fade</strong> (op <code>0x4C 0x12</code>): a global multiply tint, optionally ramped over N frames. Every scene's entry script arms an instant black then a 68-frame ramp to neutral - the fade-in that opens the prologue. It darkens the 3D scene only; the crawl stays white. Engine <code>fade::SceneTintRamp</code>.</li>
-    <li><strong>Effect colour</strong> (op <code>0x34</code> sub-0): a separate ramp on the effect layer, driven in the crawl gaps. It is <em>not</em> a screen fade - the capture holds the lit tableau across it.</li>
-    <li id="sepia-grade"><strong>Sepia grade.</strong> <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> render gold because four CLUT-cell cyclers in the scene&rsquo;s effect scripts rewrite two rects of the CLUT (the colour look-up table, the palette in video memory), <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code>, as <code>L = max(r,g,b) &rarr; (L, (L&middot;247)&gt;&gt;8, L&gt;&gt;1)</code>.
-      <ul class="bullets">
-        <li>That is a palette-space luminance collapse, not a per-frame tint and not a <a href="../reference/glossary.html#t-depth-cue">depth cue</a>. The engine applies the same law in its mesh shaders (<code>Renderer::set_palette_grade</code>), pixel-matched on the villager tableau.</li>
-        <li>A packet built at draw time keeps its colour, because it is made after the rewrite and outside the resident meshes it walks, so both hosts&rsquo; shaders skip the grade for such packets. Detail on <a href="cutscene-internals.html#grade">internals</a>.</li>
-      </ul>
-    </li>
+    <li><strong>Screen fade</strong> (op <code>0x4C 0x12</code>). A multiply tint over the whole 3D scene, optionally ramped over N frames. Every scene's entry script sets it to black and then ramps to neutral over 68 frames, which produces the fade-in at the start of the opening. Narration text is drawn after the tint and stays white. Engine: <code>fade::SceneTintRamp</code>.</li>
+    <li><strong>Effect colour</strong> (op <code>0x34</code> sub-0). A separate ramp on the effect layer, used between crawl blocks. It does not darken the scene: the capture shows the scene lit throughout.</li>
+    <li id="sepia-grade"><strong>Sepia grade.</strong> <code>opdeene</code>, <code>opstati</code> and <code>opurud</code> are drawn in gold tones. Four CLUT-cell cyclers in the scene&rsquo;s effect scripts rewrite two rects of the CLUT (the colour look-up table, the palette in video memory), <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code>, as <code>L = max(r,g,b) &rarr; (L, (L&middot;247)&gt;&gt;8, L&gt;&gt;1)</code>. The change is made to the palette; no per-frame tint or <a href="../reference/glossary.html#t-depth-cue">depth cue</a> is involved. The engine applies the same formula in its mesh shaders (<code>Renderer::set_palette_grade</code>), pixel-matched on the villager tableau. A packet built at draw time is created after the rewrite, outside the resident meshes the rewrite covers, so it keeps its own colour, and both hosts&rsquo; shaders skip the grade for such packets. Details are on <a href="cutscene-internals.html#grade">internals</a>.</li>
   </ul>
-  <h3 id="battle-intro">Five helpers the scripted scenes share</h3>
-  <p>The scripted <code>op*</code> / <code>ed*</code> scenes also lean on five shared per-frame helpers in the dialogue overlay (party-leader swap, position tween, teardown, particle emitter, colour rotate). They are tabulated, with the battle-intro overlay, on <a href="cutscene-internals.html#battle-intro">internals</a>.</p>
+  <h3 id="battle-intro">Shared helpers</h3>
+  <p>The scripted <code>op*</code> and <code>ed*</code> scenes use five per-frame helpers in the dialogue overlay: party-leader swap, position tween, teardown, particle emitter and colour rotation. They are tabulated, with the battle-intro overlay, on <a href="cutscene-internals.html#battle-intro">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="frame-order" data-doc="-">
-  <h2>Who moves first: the order inside one field frame</h2>
-  <p>Several timing facts about scripted scenes come from one thing: the order in which retail runs the pieces of a field frame. Retail ticks a field frame by walking its actor lists in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>): list 0, then the ambient parts on list 1, then the placements on list 2.</p>
-  <p>The player is list 0&rsquo;s first live node, so Vahn&rsquo;s pad step, settle, clip tick and camera update all run before any script of the frame, and a record reads the player as this frame left him.</p>
-  <p>The walk also reads each node&rsquo;s <em>next</em> pointer before it calls that node&rsquo;s tick, and that one detail decides when a camera glide starts.</p>
+  <h2>Update order within a field frame</h2>
+  <p>Each game frame, retail updates the field by walking three linked lists of actors in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>). List 0 holds the player, the dialogue pager, the running scripts and the camera mover. List 1 holds the ambient parts and list 2 the placements. The order determines whether a change made by one actor is visible to another in the same frame or in the next.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three actor lists walked top to bottom. List 0: the player first, then the dialogue pager, the system channel and the scene's record contexts. A camera glide armed by the last record context links a new mover node at the tail of list 0, behind the node the walk is ticking; the walk already read that node's next pointer, which was empty, so the mover's first step is on the next frame. List 1 holds the ambient parts and list 2 the placements.">
       <defs><marker id="cs-fo-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -282,15 +262,15 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <rect class="dg-node" x="400" y="26" width="150" height="44" rx="5"/>
       <text class="dg-label" x="475" y="46">system channel</text><text class="dg-sub" x="475" y="62">FUN_801DA51C</text>
       <rect class="dg-node" x="570" y="26" width="130" height="44" rx="5"/>
-      <text class="dg-label" x="635" y="46">record contexts</text><text class="dg-sub" x="635" y="62">arms a glide</text>
+      <text class="dg-label" x="635" y="46">record contexts</text><text class="dg-sub" x="635" y="62">start glides</text>
       <rect class="dg-group" x="720" y="26" width="124" height="44" rx="5"/>
       <text class="dg-label" x="782" y="46">camera mover</text><text class="dg-sub" x="782" y="62">linked at the tail</text>
       <path class="dg-edge" d="M230 48 L248 48" marker-end="url(#cs-fo-arrow)"/>
       <path class="dg-edge" d="M380 48 L398 48" marker-end="url(#cs-fo-arrow)"/>
       <path class="dg-edge" d="M550 48 L568 48" marker-end="url(#cs-fo-arrow)"/>
       <path class="dg-edge-dim" d="M700 48 L718 48" marker-end="url(#cs-fo-arrow)"/>
-      <text class="dg-edge-label" x="440" y="96">next read before the tick: empty, so the walk ends here</text>
-      <text class="dg-edge-label" x="440" y="112">the new mover first steps on the next frame</text>
+      <text class="dg-edge-label" x="440" y="96">next pointer (empty) is read before the tick</text>
+      <text class="dg-edge-label" x="440" y="112">the new mover is first stepped on the next frame</text>
       <text class="dg-label dg-start" x="16" y="168">list 1</text>
       <rect class="dg-node" x="80" y="142" width="300" height="44" rx="5"/>
       <text class="dg-label" x="230" y="162">ambient parts</text><text class="dg-sub" x="230" y="178">the scene's ambient effect parts</text>
@@ -299,53 +279,50 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <text class="dg-label" x="230" y="234">placements</text><text class="dg-sub" x="230" y="250">NPCs, props, doors and their records</text>
       <path class="dg-edge-dim" d="M155 72 L155 140" marker-end="url(#cs-fo-arrow)"/>
       <path class="dg-edge-dim" d="M155 188 L155 212" marker-end="url(#cs-fo-arrow)"/>
-      <text class="dg-edge-label" x="420" y="240">a glide a placement's record arms is on a list the walk</text>
-      <text class="dg-edge-label" x="420" y="256">has left behind: it waits a frame too</text>
-      <text class="dg-edge-label" x="16" y="290">order read off a RAM walk of town01's opening; the next-pointer read is at 0x800251D8</text>
+      <text class="dg-edge-label" x="420" y="240">a glide started from list 2 is added to list 0,</text>
+      <text class="dg-edge-label" x="420" y="256">so it also starts on the next frame</text>
+      <text class="dg-edge-label" x="16" y="290">list order from a RAM walk of town01's opening; the next pointer is read at 0x800251D8</text>
     </svg>
-    <figcaption>One field frame, top to bottom. The player leads; a mover linked behind the node the walk is ticking is not reached until the next frame.</figcaption>
+    <figcaption>Actor lists in the order they are walked. A camera mover appended behind the last actor is first stepped on the next frame.</figcaption>
   </figure>
-  <h3>The player ticks before the scripts</h3>
-  <p>The port runs the player&rsquo;s step, settle, motion test and clip tick ahead of the record contexts, as retail&rsquo;s list does, so a record that waits for Vahn&rsquo;s clip to land sees it on the same frame (<a href="cutscene-case-notes.html#walk-out">Vahn&rsquo;s walk-out</a> shows it).</p>
-  <h3>A fresh glide waits a frame when nothing follows its arming</h3>
-  <p>Camera Configure&rsquo;s mover links at the tail of list 0, so when it first steps depends on who armed it:</p>
+  <h3>Player and scripts</h3>
+  <p>The player is the first live node of list 0. His pad movement, floor settling, animation step and camera update all run before any script of the frame, so a record reads the player&rsquo;s state for the current frame. The port runs the player&rsquo;s step, settle, motion test and clip tick ahead of the record contexts for the same reason: a record waiting for a player animation to finish sees it finish on the same frame.</p>
+  <h3>Glide start</h3>
+  <p>Camera Configure appends its mover to the end of list 0. The list walk reads each node&rsquo;s <em>next</em> pointer before it runs that node, so a mover appended by the last node is not reached until the following frame. The first step therefore depends on which script started the glide:</p>
   <div class="table-wrap">
   <table class="data-table compact narrow">
-    <thead><tr><th>Armed by</th><th>First step</th></tr></thead>
+    <thead><tr><th>Glide started by</th><th>First step</th></tr></thead>
     <tbody>
-      <tr><td>The system script</td><td>That frame: it lands ahead of the node being ticked.</td></tr>
-      <tr><td>The last record context, or a placement&rsquo;s record on list 2</td><td>The next frame: it lands behind the walk.</td></tr>
-      <tr><td>A re-arm of a mover that is already live</td><td>At once.</td></tr>
-      <tr><td>One armed while a pool actor the record spawned still sits behind it</td><td>At once.</td></tr>
+      <tr><td>The system script</td><td>Same frame. The mover is ahead of the walk.</td></tr>
+      <tr><td>The last record context, or a placement&rsquo;s record on list 2</td><td>Next frame. The mover is behind the walk.</td></tr>
+      <tr><td>A script that restarts a mover already running</td><td>Same frame.</td></tr>
+      <tr><td>A record that has a spawned pool actor still behind it on the list</td><td>Same frame.</td></tr>
     </tbody>
   </table>
   </div>
-  <aside class="callout callout-provenance">
-    <p class="callout-title">Not a timing knob</p>
-    <p>Neither of these two rules - the player ticking first, and the fresh glide&rsquo;s wait - is a timing knob. Both are the order retail&rsquo;s own loop runs in, read from the disassembly and confirmed on PCSX-Redux films (per-vsync captures from the emulator); the port has no setting for them, in the default mode or under <code>--retail</code>.</p>
-  </aside>
-  <h3>A glide&rsquo;s wait releases a pass after its last step</h3>
-  <p>A record waiting on a glide (<code>4C CD</code>) runs ahead of the mover on list 0. On the frame the mover takes its last step the record has already seen it still moving, so it moves on a frame later. A mover that has just died stays linked for a frame, so a new glide armed then starts moving on the frame it is armed.</p>
-  <h3>Other ordering and waiting rules</h3>
+  <p>The update order and the glide-start rule were read from the disassembly and confirmed on PCSX-Redux films (per-vsync captures from the emulator). The port has no setting for either, in the default mode or under <code>--retail</code>.</p>
+  <h3>Glide wait</h3>
+  <p>A record can wait for a glide to finish with <code>4C CD</code>. Records run before the camera mover, so on the frame of the mover&rsquo;s final step the record still finds it active. The wait completes one frame after the final step. A finished mover stays linked for one more frame, and a new glide started during that frame takes its first step immediately.</p>
+  <h3>Other waits</h3>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Rule</th><th>Why</th><th>Case</th></tr></thead>
+    <thead><tr><th>Event</th><th>Behaviour</th><th>Measured in</th></tr></thead>
     <tbody>
-      <tr><td>A box opens on the frame after its line</td><td>The dialogue pager sits on list 0 ahead of the record contexts, so the frame a record reaches a line leaves it waiting; the box&rsquo;s first call (one character, no press read) is the next frame&rsquo;s.</td><td><a href="cutscene-case-notes.html#box-press">A press on the first frame</a></td></tr>
-      <tr><td>A record waits out the mode switch</td><td><code>4C 53</code> / <code>4C 54</code> poll the staged mode switch, which steps one stage a frame through four; one stage waits for the CD drive to go idle.</td><td><a href="cutscene-case-notes.html#mode-switch">The Nivora ravine</a></td></tr>
-      <tr><td>An arc on another actor does not stop the record</td><td>Only the thrown actor is held and the record runs on in the same frame; an arc on the player holds the record too.</td><td><a href="cutscene-case-notes.html#villager-arc">Soren&rsquo;s camp</a></td></tr>
-      <tr><td>A cutscene&rsquo;s last shot stands</td><td>With no hand-back op, the follow camera keeps the shot until the player moves, then eases from it.</td><td><a href="cutscene-case-notes.html#last-shot">East Voz Forest</a></td></tr>
-      <tr><td>A voice line slows the frame that starts it</td><td>The clip&rsquo;s start issues its CD commands mid-frame and its polls load the rest. This one is a priced cost, not a list order.</td><td><a href="cutscene-case-notes.html#voice-line">How the port prices it</a></td></tr>
+      <tr><td>Dialogue box</td><td>The pager runs ahead of the record contexts, so a box opens on the frame after the record reaches its line. The first call draws one character and does not read the pad.</td><td><a href="cutscene-case-notes.html#box-press">Zeto approach</a></td></tr>
+      <tr><td>Mode switch</td><td><code>4C 53</code> and <code>4C 54</code> hold the record while the staged mode switch runs. It advances one stage a frame through four stages, one of which waits for the CD drive to become idle.</td><td><a href="cutscene-case-notes.html#mode-switch">Nivora ravine</a></td></tr>
+      <tr><td>Arc on another actor</td><td>The jumping actor is held and the record continues in the same frame. An arc on the player also holds the record.</td><td><a href="cutscene-case-notes.html#villager-arc">Soren vignette</a></td></tr>
+      <tr><td>End of a timeline</td><td>If the record does not return control to the follow camera, the last shot is kept until the player moves, and the camera then eases from it.</td><td><a href="cutscene-case-notes.html#last-shot">East Voz Forest</a></td></tr>
+      <tr><td>Voice line</td><td>Starting a clip issues CD commands partway through the frame, and polling the drive takes CPU time for the rest of it, so that frame runs longer.</td><td><a href="cutscene-case-notes.html#voice-line">Zeto&rsquo;s defeat</a></td></tr>
     </tbody>
   </table>
   </div>
-  <h3>An op on a placement reads where it stands</h3>
-  <p>Retail keeps one position per actor, which the actor&rsquo;s walks write and every script op aimed at it reads. The port keeps the walked position apart from the copy a script last seated, so before any op on a placement it takes the walked position onto that copy. Without that, a timeline&rsquo;s box test on a placement that has walked into the box reads the old seat and misses it.</p>
+  <h3>Placement positions</h3>
+  <p>Retail keeps one position per actor. The actor&rsquo;s own movement writes it, and every script op aimed at the actor reads it. The port stores the walked position separately from the last position a script set, so it copies the walked position across before any op on a placement. Otherwise a timeline&rsquo;s box test on a placement that has walked into the box would read the old position and fail.</p>
 </section>
 
 <section class="doc-section" id="ending-credits" data-doc="-">
-  <h2>The ending credits: the same machinery, with the music running</h2>
-  <p>The credits are the same machinery run the other way round: each <code>ed*</code> scene&rsquo;s entry script spawns one long vignette record, and the ending theme plays on across every scene change.</p>
+  <h2>Ending credits</h2>
+  <p>The credits are also scripted field scenes. The entry script of each <code>ed*</code> scene spawns one long record, called a vignette below, and the ending theme plays continuously across the scene changes.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One scene change in the credits, left to right in time. The ending theme runs across the whole span. A vignette plays with the pad held, its record ends in the scene-change packet, the streaming actor's hand-off takes 72 vsyncs, then the field init holds a black screen for 130 vsyncs before the next vignette starts. The port holds the same 130 black vsyncs while the credits theme plays, so the vignettes stay on the music.">
       <rect class="dg-node-accent" x="20" y="16" width="820" height="30" rx="4"/><text class="dg-label" x="430" y="36">ending theme: one track, playing across every load</text>
@@ -353,12 +330,12 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <rect class="dg-node" x="280" y="70" width="170" height="52" rx="5"/><text class="dg-label" x="365" y="92">hand-off</text><text class="dg-sub" x="365" y="110">72 vsyncs</text>
       <rect class="dg-node-warn" x="460" y="70" width="200" height="52" rx="5"/><text class="dg-label" x="560" y="92">black: field init</text><text class="dg-sub" x="560" y="110">130 vsyncs</text>
       <rect class="dg-node" x="670" y="70" width="170" height="52" rx="5"/><text class="dg-label" x="755" y="92">next vignette</text><text class="dg-sub" x="755" y="110">new scene</text>
-      <text class="dg-edge-label" x="560" y="146" text-anchor="middle">retail: the load itself, whatever the scene&rsquo;s size</text>
-      <text class="dg-edge-label" x="560" y="166" text-anchor="middle">port: loads at once, then holds the same 130 black</text>
+      <text class="dg-edge-label" x="560" y="146" text-anchor="middle">retail: duration of the field init</text>
+      <text class="dg-edge-label" x="560" y="166" text-anchor="middle">port: instant load, then a 130-vsync hold</text>
     </svg>
-    <figcaption>One of the eight scene changes, as a per-vsync film of retail reads it. Without the hold the port reached the last vignette some 17 seconds ahead of the score.</figcaption>
+    <figcaption>One of the eight scene changes, from a per-vsync film of retail. Without the hold, the port reaches the last vignette some 17 seconds ahead of the music.</figcaption>
   </figure>
-  <h3 id="the-credits-hold-for-each-scene-load">What a scene change costs in time</h3>
+  <h3 id="the-credits-hold-for-each-scene-load">Scene change timing</h3>
   <div class="table-wrap">
   <table class="data-table compact narrow">
     <thead><tr><th>Span</th><th>Vsyncs</th><th>What happens</th></tr></thead>
@@ -370,19 +347,19 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </tbody>
   </table>
   </div>
-  <p>The port&rsquo;s default loads at once, so while the credits theme plays a scene change holds the frame black for those 130 vsyncs. Everywhere else the default load is instant. The retail-faithful mode (<code>--retail</code>) also holds each door for retail&rsquo;s measured time; what that time is made of, and how a large scene&rsquo;s read stretches it, is in the <a href="cutscene-case-notes.html#door-times">case notes</a>.</p>
-  <h3>What else the credits need</h3>
+  <p>The port loads scenes immediately by default, so while the credits theme plays it holds the screen black for the same 130 vsyncs at each scene change. Elsewhere the default load is instant. The retail-faithful mode (<code>--retail</code>) also holds every door for its measured retail time; see <a href="cutscene-case-notes.html#door-times">door timing</a>.</p>
+  <h3>Requirements on the port</h3>
   <ul class="bullets">
-    <li><strong>The pad is held.</strong> Retail raises the player&rsquo;s engaged bit for as long as a vignette runs, so no walk input reaches the field; the port&rsquo;s helper pad lock does the same, and the mouse camera knobs and the distance preset sit out while the vignette&rsquo;s shot owns the camera.</li>
-    <li><strong>Screen widgets belong to the scene.</strong> The masks, panels and credit sprites are nodes on the scene&rsquo;s actor list, so a load frees them.</li>
-    <li><strong>A record waits where retail waits.</strong> Besides waiting for a clip to end, a record can spin on an actor&rsquo;s morph envelope or on an NPC still mid-arc (<a href="cutscene-case-notes.html#credits-shots">the lily and the white flash</a>). The port holds the record in both places, so each shot lasts as long as in the retail film.</li>
+    <li><strong>Controller input.</strong> Retail raises the player&rsquo;s engaged bit while a vignette runs, so no walk input reaches the field. The port&rsquo;s helper pad lock does the same, and the mouse camera controls and the distance preset are ignored while the vignette controls the camera.</li>
+    <li><strong>Screen widgets.</strong> The masks, panels and credit sprites are nodes on the scene&rsquo;s actor list, so loading the next scene frees them.</li>
+    <li><strong>Additional waits.</strong> Besides waiting for an animation to end, a record can wait on an actor&rsquo;s morph envelope or on an NPC in the middle of an arc (<a href="cutscene-case-notes.html#credits-shots">examples</a>). The port holds the record in both cases, so each shot has its retail length.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="battle-transition" data-doc="field-to-battle-transition-the-battle-intro-overlay,script-cutscene-helpers-overlay_cutscene_dialogue">
-  <h2>From field to battle: one overlay owns the frame</h2>
-  <p>Between the encounter and the battle scene the screen shatters, scatters or swirls. For those two to four seconds nothing else is drawn: the transition overlay's init captures the field's last frame, switches the game to its own mode, and from then on every visible pixel is a transition primitive sampling that capture.</p>
-  <p>The transition is a third overlay, <strong>PROT 0979</strong>, sharing the movie player's slot. Its init picks a style from the battle flags byte, the formation's first monster id and (two arms) the scene index - style 2 is the ordinary shatter, 3 and 4 are reached by a handful of formations - and its per-frame tick owns the whole frame until the battle scene takes over. The port has it as <code>render-kernels::battle_intro_styles</code> + <code>render-kernels::battle_intro</code>.</p>
+  <h2>Field-to-battle transition</h2>
+  <p>Between an encounter and the battle scene the screen shatters, scatters or swirls for two to four seconds. The effect is run by a separate overlay, <strong>PROT 0979</strong>, which loads into the movie player&rsquo;s slot. Its init captures the last field frame and switches the game to its own mode. Until the battle scene takes over, everything on screen is a primitive textured from that capture.</p>
+  <p>The init picks one of five styles from the battle flags byte, the formation's first monster id and, in two arms, the scene index. Style 2 is the ordinary shatter; styles 3 and 4 are used by a small number of formations. The port implements the transition in <code>render-kernels::battle_intro_styles</code> and <code>render-kernels::battle_intro</code>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flow of the field-to-battle transition. Init picks a style, sets the duration, captures the field frame into a texture page and sets game mode 9. The tick then runs once per frame and does three things in parallel: a phase counter steps through the start cue, battle mesh assembly, and the battle music plus scene bundle load; the chosen style emitter draws that frame's primitives; and a per-style fade ramps in near the end. When the timer reaches the duration and both ready bits are set, the tick writes game mode 0x14 and the battle begins.">
       <defs><marker id="cs-bt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -413,64 +390,55 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <text class="dg-edge-label" x="701" y="98" text-anchor="middle">timer done,</text>
       <text class="dg-edge-label" x="701" y="112" text-anchor="middle">ready == 3</text>
     </svg>
-    <figcaption>The loading happens <em>under</em> the effect: the battle's meshes, music and scene bundle are staged by the phase counter while the style plays.</figcaption>
+    <figcaption>Transition flow. The phase counter loads the battle's meshes, music and scene bundle while the style plays.</figcaption>
   </figure>
-  <h3>The five styles</h3>
+  <h3>Styles</h3>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Style</th><th>Look</th><th>Length</th><th>Fade tail</th></tr></thead>
     <tbody>
       <tr><td>0</td><td>Scatter: 1280 particles carrying patches of the field</td><td>132 frames</td><td>black (white on one sub-arm)</td></tr>
       <tr><td>1</td><td>Spin-up</td><td>132 frames</td><td>white</td></tr>
-      <tr><td>2</td><td>Tile shatter - the default, so an ordinary random encounter shatters</td><td>132 frames</td><td>black</td></tr>
+      <tr><td>2</td><td>Tile shatter. This is the default, used by ordinary random encounters</td><td>132 frames</td><td>black</td></tr>
       <tr><td>3</td><td>Curtain: the capture cut into row and column strips</td><td>132 frames</td><td>black</td></tr>
       <tr><td>4</td><td>Swirl</td><td>252 frames</td><td>white</td></tr>
     </tbody>
   </table>
   </div>
-  <h3>How the transition is built</h3>
+  <h3>Implementation</h3>
   <ul class="bullets">
-    <li><strong>Which style.</strong> The init reads the battle flags byte, the formation's first monster and, for two arms of its selection, the scene index. Three formations get the curtain and one gets the swirl. Two of its stores sit in branch delay slots and land on both arms, which is why a flagged battle defaults to style 1 and not 2.</li>
-    <li><strong>The base colour is black, not the field.</strong> The capture is taken once and the frame is cleared; a particle at rest reproduces its patch exactly only over that cleared frame, and each patch that flies away leaves black behind. Drawing the live field underneath gets both halves wrong - resting patches read at double brightness, and the tail shows a still-animating field. The port emits an opaque backdrop quad on every frame of the window to stand in for the clear.</li>
-    <li><strong>The duration is the denominator of everything.</strong> Each fade is a lead before the end, the ready bits rise 30 and 6 frames before it, and the shatter's tiles start on random delays that reach about frame 84.
-      <ul class="bullets"><li>A transition shorter than that leaves part of the grid parked; one shorter than twenty frames draws as a whitening fade over a statically re-tiled screen.</li></ul>
-    </li>
-    <li id="the-fades-second-argument-is-a-blend-mode-not-a-depth"><strong>The same white ramp ends two ways.</strong> The fade helper's second argument is a blend mode: under additive it whites out, under subtractive it blacks out. Read as a depth, every style would half-blend and never reach either end.</li>
-    <li><strong>The starburst is not a style&rsquo;s draw.</strong> Every arm of the init also seats (installs on the actor lists) one or more move-VM parts - small scripted effect actors - out of the overlay&rsquo;s own records:
+    <li><strong>Style selection.</strong> The init reads the battle flags byte, the formation's first monster and, for two arms of its selection, the scene index. Three formations use the curtain and one uses the swirl. Two of the stores are in branch delay slots and execute on both arms, so a flagged battle defaults to style 1 instead of 2.</li>
+    <li><strong>Background.</strong> The capture is taken once and the frame is cleared to black. A particle at rest reproduces its part of the capture exactly, and a particle that moves away leaves black behind it. Drawing the live field underneath instead would double the brightness of particles at rest and show an animating field at the end of the effect. The port draws an opaque backdrop quad on every frame of the transition in place of the clear.</li>
+    <li><strong>Duration.</strong> Fades start a fixed time before the end, the two ready bits are set 30 and 6 frames before it, and the shatter's tiles start after random delays of up to about 84 frames. A transition shorter than that leaves part of the grid unmoved. One shorter than twenty frames appears as a whitening fade over a static, re-tiled screen.</li>
+    <li id="the-fades-second-argument-is-a-blend-mode-not-a-depth"><strong>Fade blend mode.</strong> The fade helper's second argument is a blend mode. The same white ramp fades to white when the blend is additive and to black when it is subtractive. If the argument is misread as a depth, every style half-blends and the fade never completes.</li>
+    <li><strong>Move-VM parts.</strong> Each arm of the init also installs one or more move-VM parts (small scripted effect actors) from the overlay&rsquo;s own records, except the curtain, which installs none:
       <ul class="bullets">
-        <li>the scatter&rsquo;s white starburst with a blue core, its crown and its blue, green and red rings;</li>
-        <li>the spin-up&rsquo;s and swirl&rsquo;s discs;</li>
-        <li>the shatter&rsquo;s fan of thin rays behind the flying tiles, which is most random encounters.</li>
+        <li>scatter: a white starburst with a blue core, its crown and its blue, green and red rings;</li>
+        <li>spin-up and swirl: discs;</li>
+        <li>shatter: a fan of thin rays behind the flying tiles. Most random encounters use this style.</li>
       </ul>
-      The curtain seats none. They tick with the field&rsquo;s other parts and draw through the field actor walk, so none of the style bodies emits them. The port seats, ticks and draws them on both hosts (<code>engine-effects::battle_intro_parts</code>).</li>
-    <li><strong>The display is double-buffered.</strong> The particle styles never clear the screen, and retail keeps two display buffers, so each takes every second frame&rsquo;s particles. The port keeps both (<a href="cutscene-case-notes.html#transition-measured">measured</a>).</li>
-    <li><strong>Sound.</strong> Phase 0 writes the battle-start cue straight into slot 0 of the pending effects ring, and for an ordinary fight re-applies the live music level to the field track over a ramp. Phase 2 starts the battle track during the effect, which is where the port starts it too.</li>
+      The parts are updated with the field&rsquo;s other parts and drawn by the field actor walk, separately from the style&rsquo;s own drawing code. The port installs, updates and draws them on both hosts (<code>engine-effects::battle_intro_parts</code>).</li>
+    <li><strong>Double buffering.</strong> The particle styles never clear the screen, and retail alternates between two display buffers, so each buffer accumulates every second frame&rsquo;s particles. The port keeps both buffers (<a href="cutscene-case-notes.html#transition-measured">measurement</a>).</li>
+    <li><strong>Sound.</strong> Phase 0 writes the battle-start cue directly into slot 0 of the pending effects ring and, for an ordinary fight, re-applies the live music level to the field track over a ramp. Phase 2 starts the battle track during the effect. The port starts it at the same point.</li>
   </ul>
-  <h3>The port, and how closely it is held</h3>
-  <p>In the port the state machine is the encounter session's transition phase (<code>battle_intro_transition::tick_transition</code>); the per-record simulation of each style and the packet builders are shared by both hosts.</p>
+  <h3>Port status</h3>
+  <p>The state machine is the encounter session's transition phase (<code>battle_intro_transition::tick_transition</code>). Both hosts share the per-record simulation of each style and the packet builders.</p>
   <ul class="bullets">
-    <li><strong>Held packet for packet.</strong> The particle fields, the tile shatter and the early swirl are held to retail packet for packet by the <a href="../tooling/retail-kernel-differential.html">kernel differential</a>: a tile that has started to fly fades toward black by its progress, as retail's depth-cue bank fades it.</li>
-    <li><strong>Not carried faithfully.</strong> The late swirl: retail draws it through the shatter renderer, triangles spun about their own centres and pushed apart, where the port turns whole quads about the origin.</li>
-    <li><strong>The polygon-size limit.</strong> Both sides drop a quad whose projected corners outrun the GPU polygon-size limit, which is what removes a swirl band flying into the lens.</li>
+    <li>The particle fields, the tile shatter and the early swirl are compared with retail packet by packet in the <a href="../tooling/retail-kernel-differential.html">kernel differential</a>. A tile in flight fades toward black with its progress, as in retail's depth-cue bank.</li>
+    <li>The late swirl is not yet faithful. Retail draws it through the shatter renderer, as triangles that spin about their own centres and move apart. The port rotates whole quads about the origin.</li>
+    <li>Both sides drop a quad whose projected corners exceed the GPU polygon-size limit. This removes a swirl band that passes close to the camera.</li>
   </ul>
 </section>
 
-<section class="doc-section" id="case-notes" data-doc="rim-elms-day-before-the-hunt">
-  <h2>Case notes: the rules seen in single scenes</h2>
-  <p>The rules above were each settled on particular scenes, and those measurements have <a href="cutscene-case-notes.html">a page of their own</a>:</p>
-  <ul class="bullets">
-    <li><a href="cutscene-case-notes.html#clips">clips</a>: Vahn&rsquo;s hand going to his head, one clip bound three times;</li>
-    <li><a href="cutscene-case-notes.html#waits">glides and waits</a>: the measured camera, box, mode-switch and voice-line timings;</li>
-    <li><a href="cutscene-case-notes.html#narration">narration</a>: the Seru caption, the title card and where a line of text sits;</li>
-    <li><a href="cutscene-case-notes.html#opening-and-credits">the opening and the credits</a>: the intro skip, door times and single credits shots;</li>
-    <li><a href="cutscene-case-notes.html#rim-elm-day">Rim Elm&rsquo;s day before the hunt</a>: the order of the first town&rsquo;s story beats and the flags between them.</li>
-  </ul>
+<section class="doc-section" id="case-notes" data-doc="rim-elm-event-order">
+  <h2>Case notes</h2>
+  <p>Measurements of individual scenes are collected on <a href="cutscene-case-notes.html">cutscene case notes</a>. They include the <a href="cutscene-case-notes.html#walk-out">walk-out animation</a> in the opening, the films behind the timing rules above, the <a href="cutscene-case-notes.html#seru-caption">Seru caption</a>, the <a href="cutscene-case-notes.html#intro-skip">intro skip</a>, <a href="cutscene-case-notes.html#door-times">door timing</a> and the <a href="cutscene-case-notes.html#rim-elm-day">order of events in Rim Elm</a>.</p>
 </section>
 
 <section class="doc-section" id="open-items" data-doc="open-items,provenance">
-  <h2>What is still open, and how it is known</h2>
-  <p>One port difference remains: the engine&rsquo;s cutscene camera arms its glides per component, where retail re-seeds all ten camera axes on every apply beat. The XA clip-table writer and the clip-cue census are settled on <a href="audio.html">audio</a>; the dev movie paths in the overlay do not ship on the disc.</p>
-  <p>Every claim here traces to the PROT 0970 disassembly, save-state captures taken during playback, and cold-boot probes of the opening; the per-claim source list (decoder formulas, the XA layout, the playback clock, the mode handlers) is on <a href="cutscene-internals.html#how-we-know">cutscene internals</a> and in the full doc.</p>
+  <h2>Open items and evidence</h2>
+  <p>One difference from retail remains. The engine&rsquo;s cutscene camera starts its glides per component, where retail re-seeds all ten camera axes each time parameters are applied. The XA clip-table writer and the clip-cue census are settled on <a href="audio.html">audio</a>. The development movie paths in the overlay have no files on the disc.</p>
+  <p>The claims on this page come from the PROT 0970 disassembly, save-state captures taken during playback, and cold-boot probes of the opening. The source for each claim (decoder formulas, the XA layout, the playback clock, the mode handlers) is listed on <a href="cutscene-internals.html#how-we-know">cutscene internals</a> and in the full doc.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
