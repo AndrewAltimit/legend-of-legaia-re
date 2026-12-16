@@ -128,11 +128,10 @@ Grade `capture`.
 ## Frames on the edge of a step
 
 A frame priced a few hblanks to either side of a rung takes a different step, and no price table
-resolves that closely. Over the passes of two strikes both tables are unbiased and neither is
-close enough: the fitted line reads the film's unclamped passes at `+2.7` mean, rms `14.6`, and
-the derived table at `-2.3`, rms `9.9`. Dragon Fangs, King Frog and Neo Grude each have passes
-within a few hblanks of a rung
-([measurements](frame-cost-case-notes.md#dragon-fangs-on-the-step-edge)).
+resolves that closely. On Dragon Fangs' film neither table is biased and neither is close enough:
+the fitted line reads the film's unclamped passes at `+2.7` mean, rms `14.6`, and the derived
+table at `-2.3`, rms `9.9`. Dragon Fangs, King Frog and Neo Grude each have passes within a few
+hblanks of a rung ([measurements](frame-cost-case-notes.md#dragon-fangs-on-the-step-edge)).
 
 ### Sprite-arm nodes
 
