@@ -77,6 +77,11 @@ use legaia_overlay_images::cast_presentation::{
 const PALMA_AMPLITUDE_SITE: u32 = 0x801F_6F8C;
 /// The value `t0` holds there (`li t0,0x2` at `0x801F6A9C`).
 const PALMA_WASH_AMPLITUDE: i32 = 2;
+/// PROT 0965's arm-7 slide of the starfield's `v` base (`sb v1,0x286(a0)`).
+const DOOMSDAY_V_SITE: u32 = 0x801F_70C4;
+/// Its share a vsync: twice the frame step, downward (`sll v0,v0,0x1` /
+/// `subu v1,v1,v0` at `0x801F70BC..0x801F70C0`).
+const DOOMSDAY_V_STEP: i32 = -2;
 
 const BAND_FADE_SLOT: HandleSlot = HandleSlot::Ctx(0x102C);
 
@@ -358,7 +363,23 @@ impl World {
                 SiteTiming::Hold => !passed,
                 SiteTiming::Every => paced || !passed,
             };
-            match s.call {
+            // PROT 0965's arm 7 reads the frame step through `a1`, which the
+            // dispatch tree loads on the way in (`ori a1,a1,0x314` in the
+            // branch delay slot at `0x801F6AE0`); the decoder's arm seed does
+            // not carry it, so the store comes undecoded.
+            let call = match s.call {
+                PresentationCall::WashField {
+                    field: 0x286,
+                    width,
+                    store: None,
+                } if entry == 965 && s.va == DOOMSDAY_V_SITE => PresentationCall::WashField {
+                    field: 0x286,
+                    width,
+                    store: Some(WashStore::Add(DOOMSDAY_V_STEP)),
+                },
+                c => c,
+            };
+            match call {
                 PresentationCall::Fade(f) if once && !FADES_PORTED_BY_HAND.contains(&entry) => {
                     if let Some(t) = fade_from_block(&f, self.casting.fade_block) {
                         self.casting.fade_block = Some(t);
@@ -638,6 +659,16 @@ impl World {
                         let step = self.battle_frame_step().max(1);
                         self.casting.module_pres.wash_pass_vsyncs = step;
                         d * i32::from(step)
+                    } else if passed && matches!(timing, SiteTiming::Every) {
+                        // A ramp an arm runs on every pass runs on the one that
+                        // leaves it too, and retail's adds the whole step there
+                        // (PROT 0965's arms 4 to 7 slide the starfield's `v`
+                        // base by `*(0x1F800393)` ahead of their gates,
+                        // `0x801F6ED8..0x801F6EE8`). The tick that hands over
+                        // stands for the vsyncs of its pass the engine does not
+                        // tick, as the scroll's does
+                        // (`ModulePresentation::finish_cast_wash_tick`).
+                        d * (1 + i32::from(self.casting.module_cam.countdown.1))
                     } else {
                         d
                     };

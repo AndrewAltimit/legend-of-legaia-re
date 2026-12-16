@@ -274,6 +274,20 @@ lists run that render tail as the field's ambient parts do
 (`World::queue_battle_part_scrolls` queues the recolour, `apply_battle_vram_moves`
 lands it on the battle VRAM).
 
+<a id="doomsdays-starfield-slides"></a>
+
+**Doomsday's starfield slides by whole passes.** PROT 0965's arms 4 to 6 take the frame step
+off the wash's `v` base `ctx[+0x286]` on every pass, ahead of their gates
+(`0x801F6ED8..0x801F6EE8`, `0x801F6F54..0x801F6F64`, `0x801F6FE8..0x801F6FF8`), and arm 7
+takes twice the step (`0x801F70B4..0x801F70C4`), while the page under it scrolls up a row a
+vsync. An arm's ramp therefore runs its whole step on the pass that leaves the arm too: the
+engine's tick that hands over adds the vsyncs of its pass it does not tick. Arm 7 reads the
+step through a register the dispatch tree loads, which the decoder does not follow, so
+its rate is a hand entry (`DOOMSDAY_V_SITE`). The `0xB6` film reads `exact` `.9995`; a RAM
+image of arm 5 drawn by `ot-soft` named the cause, its backdrop strips standing on rows three
+off the port's and every other packet on the port's own. Port: `World::fire_cast_presentation`,
+both hosts. Grade `disassembly` + `capture`.
+
 <a id="jedos-wash-pulses"></a>
 
 **Jedo's wash pulses.** PROT 0931's tick epilogue (`0x801F89F4..0x801F8AA8`) walks the band
