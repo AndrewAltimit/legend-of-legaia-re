@@ -130,7 +130,7 @@ register.
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed beats `62` end within `4` vsyncs of retail and the camera differs on `1.0%` of the set's vsyncs ([cutscene films](../tooling/walk-film.md#cutscene-films)). The remaining differences are in frames whose cost is close to a threshold of the frame step: `korb3` `P2[2]` runs `8` vsyncs late from its first boxes, and `uru` `P2[32]` / `P2[34]` hold another camera through their emitter beat. Grade `capture`. | `korb3`'s frames from vsync `495` priced against retail's on the film's own anchor, then `uru`'s emitter beat ([write-up](#the-cutscene-films-that-end-off-retail)). |
+| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed beats `62` end within `4` vsyncs of retail and the camera differs on `0.9%` of the set's vsyncs ([cutscene films](../tooling/walk-film.md#cutscene-films)). The remaining differences are in frames whose cost is close to a threshold of the frame step. On its own anchor `korb3` `P2[2]` parts where its frames price within `3` hblanks of a rung that retail's clear. `uru` `P2[32]` / `P2[34]` hold another camera through their emitter beat. Grade `capture`. | Retail's work on `korb3`'s rung frames (vsyncs `747..774` and `3763..3790`) read on the film's own core, then `uru`'s emitter beat ([write-up](#the-cutscene-films-that-end-off-retail)). |
 
 ### The cutscene films that end off retail
 
@@ -147,7 +147,7 @@ register.
 | `korb3` `P2[2]` | `+8` | `10` | `481` of `5500` | `+4` at `+0x1CD` (vsync `495`), then by ones to `+10` at `+0xC46`; yaw and pitch from vsync `545` |
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
 | `uru` `P2[34]` | `-1` | `2` | `549` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
-| `deroa` `P2[9]` | `0` | `2` | `0` of `7999` | widest `2` at `+0x10E5` / `+0x13C8`; its `rand()` stream matches retail's on every vsync but `2804` |
+| `deroa` `P2[9]` | `0` | `2` | `0` of `7999` | widest `2` at `+0x10E5` / `+0x13C8` |
 | `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` threshold on the anchor's level |
 | `kor5` `P2[3]` | `+1` | `1` | `52` of `6685` | `+1` at `+0x5A3`, the jumper's landing |
 | `uru` `P2[30]` | `0` | `1` | `27` of `2199` | eye `y` from vsync `822` |
@@ -158,7 +158,22 @@ Grade `capture`.
 
 Two of the save states carry higher frame costs than the films recorded from them, so the model starts those films about `7` hblanks too high. `uru_field_run` and `korb3_field_walk` were saved on PCSX-Redux's interpreter core, where a profile of the same frames (`autorun_field_frame_profile.lua`) reads `453..455` and `436..438` hblanks. The recompiler's films read `446..448` and `430..432` ([a frame's interrupts](../subsystems/engine/frame-cost-terms.md#a-frames-interrupts)).
 
-Starting from the film's own opening level instead (`cutscene-films.py --film-anchor`) helps two films and hurts two: the camera of `korb3` `P2[2]` is off on `302` vsyncs and that of `uru` `P2[32]` on `487`, while `uru` `P2[30]` and `P2[34]` get worse ([the film anchor](../tooling/walk-film.md)). Grade `capture`.
+Starting from the film's own opening level instead (`cutscene-films.py --film-anchor`) helps two films and hurts two: the camera of `korb3` `P2[2]` is off on `294` vsyncs and that of `uru` `P2[32]` on `487`, while `uru` `P2[30]` and `P2[34]` get worse ([the film anchor](../tooling/walk-film.md)). Grade `capture`.
+
+#### `korb3` on its own anchor
+
+On the film's own anchor `korb3` `P2[2]` reaches vsync `495` on retail's frame: the `+4` there is the state's anchor and nothing else. The film parts in two later places, each on a rung of the frame step. Both sides are read off the ring samples, retail's from the recording and the port's from `LEGAIA_RC_WALK_COST=1` (`engine.cost.csv`, the re-priced sample of each frame). Grade `capture`.
+
+| Band | Retail's samples | The port's samples | Effect |
+|---|---|---|---|
+| Step `3`, vsyncs `671..804` | `505..507` on a frame that ends before its second vblank, `527..535` on one that takes it; none in between | `508..514` on every frame | The last two-blank frame is at vsync `756`, and retail falls to step `2` sixteen samples later, at `802`. The port's samples to vsync `774` read `511..512`, at the `0x1FF` rung, so it falls at `822` |
+| Step `4`, vsyncs `3763..3874` | over `0x2D0` on every frame (the ring stores the clamp `0x2BC`) | `718..722` from vsync `3765` | The port takes step `3` on four of its first eight frames, and the lag grows from `+1` to `+5` |
+
+The port charges a one-blank frame its work plus `13.8` hblanks of interrupts, so a frame of `498` hblanks of work samples `511`. Retail's samples on the same frames (`505..507`) put its work `5` or `6` hblanks lower, or its one-blank interrupts lower. The two cases cannot be told apart from the ring alone.
+
+The step-`4` band opens where the cast adds an effect actor (kind `4`). `retail-exec actor-draws` on the film's states (`captures/film-retail/_w80-s2x11/korb3_p2_2_states`) lists four of them at `17689` cycles each and two at `72105`, each pair of linked packets about `33` hblanks, and the port's actor pass steps by the same `33` to `34` a part. On the interpreter with interrupts (`frame-cost --interrupts` from vsync `3754`), the three frames read `687`, `689` and then the spike (master driver `721` hblanks). The port prices them `685`, `685` and `719`. The recorder's ring reads `708`, `696` and `697` for the first two, on the recompiler. Grade `capture`.
+
+The passes balance differently from retail's. On the states at vsyncs `500` and `3754` the interpreter's decoration pass costs `209.5` and `211.5` hblanks and the port's `195` and `197`. The actor pass and the tick pass agree to a hblank, and the CLUT-cell cycler's `41` hblanks (eight cells) have no pass of their own in the port's parts. The frame totals still agree, so the shortfall is made up elsewhere in the price.
 
 #### The emitter beat in `uru`
 
@@ -216,10 +231,9 @@ Questions the films have answered are in the settled register ([scripts](re-sett
 
 **Next step.** In this order:
 
-1. `korb3` `P2[2]`, the only film more than `4` vsyncs off. Price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to separate the cost of the boxed frames from the anchor's `7` hblanks.
+1. `korb3` `P2[2]`, the only film more than `4` vsyncs off. Read retail's work on the rung frames of [its own anchor](#korb3-on-its-own-anchor) (vsyncs `747..774` and `3763..3790`) on the recorder's own core: states saved there (`LEGAIA_SAVE_AT`) and a cycle-stamped PCSX-Redux profile (`autorun_field_frame_profile.lua`), since the interpreter reads the step-`4` band's opening frames `7` to `21` hblanks under the film. That decides whether the port's one-blank interrupt charge or its work is high.
 2. `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls.
 3. Which `A2` binds skip the actor's own clip step: read the callers of `FUN_8003BC08` for a list-order or party-bank test.
-4. What makes the `rand()` stream of `deroa` `P2[9]` differ from retail's on vsync `2804`.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
