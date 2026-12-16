@@ -68,7 +68,7 @@
 <section class="doc-section" id="scene-cases">
   <h2>Individual scenes</h2>
   <h3 id="field-ripple">Full-screen ripple</h3>
-  <p>The control words of the horizon emitter are set by field-VM op <code>4C</code> subs A&ndash;C. Three scenes contain them (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>) and use them to raise and lower a full-screen ripple. Retail&rsquo;s recordings of those scenes show every edge broken into one-row steps. The port keeps those words only on the world map, so it never draws it.</p>
+  <p>The control words of the horizon emitter are set by field-VM op <code>4C</code> subs A&ndash;C. Three scenes contain them (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>) and use them to raise and lower a full-screen ripple. Retail&rsquo;s recordings of those scenes show every edge broken into one-row steps. The port keeps those words in every field scene and draws the ripple on both hosts.</p>
   <h3 id="menu-lock-scenes">Scenes with the menu lock</h3>
   <p><code>town0e</code> and <code>urudre1</code> are among the scenes whose script sets the menu lock with op <code>2E 1B</code>, so the party HP readout never appears in them.</p>
 </section>
