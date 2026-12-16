@@ -1131,8 +1131,18 @@ impl PlayWindowApp {
             legaia_render_kernels::ui_tint::set_fill_rows(on);
             legaia_engine_camera::psx_camera::set_fixed_point(on);
             legaia_engine_effects::object_effect::set_fan_triangles_apart(on);
+            legaia_tmd::mesh::set_coplanar_nudge(!on);
         }
         self.fit_frame_target();
+        // The scene's meshes are built for one of the two
+        // (`set_coplanar_nudge`). Off the field the VRAM in use is not the
+        // scene's, and the next scene entered builds its own.
+        if matches!(
+            self.session.host.world.mode,
+            SceneMode::Field | SceneMode::WorldMap
+        ) {
+            self.reupload_scene_meshes();
+        }
         self.remember_switch(|s| s.psx_render = on);
     }
 

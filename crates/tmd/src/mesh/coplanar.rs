@@ -468,6 +468,21 @@ fn overlap_pairs(
     out
 }
 
+/// Whether [`resolve_hybrid`] nudges ([`set_coplanar_nudge`]).
+static COPLANAR_NUDGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Keep [`separate_coplanar_prims`] in the meshes [`resolve_hybrid`] builds
+/// from here on (the default), or leave every vertex where the TMD has it.
+///
+/// A PSX-mode frame links each primitive at its ordering-table entry, which
+/// settles coplanar ones as the console does, and projects whole vertex units
+/// through the GTE. Half a unit off, a primitive's corners land on the next
+/// pixel, its texel rows shift, and the nearer mean can move it an entry up.
+/// A clean frame has only its depth buffer and needs the nudge.
+pub fn set_coplanar_nudge(on: bool) {
+    COPLANAR_NUDGED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Run both coplanar passes over the **hybrid** of one TMD's textured and
 /// untextured halves as a single primitive stream, then split the result
 /// back. A scene TMD interleaves textured prims with untextured `F*`/`G*`
@@ -502,7 +517,11 @@ pub fn resolve_hybrid(vmesh: &mut VramMesh, cmesh: &mut ColorMesh) -> (usize, us
         .indices
         .extend(cmesh.indices.iter().map(|i| i + n_verts as u32));
     let ds = mark_double_sided_pairs(vmesh);
-    let nudged = separate_coplanar_prims(vmesh);
+    let nudged = if COPLANAR_NUDGED.load(std::sync::atomic::Ordering::Relaxed) {
+        separate_coplanar_prims(vmesh)
+    } else {
+        0
+    };
     // Split back: nudged positions return to their owning half, and the
     // colour half's pair flag moves onto its blend word.
     for i in 0..cmesh.positions.len() {

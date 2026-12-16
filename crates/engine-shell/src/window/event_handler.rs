@@ -116,6 +116,7 @@ impl ApplicationHandler for PlayWindowApp {
             legaia_render_kernels::ui_tint::set_fill_rows(true);
             legaia_engine_camera::psx_camera::set_fixed_point(true);
             legaia_engine_effects::object_effect::set_fan_triangles_apart(true);
+            legaia_tmd::mesh::set_coplanar_nudge(false);
             // Instrument: a retail-compare child scoring a PCSX-Redux capture
             // samples that emulator's texel rule, not the console's.
             if std::env::var("LEGAIA_PSX_CAPTURE_RASTER").as_deref() == Ok("pcsx-redux") {
