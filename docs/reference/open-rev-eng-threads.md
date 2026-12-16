@@ -218,13 +218,8 @@ On that level, with the parts' ticks and spawns priced, the film keeps retail's 
 - `garmel_songi` (states `_w80-s1/songi_box`), the box frames before Songi: the interpreter reads `250..254` hblanks of work and the port `250`. The interpreter's ring, `252..261`, is `3.1..3.9` over its work, which is the pacer's own measure. The port's passes are `1.8` hblanks under (decoration `-1.7`, actor pass `-1.1`, fog walk `-1.0`, tick pass `+2.1`) and its work outside the passes is `2` under. The fog walk links the same `34` quads on both sides. Grade `capture`.
 - `film_117`, first frame: `retail-exec field-units` itemises the decoration pass at `274048` cycles against the port's `272408`. Box cells with a record that the gate does not draw take a `139`-cycle path which the model prices at `99` (`16` of `17` such cells can be counted from the table). The fog walk keeps `48` half-sheets where the model counts the `34` it links; the `14` below row `0xF0` are kept but not drawn. Pricing the record cells adds `0.2` hblanks and moves neither cue.
 
-#### The clip step after an `A2` poke
-
-The rule for how far a poked clip advances on its first frame is only partly known. An `A2` poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`), and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`). A poked clip should therefore take two steps on its bind frame, and `2740` of the `2803` paired binds in the films do. Clips `9` and `16` behind a `B1 <id> 18` (the party-bank bit rising) take one step on `19` of `32` binds. Grade `disassembly` + `capture`.
-
 **Ruled out.**
 
-- Skipping the actor's own clip step on every bind: it multiplies the films' summed last-op lag several times.
 - Charging the work outside the passes at its measured `5.5`. Three films then leave retail's steps: the camera of `bubu2` `P2[2]` goes from `3` vsyncs off to `115`, `conc2` `P2[12]` from `0` to `40`, and `uru` `P2[32]` from `592` to `604`. Grade `capture`.
 
 Questions the films have answered are in the settled register ([scripts](re-settled-threads/field/scripts.md), [camera and drawing](re-settled-threads/field/camera-render.md)), and the readings they disproved are in the falsified one ([field scripts](re-do-not-re-walk/field-scripts.md), [measurement](re-do-not-re-walk/measurement.md)).
@@ -233,7 +228,6 @@ Questions the films have answered are in the settled register ([scripts](re-sett
 
 1. `korb3` `P2[2]`, the only film more than `4` vsyncs off. Read retail's work on the rung frames of [its own anchor](#korb3-on-its-own-anchor) (vsyncs `747..774` and `3763..3790`) on the recorder's own core: states saved there (`LEGAIA_SAVE_AT`) and a cycle-stamped PCSX-Redux profile (`autorun_field_frame_profile.lua`), since the interpreter reads the step-`4` band's opening frames `7` to `21` hblanks under the film. That decides whether the port's one-blank interrupt charge or its work is high.
 2. `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls.
-3. Which `A2` binds skip the actor's own clip step: read the callers of `FUN_8003BC08` for a list-order or party-bank test.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
