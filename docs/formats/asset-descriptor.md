@@ -31,8 +31,8 @@ Nothing bounds the count, so a detector anchors on descriptor 0 instead: its `da
 `+0x04` is `sum(descriptor[i].size)` exactly - how many bytes the container unpacks
 to in total. A structural sweep of all 1233 extracted PROT entries for this shape
 (`count` in `1..=64`, descriptor 0's `data_offset == 8 + count*8`, every type byte
-`<= 0x14`, every offset inside the entry) yields **105** carriers, and the identity
-holds in **105 of 105**. In all 105 the word also exceeds the carrying entry's own
+`<= 0x14`, every offset inside the entry) yields 105 carriers, and the identity
+holds in 105 of 105. In all 105 the word also exceeds the carrying entry's own
 byte length, which rules out a "file size" or "sector count" reading.
 The 105 split by count as `{7: 80, 4: 10, 6: 8, 5: 4, 3: 2, 1: 1}`.
 
@@ -44,7 +44,7 @@ never addressed. Sweeping every image for a dereference of the table-base pointe
 materialised-base+displacement walks (`scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b85c`) -
 finds 69 access sites: one store (`0x8001E2A0`, the allocator in `FUN_8001E1B4`
 publishing the buffer base) and four sites that dereference the loaded pointer,
-**every one of them at displacement `0x0`**. Every other site hands the pointer
+every one of them at displacement `0x0`. Every other site hands the pointer
 straight to a callee as a load destination.
 
 So the word is an authoring total: a confirmed format fact that is inert at

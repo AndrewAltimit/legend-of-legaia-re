@@ -320,7 +320,7 @@ event (the captured `engine_battle::levelup::observations::{noa,gala}_4_level_ju
 bumped it by one across a four-level grant, so it can momentarily lag the XP-derived
 level after a rare multi-level jump), but for single-level play and the new-game seed
 it equals the level. `+0x130` is not a "Magic Rank", and the adjacent `+0x131`
-is **not** a magic-rank byte either. `+0x131` is written once on the whole disc - the new-game seed's
+is not a magic-rank byte either. `+0x131` is written once on the whole disc - the new-game seed's
 `sb $v0, 0x6f9($s0)` at `0x800561C8`, sharing its `li $v0, 0x1` with the `+0x130`
 store two instructions later - and read nowhere. A displacement sweep over
 `SCUS_942.54` and 80 based overlay images for any `lb`/`lbu`/`sb` at `0x131`
@@ -331,7 +331,7 @@ through) returns that single store, and no halfword or word access spans
 / `0x6f8`. Nor is `+0x9C` a rank counter, as it was once read: it is the
 Monsters Defeated word ([below](#the-battle-records-words)). The runtime accessor
 `legaia_save::CharacterRecord::magic_rank()` reads this byte, so it is in fact the
-**level** byte under a legacy name, and `level()` / `set_level()` read and write the
+level byte under a legacy name, and `level()` / `set_level()` read and write the
 same byte. `+0x100` is not a level cell: it is word 3 of the ability bitfield
 `+0xF4..+0x103`, which the stat aggregator `FUN_80042558` zeroes (the four
 `sw zero` at `0x800425EC..0x800425F8`, the last one `sw zero,0x100(s0)`) and rebuilds

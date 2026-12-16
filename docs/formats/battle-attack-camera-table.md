@@ -5,7 +5,7 @@ Twenty rows of two signed halfwords in the battle-action overlay's data tail
 party member's swing animation plays. Each row is a camera offset the arm adds
 into the pose it hands the tween builder.
 
-The second halfword is **not** a later phase of the same swing. `ctx[+0x26D]`,
+The second halfword is not a later phase of the same swing. `ctx[+0x26D]`,
 the byte that selects the column, has exactly one writer in the corpus -
 `FUN_8004E13C` in `SCUS_942.54` (`0x8004E2DC`), which stores `rand() % 2`
 on every call. It is called from the anim commit `FUN_8004AD80` (`0x8004BE28`)
@@ -14,8 +14,8 @@ byte is non-zero; its other store - `ctx[+0x6DA] = (rand() % 2) * 0x800 +
 0x280` with `ctx[+0xD] = 0` - is gated harder (`0x8004E25C..0x8004E280`: the
 byte is `2`, the previous commit's `ctx[+0x243]` was not, and `ctx[+0x13] <
 3`), which is the party attacker's first swing-clip commit. So a row holds
-**two alternative offsets and retail coin-flips between them at each such
-commit**, which is why the same swing frames from two visibly different
+two alternative offsets and retail coin-flips between them at each such
+commit, which is why the same swing frames from two visibly different
 angles on successive turns. `FUN_801D5854` forces the column to `0` when the
 acting character id is `3` (`0x801D6A5C`).
 
@@ -53,8 +53,7 @@ One read escapes the cursor entirely: `0x801D7F94` reads `0x801F4E58`
 directly - row 18, column 0 - so Gala's `0x1D` arm folds a fixed column in its
 `cursor == 0` branch rather than the one the coin flip picked.
 
-Retail indexes with a **fixed** displacement off a cursor-shifted base, so an
-out-of-range cursor would silently read the next row's first halfword. That
+Retail indexes with a **fixed** displacement off a cursor-shifted base, so an out-of-range cursor would read the next row's first halfword. That
 cannot happen in the dumped arms; the parser refuses it rather than reproducing
 the over-read.
 
@@ -67,7 +66,7 @@ where the data "looks like it stops":
   in `overlay_battle_action_801d71b8.txt` and collecting the `lhu`
   displacements off the pointer each one forms yields `0x00, 0x04, …, 0x4C` -
   dense, twenty rows, nothing above `0x4C`.
-- **Where the values stop.** `0x801F4E10..0x801F4E5F` reads as camera offsets;
+- Where the values stop: `0x801F4E10..0x801F4E5F` reads as camera offsets;
   the halfword pair at `0x801F4E60` is `(0, 0)` and no arm addresses it.
 
 The neighbours pin it from both sides: the per-character camera-height table is
@@ -232,14 +231,14 @@ counters, per band of the [cursor cascade](#the-cursor-cascade-each-arms-thresho
 above:
 
 - `ctx[+0x26E]` - a `0..=0xC8` ramp advanced by `8 * frame_step` and clamped in
-  `FUN_801D5854`'s prologue (`0x801D58F8..0x801D5960`), which runs on **every**
+  `FUN_801D5854`'s prologue (`0x801D58F8..0x801D5960`), which runs on every
   call to that function.
 - `ctx[+0x87C]` - a 32-bit accumulator taking the same increment, read either
   whole (`lw` + shift) or truncated (`lhu`). It does not saturate.
 
 Seven arms re-zero one or both through the latch `ctx[+0x26F]` when the swing
 crosses an animation-frame threshold, so the reset fires once per crossing. In
-every such arm the ramp is read **after** the reset, so the crossing frame
+every such arm the ramp is read after the reset, so the crossing frame
 contributes nothing.
 
 Both counters and the latch are ported
@@ -256,8 +255,7 @@ their literals and ramps rather than only their table folds.
 
 The arms are keyed on `actor[+0x1DB]`, the **latched** staged anim id, and that
 byte only enters the `0x1A..=0x2D` band when the action-parameter stream the
-attack band walks carries an art action constant. The chain is short and every
-link is load-bearing:
+attack band walks carries an art action constant. The chain is:
 
 1. the queue builder inserts `art_id + 0x1B` into `actor[+0x1DF..]`
    (`FUN_801EED1C` at `0x801EF7A0`);

@@ -241,8 +241,8 @@
   </table>
   <p>Both directions run inside the stat aggregator <code>FUN_80042558</code>:</p>
   <ul class="bullets">
-    <li><strong>Grant.</strong> For each of the eight equipment bytes that matches a granting item and whose spell is not yet listed, <code>FUN_800432BC</code> inserts the spell at the head of the list with the stash slot's counter and level. A stashed level of 0 is raised to 1. The stash keeps its bytes.</li>
-    <li><strong>Revoke.</strong> For each listed summon <code>0x99..0x9D</code> whose Talisman is in none of the three accessory bytes, <code>FUN_80042DBC</code> copies the entry's counter and level into its stash slot and closes the gap in the three parallel arrays.</li>
+    <li>Grant: for each of the eight equipment bytes that matches a granting item and whose spell is not yet listed, <code>FUN_800432BC</code> inserts the spell at the head of the list with the stash slot's counter and level. A stashed level of 0 is raised to 1. The stash keeps its bytes.</li>
+    <li>Revoke: for each listed summon <code>0x99..0x9D</code> whose Talisman is in none of the three accessory bytes, <code>FUN_80042DBC</code> copies the entry's counter and level into its stash slot and closes the gap in the three parallel arrays.</li>
   </ul>
   <p>The final-form Ra-Seru items <code>0x09</code>, <code>0x11</code> and <code>0x19</code> grant spells <code>0x9E</code>, <code>0x9F</code> and <code>0xA0</code> through the same insert, and all three pass stash slot 0. The revoke scan stops at <code>0x9D</code>, so those three are never parked.</p>
   <aside class="callout callout-warn">
@@ -292,11 +292,11 @@
   </table>
   <p>Retail addresses these words off the save block <code>0x80084140</code>, so each displacement in the code is the record offset plus <code>0x5C8</code>. The conditions on each writer:</p>
   <ul class="bullets">
-    <li><strong>Knockouts</strong> counts once per character cry the walker reaches, ahead of the mute and CD gates.</li>
-    <li><strong>Monsters Defeated</strong> is credited to the seat holding the action when it is a party seat, behind the death arm's own <code>+0x1DC</code> bit 3.</li>
+    <li>Knockouts counts once per character cry the walker reaches, ahead of the mute and CD gates.</li>
+    <li>Monsters Defeated is credited to the seat holding the action when it is a party seat, behind the death arm's own <code>+0x1DC</code> bit 3.</li>
     <li>The five instant-kill arms are those of the cast modules for Nighto, Aluru, Kemaro, Ultimate Rave and Jedo. Their victims never reach the death arm, except Ultimate Rave's, which counts twice (<a href="../subsystems/cast-module.html#instant-kills">cast module</a>).</li>
-    <li><strong>Max Damage</strong> keeps the larger of the word and the string total <code>DAT_8007BD14</code>.</li>
-    <li><strong>Max Hits</strong> keeps the larger of the word and the hit count <code>ctx[+0x273]</code>, on a party seat's Attack only. The count's pushes are the melee body's, the effect children's and the cast modules' popups (<code>FUN_801F44A0</code>).</li>
+    <li>Max Damage keeps the larger of the word and the string total <code>DAT_8007BD14</code>.</li>
+    <li>Max Hits keeps the larger of the word and the hit count <code>ctx[+0x273]</code>, on a party seat's Attack only. The count's pushes are the melee body's, the effect children's and the cast modules' popups (<code>FUN_801F44A0</code>).</li>
   </ul>
   <aside class="callout callout-trap">
     <p class="callout-title">Magic rank</p>
@@ -308,13 +308,13 @@
     <summary>Evidence for each note</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>Status word.</strong> <code>FUN_80047430</code> copies battle actor <code>+0x16E</code> verbatim (<code>lhu 0x16e(actor)</code> then <code>sh</code> at <code>0x80047680</code> and <code>0x80048040</code>). The HUD's status element selector <code>FUN_8002C2E4</code> indexes <code>0x80084140 + slot &times; 0x414</code>; since <code>0x80084140 + 0x5C8 == 0x80084708</code>, its <code>+0x6F6</code> is this <code>+0x12E</code>, its <code>+0x6CE</code> is <code>+0x106</code>, its <code>+0x6F8</code> is <code>+0x130</code>.</li>
-        <li><strong>Level byte.</strong> Boot-confirmed via the starting-level randomizer: a New Game record with level-10 XP, stats and threshold but <code>+0x130 == 1</code> displays LV 1; setting <code>+0x130 = 10</code> displays LV 10. The captured Noa / Gala four-level jumps (<code>engine_battle::levelup::observations::{noa,gala}_4_level_jump</code>) bumped the byte once. The "Level 99" cheat sets it to <code>0x63</code>.</li>
+        <li>Status word: <code>FUN_80047430</code> copies battle actor <code>+0x16E</code> verbatim (<code>lhu 0x16e(actor)</code> then <code>sh</code> at <code>0x80047680</code> and <code>0x80048040</code>). The HUD's status element selector <code>FUN_8002C2E4</code> indexes <code>0x80084140 + slot &times; 0x414</code>; since <code>0x80084140 + 0x5C8 == 0x80084708</code>, its <code>+0x6F6</code> is this <code>+0x12E</code>, its <code>+0x6CE</code> is <code>+0x106</code>, its <code>+0x6F8</code> is <code>+0x130</code>.</li>
+        <li>Level byte: Boot-confirmed via the starting-level randomizer: a New Game record with level-10 XP, stats and threshold but <code>+0x130 == 1</code> displays LV 1; setting <code>+0x130 = 10</code> displays LV 10. The captured Noa / Gala four-level jumps (<code>engine_battle::levelup::observations::{noa,gala}_4_level_jump</code>) bumped the byte once. The "Level 99" cheat sets it to <code>0x63</code>.</li>
         <li><code>+0x131</code> is read by nothing. A displacement sweep over <code>SCUS_942.54</code> and 80 based overlay images for any <code>lb</code> / <code>lbu</code> / <code>sb</code> at <code>0x131</code> (record-relative) or at <code>0x6f9</code> / <code>0xb0d</code> / <code>0xf21</code> / <code>0x1335</code> (the four slots' displacements off the <code>0x80084140</code> block the menu overlay addresses records through) returns the single new-game store. No halfword or word access spans <code>+0x130..+0x131</code> either: every level reader in the corpus is a <code>lbu</code> at <code>+0x130</code> / <code>0x6f8</code>.</li>
         <li><code>+0x100</code> is zeroed by the aggregator. <code>FUN_80042558</code> clears the ability bitfield with four <code>sw zero</code> at <code>0x800425EC..0x800425F8</code>, the last one <code>sw zero,0x100(s0)</code>.</li>
-        <li><strong>Summon stash.</strong> <code>FUN_800432BC</code> computes <code>record + slot &times; 0x14</code> and loads <code>0x2b1..0x2b5</code> (<code>0x800432F4..0x80043304</code>); <code>FUN_80042DBC</code> stores the same five bytes (<code>0x80042E34..0x80042E6C</code>). Their only callers are the aggregator's grant scan (<code>0x80042714..0x80042890</code>) and revoke scan (<code>0x80042894..0x80042990</code>), which pass slot constants 0..4 (see <code>ghidra/scripts/funcs/80042558.txt</code>, <code>800432bc.txt</code>, <code>80042dbc.txt</code>).</li>
-        <li><strong>XP vs threshold.</strong> A randomized ROM that wrote a level-10 XP value into <code>+0x004</code> showed "next level: 11195" while experience stayed 0. The u16 that appeared to move by an XP-shaped delta at <code>+0x004</code> in the level-up triplets is the low half of the threshold word, which the applier rewrites on every level change.</li>
-        <li><strong>Spell count.</strong> The per-character list screen <code>FUN_801DA2A0</code> reads <code>+0x13C</code> as the Ra-Seru-gated learned-spell count before walking the ids; the window-7 character prompt substitutes <code>record[+0x13D + sel]</code> (<a href="../subsystems/field-menu.html">field menu</a>).</li>
+        <li>Summon stash: <code>FUN_800432BC</code> computes <code>record + slot &times; 0x14</code> and loads <code>0x2b1..0x2b5</code> (<code>0x800432F4..0x80043304</code>); <code>FUN_80042DBC</code> stores the same five bytes (<code>0x80042E34..0x80042E6C</code>). Their only callers are the aggregator's grant scan (<code>0x80042714..0x80042890</code>) and revoke scan (<code>0x80042894..0x80042990</code>), which pass slot constants 0..4 (see <code>ghidra/scripts/funcs/80042558.txt</code>, <code>800432bc.txt</code>, <code>80042dbc.txt</code>).</li>
+        <li>XP vs threshold: a randomized ROM that wrote a level-10 XP value into <code>+0x004</code> showed "next level: 11195" while experience stayed 0. The u16 that appeared to move by an XP-shaped delta at <code>+0x004</code> in the level-up triplets is the low half of the threshold word, which the applier rewrites on every level change.</li>
+        <li>Spell count: the per-character list screen <code>FUN_801DA2A0</code> reads <code>+0x13C</code> as the Ra-Seru-gated learned-spell count before walking the ids; the window-7 character prompt substitutes <code>record[+0x13D + sel]</code> (<a href="../subsystems/field-menu.html">field menu</a>).</li>
       </ul>
     </div>
   </details>

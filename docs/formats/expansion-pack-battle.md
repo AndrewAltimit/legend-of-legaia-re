@@ -61,7 +61,7 @@ Pack formations register in the formation table at ids `0xE000` and up, in key o
 
 ### Formation size
 
-A formation holds at most **four** monsters at once. The battle actor table has eight seats: the party takes seats `0..=2`, and seat `7` is the summon seat every Seru cast poses its creature on, which leaves four monster seats, `3..=6`, beside a full party (the monster block starts on the seat after the last party member: monster seat `k` is actor seat `party_count + k`). Retail's largest formations are four monsters, so four is both the retail and the engine limit; a fifth monster would share the summon seat with the first summon cast. A fight with more enemies than that brings them in [waves](#waves): later monsters take the seats earlier ones vacate.
+A formation holds at most four monsters at once. The battle actor table has eight seats: the party takes seats `0..=2`, and seat `7` is the summon seat every Seru cast poses its creature on, which leaves four monster seats, `3..=6`, beside a full party (the monster block starts on the seat after the last party member: monster seat `k` is actor seat `party_count + k`). Retail's largest formations are four monsters, so four is both the retail and the engine limit; a fifth monster would share the summon seat with the first summon cast. A fight with more enemies than that brings them in [waves](#waves): later monsters take the seats earlier ones vacate.
 
 ## Waves
 
@@ -121,8 +121,8 @@ steps = [120, 240]
 
 An override changes what one scene (by CDNAME name) rolls.
 
-- **Without `steps`**, retail's own rate decides *when* a fight comes - the region roll or the mean-rate stand-in, every Incense and accessory modifier included - and the override decides *which*: one `rand()` picks among the listed formations by weight, with the retail roll's own formation keeping `retail_weight` (default `0`, which replaces every retail fight in the scene).
-- **With `steps = [min, max]`**, the pack owns the rate: a counter drawn in `min..=max` counts field steps and fights when it runs out, so a scene retail never fights in can hold encounters. The session's transition and post-battle grace, the Incense window and the engaged hold still gate it.
+- Without `steps`, retail's own rate decides *when* a fight comes - the region roll or the mean-rate stand-in, every Incense and accessory modifier included - and the override decides *which*: one `rand()` picks among the listed formations by weight, with the retail roll's own formation keeping `retail_weight` (default `0`, which replaces every retail fight in the scene).
+- With `steps = [min, max]`, the pack owns the rate: a counter drawn in `min..=max` counts field steps and fights when it runs out, so a scene retail never fights in can hold encounters. The session's transition and post-battle grace, the Incense window and the engaged hold still gate it.
 
 ## Bosses
 

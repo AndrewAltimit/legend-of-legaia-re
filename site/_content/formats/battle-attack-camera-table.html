@@ -21,7 +21,7 @@
 
 <section class="doc-section" id="coin-flip">
   <h2>Column selection</h2>
-  <p>The second halfword of a row is <strong>not</strong> a later phase of the same swing. The byte that selects the column, <code>ctx[+0x26D]</code> in the battle context, has exactly one writer in the corpus: <code>FUN_8004E13C</code> in <code>SCUS_942.54</code> (<code>0x8004E2DC</code>), which stores <code>rand() % 2</code> on every call.</p>
+  <p>The two halfwords of a row are alternatives, not two phases of the same swing. The byte that selects the column, <code>ctx[+0x26D]</code> in the battle context, has one writer in the corpus: <code>FUN_8004E13C</code> in <code>SCUS_942.54</code> (<code>0x8004E2DC</code>), which stores <code>rand() % 2</code> on every call.</p>
   <div class="byte-map" role="img" aria-label="One table row, four bytes: column 0 halfword and column 1 halfword">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">column 0</span><span class="bm-size">s16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">column 1</span><span class="bm-size">s16</span></div>
@@ -29,8 +29,8 @@
   <p class="dg-note">One of twenty rows. An arm forms <code>base + column &times; 2</code> once, then reads fixed 4-byte steps off it.</p>
   <ul class="bullets">
     <li>When the coin is flipped. The writer is called from the animation commit <code>FUN_8004AD80</code> (<code>0x8004BE28</code>) with the committed clip's header byte <code>+0x87</code> as its argument, whenever that byte is non-zero.</li>
-    <li>What that means for a row. A row holds two alternative offsets and retail coin-flips between them at each such commit, which is why the same swing frames from two visibly different angles on successive turns.</li>
-    <li><strong>The exception.</strong> <code>FUN_801D5854</code> forces the column to <code>0</code> when the acting character id is <code>3</code>, Gala (<code>0x801D6A5C</code>).</li>
+    <li>What that means for a row. A row holds two alternative offsets, and retail picks one at random at each such commit. The same swing can therefore be shown from two different angles on successive turns.</li>
+    <li>The exception: <code>FUN_801D5854</code> forces the column to <code>0</code> when the acting character id is <code>3</code>, Gala (<code>0x801D6A5C</code>).</li>
   </ul>
   <p>The writer has a second store, <code>ctx[+0x6DA] = (rand() % 2) * 0x800 + 0x280</code> with <code>ctx[+0xD] = 0</code>. It is gated harder (<code>0x8004E25C..0x8004E280</code>): the argument byte is <code>2</code>, the previous commit's <code>ctx[+0x243]</code> was not, and <code>ctx[+0x13] &lt; 3</code>. That is the party attacker's first swing-clip commit.</p>
 </section>
@@ -48,7 +48,7 @@
   <p>One read escapes the cursor entirely: <code>0x801D7F94</code> reads <code>0x801F4E58</code> directly - row 18, column 0. So Gala's <code>0x1D</code> arm folds a fixed column in its <code>cursor == 0</code> branch rather than the one the coin flip picked.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Cursor range</p>
-    <p>Retail indexes with a <strong>fixed</strong> displacement off a cursor-shifted base, so an out-of-range cursor would silently read the next row's first halfword. That cannot happen in the dumped arms; the parser refuses it rather than reproducing the over-read.</p>
+    <p>Retail indexes with a <strong>fixed</strong> displacement off a cursor-shifted base, so an out-of-range cursor would read the next row's first halfword. That cannot happen in the dumped arms; the parser refuses it rather than reproducing the over-read.</p>
   </aside>
 </section>
 
@@ -57,7 +57,7 @@
   <p>Two independent measurements agree on twenty rows, and neither depends on where the data appears to stop:</p>
   <ul class="bullets">
     <li>Which rows the code reads. Sweeping every <code>0x801F4E10</code> base computation in <code>overlay_battle_action_801d71b8.txt</code> and collecting the <code>lhu</code> displacements off the pointer each one forms yields <code>0x00, 0x04, &hellip;, 0x4C</code> - dense, twenty rows, nothing above <code>0x4C</code>.</li>
-    <li><strong>Where the values stop.</strong> <code>0x801F4E10..0x801F4E5F</code> reads as camera offsets; the halfword pair at <code>0x801F4E60</code> is <code>(0, 0)</code> and no arm addresses it.</li>
+    <li>Where the values stop: <code>0x801F4E10..0x801F4E5F</code> reads as camera offsets; the halfword pair at <code>0x801F4E60</code> is <code>(0, 0)</code> and no arm addresses it.</li>
   </ul>
   <p>The neighbours pin it from both sides: the per-character camera-height table is at <code>0x801F4D2C</code>, with its trailing pointer list above, and the <a href="move-power.html">move-power table</a> is at <code>0x801F4F5C</code> below.</p>
 </section>
@@ -128,7 +128,7 @@
   </ul>
   <p>The other nine are single-slot, and the remaining 37 slots hold the epilogue.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Retargeting a slot aliases an arm another art still uses</p>
+    <p class="callout-title">Retargeting a slot</p>
     <p>Nothing in the overlay is an unclaimed arm. Pointing a slot at a different arm necessarily aliases one that another art still dispatches to, and any edit to that arm - a moved <code>slti</code> threshold, a changed row fold - follows the alias into that other art. <strong>Exchanging</strong> two slots' targets keeps the live set and every arm's slot count unchanged; retargeting one does not.</p>
   </aside>
 </section>
@@ -167,7 +167,7 @@
     <li><code>0x801D7650</code> is Vahn's Burning Flare, one of the four arms that never reads the cursor at all.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">A threshold is sized for the retail clip, and nothing rescales it</p>
+    <p class="callout-title">Thresholds and clip length</p>
     <p>An arm reads no frame count and has no other notion of where it is in the swing. Against a longer clip the whole cascade completes inside the opening and the last framing then holds for the remainder; against a shorter one the later bands are never reached.</p>
     <p>The highest threshold in the dispatcher is <code>0x110</code>, keyframe 17, so <strong>every arm has spent its whole choreography by keyframe 17 of whatever clip is playing</strong> - which is a proportion of the swing only for clips of about the length the literals were cut against. The four cursor-blind arms are the flat case: one framing for the entire clip, immune to its length and with no choreography to re-time.</p>
   </aside>
@@ -179,16 +179,16 @@
   <h2>Ramp counters</h2>
   <p>A table row is only part of an arm's pose. Per band of the <a href="#cursor-cascade">cursor cascade</a>, each arm also adds its own literals and multiples of two battle-context counters:</p>
   <ul class="bullets">
-    <li><code>ctx[+0x26E]</code> - a <code>0..=0xC8</code> ramp advanced by <code>8 * frame_step</code> and clamped in <code>FUN_801D5854</code>'s prologue (<code>0x801D58F8..0x801D5960</code>), which runs on <strong>every</strong> call to that function.</li>
+    <li><code>ctx[+0x26E]</code> - a <code>0..=0xC8</code> ramp advanced by <code>8 * frame_step</code> and clamped in <code>FUN_801D5854</code>'s prologue (<code>0x801D58F8..0x801D5960</code>), which runs on every call to that function.</li>
     <li><code>ctx[+0x87C]</code> - a 32-bit accumulator taking the same increment, read either whole (<code>lw</code> + shift) or truncated (<code>lhu</code>). It does not saturate.</li>
   </ul>
-  <p>Seven arms re-zero one or both through the latch <code>ctx[+0x26F]</code> when the swing crosses an animation-frame threshold, so the reset fires once per crossing. In every such arm the ramp is read <strong>after</strong> the reset, so the crossing frame contributes nothing.</p>
+  <p>Seven arms re-zero one or both through the latch <code>ctx[+0x26F]</code> when the swing crosses an animation-frame threshold, so the reset fires once per crossing. In every such arm the ramp is read after the reset, so the crossing frame contributes nothing.</p>
   <p>Both counters and the latch are ported (<code>legaia-engine-battle-vm::battle_attack_camera::AttackCamCtx</code>), so the port's arms carry their literals and ramps rather than only their table folds.</p>
 </section>
 
 <section class="doc-section" id="arm-preconditions">
   <h2>Conditions for an arm to run</h2>
-  <p>The arms are keyed on <code>actor[+0x1DB]</code>, the <strong>latched</strong> staged anim id. That byte only enters the <code>0x1A..=0x2D</code> band when the action-parameter stream the attack band walks carries an art action constant. The chain is short and every link is load-bearing:</p>
+  <p>The arms are keyed on <code>actor[+0x1DB]</code>, the <strong>latched</strong> staged anim id. That byte only enters the <code>0x1A..=0x2D</code> band when the action-parameter stream the attack band walks carries an art action constant. The chain is:</p>
   <ol class="bullets">
     <li>the queue builder inserts <code>art_id + 0x1B</code> into <code>actor[+0x1DF..]</code> (<code>FUN_801EED1C</code> at <code>0x801EF7A0</code>);</li>
     <li>the strike loop stages that byte into <code>actor[+0x1DA]</code> (<code>FUN_801E295C</code> case <code>0x1E</code> at <code>0x801E3764</code>);</li>

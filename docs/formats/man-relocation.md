@@ -49,20 +49,20 @@ a function of the index alone. The per-partition header table is in
 A mid-buffer insert/delete of `delta` bytes at a destination op needs these
 fixups (all offsets per [`man_section`](../../crates/scene-formats/src/man_section.rs)):
 
-1. **Partition record-offset tables** (`MAN[0x2B..]`, u24LE entries relative to
+1. Partition record-offset tables (`MAN[0x2B..]`, u24LE entries relative to
    `data_region_offset`): bump every entry whose record starts after the edit by
    `delta`. This table *is* the door dispatch index.
-2. **`u24_at_28`** (header `MAN[0x28..0x2B]`, u24LE section-0 offset relative to
+2. `u24_at_28` (header `MAN[0x28..0x2B]`, u24LE section-0 offset relative to
    `data_region`): the section chain sits after the records, so it shifts by the
    total delta.
-3. **Intra-record relative jumps** in the edited record whose source/target
+3. Intra-record relative jumps in the edited record whose source/target
    straddle the edit: `field_disasm` `0x26 JMP_REL`, `0x42 COND_JMP`,
    `0x4D BBOX_TEST`, `0x4E` conditional sub-ops, `0x70` SystemFlag-test. The
    stored u16 delta is recomputed; a jump wholly on one side is unaffected (its
    endpoints shift together). The delta field sits exactly at the jump's relative
    base (`target - delta`), so the rewrite is op-agnostic. (37 of 160 corpus ops
    have such a jump.)
-4. **External descriptor** (`scene_asset_table`): the MAN's *decompressed* size
+4. External descriptor (`scene_asset_table`): the MAN's *decompressed* size
    is stored only in the scene-bundle descriptor word `(type<<24)|size`. Rewrite
    it with `scene_asset_table::encode_size_word` after recompressing.
    Deltas are 16-bit two's-complement: retail keeps the script PC in a 16-bit
@@ -77,8 +77,8 @@ fixups (all offsets per [`man_section`](../../crates/scene-formats/src/man_secti
 
 ## Safety
 
-- **The field VM stores no absolute PC anywhere**, so a same-record shift
-  preserves every control-flow field it has. `0x45 0xC0` camera-apply is **not**
+- The field VM stores no absolute PC anywhere, so a same-record shift
+  preserves every control-flow field it has. `0x45 0xC0` camera-apply is not
   an exception: its trailing halfword is not a record-relative PC. The APPLY arm
   at `0x801DF254..0x801DF288` hands the halfword to
   `FUN_801DE084(0x801C6EA8, trigger, mode)`, the same call the CONFIGURE arm
@@ -88,13 +88,13 @@ fixups (all offsets per [`man_section`](../../crates/scene-formats/src/man_secti
   parameter, and relocating it would corrupt the camera, so the editor leaves
   it alone and edits records that contain one. The decoder names the field
   `apply_trigger`.
-- **Validate-or-skip**: `man_edit::validate` re-parses + re-walks the rebuilt MAN
+- Validate-or-skip: `man_edit::validate` re-parses + re-walks the rebuilt MAN
   and confirms each edited op decodes as a `0x3F` carrying the intended name.
-- **Footprint**: the recompressed MAN must fit the original asset's on-disc
+- Footprint: the recompressed MAN must fit the original asset's on-disc
   footprint (the gap to the next descriptor). A scene that can't grow in place -
   the big overworld hubs, whose next asset is flush after the MAN - is skipped
   and reported rather than relocating the whole bundle.
-- Identify the carrier, not the scene name. An edit is keyed to the PROT
+- Identify edits by the carrier entry. An edit is keyed to the PROT
   entry the MAN actually lives in. A scene may have no MAN of its own, one
   bundle MAN, or a bundle MAN plus a streaming variant carrier
   (`legaia_scene_formats::man_section` parses all of them identically); the enumerator
@@ -133,17 +133,17 @@ starts mid-op and never reaches the record's text.
 
 Three invariants keep this safe:
 
-1. **Record-region gate.** Every edit must lie strictly before section 0 (the
+1. Record-region gate: every edit must lie strictly before section 0 (the
    record region), inside a partition record. Dialog is field-VM script =
    partition records, never a data section, so an edit that would touch the
    section chain (whose length prefixes this pass does not fix) is refused.
-2. **Round-trip backstop.** `man_edit::text_edits_preserve_scripts(original,
+2. Round-trip backstop: `man_edit::text_edits_preserve_scripts(original,
    rebuilt)` re-walks every record in both buffers and requires an identical
    instruction stream - same opcodes in order, every control-flow target
    resolving to the same instruction ordinal. A mis-relocated jump diverges the
    ordinal and is caught; the caller drops the growth and falls back to same-size
    abbreviation for that scene.
-3. **Text-site gate.** `man_edit::text_site` classifies a run by where it sits
+3. Text-site gate: `man_edit::text_site` classifies a run by where it sits
    on its record's clean walk: `Segment` (the lead is the text an instruction
    carries - dialog), `Operand` (an instruction spans it - `CC 1F 50 4B 00`
    reads `1F "PK" 00` but is a cross-context MENU_CTRL), or `Unreached` (the
@@ -154,7 +154,7 @@ Three invariants keep this safe:
 Budget = the MAN's on-disc footprint. The recompressed grown MAN must still
 fit the gap from its compressed stream to the next asset descriptor (same LBA, no
 disc relayout). Across the retail USA disc the scene-bundle PROT entries are
-**sector-aligned with zero padding**, and each compressed MAN already fills its
+sector-aligned with zero padding, and each compressed MAN already fills its
 footprint, so in-place growth fits a wordier localization only when the rewritten
 MAN recompresses no larger than the original - a small fraction of scenes. The
 rest are residual sector-crossers whose deficit is under one 2048-byte sector;
@@ -195,8 +195,8 @@ different structure and each was checked:
 
 A byte scan agrees with the structural reading and sharpens it: across all 1233
 PROT entries, each of members `106` / `107` / `108`'s word offsets occurs
-**exactly once** - in `0639`'s own offset array - the byte-offset form occurs
-**zero** times anywhere, and the declared length `347476` occurs zero times
+exactly once - in `0639`'s own offset array - the byte-offset form occurs
+zero times anywhere, and the declared length `347476` occurs zero times
 outside the chunk header that encodes it. The twelve entries of the `nilboa`
 block (`0634..0645`, the 352 KB bundle `0638` included) carry no word equal to
 any of the 112 members' byte offsets.

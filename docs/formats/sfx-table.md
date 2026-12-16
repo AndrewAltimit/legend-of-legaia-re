@@ -15,7 +15,7 @@ cue ring that carries ids to the voice programmer.
 |---|---|
 | Static table | `DAT_8006F198`, file offset `0x5F998` in `SCUS_942.54` |
 | Index | `DAT_8006F198 + sound_id * 8` |
-| Stride / count | 8 bytes, **100** descriptors (ids `0x00..=0x63`) |
+| Stride / count | 8 bytes, 100 descriptors (ids `0x00..=0x63`) |
 | Runtime rows | ids `>= 0x200`: record 0 of the bundle at `_DAT_8007B8D0` |
 | Readers | `FUN_800250D4` (per-actor trigger), `FUN_80016B6C` (cue-ring drainer) |
 | Parser | `legaia_game_tables::sfx_table` (`crates/game-tables/src/sfx_table.rs`) |
@@ -63,7 +63,7 @@ trailing bytes zero). Id `0x64` onward is unrelated rodata, starting with the
 ### Ids `0x200` and above
 
 Both readers resolve the gate's other arm out of the sound subsystem's
-**current-bundle** slot `_DAT_8007B8D0`:
+current-bundle slot `_DAT_8007B8D0`:
 
 ```text
 id <  0x200:  desc = DAT_8006F198 + id*8              ; the static table
@@ -99,10 +99,10 @@ fired it; the authored category is a default. See
 
 ## Consumers
 
-- **`FUN_800250D4(sound_id, voice)`** - the per-actor SFX trigger, from the
+- `FUN_800250D4(sound_id, voice)` - the per-actor SFX trigger, from the
   actor tick `FUN_80021DF4`. Uses only the voice count (`n & 0x1F`) and
   `SpuKeyOn`s (`FUN_800653C8`) that many consecutive voices.
-- **`FUN_80016B6C`** - the per-frame cue-ring drainer. For each ready cue it
+- `FUN_80016B6C` - the per-frame cue-ring drainer. For each ready cue it
   programs `voice_count` voices via `FUN_80065034` (the libsnd
   `SpuSetVoiceAttr` analogue), passing program (`+0`), region (`+1` `+ i`),
   attr (`+2`) and the VAB slot picked by category (`+4`).
@@ -335,17 +335,17 @@ descriptor keys.
 
 Evidence for the pins:
 
-- **PROT 0868** is a byte match: a live field state's slot-0 `VagAtr` program-0
+- PROT 0868 is a byte match: a live field state's slot-0 `VagAtr` program-0
   page (512 bytes) occurs verbatim in extraction 0868 at VAB offset `+4`, and
   the header's `ps = 5` matches. (Its CDNAME label reads `battle_data` and
   0869's `monster_data`; a label is a hint.)
-- **PROT 0876** holds 30 VAGs for the 30 category-`6` descriptors, populates
+- PROT 0876 holds 30 VAGs for the 30 category-`6` descriptors, populates
   program slots `1..=7`, and 29 of the 30 descriptors name a program in that
   set.
-- **PROT 0889** is a one-program bank whose only populated `ProgAtr` slot is
-  **10**, the program cue `0x50` names, with 2 voices against 2 tones. Its
+- PROT 0889 is a one-program bank whose only populated `ProgAtr` slot is
+  10, the program cue `0x50` names, with 2 voices against 2 tones. Its
   loader `FUN_8004E568` is also the function that fires `0x50`.
-- **PROT 0875** as the slot-2 alternate: descriptors `0x40` / `0x41` name
+- PROT 0875 as the slot-2 alternate: descriptors `0x40` / `0x41` name
   program 10, which 0869 does not populate and 0875 does. Terra on party seat 1
   is what selects it. Port: `SharedRegionBank::CLASS2_ALT`, picked by
   `World::sync_sfx_residency`.
@@ -590,7 +590,7 @@ is the exception (tone 5, note 64, window `[65,65]`).
   is the one minigame overlays key directly
   (`FUN_80065034(voice, 2, 0, 0, 0x3c, 0x40, ...)` = vab 2 / program 0 / tone 0
   / note 60). Both are real; the class-2 blip is roughly twice as long.
-- **Retail pitches them down.** The pitch a cue keys at is
+- Retail pitches them down: the pitch a cue keys at is
   `0x1000 * 2^((note - center + fine/128)/12)` - unity at `note == center`, no
   sample-rate factor
   ([`audio/sequencer-voices.md`](../subsystems/audio/sequencer-voices.md#the-key-on-pitch-law---note-against-the-tones-center),
@@ -599,7 +599,7 @@ is the exception (tone 5, note 64, window `[65,65]`).
   (note 60, center 83) plays at ×0.28. 0868's are spread `72..=90`, giving
   `0x20` ×0.53 - shorter and brighter. Multiplying by a nominal `22050/44100`
   as well keys them an octave too low.
-- **PROT 0869's loaders.** The battle scene loader `FUN_800520F0` streams raw
+- PROT 0869's loaders: the battle scene loader `FUN_800520F0` streams raw
   `0x367` with `a1 = 2` (raw `0x36D` = extraction 0875 when
   `DAT_8007BD11 == 4`); Baka Fighter init `FUN_801CF00C` loads the same
   `0x367`. Its low programs (`0`, `3`) carry the cues battle and the duel fire.
@@ -611,7 +611,7 @@ is the exception (tone 5, note 64, window `[65,65]`).
 A port that stages one resident SFX bank resolves one category correctly and
 fails quietly on the rest. Because 0868 and 0869 both carry a UI key map at
 program 0, a category-`0` id fired through the class-2 bank resolves to a
-**sibling sample**: a genuine retail blip, about twice as long and a fifth
+sibling sample: a genuine retail blip, about twice as long and a fifth
 lower. Peak, duration and "did a voice key on" all pass. Only the source PROT
 entry of the samples separates the two.
 

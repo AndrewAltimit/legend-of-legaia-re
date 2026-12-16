@@ -36,7 +36,7 @@ scans the entry for a 4bpp TIM with exactly those two rects, so the sheet is
 found from the bytes. The constant is exported for patchers and pinned
 against the scan by test.
 
-**Provenance.** The VA `0x801EE120` has exactly one materialisation anywhere
+Provenance: the VA `0x801EE120` has exactly one materialisation anywhere
 on the disc: the `lui`/`addiu` pair at `0x801DD4D4`, feeding the per-TIM
 uploader `FUN_800198E0`. That call sits in the save-screen driver
 `FUN_801DD35C`, which uploads two TIMs back to back - the load-screen UI
@@ -139,9 +139,9 @@ rectangular read is contiguous by construction. Offline the conversion is
 arithmetic (`SaveIconSheet::tile_block_pixels`), gathering run `row` from
 `pixel_data + row*128 + tile*8`.
 
-**A consequence worth knowing:** byte-searching the disc for a real save
+A consequence worth knowing: byte-searching the disc for a real save
 block's icon finds the **palette** verbatim in the overlay and finds the
-**pixels** nowhere, because the on-disc pixel order differs. That asymmetry
+pixels nowhere, because the on-disc pixel order differs. That asymmetry
 is the layout difference, not a missing asset.
 
 ## The second copy
@@ -171,7 +171,7 @@ one that gets an `NNNN_*.BIN`. See [`prot.md`](prot.md). Reading a raw-entry
 number as an extraction number is the trap here, and it is the same +2 skew
 [`cdname.md`](cdname.md) documents for CDNAME labels.
 
-Second, it is **not** a pre-de-interleaved copy of the whole sheet - only
+Second, it is not a pre-de-interleaved copy of the whole sheet - only
 three tiles, at a different VRAM residency (row 256, own CLUT rows), and not
 the source the block-icon writer reads. That writer reads row 224.
 

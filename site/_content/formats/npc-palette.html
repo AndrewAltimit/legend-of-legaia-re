@@ -60,14 +60,14 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Reading trap: the type byte, and why the standard walker fails here</summary>
+    <summary>Type byte and the standard walker</summary>
     <div class="disclosure-body">
       <p>In file order the chunk starts <code>20 82 00 01</code>; the leading <code>0x20</code> is the
       <em>low byte of the size field</em>, not a type byte. The type is the high byte of the LE u32
       (<code>0x01</code>) - the same packing the standard <a href="asset-type.html">asset-type dispatcher</a>
       uses, but with different semantics.</p>
       <aside class="callout callout-trap">
-        <p class="callout-title">Type 1 means two different things</p>
+        <p class="callout-title">Two meanings of type 1</p>
         <p>The standard dispatcher's case 1 means <code>TIM_LIST</code>
         (a <code>[count + offsets + TIMs]</code> pack), while the battle-init walker's case 1 means "single bare
         TIM via <code>LoadImage</code>". Feeding these chunks to the standard streaming walker <code>FUN_8002541C</code> dispatches to <code>FUN_8001F05C</code> case 1, which reads the first payload word - the TIM
@@ -124,7 +124,7 @@
     </svg>
     <figcaption>Later uploads merge into the row; only non-zero halfwords land. The result is one fully populated palette row.</figcaption>
   </figure>
-  <p>The semantics matter: with plain last-write-wins, the partial TIMs' trailing zeros would blank the full
+  <p>With plain last-write-wins, the partial TIMs' trailing zeros would blank the full
   TIMs' upper slots and the NPC meshes anchored there would lose their palettes. Measured on town01: the partial TIMs' trailing zeros clobber slots 8..14, and the share of primitives that keep a valid palette (the keep ratio) collapses from 99.3% to 78.6% as the four "field intersection" NPC TMDs lose their palette anchor.</p>
   <p>In the port the merge lives in <code>legaia_tmd::vram_targeted::build_vram_targeted_from_buffers</code> (<code>crates/tmd/src/vram_targeted.rs</code>), which runs the CLUT pass second, after the image blocks. For town01 the union is slots 0..14, a fully populated palette row.</p>
   <p>The merge applies among the scene's own TIMs only. The shared <code>init_data</code> block's TIMs are
@@ -155,7 +155,7 @@
       <rect x="182" y="196" width="4" height="28" class="dg-node-warn"/>
       <text x="224" y="215" class="dg-edge-label">the zero is dropped, 0x8021 survives: near-black wedges</text>
     </svg>
-    <figcaption>The merge settles a race between TIMs writing the <em>same</em> palette rect. A palette nested inside another TIM&rsquo;s wider block is a different rect, and it lands whole; only a zero of the same rect, or one over a slot the later block leaves empty, keeps the earlier word.</figcaption>
+    <figcaption>The merge is needed because several TIMs write the same palette rect. A palette nested inside another TIM&rsquo;s wider block is a different rect, and it lands whole; only a zero of the same rect, or one over a slot the later block leaves empty, keeps the earlier word.</figcaption>
   </figure>
 </section>
 
@@ -167,15 +167,15 @@
     <li>Captures mid- or post-battle: row 479 populated (PSX VRAM persists across scene transitions).</li>
   </ul>
   <p><code>FUN_8001FE70</code> walks the streaming tail until it hits either a zero-size chunk header or a type-<code>0x02</code> chunk. For every type-<code>0x01</code> chunk along the way it calls <code>LoadImage(payload)</code> to DMA the TIM to VRAM.</p>
-  <p>The walker stops at the first terminator. On a correctly-sized entry that terminator is followed only by zero padding, so the walk reaches <strong>every</strong> TIM chunk the entry owns and nothing is left unloaded.</p>
+  <p>The walker stops at the first terminator. On a correctly-sized entry that terminator is followed only by zero padding, so the walk reaches every TIM chunk the entry owns and nothing is left unloaded.</p>
   <aside class="callout callout-trap"><p class="callout-title"><code>0006_town01.BIN</code> has no "two-list" shape</p>
-    <p>The chunks at <code>0x3840</code> / <code>0xba64</code> are entry 0006's own. The pair at <code>0x16c24</code> / <code>0x1ee48</code>, past a zero-padded gap, is PROT entry <strong>0007</strong>'s tail: it is visible from 0006 only through an over-reading entry size, and <code>FUN_8001FE70</code> reaches it when it walks entry 0007 (<a href="scene-bundles.html">scene bundles</a>).</p></aside>
+    <p>The chunks at <code>0x3840</code> / <code>0xba64</code> are entry 0006's own. The pair at <code>0x16c24</code> / <code>0x1ee48</code>, past a zero-padded gap, is PROT entry 0007's tail: it is visible from 0006 only through an over-reading entry size, and <code>FUN_8001FE70</code> reaches it when it walks entry 0007 (<a href="scene-bundles.html">scene bundles</a>).</p></aside>
 
   <h3 id="engine-port">Field and battle loads in the port</h3>
   <p>The port has two scene load kinds, and they differ in exactly this upload.</p>
   <ul class="bullets">
-    <li><strong><code>SceneLoadKind::Field</code></strong> (<code>SceneResources::build_targeted_with_options</code>) mirrors retail's lazy upload by excluding every <code>scene_tmd_stream</code> PROT entry's contributions entirely: the leading TMD and its type-<code>0x01</code> TIM chunks, which upload the CLUTs and textures that same mesh samples.</li>
-    <li><strong><code>SceneLoadKind::Battle</code></strong> (the legacy default of <code>build_targeted</code>) uploads every type-<code>0x01</code> chunk eagerly and parses every embedded TMD. That inflates VRAM compared to retail's field state but keeps every battle character mesh renderable for tests and diagnostic surfaces.</li>
+    <li><code>SceneLoadKind::Field</code> (<code>SceneResources::build_targeted_with_options</code>) mirrors retail's lazy upload by excluding every <code>scene_tmd_stream</code> PROT entry's contributions entirely: the leading TMD and its type-<code>0x01</code> TIM chunks, which upload the CLUTs and textures that same mesh samples.</li>
+    <li><code>SceneLoadKind::Battle</code> (the legacy default of <code>build_targeted</code>) uploads every type-<code>0x01</code> chunk eagerly and parses every embedded TMD. That inflates VRAM compared to retail's field state but keeps every battle character mesh renderable for tests and diagnostic surfaces.</li>
   </ul>
   <p>The leading TMD is excluded in field mode because <code>FUN_8001FE70</code> writes it to the battle character TMD register <code>_DAT_8007B864</code>; it is never drawn from a field scene.</p>
   <p>With both filtered out, field-mode VRAM matches retail town saves (row 479 <code>fb_x</code> 0..256 = zero), and the parsed TMD pool excludes the battle character meshes that would otherwise fail the primitive filter en masse for sampling missing CLUT rows. <code>SceneHost::enter_field_scene</code> uses <code>Field</code>, so the port matches the retail dispatch boundary.</p>
@@ -187,11 +187,11 @@
 
 <section class="doc-section" id="row510-band" data-doc-sub="boot-palettes-rows-510511">
   <h2>Boot palettes at rows 510 and 511</h2>
-  <p>Rows <strong>510 and 511</strong> look like another NPC-palette band but are a different mechanism: the
+  <p>Rows 510 and 511 look like another NPC-palette band but are a different mechanism: the
   flat-strip CLUTs of the boot-resident <strong>system-UI TIM bundle</strong> (the
   <a href="tim-pack.html#boot-resident-system-ui-instance-raw-toc-entries-0-and-1">timpack at raw PROT TOC
   entries 0 and 1</a>), uploaded once at boot and never evicted or scene-touched.</p>
-  <p>The retail per-TIM uploader <code>FUN_800198E0</code> uploads <strong>every</strong> TIM's CLUT block as a <code>w*h &times; 1</code> strip at the block's declared origin: the rect <code>(clut_x, clut_y, w*h, 1)</code> is built inline before the <code>LoadImage</code> wrapper <code>FUN_800583C8</code> (<code>ghidra/scripts/funcs/800198e0.txt</code>). So the bundle's declared multi-row CLUT banks land as:</p>
+  <p>The retail per-TIM uploader <code>FUN_800198E0</code> uploads every TIM's CLUT block as a <code>w*h &times; 1</code> strip at the block's declared origin: the rect <code>(clut_x, clut_y, w*h, 1)</code> is built inline before the <code>LoadImage</code> wrapper <code>FUN_800583C8</code> (<code>ghidra/scripts/funcs/800198e0.txt</code>). So the bundle's declared multi-row CLUT banks land as:</p>
   <table>
     <thead><tr><th>Row</th><th>fb_x</th><th>Source TIM (PROT.DAT offset)</th><th>Declared CLUT rect</th></tr></thead>
     <tbody>
@@ -203,7 +203,7 @@
     </tbody>
   </table>
   <p>Every strip is byte-identical to the on-disc CLUT data across captured save states in every phase: title, opening cutscene, town field, dungeon, house interior, world map, battle.</p>
-  <p>This is why field and dungeon environment meshes can sample CBA cells on row 510 even though no scene TIM
+  <p>Field and dungeon environment meshes can therefore sample CBA cells on row 510 even though no scene TIM
   ever uploads that row. For a parity oracle: row 479 is per-scene content raced through the merge at battle init, so it depends on scene and battle history; rows 510/511 <code>fb_x</code>
   0..319 are static disc bytes.</p>
   <details class="disclosure">

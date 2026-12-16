@@ -45,10 +45,10 @@
   <h3 id="battle-aliases">Battle aliases</h3>
   <p>A fight is the one place a pack item needs a <code>u8</code>: a monster's drop byte, a steal entry and an Item command row are all item ids. For the length of a fight the engine lends the five spare ids to the pack items that take part in it.</p>
   <ol class="bullets">
-    <li><strong>Who gets one.</strong> First each pack drop and steal of the seated monsters, then each battle-usable pack consumable the party holds.</li>
-    <li><strong>What an alias installs.</strong> A catalog entry for each, so the drop roll, the steal, the Item command, the item's handler and the results window all work on it unchanged.</li>
-    <li><strong>Where an alias lands.</strong> A grant or a consume of an alias goes to the pack bag (<code>World::grant_item_id</code>, <code>consume_item</code>).</li>
-    <li><strong>When they come back.</strong> The aliases are returned at the next fight's prepare and at deactivation, not at the battle's end, because the results window names the drop after the fight closes.</li>
+    <li>Who gets one: First each pack drop and steal of the seated monsters, then each battle-usable pack consumable the party holds.</li>
+    <li>What an alias installs: a catalog entry for each, so the drop roll, the steal, the Item command, the item's handler and the results window all work on it unchanged.</li>
+    <li>Where an alias lands: a grant or a consume of an alias goes to the pack bag (<code>World::grant_item_id</code>, <code>consume_item</code>).</li>
+    <li>When they come back: the aliases are returned at the next fight's prepare and at deactivation, not at the battle's end, because the results window names the drop after the fight closes.</li>
   </ol>
   <aside class="callout callout-warn">
     <p class="callout-title">Five per fight</p>
@@ -153,8 +153,8 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong><code>requires</code></strong> is the quest <a href="expansion-pack-quests.html#prerequisites">prerequisite</a> shape and lists the row only while it holds.</li>
-    <li><strong><code>price</code></strong> overrides the item's. A retail item sells at its retail price (the item record's <code>+2</code> halfword) unless the row sets one.</li>
+    <li><code>requires</code> is the quest <a href="expansion-pack-quests.html#prerequisites">prerequisite</a> shape and lists the row only while it holds.</li>
+    <li><code>price</code> overrides the item's. A retail item sells at its retail price (the item record's <code>+2</code> halfword) unless the row sets one.</li>
   </ul>
 </section>
 
@@ -201,12 +201,12 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
   <h3 id="the-stat-fold">The stat fold</h3>
   <p>The battle seed treats a worn pack item as retail treats a worn retail item (<a href="../subsystems/battle-formulas.html">battle formulas</a>):</p>
   <ul class="bullets">
-    <li><strong>ATK</strong> goes to its byte's per-swing attack: folded at half per hit for the command that reads that slot, or summed for an art.</li>
-    <li><strong>UDF, LDF and SPD</strong> go into the seeded lines.</li>
-    <li><strong>Passives</strong> go into the record's ability bits, where the status and element guards, the per-turn passives and the max-HP boost read them.</li>
-    <li><strong>A percent stat boost</strong> (<code>0x00..=0x0C</code>) a pack item grants is applied from the base stats once, unless retail gear already grants the same index.</li>
-    <li><strong>Set-tier and accessory ATK</strong> join the base attack line.</li>
-    <li><strong>INT</strong> stays menu-only, as retail head gear's does.</li>
+    <li>ATK goes to its byte's per-swing attack: folded at half per hit for the command that reads that slot, or summed for an art.</li>
+    <li>UDF, LDF and SPD go into the seeded lines.</li>
+    <li>Passives go into the record's ability bits, where the status and element guards, the per-turn passives and the max-HP boost read them.</li>
+    <li>A percent stat boost (<code>0x00..=0x0C</code>) a pack item grants is applied from the base stats once, unless retail gear already grants the same index.</li>
+    <li>Set-tier and accessory ATK join the base attack line.</li>
+    <li>INT stays menu-only, as retail head gear's does.</li>
   </ul>
 
   <h3 id="the-item-screen">The item screen</h3>
@@ -220,9 +220,9 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Controls.</strong> L1 / R1 (or Left / Right) switch tabs, Up / Down move, Cross chooses, Circle backs out.</li>
-    <li><strong>Quantities.</strong> Buying and selling ask for a quantity (Left / Right by one, Up / Down by ten).</li>
-    <li><strong>The Gear tab's member step</strong> shows, for the highlighted member, what the item's slot holds now and the five equipment-fed stats before and after (green up, red down); Cross on a member already wearing the item takes it off.</li>
+    <li>Controls: L1 / R1 (or Left / Right) switch tabs, Up / Down move, Cross chooses, Circle backs out.</li>
+    <li>Quantities: Buying and selling ask for a quantity (Left / Right by one, Up / Down by ten).</li>
+    <li>The Gear tab's member step shows, for the highlighted member, what the item's slot holds now and the five equipment-fed stats before and after (green up, red down); Cross on a member already wearing the item takes it off.</li>
   </ul>
 </section>
 
@@ -246,8 +246,8 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
   </table>
   <p>A <code>str</code> is a <code>u16</code> byte length and then UTF-8, as everywhere in the block.</p>
   <ul class="bullets">
-    <li><strong>Written only when needed.</strong> The record is written only while the player holds or wears a pack item, so a block without it is the layout an older writer made, and a save made with no pack carries no block at all.</li>
-    <li><strong>Without the pack.</strong> A session played without the pack keeps the block dormant: the worn pack item's retail byte stays empty and adds nothing, and the item is back when the pack is.</li>
+    <li>Written only when needed: the record is written only while the player holds or wears a pack item, so a block without it is the layout an older writer made, and a save made with no pack carries no block at all.</li>
+    <li>Without the pack: a session played without the pack keeps the block dormant: the worn pack item's retail byte stays empty and adds nothing, and the item is back when the pack is.</li>
   </ul>
 </section>
 

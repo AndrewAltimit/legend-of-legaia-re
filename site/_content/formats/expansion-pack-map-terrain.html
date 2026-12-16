@@ -98,8 +98,8 @@ fade = 4
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong><code>fade</code></strong> shades the edge faces from <code>shade</code> at their top to <code>fade</code> at the drop and draws the drop's ground at it, so a pit's walls go down into the dark. Without it the faces and ground keep the flat <code>shade</code>, byte for byte.</li>
-    <li><strong>A region</strong> gives the void tiles inside its rectangle a drop of their own. The first region holding a tile wins, and tiles in none take the surround's, so one map carries a deep shaft beside a walkway and a shallow edge elsewhere. A region's records are shared like the surround's: one per shape.</li>
+    <li><code>fade</code> shades the edge faces from <code>shade</code> at their top to <code>fade</code> at the drop and draws the drop's ground at it, so a pit's walls go down into the dark. Without it the faces and ground keep the flat <code>shade</code>, byte for byte.</li>
+    <li>A region gives the void tiles inside its rectangle a drop of their own. The first region holding a tile wins, and tiles in none take the surround's, so one map carries a deep shaft beside a walkway and a shallow edge elsewhere. A region's records are shared like the surround's: one per shape.</li>
   </ul>
   <p>Water round a jetty or a stilt platform is a shallow region: a <code>depth</code> a few dozen units under the boards' tier, a water cell for <code>ground</code> animated by an <a href="expansion-pack-map-dressing.html#animated-materials">animated material</a>, a wood or stone <code>side</code> for the boards' edge, no <code>fade</code>. The boards are floor tiles, the water is void, so the water shows round the platform and nothing walks on it.</p>
   <p>The validator holds a region's <code>depth</code> to <code>1..=2048</code>, its atlas cells to <code>0..64</code> and its rectangle to the map, and warns of a rectangle holding no void tile.</p>
@@ -127,13 +127,13 @@ chain = { tpage = 11, clut = 32517, tile = 27, width = 6, shade = 64, items = ["
       <tr><td><code>chain.items</code></td><td data-label="type">list of strings</td><td data-label="default">empty (every hung item)</td><td>The ids of the hung props and decorations that get a chain.</td></tr>
     </tbody>
   </table>
-  <p><strong>Chains.</strong> <code>chain</code> gives every hung prop and decoration named in <code>items</code> (every one when <code>items</code> is empty) a square shaft <code>width</code> units across from the item's top up to <code>height</code>.</p>
+  <p>Chains: <code>chain</code> gives every hung prop and decoration named in <code>items</code> (every one when <code>items</code> is empty) a square shaft <code>width</code> units across from the item's top up to <code>height</code>.</p>
   <ul class="bullets">
     <li><code>hangs</code> marks wall-mounted items too - a banner, a cog set in a wall - which a chain would spoil, which is what <code>items</code> is for.</li>
     <li>The item's top is its mesh's highest vertex above its origin, scaled; a tilted item's chain starts at its origin.</li>
     <li>The chain does not follow a prop's <code>sway</code>, which moves a lantern's top by a few units.</li>
   </ul>
-  <p><strong>The underside.</strong> <code>cell</code> draws the ceiling itself: a flat underside over the map's rectangle at <code>height</code>, in pieces of 4 x 4 tiles (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/ceiling.rs" target="_blank" rel="noopener"><code>expansion_map::ceiling</code></a>), wound to face down. The field pass culls back faces, so the underside is drawn only to a camera below it.</p>
+  <p>The underside: <code>cell</code> draws the ceiling itself: a flat underside over the map's rectangle at <code>height</code>, in pieces of 4 x 4 tiles (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/ceiling.rs" target="_blank" rel="noopener"><code>expansion_map::ceiling</code></a>), wound to face down. The field pass culls back faces, so the underside is drawn only to a camera below it.</p>
   <ul class="bullets">
     <li>The follow camera looks down on a room from above its walls (the tower floors' eye stands 700 to 1700 units up), so it never sees the underside and is never walled out by it, whatever the distance preset.</li>
     <li>The camera-occlusion gate leaves out any flat face seen only from beneath (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/field_occlusion.rs" target="_blank" rel="noopener"><code>FieldOccluders</code></a>), so a ceiling between the eye and the player does not arm the fade.</li>
@@ -213,8 +213,8 @@ sky = { tpage = 10, clut = 31104, radius = 6, span = [-300, 2200], repeat = 4 }<
   </table>
   <p>Two shapes take more than a line:</p>
   <ul class="bullets">
-    <li><strong><code>stroke</code></strong> takes an <code>op</code>: <code>"raise"</code> adds <code>height</code>, <code>"flatten"</code> pulls toward <code>height</code> (or the mean along the path), <code>"smooth"</code> blurs.</li>
-    <li><strong><code>heightmap</code></strong> puts image row 0 at the low-Z edge; black is <code>height[0]</code>, white <code>height[1]</code>. It pulls the ground toward the image by <code>strength</code>, or with <code>add = true</code> adds it. The PNG is 8- or 16-bit, grey or colour (luminance).</li>
+    <li><code>stroke</code> takes an <code>op</code>: <code>"raise"</code> adds <code>height</code>, <code>"flatten"</code> pulls toward <code>height</code> (or the mean along the path), <code>"smooth"</code> blurs.</li>
+    <li><code>heightmap</code> puts image row 0 at the low-Z edge; black is <code>height[0]</code>, white <code>height[1]</code>. It pulls the ground toward the image by <code>strength</code>, or with <code>add = true</code> adds it. The PNG is 8- or 16-bit, grey or colour (luminance).</li>
   </ul>
   <p>Positions are map-local tile coordinates as floats (<code>[2.5, 3.5]</code> is the centre of tile <code>[2, 3]</code>); heights are world units, up positive.</p>
   <p>The whole build is a pure function of the pack: the same heights on every host, with or without a disc. A <code>heightmap</code> reads its image when the pack loads (<code>MapDef::resolve_terrain_images</code>, from <code>ExpansionPack::from_files</code>); the validator errors on an image missing from <code>assets/</code> or one that does not decode.</p>
@@ -229,7 +229,7 @@ sky = { tpage = 10, clut = 31104, radius = 6, span = [-300, 2200], repeat = 4 }<
     <li>NPCs, lamps and emitters sample the floor at run time.</li>
     <li>A standable top still wins where it stands higher.</li>
   </ul>
-  <p><strong>Steepness is collision.</strong> Two rules make a <code>64 x 64</code> sub-cell a wall quarter (<code>MapDef::terrain_walls</code>, OR-ed into the style's own quarters):</p>
+  <p>Steepness is collision: two rules make a <code>64 x 64</code> sub-cell a wall quarter (<code>MapDef::terrain_walls</code>, OR-ed into the style's own quarters):</p>
   <ul class="bullets">
     <li>its heights span more than <code>max_step</code>;</li>
     <li>its centre lies more than <code>water.wade</code> under the water.</li>
@@ -254,7 +254,7 @@ sky = { tpage = 10, clut = 31104, radius = 6, span = [-300, 2200], repeat = 4 }<
     </tbody>
   </table>
 
-  <p><strong>Materials.</strong> A material paints the tile characters in <code>chars</code> with one of its <code>cells</code>, picked per tile. The cells are atlas cells of the base scene's VRAM, as a <code>texture</code> ground names them, and may mix palettes. A tile whose character no material names paints with its style's <code>ground</code> texture.</p>
+  <p>Materials: a material paints the tile characters in <code>chars</code> with one of its <code>cells</code>, picked per tile. The cells are atlas cells of the base scene's VRAM, as a <code>texture</code> ground names them, and may mix palettes. A tile whose character no material names paints with its style's <code>ground</code> texture.</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -279,13 +279,13 @@ sky = { tpage = 10, clut = 31104, radius = 6, span = [-300, 2200], repeat = 4 }<
     </tbody>
   </table>
 
-  <p><strong>Soft boundaries.</strong> Where the runner-up material's weight is within <code>soften</code> of the winner's, the triangle also carries the runner-up's cell half-blended over it (<code>0.5B + 0.5F</code>, through an STP copy of its palette).</p>
+  <p>Soft boundaries: where the runner-up material's weight is within <code>soften</code> of the winner's, the triangle also carries the runner-up's cell half-blended over it (<code>0.5B + 0.5F</code>, through an STP copy of its palette).</p>
   <ul class="bullets">
     <li>The overlay lies on the ground's own vertices, so it is emitted ahead of the ground: two coplanar primitives resolve as retail's ordering table resolves them, the earlier one drawing on top, and the hosts' depth-tested coplanar pass follows the same rule.</li>
     <li>A cell index picks from the full 64-bit tile hash on every target, so the browser and the window paint one map alike.</li>
   </ul>
 
-  <p><strong>Boundary detail.</strong> A quad is <code>32</code> units across (at <code>resolution = 4</code>), so a material boundary steps in <code>32</code>-unit stairs however its noise meanders. With <code>detail = 2</code> or <code>4</code>, a quad whose triangles or corners disagree on their material is cut into <code>detail x detail</code> sub-quads, each triangle choosing at its own centroid (<code>TerrainSurface::fine</code>), so the boundary steps every <code>16</code> or <code>8</code> units.</p>
+  <p>Boundary detail: a quad is <code>32</code> units across (at <code>resolution = 4</code>), so a material boundary steps in <code>32</code>-unit stairs however its noise meanders. With <code>detail = 2</code> or <code>4</code>, a quad whose triangles or corners disagree on their material is cut into <code>detail x detail</code> sub-quads, each triangle choosing at its own centroid (<code>TerrainSurface::fine</code>), so the boundary steps every <code>16</code> or <code>8</code> units.</p>
   <ul class="bullets">
     <li>The sub-quads lie on the quad's own two triangles - split as the quad is, heights and vertex colours interpolated over the triangle they fall in - so the surface, and the floor the player walks, are unchanged. Only boundary quads pay the extra triangles.</li>
     <li>A sub-quad samples only a few texels, and the hosts drop a prim whose texels are all zero words (their test for an unwritten page). So a quad any of whose sub-prims would read that way against the map's VRAM draws whole (<code>MeshLibrary::terrain_vram</code>).</li>
@@ -293,10 +293,10 @@ sky = { tpage = 10, clut = 31104, radius = 6, span = [-300, 2200], repeat = 4 }<
   <p><code>detail_reach</code> limits where a boundary draws in full to the tiles within that many tiles (Chebyshev) of the walkable floor - a tile neither void nor fully walled - a skirt quad counting its overshoot past the map's edge. Past it a quad keeps its own two triangles' materials, with no subdivision and no soft overlay.</p>
   <p>A forest's thicket or a cliff band is ground seen only from afar and through what stands on it, where the finer boundary is triangles nobody sees.</p>
 
-  <p><strong>Vertex colours</strong> carry what a blend would. Each vertex's colour is the material tints blended by the same weights, times a low-frequency brightness noise (<code>variation</code>), times the baked sun (<code>sun</code>, <code>shading</code>), so a slope facing away darkens with lighting off.</p>
+  <p>Vertex colours carry what a blend would. Each vertex's colour is the material tints blended by the same weights, times a low-frequency brightness noise (<code>variation</code>), times the baked sun (<code>sun</code>, <code>shading</code>), so a slope facing away darkens with lighting off.</p>
   <p>That is the retail field's own law - <code>texel * colour / 128</code> through the depth cue, no light source - and both render modes draw it; enhanced lighting lights it like any field mesh.</p>
 
-  <p><strong>Water</strong> is coloured by depth, <code>shallow</code> to <code>deep</code> over <code>depth</code> units. Animate its texture with <code>[[materials]]</code> (<code>scroll</code> or <code>cycle</code> on the water cell).</p>
+  <p>Water is coloured by depth, <code>shallow</code> to <code>deep</code> over <code>depth</code> units. Animate its texture with <code>[[materials]]</code> (<code>scroll</code> or <code>cycle</code> on the water cell).</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -314,7 +314,7 @@ sky = { tpage = 10, clut = 31104, radius = 6, span = [-300, 2200], repeat = 4 }<
   </table>
   <p>The foam band is the engine's own texture (<code>terrain::foam_sheet</code>, written into free VRAM at load: a <code>4 x 4</code> block and one STP palette per depth band), blended additively. Its four depth bands brighten in turn, deepest first, every <code>surf</code> frames (<code>terrain::surf_level</code>, written by <code>World::step_expansion_materials</code>): a crest rolling in to the beach.</p>
 
-  <p><strong>Horizon.</strong> <code>sky</code> rings the map with a page of the base scene's VRAM.</p>
+  <p>Horizon: <code>sky</code> rings the map with a page of the base scene's VRAM.</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -329,16 +329,16 @@ sky = { tpage = 10, clut = 31104, radius = 6, span = [-300, 2200], repeat = 4 }<
     </tbody>
   </table>
 
-  <p><strong>Depth.</strong> <code>abyss = { from = -60, to = -700, shade = 0.06 }</code> darkens the ground below <code>from</code> toward the brightness factor <code>shade</code> at <code>to</code> and below (<code>AbyssDef::factor</code>, a smoothstep over the vertex colours). So a sculpted pit's walls fade into the dark as they go down and do not hold the brightness of the floor above.</p>
+  <p>Depth: <code>abyss = { from = -60, to = -700, shade = 0.06 }</code> darkens the ground below <code>from</code> toward the brightness factor <code>shade</code> at <code>to</code> and below (<code>AbyssDef::factor</code>, a smoothstep over the vertex colours). So a sculpted pit's walls fade into the dark as they go down and do not hold the brightness of the floor above.</p>
   <p>Those three values are also <code>abyss</code>'s defaults. A glow far below is a <code>rise</code> <a href="expansion-pack-map-dressing.html#light-beams">light beam</a> whose foot sits on the pit's floor. The validator holds <code>to</code> below <code>from</code> and <code>shade</code> to <code>0..=1</code>.</p>
 
-  <p><strong>Textures from another scene.</strong> A material, the <code>cliff</code> or the <code>water</code> whose atlas cells name another retail scene's VRAM says so with <code>from = "&lt;scene&gt;"</code>:</p>
+  <p>Textures from another scene: a material, the <code>cliff</code> or the <code>water</code> whose atlas cells name another retail scene's VRAM says so with <code>from = "&lt;scene&gt;"</code>:</p>
 <pre><code>materials = [
   { name = "moss rock", chars = ",", from = "cave02", cells = [{ tpage = 10, clut = 32580, tile = 40 }] },
 ]</code></pre>
   <p>At entry the engine builds that scene's resources and copies each named cell's <code>32 x 32</code> texels into a free atlas-cell slot of a page of the same depth, and its palette into a free palette row (<code>detail::borrow_terrain_cells</code>), then paints with the copies (<code>MeshLibrary::terrain</code>); a cell or palette two materials share is copied once.</p>
   <p>It is the animated materials' <code>from</code> for the ground: a base scene with a narrow palette set borrows what it lacks.</p>
 
-  <p><strong>Decals</strong> on a terrain drape over it: the polygon is cut into pieces about <code>32</code> units across and each vertex stands on the ground under it (<code>expansion_map::decal_tmd_draped</code>), relative to the ground at the decal's centre where the bake stands it, so a decal on a slope follows the slope. Off a terrain a decal is one flat polygon.</p>
+  <p>Decals on a terrain drape over it: the polygon is cut into pieces about <code>32</code> units across and each vertex stands on the ground under it (<code>expansion_map::decal_tmd_draped</code>), relative to the ground at the decal's centre where the bake stands it, so a decal on a slope follows the slope. Off a terrain a decal is one flat polygon.</p>
 </section>
 

@@ -35,8 +35,8 @@
   <p>The anim commit <code>FUN_8004AD80</code> turns any staged byte <code>&gt;= 0x10</code> into art-bank record <code>byte - 0x10</code> (<a href="art-data.html#action-constants">action constants</a>). Noa uses all 24 constants, so a pack art cannot take one.</p>
   <p>A pack art therefore lives on the queue bytes above them:</p>
   <ol class="bullets">
-    <li><strong>A byte per segment.</strong> Each <strong>segment</strong> of each pack art of a character takes one byte from <code>0x33</code> up, in key order, below the queue's mark bit (<code>0x7F</code> at most: 77 clips per character).</li>
-    <li><strong>A clip per byte.</strong> At battle entry the engine appends to the hero's art bank, at record <code>byte - 0x10</code>, a copy of the segment's retail clip - keyframes, effect script, cue track - with the pack's power bytes and beats over the clip's own entry head (<code>+0x00..+0x04</code>, <code>+0x10..+0x14</code>).</li>
+    <li>A byte per segment: each <strong>segment</strong> of each pack art of a character takes one byte from <code>0x33</code> up, in key order, below the queue's mark bit (<code>0x7F</code> at most: 77 clips per character).</li>
+    <li>A clip per byte: at battle entry the engine appends to the hero's art bank, at record <code>byte - 0x10</code>, a copy of the segment's retail clip - keyframes, effect script, cue track - with the pack's power bytes and beats over the clip's own entry head (<code>+0x00..+0x04</code>, <code>+0x10..+0x14</code>).</li>
     <li>The retail path plays it. The strike loop stages the byte like any other, the commit plays the copy, and the damage kernel's hit gate fires on its beats.</li>
   </ol>
   <p>The commit latches <code>+0x1DB</code> with the <strong>retail constant</strong> the segment borrows, not the pack byte. Every reader of the latch - the per-art attack camera (<a href="battle-attack-camera-table.html">attack camera table</a>), the art record's side data, the slow-motion arms - therefore treats a pack segment as the retail art whose clip it plays.</p>
@@ -52,8 +52,8 @@
   <p>Every Super Art record on the disc carries a one-arrow stub combo (<code>Down</code> for all of Vahn's), so a record placed after them would be cut off by any input holding that arrow.</p>
   <p>Known pack arts therefore walk <strong>second</strong> (<code>legaia_art::tokenize_bank_over</code>): the same walk, over the queue the retail walk produced, with a bank whose retail rows are blank and whose pack rows sit at the index of each art's first byte, past retail's 24.</p>
   <ul class="bullets">
-    <li><strong>Retail is untouched.</strong> Only arrows the retail walk left can match, so a retail art matches exactly as without a pack, and with no pack art known the second pass does not run.</li>
-    <li><strong>Further segments.</strong> A pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace).</li>
+    <li>Retail is untouched: only arrows the retail walk left can match, so a retail art matches exactly as without a pack, and with no pack art known the second pass does not run.</li>
+    <li>Further segments: a pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace).</li>
   </ul>
   <p><code>R U R D U</code> for the sample pack's Ember Cascade on Vahn:</p>
 <pre><code>entered     R  U  R  D  U
@@ -75,9 +75,9 @@ segments    0D 0F 0D 0E 19 33 34 00    second segment (Somersault's clip)</code>
   <h3 id="chains">Chains</h3>
   <p><code>[chains.&lt;key&gt;]</code> is the pack's Super Art. When the arts a turn performs (retail constants and pack arts, in queue order) <strong>end with</strong> the chain's <code>arts</code>, the queue gets <code>0x1A</code> and the finisher's segment bytes appended.</p>
   <ul class="bullets">
-    <li><strong>The banner.</strong> The <code>0x1A</code> carries the Super tail-replace's starter mark (<code>4</code>), so its commit raises the same <code>SUPER</code> banner and freeze a retail Super Art does.</li>
-    <li><strong>Order.</strong> The pass runs after the retail finish, so a retail Super Art resolves first and a chain reads what it left; the longest matching chain wins.</li>
-    <li><strong>Chain-only finishers.</strong> A finisher with no <code>commands</code> is reached only through its chain.</li>
+    <li>The banner: the <code>0x1A</code> carries the Super tail-replace's starter mark (<code>4</code>), so its commit raises the same <code>SUPER</code> banner and freeze a retail Super Art does.</li>
+    <li>Order: the pass runs after the retail finish, so a retail Super Art resolves first and a chain reads what it left; the longest matching chain wins.</li>
+    <li>Chain-only finishers: a finisher with no <code>commands</code> is reached only through its chain.</li>
   </ul>
   <p>The Knell Blaze chain on Vahn, <code>R U R D U</code> then <code>L R L</code> (Hyper Elbow), Hyper Elbow already known:</p>
 <pre><code>0D 0F 0D 0E 19 33 34 0C 0D 19 29 1A 35 00
@@ -207,10 +207,10 @@ learn = { capture = "hearth_gola", requires = { bosses = ["cinder_warden"] } }</
   <h3 id="menu-ids">Menu ids</h3>
   <p>The battle and field Magic lists are lists of spell ids, so a pack spell needs one while its pack is active.</p>
   <ul class="bullets">
-    <li><strong>The id.</strong> Each pack spell has a fixed menu id from <code>0xC0</code> up (above the spell table's last record, <code>0xBD</code>), in key order. At most 63 pack spells fit the range.</li>
-    <li><strong>The catalog entry.</strong> The spell catalog holds an entry for it: the base's, with the pack's name, MP and target shape.</li>
-    <li><strong>The window.</strong> The battle Magic window draws the base's icon and the pack's description and level for that id.</li>
-    <li><strong>Deactivation.</strong> Deactivating the pack removes the entries.</li>
+    <li>The id: each pack spell has a fixed menu id from <code>0xC0</code> up (above the spell table's last record, <code>0xBD</code>), in key order. At most 63 pack spells fit the range.</li>
+    <li>The catalog entry: the spell catalog holds an entry for it: the base's, with the pack's name, MP and target shape.</li>
+    <li>The window: the battle Magic window draws the base's icon and the pack's description and level for that id.</li>
+    <li>Deactivation: Deactivating the pack removes the entries.</li>
   </ul>
 
   <h3 id="seru-capture">Seru capture</h3>
@@ -237,10 +237,10 @@ learn = { capture = "hearth_gola", requires = { bosses = ["cinder_warden"] } }</
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>All of them.</strong> Every set condition must hold; an empty <code>learn</code> is known from the start.</li>
-    <li><strong>When it is checked.</strong> The engine re-checks after every quest step and battle and at activation and load (<code>World::expansion_refresh_learning</code>); a newly learned art or spell raises a toast.</li>
-    <li><strong>Capture spells.</strong> A spell with <code>learn.capture</code> is learned only by the capture, its other conditions gating it.</li>
-    <li><strong>Teaching directly.</strong> Scripts and tests teach with <code>World::expansion_teach_art</code> / <code>expansion_teach_spell</code>.</li>
+    <li>All of them: every set condition must hold; an empty <code>learn</code> is known from the start.</li>
+    <li>When it is checked: the engine re-checks after every quest step and battle and at activation and load (<code>World::expansion_refresh_learning</code>); a newly learned art or spell raises a toast.</li>
+    <li>Capture spells: a spell with <code>learn.capture</code> is learned only by the capture, its other conditions gating it.</li>
+    <li>Teaching directly: Scripts and tests teach with <code>World::expansion_teach_art</code> / <code>expansion_teach_spell</code>.</li>
   </ul>
   <p>A pack art matches the arts input only once known, and the battle arts list (Triangle) lists the known ones after the character's retail arts. With any known, the pages run on until every row has shown (<code>arts_list_pager_ext</code>, an engine extension); with none the pager is retail's three-page one.</p>
 </section>
@@ -265,8 +265,8 @@ learn = { capture = "hearth_gola", requires = { bosses = ["cinder_warden"] } }</
   </table>
   <ul class="bullets">
     <li>Part of the pack's progress. The arts and spells known save, park and adopt with it.</li>
-    <li><strong>New Game.</strong> A New Game starts them over.</li>
-    <li><strong>New Game+.</strong> A New Game+ keeps them through <code>World::expansion_learned</code> before the reset and <code>World::expansion_carry_learned</code> after it. An art or spell the pack no longer defines is dropped; a spell keeps the higher level.</li>
+    <li>New Game: a New Game starts them over.</li>
+    <li>New Game+: a New Game+ keeps them through <code>World::expansion_learned</code> before the reset and <code>World::expansion_carry_learned</code> after it. An art or spell the pack no longer defines is dropped; a spell keeps the higher level.</li>
   </ul>
 </section>
 
@@ -294,17 +294,17 @@ learn = { capture = "hearth_gola", requires = { bosses = ["cinder_warden"] } }</
 <section class="doc-section" id="limits" data-doc="limits">
   <h2>Limits</h2>
   <ul class="bullets">
-    <li><strong>Retail clips only.</strong> A pack art plays retail clips only; it cannot move a hero in a way no retail art of theirs does. A clip a hero's battle form lacks (a stripped equipment variant) is skipped with a warning and that segment plays nothing.</li>
+    <li>Retail clips only: a pack art plays retail clips only; it cannot move a hero in a way no retail art of theirs does. A clip a hero's battle form lacks (a stripped equipment variant) is skipped with a warning and that segment plays nothing.</li>
     <li>Combos are the author's to keep. The validator cannot see retail combos; the two <a href="#matching">matching</a> rules are the author's to keep. The workbench's Arts tab checks a combo against the disc's arts table.</li>
-    <li><strong>A spell keeps its base's presentation</strong>, except where its <code>target</code> widens a one-enemy base to <code>all_enemies</code> (below).</li>
+    <li>A spell keeps its base's presentation, except where its <code>target</code> widens a one-enemy base to <code>all_enemies</code> (below).</li>
     <li>Where known arts are listed. The pause menu lists a hero's known pack arts (name, commands and AP) under the saved chains of the arts screen Triangle opens from the Status page (<code>World::expansion_known_arts_lines</code>); the Journal's Arts page lists the known arts and spells. The port draws no retail Moves page for either to join.</li>
   </ul>
   <h3 id="widened-spells">A one-enemy base widened to all enemies</h3>
   <p>Where a pack spell's <code>target</code> widens a one-enemy base to <code>all_enemies</code>, the cast runs as a player Seru whose own shape is every enemy, so the creature and camera strike the row the damage folds on (<code>World::widened_presentation</code>; Gimard widens to Gola Gola).</p>
   <ul class="bullets">
-    <li><strong>Which Seru.</strong> One of the base's element first, then an elementless one (the catalog files captured Seru as neutral), then any - nearest the base in MP.</li>
-    <li><strong>The roll.</strong> The roll the pack's <code>power</code> scales is that Seru's.</li>
-    <li><strong>With no such Seru</strong> the base's module plays, aimed at one.</li>
+    <li>Which Seru: one of the base's element first, then an elementless one (the catalog files captured Seru as neutral), then any - nearest the base in MP.</li>
+    <li>The roll: the roll the pack's <code>power</code> scales is that Seru's.</li>
+    <li>With no such Seru the base's module plays, aimed at one.</li>
   </ul>
 </section>
 

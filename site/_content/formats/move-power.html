@@ -218,7 +218,7 @@ sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</cod
 
 <section class="doc-section" id="power-shifts">
   <h2>Power in the damage routine</h2>
-  <p><code>FUN_801dd0ac</code> loads <code>+0x00</code> at three sites and derives the terms below. They are not a full / half / quarter ladder: two bound a random roll, and the others are summed into the damage accumulator.</p>
+  <p><code>FUN_801dd0ac</code> loads <code>+0x00</code> at three sites and derives the terms below. Two bound a random roll, and the others are summed into the damage accumulator.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Load</th><th>Derived</th><th>Shift site</th><th>Role</th></tr></thead>
     <tbody>
@@ -237,7 +237,7 @@ sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</cod
   </ul>
   <p>The kernel's operand is therefore the whole word: every shift above is taken inside <code>FUN_801dd0ac</code>, and the unshifted word is the largest term of the attacker roll.</p>
   <aside class="callout callout-trap" id="power-shifts-detail">
-    <p class="callout-title">The power figures shown are quarters</p>
+    <p class="callout-title">Displayed power values</p>
     <p>The <code>power</code> column <code>asset move-power</code> prints, and the figures quoted on this page (record 3's <code>1500</code> from raw <code>0x1770</code>, Freeze Thunder's 37), is the <code>&gt;&gt; 2</code> modulus base, <code>MoveRecord::power()</code>. The damage path takes <code>power_raw</code> (<code>MovePowerCatalog::power_for_move_id</code>).</p>
     <p>Fed the quarter, the roll shifts twice and the retry arm rebuilds almost every hit at a fraction of retail's. Tail Fire (raw <code>0x1E</code>) on a Spirit-guarding Vahn (INT <code>9</code>, UDF <code>16</code>, LDF <code>12</code>) from Gimard (INT <code>20</code>) reads <code>16</code> on the captured number ring (<code>battle_gimard_tail_fire_a</code>), where the quartered roll lands on <code>6</code> or <code>7</code> and the whole word on <code>10..=22</code>.</p>
   </aside>
@@ -419,7 +419,7 @@ sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</cod
   <h3 id="sweep-0x801f3990-is-a-real-function-and-not-a-consumer-of-this-table">Function <code>0x801F3990</code></h3>
   <p><code>0x801F3990</code> is a distinct battle-overlay function (file <code>0x25178</code>): a clean prologue (<code>addiu sp,sp,-0x20</code>), reached by one <code>jal</code> at <code>0x801E3E04</code> inside <code>FUN_801E295C</code>. It reads <code>ctx[+0x13]</code> and the per-slot char-kind table <code>0x8007BD10</code>, and is the cast audio-cue dispatcher (<a href="../subsystems/battle-action.html">battle action</a>). It reads no field of the move-power record.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title"><code>overlay_0897_801f3990.txt</code> is not a second damage kernel</p>
+    <p class="callout-title"><code>overlay_0897_801f3990.txt</code></p>
     <p>That dump holds <code>FUN_801DD0AC</code>'s bytes, printed from a program imported at <code>0x801C0000</code> instead of <code>0x801CE818</code>. Every <code>overlay_0897_801fxxxx</code> dump of the <code>0x801F</code> region has that defect; resolve such addresses against the extracted overlay bytes.</p>
   </aside>
 </section>

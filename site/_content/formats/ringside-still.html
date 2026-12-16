@@ -92,7 +92,7 @@
 801f6c20  sh   zero,0x735e(at)  ; rect.y = 0, then 0x40 / 0x80 / 0xC0</code></pre>
 </details>
   <p>The read is <code>FUN_8003E964(sector, 0)</code> seeking <code>0 / 0x14 / 0x28 / 0x3C</code>, then <code>FUN_8003E800(dst, 0x14, 1)</code> for 20 sectors; the upload is <code>FUN_800583C8</code>, which is <code>LoadImage</code> - it hands the literal at <code>0x800156D4</code> to the debug hook before the libgpu vtable call. Dump: <code>ghidra/scripts/funcs/overlay_field_back_read_0978_801f6b24.txt</code>.</p>
-  <p>Those arms are one of <strong>two</strong> jump tables in the same routine. A <code>beqz</code> on the special-battle word <code>_DAT_8007BAC0</code> at <code>0x801F6BA8</code> picks between them: non-zero takes the 12-arm panel-still table at <code>0x801F6AA8</code> (these stills), zero takes the 19-arm field-restore table at <code>0x801F6AD8</code>, which uploads the field party's texture pages instead. So an ordinary battle teardown never reaches this rectangle - it reads a different table.</p>
+  <p>Those arms are one of two jump tables in the same routine. A <code>beqz</code> on the special-battle word <code>_DAT_8007BAC0</code> at <code>0x801F6BA8</code> picks between them: non-zero takes the 12-arm panel-still table at <code>0x801F6AA8</code> (these stills), zero takes the 19-arm field-restore table at <code>0x801F6AD8</code>, which uploads the field party's texture pages instead. So an ordinary battle teardown never reaches this rectangle - it reads a different table.</p>
 </section>
 
 <section class="doc-section" id="which-entry">
@@ -118,8 +118,8 @@
   <h3 id="the-emitter-fork">Emitter branches</h3>
   <p>The latch <code>_DAT_801D1AE0</code> - zeroed in the hub's init at <code>0x801CEB54</code>, stored non-zero at <code>0x801CEC04</code> - selects between two backdrops:</p>
   <ul class="bullets">
-    <li><strong>latch zero:</strong> rebuild the hub's live scene (six tiled prims through <code>FUN_801D08EC</code>, then a 320&times;240 fill);</li>
-    <li><strong>latch non-zero:</strong> re-present the still.</li>
+    <li>latch zero: rebuild the hub's live scene (six tiled prims through <code>FUN_801D08EC</code>, then a 320&times;240 fill);</li>
+    <li>latch non-zero: re-present the still.</li>
   </ul>
   <p>On the still arm it writes two <code>POLY_FT4</code> primitives (GPU code <code>0x2C</code>, tag length 9 words) into the ordering table, one <code>jal 0x8003D2C4</code> each. It takes the table's base from the scratchpad block at <code>0x1F800314</code> (<code>+0xE0</code> = OT, <code>+0x8C</code> = the running primitive cursor).</p>
   <div class="table-wrap"><table>

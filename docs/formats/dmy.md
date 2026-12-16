@@ -21,7 +21,7 @@ No part of the file is referenced by retail gameplay code. The categorize pipeli
 
 ## Use as spare room
 
-It is the disc's **spare room**: 18,054 Form 1 sectors at the end of the disc (LBA 180228 on the USA image) that nothing loads. The patcher's equipment editor parks rebuilt player-file records there when they outgrow `PROT.DAT` - the PROT entry keeps its header and its descriptor offsets reach into `DMY.DAT` (see [battle-data-pack.md](battle-data-pack.md#parking-the-records-in-dmydat)). A bump-allocator marker (`LGAX`, version, sectors used) in the file's **last** sector records what an earlier patch already placed; the first sector (its own TOC) is left alone so the archive still parses.
+It is the disc's **spare room**: 18,054 Form 1 sectors at the end of the disc (LBA 180228 on the USA image) that nothing loads. The patcher's equipment editor parks rebuilt player-file records there when they outgrow `PROT.DAT` - the PROT entry keeps its header and its descriptor offsets reach into `DMY.DAT` (see [battle-data-pack.md](battle-data-pack.md#parking-the-records-in-dmydat)). A bump-allocator marker (`LGAX`, version, sectors used) in the file's last sector records what an earlier patch already placed; the first sector (its own TOC) is left alone so the archive still parses.
 
 ## See also
 

@@ -27,9 +27,9 @@
   </ol>
   <p>Free VRAM is what the base scene's build leaves unwritten, less two reserved areas:</p>
   <ul class="bullets">
-    <li><strong>Counted as written:</strong> every TIM the scene uploads, the system UI, the effect-texture pool and the field character atlas the hosts layer with it.</li>
-    <li><strong>Reserved:</strong> the battle transition's capture pages (<code>320 &lt;= x &lt; 640</code>) and the dialog font's page (<code>(896, 0)</code>, <code>64 x 256</code>).</li>
-    <li><strong>Free:</strong> retail's display buffers (<code>x &lt; 320</code>), because the port presents from its own render target.</li>
+    <li>Counted as written: every TIM the scene uploads, the system UI, the effect-texture pool and the field character atlas the hosts layer with it.</li>
+    <li>Reserved: the battle transition's capture pages (<code>320 &lt;= x &lt; 640</code>) and the dialog font's page (<code>(896, 0)</code>, <code>64 x 256</code>).</li>
+    <li>Free: retail's display buffers (<code>x &lt; 320</code>), because the port presents from its own render target.</li>
   </ul>
   <p>A texture rectangle stays inside one texture page and a palette starts on a 16-halfword boundary, which is all a primitive's words can address. All the meshes of one source scene relocate together, so a page they share is copied once.</p>
   <p>The copies are written by the scene's resource build after its own uploads (<code>SceneResources::build_targeted_with_options</code>), so both hosts, and every rebuild of the map's VRAM - the return from a battle included - carry them. The base scene's own words are never written.</p>
@@ -374,9 +374,9 @@ light = { color = [255, 150, 70], radius = 560, height = 0, flicker = 0.25, peri
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong><code>mood</code></strong> stands in for the base scene's mood while the time of day is <code>Auto</code>; a time the player picks (<code>F8</code>) still wins.</li>
-    <li><strong><code>flicker</code></strong> is deterministic per lamp (<code>map_detail::flicker_gain</code>).</li>
-    <li><strong><code>breathe</code></strong> is a living glow, not a flame (<code>map_detail::breathe_gain</code>). Each light starts at its own place in the breath, so a row of them ripples instead of pulsing together.</li>
+    <li><code>mood</code> stands in for the base scene's mood while the time of day is <code>Auto</code>; a time the player picks (<code>F8</code>) still wins.</li>
+    <li><code>flicker</code> is deterministic per lamp (<code>map_detail::flicker_gain</code>).</li>
+    <li><code>breathe</code> is a living glow, not a flame (<code>map_detail::breathe_gain</code>). Each light starts at its own place in the breath, so a row of them ripples instead of pulsing together.</li>
     <li>A light may carry both <code>flicker</code> and <code>breathe</code>; the two strengths multiply.</li>
   </ul>
 <pre><code># Rootlight: a shrub over a Genesis root, breathing green.
@@ -512,8 +512,8 @@ angle = 0.0             # the way a swell's crests travel, 0 = +Z, 90 = +X
   <p>The ground moves as retail's does, which fixes three things:</p>
   <ul class="bullets">
     <li>Walk height moves with it. The party stands on the drawn surface and rides it; a walkable floor wants a small swing (the validator warns past 24 units).</li>
-    <li><strong>The edge tilts.</strong> A ground vertex takes its corner tile's rung, so a still tile beside a moving one leans toward it over its own width and does not tear from it.</li>
-    <li><strong>Placed props stand still.</strong> A prop's height is set once at spawn, as a retail placed object's is; decorations on a moving tile ride it.</li>
+    <li>The edge tilts: a ground vertex takes its corner tile's rung, so a still tile beside a moving one leans toward it over its own width and does not tear from it.</li>
+    <li>Placed props stand still: a prop's height is set once at spawn, as a retail placed object's is; decorations on a moving tile ride it.</li>
   </ul>
   <aside class="callout callout-warn">
     <p class="callout-title">Where a ground motion cannot go</p>

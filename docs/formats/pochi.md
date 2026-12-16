@@ -43,7 +43,7 @@ it, with the same file it fills a reserved PROT slot with. Pinned by
 
 ### 121-byte tail
 
-The run from `+0x787` to the end of the sector is **not** fill and not
+The run from `+0x787` to the end of the sector is not fill and not
 scratch in the vague sense: for every one of the 266 slots it is
 byte-identical to the bytes some *other*, non-filler PROT entry carries at
 the same file offset `0x787`. Most often that entry is the immediately
@@ -56,7 +56,7 @@ flushes its own bytes followed by whatever the previous, longer file left
 there. A 2048-byte sector holding a 1927-byte file leaves exactly 121 bytes
 of the previous write showing through.
 
-Two consequences. The tail is **not** evidence of anything about the slot -
+Two consequences. The tail is not evidence of anything about the slot -
 it belongs to the donor. And 109 distinct tails across 266 slots is a property
 of the packer's write order, not of the slots.
 

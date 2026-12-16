@@ -3,7 +3,7 @@
 When the title screen's NEW GAME row is confirmed, the boot chain
 (`FUN_80025B64` → `FUN_801D6704`, see [`boot.md`](../subsystems/boot.md)) launches
 the field/town overlay with a fresh game state. Part of that fresh state is the
-**starting party**: a small static table in `SCUS_942.54` holds each roster
+starting party: a small static table in `SCUS_942.54` holds each roster
 member's opening stats and display name, which the seed routine expands into the
 live per-character records at `0x80084708 + n*0x414`.
 
@@ -60,7 +60,7 @@ The `+4` stat lands in the live agility cells of both stat blocks (`+0x110`
 current, `+0x122` max). The per-character archetypes (`Vahn = 100`,
 `Noa = 120`, `Gala = 80`) are what make it read as agility.
 
-The neighbouring cap cells (`+0x10C` current, `+0x120` max) are **not** fed
+The neighbouring cap cells (`+0x10C` current, `+0x120` max) are not fed
 from `+4`. The seed routine writes the literal `100` into both, for every
 roster slot: `800561b8 li v0,0x64` / `800561bc sh v0,0x6d4(s0)` /
 `800561c0 sh v0,0x6e8(s0)`, inside the four-iteration loop. Vahn's `+4` is
@@ -72,7 +72,7 @@ their agility differs.
 
 ## Starting inventory
 
-The opening inventory is **not** a static table like the party stats - the
+The opening inventory is not a static table like the party stats - the
 new-game data-init `FUN_80034A6C` (`docs/subsystems/boot.md`) builds it in code,
 writing a single slot into the live owned-item array at `0x80085958`
 (= `SC` base `0x80084140` + `0x1818`; 2 bytes/slot `[id: u8][count: u8]`,
@@ -87,7 +87,7 @@ id-`0` terminator):
 
 So a vanilla New Game starts with **Healing Leaf ×5** and nothing else. A
 6-instruction loop right after (`0x80034b04..`, `0x80034b1c..0x80034b2b`) zeroes
-the 512 bytes *below* the inventory - but **both** callers of `FUN_80034A6C`
+the 512 bytes *below* the inventory - but both callers of `FUN_80034A6C`
 (`FUN_8001DCF8`'s new-game branch, guarded by the new-game flag at
 `0x8007b7ac`, and `FUN_8001FFA4`) `memset` the whole `SC[0..0x1a18)` region -
 which contains the entire 72-slot inventory - immediately before the call, so
@@ -132,7 +132,7 @@ randomizer):
 | `+0x131` (u8) | a second per-character byte the seed also inits to `1` - **write-only, no reader on the disc** (see below) | `1` |
 
 `+0x100` is unrelated to the level - it is word 3 of the ability bitfield
-`+0xF4..+0x103` ([`save-record.md`](save-record.md)). The shown level is read from `+0x130` directly, **not**
+`+0xF4..+0x103` ([`save-record.md`](save-record.md)). The shown level is read from `+0x130` directly, not
 re-derived from experience at a New Game - confirmed live: a record with level-10
 experience + stats but `+0x130 == 1` still shows LV 1.
 
@@ -143,7 +143,7 @@ experience + stats but `+0x130 == 1` still shows LV 1.
 The seed's `li $v0, 0x1` at `0x800561C4` feeds two byte stores in the same
 four-record loop - `sb $v0, 0x6f9($s0)` (`+0x131`) at `0x800561C8` and
 `sb $v0, 0x6f8($s0)` (`+0x130`) at `0x800561CC` - so the two bytes are written
-from one register, in that order. `0x800561C8` is the **only** instruction on the
+from one register, in that order. `0x800561C8` is the only instruction on the
 disc that touches `+0x131`: an opcode-decoding sweep for a `lb`/`lbu`/`sb` whose
 displacement is `0x131` (record-relative) or `0x6f9`/`0xb0d`/`0xf21`/`0x1335`
 (the four slots' displacements off the `0x80084140` game-state block the menu
@@ -166,17 +166,17 @@ it twice for the per-character values - so the edits work by controlling that on
 register and reclaiming the two reload sites (plus a redundant `lui`) as the
 experience stores:
 
-1. **Level** - the loop's level literal + stores set `+0x130 = N` for *every* record
+1. Level - the loop's level literal + stores set `+0x130 = N` for *every* record
    (packed `addiu $v0, (1<<8)|N; sh $v0, 0x6f8($s0); nop` at `0x800561C4`/`C8`/`CC`,
    keeping `+0x131` at 1).
-2. **Experience** - each growth slot's `+0x0` gets an in-band level-`N` value (the
+2. Experience - each growth slot's `+0x0` gets an in-band level-`N` value (the
    midpoint of `reach(N)..reach(N+1)`). A single `addiu $t0` preload (at
    `0x800560FC`, the old slot-3 / Terra threshold store) feeds three
    `sw $t0, <+0x0>($s0)` stores - Vahn `0x5c8`, Noa `0x9dc`, Gala `0xdf0` - written at
    `0x80056100` (old Noa `0x66` literal), `0x80056108` (old Gala `0x8c` literal), and
    `0x80056118` (a redundant second `lui $at, 0x8008`; the first `lui` at `0x80056110`
    still serves both `sb $zero` global clears).
-3. **Next threshold** - each growth slot's `+0x4` gets `reach(N+1)`. The literal at
+3. Next threshold - each growth slot's `+0x4` gets `reach(N+1)`. The literal at
    `0x800560F0` loads it into `$v0`; dropping the two per-character reloads (now
    experience stores) leaves `$v0` intact through the existing
    `sw $v0, 0x5cc/0x9e0/0xdf4($s0)` stores, so all three take the same threshold. The
@@ -184,7 +184,7 @@ experience stores:
    re-applied by the level-up applier on each character's first post-seed level-up.
    (Vanilla `+0x4`: Vahn `121`, Noa `102`, Gala `140` - these differ *because* of that
    correction, not because the XP curve is per-character.)
-4. **Stats** - each growth slot's template stats are recomputed to level `N`.
+4. Stats - each growth slot's template stats are recomputed to level `N`.
 
 Seeding only slot 0 would leave Noa with an experience readout of `0` and Gala with a
 stale level-1 `+0x4` of `140` (which triggers a spurious early level-up); seeding all
@@ -208,7 +208,7 @@ base in `$s0` for the whole routine (`lui $s0, 0x8008` / `addiu $s0, $s0, 0x4140
 | `+0x454` | `sb` | `3` |
 | `+0x457` / `+0x458` | `sb` | `0` |
 | `+0x459` / `+0x45A` / `+0x45B` | `sb` | `1` / `2` / `3` |
-| `+0x45C` | `sw` | `0x1F4` = **500**, the party's starting gold |
+| `+0x45C` | `sw` | `0x1F4` = 500, the party's starting gold |
 | `+0x460` / `+0x464` / `+0x470` / `+0x478` | `sw` | `0` |
 | `+0x590` / `+0x594` / `+0x598` / `+0x59C` | `sw` | `0x44` / `0x21` / `0x10` / `0x48` |
 

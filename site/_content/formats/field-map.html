@@ -40,7 +40,7 @@
       <tr><td><code>+0x10000</code></td><td><code>0x2000</code></td><td>per-tile trigger block</td><td>header + 4 sub-tables</td></tr>
     </tbody>
   </table></div>
-  <p>Both grids are <code>128 x 128</code> tiles of 128 world units. The collision grid's row stride is <code>0x80</code> (1 byte per tile) and the object map's is <code>0x100</code> (one <code>u16</code> per tile), which is why the two regions differ in size despite covering the same tiles.</p>
+  <p>Both grids are <code>128 x 128</code> tiles of 128 world units. The collision grid's row stride is <code>0x80</code> (1 byte per tile) and the object map's is <code>0x100</code> (one <code>u16</code> per tile), so the two regions differ in size although they cover the same tiles.</p>
   <p>In a collision byte the high nibble is four sub-cell wall bits and the low nibble a floor-elevation tier.</p>
   <h3 id="region-consumers">Evidence for the offsets</h3>
   <div class="table-wrap"><table>
@@ -55,7 +55,7 @@
   <p>Dumps: Dump: <code>ghidra/scripts/funcs/8003a55c.txt</code>, <code>ghidra/scripts/funcs/80019278.txt</code>, <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5630.txt</code>.</p>
   <h3 id="the-whole-image-stays-resident">Residency</h3>
   <aside class="callout callout-trap">
-    <p class="callout-title">No region is dead after load</p>
+    <p class="callout-title">Use after loading</p>
   <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table, for example, is still read after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p></aside>
   <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> beside the grids it already holds; see <a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">the object bind</a>.</p>
 </section>
@@ -93,22 +93,22 @@
   </details>
   <h3 id="fallback-window">Fallback window</h3>
   <aside class="callout callout-trap"><p class="callout-title">The trigger lookup also searches the next entry's first bytes</p>
-  <p>The fallback window is a property of the <strong>read</strong>, not of the file. The index path of the scene-asset loader <code>FUN_8001F7C0</code> issues a <code>0x28</code>-sector request (<code>li a1,0x28</code>, byte total <code>0x14000</code> - <code>lui s1,0x1</code> / <code>ori s1,s1,0x4000</code>), which is <code>0x2000</code> bytes more than the map. Those trailing sectors are the <em>next</em> PROT entry's leading bytes, and <code>FUN_801D5630</code> searches them with the same header shape when the primary block misses.</p></aside>
+  <p>The fallback window comes from the read and is not part of the file. The index path of the scene-asset loader <code>FUN_8001F7C0</code> issues a <code>0x28</code>-sector request (<code>li a1,0x28</code>, byte total <code>0x14000</code> - <code>lui s1,0x1</code> / <code>ori s1,s1,0x4000</code>), which is <code>0x2000</code> bytes more than the map. Those trailing sectors are the <em>next</em> PROT entry's leading bytes, and <code>FUN_801D5630</code> searches them with the same header shape when the primary block misses.</p></aside>
   <p>In practice that window is the scene's own <code>.PCH</code> (<a href="scene-v12-table.html">scene-v12-table</a>), and a sidecar-only row is live-confirmed to fire: <code>uru</code>'s exit band <code>(36, 5, 42, 1)</code> exists in no <code>.MAP</code> record and reaches <code>FUN_8003BDE0</code> from the fallback read.</p>
-  <p>The same loader stages <code>DATA\FIELD\&lt;scene&gt;.PCH</code> at <code>+0x12000</code> (zero-filling <code>0x800</code> bytes when the open fails - <code>lui v0,0x1</code> / <code>ori v0,v0,0x2000</code>, <code>li a2,0x800</code>) and sets <code>_DAT_8007B8D0 = base + 0x12800</code> (<code>lui a0,0x1</code> / <code>ori a0,a0,0x2800</code>), which is what fixes <code>0x12000</code> as the end of the map proper. Dump: <code>ghidra/scripts/funcs/8001f7c0.txt</code>.</p>
+  <p>The same loader stages <code>DATA\FIELD\&lt;scene&gt;.PCH</code> at <code>+0x12000</code> (zero-filling <code>0x800</code> bytes when the open fails - <code>lui v0,0x1</code> / <code>ori v0,v0,0x2000</code>, <code>li a2,0x800</code>) and sets <code>_DAT_8007B8D0 = base + 0x12800</code> (<code>lui a0,0x1</code> / <code>ori a0,a0,0x2800</code>), so the map ends at <code>0x12000</code>. Dump: <code>ghidra/scripts/funcs/8001f7c0.txt</code>.</p>
 </section>
 
 <section class="doc-section" id="detection">
   <h2>Detection</h2>
-  <p>The test is <code>size == 0x12000</code> <strong>and</strong> a trigger-block header that chains:</p>
+  <p>The test is <code>size == 0x12000</code> and a trigger-block header that chains:</p>
   <ul class="bullets">
     <li><code>offset[0]</code> equals the end of the header (<code>0x12</code>);</li>
     <li>each following <code>offset[k]</code> equals the previous body's end plus the 2-byte gap;</li>
     <li>the <code>u16</code> at <code>+0x00</code> equals the end of the last body plus 2.</li>
   </ul>
-  <p>Across the whole PROT corpus that chain holds for 100 entries with <strong>zero</strong> false positives, and <strong>no</strong> entry outside the <code>0x12000</code> size class satisfies it at <code>+0x10000</code>. The chain is a five-way agreement over nine header words, so it is not a shape random data falls into.</p>
+  <p>Across the whole PROT corpus that chain holds for 100 entries with <strong>zero</strong> false positives, and no entry outside the <code>0x12000</code> size class satisfies it at <code>+0x10000</code>. Five relations over nine header words must hold, so random data does not match.</p>
   <h3 id="the-footprint-is-necessary-not-sufficient">File size as a test</h3>
-  <p><code>0x12000</code> is 36 sectors - a size, not a signature. <strong>111</strong> PROT entries carry it and only <strong>101</strong> are field maps. The other ten are ordinary members of their scene blocks that happen to be that long:</p>
+  <p>The size <code>0x12000</code> (36 sectors) does not identify the format. 111 PROT entries carry it and only 101 are field maps. The other ten are ordinary members of their scene blocks that happen to be that long:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Entry</th><th>Block slot</th><th>Class</th></tr></thead>
     <tbody>
@@ -122,18 +122,18 @@
   <h3 id="the-zeroed-trigger-header">Empty trigger header</h3>
   <p>One <code>0x12000</code> entry ships the header all zeros: <code>dream</code>'s map (extraction 126, <code>#define dream 128</code>, though its file is named for the block before it, the <a href="cdname.html#numbering-space"><code>+2</code> numbering</a>), the scene the towns' inn stays cross into. Its object table and collision grid are entirely zero; its object-index map carries a single stray byte (<code>0x04</code> at <code>+0xC081</code>) and its trigger <em>body</em> past the zeroed header is not empty either.</p>
   <p>The detector accepts it with an absent trigger block rather than special-casing the scene, because "no walkable field" is a legitimate state for a scene that is only ever entered to play a script.</p>
-  <p>That acceptance is gated on <strong>the object table and the collision grid both being entirely zero</strong>. Ungated it is not a test: an all-zero <code>0x12</code> -byte window is a statement about 18 bytes, and entries 63 / 71 / 701 - TMD-stream entries with a fully populated collision grid - satisfy it by accident. Pairing the zeroed header with an empty field is what makes the escape hatch a statement about the file.</p>
+  <p>That acceptance is gated on <strong>the object table and the collision grid both being entirely zero</strong>. Without that condition the test is too weak: an all-zero <code>0x12</code> -byte window is a statement about 18 bytes, and entries 63 / 71 / 701 - TMD-stream entries with a fully populated collision grid - satisfy it by accident. Pairing the zeroed header with an empty field is what makes the escape hatch a statement about the file.</p>
   <h3 id="byte-statistics-do-not-identify-it">Byte statistics</h3>
   <p>Nothing about the byte statistics of a field map says "content". The four regions are sparse by construction - a small map leaves most of two <code>128 x 128</code> grids at zero - so a statistical classifier scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
   <p>Only the fixed footprint and the trigger-block chain separate them from padding.</p>
-  <p>The corollary is a measurement trap worth carrying: a statistical class is not a verdict. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
+  <p>A statistical class is therefore not reliable for these entries. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
 </section>
 
 <section class="doc-section" id="numbering">
   <h2>Finding a scene's map</h2>
   <p>The map is <strong>slot 0 of the scene's block in extraction space</strong>, i.e. extraction index <code>define - 2</code> under the <a href="cdname.html#numbering-space">+2 numbering correction</a>. The runtime's own resolution is <code>FUN_8003E8A8</code>'s <code>toc[idx + 2]</code>; the engine mirrors it in <code>Scene::field_map_index</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">"the first <code>0x12000</code> entry after the label" is the next scene's map</p>
+    <p class="callout-title">Choosing the map entry</p>
     <p>Resolving the map as &ldquo;the first <code>0x12000</code> entry at or after the scene's label&rdquo; instead picks the <em>next</em> scene's map, and so the wrong collision grid.</p>
   </aside>
   <p>Two blocks outside the named-scene range (<code>other1</code>, <code>other7</code>) also carry a <code>0x12000</code> slot 0, so the size class is not exactly "one per named scene".</p>
@@ -150,8 +150,8 @@
   </ol>
   <aside class="callout callout-trap">
     <p class="callout-title">Scenes without a floor</p>
-  <p>Neither consumer reports an error when the second link breaks. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT - no ground surface at all, not a flat one - and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, flattened onto the origin plane, over nothing.</p>
-  <p>So a floorless field scene is a symptom of MAN resolution, not of this file: the map parses, the object layer resolves, and the placement counts stay right. <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> is the corpus-wide guard - it asserts the MAN and the LUT resolve for every field-map block on the disc bar three named ones, because a draw-count assertion cannot see this failure.</p></aside>
+  <p>Neither consumer reports an error when the second link breaks. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT (no ground surface) and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, flattened onto the origin plane, over nothing.</p>
+  <p>A field scene without a floor therefore has a MAN resolution problem, not a problem in this file: the map parses, the object layer resolves, and the placement counts stay right. <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> is the corpus-wide guard - it asserts the MAN and the LUT resolve for every field-map block on the disc bar three named ones, because a draw-count assertion cannot see this failure.</p></aside>
 </section>
 
 <section class="doc-section" id="see-also">

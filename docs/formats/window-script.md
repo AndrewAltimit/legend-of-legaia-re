@@ -48,7 +48,7 @@ shop pair among them) are not resolvable by that pass; those programs are
 pinned by caller disassembly instead.
 
 Because the program table is overlay data at fixed VAs, the resolver is a
-**per-boot lookup, not a per-scene one**: the same programs are resident
+per-boot lookup, not a per-scene one: the same programs are resident
 whenever the menu overlay is (pause menu, shop, save UI - every scene).
 
 ## Pinned programs

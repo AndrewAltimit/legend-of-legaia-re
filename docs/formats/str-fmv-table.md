@@ -4,8 +4,8 @@ Which movie plays, from which frame to which frame, and where on screen - the cu
 
 The overlay holds two tables of per-file records near each other. Only the second is the FMV table.
 
-1. **libcd directory-record cache** at `0x801CAE08` - the `CdSearchFile` per-directory file cache, an array of PsyQ `CdlFILE`-shape records. This is generic libcd state, *not* an FMV table. See [Directory-record cache](#directory-record-cache-0x801cae08-24-b-cdlfile-records).
-2. **FMV dispatch table** at `0x801D0A6C` - 23 entries, 32 bytes each. The movie player reads this one.
+1. libcd directory-record cache at `0x801CAE08` - the `CdSearchFile` per-directory file cache, an array of PsyQ `CdlFILE`-shape records. This is generic libcd state, *not* an FMV table. See [Directory-record cache](#directory-record-cache-0x801cae08-24-b-cdlfile-records).
+2. FMV dispatch table at `0x801D0A6C` - 23 entries, 32 bytes each. The movie player reads this one.
 
 Each dispatch record is `[path_ptr, color_depth_flag, start_frame, end_frame, fb_x, fb_y, width, height]`: a path-string pointer into the **path string table** at the overlay start (`0x801CE818`), plus the frame range that slot plays. The play loop `FUN_801CF098` receives one entry from the master dispatch's selector.
 
@@ -15,9 +15,9 @@ A third copy of the six MV files appears nearby in full ISO9660 directory-record
 
 ## Confidence
 
-**Confirmed.**
+Confirmed:
 
-The dispatch-table stride and field layout are pinned from the disc bytes of PROT 0970 at its static base (selector `sll v0,v0,0x5` at `0x801CEC9C`), and are byte-identical in the FMV-overlay-resident RAM capture (`overlay_str_fmv.bin`). The play loop's field reads (`FUN_801CF098 +0x38..+0x60`) cross-validate every field.
+the dispatch-table stride and field layout are pinned from the disc bytes of PROT 0970 at its static base (selector `sll v0,v0,0x5` at `0x801CEC9C`), and are byte-identical in the FMV-overlay-resident RAM capture (`overlay_str_fmv.bin`). The play loop's field reads (`FUN_801CF098 +0x38..+0x60`) cross-validate every field.
 
 The retail trigger range (`0..=8`) is pinned independently by the per-STR FMV trigger corpus - nine save states, all with `_DAT_8007BA78 ∈ 0..=8` - which exactly matches the table's nine retail slots.
 
@@ -104,7 +104,7 @@ reads all eight words itself, and each one is traceable to the instruction that 
 | `+0x1C` | `801cf168`, `801cf2c8` | the sibling rect at `fb_y + height`, and the display rect's `h = height * 2` |
 
 `FmvEntry` keeps six of the eight; `fb_x` / `fb_y` land in `psx_mdec::str_player::FmvSlot`,
-which builds the two decode rects from them. So the record **is** playback-only, on disassembly
+which builds the two decode rects from them. So the record is playback-only, on disassembly
 rather than on inference.
 
 The `+0x18` / `+0x1C` pair is the one place the record can be **overruled**. It sizes the decode
@@ -173,7 +173,7 @@ Which `fmv_id` each scene fires is **inline script data**, not a runtime value: 
 One trigger op per scene; no other scene MAN carries one. `fmv_id 0` (the `MV1.STR` intro) fires from the title/new-game path rather than a scene script.
 
 `0373_taiku` is the one carrier outside a bundle: it is a DATA_FIELD stream whose first chunk is an uncompressed type-3 MAN, which is why a raw byte sweep sees this op and no other. It is ordinary script, `P2[28]` at `+0x20`: set BGM, raise system flag `0x55A`, `4C E2 05 00 00 00`, then park. A poll-tier playthrough capture observes `taiku` entering StrInit (game mode `0x1A`) with `_DAT_8007BA78 = 5` and, exactly per the slot-5 hand-off, returning to
-mode 2 with **no** scene-name write, so play resumes in `taiku` itself. The same captures also observe the `garmel` → 2
+mode 2 with no scene-name write, so play resumes in `taiku` itself. The same captures also observe the `garmel` → 2
 and `dohaty` → 4 firings at mode `0x1A` with their documented `map01` / `map02` returns. The `town0d` / `uru` / `jouine` triggers play `MV4` / `MV5` / `MV6`; they are
 not vestigial pointers at cut movies.
 

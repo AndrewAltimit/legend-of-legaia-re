@@ -38,7 +38,7 @@ so the whole entry is one 320 x 256 image.
 
 `FUN_801F6B24` in the PROT `0978` `field_back_read` image (slot-B base
 `0x801F69D8`) is a phase machine on a jump table at `0x801F6AA8`; four of its
-arms read one band each. That table is one of **two** in the routine, and the
+arms read one band each. That table is one of two in the routine, and the
 `beqz` on the special-battle word `_DAT_8007BAC0` at `0x801F6BA8` is what picks
 between them - a zero word takes the other table (`0x801F6AD8`, the field
 texture-page restore), so these arms only run inside a dome or special battle.
@@ -78,7 +78,7 @@ Raw TOC `0x4C7` / `0x4C8` are extraction `1221` / `1222` under the
 [+2 correction](cdname.md#numbering-space), and the same `s0` picks between the
 two dev path strings on the dev-file branch, which is what ties each index to a
 filename: `1221` is `int.tim`, `1222` is `int2.tim`, and `int2.tim` is the
-**below-half-HP** variant. The record offsets are the live ones in
+below-half-HP variant. The record offsets are the live ones in
 [`save-record.md`](save-record.md).
 
 Two details of that sequence are the kind that a backward-only or literal-only

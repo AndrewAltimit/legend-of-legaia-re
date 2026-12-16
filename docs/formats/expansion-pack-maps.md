@@ -542,7 +542,7 @@ the sections it names, with or without a disc:
 
 ## Exits, triggers and encounter zones
 
-Zones fire on **entry** - stepping onto a tile of the rectangle from outside it
+Zones fire on entry - stepping onto a tile of the rectangle from outside it
 - the way a retail walk-on trigger fires on a tile crossing. Standing still
 fires nothing, and the spawn tile does not fire on arrival.
 
@@ -1066,7 +1066,7 @@ saved or replayed.
 
 A prop's mesh is a placed object and plays no clip. A disc-animated object
 - a flickering brazier, a turning wheel, a waving banner - is a scene
-**actor** in retail: a MAN placement whose clip the scene's ANM bundle
+actor in retail: a MAN placement whose clip the scene's ANM bundle
 holds. A pack map gets one two ways, both through the field NPC draw both
 hosts run (the base scene's ANM bundle, the hosts' clip players):
 
@@ -1260,10 +1260,10 @@ The ground moves as retail's does, which fixes three things:
 - Walk height moves with it. The party stands on the drawn surface and
   rides it; a walkable floor wants a small swing (the validator warns past
   24 units).
-- **The edge tilts.** A ground vertex takes its corner tile's rung, so a
+- The edge tilts: a ground vertex takes its corner tile's rung, so a
   still tile beside a moving one leans toward it over its own width rather
   than tearing from it.
-- **Placed props stand still.** A prop's height is set once at spawn, as a
+- Placed props stand still: a prop's height is set once at spawn, as a
   retail placed object's is; decorations on a moving tile ride it.
 
 A terrain floors on its heightfield, not the ladder, and takes no ground
@@ -1631,7 +1631,7 @@ on another of its tiles, so the ground under a prop still draws.
 | Foam | An additive band over the shallows, brightest at the waterline. |
 | Horizon | `sky`: a ring of wall round the map, `radius` tiles past its half-diagonal, textured with a page of the base scene's VRAM (a retail sky page) repeated round it mirrored. |
 
-**Materials.** A material paints the tile characters in `chars` with one
+Materials: a material paints the tile characters in `chars` with one
 of its `cells` (atlas cells of the base scene's VRAM, as a `texture`
 ground names them; cells may mix palettes), picked per tile; a tile whose
 character no material names paints with its style's `ground` texture. A
@@ -1641,7 +1641,7 @@ width, so a boundary is a dithered, organic edge about a tile wide rather
 than the tile grid's step. Each tile turns and mirrors its cell one of
 eight ways (`rotate`, on by default) against visible repeats.
 
-**Soft boundaries.** Where the runner-up material's weight is within
+Soft boundaries: where the runner-up material's weight is within
 `soften` (default `0.3`) of the winner's, the triangle also carries the
 runner-up's cell half-blended over it (`0.5B + 0.5F`, through an STP copy
 of its palette). The overlay lies on the ground's own vertices, so it is
@@ -1652,7 +1652,7 @@ the full 64-bit tile hash on every target, so the browser and the window
 paint one map alike. A quad
 steeper than `cliff.slope` (rise over run) takes the cliff material.
 
-**Depth.** `abyss = { from = -60, to = -700, shade = 0.06 }` darkens
+Depth: `abyss = { from = -60, to = -700, shade = 0.06 }` darkens
 the ground below `from` toward the brightness factor `shade` at `to` and
 below (`AbyssDef::factor`, a smoothstep over the vertex colours), so a
 sculpted pit's walls fade into the dark as they go down rather than
@@ -1660,7 +1660,7 @@ holding the brightness of the floor above. A glow far below is a
 `rise` [light beam](#light-beams) whose foot sits on the pit's floor.
 The validator holds `to` below `from` and `shade` to `0..=1`.
 
-**Boundary detail.** A quad is `32` units across (at `resolution = 4`), so a
+Boundary detail: a quad is `32` units across (at `resolution = 4`), so a
 material boundary steps in `32`-unit stairs however its noise meanders.
 With `detail = 2` or `4`, a quad whose triangles or corners disagree on
 their material is cut into `detail x detail` sub-quads, each triangle
@@ -1682,7 +1682,7 @@ and no soft overlay. A forest's thicket or a cliff band is ground seen only
 from afar and through what stands on it, where the finer boundary is
 triangles nobody sees; `0` (the default) draws every boundary in full.
 
-**Textures from another scene.** A material, the `cliff` or the `water`
+Textures from another scene: a material, the `cliff` or the `water`
 whose atlas cells name another retail scene's VRAM says so with
 `from = "<scene>"`:
 
@@ -1700,7 +1700,7 @@ then paints with the copies (`MeshLibrary::terrain`); a cell or palette two
 materials share is copied once. It is the animated materials' `from` for
 the ground: a base scene with a narrow palette set borrows what it lacks.
 
-**Vertex colours** carry what a blend would: each vertex's colour is the
+Vertex colours carry what a blend would: each vertex's colour is the
 material tints (`tint`, `128` = the texel as is) blended by the same
 weights, times a low-frequency brightness noise (`variation`), times the
 baked sun (`sun`, `shading`), so a slope facing away darkens with lighting
@@ -1708,7 +1708,7 @@ off. That is the retail field's own law - `texel * colour / 128` through
 the depth cue, no light source - and both render modes draw it; enhanced
 lighting lights it like any field mesh.
 
-**Water** is coloured by depth, `shallow` to `deep` over `depth` units.
+Water is coloured by depth, `shallow` to `deep` over `depth` units.
 Animate its texture with `[[materials]]` (`scroll` or `cycle` on the
 water cell). The foam band is the engine's own texture (`terrain::foam_sheet`,
 written into free VRAM at load: a `4 x 4` block and one STP palette per
@@ -1717,7 +1717,7 @@ black away from the line. Its four depth bands brighten in turn, deepest
 first, every `surf` frames (`terrain::surf_level`, written by
 `World::step_expansion_materials`): a crest rolling in to the beach.
 
-**Decals** on a terrain drape over it: the polygon is cut into pieces
+Decals on a terrain drape over it: the polygon is cut into pieces
 about `32` units across and each vertex stands on the ground under it
 (`expansion_map::decal_tmd_draped`), relative to the ground at the decal's
 centre where the bake stands it, so a decal on a slope follows the slope.
@@ -1739,7 +1739,7 @@ maps joined by `exits` with `to = { kind = "map" }`; a map exit enters at
 once, with no streaming.
 
 ## Gaps
-- **Terrain.** The water surface is flat (its waves are texture and foam
+- Terrain: the water surface is flat (its waves are texture and foam
   animation, not vertex motion): the terrain draws through baked
   decoration cells, which neither host deforms per frame, so a
   [ground motion](#living-ground) cannot reach it.
@@ -1747,5 +1747,5 @@ once, with no streaming.
   or a Travel pick keeps the follow camera's distance; the map's `camera`
   preset applies on a host's direct entry (`--map`, a pack map row in the
   play page's scene list).
-- **NPC clips.** A patrolling NPC with no `pause` keeps `walk_clip` at the
+- NPC clips: a patrolling NPC with no `pause` keeps `walk_clip` at the
   ends of its legs: it sets out again on the next tick.

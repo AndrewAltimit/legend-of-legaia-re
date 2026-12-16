@@ -11,7 +11,7 @@
   <a href="../subsystems/actor-vm.html">actor VM</a> page.</p>
   <dl class="kv">
     <dt>In the game</dt><dd>The choreography of pause-menu, shop and save-UI windows opening, closing and sliding</dd>
-    <dt>Where</dt><dd>Menu overlay, PROT extraction entry <strong>0899</strong> (slot-A base <code>0x801CE818</code>): programs cluster at file <code>0x16260..0x16740</code>, VA <code>0x801E4A78..0x801E4F58</code></dd>
+    <dt>Where</dt><dd>Menu overlay, PROT extraction entry 0899 (slot-A base <code>0x801CE818</code>): programs cluster at file <code>0x16260..0x16740</code>, VA <code>0x801E4A78..0x801E4F58</code></dd>
     <dt>Magic</dt><dd>None - a zero opcode byte terminates a program</dd>
     <dt>Size / stride</dt><dd>4 bytes per instruction; programs are 2 to 7 instructions long on disc</dd>
     <dt>Retail reader</dt><dd><code>FUN_801D6628(&amp;program)</code>, 13-entry jump table at <code>0x801CED70</code></dd>
@@ -108,9 +108,9 @@
 <section class="doc-section" id="files">
   <h2>In the port</h2>
   <ul class="bullets">
-    <li><strong>Parser and scanner:</strong> <code>legaia_game_tables::widget_script</code> (the parser plus the <code>jal</code>-site scanner). Its disc pins are in <code>crates/game-tables/tests/widget_script_real.rs</code>.</li>
-    <li><strong>Interpreter:</strong> <code>legaia_engine_vm::run</code>.</li>
-    <li><strong>Host and trigger wiring:</strong> <code>legaia_engine_menus::menu_widget</code> resolves the same programs from the user's disc at boot and runs them through the interpreter (<a href="../subsystems/actor-vm.html#where-the-programs-live">actor VM</a>).</li>
+    <li>Parser and scanner: <code>legaia_game_tables::widget_script</code> (the parser plus the <code>jal</code>-site scanner). Its disc pins are in <code>crates/game-tables/tests/widget_script_real.rs</code>.</li>
+    <li>Interpreter: <code>legaia_engine_vm::run</code>.</li>
+    <li>Host and trigger wiring: <code>legaia_engine_menus::menu_widget</code> resolves the same programs from the user's disc at boot and runs them through the interpreter (<a href="../subsystems/actor-vm.html#where-the-programs-live">actor VM</a>).</li>
   </ul>
 </section>
 

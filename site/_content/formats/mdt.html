@@ -17,7 +17,7 @@
   </dl>
   <aside class="callout callout-trap">
     <p class="callout-title">Naming</p>
-    <p>The files literally named <code>move_program_no.BIN</code> are <strong>not</strong> move tables at all (<a href="#cdname-mismatch">below</a>).</p>
+    <p>The files literally named <code>move_program_no.BIN</code> are not move tables (<a href="#cdname-mismatch">below</a>).</p>
   </aside>
 </section>
 
@@ -110,8 +110,8 @@ let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
   <p>The extraction files <em>named</em> <code>0972</code> / <code>0973 move_program_no.BIN</code> are not move tables. Under the
   <a href="cdname.html#numbering-space">+2 CDNAME numbering shift</a> they sit in the <code>other_game</code> block:</p>
   <ul class="bullets">
-    <li><strong>0972</strong> is the <strong>fishing minigame overlay</strong> (dev <code>other1</code>);</li>
-    <li><strong>0973</strong> is the 1-sector <code>OTHER2</code> dev module.</li>
+    <li>0972 is the <strong>fishing minigame overlay</strong> (dev <code>other1</code>);</li>
+    <li>0973 is the 1-sector <code>OTHER2</code> dev module.</li>
   </ul>
   <p>The <code>move_program_no</code> define actually covers extraction <strong>0970..0971</strong> - a <code>\DATA\MOV*.STR</code> FMV
   program / path table plus debug strings (the block names <strong>MOV</strong>ie program numbers; see the <a href="str-fmv-table.html">STR

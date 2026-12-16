@@ -10,7 +10,7 @@ subtype byte either to the [equip stat-bonus table](equipment-table.md)
 third field.
 
 There is **no separate per-accessory effect record**. The static side is a
-**64-slot passive-effect index space** (`0x00..=0x3F`): one index = one
+64-slot passive-effect index space (`0x00..=0x3F`): one index = one
 effect, and an equipped item's index becomes a **bit position** in the
 per-character ability bitfield. The accessory's index is the descriptor's
 `+3` byte; the `0x41` (`'A'`) that consumable rows carry there is this
@@ -22,7 +22,7 @@ every retail row.
 
 From the stat aggregator `FUN_80042558` (event-driven, not per-frame, static
 `SCUS_942.54`), which walks the eight equipment-slot bytes at char record
-`+0x196` of each of the **three** character records `0x80084708 + k*0x414`:
+`+0x196` of each of the three character records `0x80084708 + k*0x414`:
 
 ```text
 // FUN_80042558
@@ -60,7 +60,7 @@ and the static description resolver `FUN_80034250`
 The battle damage finisher `FUN_801ddb30`
 (`ghidra/scripts/funcs/overlay_battle_action_801ddb30.txt`) consumes the
 bitfield's first two words (`+0xF4`/`+0xF8`) directly as the party defender's
-**elemental-resist / spirit words**: its per-element ladder tests bit
+elemental-resist / spirit words: its per-element ladder tests bit
 `0x1D + attacker_element` (the contiguous elemental-guard band below, so
 elements 0..=2 land in `+0xF4` bits 29..31 and elements 3..=6 in `+0xF8` bits
 0..3), `+0xF8 & 0x10` is the All-Guard (`0x24`) 3/4-scale gate, and
@@ -112,8 +112,8 @@ instruction pair. The mask is the guard's meaning expressed in bits:
 
 Master Guard's mask is the definition of "ailment": `0x1C7F` is the union of
 the six above plus `0x0800`, the one condition with no guard of its own.
-Notably it does **not** clear `0x0380`, the AI-delegation group Rage
-(`0x2D`) sets - a passive, not an ailment, so a full cure leaves it standing.
+Notably it does not clear `0x0380`, the AI-delegation group Rage
+(`0x2D`) sets . This is a passive, so a full cure does not remove it.
 
 The `0x2A` Maximum AP row lands in the same routine's second word
 (`+0xF8` bit `0x400`, index 42) and writes `0x64` to the actor's `+0x170`

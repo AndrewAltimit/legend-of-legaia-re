@@ -349,7 +349,7 @@ table = "room_1"</code></pre>
 
 <section class="doc-section" data-doc="exits-triggers-and-encounter-zones">
   <h3 id="exits-triggers-and-encounter-zones">Exits, triggers and encounter zones</h3>
-  <p>Exits, triggers and encounter zones are all tile rectangles on the map. Zones fire on <strong>entry</strong> - stepping onto a tile of the rectangle from outside it - the way a retail walk-on trigger fires on a tile crossing. Standing still fires nothing, and the spawn tile does not fire on arrival.</p>
+  <p>Exits, triggers and encounter zones are all tile rectangles on the map. Zones fire on entry - stepping onto a tile of the rectangle from outside it - the way a retail walk-on trigger fires on a tile crossing. Standing still fires nothing, and the spawn tile does not fire on arrival.</p>
 
   <h4 id="spawns">Spawns</h4>
   <p>A spawn is a named arrival point. The first in the file is the default; exits, entrances and the <code>--spawn</code> flag name the others by id.</p>
@@ -418,9 +418,9 @@ table = "room_1"</code></pre>
   </table>
   <p>Three keys change when a trigger fires:</p>
   <ul class="bullets">
-    <li><strong><code>once = true</code></strong> fires a trigger once <strong>ever</strong>. Firing raises the pack flag <code>map.&lt;map id&gt;.&lt;trigger id&gt;</code> (<code>map.&lt;map id&gt;.&lt;index&gt;</code> for a trigger with no id), which saves with the pack's progress, and a trigger whose flag is up stays quiet on every later visit. Quests can read the flag like any other.</li>
-    <li><strong><code>press = true</code></strong> makes a trigger something the player examines: walking onto it fires nothing, and the action button fires it while the player stands on it or faces it from the next tile. The field interaction probe asks it once no NPC or prop answers the press (<code>ActiveMap::press_gated</code>, <code>World::expansion_press_triggers</code>).</li>
-    <li><strong><code>requires</code></strong> lets it fire only while the gate holds. A shut trigger fires nothing and spends no <code>once</code>, so it fires on the first entry after it opens.</li>
+    <li><code>once = true</code> fires a trigger once <strong>ever</strong>. Firing raises the pack flag <code>map.&lt;map id&gt;.&lt;trigger id&gt;</code> (<code>map.&lt;map id&gt;.&lt;index&gt;</code> for a trigger with no id), which saves with the pack's progress, and a trigger whose flag is up stays quiet on every later visit. Quests can read the flag like any other.</li>
+    <li><code>press = true</code> makes a trigger something the player examines: walking onto it fires nothing, and the action button fires it while the player stands on it or faces it from the next tile. The field interaction probe asks it once no NPC or prop answers the press (<code>ActiveMap::press_gated</code>, <code>World::expansion_press_triggers</code>).</li>
+    <li><code>requires</code> lets it fire only while the gate holds. A shut trigger fires nothing and spends no <code>once</code>, so it fires on the first entry after it opens.</li>
   </ul>
   <div class="callout callout-tip">
     <p class="callout-title">Walk-on or press</p>
@@ -607,9 +607,9 @@ present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it
   <h4 id="npcs-from-another-scene">NPCs from another scene</h4>
   <p>A placement's mesh is its model byte's entry of its scene's model pool and its clips are records of that scene's ANM bundle. Where the model comes from decides what the map has to carry:</p>
   <ul class="bullets">
-    <li><strong>The base scene.</strong> The mesh is already in the map's model pool.</li>
-    <li><strong>A party member or save point</strong> (model byte <code>0xF0</code> and up) draws from the resident global pool in any scene.</li>
-    <li><strong>Townsfolk of another scene</strong> are carried in (<code>expansion_map::detail::NpcBank</code>): each model joins the map's pool right after the base scene's own models, its textures copied into free VRAM the way a <a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">foreign mesh's</a> are.</li>
+    <li>The base scene: the mesh is already in the map's model pool.</li>
+    <li>A party member or save point (model byte <code>0xF0</code> and up) draws from the resident global pool in any scene.</li>
+    <li>Townsfolk of another scene are carried in (<code>expansion_map::detail::NpcBank</code>): each model joins the map's pool right after the base scene's own models, its textures copied into free VRAM the way a <a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">foreign mesh's</a> are.</li>
   </ul>
   <p>For carried-in townsfolk the borrowed scene's ANM bundle stands in for the base scene's (<code>npc_catalog::scene_anm_bundle</code>), so the clip ids a pack writes for them are that scene's own.</p>
   <aside class="callout callout-warn">
@@ -622,11 +622,11 @@ present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it
   <p>When the talk starts, completes or reminds a quest that has a line of its own, that line is the answer and the NPC's <code>line</code> is not said before it: one box per talk.</p>
   <p>Five keys change what the NPC does:</p>
   <ul class="bullets">
-    <li><strong><code>shop</code></strong> opens that counter instead of the line. An <code>items.toml</code> <code>[[shops]]</code> id opens the <a href="expansion-pack-items.html#the-item-screen">pack item shop</a> (<code>World::open_item_shop</code>, the <code>shop</code> trigger's path); a <code>cards.toml</code> <code>[[dealers]]</code> id the dealer's counter (<code>World::open_card_dealer</code>, the <code>card_dealer</code> trigger's path); an id that is both opens the item shop. The NPC says its <code>line</code> only when the counter cannot open.</li>
-    <li><strong><code>requires</code></strong> is a gate: while it is shut the NPC says nothing and opens no shop. The talk still counts as <code>Talked(id)</code>.</li>
-    <li><strong><code>line_after</code></strong> is said in place of <code>line</code> once the <code>after</code> gate holds (<code>ActiveMap::talk_gated</code>).</li>
-    <li><strong><code>cutscene</code></strong> plays that <code>cutscenes.toml</code> cutscene in place of the NPC's line (<a href="expansion-pack-cutscenes.html">cutscenes</a>).</li>
-    <li><strong><code>present</code></strong> is a gate: an NPC whose gate is shut is off the map for the visit - parked on retail's off-map hide box (<code>World::expansion_hide_absent_npcs</code>) - until a cutscene's <code>show</code> step brings it on.</li>
+    <li><code>shop</code> opens that counter instead of the line. An <code>items.toml</code> <code>[[shops]]</code> id opens the <a href="expansion-pack-items.html#the-item-screen">pack item shop</a> (<code>World::open_item_shop</code>, the <code>shop</code> trigger's path); a <code>cards.toml</code> <code>[[dealers]]</code> id the dealer's counter (<code>World::open_card_dealer</code>, the <code>card_dealer</code> trigger's path); an id that is both opens the item shop. The NPC says its <code>line</code> only when the counter cannot open.</li>
+    <li><code>requires</code> is a gate: while it is shut the NPC says nothing and opens no shop. The talk still counts as <code>Talked(id)</code>.</li>
+    <li><code>line_after</code> is said in place of <code>line</code> once the <code>after</code> gate holds (<code>ActiveMap::talk_gated</code>).</li>
+    <li><code>cutscene</code> plays that <code>cutscenes.toml</code> cutscene in place of the NPC's line (<a href="expansion-pack-cutscenes.html">cutscenes</a>).</li>
+    <li><code>present</code> is a gate: an NPC whose gate is shut is off the map for the visit - parked on retail's off-map hide box (<code>World::expansion_hide_absent_npcs</code>) - until a cutscene's <code>show</code> step brings it on.</li>
   </ul>
 
   <h4 id="how-an-npc-runs">How the engine runs a pack NPC</h4>
@@ -766,7 +766,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
   </table>
   <p>Three rules decide what is measured:</p>
   <ul class="bullets">
-    <li><strong>The base is the mesh's lowest point</strong>, not <code>offset[1]</code>. A retail mesh can be built standing well above its origin (a plant pot whose lowest vertex is <code>91</code> units up), so the check measures the vertices.</li>
+    <li>The base is the mesh's lowest point, not <code>offset[1]</code>. A retail mesh can be built standing well above its origin (a plant pot whose lowest vertex is <code>91</code> units up), so the check measures the vertices.</li>
     <li>A flat card is read from its origin. A card is a picture drawn on one upright plane (a flame, a sprite tree) whose floor-plane hull has no area. Its lowest vertex says little about where the picture stands: <code>rugi</code>'s torch card, object 15, reaches 64 units below its origin, under the floor of any tile it is set on. A card is read from its origin when it spans the origin, else from its nearer end (<code>map_rest::visual_base</code>).</li>
     <li>Brush placements are judged, never supports. Every placement of a <code>[[scatter]]</code> mesh and of an <code>[[edges]]</code> run is judged the same way, and each brush mesh or run is reported once, at its worst placement, with how many placements rest badly (<code>scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...</code>). A brush has no <code>on</code>; its fix is its <code>y</code>, or <code>hangs = true</code> on the brush or the run (a run of sconces mounted on the walls it follows).</li>
   </ul>
@@ -886,8 +886,8 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <p>One map is one field grid: at most <code>120 x 120</code> tiles of <code>128</code> world units (<code>MAX_MAP_TILES</code>; the grid is <code>128</code> a side and the map keeps a margin row below it), about 15,000 units a side - larger than any retail room.</p>
   <p>Two budgets bound how much it can hold:</p>
   <ul class="bullets">
-    <li><strong><code>508</code> object records</strong> (<code>4..=511</code>). Ground textures, walls, props and decorated cells share them; decorations fall back to baked cells when they run out.</li>
-    <li><strong>Free VRAM:</strong> what the base scene leaves free for foreign meshes and model textures.</li>
+    <li><code>508</code> object records (<code>4..=511</code>). Ground textures, walls, props and decorated cells share them; decorations fall back to baked cells when they run out.</li>
+    <li>Free VRAM: what the base scene leaves free for foreign meshes and model textures.</li>
   </ul>
   <p>A world larger than one grid is several maps joined by <code>exits</code> with <code>to = { kind = "map" }</code>; a map exit enters at once, with no streaming.</p>
 </section>
@@ -955,9 +955,9 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <h3 id="gaps">Gaps</h3>
   <p>Three behaviours a map author can run into that the format does not yet cover:</p>
   <ul class="bullets">
-    <li><strong>Terrain.</strong> The water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-dressing.html#living-ground">ground motion</a> cannot reach it.</li>
+    <li>Terrain: the water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-dressing.html#living-ground">ground motion</a> cannot reach it.</li>
     <li>Camera preset on an in-world entry. A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
-    <li><strong>NPC clips.</strong> A patrolling NPC with no <code>pause</code> keeps <code>walk_clip</code> at the ends of its legs: it sets out again on the next tick.</li>
+    <li>NPC clips: a patrolling NPC with no <code>pause</code> keeps <code>walk_clip</code> at the ends of its legs: it sets out again on the next tick.</li>
   </ul>
 </section>
 </section>

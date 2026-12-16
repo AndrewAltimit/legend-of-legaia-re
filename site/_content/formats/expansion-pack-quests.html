@@ -21,8 +21,8 @@
   <h2>Ids and namespaces</h2>
   <p>A quest names everything by id, and the id's form says whose content it is:</p>
   <ul class="bullets">
-    <li><strong>Retail content</strong> is named by its coordinate: a runtime formation id (<code>FormationDef::formation_id</code>), a 1-based monster id, a CDNAME scene name, an item id, a retail system flag index.</li>
-    <li><strong>Pack content</strong> is named by the string id the pack gives it: an NPC, a dialogue line, a mode, a counter, a flag, a <code>battle.toml</code> formation.</li>
+    <li>Retail content is named by its coordinate: a runtime formation id (<code>FormationDef::formation_id</code>), a 1-based monster id, a CDNAME scene name, an item id, a retail system flag index.</li>
+    <li>Pack content is named by the string id the pack gives it: an NPC, a dialogue line, a mode, a counter, a flag, a <code>battle.toml</code> formation.</li>
   </ul>
   <div class="callout callout-tip">
     <p class="callout-title">A pack never writes a retail story flag</p>
@@ -109,8 +109,8 @@ rewards = { gold = 10000, set_flags = ["tower_open"] }</code></pre>
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>One table, many gates.</strong> The same table gates a map's entrances, exits, triggers and NPC lines (<code>requires</code>, <a href="expansion-pack-maps.html#gates">map gates</a>); <code>QuestRuntime::prerequisites_hold</code> answers every one of them.</li>
-    <li><strong>Only once-only bosses count.</strong> The boss rows read the battle runtime's cleared-boss list, which holds only once-only bosses: a repeatable boss is never "beaten" for a gate.</li>
+    <li>One table, many gates: the same table gates a map's entrances, exits, triggers and NPC lines (<code>requires</code>, <a href="expansion-pack-maps.html#gates">map gates</a>); <code>QuestRuntime::prerequisites_hold</code> answers every one of them.</li>
+    <li>Only once-only bosses count: the boss rows read the battle runtime's cleared-boss list, which holds only once-only bosses: a repeatable boss is never "beaten" for a gate.</li>
   </ul>
   <p>The system flags are the field VM's flag bank (ops <code>0x50</code> / <code>0x60</code> / <code>0x70</code>, <code>World::system_flag_test</code>), the one place the story records how far the player has come, so a story point is named by the flag its scene script raises there.</p>
 
@@ -134,15 +134,15 @@ rewards = { gold = 10000, set_flags = ["tower_open"] }</code></pre>
   </table>
   <p>How the keys are read:</p>
   <ul class="bullets">
-    <li><strong><code>count</code></strong> defaults to 1, and <code>hand_in</code> to <code>false</code>.</li>
-    <li><strong><code>formation</code></strong> is a number (a runtime formation id) or a string (a <code>battle.toml</code> formation id, resolved through <code>QuestWorld::pack_formation_id</code> to its compiled <code>0xE000+</code> id).</li>
-    <li><strong><code>win_boss</code></strong> naming a <code>battle.toml</code> <code>boss</code> matches a won battle against that boss's formation. One naming a <code>formation</code>, or nothing, matches a won battle whose formation record carries a non-zero header byte (<code>FormationDef::header_flags</code>: retail's scripted and boss rows, and every pack boss's formation).</li>
+    <li><code>count</code> defaults to 1, and <code>hand_in</code> to <code>false</code>.</li>
+    <li><code>formation</code> is a number (a runtime formation id) or a string (a <code>battle.toml</code> formation id, resolved through <code>QuestWorld::pack_formation_id</code> to its compiled <code>0xE000+</code> id).</li>
+    <li><code>win_boss</code> naming a <code>battle.toml</code> <code>boss</code> matches a won battle against that boss's formation. One naming a <code>formation</code>, or nothing, matches a won battle whose formation record carries a non-zero header byte (<code>FormationDef::header_flags</code>: retail's scripted and boss rows, and every pack boss's formation).</li>
   </ul>
   <p>The kinds differ in how progress is kept:</p>
   <ul class="bullets">
-    <li><strong>Event objectives</strong> (<code>defeat_*</code>, <code>win_*</code>, <code>enter_scene</code>, <code>talk</code>) count events.</li>
-    <li><strong>State objectives</strong> (<code>reach_level</code>, <code>counter</code>, <code>flag</code>) are re-tested against the world and latch once met.</li>
-    <li><strong><code>collect_item</code></strong> tracks the bag live and does not latch: dropping the items takes the progress back. With <code>hand_in = true</code>, completing the quest takes the items.</li>
+    <li>Event objectives (<code>defeat_*</code>, <code>win_*</code>, <code>enter_scene</code>, <code>talk</code>) count events.</li>
+    <li>State objectives (<code>reach_level</code>, <code>counter</code>, <code>flag</code>) are re-tested against the world and latch once met.</li>
+    <li><code>collect_item</code> tracks the bag live and does not latch: dropping the items takes the progress back. With <code>hand_in = true</code>, completing the quest takes the items.</li>
   </ul>
   <p>In an ordered quest only the first objective that is not done takes an event, so one event never counts twice down the list; the objectives after it are re-tested only for state.</p>
   <p>The talk that starts a quest is not counted toward that quest's own <code>talk</code> objective: events reach the active quests before the giver check starts new ones.</p>
@@ -214,10 +214,10 @@ rewards = { gold = 2000 }</code></pre>
   </table>
   <p>When each rule is applied:</p>
   <ul class="bullets">
-    <li><strong>Command refusals</strong> (<code>no_items</code>, <code>no_magic</code>) sit beside the special-battle word's Ra-Seru refusal in the command ring: the ring stays up and nothing commits.</li>
-    <li><strong>Rounds</strong> are counted as each round's execution begins.</li>
-    <li><strong>Party rules</strong> (<code>solo</code> and <code>level_cap</code>) are checked when the challenge is armed and again when the battle is won.</li>
-    <li><strong><code>enemy_scale_permille</code></strong> is answered by <code>QuestRuntime::enemy_scale_permille</code> for the battle setup to apply.</li>
+    <li>Command refusals (<code>no_items</code>, <code>no_magic</code>) sit beside the special-battle word's Ra-Seru refusal in the command ring: the ring stays up and nothing commits.</li>
+    <li>Rounds are counted as each round's execution begins.</li>
+    <li>Party rules (<code>solo</code> and <code>level_cap</code>) are checked when the challenge is armed and again when the battle is won.</li>
+    <li><code>enemy_scale_permille</code> is answered by <code>QuestRuntime::enemy_scale_permille</code> for the battle setup to apply.</li>
   </ul>
   <h3 id="challenge-score">Outcome and score</h3>
   <p>The battle's end clears or fails the challenge and disarms it. A win within the rules scores</p>
@@ -293,9 +293,9 @@ line    = text 0x21                  no menu: the talk ends
   branch= [text] 0x21                the option's reply, then the end</code></pre>
   <p>What happens after the line closes:</p>
   <ul class="bullets">
-    <li><strong>The option.</strong> The runner records the committed option on the pack line's own run (matched by the identity of the compiled buffer), and the world tick that sees the run finished applies the option's flags and queues its <code>next</code> line.</li>
-    <li><strong>Quest lines.</strong> A quest's <code>start_dialog</code>, <code>complete_dialog</code> and <code>active_dialog</code> lines queue the same way and start when no dialogue owns the player.</li>
-    <li><strong>Fights.</strong> A fight a choice or a quest start names waits behind them: once no line is pending or queued and the player is walking the field or the world map, the world tick starts it through <code>World::start_expansion_battle</code> or <code>World::start_expansion_boss</code>.</li>
+    <li>The option: the runner records the committed option on the pack line's own run (matched by the identity of the compiled buffer), and the world tick that sees the run finished applies the option's flags and queues its <code>next</code> line.</li>
+    <li>Quest lines: a quest's <code>start_dialog</code>, <code>complete_dialog</code> and <code>active_dialog</code> lines queue the same way and start when no dialogue owns the player.</li>
+    <li>Fights: a fight a choice or a quest start names waits behind them: once no line is pending or queued and the player is walking the field or the world map, the world tick starts it through <code>World::start_expansion_battle</code> or <code>World::start_expansion_boss</code>.</li>
   </ul>
   <p class="hint">The <a href="../tooling/expansion-workbench.html">expansion workbench</a> checks each line as it is typed: row lengths, markup with no glyph and the compiled size.</p>
 </section>
@@ -401,13 +401,13 @@ line    = text 0x21                  no menu: the talk ends
     </tbody>
   </table>
   <p>Each record's body:</p>
-  <p><strong>Tag 1 - cleared bosses</strong> (a once-only <code>battle.toml</code> boss is beaten; the battle runtime's <code>cleared_bosses</code>):</p>
+  <p>Tag 1 - cleared bosses (a once-only <code>battle.toml</code> boss is beaten; the battle runtime's <code>cleared_bosses</code>):</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">01</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">count</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+3</span><span class="bm-name">boss keys</span><span class="bm-size">count &times; str</span></div>
   </div>
-  <p><strong>Tag 2 - map</strong> (the save is made on a pack map; <code>map::MapLocation</code>, <a href="expansion-pack-maps.html#saving-on-a-map">saving on a map</a>):</p>
+  <p>Tag 2 - map (the save is made on a pack map; <code>map::MapLocation</code>, <a href="expansion-pack-maps.html#saving-on-a-map">saving on a map</a>):</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">02</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+1</span><span class="bm-name">map id</span><span class="bm-size">str</span></div>
@@ -415,7 +415,7 @@ line    = text 0x21                  no menu: the talk ends
     <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">z</span><span class="bm-size">i16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off"></span><span class="bm-name">facing</span><span class="bm-size">u16</span></div>
   </div>
-  <p><strong>Tag 3 - cards</strong> (the player has any card state; <code>CardProgress</code>, <a href="../subsystems/expansion-modes.html#the-card-economy">card economy</a>):</p>
+  <p>Tag 3 - cards (the player has any card state; <code>CardProgress</code>, <a href="../subsystems/expansion-modes.html#the-card-economy">card economy</a>):</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">03</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">flags</span><span class="bm-size">u8</span></div>
@@ -436,7 +436,7 @@ line    = text 0x21                  no menu: the talk ends
       <tr><td>deck, seen</td><td><code>str</code> each</td></tr>
     </tbody>
   </table>
-  <p><strong>Tag 4 - pack items</strong> (the player holds or wears a pack item; <code>ItemProgress</code>, <a href="expansion-pack-items.html#saves">items</a>):</p>
+  <p>Tag 4 - pack items (the player holds or wears a pack item; <code>ItemProgress</code>, <a href="expansion-pack-items.html#saves">items</a>):</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">04</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">the bag</span><span class="bm-size">list</span></div>
@@ -449,7 +449,7 @@ line    = text 0x21                  no menu: the talk ends
       <tr><td>the worn gear</td><td><code>u8</code> roster slot + <code>u8</code> equipment byte + <code>str</code> key</td></tr>
     </tbody>
   </table>
-  <p><strong>Tag 5 - pack arts and spells</strong> (a pack art or spell is known; <a href="expansion-pack-arts.html#saves">arts and spells</a>):</p>
+  <p>Tag 5 - pack arts and spells (a pack art or spell is known; <a href="expansion-pack-arts.html#saves">arts and spells</a>):</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">05</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">learned arts</span><span class="bm-size">list</span></div>
@@ -469,17 +469,17 @@ line    = text 0x21                  no menu: the talk ends
   <h3 id="where-the-block-lives">Where the block lives</h3>
   <p><code>legaia_save</code> stores the block opaquely as <code>SaveExtV2::expansion</code>. Each of the two save containers has a place for it:</p>
   <ul class="bullets">
-    <li><strong>An <code>LGSF</code> file</strong> carries it as the optional <code>LGXD</code> block after <code>LGXC</code>.</li>
-    <li><strong>A retail SC block</strong> carries it as a third <code>u16</code>-length segment of the <code>LGXE</code> engine-ext tail, written only when it fits whole after the <code>LGX2</code> and <code>LGX4</code> bodies (<a href="../subsystems/save-screen.html">save screen</a>).</li>
+    <li>An <code>LGSF</code> file carries it as the optional <code>LGXD</code> block after <code>LGXC</code>.</li>
+    <li>A retail SC block carries it as a third <code>u16</code>-length segment of the <code>LGXE</code> engine-ext tail, written only when it fits whole after the <code>LGX2</code> and <code>LGX4</code> bodies (<a href="../subsystems/save-screen.html">save screen</a>).</li>
   </ul>
   <p>A save made with no pack writes neither, so its bytes are the bytes the engine wrote before the block existed.</p>
   <p>How the block moves between the save and the runtime:</p>
   <ul class="bullets">
-    <li><strong>Activation.</strong> <code>World::activate_expansion</code> is the one activation path: it compiles the battle tables and brings the quest runtime onto the pack, adopting a dormant block saved for it and handing its cleared bosses to the battle runtime.</li>
-    <li><strong>Deactivation.</strong> <code>World::deactivate_expansion</code> folds the cleared bosses into the progress and parks it as the dormant block, so a re-activation picks it up.</li>
-    <li><strong>Save and load.</strong> <code>WorldSaveState::save_full</code> writes the active pack's progress; <code>load_full</code> restores it when the block's pack id is the active pack's. A save without a block loads under a pack as fresh progress.</li>
-    <li><strong>Another pack's block.</strong> A block for any other pack, or one loaded with no pack active, is kept <strong>dormant</strong> and written back verbatim on the next save, so playing a session without the pack does not erase its progress; activating that pack later adopts the dormant block.</li>
-    <li><strong>A renamed pack.</strong> A renamed committed pack keeps its old saves: decoding maps a block's pack id through <code>quest_save::RENAMED_PACK_IDS</code> (the sample pack was <code>rebirth</code>), so the block matches the pack under its current id.</li>
+    <li>Activation: <code>World::activate_expansion</code> is the one activation path: it compiles the battle tables and brings the quest runtime onto the pack, adopting a dormant block saved for it and handing its cleared bosses to the battle runtime.</li>
+    <li>Deactivation: <code>World::deactivate_expansion</code> folds the cleared bosses into the progress and parks it as the dormant block, so a re-activation picks it up.</li>
+    <li>Save and load: <code>WorldSaveState::save_full</code> writes the active pack's progress; <code>load_full</code> restores it when the block's pack id is the active pack's. A save without a block loads under a pack as fresh progress.</li>
+    <li>Another pack's block: a block for any other pack, or one loaded with no pack active, is kept <strong>dormant</strong> and written back verbatim on the next save, so playing a session without the pack does not erase its progress; activating that pack later adopts the dormant block.</li>
+    <li>A renamed pack: a renamed committed pack keeps its old saves: decoding maps a block's pack id through <code>quest_save::RENAMED_PACK_IDS</code> (the sample pack was <code>rebirth</code>), so the block matches the pack under its current id.</li>
     <li>Another version of the pack. A block adopted under a different version of its pack - or one naming content the pack no longer defines - is reconciled as it is adopted (<code>legaia_engine_expansion::save_compat</code>): vanished quests, challenges, bosses, cards, boosters, items, arts and spells are dropped, kept quests' objective progress is resized, and one toast says what went (<a href="expansion-pack.html#save-compatibility">save compatibility</a>).</li>
   </ul>
 </section>

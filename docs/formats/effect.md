@@ -1,7 +1,7 @@
 # Effect bundles
 
 Two unrelated formats carry the "effect" name. The one battle code uses is the
-**runtime 2-pack** `data\battle\efect.dat` (extraction entry 0873): a sprite
+runtime 2-pack `data\battle\efect.dat` (extraction entry 0873): a sprite
 atlas, a pack of sprite animations and a pack of effect scripts that together
 drive the 2D billboard effects (hit sparks, element puffs, bursts). The other,
 the "on-disc bundle" with magic `0x02018B0C`, is not an effect format: the word
@@ -165,7 +165,7 @@ through the **raw TOC index** (`FUN_8003e8a8`; raw = extraction + 2). Read off
 | `0x4` | - (battle-type-conditional) | `0x367` / `0x36D` | 0869 / 0875 | streaming files `[type-0 VAB chunk][type-3 chunk]`; `0x36D` when `DAT_8007bd11 == 4`. Outside the block: these are the class-2 sound banks ([sfx-table.md](sfx-table.md)) |
 
 Label traps: the extraction filename labels for 0870 / 0871 read `sound_data`
-(the +2 label shift), and extraction **0874** is the retail `player_data` file
+(the +2 label shift), and extraction 0874 is the retail `player_data` file
 (`player.lzs`), not effect content. Its three LZS sections are the field
 character mesh pack, auxiliary models and field-character textures
 ([`character-mesh.md`](character-mesh.md)).
@@ -245,7 +245,7 @@ Two texture pools serve battle effects:
 | `etim.dat` | extraction 0870 | **battle-only**, uploaded on battle entry | pages `(320,0)` / `(384,0)` / `(448,0)`, CLUT rows 474..476 |
 | `player_data` §2 band | extraction 0874 §2, eight TIMs | **field-resident**, kept through battle | `fb_y = 256+`, CLUT rows 473 / 475 / 478 |
 
-**`etim.dat`** matches VRAM pixel-exact in every stable Rim Elm battle capture
+`etim.dat` matches VRAM pixel-exact in every stable Rim Elm battle capture
 (command menu, submenu, pre- and post-Seru-capture frames; a still-loading
 frame matches partially). Its pages sit at `fb_y = 0` in columns the field
 uses for town stage textures, so field captures hold unrelated texels there.
@@ -253,7 +253,7 @@ The engine uploads it on battle entry
 (`engine-scene::scene::upload_flame_atlas_into_vram`) into a throwaway VRAM copy
 that battle exit discards.
 
-**The `player_data` §2 band** holds the three field-character atlases at
+The `player_data` §2 band holds the three field-character atlases at
 `(832,256)` / `(852,256)` / `(872,256)`, two shared 256-colour pages at
 `(320,256)` / `(384,256)`, and two 16×64 extension tiles at `(880,384)` /
 `(880,448)` (full table:
@@ -314,7 +314,7 @@ A player Seru-magic cast pages in a per-summon code overlay
 attack is *Burning Attack*, → PROT 903), which supplies the summon's spawn
 logic.
 
-- **Primitives.** In a mid-cast capture (decoded with
+- Primitives: in a mid-cast capture (decoded with
   `psx_ram_image::prim_pool`) the flame is about 15 Gouraud-textured
   primitives (`POLY_GT3` / `POLY_GT4`) in a ~40×50 px region. All sample page
   `(832,256)` at 4bpp with CLUT **row 478**, across columns 0 / 16 / 32 at
@@ -323,7 +323,7 @@ logic.
 - Animation is geometric, not CLUT cycling. Two animation-distinct capture
   frames (`battle_gimard_tail_fire_a` / `_b`) have a byte-identical CLUT band
   (VRAM rows 470..499) while their framebuffers differ by about 21%.
-- **Render path.** A PCSX-Redux trace of a player Gimard cast shows the battle
+- Render path: a PCSX-Redux trace of a player Gimard cast shows the battle
   per-actor draw `FUN_80048A08` in lockstep with the rigid-TRS keyframe
   decoder `FUN_8004998C` → `FUN_80043390`. On the catalogued
   `gimard_burning_attack` state
@@ -336,17 +336,17 @@ logic.
 - So the player summon is posed like a monster body, with per-object rigid TRS
   keyframes. The port is the battle TRS-keyframe draw in
   `engine-vm/anim_vm.rs`.
-- **Stager overlays.** Extraction 903..913 carry real move-VM part records,
+- Stager overlays: Extraction 903..913 carry real move-VM part records,
   recovered at link base `0x801F69D8` by `legaia_overlay_images::summon_overlay` (the
   `jal 0x80023070` is in the SCUS stager `FUN_80021B04`, not in the overlay).
   The stager spawns 8 flame part-actors via `FUN_80021B04`; that phase loop is
   decoded from extraction 905, the spell-`0x83` slot. The engine drives the
   records as a `summon::SummonScene`, which per the trace is not the player
   summon's per-frame render path.
-- **CLUT uploads.** The overlay's three conditional `LoadImage` calls
+- CLUT uploads: the overlay's three conditional `LoadImage` calls
   (`RECT = {x=0, y=481+s5, w=240, h=1}`, source `a2 + s5*480 + 0x894`) target
   VRAM row 481+, the party-CLUT region, not row 478.
-- **The enemy move differs.** *Tail Fire* (spell id `0x27`) seats the move-FX
+- The enemy move differs: *Tail Fire* (spell id `0x27`) seats the move-FX
   module PROT 0900 in slot B and renders as one move-VM part-actor in the pool
   `DAT_801C90F0`, ticked by `FUN_80021DF4` → `FUN_80023070`
   ([`battle-action.md` § Enemy "Fire Tail"](../subsystems/battle-action-helpers.md#enemy-fire-tail---move-vm-part-not-the-widget-path)).
@@ -365,7 +365,7 @@ Dumps: `ghidra/scripts/funcs/overlay_battle_*.txt`.
 | `0x801DFDF8` | 0x290 | public spawn-effect API |
 | `0x801E0088` | 0x970 | per-frame walker (update + render) |
 
-**`0x801DE914` - init.** Called by `FUN_800520F0` case `0xE` with
+`0x801DE914` - init: Called by `FUN_800520F0` case `0xE` with
 `(id=0x1000, param=0xA00)`. It zeroes the 5008-byte pool at `_DAT_8007BD30`,
 treats `_DAT_8007BD5C` as the 2-pack, and converts both packs' offsets to
 pointers (gated by `byte[3] == 0`). It writes the 16-byte head record
@@ -376,7 +376,7 @@ scalars: pool `+0` (`0x1000`) is the child **motion scale** (unity:
 (`0xA00`) is the sprite **world scale**
 (`quad_size = atlas_w/h * 0xA00 >> 8`, ×10 texel size before projection).
 
-**`0x801DFDF8` - spawn API.** Signature
+`0x801DFDF8` - spawn API: Signature
 `(byte effect_id, short* world_pos, ushort angle)`. It reads
 `pack1[effect_id]` from the head record, allocates the first free slot in the
 32 × 28-byte master pool, writes position and angle, copies the script header
@@ -394,7 +394,7 @@ halted on the next pass, so the address does run as a move buffer. Burst anatomy
 and the pass each child first ticks on:
 [`functions/battle.md`](../reference/functions/battle.md#801f30c4).
 
-**`0x801E0088` - per-frame walker.** Pass 1 does spawn cadence plus child
+`0x801E0088` - per-frame walker: Pass 1 does spawn cadence plus child
 animation and motion, repeated `DAT_1F800393` times for frame-skip catch-up.
 Pass 2 renders one flat textured semi-transparent quad per live child
 (`0x09000000` packet tag, `0x2E`-code primitive, brightness from a triangular
@@ -420,10 +420,10 @@ about 4 sprites each fill the 128-child pool.
 Two producers call the spawn wrapper `FUN_801DFDF0`, and both split an
 effect-id byte on bit 7:
 
-- **bit 7 clear** (`0x01..=0x63`) → the 3D move-FX path: prototype
+- bit 7 clear (`0x01..=0x63`) → the 3D move-FX path: prototype
   `0x801F6324[id]` staged through `FUN_80050ED4` → `FUN_80021B04` (the move-VM
   scene graph, not this pool). `0x64` is a hardcoded screen flash.
-- **bit 7 set** (`0x80..=0xFE`) → this pool: `FUN_801DFDF0(id & 0x7F)` spawns
+- bit 7 set (`0x80..=0xFE`) → this pool: `FUN_801DFDF0(id & 0x7F)` spawns
   `pack1[id & 0x7F]`, including the two special-cased ids.
 
 | Producer | List it walks |
@@ -458,7 +458,7 @@ There is no string table naming effects; an effect's identity is its
 `legaia_game_tables::move_power::effect_trigger_index` builds it and
 `asset move-power <PROT 0898 entry> --effect-index` prints it (`--json` for
 the machine form). On the retail disc, 38 of the 44 move-power records are
-populated and cite **28** distinct keys. "Fired from" is the union over a
+populated and cite 28 distinct keys. "Fired from" is the union over a
 key's citers (`both` = cited from `+0x12` by some move and from `+0x16` by
 some move):
 
@@ -503,7 +503,7 @@ What the table shows:
   are cited by exactly one move.
 - The contact / launch split is real. 14 keys are cited from both lists,
   6 from `+0x12` only, 8 from `+0x16` only.
-- **The screen flash has one citer** (move `0x06`, launch).
+- The screen flash has one citer (move `0x06`, launch).
 - Six of the fifteen `proto3d` keys swap a palette. Nine carry CLUT
   source-x `0x00`; `0x1F` is `0xB0`; `0x1E`, `0x27`, `0x28`, `0x2A`, `0x2B`,
   `0x2C` are `0xD0`. Accessor

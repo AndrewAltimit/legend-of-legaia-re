@@ -36,7 +36,7 @@ Both invocations return zero hits. Widen the bounds to `0x80108000..0x8010A000` 
 
 Per-scene collision, region and trigger data is not in this RAM window. The systems that carry it:
 
-- **General town/field free-movement locomotion + collision** is `FUN_801d01b0` (player controller) + `FUN_801cfe4c` (collision), which sample a per-scene walkability tile map through the base pointer `_DAT_1f8003ec` (grid at `+0x4000`, 4 sub-cell wall bits per byte). See [`subsystems/field-locomotion.md`](../subsystems/field-locomotion.md). The collision data is a nibble grid keyed on the player tile.
+- General town/field free-movement locomotion + collision is `FUN_801d01b0` (player controller) + `FUN_801cfe4c` (collision), which sample a per-scene walkability tile map through the base pointer `_DAT_1f8003ec` (grid at `+0x4000`, 4 sub-cell wall bits per byte). See [`subsystems/field-locomotion.md`](../subsystems/field-locomotion.md). The collision data is a nibble grid keyed on the player tile.
 - A **tile-board grid** (cell `2` = wall) is installed inline in the field-VM event script by op `0x49`, but that drives the puzzle / board minigame mode, not general locomotion (see [`subsystems/tile-board.md`](../subsystems/tile-board.md)).
 - Per-scene **region / zone boxes** are 18-byte records at the MAN control block `_DAT_801c6ea4 + 0x4`, queried by player tile via `FUN_801dba20` (bbox in `bytes[1..4]`; `bytes[5..17]` is the region's [camera preset](encounter.md#man-section-3-the-camera-region-table), not pathing data).
 - The **encounter-record pointer** lives in actor records at `actor[+0x94]` - see [`subsystems/world-map.md`](../subsystems/world-map/entity-tick.md#encounter-record-installation) for that flow.

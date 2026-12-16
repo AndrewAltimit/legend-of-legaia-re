@@ -65,7 +65,7 @@ Two forms, both a pack:
 +0x04   u32  word_offset[count]
 ```
 
-`type` is `0x01` (`TIM_LIST`) in 8 carriers and `0x02` (`TMD`) in 10, and in **every**
+`type` is `0x01` (`TIM_LIST`) in 8 carriers and `0x02` (`TMD`) in 10, and in every
 case it agrees with the members' own magic - all-TIM (`0x00000010`) under type `0x01`,
 all-Legaia-TMD (`0x80000002`) under type `0x02`. `size` is the payload length: `4 + size`
 lands inside the entry, before its sector padding, in all 18.
@@ -109,11 +109,11 @@ The scene name comes from the name table at `0x80084548`. When the build flag at
 `FUN_8002541C` (`see ghidra/scripts/funcs/8002541c.txt`) calls that loader and then
 dispatches on the same mode:
 
-- **`0x0A`** - treats the buffer as a bare pack: `count = base[0]`, then for `i` in
+- `0x0A` - treats the buffer as a bare pack: `count = base[0]`, then for `i` in
   `0..count` reads `base[1 + i]`, shifts left 2 and calls `FUN_800198E0` (`LoadImage`) at
   `base + word_offset[i] * 4`. This is the reader the **five bare carriers** fit; the
   loop would run 17 million times on a chunk-headered one.
-- **`0x14`** - walks DATA_FIELD chunks: `size = *base & 0xFFFFFF`, dispatch
+- `0x14` - walks DATA_FIELD chunks: `size = *base & 0xFFFFFF`, dispatch
   `FUN_8001F05C(base + 4, *base, 0, 1)`, advance `base += (size & ~3) + 4`, stop when the
   size field is zero. This is the reader the **18 chunk-headered** carriers fit, and the
   type byte it hands the [asset-type dispatcher](asset-type.md) is exactly the `0x01` /
@@ -125,7 +125,7 @@ Both paths end in an already-documented reader; neither needs a field-pack parse
 
 ### `Flag` descriptor
 
-Nothing else picks the mode: it comes out of the scene's own asset table. The
+The mode comes from the scene's own asset table. The
 [asset-type dispatcher](asset-type.md) `FUN_8001F05C` handles type bytes `0x0A` / `0x0F`
 / `0x14` by returning `case << 8` (`andi` of the still-zero accumulator `s4`, plus the case) and nothing else
 (`8001f574`, `8001f60c`, `8001f658`). `FUN_80020224` ORs every descriptor's return into
@@ -246,7 +246,7 @@ confirming an overlay rather than a data buffer.
 | `0x80084140..0x80084398` | 526 B | Scene-bundle metadata |
 | `0x801F3488..0x801F69D8` | 7.6 KB | Top of slot A below slot B - the resident overlay image's tail ([memory map](../reference/memory-map.md)) |
 
-The 9 KB overlay slot does **not** change between mc2 and mc0 - both are town-resident
+The 9 KB overlay slot does not change between mc2 and mc0 - both are town-resident
 saves sharing a town overlay there.
 
 Disc-gated coverage: `town01_field_pack_save_documents_active_scene_and_ram_base` and

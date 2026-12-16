@@ -7,7 +7,7 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>What it really is</dt><dd>One <a href="data-field.html">DATA_FIELD</a> chunk wrapping one <a href="pack.html">container-formats::pack</a> - two formats this site already documents</dd>
+    <dt>What it is</dt><dd>One <a href="data-field.html">DATA_FIELD</a> chunk wrapping one <a href="pack.html">container-formats::pack</a> </dd>
     <dt>Where</dt><dd>Raw-TOC offset <code>+4</code> of a scene's <a href="cdname.html">CDNAME</a> block (extraction index <code>#define + 2</code>). 23 blocks carry one; the rest reserve the slot with a <a href="pochi.html">pochi filler</a></dd>
     <dt>The "magic"</dt><dd><code>0x01059B84</code> = <code>(TIM_LIST &lt;&lt; 24) | 0x059B84</code>. The low 24 bits are that carrier's payload length, so the word differs per file - it occurs exactly once in the whole archive</dd>
     <dt>Two forms</dt><dd>18 carriers lead with the chunk header; 5 carry the bare pack at offset 0. The bundle's <code>Flag</code> descriptor picks which</dd>
@@ -43,7 +43,7 @@
       <tr><td>after the table</td><td>rest</td><td>members</td><td>PSX <a href="tim.html">TIMs</a> under type <code>0x01</code>, Legaia <a href="tmd.html">TMDs</a> under type <code>0x02</code></td></tr>
     </tbody>
   </table>
-  <p>The type byte agrees with the members' own magic in <strong>every</strong> carrier: all-TIM (<code>0x00000010</code>)
+  <p>The type byte agrees with the members' own magic in every carrier: all-TIM (<code>0x00000010</code>)
   under <code>0x01</code> (<code>TIM_LIST</code>), all-Legaia-TMD (<code>0x80000002</code>) under <code>0x02</code> (<code>TMD</code>). Of the 18 chunk-headered carriers, eight are TIM packs and ten
   TMD packs; the five bare ones hold TIMs but for <code>monster_data</code>.</p>
   <p><code>size</code>, the low 24 bits of the chunk header, is the payload length: <code>4 + size</code> lands inside the entry, before its sector padding, in all 18.</p>
@@ -67,11 +67,11 @@
   </table>
   <p>The numbers behind those rows:</p>
   <ul class="bullets">
-    <li><strong>Schema.</strong> <code>CANONICAL_SCHEMA[96] = 0x16651</code> is the last member's word offset. town0b's table starts <code>0x62</code>.</li>
-    <li><strong>Shared block.</strong> The two carriers are <code>0005_town01</code> and <code>0023_town0c</code>; their first three texture members match byte for byte. Their last members sit at <code>0x16651</code> and <code>0x16a31</code>.</li>
-    <li><strong>Size clusters.</strong> <code>0x218</code> / <code>0x110</code> / <code>0x90</code> / <code>0x2088</code> words are 2144, 1088, 576 and <code>0x8220</code> bytes. The 2144-byte member is a 16&times;64 4bpp sprite with a 16-colour CLUT.</li>
-    <li><strong>Preamble.</strong> The earlier entries are the prescript <code>0003_town01</code> (6144 bytes) and the asset table <code>0004_town01</code> (227,328 bytes). The chunk header is at offset 0 of the carrier.</li>
-    <li><strong>One carrier per block.</strong> town01 = <code>0005</code>, town0b = <code>0014</code>, town0c = <code>0023</code>.</li>
+    <li>Schema: <code>CANONICAL_SCHEMA[96] = 0x16651</code> is the last member's word offset. town0b's table starts <code>0x62</code>.</li>
+    <li>Shared block: the two carriers are <code>0005_town01</code> and <code>0023_town0c</code>; their first three texture members match byte for byte. Their last members sit at <code>0x16651</code> and <code>0x16a31</code>.</li>
+    <li>Size clusters: <code>0x218</code> / <code>0x110</code> / <code>0x90</code> / <code>0x2088</code> words are 2144, 1088, 576 and <code>0x8220</code> bytes. The 2144-byte member is a 16&times;64 4bpp sprite with a 16-colour CLUT.</li>
+    <li>Preamble: the earlier entries are the prescript <code>0003_town01</code> (6144 bytes) and the asset table <code>0004_town01</code> (227,328 bytes). The chunk header is at offset 0 of the carrier.</li>
+    <li>One carrier per block: town01 = <code>0005</code>, town0b = <code>0014</code>, town0c = <code>0023</code>.</li>
   </ul>
   <p>The falsified format reading itself is recorded on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
 </section>
@@ -116,13 +116,13 @@
   <p>The scene name in the path comes from the name table at <code>0x80084548</code>. When the build flag at <code>0x8007B8C2</code> is set (retail), the whole path build is skipped for <code>FUN_8003EB98(*(0x80084540) + 4, *(0x8007B85C), 1)</code>, the by-index route named above.</p>
   <p>The two readers that retail bundles select work like this:</p>
   <ul class="bullets">
-    <li><strong>Mode <code>0x0A</code></strong> treats the buffer as a bare pack: <code>count = base[0]</code>, then for <code>i</code> in <code>0..count</code> it reads <code>base[1 + i]</code>, shifts left 2 and calls <code>FUN_800198E0</code> (<code>LoadImage</code>) at <code>base + word_offset[i] * 4</code>. This is the reader the five bare carriers fit; the loop would run 17 million times on a chunk-headered one.</li>
-    <li><strong>Mode <code>0x14</code></strong> walks DATA_FIELD chunks: <code>size = *base &amp; 0xFFFFFF</code>, dispatch <code>FUN_8001F05C(base + 4, *base, 0, 1)</code>, advance <code>base += (size &amp; ~3) + 4</code>, stop when the size field is zero. This is the reader the 18 chunk-headered carriers fit, and the type byte it hands the dispatcher is exactly the <code>0x01</code> / <code>0x02</code> that matches their members.</li>
+    <li>Mode <code>0x0A</code> treats the buffer as a bare pack: <code>count = base[0]</code>, then for <code>i</code> in <code>0..count</code> it reads <code>base[1 + i]</code>, shifts left 2 and calls <code>FUN_800198E0</code> (<code>LoadImage</code>) at <code>base + word_offset[i] * 4</code>. This is the reader the five bare carriers fit; the loop would run 17 million times on a chunk-headered one.</li>
+    <li>Mode <code>0x14</code> walks DATA_FIELD chunks: <code>size = *base &amp; 0xFFFFFF</code>, dispatch <code>FUN_8001F05C(base + 4, *base, 0, 1)</code>, advance <code>base += (size &amp; ~3) + 4</code>, stop when the size field is zero. This is the reader the 18 chunk-headered carriers fit, and the type byte it hands the dispatcher is exactly the <code>0x01</code> / <code>0x02</code> that matches their members.</li>
   </ul>
   <p>Both paths end in an already-documented reader; neither needs a field-pack parser.</p>
 
   <h3 id="flag-descriptor-is-the-mode">Flag descriptor</h3>
-  <p>Nothing else picks the mode: it comes out of the scene's own asset table. The dispatcher <code>FUN_8001F05C</code> handles type bytes
+  <p>The mode comes from the scene's own asset table. The dispatcher <code>FUN_8001F05C</code> handles type bytes
   <code>0x0A</code> / <code>0x0F</code> / <code>0x14</code> by returning <code>(case &lt;&lt; 8)</code> and nothing else (an <code>andi</code> of the still-zero accumulator <code>s4</code>, plus the case).</p>
   <p>The descriptor walker <code>FUN_80020224</code> ORs every descriptor's return into one status word. The field init shifts that right by 8 and hands it
   to <code>FUN_8002541C</code> (<code>801d6bf8</code>: <code>sra s1, s4, 0x8</code>, then <code>jal 0x8002541c</code>).</p>
@@ -250,7 +250,7 @@ if let Some((label, stale_base)) =
           <tr><td><code>0x801F3488..0x801F69D8</code></td><td class="num">7.6 KB</td><td>Top of slot A below slot B - the resident overlay image's tail (<a href="../reference/memory-map.html">memory map</a>)</td></tr>
         </tbody>
       </table></div>
-      <p>The 9 KB overlay slot does <strong>not</strong> change between <code>mc2</code> and <code>mc0</code>: both are town-resident saves sharing a town overlay there.</p>
+      <p>The 9 KB overlay slot does not change between <code>mc2</code> and <code>mc0</code>: both are town-resident saves sharing a town overlay there.</p>
       <p>Disc-gated coverage: <code>town01_field_pack_save_documents_active_scene_and_ram_base</code> and <code>town01_vs_town0c_diff_lights_up_field_pack_pool</code> in <code>crates/parity/tests/real_saves.rs</code>.</p>
     </div>
   </details>

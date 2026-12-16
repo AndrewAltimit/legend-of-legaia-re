@@ -52,7 +52,7 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Decisive invariant:</strong> type-0 + type-1 reconstitute one contiguous VAB whose header <code>total_size</code> (<code>+0x0C</code>) equals <code>chunk[0].size + chunk[1].size</code>. It holds, byte-verified, across <code>0877</code>&ndash;<code>0885</code> (PROT 0877: <code>0x2820 + 0x1BA90 = 0x1E2B0</code>). The reconstituted VAB parses with <code>psx_vab</code> and the terminator SEQ with <code>psx_seq</code>.</li>
+    <li>Decisive invariant: type-0 + type-1 reconstitute one contiguous VAB whose header <code>total_size</code> (<code>+0x0C</code>) equals <code>chunk[0].size + chunk[1].size</code>. It holds, byte-verified, across <code>0877</code>&ndash;<code>0885</code> (PROT 0877: <code>0x2820 + 0x1BA90 = 0x1E2B0</code>). The reconstituted VAB parses with <code>psx_vab</code> and the terminator SEQ with <code>psx_seq</code>.</li>
     <li>Type-1 depends on the consumer. On the graphics battle-init walk, <code>FUN_8001FE70</code>'s type-1 handler is the TIM/CLUT upload (<code>FUN_800198E0</code>); a sound pack's type-1 chunk is not a TIM but the VAB's sample pool.</li>
     <li>Not a bare VAG-record container. The VAG samples are the type-1 section <em>of a VAB</em>, indexed by the type-0 header, not a header-less stream.</li>
     <li>The content shape matches the <a href="scene-bundles.html">scene_vab_stream</a> BGM wrapper (VAB + SEQ); only the container differs: type-2-terminated streaming chunks here, the chunk0-prefixed form there.</li>
@@ -62,7 +62,7 @@
     <p>The chunk walker is the one the <a href="data-field.html">DATA_FIELD</a> dispatcher models, but <code>FUN_8001FE70</code> ends on a type-<code>0x02</code> chunk (non-zero size) where the DATA_FIELD walker <code>FUN_8002541C</code> ends on a zero-size header - so the DATA_FIELD parser mis-reads a <code>.dpk</code>. Use <code>legaia_container_formats::parse_streaming_with(buf, max, StreamTerminator::TypeTwo)</code>.</p>
   </aside>
   <h3 id="dpk-consumer">Readers</h3>
-  <p><code>FUN_8001FA88</code> loads the per-scene <code>.dpk</code> into the caller's buffer (<code>param_3</code>) and does <strong>not</strong> read it. The consumer is <code>FUN_8001FE70</code>, which battle init <code>FUN_800513F0</code> calls on that same buffer right after the load (<code>ghidra/scripts/funcs/800513f0.txt:405-413</code> passes <code>gp[0xA8C]</code> to both).</p>
+  <p><code>FUN_8001FA88</code> loads the per-scene <code>.dpk</code> into the caller's buffer (<code>param_3</code>) and does not read it. The consumer is <code>FUN_8001FE70</code>, which battle init <code>FUN_800513F0</code> calls on that same buffer right after the load (<code>ghidra/scripts/funcs/800513f0.txt:405-413</code> passes <code>gp[0xA8C]</code> to both).</p>
   <p><code>FUN_8001FE70</code> (<code>ghidra/scripts/funcs/8001fe70.txt</code>) is the generic streaming-chunk walker: type <code>1</code> goes to <code>FUN_800198E0</code>, type <code>2</code> is the terminator. Against the disc, PROT <code>0877</code> (<code>sound_data2</code>) walks cleanly as <code>[type 0: 0x2820][type 1: 0x1BA90][type 2: terminator]</code>, and the type-<code>2</code> marker lands inside the file.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">The loader's hardcoded <code>0x37A</code> is not the <code>.dpk</code></p>
@@ -124,8 +124,8 @@
   </table></div>
   <p>The field-file loader has two branches:</p>
   <ul class="bullets">
-    <li><strong>Dev branch.</strong> It builds <code>DATA\FIELD\</code> (<code>0x80010490</code>) + the scene name + <code>.MAP</code> and reads it into the caller's buffer. It then reads the same stem + <code>.PCH</code> into buffer <code>+0x12000</code>, zero-filling <code>0x800</code> bytes (one sector) there when the open fails (<code>0x8001F8F0..0x8001F908</code>). Last it reads <code>h:\PROT\FIELD\&lt;scene&gt;\efect.dat</code> into <code>_DAT_8007B8D0</code>.</li>
-    <li><strong>Retail branch</strong> (<code>0x8001F9A4..0x8001F9B4</code>). It reads <code>0x28</code> sectors from the scene block's base in one call: the <code>0x12000</code>-byte map, the one-sector <code>.PCH</code> and the prescript after it.</li>
+    <li>Dev branch: it builds <code>DATA\FIELD\</code> (<code>0x80010490</code>) + the scene name + <code>.MAP</code> and reads it into the caller's buffer. It then reads the same stem + <code>.PCH</code> into buffer <code>+0x12000</code>, zero-filling <code>0x800</code> bytes (one sector) there when the open fails (<code>0x8001F8F0..0x8001F908</code>). Last it reads <code>h:\PROT\FIELD\&lt;scene&gt;\efect.dat</code> into <code>_DAT_8007B8D0</code>.</li>
+    <li>Retail branch (<code>0x8001F9A4..0x8001F9B4</code>). It reads <code>0x28</code> sectors from the scene block's base in one call: the <code>0x12000</code>-byte map, the one-sector <code>.PCH</code> and the prescript after it.</li>
   </ul>
   <p>So <code>.MAP</code> is the <a href="field-map.html">field map</a> (slot 0 of every scene block, the fixed <code>0x12000</code> footprint) and <code>.PCH</code> the <a href="scene-v12-table.html">walk-on trigger sidecar</a> (slot 1, one <code>0x800</code> sector). Both files are on the retail disc; neither is a PsyQ SoundArtist intermediate.</p>
 </section>
@@ -151,8 +151,8 @@
   <h2>Development and retail paths</h2>
   <p>Both <code>FUN_8001FA88</code> and <code>FUN_8001FC00</code> carry a debug-flag carve-out (<code>_DAT_8007B8C2</code>):</p>
   <ul class="bullets">
-    <li><strong>Retail branch</strong> (flag non-zero, the value retail boots with) loads sound data by PROT index via the index-based loader <code>FUN_8003EB98</code>: raw TOC <code>0x37A</code> = extraction 888, which is <code>bse.dat</code> rather than the <code>.dpk</code>, plus <code>param_1 + 5</code> for the per-set pack.</li>
-    <li><strong>Dev branch</strong> (flag zero) opens an <code>h:\main\bg\domepack\&lt;name&gt;.dpk</code> path through <code>FUN_8003E6BC</code>. That helper does no name resolution: it is <code>strcpy</code>, then <code>FUN_800608F0</code> (<code>break 0x103</code>, a dev-station host trap), then fseek/fread/fclose. Retail hardware cannot service it.</li>
+    <li>Retail branch (flag non-zero, the value retail boots with) loads sound data by PROT index via the index-based loader <code>FUN_8003EB98</code>: raw TOC <code>0x37A</code> = extraction 888, which is <code>bse.dat</code> rather than the <code>.dpk</code>, plus <code>param_1 + 5</code> for the per-set pack.</li>
+    <li>Dev branch (flag zero) opens an <code>h:\main\bg\domepack\&lt;name&gt;.dpk</code> path through <code>FUN_8003E6BC</code>. That helper does no name resolution: it is <code>strcpy</code>, then <code>FUN_800608F0</code> (<code>break 0x103</code>, a dev-station host trap), then fseek/fread/fclose. Retail hardware cannot service it.</li>
   </ul>
   <p>Only the retail branch runs on a real disc; the dev branch is a build-time artefact whose paths are not in the filesystem. The same split appears in the <a href="../subsystems/asset-loader.html">asset loader</a>'s <code>FUN_800255B8</code>, so it is a pattern that repeats across loading subsystems.</p>
 </section>

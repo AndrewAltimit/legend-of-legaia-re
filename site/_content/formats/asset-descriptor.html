@@ -46,7 +46,7 @@
 
 <section class="doc-section" id="total-size">
   <h2>Second header word</h2>
-  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it - which is what rules out reading it as a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
+  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it , so it cannot be a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
   <p>The 105 carriers come from a structural sweep of all 1233 extracted PROT entries for this shape: <code>count</code> in <code>1..=64</code>, descriptor 0's <code>data_offset == 8 + count*8</code>, every type byte <code>&lt;= 0x14</code>, and every offset inside the entry. By count they split as:</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th><code>count</code></th><th>7</th><th>4</th><th>6</th><th>5</th><th>3</th><th>1</th></tr></thead>
@@ -69,7 +69,7 @@
 <section class="doc-section" id="where-it-appears">
   <h2>Uses on the disc</h2>
   <ul class="bullets">
-    <li>On the disc, at the top level. A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds <strong>105</strong> entries wearing this header at offset 0 - the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a> classes as <code>scene_asset_table</code> plus the <code>lzs_container</code> shapes.
+    <li>On the disc, at the top level. A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds 105 entries wearing this header at offset 0 - the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a> classes as <code>scene_asset_table</code> plus the <code>lzs_container</code> shapes.
       <br>An earlier reading of &quot;zero hits&quot; came from a detector that demanded a fixed descriptor count; the count word varies (80 carriers use 7, the rest 1, 3, 4, 5 or 6).</li>
     <li>Reached only through an overlay. The executable's static call graph never touches the walker - it looks like dead code until the town overlay's init is followed (<a href="#how-we-know">evidence</a>). This "zero static callers but alive via overlay" pattern recurs across the whole codebase; treat a zero-xref result as "needs an overlay sweep", never as "dead".</li>
     <li>Installs the party's field meshes. The same walk registers PROT 0874 &sect;0's five TMDs into the model slots the <a href="character-mesh.html">field-form character meshes</a> draw from.</li>
@@ -81,9 +81,9 @@
   <h2>Code that reads it</h2>
   <p>One retail routine walks the table, and the port runs the same walk at scene load.</p>
   <ul class="bullets">
-    <li><strong>Retail.</strong> <code>FUN_80020224</code> has zero static callers in <code>SCUS_942.54</code>. Its one caller on the disc is in the field overlay: <code>FUN_801D6704</code> (the overlay's <code>MAIN_INIT</code>) calls it at <code>0x801D6B0C</code> with <code>a0 = 0</code> and stores the result at <code>0x80087AF8</code>.</li>
-    <li><strong>Per pair.</strong> For each pair the walker calls the <a href="asset-type.html">asset-type dispatcher</a> as <code>FUN_8001F05C(base + data_offset, type_size, param, 0)</code> and ORs every return into one summary word.</li>
-    <li><strong>The port.</strong> <code>scene_asset_table::mesh_pool</code> walks every scene bundle's table and registers the meshes of the two mesh cases (<code>0x02</code> pack, <code>0x09</code> bare) in walk order.</li>
+    <li>Retail: <code>FUN_80020224</code> has zero static callers in <code>SCUS_942.54</code>. Its one caller on the disc is in the field overlay: <code>FUN_801D6704</code> (the overlay's <code>MAIN_INIT</code>) calls it at <code>0x801D6B0C</code> with <code>a0 = 0</code> and stores the result at <code>0x80087AF8</code>.</li>
+    <li>Per pair: for each pair the walker calls the <a href="asset-type.html">asset-type dispatcher</a> as <code>FUN_8001F05C(base + data_offset, type_size, param, 0)</code> and ORs every return into one summary word.</li>
+    <li>The port: <code>scene_asset_table::mesh_pool</code> walks every scene bundle's table and registers the meshes of the two mesh cases (<code>0x02</code> pack, <code>0x09</code> bare) in walk order.</li>
   </ul>
 </section>
 

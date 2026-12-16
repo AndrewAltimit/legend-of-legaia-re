@@ -82,8 +82,8 @@ tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre
   </table>
   <p>Unset loop points take the file's own loop, and else the whole clip. A file states a loop in one of two ways:</p>
   <ul class="bullets">
-    <li><strong>WAV:</strong> a <code>smpl</code> chunk's first loop (<code>dwEnd</code> is inclusive, so the region ends one past it).</li>
-    <li><strong>Ogg:</strong> a <code>LOOPSTART</code> comment with <code>LOOPLENGTH</code> or <code>LOOPEND</code>.</li>
+    <li>WAV: a <code>smpl</code> chunk's first loop (<code>dwEnd</code> is inclusive, so the region ends one past it).</li>
+    <li>Ogg: a <code>LOOPSTART</code> comment with <code>LOOPLENGTH</code> or <code>LOOPEND</code>.</li>
   </ul>
 
   <h3 id="music-picks"><code>[music]</code>: the pack's music picks</h3>
@@ -98,9 +98,9 @@ tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>After the results.</strong> The field track the battle swap stashed comes back after the victory music, as ever.</li>
-    <li><strong>Mode kinds.</strong> The mode-kind keys are <code>poker</code>, <code>card_duel</code>, <code>golf</code>, <code>race</code>, <code>prop_hunt</code> and <code>party_night</code>.</li>
-    <li><strong>After a mode.</strong> What played before comes back when the mode closes.</li>
+    <li>After the results: the field track the battle swap stashed comes back after the victory music, as ever.</li>
+    <li>Mode kinds: the mode-kind keys are <code>poker</code>, <code>card_duel</code>, <code>golf</code>, <code>race</code>, <code>prop_hunt</code> and <code>party_night</code>.</li>
+    <li>After a mode: what played before comes back when the mode closes.</li>
   </ul>
 </section>
 
@@ -164,10 +164,10 @@ volume = 0.5                    # 0..=1</code></pre>
     <li>nothing - a map that names no music never touches the slot.</li>
   </ol>
   <ul class="bullets">
-    <li><strong>Changes.</strong> A change cross-fades over <code>fade_frames</code>; the first pick after the map is entered starts with a cut, as a retail scene's music does.</li>
-    <li><strong>A script's pick.</strong> A script's pick (<code>World::expansion_set_music</code>, <a href="#the-world-api">below</a>) holds over the zones until it is cleared.</li>
-    <li><strong>Leaving.</strong> Walking off the pack's maps stops a pack track nobody replaced; a retail scene's own music replaces it the ordinary way.</li>
-    <li><strong>Ambient limit.</strong> A map places at most 16 ambient sources, at most 4 of them retail cues.</li>
+    <li>Changes: a change cross-fades over <code>fade_frames</code>; the first pick after the map is entered starts with a cut, as a retail scene's music does.</li>
+    <li>A script's pick: a script's pick (<code>World::expansion_set_music</code>, <a href="#the-world-api">below</a>) holds over the zones until it is cleared.</li>
+    <li>Leaving: Walking off the pack's maps stops a pack track nobody replaced; a retail scene's own music replaces it the ordinary way.</li>
+    <li>Ambient limit: a map places at most 16 ambient sources, at most 4 of them retail cues.</li>
   </ul>
   <h3 id="map-sound-triggers">Map sound triggers</h3>
   <p>A trigger zone may raise a sound:</p>
@@ -213,9 +213,9 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Retail takes the slot.</strong> A retail start, stop or pause (a battle swap, a cutscene's op <code>0x35</code>) takes the slot from a pack track.</li>
-    <li><strong>Pause.</strong> The BGM pause gate holds a pack track; the re-attach replays it from its start, as retail's does a score.</li>
-    <li><strong>Duck.</strong> The battle duck applies to it.</li>
+    <li>Retail takes the slot: a retail start, stop or pause (a battle swap, a cutscene's op <code>0x35</code>) takes the slot from a pack track.</li>
+    <li>Pause: the BGM pause gate holds a pack track; the re-attach replays it from its start, as retail's does a score.</li>
+    <li>Duck: the battle duck applies to it.</li>
   </ul>
 </section>
 
@@ -224,9 +224,9 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
   <p><code>World::expansion_play_sound</code> plays a <code>SoundRef</code>: a retail cue onto the cue ring, a pack sound onto the queue the session drains each audio frame (<code>World::take_expansion_sounds</code>) into a one-shot bus voice.</p>
   <p>An ambient source is a loop with a place. Each tick on a pack map the world recomputes every ambient source's level from the player and the camera (<code>audio::ambient_level</code>):</p>
   <ul class="bullets">
-    <li><strong>Level.</strong> Full volume within <code>inner</code>, <code>(1 - (d - inner) / (radius - inner))^2</code> out to <code>radius</code>, silent beyond, times <code>volume</code>.</li>
-    <li><strong>Pan.</strong> Equal-power, by where the source sits across the view (screen-right is the camera azimuth's rotation of <code>+X</code>), narrowing to the centre as the player reaches it.</li>
-    <li><strong>Presentation only.</strong> The simulation never reads a level back.</li>
+    <li>Level: Full volume within <code>inner</code>, <code>(1 - (d - inner) / (radius - inner))^2</code> out to <code>radius</code>, silent beyond, times <code>volume</code>.</li>
+    <li>Pan: Equal-power, by where the source sits across the view (screen-right is the camera azimuth's rotation of <code>+X</code>), narrowing to the centre as the player reaches it.</li>
+    <li>Presentation only: the simulation never reads a level back.</li>
   </ul>
   <p>How a source is driven depends on what it loops:</p>
   <table>
@@ -245,8 +245,8 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
   <p>With <code>normalize</code> on, its gain is <code>REFERENCE_RMS / rms</code>, clamped to <code>0.25..=4</code>, so every clip lands at an RMS of <code>0.07</code> of full scale (about -23 dBFS) before <code>gain</code> multiplies in.</p>
   <p>The reference sits at the level of the retail field scores through the port's mixer: <code>engine-session/tests/pack_audio_disc.rs</code> measures the 7F sanctum's drone against the floor's retail score at the mixer's output.</p>
   <ul class="bullets">
-    <li><strong>Tracks</strong> follow the BGM volume option and the battle duck.</li>
-    <li><strong>Sounds and ambient sources</strong> follow the SFX volume option (<code>AudioSink::set_bus_volumes</code>).</li>
+    <li>Tracks follow the BGM volume option and the battle duck.</li>
+    <li>Sounds and ambient sources follow the SFX volume option (<code>AudioSink::set_bus_volumes</code>).</li>
     <li>The bus as a whole. Mute, master volume, the full mono downmix and the options screen's Monaural row apply to the bus as to every other source.</li>
   </ul>
 </section>

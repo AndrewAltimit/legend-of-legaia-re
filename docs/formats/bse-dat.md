@@ -42,7 +42,7 @@ gives 88 sectors there, which would not fit; see
 
 ### Battle load
 
-`FUN_8001FA88` has exactly **one** caller anywhere on the disc: `jal 0x8001fa88`
+`FUN_8001FA88` has exactly one caller anywhere on the disc: `jal 0x8001fa88`
 at `0x80051A3C`, inside `FUN_800513F0` - **battle init**, the routine that also
 installs the battle-form party meshes
 ([`battle-data-pack.md`](battle-data-pack.md)). `FUN_800513F0` in turn is called
@@ -51,7 +51,7 @@ the setup-phase gate `ctx[+0x11] == 0` (`ctx = gp[0xA0C]`), which the same block
 then increments. So the bank is loaded at **battle-scene setup** and reloaded on
 every battle.
 
-So the bank is **not** loaded once at sound init and kept for the session.
+So the bank is not loaded once at sound init and kept for the session.
 `FUN_8001FA88` looks like a sound-init routine (it also loads the per-set
 `.dpk`, `byindex_sync_loader(param_1 + 5, …)`), but its caller is battle init.
 Sweeps: `find-address-word-refs.py 8001fa88 --prot` over SCUS, the 31 based
@@ -64,7 +64,7 @@ overlay images and all 1233 PROT entries returns that one `jal` and no word,
 
 `_DAT_8007B8D0` is where the bank *lands*, and it holds this bank only until
 the next field scene loads. The slot is the sound subsystem's
-**current-bundle** pointer, and the field asset loader repoints it at the
+current-bundle pointer, and the field asset loader repoints it at the
 scene's prescript bundle on every field load: `FUN_8001F7C0`
 `0x8001F840..0x8001F864` computes `*(0x1F800314 + 0xD8) + 0x12800` and stores it
 to `0x8007B8D0` (`sw v0,-0x4730(at)`). The slot-machine and arena overlays do
@@ -72,7 +72,7 @@ the same.
 
 That is why `FUN_8001FA88` does not simply leave the address there. Its tail
 (`0x8001FB8C..0x8001FBC0`) re-reads the buffer, resolves `base + offsets[0]`
-through the `+0x02` header word, and stores **that** to `gp+0x678` -
+through the `+0x02` header word, and stores that to `gp+0x678` -
 `sw a0,0x678(gp)`, the one and only writer. `see ghidra/scripts/funcs/8001fa88.txt`,
 `8001f7c0.txt`.
 
@@ -150,7 +150,7 @@ spans `0..12`, `l` is `60..69` and equals `60 + t` in all but a handful of rows,
 without the sustained bit), `id` is `0` in 289 rows and `2` in 8, and `+5..7`
 are zero in all 297.
 
-**This supersedes the `[a][b][key][flags][u32 v]` shape reading** this page
+This supersedes the `[a][b][key][flags][u32 v]` shape reading this page
 carried while the consumer was untraced. The names were descriptions of column
 *behaviour*, and one of them was wrong about the type: `+4` is a `u8` category
 followed by three unused bytes, not a `u32`. "Only 0 and 2 occur" was a real
@@ -175,7 +175,7 @@ Both reduce to the same expression once written against the ring id: `gp[0x678]
 exactly the row the drainer will resolve for that cue. In row terms the high
 leg is `row = id - 100` and the low leg `row = id + 129`, so the two tile
 `id 0x64..0xFF` onto rows `0..155` and `id 0x1B..0x47` onto rows `156..200`.
-The high leg also takes `id >= 0x100` when the attacker is **not** a party seat
+The high leg also takes `id >= 0x100` when the attacker is not a party seat
 (`category >= 3`) - the arts-voice leg claims those only for `category < 3` -
 and its `row = id - 100` keeps climbing there, which is what the 297-row table
 leaves headroom for.
@@ -199,7 +199,7 @@ chosen by the actor that fired it. `see ghidra/scripts/funcs/8004fe5c.txt`,
 | 888 | 4096 | 297 | `bse.dat` - the battle occupant of the `>= 0x200` bank, loaded by `FUN_8001FA88` (`0x37A`) |
 | 1195 | 2048 | 7 | one scene block's prescript record 0 - the same bank format, per scene |
 
-The two are **not** rival readings of one asset. The `>= 0x200` bank is a
+The two are not rival readings of one asset. The `>= 0x200` bank is a
 *role*, and the format on this page is what fills it; which file fills it
 depends on the mode. In battle that is `bse.dat`; in the field it is the
 scene's own prescript record 0
@@ -243,7 +243,7 @@ number stepping once per 16 rows, and `+0x18..+0x1F` the builder's
 `00C0 00C1 00C2 00C3` fill. Nothing in a row indexes the 297-row bank above it.
 
 The corpus closes it. Sweeping every extracted PROT entry for the `+0x18` fill run
-finds it in **221** entries, and in every one the hit sits at a file offset
+finds it in 221 entries, and in every one the hit sits at a file offset
 `≡ 0x1C (mod 0x20)` - the `VagAtr[k] + 0x18` phase, with no exceptions. All but
 two of those entries are live VAB carriers. The two that are not are 888 and
 1062, and both are byte-exact copies of a neighbour's tone table at the *same*
@@ -279,7 +279,7 @@ matches these two entries and nothing else - the per-scene banks do not match
 because in a scene bundle record 0 sits inside the prescript container rather
 than at offset 0 of the PROT entry.
 
-The zero-trailer test is the whole discriminator. "The `u32` at `+4` is under
+The zero-trailer test identifies the format. "The `u32` at `+4` is under
 `0x100`" is the same predicate: a category byte can never exceed `0xFF`, so
 the bound can only fail on a non-zero trailer.
 

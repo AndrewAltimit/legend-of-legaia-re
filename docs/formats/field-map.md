@@ -43,8 +43,7 @@ Dumps: `see ghidra/scripts/funcs/8003a55c.txt`,
 
 Both grids are `128 x 128` tiles of 128 world units. The collision grid's row
 stride is `0x80` (1 byte per tile) and the object map's is `0x100` (one `u16`
-per tile), which is why the two regions differ in size despite covering the
-same tiles.
+per tile), so the two regions differ in size although they cover the same tiles.
 
 <a id="the-whole-image-stays-resident"></a>
 
@@ -86,7 +85,7 @@ and `lh v1,0x4(v1)` (record count). Its record stride comes from a separate
 `addu a3,a3,a0`. Retail's strides are `4, 4, 4, 8`.
 `see ghidra/scripts/funcs/overlay_cutscene_mapview_801d5ae0.txt`.
 
-The fallback window is a property of the **read**, not of the file. The index
+The fallback window comes from the read and is not part of the file. The index
 path of the scene-asset loader `FUN_8001F7C0` issues a `0x28`-sector request
 (`li a1,0x28`, byte total `0x14000` - `lui s1,0x1` / `ori s1,s1,0x4000`), which
 is `0x2000` bytes more than the map. Those trailing sectors are the *next* PROT
@@ -97,28 +96,26 @@ is live-confirmed to fire: `uru`'s exit band `(36, 5, 42, 1)` exists in no
 `.MAP` record and reaches `FUN_8003BDE0` from the fallback read. The same loader stages
 `DATA\FIELD\<scene>.PCH` at `+0x12000` (zero-filling `0x800` bytes when the open
 fails - `lui v0,0x1` / `ori v0,v0,0x2000`, `li a2,0x800`) and sets
-`_DAT_8007B8D0 = base + 0x12800` (`lui a0,0x1` / `ori a0,a0,0x2800`), which is
-what fixes `0x12000` as the end of the map proper.
+`_DAT_8007B8D0 = base + 0x12800` (`lui a0,0x1` / `ori a0,a0,0x2800`), so the map ends at `0x12000`.
 `see ghidra/scripts/funcs/8001f7c0.txt`.
 
 ## Detection
 
-`size == 0x12000` **and** a trigger-block header that chains: `offset[0]` equal
+`size == 0x12000` and a trigger-block header that chains: `offset[0]` equal
 to the end of the header (`0x12`), each following `offset[k]` equal to the
 previous body's end plus the 2-byte gap, and the `u16` at `+0x00` equal to the
 end of the last body plus 2.
 
 Across the whole PROT corpus that chain holds for 100 entries with **zero**
-false positives, and **no** entry outside the `0x12000` size class satisfies it
-at `+0x10000`. The chain is a five-way agreement over nine header words, so it
-is not a shape random data falls into.
+false positives, and no entry outside the `0x12000` size class satisfies it
+at `+0x10000`. Five relations over nine header words must hold, so random data does not match.
 
 <a id="the-footprint-is-necessary-not-sufficient"></a>
 
 ### File size as a test
 
-`0x12000` is 36 sectors - a size, not a signature. **111** PROT entries carry
-it and only **101** are field maps. The other ten are ordinary members of their
+The size `0x12000` (36 sectors) does not identify the format. 111 PROT entries carry
+it and only 101 are field maps. The other ten are ordinary members of their
 scene blocks that happen to be that long:
 
 | Entry | Block slot | Class |
@@ -144,7 +141,7 @@ because "no walkable field" is a legitimate state for a scene that is only ever
 entered to play a script.
 
 That acceptance is gated on **the object table and the collision grid both
-being entirely zero**. Ungated it is not a test: an all-zero `0x12` -byte
+being entirely zero**. Without that condition the test is too weak: an all-zero `0x12` -byte
 window is a statement about 18 bytes, and entries 63 / 71 / 701 - TMD-stream
 entries with a fully populated collision grid - satisfy it by accident. Pairing
 the zeroed header with an empty field is what makes the escape hatch a
@@ -162,8 +159,7 @@ that carries every scene's collision data) and `unknown_low_entropy`, with a
 handful of the densest landing in `unknown_other`. Only the fixed footprint and
 the trigger-block chain separate them from padding.
 
-The corollary is a measurement trap worth carrying: a statistical class is not a
-verdict. See
+A statistical class is therefore not reliable for these entries. See
 [`tooling/disc-coverage.md`](../tooling/disc-coverage.md#a-statistical-class-is-not-a-verdict).
 
 ## Numbering
@@ -193,12 +189,11 @@ the product of two separately-resolved assets:
 ```
 
 Both consumers fail *quietly* when the second link breaks.
-`Scene::walk_heightfield` returns `None` with no LUT - no ground surface at all,
-not a flat one - and `field_env::resolve_env_draws` falls back to `world_y = 0`
+`Scene::walk_heightfield` returns `None` with no LUT (no ground surface) and `field_env::resolve_env_draws` falls back to `world_y = 0`
 for every placed object and terrain tile. The result is a scene that still draws
 its walls and props, flattened onto the origin plane, over nothing.
 
-So a floorless field scene is a symptom of MAN resolution, not of this file: the
+A field scene without a floor therefore has a MAN resolution problem, not a problem in this file: the
 map parses, the object layer resolves, and the placement counts stay right.
 `crates/engine-scene/tests/field_floor_layer_disc.rs` is the corpus-wide guard -
 it asserts the MAN and the LUT resolve for every field-map block on the disc bar

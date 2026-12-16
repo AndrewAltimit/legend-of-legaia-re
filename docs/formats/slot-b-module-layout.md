@@ -88,7 +88,7 @@ The head jump table does, and a table word is the stronger evidence of the two -
 a routine reached only through a table is still a routine.
 
 PROT 0949 is the worked case, and it is also a worked case for reading the
-**consumer's** pointer-forming instruction rather than counting table words.
+consumer's pointer-forming instruction rather than counting table words.
 Its stager `FUN_801F75BC` dispatches `sltiu v1, a1, 0x8` through a table based at
 `0x801F69F0` - six words into the image's leading VA run, not at the image head -
 so the table it owns is eight arms, `0x801F69F0..0x801F6A10`. Arm 0 is the
@@ -122,7 +122,7 @@ The record format is the summon part record
 transform node, a small library index for a modelled part, `0x4000` / `0x4001`
 for the two render-mode nodes `FUN_80021B04` special-cases.
 
-**One record's end is the next record's start**, so both ends of a claim are
+One record's end is the next record's start, so both ends of a claim are
 addresses the module's own code computes. That is the whole of the evidence,
 and it is why the band needs no length field, no terminator scan and no
 entropy test.
@@ -160,11 +160,11 @@ above the call. The walk
 backwards from the call's **delay slot**, over straight-line code, and follows
 three further shapes:
 
-- **The delay slot.** `lui a2,hi; jal FUN_80021B04; addiu a2,a2,lo` completes
+- The delay slot: `lui a2,hi; jal FUN_80021B04; addiu a2,a2,lo` completes
   the pair after the `jal` word. Reading only the words above the call left
   `$a2` holding the bare high half (`0x801F0000` / `0x80200000`), which lands
   outside the image and looks like a neighbour's record.
-- **A saved-register copy.** `move a2,s0` (`addu a2,s0,$zero`) hands over a
+- A saved-register copy: `move a2,s0` (`addu a2,s0,$zero`) hands over a
   pointer formed earlier in a saved register; the walk follows the copy, and
   while it follows `s0`-`s8` it reaches up to 256 words back, because no call
   can clobber a saved register. PROT 0912 forms `0x801F852C` with a `lui s4`
@@ -225,7 +225,7 @@ records. In 0909 those addresses hold nothing of 0909's, and without the filter
 the build buffer. The filter is corpus-free: an inherited fragment's calls fall
 outside this image's own framed partition.
 
-What it does **not** rest on is residue never frame-matching. It often does:
+What it does not rest on is residue never frame-matching. It often does:
 PROT 0943's residue contains three complete bodies and PROT 0961's two, and six
 band images (0908, 0910, 0920, 0943, 0945, 0961) carry a spawn call inside a
 frame-matched body that is another module's bytes. In 0909's shape the fragment
@@ -278,7 +278,7 @@ highest records are byte-identical in two cases (PROT 0927 and 0966 carry the
 same record), all four open `model_sel = -1`, and in all four the last
 cleanly-decoded instruction is `0x09 0x0FFF`; above it sits either a word that
 is no opcode or a zero run that does not tile at any opcode width. All four sit
-**below** the image's measured inherited tail, so they are the image's own
+below the image's measured inherited tail, so they are the image's own
 bytes and not a donor's.
 
 Five details decide whether this reproduces the measured extents or misses
@@ -314,7 +314,7 @@ that has a highest record bounds it. The seven that miss stall below the
 measured end and are a stated residue, not a rounding tolerance.
 
 The residue has exactly one direction, and the direction is a property of the
-**claim**, not of the walk's program counter - the two are easy to confuse.
+claim, not of the walk's program counter - the two are easy to confuse.
 What holds without exception is that no miss ever *terminates* above the
 measured end, so the rule never claims bytes the band does not bound; it
 declines to claim bytes the band does.
