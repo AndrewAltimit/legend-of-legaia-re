@@ -205,6 +205,10 @@ export const SCENES = {
    * three rows past its focus, so a widened view (`--mode wide169,wide219`) that scaled the near
    * edge inward drew the ground before the door black (`field_view_window::widened_window`). */
   mei_house: { scene: 'town01', record: [2, 20], ticks: 2640, every: 120, taps: every(45, 2630, 40, 'Cross') },
+  /* The field ripple over a live picture (ropeway P2[31]), and a boss fight's particle transition
+   * (teien P2[1]): under `--mode wide169,wide219` both run on into the margins. */
+  ripple_ropeway: { scene: 'ropeway', record: [2, 31], ticks: 240, every: 20, taps: every(45, 230, 40, 'Cross') },
+  boss_transition: { scene: 'teien', record: [2, 1], ticks: 1780, every: 10, taps: every(45, 1770, 40, 'Cross') },
   summit582: { scene: 'rikuroa', flags: [0x2FB, 0x281, 0x282, 0x283, 0x284, 0x285], seat: [7300, 9792], ticks: 1500, every: 60, hold: [[30, 55, 'Right']], taps: every(250, 1490, 20, 'Cross') },
 };
 /* A party wipe through to the title: Songi's cannon on `noaru`'s row 4 (as `cast_cannon`) with
