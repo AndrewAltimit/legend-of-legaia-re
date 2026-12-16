@@ -520,12 +520,17 @@ int gteMvmva(ivec3 r, ivec3 v) {
   return hi.x + hi.y + hi.z + ((lo.x + lo.y + lo.z) >> 12);
 }
 
-/* Whether an eye-space row holds a whole register pair and the corner is a
- * whole vertex: engine-render's gte_whole_registers. */
+/* Whether an eye-space row holds whole q3.12 entries and the corner is a
+ * whole vertex: engine-render's gte_whole_row. */
+bool gteWholeRow(vec4 row, vec3 v) {
+  vec3 q = row.xyz * 4096.0;
+  return all(lessThan(abs(q - round(q)), vec3(0.03))) && all(lessThan(abs(v - round(v)), vec3(0.002)));
+}
+
+/* Whether the row's translation is a whole register too, under a frame that
+ * stages the registers themselves: engine-render's gte_whole_registers. */
 bool gteWholeRegisters(vec4 row, vec3 v) {
-  if (u_gte_focus.w < 0.5) return false;
-  vec4 q = vec4(row.xyz * 4096.0, row.w);
-  return all(lessThan(abs(q - round(q)), vec4(0.03))) && all(lessThan(abs(v - round(v)), vec3(0.002)));
+  return u_gte_focus.w >= 0.5 && abs(row.w - round(row.w)) < 0.03 && gteWholeRow(row, v);
 }
 
 vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
@@ -552,10 +557,19 @@ vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
     vec4 g = vec4(v, 1.0);
     return floor(vec3(dot(rx, g), dot(ry, g), dot(rz, g)) + GTE_FLOAT_SLACK);
   }
+  vec3 t = floor(vec3(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
+  /* A draw under the camera's own rotation (the battle's ground grid and
+   * backdrop): the product in integers, as engine-render's gte_eye_point. */
+  if (gteWholeRow(rx, v) && gteWholeRow(ry, v) && gteWholeRow(rz, v)) {
+    ivec3 c = ivec3(round(v));
+    return t + vec3(ivec3(
+      gteMvmva(ivec3(round(rx.xyz * 4096.0)), c),
+      gteMvmva(ivec3(round(ry.xyz * 4096.0)), c),
+      gteMvmva(ivec3(round(rz.xyz * 4096.0)), c)));
+  }
   vec3 r0 = floor(rx.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
   vec3 r1 = floor(ry.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
   vec3 r2 = floor(rz.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
-  vec3 t = floor(vec3(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
   return floor(vec3(dot(r0, v), dot(r1, v), dot(r2, v)) + GTE_FLOAT_SLACK) + t;
 }
 

@@ -875,15 +875,25 @@ impl World {
     /// whole cell along X and Z and the focus height along Y, the
     /// translation retail's render pass gives the grid alone
     /// (`battle_ground_grid::grid_focus_shift`). Both battle hosts draw the
-    /// grid under it.
-    pub fn battle_ground_grid_shift(&self) -> (i32, i32, i32) {
-        legaia_engine_battle_vm::battle_ground_grid::grid_focus_shift(self.battle_draw_pose().focus)
+    /// grid under it. At the GTE's precision it carries the part of a unit
+    /// that stands the grid on the translation word that pass loads
+    /// (`psx_camera::gte_shift_for_own_matrix`).
+    pub fn battle_ground_grid_shift(&self) -> [f32; 3] {
+        let pose = self.battle_draw_pose();
+        let (x, y, z) = legaia_engine_battle_vm::battle_ground_grid::grid_focus_shift(pose.focus);
+        legaia_engine_camera::psx_camera::gte_shift_for_own_matrix(
+            [pose.pitch, pose.yaw, pose.roll].map(|u| u / 4096.0 * std::f32::consts::TAU),
+            pose.tr,
+            pose.focus,
+            legaia_engine_camera::projection::BATTLE_WORLD_SCALE as i32,
+            [x, y, z],
+        )
     }
 
     /// The cells of the `GRID_CELLS`-square ground grid the emitter draws
     /// this frame under the draw pose: its two culls
     /// (`battle_ground_grid::cell_mask_shifted`) over the cells standing at
-    /// [`Self::battle_ground_grid_shift`]. `extra` is the widescreen stage
+    /// the focus shift. `extra` is the widescreen stage
     /// widening (`widescreen::stage_extra`), `0` at 4:3. The battle hosts'
     /// PSX-mode grid mask.
     pub fn battle_ground_cell_mask(&self, extra: i16) -> Vec<bool> {

@@ -290,16 +290,16 @@ impl LegaiaRuntime {
     /// `World::battle_ground_grid_shift` in scaled world units, `(0, 0, 0)`
     /// outside a battle.
     fn battle_ground_shift(&self) -> (f32, f32, f32) {
-        let (x, y, z) = self
+        let [x, y, z] = self
             .scene_host
             .host()
             .filter(|_| self.play_battle_active())
             .map(|h| h.world.battle_ground_grid_shift())
             .unwrap_or_default();
         (
-            x as f32 * BATTLE_WORLD_SCALE,
-            y as f32 * BATTLE_WORLD_SCALE,
-            z as f32 * BATTLE_WORLD_SCALE,
+            x * BATTLE_WORLD_SCALE,
+            y * BATTLE_WORLD_SCALE,
+            z * BATTLE_WORLD_SCALE,
         )
     }
 

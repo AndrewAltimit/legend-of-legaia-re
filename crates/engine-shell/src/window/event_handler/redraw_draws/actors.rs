@@ -340,9 +340,9 @@ impl<'m> DrawCtx<'_, 'm> {
             // rounded up to a whole cell, and at the focus height
             // (`grid::grid_focus_shift`, the render pass's own translation
             // for it).
-            let (sx, sy, sz) = app.session.host.world.battle_ground_grid_shift();
+            let shift = app.session.host.world.battle_ground_grid_shift();
             let flip = PlayWindowApp::battle_stage_model()
-                * Mat4::from_translation(glam::Vec3::new(sx as f32, sy as f32, sz as f32));
+                * Mat4::from_translation(glam::Vec3::from_array(shift));
             draws.push(SceneDraw {
                 mesh: gmesh,
                 // Retail links every grid quad into one far ordering-table
