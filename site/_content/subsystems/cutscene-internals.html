@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cutscene.html">cutscenes</a> &middot; internals</div>
   <h1>Cutscene internals</h1>
-  <p class="lede">The register-level companion to <a href="cutscene.html">cutscenes</a>: how the movie overlay pumps sectors through its ring and feeds the MDEC chip, how a frame decodes step by step, and how the scripted opening's timeline, narration roller, camera mover, actor channels and gold grade work in retail and in the port. Read the main page first; this one assumes its vocabulary.</p>
+  <p class="lede">This page gives the register-level detail behind <a href="cutscene.html">cutscenes</a>: how the movie overlay streams sectors and feeds the MDEC chip, how a frame decodes step by step, and how the scripted opening's timeline, narration, camera, actors and gold grade work in retail and in the port. It uses the terms defined on the main page.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -48,7 +48,7 @@
       <rect class="dg-node-warn" x="510" y="259" width="60" height="22" rx="3"/>
       <rect class="dg-node-warn" x="730" y="259" width="60" height="22" rx="3"/>
     </svg>
-    <figcaption>The timeline never blocks on the roller or the mover: it spawns them and keeps executing, so camera cuts play under the scrolling text. It blocks only before a new crawl block, on a channel's completion flag, and before its terminal scene change.</figcaption>
+    <figcaption>The timeline starts the crawl and the camera move and keeps executing, so camera cuts play under the scrolling text. It waits only before a new crawl block while an earlier one is still scrolling, and on a flag of an actor it has started.</figcaption>
   </figure>
 </section>
 
@@ -66,18 +66,18 @@
       <tr><td>Feed</td><td>DMA-0 into the MDEC; an out-slice callback blits each 32-px strip into the slot's VRAM rect; sync waiters spin on a <code>0x100000</code>-iteration budget</td></tr>
     </tbody>
   </table>
-  <p id="engine-port---psx_mdecstr_player">The five MDEC register/DMA helpers (feed, reset, two sync waiters, timeout dump) are the port boundary: they describe the chip, so the port has no counterpart for them. Everything above them - loop, ring, pump, slice callback, output control word - is a decision about the bitstream and has a <code>crates/mdec</code> counterpart.</p>
+  <p id="engine-port---psx_mdecstr_player">The five MDEC register and DMA helpers (feed, reset, two sync waiters, timeout dump) are where the port stops. They drive the chip, so the port has no counterpart for them. The loop, ring, pump, slice callback and output control word above them each have a <code>crates/mdec</code> counterpart.</p>
   <details class="disclosure">
     <summary>The STRv2/v3 path (dev slots only)</summary>
     <div class="disclosure-body">
   <p>This decoder is a bit-prefix lookup, not a run/level VLC (variable-length code).</p>
-  <p>A table unpacked at runtime into <code>DAT_801E0A00</code> by <code>FUN_801F1A00</code> - called once per movie even for Iki slots that never read it - stores pre-baked MDEC output codes, one to three per hit plus a bit length. It has four regions: luma DC, chroma DC, AC primary, AC secondary.</p>
-  <p>Only three things are computed rather than looked up: the DC coefficients (raw 10-bit in v2; size-prefixed predicted differences per channel in v3), the <code>0x7C1F</code> escape codes and the end padding.</p>
-  <p>The port has it as <code>psx_mdec::strv2_table</code> (the unpacker, CLI <code>mdec strv2-table &lt;overlay&gt;</code>) and <code>strv2_decode::decode_frame</code>. With no retail movie on this path there is no golden decode, so its tests pin the code paths against the disassembly.</p>
+  <p><code>FUN_801F1A00</code> unpacks a table into <code>DAT_801E0A00</code> at run time, once per movie, even for Iki slots that never read it. The table stores pre-baked MDEC output codes, one to three per hit, plus a bit length. It has four regions: luma DC, chroma DC, AC primary, AC secondary.</p>
+  <p>Three things are computed and not looked up: the DC coefficients (raw 10-bit in v2; size-prefixed predicted differences per channel in v3), the <code>0x7C1F</code> escape codes and the end padding.</p>
+  <p>The port has it as <code>psx_mdec::strv2_table</code> (the unpacker, CLI <code>mdec strv2-table &lt;overlay&gt;</code>) and <code>strv2_decode::decode_frame</code>. No retail movie uses this path, so there is no reference decode; the tests pin the code paths against the disassembly.</p>
     </div>
   </details>
   <details class="disclosure">
-    <summary>Overlay residency window (captured during playback)</summary>
+    <summary>Overlay data during playback</summary>
     <div class="disclosure-body">
       <table class="layout">
         <thead><tr><th>Address</th><th>Stride</th><th>Contents</th></tr></thead>
@@ -111,13 +111,17 @@
 </section>
 
 <section class="doc-section" id="timeline" data-doc-sub="timeline-execution-model-ghidra-traced">
-  <h2>The opening timeline</h2>
-  <p id="record-spawn-mechanisms-live-probe-pinned">A timeline is a <strong>partition-2 named record</strong> in the scene MAN, executed by the ordinary field VM. Two things spawn one: op <code>0x44</code> in the scene's entry script (operand = a global record index re-based into partition 2), or a walk-on tile trigger (kind-1 record <code>[tile_x][tile_z][p2_record][gate]</code> in the scene <code>.MAP</code>'s trigger block; the entry seat lands on the tile and fires the same tick). Both end in <code>FUN_8003BDE0</code>, which tests the record's story-flag gates against the bitmap at <code>DAT_80085758</code> and spawns a VM context. A walk-on record spawns inside the player tick, ahead of the tick's follow ease, so on its first frame the camera still eases onto the player, and a glide the record's first slice arms leaves from that eased view.</p>
-  <p><strong>The scene's entry script runs first.</strong> The MAN loader <code>FUN_8003AEB0</code> runs the script's install slice itself (<code>FUN_8003AB2C</code>, which calls the dispatcher directly), before any actor-list pass. So on the arrival frame the entry script's ops land before an arrival record's.</p>
-  <p>In <code>town01</code> that order decides the visible tile window. The entry script sets the walking window <code>(-10, -6, 8, 14)</code>, and the opening record then sets <code>(-17, -13, 10, 31)</code>, which keeps the whole village in the establishing pan.</p>
+  <h2>Opening timeline</h2>
+  <p id="record-spawn-mechanisms-live-probe-pinned">A timeline is a <strong>partition-2 named record</strong> in the scene MAN, executed by the ordinary field VM. Two things start one:</p>
+  <p>Op <code>0x44</code> in the scene's entry script, whose operand is a global record index re-based into partition 2.</p>
+  <p>A walk-on tile trigger: a kind-1 record <code>[tile_x][tile_z][p2_record][gate]</code> in the scene <code>.MAP</code>'s trigger block. The entry seat lands on the tile and fires the same tick.</p>
+  <p>Both end in <code>FUN_8003BDE0</code>, which tests the record's story-flag gates against the bitmap at <code>DAT_80085758</code> and spawns a VM context.</p>
+  <p>A walk-on record spawns inside the player tick, ahead of the tick's follow ease. On its first frame the camera therefore still eases onto the player, and a glide the record's first slice arms leaves from that eased view.</p>
+  <p>The scene's entry script runs its first ops before an arrival record does. The MAN loader <code>FUN_8003AEB0</code> runs the script's install slice itself (<code>FUN_8003AB2C</code>, which calls the dispatcher directly), before any actor-list pass.</p>
+  <p>In <code>town01</code>, for example, the entry script sets the walking window <code>(-10, -6, 8, 14)</code> and the opening record then sets <code>(-17, -13, 10, 31)</code>, which keeps the whole village in the establishing pan.</p>
   <p>The engine opens its first tick with that slice, ahead of a record installed at scene entry, and then runs the frame's own system pass, the script's second, as retail's first frame does.</p>
   <p>With the retail load times on, the slice runs inside the load. The init then reads the track it named and the side-band bank, 55 vsyncs each, so the new scene's music starts 55 vsyncs before its first frame, while the screen is still black.</p>
-  <p>A shot crops by the region box its record's player moves latched, even when it aims outside it. The opening's first shot (<code>opdeene</code> <code>P2[18]</code>, focus tile <code>(84, 95)</code>) looks past the box <code>(33, 0)..(73, 67)</code>, so retail draws nothing behind the first lines of the crawl until the next shot re-aims at the player; the engine holds the same black frame instead of drawing the map's far side.</p>
+  <p>A shot crops by the region box that its record's player moves latched, even when it aims outside it. Retail's first opening shot (<code>opdeene</code> <code>P2[18]</code>, focus tile <code>(84, 95)</code>) looks past the box <code>(33, 0)..(73, 67)</code>, so nothing is drawn behind the first lines of the crawl until the next shot re-aims at the player. The engine holds the same black frame and does not draw the map's far side.</p>
   <table class="layout">
     <thead><tr><th>Field</th><th>Size</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -129,12 +133,13 @@
       <tr><td>script</td><td>-</td><td>Entry PC; <code>opdeene</code> record 18 opens with an effect-colour reset then <code>GFLAG_SET 26</code></td></tr>
     </tbody>
   </table>
-  <p>System flag <code>7</code> is raised by the MAN loader <code>FUN_8003AEB0</code> on every scene load (<code>ori 0x1</code> into <code>0x80085758</code> at <code>0x8003AEF4</code>), and no shipped script clears it. A record whose C1 list names it never spawns: over a hundred developer leftovers carry one, among them <code>town01</code>'s two <code>サウンド外</code> / <code>サウンド内</code> walk-on records south of the Genesis Tree, whose whole body is a <code>Greetings.</code> box.</p>
-  <p>Nearly every op in the record carries the cross-context target <code>0xF8</code>, which resolves to the player / camera-anchor actor - so the timeline drives the camera and the lead actor rather than itself. On-disc records have no end opcode: they park in a <code>Nop</code>+<code>JmpRel</code>-to-self loop or loop back to their top as a resident driver, and retail leaves them spinning invisibly.</p>
+  <p>A record whose C1 list names system flag <code>7</code> never spawns. The MAN loader <code>FUN_8003AEB0</code> raises the flag on every scene load (<code>ori 0x1</code> into <code>0x80085758</code> at <code>0x8003AEF4</code>), and no shipped script clears it. Over a hundred developer leftovers carry it, among them <code>town01</code>'s two <code>サウンド外</code> / <code>サウンド内</code> walk-on records south of the Genesis Tree, whose whole body is a <code>Greetings.</code> box.</p>
+  <p>Nearly every op in the record carries the cross-context target <code>0xF8</code>, which resolves to the player / camera-anchor actor, so the timeline drives the camera and the lead actor. On-disc records have no end opcode: they park in a <code>Nop</code>+<code>JmpRel</code>-to-self loop or loop back to their top as a resident driver, and retail leaves them running with no visible effect.</p>
 
   <h3 id="camera">Camera Configure (op <code>0x45</code>)</h3>
-  <p>A big-endian 10-bit mask selects which of ten signed-16 parameters follow; each is written to a camera struct at <code>0x801C6EA8</code> and committed by <code>FUN_801DE084</code>, which either snaps (<code>apply == 0</code>, killing any glide in flight) or hands a mover actor ten <code>(start, end)</code> pairs plus one shared progress, duration and curve.</p>
-  <p>APPLY (<code>45 C0 00 00</code>) and the snap zone arms <code>4C 39</code> / <code>4C 3E</code> write the follow shot inside the op, for the player and the region box as they stand there; a shot staged behind one in the same slice holds. Scratchpad bit <code>0x10000</code> (<code>2E 10</code>) lets the follow camera run while a record holds the player (<code>0x801D1704..0x801D1740</code>): <code>conc2</code> <code>P2[13]</code> raises it around a walk, and the camera walks with the party. The ease still runs only on a pass the carried player's footing moved, read against his own pass copy: <code>town01</code> <code>P2[4]</code> walks Vahn west from vsync <code>91</code> and the retail ease waits for the floor to fall at <code>109</code>, so the port takes its settle pair fresh when a shot is handed back this way.</p>
+  <p>Op <code>0x45</code> sets any subset of ten camera parameters and either cuts or glides to them. A big-endian 10-bit mask selects which signed-16 parameters follow. Each is written to a camera struct at <code>0x801C6EA8</code> and committed by <code>FUN_801DE084</code>, which either snaps (<code>apply == 0</code>, killing any glide in flight) or hands a mover actor ten <code>(start, end)</code> pairs plus one shared progress, duration and curve.</p>
+  <p>APPLY (<code>45 C0 00 00</code>) and the snap zone arms <code>4C 39</code> / <code>4C 3E</code> write the follow shot inside the op, for the player and the region box as they stand there. A shot staged behind one in the same slice holds.</p>
+  <p>Scratchpad bit <code>0x10000</code> (<code>2E 10</code>) lets the follow camera run while a record holds the player (<code>0x801D1704..0x801D1740</code>). <code>conc2</code> <code>P2[13]</code> raises it around a walk, and the camera walks with the party. The ease still runs only on a pass the carried player's footing moved, read against his own pass copy, so the port takes its settle pair fresh when a shot is handed back this way. <code>town01</code> <code>P2[4]</code> shows the rule: it walks Vahn west from vsync <code>91</code>, and the retail ease waits for the floor to fall at <code>109</code>.</p>
   <table>
     <thead><tr><th>Param</th><th>Global</th><th>Role</th></tr></thead>
     <tbody>
@@ -154,28 +159,29 @@
       <tr><td>4</td><td>Ease-in-out</td><td>Curve 3 to the midpoint over <code>d &gt;&gt; 1</code>, then curve 2</td></tr>
     </tbody>
   </table>
-  <p>Port: <code>legaia_engine_camera::camera_mover</code>, and <a href="../reference/glossary.html#t-host">both play hosts</a> draw a scripted shot from the camera globals it writes (<code>frame_step::scripted_view</code>). Because retail scales the world 6&times; and the engine renders at 1&times;, <code>tr_eye</code> is divided by 6 - the perspective divide makes both project identically. Reference frame: focus <code>(8640, 0, 10304)</code>, pitch 180, yaw &minus;2967, <code>H</code> 792, <code>tr_eye (260, 1293, 17145)</code> projects the party to <code>(172, 180)</code>, matching the capture.</p>
-  <h4 id="smooth-camera">The port's smooth camera draws the vsyncs between</h4>
-  <p>Because the mover steps once a game frame, a glide moves a whole <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> at a time and holds between: <code>izumi</code>&rsquo;s arrival glide runs at step 4 and draws 15 poses a second.</p>
-  <p>The port&rsquo;s default draws the vsyncs between (<code>WorldToggles::smooth_camera</code>, off under <code>--retail</code>). A draw that falls part of the way through its game frame takes that part of the move to the pose the next frame will store, which the mover fixes in advance. The stored poses stay retail&rsquo;s integers and the draws between land on fractions of a unit, so a slow pan does not stutter on the integer grid.</p>
+  <p>Port: <code>legaia_engine_camera::camera_mover</code>, and <a href="../reference/glossary.html#t-host">both play hosts</a> draw a scripted shot from the camera globals it writes (<code>frame_step::scripted_view</code>). Retail scales the world 6× and the engine renders at 1×, so <code>tr_eye</code> is divided by 6, and the perspective divide makes both project identically.</p>
+  <p>Reference frame: focus <code>(8640, 0, 10304)</code>, pitch 180, yaw −2967, <code>H</code> 792 and <code>tr_eye (260, 1293, 17145)</code> project the party to <code>(172, 180)</code>, matching the capture.</p>
+  <h4 id="smooth-camera">Smooth camera</h4>
+  <p>The port draws the camera between retail's steps, so a glide moves on every vsync. Retail's mover steps once a game frame, so a glide moves a whole <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> at a time and holds between: <code>izumi</code>'s arrival glide runs at step 4 and draws 15 poses a second.</p>
+  <p>The smooth camera is the default (<code>WorldToggles::smooth_camera</code>, off under <code>--retail</code>). A draw that falls part of the way through its game frame takes that part of the move to the pose the next frame will store, which the mover fixes in advance. The stored poses stay retail's integers and the draws between land on fractions of a unit, so a slow pan does not stutter on the integer grid.</p>
   <ul class="bullets">
-    <li><strong>Cuts stay cuts.</strong> A snap or a scene change leaves no mover in flight, so a cut draws as a cut, and a battle never leads.</li>
-    <li><strong>Presentation-only.</strong> The camera globals, the fog pool&rsquo;s shot and every other simulation read keep the stored pose, and under <code>--retail</code> the frame is that pose, bit for bit.</li>
-    <li><strong>A shot staged at scene entry shows from its first frame.</strong> The follow arm also draws a script&rsquo;s glide from the globals before the zone camera has composed, as retail&rsquo;s view builder <code>FUN_800172C0</code> always reads them.</li>
+    <li>A snap or a scene change leaves no mover in flight, so a cut draws as a cut. A battle camera is never drawn ahead.</li>
+    <li>The camera globals, the fog pool's shot and every other simulation read keep the stored pose, and under <code>--retail</code> the frame is that pose, bit for bit.</li>
+    <li>A shot staged at scene entry shows from its first frame. The follow arm also draws a script's glide from the globals before the zone camera has composed, as retail's view builder <code>FUN_800172C0</code> always reads them.</li>
   </ul>
-  <h4 id="smooth-camera-stepped">Moves with no known next pose are drawn a step behind</h4>
-  <p>A glide is the one camera move with a known next pose. The follow camera&rsquo;s ease steps once a game pass toward the shot the zone composes, and a script that re-applies its shot every frame steps the same way. Each such move lands whole on one vsync and holds after it: a walk through Rim Elm&rsquo;s follow pan holds on half its vsyncs.</p>
-  <p>The smooth camera draws such a move a step behind, from where the draw stood to the new pose over the frame after it - the trade the battle draw makes.</p>
+  <h4 id="smooth-camera-stepped">Stepped moves</h4>
+  <p>A camera move without a known next pose is drawn one frame step behind. The follow camera's ease steps once a game pass toward the shot the zone composes, and a script that re-applies its shot every frame steps the same way. Each such move lands whole on one vsync and holds after it: in a walk through Rim Elm the follow pan holds on half its vsyncs.</p>
+  <p>The smooth camera draws such a move from where the draw stood to the new pose, over the frame after it, as the smooth battle camera does.</p>
   <ul class="bullets">
-    <li><strong>The player does not shake.</strong> The focus the follow camera pins on the walking player every vsync stays live, so the figure does not shake on screen.</li>
-    <li><strong>Cuts draw at once.</strong> A cut (a scene entry, the follow camera&rsquo;s snap, or a large jump) draws at once.</li>
-    <li><strong>Fog follows the drawn camera.</strong> The fog sheets, which the original projects once a pass through that pass&rsquo;s camera, are projected again through the drawn camera, so they do not trail the scene by up to 7 pixels between passes.</li>
+    <li>The focus that the follow camera pins on the walking player every vsync stays live, so the figure does not shake on screen.</li>
+    <li>A cut (a scene entry, the follow camera's snap, or a large jump) draws at once.</li>
+    <li>The fog sheets, which the original projects once a pass through that pass's camera, are projected again through the drawn camera, so they do not trail the scene by up to 7 pixels between passes.</li>
   </ul>
-  <p>All of it is presentation-only: with the smooth camera on and off, a walk stores the same camera, player and random stream on every vsync.</p>
-  <p id="izumi-arrival">The port&rsquo;s Hunter&rsquo;s Spring entry runs a 120-frame linear glide. No capture of a first visit exists yet; a capture of a revisit shows no glide at all, the camera standing on its arrival framing at step 2, which the port seeded from that moment also shows.</p>
+  <p>All of this affects the picture only: with the smooth camera on and off, a walk stores the same camera, player and random stream on every vsync.</p>
+  <p id="izumi-arrival">The port's Hunter's Spring entry runs a 120-frame linear glide. No capture of a first visit exists yet. A capture of a revisit shows no glide: the camera stands on its arrival framing at step 2, and the port seeded from that moment shows the same.</p>
 
-  <h3 id="roller" data-doc-sub="narration-playback---the-crawl-roller-fun_80037174">The narration roller</h3>
-  <p>Spawn op <code>CC F8 80 N</code> allocates a child actor from template <code>DAT_801F28A0</code> with handler <code>FUN_80037174</code>, points its script pointer at the page-count byte, and the parent measures the pages to skip past the block. Config op <code>CC F8 E8 w0 w1 w2 w3</code> (four signed-16 words) is mode-selected by <code>w3</code>:</p>
+  <h3 id="roller" data-doc-sub="narration-playback---the-crawl-roller-fun_80037174">Narration roller</h3>
+  <p>Op <code>CC F8 80 N</code> starts a crawl of <code>N</code> pages. It allocates a child actor from template <code>DAT_801F28A0</code> with handler <code>FUN_80037174</code> and points its script pointer at the page-count byte, and the parent measures the pages to skip past the block. A second op, <code>CC F8 E8 w0 w1 w2 w3</code> (four signed-16 words), configures it; <code>w3</code> selects the mode:</p>
   <table>
     <thead><tr><th><code>w3</code></th><th>Effect</th></tr></thead>
     <tbody>
@@ -185,7 +191,7 @@
       <tr><td>3</td><td>Unlink the child</td></tr>
     </tbody>
   </table>
-  <p>Geometry and speed come from the scene: the roller reads its config block through <code>*0x801C6EA4</code>, the scene reset <code>FUN_8003A024</code> stores <code>0x40 / 8 / 4 / 0</code>, and a seed op overwrites the first three. A <code>4C E8</code> release count is block state too, so it dies with the scene. Every crawl block on the disc runs on a seed op placed immediately before it, or on the one an earlier block of the same scene left:</p>
+  <p>Geometry and speed come from the scene. The roller reads its config block through <code>*0x801C6EA4</code>, the scene reset <code>FUN_8003A024</code> stores <code>0x40 / 8 / 4 / 0</code>, and a seed op overwrites the first three. A <code>4C E8</code> release count is block state too, so it is cleared with the scene. Every crawl block on the disc runs on a seed op placed immediately before it, or on the one an earlier block of the same scene left:</p>
   <table>
     <thead><tr><th>Scene</th><th>Seeds (<code>top / slots / divisor</code>), in script order</th></tr></thead>
     <tbody>
@@ -195,26 +201,29 @@
       <tr><td><code>map01</code></td><td><code>0x80 / 5 / 4</code></td></tr>
     </tbody>
   </table>
-  <p>The line pitch is a fixed 16 (retail <code>addiu s3,s3,0x10</code>). The clock is the adaptive frame step <code>DAT_1F800393</code>: the accumulator gains it each frame and a pixel of climb happens when it reaches the divisor, the remainder dropped. With <code>opdeene</code>'s frame-step floor of 3 (written by its own prescript), divisor 4 climbs a pixel every two frames.</p>
+  <p>The line pitch is a fixed 16 (retail <code>addiu s3,s3,0x10</code>). The scroll advances with the adaptive frame step <code>DAT_1F800393</code>: the accumulator gains it each frame, and the crawl climbs a pixel when it reaches the divisor, dropping the remainder. With <code>opdeene</code>'s frame-step floor of 3 (written by its own prescript), divisor 4 climbs a pixel every two frames.</p>
   <p>Lines draw centred, all glyphs at once, scrolling upward in a clipped window. The single-line balloon (<code>4C E1</code>, centred at <code>Y = 180</code>, 120-frame timer) is a different op and never carries the crawl. Port <code>engine-field::cutscene_narration</code> (<code>CutsceneNarration</code> + <code>RollerSeed::config_op_before</code>).</p>
 
   <h3 id="channels" data-doc="per-actor-channels---the-vignette-actors">Per-actor channels</h3>
-  <p>Retail spawns one script context per partition-1 placement at scene entry (<code>FUN_8003A1E4</code>); its script id is <code>partition-0 count + placement index</code>, the id space cross-context ops resolve through. The timeline halt-acquires channels <code>0x05..0x0F</code> (a sweep of <code>4C 85</code>), pokes each beat (<code>4C 45</code> param, <code>4B</code> animate, <code>23</code>/<code>A3</code> move), resumes with <code>B2 &lt;id&gt; 0A</code>, and waits at <code>B3 &lt;id&gt; &lt;bit&gt;</code> until the channel's own script raises its completion flag. Even a halted channel keeps animating, because the per-actor anim tick runs independently of the parked script PC.</p>
-  <p>Port <code>legaia_engine_field::field_channels</code>: one <code>FieldChannel</code> per placement, stepped a slice per tick; pokes run against the resolved context; a failing cross-context flag test parks the timeline (bounded by <code>CHANNEL_WAIT_PARK_TIMEOUT</code>, falling back to a step-past). The player channel <code>0xF8</code> is modelled directly: <code>ExecMove</code> arms a countdown and the halt-acquire parks until it drains, so door records flow on to their scene change. Idle clips come from the scene's ANM bundle, whose descriptor-count seed is not uniform - the prologue scenes resolve only at count &ge; 5, so the render searches <code>[3, 5, 6, 7]</code>.</p>
+  <p>Each placed actor has a script context of its own, and the timeline writes into it. Retail spawns one context per partition-1 placement at scene entry (<code>FUN_8003A1E4</code>); its script id is <code>partition-0 count + placement index</code>, the id space cross-context ops resolve through.</p>
+  <p>The timeline halt-acquires channels <code>0x05..0x0F</code> (a sweep of <code>4C 85</code>), pokes each beat (<code>4C 45</code> param, <code>4B</code> morph, <code>23</code>/<code>A3</code> move), resumes with <code>B2 &lt;id&gt; 0A</code>, and waits at <code>B3 &lt;id&gt; &lt;bit&gt;</code> until the flag clears on the actor's channel. The poke does the work: the channel's own script runs only while a touch engages it. A halted channel keeps animating, because the per-actor anim tick runs independently of the parked script PC.</p>
+  <p>Port <code>legaia_engine_field::field_channels</code>: one <code>FieldChannel</code> per placement. Pokes run against the resolved context, and a failing cross-context flag test parks the timeline (bounded by <code>CHANNEL_WAIT_PARK_TIMEOUT</code>, falling back to a step-past).</p>
+  <p>The player channel <code>0xF8</code> is modelled directly: <code>ExecMove</code> arms a countdown and the halt-acquire parks until it drains, so door records flow on to their scene change.</p>
+  <p>Idle clips come from the scene's ANM bundle, whose descriptor count varies by scene. The prologue scenes resolve only at count ≥ 5, so the render searches <code>[3, 5, 6, 7]</code>.</p>
 
-  <h3 id="engine-rules">Engine execution rules</h3>
+  <h3 id="engine-rules">Engine execution</h3>
   <ul class="bullets">
-    <li>Only cutscene-class records (the opening chain, gated walk-on beats) install as the modal timeline with camera seize and locomotion lock; an ordinary mid-play op-<code>0x44</code> spawn becomes a concurrent helper context that leaves the camera alone but still refuses the pad until it ends - retail's script runner raises the player's engaged bit for every context it steps.</li>
-    <li>Narration blocks are data, so the stepper installs the pages and advances the PC past the block; it holds only for a scene's last crawl (so the scene change waits) and when a roller is still scrolling.</li>
-    <li>Camera beats <strong>merge</strong> into a persistent parameter set - one <code>opdeene</code> beat sets only <code>H</code> - cleared on scene entry.</li>
-    <li>Completion is the choreography wrap: a backward jump onto an already-executed PC. Real waits (<code>0x4A</code>, flag handshakes, the <code>0x49</code> name-entry suspend) halt at their own PC.</li>
+    <li>Cutscene-class records (the opening chain, gated walk-on beats) install as the modal timeline with camera seize and locomotion lock. An ordinary mid-play op-<code>0x44</code> spawn becomes a concurrent helper context, which leaves the camera alone but still refuses the pad until it ends, because retail's script runner raises the player's engaged bit for every context it steps.</li>
+    <li>Narration blocks are data, so the stepper installs the pages and advances the PC past the block. It holds in two places: at a new block while an earlier roller is still scrolling, and at a <code>B3 F8 0A</code> while any pages are up.</li>
+    <li>Camera beats merge into a persistent parameter set, because one <code>opdeene</code> beat sets only <code>H</code>. The set is cleared on scene entry.</li>
+    <li>A record is complete when its script wraps: a backward jump onto an already-executed PC. Real waits (<code>0x4A</code>, flag handshakes, the <code>0x49</code> name-entry suspend) halt at their own PC.</li>
     <li>A byte <code>&amp; 0x7F &lt; 0x20</code> at the PC is a dialog transition, not an opcode; an <code>0x80</code>-bit op whose target matches no spawned channel is skipped by width; resolved-channel busy-waits fall through because engine pokes complete synchronously.</li>
     <li>One engine tick is one vsync, and record contexts are stepped on every one; the frame delta they see is the game frame's length on a game-frame vsync and zero between (<a href="#pacing">pacing</a>).</li>
   </ul>
 
-  <h3 id="pacing" data-doc-sub="record-pacing---the-60-hz-sub-clock">Pacing: every wait is a count of display frames</h3>
-  <p>Two clocks pace a record, and both count through the same factor. Op <code>0x4A</code> (wait frames) adds the adaptive frame-skip byte <code>DAT_1F800393</code> to a per-context sum on each visit and passes on the first visit whose sum reaches the operand; the camera mover adds the same byte to its progress. That byte is the number of display frames one logic tick spans, so every authored duration is a duration in 60&nbsp;Hz frames, to within one game frame.</p>
-  <p>That last game frame is measurable. The op credits the frame that <em>reaches</em> it as well, so a wait of <code>N</code> at step <code>s</code> holds its record for <code>s &times; (ceil(N / s) &minus; 1)</code> vsyncs:</p>
+  <h3 id="pacing" data-doc-sub="record-pacing---the-60-hz-sub-clock">Record pacing</h3>
+  <p>Every wait is a count of display frames. Two clocks pace a record, and both count through the same factor. Op <code>0x4A</code> (wait frames) adds the adaptive frame-skip byte <code>DAT_1F800393</code> to a per-context sum on each visit and passes on the first visit whose sum reaches the operand; the camera mover adds the same byte to its progress. That byte is the number of display frames one logic tick spans, so every authored duration is a duration in 60&nbsp;Hz frames, to within one game frame.</p>
+  <p>A wait of <code>N</code> at step <code>s</code> holds its record for <code>s × (ceil(N / s) − 1)</code> vsyncs, because the op also credits the frame that <em>reaches</em> it:</p>
   <table>
     <thead><tr><th>Step</th><th>Operand &rarr; vsyncs held</th></tr></thead>
     <tbody>
@@ -224,14 +233,14 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Measured.</strong> Every row is read off a per-vsync capture of the zero-input opening; all 59 waits the chain holds at one step from end to end fit the formula.</li>
-    <li><strong>The step is the adaptive one.</strong> <code>opdeene</code> runs at 3 because its prescript raises the floor; <code>opstati</code> and <code>opurud</code> sit on a floor of 2 and step by 2, 3 or 4 as their frames cost. No field scene steps by 1 - that floor belongs to name entry, the menus and battle.</li>
-    <li><strong>Why crediting one per vsync is wrong.</strong> It holds a wait for <code>N &minus; 1</code> ticks, up to two vsyncs long per wait at step 3, which over the opening record's waits puts it some thirty vsyncs behind retail by its last vignette.</li>
-    <li><strong>End-latch spins are on the grid too.</strong> The anim tick runs once a game frame and multiplies each clip's step by the frame step, so the engine advances every placed-prop, NPC and cross-context clip cursor on game frames only. The actor ticks after the record, so the record sees a clip's end latch on the next game frame and every spin ends on one.</li>
-    <li><strong>The residual is one-sided.</strong> A retail leg, measured scene label to scene label, includes the load and mode-transition window before the record's first tick; the engine's scene loads are instant, so it lands short by that window. Running <em>long</em> is the regression signal.</li>
+    <li>Every row is read off a per-vsync capture of the zero-input opening; all 59 waits the chain holds at one step from end to end fit the formula.</li>
+    <li>The step is the adaptive one and not the floor. <code>opdeene</code> runs at 3 because its prescript raises the floor; <code>opstati</code> and <code>opurud</code> sit on a floor of 2 and step by 2, 3 or 4 as their frames cost. No field scene steps by 1: that floor belongs to name entry, the menus and battle.</li>
+    <li>Crediting one unit per vsync instead would hold a wait for <code>N − 1</code> ticks, up to two vsyncs long per wait at step 3. Over the opening record's waits that puts it some thirty vsyncs behind retail by its last vignette.</li>
+    <li>Waits on a clip's end follow the frame grid too. The anim tick runs once a game frame and multiplies each clip's step by the frame step, so the engine advances every placed-prop, NPC and cross-context clip cursor on game frames only. The actor ticks after the record, so the record sees a clip's end latch on the next game frame and every such wait ends on one.</li>
+    <li>The errors that remain are in one direction. A retail leg, measured scene label to scene label, includes the load and mode-transition window before the record's first tick. The engine's scene loads are instant, so it lands short by that window, and a leg that runs <em>long</em> signals a regression.</li>
   </ul>
   <details class="disclosure">
-    <summary>Two ops that do not do what their dump suggests</summary>
+    <summary>Two sub-ops of <code>4C</code> on the opening path</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><code>4C 49</code> selects a write variant on two bits of <code>_DAT_1F800394</code> (bit 25 delta, bit 24 player-relative <code>+0x4A = value + anchor[+0x16]</code>, else default), always advancing 6 bytes. The field-overlay dump's absolute-jump arm never applies on the opening path.</li>
@@ -247,40 +256,41 @@
   <table>
     <thead><tr><th>Op</th><th>Bytes</th><th>Target</th><th>Effect</th></tr></thead>
     <tbody>
-      <tr><td><code>4C 12</code></td><td><code>[r][g][b][ramp u16]</code></td><td>Multiply tint <code>DAT_8007BCB8..BA</code>, neutral <code>0x80</code>; ramp jobs via <code>FUN_8003C5F0</code></td><td>Screen fade over the 3D scene; persists across scene changes; text unaffected</td></tr>
-      <tr id="the-arm-is-a-pair-and-the-sub-op-byte-carries-both-selectors"><td><code>34</code> sub-0</td><td><code>[op0][r][g][b][ramp u16]</code></td><td>Spawns a colour tween on the effect actor at <code>_DAT_8007B62C</code>; <code>op0</code> itself carries the blend (<code>&amp;1 ? 2 : 1</code>) and the push kind (<code>8</code> on <code>&amp;2</code>, <code>0</code> on <code>&amp;4</code>, else <code>2</code>)</td><td>Walks the effect colour out and back in as a pair of tweens; not a screen fade - the tableau stays lit through it. An <strong>all-zero</strong> operand clears the effect outright (the arm drops the actor pointer and never spawns), and a pure-white target under blend <code>2</code> loses an eighth of its duration</td></tr>
+      <tr><td><code>4C 12</code></td><td><code>[r][g][b][ramp u16]</code></td><td>Tint <code>DAT_8007BCB8..BA</code>, neutral <code>0x80</code>; ramp jobs via <code>FUN_8003C5F0</code></td><td>Colours the fog sheets and nothing else (the one reader is <code>FUN_8003F3FC</code>); persists across scene changes</td></tr>
+      <tr id="the-arm-is-a-pair-and-the-sub-op-byte-carries-both-selectors"><td><code>34</code> sub-0</td><td><code>[op0][r][g][b][ramp u16]</code></td><td>Spawns a colour tween on the effect actor at <code>_DAT_8007B62C</code>; <code>op0</code> itself carries the blend (<code>&amp;1 ? 2 : 1</code>) and the push kind (<code>8</code> on <code>&amp;2</code>, <code>0</code> on <code>&amp;4</code>, else <code>2</code>)</td><td>Walks the effect colour out and back in as a pair of tweens, each pushing one full-screen semi-transparent quad per frame. An <strong>all-zero</strong> operand clears the effect outright (the arm drops the actor pointer and never spawns), and a pure-white target under blend <code>2</code> loses an eighth of its duration</td></tr>
     </tbody>
   </table>
-  <h3 id="entry-fade">Every scene opens on black and ramps to neutral</h3>
-  <p>Every scene's entry script arms <code>4C 12 00 00 00 00 00</code> then <code>4C 12 80 80 80 44 00</code> - instant black, then a 68-frame ramp to neutral. New Game sets system flag <code>0x52F</code> to arm that handshake, and the engine pre-runs the entry script's load-frame slice so black is on screen before the first render.</p>
-  <p>In the port this is <code>fade::SceneTintRamp</code> in <code>World::presentation.tint</code>. The effect beat is a pool colour tween read back as <code>World::screen_tint_pushes</code>, which is the one model: a live capture of a retail beat reads a three-argument push per frame, the push's shape exactly, while the global multiply tint stays neutral throughout.</p>
+  <h3 id="entry-fade">Scene-entry fades</h3>
+  <p>Every scene's entry script arms <code>4C 12 00 00 00 00 00</code> then <code>4C 12 80 80 80 44 00</code>: an instant zero, then a 68-frame ramp to neutral. Only the fog reads that tint, so the ramp fades the fog in over a fully lit scene. New Game sets system flag <code>0x52F</code> to arm the handshake, and the engine pre-runs the entry script's load-frame slice at prologue entry.</p>
+  <p>A fade from black over the whole picture is the other op, <code>34</code> sub-0. A live capture of a retail entry fade reads a three-argument push per frame, while the <code>4C 12</code> tint stays neutral throughout.</p>
+  <p>In the port the tint is <code>fade::SceneTintRamp</code> in <code>World::presentation.tint</code>, and the effect is a pool colour tween read back as <code>World::screen_tint_pushes</code>.</p>
   <p>The three arguments are an ordering-table bucket, a semi-transparency equation and a GP0 colour word (red in the low byte). Both hosts draw the frame's pushes through one shared emitter.</p>
 
-  <h3 id="gold-grade">The gold grade is a palette rewrite</h3>
+  <h3 id="gold-grade">Gold grade</h3>
   <p>The gold look of the three prologue scenes <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> is a palette-space law applied to the loaded assets. The CLUT (palette) rects <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code> are rewritten entry for entry from the disc value to</p>
   <figure class="formula">
     <pre>(r, g, b) &rarr; (L, (L&middot;247) &gt;&gt; 8, L &gt;&gt; 1)    with L = max(r, g, b)</pre>
     <figcaption>Per palette entry; the STP bit is preserved.</figcaption>
   </figure>
-  <p><strong>Who writes it.</strong> The writer is four mode-3 CLUT-cell cyclers, records 10..13 of each prologue scene's effect-script bundle, working in two passes through <code>FUN_80019D50</code>:</p>
+  <p>Four mode-3 CLUT-cell cyclers do the rewrite, records 10..13 of each prologue scene's effect-script bundle, working in two passes through <code>FUN_80019D50</code>:</p>
   <ol class="bullets">
     <li>Two capture the rects and re-upload them grey (op <code>0x2B</code> saturation <code>-0x400</code>).</li>
     <li>Two capture the grey and re-upload it at hue <code>+0x38</code> / saturation <code>+0x80</code>.</li>
   </ol>
   <p>Each uploads on a few frames and halts, and the last upload stays in VRAM. Recolouring a strip <code>320</code> texels wide costs about <code>1200</code> hblanks, so the frames that upload run seven to nine vsyncs while they credit a step of three or four.</p>
-  <p><strong>Packet colours split by source.</strong></p>
+  <p>The model colours follow two rules:</p>
   <ul class="bullets">
-    <li>The ground kernel's runtime neutral <code>0x80</code> stays neutral and draws gold purely through its collapsed CLUT.</li>
+    <li>The ground kernel's runtime neutral <code>0x80</code> stays neutral and draws gold through its collapsed CLUT.</li>
     <li>Each resident TMD's authored colour words are rewritten by the scripts' own two <code>4C E6</code> HSV ops (saturation <code>-0x100</code>, then hue <code>+0x38</code> / saturation <code>+0x90</code> / value <code>-0x1E</code>) to <code>(V, V&middot;246 &gt;&gt; 8, V&middot;112 &gt;&gt; 8)</code> with <code>V = min(max(r,g,b), 0xF8) &minus; 30</code>. A retail <code>opdeene</code> state holds every resident word on that curve.</li>
   </ul>
   <p>No <a href="../reference/glossary.html#t-depth-cue">depth cue</a> runs: <code>IR0</code> is 0 on every render node throughout the opening.</p>
-  <p><strong>In the port.</strong> The port runs the four cyclers as retail does, the tinters capturing the rows the greyers left, so its VRAM holds the rewritten rows. It also applies the same laws in its mesh shaders, idempotent over those rows (<code>palette_law_word</code> / <code>prologue_sepia_word</code>, CPU mirrors in lockstep tests), because a 4/8bpp texel <em>is</em> a palette entry. Exact-neutral words stay neutral, and the screen tint rides the same uniform. The ground matches the capture at <code>G/R 0.890</code>, <code>B/R 0.46..0.48</code>.</p>
-  <p><strong>The far spires are the exception that is not a palette law.</strong> They are light-source rows, which the <code>4C E6</code> rewrite never touches, and retail shades them through <code>opdeene</code>'s dim scene back colour <code>0x202020</code> (<code>B/R &asymp; 0.15</code> in the capture).</p>
+  <p>The port runs the four cyclers as retail does, the tinters capturing the rows the greyers left, so its VRAM holds the rewritten rows. It also applies the same laws in its mesh shaders, idempotent over those rows (<code>palette_law_word</code> / <code>prologue_sepia_word</code>, CPU mirrors in lockstep tests), because a 4/8bpp texel <em>is</em> a palette entry. Exact-neutral words stay neutral. The ground matches the capture at <code>G/R 0.890</code>, <code>B/R 0.46..0.48</code>.</p>
+  <p>The far spires do not follow the palette law. They are light-source rows, which the <code>4C E6</code> rewrite never touches, and retail shades them through <code>opdeene</code>'s dim scene back colour <code>0x202020</code> (<code>B/R ≈ 0.15</code> in the capture).</p>
   <details class="disclosure">
-    <summary>History: the depth-cue and tint models</summary>
+    <summary>Superseded models of the grade</summary>
     <div class="disclosure-body">
       <p>The grade was first modelled as a gold far colour with a per-node depth-cue pull, then as a render-time pixel multiply. The CLUT peek falsified the first (<code>IR0 = 0</code> everywhere) and the ground's green cast (<code>G/R &asymp; 1.07</code>) the second.</p>
-      <p>A signature scan across PROT 0970, 0897 and the executable found no CLUT-rewrite loop because there is none: the rewrite is two passes of the general HSV re-tint, data-driven by the effect scripts.</p>
+      <p>No routine performs the rewrite directly, and a signature scan across PROT 0970, 0897 and the executable found none: the rewrite is two passes of the general HSV re-tint, driven by the effect scripts.</p>
       <p>The law was first read as <code>(L, L&minus;1, L/2)</code>, which holds below luminance 29. The op-<code>0x34</code> ramp was read as a between-beat black fade and, before that, as a white flash with a 50% wash; the cold-boot capture holds the lit tableau across the span.</p>
     </div>
   </details>
@@ -292,7 +302,7 @@
     <thead><tr><th>Piece</th><th>Where</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td>Style select</td><td><code>FUN_801CE8CC</code> (PROT 0979)</td><td>Reads battle flags <code>DAT_8007BD60</code> bit <code>0x80</code>, first monster id <code>DAT_8007BD0C</code>, scene index <code>DAT_80084540</code>; default style 2, style 3 for three formations, 4 for one; two delay-slot stores land on both branch arms, which is why the flags-set path defaults to 1</td></tr>
-      <tr id="transition-tick--battle-handoff---fun_801cf5bc"><td>Transition tick</td><td><code>FUN_801CF5BC</code></td><td>Owns the whole frame for <code>DAT_801D2458</code> frames, then hands off to the battle scene</td></tr>
+      <tr id="transition-tick--battle-handoff---fun_801cf5bc"><td>Transition tick</td><td><code>FUN_801CF5BC</code></td><td>Draws the whole frame for <code>DAT_801D2458</code> frames, then hands off to the battle scene</td></tr>
       <tr><td>Emitters</td><td>render track</td><td>The fade's second argument is a blend mode, not a depth; style 2's emitter is not a GTE emitter. Port <code>render-kernels::battle_intro</code></td></tr>
       <tr><td>Init parts</td><td><code>FUN_801CE8CC</code> &rarr; <code>FUN_80021B04</code></td><td>Each style arm also seats move-VM ring / star parts out of the overlay (the scatter's white starburst, the shatter's ray fan), drawn by the field actor walk; port <code>engine-effects::battle_intro_parts</code></td></tr>
       <tr><td><code>FUN_801D27E0</code></td><td>dialogue overlay</td><td>Party-leader swap state machine (6 states on actor <code>+0x54</code>); writes <code>DAT_80084597</code> and spawns the talk's own record on every swap. It arms on a Square press, or with no press on the leader's presence flag while a script holds the player, which is how the Three Tunnels' ends hand control to the next member</td></tr>
@@ -306,8 +316,8 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
-  <h3 id="hwk-movie">The movie path</h3>
+  <h2>Evidence</h2>
+  <h3 id="hwk-movie">Movie path</h3>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Source</th></tr></thead>
@@ -325,7 +335,7 @@
     </tbody>
   </table>
   </div>
-  <h3 id="hwk-opening">The opening and its helpers</h3>
+  <h3 id="hwk-opening">Opening and helpers</h3>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Claim</th><th>Evidence</th></tr></thead>
@@ -346,7 +356,7 @@
   </table>
   </div>
   <details class="disclosure">
-    <summary>The per-STR trigger capture corpus</summary>
+    <summary>Trigger captures per movie</summary>
     <div class="disclosure-body">
   <p>Nine <a href="../reference/glossary.html#t-save-state">save states</a>, one per <code>fmv_id 0..=8</code>, captured immediately before each movie starts, pin the trigger-side state: <code>_DAT_8007BA78</code> = the expected id, <code>_DAT_8007B83C = 0x1A</code>, BGM id 2000, active scene <code>map01</code>.</p>
   <p>The states were produced through the dev menu's register editor (<code>FUN_801DBD04</code> family), not by stepping a scene's trigger op. They therefore prove the id/mode tuple across the whole range but not the per-scene assignment - that comes from the MAN walk above.</p>
@@ -354,7 +364,7 @@
     </div>
   </details>
   <details class="disclosure">
-    <summary>History: superseded readings</summary>
+    <summary>Superseded readings</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li>The dispatch table was read with a 64-byte stride and paired the wrong slot halves; the shift instruction pins 32 bytes. With the right stride the last three scenes play <code>MV4</code>/<code>MV5</code>/<code>MV6</code> rather than &ldquo;vestigial triggers at cut movies&rdquo;.</li>
