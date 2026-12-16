@@ -144,6 +144,8 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   halves both leave the 4:3 screen; a sheet freed for that reason alone
   joins `FogPool::margin`, a draw-only list that drifts, ages and leaves by
   the pool's own rules against a screen 320 stage pixels wider each side.
+  Back over the 4:3 column after a cut or a turn it fades by the share of its
+  width inside: the pool has spawned another in its place.
   It holds no slot, draws no `rand()` and never reaches the quad count the
   frame-cost model prices; a widened host draws its sheets beside the
   pool's (`HostView::fog_prims_spanning`).
