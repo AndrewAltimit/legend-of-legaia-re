@@ -868,9 +868,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
                 fighter to have a Ra-Seru, to be free of the status that seals magic, and to be in an
                 arena that allows magic. The MP cost includes the accessory discount, and the cast
                 follows the ordinary battle rules. Which commands are crossed out depends on a
-                restriction value set on entry from three story flags. Every starting value
-                forbids items, and the highest one, used once the Master course is unlocked, forbids magic as
-                well.
+                restriction value set on entry from the chosen course. Every course forbids items, and Master forbids magic as well.
               </p>
               <p>
                 In the native window, and in a contest entered through the arena door, the
@@ -999,15 +997,14 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     <summary>How the game selects and limits a course</summary>
     <div class="disclosure-body">
       <p>
-        The arena offers the highest course your story flags have unlocked. The Master course
+        In the game you choose the course from a menu, which sets that course's story flag and clears the other two before the arena starts. The Master course
         can end early: three story flags end it at round 8, 11 or 12 if they are missing when the run
         reaches that round. A later limit replaces an earlier one, so a run without any of the three
-        ends at 12. After a cleared round the tally screen counts up six rows. Three of them restore
-        your fighter's HP, so a contest costs no permanent HP.
+        ends at 12. After a cleared round the tally screen shows six rows: three amounts of HP restored and their total, and the round's coins and their total. The HP you had before the contest is restored at the end, so a contest costs no permanent HP.
       </p>
       <p>
         The walkthrough's list of restrictions matches the disc. On entry the arena sets the
-        special-battle word from the three course-unlock story flags. Every starting value carries
+        special-battle word from the three course flags. Every course's value carries
         the item-forbidden bit, and the Master value also carries the magic-forbidden bit. The
         executable's battle set-up can set the magic bit too, but only for certain first-enemy monster
         ids, which do not appear in the dome.

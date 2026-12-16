@@ -1,14 +1,14 @@
 # Muscle Dome minigame
 
-The **Muscle Dome** is an arena contest fought as a ladder of **ordinary Legaia battles**. The player picks one of three courses and fights its fixed sequence of rounds (8 / 8 / 13), one real monster per round, with one party character. Between rounds ("legs") the arena shows a score tally that heals the fighter and banks casino coins; a finished contest pays the coins out.
+The **Muscle Dome** is an arena contest made up of ordinary Legaia battles. The player picks one of three courses and fights its fixed sequence of rounds (8 / 8 / 13), one real monster per round, with one party character. Between rounds ("legs") the arena shows a score tally that heals the fighter and banks casino coins; a finished contest pays the coins out.
 
-Two pieces of code run it. The **contest hub** (`FUN_801CF870`, PROT 0977) owns the ladder: which course, which round, the intro / INTERVAL / ROUND screens, the tally and the settlement. Each **leg** is a normal battle on the shared battle round driver (`FUN_801D0748`, PROT 0898) with the usual command ring and directional arts input; nothing in a leg's damage, input or ending is dome-specific.
+Two pieces of code run it. The **contest hub** (`FUN_801CF870`, PROT 0977) controls the series of rounds, called the ladder: which course, which round, the intro / INTERVAL / ROUND screens, the tally and the settlement. Each **leg** is a normal battle on the shared battle round driver (`FUN_801D0748`, PROT 0898) with the usual command ring and directional arts input; nothing in a leg's damage, input or ending is dome-specific.
 
 Three things it is **not**:
 
-- **Not a card battle.** The four "cards" are the four direction commands `0xC..=0xF`, always the same four, each at that fighter's own AP cost. Nothing is drawn, discarded or reshuffled.
-- **Not turn-limited.** A leg ends on a knockout and on nothing else. The `Turns Left / HP Left` strip in the same overlay is the Koru boss fight's ([below](#the-koru-timed-fight-strip)).
-- **Not part of the minigame-hub family.** It shares no controller library with fishing, the slot machine, dance or Baka Fighter.
+- The dome is not a card battle. The four "cards" are the four direction commands `0xC..=0xF`, always the same four, each at that fighter's own AP cost. Nothing is drawn, discarded or reshuffled.
+- There is no turn limit. A leg ends with a knockout or Run. The `Turns Left / HP Left` strip in the same overlay is the Koru boss fight's ([below](#the-koru-timed-fight-strip)).
+- It is separate from the minigame-hub family. It shares no controller library with fishing, the slot machine, dance or Baka Fighter.
 
 ## At a glance
 
@@ -37,7 +37,7 @@ Throughout, "ctx" is the shared battle context at `_DAT_8007BD24` and "actor" is
 ```mermaid
 flowchart TD
     door["koin1 course menu: fee, course flag, op 0x3E sub-id 5"] --> init["FUN_801CEA6C arena init"]
-    init -->|"word == 0: fresh contest"| start["seed word from unlock flags, FUN_801D0ED8 restore"]
+    init -->|"word == 0: fresh contest"| start["seed word from course flags, FUN_801D0ED8 restore"]
     init -->|"word != 0: a leg just ended"| verdict{"survived and course not exhausted?"}
     start --> first["hub first visit: Welcome, title, course card"]
     first --> card["ROUND card"]
@@ -61,12 +61,14 @@ Every dome door on the disc is in `koin1` P1[9] - three sites in one record, whi
 **How the two routines are reached.**
 
 - The hub `FUN_801CF870` has no caller: it is the `+0x08` tick word of the static 24-byte actor template at `0x801D1A20`. The sub-id-5 init `FUN_801CEA6C` materialises that template and spawns an actor from it (`jal FUN_80020DE0` at `0x801CEAFC`); the per-frame pool walk reaches it through `jalr actor[+0x0C]` in `FUN_8002519C`.
-- The round driver `FUN_801D0748` is reached through the **battle** overlay's own template (`0x800767DC`, tick `FUN_80046A20`), not through the 0977 slot. It has **exactly one** `jal` disc-wide - `0x80047014`, inside `FUN_80046A20`, with no test in front of it and the fall-through rejoining at `0x8004701C` - across `SCUS_942.54`, every based overlay image and every raw PROT entry. Every battle frame steps it; it is the shared round driver, not a dome-specific controller.
+- The round driver `FUN_801D0748` is reached through the **battle** overlay's own template (`0x800767DC`, tick `FUN_80046A20`), not through the 0977 slot. It has one `jal` disc-wide - `0x80047014`, inside `FUN_80046A20`, with no test in front of it and the fall-through rejoining at `0x8004701C` - across `SCUS_942.54`, every based overlay image and every raw PROT entry. Every battle frame steps it; it is the shared round driver, not a dome-specific controller.
 - `FUN_80046A20` is also the second of only two writers of game mode 24 on the disc: with `_DAT_8007BAC0 & 0x100` set it stores `0x18` rather than the field's `0x2`, which is what returns a finished round to the arena instead of to the field.
 
 <a id="two-state-machines-not-one"></a>
 
-## The contest hub
+## Contest hub
+
+<a id="the-contest-hub"></a>
 
 The dome stacks **two** state machines. The inner one is the battle: `FUN_801D0748` plays a leg out and ends it on a knockout ([What ends a leg](#what-ends-a-leg)). It has exactly **one** contest-gated arm, at `0x801D322C`, where a `lw` of the mode-24 sub-id word `_DAT_8007BAC0` and a `beq …, zero` skip the block unless a contest is running. That block is the flee arm ([Leg opening and Run](#leg-opening-and-run)).
 
@@ -127,13 +129,15 @@ stateDiagram-v2
 | `0x16` | ROUND card fade-out | card and backdrop drain `-dt*2` (`0x801D002C..0x801D0040`) | starts the fight (`FUN_801D1510`) |
 | `0x32` | Settle | contest settlement `FUN_801D0F60`; the one state that skips the re-pack tail | leaves the arena |
 
-**Arm `0x15` can step twice.** Once the card is at full level the arm adds its hold tick, stores `state + 1` when the hold passes `0x3C` (`0x801CFFB8..0x801CFFD4`), and then tests the pad and stores `state + 1` again (`0x801CFFDC..0x801D0000`). The second test reloads the state word, so a skip press on the one frame the hold runs out leaves it at `0x17`, an arm the jump table does not have: the hub then draws its backdrop and re-packs the cursor every frame and never starts the fight. The frame is a single game frame of each ROUND card. `FirstVisitHub::tick` takes it as one step to `0x16`; the differential `muscle_hub` runs the routine through that frame and reads `0x17` back.
+Arm `0x15` can advance twice in one frame. Once the card is at full level the arm adds its hold tick, stores `state + 1` when the hold passes `0x3C` (`0x801CFFB8..0x801CFFD4`), and then tests the pad and stores `state + 1` again (`0x801CFFDC..0x801D0000`). The second test reloads the state word, so a skip press on the one frame the hold runs out leaves it at `0x17`, an arm the jump table does not have: the hub then draws its backdrop and re-packs the cursor every frame and never starts the fight. The frame is a single game frame of each ROUND card. `FirstVisitHub::tick` takes it as one step to `0x16`; the differential `muscle_hub` runs the routine through that frame and reads `0x17` back.
 
-The hub stands on black. It runs in the mode-`0x19` overlay with the field swapped out and no 3D scene, and the arena loads only when arm `6` kicks the battle, so nothing but the hub's own wall and screens reaches the frame until the fight starts (`minigame_muscle_dome_retail_welcome`). Port: `HubTimers::first_visit_up`, which hides the arena surface and the walked-in field on both hosts.
+The first visit has a black background. The hub runs in the mode-`0x19` overlay with the field swapped out and no 3D scene, and the arena loads only when arm `6` kicks the battle, so nothing but the hub's own wall and screens reaches the frame until the fight starts (`minigame_muscle_dome_retail_welcome`). Port: `HubTimers::first_visit_up`, which hides the arena surface and the walked-in field on both hosts.
 
 The fade rates, holds and draws per screen are in [Hub screens](#hub-screens). The committed dump `overlay_0977_slotA_801cf870.txt` stops at `0x801D0094` while the function runs to the `jr ra` at `0x801D00F0` (extent `0x801CF870..0x801D00F8`), so arm `0x0B`'s body, the HP restore and the shared draw tail are read from the image, not the dump.
 
-### The cursor: `(course, round)` packed in one word
+### Round counter: `(course, round)` packed in one word
+
+<a id="the-cursor-course-round-packed-in-one-word"></a>
 
 Both the course and the round live in the low byte of the mode-24 sub-id word `_DAT_8007BAC0`:
 
@@ -144,11 +148,13 @@ Both the course and the round live in the low byte of the mode-24 sub-id word `_
 | next leg | `word + 1` | `0x801CEC00` / `0x801CEC08` |
 | re-pack | `(word & ~0xFF) + 1 + (course << 4) + round` | `FUN_801CF870` exit tail, `0x801D00B8..0x801D00E4` |
 
-The re-pack leaves every byte above the low one alone, so the restriction bits seeded at entry (`0x100` / `0x300` above the low byte) survive the whole contest. Decoded course / round land in `DAT_801D1A90` / `DAT_801D1A94`, the pair `FUN_801D1510` indexes the ladder with.
+The re-pack leaves every byte above the low one alone, so the restriction bits seeded at entry (`0x100` / `0x300` above the low byte) stay set for the whole contest. Decoded course / round land in `DAT_801D1A90` / `DAT_801D1A94`, the pair `FUN_801D1510` indexes the ladder with.
 
-### Which course opens
+### Course selection
 
-On the fresh-entry side of the `bnez` at `0x801CEB58`, `FUN_801CEA6C` seeds the word `1` (`0x801CEB8C` stores `$s2`, loaded with `1` at `0x801CEAF8`) and then lets three story-flag tests (`jal 0x8003CE64`) overwrite it in order, so the highest unlocked course wins:
+<a id="which-course-opens"></a>
+
+On the fresh-entry side of the `bnez` at `0x801CEB58`, `FUN_801CEA6C` seeds the word `1` (`0x801CEB8C` stores `$s2`, loaded with `1` at `0x801CEAF8`) and then lets three story-flag tests (`jal 0x8003CE64`) overwrite it in order, so the last flag that is set decides:
 
 | Flag | Seed | Store | Course | Restriction bits |
 |---|---|---|---|---|
@@ -157,9 +163,11 @@ On the fresh-entry side of the `bnez` at `0x801CEB58`, `FUN_801CEA6C` seeds the 
 | `0x537` | `0x111` | `0x801CEBB4` | 1 - Expert | `0x100` |
 | `0x538` | `0x321` | `0x801CEBC8` | 2 - Master | `0x100` + `0x200` (no Item, no Ra-Seru) |
 
-The three flags are the **course pick**, not unlocks: the `koin1` course menu's three arms each set their own flag and clear the other two before the warp (`P1[9]` `+0xB22..+0xB7A`, [Run gives the contest up](#a-leg-is-the-ordinary-battle)), so exactly one is set on entry and the "last one wins" order never decides anything. That `0x538` is the Master unlock is inference from the three arms' course indices; the literals are disassembly. The default `1` is `muscle_dome::CONTEST_ENTRY_WORD_DEFAULT`; the port's seed is `contest_entry_word`. The pad-driven three-column picker in `FUN_801D0CD4` is a dev screen, not the course choice.
+The three flags hold the course chosen in the menu. The `koin1` course menu's three arms each set their own flag and clear the other two before the warp (`P1[9]` `+0xB22..+0xB7A`, [Run gives the contest up](#a-leg-is-the-ordinary-battle)), so one flag is set on entry and the order of the tests has no effect. That `0x538` is the Master flag is inference from the three arms' course indices; the literals are disassembly. The default `1` is `muscle_dome::CONTEST_ENTRY_WORD_DEFAULT`; the port's seed is `contest_entry_word`. The pad-driven three-column picker in `FUN_801D0CD4` is a dev screen, not the course choice.
 
-### How long a course runs
+### Course length
+
+<a id="how-long-a-course-runs"></a>
 
 The course descriptor's round count is the length - 8 / 8 / 13 - except on the **Master course**: the clamp block at `0x801CED28..0x801CEDA4` sits behind `bne course, 2`. Three story flags each shorten it, each consulted only once the run has reached its threshold:
 
@@ -175,7 +183,7 @@ Retail applies them in that order and lets a later one overwrite an earlier one,
 
 ### Leg outcome routing
 
-"Survived" is a single byte test at `0x801CEDD8` (and again at `0x801CEE1C`): `DAT_8007BD60 & 0x80`. The battle's own state-`0x5A` party-wipe scan clears the bit, and the shared minigame-exit routine `FUN_80026018` re-raises it (`ori 0x80`, `0x800260A4`) on the way back out - so on arena re-entry the bit reads "the party is still standing".
+"Survived" is a single byte test at `0x801CEDD8` (and again at `0x801CEE1C`): `DAT_8007BD60 & 0x80`. The battle's own state-`0x5A` party-wipe scan clears the bit, and the shared minigame-exit routine `FUN_80026018` re-raises it (`ori 0x80`, `0x800260A4`) on the way back out - so on arena re-entry the bit is set if the party was not defeated.
 
 `continuing` (`DAT_801D1ADC`) is **derived**, not prompted; there is no continue prompt. The latch has three writers: zeroed on every arena entry (`0x801CECE0`), zeroed at settlement (`0x801D1058`), and raised at `0x801CEE08` on the one path that reaches it - *course exhausted **and** survived*.
 
@@ -188,7 +196,7 @@ Retail applies them in that order and lets a later one overwrite an earlier one,
 
 <a id="the-intermission-is-per-fight-not-per-turn"></a>
 
-### The intermission is per fight, not per turn
+### INTERVAL screen and turns
 
 No turn boundary reaches the table above. The two boundaries are written by different arms of `FUN_801E295C`, and only one leaves the battle:
 
@@ -197,9 +205,9 @@ No turn boundary reaches the table above. The two boundaries are written by diff
 | turn | `0x801E67E8..0x801E6810` | `ctx[6] = 0x14` (the round driver's turn-top arm) and `ctx[+0x28a] += 1`; the driver re-enters its own command cluster `0x28` |
 | leg | `0x801E65D8` / `0x801E6674` | `DAT_8007BD71 = 0xFE` - party wipe (cause `5`) / monster wipe (cause `0`); the exit selector routes to arena mode `0x18` |
 
-While a leg runs the game is in battle mode, so the hub - the only thing that draws INTERVAL and the tally - is not executing. Retail has no beat between turns: the command cluster comes straight back.
+While a leg runs the game is in battle mode, so the hub, which draws INTERVAL and the tally, is not running. Retail has no beat between turns: the command cluster comes straight back.
 
-Both boundaries reach a port host as "the turn's playback ended", so the verdict lives in one shared place: `muscle_dome::leg_boundary_raises_interval` (`engine-minigames`), called at the leg boundary by the hub timer kernel both play hosts drive (`engine-minigames::muscle_ringside::HubTimers`) and by the browser dome page (the `muscle_leg_shows_interval` binding). `MusclePhase::ends_turn` / `ends_leg` name the same split on the session side. Locked by `engine-battle-menus/tests/muscle_intermission_cadence.rs` and `web-minigames/tests/muscle_page_cadence.rs`.
+Both boundaries reach a port host as "the turn's playback ended", so the decision is made in one shared function: `muscle_dome::leg_boundary_raises_interval` (`engine-minigames`), called at the leg boundary by the hub timer kernel both play hosts drive (`engine-minigames::muscle_ringside::HubTimers`) and by the browser dome page (the `muscle_leg_shows_interval` binding). `MusclePhase::ends_turn` / `ends_leg` name the same split on the session side. Locked by `engine-battle-menus/tests/muscle_intermission_cadence.rs` and `web-minigames/tests/muscle_page_cadence.rs`.
 
 <a id="course-ladder-the-opponent-per-course-round"></a>
 
@@ -223,7 +231,7 @@ The descriptors are `(8, 0x801D1920)`, `(8, 0x801D1960)`, `(13, 0x801D19A0)` - c
 
 Resolved against the monster archive (PROT 867, slot `(id-1) * 0x14000`) the names reproduce the curated `[[muscle_dome_course]]` line-ups in `data/gamedata/casino.toml` 29 of 29, in order. The score rows carry 8 / 8 / 13 populated cells; 818 and 1532 equal the curated `reward_coins` exactly, and the disc's Master sum of **13830** corrects the walkthrough table's 13856.
 
-**The installer** `FUN_801D1510` is the whole handoff from arena to battle:
+The installer `FUN_801D1510` does everything needed to pass from arena to battle:
 
 ```mips
 801d1564  lui   a1,0x8008
@@ -261,13 +269,17 @@ The tally screen `FUN_801CF074` drains all four, one `step_scale` step per lane 
 
 The screen shows six rows, not one per lane: the three lane pendings, the shared HP accumulator `DAT_801D1AC8`, lane 3's pending and the running tally `_DAT_80084440`, with brightness from four fade counters in the order `[0, 1, 2, 0, 3, 3]`. Row by row: [`functions/minigames-debug.md`](../reference/functions/minigames-debug.md#the-contest-score-tally-screen-fun_801cf074).
 
-### The between-leg restore
+### HP restore between legs
+
+<a id="the-between-leg-restore"></a>
 
 Hub state `0x0C` adds the accumulator to the `+0x6CC` / `+0x6CE` pair of the game-state window `0x80084140` - the lead party record's own `+0x104` / `+0x106` HP fields (`0x80084708 - 0x80084140 = 0x5C8`).
 
 The restore raises **current** HP only, so a later leg can open hurt. The next leg's battle init seeds the actor's two HP words from two record fields - current `+0x14C` and maximum `+0x14E`, the maximum off record `+0x104` (`FUN_80053CB8`, `0x80053DD4..0x80053DDC`) - so the status plate reads `hp / max`. The port carries the maximum separately from the entry HP (`MuscleDomeSession::set_hp_max`, seated by the door warp from `SceneHost::dome_lead_fighter`).
 
-### The contest-start restore (`FUN_801D0ED8`)
+### Restore at contest start (`FUN_801D0ED8`)
+
+<a id="the-contest-start-restore-fun_801d0ed8"></a>
 
 - Refills HP / MP / SP to their maxima at contest start.
 - Only when `course != 0` (behind a `bnez` at `0x801D0EE8`), first zeroes the four gear bytes `+0x75E` / `+0x75F` / `+0x760` / `+0x762` - record `+0x196` armour, `+0x197` head, `+0x198` weapon, `+0x19A` leg gear. "No equipment" is an **Expert / Master** rule; Beginner keeps its gear.
@@ -297,7 +309,7 @@ The tally is then paid by the tail call to the **shared** minigame-exit routine 
 
 So a **leg** pays nothing and a **contest** pays coins: each score cell exactly once, the non-final legs through the tally screen and the last one at settlement. The victory caption's spell id (`ctx+0x269 + 0x80`) is a *string* index into `0x801F4DFC`, the shared battle-family cast-caption label table read by any cast in any battle overlay. It is not a Seru award; nothing in the arena overlay grants anything but the War God Icon.
 
-The settlement's last call is that exit (`jal 0x80026018` at `0x801D1160`), so however a contest ends - the course run out, a leg lost, a give-up - it hands the field back the way every door-entered minigame does: the departure scene name restored and MAIN INIT's warp arm. `World::settle_muscle_contest` closes the round trip there (`World::close_minigame_round_trip`); its coin credit is the exit's, so nothing is banked twice.
+The settlement's last call is that exit (`jal 0x80026018` at `0x801D1160`), so however a contest ends - the course run out, a leg lost, a give-up - it restores the field in the same way as every minigame entered through a door: the departure scene name restored and MAIN INIT's warp arm. `World::settle_muscle_contest` closes the round trip there (`World::close_minigame_round_trip`); its coin credit is the exit's, so nothing is banked twice.
 
 Port: `muscle_dome::{DomeContest, settle_contest}`, driven by `World::report_muscle_leg` / `World::settle_muscle_contest` on the play hosts and by the `muscle_contest_*` bindings on the minigames page - one model, no per-host ladder rule. `World::exit_muscle_dome` credits no capture. See `ghidra/scripts/funcs/overlay_0977_slotA_801d0f60.txt`.
 
@@ -307,11 +319,11 @@ Port: `muscle_dome::{DomeContest, settle_contest}`, driven by `World::report_mus
 
 ### Screen envelopes
 
-Each hub screen is a **fade-in at its own rate, a hold, and a fade-out**, and two of the holds end early on a pad press. The counter family `DAT_801D1A70 / 1A7C / 1A80 / 1A84 / 1A88 / 1A8C` lives entirely inside the PROT 0977 image, and every step is scaled by the adaptive frame-skip factor `_DAT_1F800393`, so the figures are ticks (frames at the normal cadence).
+Each hub screen has a fade-in at its own rate, a hold and a fade-out, and two of the holds end early on a pad press. The counter family `DAT_801D1A70 / 1A7C / 1A80 / 1A84 / 1A88 / 1A8C` lives entirely inside the PROT 0977 image, and every step is scaled by the adaptive frame-skip factor `_DAT_1F800393`, so the figures are ticks (frames at the normal cadence).
 
 The hub's screen routine `FUN_801CF870` stores `2` to the frame-step floor `_DAT_8007B9D8` on every call, ahead of its arm switch (`li v0,2` / `sw v0,-0x4628(v1)` at `0x801CF8DC..0x801CF8E0`), so the hub runs a game tick every two vsyncs or slower on that step; both parked hub captures read a step of `2` *(disassembly + captures)*.
 
-The port runs it there: `HubTimers::tick` is called every vsync, reads the leg and contest edges on each, and runs the arms once every `HUB_FRAME_STEP` (`2`) vsyncs on that step, holding a press made between two ticks for the next. The stepped envelopes keep their length in vsyncs, each fade moves at 30 frames a second, and the tally's rows, a scaled share of each lane's remainder a tick, come half as often as a step of `1` would draw them. An idle hub stands a vsync short of its tick, so a screen armed by a leg edge takes its first step on that edge's vsync. Pinned by `muscle_ringside::tests::the_hub_ticks_every_second_vsync_on_a_step_of_two`.
+The port runs it there: `HubTimers::tick` is called every vsync, reads the leg and contest edges on each, and runs the arms once every `HUB_FRAME_STEP` (`2`) vsyncs on that step, holding a press made between two ticks for the next. The stepped envelopes keep their length in vsyncs, each fade moves at 30 frames a second, and the tally's rows, a scaled share of each lane's remainder a tick, come half as often as a step of `1` would draw them. An idle hub waits one vsync before its next tick, so a screen armed by a leg edge takes its first step on that edge's vsync. Pinned by `muscle_ringside::tests::the_hub_ticks_every_second_vsync_on_a_step_of_two`.
 
 The cadence is one kernel, `HubCadence`, and every host steps it once a vsync: the play hosts inside `HubTimers::tick`, the minigames page around its live first visit (`muscle_first_visit_step`). The page's screens it replays from a vsync count rather than steps (the envelopes, the INTERVAL tally and its voices, the ringside still, the fast-forward press) read the same rule off `HubCadence::ticks_through` and `HubCadence::tick_reading_press`, so the dome panel's hub runs at retail's pace too; its first visit holds arms `2..6` and `0x14` for `34 / 14 / 52 / 182 / 34 / 2` vsyncs (`muscle_first_visit_live::the_live_first_visit_holds_each_arm_for_retails_vsyncs`). The cue ring under the tally ages once a vsync, not once a game tick.
 
@@ -327,13 +339,13 @@ A retail run from `minigame_muscle_dome_retail_welcome` ([`autorun_hub_cadence.l
 | ROUND-n card (`FUN_801D02F0`) | `0x15` / `0x16` | `+dt*2`, 64 ticks | `0x3D` = 61 ticks (`slti 0x3d`, `0x801CFFB8`) | yes | `-dt*2` |
 | INTERVAL + score tally | `0x0A` / `0x0B` / `0x0C` | `+dt*4`, 32 ticks | the tally roll (data-dependent) | fast-forward, not skip | `-dt*2` to the `0x40` floor (`slti 0x40`, `0x801CFDAC`), then `-dt*4` |
 
-- **The INTERVAL screen lasts as long as its roll.** Arm `0x0A` draws the heading alone and arms the four lanes (`FUN_801D1184`) on the frame it reaches full; arm `0x0B` holds the heading at `0x80` and calls the tally every frame, and leaves only when the tally returns `0` **and** the backdrop sits at `0x40` (`0x801CFDC4..0x801CFDF0`); arm `0x0C` drains the heading `-dt*4` with the tally drawn at the heading's level. A small leg rolls out in about 33 game ticks, a large one in well over 100.
+- **INTERVAL.** The screen lasts until its roll is finished. Arm `0x0A` draws the heading alone and arms the four lanes (`FUN_801D1184`) on the frame it reaches full; arm `0x0B` holds the heading at `0x80` and calls the tally every frame, and leaves only when the tally returns `0` **and** the backdrop sits at `0x40` (`0x801CFDC4..0x801CFDF0`); arm `0x0C` drains the heading `-dt*4` with the tally drawn at the heading's level. A small leg rolls out in about 33 game ticks, a large one in well over 100.
   Port: `muscle_ringside::ReentryHub`, run by `HubTimers` on both play hosts and held against the routine frame by frame (`retail-exec/tests/muscle_hub.rs`, `a_hub_re_entered_after_a_leg_runs_as_retail_runs_it`). The standalone minigames page replays the same kernel to its screen's vsync.
 - **Skip.** A skippable hold reads the pad-edge snapshot `DAT_801D1A9C` (`_DAT_8007B874 | _DAT_8007B938`, stored at `0x801CF8C4`) and leaves on any bit of `& 0xF4` (`0x801CFBE0`, `0x801CFFE4`).
-- **Tally fast-forward.** Arm `0x0B` opens by testing `_DAT_8007B874 & 0xF4` and storing `1` to `DAT_801D1AB4` (`0x801CFD60..0x801CFD7C`), ahead of the roll's `jal 0x801CF074` at `0x801CFDBC`. That word is the step scaler's bypass ([`FUN_801D14B0`](../reference/functions/minigames-debug.md)): while it is up a lane moves its whole remainder in one step. It is a latch - the only clear is the arena init's `sw zero` at `0x801CEB1C` - so one press rolls out everything left on the screen. The function dump of `FUN_801CF870` has a hole over `0x801CFD70..0x801CFE08`; the store is read from the image's bytes. Port `muscle_ringside::ReentryHub::boost`.
+- **Tally fast-forward.** Arm `0x0B` opens by testing `_DAT_8007B874 & 0xF4` and storing `1` to `DAT_801D1AB4` (`0x801CFD60..0x801CFD7C`), ahead of the roll's `jal 0x801CF074` at `0x801CFDBC`. That word is the step scaler's bypass ([`FUN_801D14B0`](../reference/functions/minigames-debug.md)): while it is up a lane moves its whole remainder in one step. It is a latch - the only clear is the arena init's `sw zero` at `0x801CEB1C` - so one press completes everything left on the screen. The function dump of `FUN_801CF870` has a hole over `0x801CFD70..0x801CFE08`; the store is read from the image's bytes. Port `muscle_ringside::ReentryHub::boost`.
 - **Course card.** `FUN_801D042C` (drawn at `*(0x801D1A84)` beside the title art at a fixed `0x80`) is six corner-anchored draws: the course-name strip (record `5 + course`, `*(0x801D1A90)`) as variant 1 at `(8, 0x78)`, variant 2 at the same seat and variant 2 again at `(0x10, 0x80)`, then record `8` the same way at `(0xB8, 0x7B)` / `(0xC0, 0x83)` - a shadow, an under-layer and a face in OT order. Variant-2 packets subtract a white knockout palette and the variant-1 face adds over it; the arena uploads the hub CLUTs STP-set ([`ringside-still.md`](../formats/ringside-still.md#which-hub-packets-blend)). The ROUND banner `FUN_801D02F0` is drawn only by state `0x15`.
 - **Other seats.** The Welcome strip (record 3) is centred on `(160, 120)`, the course-title art (record 4) at `(160, 64)` with a variant-2 shadow at `(168, 72)`, the INTERVAL heading (record 16) at `(160, 32)`.
-- **Subtractive packets fade too.** A variant-2 packet is `B - F` with `F` the white knockout palette times the quad's Gouraud colour `c / 128`, so a tally row still at level `0` takes nothing away. The standalone minigames page draws hub quads through `site/js/canvas-abr.js`, which scales the `B - F` silhouette by that colour (`B * (1 - c/128)`, equal to retail's `B - 255 * c/128` at both ends of the fade); drawn at full strength, every row not yet faded in knocked a black box out of the ringside still. The play page draws them as screen primitives, whose shader modulates the texel by the colour before the equation applies.
+- **Subtractive packets.** They fade as well. A variant-2 packet is `B - F` with `F` the white knockout palette times the quad's Gouraud colour `c / 128`, so a tally row still at level `0` takes nothing away. The standalone minigames page draws hub quads through `site/js/canvas-abr.js`, which scales the `B - F` silhouette by that colour (`B * (1 - c/128)`, equal to retail's `B - 255 * c/128` at both ends of the fade); drawn at full strength, every row not yet faded in knocked a black box out of the ringside still. The play page draws them as screen primitives, whose shader modulates the texel by the colour before the equation applies.
 - **Tally roll.** The four lanes' tick counters `DAT_801D1AB8 / 1ABC / 1AC0 / 1AC4` each test `slti 0x11` (a 17-tick lead-in) and reseed to `0x10`.
 
 Port: `muscle_dome::HubScreen` (`engine-minigames`, envelope literals), `muscle_dome_hud::course_card_draws`, `muscle_ringside::FirstVisitHub` for the first visit ([`ringside-still.md`](../formats/ringside-still.md#in-the-port)), and `muscle_ringside::HubTimers`, armed and ticked once per world tick by `World::tick_muscle_hub` from the shared scene host. Each play host's own `tick_muscle_hub` only sounds what fired (`World::take_muscle_hub_sounds`); the minigames page samples the same kernel through `muscle_hub_screen_json`. No host picks a count or a brightness of its own.
@@ -365,7 +377,9 @@ The overlay keys one SPU voice per frame, rotating over `0x10 ..= 0x13` on the f
 
 Both volume slots are `(_DAT_80084580 << 0xf) >> 0x10` - the **voice/SFX volume config**, seeded to `200` by the cold reset `FUN_8001FFA4`, so a freshly booted game keys it at `100` per channel. Not a position: `FUN_80016B6C` passes the same expression for every ordinary SFX cue, as does the dance overlay's direct key-on `FUN_801D3D78`. Port: `engine-minigames::other_game_overlay::cue_volume`.
 
-### Between legs the arena keeps the frame
+### Arena between legs
+
+<a id="between-legs-the-arena-keeps-the-frame"></a>
 
 A survived leg with the course not exhausted never leaves the arena: the battle exits to mode `0x18`, the re-entered hub runs `0x0A..0x0C` and `0x14..0x16`, and the end of state `0x16` starts the next fight itself.
 
@@ -373,7 +387,7 @@ The first visit (states `0..=6`) plays once per contest. `FUN_801CEA6C` seeds th
 
 In the port the in-world dome's leg closes when its battle ends (`World::finish_muscle_battle_leg`, the exit selector's mode-`0x18` arm), or on Cross through `World::tick_muscle_dome` where the session runs the leg; both report it through `World::close_muscle_leg`, which asks `leg_boundary_raises_interval`. A continuing contest sets `MinigameState::muscle_hub_between_legs` and keeps `SceneMode::MuscleDome` with no leg open; every other leg settles and hands the field back. `HubTimers` raises `HubTimersFrame::next_leg` once its INTERVAL and backdrop arms have drained, answered by `World::begin_next_muscle_leg`, which stages the next fight through the same mode-24 drain the arena door uses without re-arming the round trip.
 
-While the hub owns the frame neither host draws the field or battle chrome, and a decided leg puts no text up. Start between legs is the give-up arm (the contest ends and the tally is void). Locked by `engine-core/tests/muscle_contest_world.rs` and `web-play/tests/play_ringside_still_disc.rs`.
+While the hub is on screen neither host draws the field or battle chrome, and a decided leg puts no text up. Start between legs is the give-up arm (the contest ends and the tally is void). Locked by `engine-core/tests/muscle_contest_world.rs` and `web-play/tests/play_ringside_still_disc.rs`.
 
 Both hosts draw the hub screens through the shared `engine-ui::muscle_dome_hud` emitters, and both take the frame's quad selection (first visit, ROUND banner, INTERVAL tally, the re-entered hub's ROUND card) from one function, `engine-screens::minigame_hud::muscle_hub_quads`. Each keeps only its output form: the browser dome page emits blit rows, the native play-window bakes the two hub page TIMs per referenced sub-palette into a sprite atlas and draws sprites (`muscle_hub_sprite_draws`).
 
@@ -407,7 +421,9 @@ Port: `SceneHost::battle_stage_scene` names the block a fight's stage comes from
 
 <a id="object-1-is-trimmed-by-the-loader-_dat_8007b64b"></a>
 
-### Object 1 is trimmed by the battle scene loader
+### Removal of backdrop object 1
+
+<a id="object-1-is-trimmed-by-the-battle-scene-loader"></a>
 
 Nothing in the arena's own code touches the backdrop. `_DAT_8007B864` (written by `FUN_8001FE70` at `0x8001FEC0`) has exactly two references on the disc; the second is the SCUS battle scene loader `FUN_800513F0` reading it at `0x80051A5C`. Overlays 0977 and 0898 reference it in no form. The loader:
 
@@ -419,7 +435,7 @@ Nothing in the arena's own code touches the backdrop. `_DAT_8007B864` (written b
 
 So object 1 is a per-encounter background option, not a dome feature and not an effect draw. The arena leaves the byte clear - measured: `scripts/pcsx-redux/autorun_w4d_dome_decal_flag.lua` drives the contest through modes `0x03 -> 0x18 -> 0x19 -> 0x14 -> 0x15`; `FUN_800513F0` is entered once from `ra = 0x80046F7C` with the byte `0x00`, and a write watch logs zero writes (`FUN_801D9E1C` never runs on the arena's path).
 
-**The shell is drawn twice.** Like every battle stage, the arena is two backdrop actors over one registered TMD ([two actors, one registered mesh](battle-stage-camera/background-backdrop.md#two-actors-one-registered-mesh)): copy A at raw coordinates, copy B half-turned about Y, closing the half-stage into the full ring. The half turn is the default arm of the `DAT_80078B50` mirror list: the contest leaves `_DAT_80084540` and `DAT_8007BD60` at `3` each (the retail `minigame_muscle_dome` state), and backdrop id `6` is not on the list. Only about a third of the shell's vertices are symmetric in `z`. Kernel: `engine-minigame-scenes::muscle_dome_scene::arena_ring`.
+The shell is drawn twice. Like every battle stage, the arena is two backdrop actors over one registered TMD ([two actors, one registered mesh](battle-stage-camera/background-backdrop.md#two-actors-one-registered-mesh)): copy A at raw coordinates, copy B half-turned about Y, closing the half-stage into the full ring. The half turn is the default arm of the `DAT_80078B50` mirror list: the contest leaves `_DAT_80084540` and `DAT_8007BD60` at `3` each (the retail `minigame_muscle_dome` state), and backdrop id `6` is not on the list. Only about a third of the shell's vertices are symmetric in `z`. Kernel: `engine-minigame-scenes::muscle_dome_scene::arena_ring`.
 
 <a id="inttim--int2tim---the-ringside-panel-stills"></a>
 
@@ -445,7 +461,7 @@ Raw `0x4C7` / `0x4C8` are extraction 1221 / 1222, so `int.tim` is the default an
 
 <a id="one-counter-two-tables-and-the-word-that-picks-one"></a>
 
-**Two families behind one counter.** `FUN_801F6B24` is two phase machines sharing the counter `_DAT_8007B6C8`. Three instructions in, `lw a0,-0x4540(a0)` (`0x801F6BA0`) loads `_DAT_8007BAC0` and `beqz a0,0x801f6ed0` (`0x801F6BA8`) picks the table: the special-battle word is non-zero for the length of a contest and zeroed by the door-warp arm of op `0x3E` ([`re-settled-threads.md`](../reference/re-settled-threads.md)). An ordinary battle teardown therefore reads a different table and cannot reach the stills at all.
+`FUN_801F6B24` contains two phase machines sharing the counter `_DAT_8007B6C8`. Three instructions in, `lw a0,-0x4540(a0)` (`0x801F6BA0`) loads `_DAT_8007BAC0` and `beqz a0,0x801f6ed0` (`0x801F6BA8`) picks the table: the special-battle word is non-zero for the length of a contest and zeroed by the door-warp arm of op `0x3E` ([`re-settled-threads.md`](../reference/re-settled-threads.md)). An ordinary battle teardown therefore reads a different table and cannot reach the stills at all.
 
 | | Panel-still family (`word != 0`) | Field-restore family (`word == 0`) |
 |---|---|---|
@@ -469,7 +485,7 @@ Disassemble with `disasm-overlay-fn.py extracted/overlays/overlay_field_back_rea
 
 <a id="what-arms-the-load"></a>
 
-**What arms the load.** `ctx[+0xC]` is a battle-teardown state byte:
+**Start of the load.** `ctx[+0xC]` is a battle-teardown state byte:
 
 | `ctx[+0xC]` | What runs |
 |---|---|
@@ -485,7 +501,7 @@ Capture (`scripts/pcsx-redux/autorun_battle_teardown_hook.lua`, on `rim_elm_gima
 
 <a id="a-call-site-census-closes-the-sampling-question"></a>
 
-**Who uses VRAM `(384, 0)`.** An exec-breakpoint census of the libgpu entry points (`scripts/pcsx-redux/autorun_gpu_call_census.lua`: `LoadImage` `0x800583C8`, `StoreImage` `0x8005842C`, `MoveImage` `0x80058490`, `PutDispEnv` `0x800589D0`, GP1 issue `0x8005A094`, direct GP0 FIFO write `0x8005A0D0`) over 1800 vsyncs of an ordinary battle, its teardown and the return to field:
+**Other users of VRAM `(384, 0)`.** An exec-breakpoint census of the libgpu entry points (`scripts/pcsx-redux/autorun_gpu_call_census.lua`: `LoadImage` `0x800583C8`, `StoreImage` `0x8005842C`, `MoveImage` `0x80058490`, `PutDispEnv` `0x800589D0`, GP1 issue `0x8005A094`, direct GP0 FIFO write `0x8005A0D0`) over 1800 vsyncs of an ordinary battle, its teardown and the return to field:
 
 | Call | Count | At `x = 384` |
 |---|---|---|
@@ -500,7 +516,7 @@ So on an ordinary teardown `(384, 0)` is four texture pages sampled by ordinary 
 <a id="the-interval-screen-is-a-live-render-not-the-still"></a>
 <a id="the-interval-screen-draws-the-still-on-a-re-entered-hub"></a>
 
-**What draws the still.** `FUN_801D00F8` in PROT 0977 (file `+0x18E0`), called by the hub at the backdrop level `*(0x801D1A7C)`. It emits two `POLY_FT4` quads forming one 320x240 image out of VRAM `(384, 0)..(704, 240)` - tpage `0x106` at screen `(0,-20)-(192,220)` and `0x109` at `(192,-20)-(320,220)`, `tp = 2` (16-bit direct), code word `0x2C080808` at level `8`. Geometry, OT path and fade byte: [`ringside-still.md`](../formats/ringside-still.md#what-draws-it).
+**Drawing the still.** `FUN_801D00F8` in PROT 0977 (file `+0x18E0`), called by the hub at the backdrop level `*(0x801D1A7C)`. It emits two `POLY_FT4` quads forming one 320x240 image out of VRAM `(384, 0)..(704, 240)` - tpage `0x106` at screen `(0,-20)-(192,220)` and `0x109` at `(192,-20)-(320,220)`, `tp = 2` (16-bit direct), code word `0x2C080808` at level `8`. Geometry, OT path and fade byte: [`ringside-still.md`](../formats/ringside-still.md#what-draws-it).
 
 The emitter draws the still only when the re-entry latch `_DAT_801D1AE0` is set. `FUN_801CEA6C` stores it zero on the first entry (the word is zero) and `1` on every re-entry; a first visit takes the emitter's six-tile brick-wall arm instead (79 of 79 entries over 3600 vsyncs of a walk-in from `koin1`, [measured](../formats/ringside-still.md#measured-live)).
 
@@ -508,15 +524,19 @@ On a natural re-entry (`autorun_muscle_hud_capture.lua`, the first `0x19` checkp
 
 Not established: whether the live `koin1` scene geometry also present in those frames (1822 packets across 22 texture families in a `mednafen-state display-list` walk, 971 `POLY_GT4` and 406 `POLY_GT3`, none on a page at x `384`) is ordered in front of or behind the still's far-end OT slot (`OT + 0xFA0`).
 
-### Drawing the arena in the port
+### Arena drawing in the port
+
+<a id="drawing-the-arena-in-the-port"></a>
 
 - **One surface for every host.** `engine-minigame-scenes::muscle_dome_scene::MuscleDomeSurface` seats the ladder's current rung, loads the bodies and the merged VRAM once per seated pair, poses both bodies off the session's play-out choreography ([below](#the-play-out-is-the-battles)), and hands hosts one view-projection (`DomeCamera::vp_raw`). The native window, the browser play page and the minigames page (`muscle_surface_*`) all draw it.
-- **A new seat rebuilds the posed buffers.** The surface builds its index / UV / CBA buffers and body offsets once per seated `(monster, character)` pair, so loading a new pair drops the old scene and restarts the idle clips, and bumps the generation a host keys its GPU copy on. The minigames page re-seats the next rung inside one `muscle_start_vs` call - no session-less frame between legs - so a surface that kept the old scene posed round 2's opponent into round 1's buffers and drew it as torn geometry. Regression `engine-scene-host/tests/muscle_dome_scene_real.rs` (`a_new_opponent_rebuilds_the_posed_buffers`).
+- **Posed buffers.** The surface builds its index / UV / CBA buffers and body offsets once per seated `(monster, character)` pair, so loading a new pair drops the old scene and restarts the idle clips, and bumps the generation a host keys its GPU copy on. The minigames page re-seats the next rung inside one `muscle_start_vs` call - no session-less frame between legs - so a surface that keeps the old scene would pose round 2's opponent with round 1's buffers and draw broken geometry. Regression `engine-scene-host/tests/muscle_dome_scene_real.rs` (`a_new_opponent_rebuilds_the_posed_buffers`).
 - **Minigames page panel.** The ring + ground grid come through `legaia_web_play` (`muscle_arena_*` / `muscle_vram`), the lamp glows through the renderer's two-pass PSX blend (`site/js/minigame-muscle.js`, `semiTwoPass`), and the object-1 decal is omitted (`muscle_arena_hybrid` filters it).
 - **Browser play page.** It draws the surface through the WebGL renderer's single-mesh path (`TmdRenderer.render`) on the program the field pass just used, so every scene-pass uniform that path does not own (NCLIP rejection word, prologue grade, palette collapse, depth cue) is staged to its identity there - uniforms persist on a shared program.
 - **Packet colour.** Shell, fighter and monster upload their prims' baked packet colour on `a_flat_rgba`, because the page shades the retail way (`texel * colour / 128`, no light source). The dome's packet colours run well under the neutral `0x80` (much of the shell near `0x60`); a missing colour stream reads as over-lit, not unlit. `legaia_web_viewer::packet_color` splits textured (modulation off the mesh) from untextured (fill off the shading).
 
-## The leg: an ordinary battle
+## Legs
+
+<a id="the-leg-an-ordinary-battle"></a>
 
 `FUN_801D1510` picks the opponent and hands the round to the ordinary battle. The fighters are battle actors in `&DAT_801C9370`: the active fighter index is `ctx+0x13`, the player party member id `ctx+0x20`, the opponent id `ctx+0x21` (clamped to <= 2 in `FUN_801D8DE8`), and `&DAT_8007BD10` maps a per-actor character id onto the `0x414`-byte party records.
 
@@ -560,16 +580,18 @@ Port: `MuscleDomeSession::arm_intro` / `tick_intro` / `intro_up` carry the banne
 
 <a id="what-ends-a-leg-a-knockout-and-nothing-else"></a>
 
-### What ends a leg
+### End of a leg
 
-A knockout, and nothing else. The arena has no battle loop of its own to bound.
+<a id="what-ends-a-leg"></a>
+
+A leg ends with a knockout. The arena has no battle loop of its own to bound.
 
 | Step | Where |
 |---|---|
 | End detection | The `0x5A` end-of-action gate of `FUN_801E295C` walks the actor table; with no combatant standing on a side it sets `DAT_8007BD71 = 0xFE` (party wipe: cause `5`, `-0x42D4`; monster wipe: cause `0`). See [`battle-round-loop.md`](battle-round-loop.md#party-wipe--the-game-over-overlay). |
 | Exit routing | `FUN_80046A20` picks the next mode. With `_DAT_8007BAC0 & 0x100` set it stores `0x18` at `0x80046E50` rather than the field's `0x2` at `0x80046E0C`. |
 
-**The turn counter is a counter, not a budget.** `ctx+0x28a` has one writer in the battle overlay - the increment at `0x801E6800` / `0x801E6810` (case `0xFF` of `FUN_801E295C`: `ctx[6] = 0x14; ctx[+0x28a] += 1`). Every read selects scripted per-turn enemy behaviour (turn-`0` openers at `0x801DAAD4` / `0x801EB994`, parity alternation at `0x801EA0B8` / `0x801EB4C8`, a five-entry per-turn action table at `0x801EB538`, turn-`1`/`3` dispatch at `0x801EBE08` / `0x801EEDB0`) or draws Koru's countdown. No read reaches the battle-end signal, whose only two writers are the KO scans.
+The turn counter does not limit a leg. `ctx+0x28a` has one writer in the battle overlay - the increment at `0x801E6800` / `0x801E6810` (case `0xFF` of `FUN_801E295C`: `ctx[6] = 0x14; ctx[+0x28a] += 1`). Every read selects scripted per-turn enemy behaviour (turn-`0` openers at `0x801DAAD4` / `0x801EB994`, parity alternation at `0x801EA0B8` / `0x801EB4C8`, a five-entry per-turn action table at `0x801EB538`, turn-`1`/`3` dispatch at `0x801EBE08` / `0x801EEDB0`) or draws Koru's countdown. No read reaches the battle-end signal, whose only two writers are the KO scans.
 
 <a id="hand-deck-decoded"></a>
 
@@ -654,7 +676,7 @@ Retail presents the contest as a **standard battle** with the course restriction
 - **Arts banner.** A committed string that performs an art raises the art-class banner during playback ("HYPER ARTS!!" over white speed-line rays, attacker's gold name chip top-left, defender's blue chip bottom-right). Recognition happens on the battle-action side, as in a normal battle.
 - **No enemy HP, no mist.** As in any battle, the enemy's HP is not drawn, and the interior is mist-free.
 
-Which chips are live is not a course table: it is the special-battle word's restriction bits and the fighter's own status / Ra-Seru gate ([chip gates](#command-ring-gates)). The curated course rules in `data/gamedata/casino.toml` (no equipment, no items, magic forbidden on Master) are walkthrough labels.
+The available chips follow from the special-battle word's restriction bits and the fighter's own status / Ra-Seru gate ([chip gates](#command-ring-gates)). The curated course rules in `data/gamedata/casino.toml` (no equipment, no items, magic forbidden on Master) are walkthrough labels.
 
 <a id="hud-chrome-texture-sources-capture-pinned"></a>
 
@@ -697,7 +719,7 @@ The four command anchors run through the plate law (`plate = (rec.x - 8, rec.y -
 
 A gap TIM's 16-row CLUT block uploads **packed into one VRAM row** as 16 side-by-side sub-palettes (widget bank -> row 511, menu-atlas bank -> row 510), which is what the packets' CLUT words address (`0x7FC4` = `(64,511)`, `0x7FCC` = `(192,511)`, `0x7F8D` = `(208,510)`). Sprite-table parser: `legaia_engine_ui::muscle_dome_hud::parse_sprite_table`.
 
-**The AP meter has no source rect.** Retail draws it as two untextured 3-px gouraud strips - the `FUN_8002C0B0` fill the status screen's AP gauge uses, dark `(0x80,0x20,0x10)` to gold `(0xC0,0xA0,0x40)` and back. Only the value is art: the 6-px digit strip has no 3-digit seat, so the sheet carries one baked "100" tile for the end box. That tile is not a fill tile. Both callers of the plate (command menu, direction entry) take their fill from `legaia_engine_ui::arts_input`'s span + gouraud endpoints.
+The AP meter has no source rect. Retail draws it as two untextured 3-px gouraud strips - the `FUN_8002C0B0` fill the status screen's AP gauge uses, dark `(0x80,0x20,0x10)` to gold `(0xC0,0xA0,0x40)` and back. Only the value is art: the 6-px digit strip has no 3-digit seat, so the sheet carries one baked "100" tile for the end box. That tile is not a fill tile. Both callers of the plate (command menu, direction entry) take their fill from `legaia_engine_ui::arts_input`'s span + gouraud endpoints.
 
 **Minigames page.** `web-minigames::muscle_web` (`muscle_hud_json` + `muscle_hud_sheet_rgba`) decodes these sources per sheet / sub-palette; the disc-gated oracle is `crates/web-minigames/tests/muscle_web_real.rs` (`muscle_hud_chrome_decodes_from_the_disc`). Fitted rather than pinned on that page: the banner's speed-line rays (retail's are not the banner's: they are effect part `0x801F5628`, mesh `13`), the SUPER / MIRACLE word composition, and the chip body width (drawn at the favored 24 for every cost). The pennant glide and the chips' slide-in are the engine's (`muscle_pennant_seat_json` / `muscle_chip_seats_json` over `ArtsInputFrame`, on the page's own frame clock), and so are the `Begin | Reselect` plates (placement records `0x10` / `0x13`).
 
@@ -705,12 +727,12 @@ A gap TIM's 16-row CLUT block uploads **packed into one VRAM row** as 16 side-by
 
 ## Command input
 
-The dome's Attack command runs the **standard battle arts input** verbatim - the `FUN_801D0748` state `0x50` gauge-input arm and `FUN_801D388C` case-`9` / `0xB` accounting of [`arts-command-gauge.md`](arts-command-gauge.md). This section pins the presentation. Provenance: a live dome match in the static recomp ([`recomp-differential.md`](../tooling/recomp-differential.md)), read with the runtime's per-frame GP0 packet ring and cross-checked against a full-VRAM dump.
+The dome's Attack command runs the standard battle arts input without changes: the `FUN_801D0748` state `0x50` gauge-input arm and `FUN_801D388C` case-`9` / `0xB` accounting of [`arts-command-gauge.md`](arts-command-gauge.md). This section pins the presentation. Provenance: a live dome match in the static recomp ([`recomp-differential.md`](../tooling/recomp-differential.md)), read with the runtime's per-frame GP0 packet ring and cross-checked against a full-VRAM dump.
 
 ### Flow
 
 - Command cluster (`0x28`) -> Attack opens an **Auto | Command** pick (`0x78`, chips at the Attack / Ra-Seru anchors) -> Command opens the input screen (`0x50`).
-- Each direction press debits `ctx+0x6DC` by the command's `+0x74` cost and appends to `actor+0x1DF` (RAM-verified per press). Entry **ends by itself** when no command is affordable (`0x50 -> 0x5A` on the next pass with no direction after the exhausting press, no confirm).
+- Each direction press debits `ctx+0x6DC` by the command's `+0x74` cost and appends to `actor+0x1DF` (RAM-verified per press). Entry ends by itself when no command is affordable (`0x50 -> 0x5A` on the next pass with no direction after the exhausting press, no confirm).
 - `0x5A` reviews the committed bar; any press reaches **Begin | Reselect** (`0x6E`), the party-wide commit confirm ([`battle-command-flow.md`](battle-command-flow.md#the-commit-confirm-screen-0x6e)). Begin plays the round; Reselect reopens the ring. There is no target cursor between `0x5A` and `0x6E`.
 - The previous round's pennants persist when the input reopens and clear on the first fresh press (the [Auto reload](#the-auto-arm) seen from the Command side).
 - **Triangle** cycles the learned-arts list: closed -> page 1 -> ... -> last page -> closed; inert when the character's learned-art constant ([`art-data.md`](../formats/art-data.md#learned-art-constant)) names no art.
@@ -745,7 +767,7 @@ The closed line (`0x801CE840`) needs a non-zero learned-arts count (`record[+0x1
 
 The pager `FUN_801D3748` steps the row offset `_DAT_8007B458` (`0` / `5` / `10`) and toggles the open bit `0x801F4E09 & 1`; opening also frees the key-`1` text actor (`FUN_800319A8(1)`). Drained outside the entry, the driver clears `0x801F4E09` (`0x801D3528..0x801D3554`), which also stops it until the next entry registers the window again.
 
-**The slide-out.** The window outlives both the open bit and the entry. Closing the list leaves the row offset where it was, so the window slides out on the page it closed on: a retail capture closing Vahn's third page (`arts_list_vahn_page3`, Triangle) draws Slash Kick to Hyper Elbow sliding left over the next dozen vsyncs. Leaving the entry with the list open (the confirm into the `0x5A` cursor, or backing out to the ring) does the same, because the driver runs at the top of every command-flow frame (`jal 0x801D3444` at `0x801D0B24`) and its node stays registered; only the next entry's registration `FUN_801DBB8C` resets the counter.
+**Closing.** The window stays on screen after the open bit is cleared and after the entry ends. Closing the list leaves the row offset where it was, so the window slides out on the page it closed on: a retail capture closing Vahn's third page (`arts_list_vahn_page3`, Triangle) draws Slash Kick to Hyper Elbow sliding left over the next dozen vsyncs. Leaving the entry with the list open (the confirm into the `0x5A` cursor, or backing out to the ring) does the same, because the driver runs at the top of every command-flow frame (`jal 0x801D3444` at `0x801D0B24`) and its node stays registered; only the next entry's registration `FUN_801DBB8C` resets the counter.
 
 Port: `ArtsCommandInputSession::list_row_page` keeps the offset, and `ArtsListWindow` carries a window its session left on screen (`World::arts_list_window`, stepped by `BattleState::step_arts_list_window` every battle frame).
 
@@ -803,7 +825,9 @@ Port: `engine-ui::arts_input` (`ArtsInputFrame::chip_anchor` / `chip_w` / `penna
 
 <a id="the-auto-arm-reloads-a-saved-string-and-the-round-rebuilds-it"></a>
 
-### The Auto arm
+### Auto
+
+<a id="the-auto-arm"></a>
 
 Auto is not a picker. The string the review screen shows was already in the actor's queue, copied out of the character's save record; the pick skips the editing screen and sets a per-fighter mode flag that makes the round rebuild the queue.
 
@@ -844,13 +868,13 @@ Three mark emitters, all called from the phase-`0x28` arm, draw "you cannot pick
 
 Each takes `(x, y)` and emits one `POLY_FT4` (tag `0x09000000`, code `0x2C808080`, tpage `7`) covering `(x-8, y-4)` to `(x+0x37, y+0xB)` - a 64x16 quad at the chip's plate box - and returns early when `ctx+0x6CE` is non-zero. A command that is merely **unavailable** draws none of them: its label becomes a single `-` (`FUN_801D8DE8` record `0xA`'s blank arm; `legaia_engine_ui::battle_command_ui`). A fighter with no Ra-Seru is that case.
 
-**Who raises the restriction bits.** The arena's entry seed carries them ([Which course opens](#which-course-opens)): every flagged seed has `0x100`, so a visit with any course unlocked forbids Item, and the Master seed `0x321` has `0x200`, so **once the Master course is unlocked every dome round in that visit crosses out the Ra-Seru chip**.
+**Source of the restriction bits.** They are part of the arena's entry seed ([course selection](#which-course-opens)). Every course's seed has `0x100`, so Item is forbidden on all three, and the Master seed `0x321` has `0x200`, so every round of the Master course crosses out the Ra-Seru chip.
 
 Bit `0x200` has two more raisers, in `SCUS_942.54`'s battle init keyed on the first enemy id at `0x8007BD0C`: `0x800519DC..0x80051A04` for monster `0xAF`, and `0x8005200C..0x8005205C` for a first enemy in `0x3D..=0x3F` while the mode word `0x80084540` is `0xC` or `0x15`. Neither fires for a dome round (the ladder tops out at `0xAA`). *(Evidence: disassembly, plus an unwindowed store sweep of `0x8007BAC0` over SCUS and 83 mapped overlays: 13 stores, 5 of which clear the word. `find-gp-relative-refs.py` caps `lui`-to-use pairing at 24 instructions and misses the four seed stores, 34..49 instructions past their `lui`.)*
 
 The member gate `ctx[+0x25F + member]` is written once by the party battle-actor init `FUN_80053CB8` from the record's Ra-Seru equipment slot; port mirror `engine-battle-hud::battle_member_has_raseru`.
 
-**A cast spends MP, not AP.** Taking the chip writes `ctx+6 = 0x46` and, at the confirm, the spell id into `actor+0x1DF[0]` with `actor+0x1DE = 2` and `actor+0x1E7 = 9` (`0x801D1A14..0x801D1A34`, `0x801D14A4`, `0x801D14C0`). Nothing on that path reads `ctx+0x6D8` / `ctx+0x6DC`; the cast replaces the direction string. The cost is the static spell table's `+3` byte (`DAT_800754C8 + id*12`) discounted by the record's ability bitfield `+0xF4` - bit `0x20` halves it, bit `0x10` takes a quarter off (`0x801D1A38..0x801D1B70`) - and the confirm arm refuses when `actor+0x150` is short (`0x801D1C0C..0x801D1C28`). The debit is the shared band's (`FUN_801E295C` state `0x28`).
+A cast costs MP and no AP. Taking the chip writes `ctx+6 = 0x46` and, at the confirm, the spell id into `actor+0x1DF[0]` with `actor+0x1DE = 2` and `actor+0x1E7 = 9` (`0x801D1A14..0x801D1A34`, `0x801D14A4`, `0x801D14C0`). Nothing on that path reads `ctx+0x6D8` / `ctx+0x6DC`; the cast replaces the direction string. The cost is the static spell table's `+3` byte (`DAT_800754C8 + id*12`) discounted by the record's ability bitfield `+0xF4` - bit `0x20` halves it, bit `0x10` takes a quarter off (`0x801D1A38..0x801D1B70`) - and the confirm arm refuses when `actor+0x150` is short (`0x801D1C0C..0x801D1C28`). The debit is the shared band's (`FUN_801E295C` state `0x28`).
 
 Port (`crates/engine-battle-menus/src/muscle_dome_session/ring.rs`, `session.rs`): `DomeRing` / `ChipMark` / `DomeMagic` carry the gates, marks and the learned list with its ability-bit price; `MuscleDomeSession::commit_cast` is the pick; the cast resolves through `engine-battle::spells::cast_spell`, the rule the regular battle's cast band uses. The special word is the session's (`set_special_word`, overlaid by `MuscleDomeSession::ring`), seeded on both hosts through `contest_entry_word` - the play hosts from the world's flag bank (`World::dome_special_word`), the minigames page from the `unlock` mask its `muscle_contest_start` is handed (`muscle_special_word` reads it back). A standalone leg opened without a contest keeps the word at `0`, which forbids nothing.
 
@@ -930,9 +954,11 @@ The minigames page starts the ROUND card's line where its own ROUND banner goes 
 
 <a id="the-four-turn-strip-belongs-to-koru-not-the-dome"></a>
 
-## The Koru timed-fight strip
+## Koru timed-fight strip
 
-The `Turns Left / HP Left` strip lives in the battle overlay and its phase-`0x14` arm runs in every battle, but it is gated to the game's one turn-limited boss fight and no dome round can raise it.
+<a id="the-koru-timed-fight-strip"></a>
+
+The `Turns Left / HP Left` strip lives in the battle overlay and its phase-`0x14` arm runs in every battle, but it draws only in the game's one turn-limited boss fight, which is not part of the dome.
 
 | Piece | Where |
 |---|---|
@@ -945,8 +971,8 @@ The `Turns Left / HP Left` strip lives in the battle overlay and its phase-`0x14
 - `0x8007BD0C` is the four-slot **formation cell** the encounter reader fills ([`encounter.md`](../formats/encounter.md), `scene-formats::encounter_record`, `capture_observations::battle_init_overlay::FORMATION_CELL_ADDR`). Monster `0xB6` is **Koru** (PROT 867 slot `(0xB6-1) * 0x14000`); the neighbouring `0xB5` tested at `0x801D0DEC` is the final-form Cort, which `engine-scene::overlay_loader` special-cases.
 - The dome cannot satisfy the gate: its highest roster id is `0xAA`, the cell has one writer in the arena overlay (`FUN_801D1510`) and none in the battle overlay.
 - The `× 100` is a shift-add chain at `0x801D0F38..0x801D0F4C` (`sll 1`, `addu`, `sll 3`, `addu`, `sll 2`); an independently based dump (`overlay_0896_801f04b0.txt`) reproduces it. `DAT_801C937C` is actor-table index 3, the first **enemy** slot, so the percentage is the opponent's and there is one number on screen.
-- Phase `0x14` computes and stamps; phase `0x6E` (and the input arm around `0x801D2900`) only re-stamps the two globals. The function contains exactly two ratio computations, both in the `0x14` arm.
-- **Where the four turns end.** No code compares `ctx[+0x28A]` to a bound. The per-monster AI switch indexes its jump table at `0x801CF1CC` by `formation_cell[slot] - 4` (`0x801EA9C0..0x801EA9FC`); entry `178` is Koru's (`0x801EB52C`), which switches on the round counter (`sltiu v0,v1,5` at `0x801EB540`, table `0x801CF49C`): rounds `0..=3` cast spell ids `0xA2`..`0xA5` and round `4` casts `0xA1`, the all-party finisher. Port: `engine-battle::monster_ai::decide`, case `0xB6`. The curated `bosses.toml` records the same four-turn timed kill.
+- Phase `0x14` computes and stamps; phase `0x6E` (and the input arm around `0x801D2900`) only re-stamps the two globals. The function contains two ratio computations, both in the `0x14` arm.
+- **End of the four turns.** No code compares `ctx[+0x28A]` to a bound. The per-monster AI switch indexes its jump table at `0x801CF1CC` by `formation_cell[slot] - 4` (`0x801EA9C0..0x801EA9FC`); entry `178` is Koru's (`0x801EB52C`), which switches on the round counter (`sltiu v0,v1,5` at `0x801EB540`, table `0x801CF49C`): rounds `0..=3` cast spell ids `0xA2`..`0xA5` and round `4` casts `0xA1`, the all-party finisher. Port: `engine-battle::monster_ai::decide`, case `0xB6`. The curated `bosses.toml` records the same four-turn timed kill.
 - **Lifetime.** The strip is text actor `1` on the `gp+0x148` list, which `FUN_800355F0` drains whole in the intro countdown arm before it stores `0x14` (`0x801D0EB4`) and in `FUN_801D99BC` (`0x801D9A24`), called by the `0xFE` arm as the round plays out (`0x801D31E8`). So it is up from each round's start until `Begin`. The ring's cancel back to `0x1E` (`0x801D11EC`) and `Reselect` (`0x801D30E4`) re-register it.
 - **Draw order.** `FUN_8003541C` keeps the list sorted by key (walk at `0x800354FC..0x80035518`). The name plaque registers its placement record's element id (`lbu a0,0(s0)` at `0x801D92E8`), `0x23` for record 68. The per-frame walker `FUN_80031D00` visits head to tail and every packet goes on one OT entry, `[0x1F8003F4] + 4`, through the head-linking `FUN_8003D2C4` - so the plaque is drawn first and the strip lands over it.
 
@@ -964,7 +990,7 @@ Port: `engine-battle-menus::timed_fight` (gate, numbers, lifetime) and `legaia_e
 
 ## Shared battle code in the `overlay_muscle_dome_*` dumps
 
-`ghidra/scripts/funcs/overlay_muscle_dome_*.txt` is the **entire battle-action overlay** dumped while the arena was resident (the "`overlay_muscle_dome.bin`" capture is the PROT 0898 slot, not a separate overlay). A filename prefix is not dome evidence: an entry also dumped under `overlay_battle_action_` / `overlay_magic_capture_` / `overlay_baka_fighter_` / `overlay_dance_` / `overlay_fishing_` is shared battle code, documented in [`battle-action.md`](battle-action.md) / [`battle-formulas.md`](battle-formulas.md).
+`ghidra/scripts/funcs/overlay_muscle_dome_*.txt` is the whole battle-action overlay dumped while the arena was resident (the "`overlay_muscle_dome.bin`" capture is the PROT 0898 slot, not a separate overlay). A filename prefix is not dome evidence: an entry also dumped under `overlay_battle_action_` / `overlay_magic_capture_` / `overlay_baka_fighter_` / `overlay_dance_` / `overlay_fishing_` is shared battle code, documented in [`battle-action.md`](battle-action.md) / [`battle-formulas.md`](battle-formulas.md).
 
 | Address | What it is |
 |---|---|
@@ -1115,7 +1141,7 @@ The port models the same two layers and shares every rule between the native `pl
 
 <a id="a-leg-is-the-ordinary-battle"></a>
 
-**A leg is the ordinary battle on the play hosts.** Retail's fight start `FUN_801D1510` stages the leg for the shared battle and returns; nothing about the fight is drawn or run by the arena:
+On the play hosts a leg is an ordinary battle. Retail's fight start `FUN_801D1510` stages the leg for the shared battle and returns; nothing about the fight is drawn or run by the arena:
 
 | Store | Site | Port (`World::start_muscle_battle_leg`) |
 |---|---|---|
@@ -1132,7 +1158,7 @@ The special-battle word is the arena's (`dome_special_word`, so the battle's own
 
 Everything else - the command ring, the arts input, the monster AI, the hit sparks and numerals, the victory pose, the battle camera, the arena backdrop through the shared stage resolver (`engine-session::battle_stage::resolve_battle_stage`) - is the battle's, on both play hosts. `World::finish_battle` routes a `MuscleDome` return the way the exit selector `FUN_80046A20` does (`0x80046E50`): no back-from-battle story-flag stores, no game-over gate and no escape-clock penalty (those are the field's `FUN_8003AEB0`), then `World::finish_muscle_battle_leg` closes the session on the outcome - a knockout either way reports the leg, an escape is the give-up arm.
 
-**Run gives the contest up.** The fight start's `DAT_8007BD60 = 0x80` makes the leg a scripted fight (`ctx[+0x287] = 4`), and the escape roll `FUN_801E791C` flees a scripted fight only through its forced arm, the word's `0x100` bit (`0x801E7978..0x801E7A14`, then `0x801E7B14`). Every course the `koin1` menu opens carries it: each of `P1[9]`'s three arms sets `0x509`, sets its own course flag and clears the other two (`55 36 / 65 37 / 65 38` for Beginner at `+0xB22..+0xB28`) before its `3E 69`, so the arena init always seeds `0x101` / `0x111` / `0x321` *(field bytecode, through `field_disasm`)*.
+**Run.** Run gives up the contest. The fight start's `DAT_8007BD60 = 0x80` makes the leg a scripted fight (`ctx[+0x287] = 4`), and the escape roll `FUN_801E791C` flees a scripted fight only through its forced arm, the word's `0x100` bit (`0x801E7978..0x801E7A14`, then `0x801E7B14`). Every course the `koin1` menu opens carries it: each of `P1[9]`'s three arms sets `0x509`, sets its own course flag and clears the other two (`55 36 / 65 37 / 65 38` for Beginner at `+0xB22..+0xB28`) before its `3E 69`, so the arena init always seeds `0x101` / `0x111` / `0x321` *(field bytecode, through `field_disasm`)*.
 
 A Run round then meets the `0xFE` arm (`0x801D3228..0x801D328C`): with the word non-zero, the leader's category `5` and a monster outside `0xAF` / `0x3D..=0x3F`, it hands the leader the first turn (`ctx[+0x274] = 0`) and stores `_DAT_80084448 = 4`, which the re-entered arena settles as a give-up.
 
@@ -1142,17 +1168,17 @@ Pinned by `engine-scene-host/tests/muscle_dome_battle_leg_disc.rs` (door to batt
 
 The leg session below still carries the contest's bookkeeping across the battle (the hub reads it as "a leg is open"), and it remains the whole leg where no battle can be staged: a monster with no catalog entry, a harness that ticks only the world, and the minigames page's free-play panel. Its selection, play-out and HUD rows are the session's (next paragraphs).
 
-**The minigames page runs the contest on the play page's runtime.** The page holds no `World`, so its default host ("in the game's battle") embeds `play.html?minigame=5&course=N&level=L&embed=1`: the play page opens `koin1` off its own disc cache, makes the course menu's pick (`LegaiaRuntime::play_mg_choose_muscle_course`), sets the party level, and arms the same door warp its picker does - so the contest, its hub screens and every leg's ordinary battle are the play host's, frame for frame.
+**Minigames page.** It runs the contest on the play page's runtime. The page holds no `World`, so its default host ("in the game's battle") embeds `play.html?minigame=5&course=N&level=L&embed=1`: the play page opens `koin1` off its own disc cache, makes the course menu's pick (`LegaiaRuntime::play_mg_choose_muscle_course`), sets the party level, and arms the same door warp its picker does - so the contest, its hub screens and every leg's ordinary battle are the play host's, frame for frame.
 
 The dome panel stays as the other host and as the only one for a hand-picked foe (free play against any archive monster). The page's level defaults to `1`: the one retail dome capture in the library (`minigame_muscle_dome`) enters with Vahn alone (`DAT_8007BD10 = [1, 0, 0, 0]`) at level 1, and at the old default of 30 a fighter took round 1's 75-HP Red Piura out in one string, before it ever acted. Locked by `web-minigames/tests/muscle_page_battle_host.rs`.
 
-**Entry.** Both play hosts enter through the mode-24 door warp (the `koin1` arena door, or the native window's `Ctrl+M` chord, which requests the same warp). The warp opens the contest off the party's unlock flags (`DomeContest::from_overlay`), resolves `(course, round)` through `parse_course_ladder` to a monster id, reads that monster's PROT 867 record for the stat block, and installs the lead's art catalog, magic loadout and the battle-theme swap. The minigames page fills a foe picker from the ladder (`muscle_course_ladder_json`, `muscle_start_vs`) or runs a contest (`muscle_contest_*`). Stand-in fighter / opponent constants survive only as the fallback for a disc whose ladder or archive does not decode.
+**Entry.** Both play hosts enter through the mode-24 door warp (the `koin1` arena door, or the native window's `Ctrl+M` chord, which requests the same warp). The warp opens the contest from the party's course flags (`DomeContest::from_overlay`), resolves `(course, round)` through `parse_course_ladder` to a monster id, reads that monster's PROT 867 record for the stat block, and installs the lead's art catalog, magic loadout and the battle-theme swap. The minigames page fills a foe picker from the ladder (`muscle_course_ladder_json`, `muscle_start_vs`) or runs a contest (`muscle_contest_*`). Stand-in fighter / opponent constants survive only as the fallback for a disc whose ladder or archive does not decode.
 
 <a id="the-selection-is-the-battles-command-flow"></a>
 
-**Selection is the battle's command flow.** `DomeMenu` holds a `battle_input::BattleCommandSession` for the ring (`0x28`), the `Auto | Command` prompt (`0x78`) and the `Begin | Reselect` confirm (`0x6E`), an `arts_command_input` entry session for direction entry (`0x50`) and review (`0x5A`), or the Ra-Seru list (`0x46`). `MuscleDomeSession::select_input` steps whichever owns the pad; only `Begin` closes the turn. The entry session's buffer is mirrored into the session's budget / spent / queue triple after every press (retail's `ctx+0x6DC`, `ctx+0x6D8`, `actor+0x1DF`). The minigames page drives the same flow through `muscle_select` and draws whichever screen `muscle_menu_json` names.
+**Selection.** The battle's command flow is used. `DomeMenu` holds a `battle_input::BattleCommandSession` for the ring (`0x28`), the `Auto | Command` prompt (`0x78`) and the `Begin | Reselect` confirm (`0x6E`), an `arts_command_input` entry session for direction entry (`0x50`) and review (`0x5A`), or the Ra-Seru list (`0x46`). `MuscleDomeSession::select_input` steps whichever owns the pad; only `Begin` closes the turn. The entry session's buffer is mirrored into the session's budget / spent / queue triple after every press (retail's `ctx+0x6DC`, `ctx+0x6D8`, `actor+0x1DF`). The minigames page drives the same flow through `muscle_select` and draws whichever screen `muscle_menu_json` names.
 
-**HUD is the battle's.** During a leg `battle_hud::battle_command_chips`, `battle_ring_marks`, `World::arts_input_view` and `sync_battle_hud_rows` answer from the dome session, so both play hosts draw the chips, the cross-out / Rot / Curse marks, the entry chrome, the readout bar and the AP plate through the builders a battle uses. They hold the chrome while a hub screen covers the leg (`muscle_ringside::HubTimers::covers_leg`). The minigames page builds its `arts_input` JSON and `muscle_arts_list_json` from the same `legaia_engine_ui::arts_input` composition, and resolves its arts banner against the SCUS arts-name table's combo strings (`muscle_round_arts_json`).
+**HUD.** The battle's HUD is used. During a leg `battle_hud::battle_command_chips`, `battle_ring_marks`, `World::arts_input_view` and `sync_battle_hud_rows` answer from the dome session, so both play hosts draw the chips, the cross-out / Rot / Curse marks, the entry chrome, the readout bar and the AP plate through the builders a battle uses. They hold the chrome while a hub screen covers the leg (`muscle_ringside::HubTimers::covers_leg`). The minigames page builds its `arts_input` JSON and `muscle_arts_list_json` from the same `legaia_engine_ui::arts_input` composition, and resolves its arts banner against the SCUS arts-name table's combo strings (`muscle_round_arts_json`).
 
 **Turn resolution.** A turn resolves each fighter's whole queued string in order - the player's, then the opponent's - as a retail turn plays one actor's `+0x1DF` string to completion before the next. Damage goes through the one `DomeDamageModel` installed by whichever host started the contest; a session with no model installed resolves to no damage. A leg ends only on a knockout, and pays nothing.
 
@@ -1200,7 +1226,9 @@ The HUD kernels read the hold as an action frame (`battle_hud::battle_hud_phase`
 
 **Tests.** `engine-scene-host/tests/muscle_dome_minigame_real.rs` (real deck + real swing costs drive a leg to a decision), `dome_leg_ends_on_ko_real.rs` (the arena's sole game-mode write is `BattleInit`; the formation cell's only writer is the arena; the ladder tops out below the timed fight's id), `muscle_contest_real.rs` / `muscle_contest_world.rs`, `muscle_hub_tally_cues_disc.rs`, `muscle_dome_lead_max_hp_disc.rs`, and `web-minigames/tests/dome_ladder_and_hub_real.rs` (29 real monster records, round counts agree with the score table, every hub draw row's cited call site still holds a `jal` to its emitter).
 
-## Open
+## Open questions
+
+<a id="open"></a>
 
 - The deal / interval arms of `FUN_801D0748` outside the capture-pinned input chain are not walked arm by arm.
 - A retail capture of the SFX bank residency inside a round.
