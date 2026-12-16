@@ -173,19 +173,60 @@ pub fn overworld_view_cells(view: &FieldCullView) -> ViewCells {
 /// routine: it keeps what retail's window is for - scenery behind the lens
 /// and other regions' sky shells stay undrawn - under a view retail never
 /// frames.
+///
+/// A near edge at or past the focus tile, or a far edge short of it, holds.
+/// Scaled like the others it would slide away from the focus and drop rows
+/// retail draws: `town01` `P2[20]`'s `46 24 F6 03 08 0F` (the shot of Mei's
+/// house after her father is brought home) starts three rows past the focus,
+/// and a widescreen view lost the ground before the door and the two people
+/// on it. Grown the other way it would let in what the script shut out: that
+/// shot's camera stands in a tree.
 pub fn widened_window(window: [i8; 4], scale: f32) -> [i8; 4] {
     if scale.is_nan() || scale <= 1.0 {
         return window;
     }
-    window.map(|v| {
-        let w = f32::from(v) * scale;
-        let grown = if v < 0 {
-            w.floor() - 1.0
-        } else {
-            w.ceil() + 1.0
-        };
-        grown.clamp(-127.0, 127.0) as i8
-    })
+    let near = |v: i8| match v {
+        0.. => v,
+        _ => ((f32::from(v) * scale).floor() - 1.0).max(-127.0) as i8,
+    };
+    let far = |v: i8| match v {
+        0.. => ((f32::from(v) * scale).ceil() + 1.0).min(127.0) as i8,
+        _ => v,
+    };
+    let [x0, z0, x1, z1] = window;
+    [near(x0), near(z0), far(x1), far(z1)]
+}
+
+/// [`widened_window`] for the **ground** emitter: an edge that window holds
+/// grows here too, by what a view `scale` times wider adds to each side of
+/// the window's own extent. A wider view sees more floor past a held edge
+/// (a black corner in `town01` `P2[20]`'s shot at a phone's 2.2:1), and the
+/// floor, unlike the scenery standing on it, cannot hide the shot.
+pub fn widened_ground_window(window: [i8; 4], scale: f32) -> [i8; 4] {
+    let grown = widened_window(window, scale);
+    if grown == window {
+        return window;
+    }
+    let margin = |lo: i8, hi: i8| {
+        let extent = f32::from(hi) - f32::from(lo);
+        (extent * (scale - 1.0) / 2.0).ceil() + 1.0
+    };
+    let [x0, z0, x1, z1] = window;
+    let near = |v: i8, g: i8, m: f32| match v {
+        0.. => (f32::from(v) - m).max(-127.0) as i8,
+        _ => g,
+    };
+    let far = |v: i8, g: i8, m: f32| match v {
+        0.. => g,
+        _ => (f32::from(v) + m).min(127.0) as i8,
+    };
+    let (mx, mz) = (margin(x0, x1), margin(z0, z1));
+    [
+        near(x0, grown[0], mx),
+        near(z0, grown[1], mz),
+        far(x1, grown[2], mx),
+        far(z1, grown[3], mz),
+    ]
 }
 
 /// Whether a camera differs from retail's framing by its distance preset
@@ -566,7 +607,7 @@ mod tests {
         assert_eq!(widened_window(w, 1.35), [-12, -10, 10, 15]);
         let far = widened_window(w, 1.8);
         assert!(far[0] < -12 && far[1] < -10 && far[2] > 10 && far[3] > 15);
-        assert_eq!(widened_window([-100, 0, 100, 0], 1.8), [-127, 1, 127, 1]);
+        assert_eq!(widened_window([-100, 0, 100, 0], 1.8), [-127, 0, 127, 1]);
         let mut v = town01();
         let retail = view_cells(&v);
         assert_eq!(retail.window_in, v.window);
@@ -580,6 +621,37 @@ mod tests {
                 }
                 if retail.ground_visible(col, row) {
                     assert!(wide.ground_visible(col, row), "ground ({col}, {row})");
+                }
+            }
+        }
+    }
+
+    /// An edge past the focus tile holds: a wide view of `town01` `P2[20]`'s
+    /// shot of Mei's house keeps its near rows (the ground and the two
+    /// people before the door) and still leaves out the tree at the lens.
+    #[test]
+    fn widened_window_holds_an_edge_past_its_focus() {
+        // 1592 x 720 against the 4:3 stage, quantised to 1/64.
+        let wide = 106.0 / 64.0;
+        assert_eq!(widened_window([-10, 3, 8, 15], wide), [-18, 3, 15, 26]);
+        assert_eq!(widened_window([-7, -6, 3, -1], wide), [-13, -11, 6, -1]);
+        // The floor itself runs on past a held edge, and only there.
+        assert_eq!(
+            widened_ground_window([-10, 3, 8, 15], wide),
+            [-18, -2, 15, 26]
+        );
+        let town = [-10, -6, 8, 14];
+        assert_eq!(
+            widened_ground_window(town, wide),
+            widened_window(town, wide)
+        );
+        assert_eq!(widened_ground_window(town, 1.0), town);
+        for lo in -40..40i8 {
+            for hi in lo..40 {
+                for scale in [1.016, 1.35, 1.8, wide, 2.67] {
+                    let [x0, z0, x1, z1] = widened_window([lo, lo, hi, hi], scale);
+                    assert!(x0 <= lo && x1 >= hi, "({lo}, {hi}) x {scale}");
+                    assert_eq!((x0, x1), (z0, z1));
                 }
             }
         }

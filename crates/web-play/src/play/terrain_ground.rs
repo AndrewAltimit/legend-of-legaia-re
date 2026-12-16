@@ -98,9 +98,9 @@ impl LegaiaRuntime {
 
     /// This frame's ground rectangle through the shared
     /// `field_view_window::ground_view_cells_under` kernel the native
-    /// play-window crops its ground by: the field's visible-tile crop, or on
-    /// the kingdom overworld the PROT 0901 ground emitter's window. `None` =
-    /// draw the ground whole.
+    /// play-window culls its placed objects by: the field's visible-tile
+    /// crop, or on the kingdom overworld the PROT 0901 ground emitter's
+    /// window. `None` = cull nothing.
     pub(crate) fn ground_view_cells_now(
         &self,
         debug_camera: bool,
@@ -122,15 +122,44 @@ impl LegaiaRuntime {
         )
     }
 
+    /// The rectangle this frame's ground mesh is cropped to, through the
+    /// shared `field_view_window::floor_view_cells_under` kernel the native
+    /// play-window crops its ground by: [`Self::ground_view_cells_now`],
+    /// run on past an edge a widened view holds for the scenery. `None` =
+    /// draw the ground whole.
+    pub(crate) fn floor_view_cells_now(
+        &self,
+        debug_camera: bool,
+    ) -> Option<legaia_engine_scene::field_view_window::ViewCells> {
+        let h = self.scene_host.host()?;
+        let draw_mode = self
+            .scene_host
+            .session()
+            .map_or(h.world.mode, |s| s.frame_draw_mode());
+        legaia_engine_world_views::field_view_window::floor_view_cells_under(
+            &h.world,
+            draw_mode,
+            legaia_engine_world_views::field_view_window::crop_framing_at(
+                &h.world,
+                self.scene_host.camera(),
+                debug_camera,
+                self.page_toggles.view_widen,
+            ),
+        )
+    }
+
     /// A stamp that moves whenever the visible-tile crop can change what
     /// [`Self::field_terrain_live`] and [`Self::field_ground_indices_cropped`]
     /// return; `0` while no crop applies. The page re-reads both only when it
     /// moves - the native window re-uploads its ground on the same stamp. On
-    /// the field the ground's rectangle is the terrain crop's; on the
-    /// overworld only the ground crops, so its rectangle keys the stamp.
+    /// the field the terrain crop's rectangle and the floor's both key it; on
+    /// the overworld only the ground crops, and the two are one.
     pub fn field_view_window_stamp(&self, debug_camera: bool) -> u32 {
+        let floor = self
+            .floor_view_cells_now(debug_camera)
+            .map_or(0, |c| c.stamp());
         self.ground_view_cells_now(debug_camera)
-            .map_or(0, |c| c.stamp())
+            .map_or(floor, |c| (c.stamp().rotate_left(1) ^ floor).max(1))
     }
 
     /// Per-terrain-draw **live** mask (parallel to [`Self::field_terrain_slots`]):
@@ -156,14 +185,14 @@ impl LegaiaRuntime {
     }
 
     /// [`Self::field_ground_indices`] cropped to this frame's ground cells
-    /// ([`Self::ground_view_cells_now`] through `field_ground::crop_indices`,
+    /// ([`Self::floor_view_cells_now`] through `field_ground::crop_indices`,
     /// the kernel the native window re-uploads its ground through). The
     /// whole list while no crop applies.
     pub fn field_ground_indices_cropped(&self, debug_camera: bool) -> Vec<u32> {
         let Some(hf) = self.field.as_ref().and_then(|f| f.ground.as_ref()) else {
             return Vec::new();
         };
-        let cells = self.ground_view_cells_now(debug_camera);
+        let cells = self.floor_view_cells_now(debug_camera);
         legaia_engine_scene::field_ground::crop_indices(
             &hf.positions,
             &legaia_engine_scene::field_ground::render_indices(hf),

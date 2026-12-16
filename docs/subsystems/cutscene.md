@@ -331,6 +331,9 @@ plays them out of turn has a bug in the gate, not a choice:
 | The measuring at Vahn's house | `P2[5]` | Vahn's front door, `P0[29]` (`44 5E` while `0x226` is up and `0x227` is not) | `0x227` |
 | The hunters' return | `P2[6]` | Tetsu's talk, `P1[10]` (`44 5F` on "Nothing in particular" once `0x20C` is up) | `0x22E` |
 
+`P2[6]` ends by seating Vahn on tile `(92, 62)`, whose walk-on trigger starts `P2[20]`: the Elder
+leaves Mei's house, then Val and Nene talk before its door.
+
 Stepping out of the house after the measuring starts nothing. `P2[6]` opens on two gates of its
 own, `0x227` and `0x20B` (Tetsu's spar, set as his third answer starts it), and its only spawner
 is Tetsu's talk, gated on `0x20C`. The spar's return raises `0x20C` only when `0x227` is already

@@ -1239,8 +1239,8 @@ impl PlayWindowApp {
             framing,
         );
         // The ground's own rectangle: the field's, or on the overworld the
-        // PROT 0901 emitter's (`ground_view_cells_under`).
-        let ground_cells = legaia_engine_world_views::field_view_window::ground_view_cells_under(
+        // PROT 0901 emitter's (`floor_view_cells_under`).
+        let ground_cells = legaia_engine_world_views::field_view_window::floor_view_cells_under(
             &self.session.host.world,
             self.session.frame_draw_mode(),
             framing,

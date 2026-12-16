@@ -12,7 +12,7 @@ use legaia_engine_field::camera::Camera;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::field_view_window::{
     ViewCells, framing_is_retail, overworld_view_cells, preset_only_scale, view_cells,
-    widened_window,
+    widened_ground_window, widened_window,
 };
 
 /// How this frame's camera stands against retail's, for the visible-tile
@@ -293,6 +293,17 @@ pub fn field_view_cells_under(
     draw_mode: SceneMode,
     framing: CropFraming,
 ) -> Option<ViewCells> {
+    field_cells_grown_by(world, draw_mode, framing, widened_window)
+}
+
+/// [`field_view_cells_under`] with the rule a [`CropFraming::Widened`] view
+/// grows the window by.
+fn field_cells_grown_by(
+    world: &World,
+    draw_mode: SceneMode,
+    framing: CropFraming,
+    grow: fn([i8; 4], f32) -> [i8; 4],
+) -> Option<ViewCells> {
     if !world.toggles.view_window_crop || draw_mode != SceneMode::Field {
         return None;
     }
@@ -313,7 +324,7 @@ pub fn field_view_cells_under(
     }
     let window = match framing {
         CropFraming::Retail => view.window,
-        CropFraming::Widened(scale) => widened_window(view.window, scale),
+        CropFraming::Widened(scale) => grow(view.window, scale),
         CropFraming::Free => REGION_ONLY_WINDOW,
     };
     Some(view_cells(&legaia_engine_field::camera::FieldCullView {
@@ -386,6 +397,21 @@ pub fn ground_view_cells_under(
     Some(overworld_view_cells(
         &legaia_engine_field::camera::FieldCullView { window, ..*view },
     ))
+}
+
+/// The cell rectangle the ground **mesh** is cropped to:
+/// [`ground_view_cells_under`], except that on the field a grown window's
+/// floor runs on past an edge the scenery's window holds
+/// ([`widened_ground_window`]).
+pub fn floor_view_cells_under(
+    world: &World,
+    draw_mode: SceneMode,
+    framing: CropFraming,
+) -> Option<ViewCells> {
+    if draw_mode == SceneMode::Field {
+        return field_cells_grown_by(world, draw_mode, framing, widened_ground_window);
+    }
+    ground_view_cells_under(world, draw_mode, framing)
 }
 
 /// The placed-object gate a host applies per draw while the visible-tile
