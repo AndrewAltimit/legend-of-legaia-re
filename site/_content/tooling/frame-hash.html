@@ -1,6 +1,6 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; browser frame hash</div>
-  <h1>Browser frame hash: did this bundle draw the same picture?</h1>
+  <h1>Browser frame hash</h1>
   <p class="lede">Some changes to the browser build should only affect speed. <code>scripts/ci/frame-hash-web.mjs</code> checks such a change: it tests whether the new bundle (the built WebAssembly engine and its page) draws exactly what the old one drew.</p>
   <p class="lede">It steps the play page one simulation tick at a time on a scripted controller, reads every frame back, hashes it and compares two bundles line for line. Hashes are never committed: they differ between graphics drivers.</p>
 </header>

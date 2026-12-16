@@ -1,6 +1,6 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; frame benchmark</div>
-  <h1>Frame benchmark: what the engine costs a player</h1>
+  <h1>Frame benchmark</h1>
   <p class="lede">Two drivers measure the engine on a fixed set of scenes and on the way into them: <code>scripts/ci/frame-bench.py</code> on the native window and <code>scripts/ci/frame-bench-web.mjs</code> on the browser play page. They print tables and fail nothing. A frame-time gate on a shared machine would fail at random, so timings are only compared before and after a change on one machine, and are not kept in the repo. A change can fail <a href="#cost-ratchet">the cost ratchet</a>, which uses counts instead of times. The check that a browser change drew the same picture is the <a href="frame-hash.html">frame hash</a>.</p>
 </header>
 

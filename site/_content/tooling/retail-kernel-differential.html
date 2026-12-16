@@ -1,6 +1,6 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; retail kernel differential</div>
-  <h1>The retail kernel differential: run the game's own routine beside its port</h1>
+  <h1>Retail kernel differential</h1>
   <p class="lede">The port is Rust written to do what the original game ("retail") does. This check tests one routine at a time. It loads the game's own machine code off your disc, runs one routine of it in a MIPS interpreter on generated inputs, runs the Rust function that ports that routine on the same inputs, and compares what the two wrote. The interpreter is <code>crates/retail-exec</code>, a user-mode R3000 interpreter (the R3000 is the PlayStation's CPU). No decompiled C and no hand reading sit between the two sides. No Sony bytes are committed; without <code>LEGAIA_DISC_BIN</code> the tests skip.</p>
 </header>
 
