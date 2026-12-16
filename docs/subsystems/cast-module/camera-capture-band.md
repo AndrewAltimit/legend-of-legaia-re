@@ -16,6 +16,8 @@ State `0x70` runs the module through `FUN_801F2160` and leaves for `0x71` when t
 
 ## Framings by body
 
+The table lists each body's shots and drifts, and the countdown word that times its arms. Bodies with longer notes link to them.
+
 | Body | Shots and drifts | Countdown |
 |---|---|---|
 | 0940 `0xAC` Mystic Shield, `0x801F7240` | arm 0's shot behind the caster (pitch `0x200`, TR `(0, -0x100, 0x400)`, `0x40` frames); drifts on arms 2, 4, 5, 6 | `0x801F864C` gates arms 1..7: seeded `scalar * 0x60`, re-armed `scalar << 8` / `<< 6` / `* 0xC0`. `cort_mystic_shield_mid_cast` sits in arm 1 with `496` left, 34 vsyncs into the shot |
