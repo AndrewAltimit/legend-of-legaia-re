@@ -745,8 +745,14 @@ impl World {
     /// seat's idle at cursor `0` for the pass after its reaction's `368`;
     /// uncounted, the engine's idles stood a pass ahead through the rest of
     /// the cast.
+    ///
+    /// The cut also steps the body along its facing by the outgoing entry's
+    /// `+0x0E`, pro-rated by the frame it lands on
+    /// ([`Self::outgoing_clip_cut`]): the same recording's members stand
+    /// that much off their get-ups' roots from the release on.
     // PORT: FUN_80047430 (`0x800478EC..0x80047A44`, the bit-0 cut behind the advance)
     pub(in crate::world) fn cut_battle_reaction_to_idle(&mut self, slot: usize) {
+        let cut = self.outgoing_clip_cut(slot);
         let Some(a) = self.actors.get_mut(slot) else {
             return;
         };
@@ -763,6 +769,7 @@ impl World {
                 legaia_engine_battle_vm::battle_action::Pose::Idle as u8,
             );
         }
+        self.step_clip_cut(slot, cut);
     }
 
     /// A reaction clip's natural end handing the seat back to its idle:

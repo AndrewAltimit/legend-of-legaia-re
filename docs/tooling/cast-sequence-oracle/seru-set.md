@@ -310,6 +310,13 @@ clip ([what a raised `+0x42` draws](../../subsystems/renderer/mesh-leaf.md#port)
 arms 11..13, the shrunk row's ground shadow drawn at its full radius; the film reads
 `exact` `.9998`. Grade `disassembly` + `capture`.
 
+Evil Seru Magic's row is the party's, and its arms 11 to 17 lost three things of their own:
+the members' halved node radius, which the draw plan read as a party seat's fixed `640`; the
+step the get-up's cut owes (`+0x0E`, halved by arm 0, times the cut's frame over the clip's
+count), without which the row stood off retail's from arm 13 on; and Juggernaut's rest
+mesh on arm 11's first frame, before his first node tick. What is left
+is a backdrop wall's texels on a few passes of arms 4 and 10, cause unknown. Grade `disassembly` + `capture`.
+
 Arm 22's sphere is not the cast's. The state holds Cort's
 [Mystic Shield](../../subsystems/cast-module/camera.md#the-mystic-shield-effect) from an
 earlier turn, and the actor pass copies the seat's render scale onto it every frame; arm 21

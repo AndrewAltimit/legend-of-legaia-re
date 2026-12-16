@@ -841,6 +841,9 @@ impl World {
             self.object_effect.write(1, [0, 0, 0, -0x300, 0]);
             self.casting.module_creature_clip_kind = 2;
             self.casting.module_cam.creature_floor_clip = true;
+            // `sb zero,0x21d(s4)` behind the installer (`0x801F7140`): the
+            // seat pass's own tick already holds the first keyframe.
+            self.casting.module_cam.creature_rate = Some(0);
         }
         if passed {
             match phase {

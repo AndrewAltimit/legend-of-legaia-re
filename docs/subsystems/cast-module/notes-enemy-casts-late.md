@@ -705,7 +705,23 @@ close to a minute. It is ported whole.
   table `0x801C9360[i]` (`lw 0x14` / `lhu 0xE` / `sra` at `0x801F6CD0..0x801F6D04`,
   saved at `0x801FA49C`): the end-of-clip displacement the commit paths apply in
   proportion to how far the clip got. Arm 27 copies it back. The port rewrites
-  the installed entry in place (`esm_half_end_step`). Grade `disassembly`.
+  the installed entry in place (`esm_half_end_step`). The get-up releases of arms
+  12..15 take it: the bump's bit-0 cut steps each member along its facing by the
+  halved step times the cut's frame over the clip's count
+  (`0x80047950..0x80047A28`), and the row stands there from the release on
+  (`World::cut_battle_reaction_to_idle`). Grade `disassembly` + `capture`.
+- **The halved radius is the shadow's.** Arm 0's `+0x58` store
+  (`0x801F6CB4..0x801F6CC4`) sizes each member's ground shadow and distance fade
+  as well as the separation, so the row's shadows stand at half their radius
+  through arms 11 to 27 (`World::battle_actor_draw_plan`). Grade `disassembly` +
+  `capture`.
+- **Juggernaut's first frame is his clip's.** Arm 10 raises the node's `+0x42`
+  (`0x801F7110`) and freezes the rate (`sb zero,0x21d(s4)`, `0x801F7140`) right
+  behind the installer, and the same pass's node tick decodes keyframe `0`: row
+  1's slab keeps none of him, and arm 11 opens on the party alone. The host seats
+  the creature after the module's tick, so the seat runs that node tick itself
+  (`World::seat_summon_actor`); without it the rest mesh stood over the stage for
+  a pass. Grade `disassembly` + `capture`.
 
 Arm 10 seats the creature at seat 7: Juggernaut's body (`jal 0x801F19EC` at
 `0x801F70E4`), carried by `World::evil_seru_magic_creature` with the stores of

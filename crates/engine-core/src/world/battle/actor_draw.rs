@@ -474,7 +474,14 @@ impl World {
                 let radius = actor.battle.render_radius.unwrap_or(i16::from(size) << 5);
                 (3 + slot as i16, radius, id as u8)
             }
-            None if actor_idx < party_count => (actor_idx as i16, PARTY_BODY_RADIUS, 0),
+            // A module stores over a member's node radius too: PROT 0966's
+            // arm 0 halves the row's beside its scale
+            // (`0x801F6CB4..0x801F6CC4`), and the ground shadow reads it.
+            None if actor_idx < party_count => (
+                actor_idx as i16,
+                actor.battle.render_radius.unwrap_or(PARTY_BODY_RADIUS),
+                0,
+            ),
             // The summon creature: retail seats it in pool slot 7, one of the
             // eight bodies the tint pass and the presentation SM walk, so its
             // `+0x21C` arm reaches the pixel like any combatant's - PROT
@@ -617,12 +624,19 @@ impl World {
     /// whose row reads zero, so a battle shatter takes the default spin and
     /// push; a row the Jette hook stages comes out of the field's table
     /// ([`World::shatter_row`]), global as retail's is.
+    ///
+    /// A raised `+0x42` is tested first (`bnez v0,0x80048fd0` at
+    /// `0x80048E84..0x80048EA4`) and takes every object to the table
+    /// renderer, so a body under its clip does not shatter.
     // REF: FUN_80048A08, FUN_80047430
     pub fn battle_actor_shatter(
         &self,
         actor_idx: usize,
     ) -> Option<legaia_render_kernels::shatter::ShatterInput> {
         let b = &self.actors.get(actor_idx)?.battle;
+        if b.floor_clip {
+            return None;
+        }
         let row = b
             .shatter_row
             .map_or_else(Default::default, |id| self.shatter_row(id));
@@ -945,6 +959,25 @@ mod tests {
             .expect("the +0x1BA word reaches the plan");
         assert_eq!(s.word, 0x100, "battle rows read zero: default spin + push");
         assert_eq!(shattering.nclip_mode(), 0);
+        // A raised `+0x42` is tested ahead of the word: the table renderer.
+        world.actors[0].battle.floor_clip = true;
+        assert!(world.battle_actor_shatter(0).is_none());
+    }
+
+    /// A module's store over a member's node radius `+0x58` (PROT 0966's arm
+    /// 0 halves the row's) is the radius the plan, and with it the ground
+    /// shadow and the distance fade, reads.
+    #[test]
+    fn a_members_stored_node_radius_reaches_the_plan() {
+        let mut world = battle_world();
+        let radius = |w: &World| {
+            w.battle_actor_draw_plan(0, Some(&pose(4000.0)), 4.0, false)
+                .expect("party seat")
+                .radius
+        };
+        assert_eq!(radius(&world), PARTY_BODY_RADIUS);
+        world.actors[0].battle.render_radius = Some(PARTY_BODY_RADIUS / 2);
+        assert_eq!(radius(&world), PARTY_BODY_RADIUS / 2);
     }
 
     /// The hide is the zero colour word under the raised `0xFF`, not the

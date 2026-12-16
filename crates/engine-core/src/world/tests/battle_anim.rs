@@ -1510,6 +1510,30 @@ fn a_downed_actor_does_not_tween_or_step() {
     assert_eq!(world.actors[0].move_state.world_z, z0);
 }
 
+/// A module's bump over a playing reaction (PROT 0966's arms 12..15 on a
+/// get-up) cuts it to idle through the tick's bit-0 path, which steps the
+/// body by the outgoing entry's `+0x0E` pro-rated by the frame the cut lands
+/// on (`0x80047950..0x80047A28`).
+#[test]
+fn a_reaction_cut_to_idle_steps_the_body_by_its_share() {
+    let mut world = end_step_world(64);
+    assert!(world.commit_battle_reaction_entry(0, 10));
+    let z0 = world.actors[0].move_state.world_z;
+    let cut = world.outgoing_clip_cut(0);
+    let (step, frame, frames) = cut.expect("the entry carries a step");
+    assert_eq!((step, frames), (64, 2));
+    // A pass that lands on the clip's second frame carries half the step.
+    world.actors[0].battle_animation.as_mut().unwrap().step = 128;
+    let (_, frame1, _) = world.outgoing_clip_cut(0).expect("still playing");
+    assert!(frame <= frame1);
+    world.cut_battle_reaction_to_idle(0);
+    assert_eq!(
+        world.actors[0].move_state.world_z,
+        z0.wrapping_add(64 * frame1 / 2)
+    );
+    assert!(frame1 > 0, "the cut lands past the first frame");
+}
+
 /// The summon creature carries no HP on its actor, and its seat's HP word is
 /// its record's (`FUN_80054CB0` from the seat installer): with the word
 /// known, the last frame of its clip blends toward the clip its queue byte
