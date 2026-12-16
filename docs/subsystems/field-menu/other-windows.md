@@ -77,7 +77,9 @@ binding table, Select on the Options screen opens it (retail's picker reads no
 Select edge). It reuses window 48 with its sixteen buttons in two columns of
 eight at the popup's 13-px pitch.
 
-### Dev-menu EVENT FLAG editor (debug build only)
+<a id="dev-menu-event-flag-editor-debug-build-only"></a>
+
+### EVENT FLAG editor (debug build)
 
 The debug build's developer menu lives in the field overlay (0897), not in the
 pause menu. Its EVENT FLAG editor is a raw index / value poke tool; two
@@ -122,7 +124,7 @@ Dumps: `overlay_menu_801dcfe4.txt`, `_801dcf84.txt`, `_801dd028.txt`,
 `_801dce20.txt`, `_801dcc20.txt`, `_801dcf14.txt`, `_801dccb4.txt`.
 
 <a id="these-window-ids-are-shared-not-exchange-only"></a>
-**The window ids are a shared pool.** The town shop's open script
+The window ids are a shared pool. The town shop's open script
 `DAT_801E4E38` slides in `0x20` (32), `0x21` (33), `0x22` (34), `0x28` (40)
 and `0x2A` (42) - see [shop.md](../shop.md#mode-select-panel-buy--sell--quit) -
 and the only caller that opens window 31 is the shop's buy commit
@@ -153,7 +155,9 @@ Small sub-screen ticks on the same phase protocol:
 Port: `engine-minigames::prize_exchange` (the `FUN_801DC1CC` session) drawn by
 `engine-ui::prize_exchange::prize_exchange_draws_for` on both hosts.
 
-## Two more descriptor-table renderers (windows 34 and 46)
+<a id="two-more-descriptor-table-renderers-windows-34-and-46"></a>
+
+## Windows 34 and 46
 
 | Window | Rect `(x, y, w, h)` | Class | Renderer |
 |---|---|---|---|
@@ -175,7 +179,7 @@ selected id `_DAT_801E46B0` is `<= 0`. Otherwise:
    own `+0x08` string through `FUN_800337B0`. Neither wraps or tests a width
    ([`dialog-font.md`](../../formats/dialog-font.md#item-and-spell-descriptions)).
 
-**`FUN_801D603C` - the prize counter's Yes / No confirm.** Two labels from
+`FUN_801D603C` - the prize counter's Yes / No confirm. Two labels from
 rodata (`0x801CEA84`, `0x801CEA8C`) under a heading (`0x801CEAC8`, "Is this
 OK?"), inks `7` / `5`, on a 16 px then 14 px step. Each row is followed by a
 cursor sprite whose kind is decoded from `_DAT_801E46D0`:
@@ -211,7 +215,7 @@ These are the `legaia_font::limits::TEXT_LIMITS` entries `item_list_name`,
 Dialog and battle budgets are on
 [`dialog-font.md`](../../formats/dialog-font.md#line-width-and-wrapping).
 
-## Dialog reading box (FUN_801D84D0)
+## Dialog reading box (`FUN_801D84D0`)
 
 The field dialog pager `FUN_801D84D0` (dialog overlay) draws the message box
 with the same emitter `FUN_8002C69C` the menu uses. Geometry from the live
@@ -245,7 +249,9 @@ Port: `engine-ui::dialog_window_chrome_draws_for`,
 `dialog_advance_hand_sprite`, `dialog_option_hand_sprite`; each host's
 `dialog_stage_layout` carries the rects.
 
-## Inn stay (there is no inn screen)
+<a id="inn-stay-there-is-no-inn-screen"></a>
+
+## Inn stay
 
 An inn stay is not a menu. Retail composes it inline in the scene's MAN script
 from generic field-VM ops (dialogue, an option picker, the `0x4E` gold gate,
@@ -261,7 +267,9 @@ tail without the gate, and the price is a script literal - there is no inn
 cost table. The full flow, the cost scanner (`legaia_scene_formats::inn_costs`) and
 the port (`restore_party_slot`) are on [`inn.md`](../inn.md).
 
-## Battle readout tint law (the panel's sibling)
+<a id="battle-readout-tint-law-the-panels-sibling"></a>
+
+## Battle readout tint
 
 The battle roster panel uses the same tier functions as the field panels.
 `FUN_800349EC` / `FUN_80035EA8` return a tier, and retail resolves it by
@@ -328,7 +336,9 @@ panel backgrounds at `(7, 164)` / `(109, 164)` / `(211, 164)`; the badge reads
 `Faint`. A host that cannot bake the cell (the atlas slice must be rooted at
 the row-511 CLUT extension) falls back to a text tag centred in the same cell.
 
-### The party surface is an exclusive seat, like the plaque
+<a id="the-party-surface-is-an-exclusive-seat-like-the-plaque"></a>
+
+### Party panel slot
 
 The sparring-tutorial prompt (`battle_tutorial::BoxStyle`) bottom-anchors at
 `0xCC` / `0xB0` / `0x9A`, and its skin extends 8 px past the centre rect. A

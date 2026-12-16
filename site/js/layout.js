@@ -213,6 +213,7 @@ const NAV = [
       { href: 'subsystems/cutscene-internals.html', text: 'Cutscenes: internals', key: 'subsystems/cutscene-internals', indent: true },
       { heading: 'Menus and town services' },
       { href: 'subsystems/field-menu.html', text: 'Pause menu', key: 'subsystems/field-menu' },
+      { href: 'subsystems/field-menu-internals.html', text: 'Pause menu: internals', key: 'subsystems/field-menu-internals', indent: true },
       { href: 'subsystems/inventory.html', text: 'Inventory', key: 'subsystems/inventory' },
       { href: 'subsystems/save-screen.html', text: 'Save screen', key: 'subsystems/save-screen' },
       { href: 'subsystems/save-screen-internals.html', text: 'Save screen: internals', key: 'subsystems/save-screen-internals', indent: true },

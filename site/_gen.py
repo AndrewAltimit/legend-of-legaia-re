@@ -1032,6 +1032,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/save-screen.html","Save screen",                   "subsystems/save-screen",     "subsystems/save-screen.html"),
     ("subsystems/save-screen-internals.html", "Save screen: internals", "subsystems/save-screen-internals", "subsystems/save-screen-internals.html"),
     ("subsystems/field-menu.html", "Field menu (status panel)",     "subsystems/field-menu",      "subsystems/field-menu.html"),
+    ("subsystems/field-menu-internals.html", "Pause menu: internals", "subsystems/field-menu-internals", "subsystems/field-menu-internals.html"),
     ("subsystems/shop.html",       "Shop",                          "subsystems/shop",            "subsystems/shop.html"),
     ("subsystems/inn.html",        "Inn",                           "subsystems/inn",             "subsystems/inn.html"),
     ("subsystems/level-up.html",   "Level-up",                      "subsystems/level-up",        "subsystems/level-up.html"),
