@@ -1,14 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; scene names</div>
   <h1>Scene names</h1>
-  <p class="lede">What is <code>balden</code>? Every scene on the disc is addressed by a short developer label from <code>CDNAME.TXT</code> - <code>town01</code>, <code>balden</code>, <code>vozz</code> - that says little about where you are. This page is the one table that names each of them: the name every page on this site shows, the banner the game itself draws when you walk in, and the in-game reading the table was cross-checked against.</p>
+  <p class="lede">Every scene on the disc is identified by a short developer label from <code>CDNAME.TXT</code>, such as <code>town01</code>, <code>balden</code> or <code>vozz</code>, which often does not say where the scene takes place. This page gives each label its name. For every scene it lists the name used on this site, the banner the game draws when the player walks in, and the in-game reading the name was checked against.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>What it is</dt><dd>One row per <code>CDNAME.TXT</code> block, in disc order, from <code>data/gamedata/scenes.toml</code>. A block is the run of archive entries that makes up one <a href="glossary.html#t-scene">scene</a>, and <a href="glossary.html#t-cdname"><code>CDNAME.TXT</code></a> is the developers' name map for them.</dd>
-    <dt>Ground truth</dt><dd>The scene's own <strong>banner</strong> - the name the game draws on entering it and writes into a save slot (one of the game's three <a href="../formats/place-names.html#site-3">place-name carriers</a>). Every banner in the table is checked against the disc byte for byte.</dd>
+    <dt>Source of the names</dt><dd>The scene's own <strong>banner</strong> - the name the game draws on entering it and writes into a save slot (one of the game's three <a href="../formats/place-names.html#site-3">place-name carriers</a>). Every banner in the table is checked against the disc byte for byte.</dd>
     <dt>Where a banner is shared</dt><dd>Thirteen Sol scenes all say "Sol Tower"; the table adds a qualifier - <em>Sol Tower (stairs A)</em> - so no two playable scenes share a name.</dd>
     <dt>Who reads it</dt><dd>The play page's scene picker, the asset viewer's scene filter, the world and NPC pages, and <code>gamedata-tool list scenes</code>.</dd>
     <dt>Contributor</dt><dd>Scene identifications by <a href="https://github.com/Stann0xus" target="_blank" rel="noopener">Stann0x</a>; his reading of each scene is kept in its own column.</dd>
@@ -45,7 +45,7 @@
 </section>
 
 <section class="doc-section" id="misleading-labels">
-  <h2>Labels that mislead</h2>
+  <h2>Labels that suggest a different place</h2>
   <p>A label is a developer abbreviation, often of the Japanese name, and several read as a different place:</p>
   <div class="table-wrap">
   <table>
@@ -75,7 +75,7 @@
 
 <section class="doc-section" id="reading-vs-disc">
   <h2>Where the contributor's reading and the disc differ</h2>
-  <p>Both are kept; the disc wins the name column. They differ only in spelling, or in which of two in-game names is used:</p>
+  <p>Both are kept, and the name column follows the disc. They differ only in spelling, or in which of two in-game names is used:</p>
   <ul class="bullets">
     <li><code>bylon</code> - <em>Byron</em> in the reading, <strong>Biron Monastery</strong> everywhere on the disc.</li>
     <li><code>stone</code> - <em>Gate of Shadow(s)</em> in dialogue, <strong>Shadow Gate</strong> in the banner and world-map label.</li>
@@ -83,13 +83,13 @@
     <li><code>tower</code> / <code>teien</code> - <em>Jeremi Tower / Garden</em> in the reading, <strong>Sky Gardens Tower / Sky Gardens</strong> on the disc.</li>
     <li><code>tunnela</code> / <code>tunnelb</code> / <code>tunnelc</code> - <em>Underground Path</em> in the reading, <strong>Ancient Path</strong> / <strong>Fire Path</strong> in the banners.</li>
     <li><code>dohaty</code> - <em>Sebucus Mist Generator</em> in the reading; the generator is inside <strong>Dohati's Castle</strong>, the banner.</li>
-    <li><code>deroa</code>, <code>chitei2</code> - both <strong>Jette's Fortress</strong> by banner, whatever dialogue or the reading calls them.</li>
+    <li><code>deroa</code>, <code>chitei2</code> - both <em>Jette's Fortress</em> by banner; dialogue and the reading use other names.</li>
     <li><code>ropeway2</code> - the reading follows the label (<em>Rope Way</em>); the scene is surface <strong>Octam</strong> again. <code>conc2</code> - the banner is <strong>Conkram (Past)</strong>.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="crashing-slots">
-  <h2>The slots that crash when loaded</h2>
+  <h2>Blocks that cannot be loaded as scenes</h2>
   <p>Six blocks cannot be entered as scenes, for three different reasons:</p>
   <ul>
     <li><strong><code>opkorout</code>, <code>opmap01</code></strong> - every entry of both blocks is a single 2048-byte <a href="../formats/pochi.html">pochi</a> placeholder sector. There is no map, no asset bundle and no scene script, so a loader pointed at them decompresses filler.</li>

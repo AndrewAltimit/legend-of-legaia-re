@@ -1,8 +1,7 @@
 # Music-track disambiguation
 
-A cross-reference of every in-game music track across the four naming spaces
-that exist for it. A single Legaia BGM cue has, in practice, four different
-names depending on where you read it, and they do not line up one-to-one:
+This page lists every in-game music track under each of its names. A Legaia
+BGM cue has up to four, and they do not correspond one to one:
 
 1. **Debug sound-test ID** - the internal asset/track identifier the game's
    debug sound test exposes (`M01`, `M14A`, `M26B1`, plus a few non-`M`
@@ -17,12 +16,11 @@ names depending on where you read it, and they do not line up one-to-one:
 4. **Official OST title** - the title the published soundtrack album gives the
    track, where one exists (many debug entries have no OST counterpart).
 
-This table is the label layer for the SEQ/BGM tracks the preservation tools
-extract and the engine resolves. BGM lookup in retail is PROT-relative (there
-is no literal track-name table in the executable - see
-[`audio.md`](../subsystems/audio.md) and [`seq.md`](../formats/seq.md)), so a
-human-readable map between the debug IDs and where each cue plays is the
-ground-truth labelling that the curated-data tables provide for items and
+The table names the SEQ/BGM tracks that the preservation tools extract and the
+engine plays. BGM lookup in retail is PROT-relative (there is no literal
+track-name table in the executable - see [`audio.md`](../subsystems/audio.md)
+and [`seq.md`](../formats/seq.md)), so this map from debug ID to the place
+each cue plays does for music what the curated-data tables do for items and
 enemies.
 
 ## Provenance + confidence
@@ -34,12 +32,11 @@ relocalization titles are his analysis; the debug-mode IDs/titles and OST
 titles are factual short labels transcribed from the game's own debug sound
 test and the published soundtrack listing.
 
-Treated here exactly like the other curated reference tables
-([`gamedata.md`](gamedata.md)): only the *factual* labels are committed - track
-IDs, the short scene-name titles, and where each cue plays - as ground-truth
-labels for the binary SEQ/VAB records under reverse engineering. No Sony-owned
-bytes (sequence data, sample data, executable) are reproduced; the audio itself
-is decoded at runtime from the user's own disc.
+As with the other curated reference tables ([`gamedata.md`](gamedata.md)), only
+the *factual* labels are committed: track IDs, the short scene-name titles, and
+where each cue plays. They name the binary SEQ/VAB records. No Sony-owned bytes
+(sequence data, sample data, executable) are reproduced; the audio itself is
+decoded at runtime from the user's own disc.
 
 Confidence is **Inferred** unless a track has been matched to its OST entry, in
 which case the OST columns are **Confirmed** against the published listing. The
@@ -62,23 +59,23 @@ ending on `0xFFFF`. It has no row for `2044` (#44, `M49`), names #57 `KANA`
 rather than `KANASIMI`, and stops at `M123`, so the borrowed and dev
 rows from #72 on exist only in PROT 0974's table.
 
-## The disc-side join: the `music_01` bank in sound-test order
+<a id="the-disc-side-join-the-music_01-bank-in-sound-test-order"></a>
 
-A field-VM op-`0x35` BGM id `>= 2000` resolves through the global pool
-(`FUN_800243F0`, see [script-vm § BGM lookup](../subsystems/script-vm.md#bgm-lookup-table)),
-and the pool is the `music_01` bank read as one linear run: global id
-`2000 + k` loads extraction `988 + k` (`_DAT_8007BC64`, the raw define
-`990`, plus `k`; a retail state in `jouine` shows `2071` loaded as raw `1061`).
-The pool order is the debug sound-test order, so **global id `2000 + i` plays
-sound-test track `i`**: the field overlay's own debug sound test pairs each id
-with its row's `M` code, `2068` = `M50` through `2071` = `M123`. That id-space join is proven by the
-per-scene op-`0x35` census (`engine-field/tests/scene_bgm_labels_disc.rs`):
-walking every scene MAN's scripts and joining each started id to this table
-lands the right label across the corpus - `town01` starts `2016` = `M14B`
-"Rim Elm theme", the three kingdom maps start `2000`/`2001` = `M01`/`M02`
-overworld pair, `bylon` starts `2019` = `M17` "Byron Monastery", Sol's floors
-start `M16` casino / `M23` bar / `M100` Sol / `M112` disco, `geremi` starts
-`2047` = `M102` "Jeremi", the Bio-Castle interiors start `2013` = `M13`.
+## Track order on the disc
+
+A field-VM op-`0x35` BGM id `>= 2000` resolves through the global pool (`FUN_800243F0`, see
+[script-vm § BGM lookup](../subsystems/script-vm.md#bgm-lookup-table)), and the pool is the
+`music_01` bank read as one linear run: global id `2000 + k` loads extraction `988 + k`
+(`_DAT_8007BC64`, the raw define `990`, plus `k`; a retail state in `jouine` shows `2071` loaded
+as raw `1061`). The pool order is the debug sound-test order, so **global id `2000 + i` plays
+sound-test track `i`**: the field overlay's own debug sound test pairs each id with its row's `M`
+code, `2068` = `M50` through `2071` = `M123`. The per-scene op-`0x35` census
+(`engine-field/tests/scene_bgm_labels_disc.rs`) confirms the correspondence: looking up every id
+the scene MANs' scripts start gives the expected label in each scene. `town01` starts `2016` =
+`M14B` "Rim Elm theme", the three kingdom maps start `2000`/`2001` = `M01`/`M02` overworld pair,
+`bylon` starts `2019` = `M17` "Byron Monastery", Sol's floors start `M16` casino / `M23` bar /
+`M100` Sol / `M112` disco, `geremi` starts `2047` = `M102` "Jeremi", the Bio-Castle interiors
+start `2013` = `M13`.
 
 The curated table's own row-to-entry map, however, is not a single linear
 PROT run, and from row `68` it disagrees with the resolver and the debug sound
@@ -106,30 +103,30 @@ residency (`engine-system/tests/music_bank_residency_disc.rs`):
   still holding their sound-test slots in the retail NA disc.
 - **Battle-bank copies**: the ten `sound_data2` boot/battle-bank SEQ copies
   (extraction `877..886`) resolve, under this map, to exactly the ten
-  battle/boss themes (#26 Battle 1, #27 Battle 2, #28 Boss 1, #30 Songi,
-  #31 Cort 1, #32 Boss 2, #51 Koru 2, #61 Juggernaut final, #67 Vahn-Saryu,
-  #73 Wild Arms) - a coherent battle bank only when the low range is based at
-  988. (The title #65 is at extraction `1053`; it is **not** in the battle
-  bank.)
+  battle/boss themes (#26 Battle 1, #27 Battle 2, #28 Boss 1, #30 Songi, #31
+  Cort 1, #32 Boss 2, #51 Koru 2, #61 Juggernaut final, #67 Vahn-Saryu, #73
+  Wild Arms) . The bank contains only battle music if the low range starts at
+  988 and not otherwise. (The title #65 is at extraction `1053`; it is **not**
+  in the battle bank.)
 
 Scenes carry **no local SEQ data** - every SEQ stream on the disc lives in
 this bank + the `sound_data2` banks (+ the `monster_test` dev bank and
-`teien`'s scene-local copy of `M01`) - so the scene-local id space
-(`< 2000`) is the rare exception. The engine's resolver is
+`teien`'s scene-local copy of `M01`) - so the scene-local id space (`< 2000`)
+is the rare exception. The engine's resolver is
 `legaia_engine_system::music_labels` (`prot_entry_for_bgm_id` /
-`label_for_bgm_id` / `label_for_prot_entry`), which owns the piecewise map;
-the play-window HUD names the playing track and the asset-viewer `seq`
-command names a bank slot's file.
+`label_for_bgm_id` / `label_for_prot_entry`), which holds the piecewise map;
+the play-window HUD names the playing track and the asset-viewer `seq` command
+names a bank slot's file.
 
-Poll-tier playthrough captures corroborate the same join **at runtime**, in
-the cases where the scene name itself names the track: the BGM global reads
-`2022` in `doman` (#22 `M21`, "Doctor Doman's laboratory"), `2054` in
-`nilboa` (#54 `M111`, ニルボア/"Nivora"), `2021` in `dolk2` (#21 `M20`,
-"Dolk Castle revived") against `2010` in mist-era `dolk` (#10 `M10`, "mist
-outbreak"), `2063` in `opdeene` (#63 `M118`, opening act 1), and `2038` in
-`taiku` after the Soren-flight FMV hand-off (#38 `M39`). Each live id lands
-on the track whose debug title describes that scene - independent of the
-script census, since these are the played values, not the op operands.
+Playthrough captures confirm the same correspondence **at runtime** wherever
+the scene name itself names the track: the BGM global reads `2022` in `doman`
+(#22 `M21`, "Doctor Doman's laboratory"), `2054` in `nilboa` (#54 `M111`,
+ニルボア/"Nivora"), `2021` in `dolk2` (#21 `M20`, "Dolk Castle revived") against
+`2010` in mist-era `dolk` (#10 `M10`, "mist outbreak"), `2063` in `opdeene`
+(#63 `M118`, opening act 1), and `2038` in `taiku` after the Soren-flight FMV
+hand-off (#38 `M39`). Each live id matches the track whose debug title
+describes that scene. These are the ids being played, not the script operands,
+so the evidence is independent of the script census.
 
 ## Notable entries
 
@@ -141,9 +138,8 @@ script census, since these are the played values, not the op operands.
   test/placeholder entries, not shipping music. Quote the **ID** column when
   joining against the table below.
 - **Reused themes under different IDs.** Several debug IDs share a title
-  (`中ボス` / "medium boss" appears for `M27`, `M108` and `M33`; `ディスコ` /
-  "disco" for `M112` and `M117`; `ディスコ決勝` / "disco finals" for `M116` and
-  `M120`) - the same musical idea staged for different scenes.
+  (`中ボス` / "medium boss" appears for `M27`, `M108` and `M33`; `ディスコ` / "disco"
+  for `M112` and `M117`; `ディスコ決勝` / "disco finals" for `M116` and `M120`).
 
 ## Track table
 
