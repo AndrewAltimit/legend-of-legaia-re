@@ -1009,6 +1009,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/move-vm-overlay-ext.html", "Move VM: 0x2F overlay extension", "subsystems/move-vm-overlay-ext", "subsystems/move-vm-overlay-ext.html"),
     ("subsystems/vm-inventory.html", "VM inventory", "subsystems/vm-inventory", "subsystems/vm-inventory.html"),
     ("subsystems/renderer-port.html", "The port's wgpu renderer", "subsystems/renderer-port", "subsystems/renderer-port.html"),
+    ("subsystems/renderer-port-case-notes.html", "Port renderer: details and case notes", "subsystems/renderer-port-case-notes", "subsystems/renderer-port-case-notes.html"),
     ("subsystems/browser-host.html", "The browser host", "subsystems/browser-host", "subsystems/browser-host.html"),
     ("subsystems/minigame-fishing.html", "Fishing minigame", "subsystems/minigame-fishing", "subsystems/minigame-fishing.html"),
     ("subsystems/minigame-slot-machine.html", "Casino slot machine", "subsystems/minigame-slot-machine", "subsystems/minigame-slot-machine.html"),

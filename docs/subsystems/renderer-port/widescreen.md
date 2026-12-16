@@ -69,7 +69,7 @@ margin stands under them instead (`BattleIntro::margin_backdrop_prims`), so a
 patch that flies off uncovers the frame there as it does in the column. The curtain
 and the swirl draw over the 4:3 column only.
 
-**The view, the resolution and the target.** The aspect (`4:3`, `16:9`,
+The view, the resolution and the target. The aspect (`4:3`, `16:9`,
 `16:10`, `21:9`, *Match window*) and the internal resolution (*Window*,
 *Native* 240 lines, `2x`, `3x`, `4x`) are separate settings. A fixed scale
 draws a `240 n`-line frame at the view's ratio (`widescreen::frame_target`:
@@ -140,7 +140,7 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   `quad_off_screen` itself, the battle link census and `grid_walk`
   the frame-cost model prices, the field frame-cost culls, and the fog
   pool's retire rule (its live count gates `rand()` in the spawner).
-- **Fog sheets past the old edge.** The pool still frees a sheet whose
+- Fog sheets past the old edge. The pool still frees a sheet whose
   halves both leave the 4:3 screen; a sheet freed for that reason alone
   joins `FogPool::margin`, a draw-only list that drifts, ages and leaves by
   the pool's own rules against a screen 320 stage pixels wider each side.
@@ -150,7 +150,9 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   frame-cost model prices; a widened host draws its sheets beside the
   pool's (`HostView::fog_prims_spanning`).
 
-## The window grows across the line of sight
+<a id="the-window-grows-across-the-line-of-sight"></a>
+
+## Visible-tile window in widescreen
 
 Some tile windows (op `0x46`) are there to hide: `urudre1` `P2[2]` puts Vahn
 alone among the stars by ending the window just behind him, `dolk` `P2[9]` the
@@ -173,7 +175,7 @@ edge.
 two slopes on to the view's edges. Held to the column, the column swayed
 between two still margins with black slivers where a row fell short.
 
-**Rooms that end past the old edge.** Some interiors (`balden2`, `bylon`,
+Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
 authored geometry that stops just past the 4:3 edge, so the margins show
 the clear colour beyond it. A fit computed from the scene box does not

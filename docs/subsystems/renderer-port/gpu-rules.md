@@ -2,7 +2,9 @@
 
 Part of [the port's wgpu renderer](../renderer-port.md): the line walk, the GPU's interpolation, far-arm fans, floored registers, flagged colour words and what each mode still leaves.
 
-## The GPU's line walk
+<a id="the-gpus-line-walk"></a>
+
+## Lines
 
 The GPU draws a line packet (GP0 `0x40..=0x5F`) between two whole-pixel
 endpoints, one pixel a step along the longer axis, both ends lit. The screen
@@ -71,7 +73,9 @@ words
 ([`world-map.md`](../world-map/render-dispatch.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes)).
 The debug cross and the dev helpers have no live caller.
 
-## The GPU's own interpolation
+<a id="the-gpus-own-interpolation"></a>
+
+## Interpolation
 
 On the native target a fragment does not take the host's interpolated UV and
 colour. The vertex stage hands down the primitive's corners in whole stage pixels;
@@ -108,7 +112,9 @@ opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
 pair's colours down in one `int16_t`, so the second pixel takes the first's colour
 (`prim_colour_rule`).
 
-## A far-arm fan is two triangles
+<a id="a-far-arm-fan-is-two-triangles"></a>
+
+## Far-arm fans
 
 Every rule above reads the primitive's corner record, and the record comes from
 the primitive plan (`prim_near_reject::prim_corner_plan`), which takes two
@@ -131,7 +137,9 @@ so each interpolates, links, walks, size-limits and widens as the `GT3` it is.
 Clean output keeps the shared fan, whose near reject and mean-depth order also
 read the record.
 
-## An object's registers are floored on the CPU
+<a id="an-objects-registers-are-floored-on-the-cpu"></a>
+
+## Register rounding
 
 Retail floors three times before a vertex reaches the GTE: `MulMatrix`
 (`FUN_8005B3A8`) each entry of camera times object to q3.12, and `MVMVA` the
@@ -181,7 +189,9 @@ An NPC's rotation is retail's table pair (`placement_rotation`, `FUN_80026988`)
 on both hosts, tilted or not: a float yaw sits between the table's entries, so
 its draw kept the `f32` matrix on the window while the page's took registers.
 
-## A flagged colour word raises the cue's low bit
+<a id="a-flagged-colour-word-raises-the-cues-low-bit"></a>
+
+## Depth-cue low bit
 
 `FUN_80043390` sets bit 0 of the cue weight when the colour word's top byte is not
 zero (`ori a2,a2,1` at `0x800433CC`), and the object then draws through the
@@ -199,7 +209,9 @@ bit set), passes over a lit row in its vertex stage (the lit copy carries
 cell's registers (`play_decoration_cue_ir0`). On the host pair's `lamp_walk`
 under `--mode retail` this took the mean pixels apart from `1.21%` to `0.82%`.
 
-## What the clean rasteriser leaves on a retail frame
+<a id="what-the-clean-rasteriser-leaves-on-a-retail-frame"></a>
+
+## Remaining differences of the clean rasteriser
 
 Off PSX mode the engine draws every vertex at its exact sub-pixel position.
 Retail's are truncated, so against a capture the clean frame's texture
@@ -220,7 +232,9 @@ PSX mode removes it: on the retail field states the offset falls to
 (`+1.00`), the block score rising or holding, and the battle states score the
 same in both modes.
 
-## What PSX mode still leaves
+<a id="what-psx-mode-still-leaves"></a>
+
+## Remaining differences in PSX mode
 
 At a window-sized target PSX mode is not a uniform gain over the clean
 rasteriser: the field states mostly rise, while thin geometry drops - a hit

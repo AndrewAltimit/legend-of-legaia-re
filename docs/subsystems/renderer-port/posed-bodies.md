@@ -1,4 +1,6 @@
-# Port renderer: a posed body stands where the GTE puts it
+# Port renderer: integer placement of bodies
+
+<a id="port-renderer-a-posed-body-stands-where-the-gte-puts-it"></a>
 
 Part of [the port's wgpu renderer](../renderer-port.md): battle bodies and other battle placements on the GTE's integer path.
 
@@ -92,7 +94,9 @@ battle stills move the most where a body fills the frame
 `rikuroa_caruban_pre_fire_breath` `1.000`); the largest fall is
 `.006` (`battle_deene_ironman_jagged_earth_mid_cast`).
 
-## What else a battle places
+<a id="what-else-a-battle-places"></a>
+
+## Other battle placements
 
 In PSX mode the battle's effect nodes and parts, its effect-pool billboards, the
 ground shadows and the backdrop's turned slot 1 stand on the GTE's corners too

@@ -1,8 +1,12 @@
-# Port renderer: drawing at each primitive's ordering-table link
+# Port renderer: draw order by ordering-table link
+
+<a id="port-renderer-drawing-at-each-primitives-ordering-table-link"></a>
 
 Part of [the port's wgpu renderer](../renderer-port.md): the field's and the battle's per-primitive link order.
 
-## The field sorts by each primitive's link
+<a id="the-field-sorts-by-each-primitives-link"></a>
+
+## Draw order on the field
 
 In PSX mode the field pass draws each primitive at the depth of its ordering-table
 link rather than per pixel (`Renderer::set_field_prim_order`, `prim_mean_depth` on
@@ -110,7 +114,9 @@ depth never reaches the clip. Both test such a vertex at the near plane
 (`keyed_clip_depth` in `prim_reject.rs`, for every order key the window writes into
 clip `z`); a vertex nearer than the plane itself still clips.
 
-## The battle sorts by each primitive's link
+<a id="the-battle-sorts-by-each-primitives-link"></a>
+
+## Draw order in battle
 
 A battle has one ordering table too, and every mesh in it goes through the same
 per-prim leaves. The bodies are drawn object by object by `FUN_80048A08`
@@ -189,7 +195,7 @@ flames in `397..584`.
 
 <a id="one-entry-draws-its-last-link-first"></a>
 
-**One entry draws its last link first.** Retail's `addPrim` prepends, so of two packets
+One entry draws its last link first. Retail's `addPrim` prepends, so of two packets
 linked at one entry the later-linked draws first, whatever their blend, and the first
 linked paints over it. A battle frame draws that order (`Renderer::set_link_entries`,
 `camera_frame::prim_link_entries`; the page's `setLinkEntries`):
@@ -432,7 +438,9 @@ packet's order among the scene's semi-transparent primitives. Clean rendering ke
 per-pixel depth between bodies and effects: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
 
-### A clean battle draws its effects over the stage by link
+<a id="a-clean-battle-draws-its-effects-over-the-stage-by-link"></a>
+
+### Effects over the stage in clean battles
 
 Retail's table lets an effect that lies in the floor, or reaches a little under
 it, paint over the floor whole: the floor panel's mean is farther than the
@@ -455,7 +463,7 @@ alone (`renderer/stage_links.rs`; on the page `webgl-stage-keys.js` and
   up to the eye within 45 degrees of level), or the primitive reaches through it. A
   primitive wholly behind a wall stays behind it whatever the two means say, so
   nothing shows through a wall from a camera retail never had.
-- **Everything else keeps per-pixel depth.** The fragment stands at the stage's
+- Everything else keeps per-pixel depth. The fragment stands at the stage's
   surface, so a body or a nearer effect in front of that surface still covers it.
   Where retail links the stage in front, the effect stays hidden.
 
@@ -465,7 +473,9 @@ frame with no effect; `LEGAIA_DIAG_NO_STAGE_LINKS` draws the frame without it, a
 `LEGAIA_DIAG_STAGE_EFFECTS=<dir>` counts, per captured frame, the pixels it changes.
 The rule is one law on both hosts (`tests/stage_links_parity.rs`).
 
-### The far bucket under the cast wash
+<a id="the-far-bucket-under-the-cast-wash"></a>
+
+### Backdrops in the far bucket
 
 The table holds `4096` words and `SZ` saturates at `0xFFFF`, so a quad whose four
 corners stand past that depth links in the last word: `AVSZ4` under `ZSF4 = 0x400 >> 2`

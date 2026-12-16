@@ -6,53 +6,73 @@ How [`legaia-engine-render`](../../crates/engine-render/README.md) draws a frame
 
 - [Port renderer: PSX-style rendering and semi-transparency](renderer-port/psx-rendering.md) - the PSX rasterisation traits, the semi-transparency passes, the GPU's draw mode and dither parity.
 - [Port renderer: the native target](renderer-port/native-target.md) - drawing every pass at the display's own 320 x 240 and magnifying it.
-- [Port renderer: the GPU's line walk, interpolation and register floors](renderer-port/gpu-rules.md) - the line walk, the GPU's interpolation, far-arm fans, floored registers, flagged colour words and what each mode still leaves.
-- [Port renderer: a posed body stands where the GTE puts it](renderer-port/posed-bodies.md) - battle bodies and other battle placements on the GTE's integer path.
-- [Port renderer: drawing at each primitive's ordering-table link](renderer-port/link-order.md) - the field's and the battle's per-primitive link order.
+- [Port renderer: lines, interpolation and register rounding](renderer-port/gpu-rules.md) - the line walk, the GPU's interpolation, far-arm fans, floored registers, flagged colour words and what each mode still leaves.
+- [Port renderer: integer placement of bodies](renderer-port/posed-bodies.md) - battle bodies and other battle placements on the GTE's integer path.
+- [Port renderer: draw order by ordering-table link](renderer-port/link-order.md) - the field's and the battle's per-primitive link order.
 
 Anchors kept for inbound links:
 
 - <a id="the-native-target"></a>[The native target](renderer-port/native-target.md)
-- <a id="the-field-sorts-by-each-primitives-link"></a>[The field sorts by each primitive's link](renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)
-- <a id="the-battle-sorts-by-each-primitives-link"></a>[The battle sorts by each primitive's link](renderer-port/link-order.md#the-battle-sorts-by-each-primitives-link)
+- <a id="the-field-sorts-by-each-primitives-link"></a>[Draw order on the field](renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)
+- <a id="the-battle-sorts-by-each-primitives-link"></a>[Draw order in battle](renderer-port/link-order.md#the-battle-sorts-by-each-primitives-link)
 
-## Enhanced lighting (enhancement, NOT retail)
+<a id="enhanced-lighting-enhancement-not-retail"></a>
+
+## Enhanced lighting (enhancement)
 
 - [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#enhanced-lighting-enhancement-not-retail) - the lighting, camera-occlusion fade, ground fog and bloom enhancements.
 
-## Camera-occlusion fade (enhancement, NOT retail)
+<a id="camera-occlusion-fade-enhancement-not-retail"></a>
+
+## Camera-occlusion fade (enhancement)
 
 See [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#camera-occlusion-fade-enhancement-not-retail).
 
-## Volumetric ground fog (enhancement, NOT retail)
+<a id="volumetric-ground-fog-enhancement-not-retail"></a>
+
+## Volumetric ground fog (enhancement)
 
 See [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#volumetric-ground-fog-enhancement-not-retail).
 
-## Bloom (enhancement, NOT retail)
+<a id="bloom-enhancement-not-retail"></a>
+
+## Bloom (enhancement)
 
 See [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#bloom-enhancement-not-retail).
 
-## Temporal anti-aliasing and upscaling (enhancement, NOT retail)
+<a id="temporal-anti-aliasing-and-upscaling-enhancement-not-retail"></a>
+
+## Temporal anti-aliasing and upscaling (enhancement)
 
 - [Port renderer: anti-aliasing, upscaling and spatial post-processing](renderer-port/enhancements-aa.md#temporal-anti-aliasing-and-upscaling-enhancement-not-retail) - temporal AA, DLSS, SMAA / FXAA, sharpening and the colour grade.
 
-## Spatial post-processing (enhancement, NOT retail)
+<a id="spatial-post-processing-enhancement-not-retail"></a>
+
+## Spatial post-processing (enhancement)
 
 See [Port renderer: anti-aliasing, upscaling and spatial post-processing](renderer-port/enhancements-aa.md#spatial-post-processing-enhancement-not-retail).
 
-## Display filter (enhancement, NOT retail)
+<a id="display-filter-enhancement-not-retail"></a>
+
+## Display filter (enhancement)
 
 - [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md#display-filter-enhancement-not-retail) - the CRT / scanline / LCD display filter, texture filtering and screen-space ambient occlusion.
 
-## Texture filtering (enhancement, NOT retail)
+<a id="texture-filtering-enhancement-not-retail"></a>
+
+## Texture filtering (enhancement)
 
 See [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md#texture-filtering-enhancement-not-retail).
 
-## Screen-space ambient occlusion (enhancement, NOT retail)
+<a id="screen-space-ambient-occlusion-enhancement-not-retail"></a>
+
+## Screen-space ambient occlusion (enhancement)
 
 See [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md#screen-space-ambient-occlusion-enhancement-not-retail).
 
-## Widescreen (enhancement, NOT retail)
+<a id="widescreen-enhancement-not-retail"></a>
+
+## Widescreen (enhancement)
 
 - [Port renderer: widescreen](renderer-port/widescreen.md) - horizontal-plus widescreen, the cull widening and the window framing.
 - [Port renderer: UI layout presets](renderer-port/ui-layout-presets.md) - the data-driven presets that place the HUD, windows and menus.
@@ -61,7 +81,9 @@ See [Port renderer: display filter, texture filtering and SSAO](renderer-port/en
 
 - [Port renderer: the screen-space overlay pass](renderer-port/overlay.md) - how the composited screen primitives, text and sprites draw over the scene.
 
-## Landing a drawn frame back in VRAM
+<a id="landing-a-drawn-frame-back-in-vram"></a>
+
+## Copying a frame into VRAM
 
 On the console the framebuffer *is* VRAM - the display area is a rect inside
 the same 1024x512 halfword page textures are read from - so a primitive can
@@ -263,7 +285,7 @@ the frame time is pinned to the display refresh interval and the whole cost
 of a frame lands in `acquire`, so a vsync'd run reads the refresh rate
 rather than the engine's own headroom.
 
-**Skinned actors are memoised, not rebuilt.** A field NPC's ANM clip is a
+Skinned actors are memoised, not rebuilt. A field NPC's ANM clip is a
 short loop over a fixed set of poses, so the skinned mesh for a given
 `(placement slot, clip frame)` is a constant. `play-window` skins and
 uploads it on the first visit to that frame and reuses the GPU buffers
@@ -274,13 +296,13 @@ populated town. `LEGAIA_POSE_CACHE_VERIFY=1` re-checks the memo against the
 live pose on every cache hit and logs any mismatch, which is what pins the
 `(slot, frame)` key as non-aliasing.
 
-**A rebuilt mesh writes over last frame's buffers.** A posed body, a live prop
+A rebuilt mesh writes over last frame's buffers. A posed body, a live prop
 and a morph are rebuilt into a mesh of the same size per frame. A buffer dropped
 within two frames of its birth goes back to a pool
 ([`buffer_pool`](../../crates/engine-render/src/renderer/buffer_pool.rs)), and the
 next mesh of its exact size takes it. A long-lived mesh frees its buffers as ever.
 
-**A re-placed body writes over its own buffers, in one staged write.** A mesh
+A re-placed body writes over its own buffers, in one staged write. A mesh
 whose vertices move every frame and nothing else (a PSX-mode GTE placement)
 keeps its buffers: `Renderer::rewrite_vram_mesh_positions` /
 `rewrite_color_mesh_positions` pack its new vertex bytes into one frame-wide
@@ -288,7 +310,7 @@ staging buffer, written once and copied into each mesh on the frame's first
 encoder. A queue write per mesh would cost the driver a fresh staging
 allocation each.
 
-**The shadow stage draws only what each light reaches.** A draw whose box lies
+The shadow stage draws only what each light reaches. A draw whose box lies
 wholly outside a lamp's frustum writes no depth into that lamp's layer, so leaving
 it out moves no shadow.
 
