@@ -240,11 +240,11 @@ fn decode_every_module() {
     assert_eq!(stage(946, 0x801F_6BF8), Some((0, Some(2))));
     // PROT 0923's arm 3 pass stores `s0`, the `2` the dispatch tree loads
     // in a branch delay slot on the way to it (`li s0,0x2` at
-    // `0x801F6A70`; `sb s0,0x278(a0)` at `0x801F6DE4`): the decode walks
-    // each arm from its own entry and reads no value there, which is why
-    // `cast_module_camera::gilium_stage_byte` carries PROT 0923's stores by
-    // hand. Arms 4 and `0x11` store an immediate `2`.
-    assert_eq!(stage(923, 0x801F_6DE4), Some((3, None)));
+    // `0x801F6A70`; `sb s0,0x278(a0)` at `0x801F6DE4`). Arms 4 and `0x11`
+    // store an immediate `2`.
+    assert_eq!(stage(923, 0x801F_6DE4), Some((3, Some(2))));
+    // PROT 0960's arm 4 stores `s6`, the chain's `li s6,0x3` (`0x801F758C`).
+    assert_eq!(stage(960, 0x801F_7A80), Some((4, Some(3))));
     assert_eq!(stage(923, 0x801F_7298), Some((4, Some(2))));
     assert_eq!(stage(923, 0x801F_83A0), Some((0x11, Some(2))));
     // A tick port that writes the byte by hand agrees with the decode:
@@ -366,6 +366,50 @@ fn gilium_scrolls_its_starfield_off_the_switch_delay_slot() {
         assert_eq!(scroll(arm, 0x286), Some(WashStore::Add(-1)), "arm {arm:#X}");
         assert_eq!(scroll(arm, 0x285), Some(WashStore::Add(-1)), "arm {arm:#X}");
     }
+}
+
+/// A switch leaves constants in registers its arms read: PROT 0965's arm 7
+/// takes the frame step through `a1`, whose halves two delay slots of the
+/// chain load (`0x801F6AD8`, `0x801F6AE0`), and PROT 0928's arm 3 stores the
+/// chain's own `2` (`li t0,0x2` at `0x801F6A9C`) as the wash amplitude. The
+/// stores left undecoded are the sample bases three modules compute from
+/// their own words each pass, which their ports carry
+/// (`cast_module_camera`'s `barra`, `palma` and `mule` backdrops).
+#[test]
+fn every_literal_wash_store_decodes() {
+    use cast_presentation::WashStore;
+    let Some(dir) = extracted_dir() else {
+        eprintln!("[skip] cast presentation: no LEGAIA_DISC_BIN / extracted/");
+        return;
+    };
+    let mut archive =
+        legaia_prot::archive::Archive::open(&dir.join("PROT.DAT")).expect("open PROT.DAT");
+    let mut open = BTreeSet::new();
+    for idx in 903..=966u32 {
+        let bytes = read_entry(&mut archive, idx);
+        let p = cast_presentation::decode(&bytes, content_end(&bytes, SLOT_B_LINK_BASE));
+        for s in &p.sites {
+            let PresentationCall::WashField { field, store, .. } = s.call else {
+                continue;
+            };
+            match (idx, s.va) {
+                (965, 0x801F_70C4) => assert_eq!(store, Some(WashStore::Add(-2))),
+                (928, 0x801F_6F8C) => assert_eq!(store, Some(WashStore::Set(2))),
+                _ => {}
+            }
+            if store.is_none() {
+                open.insert((idx, s.va, field));
+            }
+        }
+    }
+    let want = BTreeSet::from([
+        (917, 0x801F_8254, 0x285),
+        (917, 0x801F_8264, 0x286),
+        (928, 0x801F_8D18, 0x285),
+        (928, 0x801F_8D98, 0x286),
+        (929, 0x801F_8B6C, 0x285),
+    ]);
+    assert_eq!(open, want);
 }
 
 #[test]

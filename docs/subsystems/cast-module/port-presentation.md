@@ -282,8 +282,8 @@ off the wash's `v` base `ctx[+0x286]` on every pass, ahead of their gates
 takes twice the step (`0x801F70B4..0x801F70C4`), while the page under it scrolls up a row a
 vsync. An arm's ramp therefore runs its whole step on the pass that leaves the arm too: the
 engine's tick that hands over adds the vsyncs of its pass it does not tick. Arm 7 reads the
-step through a register the dispatch tree loads, which the decoder does not follow, so
-its rate is a hand entry (`DOOMSDAY_V_SITE`). The `0xB6` film reads `exact` `.9995`; a RAM
+step through a register the dispatch tree loads; the decoder starts each arm with the
+registers its phase value leaves the switch with, so the store decodes with the rest. The `0xB6` film reads `exact` `.9995`; a RAM
 image of arm 5 drawn by `ot-soft` named the cause, its backdrop strips standing on rows three
 off the port's and every other packet on the port's own. Port: `World::fire_cast_presentation`,
 both hosts. Grade `disassembly` + `capture`.
@@ -391,8 +391,10 @@ slot runs on the way into the arm it selects, so a value the arm only finishes
 can start there. Thunder Storm enters arm 4 through `bne v0,zero,0x801F7048`
 with `lui a0,0x20` in its slot (`0x801F6AD4`), and the arm ORs `0x2020` into
 `a0` (`0x801F7050`) before arming the wash at `0x801F70A0`: `0x202020`. The
-decoder seeds an arm's walk with the slot of the one chain branch that targets
-its entry. Read from the arm alone, the colour is unknown, the engine armed
+decoder runs the switch for each phase value and starts the arm's walk with the
+registers that path leaves, so the constants a test compared against count too:
+PROT 0928's arm 3 stores one as its wash amplitude, PROT 0923's arm 3 and PROT
+0960's arm 4 as the stage byte. Read from the arm alone, the colour is unknown, the engine armed
 nothing, and arm 4 drew each frame on a cleared target where retail's ribbons
 and scatter build to white ([Thunder Storm](camera-capture-band.md#prot-0957-thunder-storm)).
 

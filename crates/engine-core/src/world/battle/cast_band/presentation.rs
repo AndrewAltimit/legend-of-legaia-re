@@ -73,16 +73,6 @@ use legaia_overlay_images::cast_presentation::{
 
 /// The context word the summon band and the modules park a fade actor in
 /// (`ctx[+0x102C]`).
-/// PROT 0928's arm-3 amplitude store (`sb t0,0x27b(v1)`).
-const PALMA_AMPLITUDE_SITE: u32 = 0x801F_6F8C;
-/// The value `t0` holds there (`li t0,0x2` at `0x801F6A9C`).
-const PALMA_WASH_AMPLITUDE: i32 = 2;
-/// PROT 0965's arm-7 slide of the starfield's `v` base (`sb v1,0x286(a0)`).
-const DOOMSDAY_V_SITE: u32 = 0x801F_70C4;
-/// Its share a vsync: twice the frame step, downward (`sll v0,v0,0x1` /
-/// `subu v1,v1,v0` at `0x801F70BC..0x801F70C0`).
-const DOOMSDAY_V_STEP: i32 = -2;
-
 const BAND_FADE_SLOT: HandleSlot = HandleSlot::Ctx(0x102C);
 
 /// Modules whose tick ports hold every arm retail holds, so an arm the
@@ -137,9 +127,8 @@ const VRAM_MOVES_PORTED_BY_HAND: [u32; 1] = [903];
 /// store would land behind a write the port orders after it in the same
 /// tick (PROT 0923's stager stores `3` once its arm 0 has stored `0`).
 ///
-/// PROT 0960's arm-4 store is `sb s6,0x278` with `s6 = 3` loaded by the phase
-/// switch ahead of the arm (`li s6,0x3` at `0x801F758C`), which the decoder's
-/// arm walk reads as `0`; its director stores the `3`.
+/// PROT 0960's arm-4 store (`sb s6,0x278`, `s6 = 3` off the phase switch's
+/// `li s6,0x3` at `0x801F758C`) is its director's, with the rest of the arm.
 ///
 /// PROT 0953's arm-8 clear (`sb zero,0x278` at `0x801F75E4`) sits behind the
 /// arm's countdown and settle gates, on its way out; fired at the arm's
@@ -363,23 +352,7 @@ impl World {
                 SiteTiming::Hold => !passed,
                 SiteTiming::Every => paced || !passed,
             };
-            // PROT 0965's arm 7 reads the frame step through `a1`, which the
-            // dispatch tree loads on the way in (`ori a1,a1,0x314` in the
-            // branch delay slot at `0x801F6AE0`); the decoder's arm seed does
-            // not carry it, so the store comes undecoded.
-            let call = match s.call {
-                PresentationCall::WashField {
-                    field: 0x286,
-                    width,
-                    store: None,
-                } if entry == 965 && s.va == DOOMSDAY_V_SITE => PresentationCall::WashField {
-                    field: 0x286,
-                    width,
-                    store: Some(WashStore::Add(DOOMSDAY_V_STEP)),
-                },
-                c => c,
-            };
-            match call {
+            match s.call {
                 PresentationCall::Fade(f) if once && !FADES_PORTED_BY_HAND.contains(&entry) => {
                     if let Some(t) = fade_from_block(&f, self.casting.fade_block) {
                         self.casting.fade_block = Some(t);
@@ -612,21 +585,6 @@ impl World {
                     ..
                 } if once || (s.guard.is_some() && each) => {
                     self.casting.module_pres.wash.store(field, v);
-                }
-                // PROT 0928's arm 3 stores the amplitude from `t0`, the `2`
-                // the dispatch tree loads in a branch delay slot on the way
-                // into the low arms (`li t0,0x2` at `0x801F6A9C`, `sb
-                // t0,0x27b(v1)` at `0x801F6F8C`); the decoder's arm seed does
-                // not carry it. A recording's RAM reads `2` there.
-                PresentationCall::WashField {
-                    field: 0x27B,
-                    store: None,
-                    ..
-                } if entry == 928 && s.va == PALMA_AMPLITUDE_SITE && each => {
-                    self.casting
-                        .module_pres
-                        .wash
-                        .store(0x27B, PALMA_WASH_AMPLITUDE);
                 }
                 PresentationCall::WashField {
                     field,

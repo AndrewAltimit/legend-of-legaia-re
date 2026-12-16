@@ -397,8 +397,7 @@ pass's whole `k * delta` of moves, so the port stores the origin again once
 Cluster recording hold the stored bytes exactly, and the two per-line arrays
 `ctx[+0x32E]` / `+0x4EE` read zero in each. Arm 3 stores the amplitude
 `ctx[+0x27B]` from `t0`, the `2` the dispatch tree loads in a branch delay slot
-on the way into the low arms (`li t0,0x2` at `0x801F6A9C`), which the decoder's
-arm seed does not carry; the hook stores it by hand. Mule's arm 14 seats its last four parts on
+on the way into the low arms (`li t0,0x2` at `0x801F6A9C`). Mule's arm 14 seats its last four parts on
 the creature's display trio `+0x3C` (`SpawnAnchor::CreatureBody`), and arms
 15 and 16 copy that trio over two of them on every pass
 (`MULE_CREATURE_RIDERS`), so the two camera-facing domes ride with the
