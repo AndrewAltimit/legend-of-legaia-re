@@ -1001,7 +1001,8 @@ thumbs. `--ui-layout
 original|wide|wide-large` picks one for a session without storing it. A modder
 can rewrite the presets with a `ui_layout.toml` file
 ([expansion packs](making-expansion-packs.md#ui-layout)), and `--ui-layout-file
-<FILE>` tries one for a session without a pack.
+<FILE>`, or *Layout file* under the play page's UI layout row, tries one for a
+session without a pack.
 
 The play page takes the same three choices from its address for one visit,
 never stored: `?aspect=16:9` (`4:3`, `16:10`, `21:9`, `window`),

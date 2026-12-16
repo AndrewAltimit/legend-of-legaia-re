@@ -1105,7 +1105,10 @@ div.play-vis-head { cursor: default; }
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them an eighth larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original. On a touch screen, Auto is Wide Large with the original layout while the on-screen controls are up.</p>
               <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. No enhancements pins Original. The pictures are drawn from the presets' own rules.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. No enhancements pins Original. The pictures are drawn from the presets' own rules.</p>
+              <p><label>Layout file (TOML): <input type="file" id="play-ui-layout-file" accept=".toml"></label> <button type="button" id="play-ui-layout-file-clear" hidden>Stop using it</button></p>
+              <p>Your own rules in place of Wide's and Wide Large's until the page closes, as the desktop's <code>--ui-layout-file</code> takes them. <a href="guides/making-expansion-packs.html#ui-layout">What goes in the file</a></p>
+              <p id="play-ui-layout-file-status" role="status"></p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-display-filter">
@@ -4707,6 +4710,37 @@ div.play-vis-head { cursor: default; }
   const uiLayoutEl = document.getElementById('play-ui-layout');
   const displayFilterEl = document.getElementById('play-display-filter');
   const uiLayoutPickerEl = document.getElementById('play-ui-layout-picker');
+  /* A layout file for the session (`--ui-layout-file` on the desktop): a file with an error
+   * changes nothing, and says what is wrong. */
+  const uiLayoutFileEl = document.getElementById('play-ui-layout-file');
+  const uiLayoutFileClearEl = document.getElementById('play-ui-layout-file-clear');
+  const uiLayoutFileStatusEl = document.getElementById('play-ui-layout-file-status');
+  uiLayoutFileEl.addEventListener('change', async () => {
+    const f = uiLayoutFileEl.files[0];
+    if (!f) return;
+    const rt = window.__playRuntime;
+    if (!rt) {
+      uiLayoutFileStatusEl.textContent = 'Load your disc first.';
+      uiLayoutFileEl.value = '';
+      return;
+    }
+    const text = await f.text();
+    const error = text.trim() ? rt.set_ui_layout_file(text) : 'the file is empty';
+    if (error) {
+      uiLayoutFileStatusEl.textContent = `${f.name} was not used: ${error}`;
+      uiLayoutFileEl.value = '';
+      return;
+    }
+    uiLayoutFileStatusEl.textContent = `Using ${f.name} on a widescreen picture, under Wide and Wide Large.`;
+    uiLayoutFileClearEl.hidden = false;
+  });
+  uiLayoutFileClearEl.addEventListener('click', () => {
+    const rt = window.__playRuntime;
+    if (rt) rt.set_ui_layout_file('');
+    uiLayoutFileEl.value = '';
+    uiLayoutFileClearEl.hidden = true;
+    uiLayoutFileStatusEl.textContent = 'Back to the shipped layouts.';
+  });
   /* The UI layout picker: one schematic preview per preset, drawn from the
    * presets' own rules (`LegaiaRuntime::ui_layout_previews_json`, the rects
    * the window's launcher and F12 panel draw), beside the select it mirrors.
