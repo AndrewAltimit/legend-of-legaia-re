@@ -177,10 +177,10 @@ EXP grant in the game reads it: the victory-spoils routine `FUN_8004E568` sums
 it `* 3/4` across dead enemies and splits the total among living party members,
 and the [Run-away EXP](added-mechanics.md#run-away-exp) hook sums the same
 halfword - so a scaled disc pays scaled EXP on wins and on flees alike. Gold
-(`+0x44`), drops and stats  are not changed.
+(`+0x44`), drops and stats are not changed.
 
 The multiplier shares `monster_stats::ScalePermille` with the [difficulty
-scale](#enemy-difficulty-scale)  (parser, range and rounding), so the CLI flag
+scale](#enemy-difficulty-scale) (parser, range and rounding), so the CLI flag
 and the browser slider accept the same values and write the same bytes. Clamps
 mirror the stat scale's: a zero reward stays zero, a non-zero one floors at `1`
 (a `0.1x` run still pays *something* per kill) and saturates at `65535` (a `5x`
@@ -218,7 +218,7 @@ run without Seru magic.
 
 Only records whose `+0x3E` is already nonzero (63 on the retail disc) are
 written, so the override can never make a non-Seru monster capturable, and the
-Magic Boost passive (Ivory Book) still adds its flat `+30` points  to the value
+Magic Boost passive (Ivory Book) still adds its flat `+30` points to the value
 that the option sets. Seedless, idempotent, same-size slot re-pack; the
 un-touched sibling byte means it composes with `--drops` / `--monster-stats` /
 `--exp-scale` on the same records. Module `rewards`; apply

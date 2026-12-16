@@ -13,7 +13,7 @@ the five-stat bonus `[INT, ATK, UDF, LDF, SPD]`; `+5` the accessory passive,
 `+6` the equip-character mask, `+7` the slot type (body / head / weapon /
 footwear, plus a Ra-Seru bit). The pass moves only the `+0..+4` tuple, and only
 within a slot category - a weapon's stats only ever land on another weapon,
-armor on armor . The mask, passive and slot type stay with their row, and the
+armor on armor. The mask, passive and slot type stay with their row, and the
 total power of each category stays the same. `Shuffle` permutes each category's
 tuples (the per-category multiset is preserved); `Random` draws each row's tuple
 from its category pool.

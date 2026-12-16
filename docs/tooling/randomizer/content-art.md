@@ -21,7 +21,7 @@ scene's encounter candidate pool. It only takes effect with
 monster, by construction.
 
 Monster ids 183..=186 (`0xB7..=0xBA`) are unused as well - byte-identical copies
-of Cort's first form, id 180 (`0xB4`), that no formation seats . The toggle
+of Cort's first form, id 180 (`0xB4`), that no formation seats. The toggle
 leaves them out ([`unused::UNSAFE_UNUSED_ENEMY_IDS`]). Cort's record carries no
 physical swing candidate, and the monster action picker `FUN_801E9FD4` takes
 `rand()` modulo the swing count on its physical arm (`div` at `0x801EA30C`), so

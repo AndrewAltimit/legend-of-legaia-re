@@ -28,7 +28,7 @@ the curated `items::DEFAULT_STATIC_CHEST_ITEMS` subset. Override with
 in the run manifest.
 
 Because an edit changes bytes *inside* an LZS stream, the whole touched stream
-is re-packed, so the changed-byte count (and the PPF)  comes mostly from the
+is re-packed, so the changed-byte count (and the PPF) comes mostly from the
 recompression and not from the gameplay change. Every edit still stays the same
 size. `--drops random` reads the SCUS item table off the disc for the valid item
 pool; the other modes need no external table.

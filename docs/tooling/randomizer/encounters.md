@@ -162,7 +162,7 @@ output byte-for-byte - the archive isn't even read):
   gates the AI spell economy rather than raw danger), built once into a
   `MonsterPowerTable` keyed by the formation byte (the 1-based `battle_data` id).
 - Each scene's **native baseline** is the mean power of its *original* random
-  monsters (`SceneEncounters::baseline_power`, captured before randomizing) . It
+  monsters (`SceneEncounters::baseline_power`, captured before randomizing). It
   stands for the area's intended difficulty. It is taken per MAN carrier, the
   bundle MAN and each streaming-chunk MAN alike: the v12-family dungeons (Mt.
   Rikuroa, Drake Castle after the Mist, the Floating Castle, Usha) carry their
