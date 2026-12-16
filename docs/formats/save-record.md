@@ -16,11 +16,11 @@ bytes: the naming screen accepts up to nine glyphs (`0x801F05F8`) and
 writes the terminator after the last one, which for a nine-glyph name is
 `+0x2B0` ([`boot.md`](../subsystems/boot.md)).
 
-Slot 3's `0x414` footprint ends exactly where the fourth flag bank
-begins (`0x80085344 + 0x414 = 0x80085758`); the item bag starts further
-up, at `0x80085958`. Neither overlaps the record. The cheat database's
-"story-flag" window starts at `0x80085600`, which is slot 3 `+0x2BC` -
-inside Terra's record, not inside the flag bank (see
+Slot 3's `0x414` bytes end where the fourth flag bank begins
+(`0x80085344 + 0x414 = 0x80085758`); the item bag starts further up, at
+`0x80085958`. Neither overlaps the record. The cheat database's "story-flag"
+window starts at `0x80085600`, which is slot 3 `+0x2BC` , inside Terra's
+record rather than the flag bank (see
 [`memory-map.md`](../reference/memory-map.md)).
 
 The on-disc save block (PSX memory-card record) is a verbatim dump of
@@ -191,10 +191,10 @@ arrays. The final-form Ra-Seru items `0x09` / `0x11` / `0x19` grant `0x9E` /
 `0x9F` / `0xA0` through the same insert, all three passing slot `0`; the revoke
 scan stops at `0x9D`, so those are never parked.
 
-The slot count is what the code uses, not a size the record declares: both
-routines take the slot as an unchecked byte, and the only callers found are the two
-scans, which pass the constants `0..4`. So `+0x2B0..+0x313` is the extent retail
-touches, and the `legaia_save` accessor `summon_stash_slot()` takes the same
+The slot count is taken from the code, because the record does not state a size:
+both routines take the slot as an unchecked byte, and the only callers found are
+the two scans, which pass the constants `0..4`. So `+0x2B0..+0x313` is the extent
+retail touches, and the `legaia_save` accessor `summon_stash_slot()` takes the same
 five (`SUMMON_STASH_SLOTS`).
 
 ## The two auto command strings (`+0x1A7` / `+0x1B7`)
@@ -217,13 +217,13 @@ gauge takes the primary band, everything else the secondary one. So a combo
 recorded while the gauge was topped up is not replayed into a turn that
 cannot pay for it.
 
-The two legs are **asymmetric**, and a port that symmetrises them replays the
-wrong string. The primary leg copies `+0x1A7` when its head byte is non-zero
-and falls back to `+0x1B7` otherwise; the secondary leg reads `+0x1B7` and
-zero-fills on an empty head, with no fallback to `+0x1A7` (the empty-head
-branch at `0x801DA4CC` lands on the zero-fill loop). The write-back has no
-fallback at all: exactly one band is overwritten per call, and only for a live
-actor (`+0x14C != 0`) whose action category is the attack/arts band
+The two reads are **not symmetric**, and a port that treats them as if they
+were replays the wrong string. The primary read copies `+0x1A7` when its head
+byte is non-zero and falls back to `+0x1B7` otherwise; the secondary read
+takes `+0x1B7` and zero-fills on an empty head, with no fallback to `+0x1A7`
+(the empty-head branch at `0x801DA4CC` lands on the zero-fill loop). The
+write-back has no fallback at all: one band is overwritten per call, and only
+for a live actor (`+0x14C != 0`) whose action category is the attack/arts band
 (`+0x1DE == 3`).
 
 `legaia_save` exposes them as `CharacterRecord::auto_command_string` /
@@ -231,7 +231,9 @@ actor (`+0x14C != 0`) whose action category is the attack/arts band
 and `engine-core` runs both leaves from the live battle flow - see
 [battle-action-queue.md](../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
 
-## The battle-records words
+<a id="the-battle-records-words"></a>
+
+## Battle records
 
 The records page `FUN_801ED710` prints four per-character `u32` words, capped at
 999 on screen only. Retail addresses them off the save block `0x80084140`, so
@@ -284,16 +286,16 @@ one record stride; same offsets, same fields.
 
 ## Field notes
 
-<a id="notes-on-contradictions-reconciled-by-this-document"></a>Each of these fields has a plausible wrong reading. The sections state what the field is and what rules the other reading out.
+<a id="notes-on-contradictions-reconciled-by-this-document"></a>The meaning of each of these fields is easily misread. The sections state what the field is and what rules out the other reading.
 
 <a id="0x12e-is-the-battle-status-word"></a>
 
 ### `+0x12E`: battle status word
 
-The halfword is the mirror of battle actor `+0x16E`, the packed ailment
-flags. `FUN_80047430` copies it verbatim every frame a party actor ticks
+The halfword is the mirror of battle actor `+0x16E`, the packed ailment flags.
+`FUN_80047430` copies it verbatim every frame a party actor ticks
 (`lhu 0x16e(actor)` then `sh` at both `0x80047680` and `0x80048040`), so the
-record carries the live in-battle condition rather than a stat tail.
+record holds the current in-battle condition.
 
 The battle HUD reads the same halfword through a second base: the status
 element selector `FUN_8002C2E4` indexes `0x80084140 + slot * 0x414`, and
@@ -328,7 +330,7 @@ displacements off the `0x80084140` block the menu overlay addresses records
 through) returns that single store, and no halfword or word access spans
 `+0x130..+0x131` either - every level reader in the corpus is a `lbu` at `+0x130`
 / `0x6f8`. Nor is `+0x9C` a rank counter, as it was once read: it is the
-Monsters Defeated word ([below](#the-battle-records-words)). The runtime accessor
+Monsters Defeated word ([below](#battle-records)). The runtime accessor
 `legaia_save::CharacterRecord::magic_rank()` reads this byte, so it is in fact the
 level byte under a legacy name, and `level()` / `set_level()` read and write the
 same byte. `+0x100` is not a level cell: it is word 3 of the ability bitfield
@@ -368,11 +370,10 @@ length: the per-character list screen `FUN_801DA2A0` reads `+0x13C` as the
 Ra-Seru-gated learned-spell count before walking the ids, and the window-7
 character prompt substitutes `record[+0x13D + sel]` - the `sel`-th entry of the
 list `+0x13C` counts - which is what identifies that prompt as a magic-side one
-([`field-menu.md`](../subsystems/field-menu.md)). So "activating" the spell list
-is just declaring it 36 entries long, and the ids the menu then shows are
-whatever `+0x13D..` already held. Treat `+0x13C` as a count when writing it: a
-value past the real id run displays uninitialised slots rather than granting
-spells.
+([`field-menu.md`](../subsystems/field-menu.md)). "Activating" the spell list
+therefore sets its length to 36 entries, and the menu then shows whatever ids
+`+0x13D..` already held. Treat `+0x13C` as a count when writing it: a value past
+the real id run displays uninitialised slots rather than granting spells.
 
 <a id="0x161-is-the-per-spell-level-array-parallel-to-the-ids-at-0x13d"></a>
 
@@ -392,25 +393,24 @@ accessor `summon_levels()` reads the first 16 bytes of this array.
 
 ### The u16 read at `+0x004`
 
-The captured Noa + Gala level-up triplets show a u16 at `+0x004`
-moving by an XP-shaped delta on every level-up event, which read as
-a second cumulative-XP cell alongside the u32 the GameShark
-`Max Exp` cheat writes at `+0x000..+0x003`. It is the **low half of
-the `+0x4` threshold word**: the applier rewrites the threshold each
-time the level changes, so it steps in exactly the places cumulative
-XP does. There is one XP total (`+0x0`, u32) and one threshold
-(`+0x4`, u32) - see the section above. `CharacterRecord::cumulative_xp`
-reads the u32 at `+0x000`, and no `xp_low_word_alt` field exists.
+The captured Noa + Gala level-up triplets show a u16 at `+0x004` moving by an
+XP-shaped delta on every level-up event, which looks like a second
+cumulative-XP cell beside the u32 the GameShark `Max Exp` cheat writes at
+`+0x000..+0x003`. It is the **low half of the `+0x4` threshold word**: the
+applier rewrites the threshold each time the level changes, so it steps in
+exactly the places cumulative XP does. There is one XP total (`+0x0`, u32) and
+one threshold (`+0x4`, u32) - see the section above.
+`CharacterRecord::cumulative_xp` reads the u32 at `+0x000`, and no
+`xp_low_word_alt` field exists.
 
 ## The `+0x120` cap constant
 
-Across every captured save, `+0x120` reads as `100`. The level-up
-overlay writes this constant on every level-up event regardless of
-character or stat. The interpretation is that this byte is the
-hard ceiling each individual record-side stat clamps against - the
-runtime then re-projects through `FUN_80042558`'s `0x3E7` clamp on
-the live copy, allowing equipment / buffs to push past the
-record-side cap up to `999` in battle.
+Across every captured save, `+0x120` reads as `100`. The level-up overlay
+writes this constant on every level-up event regardless of character or stat.
+The byte is interpreted as the ceiling each record-side stat is clamped to.
+The runtime then re-projects through `FUN_80042558`'s `0x3E7` clamp on the
+live copy, allowing equipment / buffs to push past the record-side cap up to
+`999` in battle.
 
 ## See also
 
