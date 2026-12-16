@@ -750,6 +750,9 @@
       for (let i = fxAt; i < draws.length; i++) {
         if (draws[i].linkClass === undefined) draws[i].linkClass = LINK_EFFECT;
         draws[i].stageFx = true;
+        /* An effect takes no ambient occlusion, as every draw past the native
+         * stage's does: a body in front of a card left a halo on it. */
+        draws[i].noOccl = true;
       }
       /* Retail links every battle mesh primitive - bodies, ghosts, effect
        * parts, the backdrop shell - at its corners' mean in one ordering
