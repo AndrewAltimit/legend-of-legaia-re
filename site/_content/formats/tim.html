@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; psx tim (texture)</div>
-  <h1>PSX TIM (texture) <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every surface you see in Legend of Legaia - Vahn's jacket, the cobbles of Rim Elm, the gold border round a menu, the letters of the dialog font - is painted from a texture, and every one of those textures is a TIM. TIM is the standard PlayStation texture-image format: a small header, an optional palette, and a block of pixels stamped straight into video memory. This page covers how <em>Legaia</em> uses it, the two habits that break naive tools, and the write side that lets a modder swap a texture on the disc.</p>
+  <h1>PSX TIM textures <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">TIM is the standard PlayStation texture format: a small header, an optional palette, and a block of pixels that is copied into video memory. Legend of Legaia stores its textures as TIMs, from character skins and floors to menu borders and the dialogue font. This page describes the file layout, how Legaia uploads palettes, how the tools find every TIM on the disc, and how an edited texture is written back.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -12,7 +12,7 @@
     <dt>Magic</dt><dd><code>0x00000010</code> as the first u32</dd>
     <dt>Size / stride</dt><dd>8-byte file header, then one or two blocks, each a 12-byte header plus <code>w*h*2</code> data bytes</dd>
     <dt>Parser</dt><dd><code>crates/tim</code> (<code>parse</code>, <code>parse_strict</code>, PNG export, <code>encode</code> PNG-to-TIM); catalogs <code>legaia_disc_audit::tim_catalog</code> / <code>tim_deep_catalog</code> / <code>tim_labels</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - public format; Legaia's upload habits byte-checked against retail VRAM dumps.</dd>
+    <dt>Confidence</dt><dd>Confirmed - public format; Legaia's upload rules are checked byte for byte against retail VRAM dumps.</dd>
     <dt>Used by</dt><dd><a href="../subsystems/renderer.html">Renderer</a>, <a href="../viewer.html">Asset viewer</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
   </dl>
 </section>
@@ -53,7 +53,7 @@
       <tr><td><code>+0x00</code></td><td>u32</td><td><code>size</code></td><td>Block length in bytes including this 12-byte header: <code>12 + w*h*2</code></td><td>Confirmed</td></tr>
       <tr><td><code>+0x04</code></td><td>u16</td><td><code>fb_x</code></td><td>VRAM x of the block's top-left, in 16-bit VRAM words</td><td>Confirmed</td></tr>
       <tr><td><code>+0x06</code></td><td>u16</td><td><code>fb_y</code></td><td>VRAM y</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x08</code></td><td>u16</td><td><code>w</code></td><td>Width in <strong>16-bit VRAM words</strong>, not pixels</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x08</code></td><td>u16</td><td><code>w</code></td><td>Width in 16-bit VRAM words, not pixels</td><td>Confirmed</td></tr>
       <tr><td><code>+0x0A</code></td><td>u16</td><td><code>h</code></td><td>Height in rows</td><td>Confirmed</td></tr>
       <tr><td><code>+0x0C</code></td><td><code>w*h*2</code></td><td>data</td><td>CLUT: BGR555 entries. Image: packed indices or 16-bit texels</td><td>Confirmed</td></tr>
     </tbody>
@@ -94,11 +94,11 @@
       <text class="dg-sub" x="539" y="307">80..255</text>
       <text class="dg-edge-label" x="250" y="332">row 510 zoomed: palette selector (64, 510) reads colours 64..79</text>
     </svg>
-    <figcaption>The shared interior page as an example (image block at <code>(960, 256)</code>, palette strip on row 510). The image holds only 4-bit indices; a texel gets its colour at draw time, from whichever 16-cell slice of VRAM the primitive names. The file's own CLUT is just the pixels that happened to be uploaded there - see <a href="#exported-palette">why an exported palette can look wrong</a>.</figcaption>
+    <figcaption>The shared interior page as an example (image block at <code>(960, 256)</code>, palette strip on row 510). The image holds only 4-bit indices; a texel gets its colour at draw time, from whichever 16-cell slice of VRAM the primitive names. The file's own CLUT is not necessarily the palette used in the game (<a href="#exported-palette">exported palette colours</a>).</figcaption>
   </figure>
   <h3 id="vram-placement">VRAM addressing</h3>
   <p>A TIM upload is two rectangle copies into VRAM, which also holds the framebuffers, every texture page and every palette. At draw time a primitive names two VRAM positions: <code>CBA</code> (CLUT base address) selects the palette row, and <code>TSB</code> the texture page. The texel index goes through the CLUT cell the CBA names to become a BGR555 colour.</p>
-  <p>Whatever was uploaded at those cells last is what the draw reads. Some meshes reference CLUT rows uploaded from <strong>different PROT entries</strong> than their TMD, so a mesh drawn with only its own entry's TIMs can come out with the wrong palette. The whole colour chain is on <a href="../subsystems/shading.html">shading</a>.</p>
+  <p>Whatever was uploaded at those cells last is what the draw reads. Some meshes reference CLUT rows uploaded from different PROT entries than their TMD, so a mesh drawn with only its own entry's TIMs can come out with the wrong palette. The whole colour chain is on <a href="../subsystems/shading.html">shading</a>.</p>
   <p>Every TIM in the streaming files is 4bpp with a CLUT. Most sit inside <code>PROT.DAT</code> entries behind <a href="lzs.html">LZS compression</a>; two UI sheets sit in the unindexed gap before the first entry, where no per-entry walker reaches them.</p>
 </section>
 
@@ -115,13 +115,12 @@
   <div class="cli"><code>asset-viewer tim extracted/PROT.DAT --offset 0x018E0 --clut 2</code></div>
   <p class="hint">Any row 0..15 works; row 2 shows the panel chrome, row 7 the cursor.</p>
   <p>Both sheets live in the unindexed gap before the first PROT entry (<code>init_data</code>), so the per-entry walker does not reach them. Both are byte-confirmed against retail VRAM dumps: a PCSX-Redux save state, <code>extract_vram_from_sstate.py</code>, then a CLUT-row byte cross-reference against <code>PROT.DAT</code> (<a href="../subsystems/save-screen.html#sprite-sources">save screen: sprite sources</a>).</p>
-  <aside class="callout callout-warn"><p class="callout-title">"Load" title</p>
-    <p>It is not in row 13 or any other row of the menu-glyph atlas; it is drawn with the dialog font (<a href="../subsystems/save-screen.html">save screen</a>).</p></aside>
+  <p>The load screen's "Load" title is not in row 13 or any other row of the menu-glyph atlas. It is drawn with the dialog font (<a href="../subsystems/save-screen.html">save screen</a>).</p>
 </section>
 
 <section class="doc-section" id="flat-strip-cluts">
   <h2 id="flat-strip-clut-uploads">Flat-strip CLUT uploads</h2>
-  <p>This is the trap that makes textures &ldquo;disappear&rdquo; in a straightforward renderer. Two TIM families declare a multi-row CLUT rectangle that would run off the bottom of VRAM. The game does not upload that rectangle - it uploads the palette as one flat horizontal strip of <code>w &times; h</code> entries at the block's origin.</p>
+  <p>Two groups of TIMs declare a multi-row CLUT rectangle that would extend past the bottom of VRAM. The game ignores the declared shape and uploads the palette as one horizontal strip of <code>w &times; h</code> entries at the block's origin. A renderer that uses the declared rectangle clips or wraps the rows past <code>y = 512</code> and leaves the strip cells empty, and the meshes that sample them are dropped or drawn black.</p>
   <table>
     <thead><tr><th>Family</th><th>Declared</th><th>Uploaded as</th><th>Uploader</th></tr></thead>
     <tbody>
@@ -130,14 +129,12 @@
     </tbody>
   </table>
   <p>Town environment meshes address cells mid-strip (town01 uses the CBA <code>(64, 510)</code> = strip entry 64) with texture pages inside the <code>(960, 256)</code> image. Row 510 is byte-identical to the strip upload in every captured field save from the first post-New-Game scene onward.</p>
-  <p>The shared interior page's only raw copy lives in the <strong>unindexed head gap</strong> of <code>PROT.DAT</code> (byte offset <code>0x11218</code>, after the 3-sector TOC but before the first entry's data - the same region as the system-UI sheets above), so no per-entry read can source it.</p>
-  <aside class="callout callout-trap"><p class="callout-title">Honouring the declared CLUT rectangle</p>
-    <p>A renderer that places these blocks at their declared rectangles clips or wraps the rows past <code>y = 512</code> and leaves the strip cells unpopulated. The meshes that sample them then drop or render black, even though every byte is on the disc.</p></aside>
+  <p>The shared interior page's only raw copy is in the unindexed head gap of <code>PROT.DAT</code> (byte offset <code>0x11218</code>, after the 3-sector TOC but before the first entry's data - the same region as the system-UI sheets above), so a tool that reads only entries cannot find it.</p>
 </section>
 
 <section class="doc-section" id="catalog">
   <h2>TIM catalog</h2>
-  <p><code>PROT.DAT</code> is also indexable as one flat stream of 2048-byte sectors. Scanning the whole image (rather than per TOC entry) catches every raw TIM whichever addressing layer hosts it, including the head-gap sheets, and maps each hit back to its owning entry and byte offset under a stable id. There are two tiers and one label table:</p>
+  <p><code>PROT.DAT</code> is also indexable as one flat stream of 2048-byte sectors. Scanning the whole image finds every raw TIM, including the head-gap sheets, and maps each one to its entry and byte offset under a stable id. There are two catalogues and one label table:</p>
   <table>
     <thead><tr><th>Tier</th><th>Module</th><th>Finds</th><th>Command</th></tr></thead>
     <tbody>
@@ -150,50 +147,48 @@
   <p>The <a href="../viewer.html#tim-catalog">asset viewer</a> builds both catalogs live from a user-supplied disc and pages through every TIM by id with its CLUT variants; the deep tier appears as a distinct "compressed textures" grid below the raw catalog.</p>
 
   <h3 id="strict-validation-what-counts-as-a-tim">Validation</h3>
-  <p>A magic-only scan over arbitrary bytes turns up many spurious matches: a coincidental <code>0x00000010</code> word inside another TIM's pixel data, blocks with trailing padding, or <code>Mixed</code> / garbage pixel modes. <code>psx_tim::parse_strict</code> applies the extra checks that separate real, VRAM-ready TIMs from noise, and both tiers admit a hit only through it:</p>
+  <p>A magic-only scan over arbitrary bytes turns up many spurious matches: a coincidental <code>0x00000010</code> word inside another TIM's pixel data, blocks with trailing padding, or <code>Mixed</code> / garbage pixel modes. <code>psx_tim::parse_strict</code> applies further checks, and both catalogues accept a TIM only if it passes them:</p>
   <ul class="bullets">
     <li><strong>No reserved flag bits.</strong> Only bits 0..3 (pixel mode + CLUT-present) may be set; a flags word like <code>0x00010008</code> (reserved bit 16 set) is rejected.</li>
     <li><strong>A real pixel mode.</strong> <code>pmode</code> must be 0..=3.</li>
     <li><strong>Exact block lengths.</strong> Each block's <code>size</code> field must equal <code>12 + w*h*2</code> precisely - no trailing padding.</li>
     <li><strong>Nonzero dimensions</strong> and an <strong>in-VRAM-bounds image rectangle</strong>: the image must fit inside the 1024&times;512 16-bit framebuffer at its load position.</li>
   </ul>
-  <p>The <strong>CLUT</strong> rectangle is deliberately <em>not</em> bounds-checked. Legaia stores many NPC palettes at <code>fb_y</code> 510..511 (the <a href="npc-palette.html">row-479 CLUT band</a>) with heights up to 16, so a legitimate CLUT block extends a few rows past the framebuffer's bottom edge.</p>
+  <p>The CLUT rectangle is not bounds-checked. Legaia stores many NPC palettes at <code>fb_y</code> 510..511 (the <a href="npc-palette.html">row-479 CLUT band</a>) with heights up to 16, so a legitimate CLUT block extends a few rows past the framebuffer's bottom edge.</p>
   <p>Under this rule a flat scan of the retail NA <code>PROT.DAT</code> recovers the same TIM set an independent reference decoder reports, cross-checked item for item (identical offsets, dimensions, bit depths and palette counts).</p>
-  <p>The lenient <code>psx_tim::parse</code> is retained for callers decoding bytes already known to be a TIM (web-viewer thumbnails, sub-asset extraction), where the extra rejections would only get in the way.</p>
-  <p>The committed reference catalog (<code>crates/disc-audit/tests/data/prot_tim_catalog.tsv</code>) holds derived metadata only - offsets, dimensions, CLUT counts, byte lengths, FNV-1a fingerprints - never pixel bytes. A disc-gated regression rebuilds it from the disc and pins the count plus a rollup digest.</p>
+  <p>The lenient <code>psx_tim::parse</code> is retained for callers decoding bytes already known to be a TIM (web-viewer thumbnails, sub-asset extraction), where the extra checks are not needed.</p>
+  <p>The committed reference catalog (<code>crates/disc-audit/tests/data/prot_tim_catalog.tsv</code>) holds derived metadata only (offsets, dimensions, CLUT counts, byte lengths, FNV-1a fingerprints) and no pixel data. A disc-gated regression rebuilds it from the disc and pins the count plus a rollup digest.</p>
 
   <h3 id="deep-catalog-tims-inside-lzs-compressed-sections">TIMs inside LZS sections</h3>
-  <p>The flat catalog, like the reference decoder, scans only <strong>raw</strong> bytes, so any TIM stored inside an <a href="lzs.html">LZS-compressed</a> section is invisible to it - and most character and scene textures are compressed. <code>legaia_disc_audit::tim_deep_catalog</code> recovers them as a <strong>separate tier</strong>.</p>
+  <p>The flat catalog, like the reference decoder, scans raw bytes, so it does not find a TIM inside an <a href="lzs.html">LZS-compressed</a> section. Most character and scene textures are compressed. <code>legaia_disc_audit::tim_deep_catalog</code> lists them separately.</p>
   <ol class="bullets">
     <li>It walks every PROT entry.</li>
     <li>It LZS-decompresses the entry with <code>psx_lzs::decompress_container</code>, the same decode path <code>tim_scan</code> (<code>crates/container-formats/src/tim_scan.rs</code>) uses.</li>
     <li>It strict-parses every TIM in each decoded section.</li>
   </ol>
   <p>Each deep hit is keyed by <code>(entry index, LZS section index, offset within the decoded section)</code> plus dimensions / bpp / CLUT count / byte length / an FNV-1a of the decoded bytes.</p>
-  <aside class="callout callout-trap"><p class="callout-title">LZS "decompresses without error" is never a validity signal</p>
-    <p>The 4 KB ring buffer initialises to zeros, so random input decodes to plausible-looking bytes (<a href="lzs.html">LZS</a>). A deep hit is admitted only when the decoded bytes both pass <code>parse_strict</code> <em>and</em> decode to RGBA, which rejects the coincidental TIM-magic-in-noise that a magic-only scan of decompressed garbage would produce.</p></aside>
-  <p>The deep tier is kept wholly separate from the flat catalog, which stays byte-identical to its reference. The deep tier has no external decoder oracle, because the reference decoder does not decompress.</p>
+  <p>Random input also decodes through LZS without error (<a href="lzs.html#validating-output">LZS</a>: the 4 KB ring buffer starts as zeros). A hit is therefore accepted only when the decoded bytes pass <code>parse_strict</code> and also decode to RGBA.</p>
+  <p>The deep catalogue is kept separate from the flat one, which stays byte-identical to its reference. There is no external reference for the deep catalogue, because the reference decoder does not decompress.</p>
   <p>Its disc-gated regression (<code>crates/disc-audit/tests/tim_deep_catalog_coverage.rs</code>) instead guards the decode path and the validity gate by pinning count + rollup digest + a byte-exact committed reference (<code>crates/disc-audit/tests/data/prot_tim_deep_catalog.tsv</code>: metadata and FNV only, no decompressed Sony bytes).</p>
 
   <h3 id="semantic-labels">Semantic labels</h3>
-  <p>The catalog records <em>where</em> each texture lives, not <em>what</em> it is. <code>legaia_disc_audit::tim_labels</code> is a curated label table that answers the "what" for identified textures.</p>
-  <p>It is keyed by <strong>content fingerprint</strong> - the FNV-1a-64 the catalogs already record - so a single label propagates to every catalog id that shares those bytes (duplicate textures, and textures aliased across overlapping PROT entries), and one table serves both the raw and the deep tier. The label is surfaced as a <code>label</code> column in the committed reference TSVs and in the viewer's grid and info panel.</p>
+  <p>The catalogues record where each texture is stored. <code>legaia_disc_audit::tim_labels</code> is a curated table that records what an identified texture shows.</p>
+  <p>It is keyed by the FNV-1a-64 content fingerprint that the catalogues record, so one label applies to every catalogue id with the same bytes (duplicate textures, and textures aliased across overlapping PROT entries) in both catalogues. The label appears as a <code>label</code> column in the committed reference TSVs and in the viewer's grid and info panel.</p>
   <p>A label is one of two kinds:</p>
   <ul class="bullets">
     <li>A <strong>coarse visual category</strong> assigned by inspecting the decoded thumbnail: <code>environment</code> (floor / wall / structure), <code>terrain</code> (overworld ground), <code>foliage</code>, <code>character</code>, <code>ui-text</code>, <code>effect</code>, or <code>other</code>.</li>
     <li>A <strong>precise reverse-engineered role</strong> for a texture whose loader site and byte offset are pinned: the menu-glyph atlas, the main-title sprite sheet, the four <code>init.pak</code> publisher / warning logos, and the load-screen UI sheet + party portraits + empty-slot frame.</li>
   </ul>
-  <p>Both are this project's own observations - not asset strings or pixel data - so the table ships in the repo (<code>crates/disc-audit/src/data/tim_categories.tsv</code>), like the ground-truth gamedata tables. A <code>table_is_valid</code> check (unique fingerprints, controlled vocabulary) plus the disc-gated catalog regressions guard it.</p>
+  <p>Both are this project's own observations and contain no asset strings or pixel data, so the table is kept in the repo (<code>crates/disc-audit/src/data/tim_categories.tsv</code>), like the ground-truth gamedata tables. A <code>table_is_valid</code> check (unique fingerprints, controlled vocabulary) plus the disc-gated catalog regressions guard it.</p>
   <p>The coarse categories come from reviewing decoded thumbnails: <code>asset tim-render-distinct &lt;PROT.DAT&gt; --out &lt;dir&gt;</code> decodes each distinct texture (deduped by fingerprint) to a local PNG, and <code>scripts/asset-investigation/montage_tims.py</code> lays them into indexed contact sheets. Those PNGs are decoded pixel data and stay local; only the fingerprint-to-label table is committed.</p>
-  <aside class="callout callout-trap"><p class="callout-title">A CLUT at <code>(0, 479)</code> does not mark an NPC palette</p>
-    <p>An "NPC palette" label cannot be derived structurally from the CLUT load position <code>fb=(0, 479)</code>. Nearly every 256&times;256 4bpp scene / field texture page parks its CLUT in that same bottom VRAM band (<a href="npc-palette.html">NPC palettes</a>), so the rule conflates floors, walls and terrain with NPC colour tables. Labels are content-keyed observations.</p></aside>
+  <p>A CLUT load position of <code>fb=(0, 479)</code> does not identify an NPC palette. Nearly every 256&times;256 4bpp scene / field texture page places its CLUT in that same bottom VRAM band (<a href="npc-palette.html">NPC palettes</a>), so floors, walls and terrain would match as well.</p>
 </section>
 
 <section class="doc-section" id="encoding" data-doc-sub="encoding-png-to-tim">
   <h2>Encoding PNG to TIM</h2>
-  <p>A replacement texture only works if it is the <em>same size</em> as the original, so it drops into the same slot on the disc. <code>psx_tim::encode</code>, the write side of the parser, builds a TIM whose structure is copied verbatim from an original and whose pixels come from caller-supplied RGBA (typically a decoded PNG).</p>
-  <p>"Structure" is the pixel mode, the image and CLUT dimensions, and every <code>fb_x</code> / <code>fb_y</code> VRAM placement field of both blocks. The game depends on those coordinates, for example for the <a href="npc-palette.html">row-479 CLUT sharing</a>. Same dimensions, bpp and CLUT layout mean the output is byte for byte the same <em>size</em> as the original, which is what same-size in-place disc patching requires.</p>
-  <p>It backs <code>legaia-patcher tim-replace</code> and the <a href="../tooling/rom-patcher.html">ROM patcher</a>'s texture panel (<a href="../tooling/randomizer.html#texture-replacement">randomizer: texture replacement</a>).</p>
+  <p>A replacement texture has to be the same size as the original, so that it fits the same slot on the disc. <code>psx_tim::encode</code> builds a TIM whose structure is copied from an original and whose pixels come from caller-supplied RGBA (typically a decoded PNG).</p>
+  <p>"Structure" is the pixel mode, the image and CLUT dimensions, and every <code>fb_x</code> / <code>fb_y</code> VRAM placement field of both blocks. The game depends on those coordinates, for example for the <a href="npc-palette.html">row-479 CLUT sharing</a>. Same dimensions, bpp and CLUT layout mean the output has the same size as the original.</p>
+  <p>It is used by <code>legaia-patcher tim-replace</code> and the <a href="../tooling/rom-patcher.html">ROM patcher</a>'s texture panel (<a href="../tooling/randomizer.html#texture-replacement">randomizer: texture replacement</a>).</p>
   <h3 id="alpha-stp">Alpha to STP mapping</h3>
   <p>PSX texels carry a 1-bit semi-transparency flag (STP), not an alpha channel:</p>
   <table class="layout">
@@ -201,7 +196,7 @@
     <tbody>
       <tr><td><code>0</code></td><td><code>0x0000</code> - transparent black (the GPU skips it; RGB is ignored)</td></tr>
       <tr><td><code>1..=254</code></td><td>STP set + RGB truncated to 5 bits per channel (semi-transparent when the primitive blends)</td></tr>
-      <tr><td><code>255</code></td><td>STP clear + RGB truncated - <strong>except opaque pure black</strong>, which becomes <code>0x8000</code> (STP-only black; plain <code>0x0000</code> would read back transparent)</td></tr>
+      <tr><td><code>255</code></td><td>STP clear + RGB truncated - except opaque pure black, which becomes <code>0x8000</code> (STP-only black; plain <code>0x0000</code> would read back transparent)</td></tr>
     </tbody>
   </table>
   <h3 id="original-colour-reuse">Reusing original colours</h3>
@@ -210,7 +205,7 @@
     <li>a pixel whose position held the same colour keeps its original index / texel verbatim;</li>
     <li>other palette hits reuse the first entry that decodes to the colour.</li>
   </ul>
-  <p>This preserves the original's STP choices for untouched regions, and makes <code>encode(decode(tim))</code> reproduce the original TIM <strong>byte for byte</strong>. A disc-gated regression pins that identity across the entire raw catalog.</p>
+  <p>This preserves the original's STP choices for untouched regions, and makes <code>encode(decode(tim))</code> reproduce the original TIM byte for byte. A disc-gated regression checks this across the entire raw catalogue.</p>
   <h3 id="palette-fitting">Palette fitting</h3>
   <ul class="bullets">
     <li>Indexed modes must fit the palette: 16 / 256 distinct 15-bit colours. Colours already in the original palette are free; new colours overwrite slots the new image no longer references.</li>
@@ -223,11 +218,11 @@
 
 <section class="doc-section" id="exported-palette">
   <h2>Exported palette colours</h2>
-  <p>A TIM export decodes the image through one of the file's own CLUT rows. That matches the screen only when three things hold, and on Legaia they often don't:</p>
+  <p>A TIM export decodes the image through one of the file's own CLUT rows. The result often differs from the screen, for three reasons:</p>
   <ul class="bullets">
     <li>Each palette recolours the whole image. A multi-palette sheet is one grid of indices that each sprite reads through its own palette, so any single palette shows most of the sheet in colours it is never drawn with.</li>
-    <li>The draw names a VRAM cell, not a file. A sprite can take a palette another TIM uploaded (the system-UI sheet's status badges use the CLUT-only TIM at <code>PROT.DAT[0x1858]</code>), and a later upload can overwrite a TIM's own palette before anything draws it (the battle font's <code>(0, 510)</code> strip is covered by the menu-glyph atlas at boot).</li>
-    <li>The screen multiplies the texel. The primitive's colour word (<code>texel * colour / 128</code>) and the depth cue sit on top of the palette, so a correctly exported texture still reads darker or brighter than in game.</li>
+    <li>A draw refers to a VRAM cell, not to a file. A sprite can use a palette another TIM uploaded (the system-UI sheet's status badges use the CLUT-only TIM at <code>PROT.DAT[0x1858]</code>), and a later upload can overwrite a TIM's own palette before anything draws it (the battle font's <code>(0, 510)</code> strip is covered by the menu-glyph atlas at boot).</li>
+    <li>The texel is multiplied by the primitive's colour word (<code>texel * colour / 128</code>) and the depth cue is applied, so a correctly exported texture can still look darker or brighter than in the game.</li>
   </ul>
   <p><code>legaia_ui_formats::tim_palette_context</code> resolves the first two from the disc:</p>
   <ul class="bullets">
@@ -236,7 +231,7 @@
     <li>the one per-texel attribution of it (<code>texel_palettes</code>);</li>
     <li>an &ldquo;as drawn&rdquo; composite decode (<code>composite_rgba</code>).</li>
   </ul>
-  <p>The asset viewer's TIM catalog surfaces all of it in its palette list and notes; the ROM patcher's texture editor reads the same <code>texel_palettes</code>. The whole colour chain, and what it means for texture editing, is on <a href="../subsystems/shading.html">shading</a>.</p>
+  <p>The asset viewer's TIM catalogue shows this in its palette list and notes, and the ROM patcher's texture editor reads the same <code>texel_palettes</code>. The whole colour chain, and what it means for texture editing, is on <a href="../subsystems/shading.html">shading</a>.</p>
 </section>
 
 <section class="doc-section" id="vram-emulation-in-the-engine-port">
@@ -248,7 +243,6 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <details class="disclosure"><summary>Evidence behind each claim</summary>
   <div class="table-wrap"><table>
     <thead><tr><th>Claim</th><th>Evidence</th></tr></thead>
     <tbody>
@@ -258,7 +252,6 @@
       <tr><td>Encoder round trip</td><td><code>encode(decode(tim))</code> is byte-identical for every raw-catalog TIM</td></tr>
     </tbody>
   </table></div>
-  </details>
 </section>
 
 <section class="doc-section" id="see-also">
