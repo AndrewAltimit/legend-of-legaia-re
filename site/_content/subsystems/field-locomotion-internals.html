@@ -123,7 +123,7 @@
       <text class="dg-label dg-start" x="16" y="148">frame N + 1</text>
       <circle cx="660" cy="144" r="6" fill="var(--dg-accent)"><title>first sub-step: probes from inside</title></circle>
       <text class="dg-sub dg-start" x="672" y="148">touch posted, move refused</text>
-      <text class="dg-edge-label" x="16" y="214">the port before: probed from where the whole step ended (inside on frame N), so it touched a frame early</text>
+      <text class="dg-edge-label" x="16" y="214">probing from where the whole step ends (inside on frame N) would touch a frame early</text>
     </svg>
     <figcaption>Not to scale: two units a sub-step against a box tens of units wide. The touch test is at <code>0x801d0800</code>, the post (<code>FUN_801d5b5c</code>) at <code>0x801d0750</code>.</figcaption>
   </figure>
@@ -156,7 +156,7 @@
 
       <rect class="dg-group" x="20" y="164" width="400" height="180" rx="6"/>
       <text class="dg-label dg-start" x="34" y="188">mask rebuilt on every tile</text>
-      <text class="dg-sub dg-start" x="34" y="206">(the port before the latch)</text>
+      <text class="dg-sub dg-start" x="34" y="206">(not what retail does)</text>
       <rect class="dg-node-warn" x="34" y="220" width="372" height="28" rx="4"/>
       <text class="dg-sub" x="220" y="239">on the shared column: mask = 0x0C (both bits)</text>
       <rect class="dg-node" x="34" y="262" width="176" height="44" rx="4"/>
@@ -173,7 +173,7 @@
       <rect class="dg-node-ok" x="454" y="220" width="372" height="28" rx="4"/>
       <text class="dg-sub" x="640" y="239">on the shared column: mask = 0x04, from the landing</text>
       <rect class="dg-node" x="454" y="262" width="372" height="44" rx="4"/>
-      <text class="dg-sub" x="640" y="280">every pass: hall ladder stays installed</text><text class="dg-sub" x="640" y="296">the west room's bit waits for the next landing</text>
+      <text class="dg-sub" x="640" y="280">every pass: the hall ladder stays</text><text class="dg-sub" x="640" y="296">the west room's bit waits for the next landing</text>
       <text class="dg-sub dg-start" x="454" y="336">writers: re-centres, MAN load, zone queries, [4C 3D]</text>
     </svg>
     <figcaption>The shared column in <code>conc</code> with a rebuilt mask and with retail's latch. The selector installs the first room whose bit is set and whose band flag is clear, so a mask holding two rooms' bits alternates between their floor ladders. A latch holds only the room of the last landing.</figcaption>

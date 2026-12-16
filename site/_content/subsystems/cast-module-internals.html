@@ -483,7 +483,7 @@
   <p>A <strong>director</strong> is the port's version of a module's arms. For each arm it holds the gate, the shots and drifts, the captions and the seat writes, read from that module's disassembly. There are three kinds, depending on how much of the body the port has.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Kind</th><th>Modules</th><th>What it owns</th></tr></thead>
+    <thead><tr><th>Kind</th><th>Modules</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td>Body-paced</td><td><code>0910..0913</code></td><td>The tick body is ported and holds its own arms; the director runs ahead of it, never holds, and is called again behind a body that has let its arm through, so each arm's pass shot, caption and spawns land on the pass itself.</td></tr>
       <tr><td>Whole-chain</td><td>the summon creatures whose bodies are not ported (Gola Gola through Ozma)</td><td>The director is the phase chain: it drains the module's countdown by the module's own product, holds while the gate holds, stores each literal phase, and folds the cast's outcome once the phase passes the hit arm.</td></tr>
@@ -643,8 +643,8 @@
       <rect class="dg-node-warn" x="490" y="102" width="170" height="40" rx="4"/><text class="dg-sub" x="575" y="126">rate &times; 1</text>
       <rect class="dg-node-warn" x="660" y="102" width="170" height="40" rx="4"/><text class="dg-sub" x="745" y="126">rate &times; 1</text>
       <text class="dg-edge-label" x="490" y="22" text-anchor="middle">one pass at step 4: four vsyncs</text>
-      <text class="dg-edge-label" x="490" y="168" text-anchor="middle">a shift truncates each share: Chaos Breath&rsquo;s shove went about half as far</text>
-      <text class="dg-edge-label" x="490" y="184" text-anchor="middle">a term grown on each tick compounds: Dark Typhoon&rsquo;s spin took its pull four times</text>
+      <text class="dg-edge-label" x="490" y="168" text-anchor="middle">a shift truncates each share: Chaos Breath&rsquo;s shove goes about half as far</text>
+      <text class="dg-edge-label" x="490" y="184" text-anchor="middle">a term grown on each tick compounds: Dark Typhoon&rsquo;s spin takes its pull four times</text>
     </svg>
     <figcaption>The port runs the arm&rsquo;s rate on the tick that opens a pass, at the pass&rsquo;s step; the kernel differential and the capture-camera differential compare the result at every step.</figcaption>
   </figure>
