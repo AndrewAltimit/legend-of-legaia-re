@@ -1257,7 +1257,7 @@ impl LauncherApp {
         self.save_settings();
         self.problem = None;
         self.typed.clear();
-        let name = file_name_of(&info.path);
+        let name = name_in_text(&info.path);
         self.set_disc(Some(info));
         self.refresh_recent_offer();
         self.focus = Item::Play;
@@ -1314,7 +1314,7 @@ impl LauncherApp {
                 format!(
                     "{} is a disc patch. Choose your own Legend of Legaia (USA) disc first, \
                      then drop the patch again: it is applied to a copy, never to your disc.",
-                    file_name_of(ppf)
+                    name_in_text(ppf)
                 ),
                 WARN,
             )]);
@@ -1335,7 +1335,7 @@ impl LauncherApp {
                 self.save_settings();
                 self.problem = None;
                 self.typed.clear();
-                let name = file_name_of(&info.path);
+                let name = name_in_text(&info.path);
                 self.set_disc(Some(info));
                 self.refresh_recent_offer();
                 self.focus = Item::Play;
@@ -1365,7 +1365,7 @@ impl LauncherApp {
                         format!(
                             "Made from {} (left untouched) in {}. Right-click Change disc to \
                              go back to it.",
-                            file_name_of(&base.path),
+                            name_in_text(&base.path),
                             short_folder(&out_dir)
                         ),
                         DIM,
@@ -1378,7 +1378,7 @@ impl LauncherApp {
             Err(e) => {
                 log::warn!("launcher: disc patch {}: {e}", ppf.display());
                 self.status = Some(vec![
-                    (format!("{} was not applied:", file_name_of(ppf)), WARN),
+                    (format!("{} was not applied:", name_in_text(ppf)), WARN),
                     (e, DIM),
                 ]);
             }
@@ -1390,7 +1390,7 @@ impl LauncherApp {
     /// which starts the game on it instead of the title screen - what the
     /// play page's Import does with the same file.
     fn try_session(&mut self, path: &Path) {
-        let name = file_name_of(path);
+        let name = name_in_text(path);
         match launcher::inspect_session(path) {
             Ok(scene) => {
                 log::info!("launcher: session save {} ({scene})", path.display());
@@ -4493,7 +4493,7 @@ impl LauncherApp {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| line.clone());
-            c.text(tx, card.y + 20, &c.ellipsize_left(&name, inner), INK);
+            c.text(tx, card.y + 20, &c.ellipsize_middle(&name, inner), INK);
             if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                 let folder = short_folder(dir);
                 let shown = format!("in {}", c.ellipsize_left(&folder, inner - c.width("in ")));
@@ -4782,7 +4782,7 @@ impl LauncherApp {
                     format!(
                         "Continue the session saved in {}, past the title screen. \
                          Delete forgets it.",
-                        file_name_of(session)
+                        name_in_text(session)
                     )
                 } else if self.disc.is_some() {
                     "Start the game at the title screen. In game, F12 or Select+Start \
@@ -4793,7 +4793,7 @@ impl LauncherApp {
                     format!(
                         "Start the game on {}, found in your folders. In game, F12 or \
                          Select+Start opens these options.",
-                        file_name_of(&found.path)
+                        name_in_text(&found.path)
                     )
                 } else {
                     "Choose your disc image first.".into()
@@ -4803,7 +4803,7 @@ impl LauncherApp {
                 let found = self.found_disc.as_ref().expect("just checked");
                 format!(
                     "Enter uses {}, found in your folders. Ctrl+O or Shift+Enter picks another.",
-                    file_name_of(&found.path)
+                    name_in_text(&found.path)
                 )
             }
             Item::ChooseDisc if self.pad_last.is_some() => {
@@ -5954,7 +5954,7 @@ fn open_folder(dir: &Path) -> std::io::Result<()> {
 /// help box ([`problem_message`]).
 /// One line naming a mounted memory card and what the game will find on it.
 fn card_summary(info: &launcher::CardInfo) -> String {
-    let name = file_name_of(&info.path);
+    let name = name_in_text(&info.path);
     match info.saves {
         0 => format!("Card 2 is {name}, no Legaia saves yet."),
         1 => format!("Card 2 is {name}, 1 save."),
@@ -6111,11 +6111,30 @@ fn file_name_of(p: &Path) -> String {
         .unwrap_or_else(|| p.display().to_string())
 }
 
+/// The most letters of a file name a sentence carries ([`name_in_text`]).
+const NAME_IN_TEXT: usize = 36;
+
+/// `p`'s file name for use in a sentence: a long one loses its middle, so
+/// the sentence still fits the help box and the name keeps its start and its
+/// extension.
+fn name_in_text(p: &Path) -> String {
+    let name = file_name_of(p);
+    let chars: Vec<char> = name.chars().collect();
+    if chars.len() <= NAME_IN_TEXT {
+        return name;
+    }
+    let keep = NAME_IN_TEXT - 3;
+    let tail = keep / 3;
+    let head: String = chars[..keep - tail].iter().collect();
+    let tail: String = chars[chars.len() - tail..].iter().collect();
+    format!("{}...{tail}", head.trim_end())
+}
+
 /// The line that offers a remembered disc back.
 fn recent_offer_line(offer: &DiscInfo) -> String {
     format!(
         "Right-click or Shift+Enter: {}, used before.",
-        file_name_of(&offer.path)
+        name_in_text(&offer.path)
     )
 }
 
@@ -6140,7 +6159,7 @@ fn short_folder(dir: &Path) -> String {
 /// What dropping `path` on the window will do, shown while it is dragged
 /// over: the routing [`LauncherApp::open_path`] applies to the drop.
 fn drop_hint(path: &Path) -> String {
-    let name = file_name_of(path);
+    let name = name_in_text(path);
     if launcher::expansion_pack_path(path).is_some() {
         format!("Drop to play with the expansion pack {name}.")
     } else if launcher::is_disc_patch_file(path) {
@@ -6159,7 +6178,7 @@ fn drop_hint(path: &Path) -> String {
 fn change_disc_help(offer: &DiscInfo) -> String {
     format!(
         "Pick another disc image (Ctrl+O). Right-click or Shift+Enter: {}, chosen before.",
-        file_name_of(&offer.path)
+        name_in_text(&offer.path)
     )
 }
 
@@ -6209,7 +6228,7 @@ fn found_instead_status(p: &DiscProblem, found: &DiscInfo) -> Vec<Message> {
             Some(path) => format!(
                 "{}: {}.",
                 remembered_headline(p).unwrap_or_else(|| problem_headline(p)),
-                file_name_of(path)
+                name_in_text(path)
             ),
             None => sentence(&problem_headline(p)),
         },
@@ -6219,7 +6238,7 @@ fn found_instead_status(p: &DiscProblem, found: &DiscInfo) -> Vec<Message> {
         (
             format!(
                 "Play uses {}, found in your folders, instead.",
-                file_name_of(&found.path)
+                name_in_text(&found.path)
             ),
             GOOD,
         ),
@@ -8001,6 +8020,19 @@ mod tests {
         // Esc on a row goes back to the button that opened the page.
         app.leave_page();
         assert_eq!((app.panel, app.focus), (Panel::Options, Item::Expansion));
+    }
+
+    #[test]
+    fn a_long_file_name_is_shortened_in_a_sentence() {
+        let plain = Path::new("/games/Legend of Legaia (USA).bin");
+        assert_eq!(name_in_text(plain), "Legend of Legaia (USA).bin");
+        let long = Path::new("/d/Legend of Legaia (USA) [SCUS-94254] (Track 1) - copy.bin");
+        let shown = name_in_text(long);
+        assert!(shown.chars().count() <= NAME_IN_TEXT, "{shown}");
+        assert!(
+            shown.starts_with("Legend of Legaia (USA)") && shown.ends_with(".bin"),
+            "{shown}"
+        );
     }
 
     /// Every button label fits its button, in both fonts, in each of its
