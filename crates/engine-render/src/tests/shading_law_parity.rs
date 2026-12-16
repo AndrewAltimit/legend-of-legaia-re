@@ -2441,3 +2441,84 @@ fn both_hosts_interpolate_the_gpus_own_bytes() {
     }
     assert!(checked > 500, "{checked}");
 }
+
+/// Both hosts hand a folded quad's fragment the half its host triangle is, and
+/// drop a folded ground cell's first half where its second covers it; off a
+/// fold the side test names the triangle, and nothing is dropped.
+#[test]
+fn a_folded_quad_takes_its_own_half_on_both_hosts() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_fragment_glsl());
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut wgsl = Machine::new(&native, no_fetch());
+    let mut glsl = Machine::new(&page, no_fetch());
+    glsl.set_uniform("u_flip_y", Val::I(vec![1]));
+    let word = Val::f(&[320.0, 240.0, 2.0, 0.0]);
+    wgsl.set_uniform("psx_params", word.clone());
+    glsl.set_uniform("u_psx", word);
+    // Two folds (both apexes on one side of `v1`-`v2`) and a flat quad.
+    let quads: [([f32; 4], [f32; 4], bool); 3] = [
+        ([10.0, 60.0, 20.0, 30.0], [10.0, 12.0, 70.0, 16.0], true),
+        (
+            [100.0, 180.0, 90.0, 120.0],
+            [100.0, 110.0, 150.0, 90.0],
+            true,
+        ),
+        ([10.0, 60.0, 12.0, 70.0], [10.0, 12.0, 70.0, 66.0], false),
+    ];
+    let names_of = |v: Val| format!("{v:?}");
+    let (mut second, mut covered) = (0, 0);
+    for (x, y, folded) in quads {
+        // A quad's packet, then a walk-ground cell's.
+        for n in [4u32, 5] {
+            for bary in [[0.5, 0.25, 0.25, 0.0], [0.0, 0.25, 0.25, 0.5]] {
+                for px in (0..200).step_by(6) {
+                    for py in (0..160).step_by(6) {
+                        let ty = {
+                            let f = wgsl.function("fragment_tri");
+                            f.arguments[0].ty
+                        };
+                        let names = wgsl.struct_member_names(ty);
+                        let Val::Struct(zero) = wgsl.zero(ty) else {
+                            unreachable!()
+                        };
+                        let mut vals: HashMap<&str, Val> = HashMap::new();
+                        let at = [px as f32 + 0.5, py as f32 + 0.5, 0.5, 1.0];
+                        vals.insert("clip_pos", Val::f(&at));
+                        vals.insert("quad_x", Val::f(&x));
+                        vals.insert("quad_y", Val::f(&y));
+                        vals.insert("prim_n", Val::u(&[n]));
+                        vals.insert("prim_bary", Val::f(&bary));
+                        let frag = shader_eval::by_name(&names, &vals, &zero);
+                        let host = Val::f(&[px as f32, py as f32]);
+                        let call = |m: &mut Machine<'_>, f: &str, a: Vec<Val>| {
+                            let f = m.function(f);
+                            m.call(f, a).ok().flatten().expect("a value")
+                        };
+                        let nt = call(
+                            &mut wgsl,
+                            "fragment_tri",
+                            vec![frag.clone(), host.clone(), Val::B(vec![false])],
+                        );
+                        let nc = call(&mut wgsl, "folded_cell_covered", vec![frag]);
+                        glsl.set_global("v_corner_x", Val::f(&x));
+                        glsl.set_global("v_corner_y", Val::f(&y));
+                        glsl.set_global("v_prim_n", Val::I(vec![n as i32]));
+                        glsl.set_global("v_prim_bary", Val::f(&bary));
+                        let pt = call(&mut glsl, "fragmentTri", vec![host.clone()]);
+                        let pc = call(&mut glsl, "foldedCellCovered", vec![host]);
+                        let here = format!("{x:?} {y:?} n {n} {bary:?} at ({px}, {py})");
+                        let (nt, pt) = (names_of(nt), names_of(pt));
+                        assert_eq!(nt, pt, "triangle, {here}");
+                        let (nc, pc) = (names_of(nc), names_of(pc));
+                        assert_eq!(nc, pc, "covered, {here}");
+                        assert!(folded || nc.contains("false"), "{here}");
+                        second += u32::from(folded && bary[0] == 0.0);
+                        covered += u32::from(nc.contains("true"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(second > 500 && covered > 10, "{second} {covered}");
+}

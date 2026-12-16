@@ -1053,7 +1053,9 @@ uniform vec3 u_cue_far;
 uniform vec4 u_grade;
 uniform vec4 u_palette;
 /* The primitive's corners in whole stage pixels, packet order, and how many
- * there are (PSX_INTERP_GLSL); 0 off the native target. */
+ * there are (PSX_INTERP_GLSL); 0 off the native target, and 5 for a
+ * walk-ground cell (engine-render's PRIM_GROUND_CELL): four corners in its
+ * emitter's order, which is not the order the corner record lists them in. */
 flat out vec4 v_corner_x;
 flat out vec4 v_corner_y;
 flat out int v_prim_n;
@@ -1168,7 +1170,7 @@ void primCornerStage(mat4 m, bool ground) {
   if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) return;
   v_corner_x = vec4(a.x, b.x, c.x, d.x);
   v_corner_y = vec4(a.y, b.y, c.y, d.y);
-  v_prim_n = n;
+  v_prim_n = ground ? 5 : n;
 }
 
 /* Which corner of its primitive record the vertex is, one-hot - the twin of
@@ -1688,6 +1690,38 @@ bool quadFolded() {
   float a = (x.y - x.x) * (y.z - y.x) - (x.z - x.x) * (y.y - y.x);
   float b = (x.w - x.y) * (y.z - y.y) - (x.z - x.y) * (y.w - y.y);
   return a * b < 0.0;
+}
+
+/* The packet's triangle a fragment is drawn for - the console arm of
+ * engine-render's fragment_tri. A folded quad's halves lie on one side of their
+ * shared edge and overlap, so no side test tells them apart: a fragment takes
+ * the half its host triangle is. The host triangle's corner weights hold a zero
+ * for the corner it lacks; a ground cell's record lists its corners in another
+ * order, its first and last in the same places. */
+PrimTri fragmentTri(vec2 host) {
+  if (!quadFolded()) return primTriAt(host);
+  ivec4 x = ivec4(v_corner_x), y = ivec4(v_corner_y);
+  if (v_prim_bary.x == 0.0 && v_prim_bary.w != 0.0) return PrimTri(x.yzw, y.yzw);
+  return PrimTri(x.xyz, y.xyz);
+}
+
+/* Twice the signed area of the screen triangle a b c (engine-render's
+ * quad_turn). */
+float quadTurn(vec2 a, vec2 b, vec2 c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+/* Whether a folded walk-ground cell's second half covers this fragment of its
+ * first (engine-render's folded_cell_covered): the console draws the halves in
+ * turn, so the second is on top, where the depth test keeps the first of two
+ * equal links. The second half's own edges are the host fill rule's. */
+bool foldedCellCovered(vec2 host) {
+  if (u_psx.z < 1.5 || v_prim_n != 5 || v_prim_bary.w != 0.0 || !quadFolded()) return false;
+  vec2 a = vec2(v_corner_x.y, v_corner_y.y);
+  vec2 b = vec2(v_corner_x.w, v_corner_y.w);
+  vec2 c = vec2(v_corner_x.z, v_corner_y.z);
+  vec3 e = vec3(quadTurn(a, b, host), quadTurn(b, c, host), quadTurn(c, a, host));
+  return all(greaterThan(e, vec3(0.0))) || all(lessThan(e, vec3(0.0)));
 }
 
 /* v at the pixel (bytes), dx / dy its steps per stage column and row. */
@@ -2254,7 +2288,7 @@ void main() {
      * except in a flipped pass. */
     float down = u_flip_y != 0 ? 1.0 : -1.0;
     vec2 host = primHostPoint();
-    PrimTri tri = primTriAt(host);
+    PrimTri tri = fragmentTri(host);
     if (u_tex_filter == 0) {
       v_uv = vec2(float(gpuInterp(tri, uv_raw.x, uv_dx.x, uv_dy.x * down, host) & 255),
                   float(gpuInterp(tri, uv_raw.y, uv_dx.y, uv_dy.y * down, host) & 255)) + 0.5;
@@ -2300,6 +2334,7 @@ void main() {
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
   if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()) discard;
+  if (u_semi_pass != 1 && foldedCellCovered(primHostPoint())) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so
    * both prim families fade; identity while u_occl_focus.w is zero; actor
