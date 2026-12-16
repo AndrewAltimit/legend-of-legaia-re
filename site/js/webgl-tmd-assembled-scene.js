@@ -1467,10 +1467,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * before the blend pass, so the semi-transparent prims, the glow and
      * every later layer stay undarkened. `ssaoFrame(vp)` is the page's
      * hook into the engine's packet (`play_ssao_frame`); empty = off. */
-    /* The pass resolves onto the frame the right way up. */
+    /* The pass resolves onto the frame the right way up; its pre-pass keeps
+     * the scene pass's way up, so both cover the same pixels on an edge
+     * through pixel centres. Temporal AA reads the G-buffer itself, upright. */
     if (this.ssaoFrame) {
       flipEnd(flipped);
-      this._drawSsao(vp, w, h, drawOpaque);
+      this._drawSsao(vp, w, h, drawOpaque, flipped && !this.lastTaa);
       flipped = flipped && flipBegin();
     }
 
@@ -1760,7 +1762,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   /* The SSAO pre-pass and resolve inside renderAssembled. Inert unless the
    * page installed `ssaoFrame` and it returns a packet; a driver that
    * cannot build the pass turns it off for the session. */
-  _drawSsao(vp, w, h, drawOpaque) {
+  _drawSsao(vp, w, h, drawOpaque, flipped) {
     if (!this.ssaoFrame || this._ssaoBroken || !this.locGbuf) return;
     if (typeof window.LegaiaSsaoPass !== 'function') return;
     let frame = null;
@@ -1785,13 +1787,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locGbuf, 1);
         gl.uniform4f(this.locGbufK, frame[0], frame[1], frame[2], 0);
         gl.uniform4f(this.locGbufView, 0, 0, w, h);
+        if (flipped && this.locFlipY) gl.uniform1i(this.locFlipY, 1);
         drawOpaque();
+        if (flipped && this.locFlipY) gl.uniform1i(this.locFlipY, 0);
         gl.uniform1i(this.locGbuf, 0);
         gl.bindVertexArray(null);
         /* The packet's last word: `0` fills the G-buffer alone (temporal
          * AA's motion source while SSAO itself is off). */
         if (frame.length < 25 || frame[24] > 0.5) {
-          pass.resolve(frame, outFbo, !!this.ssaoDebug);
+          pass.resolve(frame, outFbo, !!this.ssaoDebug, !!flipped && !!this.locFlipY);
         }
         this.lastGbuf = pass.targets.gbuf;
       }
@@ -1808,6 +1812,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.viewport(0, 0, w, h);
     gl.clearColor(this.clearColor[0], this.clearColor[1], this.clearColor[2], this.clearColor[3]);
     gl.useProgram(this.program);
+    if (this.locFlipY) gl.uniform1i(this.locFlipY, 0);
     gl.uniform1i(this.locGbuf, 0);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);

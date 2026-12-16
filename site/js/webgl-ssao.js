@@ -139,6 +139,12 @@ ivec2 ao_dims() { return textureSize(u_ao, 0); }
  * the top, since none of them is its own mirror image. */
 ivec2 flip_row(ivec2 px, ivec2 dims) { return ivec2(px.x, dims.y - 1 - px.y); }
 
+/* The G-buffer word at a window pixel. A pre-pass drawn upside down, as the
+ * scene pass it repeats (u_view_k.w), holds its rows the other way up. */
+vec4 gbuf_at(ivec2 px) {
+  return texelFetch(u_gbuf, u_view_k.w > 0.5 ? flip_row(px, gbuf_dims()) : px, 0);
+}
+
 ivec2 texel_pixel(ivec2 t) {
   int d = int(u_pass_info.z);
   ivec2 hi = gbuf_dims() - ivec2(1);
@@ -165,7 +171,7 @@ float contact_shadow(vec3 p, vec3 n, float s) {
     if (q.z <= 0.0) break;
     ivec2 px = ivec2(floor(view_to_px(q)));
     if (any(lessThan(px, ivec2(0))) || any(greaterThan(px, hi))) break;
-    vec4 gq = texelFetch(u_gbuf, px, 0);
+    vec4 gq = gbuf_at(px);
     if (gq.w <= 0.0) continue;
     hit = max(hit, contact_hit(q.z, gq.w * u_view_k.z) * contact_fade(t));
   }
@@ -173,7 +179,7 @@ float contact_shadow(vec3 p, vec3 n, float s) {
 }
 void main() {
   ivec2 c = texel_pixel(ivec2(gl_FragCoord.xy));
-  vec4 g = texelFetch(u_gbuf, c, 0);
+  vec4 g = gbuf_at(c);
   if (g.w <= 0.0 || ssao_is_actor(g)) { o_color = vec4(1.0); return; }
   vec2 pc = vec2(c) + vec2(0.5);
   vec3 p = ssao_view_pos(pc, g.w);
@@ -188,7 +194,7 @@ void main() {
   for (int i = 0; i < ns; i++) {
     ivec2 q = clamp(ivec2(round(top + sample_offset(i, ns, s) * r)), ivec2(0), hi);
     q = flip_row(q, gbuf_dims());
-    vec4 gq = texelFetch(u_gbuf, q, 0);
+    vec4 gq = gbuf_at(q);
     if (gq.w <= 0.0) continue;
     vec3 v = ssao_view_pos(vec2(q) + vec2(0.5), gq.w) - p;
     sum = sum + occlusion_term(v, n, p.z);
@@ -202,7 +208,7 @@ precision highp int;
 ${SSAO_COMMON_GLSL}
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
-  vec4 g0 = texelFetch(u_gbuf, texel_pixel(t), 0);
+  vec4 g0 = gbuf_at(texel_pixel(t));
   float a0 = texelFetch(u_ao, t, 0).r;
   if (g0.w <= 0.0 || ssao_is_actor(g0)) { o_color = vec4(a0); return; }
   ivec2 axis = ivec2(u_pass_info.xy);
@@ -213,7 +219,7 @@ void main() {
   for (int k = -taps; k <= taps; k++) {
     if (k == 0) continue;
     ivec2 tt = clamp(t + axis * k, ivec2(0), hi);
-    vec4 g = texelFetch(u_gbuf, texel_pixel(tt), 0);
+    vec4 g = gbuf_at(texel_pixel(tt));
     /* An actor texel holds no AO: the ground beside a character's feet
      * averages only its own kind. */
     float w = ssao_is_actor(g) ? 0.0 : blur_weight(float(k), g0.w, g.w, g0.xyz, g.xyz);
@@ -241,7 +247,7 @@ float ao_at(ivec2 px, vec4 g) {
     ivec2 t = flip_row(clamp(i0 + o, ivec2(0), hi), ao_dims());
     float bx = o.x == 1 ? fr.x : 1.0 - fr.x;
     float by = o.y == 1 ? fr.y : 1.0 - fr.y;
-    vec4 gt = texelFetch(u_gbuf, texel_pixel(t), 0);
+    vec4 gt = gbuf_at(texel_pixel(t));
     float w = (ssao_is_actor(gt) ? 0.0 : bx * by * blur_weight(0.0, g.w, gt.w, g.xyz, gt.xyz))
       + 1e-5 * bx * by;
     sum = sum + texelFetch(u_ao, t, 0).r * w;
@@ -251,7 +257,7 @@ float ao_at(ivec2 px, vec4 g) {
 }
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
-  vec4 g = texelFetch(u_gbuf, px, 0);
+  vec4 g = gbuf_at(px);
   float a = 1.0;
   if (g.w > 0.0 && !ssao_is_actor(g)) a = ao_at(px, g);
   o_color = vec4(a, a, a, 1.0);
@@ -391,7 +397,7 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.viewport(0, 0, w, h);
       gl.useProgram(prog.p);
-      gl.uniform4f(L.u_view_k, frame[0], frame[1], frame[2], 0);
+      gl.uniform4f(L.u_view_k, frame[0], frame[1], frame[2], this.flipped ? 1 : 0);
       gl.uniform4f(L.u_viewport, 0, 0, this.targets.w, this.targets.h);
       gl.uniform4fv(L.u_p0, frame.subarray(4, 8));
       gl.uniform4fv(L.u_p1, frame.subarray(8, 12));
@@ -411,10 +417,12 @@ void main() {
     /* AO + blur off the filled G-buffer, then multiply the frame in
      * `outFbo` (the scene's own framebuffer: null for the canvas) by it.
      * `frame` is the engine's packet (`play_ssao_frame`); `debug` draws the
-     * AO term alone (the native LEGAIA_SSAO_VIEW). Leaves depth test on,
+     * AO term alone (the native LEGAIA_SSAO_VIEW); `flipped`, the pre-pass
+     * was drawn upside down. Leaves depth test on,
      * depth writes on, blending off, texture unit 0 active and `outFbo`
      * bound, which is the state the scene pass resumes in. */
-    resolve(frame, outFbo, debug) {
+    resolve(frame, outFbo, debug, flipped) {
+      this.flipped = !!flipped;
       const gl = this.gl;
       const t = this.targets;
       const d = t.d;
