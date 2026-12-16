@@ -101,14 +101,14 @@ pub(crate) type PosedPropFrames = (
 
 pub(super) use legaia_engine_session::battle_vram::BattleMemberFace;
 
-/// Windowed in-flow cutscene playback state: the decoded STR frames the
+/// Windowed in-flow cutscene playback state: the STR frames the
 /// field VM's FMV-trigger op resolved to, plus the current frame cursor and
 /// the live GPU upload. Held on [`PlayWindowApp`] while the world sits in
 /// [`SceneMode::Cutscene`]; the world resumes (`finish_cutscene`) once the
 /// frames drain. Paced to the stream's detected frame rate (wall-clock gated),
 /// like [`StrPlayerApp`], so the movie isn't tied to the display refresh rate.
 pub(super) struct WindowedCutscene {
-    pub(super) frames: Vec<psx_mdec::VideoFrame>,
+    pub(super) frames: crate::cutscene_av::MovieFrames,
     pub(super) idx: usize,
     pub(super) uploaded: Option<legaia_engine_render::UploadedTexture>,
     /// Wall-clock duration to hold each frame (from `StrTiming::frame_period`).

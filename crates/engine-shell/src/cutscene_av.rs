@@ -11,8 +11,8 @@
 //!
 //! [`decode_str_av_from_disc`] does exactly that in a single pass through the
 //! shared [`psx_mdec::str_av`] demuxer (the browser play page's kernel
-//! too), decoding the dominant audio channel to PCM and the video to RGBA
-//! frames. The interleaving (and thus the A/V alignment) is
+//! too), decoding the dominant audio channel to PCM and keeping the video as
+//! bitstreams that [`MovieFrames`] decodes one at a time as they are shown. The interleaving (and thus the A/V alignment) is
 //! preserved because both tracks are pulled from the same sector stream.
 //!
 //! Once the audio is playing, the video clock is driven off the audio cursor
@@ -25,6 +25,7 @@
 use anyhow::{Context, Result};
 use psx_iso::raw::{RawDisc, SECTOR_SIZE};
 use psx_mdec::VideoFrame;
+use psx_mdec::str_av::StrFrameBits;
 use psx_mdec::str_sector::{StrFrameAssembler, StrTiming, analyze_str_timing};
 use std::path::Path;
 
@@ -38,22 +39,21 @@ pub type CutsceneAudio = psx_mdec::str_av::StrAudio;
 
 /// Result of decoding a cutscene STR straight off the disc image.
 pub struct CutsceneAv {
-    pub frames: Vec<VideoFrame>,
+    pub frames: MovieFrames,
     pub timing: StrTiming,
     /// `None` when the stream carries no decodable audio track.
     pub audio: Option<CutsceneAudio>,
 }
 
 /// Decode an interleaved STR stream (`sector_count` raw 2352-byte sectors
-/// starting at `lba`) from a disc image into RGBA video frames, the detected
+/// starting at `lba`) from a disc image into its video frames, the detected
 /// playback timing, and the demuxed XA audio track.
 ///
 /// The demux is [`psx_mdec::str_av::StrAvDemuxer`] - the same kernel the
 /// browser play page opens a movie through - so both hosts agree on the
-/// frame list, the frame rate and the soundtrack. This host decodes every
-/// frame up front; a frame that fails to decode repeats the previous picture
-/// instead of dropping out of the timeline (the page keeps its previous
-/// picture the same way).
+/// frame list, the frame rate and the soundtrack. Both decode a frame when it
+/// is due ([`MovieFrames`]); one that fails to decode repeats the previous
+/// picture instead of dropping out of the timeline.
 pub fn decode_str_av_from_disc(
     disc_path: &Path,
     lba: u32,
@@ -70,45 +70,85 @@ pub fn decode_str_av_from_disc(
     }
     let av = demux.finish();
     Ok(CutsceneAv {
-        frames: decode_frames(&av.frames),
+        frames: MovieFrames::new(av.frames),
         timing: av.timing,
         audio: av.audio,
     })
 }
 
-/// Decode a demuxed frame list, keeping one output frame per assembled
-/// frame: an undecodable frame repeats its predecessor (black for the first).
-pub fn decode_frames(frames: &[psx_mdec::str_av::StrFrameBits]) -> Vec<VideoFrame> {
-    let mut out: Vec<VideoFrame> = Vec::with_capacity(frames.len());
-    for f in frames {
-        let rgba = match f.decode_rgba() {
-            Some(rgba) => rgba,
-            None => {
+/// A movie's frames, each decoded when it is first shown.
+///
+/// The demuxed bitstreams are small and come off the disc in a moment; their
+/// pictures are neither (the opening movie is 1338 of them, 280 KB each).
+/// Decoding the whole list ahead of the first frame left the window frozen
+/// on its last picture for seconds at every movie.
+pub struct MovieFrames {
+    bits: Vec<StrFrameBits>,
+    /// The last picture asked for, with its frame index.
+    shown: Option<(usize, VideoFrame)>,
+}
+
+impl MovieFrames {
+    pub fn new(bits: Vec<StrFrameBits>) -> Self {
+        Self { bits, shown: None }
+    }
+
+    /// The length of the timeline: every assembled frame, decodable or not.
+    pub fn len(&self) -> usize {
+        self.bits.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.bits.is_empty()
+    }
+
+    /// `(width, height)` of the first frame.
+    pub fn size(&self) -> (u32, u32) {
+        self.bits.first().map_or((0, 0), |f| (f.width, f.height))
+    }
+
+    /// Whether frame `index` is the picture [`Self::picture`] last returned.
+    pub fn is_shown(&self, index: usize) -> bool {
+        self.shown.as_ref().is_some_and(|(i, _)| *i == index)
+    }
+
+    /// Frame `index`'s picture, `None` past the end. A frame that does not
+    /// decode holds the nearest earlier picture of its size that does, black
+    /// when there is none.
+    pub fn picture(&mut self, index: usize) -> Option<&VideoFrame> {
+        let f = self.bits.get(index)?;
+        if !self.is_shown(index) {
+            let rgba = f.decode_rgba().unwrap_or_else(|| {
                 log::warn!(
                     "STR frame {}: decode error; holding the previous picture",
                     f.frame_number
                 );
-                out.last()
-                    .filter(|p| p.width == f.width && p.height == f.height)
-                    .map(|p| p.rgba.clone())
+                self.bits[..index]
+                    .iter()
+                    .rev()
+                    .take_while(|p| (p.width, p.height) == (f.width, f.height))
+                    .find_map(StrFrameBits::decode_rgba)
                     .unwrap_or_else(|| vec![0u8; (f.width * f.height * 4) as usize])
-            }
-        };
-        out.push(VideoFrame {
-            rgba,
-            width: f.width,
-            height: f.height,
-            frame_number: f.frame_number,
-        });
+            });
+            self.shown = Some((
+                index,
+                VideoFrame {
+                    rgba,
+                    width: f.width,
+                    height: f.height,
+                    frame_number: f.frame_number,
+                },
+            ));
+        }
+        self.shown.as_ref().map(|(_, picture)| picture)
     }
-    out
 }
 
 /// Decode a raw STR file (concatenated 2048-byte Form-1 user-data sectors,
 /// i.e. the `extracted/MOV/*.STR` shape) into video frames + timing, with no
 /// audio (the extract truncates the interleaved Form-2 audio sectors). Mirrors
 /// the historical video-only path so callers without a disc image still play.
-pub fn decode_str_video_only(str_path: &Path) -> Result<(Vec<VideoFrame>, StrTiming)> {
+pub fn decode_str_video_only(str_path: &Path) -> Result<(MovieFrames, StrTiming)> {
     let data = std::fs::read(str_path).with_context(|| format!("read {}", str_path.display()))?;
     let timing = analyze_str_timing(&data);
     let n_sectors = data.len() / VIDEO_USER_DATA;
@@ -117,7 +157,7 @@ pub fn decode_str_video_only(str_path: &Path) -> Result<(Vec<VideoFrame>, StrTim
     for i in 0..n_sectors {
         let sector = &data[i * VIDEO_USER_DATA..(i + 1) * VIDEO_USER_DATA];
         if let Ok(Some((hdr, bs))) = asm.push_sector(sector) {
-            bits.push(psx_mdec::str_av::StrFrameBits {
+            bits.push(StrFrameBits {
                 width: hdr.width as u32,
                 height: hdr.height as u32,
                 frame_number: hdr.frame_number,
@@ -125,8 +165,7 @@ pub fn decode_str_video_only(str_path: &Path) -> Result<(Vec<VideoFrame>, StrTim
             });
         }
     }
-    let frames = decode_frames(&bits);
-    Ok((frames, timing))
+    Ok((MovieFrames::new(bits), timing))
 }
 
 /// The video frame index due at the current playback position.
@@ -167,6 +206,26 @@ pub fn fmv_segment_window(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An undecodable frame keeps its place on the timeline and shows black
+    /// when nothing before it decodes; past the end there is no picture.
+    #[test]
+    fn a_frame_that_will_not_decode_keeps_its_slot() {
+        let bad = |frame_number| StrFrameBits {
+            width: 16,
+            height: 16,
+            frame_number,
+            bitstream: Vec::new(),
+        };
+        let mut frames = MovieFrames::new(vec![bad(1), bad(2)]);
+        assert_eq!((frames.len(), frames.size()), (2, (16, 16)));
+        assert!(!frames.is_shown(1));
+        let p = frames.picture(1).expect("a picture");
+        assert_eq!((p.frame_number, p.rgba.len()), (2, 16 * 16 * 4));
+        assert!(p.rgba.iter().all(|&b| b == 0));
+        assert!(frames.is_shown(1));
+        assert!(frames.picture(2).is_none());
+    }
 
     #[test]
     fn segment_window_delegates_to_the_shared_seek() {

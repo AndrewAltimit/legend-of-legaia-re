@@ -8,9 +8,9 @@
 //! the disc's own.
 //!
 //! The demuxer keeps each assembled frame as its **bitstream**, not as pixels:
-//! the browser decodes one frame per request, the native window decodes them
-//! all up front - both from the same frame list. Three rules every host gets
-//! from here instead of re-deriving:
+//! the browser and the native window both decode one frame when it is due,
+//! from the same frame list. Three rules every host gets from here instead
+//! of re-deriving:
 //!
 //! - **Frame indexing is by assembled frame.** A frame that later fails to
 //!   decode keeps its slot (a host shows the previous picture), so the

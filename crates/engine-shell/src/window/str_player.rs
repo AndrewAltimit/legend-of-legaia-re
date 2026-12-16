@@ -52,8 +52,8 @@ pub(crate) fn play_str_in(
     println!(
         "play-str: {} frames, {}×{}, {:.2} fps, audio: {}",
         frames.len(),
-        frames[0].width,
-        frames[0].height,
+        frames.size().0,
+        frames.size().1,
         timing.fps,
         match &audio {
             Some(a) => format!(
@@ -135,7 +135,7 @@ pub(crate) fn resolve_iso_file(disc_path: &Path, iso_path: &Path) -> Result<(u32
 
 struct StrPlayerApp {
     win: EngineWindow,
-    frames: Vec<psx_mdec::VideoFrame>,
+    frames: crate::cutscene_av::MovieFrames,
     uploaded: Option<legaia_engine_render::UploadedTexture>,
     /// Wall-clock duration to hold each frame (from the stream's detected fps).
     frame_period: std::time::Duration,
@@ -226,11 +226,15 @@ impl ApplicationHandler for StrPlayerApp {
                     return;
                 }
                 if let Some(renderer) = self.win.renderer() {
-                    let f = &self.frames[due];
-                    match renderer.upload_texture(&f.rgba, f.width, f.height) {
-                        Ok(tex) => self.uploaded = Some(tex),
-                        Err(e) => log::warn!("upload: {e}"),
+                    if !(self.uploaded.is_some() && self.frames.is_shown(due))
+                        && let Some(f) = self.frames.picture(due)
+                    {
+                        match renderer.upload_texture(&f.rgba, f.width, f.height) {
+                            Ok(tex) => self.uploaded = Some(tex),
+                            Err(e) => log::warn!("upload: {e}"),
+                        }
                     }
+                    renderer.set_black_backdrop(true);
                     if let Some(tex) = &self.uploaded {
                         let _ = renderer.render(RenderTarget::Texture(tex));
                     } else {

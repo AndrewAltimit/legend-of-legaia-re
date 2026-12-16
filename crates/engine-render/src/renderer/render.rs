@@ -354,6 +354,7 @@ impl Renderer {
                         b: 0.07,
                         a: 1.0,
                     }),
+                _ if self.black_backdrop.get() => wgpu::Color::BLACK,
                 _ => wgpu::Color {
                     r: 0.05,
                     g: 0.05,

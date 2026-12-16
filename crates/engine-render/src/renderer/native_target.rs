@@ -280,6 +280,14 @@ impl Renderer {
         }
     }
 
+    /// What a [`RenderTarget::Texture`](super::RenderTarget::Texture) or
+    /// [`RenderTarget::Clear`](super::RenderTarget::Clear) frame shows where
+    /// it draws nothing: black for a movie's bars, or (the default) the dark
+    /// backdrop the asset viewers put behind a texture.
+    pub fn set_black_backdrop(&self, on: bool) {
+        self.black_backdrop.set(on);
+    }
+
     /// How many presented frames back a persisting frame reads: retail's same
     /// page two battle frames back, so twice the span of the frame the engine
     /// runs. A frame that overruns its step (a pass under a streaming clip

@@ -378,18 +378,18 @@ impl HeadlessPlayWindow {
     }
 
     /// Stage an in-window movie of `frames` blank frames, as the redraw's
-    /// movie start does once a STR has decoded: the world's ticks are held
+    /// movie start does once a STR has been read: the world's ticks are held
     /// under it until its frames drain or it is skipped. The headless
     /// driver draws nothing, so nothing advances the movie's frame.
     pub fn stage_movie(&mut self, frames: usize) {
-        let blank = psx_mdec::VideoFrame {
-            rgba: Vec::new(),
+        let blank = psx_mdec::str_av::StrFrameBits {
             width: 0,
             height: 0,
             frame_number: 0,
+            bitstream: Vec::new(),
         };
         self.app.stage_windowed_cutscene((
-            vec![blank; frames],
+            crate::cutscene_av::MovieFrames::new(vec![blank; frames]),
             std::time::Duration::from_millis(66),
             None,
         ));

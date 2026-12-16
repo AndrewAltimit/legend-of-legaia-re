@@ -1168,7 +1168,7 @@ impl PlayWindowApp {
         )
     }
 
-    /// Decode one `fmv_id`'s `MV*.STR` into frames + timing + audio, from the
+    /// Open one `fmv_id`'s `MV*.STR` as frames + timing + audio, from the
     /// disc image when one booted this session (raw 2352-byte sectors, so the
     /// interleaved XA plays in sync) and otherwise from the video-only Form-1
     /// extract. `None` when the slot is cut, the path does not resolve, or the
@@ -1183,7 +1183,7 @@ impl PlayWindowApp {
         fmv_id: i16,
         rel: &str,
     ) -> Option<(
-        Vec<psx_mdec::VideoFrame>,
+        crate::cutscene_av::MovieFrames,
         std::time::Duration,
         Option<crate::cutscene_av::CutsceneAudio>,
     )> {
@@ -1256,7 +1256,7 @@ impl PlayWindowApp {
     pub(in crate::window) fn stage_windowed_cutscene(
         &mut self,
         decoded: (
-            Vec<psx_mdec::VideoFrame>,
+            crate::cutscene_av::MovieFrames,
             std::time::Duration,
             Option<crate::cutscene_av::CutsceneAudio>,
         ),
@@ -1337,20 +1337,23 @@ impl PlayWindowApp {
                 .due_frame(audio_secs, elapsed, c.frame_period.as_secs_f64());
             c.idx = due;
             let show = due.min(c.frames.len().saturating_sub(1));
-            if let Some(f) = c.frames.get(show) {
+            // A frame is up for several redraws: decoded and uploaded once.
+            if !(c.uploaded.is_some() && c.frames.is_shown(show))
+                && let Some(f) = c.frames.picture(show)
+            {
                 match renderer.upload_texture(&f.rgba, f.width, f.height) {
                     Ok(tex) => c.uploaded = Some(tex),
                     Err(e) => log::warn!("cutscene upload: {e}"),
                 }
             }
-            match c.uploaded.as_ref() {
-                Some(tex) => {
-                    let _ = renderer.render(RenderTarget::Texture(tex));
-                }
-                None => {
-                    let _ = renderer.render(RenderTarget::Clear);
-                }
-            }
+            // The bars beside and above the picture are black, as a movie's
+            // are, not the viewers' backdrop.
+            renderer.set_black_backdrop(true);
+            let _ = renderer.render(match c.uploaded.as_ref() {
+                Some(tex) => RenderTarget::Texture(tex),
+                None => RenderTarget::Clear,
+            });
+            renderer.set_black_backdrop(false);
         }
     }
 }

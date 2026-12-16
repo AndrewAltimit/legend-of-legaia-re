@@ -354,7 +354,7 @@ fn opening_fmv_decodes_identically_on_both_hosts() {
         .expect("MV1.STR on disc");
     let count = rec.size.div_ceil(psx_iso::raw::USER_DATA_SIZE as u32);
 
-    let native = decode_str_av_from_disc(&bin, rec.lba, count).expect("native decode");
+    let mut native = decode_str_av_from_disc(&bin, rec.lba, count).expect("native decode");
 
     let mut raw = vec![0u8; count as usize * 2352];
     let mut f = std::fs::File::open(&bin).expect("open bin");
@@ -371,12 +371,11 @@ fn opening_fmv_decodes_identically_on_both_hosts() {
     );
     assert_eq!((na.sample_rate, na.stereo()), (pa.sample_rate, pa.stereo()));
     assert!(na.pcm == pa.pcm, "soundtrack PCM differs between hosts");
-    // Spot-check that the native pre-decoded picture is the page's
-    // per-request decode of the same frame.
+    // Spot-check that the native picture is the page's per-request decode of the same frame.
     for i in [0usize, page.frames.len() / 2, page.frames.len() - 1] {
         let p = page.frames[i].decode_rgba().expect("page decode");
         assert!(
-            native.frames[i].rgba == p,
+            native.frames.picture(i).expect("native picture").rgba == p,
             "frame {i} differs between hosts"
         );
     }

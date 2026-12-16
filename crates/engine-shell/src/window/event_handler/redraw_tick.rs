@@ -205,6 +205,12 @@ impl PlayWindowApp {
         } else {
             ticks
         };
+        // A display faster than the 60 Hz sim redraws between two ticks, and
+        // a press that arrived on such a redraw and was let go before the
+        // next tick would reach nobody: it stays latched for that tick.
+        if run_ticks == 0 && !panel_holds && !self.focus_paused && self.cutscene.is_none() {
+            self.pad_taps.press(first_tick_pad & !self.prev_pad);
+        }
         // A movie holds the world's ticks, not the game's vsyncs: retail's
         // play counter runs under one (the movie pair's mode word carries
         // the `0x800` bit, `GameMode::play_counter_runs`). The browser page
