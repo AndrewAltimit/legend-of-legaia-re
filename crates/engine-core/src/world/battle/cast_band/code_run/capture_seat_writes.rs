@@ -529,6 +529,20 @@ impl World {
         }
         if let Some(c) = w.colour {
             a.battle.render_color = c;
+            // The word itself is stored, so the separation that follows the
+            // module on this pass reads it (`0x800510B4..0x800510DC`), where
+            // a hide an action state releases waits for the tint tween:
+            // Dark Typhoon's arm 2 shows the party (`0x2008_0200`) and Noa
+            // pushes Zora off on that pass.
+            let r = usize::from(legaia_engine_battle_vm::battle_slot::retail_pool_slot(
+                self.party.party_count,
+                slot,
+            ));
+            if c != 0
+                && let Some(z) = self.battle.separation_tint_zero.get_mut(r)
+            {
+                *z = false;
+            }
         }
         if let Some(b) = w.blend {
             a.battle.render_blend = b;
@@ -586,18 +600,10 @@ impl World {
                     .flag_bits
                     .set(legaia_engine_battle_vm::battle_action::ActorFlags::WINDUP_DONE);
             }
-            self.commit_staged_battle_anim(usize::from(slot));
-            // The bump's bit 0 cuts the playing clip at once, a one-shot
-            // parked on its last frame included (Lu's `0x0E` holds there
-            // until PROT 0960's arm 4 stages `0x0C` over it).
-            let i = usize::from(slot);
-            if w.restage
-                && self
-                    .actors
-                    .get(i)
-                    .is_some_and(|a| a.battle.queued_anim != a.battle.current_anim)
-            {
-                self.commit_staged_battle_anim_at_boundary(i);
+            if w.restage {
+                self.commit_bumped_clip(usize::from(slot));
+            } else {
+                self.commit_staged_battle_anim(usize::from(slot));
             }
         }
         // A bump with no store cuts the playing clip to the byte already
@@ -609,21 +615,15 @@ impl World {
                     .flag_bits
                     .set(legaia_engine_battle_vm::battle_action::ActorFlags::WINDUP_DONE);
             }
-            self.commit_staged_battle_anim(i);
-            if self
-                .actors
-                .get(i)
-                .is_some_and(|a| a.battle.queued_anim != a.battle.current_anim)
-            {
-                self.commit_staged_battle_anim_at_boundary(i);
-            }
+            self.commit_bumped_clip(i);
         }
-        // The seat's own `+0x1F1` staged with the bump: its knockdown cuts
-        // in at once, as the damage primitive's does.
+        // The seat's own `+0x1F1` staged with the bump: the seat's node tick
+        // cuts the clip it is in to its knockdown, as it does for the damage
+        // primitive's stage, the outgoing entry's pro-rated step with it.
         if w.stage_knockdown
             && let Some(map) = self.battle_reaction_map(usize::from(slot))
         {
-            self.commit_battle_reaction_entry(usize::from(slot), map[2]);
+            self.stage_battle_reaction_entry(usize::from(slot), map[2], 1);
         }
     }
 

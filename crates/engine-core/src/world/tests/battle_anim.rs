@@ -1536,6 +1536,28 @@ fn a_reaction_cut_to_idle_steps_the_body_by_its_share() {
     assert!(frame1 > 0, "the cut lands past the first frame");
 }
 
+/// A module's bump over an action clip cuts it the same way, whatever byte is
+/// staged: the tick's bit-0 path tests no id (`0x800478EC..0x80047950`), so
+/// the clip's own byte restarts it, step and all.
+#[test]
+fn a_bumped_clip_steps_the_body_by_its_share() {
+    for staged in [0, 10] {
+        let mut world = end_step_world(64);
+        world.actors[0].battle_animation.as_mut().unwrap().step = 128;
+        let z0 = world.actors[0].move_state.world_z;
+        let cut = world.outgoing_clip_cut(0);
+        let (_, frame, _) = cut.expect("the entry carries a step");
+        assert!(frame > 0);
+        world.actors[0].battle.queued_anim = staged;
+        world.commit_bumped_clip(0);
+        assert_eq!(world.actors[0].battle.current_anim, staged);
+        assert_eq!(
+            world.actors[0].move_state.world_z,
+            z0.wrapping_add(64 * frame / 2)
+        );
+    }
+}
+
 /// The summon creature carries no HP on its actor, and its seat's HP word is
 /// its record's (`FUN_80054CB0` from the seat installer): with the word
 /// known, the last frame of its clip blends toward the clip its queue byte

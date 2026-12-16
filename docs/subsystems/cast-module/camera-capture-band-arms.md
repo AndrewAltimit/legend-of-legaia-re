@@ -158,7 +158,10 @@ facing `0`. Arms 12 / 13 run it back (`+7s`, yaw `+4s`), arm 14 cuts again
 and stands it at `z = 0x140` facing `0x800`, and arms 15 / 16 run it through
 once more (`-7s`, yaw `+3s`). Each run's first arm stages the victim's own
 knockdown (`+0x1F1`) as it passes, turned (`0x800`, then `0`) and shoved
-`0x300` along z on the second and third. Arms 10, 13 and 16 hold the
+`0x300` along z on the second and third. The stage carries the `+0x1DC` bump, so the
+seat's node tick cuts the clip it is in and steps the body by that entry's pro-rated
+`+0x0E` (`0x80047950..0x80047A28`, `World::commit_bumped_clip`); the later shots frame
+the body where the step left it. Arms 10, 13 and 16 hold the
 victim's cursor at `0x10` or past.
 
 Arm 18 stands the caster at `(-8, -0x400)` on clip `0x0A` behind a cut, arm
