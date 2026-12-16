@@ -132,7 +132,9 @@ arms (`0x3E1` / `0x3E5` pick which) a guard or a growl turns the player back, so
 leg stalls there (`a script on the walk carried it to the same spot`) and the
 fights are `conc3`'s own rolls on the way to the gate.
 
-## It opens the chests the retail run opened
+<a id="it-opens-the-chests-the-retail-run-opened"></a>
+
+## Chests
 
 A placed chest (a
 partition-0 record that gives an item) whose flag an order-checked anchor
@@ -163,13 +165,17 @@ quarter of its HP makes every encounter a run, whatever the sum says: the
 first round that finds it drops it, and a fight's revive sets the fallen at
 1 HP, so a party standing on one member is not priced on its sum.
 
-## Its MP is for the fights it cannot run from
+<a id="its-mp-is-for-the-fights-it-cannot-run-from"></a>
+
+## Use of MP
 
 In a random encounter a
 member casts only a spell that leaves it half its MP; a fight that forbids
 running is cast at freely.
 
-## It aims
+<a id="it-aims"></a>
+
+## Choice of target
 
 A strike, an Arts string or a damage cast at one foe goes to
 the foe the hand picks, not the one the target cursor opens on (the
@@ -193,7 +199,9 @@ of one value. Each strike that dispatched elsewhere prints its member, the
 foe confirmed and the actor struck; a foe that fell first is the dead-target
 redirect's (`FUN_801DB124`), and a confused member's strike is retargeted at the dispatch (`FUN_801E7320`); neither is counted.
 
-## Its bag is for the fights
+<a id="its-bag-is-for-the-fights"></a>
+
+## Use of items
 
 On the road a party of two or more spends a
 restorative only under 45%, a lone member under 65%; it does not open the
@@ -213,7 +221,9 @@ held, takes a rest that is close by, and opens the bag only under three
 fifths - for HP, and for MP when the member lowest on it is under three
 fifths, since the casts are half of what a boss is beaten with.
 
-## On the way to a boss it runs
+<a id="on-the-way-to-a-boss-it-runs"></a>
+
+## Encounters on the way to a boss
 
 In a scene whose story waits behind a
 staged fight on a walk-on band, the beats pass takes no random encounter
@@ -221,7 +231,9 @@ staged fight on a walk-on band, the beats pass takes no random encounter
 Dohati (`dohaty` P2[10], 17200 HP, a party-wide breath every third round)
 is the case: it waits at the end of a castle full of encounters.
 
-## Its options travel with its saves
+<a id="its-options-travel-with-its-saves"></a>
+
+## Options
 
 The options screen's words, Field
 Move among them, are part of the save as on a retail card (SC `+0x58C`;
@@ -230,7 +242,9 @@ so a wipe's reload, a checkpoint kept under `LEGAIA_FGL_CHECKPOINT_DIR` and
 a seed from an anchor all play the Field Move their save was written with.
 Walking instead of running misses `jouind`'s timed switch pair on every try.
 
-## It runs when walking is what holds it
+<a id="it-runs-when-walking-is-what-holds-it"></a>
+
+## Walking and running
 
 A New Game walks, and the
 playthrough's player switched Field Move to Run by Mt. Rikuroa (every
@@ -244,7 +258,9 @@ differently from a walker (`ropeway` at (24, 27), Sol's lower floors before
 Gaza's second fight), so the switch is held back to where walking stalls:
 it first switches on at `jouind`'s switch pair.
 
-## It waits on a running clock
+<a id="it-waits-on-a-running-clock"></a>
+
+## Countdowns
 
 A hop that fails while the field's op
 `4C D3` countdown is armed (`FUN_801D2EBC`, read from the engine), with its

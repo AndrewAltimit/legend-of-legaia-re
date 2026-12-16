@@ -51,7 +51,7 @@
   </dl>
 </section>
 
-<section class="doc-section" id="running-it" data-doc="running-it,item-and-spirit-films">
+<section class="doc-section" id="running-it" data-doc="-">
   <h2>Running it</h2>
 <pre><code># first run: retail capture (an emulator run, a few minutes), engine seed, engine run, score
 scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
@@ -99,7 +99,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   </ul>
 </section>
 
-<section class="doc-section" id="what-each-side-records" data-doc="what-each-side-records">
+<section class="doc-section" id="what-each-side-records" data-doc="-">
   <h2>What each side records</h2>
   <p>The two recordings are made differently, because retail is driven from outside by an emulator probe and the engine is driven by its own harness.</p>
   <h3 id="records-retail">The retail side</h3>
@@ -127,7 +127,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p><strong>No module-shot seat on a drifting cut.</strong> A film opening on a module arm that drifts the camera every pass past a one-frame cut (Genocidal Cannon's) gets no module-shot seat either: the cut's increment is its whole gap, so re-arming onto it would put the camera five drifts behind retail's.</p>
 </section>
 
-<section class="doc-section" id="pairing" data-doc="the-pairing-rule,the-game-clock,the-camera-against-the-step,the-camera-channel">
+<section class="doc-section" id="pairing" data-doc="-">
   <h2>Pairing frames on the game's clock</h2>
   <p>Frames pair on the action state machine's clock, never on wall time. Each recording is cut into segments, one per run of a single key (the action state, or inside a cast module its phase), and the segments of the two sides are aligned before any frame is compared.</p>
   <figure class="diagram">
@@ -163,7 +163,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   </ul>
 </section>
 
-<section class="doc-section" id="rand" data-doc="the-rand-stream">
+<section class="doc-section" id="rand" data-doc="-">
   <h2>The <code>rand()</code> stream</h2>
   <h3 id="rand-why">Setting the stream: <code>--rand-at</code></h3>
   <p>Retail draws every <code>rand()</code> from one seed word. The engine's world stream is the same generator, but it reaches a cast's arms after another number of draws, so an arm whose look is its draws plays another pattern: Gigaton Press picks each of its sixteen falling rocks by <code>rand() % 4</code>.</p>
@@ -214,7 +214,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>On the two films that hit, the roll is the arm's pass count as well: the coin is drawn on the pass that runs the arm's countdown out, and the arm drains by the frame step, so an arm two passes short draws the coin two draws early and misses.</p>
 </section>
 
-<section class="doc-section" id="physical" data-doc="a-monsters-physical-attack">
+<section class="doc-section" id="physical" data-doc="-">
   <h2>A monster's physical attack</h2>
   <p>A physical attack is not a cast, so nothing is injected. <code>--physical</code> films the strike a harvested <code>battle_*_strike</code> state already holds. Neither side is steered: retail plays on from the state, and the engine child keeps the state's own pad drive and starts recording on its gate.</p>
   <h3 id="physical-deal">Using retail's choices: <code>--strike-deal</code></h3>
@@ -239,7 +239,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>A still gated on the first swing&rsquo;s clip and cursor has steered the strike already, so the driver adds no queue steer on top of that gate; steered twice, the Barra and Topaz strikes never met their gate and recorded no frame.</p>
 </section>
 
-<section class="doc-section" id="sound" data-doc="the-sound-channel">
+<section class="doc-section" id="sound" data-doc="-">
   <h2>The sound channel</h2>
   <p>Both sides also write one row per sound cue played: retail's from the cue ring sampled every vsync (an edge into "countdown zero, id not negative" is one cue), the engine's from the audio director's command record each tick.</p>
   <p>A retail cue is placed into engine time the way a frame is - its segment, its offset on the game clock - and matches the nearest unmatched engine cue of the same id within a tolerance; a second pass lists near misses as timing, the rest as missing or extra. CD-XA voice clips are not ring cues and are scored apart.</p>
@@ -289,7 +289,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>The level of the voice itself, rather than its timing, is measured against mednafen's audio output by the <a href="../subsystems/audio-internals.html#real-pcm">real-PCM cast channel</a>; how a summon's voice waits for the CD drive is on the <a href="../subsystems/cast-module.html#voice">cast module</a> page.</p>
 </section>
 
-<section class="doc-section" id="cue-ratchet" data-doc="the-cue-ratchet">
+<section class="doc-section" id="cue-ratchet" data-doc="-">
   <h2>The cue ratchet</h2>
   <p>A film's image score moves a little with every engine change, so the films stay report-only. Their cue channel is held to a committed baseline instead: <code>film-cues.py --check</code> reads each film's report from a run of the committed film sets (the Seru casts, the enemy casts, the dealt monster strikes) and fails when a baselined film plays fewer of retail's cues on retail's clock. A baseline that falls needs a ledger entry, which the baseline-loosening gate enforces on the file alone.</p>
   <p>A cast's CD-XA voice clip is not a ring cue, so the cue channel cannot see it: a cast that plays only its clip scores a perfect cue channel with nothing on either side. A film recorded with the cue-caller log (<code>--sfx-callers</code>) carries the clips as a second row, held the same way once baselined. The log hooks the clip starter as well as the dispatcher, since an art's shout starts its clip from its own selector; a recording older than that hook counts the dispatcher's clips alone, and an engine shout reads as an extra against it. That log needs the emulator's slower breakpoint core, and the breakpoint core moves the cast's own clock: two Seru films recorded with it run their late cues one and eight to nine vsyncs later than the same films recorded without it, which repeat their cached recordings exactly. A recording with the log is a different measurement of the cast, so no committed film set records it.</p>
@@ -298,14 +298,14 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>Filming all four sets takes most of an hour, so the end-of-work gate films one small fixed set: a dozen short films drawn from the four, each naming a cached retail recording, so the gate never starts the emulator. Under the gate a film of the set is owed rather than checked if present: one that records nothing, has no baseline row or was scored against another recording fails as a fallen cue does.</p>
 </section>
 
-<section class="doc-section" id="image-table" data-doc="the-image-table">
+<section class="doc-section" id="image-table" data-doc="-">
   <h2>The image table</h2>
   <p>The image channel is not a ratchet, and it is still the number film work is measured in. The repository holds the last blessed per-film table of the four sets (<code>scripts/ci/film-image-table.tsv</code>: each film's mean block score, its lowest pair, its pair count and its lowest-scoring part), and <code>film-images.py --report</code> says what a fresh run moved against it: each set's mean, then every film that moved, falls first. It never fails a build.</p>
   <p>The table is blessed with the cue baseline, from one run of each set on one build. A row is a measurement with that film's recording and harness seats, so a film re-recorded or re-seated since reads as a move with no engine change behind it.</p>
   <h3 id="image-recording-noise">Low scores caused by the recording</h3>
   <p>A plain summon film paces its arms on a table of frame costs read off one recording, and two recordings of one cast do not hold the same table: wherever an arm&rsquo;s frames cost close to the edge between two frame steps, a frame or two falls on the other side in the next recording. Two recordings of Ozma made minutes apart run arm 21 for 24 slow frames and for 23. One frame is one pass, a pass is a <code>rand()</code> word and a step of every per-pass phase, so such an arm reads low on the engine&rsquo;s own steps and whole on the recording&rsquo;s (<code>--retail-steps</code>): Ozma&rsquo;s arm 21 <code>.690</code> and <code>.995</code>, Barra&rsquo;s arm 7 <code>.517</code> and <code>.997</code>. The table is not refitted to each new recording; the seat that reads the port is the recording&rsquo;s own steps.</p>
 </section>
-<section class="doc-section" id="strict-score" data-doc="the-strict-film-score">
+<section class="doc-section" id="strict-score" data-doc="-">
   <h2>The strict film score</h2>
   <p>The block score ranks what a player would notice in a still, and a film&rsquo;s mean hides anything short: a spear missing for two passes read <code>.977</code> in a film of <code>.9997</code>. The strict score asks harder questions of the same pairs. <code>exact</code> counts the pixels identical to retail&rsquo;s and <code>step</code> those within one 5-bit step, as for stills. Weak passes in a row under one state or arm become one <em>moment</em>, ranked by how deep its worst pass is and, with diminishing weight, how long it lasted. White and dark frames stay out of the means and can still raise a moment.</p>
   <p>A pair one pass off would look like an engine fault, so each is checked. The game draws a random number at the head of every battle pass, and two passes that ended on the same seed word are the same pass of the same fight.</p>
@@ -314,7 +314,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <h3 id="strict-config">Configuration</h3>
   <p>The score holds only for a recording made in PCSX-Redux on its software renderer from an unpatched disc, against an engine run with every enhancement off, in PSX mode at 320&times;240, under that emulator&rsquo;s raster rule and CD timing. The engine&rsquo;s recorder writes what it really ran with, and a score taken any other way is labelled and left out. <code>film-strict.py</code> ranks the moments of whole film sets in one list. Its <code>--gate</code> is the end-of-work gate's step: the Seru and enemy sets, filmed on retail&rsquo;s random words, may not lose identical pixels past a small margin, gain a worse moment, or hold fewer identical frames than they did. <code>--only</code> films some of the gate's films the same way, and <code>--engine-env</code> films them with a setting: the correction run a <a href="pixel-reasons.html#adding">film claim</a> is measured on, held to no baseline.</p>
 </section>
-<section class="doc-section" id="step-agreement" data-doc="the-step-agreement-table">
+<section class="doc-section" id="step-agreement" data-doc="-">
   <h2>The step agreement table</h2>
   <p>A third table says which frame step each side ran. <code>film-step-agreement.py</code> reads both recordings on the game clock and, band by band (the strike states, the cast states, the capture band, the Done band), spreads each side&rsquo;s time over the steps one to four; the agreement is the overlap.</p>
   <p>It is how the Done band was found panning on step 4 under a voice line retail had already finished, and how the base cost was read: retail&rsquo;s unloaded frames follow the polygons a shot links (about <code>.18</code> hblanks each, the step right on <code>.93</code> of arts and strike frames against the action-state table&rsquo;s <code>.76</code>), and no count the world holds without the renderer (body triangles, their on-screen share, the ground grid&rsquo;s drawn cells) predicts that number on films it was not fitted on.</p>
@@ -333,7 +333,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>So keyed, an enemy cast&rsquo;s first pass off retail&rsquo;s step is an arm table&rsquo;s on 41 films, a loaded frame&rsquo;s price on 27, the census&rsquo;s on 19, and 21 never part. A line-clamped arm runs step 4 a few passes past retail&rsquo;s drop, because the engine&rsquo;s frames under the line run shorter than retail&rsquo;s and more of them fit in its vsyncs; an arm on the step-4 edge (Big Wave&rsquo;s arm 8) splits by fight, which neither a table nor the census reads. Battle frames do not carry the score&rsquo;s note-on bursts: on a <code>--calc-clock</code> recording of Caruban&rsquo;s Fire Breath the frames over a vblank keying two to eight notes cost about what their neighbours do.</p>
 </section>
 
-<section class="doc-section" id="waits" data-doc="waits-the-engine-does-not-run">
+<section class="doc-section" id="waits" data-doc="-">
   <h2>Waits the engine does not run</h2>
   <p>Some waits in a summon band are CD reads, which the engine's resident streams answer at once, so their segments part on length without any engine error. The pairing keys each segment on its own, so they do not shift the rest of the cast's pairs.</p>
   <div class="table-wrap">
@@ -350,7 +350,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>The capture band's two polls are held because neither idles: each pass walks a framing or pulls the shot depth in, so a tween opened two ticks early stands on another pose for its whole length.</p>
 </section>
 
-<section class="doc-section" id="seek-window" data-doc="cd-seek-waits">
+<section class="doc-section" id="seek-window" data-doc="-">
   <h2>CD-seek waits</h2>
   <p>A summon module seeks the CD drive to its voice clip on one arm and polls the seek on a later one. The seek arm blocks the whole game loop while the drive finishes the seek before it; the poll arm waits with the rest of the frame running.</p>
   <p>How long either takes is the drive's seek time, which varies across drives and across emulators.</p>
@@ -362,7 +362,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>The report states the wait, the window and the strict mean, so the tolerance is never silent. On the Seru films with drive arms the mean reads <code>.808</code> against <code>.792</code> strict; films with no drive arms read the same either way.</p>
 </section>
 
-<section class="doc-section" id="monster-cast" data-doc="a-monster-cast-from-any-battle-state">
+<section class="doc-section" id="monster-cast" data-doc="-">
   <h2>A monster cast from any battle state</h2>
   <p>A monster's AI pick and the use of its result run in the same pass, so no vsync hook can get between them.</p>
   <p>With <code>--monster-pick</code> the probe breaks just after the pick returns, where the queue it wrote is final and unread, and writes the cast there with the same two stores the AI's own cast arms make. Any battle state that reaches the monster's turn therefore records any spell the monster owns a clip for.</p>
@@ -373,13 +373,13 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p><code>--wrapper-trace</code> reads each capture-class damage roll straight off retail - the power, the slots, the seed word, the stat words and the two roll words around the finisher - so a cast&rsquo;s damage is checked on its inputs rather than off the HP columns.</p>
 </section>
 
-<section class="doc-section" id="seru-absorb-puff" data-doc="the-seru-absorb-puff">
+<section class="doc-section" id="seru-absorb-puff" data-doc="-">
   <h2>The Seru-absorb puff</h2>
   <p>A kill that absorbs a Seru needs a party member who does not know it yet, and no library strike state had one, so the harvest made one: Vahn alone on Mt. Rikuroa against a single Theeder-Seru monster written over the scene&rsquo;s first formation row, its HP cut to one. On the kill retail stands the fallen monster back up, lit and glowing, holds the wide shot, puffs smoke from it with the absorb sound once the get-up ends, and only then fades it and cuts to Vahn.</p>
   <p>The film of that strike found three port slips, all fixed: the puff came one clip early, the body faded under its get-up (so the close-up came sixty frames early), and Vahn&rsquo;s third strike against the fallen monster sounded an impact retail leaves silent. The film reads sound <code>1.000</code> and picture <code>.997</code>.</p>
 </section>
 
-<section class="doc-section" id="battle-end-films" data-doc="the-battle-end-films">
+<section class="doc-section" id="battle-end-films" data-doc="-">
   <h2>The battle-end films</h2>
   <p>A film used to stop at the end of its action, so nothing filmed what follows a kill: the wait while the disc loads, the win pose under the result windows, the fade, and the way back to the field. <code>--battle-end</code> keeps both recorders running through all of it.</p>
   <p>From the moment the fight is decided the battle&rsquo;s own state is stale, so both sides write a battle-end state instead: the stream hold, the load hold, the results hold, the exit fade, the escape exit, the return load, the field, and the title a party wipe lands on. Each becomes a row of the report with its length on retail and on the engine and its own picture score.</p>
@@ -404,7 +404,7 @@ scripts/ci/battle-end-films.py --out &lt;dir&gt; --propose /tmp/be.json</code></
   <p>Every film of the set is owed: a film with no report, a baselined state it never reaches, or a report scored against another recording than the baseline's fails. With no recording on the machine the step prints <code>[skip]</code>. A lower baseline value needs a <code>scripts/ci/baseline-loosenings.toml</code> entry (<a href="ratchet-integrity.html">ratchet integrity</a>). A state counts from the end of the film&rsquo;s action: a capture that plays out a round before the action opens passes the round&rsquo;s end check on retail, which the engine&rsquo;s replay never records, and that pass is not a battle end. The flee film has no cue row: it opens on the granted flee, so no cue rings between the grant and the field on either side, and what its log holds is the round retail plays before the grant and each side&rsquo;s own footsteps on the field.</p>
 </section>
 
-<section class="doc-section" id="puera-yellow-ease" data-doc="pueras-yellow-ease">
+<section class="doc-section" id="puera-yellow-ease" data-doc="-">
   <h2>Puera&rsquo;s yellow ease</h2>
   <p>Puera&rsquo;s Dream Illusion film reads <code>.972</code> with every sound matched. Taking out the yellow tint Puera takes as she sinks lowers the flash she sinks into, so the tint is retail&rsquo;s.</p>
 </section>

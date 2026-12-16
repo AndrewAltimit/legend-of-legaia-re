@@ -26,7 +26,9 @@ has that the engine never set, each with the disc sites that SET it
 (scene, partition, record) from the system-flag census. That is the "which
 flag was never set" answer, and usually names the record to look at next.
 
-## An unresolved battle: parked or outlasted
+<a id="an-unresolved-battle-parked-or-outlasted"></a>
+
+## Unresolved battles
 
 A `battle unresolved` line prints the action state the fight was in on the
 tick the budget ran out, which is not evidence the state machine sat there.
@@ -42,7 +44,9 @@ no `[commit]` and no `[hit]` after some tick; a hand that is outlasted shows
 commits to the end, nearly all of them `Item` and `Spirit`. The second is
 the fighter's policy, and the fix belongs in what it chooses.
 
-## A pad wipe that moves with an unrelated change
+<a id="a-pad-wipe-that-moves-with-an-unrelated-change"></a>
+
+## Wipes that change with the random numbers
 
 The pad tier is deterministic, but every random draw it meets - the
 encounter step, the formation roll, the escape roll, enemy targeting - comes
@@ -75,7 +79,9 @@ Run is caught or not. From the post-steal frame the hand burns the Incense
 before it sets out, no region rolls between `dolk` and Rim Elm, and the
 pad tier clears on the default stream and on seeds 1..40.
 
-## A boss the anchor's party cannot outlast
+<a id="a-boss-the-anchors-party-cannot-outlast"></a>
+
+## Bosses that the anchor's party cannot beat
 
 `noaru_valley -> bio_castle` meets the third Songi fight (48000 HP, UDF
 `402`, INT `324`) on the walk out of `noaru`. The hand's damage is not the
@@ -114,17 +120,17 @@ biggest-hit-seen larger than a member's whole HP when it sizes "in danger":
 no heal outlasts that hit, and holding everyone near full against it spends
 the turns on items.
 
-A boss that **Stoned** a member is guarded against the stone instead of its
-element. Zora (`taiku`, monster 169) alternates Darkness Typhoon with Glare,
-whose opposed INT roll petrifies one member a cast
+A boss that Stoned a member is guarded against the stone instead of its element.
+Zora (`taiku`, monster 169) alternates Darkness Typhoon with Glare, whose
+opposed INT roll petrifies one member a cast
 ([battle-formulas.md](../../subsystems/battle-formulas.md#selector-9---opposed-int-roll-stone)),
-and the `0x5A` wipe scan counts a Stoned member as down: the party wipes
-with HP to spare once the last member standing is turned (Noa at 661 beside
-two statues). The reload wears Stone Guard (passive `0x1A`, Stone Amulet;
-Master Guard, the Wonder Amulet, counts too) in the third Goods slot. The
-fighter also treats a member that cannot take its turn (Numb, Sleep, Stone,
-Faint) as out of the round: it is neither the "weaker healer" a group heal
-is left to nor a heal target.
+and the `0x5A` wipe scan counts a Stoned member as down: the party wipes with HP
+to spare once the last member standing is turned (Noa at 661 beside two
+statues). The reload wears Stone Guard (passive `0x1A`, Stone Amulet; Master
+Guard, the Wonder Amulet, counts too) in the third Goods slot. The fighter also
+treats a member that cannot take its turn (Numb, Sleep, Stone, Faint) as out of
+the round: it is neither the "weaker healer" a group heal is left to nor a heal
+target.
 
 Part C does not wait to lose to her: the stretch to `conkram_past` wears the
 Stone guard from its first attempt (`ZORA_STRETCH`), as a player who has met
@@ -173,14 +179,15 @@ still below its line: a use's result closes the screen back to the root
 menu.
 
 A retry is reported as `pad (attempt N, element-E guards)`, or `pad (attempt N)`
-when there was no element to guard. The Jette
-fight on `jette_fortress_late -> noaru_valley` is the same shape: a Dark
-50000 HP boss the unguarded hand loses at about half its HP, and wins once
-guarded. It is met in the **seated** pass too, so the seated pass takes the
-same guard retry - once, from the same seed - and reports it as `seated
-(element-E guards)`.
+when there was no element to guard. The Jette fight on
+`jette_fortress_late -> noaru_valley` is the same shape: a Dark 50000 HP boss
+the unguarded hand loses at about half its HP, and wins once guarded. It is met
+in the seated pass too, so the seated pass takes the same guard retry - once,
+from the same seed - and reports it as `seated (element-E guards)`.
 
-## Lifts that ask first
+<a id="lifts-that-ask-first"></a>
+
+## Lifts with a question
 
 Past Songi the same segment crosses `jouinb`, whose floors join through
 three lifts: P2[6], P2[7] and P2[8], each one partition-2 record laid on

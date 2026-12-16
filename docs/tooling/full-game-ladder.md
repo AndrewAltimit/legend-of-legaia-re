@@ -21,6 +21,36 @@ flowchart LR
     t4 -->|yes| pad["tier 4: pad"]
 ```
 
+<a id="the-spine"></a>
+<a id="the-continuous-run"></a>
+<a id="how-to-run"></a>
+<a id="how-to-read-a-stall"></a>
+<a id="how-the-seated-tier-plays-a-segment"></a>
+<a id="how-the-pad-tier-walks"></a>
+<a id="how-fights-are-played"></a>
+<a id="input-conventions-in-both-passes"></a>
+<a id="shortcuts"></a>
+<a id="diagnostics"></a>
+<a id="solid-npcs"></a>
+<a id="what-it-cannot-measure"></a>
+<a id="limits"></a>
+<a id="route-notes"></a>
+
+## Running it
+
+The test needs the user's disc, the extracted tree and the save library. Without
+them it prints `[skip]` and passes.
+
+```bash
+LEGAIA_EXTRACTED_DIR=/path/to/extracted \
+LEGAIA_SAVES_LIBRARY=/path/to/saves/library \
+cargo test -p legaia-engine-shell --profile release-test \
+  --test integration full_game_ladder:: -- --nocapture --test-threads 1
+```
+
+[How to run](full-game-ladder/running.md) lists the environment variables, and
+[how to read a stall](full-game-ladder/stalls.md) explains the output.
+
 ## Contents
 
 The topic pages under `docs/tooling/full-game-ladder/`:
@@ -30,10 +60,10 @@ The topic pages under `docs/tooling/full-game-ladder/`:
 | [The spine](full-game-ladder/spine.md) | The main-story milestone sequence and how each milestone is anchored. |
 | [The continuous run](full-game-ladder/continuous-run.md) | What a cold New Game run exercises, its budget, the carried-state diff and later starts. |
 | [How the continuous hand plays](full-game-ladder/continuous-hand.md) | The continuous hand's choices: chests, MP, aim, bag, running, options and clocks. |
-| [Talks and mazes](full-game-ladder/story-gates.md) | Talks the story reaches from elsewhere and a maze of stones and closers. |
-| [Errands, bosses and rests](full-game-ladder/story-waits.md) | An errand the story waits on, arriving at a boss, a rest that stops resting, a closed counter. |
+| [Talks and mazes](full-game-ladder/story-gates.md) | Talks that depend on other scenes, and the `korb3` maze. |
+| [Errands, bosses and rests](full-game-ladder/story-waits.md) | Required errands, arriving at a boss, inns and beds that stop working, closed shops. |
 | [How to run](full-game-ladder/running.md) | The commands, the seed set, what re-deals a seed and where the time goes. |
-| [How to read a stall](full-game-ladder/stalls.md) | Reading a stall: unresolved battles, pad wipes, bosses the anchor cannot outlast, lifts. |
+| [How to read a stall](full-game-ladder/stalls.md) | Reading a stall: unresolved battles, pad wipes, bosses the anchor's party cannot beat, lifts. |
 | [The seated tier](full-game-ladder/seated-tier.md) | Seated traversal, the beats pass, latches and talk-carried hops. |
 | [How the pad tier walks](full-game-ladder/pad-tier.md) | The pad tier's walk planner. |
 | [The pad follower and its beats](full-game-ladder/pad-follower.md) | The follower, pad beats, budget and plan memory, overworld diagonals and scene crossings. |
@@ -47,7 +77,12 @@ The topic pages under `docs/tooling/full-game-ladder/`:
 | [Route notes](full-game-ladder/route-notes.md) | Split parties, pickers and staged fights, Sol Tower and Nivora. |
 | [Overworld and dungeon joins](full-game-ladder/route-joins.md) | The overworld and dungeon joins. |
 
-Terms used throughout: a scene's script records live in **partitions**, written `P0[n]` (placed props and doors), `P1[n]` (NPC and entry records) and `P2[n]` (walk-on and spawned records). A **walk-on band** is a run of tiles that starts a `P2` record when stepped on. A **story flag** is one bit of the system-flag bank, written `0x227`. Op `0x3F` is the field VM's scene change.
+The pages call the test code that decides which buttons to press *the hand*. A
+scene's script records live in **partitions**, written `P0[n]` (placed props and
+doors), `P1[n]` (NPC and entry records) and `P2[n]` (walk-on and spawned
+records). A **walk-on band** is a run of tiles that starts a `P2` record when
+stepped on. A **story flag** is one bit of the system-flag bank, written
+`0x227`. Op `0x3F` is the field VM's scene change.
 
 <a id="how-it-relates-to-the-other-ladders"></a>
 
@@ -56,16 +91,12 @@ Terms used throughout: a scene's script records live in **partitions**, written 
 | Instrument | Question |
 |---|---|
 | [`critical_path_replay`](../../crates/engine-shell/tests/critical_path_replay.rs) | How far a pad run gets along the chapter-1 route, with no seating. |
-| `chapter1_frontier_ladder` (parity) | Which chapter-1 scenes load, script, walk and leave - breadth. |
+| `chapter1_frontier_ladder` (parity) | Which chapter-1 scenes load, run their scripts, can be walked and can be left. |
 | chapter-2 / chapter-3 / boss spine oracles | Whether the pinned gates of one arc sequence through the engine. |
-| **this ladder** | How far each stretch of the **whole** story gets from a real save there, and how far a cold New Game gets without help. |
+| This ladder | How far each stretch of the **whole** story gets from a real save there, and how far a cold New Game gets without help. |
 
-The chapter ladders are deeper where they reach; this one is shallow and
-wide. A stall here names where to point the deep instruments.
-
-## The spine
-
-- [Full-game ladder: the spine](full-game-ladder/spine.md) - the main-story milestone sequence and how each milestone is anchored.
+The chapter ladders check their part of the story in more detail. This one covers
+the whole story, and a stall here shows where to use the detailed ones.
 
 ## Segments and tiers
 
@@ -84,26 +115,14 @@ opening, not a save. Tiers are cumulative:
 A segment whose seed fails or lands outside its milestone scene, or whose
 seated pass panics, scores tier 0, `none`.
 
-Tier 3 and tier 4 are two separate passes over the same route. The seated pass ([below](#how-the-seated-tier-plays-a-segment)) proves doors, scripts, gates and the scene graph; the pad pass ([below](#how-the-pad-tier-walks)) repeats it from a fresh seed as a player would, and is the locomotion claim.
+Tier 3 and tier 4 are two separate passes over the same route. The seated pass
+([below](full-game-ladder/seated-tier.md)) tests doors, scripts, gates and the
+scene graph; the pad pass ([below](full-game-ladder/pad-tier.md)) repeats it
+from a fresh seed as a player would, which also tests movement.
 
 The **headline** is how many milestones a cold New Game reaches contiguously
 at `progresses` and at `pad` - the count of leading segments that each cleared
 the tier - plus the tier sum over all segments.
-
-## The continuous run
-
-- [Full-game ladder: the continuous run](full-game-ladder/continuous-run.md) - what a cold New Game run exercises, its budget, the carried-state diff and later starts.
-- [Full-game ladder: how the continuous hand plays](full-game-ladder/continuous-hand.md) - the continuous hand's choices: chests, MP, aim, bag, running, options and clocks.
-- [Full-game ladder: talks and mazes](full-game-ladder/story-gates.md) - talks the story reaches from elsewhere and a maze of stones and closers.
-- [Full-game ladder: errands, bosses and rests](full-game-ladder/story-waits.md) - an errand the story waits on, arriving at a boss, a rest that stops resting, a closed counter.
-
-## How to run
-
-- [Full-game ladder: how to run](full-game-ladder/running.md) - the commands, the seed set, what re-deals a seed and where the time goes.
-
-## How to read a stall
-
-- [Full-game ladder: how to read a stall](full-game-ladder/stalls.md) - reading a stall: unresolved battles, pad wipes, bosses the anchor cannot outlast, lifts.
 
 ## Seeding
 
@@ -129,46 +148,4 @@ snapshot, as a card load does.
 `BootSession::tick` routes the naming prompt's pad edges to
 `World::step_name_entry_frame` and drains the per-tick queues, as both play hosts
 do, so a headless driver that only ticks crosses the opening's op `0x49`.
-
-## How the seated tier plays a segment
-
-- [Full-game ladder: the seated tier](full-game-ladder/seated-tier.md) - seated traversal, the beats pass, latches and talk-carried hops.
-
-## How the pad tier walks
-
-- [Full-game ladder: how the pad tier walks](full-game-ladder/pad-tier.md) - the pad tier's walk planner.
-- [Full-game ladder: the pad follower and its beats](full-game-ladder/pad-follower.md) - the follower, pad beats, budget and plan memory, overworld diagonals and scene crossings.
-
-## How fights are played
-
-- [Full-game ladder: how fights are played](full-game-ladder/fights.md) - the fighter's turn, random encounters and tick caps.
-- [Full-game ladder: guards and boss reads](full-game-ladder/boss-reads.md) - guards, boss cadence reads, the races and shield tells.
-- [Full-game ladder: duels and heals](full-game-ladder/duels-and-heals.md) - the Delilas duels and how the fighter sizes and spends heals.
-
-## Input conventions in both passes
-
-- [Full-game ladder: input conventions](full-game-ladder/input.md) - the input conventions both passes keep.
-
-## Shortcuts
-
-- [Full-game ladder: shortcuts](full-game-ladder/shortcuts.md) - the shortcuts the ladder takes and why each is safe.
-
-## Diagnostics
-
-- [Full-game ladder: diagnostics and solid NPCs](full-game-ladder/diagnostics.md) - the trace switches and the pad tier's solid NPCs.
-
-## Solid NPCs
-
-- [Full-game ladder: diagnostics and solid NPCs](full-game-ladder/diagnostics.md) - the trace switches and the pad tier's solid NPCs.
-
-<a id="what-it-cannot-measure"></a>
-
-## Limits
-
-- [Full-game ladder: what it cannot measure](full-game-ladder/limits.md) - what the ladder's tiers do not prove.
-
-## Route notes
-
-- [Full-game ladder: route notes](full-game-ladder/route-notes.md) - split parties, pickers and staged fights, Sol Tower and Nivora.
-- [Full-game ladder: overworld and dungeon joins](full-game-ladder/route-joins.md) - the overworld and dungeon joins.
 

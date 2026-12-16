@@ -43,21 +43,72 @@ Two reading notes. When the `COMP_DEBUG` wall-bit flood stops short of the goal 
 
 The ladder arms `npcs.solid` in every session it opens, as both play hosts do (`LEGAIA_FGL_SOLID_NPCS=0` disarms it). A body then stops the walk exactly as it stops a player, and the pad hand has to go round it or be let past by the story:
 
-- **A person is walked round, not spoken to.** A press held against an NPC re-plans from where the body stands instead of tapping the action button. In the mist `town0b`'s villagers answer a tap with a fight, so a stall tap would fight one per lean. A door still gets its tap, and a committed teleport-maze route is dropped along with the path.
-- **A bystander explains a stall only for a while.** The lean test asks whether a body stops the player on any side, since a held diagonal slides. A body beside the walk but not ahead of its step stops counting after two seconds without progress: what the walk is pressed against is then a corner or a door that wants its tap, and the once-a-second re-plan and the tap come back.
+- A person is walked round, not spoken to. A press held against an NPC re-plans
+  from where the body stands instead of tapping the action button. In the mist
+  `town0b`'s villagers answer a tap with a fight, so a stall tap would fight one
+  per lean. A door still gets its tap, and a committed teleport-maze route is
+  dropped along with the path.
+- A bystander explains a stall only for a while. The lean test asks whether a
+  body stops the player on any side, since a held diagonal slides. A body beside
+  the walk but not ahead of its step stops counting after two seconds without
+  progress: what the walk is pressed against is then a corner or a door that
+  wants its tap, and the once-a-second re-plan and the tap come back.
 - **The planner reads the bodies the walk collides with** (the placements `World::field_moving_actor_centres` boxes), not the talk map: a placement tracked only by its script channel stops the player too, and one hidden does not.
-- **A body the camera window hides is still planned round; one outside the region box is not.** The cull (`+0x10` bit 1, `FUN_801D79E8`) has two halves. The tile window follows the camera, so a body off it is solid again by the time the walker reaches it. The region box is latched at a landing and no walk re-latches it ([the latch](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)), so a body outside it stays passable until the next warp. Some window-culled placements are plugs: `jouinc`'s item P1[17] and P1[16] ([the plugs](#the-plugs-in-jouinc)).
-- **A body on the goal tile is the destination.** A talk's first walk aims at the NPC's own tile, so that box is left out of the search.
-- **Bodies that seal a route are dropped in stages.** A plan the bodies keep from its goal is searched again with only the bodies within eight tiles of the walker, then with none. The last stage is what lets a walk press on toward a body that may yet move.
-- **A failed plan is remembered only while the bodies stand where they stood.** One walking past un-seals what it sealed.
-- **A talk side inside a wall is skipped.** Walking at one can slide into a pocket a body closes: south of `cave01`'s Terra the probes ahead of a step south clear her box from a row where the probes ahead of a step north do not, so the way in is one-way.
+- A body the camera window hides is still planned round; one outside the region
+  box is not. The cull (`+0x10` bit 1, `FUN_801D79E8`) has two halves. The tile
+  window follows the camera, so a body off it is solid again by the time the
+  walker reaches it. The region box is latched at a landing and no walk
+  re-latches it ([the
+  latch](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)),
+  so a body outside it stays passable until the next warp. Some window-culled
+  placements are plugs: `jouinc`'s item P1[17] and P1[16] ([the
+  plugs](#the-plugs-in-jouinc)).
+- A body on the goal tile is the destination. A talk's first walk aims at the
+  NPC's own tile, so that box is left out of the search.
+- Bodies that seal a route are dropped in stages. A plan the bodies keep from
+  its goal is searched again with only the bodies within eight tiles of the
+  walker, then with none. The last stage is what lets a walk press on toward a
+  body that may yet move.
+- A failed plan is remembered only while the bodies stand where they stood. One
+  walking past un-seals what it sealed.
+- A talk side inside a wall is skipped. Walking at one can slide into a pocket a
+  body closes: south of `cave01`'s Terra the probes ahead of a step south clear
+  her box from a row where the probes ahead of a step north do not, so the way
+  in is one-way.
 - **A lean a third body stops short steps along the counter and leans again** (`koin4`'s baker P1[3], a customer a tile to the south).
 - **An NPC no side faces is talked to through its talk proxies** (under the players' footprint). A proxy is an undrawn placement whose touch runs another actor's conversation (`World::field_interact_probe_hit`); the hand walks beside each and leans on it only once the NPC's own tile and sides have failed, so a talk that worked before is unchanged. `koin4`'s baker P1[3] stands in a pocket whose mouth the customer P1[2] fills, and the footprint holds the player too far west of the pocket's wall for the probe to reach him; his proxies are P1[10] on that wall and P1[9] in the counter north of him, and the hand talks to him through P1[9] from the shop floor (48, 98).
-- **A probe that lands on another NPC walks round it.** The steps along the counter are taken about the NPC, and a body square between the player and it is still between after each: `koin1b` P1[9]'s probe lands on P1[18] from every one of them. The hand then leans to a point a tile to either side of the body in the way, across the line to the NPC, and leans in from there. The same holds with `npcs.solid` off, where bodies overlap and the probe still finds the nearer one.
-- **A wall corner the planner reads open is stepped off sideways.** The locomotion's leading probes reach past the player's own column, so a walk standing a few units off a one-tile corridor's line presses into the wall beside it while the lattice route runs straight ahead. After eight frames pressed without moving, the walk takes a frame's step to the side whose probe and the forward probe from there are both clear. `rugi` P2[67]'s warp leaves the party at (5176, 8198), against the wall east of the corridor north of (40, 64). The rule is armed with the bodies only, so the walk with them off is unchanged.
-- **A walk held off its line by a person steps back onto it.** A body can stop a walk standing a few units off the lattice line that the line itself passes clear: the actor probes reach 32 units to each side, and the body's box is 40. The hand steps back onto the line for a prop's box on either arm; with the bodies solid it does so for a person too, since one who stands still holds the walk for good. `bubu1` P1[6] at (8500, 3904) stops a walk north at (8568, 4006), eight units west of the line at x 8576.
-- **A door contact that lands on the tile it is pressed from is not an exit.** With two assistants beside the player on `doman`'s (103, 100), P1[15]'s contact reads as the only way out; the open step is east.
-- **A contact a walk pressed for and was not carried by is no route.** A walk that stalls waiting on a contact's ride drops the contacts within a tile and a half that land there, until a story flag moves. The same P1[15] contact, at (13312, 12992), lands on (103, 100); from a tile south of that landing, where a talk's side-steps can leave the party, the ride reads as the only way out of the corner the bodies close, while the step north stands open. With the contact dropped the plan the bodies seal is searched again without them.
+- A probe that lands on another NPC walks round it. The steps along the counter
+  are taken about the NPC, and a body square between the player and it is still
+  between after each: `koin1b` P1[9]'s probe lands on P1[18] from every one of
+  them. The hand then leans to a point a tile to either side of the body in the
+  way, across the line to the NPC, and leans in from there. The same holds with
+  `npcs.solid` off, where bodies overlap and the probe still finds the nearer
+  one.
+- A wall corner the planner reads open is stepped off sideways. The locomotion's
+  leading probes reach past the player's own column, so a walk standing a few
+  units off a one-tile corridor's line presses into the wall beside it while the
+  lattice route runs straight ahead. After eight frames pressed without moving,
+  the walk takes a frame's step to the side whose probe and the forward probe
+  from there are both clear. `rugi` P2[67]'s warp leaves the party at (5176,
+  8198), against the wall east of the corridor north of (40, 64). The rule is
+  armed with the bodies only, so the walk with them off is unchanged.
+- A walk held off its line by a person steps back onto it. A body can stop a
+  walk standing a few units off the lattice line that the line itself passes
+  clear: the actor probes reach 32 units to each side, and the body's box is 40.
+  The hand steps back onto the line for a prop's box on either arm; with the
+  bodies solid it does so for a person too, since one who stands still holds the
+  walk for good. `bubu1` P1[6] at (8500, 3904) stops a walk north at (8568,
+  4006), eight units west of the line at x 8576.
+- A door contact that lands on the tile it is pressed from is not an exit. With
+  two assistants beside the player on `doman`'s (103, 100), P1[15]'s contact
+  reads as the only way out; the open step is east.
+- A contact a walk pressed for and was not carried by is no route. A walk that
+  stalls waiting on a contact's ride drops the contacts within a tile and a half
+  that land there, until a story flag moves. The same P1[15] contact, at (13312,
+  12992), lands on (103, 100); from a tile south of that landing, where a talk's
+  side-steps can leave the party, the ride reads as the only way out of the
+  corner the bodies close, while the step north stands open. With the contact
+  dropped the plan the bodies seal is searched again without them.
 
 A body can also be a story gate, and then no route is the right answer. `deene` P1[4] and P1[5] stand in the only way to the rest of the town until the `0x6C6` branch moves them, and `kor`'s guard dogs hold the `korb2` doorway until `0x40A` ([an errand the story waits on](story-waits.md#an-errand-the-story-waits-on)). A milestone whose seeded route would need to walk through one names the chain that moves it as `pad_via`, the waypoints the seeded pad tier plays instead of `via`.
 

@@ -25,12 +25,20 @@ This page documents the pattern, the harness, and the catalogue. Three problems 
 
 - **A save state replays the RAM of the disc that booted it.** Disc edits are
   masked until the game re-loads them; verify from a cold boot or a memory-card
-  load ([patched-disc taint](#patched-disc-taint)).
+  load ([patched-disc taint](pcsx-redux-automation/patched-disc.md)).
 - **PCSX-Redux applies a `.ppf` sitting beside the image it is handed**, logging
   only `[+ppf]`. The runner stages the disc to prevent it
-  ([the harness](#the-harness)).
+  ([the harness](pcsx-redux-automation/setup.md)).
 - **Both `-interpreter` and `-debugger` are required** for Lua breakpoints to
   fire ([why PCSX-Redux](#why-pcsx-redux)).
+
+<a id="setup"></a>
+<a id="the-harness"></a>
+<a id="headless-runs"></a>
+<a id="the-probe-pattern"></a>
+<a id="fast-whole-playthrough-capture-two-tier-model"></a>
+<a id="patched-disc-taint"></a>
+<a id="authoring-a-new-probe"></a>
 
 ## Contents
 
@@ -74,31 +82,6 @@ via the [`mednafen-state`](mednafen-automation.md) crate, but its
 runtime debugger is GUI-only; PCSX-Redux is where the breakpoint
 probes run.
 
-## Setup
-
-- [PCSX-Redux automation: setup, the harness and headless runs](pcsx-redux-automation/setup.md) - installing the emulator, save-state shapes and the library, the runner script and headless runs.
-
-## The harness
-
-- [PCSX-Redux automation: setup, the harness and headless runs](pcsx-redux-automation/setup.md) - installing the emulator, save-state shapes and the library, the runner script and headless runs.
-
-## Headless runs
-
-- [PCSX-Redux automation: setup, the harness and headless runs](pcsx-redux-automation/setup.md) - installing the emulator, save-state shapes and the library, the runner script and headless runs.
-
-## The probe pattern
-
-- [PCSX-Redux automation: the probe pattern](pcsx-redux-automation/probe-pattern.md) - the probe skeleton, call-context capture, write watches, instruction tracing and symbolic addresses.
-- [PCSX-Redux automation: probe traps and the forced-formation probe](pcsx-redux-automation/probe-traps.md) - common errors in probes, and the forced-formation battle probe.
-
-## Fast whole-playthrough capture (two-tier model)
-
-- [PCSX-Redux automation: fast whole-playthrough capture](pcsx-redux-automation/two-tier.md) - the two-tier capture model for a whole playthrough.
-
-## Patched-disc taint
-
-- [PCSX-Redux automation: patched-disc taint](pcsx-redux-automation/patched-disc.md) - patch families in the save-state library, the sibling `.ppf`, verdicts on capture-graded claims and re-shot anchors.
-
 ## Catalogue
 
 The committed scripts live in
@@ -129,19 +112,15 @@ battle under test, dump the full 2 MiB of RAM
   record rows, rebased modules) arrives from whatever disc the *state*
   was made against; only a cold path through the loader observes the
   patched image. The cause is the same as for save states: the RAM comes from the disc that booted it.
-- **PCSX-Redux auto-applies a sibling `.ppf`** sitting next to the image
-  it is handed (`cdrom/ppf.cc`: the image path with its extension replaced
-  by `.ppf`), silently bar a `[+ppf]` log token - an unstaged disc
-  directory can test a different image than the one named on the command
-  line. `run_probe.sh` stages every image itself (see
-  [The harness](#the-harness)); a script that launches the emulator
-  directly must stage too, as `capture_battle_mesh.sh` does.
+- **PCSX-Redux auto-applies a sibling `.ppf`** sitting next to the image it is
+  handed (`cdrom/ppf.cc`: the image path with its extension replaced by `.ppf`),
+  silently bar a `[+ppf]` log token - an unstaged disc directory can test a
+  different image than the one named on the command line. `run_probe.sh` stages
+  every image itself (see [The harness](pcsx-redux-automation/setup.md)); a
+  script that launches the emulator directly must stage too, as
+  `capture_battle_mesh.sh` does.
 - **Card selection is env-only** (`LEGAIA_MCD1`/`LEGAIA_MCD2` - see
   [the one-shot wrappers](pcsx-redux-automation/offline-tools.md#one-shot-wrappers) for why `-memcard2` cannot be used).
-
-## Authoring a new probe
-
-- [PCSX-Redux automation: authoring a new probe](pcsx-redux-automation/authoring.md) - declarative `.probe.toml` probes, Lua autoruns and pass-keyed contexts.
 
 ## See also
 

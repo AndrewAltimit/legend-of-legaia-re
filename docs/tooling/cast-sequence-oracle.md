@@ -17,6 +17,27 @@ saved instant is the white flash, which hides everything under it.
 
 The topic pages under `docs/tooling/cast-sequence-oracle/`:
 
+<a id="running-it"></a>
+<a id="what-each-side-records"></a>
+<a id="the-camera-against-the-step"></a>
+<a id="the-camera-channel"></a>
+<a id="the-pairing-rule"></a>
+<a id="the-rand-stream"></a>
+<a id="the-game-clock"></a>
+<a id="cd-seek-waits"></a>
+<a id="a-monsters-physical-attack"></a>
+<a id="the-sound-channel"></a>
+<a id="the-cue-ratchet"></a>
+<a id="the-image-table"></a>
+<a id="the-strict-film-score"></a>
+<a id="the-step-agreement-table"></a>
+<a id="item-and-spirit-films"></a>
+<a id="a-monster-cast-from-any-battle-state"></a>
+<a id="waits-the-engine-does-not-run"></a>
+<a id="the-seru-absorb-puff"></a>
+<a id="the-battle-end-films"></a>
+<a id="pueras-yellow-ease"></a>
+
 | Page | Covers |
 |---|---|
 | [Running it](cast-sequence-oracle/running.md) | The driver's commands and caching, the output directory and every flag. |
@@ -35,70 +56,6 @@ The topic pages under `docs/tooling/cast-sequence-oracle/`:
 | [The strict score and the step agreement table](cast-sequence-oracle/strict-score.md) | The strict film score, the rand ledger, the step agreement table and the cost model on retail's trajectory. |
 | [Item, Spirit and harvested-state films](cast-sequence-oracle/other-films.md) | Item and Spirit films and a monster cast from any battle state. |
 | [The battle-end films](cast-sequence-oracle/battle-end.md) | The Seru-absorb puff, the battle-end films and their ratchet, Puera's yellow ease. |
-
-## Running it
-
-`scripts/ci/cast-sequence.py` runs the retail capture, the engine seed and run, and the score, caching each stage.
-
-- [Cast-sequence oracle: running it](cast-sequence-oracle/running.md) - the driver's commands and caching, the output directory and every flag.
-- [Cast-sequence oracle: the engine child's seeds](cast-sequence-oracle/engine-seeds.md) - what the engine child drops from the still, the step pin's fallback and the scroller seeds.
-- [Cast-sequence oracle: traces and diagnostic files](cast-sequence-oracle/diagnostics.md) - why a traced recording does not score, the engine's diagnostic CSVs and the capture-class roll.
-
-## What each side records
-
-- [Cast-sequence oracle: what each side records](cast-sequence-oracle/recordings.md) - the retail probe's and the engine recorder's files, columns and the ghost trace.
-
-## The camera against the step
-
-- [Cast-sequence oracle: the camera](cast-sequence-oracle/camera.md) - the camera against the frame step and the camera channel of the report.
-
-## The camera channel
-
-- [Cast-sequence oracle: the camera](cast-sequence-oracle/camera.md) - the camera against the frame step and the camera channel of the report.
-
-## The pairing rule
-
-- [Cast-sequence oracle: the pairing rule](cast-sequence-oracle/pairing.md) - how engine ticks pair with retail frames, and the flip on a wait end.
-
-## The rand stream
-
-A film scores only where both sides draw the same `rand()` words; the seats that put the engine on retail's stream are per set.
-
-- [Cast-sequence oracle: the rand stream](cast-sequence-oracle/rand-stream.md) - the cast-begin seat, an arts film's sparks, a recording that opens inside an arm and `--rand-callers`.
-- [Cast-sequence oracle: the Seru set's rand seats](cast-sequence-oracle/seru-set.md) - the Seru set on three seats and Evil Seru Magic.
-- [Cast-sequence oracle: the enemy set's rand seats](cast-sequence-oracle/enemy-set.md) - the enemy set's recordings, its seats and the physical film's coin, yaw, approach and backdrop terms.
-
-## The game clock
-
-- [Cast-sequence oracle: the game clock and waits](cast-sequence-oracle/clock-and-waits.md) - the game clock, CD-seek waits and the waits the engine does not run.
-
-## CD-seek waits
-
-- [Cast-sequence oracle: the game clock and waits](cast-sequence-oracle/clock-and-waits.md) - the game clock, CD-seek waits and the waits the engine does not run.
-
-## A monster's physical attack
-
-- [Cast-sequence oracle: a monster's physical attack](cast-sequence-oracle/physical-attack.md) - the `--physical` film and a party strike's damage.
-
-## The sound channel
-
-- [Cast-sequence oracle: the sound channel and the cue ratchet](cast-sequence-oracle/sound.md) - the two sides' sound cues, how they match and the cue ratchet's gate set.
-
-## The cue ratchet
-
-- [Cast-sequence oracle: the sound channel and the cue ratchet](cast-sequence-oracle/sound.md) - the two sides' sound cues, how they match and the cue ratchet's gate set.
-
-## The image table
-
-- [Cast-sequence oracle: the image table](cast-sequence-oracle/image-table.md) - the per-film image table and how a low part is read.
-
-## The strict film score
-
-- [Cast-sequence oracle: the strict score and the step agreement table](cast-sequence-oracle/strict-score.md) - the strict film score, the rand ledger, the step agreement table and the cost model on retail's trajectory.
-
-## The step agreement table
-
-- [Cast-sequence oracle: the strict score and the step agreement table](cast-sequence-oracle/strict-score.md) - the strict film score, the rand ledger, the step agreement table and the cost model on retail's trajectory.
 
 ## Reading the report
 
@@ -185,30 +142,6 @@ corpus scores it in.
   spell rolls a capped hit
   ([battle-formulas](../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned)),
   and the engine mirrors it, so popups match but read `9999`.
-
-## Item and Spirit films
-
-- [Cast-sequence oracle: item, Spirit and harvested-state films](cast-sequence-oracle/other-films.md) - item and Spirit films and a monster cast from any battle state.
-
-## A monster cast from any battle state
-
-- [Cast-sequence oracle: item, Spirit and harvested-state films](cast-sequence-oracle/other-films.md) - item and Spirit films and a monster cast from any battle state.
-
-## Waits the engine does not run
-
-- [Cast-sequence oracle: the game clock and waits](cast-sequence-oracle/clock-and-waits.md) - the game clock, CD-seek waits and the waits the engine does not run.
-
-## The Seru-absorb puff
-
-- [Cast-sequence oracle: the battle-end films](cast-sequence-oracle/battle-end.md) - the Seru-absorb puff, the battle-end films and their ratchet, Puera's yellow ease.
-
-## The battle-end films
-
-- [Cast-sequence oracle: the battle-end films](cast-sequence-oracle/battle-end.md) - the Seru-absorb puff, the battle-end films and their ratchet, Puera's yellow ease.
-
-## Puera's yellow ease
-
-- [Cast-sequence oracle: the battle-end films](cast-sequence-oracle/battle-end.md) - the Seru-absorb puff, the battle-end films and their ratchet, Puera's yellow ease.
 
 ## See also
 

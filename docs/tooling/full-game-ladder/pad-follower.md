@@ -4,18 +4,37 @@ Part of [the full-game ladder](../full-game-ladder.md): the follower, pad beats,
 
 ## The follower
 
-- **A walk after a fight is judged afresh.** The stall test counts a frame as progress only on a new cell or a nearer one, and the route re-planned from where a fight left the walker can run back over its own cells. After a fight the walk forgets the cells it crossed and measures from where it stands (`jouinc`'s corridor to `jouind` runs west round the P1[16] plug after a fight).
-- **Every fight hands the walk back under the post-load hold.** The return runs the map install's tail, and the pad is off for `0x28` vsyncs ([the post-load hold](../../subsystems/field-locomotion/timed-warp.md#the-post-load-hold)): a walk pressing through it stands for 39 ticks, fewer when a heal or a repel in the field menu came first. It is retail, not a wedge; the stall test's 300-frame window clears it.
+- A walk after a fight is judged afresh. The stall test counts a frame as
+  progress only on a new cell or a nearer one, and the route re-planned from
+  where a fight left the walker can run back over its own cells. After a fight
+  the walk forgets the cells it crossed and measures from where it stands
+  (`jouinc`'s corridor to `jouind` runs west round the P1[16] plug after a
+  fight).
+- Every fight hands the walk back under the post-load hold. The return runs the
+  map install's tail, and the pad is off for `0x28` vsyncs ([the post-load
+  hold](../../subsystems/field-locomotion/timed-warp.md#the-post-load-hold)): a
+  walk pressing through it stands for 39 ticks, fewer when a heal or a repel in
+  the field menu came first. It is retail, not a wedge; the stall test's
+  300-frame window clears it.
 - **Cross-axis offset.** The follower leaves a cross-axis offset of a few units alone while the other axis still has ground to cover. Chasing its own overshoot flips the diagonal every frame, and along a terrace edge the side-step toward the drop is a ledge hop (`tunnela`'s corridor at (89, 79) drops the party to (89, 80), a one-way hop it cannot climb back).
 - **A script that fires and changes no flag** more than a couple of dozen times on one walk makes that walk a stall. `retock` P2[26], the Mt. Letona checkpoint, turns the party back every time it is crossed without Lord Saryu's key. The count is per record as well as per park site: `jouinc`'s camera bands P2[3..57], one every three tiles of the way to `jouind`, all park at the same `pc` and op, and are distinct records, not one script firing repeatedly.
 - **A script that carries the walker to a landing it has carried it to before**, leaving the same flags, is a loop after the third time, even when the flags it toggles keep the first count from building. `chitei2`'s transport rides between (98, 102) and (94, 22), each ride flipping the car's flags (met on a walk to P2[9]).
-- **A ride a touch sets going.** A touch's prop record takes its first slice in the tick that posted it, so a record that spawns a ride and ends (`chitei2`'s lift P0[5], `44 56` then `21`) is over before the follower looks, and the ride is a helper context installed at the tick's end that has not stepped yet. The follower lets go of the pad for it as for any script it sets off; pressing on through the ride lands the walk on the far lift and touches it straight back.
+- A ride a touch sets going. A touch's prop record takes its first slice in the
+  tick that posted it, so a record that spawns a ride and ends (`chitei2`'s lift
+  P0[5], `44 56` then `21`) is over before the follower looks, and the ride is a
+  helper context installed at the tick's end that has not stepped yet. The
+  follower lets go of the pad for it as for any script it sets off; pressing on
+  through the ride lands the walk on the far lift and touches it straight back.
 - **Teleports and notches.** The follower presses a teleport waypoint until the jump lands, from the waypoint's cell or the cell beside it: a lattice cell can straddle the tile edge (`conc3`'s inn exit (21, 95), whose waypoint cell is centred on the tile's west edge), and pressed toward the cell centre from beside it, the room's slanted wall slides the walker on and off the cell without entering the tile. It also backs out of a diagonal-wall notch where all four lattice steps read blocked. The lattice cannot say which neighbouring cell the free movement reaches, so each second the walk stays wedged it heads for the next open cell in turn: on `retona`'s stair landing at (16, 99) the nearest one lies west, and the slide toward it carries the player straight back.
 - **The action button.** Held against something for a second, the follower tries the action button. In a field the tap waits for a frame the player did not move: the stall counter also counts a run step that stays inside one cell, and a tap there would stand the player still one frame in every few. A tap that opens the same talk twice on one walk without changing a flag ends the tapping for that walk (`jiji`'s inn counter, P0[8..10], the witch's "Want to stay?", sits on the walk to P1[19]'s pickup).
   Walking its props (the default), beside an interact-class door with the probe on nothing, it first leans toward the door until the probe lands on it: a walk along the north face of `dolk`'s Lightning Gate (P0[16]) stops at the box's corner, where the probe of the walk's own facing falls past the box.
 - **A notice nobody scripted.** The walk tick that drains the Incense window's last count locks the player's movement and shows a one-line panel, and the panel waits for a confirm or cancel edge (retail `FUN_801D0B90`'s zero edge and `FUN_801F1E48`; [`field-menu.md`](../../subsystems/field-menu.md)). No script runs under it, so none of the pad holders the hand pages is up. The walk and the lean answer it as a player does - pad released, Cross, until it is gone (`answer_notice`).
   The idle tap above is withheld beside a person, so it cannot be relied on to close the panel: `kor3`'s resident P1[9] stands at (18, 38) in the stair doorway, where a notice can come up within reach of the body.
-- **A held player is not leaning on anybody.** With the engaged bit (`+0x10 & 0x80000`) up and no script running, no press moves the player and the interact probe is shut, so a body in reach of the probes is not what stops the walk and the idle tap is not withheld for it. The stall line names the hold (`the player is held ... with no script running`).
+- A held player is not leaning on anybody. With the engaged bit
+  (`+0x10 & 0x80000`) up and no script running, no press moves the player and
+  the interact probe is shut, so a body in reach of the probes is not what stops
+  the walk and the idle tap is not withheld for it. The stall line names the
+  hold (`the player is held ... with no script running`).
 - **Minigame cabinets.** The tap is never pressed at a minigame cabinet, a talk record that runs the minigame door-warp (`3E` with `op0 >= 100`) itself or through a record it spawns. `koin1`'s slot machines (P1[51..56]) are props the interact probe reaches but no NPC slot carries, beside the walk to the Prize Counter (P1[5]). A session that lands in a minigame anyway leaves it with Start, the engine's shared minigame exit, which also closes the door-warp's round trip back to the field.
 - **A script that runs on the way and changes nothing** - no flag, no cell, no scene (an examined prop with nothing to say) - leaves the route as it was rather than re-planning the walk component.
 - **Walk-on bands.** Walks avoid the live walk-on bands unless one is the only way through. A band whose record's story gates shut it is walkable, and so is an inert band that only sets the camera, the view or an object's draw flags, such as `retona` P2[0] across the summit's passes and `chitei2`'s pillar bands (P2[0] / P2[1] / P2[9] / P2[10], `CC <ch> D6` alone), which would otherwise seal the pocket east of (108..109, 115..117). A band that turns the party back (`retona` P2[24], until `0x367`) stays avoided.
@@ -76,7 +95,7 @@ The pad hand's beats are the seated tier's, played as a player plays them:
   skips while the window is open, so one use is `0x40` walk-regen ticks
   (`0x800` walking vsyncs) with no encounter, whatever the stream deals;
 - leaving a scene that rolls no encounters with the weakest member still
-  below half HP and nothing in the bag to heal it, the hand **rests**: it
+  below half HP and nothing in the bag to heal it, the hand rests: it
   walks onto a live walk-on band whose partition-2 record runs the `4C 82`
   restore (a bed), or talks to an NPC whose record or a record it spawns
   does (an innkeeper; the gold gate is the record's own). In a scene that
@@ -133,7 +152,7 @@ and P2[20] is entered from its south side.
 
 ## Overworld diagonals
 
-On the overworld the pad tier walks diagonals **through tile corners**. The
+On the overworld the pad tier walks diagonals through tile corners. The
 encounter step is a change of 128-unit tile, and a change of one tile on both
 axes at once is one step: `FUN_801D9E1C` caches the tile and reads a region
 only when the new one differs by at most one on each axis (`slti 0x2` at

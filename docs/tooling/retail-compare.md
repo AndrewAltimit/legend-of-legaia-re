@@ -51,6 +51,7 @@ frames no state holds. On most summons the state's one instant is the white flas
 which the metric cannot see under. Before treating a cast as matched, record it with
 the [cast-sequence oracle](cast-sequence-oracle.md).
 
+
 ## Contents
 
 This page holds the operator's half: [running it](#running-it),

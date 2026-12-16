@@ -9,14 +9,17 @@ the turn order, the items and the Spirit account all run beside the retail bytes
 [the kernel differential](../retail-kernel-differential.md). What follows from the rolls is what the hand plays on
 ([`fight_duel.rs`](../../../crates/engine-shell/tests/full_game_ladder/fight_duel.rs), `duel_choice`):
 
-- **The special is met in the stance.** Unguarded, Megaton Press takes a full Gala's whole bar; guarded, about 380.
+- The special is met in the stance. Unguarded, Megaton Press takes a full Gala's
+  whole bar; guarded, about 380.
 - **Defence buys nothing.** The siblings' swings sit under the member's defence, where the
   [underdog rewrite](../../subsystems/battle-formulas.md#underdog-rewrite-chip-floor-and-cap) sizes a hit off the swing's own
   roll. A Shield Elixir leaves Che's rounds at 112..428 and costs a turn. Attack is the ramp
   worth a turn; more than one Speed ramp makes the duels longer and no safer.
-- **An open turn needs HP for what comes before the next heal.** A heal can land behind the foe's own swing. So ahead of the
-  special the member keeps this round's worst, the guarded special and a mean round; behind it, two of the worst, with a
-  tenth of its bar over in both. The figures are the battle's own, over a prior until it has shown four open rounds.
+- An open turn needs HP for what comes before the next heal. A heal can land
+  behind the foe's own swing. So ahead of the special the member keeps this
+  round's worst, the guarded special and a mean round; behind it, two of the
+  worst, with a tenth of its bar over in both. The figures are the battle's own,
+  over a prior until it has shown four open rounds.
 - **A heal has to gain on the round it costs**, by an eighth of the bar. Spoon goes ahead of the bag. A bag down to Healing
   Leaves (200) is no heal against Gi's specials while MP is left for Spoon.
 - **Spells count.** A sibling can block a whole string on its first beat and never a spell, and each duellist walks in with
@@ -24,8 +27,9 @@ the turn order, the items and the Spirit account all run beside the retail bytes
   through the port's own kernels, as in a race (Zenoir read 1003 on Che and took 973..1044), an entry by the mean of what it
   has taken, blocked strings included. A typist keeps its Spirit for the Miracle (about 1700 for 99 AP) and swings nine Low
   for nothing (about 800) between them.
-- **The Point Card waits its turn.** It is not struck with on sight: its 1200 off Lu ahead of the stance, the heals and the
-  drinks pushes the Fury Boost and the Wonder Elixir back a cycle.
+- The Point Card waits its turn. It is not struck with on sight: its 1200 off Lu
+  ahead of the stance, the heals and the drinks pushes the Fury Boost and the
+  Wonder Elixir back a cycle.
 
 Under `LEGAIA_FGL_TRACE` each turn prints a `[duel]` line with the choice, the costs it stood on and what each kind of turn
 has taken. Any other solo duel alternates a Spirit round with an Arts round, and holds the stance below five eighths of the
@@ -37,46 +41,46 @@ another round the size of the foe's worst so far, and when no item does that it 
 
 The rest is the same for every duellist:
 
-- **Every heal is a single heal.** For a lone member a party heal (a
+- Every heal is a single heal. For a lone member a party heal (a
   Healing Fruit, all-party) restores the same as a single one, and it is on
   the heal arm's list.
-- **The first duellist wears the bag's best Goods.** The upkeep only fills
-  an empty Goods slot, so a run keeps on whatever its first chests held. Before the walk onto
-  the duel band (and before any staged fight of the stretch to
-  `nivora_late`), Gala trades his least wanted worn accessory for the bag's
-  most wanted one he does not already wear, while the bag holds one worth
-  more (the upkeep's own ranking of passives), and fights Che with ATK
-  +20%, Arts Power and Max HP +10% (1891 to 2080). Only Gala: Che's duel is
-  the one the bag runs out on, and Noa's and Vahn's are won out of an empty
-  bag. An element guard stays on, since the damage finisher halves a monster
-  special of the guarded element
+- The first duellist wears the bag's best Goods. The upkeep only fills an empty
+  Goods slot, so a run keeps on whatever its first chests held. Before the walk
+  onto the duel band (and before any staged fight of the stretch to
+  `nivora_late`), Gala trades his least wanted worn accessory for the bag's most
+  wanted one he does not already wear, while the bag holds one worth more (the
+  upkeep's own ranking of passives), and fights Che with ATK +20%, Arts Power
+  and Max HP +10% (1891 to 2080). Only Gala: Che's duel is the one the bag runs
+  out on, and Noa's and Vahn's are won out of an empty bag. An element guard
+  stays on, since the damage finisher halves a monster special of the guarded
+  element
   ([`battle-formulas.md`](../../subsystems/battle-formulas.md#finisher---fun_801ddb30)).
-  What came off goes back on before the first staged fight past the duels:
-  Koru, the road to Zora and Cort are met in the Goods the run chose for
-  itself.
-- **Elixirs first, one turn each.** Before its first Arts round the member
-  drinks the one-battle Elixirs whose ramp it lacks - attack and speed, and
-  defence outside the Delilas duels - taking first the one that covers the most of them: a Wonder Elixir (all
-  four stats) is the three single-stat ramps for one turn of the foe's
-  swings instead of three. Each ramp is drunk once, though a repeat
-  compounds as in retail ([`item-effect-table.md`](../../formats/item-effect-table.md#stat-up--buff-items-class-567)):
-  a turn spent on a second ramp is a turn of the foe's swings with no Arts
-  in it. A member whose Miracle string the
-  boosted pool pays for drinks a Fury Boost first, and the Elixirs after
-  it. Outside a duel the
-  Fury Boost and the attack Elixir wait for a foe of ten times the party's
-  largest HP, or for a race against a timed finisher (Koru) whatever that
-  HP is: Koru's 20000 is ten times a 1891-HP Gala but not a 2080-HP one in
-  a Life Ring.
-- **The duellist walks in full.** At the door of a staged fight on the
+  What came off goes back on before the first staged fight past the duels: Koru,
+  the road to Zora and Cort are met in the Goods the run chose for itself.
+- Elixirs first, one turn each. Before its first Arts round the member drinks
+  the one-battle Elixirs whose ramp it lacks - attack and speed, and defence
+  outside the Delilas duels - taking first the one that covers the most of them:
+  a Wonder Elixir (all four stats) is the three single-stat ramps for one turn
+  of the foe's swings instead of three. Each ramp is drunk once, though a repeat
+  compounds as in retail
+  ([`item-effect-table.md`](../../formats/item-effect-table.md#stat-up--buff-items-class-567)):
+  a turn spent on a second ramp is a turn of the foe's swings with no Arts in
+  it. A member whose Miracle string the boosted pool pays for drinks a Fury
+  Boost first, and the Elixirs after it. Outside a duel the Fury Boost and the
+  attack Elixir wait for a foe of ten times the party's largest HP, or for a
+  race against a timed finisher (Koru) whatever that HP is: Koru's 20000 is ten
+  times a 1891-HP Gala but not a 2080-HP one in a Life Ring.
+- The duellist walks in full. At the door of a staged fight on the
   stretch to `nivora_late` the hand tops a party under nineteen twentieths
   up to full from the bag, whatever reserve the walk was holding for the
   boss: Che's duel is about thirty rounds out of one member's HP.
-- **A kill waits a round it might come second in.** The finishing blow goes ahead of every heal and drink, but not into a
-  special, and not with the member at the foe's worst round or under: the foe can act first, and a duellist has nobody
-  behind it. A string that deals nothing there is the sibling's block, retail's rule
-  ([block roll](../../subsystems/battle-formulas.md#block-roll)): traced under `LEGAIA_DIAG_BLOCKS`, a twelve-hit string on
-  Che lands one beat (`106`) between two granted blocks and their holds.
+- A kill waits a round it might come second in. The finishing blow goes ahead of
+  every heal and drink, but not into a special, and not with the member at the
+  foe's worst round or under: the foe can act first, and a duellist has nobody
+  behind it. A string that deals nothing there is the sibling's block, retail's
+  rule ([block roll](../../subsystems/battle-formulas.md#block-roll)): traced
+  under `LEGAIA_DIAG_BLOCKS`, a twelve-hit string on Che lands one beat (`106`)
+  between two granted blocks and their holds.
 
 The spell heal is not only a duel's. In a party fight that forbids running,
 a caster with an affordable group heal casts it (Spoon restores ~1150 on

@@ -21,6 +21,12 @@ cargo test -p psx-retail-exec --profile dev-fast --test integration
 
 The topic pages under `docs/tooling/retail-kernel-differential/`:
 
+<a id="declaring-what-a-test-runs"></a>
+<a id="branch-coverage"></a>
+<a id="checked-arms"></a>
+<a id="what-it-has-found"></a>
+<a id="findings"></a>
+
 | Page | Covers |
 |---|---|
 | [Declaring what a test runs](retail-kernel-differential/declaring.md) | The declarations each test makes, what they may name and what reads them. |
@@ -108,44 +114,12 @@ shatter renderer's `RTPT`).
    the test passing on nothing.
 4. Open the test with its declaration, `differential!(scus(VA))` or
    `differential!(prot(ENTRY, VA))`, naming every routine it compares
-   ([below](#declaring-what-a-test-runs)). A test with no declaration fails
-   the coverage gate.
+   ([below](retail-kernel-differential/declaring.md)). A test with no
+   declaration fails the coverage gate.
 5. When the test needs a `World` step that is not public, expose it beside the
    arm it drives: a `#[cfg(feature = "test-drivers")] impl World { pub fn ... }`
    block in that arm's own module, not a new method on the shared
    `world::arm_drivers` / `world::field_test_drivers` / `world::test_drivers`
    traits. Those traits are closed to new methods, so tests for different arms
    never edit the same file.
-
-## Declaring what a test runs
-
-- [Kernel differential: declaring what a test runs](retail-kernel-differential/declaring.md) - the declarations each test makes, what they may name and what reads them.
-
-## Branch coverage
-
-- [Kernel differential: branch coverage and checked arms](retail-kernel-differential/coverage.md) - how much of a routine the suite runs and which taken directions a comparison sees.
-
-## Checked arms
-
-- [Kernel differential: branch coverage and checked arms](retail-kernel-differential/coverage.md) - how much of a routine the suite runs and which taken directions a comparison sees.
-
-<a id="what-it-has-found"></a>
-
-## Findings
-
-The findings are grouped by area; each states what the differential compared and what it found.
-
-- [Kernel differential findings: battle kernels](retail-kernel-differential/findings-battle.md) - stats, hits, the round, the bag, the action state machine, casts, Auto and the field VM.
-- [Kernel differential findings: minigames, shops and menus](retail-kernel-differential/findings-minigames.md) - the slot machine, Baka Fighter, the dance hall, fishing, the Muscle Dome, the shop and the pager.
-- [Kernel differential findings: field, menu and motion kernels](retail-kernel-differential/findings-field-menu.md) - the bearing, the Use list, the floor sampler, the turn picker, the motion VMs, the walk-on dispatcher and the object sweep.
-- [Kernel differential findings: cues, records and the field camera](retail-kernel-differential/findings-cues.md) - the battle cue router, the records page, counters, the follow camera, fades and the field VM's stores.
-- [Kernel differential: the cast walks and the band shadow](retail-kernel-differential/cast-walks.md) - the GTE kernels, the cast stages, the capture cameras and the band shadows.
-- [Kernel differential: the drive poll and host-owned summon arms](retail-kernel-differential/cast-walks-host.md) - the drive poll, the summon arms the host owns and the images the walk does not run.
-- [Kernel differential: the tick-body walk and frame steps above 1](retail-kernel-differential/frame-steps.md) - the tick-body walk and both walks run at frame steps above 1.
-- [Kernel differential findings: spawned records, frameless kernels and the sound tier](retail-kernel-differential/findings-frameless.md) - the spawned records, the battle side's frameless kernels, the sound driver's per-frame tier and the mesh builder.
-- [Kernel differential findings: battle arms, the move VM and effects](retail-kernel-differential/findings-battle-arms.md) - battle routines run arm by arm, the projectile, the move VM, the effect pool, the trail, the intro seeders and the crop.
-- [Kernel differential findings: menu screens, HUDs and the player tick](retail-kernel-differential/findings-screens.md) - the menu sub-screens, minigame HUDs, system leaves, the streak ribbon, the pause painters and the player tick.
-- [Kernel differential findings: battle init, assets and text](retail-kernel-differential/findings-loaders.md) - battle init, the card-load seat, the asset dispatcher, CD plumbing, the actor bind, text, the dance lesson and the contest hub.
-- [Kernel differential findings: streams, swaps, meshes and lists](retail-kernel-differential/findings-late.md) - the equipment selector, the BGM swap, the logo sequencer, the party mesh, the Items screens, scene packets and the list kernel.
-- [Kernel differential findings: the mutation sample](retail-kernel-differential/findings-mutation.md) - what a mutation sample of the checked arms found, and the arms it led to.
 

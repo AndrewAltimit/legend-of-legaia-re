@@ -159,7 +159,7 @@
   </ol>
 </section>
 
-<section class="doc-section" id="declaring-what-a-test-runs" data-doc="declaring-what-a-test-runs">
+<section class="doc-section" id="declaring-what-a-test-runs" data-doc="-">
   <h2>Declaring what a test runs</h2>
   <p>Every <code>#[test]</code> in <code>crates/retail-exec/tests/</code> opens with one of two macros from <code>tests/common.rs</code>. <code>differential!</code> names the routines the test compares. <code>not_a_differential!</code> says, with a reason, that the test runs no routine.</p>
 <pre><code>#[test]
@@ -256,7 +256,7 @@ fn the_port_arctan_table_is_the_retail_one() {
   <p>The first three look at the suite from the inside. The fourth comes from another instrument, the <a href="execution-census.html">execution census</a>, and orders the gaps by whether a player would meet them.</p>
 </section>
 
-<section class="doc-section" id="branch-coverage" data-doc="branch-coverage">
+<section class="doc-section" id="branch-coverage" data-doc="-">
   <h2>Branch coverage</h2>
   <p>A credit says a routine ran, not how much of it. Branch coverage measures the rest.</p>
   <p>Built with the <code>branch-cov</code> feature and run with <code>PSX_RETAIL_EXEC_BRANCHES</code> set, the interpreter (<code>crates/retail-exec/src/branch_cov.rs</code>) does two things. It walks each routine the ledger records statically from its entry, over memory as the call found it, to enumerate its conditional branches. Then it notes the direction each one takes while the suite runs.</p>
@@ -317,7 +317,7 @@ fn the_port_arctan_table_is_the_retail_one() {
   <p>The branch table holds addresses and hashes, no instruction bytes, and stays under <code>target/branch-coverage/</code>. It is a measurement, not a gate.</p>
 </section>
 
-<section class="doc-section" id="checked-arms" data-doc="checked-arms">
+<section class="doc-section" id="checked-arms" data-doc="-">
   <h2>Checked arms</h2>
   <p>Branch coverage is an upper bound: it counts an arm once retail takes it, not once a comparison sees what the arm did. Checked arms measures the second by mutation.</p>
   <p>Built with the <code>branch-flip</code> feature, the interpreter (<code>crates/retail-exec/src/branch_flip.rs</code>) reads <code>PSX_RETAIL_EXEC_FLIP</code> and inverts one conditional branch of one routine image, on the retail side only:</p>
@@ -432,7 +432,7 @@ fn the_port_arctan_table_is_the_retail_one() {
   </aside>
 </section>
 
-<section class="doc-section" id="what-it-has-found" data-doc="findings">
+<section class="doc-section" id="what-it-has-found" data-doc="-">
   <h2>Findings</h2>
   <p>Every finding is a disagreement between the bytes and a port that read as finished, or a routine that matched on its run, which is a finding too. The catalogue is long, so it lives on three reference pages; this section says what each holds.</p>
   <p>The first routine in the differential shows the kind of thing it turns up. The stat aggregator <code>FUN_80042558</code> showed its grant and revoke scans had no port at all, behind a module heading that tagged them ported. Nothing in the engine put a Talisman's summon or a final-form Ra-Seru's summon on a spell list (<a href="../writeups/glitches/summons-and-jette.html">the mechanism</a>). It also showed the record's live stat window was only rebuilt for HP and MP, so an accessory's percent boost never reached the status screen's ATK.</p>

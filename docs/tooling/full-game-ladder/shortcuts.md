@@ -113,15 +113,19 @@ Voz needs neither.
 
 Three walks are played or waited out rather than placed:
 
-- **An encounter on the last step.** A seat reached on the step that rolls a fight, or a lean that rolls one, is leaned on
-  again once the fight is over (`fight_rolled_encounter`, as for a box stand; `korb3`'s stone at (46, 23)). A lean stops on
-  the step its battle opens on, so a fight already up counts as rolled: read as none, `nilboa`'s Shield Control Panel at
-  (37, 68) was given up from the battle's player position and its `0x458` was never set.
-- **A door past its own band.** A door whose every side is out of reach, one of them past a band that leaves the scene, is
-  refused for a lone member too: the band is the way through, not the door (`town0b`'s house door).
-- **A way somebody keeps shut.** A walk that stalls on a talk that changes nothing refuses the placement, and the prop is
-  walked to once the way is open: `bylon`'s guard P1[33] holds the gate to West Voz, and the switch past it at (55, 43),
-  until Zopu gives leave.
+- An encounter on the last step. A seat reached on the step that rolls a fight,
+  or a lean that rolls one, is leaned on again once the fight is over
+  (`fight_rolled_encounter`, as for a box stand; `korb3`'s stone at (46, 23)). A
+  lean stops on the step its battle opens on, so a fight already up counts as
+  rolled: read as none, `nilboa`'s Shield Control Panel at (37, 68) was given up
+  from the battle's player position and its `0x458` was never set.
+- A door past its own band. A door whose every side is out of reach, one of them
+  past a band that leaves the scene, is refused for a lone member too: the band
+  is the way through, not the door (`town0b`'s house door).
+- A way somebody keeps shut. A walk that stalls on a talk that changes nothing
+  refuses the placement, and the prop is walked to once the way is open:
+  `bylon`'s guard P1[33] holds the gate to West Voz, and the switch past it at
+  (55, 43), until Zopu gives leave.
 
 A lone member is still placed, as at a far seat: `dolk`'s Lightning Gate
 switches at (12, 8) and (17, 12), which raise `0x276` and `0x26E`, are

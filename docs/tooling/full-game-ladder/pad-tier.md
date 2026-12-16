@@ -2,7 +2,7 @@
 
 Part of [the full-game ladder](../full-game-ladder.md): the pad tier's walk planner.
 
-The **pad tier** repeats the route from a fresh seed with the random-encounter
+The pad tier repeats the route from a fresh seed with the random-encounter
 roll armed, and plays the same waypoints and beats with pad input only. It
 plans with an A* over the collision lattice (`World::field_dir_blocked` and the
 actor boxes) and follows with a walker that inverts the live camera remap - a
@@ -153,7 +153,9 @@ map as its street:
   timed the clear phase at 2442 of its own frames, then 1570, where a lap
   watched whole gives 698, and stepped onto P2[44] as the phase was ending.
 
-## A door past an exit
+<a id="a-door-past-an-exit"></a>
+
+## Doors behind an exit
 
 A door tile reads as a wall from inside, so a plan toward a door band
 routinely ends a tile or two short and the follower presses on at the band.

@@ -17,20 +17,19 @@ ticket talk's hop to `station3`.
 
 ## The beats pass
 
-The **beats pass** runs once per scene visit - in the pad tier, again when
-the story came back to the scene with new flags (`retona`: the Songi fight,
-the `P0[1]` -> P2[17] hop to `map02` and P2[10]'s carry back, then the summit
-scene P2[18], before the summit's wall switches P2[4] / P2[5] open the way
-down; the flags it compares leave out the scene-transition scratch band
-`0x522..=0x531`, which every scene's system loop moves as it watches the
-player, and are read a game frame after the pass ends, once the scene's own
-scripts have taken the frame they are owed) - when the scene is the target and its
-reach flags are unset, at a waypoint, or when a hop's door does not fire. It
-approaches every boss stager whose park gate is clear (the touch dispatch runs
-its placement record) - every round, until a contact gains nothing, since a
-stager's record is often a staged conversation (`tunnelc` P1[4], Xain) - and
-plays four kinds of beat in rounds, repeating
-while a round still gains flags, since each unlocks the other:
+The beats pass runs once per scene visit - in the pad tier, again when the story
+came back to the scene with new flags (`retona`: the Songi fight, the `P0[1]` ->
+P2[17] hop to `map02` and P2[10]'s carry back, then the summit scene P2[18],
+before the summit's wall switches P2[4] / P2[5] open the way down; the flags it
+compares leave out the scene-transition scratch band `0x522..=0x531`, which
+every scene's system loop moves as it watches the player, and are read a game
+frame after the pass ends, once the scene's own scripts have taken the frame
+they are owed) - when the scene is the target and its reach flags are unset, at
+a waypoint, or when a hop's door does not fire. It approaches every boss stager
+whose park gate is clear (the touch dispatch runs its placement record) - every
+round, until a contact gains nothing, since a stager's record is often a staged
+conversation (`tunnelc` P1[4], Xain) - and plays four kinds of beat in rounds,
+repeating while a round still gains flags, since each unlocks the other:
 
 - **Talks.** A talk NPC is spoken to when its own partition-1 record, or a
   partition-2 record it spawns (op `0x44`, followed three levels), cleanly
@@ -59,35 +58,33 @@ while a round still gains flags, since each unlocks the other:
   pad, so the locomotion's own touch dispatch posts the contact. `town01`
   P0[29], Vahn's front door, spawns the P2[5] night beat that sets `0x227`
   once `0x226` is up - the flag the spar's post-fight branch in P1[10] tests.
-- **Props.** A placed prop whose own bind record cleanly SETs a wanted flag,
-  or spawns a partition-2 record that does (op `0x44`, three levels) - the
-  latch rule below applies to the prop's record as to a talk's. `rikuroa`
-  P0[2], the Genesis Tree, is the spawn case: examining it after Caruban
-  spawns P2[53], which raises `0x28A` and carries the party down to `map01`.
-  An interact-gated one (the cupboard class, contact result bit `1`) is
-  examined the way a talk is: stand beside it, face it so the prop arm of the
-  facing probe lands on its box, press Cross and page what opens - `chitei2`
-  P0[33], a transport switch, raises the `0x4F0` that the P2[11] walk-on
-  setting `0x470` waits on. A touch-class one (a door, bit `4`) is walked
-  into from a tile beside it - `town0d` P0[1], the house door, sets `0x3B9`
-  and spawns the P2[28] night scene.
-  A prop whose touch moves its flags and still leaves the next anchor's
-  wanted flag clear is a **dial**: it is touched again, after a short
-  settle, until every flag its touches have moved agrees with the next
-  anchor, up to six touches. `stone`'s four statues each step through four
-  facings (`0x1D8..0x1DB`, `0x1DC..0x1DF`, `0x1E0..0x1E3`,
-  `0x1E4..0x1E7`), and the way to `tunnela` opens on one combination;
-  touched once a round, all four turned in step and the pass ran out of
-  fresh flags short of it on half the dealt streams.
-  A prop whose touch raised a flag its own record tests and never lowers,
-  and lowered none, is **staged**: it is touched again while it still sets a
+- **Props.** A placed prop whose own bind record cleanly SETs a wanted flag, or
+  spawns a partition-2 record that does (op `0x44`, three levels) - the latch
+  rule below applies to the prop's record as to a talk's. `rikuroa` P0[2], the
+  Genesis Tree, is the spawn case: examining it after Caruban spawns P2[53],
+  which raises `0x28A` and carries the party down to `map01`. An interact-gated
+  one (the cupboard class, contact result bit `1`) is examined the way a talk
+  is: stand beside it, face it so the prop arm of the facing probe lands on its
+  box, press Cross and page what opens - `chitei2` P0[33], a transport switch,
+  raises the `0x4F0` that the P2[11] walk-on setting `0x470` waits on. A
+  touch-class one (a door, bit `4`) is walked into from a tile beside it -
+  `town0d` P0[1], the house door, sets `0x3B9` and spawns the P2[28] night
+  scene. A prop whose touch moves its flags and still leaves the next anchor's
+  wanted flag clear is a **dial**: it is touched again, after a short settle,
+  until every flag its touches have moved agrees with the next anchor, up to six
+  touches. `stone`'s four statues each step through four facings
+  (`0x1D8..0x1DB`, `0x1DC..0x1DF`, `0x1E0..0x1E3`, `0x1E4..0x1E7`), and the way
+  to `tunnela` opens on one combination; touched once a round, all four turned
+  in step and the pass ran out of fresh flags short of it on half the dealt
+  streams. A prop whose touch raised a flag its own record tests and never
+  lowers, and lowered none, is staged: it is touched again while it still sets a
   wanted flag, even when every flag it moved agrees with the anchor. `vell`
-  P0[1], the Bridge Grass, raises the first-visit `0x460` on the first
-  examine and asks for the Fertilizer (`0x2AE`) only on the next. A dial
-  lowers the old facing as it raises the new one, and a switch lowers on its
-  next press what it raised (`taiku`'s switch at (69, 46), `0x386`), so
-  neither is staged: pressed six times, that switch left the way out of
-  Zora's castle shut and the escape clock ran out.
+  P0[1], the Bridge Grass, raises the first-visit `0x460` on the first examine
+  and asks for the Fertilizer (`0x2AE`) only on the next. A dial lowers the old
+  facing as it raises the new one, and a switch lowers on its next press what it
+  raised (`taiku`'s switch at (69, 46), `0x386`), so neither is staged: pressed
+  six times, that switch left the way out of Zora's castle shut and the escape
+  clock ran out.
 
 ## Beats the ladder skips: latches
 

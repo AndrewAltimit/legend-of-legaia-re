@@ -17,7 +17,7 @@ For each member, in order of priority:
 
 A plain string goes where it can land. A party swing whose power byte cannot reach the target's record `+0x1E` class misses outright (`FUN_801EC3E4`, `0x801EC488..0x801EC554`, [the limb-vs-height miss](../../subsystems/battle-formulas.md#the-limb-vs-height-miss)), and the action ends with the swing: a class-2 foe takes nothing from a whole string of Low. Retail shows the "Miss" a player reads off the first swing; the hand reads the class it stands for and strings High there, Low everywhere else (`plain_order`). Zora and `taiku`'s monsters 112 and 91 are class 2, and a hand keeping its Spirit typed nine Low into Zora for 0 damage, every time.
 
-A member is **in danger** when it is standing and either:
+A member is in danger when it is standing and either:
 
 - under 45% of its HP - three fifths against a boss of eight times the party's largest HP or more, whose party-wide hit is unseen until it lands; or
 - unable to take another loss the size of the biggest it took this battle between two of the party's command windows. That is a round, not a hit: a fast foe acts twice in one, and a cast lands its flurry and its burst as separate HP writes.

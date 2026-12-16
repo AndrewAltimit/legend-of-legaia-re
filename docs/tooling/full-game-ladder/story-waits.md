@@ -2,7 +2,9 @@
 
 Part of [the full-game ladder](../full-game-ladder.md): an errand the story waits on, arriving at a boss, a rest that stops resting, a closed counter.
 
-## An errand the story waits on
+<a id="an-errand-the-story-waits-on"></a>
+
+## Required errands
 
 A stretch can wait on an item the party has to buy. `kor`'s guard dogs
 (P1[9] / P1[10]) stand in the `korb2` doorway until `0x40A`, which `kor`
@@ -14,40 +16,42 @@ that sells the bread is Soru's Bakery in `koin4`, at 6000 a loaf. The
 retail anchors carry the chests fed and a 99 999 999 purse; a run of its
 own arrives with a few thousand.
 
-The hand reads such **errands** off the disc: for every flag the next
+The hand reads such errands off the disc: for every flag the next
 anchor carries, the records of the stretch's waypoints and milestone scene
 that set it, and of those, each one that takes an item from the bag. While
 the bag is short of an errand's copies:
 
-- **Its talks are played wherever they stand.** The chests stand in five
-  rooms of `koin2`, each entered by its own `kor` door (P2[1..5]), so a chest
-  outside the player's walk component is reached by a round trip through
-  `kor` that lands on its side ([crossing scenes](pad-follower.md#crossing-scenes)). The
-  first contact hands over the chest's own item and raises its
-  `0x413..0x41A`; a talk that runs and raises nothing is not crossed to again
-  until the bag holds more of the errand's item.
-- **So are a waypoint's boss bands.** A live walk-on band in a waypoint
-  whose record raises a flag the next anchor carries and stages a fight
-  (itself or through a record it spawns), standing outside the player's
-  walk component, is reached the same way, up to three round trips a visit.
-  Any band is too many: crossing to every far band of `uru` replays its
-  dream bands out of order and walls off the `urudre1` door. `chitei2`'s Jette fight (P2[13] at (18, 89), `0x4C4`) lies past
-  the car from the side `deroa` P2[3] re-enters at (93, 108); the `0x4C8`
+- Its talks are played wherever they stand. The chests stand in five rooms of
+  `koin2`, each entered by its own `kor` door (P2[1..5]), so a chest outside the
+  player's walk component is reached by a round trip through `kor` that lands on
+  its side ([crossing scenes](pad-follower.md#crossing-scenes)). The first
+  contact hands over the chest's own item and raises its `0x413..0x41A`; a talk
+  that runs and raises nothing is not crossed to again until the bag holds more
+  of the errand's item.
+- So are a waypoint's boss bands. A live walk-on band in a waypoint whose record
+  raises a flag the next anchor carries and stages a fight (itself or through a
+  record it spawns), standing outside the player's walk component, is reached
+  the same way, up to three round trips a visit. Any band is too many: crossing
+  to every far band of `uru` replays its dream bands out of order and walls off
+  the `urudre1` door. `chitei2`'s Jette fight (P2[13] at (18, 89), `0x4C4`) lies
+  past the car from the side `deroa` P2[3] re-enters at (93, 108); the `0x4C8`
   its aftermath raises opens `map03`'s portal to `concend`.
-- **It sells what the party has outgrown.** At any counter, an armament
-  piece no present member is better off wearing - worth less, summed over
-  its stat bonuses, than what each member who can wear it wears in its slot,
-  and for a weapon no cheaper to swing ([`arts-command-gauge.md`](../../subsystems/arts-command-gauge.md))
+- It sells what the party has outgrown. At any counter, an armament piece no
+  present member is better off wearing - worth less, summed over its stat
+  bonuses, than what each member who can wear it wears in its slot, and for a
+  weapon no cheaper to swing
+  ([`arts-command-gauge.md`](../../subsystems/arts-command-gauge.md))
   - is sold, the whole stack, before anything is bought. The slot is the
   record byte the piece's class names
   (`equip_session::record_byte_for_category`), and the hand walks each list
   by its own page: seven rows on the buy list, eleven on the sell list
   (`shop_cues::shop_list_page_rows`), so a sale past the sell list's first
   page reaches the purse the planner counted.
-- **It keeps the heal reserve.** Three heals a member are bought before the
-  errand's items, and a purchase that does not complete the errand leaves
-  the reserve's price in the purse. Bought first, the loaves can leave no heal for Gaza (`korb3` P2[2]).
-- **It fights for the rest.** While the purse plus what the outgrown pieces
+- It keeps the heal reserve. Three heals a member are bought before the errand's
+  items, and a purchase that does not complete the errand leaves the reserve's
+  price in the purse. Bought first, the loaves can leave no heal for Gaza
+  (`korb3` P2[2]).
+- It fights for the rest. While the purse plus what the outgrown pieces
   sell for is short of the errands' price, it trains as it trains for
   levels, from a bed or, with no bed in reach and heals in the bag, from the
   bag; `kor` rolls the encounters the floors above it do not. The price it
@@ -55,7 +59,7 @@ the bag is short of an errand's copies:
   the price of the heal that restores the most per gold: training from the
   bag spends the heals the next boss (Gaza's second fight, `korb3`) is fought
   with.
-- **It keeps the price back.** A counter sells it the errand's item first;
+- It keeps the price back. A counter sells it the errand's item first;
   heals and equipment come out of what is left over the price, and the
   item is never used as a heal (a Soru Bread restores HP). Equipment also
   leaves the heal refill's price in the purse, and once a counter has sold
@@ -64,7 +68,7 @@ the bag is short of an errand's copies:
   bag's three heals a member: training from the bag spends the heals it is
   fighting to buy back.
 
-- **It goes back to a bed when the bag gives out.** Training out of the
+- It goes back to a bed when the bag gives out. Training out of the
   bag ends when the bag is down to its reserve, whatever the purse holds. At
   a waypoint that is not the item's own counter, a purse (with the outgrown
   armament sold) still short of the items and of the heal reserve a counter
@@ -87,24 +91,37 @@ Past Rogue's tower the anchors' party is level 30 and the run's is 48 to 53, so
 a loss there is not a question of levels. What decides those fights is what the
 party still holds when it reaches the door, and what a reload hands back:
 
-- **It walks back to a rest before it leaves.** A hop out of a scene whose rest
+- It walks back to a rest before it leaves. A hop out of a scene whose rest
   still works, with the lower of HP and MP under four fifths, walks to the rest
   first however far off it stands (no scene's clock running): the beats leave
   the party wherever the last talk stood, and `chitei2` has no rest past
   `deroa`'s keeper P1[7]. A lone member keeps to the rest's usual reach, since
   for it the walk is the danger (Vahn alone at level 2 crossing mist-era `dolk`
   for its bed).
-- **A fight on the lean does not end the talk.** An encounter rolled on the lean toward a keeper does not end the lean: the hand plays the fight and takes the lean up again. Ending it there would read the failure to face as a rest that lifts nobody ([below](#a-rest-that-stops-resting)) and strike `deroa` P1[7] off for the run. A keeper no
-  walk reaches stays struck off: `bylon` P1[29] listed as a rest would stop
-  the bag standing in for one.
-- **A party with no group heal fights for one where it is caught.** The Seru absorb is a per-kill roll on the monster record's catch rate (`FUN_801EC3E4`, `World::roll_seru_absorb`), so a run can kill `kor`'s and `koin2`'s monster 120 ten times and never learn Spoon. A party of two or more that knows no party-wide heal, standing in a scene whose encounter table holds a monster whose Seru teaches one, takes up to eight outings there (once a scene, `pad_hunt_group_heal`) before it plays the scene on.
-  The hunt is the hand's own errand, as training is: it walks on its own frame budget, the stretch gets back the walking budget it had when the hunt began, and a walk that stalls ends the hunt rather than the stretch.
-- **A wipe ends the talk it happened on.** The talk returns the wipe, so the next side's walk does not meet the same game-over screen as a fresh wipe; a standing game over is not fought again.
-- **Only a race walks for AP.** A walk for AP after a boss wipe
+- A fight on the lean does not end the talk. An encounter rolled on the lean
+  toward a keeper does not end the lean: the hand plays the fight and takes the
+  lean up again. Ending it there would read the failure to face as a rest that
+  lifts nobody ([below](#a-rest-that-stops-resting)) and strike `deroa` P1[7]
+  off for the run. A keeper no walk reaches stays struck off: `bylon` P1[29]
+  listed as a rest would stop the bag standing in for one.
+- A party with no group heal fights for one where it is caught. The Seru absorb
+  is a per-kill roll on the monster record's catch rate (`FUN_801EC3E4`,
+  `World::roll_seru_absorb`), so a run can kill `kor`'s and `koin2`'s monster
+  120 ten times and never learn Spoon. A party of two or more that knows no
+  party-wide heal, standing in a scene whose encounter table holds a monster
+  whose Seru teaches one, takes up to eight outings there (once a scene,
+  `pad_hunt_group_heal`) before it plays the scene on. The hunt is the hand's
+  own errand, as training is: it walks on its own frame budget, the stretch gets
+  back the walking budget it had when the hunt began, and a walk that stalls
+  ends the hunt rather than the stretch.
+- A wipe ends the talk it happened on. The talk returns the wipe, so the next
+  side's walk does not meet the same game-over screen as a fresh wipe; a
+  standing game over is not fought again.
+- Only a race walks for AP. A walk for AP after a boss wipe
   (`pad_charge_for_race`) spends heals the fight needs, and Spirit turns earn the
   same in the boss's own rounds, so only Koru's race takes the walk: that race is
   lost on the rounds spent standing.
-- **Every errand walks on its own budget.** The charge for a race, the heal hunt,
+- Every errand walks on its own budget. The charge for a race, the heal hunt,
   training and the walk back to an errand's last bed (`pad_errand_from_rest`) each
   take a frame budget of their own (the charge's never shorter than what the
   stretch had left), and the stretch gets back what it had when the errand began.
@@ -113,19 +130,21 @@ party still holds when it reaches the door, and what a reload hands back:
   time ends the errand, not the stretch; only a wipe is the stretch's, since a
   retail-correct engine change re-deals every later encounter and can run any
   errand long.
-- **A doomed save is not reloaded for ever.** A milestone's save counts as fit
-  when nobody is under two fifths of its HP, the party holds a third of its MP or
-  the bag's MP reserve, and the bag holds its heal reserve; a scene whose rest
-  still works makes any party fit, since the save stands beside what mends it.
-  The run keeps the last
-  fit save within three milestones beside the latest one, as a player keeps an
-  older slot. Once the latest save, unfit, has lost twice, the next reload is the
-  fit one, and the stretches between are played again each as itself.
-- **A lone trainee goes back to the bed early.** A member alone with a working
+- A doomed save is not reloaded for ever. A milestone's save counts as fit when
+  nobody is under two fifths of its HP, the party holds a third of its MP or the
+  bag's MP reserve, and the bag holds its heal reserve; a scene whose rest still
+  works makes any party fit, since the save stands beside what mends it. The run
+  keeps the last fit save within three milestones beside the latest one, as a
+  player keeps an older slot. Once the latest save, unfit, has lost twice, the
+  next reload is the fit one, and the stretches between are played again each as
+  itself.
+- A lone trainee goes back to the bed early. A member alone with a working
   rest ends an outing under four fifths of its HP, not 55%: nothing shares the
   hits.
 
-## A rest that stops resting
+<a id="a-rest-that-stops-resting"></a>
+
+## Inns and beds that stop working
 
 A keeper's record carries the `4C 82` restore on one branch of its story,
 and the hand finds rests by the op, not the branch. `cave01`'s Terra (P1[2])
@@ -170,7 +189,9 @@ her half of the bag ([`inventory.md`](../../subsystems/inventory.md#the-active-w
 so none of those heals reach her `cave01` training, and past half her HP with
 nothing to heal with she runs.
 
-## A counter the story has closed
+<a id="a-counter-the-story-has-closed"></a>
+
+## Closed shops
 
 A merchant's talk can run and sell nothing. `dolk2`'s Arms Dealer (P1[11])
 and Tool Dealer (P1[12]) each test `0x27D` ahead of their shop op and, while
