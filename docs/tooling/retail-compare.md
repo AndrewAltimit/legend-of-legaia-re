@@ -1,17 +1,15 @@
 # Retail comparison corpus
 
-A corpus-wide oracle: for every retail save state in the library that the
-engine can be put into, seed the engine into the same situation, let it
-settle, and score what it shows against what retail showed - per channel,
-per state, with a ratcheted summary. It is the breadth sibling of the
-single-subsystem oracles (`field_camera_zone_oracle`,
-`retail_frame_oracles`, `vram-oracle`, `audio-trace`): those pin one
-mechanism exactly, this one asks how far the whole port is from retail at
-every captured moment, and ranks the moments by how far.
+This check compares the engine with a library of save states from the original game
+(*retail*). For each state, the engine is put in the same situation and left to
+settle. Then the frame and the values it holds are scored against retail's, per
+state and per *channel* (one compared aspect, such as the camera or the music). The
+scores are held to a baseline that may only rise. The single-subsystem checks (`field_camera_zone_oracle`,
+`retail_frame_oracles`, `vram-oracle`, `audio-trace`) test one mechanism exactly; this one measures how far the whole port
+is from retail at every captured moment, and lists the worst first.
 
-Nothing here runs an emulator. A save state's RAM holds every retail
-observable the corpus compares, and its VRAM holds the frame on the TV - the
-display registers say which rectangle - so retail's side is read offline, the
+No emulator runs during the comparison. A save state's RAM holds every value that is
+compared, and its VRAM holds the displayed frame, so retail's side is read offline, the
 way `mednafen-state vram-dump --display-crop` reads it.
 
 | Piece | Lives in | Role |

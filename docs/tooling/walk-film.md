@@ -1,9 +1,11 @@
 # Field walk film
 
-The corpus scores one frame per state, so it cannot see how a walk unfolds: how
-fast the follow camera closes, which way the pad turns the player, what a script
-carrying the player does to the ease. The film holds a pad schedule on one retail
-state on both sides and compares them pass by pass.
+The walk film compares a walk in the field between the original game and the port.
+Both start from the same save state and get the same button presses, and the two
+recordings are compared pass by pass (a pass is one run of the game's per-frame
+logic). This shows what a single frame cannot: how fast the camera follows, which
+way the pad turns the player, and how a script that moves the player affects the
+camera.
 
 ```bash
 scripts/ci/walk-film.py kor_field_route_walk --pad 0-180:UP --frames 200 --run
@@ -183,7 +185,9 @@ a scene change. A wanderer's heading and seat
 are `rand()` history, so one that parts from retail after a few dozen vsyncs is
 not a finding by itself; a placement off retail from the first row is.
 
-## What it has settled
+<a id="what-it-has-settled"></a>
+
+## Findings
 
 - The follow ease runs once a game pass ([`encounter.md`](../formats/encounter.md#from-the-block-to-the-live-camera-compose-ease-snap)).
 - A carried player reads as still, and its focus trails a pass (same page).
@@ -284,7 +288,9 @@ Seated, the distance per vsync matches retail's on step-`2` and step-`3` scenes 
 
 The retail recorder writes the pacer's side of each vsync (`ring_cur`, the slot the next frame stores to; `frame_cost`, the newest frame time; `step`, `0x1F800393`), and `LEGAIA_RC_WALK_COST=1` writes the engine's beside it: each tick's `World::field_frame_features`, step and price (`engine.cost.csv`; its last columns count the models drawn and the objects and primitives a raised `+0x42` sends through the clip arm) and the state's own ring (`engine.ring.txt`). Those two files are what the model is fitted on.
 
-## Where a film parts
+<a id="where-a-film-parts"></a>
+
+## Finding the cause of a difference
 
 [`autorun_field_rand_callers.lua`](../../scripts/pcsx-redux/autorun_field_rand_callers.lua) counts the calls of the `rand()` thunk `FUN_80056798` by return address, a vsync at a time, and writes the fog pool beside them (`fog_pool.csv`, the rows `LEGAIA_RC_WALK_FOG=1` writes on the engine side). Run on a film's state up to the vsync its `rng` column parts on, it names the consumer that drew more or fewer times there. The field's callers:
 

@@ -1,12 +1,10 @@
 # Cast-sequence oracle
 
-A per-cast frame-sequence oracle: one spell, summon or monster cast recorded
-on both sides from cast begin to past its Done band, and scored against retail
-frame by frame. It is the time-axis sibling of the
-[retail comparison corpus](retail-compare.md). The corpus scores one frame per
-save state. A save state holds one instant of a cast that runs for hundreds of
-vsyncs, and on most summons that instant is the white flash, which the frame
-metric cannot see under.
+The cast-sequence oracle records one spell, summon or monster attack in the original
+game and in the port, from the start of the cast until after it finishes, and scores
+the port frame by frame. The [retail comparison corpus](retail-compare.md) scores only
+one frame per save state. A cast runs for hundreds of vsyncs, and on most summons the
+saved instant is the white flash, which hides everything under it.
 
 | Piece | Lives in | Role |
 |---|---|---|

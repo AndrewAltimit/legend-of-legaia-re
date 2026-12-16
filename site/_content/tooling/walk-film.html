@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; field walk film</div>
   <h1>The field walk film: one walk, both sides, pass by pass</h1>
-  <p class="lede">The <a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">retail comparison corpus</a> scores one frame per save state, so it cannot see how a walk unfolds: how fast the follow camera closes, which way the pad turns the player, what a script carrying the player does to the camera&rsquo;s ease. The walk film holds one pad schedule on one retail field state on both sides, the original game in an emulator and the port, and compares the two recordings pass by pass. Its output reads retail RAM, so it stays under <code>captures/</code> and out of the repository.</p>
+  <p class="lede">The <a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">retail comparison corpus</a> scores one frame per save state, so it does not show how a walk proceeds: how fast the follow camera closes, which way the pad turns the player, what a script carrying the player does to the camera&rsquo;s ease. The walk film holds one pad schedule on one retail field state on both sides, the original game in an emulator and the port, and compares the two recordings pass by pass. Its output reads retail RAM, so it stays under <code>captures/</code> and out of the repository.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>What it answers, and how it runs</h2>
+  <h2>Overview</h2>
   <p>The question is whether the field behaves over time in the port as it does in retail: the player&rsquo;s path under a held pad, the camera following it, every townsperson&rsquo;s seat and heading, the random draws the scene makes and the clock they are made on. A save state holds one instant of that, so the film records a stretch of it.</p>
   <p>It starts both sides from the same retail save state, feeds both the same pad schedule, and writes one row per vsync on each side with the same columns.</p>
   <figure class="diagram">
@@ -45,7 +45,7 @@
   <p>Both sides write headings in retail&rsquo;s space, so they compare directly (modulo <code>4096</code>: retail keeps an unwrapped word where the engine&rsquo;s is the same angle). The player&rsquo;s row once carried the engine&rsquo;s own word, half a turn round, and every film&rsquo;s player read <code>2048</code> off retail&rsquo;s while facing the same way.</p>
   <p>The film itself is a report: it prints what differs and fails nothing. Three gates stand on its recordings, <a href="#the-field-sound-ratchet">the field sound ratchet</a>, <a href="#the-rand-ratchet">the rand ratchet</a> and <a href="#the-frame-cost-gates">the frame-cost gates</a>.</p>
 
-  <h3 id="terms">Words this page uses</h3>
+  <h3 id="terms">Terms</h3>
   <dl class="kv terms">
     <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A <a href="../reference/glossary.html#t-pass">pass</a> is one run of the game&rsquo;s per-frame logic, also called a game frame. The frame step is how many vsyncs a pass spans. The engine ticks once a vsync.</dd>
     <dt>Placement, flat</dt><dd>A placement is a record in the scene&rsquo;s MAN file that puts one actor in the scene. Its <em>flat</em> is its index counted across the file ("flat 47"); <code>P1[n]</code> and <code>P2[n]</code> name records by <a href="../reference/glossary.html#t-partition">partition</a>.</dd>
@@ -80,7 +80,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <h3 id="recompiler">Recompiler or interpreter</h3>
   <p>The retail side records on PCSX-Redux&rsquo;s recompiler (<code>--fast</code>). The recompiler can wedge on a state: <code>rim_elm_queen_bee_battle</code> parks the CPU in a BIOS handler on its first vsync, and the film read as a game frozen for 700 vsyncs.</p>
   <p>A film whose frame-pacer ring cursor (<code>0x8007B758</code>) never moves over its last 60 vsyncs is therefore re-recorded on the interpreter, which runs the state on into its fight. <code>--interp</code> forces the interpreter.</p>
-  <h3 id="engine-side">What the engine side raises</h3>
+  <h3 id="engine-side">Engine settings</h3>
   <p>The engine side seeds as the corpus does (<a href="retail-compare.html#seeding">the seeding model</a>), stands the camera on the state&rsquo;s pose, and raises what both play hosts raise: the compass bias, the edge wall probes, terrain follow, solid and living NPCs.</p>
   <p>It binds the scene&rsquo;s actors as a play host does (<code>scene_actors::bind_scene_actors</code>), which also hands the session&rsquo;s headless frame tail the scene&rsquo;s clip banks (<code>SceneHost::headless_clip_banks</code>). Without them the tail drained the clip cues against no bank: the player&rsquo;s scene picks never resolved, and every NPC re-target - an ambient walker&rsquo;s switch between its walk and its standing move - was dropped while its playing-move latch still moved, so the walker stood on its entry clip for the whole film. <code>LEGAIA_RC_NO_CUE_DRAIN=1</code> keeps the bank-less drain.</p>
   <p>On top of that seed it copies a number of histories from the state, listed under <a href="#seats">what the film seats from the state</a>.</p>
@@ -124,7 +124,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 </section>
 
 <section class="doc-section" id="seats" data-doc="reading-it">
-  <h2>What the film seats from the state</h2>
+  <h2>State taken from the save</h2>
   <p>A save state is the middle of something: a walk, a wait, a turn, a fog bank. A fresh engine session seeded from it starts those from their beginnings, and the two sides would then differ for reasons that say nothing about the port. So the film copies each such history from the state&rsquo;s RAM. Every entry below is a harness seat.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -176,7 +176,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p>A state saved inside a record&rsquo;s <code>4A</code> wait seats the wait as far along as retail&rsquo;s <code>+0x54</code>, not past it (<code>ScriptGate::seat_wait</code>).</p>
   <p>The corpus&rsquo;s gate meets a wait once the engine&rsquo;s count reaches retail&rsquo;s, and the count climbs by the frame step, so at step <code>4</code> it stood up to three past and the wait ran out a game frame early. <code>concend_field_door_hop</code>&rsquo;s <code>P2[0]</code> <code>4A 78</code> is the case: it bound flat <code>8</code>&rsquo;s clip <code>26</code> at vsync <code>73</code> against retail&rsquo;s <code>77</code> (clip rows off retail <code>227</code> to <code>0</code>).</p>
 
-  <h3 id="seat-exempt">Objects that have stopped blocking</h3>
+  <h3 id="seat-exempt">Objects that no longer block</h3>
   <p>The film seats each placed object&rsquo;s script-owned collision-exempt bit <code>+0x10 &amp; 1</code> where the state&rsquo;s RAM holds it (<code>RetailObs::object_exempt</code>, <code>World::seed_object_prop_exempt</code>).</p>
   <p>A door the state holds open (<code>mei_house_door_pcsx</code>, <code>0x08008881</code>, its clip at the open end) stops blocking from the first step. Seated solid, the film&rsquo;s first step struck it and ran its record before retail&rsquo;s walk-on.</p>
   <p>Bit 1 of the same word is left alone. It is the visibility cull <code>FUN_801D79E8</code> rewrites every actor tick, so in a state it says where the camera&rsquo;s window stood, not what the door is doing: <code>s4_rimelm_door_transition</code> holds the house&rsquo;s inner door (<code>town01</code> record 32) at <code>0x08008882</code> from the street, and retail&rsquo;s word reads <code>0x08008880</code> from the vsync the outer door&rsquo;s warp lands. Seated with the bit, the inner door never blocked or touched again, and the film walked the player through it to the far wall where retail takes the warp back out at vsync <code>286</code>.</p>
@@ -196,7 +196,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p>A stream the state holds unstarted (no variant selected, <code>+0x86</code> zero, its cursor at the head), as one deferred to its placement&rsquo;s halt since the scene&rsquo;s entry, is restarted from its head. <code>doman_field_card_boot</code>&rsquo;s flat <code>21</code> sits under its prologue&rsquo;s budgeted <code>38 80 3C</code> until vsync <code>20</code>, and its first draw then lands on retail&rsquo;s vsync <code>103</code>, where the seed&rsquo;s own run had left the stream a wait ahead.</p>
   <p>A state saved inside a talk also holds the talker&rsquo;s touch save, which the film seats (<a href="#settled-talks">talks, below</a>).</p>
 
-  <h3 id="seat-fog">The fog pool, and the walk it still owes</h3>
+  <h3 id="seat-fog">The fog pool</h3>
   <p>The film runs the fog pool&rsquo;s render step as a play host does (<code>NativeSession::fog_render_tick</code>), since the live count it writes gates the next tick&rsquo;s fog spawns and their draws. It stands on two things from the state:</p>
   <ul class="bullets">
     <li><strong>The fog records</strong> (<code>retail_fog_live</code>, the records with no step back to the displayed frame).</li>
@@ -223,7 +223,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 <section class="doc-section" id="the-game-frames-phase" data-doc="the-game-frames-phase">
   <h2>The game frame&rsquo;s phase, step and cost</h2>
   <p>A walk is compared pass by pass, so the two sides have to open their passes on the same vsyncs. Three things decide that: which vsync of its frame the state was saved on, how many vsyncs each frame spans, and what each later frame costs. The film seats the first two from the state and models the third.</p>
-  <h3 id="phase-vsync">Which vsync of its frame the state holds</h3>
+  <h3 id="phase-vsync">Phase of the saved frame</h3>
   <p>Retail&rsquo;s pass runs once every frame step of vsyncs, and a state is saved on one vsync of that frame - not necessarily the first. The frame pacer <code>FUN_80016B6C</code> waits each frame out with libetc <code>VSync(step)</code>, which stores the vblank count on return. The vblank counter less that store is therefore the vsync of its frame the state holds (<code>RetailObs::vsync_phase</code>), and the next pass opens <code>step - phase</code> vsyncs into the film.</p>
   <p class="provenance"><code>jal 0x8005FB84</code> at <code>0x800171C0</code>; the store is <code>0x800797D4</code>, written at <code>0x8005FC8C..0x8005FCA0</code>; the vblank counter is <code>0x8007A894</code>.</p>
   <figure class="diagram">
@@ -259,13 +259,13 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   </table>
   </div>
 
-  <h3 id="phase-ring">The step is measured, so the film seats the measurements</h3>
+  <h3 id="phase-ring">Frame step</h3>
   <p>The step is not a constant of the scene. <code>FUN_80016B6C</code> measures it: each frame&rsquo;s time in hblanks goes into a sixteen-entry ring (<code>DAT_80084098</code>, cursor <code>gp+0x440</code>), and the step is the longest entry against the <code>0xF0</code> / <code>0x1FE</code> / <code>0x2D0</code> rungs, raised to the floor <code>DAT_8007B9D8</code>. The field init stores that floor as <code>2</code> on every field scene and every world map (<code>0x801D6990</code>).</p>
   <p>So a state saved a few frames after a slow stretch runs on at the raised step until those samples leave the ring. <code>garmel_zeto_appears_rising</code> holds ten clamped samples (<code>700</code>) behind six of about <code>450</code>: retail runs ten more frames at <code>3</code> and then <code>2</code> for the rest of the film.</p>
   <p>The film seats that ring (<code>RetailObs::frame_cost_seat</code>, <code>World::seed_frame_cost_history</code>): the history, its cursor, the step bytes <code>0x1F800392</code> / <code>0x1F800393</code> off the scratchpad, and the newest sample as the cost of every frame that follows. The engine then resolves each next step by the ported law and waits the step of the frame that just ran, as the pacer&rsquo;s <code>VSync(0x1F800392)</code> does before it stores the new one.</p>
   <p>A newest sample reading the clamp under a step of <code>4</code> is a frame past the <code>0x2D0</code> rung, and the seat costs it there (<code>map01_tree_revival_cutscene</code> holds <code>4</code>). A harness seat; <code>LEGAIA_RC_NO_FRAME_RING=1</code> holds the state&rsquo;s step for the whole film.</p>
 
-  <h3 id="phase-bgm">A music install is not priced twice</h3>
+  <h3 id="phase-bgm">Cost of a music install</h3>
   <p>Installing a new music track costs a frame its time, and the seed&rsquo;s replay can run an install that retail had already paid for before the save. Two cases install no price in the film:</p>
   <ul class="bullets">
     <li><strong>A swap retail had finished at the save.</strong> When the state&rsquo;s requested and loaded index (<code>0x8007BAB8</code> / <code>0x8007BA9C</code>) agree (<code>RetailObs::bgm_swap_in_flight</code>), a swap the seed&rsquo;s replay started installs no frame&rsquo;s price (<code>World::forgo_bgm_install_price</code>): the install was retail&rsquo;s before the state. A harness seat. <code>vozz_genesis_tree_gala_at_tree</code> priced the seed&rsquo;s install on its first frame and stepped <code>3</code> for sixteen frames where retail steps <code>2</code>.</li>
@@ -299,7 +299,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p>A harness seat of the score&rsquo;s position; <code>LEGAIA_RC_NO_SCORE_SEAT=1</code> plays none.</p>
   <p>The seat holds the state&rsquo;s score only. Once the world&rsquo;s own score record stops the slot&rsquo;s occupant (a timed release&rsquo;s expiry, a commit&rsquo;s release of a held score) or starts a score from its top (an install, a replay off the pause bit), the session&rsquo;s shadow sequencer counts the notes the film plays from there, silent between a stop and the next install as retail&rsquo;s slot is. <code>koin1b</code> <code>P2[5]</code>&rsquo;s record installs a new score at vsync <code>3645</code>, whose first section keys <code>8</code> notes at <code>3746</code> and costs retail&rsquo;s frame <code>60</code> hblanks; the seat still counted the old score there. <code>LEGAIA_RC_NO_SCORE_HANDOVER=1</code> keeps the seat to the film&rsquo;s end.</p>
 
-  <h3 id="phase-field-move">The Field Move option the state was saved under</h3>
+  <h3 id="phase-field-move">The Field Move option in the state</h3>
   <p>A held pad walks at the speed of the Field Move option the state was saved under (<code>0x800846CC</code>, Walk <code>0</code> / Run <code>1</code>, which the walk XORs with the run button, <code>World::field_run_active</code>). The film seats it (<code>RetailObs::field_move_run</code>); most of the library&rsquo;s states were saved under Run.</p>
   <div class="callout callout-trap"><p class="callout-title">A speed defect that is an input mismatch</p><p>Left on the engine&rsquo;s Walk default, a film walked <code>8</code> units a vsync where retail walked <code>12</code> (<code>stone_field_route_walk</code>, <code>balden_field_route_walk</code>, <code>tunnelc_field_route_walk</code>). That read as a speed defect and is an input mismatch.</p></div>
   <p>Seated, the distance per vsync matches retail&rsquo;s on step-<code>2</code> and step-<code>3</code> scenes alike: <code>stone</code>, <code>kor3</code>, <code>koin6</code>, <code>balden</code>, <code>deroa</code> and <code>tunnelc</code> under Run; <code>first_town_interactive</code>, <code>bubu2</code>, <code>uru2</code> and <code>nilboa</code> under Walk. A harness seat; <code>--run</code> / <code>LEGAIA_RC_WALK_RUN=1</code> forces Run and <code>=0</code> Walk.</p>
@@ -309,8 +309,8 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p><code>LEGAIA_RC_WALK_COST=1</code> writes the engine&rsquo;s beside it: each tick&rsquo;s <code>World::field_frame_features</code>, step and price in <code>engine.cost.csv</code> (its last columns count the models drawn and the objects and primitives a raised <code>+0x42</code> sends through the clip arm), and the state&rsquo;s own ring in <code>engine.ring.txt</code>. Those two files are what the model is fitted on.</p>
 </section>
 
-<section class="doc-section" id="where-a-film-parts" data-doc="where-a-film-parts">
-  <h2>Where a film parts, and how to find out why</h2>
+<section class="doc-section" id="where-a-film-parts" data-doc="finding-the-cause-of-a-difference">
+  <h2>Finding the cause of a difference</h2>
   <p>When two <code>rng</code> columns part, one side drew a random number the other did not. A second probe names who: <code>scripts/pcsx-redux/autorun_field_rand_callers.lua</code> counts the calls of the <code>rand()</code> thunk <code>FUN_80056798</code> by return address, a vsync at a time, and writes the fog pool beside them (<code>fog_pool.csv</code>, the rows <code>LEGAIA_RC_WALK_FOG=1</code> writes on the engine side). Run on a film&rsquo;s state up to the vsync its <code>rng</code> column parts on, it names the consumer that drew more or fewer times there.</p>
   <h3 id="rand-callers">The field&rsquo;s callers of <code>rand()</code></h3>
   <div class="table-wrap">
@@ -325,7 +325,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
     </tbody>
   </table>
   </div>
-  <h3 id="four-causes">The two causes</h3>
+  <h3 id="four-causes">Two kinds of cause</h3>
   <p>Every film that parts before its end parts on one of two causes, read off that probe at the first parted pass. The last column says whose it is: the harness&rsquo;s (a history not yet seated), the engine&rsquo;s, or retail&rsquo;s own frame time.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -345,7 +345,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
     <li><strong>The record in flight (seated).</strong> The walk clears a record&rsquo;s alive byte <code>+5</code> at <code>0x8003F734</code> after its age is stored and ORs the halves&rsquo; results back in; an allocated record with the byte down is the one the walk was drawing at the save (<code>retail_fog_in_flight</code>). <code>son_arrival_from_doman</code> holds slot <code>52</code> that way; listed, walked, the film agrees from <code>4</code> to <code>13</code> of <code>17</code>.</li>
     <li><strong>The pass clock</strong> is the cause only in the last row: with the ring seated, every other film whose emitter draws each pass opens its passes on retail&rsquo;s vsyncs up to the pass it parts on.</li>
   </ul>
-  <h3 id="parts-fixed">Two causes the probe found and the engine no longer has</h3>
+  <h3 id="parts-fixed">Causes that were fixed</h3>
   <p><strong>The tick order inside the pass.</strong> <code>koin6_field_route_walk</code> and <code>balden_field_route_walk</code> parted on it: the ambient parts are walked before the placements (<a href="../subsystems/field-ambient-fx.html#the-part-pool-and-the-halted-part-free">field ambient effects</a>), and with the parts ticked after them each wanderer drew the value retail hands a part. Both now agree to their ends (<code>13</code> to <code>91</code> of <code>91</code>, <code>58</code> to <code>150</code> of <code>150</code>), and every placement in both holds retail&rsquo;s heading and seat for the whole film.</p>
   <p><strong>The emitter&rsquo;s centre.</strong> Five more films parted on the fog pool until the emitter took its centre from the camera translation rather than the player (<a href="../subsystems/field-ambient-fx.html#fog">the ambient-particle emitter</a>):</p>
   <div class="table-wrap">
@@ -538,8 +538,8 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
   <div class="callout callout-warn"><p class="callout-title">The retail films are durable references</p><p>The retail films live in <code>captures/film-retail/field-cost/&lt;state&gt;/</code> (<code>walk_film.csv</code>, <code>walk_film_actors.csv</code>, <code>manifest.txt</code>), beside the cast-sequence films of the same cache, and the rand ratchet&rsquo;s in <code>captures/walk-film-retail/</code>. Never delete them in a disk cleanup: the gates have no other retail side, and a re-film costs a full <code>record</code> run. The engine side is re-run on every <code>score</code> under <code>target/field-cost-films/</code>, which is disposable.</p></div>
 </section>
 
-<section class="doc-section" id="what-it-has-settled" data-doc="what-it-has-settled">
-  <h2>What it has settled</h2>
+<section class="doc-section" id="what-it-has-settled" data-doc="findings">
+  <h2>Findings</h2>
   <p>These are the questions films have answered, as examples of what the instrument can see. Each entry names the film, what both sides did and where the mechanism is documented.</p>
 
   <h3 id="settled-camera">The player and the follow camera</h3>
@@ -550,17 +550,17 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
     <li><strong>A held walk&rsquo;s clip runs at retail&rsquo;s rate:</strong> <code>kor_field_route_walk</code> steps <code>16</code> a pass through the same ten frames on both sides.</li>
     <li><strong><code>kor_field_route_walk</code>&rsquo;s displayed frame is its pass-two-back pose exactly,</strong> filmed over the passes before the save by <code>autorun_walk_route.lua</code> with <code>LEGAIA_FILM_SCENE</code> (<a href="retail-compare-divergence.html#the-walk-film-before-the-save">the walk film before the save</a>).</li>
   </ul>
-  <h4 id="settled-stair-warp"><code>kor3</code>&rsquo;s stair warp lands the camera on the destination block</h4>
+  <h4 id="settled-stair-warp"><code>kor3</code>: camera after the stair warp</h4>
   <p>With the state&rsquo;s queued first pass replayed (<code>--pad "0-3:LEFT,3-120:UP" --run</code>) the engine walks retail&rsquo;s path into the kind-0 tile, lands a vsync apart, and stands on retail&rsquo;s shot from the landing on (<a href="../subsystems/field-locomotion.html#the-timed-kind-0-warp">the timed warp</a>).</p>
   <p>The player turns on the landing too: the room selector&rsquo;s <code>4C 2x</code> runs under the landed sentinel and turns him by the octants it moves, to retail&rsquo;s <code>2048</code>. The slide along the wall turns the player on the pass that steps him: the pad controller stores the heading once a game frame, and the port holds its store to that frame under the retail walk. A 110-vsync film under a held Left holds retail&rsquo;s position, heading, yaw, eye and focus on every vsync, through the three turns of the stair rail&rsquo;s skid.</p>
-  <h4 id="settled-height">A carried player&rsquo;s height glides as retail&rsquo;s does</h4>
+  <h4 id="settled-height">Height of a carried player</h4>
   <p><code>tower_field_walk</code>&rsquo;s scripted stair walk reads <code>-32, -8, 0</code> a pass on both sides once the walker legs leave <code>+0x16</code> to the <a href="../subsystems/field-locomotion.html#vertical-settle">vertical settle</a>. A step snap would land it in one, and the camera fields off over its 61 passes read pitch <code>1</code>, eye Y <code>4</code>, eye Z <code>1</code> (<code>33</code>, <code>35</code>, <code>34</code> snapped).</p>
   <p>The leg itself spends on the game-frame grid in a prop run as in a timeline (<code>8</code> a pass rather than <code>4</code> a vsync), so the follow focus trails it a whole pass as retail&rsquo;s does: focus Z off reads <code>7</code>, eye Y <code>1</code> (<code>54</code> and <code>35</code> a vsync at a time).</p>
-  <h4 id="settled-ramp"><code>concnow_field_door_hop</code>&rsquo;s <code>_DAT_8007BCAC</code> climbs on both sides</h4>
+  <h4 id="settled-ramp"><code>concnow_field_door_hop</code>&rsquo;s <code>_DAT_8007BCAC</code></h4>
   <p>The door-hop record&rsquo;s <code>4C 49 0A 00 F0 00</code> is a 240-step ramp (<a href="../subsystems/script-vm-menuctrl.html">menuctrl</a>), which the engine had posted at once.</p>
   <p>The two climb at different rates (about <code>1.0</code> and <code>0.7</code> a vsync) to different ends (<code>266</code>, <code>234</code>): the ends are the footing the op read on another phase of the floor bob, and a ramp&rsquo;s rate is its span over the same 240 steps.</p>
 
-  <h3 id="settled-rng">Random draws on the right clock</h3>
+  <h3 id="settled-rng">Timing of random draws</h3>
   <p>The <code>rng</code> column, read as draws per vsync (step the LCG from one row&rsquo;s word to the next), names a consumer on the wrong clock. Every retail draw lands on a pass vsync, so an engine draw on a vsync between passes is a defect. Two were:</p>
   <ul class="bullets">
     <li>the ambient move-VM parts ticking on a counter of their own (<a href="../subsystems/field-ambient-fx.html#the-part-pool-and-the-halted-part-free">field ambient effects</a>);</li>
@@ -586,39 +586,39 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
   <p>An idle 300-vsync film (<code>--pad 900-901:L2</code>, nothing pressed inside the film) of <code>retock</code>, <code>taiku</code>, <code>nilboa</code>, <code>jou</code>, <code>deene</code>, <code>dohaty</code>, <code>noaru</code>, <code>chitei2</code>, <code>korb2</code> and <code>jouind</code> reads <code>off retail 0</code>.</p>
   <p>In <code>conc_field_card_boot</code>, <code>conc2_field_route_walk</code> and <code>dolk2_market_noa</code> every placement that parted turned or stepped at retail&rsquo;s rate one vsync early, and in <code>koin1_field_route_walk</code> one vsync late: the seed&rsquo;s pass parity, not a turn law. The film seats it (<a href="#phase-vsync">the game frame&rsquo;s phase</a>), and <code>conc</code>, <code>conc2</code> and <code>town01_field_card_boot</code> read <code>off retail 0</code>.</p>
   <p>What still parts is <code>dolk2</code> flat <code>70</code>, a vsync-one seat <code>64</code> units off retail&rsquo;s on every row, and wanderers (<code>doman</code> flats <code>21</code> / <code>23</code>, <code>koin1</code> flats <code>17</code> / <code>55</code> / <code>60</code>).</p>
-  <h4 id="settled-dolk2"><code>dolk2_market_noa</code>&rsquo;s flat <code>70</code> is the state&rsquo;s history, not a spawn defect</h4>
+  <h4 id="settled-dolk2"><code>dolk2_market_noa</code></h4>
   <p>The placement (<code>P1[41]</code>) heads on tile <code>(73, 119)</code>. The spawner <code>FUN_8003A1E4</code> seats it at <code>tile * 128 + 0x40</code> (<code>0x8003A328..0x8003A354</code>) and stores the seat tile <code>(z - 0x40) &gt;&gt; 7</code> into <code>+0x8D</code> (<code>0x8003A514..0x8003A534</code>): <code>(9408, 15296)</code>, tile <code>119</code>, the engine&rsquo;s seat.</p>
   <p>The state&rsquo;s node holds <code>(9408, 15232)</code> with <code>+0x8D = 120</code>, a tile the spawner cannot write from that header. The scene&rsquo;s <code>P2[7]</code> runs the context (<code>CC 46 51 49 78 ..</code>, an NPC run to <code>(73, 120)</code>) and moves it with its move programs, so the seat is what that beat left, and a film seeded from the scene&rsquo;s spawn does not replay it.</p>
   <p>The state is also a resident-patch capture, outside the retail set.</p>
-  <h4 id="settled-geremi"><code>geremi_field_door_hop</code>&rsquo;s flat <code>53</code> is not a facing defect</h4>
+  <h4 id="settled-geremi"><code>geremi_field_door_hop</code></h4>
   <p>The scene&rsquo;s system script (<code>P1[0]</code>) loops back to <code>CC 35 85 00 00 37</code> every pass, a zero-budget face-at whose terminal snap (<code>0x80037EF8..0x80037F04</code>) turns placement <code>53</code> onto the bearing of placement <code>55</code>, a wanderer.</p>
   <p>Retail&rsquo;s heading is that bearing one pass late on every vsync of the film, and the engine&rsquo;s tracks its own <code>55</code> the same way. The corpus&rsquo;s <code>facing</code> channel reading <code>.99</code> there is <code>55</code>&rsquo;s <code>rand()</code> history read through <code>53</code>.</p>
-  <h4 id="settled-header-tile">A placement with a motion stream stands on its header tile from the start</h4>
+  <h4 id="settled-header-tile">Start tile of placements with a motion stream</h4>
   <p>A placement with a motion stream and no talk or menu record stands on its header tile from the scene&rsquo;s start, as the spawner <code>FUN_8003A1E4</code> seats every partition-1 placement (<code>0x8003A328..0x8003A354</code>). The engine seats it there too.</p>
   <p>Started at the origin, <code>koin1</code>&rsquo;s floating flat <code>57</code> would walk from <code>(0, 0)</code> and stand at <code>(4, 0)</code> where retail&rsquo;s floats along <code>(9408..9632, 8512)</code>, its wander drawing on the wrong box. <code>koin1_field_route_walk</code>&rsquo;s <code>rng</code> agrees to its end (<code>35</code> of <code>35</code>) and both <code>koin1</code> films read <code>off retail 0</code>.</p>
 
   <h3 id="settled-talks">Talks</h3>
-  <h4 id="settled-talk-turn">A talk turns and restores the addressed placement on both sides</h4>
+  <h4 id="settled-talk-turn">Turning to the player</h4>
   <p><code>town01_field_card_boot</code> (<code>4-8:UP</code>, then Cross every <code>50</code> vsyncs) snaps flat <code>47</code> onto the player bearing as the box opens and writes its <code>+0x5A</code> back as the last page closes, on both talks of the film.</p>
   <p>The engine&rsquo;s edges land four vsyncs before retail&rsquo;s, the film&rsquo;s input latency on every press (the opening tap turns the player four vsyncs apart too).</p>
-  <h4 id="settled-talk-reopen">A mashed talk reopens on retail&rsquo;s pass</h4>
+  <h4 id="settled-talk-reopen">Reopening a talk</h4>
   <p>The field sound film <code>npc16_talk</code> (Cross every <code>8</code> vsyncs for <code>800</code>) opens and closes the talk on flat <code>52</code> at retail&rsquo;s vsyncs <code>143</code>, <code>247</code>, <code>279</code> and <code>383</code>: the pad controller waits out the <a href="../subsystems/field-locomotion-internals.html#touch-hold">touch hold</a> a talk&rsquo;s last page leaves. Without it the engine reopened at <code>127</code>, on the talker&rsquo;s first turn back, and the film&rsquo;s <code>rand()</code> column parted there rather than at <code>423</code>.</p>
-  <h4 id="settled-touch-mailbox">A post in the touch mailbox outlives the state&rsquo;s save</h4>
+  <h4 id="settled-touch-mailbox">The touch mailbox</h4>
   <p><code>town01_npc16_dialogue_first_page</code> holds <code>DAT_80073F1C = 0x34</code> from its first vsync, a post for flat <code>52</code> made before the capture. Retail&rsquo;s flat <code>52</code> consumes it at vsync <code>421</code> as its wander retires into <code>05 78</code>: the wait&rsquo;s touch-wake head (<a href="../subsystems/motion-vm.html#the-touch-post---fun_8003d038">motion VM</a>) cuts it short and the next leg starts at <code>423</code>.</p>
   <p>The film seats the post on the named placement&rsquo;s stream (<code>World::seed_ambient_touch_mailbox</code>; <code>LEGAIA_RC_NO_MAILBOX_SEAT=1</code> keeps the seed&rsquo;s empty slot), and the <code>npc16_talk</code> film&rsquo;s <code>rand()</code> column agrees on all <code>799</code> rows. Read with <code>autorun_field_rand_callers.lua</code> under the film&rsquo;s pad (<code>LEGAIA_PAD_SCRIPT</code>, <code>LEGAIA_CTX_LOG=1</code>), which also showed retail ticking flat <code>73</code> ahead of <code>52</code>, as the engine does.</p>
-  <h4 id="settled-talk-restore">A wanderer&rsquo;s turn after a talk starts from the restored heading</h4>
+  <h4 id="settled-talk-restore">A wanderer&rsquo;s turn after a talk</h4>
   <p>A state saved inside a talk holds the talker&rsquo;s touch save in <code>+0x5A</code> (the one placement whose record runs, <code>+0x10 &amp; 0x100</code>). The film seats it (<code>retail_talk_facing_save</code>, <code>World::seed_talk_facing_save</code>) so the talk&rsquo;s end restores it; a harness seat.</p>
   <p>Talk films with Cross every <code>40</code> vsyncs over <code>town01_npc16_dialogue_first_page</code>, <code>koin3_gold_card_guard_talk</code>, <code>casino_ticket_counter_dialog</code>, <code>retock_innkeeper_talk_open</code> and <code>town01_tetsu_topic_prompt</code> then hold every talker on retail&rsquo;s heading through the talk and after it.</p>
   <p>The wanderers&rsquo; resume after the last page lands on retail&rsquo;s pass once the streams tick behind the talk&rsquo;s teardown (<a href="../subsystems/motion-vm.html#world-stream">motion VM</a>). <code>town01_npc16_dialogue_first_page</code> (Cross every <code>40</code> vsyncs from <code>20</code>) reads <code>off retail 0</code>, every placement on retail&rsquo;s seat, heading, clip and cursor for its <code>360</code> vsyncs, and <code>koin3_gold_card_guard_talk</code> and <code>koin1_field_route_walk</code> read the same.</p>
-  <h4 id="settled-talk-stands">A talk stands every deferring wanderer, not only the talker</h4>
+  <h4 id="settled-talk-stands">Wanderers during a talk</h4>
   <p>As on retail, under an open box the rest neither walk nor draw. With the player engaged for the whole run (<a href="../subsystems/motion-vm.html#the-0x8a-byte-is-a-suppression-mask-not-an-enable">motion VM</a>) <code>retock_innkeeper_talk_open</code>&rsquo;s <code>rng</code> agrees <code>150</code> of <code>150</code> and <code>retock_inn_stay_prompt</code>&rsquo;s <code>150</code> of <code>151</code>.</p>
   <p>Over the idle set the placement rows off retail&rsquo;s heading read <code>7449</code> (<code>13452</code> holding the talker alone), and off its seat <code>8607</code> (<code>15950</code>).</p>
 
   <h3 id="settled-records">Script records, legs and cutscene glides</h3>
-  <h4 id="settled-beat-turn">A beat&rsquo;s last turn holds when the engine plays the beat</h4>
+  <h4 id="settled-beat-turn">The last turn of a beat</h4>
   <p><code>son</code> <code>P2[5]</code> turns Luctes (flat <code>10</code>) onto <code>0x600</code> at <code>(2432, 7936)</code>, and the engine film from the mid-beat checkpoint ends on the same heading and seat.</p>
   <p>A checkpoint after the beat seeds through the card load, whose entry stands him on his record&rsquo;s <code>0xE00</code>, so its facing miss is the seed&rsquo;s, not the engine&rsquo;s; the comparison seats the beat&rsquo;s turn (<a href="retail-compare.html#seeding">the seeding model</a>).</p>
-  <h4 id="settled-glide">A cutscene glide steps once a game frame</h4>
+  <h4 id="settled-glide">Rate of cutscene glides</h4>
   <p>The mover <code>FUN_801DC0BC</code> adds <code>DAT_1F800393</code> to its progress once a frame, and every pose holds until the next frame.</p>
   <p>Whether its first step lands on the arming frame depends on where the arm runs. The mover links at the tail of list <code>0</code> and the walk reads each node&rsquo;s next pointer before its tick (<a href="retail-compare.html#mid-script">mid-script states</a>). So a glide the system script arms steps on its frame, and one a record context arms as list <code>0</code>&rsquo;s last node, or a placement&rsquo;s record arms from list <code>2</code>, steps from the next.</p>
   <ul class="bullets">
@@ -629,18 +629,18 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
   <p>The field camera follows the rule (<code>World::glide_armed_after_walk</code>). Camera rows off retail read <code>0</code> on <code>bylon_mist</code>, <code>364</code> on the tree film (the rest a frame-step change at <code>524</code>), <code>189</code> on <code>chapter2_garmel_pre_zeto</code> and <code>614</code> on <code>garmel_zeto_defeat_pre_line</code>.</p>
   <p>Credited one a vsync, <code>son_field_door_hop</code>&rsquo;s glides would stand between two of retail&rsquo;s poses on the vsyncs between, and the one armed inside the film trail retail&rsquo;s by <code>step - 1</code> frames for its whole flight. So the step is credited on the frame&rsquo;s opening vsync (<code>FrameClock::count_credited_frame</code>).</p>
   <p>With that, the camera fields off retail read <code>0</code> vsyncs on <code>son_field_door_hop</code>, <code>taiku2_field_door_hop</code> and <code>vozz_genesis_tree_songi</code>, and <code>3</code> on <code>concnow_field_door_hop</code>, whose <code>rng</code> column agrees to the end (<code>100</code> of <code>100</code>). The follow ease keeps banking vsyncs toward its passes.</p>
-  <h4 id="settled-wait-restart">A record&rsquo;s wait restarts when a player leg it armed lands</h4>
+  <h4 id="settled-wait-restart">Waits after a player leg</h4>
   <p><code>tower_field_walk</code>&rsquo;s lift glides the player, fades and waits <code>4A 3C</code>. Retail moves the player <code>60</code> vsyncs after the glide lands, not after the fade begins: the landing clears the record&rsquo;s <code>+0x54</code> (<a href="../subsystems/script-vm-opcodes.html#0x37--0x41--0x47-yield-family-motion-ops">script VM</a>).</p>
   <p>The engine lands the move on retail&rsquo;s vsync: player position off <code>16</code> vsyncs, camera <code>101</code>, <code>rng</code> <code>52</code> of <code>150</code>.</p>
-  <h4 id="settled-leg-next-pass">A record waiting on a player leg moves on the pass after the leg lands</h4>
+  <h4 id="settled-leg-next-pass">Records that wait for a player leg</h4>
   <p>The runner steps the record ahead of the walk kernel in the object&rsquo;s tick (<code>FUN_8003BC08</code>: runner at <code>0x8003BD34</code>, kernel at <code>0x8003BD50</code>), so on the landing pass it still finds the leg in flight.</p>
   <p><code>tower_field_walk</code>&rsquo;s lift record walks the player, lands and walks him on; resumed on the landing pass, each later leg would start a pass ahead of retail&rsquo;s. The engine resumes it on the next pass, and the player stands on retail&rsquo;s position on every vsync of the film.</p>
-  <h4 id="settled-let-through">The camera reads the locked player&rsquo;s let-through as the player&rsquo;s tick saw it</h4>
+  <h4 id="settled-let-through">Camera and the locked player</h4>
   <p>The let-through is <code>0x1F800394 &amp; 0x10000</code>. <code>FUN_801D1344</code> tests it at <code>0x801D1704</code> and pins the focus onto the carried player before the objects&rsquo; records run, so the record&rsquo;s <code>2F 10</code> on the pass after the last leg lands (vsync <code>215</code>, recorded on retail) still leaves the focus on the landing.</p>
   <p>Read live after the slice, the focus would stop a pass short for good. <code>tower_field_walk</code>&rsquo;s camera rows off retail read <code>2</code> (<code>101</code> read live): the two the post-warp snap leaves, since the record snaps on the player before the kernel steps him that pass.</p>
 
   <h3 id="settled-doors">Doors, arrivals and the battle intro</h3>
-  <h4 id="settled-arrival">A door&rsquo;s arrival opens on retail&rsquo;s vsync and pass</h4>
+  <h4 id="settled-arrival">Arrival through a door</h4>
   <p>In the retail-faithful mode the field init holds the mode-<code>2</code> vsyncs it reads (<a href="../subsystems/cutscene.html#the-credits-hold-for-each-scene-load">cutscene</a>), the first tick after it opens a game frame, and a walk-on record spawned from that frame takes its first slice in it.</p>
   <ul class="bullets">
     <li><code>juui1_vortex_exit_flash</code> holds flats <code>9..=11</code> on retail&rsquo;s seats under the closing flash: their compass walks run on past the record&rsquo;s <code>3F</code>, which the port ends the record on (<a href="../subsystems/script-vm-opcodes.html#0x37--0x41--0x47-yield-family-motion-ops">script VM</a>).</li>
@@ -648,7 +648,7 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
     <li><code>son_arrival_from_doman</code> takes the arrival record&rsquo;s seat on the first mode-<code>3</code> vsync, as retail does.</li>
   </ul>
   <p>Retail&rsquo;s first two frames there run <code>4</code> vsyncs, the first past the <code>0x2D0</code> rung on the arrival record&rsquo;s camera re-centre, which the model prices (<a href="../subsystems/engine-runtime.html#one-off-work-a-frames-tick-runs">engine: one-off work a frame&rsquo;s tick runs</a>). The film&rsquo;s position rows agree from the arrival on.</p>
-  <h4 id="settled-battle-intro">Field placements stand still under the battle intro</h4>
+  <h4 id="settled-battle-intro">Placements during the battle intro</h4>
   <p>The intro&rsquo;s init rebuilds the actor lists and stores game mode <code>9</code> (<code>FUN_801CE8CC</code>), so no placement&rsquo;s driver <code>FUN_8003BC08</code> runs until the fight. Until the mode-<code>8</code> store the field frame runs whole: a walked roll and a scripted fight&rsquo;s op <code>3E</code> both store it on the frame after, and <code>vozz_genesis_tree_songi</code>&rsquo;s ambient emitter draws a whole pass there.</p>
   <p><code>rim_elm_queen_bee_battle</code> (interpreter film) holds the seed <code>0xE49D91B4</code> from the intro&rsquo;s seeding (vsync <code>92</code>) to the battle&rsquo;s first draw (<code>234</code>). The engine&rsquo;s wanderers stand still through that window too, so it opens on retail&rsquo;s seed; drawing, they would draw twenty times and open the fight on another.</p>
   <p>What still parts is the opening&rsquo;s clock and one seat in its order. The engine&rsquo;s intro starts at the trigger, where retail spends six vsyncs in mode <code>8</code> loading the intro overlay, and with the load pauses kept its fight stands on the battle load as retail&rsquo;s does from mode <code>21</code> (vsync <code>235</code>) to its first steady pass at <code>363</code>. A <code>--rand-callers</code> recording lists retail&rsquo;s draws through that load: the species order, four frame-driver discards, the idle phases and the formation roll. The engine deals the same nine setup words in one tick and stands on retail&rsquo;s seed at its first steady pass. It gets there with the round&rsquo;s five initiative rolls already drawn: retail rolls them on the round-start pass at <code>545</code>, behind that pass&rsquo;s discard and ahead of the pick&rsquo;s tie draw, and has run four discards under the load that the engine has not. The two cancel at the first steady pass, and the keys are rolled off other words. The four discards are the sweep&rsquo;s own passes: the frame driver draws at the head of every pass and seats the fight on its first pass at entry counter <code>0x84</code> or more, so the loader&rsquo;s words stand behind them. A back attack&rsquo;s round starts on the pass the intro timer expires, where a plain open seeds a pass later. With those three in, the engine draws this state&rsquo;s stream site for site through the first round&rsquo;s picks. The discards ahead of the loader count the first pass&rsquo;s step, which the intro&rsquo;s completion frame leaves: the engine prices that frame (the attach of the battle track, whose byte copies dominate it, and the intro style&rsquo;s own work) and opens on retail&rsquo;s step on all three filmed entries, <code>2</code> on the Queen Bee, <code>4</code> on Songi&rsquo;s Vozz fight and <code>1</code> on a walked <code>noaru</code> fight (<a href="../reference/open-rev-eng-threads.html#battle-rendering">open thread</a>). The sweep and name-hold passes, which retail runs at <code>3</code> for thirty passes after the load on a party of three, are priced and match retail&rsquo;s count from the loader to the round start.</p>

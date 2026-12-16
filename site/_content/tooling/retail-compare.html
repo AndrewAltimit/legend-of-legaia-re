@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; retail comparison corpus</div>
   <h1>Retail comparison corpus</h1>
-  <p class="lede">How far is the port from the original game ("retail"), and where? The retail comparison corpus answers that for every captured moment at once. For each retail save state in the library that the engine can be put into, it seeds the engine into the same situation, lets it settle, and scores what the engine shows against what retail showed - channel by channel, state by state - then ranks the states worst first and holds the scores to a ratcheted baseline. It is the breadth sibling of the single-mechanism oracles (<code>field_camera_zone_oracle</code>, <code>retail_frame_oracles</code>, <code>vram-oracle</code>, <code>audio-trace</code>): those pin one mechanism exactly, this one asks how far the whole port is from retail at every captured moment, and ranks the moments by how far.</p>
+  <p class="lede">The retail comparison corpus measures how far the port is from the original game ("retail") at every captured moment. For each retail save state in the library that the engine can be put into, it seeds the engine into the same situation, lets it settle, and scores what the engine shows against what retail showed - channel by channel, state by state - then ranks the states worst first and holds the scores to a ratcheted baseline. It is the breadth sibling of the single-mechanism oracles (<code>field_camera_zone_oracle</code>, <code>retail_frame_oracles</code>, <code>vram-oracle</code>, <code>audio-trace</code>): those pin one mechanism exactly, this one asks how far the whole port is from retail at every captured moment, and ranks the moments by how far.</p>
 </header>
 
 <section class="doc-section" id="how-it-works" data-doc="how-it-works,contents">
-  <h2>What it answers, and how it works</h2>
+  <h2>How it works</h2>
   <p>The question is breadth: at each moment someone captured from the original game, does the port show the same thing? Each captured moment is a save state, and the answer for it is a set of scores between 0 and 1, one per compared observable.</p>
   <p>Nothing here runs an emulator. A save state&rsquo;s RAM holds every retail observable the corpus compares, and its VRAM holds the frame that was on the TV - the display registers say which rectangle - so retail&rsquo;s side is read offline, the way <code>mednafen-state vram-dump --display-crop</code> reads it. The engine&rsquo;s side is a real session, seeded through the port&rsquo;s own card-load path and ticked forward.</p>
   <figure class="diagram">
@@ -59,7 +59,7 @@
   </table>
   </div>
 
-  <h3 id="terms">Words this page uses</h3>
+  <h3 id="terms">Terms</h3>
   <p>The <a href="../reference/glossary.html">glossary</a> has the full list; these are the terms the page leans on.</p>
   <dl class="kv terms">
     <dt>State, capture</dt><dd>One retail <a href="../reference/glossary.html#t-save-state">save state</a> from the library: an emulator&rsquo;s snapshot of the whole console at one instant. The page says "the capture holds X" for what that snapshot&rsquo;s RAM or VRAM contains.</dd>
@@ -163,7 +163,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <dt><code>LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"</code></dt><dd>Replaces seat variables after the seat is computed, an empty value removing one. Entries split on newlines, and on a <code>;</code> only where an assignment (<code>NAME=</code>) follows it, so a seat value that is itself a <code>;</code>-joined list (<code>LEGAIA_SEAT_DANCE_PROPS</code>) passes whole.</dd>
   </dl>
   <p>A sweep of one value under <code>--fresh --filter =&lt;label&gt;</code> says which seat moves a frame before any seat code changes; the Done-arm camera walk back (<a href="retail-compare-divergence.html#an-ease-out-camera-carries-its-history">an ease-out camera carries its history</a>) was found by sweeping the displayed yaw this way. The override is a probe only: the cache keys on every <code>LEGAIA_*</code> variable, so an override run never feeds a normal one.</p>
-  <h4 id="run-gate-late">Is a residual the frame&rsquo;s phase, or a missing draw?</h4>
+  <h4 id="run-gate-late">Frame phase and missing draws</h4>
   <p><code>LEGAIA_CAPTURE_GATE_LATE=&lt;ticks&gt;</code>, through the override, takes a gated frame that many world ticks after its gate first opens, every seed and drive still running (a display-lag retake counts back from the later tick). It asks whether a residual is the frame&rsquo;s phase or a draw the engine lacks. The Flying Knee stills answer it both ways:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -191,7 +191,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   </ul>
   <p><a href="#divergence">Divergence shapes</a> is the longer lookup: what a low score looks like, and what it has turned out to mean.</p>
   <div class="callout callout-trap"><p class="callout-title">The side-by-side PNGs are retail pixels</p><p>The report directory holds frames from your disc. It stays under the gitignored <code>captures/</code> tree and is never committed.</p></div>
-  <h3 id="trace-switches">Switches that open a battle state up</h3>
+  <h3 id="trace-switches">Switches for battle states</h3>
   <p>Each is an environment variable. The first adds to the report; the rest print on stderr.</p>
   <dl class="kv">
     <dt><code>LEGAIA_RC_CAM_TRACE=1</code></dt><dd>Adds to the <code>camera</code> detail: the engine&rsquo;s camera phase, live pose and glide target against retail&rsquo;s live pose and tween-table endpoints, the origin-alignment mask, and per combatant both sides&rsquo; live pair, body pair, heading, clip and monster size class.</dd>
@@ -211,7 +211,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 <section class="doc-section" id="ratchet" data-doc="the-ratchet">
   <h2>The ratchet</h2>
   <p>A ratchet is a check that fails when a measured number gets worse than the committed one. Here the committed numbers are in <code>scripts/ci/retail-compare-baseline.json</code>, which holds, per state label, each measured channel&rsquo;s score, plus every state&rsquo;s class. The disc-gated test <code>retail_compare_corpus</code> re-runs the corpus against it.</p>
-  <h3 id="ratchet-fails">What fails the check</h3>
+  <h3 id="ratchet-fails">Failures</h3>
   <ul class="bullets">
     <li>any state&rsquo;s channel falls more than <code>0.0005</code> (the JSON round-trip slack) below its baselined score;</li>
     <li>a baselined channel of a state the run did seed goes unmeasured;</li>
@@ -220,7 +220,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   </ul>
   <p>Two things are skipped rather than failed. A baselined state missing from the local library is skipped, since backups are per-machine. The image channel is skipped unless the run renders frames (<code>LEGAIA_RETAIL_COMPARE_IMAGES=1</code>, which needs a display).</p>
   <p>The test is disc-gated (<code>LEGAIA_DISC_BIN</code>) and finds the library and the extracted disc through <code>LEGAIA_SAVES_LIBRARY</code> / <code>LEGAIA_EXTRACTED_DIR</code> before the repo-relative defaults - in a git worktree the data lives in the main checkout.</p>
-  <h3 id="ratchet-bless">What a bless does</h3>
+  <h3 id="ratchet-bless">Accepting new scores</h3>
   <p>A rise is allowed and is folded in by a reviewed <code>--bless</code>. A bless merges into the existing file:</p>
   <ul class="bullets">
     <li>A state outside a <code>--filter</code>, or one the run could not seed, keeps its baselined channels.</li>
@@ -239,7 +239,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <li>Nothing that reads the baseline as the retail scores (the site&rsquo;s frame-match tile, <code>play-depth.py</code>) takes <code>patched_states</code> in.</li>
   </ul>
   <p>A difference on a patched-disc state is a lead to confirm against a retail capture, not a measured engine defect.</p>
-  <h4 id="ratchet-check-split">Holding the two lists to the manifest</h4>
+  <h4 id="ratchet-check-split">Checking the two lists against the manifest</h4>
   <p><code>retail-compare.py --check-split</code> holds the two lists to the manifest with neither the disc nor a build, and runs in the Repo Gates job. Every <code>patched_states</code> row must name a scenario with a <code>resident_patch</code>, every <code>states</code> row one without, and the scenarios sharing one backup must agree.</p>
   <p>The loosening gate reads <code>patched_states/&lt;state&gt;/&lt;channel&gt;</code> under the same <code>states/...</code> key, so moving a row between the lists is no loosening and a fall on a patched-disc state still needs its ledger entry.</p>
   <h4 id="ratchet-resident-disc">Running the engine on the patched image</h4>
@@ -251,14 +251,14 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <li>An image missing from the machine falls back to the retail disc. The report flags the state at its head and in its entry, and the ratchet neither compares it against the baseline (cut on its own image) nor writes it into one: <code>--check</code> prints it as <code>[skip]</code> with the reason.</li>
     <li>The images are never committed.</li>
   </ul>
-  <h4 id="ratchet-which-image">Telling which image a state was made on</h4>
+  <h4 id="ratchet-which-image">Identifying a state's disc image</h4>
   <p>Which image a state was made on is read off its resident executable. Every <code>SCUS_942.54</code> byte where a candidate image differs from retail must hold the candidate&rsquo;s value in the state&rsquo;s RAM, and what else differs must fall inside the runtime mask of the retail-clean states (the same mask <a href="pcsx-redux-automation.html#patched-disc-taint"><code>patch_taint_audit.py scan</code></a> learns).</p>
   <p>The executable cannot tell builds apart that share it - the three Delilas images do - and there the capture&rsquo;s own description names the image.</p>
-  <h4 id="ratchet-shiny">A <code>shiny-seru</code> state replays that build&rsquo;s battle-entry draw</h4>
+  <h4 id="ratchet-shiny">A <code>shiny-seru</code> states</h4>
   <p>The patch&rsquo;s setup routine calls <code>rand()</code> once at battle init for its shiny roll (<code>legaia_code_hooks::shiny_seru</code>), ahead of the formation draws, and the engine&rsquo;s twin is the <code>WorldToggles::shiny_seru</code> roll. Both halves run the <a href="retail-compare-seeding.html#both-halves-run-retail-faithful">retail-faithful mode</a>, which turns that roll off.</p>
   <p>So the run sets <code>RetailBattle::resident_shiny_seru</code>: the headless seed turns the roll back on and the child gets <code>LEGAIA_BATTLE_SHINY_SERU=1</code>, and both sides deal the fight off the same stream position the build did. Without it the child replays <code>shiny_refactor_gimard_levelup</code>&rsquo;s Gimard cast one draw short, and its frame shows the cast&rsquo;s hit counter where retail shows the magic level-up notice.</p>
   <p>No other resident patch in the corpus has an engine switch behind it, so every other state runs the pin unchanged.</p>
-  <h4 id="ratchet-delilas">The Delilas captures hold their build&rsquo;s defects</h4>
+  <h4 id="ratchet-delilas">Delilas captures</h4>
   <p>The Delilas captures record defects of the patcher builds they were made on (the welded hammer slab and its stray texels, Gi&rsquo;s detached fist), and on their own images the engine draws those defects too.</p>
   <p>Pointing <code>LEGAIA_PATCHED_DISCS</code> at a directory holding a fresh <code>legaia-patcher</code> build under the capture&rsquo;s image name renders the same battle instant on the current patch instead. That is a check of the mod, not a score: the retail frame still shows the old build.</p>
 </section>
@@ -283,7 +283,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   </table>
   </div>
   <p>Unseeded states stay in the report with their reason, so the summary counts what the instrument cannot reach instead of dropping it. A minigame the retail state shows <em>inside</em> a field-run frame (the casino floor, the dance hall before the song) is a <code>field</code> state and is scored as the field it is.</p>
-  <h3 id="running-scene">A field state is named by the scene it is running</h3>
+  <h3 id="running-scene">Names of field states</h3>
   <p>A field-run state is named by the scene it is <strong>running</strong>, which is not always the label. A walked door writes the destination label to <code>0x8007050C</code> with the scene-change packet, frames before the field init loads the block and stores its raw CDNAME define to <code>0x80084540</code>.</p>
   <p>A capture in that window shows the outgoing scene - its frame, camera, player and track - under the incoming label. The corpus therefore scores it as the scene the define names and records the label as <code>pending_scene</code> in the detail (<code>RetailObs::settle_on_loaded_scene</code>; see <a href="retail-compare-divergence.html#arrival-states-are-captured-before-the-town-runs">the arrival states</a>).</p>
   <p>Such a state holds the outgoing scene&rsquo;s records, which the engine leaves with the change the gate&rsquo;s resume replays. What happens next depends on the instrument:</p>
@@ -318,9 +318,9 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     </tbody>
   </table>
   </div>
-  <h3 id="obs-save-window">The game-state window is the front of a save block</h3>
+  <h3 id="obs-save-window">The game-state window</h3>
   <p>The live game-state window is byte for byte the front of a save block - the save composer copies exactly these bytes over its buffer (<a href="../subsystems/save-screen.html#which-buffer-the-sum-runs-over">save screen</a>). So the corpus pads it to a block and lifts it through <code>legaia_save::SaveFile::from_retail_sc_block</code>, the same parse a memory-card load goes through. Party, story flags, the 256-slot bag and gold therefore come out in the engine&rsquo;s own schema on both sides.</p>
-  <h3 id="obs-display-crop">Both emulators crop the displayed frame by one rule</h3>
+  <h3 id="obs-display-crop">Cropping the displayed frame</h3>
   <p>A PCSX-Redux state carries its GPU as one protobuf submessage: the <code>GPUSTAT</code> word, a <code>0x400</code>-byte log of the last value written to each GP1 command, and the 1 MiB VRAM. <code>psx_pcsx_redux::gpu</code> finds it by shape (a <code>0x400</code> and a <code>0x100000</code> member side by side).</p>
   <p>It reads the display start off <code>GP1(0x05)</code> and the mode off <code>GP1(0x08)</code> - the same pair a mednafen state stores as <code>DisplayFB_XStart/YStart</code> and <code>DisplayMode</code> - so both emulators crop the displayed frame by one rule.</p>
 </section>
@@ -570,12 +570,12 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>Retail&rsquo;s heading is <code>+0x26</code> on every actor node. The engine keeps the player&rsquo;s as <code>render_26</code> and each placement&rsquo;s in <code>World::npcs.headings</code>, both a half-turn from retail&rsquo;s space (<code>engine = retail + 0x800</code>; a placement with no entry is the spawn default, retail <code>0</code>).</p>
   <p>This channel and the <a href="#the-npcs-channel">npcs channel</a> read those stored records, never the draw accessors the smooth field actors interpolate (<code>World::field_npc_drawn_pose</code>). The seed and the image child both run under <code>WorldToggles::pin_retail</code>, which turns <code>smooth_actors</code> off.</p>
 
-  <h4 id="ch-facing-player">When the player is scored</h4>
+  <h4 id="ch-facing-player">Scoring the player</h4>
   <p>The player is scored only while retail&rsquo;s heading still equals the arrival facing <code>_DAT_80073EFC</code> that the entry script&rsquo;s <code>4C 3A</code> gave it. A card load zeroes that word, so every card-boot state is scored.</p>
   <p>Once the pad has turned the player, the heading is walk history. The seat replays it like the position - as the arrival facing, so an entry script&rsquo;s <code>4C 3A</code> in the settle window hands over the same heading - and the channel does not score it. The image child takes retail&rsquo;s heading whichever way it was turned, as <code>LEGAIA_SEAT_HEADING</code>.</p>
   <p>A non-zero arrival facing is a door&rsquo;s, which the card-load seed zeroes, so the seed seats it before settling.</p>
 
-  <h4 id="ch-facing-placements">Which placements are scored</h4>
+  <h4 id="ch-facing-placements">Scored placements</h4>
   <p>A retail node is matched to its placement by the flat record index <code>+0x50</code> (<code>N0 + slot</code>, <code>FUN_8003A1E4</code>). It is scored only when both of these hold:</p>
   <ul class="bullets">
     <li>the engine holds that placement within 96 units of retail&rsquo;s position - a placement in the wrong place is the position&rsquo;s miss, not the heading&rsquo;s;</li>
@@ -584,7 +584,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>A placement no script or walk has surfaced a position for stands on its MAN seat and is not scored, since a story-history park of an undrawn marker or a captured talk reads as a miss there. <code>LEGAIA_RC_FACING_DUMP</code> lists those as <code>facing-seated</code> lines, and across the field corpus only two non-ambient rows there part from retail.</p>
   <p>The detail lists every heading more than a sixteenth turn off with both values, and tags the party-bank placements (<code>+0x10 &amp; 0x01000000</code>). Set <code>LEGAIA_RC_FACING_DUMP</code> to print every matched pair.</p>
 
-  <h4 id="ch-facing-ambient">A placement the ambient motion VM is turning is not scored</h4>
+  <h4 id="ch-facing-ambient">Placements that are turning</h4>
   <p>Such a placement is recognised by two things (<code>retail_ambient_heading</code>):</p>
   <ul class="bullets">
     <li>its node runs <code>FUN_80038158</code> (<code>+0x10 &amp; 0x80</code>, with no script or pursue context holding it under <code>+0x500</code>);</li>
@@ -593,7 +593,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>Its <code>+0x26</code> is where the stream stood at the capture instant. A <code>0x04</code> ramp loop&rsquo;s phase is ticks since the entry: <code>cave01</code>&rsquo;s Piura sways between <code>0</code> and <code>0x800</code> on a 66-tick cycle and was caught <code>24</code> ticks into a leg. A wanderer&rsquo;s compass point is the <code>rand()</code> stream&rsquo;s pick, held through the next wait.</p>
   <p>Neither is replayed by the seed, so the heading is walk history exactly as the player&rsquo;s is. The detail counts them as <code>ambient</code>; a state whose only placements are ambient walkers measures no facing.</p>
 
-  <h4 id="ch-facing-leg">A remaining miss is a leg the engine wrote differently</h4>
+  <h4 id="ch-facing-leg">Remaining misses</h4>
   <p>The channel measures whichever leg wrote the heading - an entry pose, a cutscene face-at or rotate, a talk snap - so a remaining miss is a leg the engine wrote differently or not at all.</p>
   <div class="callout callout-limit">
     <p class="callout-title">The gate can sample a turn before it lands</p>
@@ -612,12 +612,12 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>The facing channel only scores a placement within 96 units of its retail seat. A placement standing in the wrong place, or one the engine draws while retail has it parked on the off-map seat, was therefore scored nowhere. This channel scores where each placement stands, matched by the same flat index, with ambient walkers left out for the same reason as there. The detail lists every miss with both positions and which side parks it.</p>
   <p>The off-map park seat is <code>(16320, 16320)</code>, or half a tile short of it on an axis, where a spawn section&rsquo;s <code>41</code> step after the park seat leaves a placement.</p>
 
-  <h4 id="ch-npcs-parked">Two parked placements still score their exact coordinates</h4>
+  <h4 id="ch-npcs-parked">Parked placements</h4>
   <p>The park window only classifies a node as parked. A placement both sides park scores 1 on retail&rsquo;s coordinates and 0 anywhere else.</p>
   <p>Exactness is safe to ask for because a park seat is a script literal and the spawn section&rsquo;s <code>41</code> step after it is a whole step, so retail RAM carries no sub-step spread there. Across the field and world-map corpus every parked pair the engine holds sits on retail&rsquo;s exact coordinates.</p>
   <p>A one-step miss is therefore a placement difference, which the window alone would have scored as a match. <code>town01</code> <code>P1[36]</code> without its spawn section&rsquo;s <code>41 00 01</code> leg parks at <code>(16320, 16320)</code> against retail&rsquo;s <code>(16320, 16256)</code>.</p>
 
-  <h4 id="ch-npcs-shapes">Its misses fall into three shapes</h4>
+  <h4 id="ch-npcs-shapes">Kinds of miss</h4>
 
   <p><strong>1. A record that ran on other flags.</strong> A placement&rsquo;s record places it at scene entry from the story flags of that moment (<code>town01</code> <code>P1[33]</code>: a <code>4C 51</code> per flag arm, none for the parked case). The seed enters the scene with the capture&rsquo;s flags, which can be later ones. The flags channel reads the bitmap now, not at entry, so it cannot see this.</p>
 
@@ -651,11 +651,11 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <h2>The image channel</h2>
   <p>The image channel compares the frame retail had on screen with the frame the engine draws for the same state. It is the corpus&rsquo;s accuracy metric, so most of this section is about making the two frames comparable: the same rows, the same rasteriser rules, the same instant.</p>
 
-  <h4 id="img-compared-frame">Which rows are compared</h4>
+  <h4 id="img-compared-frame">Compared rows</h4>
   <p>Retail&rsquo;s drawing area is <code>320 &times; 224</code> at draw offset <code>(0, 4)</code> / <code>(0, 244)</code>, and the display scans out from the same origin (<a href="../subsystems/renderer.html#frame-setup">renderer</a>). The compared frame is therefore the top <code>224</code> rows of the display crop; the rows below are never drawn. A state whose display is not <code>320</code> wide is not scored; every seeded corpus state&rsquo;s is.</p>
   <p>The port keeps a <code>320 &times; 240</code> logical screen whose row <code>y</code> is retail&rsquo;s draw row <code>y</code>: the <code>OFY = 114</code> bias puts the GTE origin on the same row in both.</p>
 
-  <h4 id="img-accuracy-mode">The child draws the way the GPU does</h4>
+  <h4 id="img-accuracy-mode">Drawing for the comparison</h4>
   <p>Because the channel is the accuracy metric, the child runs with <code>--retail --psx-render</code>: PSX mode on the <a href="../subsystems/renderer-port.html#the-native-target">native target</a>. Every pass is drawn at the display&rsquo;s own <code>320 &times; 240</code>, with retail&rsquo;s vertex snap, fill rule, texel rounding and dither. Its capture is the native frame, compared pixel for pixel with the crop.</p>
   <p>A state made in PCSX-Redux is the one exception to the console&rsquo;s rules. That emulator&rsquo;s software GPU differs from the console in four ways (<a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">a PCSX-Redux frame keeps what the console floors</a>):</p>
   <ul class="bullets">
@@ -667,7 +667,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>So the child for such a state runs with <code>LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux</code> (<code>PsxTexelRule::PcsxRedux</code>), and the score measures the engine, not the capture&rsquo;s rasteriser. A Mednafen capture matches the console&rsquo;s rule.</p>
   <p>Any other render mode is a capture at an integer scale <code>s</code> of the stage (engine row <code>s * y</code> is retail row <code>y</code>), whose top <code>224 * s</code> rows are box-filtered down by <code>s</code>. Those modes are the <a href="retail-compare-image.html#the-smoke-tier">smoke tier</a>, never the score.</p>
 
-  <h4 id="img-metric">Four numbers per state</h4>
+  <h4 id="img-metric">Scores per state</h4>
   <dl class="kv">
     <dt><code>within</code> (the <code>image</code> score)</dt><dd>the fraction of <code>8 &times; 8</code> blocks whose mean colour is within <code>24</code> of retail&rsquo;s on every channel</dd>
     <dt><code>exact</code></dt><dd>the fraction of pixels identical to retail&rsquo;s, compared as the 15-bit words the framebuffer holds</dd>
@@ -679,7 +679,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <p>It says that no block of the picture is visibly the wrong colour. A block test moves on a wrong camera, missing or extra geometry, wrong CLUTs and wrong overlays, which is what it is for: ranking states by what a player would notice. It does not move on a texture sampled a texel off, an edge a pixel out or a limb a pass early, and a frame can score 1.000 with half its pixels different. <code>exact</code> is the number that says identical.</p>
   </div>
 
-  <h4 id="the-pixel-scores">The pixel scores have no noise to forgive</h4>
+  <h4 id="the-pixel-scores">Repeatability of the pixel scores</h4>
   <p>A save state holds the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> and the frame, so retail&rsquo;s own packets can be drawn again under the rules of the GPU that drew them. Where the state still holds the displayed frame&rsquo;s table, that raster reproduces the frame to the last pixel on both emulators. So a pixel that differs is one of two things:</p>
   <ul class="bullets">
     <li><strong>the engine&rsquo;s</strong>: a vertex, a texel, a colour or a draw retail did not have;</li>
@@ -720,7 +720,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   </div>
 
 
-  <h3 id="image-reference">Reading a frame closely, and which instant it is</h3>
+  <h3 id="image-reference">Examining one frame</h3>
   <p><a href="retail-compare-image.html">Image channel instruments</a> holds the rest of the channel: the smoke tier that guards the render modes the score never uses, the tools for telling one frame&rsquo;s differences apart, and the catalogue of what a battle drive takes back so that its frame is the one the display showed.</p>
   <ul class="bullets cols-2">
     <li><a href="retail-compare-image.html#the-smoke-tier">The smoke tier</a></li>
@@ -773,7 +773,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   </ul>
 
 
-  <h3 id="divergence-reference">Every worked shape</h3>
+  <h3 id="divergence-reference">List of divergence shapes</h3>
   <p>The table names the common shapes. The reference page works these through, each with the states that show it, what was measured and what the harness or the engine does about it:</p>
   <ul class="bullets cols-2">
     <li><a href="retail-compare-divergence.html#the-other-framebuffer">The other framebuffer</a></li>
@@ -808,15 +808,15 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 </section>
 
 <section class="doc-section" id="sibling-instruments" data-doc="-">
-  <h2>Sibling instruments</h2>
+  <h2>Related checks</h2>
   <p>Two instruments cover what the corpus cannot: one adds the time axis, the other measures how much of the game the corpus holds.</p>
 
-  <h3 id="cast-sequence-oracle">The cast-sequence oracle records a whole cast</h3>
+  <h3 id="cast-sequence-oracle">The cast-sequence oracle</h3>
   <p>The corpus scores one frozen moment per state. A cast - a spell, a summon or a monster&rsquo;s special - is a sequence, so its oracle records the whole thing on both sides: a PCSX-Redux probe on retail and the <code>play-window</code> recorder on the engine, paired on the action machine&rsquo;s clock and the cast module&rsquo;s phase, then scored frame by frame. Its own page is <a href="cast-sequence-oracle.html">the cast-sequence oracle</a>, which covers <a href="cast-sequence-oracle.html#cso-runs">how a run behaves</a> and <a href="cast-sequence-oracle.html#cso-sound">how a sound cue is counted and matched</a>.</p>
   <div class="cli"><code>scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
 scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu --engine-only
 scripts/ci/cast-sequence-batch.py casts.txt --jobs 4</code></div>
-  <h3 id="capture-coverage">Capture coverage says what to capture next</h3>
+  <h3 id="capture-coverage">Capture coverage</h3>
   <p>The corpus&rsquo;s headline is only as broad as the moments it holds. <code>scripts/ci/capture-coverage.py</code> takes the denominator from the disc: of every scene, monster, enemy attack, player cast, cast module and screen the disc defines, does a retail state show it. Its output is a ranked worklist of what to capture next (<a href="capture-coverage.html">capture coverage</a>).</p>
   <p>Three probes fill the worklist: <a href="capture-coverage.html#corpus-probes">the battle harvest, the door hop and the movie probe</a>.</p>
 </section>

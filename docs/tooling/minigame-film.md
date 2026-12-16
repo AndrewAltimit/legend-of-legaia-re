@@ -1,10 +1,10 @@
 # Minigame film
 
-The corpus scores a minigame state on one frame, which cannot see a rhythm game's
-timing: when the beat clock starts against the music, which game frame judges a
-press, how the camera track steps. The film holds a pad schedule on one retail
-minigame state on both sides and compares a named set of the minigame's words
-game frame by game frame.
+The minigame film compares a minigame between the original game and the port. Both
+start from the same save state and get the same button presses, and a named set of the
+minigame's values is compared on every game frame. This shows timing, which a single
+frame cannot: when the beat clock starts against the music, which game frame judges a
+press, and how the camera moves.
 
 ```bash
 scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --frames 3300
@@ -77,7 +77,9 @@ stands a few vsyncs ahead of retail's. A hands-off run prints that offset; pass 
 as `--shift` on a pressed run, so the engine holds each press on the vsync that
 matches retail's.
 
-## What the dance film pins
+<a id="what-the-dance-film-pins"></a>
+
+## The dance film
 
 Hands off, from `minigame_dance_retail_ready` to the results: the count-in states,
 the beat phase and song timer, both rivals' scores, gauges, triangle stock, chain
@@ -134,7 +136,9 @@ A hundred frames across the train read a mean `.988`, every one between `.977` a
 [640-wide mode's edges](retail-compare.md#minigame-states), the at-rest frame's own
 `.997`.
 
-## What the hub film pins
+<a id="what-the-hub-film-pins"></a>
+
+## The hub film
 
 `--set hub` from `minigame_muscle_dome_retail_welcome`, hands off: the contest
 hub's arm byte `0x801D1A78` and its counter family (`0x801D1A70`, `0x801D1A7C..0x801D1A8C`)

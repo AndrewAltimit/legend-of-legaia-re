@@ -1,18 +1,19 @@
 # The retail kernel differential
 
-`port-catalog.py` asks whether a `// PORT:` routine has a tag and a caller, and
-[`check-port-provenance.py`](port-provenance.md) asks whether the address names
-the right routine. Neither asks whether the Rust **computes what the bytes
-compute**. The retail-compare corpus does ask, but only for what a save state
-happens to show.
+The retail kernel differential tests whether a Rust port computes the same result
+as the original routine. It runs both on the same inputs and compares what they
+wrote.
 
-The differential asks directly. `crates/retail-exec` is a user-mode R3000
-interpreter. Its disc-gated tests load `SCUS_942.54` and any overlay off the
+`crates/retail-exec` is a user-mode R3000 interpreter. Its disc-gated tests load `SCUS_942.54` and any overlay off the
 user's disc, seed RAM with generated inputs, call the routine, and compare what
-it wrote with what the Rust kernel produces. There is no decompiled C and no
-hand reading between the two sides. No Sony bytes are committed; without
-`LEGAIA_DISC_BIN` the tests skip. Where it sits among the project's other
-checks, and what it cannot see, is [the verification ladder](verification-ladder.md).
+it wrote with what the Rust kernel produces. The comparison does not depend on decompiled C or on anyone's reading of the
+code. The other checks cover different questions: `port-catalog.py` shows whether a
+`// PORT:` routine has a tag and a caller,
+[`check-port-provenance.py`](port-provenance.md) whether the address names the right
+routine, and the retail-compare corpus whether the result is right in the situations
+that a save state shows. No Sony bytes are committed; without
+`LEGAIA_DISC_BIN` the tests skip. [The verification ladder](verification-ladder.md) describes its place among the checks
+and its limits.
 
 ```bash
 cargo test -p psx-retail-exec --profile dev-fast --test integration
@@ -128,7 +129,9 @@ shatter renderer's `RTPT`).
 
 - [Kernel differential: branch coverage and checked arms](retail-kernel-differential/coverage.md) - how much of a routine the suite runs and which taken directions a comparison sees.
 
-## What it has found
+<a id="what-it-has-found"></a>
+
+## Findings
 
 The findings are grouped by area; each states what the differential compared and what it found.
 

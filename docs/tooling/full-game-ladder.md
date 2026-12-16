@@ -1,8 +1,8 @@
 # Full-game ladder
 
-The full-game ladder is a test that asks one question of the port: **from a cold New Game, how far through the whole story - to the ending credits - does the engine get, and where does it stop.** It cuts the story into segments between milestones, starts each segment from a real retail save taken at that point, and scores how far the engine gets toward the next milestone: does the save load, does the scene's entry script finish, can the story be advanced with the player placed on each door, and can it be advanced with pad input alone.
+The full-game ladder is a test that measures how far the port gets through the story, from New Game to the credits, and where it stops. It cuts the story into segments between milestones, starts each segment from a retail save taken at that point, and scores how far the engine gets toward the next milestone: does the save load, does the scene's entry script finish, can the story be advanced with the player placed on each door, and can it be advanced with pad input alone.
 
-When a segment falls short, the report names the reason one level down - the script instruction that parked, the door gate that refused, the story flag that was never set and the disc records that set it - so a stall points at the next thing to fix.
+When a segment stops early, the report names the script instruction that is waiting, the door that refused, the story flag that was never set, and the disc records that set it.
 
 - Test: [`crates/engine-shell/tests/full_game_ladder.rs`](../../crates/engine-shell/tests/full_game_ladder.rs)
 - Spine: [`scripts/replays/full_game_spine.toml`](../../scripts/replays/full_game_spine.toml)
@@ -49,7 +49,9 @@ The topic pages under `docs/tooling/full-game-ladder/`:
 
 Terms used throughout: a scene's script records live in **partitions**, written `P0[n]` (placed props and doors), `P1[n]` (NPC and entry records) and `P2[n]` (walk-on and spawned records). A **walk-on band** is a run of tiles that starts a `P2` record when stepped on. A **story flag** is one bit of the system-flag bank, written `0x227`. Op `0x3F` is the field VM's scene change.
 
-## How it relates to the other ladders
+<a id="how-it-relates-to-the-other-ladders"></a>
+
+## Other ladders
 
 | Instrument | Question |
 |---|---|
@@ -159,7 +161,9 @@ do, so a headless driver that only ticks crosses the opening's op `0x49`.
 
 - [Full-game ladder: diagnostics and solid NPCs](full-game-ladder/diagnostics.md) - the trace switches and the pad tier's solid NPCs.
 
-## What it cannot measure
+<a id="what-it-cannot-measure"></a>
+
+## Limits
 
 - [Full-game ladder: what it cannot measure](full-game-ladder/limits.md) - what the ladder's tiers do not prove.
 
