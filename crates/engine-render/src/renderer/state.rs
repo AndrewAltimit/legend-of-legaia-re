@@ -91,6 +91,13 @@ pub struct Renderer {
     pub(super) ssao_params: std::cell::Cell<ssao::SsaoParams>,
     /// SSAO's AO-only tuning view ([`Renderer::set_ssao_debug_view`]).
     pub(super) ssao_debug: std::cell::Cell<bool>,
+    /// The battle effects' pipelines against the stage ([`stage_links`]),
+    /// the stage's key target (built on the first frame it runs) and the
+    /// first effect draw of the frame
+    /// ([`Renderer::set_stage_effect_draws`]).
+    pub(super) stage_links: stage_links::StageLinkPipes,
+    pub(super) stage_key_target: std::cell::RefCell<Option<stage_links::StageKeyTarget>>,
+    pub(super) stage_fx_from: std::cell::Cell<Option<usize>>,
     /// The scene pipelines' group-2 layout (lights + shadow maps), kept for
     /// the pipelines built after construction (the SSAO pre-pass).
     pub(super) scene_lights_bgl: wgpu::BindGroupLayout,

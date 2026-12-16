@@ -153,6 +153,57 @@ pub(super) fn write_sweep_hud_glide(
     }
 }
 
+/// `LEGAIA_DIAG_STAGE_EFFECTS=<dir>`: on each captured frame, how many pixels
+/// the stage hides of the battle effects per pixel that retail's link order
+/// shows (`Renderer::set_stage_effect_draws`). The frame is drawn with the
+/// effects depth-tested against the stage and with them over it by link, one
+/// `stage.csv` row a frame, and the two pictures kept where they differ by a
+/// five hundredth of the frame.
+fn diag_stage_effects<'a>(
+    r: &legaia_engine_render::Renderer,
+    target: &dyn Fn() -> RenderTarget<'a>,
+    tick_no: u64,
+) {
+    use std::io::Write as _;
+    let Some(dir) = std::env::var_os("LEGAIA_DIAG_STAGE_EFFECTS").map(std::path::PathBuf::from)
+    else {
+        return;
+    };
+    let staged = r.stage_effect_draws();
+    if staged.is_none() {
+        return;
+    }
+    r.set_stage_effect_draws(None);
+    let depth = r.capture_rgba_settled(target);
+    r.set_stage_effect_draws(staged);
+    let link = r.capture_rgba_settled(target);
+    let (Ok(depth), Ok(link)) = (depth, link) else {
+        eprintln!("stage effects: capture failed at tick {tick_no}");
+        return;
+    };
+    let changed = depth
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(link.rgba.as_chunks::<4>().0)
+        .filter(|(a, b)| (0..3).any(|c| a[c].abs_diff(b[c]) > 8))
+        .count();
+    let total = (depth.width * depth.height) as usize;
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("stage.csv"))
+    {
+        let _ = writeln!(f, "{tick_no},{changed},{total}");
+    }
+    if changed * 500 > total {
+        let _ = write_capture_png(&dir.join(format!("{tick_no:05}-depth.png")), &depth);
+        let _ = write_capture_png(&dir.join(format!("{tick_no:05}-link.png")), &link);
+    }
+}
+
 /// The `--screenshot-every` sweep: capture this frame into the sweep dir
 /// when its tick is due, and exit after the last one.
 pub(super) fn capture_sweep_frame<'a>(
@@ -185,6 +236,7 @@ pub(super) fn capture_sweep_frame<'a>(
         if !more || again {
             *sweep_next_tick = tick_no + sw.every;
         }
+        diag_stage_effects(r, target, tick_no);
         match r.capture_rgba_settled(target) {
             Ok(img) => match write_capture_png(&path, &img) {
                 Ok(()) => {
@@ -1553,6 +1605,7 @@ impl PlayWindowApp {
         let _ = (r, target);
         #[cfg(feature = "oracles")]
         if (tick - start).is_multiple_of(rec.every) && rec.shots < rec.max {
+            diag_stage_effects(r, target, tick);
             let capture = r.capture_rgba_settled(target);
             match capture.and_then(|img| {
                 legaia_parity::retail_compare_image::Frame::from_engine_capture(

@@ -265,6 +265,13 @@ impl PlayWindowApp {
             &mut order_marks,
             &mut color_order_marks,
         );
+        // A clean battle frame lays them over the stage by retail's link
+        // order (PSX mode draws the order itself).
+        r.set_stage_effect_draws(
+            (self.session.frame_draw_mode() == SceneMode::Battle
+                && std::env::var_os("LEGAIA_DIAG_NO_STAGE_LINKS").is_none())
+            .then_some(fx_start.0),
+        );
         // The floating value readout is a screen-space primitive run, not
         // a scene mesh: see `screen_prims` below, where both hosts build
         // it from `legaia_engine_ui::battle_numerals`.

@@ -86,6 +86,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes the priced GPU cost of each drawn battle frame to a CSV; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_STAGE_EFFECTS",
+        "additive": False,
+        "note": "writes how many pixels of each captured battle frame the stage hides of the effects without the link rule, and the two pictures; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_NO_STAGE_LINKS",
+        "additive": False,
+        "note": "depth-tests a clean battle frame's effects against the stage per pixel, the frame without the link rule; draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_KIND4_TRIS",
         "additive": False,
         "note": "writes the frame's draw-kind-4 and ground-shadow triangles in stage space to a file; draws nothing",

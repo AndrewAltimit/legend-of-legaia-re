@@ -235,6 +235,12 @@ impl Renderer {
             &light_layer.bgl,
             &mut pipes,
         );
+        let stage_links = stage_links::build(
+            &device,
+            view_format,
+            [&scene_uniforms.bgl, &vram_mesh.bgl, &light_layer.bgl],
+            &mut pipes,
+        );
         pipes.set_tier(pipes::PipelineTier::Ui);
         let overlay =
             screen_overlay::build_screen_overlay(&device, view_format, &vram_mesh.bgl, &mut pipes);
@@ -268,6 +274,9 @@ impl Renderer {
             ssao_camera: std::cell::Cell::new(None),
             ssao_params: std::cell::Cell::new(ssao::SsaoParams::default()),
             ssao_debug: std::cell::Cell::new(false),
+            stage_links,
+            stage_key_target: std::cell::RefCell::new(None),
+            stage_fx_from: std::cell::Cell::new(None),
             scene_lights_bgl: light_layer.bgl,
             instance,
             adapter_line,

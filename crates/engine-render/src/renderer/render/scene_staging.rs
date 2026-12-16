@@ -454,6 +454,16 @@ impl Renderer {
                     order: Option<u8>,
                     link_base: Option<u32>| {
             let [c0, c1, c2] = pack_draw_clip(clip);
+            // A clean frame's link at the farthest corner rides a lane only
+            // an effect clip reads (`stage_links`).
+            let c2 = if clip.is_none()
+                && psx_params[2] < 0.5
+                && order.is_some_and(|o| o & crate::DRAW_ORDER_FAR_CORNER != 0)
+            {
+                1
+            } else {
+                c2
+            };
             let tex_window = [tex_window_packed, c0, c1, c2];
             let mut flags = flags_base;
             flags[2] = occl;

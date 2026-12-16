@@ -291,6 +291,19 @@ impl Renderer {
             }
             _ => false,
         };
+        // The stage's key pass, on a clean battle frame that draws effects.
+        let stage_fx = match &target {
+            RenderTarget::Scene(scene) => self.stage_fx_start(scene).inspect(|_| {
+                let (full_w, full_h) = self.target_size();
+                let vp = temporal
+                    .map(|f| f.internal)
+                    .or(self.scene_viewport.get().filter(|&(x, y, w, h)| {
+                        w > 0 && h > 0 && x + w <= full_w && y + h <= full_h
+                    }));
+                self.encode_stage_keys(&mut enc, scene, vp);
+            }),
+            _ => None,
+        };
         {
             // Mesh paths use the depth attachment; texture/clear paths skip it
             // (it would just sit unused, but keeping the depth-stencil-attachment
@@ -524,6 +537,10 @@ impl Renderer {
                     rp.set_bind_group(2, &self.scene_lights_bg, &[]);
                     let stride = self.uniform_offset_alignment;
                     for (i, draw) in scene.draws.iter().enumerate() {
+                        if stage_fx == Some(i) {
+                            rp.set_pipeline(&self.stage_links.fx);
+                            self.bind_stage_keys(&mut rp);
+                        }
                         let off = (i as u32) * stride;
                         rp.set_bind_group(0, bg, &[off]);
                         rp.set_vertex_buffer(0, draw.mesh.vertex_buf.slice(..));
@@ -802,7 +819,7 @@ impl Renderer {
                         // contiguous tail runs merge into one draw call
                         // (`coalesce_sorted`).
                         let mut bound_draw: Option<(bool, u32)> = None;
-                        let mut bound_pipe: Option<(bool, u8)> = None;
+                        let mut bound_pipe: Option<(bool, bool, u8)> = None;
                         // The scene-sorted primitives the order draws back
                         // to back, drawn as one stretch when a scene draw or
                         // the end comes. Between two of its pieces lie only
@@ -870,9 +887,14 @@ impl Renderer {
                                 rp.set_bind_group(0, bg, &[off]);
                                 bound_draw = Some(draw_key);
                             }
-                            let pipe_key = (head.untextured, head.mode);
+                            let fx = !head.untextured
+                                && stage_fx.is_some_and(|f| head.draw_index as usize >= f);
+                            let pipe_key = (head.untextured, fx, head.mode);
                             if bound_pipe != Some(pipe_key) {
-                                let pipelines = if head.untextured {
+                                let pipelines = if fx {
+                                    self.bind_stage_keys(&mut rp);
+                                    &self.stage_links.fx_blend
+                                } else if head.untextured {
                                     &self.scene_color_mesh_blend_pipelines
                                 } else {
                                     &self.scene_vram_mesh_blend_pipelines
