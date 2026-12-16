@@ -312,6 +312,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, help="one directory per case under here")
     ap.add_argument("--group", action="append", choices=[*GROUPS], help="default: all; repeatable")
     ap.add_argument("--filter", default="", help="only cases whose name matches this regex")
+    ap.add_argument("--shard", metavar="K/N", help="every Nth case from the Kth, to split a sweep over runs")
     ap.add_argument("--exe", type=Path, default=REPO / "target/release-test/legaia-engine")
     ap.add_argument("--lines", type=int, default=LINES, help="the window's height, a multiple of 240")
     ap.add_argument("--jobs", type=int, default=3, help="measuring processes; the window runs one at a time")
@@ -327,6 +328,9 @@ def main() -> int:
         print("[skip] no LEGAIA_DISC_BIN or no display")
         return 0
     cases = [c for g in (a.group or GROUPS) for c in GROUPS[g](a.exe) if re.search(a.filter, c["name"])]
+    if a.shard:
+        k, n = map(int, a.shard.split("/"))
+        cases = cases[k - 1 :: n]
     if a.list:
         for c in cases:
             print(c["name"], *c["args"])

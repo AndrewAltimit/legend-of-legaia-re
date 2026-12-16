@@ -388,8 +388,8 @@ mod widescreen_host_parity {
                     "{what}: screen-reject margin"
                 );
                 assert_eq!(
-                    widen_framing(CropFraming::Retail, native_widen),
-                    widen_framing(CropFraming::Retail, page_widen),
+                    widen_framing(CropFraming::Retail, native_widen, 0.3),
+                    widen_framing(CropFraming::Retail, page_widen, 0.3),
                     "{what}: tile window"
                 );
                 if aspect == ViewAspect::Original {

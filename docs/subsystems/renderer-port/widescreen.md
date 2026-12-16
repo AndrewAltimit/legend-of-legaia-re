@@ -148,18 +148,21 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   frame-cost model prices; a widened host draws its sheets beside the
   pool's (`HostView::fog_prims_spanning`).
 
-## A scripted shot's window
+## The window grows across the line of sight
 
-A script sets the visible-tile window for its shot (op `0x46`), and some
-windows are there to hide: `urudre1` `P2[2]` puts Vahn alone among the stars
-by ending the window just behind him, `dolk` `P2[9]` the Ra-Seru's dark the
-same way. A wider view adds to the sides only, so under a scripted shot the
-draw copy grows across the line of sight and keeps retail's depth
-(`CropFraming::Shot`, `field_view_window::shot_window_scale` on the shot's
-staged yaw: one axis up to twenty degrees off it, both whole from
-forty-five). Grown both ways, the room Vahn had left hung at the top of the
-stars. The follow camera keeps the even growth: there the window only ends
-the scenery.
+Some tile windows (op `0x46`) are there to hide: `urudre1` `P2[2]` puts Vahn
+alone among the stars by ending the window just behind him, `dolk` `P2[9]` the
+dark round a Ra-Seru the same way, and `koin1b` `P2[5]` leaves out the potted
+palm between the camera and the table. A wider view adds to the sides only, so
+the draw copy grows there and keeps its depth (`CropFraming::Wide`,
+`field_view_window::wide_window`: the tiles the view gains at the sides, turned
+onto the two axes by the camera's yaw). A distance preset's own growth stays
+even and comes first. Grown evenly for the width as well, the room Vahn had
+left hung at the top of the stars and the palm stood in front of him.
+
+The floor runs on past an edge the window holds
+(`wide_ground_window`). The overworld keeps the even growth with retail's far
+edge.
 
 ## Other passes
 

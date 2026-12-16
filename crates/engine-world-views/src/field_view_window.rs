@@ -11,8 +11,8 @@ use legaia_engine_core::world::World;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::field_view_window::{
-    ViewCells, framing_is_retail, overworld_view_cells, preset_only_scale, shot_window_scale,
-    view_cells, widened_ground_window_by, widened_window, widened_window_by,
+    ViewCells, framing_is_retail, overworld_view_cells, preset_only_scale, view_cells,
+    wide_ground_window, wide_window, widened_ground_window, widened_window,
 };
 
 /// How this frame's camera stands against retail's, for the visible-tile
@@ -26,10 +26,11 @@ pub enum CropFraming {
     /// preset with the drag / tilt / zoom knobs at identity. The crop walks
     /// the window grown by this scale (`widened_window`).
     Widened(f32),
-    /// A scripted shot in a widescreen view: retail's camera, and its window
-    /// grown by a scale for each axis, across the line of sight alone
-    /// ([`shot_window_scale`]).
-    Shot([f32; 2]),
+    /// A widescreen view at retail's angles, `widen` times wider than the
+    /// stage, from a camera at `yaw` radians: the `preset`'s even growth
+    /// (`1` at retail's distance), then the wider view's across the line of
+    /// sight alone ([`wide_window`]).
+    Wide { preset: f32, widen: f32, yaw: f32 },
     /// A view retail's window says nothing about (a swung, tilted or
     /// wheeled follow camera, a host's debug vantage): the window is lifted
     /// ([`REGION_ONLY_WINDOW`]) and the crop keeps only the latched walk
@@ -80,9 +81,8 @@ pub fn crop_framing(world: &World, camera: &Camera, debug_camera: bool) -> CropF
 /// stage (`legaia_engine_camera::widescreen::widen_factor`): the draw-side
 /// visible-tile window grows with the view, so the widened sides draw the
 /// terrain, decorations, placed objects, NPCs and lamp glows retail's 4:3
-/// window would have left off. Retail framing becomes
-/// [`CropFraming::Widened`] by `widen`, a preset's scale multiplies, and
-/// `widen <= 1` is [`crop_framing`] exactly.
+/// window would have left off ([`CropFraming::Wide`]), and `widen <= 1` is
+/// [`crop_framing`] exactly.
 ///
 /// Draw-side only: the published window every logic reader takes
 /// (`World::field_npc_culled`, the frame-cost model, the NPC height hold,
@@ -93,31 +93,31 @@ pub fn crop_framing_at(
     debug_camera: bool,
     widen: f32,
 ) -> CropFraming {
-    let framing = widen_framing(crop_framing(world, camera, debug_camera), widen);
-    // A shot that staged no yaw of its own (slot `1`) draws at the follow
-    // camera's, and keeps its even growth.
-    let staged_yaw = world.camera.state.params.iter().any(|p| p.slot == 1);
-    match framing {
-        CropFraming::Widened(scale) if staged_yaw && scripted_shot(world) => {
-            let yaw = crate::camera_view::cutscene_view(world, [0.0; 2]).yaw;
-            CropFraming::Shot(shot_window_scale(scale, yaw))
-        }
-        _ => framing,
+    let framing = crop_framing(world, camera, debug_camera);
+    if widen <= 1.0 || framing == CropFraming::Free {
+        return framing;
     }
+    let yaw = if crate::camera_view::cutscene_owns_camera(world) {
+        crate::camera_view::cutscene_view(world, [0.0; 2]).yaw
+    } else {
+        crate::camera_view::field_follow_view(camera, world).map_or(0.0, |v| v.yaw)
+    };
+    widen_framing(framing, widen, yaw)
 }
 
-/// Grow a [`CropFraming`] for a view `widen` times the stage's width.
-pub fn widen_framing(framing: CropFraming, widen: f32) -> CropFraming {
+/// Grow a [`CropFraming`] for a view `widen` times the stage's width, from a
+/// camera at `yaw` radians.
+pub fn widen_framing(framing: CropFraming, widen: f32, yaw: f32) -> CropFraming {
     // Quantised, so hosts whose view rects round a pixel apart crop alike.
     let widen = legaia_engine_camera::widescreen::cull_widen(widen);
     if widen <= 1.0 {
         return framing;
     }
+    let wide = |preset| CropFraming::Wide { preset, widen, yaw };
     match framing {
-        CropFraming::Retail => CropFraming::Widened(widen),
-        CropFraming::Widened(s) => CropFraming::Widened(s * widen),
-        CropFraming::Shot(s) => CropFraming::Shot(s),
-        CropFraming::Free => CropFraming::Free,
+        CropFraming::Retail => wide(1.0),
+        CropFraming::Widened(preset) => wide(preset),
+        other => other,
     }
 }
 
@@ -308,7 +308,7 @@ pub fn field_view_cells_under(
     draw_mode: SceneMode,
     framing: CropFraming,
 ) -> Option<ViewCells> {
-    field_cells_grown_by(world, draw_mode, framing, widened_window_by)
+    field_cells_grown_by(world, draw_mode, framing, widened_window, wide_window)
 }
 
 /// [`field_view_cells_under`] with the rule a [`CropFraming::Widened`] view
@@ -317,7 +317,8 @@ fn field_cells_grown_by(
     world: &World,
     draw_mode: SceneMode,
     framing: CropFraming,
-    grow: fn([i8; 4], [f32; 2]) -> [i8; 4],
+    grow: fn([i8; 4], f32) -> [i8; 4],
+    grow_wide: fn([i8; 4], f32, f32) -> [i8; 4],
 ) -> Option<ViewCells> {
     if !world.toggles.view_window_crop || draw_mode != SceneMode::Field {
         return None;
@@ -339,8 +340,10 @@ fn field_cells_grown_by(
     }
     let window = match framing {
         CropFraming::Retail => view.window,
-        CropFraming::Widened(scale) => grow(view.window, [scale; 2]),
-        CropFraming::Shot(scale) => grow(view.window, scale),
+        CropFraming::Widened(scale) => grow(view.window, scale),
+        CropFraming::Wide { preset, widen, yaw } => {
+            grow_wide(grow(view.window, preset), widen, yaw)
+        }
         CropFraming::Free => REGION_ONLY_WINDOW,
     };
     Some(view_cells(&legaia_engine_field::camera::FieldCullView {
@@ -398,8 +401,9 @@ pub fn ground_view_cells_under(
             let [e8, e9, ea, _] = widened_window(view.window, scale);
             [e8, e9, ea, view.window[3]]
         }
-        CropFraming::Shot(scale) => {
-            let [e8, e9, ea, _] = widened_window_by(view.window, scale);
+        // The overworld draws more foreground too: its window sets no scene.
+        CropFraming::Wide { preset, widen, .. } => {
+            let [e8, e9, ea, _] = widened_window(view.window, preset * widen);
             [e8, e9, ea, view.window[3]]
         }
         CropFraming::Free => return None,
@@ -429,7 +433,13 @@ pub fn floor_view_cells_under(
     framing: CropFraming,
 ) -> Option<ViewCells> {
     if draw_mode == SceneMode::Field {
-        return field_cells_grown_by(world, draw_mode, framing, widened_ground_window_by);
+        return field_cells_grown_by(
+            world,
+            draw_mode,
+            framing,
+            widened_ground_window,
+            wide_ground_window,
+        );
     }
     ground_view_cells_under(world, draw_mode, framing)
 }
@@ -875,22 +885,55 @@ mod tests {
         assert!(!gate.drawn(&windowed));
         assert!(gate.drawn(&init) && gate.drawn(&terrain));
     }
+
     #[test]
     fn a_widened_view_widens_only_the_draw_framing() {
-        assert_eq!(widen_framing(CropFraming::Retail, 1.0), CropFraming::Retail);
+        let yaw = 0.5;
+        for framing in [CropFraming::Retail, CropFraming::Widened(1.35)] {
+            assert_eq!(widen_framing(framing, 1.0, yaw), framing);
+        }
+        let wide = |preset| CropFraming::Wide {
+            preset,
+            widen: 1.5,
+            yaw,
+        };
+        assert_eq!(widen_framing(CropFraming::Retail, 1.5, yaw), wide(1.0));
         assert_eq!(
-            widen_framing(CropFraming::Widened(1.35), 1.0),
-            CropFraming::Widened(1.35)
+            widen_framing(CropFraming::Widened(2.0), 1.5, yaw),
+            wide(2.0)
         );
         assert_eq!(
-            widen_framing(CropFraming::Retail, 1.5),
-            CropFraming::Widened(1.5)
+            widen_framing(CropFraming::Free, 1.5, yaw),
+            CropFraming::Free
         );
-        assert_eq!(
-            widen_framing(CropFraming::Widened(2.0), 1.5),
-            CropFraming::Widened(3.0)
-        );
-        assert_eq!(widen_framing(CropFraming::Free, 1.5), CropFraming::Free);
+    }
+
+    /// A wider view grows the crop at the sides and leaves its depth: the
+    /// rows a window ends on, which scripts set to hide what is past them,
+    /// are the same at every aspect.
+    #[test]
+    fn a_wide_view_keeps_the_rows_the_window_ends_on() {
+        let mut world = World::new();
+        world.mode = SceneMode::Field;
+        let view = FieldCullView {
+            attr_box: [0, 0, 127, 127],
+            ..town01()
+        };
+        world.npcs.cull_view = Some(view);
+        for preset in [1.0, 1.35] {
+            let at = |framing| field_view_cells(&world, framing).expect("crops");
+            let narrow = at(CropFraming::Widened(preset));
+            let wide = at(CropFraming::Wide {
+                preset,
+                widen: 1.66,
+                yaw: 0.0,
+            });
+            assert!(wide.window[0] < narrow.window[0] && wide.window[2] > narrow.window[2]);
+            assert_eq!(
+                [wide.window[1], wide.window[3]],
+                [narrow.window[1], narrow.window[3]]
+            );
+        }
     }
 
     /// `sebucus_overworld_resident`'s published view: focus tile
