@@ -102,6 +102,7 @@ The topic pages under `docs/subsystems/cutscene/`:
 | [The field-to-battle transition](cutscene/battle-intro.md) | The transition tick and handoff, style choice and length, the frame it owns, the mode-8 window and the starburst. |
 | [What the transition styles draw](cutscene/battle-intro-styles.md) | The per-style draws and style 2's emitter. |
 | [Script-cutscene helpers](cutscene/script-helpers.md) | `overlay_cutscene_dialogue`: the leader swap, the colour-word rotation, the tween and the emitter. |
+| [Case notes](cutscene/case-notes.md) | Findings about one scene, clip or film, under the rule each one shows. |
 
 ## Game modes
 
@@ -321,46 +322,10 @@ The New Game opening is five ordinary field scenes rendered in 3D, driven by the
 
 ## Rim Elm's day before the hunt
 
-After the naming, `town01`'s story beats run in a fixed order, each one a partition-2 record
-gated on the system flags the one before it raised. The order is the script's, so a port that
-plays them out of turn has a bug in the gate, not a choice:
+`town01`'s story beats after the naming, each gated on the flags of the beat before it, are one scene's
+script rather than a rule of the subsystem:
 
-| Beat | Record | Starts on | Raises |
-|---|---|---|---|
-| The Elder at the Genesis Tree | `P2[3]` | the opening chain's walk-on trigger | `0x225` |
-| Mei finds Vahn below the garden gate | `P2[4]` | the walk-on band at `(18..22, 26)` / `(18, 24..25)` | `0x226` |
-| The measuring at Vahn's house | `P2[5]` | Vahn's front door, `P0[29]` (`44 5E` while `0x226` is up and `0x227` is not) | `0x227` |
-| The hunters' return | `P2[6]` | Tetsu's talk, `P1[10]` (`44 5F` on "Nothing in particular" once `0x20C` is up) | `0x22E` |
-
-`P2[6]` ends by seating Vahn on tile `(92, 62)`, whose walk-on trigger starts `P2[20]`: the Elder
-leaves Mei's house, then Val and Nene talk before its door.
-
-Stepping out of the house after the measuring starts nothing. `P2[6]` opens on two gates of its
-own, `0x227` and `0x20B` (Tetsu's spar, set as his third answer starts it), and its only spawner
-is Tetsu's talk, gated on `0x20C`. The spar's return raises `0x20C` only when `0x227` is already
-up (`72 27 05 00` / `26 04 00` / `52 0C` at `P1[10]` `+0x7FB`), so the beat waits for a spar
-fought after the measuring. Retail agrees: the `v0_1_pre_battle_tetsu` state stands outside the
-house with `0x227` set and `0x22E` clear.
-
-A spar fought before the measuring leaves `0x20B` up and `0x20C` down, and Tetsu's third answer
-then only says there is nothing more to learn: nothing on the disc raises `0x20C` again, so
-retail can never leave Rim Elm. The port's Tetsu spar order fix lets that spar count; see
-[`field-sequence-breaks.md`](../reference/glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring).
-
-Two of the beats lean on ops the port has to get exactly right:
-
-- `P2[4]` opens Mei's front door (`P0[1]`) as she walks out and closes it behind her with
-  `CC 01 A0 00 05 00` (skip the `JmpRel` while the door's `+0x10` bit 0 is up),
-  `CC 01 8C 18 00` (close only once its clip cursor `+0x68` is off zero) and the reverse swing.
-  See [`script-vm-menuctrl.md`](script-vm-menuctrl.md#0x4c-nibble-a---skip-on-a-flag-bit).
-- `P2[5]` seats Mei inside with `CC 46 51 62 8E 01 3E`, whose floor re-sample stands her on the
-  house floor rather than at the height she had at her own door.
-
-The garden's blackboard (`P1[51]`, the panoramic map) is a talk that leaves the field view: it
-raises the screen tint, waits on the staged mode switch (`4C 53`), seats the player and the
-villagers off the map for the overview, and on "Forget it" switches back (`4C 54`) and re-seats
-everyone. The talk parks on both polls; see
-[`script-vm-menuctrl.md`](script-vm-menuctrl.md#0x4c-nibble-0x500x5f---the-five-sub-op-table).
+- [Cutscene: case notes](cutscene/case-notes.md) - the order of Rim Elm's beats and the ops they lean on, and where each single-scene finding is recorded.
 
 ## Field-to-battle transition (the battle-intro overlay)
 

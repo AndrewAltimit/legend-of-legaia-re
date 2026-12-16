@@ -209,6 +209,7 @@ const NAV = [
       { href: 'subsystems/history-world-map.html', text: 'World map: chapter-1 sweep', key: 'subsystems/history-world-map', indent: true },
       { href: 'subsystems/cutscene.html', text: 'Cutscenes and movies', key: 'subsystems/cutscene' },
       { href: 'subsystems/cutscene-internals.html', text: 'Cutscenes: internals', key: 'subsystems/cutscene-internals', indent: true },
+      { href: 'subsystems/cutscene-case-notes.html', text: 'Cutscenes: case notes', key: 'subsystems/cutscene-case-notes', indent: true },
       { heading: 'Menus and town services' },
       { href: 'subsystems/field-menu.html', text: 'Pause menu', key: 'subsystems/field-menu' },
       { href: 'subsystems/inventory.html', text: 'Inventory', key: 'subsystems/inventory' },
