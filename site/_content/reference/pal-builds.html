@@ -21,11 +21,11 @@
     </tbody>
   </table>
   </div>
-  <p>The build is read from the <code>BOOT=</code> line of <code>SYSTEM.CNF</code> wherever a disc is opened (<code>legaia_prot::DiscVersion</code>), and every host gives the same answer about it. The executable's own header is no guide: all four PAL programs carry the <em>North America</em> region string.</p>
+  <p>The build is read from the <code>BOOT=</code> line of <code>SYSTEM.CNF</code> wherever a disc is opened (<code>legaia_prot::DiscVersion</code>), and every host gives the same answer about it. The executable's header does not identify the region: all four PAL programs contain the North America region string.</p>
 </section>
 
-<section class="doc-section" id="what-works" data-doc="what-works">
-  <h2>What works</h2>
+<section class="doc-section" id="what-works" data-doc="supported-features">
+  <h2>Supported features</h2>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Stage</th><th>France</th><th>Germany</th><th>Italy</th><th>Spain</th></tr></thead>
@@ -111,7 +111,7 @@
   </table>
   </div>
   <p>The 5% without a counterpart is what was rewritten: the string pools, the text renderer, and the two routines whose rules differ. The PAL programs install an enemy's stats without the NTSC-U battle-load boost, and pay half the record's gold and its whole EXP where NTSC-U pays a quarter and three quarters (<a href="builds.html#regional-differences">builds</a>). All four PAL executables carry both differences, and the engine keys both on the disc's build: a session on a PAL disc pays the PAL spoils and installs its monsters unboosted. The new-game bag differs too, and is read from the disc's own routine.</p>
-  <h3 id="what-a-50-hz-clock-changes">What a 50 Hz clock changes</h3>
+  <h3 id="what-a-50-hz-clock-changes">Effects of the 50 Hz clock</h3>
   <p>Every PAL program switches the console to PAL video at boot (a <code>SetVideoMode(1)</code> call the USA boot does not make) and keeps the USA program's per-vsync steps, so a PAL console plays every frame-counted step at five sixths of the USA pace. The only timing constants it changes are the adaptive frame step's hblank thresholds, for a 313-line field, and two limits of the escape-timer actor. The music keeps its tempo: the PAL sound start calls <code>SsSetTickMode(4)</code> where the USA one calls <code>SsSetTickMode(1)</code>, which sets libsnd's tick divisor to 50, so the tempo budget is spent fifty times a second. The XA voice banks are about 18.5% longer on a PAL disc and the movies are payload-identical.</p>
   <p>The engine runs a PAL disc at the USA pace by default, which removes the PAL slowdown. The <em>PAL speed (50 Hz)</em> option runs the PAL clock instead: fifty game frames a second and the music sequencer on the 50 Hz tick. The launcher, the game's F12 page and the browser play page list it only while a PAL disc is in use, and it switches live; <code>play-window --pal-50hz</code> holds it on for a session. On the Spanish disc the game measures 49.9 ticks a second with it on and 59.7 with it off, and the music keeps its tempo across a switch.</p>
 </section>
@@ -134,7 +134,7 @@
 <section class="doc-section" id="text-and-title" data-doc="text-and-title">
   <h2>Text and title</h2>
   <p>Three things a PAL disc draws differently from the USA one, each read off the disc's own code and data.</p>
-  <h3 id="two-faces">Two faces</h3>
+  <h3 id="two-faces">Two glyph pages</h3>
   <p>The PAL line renderer draws from two glyph pages and picks by the per-call glyph padding word. With the word at zero (menus, names, lists, battle) it reads the build's first width table and the boot-resident page at VRAM <code>(896, 0)</code>. With it non-zero, which is every field dialog row and every line of the narration crawl, it reads a second table <code>0xE0</code> bytes further on and a wider drawing of the same alphabet at VRAM <code>(320, 256)</code>, a page held in PROT <code>0874</code>. The second table is the one that carries the USA table's bytes. The engine session takes the first for its menu face and the second for its dialog face.</p>
   <p>The crawl is in the dialog face because the PAL roller stores <code>1</code> in the padding word around its measure and draw calls, where the NTSC-U roller leaves the word at zero. Three routines of the PAL field overlay do the opposite around a character's name: they clear the word, draw or measure the name, and restore it, so a name is in the menu face even while a dialog box is up.</p>
   <p>The accented letters <code>0x80..0x9F</code> are ordinary glyphs inside a line on every build: the pager's control test reads the byte after a line's terminator, never one inside it.</p>
@@ -207,8 +207,8 @@
   <p>A typed name holds each glyph as one byte. The engine keeps it that way through the record's name field, the dialog's name escape and the menu, so a name with <code>ñ</code> or an accent draws and survives a save.</p>
 </section>
 
-<section class="doc-section" id="what-the-retail-recording-settled" data-doc="what-the-retail-recording-settled">
-  <h2>What the retail recording settled</h2>
+<section class="doc-section" id="what-the-retail-recording-settled" data-doc="retail-recording">
+  <h2>Retail recording</h2>
   <p>A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc. The comparison is by eye, screen against screen; it is not a pixel score.</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -246,8 +246,8 @@
   </div>
 </section>
 
-<section class="doc-section" id="what-remains" data-doc="what-remains">
-  <h2>What remains</h2>
+<section class="doc-section" id="what-remains" data-doc="open-work">
+  <h2>Open work</h2>
   <ul class="bullets">
     <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.</li>
     <li><strong>The AP gauge's fill</strong> on a PAL disc scales to the shorter trough; the PAL fill routine is not traced.</li>

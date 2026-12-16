@@ -129,7 +129,7 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 
 | What you picked | What the launcher says |
 |---|---|
-| A French, German, Italian or Spanish disc | Accepted as experimental: *Legend of Legaia (France) - ready, experimental* ([PAL builds](../reference/pal-builds.md#what-works)). |
+| A French, German, Italian or Spanish disc | Accepted as experimental: *Legend of Legaia (France) - ready, experimental* ([PAL builds](../reference/pal-builds.md#supported-features)). |
 | The English European or Japanese disc | Refused: *Legend of Legaia (Europe) does not play here*, with its serial and the releases that play. |
 | A disc that boots another executable | Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted. |
 | A disc that is not a PlayStation game (no `SYSTEM.CNF`) | It is not a PlayStation game disc. |

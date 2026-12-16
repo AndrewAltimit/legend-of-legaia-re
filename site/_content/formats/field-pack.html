@@ -186,7 +186,7 @@ if let Some(p) = field_pack::scene_pack(&amp;entry_bytes) {
     </div>
   </details>
   <details class="disclosure" id="runtime-ram">
-    <summary>The RAM base this page used to name</summary>
+    <summary>Earlier RAM base</summary>
     <div class="disclosure-body">
       <p><code>_DAT_8007B8D0</code> is the <code>efect.dat</code> base, and <code>FUN_8001F7C0</code> sets it to <code>*(0x1F8003EC) + 0x12800</code>. So <code>_DAT_8007B8D0 - 0x12800</code> recovers the <strong>field-file scratch base</strong> - the buffer holding
       <code>&lt;scene&gt;.MAP</code> at <code>+0</code> and <code>&lt;scene&gt;.PCH</code> at <code>+0x12000</code>. It is

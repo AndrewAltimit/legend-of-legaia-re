@@ -18,7 +18,7 @@ page's Mods panel, and using several mods together.
 Mods contain no game data, so you also need your own disc image. They are made
 for the USA disc (`SCUS-94254`). The launcher does not apply a disc patch to
 the French, German, Italian or Spanish disc, and expansion packs are untested
-on those ([PAL builds](../reference/pal-builds.md#what-works)).
+on those ([PAL builds](../reference/pal-builds.md#supported-features)).
 
 You can make expansion packs with the [expansion
 workbench](../tooling/expansion-workbench.md), and disc patches with the [ROM

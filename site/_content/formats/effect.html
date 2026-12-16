@@ -196,15 +196,15 @@
       <tr><td><code>+0x0C</code></td><td>i16</td><td><code>vel_b</code></td><td>planar velocity, leg B (rotated, <code>&gt;&gt;12</code>)</td></tr>
     </tbody>
   </table></div>
-  <aside class="callout callout-trap"><p class="callout-title">A randomized spawn rewrites the file's own bytes</p>
-    <p>When flags bit 0 is set, the spawn API <code>FUN_801DFDF8</code> rewrites <code>+0x02</code> and <code>+0x06</code> of every record <strong>in place</strong> with <code>rand() % (2 * spread) - spread</code>. The resident buffer mutates on every randomized spawn, so those two fields are scratch as much as data, and a RAM copy taken after such a spawn no longer matches the disc there.</p></aside>
+  <aside class="callout callout-trap"><p class="callout-title">Randomized spawns modify the loaded file</p>
+    <p>When flags bit 0 is set, the spawn API <code>FUN_801DFDF8</code> rewrites <code>+0x02</code> and <code>+0x06</code> of every record <strong>in place</strong> with <code>rand() % (2 * spread) - spread</code>. The loaded buffer therefore changes on every randomized spawn, and a RAM copy taken after one no longer matches the disc at those two fields.</p></aside>
   <p>The full lifecycle of a master and its children is on <a href="../subsystems/effect-vm.html#how-it-works">Effect VM: pass-1 state algebra</a>.</p>
 </section>
 
 <section class="doc-section" id="befect-cluster">
   <h2 id="battle-effect-cluster-befect_data">The battle effect cluster (<code>befect_data</code>)</h2>
   <p><code>efect.dat</code> is one of four dev-named files in the retail <code>befect_data</code> CDNAME block. The block's defines are <code>872..875</code>, which are <strong>extraction entries 0870..0873</strong> under the <a href="cdname.html#numbering-space">&minus;2 numbering correction</a>.</p>
-  <p>The battle scene loader <code>FUN_800520F0</code> pulls them as a sequential state machine (sub-state byte at <code>gp+0xa59</code>). Retail's dev-path open is a trap stub, so each load resolves through the <strong>raw TOC index</strong> (<code>FUN_8003e8a8</code>; raw = extraction + 2). The map below is read off <code>ghidra/scripts/funcs/800520f0.txt</code> and byte-checked per entry.</p>
+  <p>The battle scene loader <code>FUN_800520F0</code> pulls them as a sequential state machine (sub-state byte at <code>gp+0xa59</code>). Retail cannot open files by the developer path, so each load resolves through the <strong>raw TOC index</strong> (<code>FUN_8003e8a8</code>; raw = extraction + 2). The map below is read off <code>ghidra/scripts/funcs/800520f0.txt</code> and byte-checked per entry.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Loader case</th><th>Dev-path string (address)</th><th>Raw index</th><th>Extraction</th><th>Content</th></tr></thead>
     <tbody>
@@ -237,7 +237,7 @@
 
 <section class="doc-section" id="value-readout-sheet">
   <h2 id="the-battle-value-readouts-glyph-sheet-lives-here-too">Battle numerals</h2>
-  <p><code>etim.dat</code>'s third TIM - page <code>(448, 0)</code>, CLUT row 476 - is not all effect texels. Its lower half is the battle screen's <strong>value readout</strong> sheet: the numeral a landed hit throws, and the labels the combo cluster stacks. Decode the page at 4bpp through the sub-palette at VRAM <code>(48, 476)</code> (CBA word <code>0x7703</code>):</p>
+  <p><code>etim.dat</code>'s third TIM - page <code>(448, 0)</code>, CLUT row 476 - holds more than effect texels. Its lower half is the battle screen's <strong>value readout</strong> sheet: the numeral a landed hit throws, and the labels the combo cluster stacks. Decode the page at 4bpp through the sub-palette at VRAM <code>(48, 476)</code> (CBA word <code>0x7703</code>):</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Texels</th><th>Content</th></tr></thead>

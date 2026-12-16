@@ -11,7 +11,7 @@ game data.
   installs on Android 10 or later but has been tested only on 14 to 17.
 - Your disc image: the single-track `.bin` of the USA release, or of the
   French, German, Italian or Spanish one, which are experimental ([PAL
-  builds](../reference/pal-builds.md#what-works)). Put it where the system's
+  builds](../reference/pal-builds.md#supported-features)). Put it where the system's
   file picker can reach it, such as the Download folder, an SD card, a USB
   stick or a cloud folder.
 - Free space of about twice the disc's size. The app's copy takes 450 MB, and

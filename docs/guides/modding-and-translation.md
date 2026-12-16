@@ -111,7 +111,7 @@ disc.
 For a randomized game in French, German, Italian or Spanish, use a USA disc
 with a [translation](#translating). Those discs themselves play in the port
 unpatched, as an experiment ([PAL
-builds](../reference/pal-builds.md#what-works)), and [PAL
+builds](../reference/pal-builds.md#supported-features)), and [PAL
 localizations](../tooling/pal-localizations.md) documents their text.
 
 <a id="4-hand-edit-one-monster-stats--element--name"></a>

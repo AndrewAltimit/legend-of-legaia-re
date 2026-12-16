@@ -6,12 +6,12 @@ The short version: the four discs carry the USA archive with the text swapped an
 
 | If you want | Go to |
 |---|---|
-| Which disc is which, and what works on it | [At a glance](#at-a-glance), [What works](#what-works) |
+| Which disc is which, and what works on it | [At a glance](#at-a-glance), [What works](#supported-features) |
 | How the disc differs from the USA one | [Disc layout](#disc-layout), [Where the archive differs](#where-the-archive-differs) |
 | How the program differs | [The executables](#the-executables), [Overlay load addresses](#overlay-load-addresses) |
 | What a PAL disc draws differently | [Text and title](#text-and-title) |
 | How the engine reads a PAL disc | [Relocation maps](#relocation-maps) |
-| What is still missing | [What remains](#what-remains) |
+| What is still missing | [What remains](#open-work) |
 
 The text encoding, the accent cells and the route that lifts an official translation onto a USA disc are on [`pal-localizations.md`](../tooling/pal-localizations.md); the font page and the PAL text renderer are on [`dialog-font.md`](../formats/dialog-font.md#the-pal-page).
 
@@ -29,7 +29,9 @@ The text encoding, the accent cells and the route that lifts an official transla
 
 `DiscVersion` is read from the `BOOT=` line of `SYSTEM.CNF` wherever a disc is opened, and `DiscVersion::support` is the one answer every host gives. The executable's own header is no guide: all four PAL programs carry the *North America* region string ([`pal-localizations.md`](../tooling/pal-localizations.md#mastering-metadata-quirks)).
 
-## What works
+<a id="what-works"></a>
+
+## Supported features
 
 | Stage | France | Germany | Italy | Spain |
 |---|---|---|---|---|
@@ -51,7 +53,7 @@ The text encoding, the accent cells and the route that lifts an official transla
 
 "Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
 
-"Against a retail recording" means the engine's screen was set beside the same screen of that disc running in PCSX-Redux; on the Spanish disc that is the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#what-the-retail-recording-settled) lists the differences it found.
+"Against a retail recording" means the engine's screen was set beside the same screen of that disc running in PCSX-Redux; on the Spanish disc that is the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#retail-recording) lists the differences it found.
 
 The German disc was recorded over the same stretch and set beside the engine at the opening narration, the name entry, the first dialog and the pause menu; the French and Italian discs through the opening narration only. One battle was recorded on the Spanish disc, a Green Slime forced from free roam in Rim Elm ([below](#the-retail-battle)); the other battle rows mean *the engine shows this*.
 
@@ -83,7 +85,7 @@ Entry `i` of `PROT.DAT` is the same logical asset on every disc: no entry is add
 |---|---|---|
 | One or two per scene block (about 105) | The scene's event scripts and dialog | Translated text; about twenty grow by one sector |
 | `0863..0865`, `0867`, `0870`, `0893` | Battle and sound data, the monster archive among them | Same sizes; translated names |
-| `0874` | Resident effect textures | 51 sectors on USA, 25 on every PAL disc; carries the PAL [dialog face](#two-faces) |
+| `0874` | Resident effect textures | 51 sectors on USA, 25 on every PAL disc; carries the PAL [dialog face](#two-glyph-pages) |
 | `0890` | The title art | 73 sectors on USA, 146 on every PAL disc: the USA pair, then [the PAL one](#the-title) |
 | `0895..0987` | The boot pack and every code overlay | Re-linked code, translated string pools |
 | Nine entries in `1196..1230` | Late data blocks | Translated text and art; four change size by a sector or two |
@@ -104,7 +106,7 @@ Each PAL executable is the USA program re-linked, not relocated by a constant. T
 | Item table (USA `0x8007436C`) | `0x80074C4C` | `0x80075360` | `0x80075130` | `0x80075160` |
 | Dialog width table (USA `0x80073F1C`) | `0x80074718` | `0x80074C78` | `0x80074BFC` | `0x80074C2C` |
 
-The 5% without a counterpart is what was rewritten: the string pools, the text renderer and its preprocessor, and the two routines whose rules differ ([below](#rules-the-pal-programs-change)). The PAL programs also carry a second width table `0xE0` bytes past the first, holding the USA font's widths; which one a line reads is [below](#two-faces).
+The 5% without a counterpart is what was rewritten: the string pools, the text renderer and its preprocessor, and the two routines whose rules differ ([below](#rules-the-pal-programs-change)). The PAL programs also carry a second width table `0xE0` bytes past the first, holding the USA font's widths; which one a line reads is [below](#two-glyph-pages).
 
 ### Rules the PAL programs change
 
@@ -114,7 +116,9 @@ All four PAL executables carry both differences. The Spanish spoils routine cred
 
 The engine keys both on the disc's build: `RegionRules::for_disc` (`crates/engine-core`) gives a session on a PAL disc the PAL spoils and the unboosted install, and every other session the NTSC-U rules. The new-game bag differs too: the PAL routine starts with fewer of the first item, and stores that count from a saved register, which the session reads in the executable's own layout.
 
-### What a 50 Hz clock changes
+<a id="what-a-50-hz-clock-changes"></a>
+
+### Effects of the 50 Hz clock
 
 Every PAL program switches the console to PAL video at boot and leaves the game's per-vsync steps as the NTSC-U program has them, so a PAL console plays every frame-counted step at five sixths of the NTSC-U pace while the music keeps its tempo. Read off the Spanish executable against the NTSC-U one:
 
@@ -143,7 +147,9 @@ Of the 92 overlay entries that differ from USA, about 60 keep the USA layout exa
 
 Three things a PAL disc draws differently from the USA one, each read off the disc's own code and data.
 
-### Two faces
+<a id="two-faces"></a>
+
+### Two glyph pages
 
 The PAL line renderer draws from two glyph pages. The French sibling of `FUN_80036888` (`0x80037088`; the other three builds carry the same body) keeps the USA walk and tests the per-call glyph padding word at both ends of it:
 
@@ -228,7 +234,9 @@ The Spanish machine is the NTSC-U one with other immediates: `0x13` columns, `0x
 
 A typed name holds each glyph as one byte. The engine keeps it that way through the record's name field, the dialog's name escape and the menu, so a name with `ñ` or an accent draws and survives a save.
 
-## What the retail recording settled
+<a id="what-the-retail-recording-settled"></a>
+
+## Retail recording
 
 A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc. The comparison is by eye, screen against screen; it is not a pixel score:
 
@@ -269,7 +277,9 @@ The hit cluster's words are the battle overlay's immediates: the count word is 7
 
 The recordings are in `captures/film-retail/_w82-s3b/` (gitignored).
 
-## What remains
+<a id="what-remains"></a>
+
+## Open work
 
 - **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.
 - **The AP gauge's fill** on a PAL disc scales to the shorter trough by the NTSC-U insets, on the status screen and the battle plate alike; the PAL fill routine is not traced.

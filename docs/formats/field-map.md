@@ -49,14 +49,13 @@ per tile), so the two regions differ in size although they cover the same tiles.
 
 ### Residency
 
-Retail reads every region for as long as the scene runs, not only at load. The
-descriptor table is the one that is easy to assume dead after the init sweep
-`FUN_8003A55C`: the sub-area window sweep `FUN_801D7B50` indexes it again on
-every camera re-centre, together with the live collision grid (for the floor
-nibble) and the live object-index map (for the `0x400` ownership bit). The
-engine keeps the descriptor region on `FieldTerrain::static_window` beside the
-grids it already holds; see
-[the object bind](../subsystems/field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose).
+Retail reads every region for as long as the scene runs, not only at load. The descriptor table,
+for example, is still read after the init sweep `FUN_8003A55C`: the sub-area window sweep
+`FUN_801D7B50` indexes it again on every camera re-centre, together with the live collision grid
+(for the floor nibble) and the live object-index map (for the `0x400` ownership bit). The engine
+keeps the descriptor region on `FieldTerrain::static_window` beside the grids it already holds;
+see [the object
+bind](../subsystems/field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose).
 
 ## Trigger block (`+0x10000`)
 
@@ -188,7 +187,7 @@ the product of two separately-resolved assets:
                                                         -> every object's world Y
 ```
 
-Both consumers fail *quietly* when the second link breaks.
+Neither consumer reports an error when the second link breaks.
 `Scene::walk_heightfield` returns `None` with no LUT (no ground surface) and `field_env::resolve_env_draws` falls back to `world_y = 0`
 for every placed object and terrain tile. The result is a scene that still draws
 its walls and props, flattened onto the origin plane, over nothing.

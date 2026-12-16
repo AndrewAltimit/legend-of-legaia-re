@@ -79,7 +79,7 @@ table; a switch with no page twin is a host difference, not a world default.
 | Native switch | Page twin |
 |---|---|
 | `--retail`, `--psx-render`, `--dynamic-lighting`, `--no-dynamic-lighting`, `--no-dyn-shadows`, `--no-occlusion-fade`, `--no-volumetric-fog`, `--no-ssao` | the retail box (`set_retail_mode`) and the render checkboxes. `--retail` and `--psx-render` are also live rows of the window's `F12` panel (*No enhancements*, *PlayStation pixel look*), which write `launcher.toml` as the boxes write `legaia.switches`; so are the entry pulse, smarter monsters, the saved-chain Arts list and every gameplay tweak and battle-tuning switch below |
-| `--pal-50hz` | the page's *PAL speed (50 Hz)* box (`set_pal_clock`, listed while `play_pal_disc`), persisted with the other options as `pal_clock`; both hosts re-rate the shared `SimStepper` and the process-wide sequencer rate ([pal-builds](../../reference/pal-builds.md#what-a-50-hz-clock-changes)) |
+| `--pal-50hz` | the page's *PAL speed (50 Hz)* box (`set_pal_clock`, listed while `play_pal_disc`), persisted with the other options as `pal_clock`; both hosts re-rate the shared `SimStepper` and the process-wide sequencer rate ([pal-builds](../../reference/pal-builds.md#effects-of-the-50-hz-clock)) |
 | `--learn-spell`, `--set-flag` | `learn_spell`, `set_system_flag` at runtime; both also Tools rows of the window's `F12` panel (the spell for the lead only) |
 | `--cheat-*`, `--cheat-file`, `--cheat-strict` | `cheat_*`, `cheat_apply_codes` (its `strict` argument is the Strict box); the window's Tools page re-reads `--cheat-file` or `legaia-codes.txt`, since a window has no text field |
 | `--battle-bgm` | `set_battle_bgm`, `clear_battle_bgm` (blank); both also a Tools row of the window's `F12` panel |

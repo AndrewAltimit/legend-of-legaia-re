@@ -122,9 +122,9 @@
   <h3 id="the-zeroed-trigger-header">Empty trigger header</h3>
   <p>One <code>0x12000</code> entry ships the header all zeros: <code>dream</code>'s map (extraction 126, <code>#define dream 128</code>, though its file is named for the block before it, the <a href="cdname.html#numbering-space"><code>+2</code> numbering</a>), the scene the towns' inn stays cross into. Its object table and collision grid are entirely zero; its object-index map carries a single stray byte (<code>0x04</code> at <code>+0xC081</code>) and its trigger <em>body</em> past the zeroed header is not empty either.</p>
   <p>The detector accepts it with an absent trigger block rather than special-casing the scene, because "no walkable field" is a legitimate state for a scene that is only ever entered to play a script.</p>
-  <p>That acceptance is gated on <strong>the object table and the collision grid both being entirely zero</strong>. Without that condition the test is too weak: an all-zero <code>0x12</code> -byte window is a statement about 18 bytes, and entries 63 / 71 / 701 - TMD-stream entries with a fully populated collision grid - satisfy it by accident. Pairing the zeroed header with an empty field is what makes the escape hatch a statement about the file.</p>
+  <p>That acceptance is gated on <strong>the object table and the collision grid both being entirely zero</strong>. Without that condition the test is too weak, because it covers only 18 bytes. Entries 63 / 71 / 701, TMD-stream entries with a fully populated collision grid, would pass it by chance. Pairing the zeroed header with an empty field is what makes the escape hatch a statement about the file.</p>
   <h3 id="byte-statistics-do-not-identify-it">Byte statistics</h3>
-  <p>Nothing about the byte statistics of a field map says "content". The four regions are sparse by construction - a small map leaves most of two <code>128 x 128</code> grids at zero - so a statistical classifier scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
+  <p>The byte statistics of a field map do not show that it holds content. The four regions are sparse by construction - a small map leaves most of two <code>128 x 128</code> grids at zero - so a statistical classifier scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
   <p>Only the fixed footprint and the trigger-block chain separate them from padding.</p>
   <p>A statistical class is therefore not reliable for these entries. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
 </section>
@@ -141,7 +141,7 @@
 
 <section class="doc-section" id="floor">
   <h2 id="the-map-alone-does-not-draw-a-floor">Floor geometry</h2>
-  <p>The <code>+0x04000</code> grid holds only a 4-bit <strong>tier</strong> per tile. The elevation it stands for lives in the 16-entry <code>s16</code> floor-height LUT that <code>FUN_8003AEB0</code> installs at scene entry from the scene <strong>MAN</strong> header, so the visible ground is the product of two separately-resolved assets:</p>
+  <p>The <code>+0x04000</code> grid holds only a 4-bit <strong>tier</strong> per tile. The elevation it stands for lives in the 16-entry <code>s16</code> floor-height LUT that <code>FUN_8003AEB0</code> installs at scene entry from the scene <strong>MAN</strong> header, so the visible ground depends on two assets that are loaded separately:</p>
   <ol class="steps">
     <li><b>Scene bundle entry</b><span>the PROT entry that carries the scene's assets</span></li>
     <li><b>MAN payload</b><span>the scene's script-and-data file</span></li>

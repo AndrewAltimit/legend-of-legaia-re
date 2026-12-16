@@ -164,11 +164,11 @@ through the **raw TOC index** (`FUN_8003e8a8`; raw = extraction + 2). Read off
 | `0xc` | `data\battle\efect.dat` (`0x800153a0`) | `0x36B` | **0873** | the 2-pack; initialised by `FUN_801DE914` |
 | `0x4` | - (battle-type-conditional) | `0x367` / `0x36D` | 0869 / 0875 | streaming files `[type-0 VAB chunk][type-3 chunk]`; `0x36D` when `DAT_8007bd11 == 4`. Outside the block: these are the class-2 sound banks ([sfx-table.md](sfx-table.md)) |
 
-Label traps: the extraction filename labels for 0870 / 0871 read `sound_data`
-(the +2 label shift), and extraction 0874 is the retail `player_data` file
-(`player.lzs`), not effect content. Its three LZS sections are the field
-character mesh pack, auxiliary models and field-character textures
-([`character-mesh.md`](character-mesh.md)).
+Some labels are misleading: the extraction filename labels for 0870 / 0871
+read `sound_data` (the +2 label shift), and extraction 0874 is the retail
+`player_data` file (`player.lzs`), not effect content. Its three LZS sections
+are the field character mesh pack, auxiliary models and field-character
+textures ([`character-mesh.md`](character-mesh.md)).
 
 #### Entry contents (byte-checked)
 

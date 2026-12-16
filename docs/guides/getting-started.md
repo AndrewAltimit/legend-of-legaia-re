@@ -133,7 +133,7 @@ has the full commands and a table of file types.
 The French, German, Italian and Spanish discs play in their own language with
 the PAL battle rewards. They run at the USA disc's pace unless you turn on
 *PAL speed (50 Hz)*, an option that appears with a PAL disc. [PAL
-builds](../reference/pal-builds.md#what-works) lists what has been checked on
+builds](../reference/pal-builds.md#supported-features) lists what has been checked on
 each.
 
 The patcher, the randomizer, disc patches, translation packs and expansion
