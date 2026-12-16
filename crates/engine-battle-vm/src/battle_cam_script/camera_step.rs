@@ -1824,6 +1824,12 @@ impl BattleCamera {
         );
         self.pose = from;
         self.step_components(&g);
+        // The table stands behind the pass: one that frames nothing (the
+        // strike loop's exit into `0x50`) walks it on, as case 6's. Dropped
+        // here, the shot of `garmel_noa_frost_breath_open` stopped `16` short
+        // of its depth and the whole return pulled back from there.
+        self.glides.clear();
+        self.glides.push_back(g);
     }
 
     /// Re-arm case 6's tween on the **live** acting actor.
