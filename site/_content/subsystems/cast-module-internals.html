@@ -657,3 +657,164 @@
     <li><strong>Kiss of Death</strong> sounds only on a hit: retail&rsquo;s miss is silent, and a film whose replay drew a different random number played the hit&rsquo;s cues - a difference in the harness, not the cast.</li>
   </ul>
 </section>
+<section class="doc-section" id="entry-tables">
+  <h2>Entry tables and trampolines</h2>
+  <p>The three tables in PROT 0898 are listed on the <a href="cast-module.html#reaching">overview page</a>. This section describes the dispatchers that use them and the trampolines in the capture-class modules.</p>
+  <h4 id="the-summon-tick">The summon tick</h4>
+  <p><code>FUN_801F1ED4</code> loads the caster <code>actor_table[ctx+0x13]</code> from <code>0x801C9370</code>, takes its queued action byte <code>actor[+0x1DF]</code>, and jumps through <code>0x801CF4EC</code>.</p>
+  <p>Each arm is a hard-coded <code>jal</code> into the resident module plus <code>s0 = v0</code>. The shared epilogue at <code>0x801F2128</code> calls <code>FUN_801F2410</code> when <code>ctx[+0x27A] != 0</code> and returns <code>s0</code>.</p>
+  <p>Id <code>0x98</code> has no arm: its slot points straight at the epilogue, so that id ticks nothing.</p>
+  <p>The three call sites in the battle SM <code>FUN_801E295C</code> are:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Site</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801E4B1C</code></td><td>cast start: zeroes <code>ctx+0x278</code> and the module phase <code>ctx+0x279</code>, seeds the countdown <code>s7[+2] = 0x78</code></td></tr>
+      <tr><td><code>0x801E4C7C</code></td><td>per-frame re-entry; the countdown running out forces battle phase <code>0x36</code></td></tr>
+      <tr><td><code>0x801E4CA8</code></td><td>proceeds only when the tick returns <code>0</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="the-capture-class-tick">The capture-class tick</h4>
+  <p><code>FUN_801F2160</code> derives the caster the same way, reads <code>caster[+0x1DF]</code>, indexes the static spell table <code>0x800754C8</code> at <code>id * 12</code>, takes the record&rsquo;s <code>+1</code> byte and jumps through <code>0x801CF56C</code>.</p>
+  <p>Each arm is a <code>jal</code> into the resident module plus <code>s0 = v0</code>; the epilogue at <code>0x801F23D8</code> mirrors <code>0x801F2128</code> exactly.</p>
+  <p><code>jal 0x801F2160</code> occurs once in 0898&rsquo;s bytes, so one dispatcher entry is one module tick.</p>
+  <h4 id="the-stager">The stager</h4>
+  <p>The battle SM copies the selected <code>0x801F6734</code> row into <code>gp[+0x714]</code> = <code>0x8007BA2C</code> at <code>0x801E44C8</code> (capture class, row <code>sub_id + 0x20</code>) and <code>0x801E4630</code> (row <code>move_id - 0x81</code>).</p>
+  <p>Move-VM opcode <code>0x20</code> calls it: <code>lw v0, 0x714(gp); jalr v0</code> at SCUS <code>0x80023764</code>, with <code>a0</code> = actor and <code>a1</code> / <code>a2</code> = the move-table instruction&rsquo;s two signed halfwords.</p>
+  <p><code>a1</code> is an arm index. 15 of the 64 stagers bound it with <code>sltiu vX, a1, N</code> and jump through a table; the rest compare it against literals in a <code>beq</code> / <code>slti</code> chain.</p>
+  <p><code>0x8007BA2C</code> is a code pointer, not an effect-data pointer, and the table is bounded by byte tables below it and ASCII above.</p>
+  <p>All three indexings agree on the entry: the <code>move_id - 0x81</code> band <code>0x81..0xA0</code> covers PROT 0903..0934, and the capture-class <code>sub_id + 0x20</code> band covers 0935..0966.</p>
+    <h4 id="identity-check">Checking the tables</h4>
+  <p>For every one of the 64 entries, the <code>0x801F6734</code> row and the arm from whichever tick table covers it land on a function head recovered from that image&rsquo;s own bytes and from no other image: all 64 stager rows, all 31 <code>0x801CF4EC</code> arms and all 32 <code>0x801CF56C</code> arms.</p>
+  <p>The map rows in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/asset/data/static-overlays.toml"><code>static-overlays.toml</code></a> rest on that test, which needs only the disc.</p>
+    <p>A module&rsquo;s entry can be a few instructions before its prologue, where the routine materialises the battle ctx <code>0x8007BD24</code> and the frame-delta scalar <code>0x1F800393</code> before setting up the frame.</p>
+  <p>PROT 0946 and 0953 both enter at <code>0x801F69FC</code> with the prologue at <code>0x801F6A0C</code>.</p>
+    <p>Use the table to find entry points; a scan for prologues gives the wrong address in these cases.</p>
+  <h3 id="capture-class-trampolines"><span id="the-trampolines-are-their-own-port-and-one-cell-holds-six-spells"></span>Capture-class trampolines</h3>
+  <p><strong>21 of the 32</strong> <code>0x801CF56C</code> arms do not call a tick body.</p>
+  <p>They call a <strong>trampoline</strong>, an 88 to 204 byte routine in the module that picks a tick body by action id. It:</p>
+  <ol class="seq">
+    <li>opens <code>addiu sp, sp, -0x18</code>;</li>
+    <li>materialises the battle ctx <code>*0x8007BD24</code>;</li>
+    <li>loads the caster <code>actor_table[ctx+0x13]</code> out of <code>0x801C9370</code>;</li>
+    <li>reads <code>caster[+0x1DF]</code>;</li>
+    <li><code>jal</code>s the tick body for that action id.</li>
+  </ol>
+  <p>An id the routine does not test for returns <code>a0 = 0</code>, so the module ticks nothing and the drive loop proceeds.</p>
+  <p>The other eleven arms (PROT 0935, 0936, 0937, 0939, 0946, 0947, 0948, 0949, 0953, 0954, 0966) point straight at a body.</p>
+  <p>The 21 trampolines name <strong>48</strong> <code>(action id -&gt; body)</code> arms over 32 distinct bodies.</p>
+  <p>Eleven cells hold more than one choreography, so a dispatcher keyed on the PROT entry alone runs the wrong one for the cell&rsquo;s other ids.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Owner</th><th>Trampoline</th><th>Action id -&gt; tick body</th></tr></thead>
+    <tbody>
+      <tr><td>938 (<code>cast_chaos_breath</code>)</td><td><code>0x801F7A40</code></td><td><code>0x4E</code> -&gt; <code>0x801F726C</code>, <code>0xB7</code> -&gt; <code>0x801F69EC</code></td></tr>
+      <tr><td>940 (<code>cast_glare_divide</code>)</td><td><code>0x801F8228</code></td><td><code>0x3C</code> -&gt; <code>0x801F69F8</code>, <code>0x50</code> / <code>0xAE</code> -&gt; <code>0x801F78B8</code>, <code>0xAC</code> -&gt; <code>0x801F7240</code></td></tr>
+      <tr><td>941 (<code>cast_steal</code>)</td><td><code>0x801F7D38</code></td><td><code>0x51</code> -&gt; <code>0x801F730C</code>, <code>0xB9</code> -&gt; <code>0x801F6A04</code></td></tr>
+      <tr><td>942 (<code>cast_power_up</code>)</td><td><code>0x801F80A0</code></td><td><code>0x52</code> -&gt; <code>0x801F7D34</code>, <code>0xAA</code> -&gt; <code>0x801F69F4</code></td></tr>
+      <tr><td>943 (<code>cast_curse</code>)</td><td><code>0x801F7624</code></td><td><code>0x40</code> -&gt; <code>0x801F6EF4</code>, <code>0xB5</code> -&gt; <code>0x801F6A04</code></td></tr>
+      <tr><td>944 (<code>cast_guilty_cross</code>)</td><td><code>0x801F7EBC</code></td><td><code>0x37</code> -&gt; <code>0x801F6A04</code>, <code>0x53</code> -&gt; <code>0x801F7470</code></td></tr>
+      <tr><td>945 (<code>cast_water_column</code>)</td><td><code>0x801F76F4</code></td><td><code>0x54</code> -&gt; <code>0x801F6EDC</code>, <code>0xBA</code> -&gt; <code>0x801F69F8</code></td></tr>
+      <tr><td>950 (<code>cast_rolling_flare</code>)</td><td><code>0x801F8190</code></td><td><code>0x5A</code> -&gt; <code>0x801F79F8</code>, <code>0xAB</code> -&gt; <code>0x801F6A24</code></td></tr>
+      <tr><td>951 (<code>cast_chaos_flare</code>)</td><td><code>0x801F816C</code></td><td><code>0x36</code> -&gt; <code>0x801F6A20</code>, <code>0x5B</code> -&gt; <code>0x801F77E8</code></td></tr>
+      <tr><td>952 (<code>cast_bloody_horns</code>)</td><td><code>0x801F7B28</code></td><td><code>0x5C</code> -&gt; <code>0x801F7118</code>, <code>0xB8</code> -&gt; <code>0x801F6A0C</code></td></tr>
+      <tr><td>955 (<code>cast_white_shield</code>)</td><td><code>0x801F92A4</code></td><td>six ids, <a href="#prot-0955-is-a-six-spell-cell">below</a></td></tr>
+      <tr><td>956 (<code>cast_water_hazard</code>)</td><td><code>0x801F7E4C</code></td><td><code>0x71</code> -&gt; <code>0x801F7298</code>, <code>0x75</code> -&gt; <code>0x801F69D8</code></td></tr>
+      <tr><td>957 (<code>summon_effect_table</code>)</td><td><code>0x801F9BA8</code></td><td><code>0x76</code> -&gt; <code>0x801F798C</code>, <code>0x77</code> -&gt; <code>0x801F6A14</code></td></tr>
+      <tr><td>958 (<code>cast_blazing_slash</code>)</td><td><code>0x801F8E60</code></td><td><code>0x79</code> -&gt; <code>0x801F6DD8</code></td></tr>
+      <tr><td>959 (<code>cast_megaton_press</code>)</td><td><code>0x801F87F4</code></td><td><code>0x7A</code> -&gt; <code>0x801F69F0</code></td></tr>
+      <tr><td>960 (<code>cast_plasma_strike</code>)</td><td><code>0x801F8638</code></td><td><code>0x7B</code> -&gt; <code>0x801F74E4</code>, <code>0xA6</code> -&gt; <code>0x801F69D8</code></td></tr>
+      <tr><td>961 (<code>cast_dead_end_crisis</code>)</td><td><code>0x801F7A54</code></td><td><code>0xA1</code> and <code>0xB4</code> -&gt; <code>0x801F69D8</code></td></tr>
+      <tr><td>962 (<code>cast_blade_breath</code>)</td><td><code>0x801F8080</code></td><td><code>0xA2</code> -&gt; <code>0x801F7AE4</code>, <code>0xA3</code> -&gt; <code>0x801F74A0</code>, <code>0xA4</code> -&gt; <code>0x801F6D54</code>, <code>0xA5</code> -&gt; <code>0x801F69D8</code></td></tr>
+      <tr><td>963 (<code>cast_genocidal_cannon</code>)</td><td><code>0x801F8438</code></td><td><code>0xB3</code> -&gt; <code>0x801F6A20</code></td></tr>
+      <tr><td>964 (<code>cast_element_change</code>)</td><td><code>0x801F8E3C</code></td><td><code>0xAF</code> -&gt; <code>0x801F88EC</code>, <code>0xB0</code>..<code>0xB2</code> -&gt; <code>0x801F69D8</code></td></tr>
+      <tr><td>965 (<code>cast_doomsday</code>)</td><td><code>0x801F7B1C</code></td><td><code>0xB6</code> -&gt; <code>0x801F69D8</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+    <p>Two of the maps need care when read from their <code>beq</code> chains.</p>
+  <p>PROT 0940&rsquo;s <code>0x50</code> and <code>0xAE</code> both reach <code>0x801F78B8</code> (the <code>beq</code> at <code>0x801F825C</code> and the <code>bne</code> at <code>0x801F8288</code> land on the same <code>jal</code>).</p>
+  <p>PROT 0964&rsquo;s second body is reached by a <strong>range</strong> test (<code>slti v1, 0xaf</code> then <code>slti v1, 0xb3</code> at <code>0x801F8E88</code> / <code>0x801F8E90</code>), so ids <code>0xB0</code>, <code>0xB1</code> and <code>0xB2</code> share it.</p>
+  <p class="provenance">The port carries the map as data (<code>cast_arm_ticks::CAPTURE_TRAMPOLINES</code>, <code>capture_tick_body</code>), and <code>crates/overlay-images/tests/cast_module_data_rows_real.rs</code> re-derives each row off the disc from the <code>0x801CF56C</code> arm and the trampoline&rsquo;s own <code>jal</code> set.</p>
+  <h4 id="a-body-va-is-not-a-key---only-entry-body-is">Addresses shared between modules</h4>
+  <p>Six trampolines send an id to <code>0x801F69D8</code>, the load base itself: PROT 0956, 0960, 0961, 0962, 0964 and 0965.</p>
+  <p>These are six different routines, each at word 0 of its image.</p>
+  <p><code>0x801F6A20</code> is PROT 0951&rsquo;s Chaos Flare <em>and</em> PROT 0963&rsquo;s only arm.</p>
+  <p><code>0x801F6A04</code> is an arm in PROT 0941, 0943 and 0944, frame-matching at three different sizes (2312 B, 1264 B, 2668 B).</p>
+  <p>On the summon side, five VAs cover the eleven player-Seru arms, and <code>0x801F69D8</code> alone is the arm for six of them (PROT 0903, 0904, 0905, 0908, 0911, 0912).</p>
+  <p>Anything that resolves a body (a dispatcher, a damage-shape lookup, a port tag) carries the owning entry beside the VA.</p>
+  <h4 id="prot-0955-is-a-six-spell-cell">PROT 0955</h4>
+  <p><code>0x801F92A4</code> is the one trampoline that dispatches through a jump table.</p>
+  <p>It bounds <code>id - 0x60</code> with <code>sltiu 0x14</code> and indexes the module&rsquo;s <strong>head table</strong>, twenty words filling file <code>0x00..0x50</code>.</p>
+  <p>Fourteen point at the shared epilogue <code>0x801F9360</code> and tick nothing. The other six are whole choreographies:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Action id</th><th>Tick body</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x60</code></td><td><code>0x801F8F0C</code></td></tr>
+      <tr><td><code>0x6E</code></td><td><code>0x801F86A4</code></td></tr>
+      <tr><td><code>0x6F</code></td><td><code>0x801F7FA4</code></td></tr>
+      <tr><td><code>0x70</code></td><td><code>0x801F767C</code></td></tr>
+      <tr><td><code>0x72</code></td><td><code>0x801F7158</code></td></tr>
+      <tr><td><code>0x73</code></td><td><code>0x801F6A28</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The image&rsquo;s first function opens at file <code>+0x50</code>, immediately past the table. This head table therefore belongs to the trampoline, not to the tick or the stager (see <a href="#anatomy">image anatomy</a>).</p>
+</section>
+
+<section class="doc-section" id="phase-details">
+  <h2>Phase machine details</h2>
+  <p>The instructions behind the <a href="cast-module.html#phase">phase machine</a>, with the modules in which each form occurs.</p>
+  <h4 id="exit-rules">Exit rules</h4>
+  <ul class="bullets">
+    <li><em>Out of range returns busy.</em> PROT 0949&rsquo;s out-of-bound <code>beqz</code> at <code>0x801F6AA4</code> targets <code>0x801F758C</code>, one instruction past the <code>move s7, zero</code> at <code>0x801F7588</code>.</li>
+    <li>
+      <p><em>A terminal arm is in range and stores no phase.</em> PROT 0951&rsquo;s Chaos Flare (arm 11, <code>0x801F76F4</code>) and Scythe Wind (arm 5, <code>0x801F801C</code>) and PROT 0952&rsquo;s Bloody Horns (arm 6, <code>0x801F79DC</code>) each end on the last word of their table:</p>
+      <p>they spend the countdown, test the victim&rsquo;s settle state, then clear the busy register and <code>ctx[+0x0D]</code> and return without touching <code>ctx[+0x279]</code> (<code>0x801F77A0</code>, <code>0x801F8138</code>, <code>0x801F7AF4</code>).</p>
+      <p>A port that advances past that arm waits forever.</p>
+    </li>
+    <li>
+      <p><em>Most capture bodies end on three stores:</em> the busy result cleared, <code>sb zero,0xd</code> (the framing style) and <code>0x780</code> into the yaw counter <code>ctx[+0x6DA]</code> (Zora&rsquo;s Glare at <code>0x801F7208</code> in PROT 0940, for one).</p>
+      <p>PROT 0946..0948 and 0953 clear the style without the yaw store.</p>
+      <p>Three bodies zero the counter beside the style clear: PROT 0959&rsquo;s Megaton Press (<code>sh zero,0x2(v1)</code> at <code>0x801F8214</code>, the base <code>ctx + 0x6D8</code>) and PROT 0960&rsquo;s Plasma Strike (<code>0x801F85FC</code>) and Neo Star Slash (<code>0x801F74A8</code>), so the Done band&rsquo;s case 6 frames from a counter of zero (retail films of all three read <code>0</code> on <code>0x71</code>).</p>
+      <p>PROT 0935..0937, 0939 and 0962 hold neither, so the Done band after them frames from half a turn round.</p>
+      <p>Three bodies of split modules hold neither either, where the other body of their module has both: PROT 0945&rsquo;s Water Column (<code>0x54</code>, <code>0x801F6EDC</code>), PROT 0938&rsquo;s Chaos Breath (<code>0x4E</code>, <code>0x801F726C</code>) and PROT 0940&rsquo;s Slime Divide (<code>0x50</code> / <code>0xAE</code>, <code>0x801F78B8</code>).</p>
+      <p>A film of Water Column reads the half turn in its Done band&rsquo;s yaw endpoint (<code>ctx[+0x6DA] - facing + 0x800</code>).</p>
+    </li>
+  </ul>
+  <h4 id="two-store-forms-write-the-phase">Writes to the phase byte</h4>
+  <p>Every player-Seru tick materialises a pointer to <code>ctx + 0x279</code> in its prologue (<code>addiu s6, s1, 0x279</code> at <code>0x801F6A78</code> in PROT 0903, <code>addiu s5, v1, 0x279</code> at <code>0x801F6A54</code> in 0908) and writes the byte through that register at displacement zero, beside the literal <code>sb rX, 0x279(rY)</code> form.</p>
+  <p>Eight of the eleven write their terminal <code>0xFF</code> through the register form, and PROT 0908 writes the phase six times with no literal-displacement store.</p>
+  <p>A store census counts both forms.</p>
+  <h4 id="what-gates-an-arm">Gates</h4>
+  <p>An arm holds on one of:</p>
+  <ul class="bullets">
+    <li>the caster&rsquo;s or victim&rsquo;s clip state (<code>+0x1D9</code> playing id, see <a href="#abi">staging</a>);</li>
+    <li>progress halfwords of the model or the scene (a travel distance, a range poll);</li>
+    <li>the shared settle loop, which waits until no live actor plays anything but the settle id <code>8</code> (960 file <code>+0x0A40</code>);</li>
+    <li>a <strong>module countdown</strong>: one word in the module&rsquo;s own image, seeded as a multiple of the speed scalar <code>*(0x1F80037D)</code> and drained per pass by a multiple of the frame-delta byte <code>*(0x1F800393)</code>.</li>
+  </ul>
+  <h4 id="how-a-countdown-drains">Countdowns</h4>
+  <p>The countdown&rsquo;s per-pass drain is part of each arm&rsquo;s code, not a property of the word. Three forms appear, two of them inside one body:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Drain per pass</th><th>Arm</th><th>Instructions</th></tr></thead>
+    <tbody>
+      <tr><td><code>*(0x1F800393) * *(0x1F80037D)</code></td><td>PROT 0940 <code>0x50</code> arm 1; PROT 0941 <code>0x51</code>'s last arm</td><td><code>lbu 0x69(v0)</code> / <code>lbu 0x7f(v0)</code> off <code>0x1F800314</code>, <code>mult</code>, <code>mflo</code>, <code>subu</code> at <code>0x801F7A88..0x801F7AA4</code>, <code>0x801F7CCC..0x801F7CE8</code></td></tr>
+      <tr><td><code>*(0x1F800393) &lt;&lt; 1</code></td><td>PROT 0940 <code>0x50</code> arm 2</td><td><code>lbu 0x393(v1)</code>, <code>sll v1,v1,1</code>, <code>subu a0,a0,v1</code> at <code>0x801F7B6C..0x801F7B7C</code></td></tr>
+      <tr><td><code>*(0x1F800393)</code></td><td>PROT 0943 <code>0xB5</code></td><td><code>lbu 0x7f(a1)</code> off <code>0x1F800314</code>, <code>subu a2,v0,v1</code> at <code>0x801F6B88..0x801F6B94</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>PROT 0940&rsquo;s <code>0x50</code> drains the same word <code>0x801F864C</code> by two expressions in two arms.</p>
+  <p>The frame step is adaptive and changes inside a cast (the audio frame driver rewrites <code>DAT_1F800393</code> per frame, see <a href="audio.html">the audio page</a>), so a dwell is the seed divided by the <em>sum</em> of per-pass drains.</p>
+  <p>Measured dwells are in <a href="cast-module-port.html">measured arm timing</a>.</p>
+  <p><strong>Order within a pass.</strong> The arm subtracts the product in one <code>subu</code>, tests the word, and an add-form re-arm keeps what is left, so a passing pass leaves the next arm <code>seed - drain * delta</code> plus the residue.</p>
+  <p>A one-drain arm with no gate spends <code>delta</code> frames of the next arm&rsquo;s span: Ozma&rsquo;s arm 17 drains once (<code>subu</code> at <code>0x801F7F20</code>) and arm 18 re-tests the same word (<code>bgtz</code> at <code>0x801F7FA4</code>), so arm 18 runs <code>512 - 4 = 508</code>, one step-<code>4</code> pass short of the <code>512</code> its arm 16 re-arm reads, and Gimard&rsquo;s arm 7 enters arm 8 on <code>1504</code> of <code>1536</code>.</p>
+  <p>The port&rsquo;s module ticks are one vsync each (<code>World::module_pass</code> runs <code>delta</code> of them a pass), so <code>ModuleCountdown</code> carries the pass&rsquo;s remaining ticks and a gate that opens mid-pass drains them too, as the one-drain arms do (<code>pass_drain</code>).</p>
+  <p><strong>The band timer <code>ctx[+0x6D8]</code> belongs to the battle context.</strong> A player-Seru cast finds it at <code>120</code> (<code>0x78</code>) on its first tick and the sustain state <code>0x35</code> drains it by the frame step; a capture-class cast leaves it at <code>20</code> throughout (333 tick entries of PROT 0959).</p>
+  <p>PROT 0904, 0907 and 0908 take it over as their own countdown, which holds the action SM in <code>0x35</code> until the module lets it go negative (<a href="battle-action.html#summon-overlay">state <code>0x35</code></a>): their arms in <code>0x35</code> drain the module&rsquo;s <code>rate * speed</code> plus the SM&rsquo;s <code>rate</code> a pass.</p>
+  </section>
+

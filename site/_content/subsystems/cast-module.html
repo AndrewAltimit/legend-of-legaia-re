@@ -17,6 +17,7 @@
     <li><a href="cast-module-summons.html">Summon directors</a></li>
     <li><a href="cast-module-enemy-casts.html">Enemy casts</a></li>
     <li><a href="cast-module-camera.html">The camera</a></li>
+    <li><a href="cast-module-case-notes.html">Case notes</a></li>
     <li><a href="cast-module-port.html">What the port runs</a></li>
   </ul>
     <p>Related pages:</p>
@@ -172,108 +173,8 @@
     </tbody>
   </table>
   </div>
-  <h4 id="the-summon-tick">The summon tick</h4>
-  <p><code>FUN_801F1ED4</code> loads the caster <code>actor_table[ctx+0x13]</code> from <code>0x801C9370</code>, takes its queued action byte <code>actor[+0x1DF]</code>, and jumps through <code>0x801CF4EC</code>.</p>
-  <p>Each arm is a hard-coded <code>jal</code> into the resident module plus <code>s0 = v0</code>. The shared epilogue at <code>0x801F2128</code> calls <code>FUN_801F2410</code> when <code>ctx[+0x27A] != 0</code> and returns <code>s0</code>.</p>
-  <p>Id <code>0x98</code> has no arm: its slot points straight at the epilogue, so that id ticks nothing.</p>
-  <p>The three call sites in the battle SM <code>FUN_801E295C</code> are:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Site</th><th>Role</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x801E4B1C</code></td><td>cast start: zeroes <code>ctx+0x278</code> and the module phase <code>ctx+0x279</code>, seeds the countdown <code>s7[+2] = 0x78</code></td></tr>
-      <tr><td><code>0x801E4C7C</code></td><td>per-frame re-entry; the countdown running out forces battle phase <code>0x36</code></td></tr>
-      <tr><td><code>0x801E4CA8</code></td><td>proceeds only when the tick returns <code>0</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <h4 id="the-capture-class-tick">The capture-class tick</h4>
-  <p><code>FUN_801F2160</code> derives the caster the same way, reads <code>caster[+0x1DF]</code>, indexes the static spell table <code>0x800754C8</code> at <code>id * 12</code>, takes the record&rsquo;s <code>+1</code> byte and jumps through <code>0x801CF56C</code>.</p>
-  <p>Each arm is a <code>jal</code> into the resident module plus <code>s0 = v0</code>; the epilogue at <code>0x801F23D8</code> mirrors <code>0x801F2128</code> exactly.</p>
-  <p><code>jal 0x801F2160</code> occurs once in 0898&rsquo;s bytes, so one dispatcher entry is one module tick.</p>
-  <h4 id="the-stager">The stager</h4>
-  <p>The battle SM copies the selected <code>0x801F6734</code> row into <code>gp[+0x714]</code> = <code>0x8007BA2C</code> at <code>0x801E44C8</code> (capture class, row <code>sub_id + 0x20</code>) and <code>0x801E4630</code> (row <code>move_id - 0x81</code>).</p>
-  <p>Move-VM opcode <code>0x20</code> calls it: <code>lw v0, 0x714(gp); jalr v0</code> at SCUS <code>0x80023764</code>, with <code>a0</code> = actor and <code>a1</code> / <code>a2</code> = the move-table instruction&rsquo;s two signed halfwords.</p>
-  <p><code>a1</code> is an arm index. 15 of the 64 stagers bound it with <code>sltiu vX, a1, N</code> and jump through a table; the rest compare it against literals in a <code>beq</code> / <code>slti</code> chain.</p>
-  <p><code>0x8007BA2C</code> is a code pointer, not an effect-data pointer, and the table is bounded by byte tables below it and ASCII above.</p>
-  <p>All three indexings agree on the entry: the <code>move_id - 0x81</code> band <code>0x81..0xA0</code> covers PROT 0903..0934, and the capture-class <code>sub_id + 0x20</code> band covers 0935..0966.</p>
-    <h4 id="identity-check">Checking the tables</h4>
-  <p>For every one of the 64 entries, the <code>0x801F6734</code> row and the arm from whichever tick table covers it land on a function head recovered from that image&rsquo;s own bytes and from no other image: all 64 stager rows, all 31 <code>0x801CF4EC</code> arms and all 32 <code>0x801CF56C</code> arms.</p>
-  <p>The map rows in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/asset/data/static-overlays.toml"><code>static-overlays.toml</code></a> rest on that test, which needs only the disc.</p>
-    <p>A module&rsquo;s entry can be a few instructions before its prologue, where the routine materialises the battle ctx <code>0x8007BD24</code> and the frame-delta scalar <code>0x1F800393</code> before setting up the frame.</p>
-  <p>PROT 0946 and 0953 both enter at <code>0x801F69FC</code> with the prologue at <code>0x801F6A0C</code>.</p>
-    <p>Use the table to find entry points; a scan for prologues gives the wrong address in these cases.</p>
-  <h3 id="capture-class-trampolines"><span id="the-trampolines-are-their-own-port-and-one-cell-holds-six-spells"></span>Capture-class trampolines</h3>
-  <p><strong>21 of the 32</strong> <code>0x801CF56C</code> arms do not call a tick body.</p>
-  <p>They call a <strong>trampoline</strong>, an 88 to 204 byte routine in the module that picks a tick body by action id. It:</p>
-  <ol class="seq">
-    <li>opens <code>addiu sp, sp, -0x18</code>;</li>
-    <li>materialises the battle ctx <code>*0x8007BD24</code>;</li>
-    <li>loads the caster <code>actor_table[ctx+0x13]</code> out of <code>0x801C9370</code>;</li>
-    <li>reads <code>caster[+0x1DF]</code>;</li>
-    <li><code>jal</code>s the tick body for that action id.</li>
-  </ol>
-  <p>An id the routine does not name returns <code>a0 = 0</code>, so the module ticks nothing and the drive loop proceeds.</p>
-  <p>The other eleven arms (PROT 0935, 0936, 0937, 0939, 0946, 0947, 0948, 0949, 0953, 0954, 0966) point straight at a body.</p>
-  <p>The 21 trampolines name <strong>48</strong> <code>(action id -&gt; body)</code> arms over 32 distinct bodies.</p>
-  <p>Eleven cells hold more than one choreography, so a dispatcher keyed on the PROT entry alone runs the wrong one for the cell&rsquo;s other ids.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Owner</th><th>Trampoline</th><th>Action id -&gt; tick body</th></tr></thead>
-    <tbody>
-      <tr><td>938 (<code>cast_chaos_breath</code>)</td><td><code>0x801F7A40</code></td><td><code>0x4E</code> -&gt; <code>0x801F726C</code>, <code>0xB7</code> -&gt; <code>0x801F69EC</code></td></tr>
-      <tr><td>940 (<code>cast_glare_divide</code>)</td><td><code>0x801F8228</code></td><td><code>0x3C</code> -&gt; <code>0x801F69F8</code>, <code>0x50</code> / <code>0xAE</code> -&gt; <code>0x801F78B8</code>, <code>0xAC</code> -&gt; <code>0x801F7240</code></td></tr>
-      <tr><td>941 (<code>cast_steal</code>)</td><td><code>0x801F7D38</code></td><td><code>0x51</code> -&gt; <code>0x801F730C</code>, <code>0xB9</code> -&gt; <code>0x801F6A04</code></td></tr>
-      <tr><td>942 (<code>cast_power_up</code>)</td><td><code>0x801F80A0</code></td><td><code>0x52</code> -&gt; <code>0x801F7D34</code>, <code>0xAA</code> -&gt; <code>0x801F69F4</code></td></tr>
-      <tr><td>943 (<code>cast_curse</code>)</td><td><code>0x801F7624</code></td><td><code>0x40</code> -&gt; <code>0x801F6EF4</code>, <code>0xB5</code> -&gt; <code>0x801F6A04</code></td></tr>
-      <tr><td>944 (<code>cast_guilty_cross</code>)</td><td><code>0x801F7EBC</code></td><td><code>0x37</code> -&gt; <code>0x801F6A04</code>, <code>0x53</code> -&gt; <code>0x801F7470</code></td></tr>
-      <tr><td>945 (<code>cast_water_column</code>)</td><td><code>0x801F76F4</code></td><td><code>0x54</code> -&gt; <code>0x801F6EDC</code>, <code>0xBA</code> -&gt; <code>0x801F69F8</code></td></tr>
-      <tr><td>950 (<code>cast_rolling_flare</code>)</td><td><code>0x801F8190</code></td><td><code>0x5A</code> -&gt; <code>0x801F79F8</code>, <code>0xAB</code> -&gt; <code>0x801F6A24</code></td></tr>
-      <tr><td>951 (<code>cast_chaos_flare</code>)</td><td><code>0x801F816C</code></td><td><code>0x36</code> -&gt; <code>0x801F6A20</code>, <code>0x5B</code> -&gt; <code>0x801F77E8</code></td></tr>
-      <tr><td>952 (<code>cast_bloody_horns</code>)</td><td><code>0x801F7B28</code></td><td><code>0x5C</code> -&gt; <code>0x801F7118</code>, <code>0xB8</code> -&gt; <code>0x801F6A0C</code></td></tr>
-      <tr><td>955 (<code>cast_white_shield</code>)</td><td><code>0x801F92A4</code></td><td>six ids, <a href="#prot-0955-is-a-six-spell-cell">below</a></td></tr>
-      <tr><td>956 (<code>cast_water_hazard</code>)</td><td><code>0x801F7E4C</code></td><td><code>0x71</code> -&gt; <code>0x801F7298</code>, <code>0x75</code> -&gt; <code>0x801F69D8</code></td></tr>
-      <tr><td>957 (<code>summon_effect_table</code>)</td><td><code>0x801F9BA8</code></td><td><code>0x76</code> -&gt; <code>0x801F798C</code>, <code>0x77</code> -&gt; <code>0x801F6A14</code></td></tr>
-      <tr><td>958 (<code>cast_blazing_slash</code>)</td><td><code>0x801F8E60</code></td><td><code>0x79</code> -&gt; <code>0x801F6DD8</code></td></tr>
-      <tr><td>959 (<code>cast_megaton_press</code>)</td><td><code>0x801F87F4</code></td><td><code>0x7A</code> -&gt; <code>0x801F69F0</code></td></tr>
-      <tr><td>960 (<code>cast_plasma_strike</code>)</td><td><code>0x801F8638</code></td><td><code>0x7B</code> -&gt; <code>0x801F74E4</code>, <code>0xA6</code> -&gt; <code>0x801F69D8</code></td></tr>
-      <tr><td>961 (<code>cast_dead_end_crisis</code>)</td><td><code>0x801F7A54</code></td><td><code>0xA1</code> and <code>0xB4</code> -&gt; <code>0x801F69D8</code></td></tr>
-      <tr><td>962 (<code>cast_blade_breath</code>)</td><td><code>0x801F8080</code></td><td><code>0xA2</code> -&gt; <code>0x801F7AE4</code>, <code>0xA3</code> -&gt; <code>0x801F74A0</code>, <code>0xA4</code> -&gt; <code>0x801F6D54</code>, <code>0xA5</code> -&gt; <code>0x801F69D8</code></td></tr>
-      <tr><td>963 (<code>cast_genocidal_cannon</code>)</td><td><code>0x801F8438</code></td><td><code>0xB3</code> -&gt; <code>0x801F6A20</code></td></tr>
-      <tr><td>964 (<code>cast_element_change</code>)</td><td><code>0x801F8E3C</code></td><td><code>0xAF</code> -&gt; <code>0x801F88EC</code>, <code>0xB0</code>..<code>0xB2</code> -&gt; <code>0x801F69D8</code></td></tr>
-      <tr><td>965 (<code>cast_doomsday</code>)</td><td><code>0x801F7B1C</code></td><td><code>0xB6</code> -&gt; <code>0x801F69D8</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-    <p>Two of the maps need care when read from their <code>beq</code> chains.</p>
-  <p>PROT 0940&rsquo;s <code>0x50</code> and <code>0xAE</code> both reach <code>0x801F78B8</code> (the <code>beq</code> at <code>0x801F825C</code> and the <code>bne</code> at <code>0x801F8288</code> land on the same <code>jal</code>).</p>
-  <p>PROT 0964&rsquo;s second body is reached by a <strong>range</strong> test (<code>slti v1, 0xaf</code> then <code>slti v1, 0xb3</code> at <code>0x801F8E88</code> / <code>0x801F8E90</code>), so ids <code>0xB0</code>, <code>0xB1</code> and <code>0xB2</code> share it.</p>
-  <p class="provenance">The port carries the map as data (<code>cast_arm_ticks::CAPTURE_TRAMPOLINES</code>, <code>capture_tick_body</code>), and <code>crates/overlay-images/tests/cast_module_data_rows_real.rs</code> re-derives each row off the disc from the <code>0x801CF56C</code> arm and the trampoline&rsquo;s own <code>jal</code> set.</p>
-  <h4 id="a-body-va-is-not-a-key---only-entry-body-is">A body VA is not a key; only <code>(entry, body)</code> is</h4>
-  <p>Six trampolines send an id to <code>0x801F69D8</code>, the load base itself: PROT 0956, 0960, 0961, 0962, 0964 and 0965.</p>
-  <p>Those are six different routines, each its own image&rsquo;s word 0.</p>
-  <p><code>0x801F6A20</code> is PROT 0951&rsquo;s Chaos Flare <em>and</em> PROT 0963&rsquo;s only arm.</p>
-  <p><code>0x801F6A04</code> is an arm in PROT 0941, 0943 and 0944, frame-matching at three different sizes (2312 B, 1264 B, 2668 B).</p>
-  <p>On the summon side, five VAs cover the eleven player-Seru arms, and <code>0x801F69D8</code> alone is the arm for six of them (PROT 0903, 0904, 0905, 0908, 0911, 0912).</p>
-  <p>Anything that resolves a body (a dispatcher, a damage-shape lookup, a port tag) carries the owning entry beside the VA.</p>
-  <h4 id="prot-0955-is-a-six-spell-cell">PROT 0955</h4>
-  <p><code>0x801F92A4</code> is the one trampoline that dispatches through a jump table.</p>
-  <p>It bounds <code>id - 0x60</code> with <code>sltiu 0x14</code> and indexes the module&rsquo;s <strong>head table</strong>, twenty words filling file <code>0x00..0x50</code>.</p>
-  <p>Fourteen point at the shared epilogue <code>0x801F9360</code> and tick nothing. The other six are whole choreographies:</p>
-  <div class="table-wrap">
-  <table class="compact narrow">
-    <thead><tr><th>Action id</th><th>Tick body</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x60</code></td><td><code>0x801F8F0C</code></td></tr>
-      <tr><td><code>0x6E</code></td><td><code>0x801F86A4</code></td></tr>
-      <tr><td><code>0x6F</code></td><td><code>0x801F7FA4</code></td></tr>
-      <tr><td><code>0x70</code></td><td><code>0x801F767C</code></td></tr>
-      <tr><td><code>0x72</code></td><td><code>0x801F7158</code></td></tr>
-      <tr><td><code>0x73</code></td><td><code>0x801F6A28</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The image&rsquo;s first function opens at file <code>+0x50</code>, immediately past the table. This head table therefore belongs to the trampoline, not to the tick or the stager (see <a href="#anatomy">image anatomy</a>).</p>
+  <p>The summon table names the ticks directly. Most rows of the capture table (21 of 32) point at a <strong>trampoline</strong>, a short routine in the module that selects a tick body by action id, because a module can contain the casts of several monsters. A body therefore has to be identified by its PROT entry and address together. The dispatchers, the stager call, the full trampoline table and the checks behind them are under <a href="cast-module-internals.html#entry-tables">entry tables and trampolines</a>.</p>
+  <span id="the-summon-tick"></span><span id="the-capture-class-tick"></span><span id="the-stager"></span><span id="identity-check"></span><span id="capture-class-trampolines"></span><span id="the-trampolines-are-their-own-port-and-one-cell-holds-six-spells"></span><span id="a-body-va-is-not-a-key---only-entry-body-is"></span><span id="prot-0955-is-a-six-spell-cell"></span>
 </section>
 
 <section class="doc-section" id="anatomy" data-doc-sub="image-anatomy">
@@ -293,7 +194,7 @@
   <h2>Phase machine (<code>ctx + 0x279</code>)</h2>
   <span id="the-module-phase-byte-ctx--0x279"></span>
   <p>A tick body is a dispatcher over its own phase byte at battle-ctx <code>+0x279</code> (ctx pointer <code>0x8007BD24</code>): each value of the byte selects one <strong>arm</strong> of the body, and an arm holds the cast until its <strong>gate</strong> opens.</p>
-  <p>It is a <strong>second, module-local phase space</strong> riding under the battle SM&rsquo;s band state (<code>0x34..0x36</code> for a summon, <code>0x70</code> for a capture-class cast); probes log it alongside the battle phase <code>ctx+7</code>.</p>
+    <p>It is separate from the battle SM&rsquo;s band state (<code>0x34..0x36</code> for a summon, <code>0x70</code> for a capture-class cast); probes log it alongside the battle phase <code>ctx+7</code>.</p>
   <p>The tick seeds a saved register with <code>1</code> and returns it, so the default answer is "busy"; only a terminal arm zeroes it.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The module phase machine. Cast start zeroes the phase byte ctx+0x279 and arm 0 runs for one tick. A working arm holds, returning busy, while its gate is closed; when the gate opens it advances by one or stores a literal phase. A working arm leaves in one of three ways: it stores 0xFF, and arm 0xFF returns 0 after one tick; or it is the in-range terminal arm, which clears busy and stores no phase, so the tick returns 0; or a phase is stored past the dispatch bound, where the default exit returns busy forever.">
@@ -320,7 +221,7 @@
       <path class="dg-edge" d="M520 160 L604 160" marker-end="url(#cm-ph-arrow)"/>
       <path class="dg-edge" d="M520 180 L604 258" marker-end="url(#cm-ph-arrow)"/>
     </svg>
-    <figcaption>The band state exits only when the tick returns <code>0</code>, and a tick returns <code>0</code> from exactly two places: the <code>0xFF</code> arm, or an in-range terminal arm. A phase stored past the dispatch bound parks the cast for good.</figcaption>
+        <figcaption>The battle leaves the band when the tick returns <code>0</code>. This happens in the <code>0xFF</code> arm or in a terminal arm within the dispatch range. If a phase outside the range is stored, the cast never ends.</figcaption>
   </figure>
   <ol class="seq dg-alt-narrow">
     <li><strong>Cast start</strong> zeroes the phase byte <code>ctx+0x279</code>.</li>
@@ -354,55 +255,20 @@
   </ul>
   <p>Measured arm sets match the bound walked: each table-dispatched body walks exactly the arms its <code>sltiu</code> allows and stops on the terminal arm with no <code>0xFF</code> (<code>0..7</code> for PROT 0940&rsquo;s <code>0xAC</code>, <code>0..4</code> for the three <code>sltiu 5</code> bodies, <code>0..5</code> for PROT 0944&rsquo;s <code>0x37</code>).</p>
   <p>Each chain-dispatched body walks <code>0..3</code> (<code>0..4</code> for PROT 0962&rsquo;s) and then latches <code>0xFF</code> for one tick.</p>
-  <h4 id="exit-rules">Exit rules</h4>
+  <h3 id="exit-rules">Exit</h3>
+  <p>A tick ends the cast in one of two ways. Either it stores <code>0xFF</code>, and the <code>0xFF</code> arm returns zero one tick later, or it reaches a terminal arm that returns zero without changing the phase. A phase outside the dispatch range always returns busy, so a port must not advance past a terminal arm.</p>
+  <p>Most capture-class bodies also reset the camera framing style and the yaw counter as they finish. The ones that do not affect how the camera is framed after the cast (<a href="cast-module-internals.html#phase-details">details</a>).</p>
+  <h3 id="what-gates-an-arm">Conditions an arm waits on</h3>
+  <p>An arm waits on one of these:</p>
   <ul class="bullets">
-    <li><em>Out of range is busy, not done.</em> PROT 0949&rsquo;s out-of-bound <code>beqz</code> at <code>0x801F6AA4</code> targets <code>0x801F758C</code>, one instruction past the <code>move s7, zero</code> at <code>0x801F7588</code>.</li>
-    <li>
-      <p><em>A terminal arm is in range and stores no phase.</em> PROT 0951&rsquo;s Chaos Flare (arm 11, <code>0x801F76F4</code>) and Scythe Wind (arm 5, <code>0x801F801C</code>) and PROT 0952&rsquo;s Bloody Horns (arm 6, <code>0x801F79DC</code>) each end on the last word of their table:</p>
-      <p>they spend the countdown, test the victim&rsquo;s settle state, then clear the busy register and <code>ctx[+0x0D]</code> and return without touching <code>ctx[+0x279]</code> (<code>0x801F77A0</code>, <code>0x801F8138</code>, <code>0x801F7AF4</code>).</p>
-      <p>A port that advances through that arm walks into the parked state.</p>
-    </li>
-    <li>
-      <p><em>Most capture bodies end on three stores:</em> the busy result cleared, <code>sb zero,0xd</code> (the framing style) and <code>0x780</code> into the yaw counter <code>ctx[+0x6DA]</code> (Zora&rsquo;s Glare at <code>0x801F7208</code> in PROT 0940, for one).</p>
-      <p>PROT 0946..0948 and 0953 clear the style without the yaw store.</p>
-      <p>Three bodies zero the counter beside the style clear: PROT 0959&rsquo;s Megaton Press (<code>sh zero,0x2(v1)</code> at <code>0x801F8214</code>, the base <code>ctx + 0x6D8</code>) and PROT 0960&rsquo;s Plasma Strike (<code>0x801F85FC</code>) and Neo Star Slash (<code>0x801F74A8</code>), so the Done band&rsquo;s case 6 frames from a counter of zero (retail films of all three read <code>0</code> on <code>0x71</code>).</p>
-      <p>PROT 0935..0937, 0939 and 0962 hold neither, so the Done band after them frames from half a turn round.</p>
-      <p>Three bodies of split modules hold neither either, where the other body of their module has both: PROT 0945&rsquo;s Water Column (<code>0x54</code>, <code>0x801F6EDC</code>), PROT 0938&rsquo;s Chaos Breath (<code>0x4E</code>, <code>0x801F726C</code>) and PROT 0940&rsquo;s Slime Divide (<code>0x50</code> / <code>0xAE</code>, <code>0x801F78B8</code>).</p>
-      <p>A film of Water Column reads the half turn in its Done band&rsquo;s yaw endpoint (<code>ctx[+0x6DA] - facing + 0x800</code>).</p>
-    </li>
+    <li>the animation clip of the caster or the victim (<code>+0x1D9</code>, see <a href="#abi">tick ABI</a>);</li>
+    <li>a progress value of the model or the scene, such as a distance travelled or a range check;</li>
+    <li>the settle loop, which waits until every live actor is playing the settle clip <code>8</code> (960 file <code>+0x0A40</code>);</li>
+    <li>a <strong>countdown</strong>, a word in the module&rsquo;s image.</li>
   </ul>
-  <h4 id="two-store-forms-write-the-phase">Writes to the phase byte</h4>
-  <p>Every player-Seru tick materialises a pointer to <code>ctx + 0x279</code> in its prologue (<code>addiu s6, s1, 0x279</code> at <code>0x801F6A78</code> in PROT 0903, <code>addiu s5, v1, 0x279</code> at <code>0x801F6A54</code> in 0908) and writes the byte through that register at displacement zero, beside the literal <code>sb rX, 0x279(rY)</code> form.</p>
-  <p>Eight of the eleven write their terminal <code>0xFF</code> through the register form, and PROT 0908 writes the phase six times with no literal-displacement store.</p>
-  <p>A store census counts both forms.</p>
-  <h4 id="what-gates-an-arm">Gates</h4>
-  <p>An arm holds on one of:</p>
-  <ul class="bullets">
-    <li>the caster&rsquo;s or victim&rsquo;s clip state (<code>+0x1D9</code> playing id, see <a href="#abi">staging</a>);</li>
-    <li>progress halfwords of the model or the scene (a travel distance, a range poll);</li>
-    <li>the shared settle loop, which waits until no live actor plays anything but the settle id <code>8</code> (960 file <code>+0x0A40</code>);</li>
-    <li>a <strong>module countdown</strong>: one word in the module&rsquo;s own image, seeded as a multiple of the speed scalar <code>*(0x1F80037D)</code> and drained per pass by a multiple of the frame-delta byte <code>*(0x1F800393)</code>.</li>
-  </ul>
-  <h4 id="how-a-countdown-drains">Countdowns</h4>
-  <p>The countdown&rsquo;s per-pass drain is part of each arm&rsquo;s code, not a property of the word. Three forms appear, two of them inside one body:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Drain per pass</th><th>Arm</th><th>Instructions</th></tr></thead>
-    <tbody>
-      <tr><td><code>*(0x1F800393) * *(0x1F80037D)</code></td><td>PROT 0940 <code>0x50</code> arm 1; PROT 0941 <code>0x51</code>'s last arm</td><td><code>lbu 0x69(v0)</code> / <code>lbu 0x7f(v0)</code> off <code>0x1F800314</code>, <code>mult</code>, <code>mflo</code>, <code>subu</code> at <code>0x801F7A88..0x801F7AA4</code>, <code>0x801F7CCC..0x801F7CE8</code></td></tr>
-      <tr><td><code>*(0x1F800393) &lt;&lt; 1</code></td><td>PROT 0940 <code>0x50</code> arm 2</td><td><code>lbu 0x393(v1)</code>, <code>sll v1,v1,1</code>, <code>subu a0,a0,v1</code> at <code>0x801F7B6C..0x801F7B7C</code></td></tr>
-      <tr><td><code>*(0x1F800393)</code></td><td>PROT 0943 <code>0xB5</code></td><td><code>lbu 0x7f(a1)</code> off <code>0x1F800314</code>, <code>subu a2,v0,v1</code> at <code>0x801F6B88..0x801F6B94</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>PROT 0940&rsquo;s <code>0x50</code> drains the same word <code>0x801F864C</code> by two expressions in two arms.</p>
-  <p>The frame step is adaptive and changes inside a cast (the audio frame driver rewrites <code>DAT_1F800393</code> per frame, see <a href="audio.html">the audio page</a>), so a dwell is the seed divided by the <em>sum</em> of per-pass drains.</p>
-  <p>Measured dwells are in <a href="cast-module-port.html">measured arm timing</a>.</p>
-  <p><strong>A pass takes the whole drain before its test.</strong> The arm subtracts the product in one <code>subu</code>, tests the word, and an add-form re-arm keeps what is left, so a passing pass leaves the next arm <code>seed - drain * delta</code> plus the residue.</p>
-  <p>A one-drain arm with no gate spends <code>delta</code> frames of the next arm&rsquo;s span: Ozma&rsquo;s arm 17 drains once (<code>subu</code> at <code>0x801F7F20</code>) and arm 18 re-tests the same word (<code>bgtz</code> at <code>0x801F7FA4</code>), so arm 18 runs <code>512 - 4 = 508</code>, one step-<code>4</code> pass short of the <code>512</code> its arm 16 re-arm reads, and Gimard&rsquo;s arm 7 enters arm 8 on <code>1504</code> of <code>1536</code>.</p>
-  <p>The port&rsquo;s module ticks are one vsync each (<code>World::module_pass</code> runs <code>delta</code> of them a pass), so <code>ModuleCountdown</code> carries the pass&rsquo;s remaining ticks and a gate that opens mid-pass drains them too, as the one-drain arms do (<code>pass_drain</code>).</p>
-  <p><strong>The band timer <code>ctx[+0x6D8]</code> is a context word, not a module word.</strong> A player-Seru cast finds it at <code>120</code> (<code>0x78</code>) on its first tick and the sustain state <code>0x35</code> drains it by the frame step; a capture-class cast leaves it at <code>20</code> throughout (333 tick entries of PROT 0959).</p>
-  <p>PROT 0904, 0907 and 0908 take it over as their own countdown, which holds the action SM in <code>0x35</code> until the module lets it go negative (<a href="battle-action.html#summon-overlay">state <code>0x35</code></a>): their arms in <code>0x35</code> drain the module&rsquo;s <code>rate * speed</code> plus the SM&rsquo;s <code>rate</code> a pass.</p>
+  <p id="how-a-countdown-drains">A countdown starts at a multiple of the speed scalar <code>*(0x1F80037D)</code> and is reduced on each pass by a multiple of the frame step <code>*(0x1F800393)</code>. The multiple is part of each arm&rsquo;s code, so two arms can drain the same word at different rates. The whole reduction is applied before the test, and what is left over carries into the next arm. The frame step changes during a cast, so the length of an arm depends on the frame rate.</p>
+  <p>Theeder, Nighto and Zenoir (PROT 0904, 0907 and 0908) use the battle&rsquo;s own timer <code>ctx[+0x6D8]</code> as their countdown. The instructions and measured values are under <a href="cast-module-internals.html#phase-details">phase machine details</a>.</p>
+  <span id="two-store-forms-write-the-phase"></span>
   <h3 id="worked-example-prot-0903-gimard">Worked example: PROT 0903 (Gimard)</h3>
   <p>PROT 0903 is Gimard, the first player Seru spell: thirteen arms and <code>0xFF</code>. Dwell is in module ticks from one driven cast at a frame step of <code>4</code> (see <a href="cast-module-port.html">measured arm timing</a>).</p>
   <div class="table-wrap">
@@ -426,9 +292,7 @@
     </tbody>
   </table>
   </div>
-  <p><strong>Arm 11&rsquo;s <code>3/2</code> reads the victim&rsquo;s HP after the hit</strong>, and the port folds that hit on the pass behind it: arm 12&rsquo;s first tick finds the victim still standing, and its first case 8 framed on <code>0x1200</code> where retail&rsquo;s reads the bare <code>0xC00</code>, so the shot covered five sixths of its TR z gap on that pass for retail&rsquo;s third.</p>
-  <p>The pass&rsquo;s correction to the depth now reaches case 8: it reads <code>ctx[+0x6D0]</code> as it builds (<code>0x801D67C8</code>), not the value the host installed ahead of the tick (<code>BattleCamera::set_action_depth_raw</code>).</p>
-  <p>The run from arm 1 to the hit is about 500 display frames, so the module, not a fixed stager script, sets how long battle state <code>0x36</code> lasts.</p>
+  <p>The run from arm 1 to the hit is about 500 display frames, and the length of battle state <code>0x36</code> is set by the module.</p>
   <p>Arm details are under <a href="cast-module-port.html#spawn-reports">spawn reports</a> and <a href="cast-module-camera.html#summon-band-camera">the summon-band camera</a>.</p>
 </section>
 
@@ -472,20 +336,16 @@
     <li><a href="cast-module-damage.html#cure-tiers">Cure tiers</a></li>
   </ul>
   <h3 id="damage-exceptions">Split, skipped and multiplied damage</h3>
-  <p>One roll, one hit is the default, and several casts depart from it.</p>
-  <p>A few player summons split the roll: Zenoir's sites land a quarter, three quarters and two thirds, Swordie's four slashes and Mushura's run-over hits a quarter each. Their hits are the whole of the cast's damage, so the band folds nothing on top, and the rolls still train the spell and feed the spirit gauge. Theeder's swinging ray is the same: its spell record names one enemy, but every monster the ray crosses takes the module's hit, and Zenoir's splash reaches every monster within reach of the spot its creature lands on.</p>
-  <p>A cast can owe no damage at all. Call Wave shares PROT 0946 with Big Wave, but its branch never reaches the module's one damage site: arms 1 and 2 step on and arm 3 ends the module once its countdown drains. It is Zeto's warning, not a hit, so the port folds nothing for it; folded as a hit, it had landed on its own target, Zeto himself, and played his knockback cues where retail is silent.</p>
-  <p>A cast can also land more hits than its tick body shows. Cort's Evil Seru Magic (PROT 0966) hits the party three times: its tick rolls the kill-capable hit on arm 26, and before that two of the records arm 10 seats call the module's stager through move-VM op <code>0x20</code>, one <code>0x7F</code> vsyncs in with arm 4 and one <code>0x187</code> vsyncs in with arm 3. Arm 4 is a never-kill sweep of the party row and arm 3 falls into it. A retail recording of the cast drops every member's HP on three frames.</p>
-  <p>The same stager seats the cast's pulse records on its calling part and jitters the six rays of arm 23. The engine runs those calls off the seated records' own scripts. Its arms 12 to 15 also cut each party member's get-up two keyframes short: once a member's get-up clip reaches its frame count less two, the arm stages idle with the restage bump, and the same pass's animation tick advances once more and cuts the clip, a pass before its natural end.</p>
-  <p>A retail watch on the members' stage bytes names the store and the cut on one pass, and the port does the same. Its first arm also stands the party in a row of half-size models at the back of the stage, at a sixth of each member's formation x, and the same arms slide each struck member back as it reacts; arm 21 lifts Cort above the row at half size, and arms 27 and 28 put every seat and scale back. Arm 10 also seats Juggernaut behind the row, and from there the body runs Juggernaut's own creature stores on the same arm numbers: its clips, its rates, its lift, its walk toward the party and its exit on arm 27.</p>
-  <p>The port seats the creature too, so the arms from 11 on frame Juggernaut and the cast's film follows retail's creature clip for clip. Arm 18 also moves the hidden row forward in front of Juggernaut, where arm 21 shows it and arm 26's knockdowns carry it toward the lens. Arm 10 also takes the spell's name label down, and arm 20 prints the creature's own name, &ldquo;Juggernaut&rdquo; with its Seru plate, in the label's place until arm 27 clears it.</p>
-  <p>Nighto owes none either: its body holds no damage call, only the kill or confuse fork. A recording of retail's confused Nighto keeps the Gobu Gobu at 76 HP to the end of the cast; the port's fold had dealt it a full Seru hit. The cast's whole spell XP is arm 0's: <code>4</code> resisted, <code>8</code> confused, <code>12</code> killed.</p>
-  <h4 id="a-strike-turns-the-body-it-hits">Facing of the target</h4>
-  <p>Most hit loops end with a facing store: the struck monster turns toward a point, and its knockback, which runs along the facing, throws it straight away from there. Theeder, Gizam and the splash of Zenoir face each seat to the creature, Gilium and Mule to the stage's centre, Meta and Iota to fixed points beyond the row, Slippery to the spot the camera framed, and Zenoir's pose and Aluru's hit turn the victim and the creature to each other.</p>
-  <p>Most of those modules had no store in the port, so their victims flew off along the facing they started the battle with. Gizam's sweep also leaves every monster it reaches poisoned, whatever its roll did, and the port left them clean; Theeder's strike flashes its targets full blue, where the port's word lit them green.</p>
-  <h3 id="instant-kills">Instant kills and the records page</h3>
-  <p>Five modules kill without a roll: Nighto, Aluru, Kemaro, Ultimate Rave and Jedo. Each adds one to the caster's <strong>Monsters Defeated</strong> word (record <code>+0x9C</code>) from its own arm, because its victim never plays the knockdown the battle's death arm credits from. Ultimate Rave is the exception that counts twice: its finale stages the knockdown on zero HP, so the death arm credits the same kill again.</p>
-  <p>Nighto and Aluru also write the result line on the bottom message bar, the victim's name followed by the module's own string ("has been annihilated", "is confused"); the port reads the string from the module image and the HUD supplies the name, twin letter included. Nighto's fork takes down the attack name it put up as the line rises, so the result line reads alone. A frame-by-frame recording of Aluru's Done band reads <code>.916</code> with the line, against <code>.747</code> without it.</p>
+  <p>Most casts make one roll and one hit. The exceptions are:</p>
+  <ul class="bullets">
+    <li>Some summons split the roll over several hits, for example Swordie&rsquo;s four slashes of a quarter each.</li>
+    <li>Some hit every monster within reach, even if the spell names a single target.</li>
+    <li>Some do no damage, such as Zeto&rsquo;s Call Wave and Nighto&rsquo;s kill-or-confuse spell.</li>
+    <li>Cort&rsquo;s Evil Seru Magic hits the party three times, two of them from its stager.</li>
+  </ul>
+  <p id="a-strike-turns-the-body-it-hits">Most modules also turn each struck monster to face a given point, and the knockback follows that facing. The point is the creature, the centre of the stage or a fixed position, depending on the module.</p>
+  <p id="instant-kills">Nighto, Aluru, Kemaro, Ultimate Rave and Jedo kill without a damage roll and add the kill to the caster&rsquo;s <strong>Monsters Defeated</strong> record (<code>+0x9C</code>) themselves.</p>
+  <p>Each case is described under <a href="cast-module-case-notes.html#damage-cases">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="routines">
@@ -564,15 +424,9 @@
 
 <section class="doc-section" id="camera">
   <h2>Camera</h2>
-  <p>Neither band's tick state calls a framing case of the action state machine. The camera is the module's, moved with two kernels: a <strong>shot</strong> - pitch / yaw / roll, translation and a negated focus handed to the same tween builder the <a href="battle-stage-camera.html#the-frame-step">battle camera</a> uses - and <strong>drifts</strong>, values added straight into the pose globals on every pass an arm runs. A module with no camera arms leaves the held pose alone.</p>
-  <h4 id="a-shot-lands-each-component-on-its-own">Shot components</h4>
-  <p>The tween builder runs once, on the arm&rsquo;s pass, and gives every component (pitch, yaw, roll, the three translation words and the focus) a per-vsync increment of <code>ceil(|gap| / frames)</code>; the walker adds that times the pass&rsquo;s frame step and stores the endpoint once the component reaches it. So a shot is not an arrive-together glide: a gap that does not divide by its duration runs on the rounded-up increment and lands early, and a component the shot leaves alone keeps whatever the drifts give it.</p>
-  <p>Vera&rsquo;s arm-1 shot turns the yaw 1000 units over <code>0x60</code> frames at 11 a vsync, which a retail recording of the cast and the summon&rsquo;s frame-step table both read. The two angle lanes count down their own shortest arc and store the endpoint when the arc runs out, never comparing the live angle, so a turn across the <code>0x1000</code> wrap ends after its own arc.</p>
-  <h4 id="an-arms-step-opens-on-its-second-pass">First step of an arm</h4>
-  <p>The frame driver stores the step a frame&rsquo;s cost reads for the <em>next</em> frame, and waits the current one out on the step it ran at. A module arm that draws a whole-screen effect therefore runs its first pass on the cheaper step the frames before it left and the clamped step from its second pass on: Nova&rsquo;s arm 3 runs 1 then 4, Vera&rsquo;s arm 4 2, 2, 2 then 4.</p>
-  <p>The port pushes each arm&rsquo;s cost through the same sixteen-frame ring, which put Vera&rsquo;s arm 4 on retail&rsquo;s frames (a frame-by-frame recording of the cast scores the arm <code>.943</code>, against <code>.365</code> when the arm took its step on its first pass) and Ozma&rsquo;s lightning volleys on retail&rsquo;s frames, word for word in the <code>rand()</code> stream.</p>
-  <h4 id="the-seat-pass-ticks-the-creature">Creature tick</h4>
-  <p>The seat installer builds the creature&rsquo;s node inside the module&rsquo;s call, and the actor list reaches the new node later in the same pass, so the creature takes its first animation step, and the clip its seat arm stages, on the pass that seats it. Every summon recording reads that first step on the creature&rsquo;s first row (Ozma: cursor 8, the next clip staged).</p>
+  <p>Neither band's tick state calls a framing case of the action state machine. The module moves the camera itself, in two ways. A <strong>shot</strong> passes pitch, yaw, roll, translation and a negated focus to the tween builder that the <a href="battle-stage-camera.html#the-frame-step">battle camera</a> uses. A <strong>drift</strong> is a value added to the pose globals on every pass of an arm. A module without camera arms does not change the pose.</p>
+  <h3 id="a-shot-lands-each-component-on-its-own">Shots</h3>
+  <p>The tween builder runs once, when the arm starts the shot. Each component (pitch, yaw, roll, the three translation words and the focus) gets an increment per vsync of <code>ceil(|gap| / frames)</code>. The walker adds the increment times the frame step on every pass and stores the end value once it is reached. Because the increment is rounded up, the components of one shot can finish at different times, before the nominal end. The figure shows an example.</p>
   <figure class="diagram">
     <svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two components of one module shot plotted over the shot's frames. Yaw has a gap of 1000 over 96 frames, so its increment rounds up to 11 a vsync and it lands at frame 91, five frames before the shot's nominal end. Pitch has a small gap and lands after a few frames. A drift added every pass moves TR z, which the shot leaves alone, for as long as the arm runs.">
       <defs><marker id="cm-cam-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -590,12 +444,14 @@
       <path class="dg-edge" d="M60 200 L600 168" marker-end="url(#cm-cam-arrow)"/>
       <text class="dg-sub dg-start" x="612" y="172">TR z: no shot gap, the drift moves it</text>
     </svg>
-    <figcaption>One shot, three lanes: each component walks its own rounded-up increment and lands on its own; a drift only moves what the shot leaves alone, or what has already landed.</figcaption>
+    <figcaption>Three components of one shot. Yaw and pitch finish at different times. The translation component is not part of the shot and is moved by a drift.</figcaption>
   </figure>
-  <h4 id="a-drift-under-a-shot-in-flight-is-spent">Drift during a shot</h4>
-  <p>On a component the shot still moves, the walker overwrites the drift with the endpoint when it lands, so the shot ends where it was aimed. The drift survives on components the shot does not move, and on every component once the shot has landed.</p>
-  <h4 id="a-summon-band-runs-on-the-modules-countdown">Length of the summon band</h4>
-  <p>From the actor freeze <code>0x34</code> on, the summon states only re-enter the module, and the band lasts as long as one word in the module&rsquo;s own image: armed as a multiple of the frame scalar and drained by scalar &times; step every battle frame. A walk arm hands the camera back to the action machine&rsquo;s framing: Gimard&rsquo;s walk-in calls the creature framing case every pass and swings the action machine&rsquo;s own yaw counter, which the machine&rsquo;s prologue keeps drifting beside it, so the closing shot frames the caster from wherever the walk and the drift left that counter.</p>
+  <h3 id="a-drift-under-a-shot-in-flight-is-spent">Drifts</h3>
+  <p>A drift has a lasting effect only on components that the current shot does not move, and on every component after the shot has ended. On a component the shot is still moving, the end value of the shot replaces it.</p>
+  <h3 id="a-summon-band-runs-on-the-modules-countdown">Timing</h3>
+  <p>From state <code>0x34</code> on, the summon states only call the module, and the length of the band is set by the module&rsquo;s countdown.</p>
+  <p id="an-arms-step-opens-on-its-second-pass">The frame step of a pass is computed from the cost of earlier frames. An arm that draws a full-screen effect therefore runs its first pass at the old step and changes to a larger step from its second pass (<a href="cast-module-case-notes.html#camera-cases">examples</a>).</p>
+  <p id="the-seat-pass-ticks-the-creature">A summoned creature takes its first animation step on the same pass in which it is created, because the actor list reaches the new node later in that pass.</p>
   <p>The port has one director per module, each read off its own tick&rsquo;s instructions: it runs on the phase the body is about to run, withholds the body&rsquo;s pass while an arm&rsquo;s gate holds, and arms the shot both hosts&rsquo; battle camera then walks. A module with no director arms no shot and keeps the held pose.</p>
   <p>The <a href="cast-module-camera.html">camera page</a> holds the two kernels in full and every module&rsquo;s shots:</p>
   <ul class="bullets cols-2">
@@ -623,9 +479,7 @@
   <h2>Data and code</h2>
   <p>What a module holds as records can be edited as data; what it holds as instructions cannot. The particle layer is a set of records in the module&rsquo;s tail - the summon part-record shape, a model selector followed by move-VM bytecode - each handed to the pool spawner from a hardcoded call site with a constant pointer and a scale literal. Editing the look of a cast can therefore be a data edit; changing who it hits or when is a code edit.</p>
   <span id="what-of-the-choreography-is-data-and-what-is-code"></span>
-  <p>A signature cast is half data.</p>
-  <p>Its particle layer is a record in the format a player art already names by id.</p>
-  <p>Its lift and camera are module instructions.</p>
+    <p>For the Delilas signature attacks, the particle effects are records in the same format that player arts select by id. The lift and the camera are module instructions.</p>
   <h4 id="the-spawn-layer-is-data">Spawns</h4>
   <p>Each module reaches the pool spawner <code>FUN_80050ED4</code> from hardcoded <code>jal</code> sites, and at each one <code>a2</code> is a constant module-resident pointer and <code>a3</code> a scale literal:</p>
   <div class="table-wrap">
@@ -640,7 +494,7 @@
   </div>
   <p>Counting them needs a resolver that follows pointers completed in a delay slot or loaded in an arm (<a href="../formats/slot-b-module-layout.html#resolving-the-pointer-a-spawn-call-is-handed">the slot b module layout page</a>).</p>
   <p>The records are the <strong>summon part-record shape</strong> the whole spawn stack shares: <code>[i16 model_sel][u16 reserved][move-VM bytecode]</code>, <code>model_sel = -1</code> on pure-transform records and a real index on modelled ones (960&rsquo;s <code>0x801F8CB8</code> carries <code>27</code>).</p>
-  <p>That is byte-for-byte the shape of the art path&rsquo;s effect prototypes (<a href="../formats/move-power.html#spawn-path">the move power page</a>).</p>
+    <p>The effect prototypes of arts have the same format (<a href="../formats/move-power.html#spawn-path">the move power page</a>).</p>
   <h4 id="the-art-path-is-id-driven">Arts</h4>
   <p>A move&rsquo;s effect-list byte <code>0x01..=0x63</code> spawns <code>0x801F6324[id]</code> through <code>FUN_80050ED4</code> at scale <code>0x1000</code> and copies the CLUT row <code>0x801F6418[id]</code>.</p>
   <p>That table is 61 entries (<code>(0x6418 - 0x6324) / 4</code>), every one populated, resolving to 54 distinct records in the battle overlay&rsquo;s data band <code>0x801F5484..0x801F62C0</code>; seven ids alias a shared record (<code>00/30/31</code>, <code>04/05/06</code>, <code>0E/22/23/24</code>).</p>
@@ -681,18 +535,9 @@
     </svg>
     <figcaption>Band mode shades colour bands; the scanline modes resample texture page <code>0xA8</code> (VRAM <code>(512, 0)</code>) through CLUT <code>(0, 488)</code>, one 256-texel row per screen line wrapped across the 320-pixel line. Mode 2 mirrors the second strip.</figcaption>
   </figure>
-  <p>Both modes are ported whole in <code>render-kernels::cast_colour_wash</code> (<code>scanline_prims</code> for the textured one). Both hosts composite screen primitives after their 3D pass, so they draw the wash as a far-plane primitive ahead of the scene instead. The scanline mode is Mule&rsquo;s underwater backdrop, without which the creature&rsquo;s whole performance plays over black.</p>
-  <p>From its ninth arm on, Mule&rsquo;s module also ends every pass by pointing the backdrop&rsquo;s sample origin at the live camera (the start column from the yaw and the sideways eye offset, the start row from the pitch and the eye height), so the backdrop pans as the shots turn. Two per-line offset arrays the emitter also adds have no writer anywhere on the disc, so the port reads them as zero.</p>
-  <p>A module's ramp of the wash can sit behind a test of its own countdown. Kemaro's dive arm fades the wash out only over the last eighth of its countdown, so retail plays the dive over the full blue wash; the decoder that reads the modules' presentation calls off the disc folds that test, and the port runs the ramp only on the passes the countdown allows. Run on every pass, the wash is gone a few frames into the arm and Kemaro's sky draws dark and warm where retail's is lavender.</p>
-  <p>A retail battle frame normally starts from an opaque black rect in the farthest bucket. A second, subtractive wash (<code>FUN_8004695C</code>, drained by <code>FUN_80046978</code>) takes its place on the frames an arm arms it: those arms draw additive layers with no opaque stage under them, so the frame builds on the frames before it and the wash takes some of it back.</p>
-  <p>The first frame no arm arms it clears, which is how Ozma&rsquo;s arm 25 rays fade on black. The native target keeps its frame on those frames, reading <a href="renderer-port.html#frame-persist">a ring of presented frames</a> two battle frames back; a target that clears gets no quad, because there it could only darken the frame&rsquo;s own pixels.</p>
-  <p>An arm can start the wash&rsquo;s colour before its first instruction: a conditional branch&rsquo;s delay slot runs on the way into the arm it selects. Thunder Storm enters arm 4 through <code>bne v0,zero,0x801F7048</code> with <code>lui a0,0x20</code> in the slot, then ORs <code>0x2020</code> into <code>a0</code> and arms <code>0x202020</code>. Read from the arm alone the colour was unknown and the port cleared each frame of the arm; with it, each pass&rsquo;s ribbons land on the passes before and pile up to the white cloud retail shows, and the arm reads <code>.84</code> on the three Gilium films against <code>.58</code>.</p>
-  <p>Thunder Storm is also where the camera reaches the dice. Each streak ribbon draws seven <code>rand()</code> words for its bottom segment and four for every segment it chains up the screen, so how many words a pass draws depends on where the ribbon's anchor projects. The hit at the end of arm 5 rolls on what is left.</p>
-  <p>The ring's word gains the frame step once a battle frame, its sparks sit at <code>0x80 - rand() % 257</code>, and the hit comes after the pass's scatter and ribbons. With all three matched to the disassembly, the port's ribbon calls agree with a retail trace call for call, and on the recording's own frame steps and <code>rand()</code> words both Gilium recordings deal retail&rsquo;s exact damage.</p>
-  <p>Each ribbon is drawn as its call built it. The call projects its anchor through the camera of the moment and draws its jitter modulo the size of the box it projected, so the same <code>rand()</code> words build a different bolt if the box comes out a pixel wider. Both hosts draw the packets the call built; rebuilding a ribbon at draw time, on the drawn frame's camera and a point that has moved on a little since the call, draws other bolts on the right words. It matters most on Viguro's Plasma Storm, whose sixteen bolts a frame fill most of arm 12.</p>
-  <p>Blazing Slash&rsquo;s damage number starts low and climbs because the camera is so close. A trace of the numeral shows its first draw as a square seven pixels wide, then two draws where the square is so near the eye that the renderer pins it to a fixed 32-pixel box at its top-left corner, and only then the usual climb to the top of the screen. The port applies the same near-camera rule.</p>
-  <p>Its last flurry paces each flame and hit off a second word, compared once a battle frame against the countdown after the frame's whole drain. Compared a tick into the frame, each hit came a frame late, rolled on other random words and stacked its number over the last one; on the whole drain the hits and the random draws match a retail recording frame for frame.</p>
-  <p>Every battle fade writes its template into one shared block at <code>0x801C9070</code> before the spawner reads it, and nothing clears the block between fades. A word an arm does not store therefore keeps the last writer&rsquo;s value. Gola Gola&rsquo;s closing white flash stores no end blue, so it fades through red to the dark purple its earlier held fade left in the block. The port keeps the block too, and fills such a word from it.</p>
+  <p>Both modes are ported in <code>render-kernels::cast_colour_wash</code> (<code>scanline_prims</code> for the textured one). Both hosts composite screen primitives after their 3D pass, so they draw the wash as a primitive on the far plane before the scene. Mule&rsquo;s underwater backdrop is an example of the scanline mode.</p>
+  <p>A retail battle frame normally starts from an opaque black rectangle in the farthest bucket. Some arms replace it with a second, subtractive wash (<code>FUN_8004695C</code>, drained by <code>FUN_80046978</code>). Those arms draw additive layers over the previous frames, and the wash darkens the result a little each frame.</p>
+  <p>Findings on the wash and the ribbons of individual casts are under <a href="cast-module-case-notes.html#wash-cases">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="port">

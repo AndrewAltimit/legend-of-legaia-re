@@ -189,6 +189,7 @@ const NAV = [
       { href: 'subsystems/cast-module-internals.html', text: 'Cast modules: internals', key: 'subsystems/cast-module-internals', indent: true },
       { href: 'subsystems/cast-module-damage.html', text: 'Cast modules: damage', key: 'subsystems/cast-module-damage', indent: true },
       { href: 'subsystems/cast-module-routines.html', text: 'Cast modules: routines', key: 'subsystems/cast-module-routines', indent: true },
+      { href: 'subsystems/cast-module-case-notes.html', text: 'Cast modules: case notes', key: 'subsystems/cast-module-case-notes', indent: true },
       { href: 'subsystems/cast-module-notes.html', text: 'Cast modules: module notes', key: 'subsystems/cast-module-notes', indent: true },
       { href: 'subsystems/cast-module-notes-later.html', text: 'Cast modules: later summons', key: 'subsystems/cast-module-notes-later', indent: true },
       { href: 'subsystems/cast-module-summons.html', text: 'Cast modules: summons', key: 'subsystems/cast-module-summons', indent: true },

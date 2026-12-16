@@ -1,0 +1,78 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; case notes</div>
+  <h1>Cast modules: case notes</h1>
+  <p class="lede">Observations from individual casts that support the general rules on the <a href="cast-module.html">cast modules</a> page: unusual damage, camera timing, and the colour wash and ribbon effects. Notes organised by module are on <a href="cast-module-notes.html">module notes</a>. Scores such as <code>.964</code> say how closely the port&rsquo;s frames match a retail recording.</p>
+</header>
+
+<section class="doc-section" id="damage-cases">
+  <h2>Damage</h2>
+
+  <h3>Split damage</h3>
+  <p>Zenoir's hits do a quarter, three quarters and two thirds of the roll. Swordie's four slashes and Mushura's run-over hits do a quarter each. These hits are all of the cast's damage, so the engine adds no further hit. The rolls still train the spell and fill the Spirit gauge.</p>
+  <p>Theeder's spell record names one enemy, but every monster its ray crosses takes the module's hit. Zenoir's splash reaches every monster near the place where its creature lands.</p>
+
+  <h3>Casts without damage</h3>
+  <p>Call Wave shares PROT 0946 with Big Wave, but its branch never reaches the module's damage site. Arms 1 and 2 advance, and arm 3 ends the module when its countdown runs out. The cast is a warning by Zeto. If it is treated as a hit, the damage goes to its own target, which is Zeto himself, and his knockback sounds play where retail is silent.</p>
+  <p>Nighto's body contains no damage call, only the choice between killing and confusing. In a retail recording in which Nighto confuses a Gobu Gobu, the monster stays at 76 HP to the end of the cast. The spell XP for the whole cast is given by arm 0: <code>4</code> if resisted, <code>8</code> for confusion, <code>12</code> for a kill.</p>
+
+  <h3>Evil Seru Magic</h3>
+  <p>Cort's Evil Seru Magic (PROT 0966) hits the party three times. The tick rolls one hit, which can kill, on arm 26. Before that, two of the records created by arm 10 call the module's stager through move-VM op <code>0x20</code>: one after <code>0x7F</code> vsyncs with arm 4, and one after <code>0x187</code> vsyncs with arm 3. Arm 4 hits the whole party without being able to kill, and arm 3 continues into it. In a retail recording, every member's HP drops on three frames. The engine makes these calls from the records' own scripts.</p>
+  <p>The same stager creates the cast's pulse effects on the calling part and adds jitter to the six rays of arm 23. The other arms do the following:</p>
+  <ul class="bullets">
+    <li>The first arm places the party in a row of half-size models at the back of the stage, at a sixth of each member's formation x.</li>
+    <li>Arm 10 creates Juggernaut behind the row and removes the spell's name label. From there, Juggernaut's clips, rates, lift, walk towards the party and exit on arm 27 use the same arm numbers.</li>
+    <li>Arms 12 to 15 move each struck member back as it reacts. They also cut the get-up animation two keyframes short. When the clip reaches its frame count less two, the arm requests the idle clip, and the animation tick of the same pass switches to it.</li>
+    <li>Arm 18 moves the hidden row in front of Juggernaut. Arm 21 shows it and lifts Cort above it at half size. The knockdowns of arm 26 carry the row towards the camera.</li>
+    <li>Arm 20 shows the creature's name, &ldquo;Juggernaut&rdquo; with its Seru badge, in place of the label until arm 27 clears it.</li>
+    <li>Arms 27 and 28 restore every position and scale.</li>
+  </ul>
+  <p>A retail watch on the members' staged-clip bytes shows the request and the cut on the same pass, and the port does the same. The port also creates Juggernaut, and the film of the cast matches retail's creature clip for clip from arm 11.</p>
+
+  <h3>Gimard's arm 11</h3>
+  <p>Arm 11 of PROT 0903 computes a <code>3/2</code> term from the victim&rsquo;s HP after the hit.  In the port the hit is applied on the following pass, so on the first tick of arm 12 the victim is still alive. Without a correction, the first camera case 8 uses <code>0x1200</code> where retail uses <code>0xC00</code>, and the shot covers five sixths of its translation gap on that pass where retail covers a third. The pass therefore passes the corrected depth to case 8, which reads <code>ctx[+0x6D0]</code> as it builds (<code>0x801D67C8</code>; <code>BattleCamera::set_action_depth_raw</code>).</p>
+
+  <h3>Facing of struck monsters</h3>
+  <p>Theeder, Gizam and the splash of Zenoir turn each monster towards the creature. Gilium and Mule use the centre of the stage, Meta and Iota fixed points beyond the row, and Slippery the spot the camera framed. Zenoir's pose and Aluru's hit turn the victim and the creature towards each other. In a port without these stores, monsters are knocked back along the facing they had at the start of the battle.</p>
+  <p>Gizam's sweep also poisons every monster it reaches, whatever the roll. Theeder's hit flashes its targets full blue.</p>
+
+  <h3>Kills without a roll</h3>
+  <p>Nighto, Aluru, Kemaro, Ultimate Rave and Jedo each add one to the caster's Monsters Defeated word (record <code>+0x9C</code>) from their own arm, because the victim never plays the knockdown from which the battle normally counts a kill. Ultimate Rave counts twice: its finale starts the knockdown at zero HP, so the battle counts the same kill again.</p>
+  <p>Nighto and Aluru also show a result line on the bottom message bar. It consists of the victim's name, with its instance letter, and a string from the module ("has been annihilated", "is confused"). Nighto removes the attack name as the line appears. A frame-by-frame recording of the end of Aluru's cast scores <code>.916</code> with the line and <code>.747</code> without it.</p>
+</section>
+
+<section class="doc-section" id="camera-cases">
+  <h2>Camera and timing</h2>
+  <ul class="bullets">
+    <li><strong>Rounded increments.</strong> Vera&rsquo;s arm-1 shot turns the yaw 1000 units over <code>0x60</code> frames at 11 per vsync, in the retail recording and in the summon&rsquo;s frame-step table. Each of the two angle lanes counts down its own shortest arc and stores the end value when the arc runs out, without comparing the live angle. A turn across the <code>0x1000</code> wrap therefore ends after its own arc.</li>
+    <li><strong>Frame step on the second pass.</strong> Nova&rsquo;s arm 3 runs at steps 1 then 4, and Vera&rsquo;s arm 4 at 2, 2, 2 then 4. The port puts the cost of each arm through the same sixteen-frame ring as retail. Vera&rsquo;s arm 4 then scores <code>.943</code>, against <code>.365</code> when the arm changed step on its first pass. Ozma&rsquo;s lightning volleys fall on retail&rsquo;s frames, with the same <code>rand()</code> values.</li>
+    <li><strong>First creature step.</strong> Every summon recording shows the first step in the creature&rsquo;s first row (Ozma: cursor 8, with the next clip already requested).</li>
+    <li><strong>Walk-in.</strong> Gimard&rsquo;s walk-in uses the action machine&rsquo;s framing. It calls the creature framing case every pass and changes the yaw counter, which the action machine also keeps drifting. The closing shot frames the caster from the resulting angle.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="wash-cases">
+  <h2>Colour wash and ribbons</h2>
+
+  <h3>Mule</h3>
+  <p>The scanline wash is Mule&rsquo;s underwater backdrop; without it the creature appears over black. From its ninth arm on, the module sets the backdrop&rsquo;s sample origin from the camera at the end of every pass: the start column from the yaw and the sideways eye offset, the start row from the pitch and the eye height. The backdrop therefore pans with the shots. The emitter also adds two per-line offset arrays that nothing on the disc writes, so the port reads them as zero.</p>
+
+  <h3>Kemaro</h3>
+  <p>Kemaro's dive arm fades the wash out only during the last eighth of its countdown, so retail plays the dive over the full blue wash. The decoder that reads the modules' presentation calls includes this test. Without it, the wash disappears a few frames into the arm and the sky is dark and warm where retail's is lavender.</p>
+
+  <h3>Ozma</h3>
+  <p>The first frame after the subtractive wash ends is cleared, which is how Ozma&rsquo;s arm 25 rays fade on black. The port&rsquo;s native target keeps its frame during such arms by reading <a href="renderer-port.html#frame-persist">a ring of presented frames</a> two battle frames back. A target that clears every frame does not draw the wash, because it would only darken the current frame.</p>
+
+  <h3>Thunder Storm</h3>
+  <p>Gilium's Thunder Storm enters arm 4 through <code>bne v0,zero,0x801F7048</code> with <code>lui a0,0x20</code> in the delay slot. The arm then ORs <code>0x2020</code> into <code>a0</code>, which gives the wash colour <code>0x202020</code>. The first half of the colour is therefore set outside the arm. With the correct colour, the ribbons of successive passes add up to the white cloud seen in retail, and the arm scores <code>.84</code> on the three Gilium films, against <code>.58</code> when each frame was cleared.</p>
+  <p>In this cast the camera affects the random stream. Each streak ribbon draws seven <code>rand()</code> values for its bottom segment and four for every further segment up the screen. The number of segments depends on where the ribbon's anchor is projected, and the hit at the end of arm 5 is rolled afterwards. The ring's word grows by the frame step once per battle frame, its sparks are placed at <code>0x80 - rand() % 257</code>, and the hit comes after the scatter and ribbons of the pass. With these matched to the disassembly, the port's ribbon calls agree with a retail trace call for call. On the recording's frame steps and <code>rand()</code> values, both Gilium recordings give retail&rsquo;s exact damage.</p>
+
+  <h3>Ribbon projection</h3>
+  <p>A ribbon is projected through the camera at the time of the call, and its jitter is drawn modulo the size of the projected box. If the box is one pixel wider, the same random values give a different bolt. Both hosts therefore draw the packets built by the call and do not rebuild the ribbon when drawing. The effect is largest in Viguro's Plasma Storm, whose sixteen bolts per frame fill most of arm 12.</p>
+
+  <h3>Blazing Slash</h3>
+  <p>The damage number of Blazing Slash starts low on the screen and rises because the camera is close. In a trace, the first draw is a square seven pixels wide. In the next two draws the square is so close to the camera that the renderer limits it to a fixed 32-pixel box at its top-left corner. After that it rises to the top of the screen as usual. The port applies the same rule.</p>
+  <p>The last flurry of the cast times each flame and hit from a second word, which is compared with the countdown once per battle frame after the frame's whole reduction. With that order, the hits and the random draws match a retail recording frame for frame. If the comparison is made one tick into the frame, each hit is a frame late, uses other random values, and its number overlaps the previous one.</p>
+
+  <h3>Gola Gola</h3>
+  <p>Every battle fade writes its parameters to a shared block at <code>0x801C9070</code> before the spawner reads it, and nothing clears the block between fades. A value that an arm does not write keeps the value from the previous fade. Gola Gola&rsquo;s closing white flash does not write its final blue value, so it fades through red to the dark purple left by an earlier fade. The port keeps the same block.</p>
+</section>

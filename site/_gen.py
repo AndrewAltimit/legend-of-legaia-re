@@ -993,6 +993,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/cast-module-internals.html", "Cast modules: image, tick ABI, voice", "subsystems/cast-module-internals", "subsystems/cast-module-internals.html"),
     ("subsystems/cast-module-damage.html", "Cast modules: damage", "subsystems/cast-module-damage", "subsystems/cast-module-damage.html"),
     ("subsystems/cast-module-routines.html", "Cast modules: routine catalogue", "subsystems/cast-module-routines", "subsystems/cast-module-routines.html"),
+    ("subsystems/cast-module-case-notes.html", "Cast modules: case notes", "subsystems/cast-module-case-notes", "subsystems/cast-module-case-notes.html"),
     ("subsystems/cast-module-notes.html", "Cast modules: module notes", "subsystems/cast-module-notes", "subsystems/cast-module-notes.html"),
     ("subsystems/cast-module-notes-later.html", "Cast modules: later summons and the flute", "subsystems/cast-module-notes-later", "subsystems/cast-module-notes-later.html"),
     ("subsystems/cast-module-summons.html", "Cast modules: summon directors", "subsystems/cast-module-summons", "subsystems/cast-module-summons.html"),
