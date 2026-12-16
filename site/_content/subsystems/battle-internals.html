@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle.html">battle</a> &middot; internals</div>
   <h1>Battle internals</h1>
-  <p class="lede">The reference tables behind the <a href="battle.html">battle subsystem</a> tour: which bytes of memory describe a fight in progress, and which routines read them. It covers the roster pointer table and actor struct, the battle context, the character and monster records the loader reads, the exact camera, the frame step that paces every battle frame, the heap ledger that bounds a formation, the status bits and the party-wipe hand-off. Read the main page first; this one assumes its vocabulary and is mostly tables.</p>
+  <p class="lede">Reference tables for the <a href="battle.html">battle subsystem</a>: the roster pointer table and actor struct, the battle context, the character and monster records, the camera constants, the frame step that sets the length of a battle frame, the memory budget for a formation, the status bits and the party-wipe path. Notes on individual fights are at the end, under <a href="#case-notes">case notes</a>. The page uses terms defined on the main battle page.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -46,7 +46,7 @@
         <text x="576" y="220">+0x230  mesh pointer</text>
       </g>
     </svg>
-    <figcaption>The pointer table is the battle's roster; a slot number is a combatant's identity for the whole fight.</figcaption>
+    <figcaption>The actor pointer table. A combatant keeps the same slot number for the whole battle.</figcaption>
   </figure>
   <p>The fields other routines read:</p>
   <table class="layout">
@@ -77,7 +77,7 @@
 
 <section class="doc-section" id="ctx-struct">
   <h2>Battle context struct</h2>
-  <p>One struct, the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, describes the fight in progress. Two byte cursors inside it hand the round back and forth: the <strong>menu machine</strong> (the state machine that takes the player's commands) walks <code>+0x06</code>, and the <strong>action machine</strong> (the one that plays committed commands out) walks <code>+0x07</code>.</p>
+  <p>One struct, the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, describes the battle in progress. It holds the state bytes of the two state machines that run a round: the <strong>menu machine</strong> (the state machine that takes the player's commands) walks <code>+0x06</code>, and the <strong>action machine</strong> (the one that plays committed commands out) walks <code>+0x07</code>.</p>
   <p>Only the first 32 bytes vary between captures; beyond <code>+0x40</code> is text-rendering scratch.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Type</th><th>Field</th></tr></thead>
@@ -114,28 +114,28 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Details: the species-order rebuild and why three species is unsafe</summary>
+    <summary>Details: the species-order rebuild</summary>
     <div class="disclosure-body">
       <p>Before any monster streams, setup classifies the cells into "the first species" and "the other species", holding the other in a single register. Then, on a coin flip, it rebuilds the array as <code>[other &times; n, first &times; m]</code>.</p>
       <ul class="bullets">
         <li><strong>Two species:</strong> the rebuild is an exact swap.</li>
-        <li><strong>Three species:</strong> the register is overwritten by each later species, so <code>[a, b, c]</code> rebuilds as <code>[c, c, a]</code>. The middle species vanishes and the last is duplicated.</li>
+        <li><strong>Three species:</strong> the register is overwritten by each later species, so <code>[a, b, c]</code> rebuilds as <code>[c, c, a]</code>. The middle species is lost and the last is duplicated.</li>
       </ul>
       <p>On the other half of the flip all three stream verbatim, which turns an over-budget trio into a probabilistic load hang. The randomizer caps every formation at two distinct species for this reason.</p>
       <p>The port runs the same walk at battle entry, on the same <code>rand()</code> stream, so a two-species formation opens with either species in front.</p>
-      <p>The setup that follows draws once more for each body it places and starts that body's first clip at a random frame (<code>(rand() % frames) &lt;&lt; 4</code> into the anim cursor), which is why three of the same monster never idle in step.</p>
+      <p>The setup that follows draws once more for each body it places and starts that body's first clip at a random frame (<code>(rand() % frames) &lt;&lt; 4</code> into the anim cursor). Several monsters of the same species therefore do not idle in step.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="heap-budget" data-doc-sub="the-battle-heap-budget">
-  <h2>The heap ledger: what bounds a formation</h2>
+  <h2>Heap budget</h2>
   <p>Everything the loader places lives in one best-fit heap of 1,263,616 bytes (1234 KiB, arena <code>0x80091800..0x801C6000</code>). Stage init re-initialises the heap at battle entry, so nothing from the field survives into the fight.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">An over-budget formation locks the machine</p>
-    <p>The malloc wrapper returns NULL on exhaustion and the monster streamer copies through that pointer unchecked, so an over-budget formation writes a decoded block over kernel RAM and the machine locks. Neither VRAM (each distinct species owns its own texture column) nor the AI bounds a formation - the heap does.</p>
+    <p class="callout-title">Formations that exceed the heap</p>
+    <p>The allocator returns NULL when the heap is full, and the monster loader copies through that pointer without checking it. A formation that does not fit therefore writes a decoded block over kernel RAM and the machine locks up. The heap is the only limit on a formation: VRAM has a texture column for each distinct species, and the AI sets no limit.</p>
   </aside>
-  <h3>What is resident once a fight has settled</h3>
+  <h3>Resident allocations</h3>
   <p>The table lists every node resident once the fight has settled. It comes from an allocator-breakpoint trace with each caller resolved, for formation <code>[108,3]</code> (Mad Ogre + Demon Fly) on the Karisto world map with a one-member party:</p>
   <table class="data-table">
     <thead><tr><th>Allocation</th><th>Bytes</th><th>KiB</th><th>Allocated by</th></tr></thead>
@@ -156,14 +156,14 @@
   </table>
   <p>Two allocations are transient during the load: the party-mesh decode temp (<code>0x19000</code>) and the LZS decoder's <code>0x1014</code> ring, taken and freed around every decode.</p>
   <p>After the last allocation the free ring is one node of 17,472 bytes (17.1 KiB), and the nodes, headers and free space sum to the arena exactly.</p>
-  <h3>How much is left for monsters</h3>
+  <h3>Space for monsters</h3>
   <p>164,412 bytes (160.6 KiB) remain when the first monster block allocates, and the tail after the blocks takes 19,576 bytes (19.1 KiB). Two distinct monster blocks therefore fit in 144,812 bytes, about <strong>141.4 KiB</strong> (about 145 KB in decimal kilobytes).</p>
   <ul class="bullets">
     <li>Retail's largest authored formations cost 124.4 KiB.</li>
-    <li>The three Delilas blocks cost 81-84 KiB each, so any two together overshoot by 22-25 KiB - which is why the Delilas Challenge fields them one per round.</li>
+    <li>The three Delilas blocks cost 81-84 KiB each, so any two together exceed the space by 22-25 KiB. The Delilas Challenge fields them one per round for this reason.</li>
   </ul>
   <p class="provenance">Instruments: <code>autorun_battle_heap_ledger.lua</code> (the attributed trace) with <code>battle-heap-ledger.py</code>, <code>autorun_delilas_battle_load.lua</code> (formation install + free-ring walk), <code>battle-heap-walk.py</code> (offline from a save-state).</p>
-  <h3>Where each block lands</h3>
+  <h3>Block addresses</h3>
   <p>The monster loader walks ids in ascending order and the allocator carves each block from the top of the free node, so the blocks stack downward from a fixed end: <code>0x800B9A50</code> with a one-member party, <code>0xA8</code> (one render node) lower per further party member.</p>
   <p>A block's address is therefore a function of the party size, the formation's ids and each block's <code>+0x08</code> cost - 145 placements across 86 retail battle states match. The address matters because it decides the byte a four-slot event list reads (<a href="../formats/monster-animation.html#entry-head">monster animation</a>).</p>
 </section>
@@ -194,13 +194,13 @@
 </section>
 
 <section class="doc-section" id="frame-step">
-  <h2>The frame step: how long a battle frame lasts</h2>
+  <h2>Frame step</h2>
   <p>A battle frame does not last a fixed time. The <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>frame step</strong></a> is a byte, <code>DAT_1F800393</code>, that counts how many vertical syncs (display refreshes, &ldquo;vsyncs&rdquo;) one pass of the battle logic spans. Every per-frame battle path - the camera walker, the effect waits, the root-motion term - scales by it, so a heavier frame moves everything further in one pass.</p>
 
-  <h3>The frame driver rebuilds the step from what frames cost</h3>
+  <h3>Computing the step</h3>
   <p>The frame driver <code>FUN_80016B6C</code> rebuilds the byte every frame. The measure of cost is the frame time in <strong>hblanks</strong> (horizontal blanking intervals, one per scanline).</p>
   <ol class="seq">
-    <li><strong>Record.</strong> The newest frame time (an hblank count) goes into a sixteen-entry ring at <code>0x80084098</code>.</li>
+    <li><strong>Store.</strong> The newest frame time (an hblank count) goes into a sixteen-entry ring at <code>0x80084098</code>.</li>
     <li><strong>Bin.</strong> The step is the ring&rsquo;s maximum binned at <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code> into <code>1</code> / <code>2</code> / <code>3</code>, else <code>4</code>.</li>
     <li><strong>Floor.</strong> The step is raised to the floor at <code>0x8007B9D8</code>.</li>
   </ol>
@@ -274,13 +274,13 @@
     <figcaption>One pass and the frame end that paces it. The step a pass's own cost raises belongs to the next pass. The port ticks once a vsync; with retail battle cadence on (the default on both hosts) the whole pass runs, in this order, on the first tick of each <code>BattleFrameClock</code> frame, and the ticks between hold. Addresses and the captures that pin the order: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/frame-step.md">battle stage and camera</a>.</figcaption>
   </figure>
 
-  <h3>In battle the step is the load alone</h3>
-  <p>The battle&rsquo;s floor is <code>1</code>, so the step is the load alone, not a property of the game state. Most battle captures read <code>2</code>, while summon close-ups, module casts and the arts input read <code>3</code>.</p>
+  <h3>Typical values</h3>
+  <p>The floor in battle is <code>1</code>, so the step depends only on how long frames take and not on the game state. Most battle captures read <code>2</code>, while summon close-ups, module casts and the arts input read <code>3</code>.</p>
   <p>The port ticks once a vsync, which keeps every per-vsync rate whatever the step. It groups the ticks into frames (<code>BattleFrameClock</code>, two vsyncs by default) for the root-motion carry and the camera; a tween armed over <em>n</em> frames lands in <em>n</em> / step steps.</p>
   <p>A replay that knows retail&rsquo;s step for a state installs it, which is how the retail comparison drives summon close-ups.</p>
 
-  <h3>How the port prices a frame</h3>
-  <p>Outside a summon band the port runs the frame driver&rsquo;s own law over a cost: a state&rsquo;s measured base plus what the frame draws.</p>
+  <h3>Frame cost in the port</h3>
+  <p>The port estimates how long retail would take to run a frame and applies the same step calculation. Outside the summon states the estimate is a measured base for the current state plus a cost for what the frame draws:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>What the frame draws</th><th>Cost in hblanks</th></tr></thead>
@@ -292,45 +292,30 @@
     </tbody>
   </table>
   </div>
-  <p>So a lone member struck by a special clip with two ghosts and a four-hit spark burst climbs to step <code>3</code> as retail&rsquo;s does.</p>
-  <p>A boss&rsquo;s ghosts are what decide its breath. Caruban&rsquo;s <code>842</code>-triangle body puts a lone Vahn&rsquo;s Fire Breath frames on the step-<code>3</code> edge and the flames carry them over, so the camera turns at retail&rsquo;s rate and the stage&rsquo;s horizon mist sweeps across the view at the end of the turn as it does in retail.</p>
-  <p>Three rules fix when a cost is taken:</p>
+  <p>Three rules decide which frame a cost belongs to:</p>
   <ul class="bullets">
-    <li>The step a pass raises opens the next frame, never its own.</li>
-    <li>A pass&rsquo;s cost is taken behind its node ticks, so what they change is in it.</li>
-    <li>Priced from the census of world state (the port&rsquo;s count of what the frame draws), the close waits for the scene host to count the pass&rsquo;s own frame. Counted a pass late, the slow motion&rsquo;s first lone ghost in Tri-Somersault is priced with both ghosts and runs a step-<code>4</code> pass where retail&rsquo;s runs <code>3</code>.</li>
+    <li>The step computed from one pass applies to the next frame.</li>
+    <li>The cost of a pass is measured after its effect and actor nodes have ticked, so it includes their changes.</li>
+    <li>The port counts what a frame draws (the <em>census</em>). The step is computed only after the scene host has counted the frame of the pass being measured.</li>
   </ul>
-  <p>Over the census line the frame also pays for work that links nothing: each live effect part&rsquo;s tick and each pool child&rsquo;s step, and a sinking body&rsquo;s walk through the full TMD renderer, which transforms every primitive of the body while it goes down through the floor.</p>
+  <p>The estimate also includes work that draws nothing: the tick of each live effect part, the step of each effect-pool child, and the full TMD walk of a defeated body while it sinks through the floor.</p>
 
-  <h3>The census counts what retail counts</h3>
-  <p>What the port counts a frame&rsquo;s work from is retail&rsquo;s own count. The census decides each primitive by the rules the dispatcher&rsquo;s leaves apply (the winding test, the near floor, the off-screen test, bodies included). As a Super Art&rsquo;s camera closes in, it therefore drops the body primitives retail stops drawing, and lands within a few primitives of the table retail&rsquo;s GPU is handed.</p>
-  <p>The frame is then priced unit by unit: each primitive by its fate, each object, ghost draw, grid cell, swept band and shadow at its own price, fitted on the PCSX-Redux recordings of the arts, strike and enemy films.</p>
-  <p>Priced that way, the edge frames run retail&rsquo;s step: Tri-Somersault&rsquo;s first lone-ghost frame, Gala&rsquo;s chain commit, Noa&rsquo;s two-ghost frames. A single price per primitive puts each of them a step high.</p>
+  <h3>Primitive counts</h3>
+  <p>The census accepts or rejects each primitive with the same tests as retail&rsquo;s drawing routines: the winding test, the near limit and the off-screen test, applied to bodies as well. When a Super Art&rsquo;s camera closes in, it leaves out the body primitives retail stops drawing, and the result is within a few primitives of retail&rsquo;s.</p>
+  <p>Each kind of work has its own cost: primitives by outcome, objects, ghost draws, grid cells, swept bands and shadows. The costs are fitted on PCSX-Redux recordings of the arts, strike and enemy films.</p>
+  <h3>Arts keyframe decoding</h3>
+  <p>The commit of an art decodes the art&rsquo;s keyframe stream out of the side-band slot (<code>FUN_8002B28C</code> from the anim commit <code>FUN_8004AD80</code>), at about <code>510</code> instructions a decoded part-frame and <code>2.275</code> cycles an instruction on PCSX-Redux&rsquo;s timing (a console&rsquo;s timing keeps an unfitted two). A <code>28</code>-frame Vahn art therefore adds some <code>228</code> hblanks to its commit pass, and a <code>13</code>-frame Gala art about <code>106</code>. The decode draws nothing, so the port adds its cost to the commit pass separately. The effect on one Super Art is in the <a href="#frame-step-notes">case notes</a>.</p>
 
-  <h3>A party art pays for its own animation</h3>
-  <p>The commit of an art decodes the art&rsquo;s keyframe stream out of the side-band slot (<code>FUN_8002B28C</code> from the anim commit <code>FUN_8004AD80</code>), at about <code>510</code> instructions a decoded part-frame and <code>2.275</code> cycles an instruction on PCSX-Redux&rsquo;s timing (a console&rsquo;s timing keeps an unfitted two). A <code>28</code>-frame Vahn art therefore adds some <code>228</code> hblanks to its commit pass, and a <code>13</code>-frame Gala art about <code>106</code>. The census links nothing for it, and the port prices it on the commit pass.</p>
-  <p>That decode is what keeps a Super Art&rsquo;s camera on retail&rsquo;s:</p>
-  <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>Tri-Somersault&rsquo;s first commit pass costs <code>818</code> hblanks, step <code>4</code>.</dd>
-    <dt class="rpe-port">Port</dt><dd>It prices the decode on the commit pass, <code>816</code>. Priced at <code>682</code> without the decode, the pass runs at <code>3</code>.</dd>
-  </dl>
-  <p>At step <code>3</code> the error compounds:</p>
-  <ul class="bullets">
-    <li>Vahn&rsquo;s root motion falls four units short for the rest of the art;</li>
-    <li>his heading (the bearing from his pair to the target&rsquo;s body) turns with it;</li>
-    <li>the per-art camera, whose yaw is that heading&rsquo;s negation, drifts up to <code>120</code> units off retail&rsquo;s by the finish.</li>
-  </ul>
-
-  <h3>What a frame costs depends on the machine</h3>
+  <h3>Differences between emulators and consoles</h3>
   <p>The frame end reads the hblanks since its last <code>VSync</code> wait twice: once when the CPU has finished (<code>gp+0x3A8</code>) and once after <code>DrawSync</code> (<code>gp+0x3AC</code>, the ring&rsquo;s entry). The GPU spends that time drawing the table the pass before built, so the entry is the longer of the CPU&rsquo;s work and the GPU&rsquo;s.</p>
   <ul class="bullets">
-    <li><strong>PCSX-Redux</strong> draws for free and reads the CPU alone.</li>
-    <li><strong>Mednafen</strong> draws in time. A model of the GPU built on the v2 GPU&rsquo;s measured costs, with no constant fitted to either emulator, reads its waits to within <code>8</code> hblanks at the median.</li>
+    <li><strong>PCSX-Redux</strong> does not charge any time for drawing, so the entry measures the CPU only.</li>
+    <li><strong>Mednafen</strong> models drawing time. A model of the GPU built on the v2 GPU&rsquo;s measured costs, with no constant fitted to either emulator, reads its waits to within <code>8</code> hblanks at the median.</li>
   </ul>
-  <p>The GPU binds mostly on a lone member and in a summon&rsquo;s light arms.</p>
-  <p>The two emulators still disagree on the CPU: PCSX-Redux charges two cycles an instruction, and its CD command waits hold Guilty Cross&rsquo;s arms at about <code>1650</code> hblanks where mednafen&rsquo;s read <code>650</code>.</p>
+  <p>The GPU is the slower of the two mostly when a single member is on screen and in the less complex states of a summon.</p>
+  <p>The two emulators also disagree on CPU time: PCSX-Redux charges two cycles an instruction, and its CD command waits hold Guilty Cross&rsquo;s arms at about <code>1650</code> hblanks where mednafen&rsquo;s read <code>650</code>.</p>
 
-  <h3>The CD wait is a stop watch</h3>
+  <h3>CD polling during voice clips</h3>
   <p>While a voice clip plays, the clip sequencer polls the drive from inside the CD interrupt, issuing the next position query the moment the last one answers, until the head passes the clip&rsquo;s end. How much CPU those polls take depends on how fast the drive answers:</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -341,27 +326,18 @@
     </tbody>
   </table>
   </div>
-  <p>Read the console&rsquo;s way, the summon arms agree with mednafen&rsquo;s steps on <code>.69</code> of the band&rsquo;s vsyncs, against <code>.13</code> for the PCSX-Redux table. On mednafen&rsquo;s recorded sound Cort&rsquo;s Guilty Cross then plays its cues at <code>.98</code> correlation against <code>.86</code>.</p>
-  <p>Players run the console&rsquo;s timing on both play hosts. The films, stills and harnesses keep PCSX-Redux&rsquo;s (<code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> restores it in play), since the recordings they score against are PCSX-Redux&rsquo;s, and switching machines deals the full-game ladder&rsquo;s rolls again.</p>
-  <p>Five enemy casts lose sound cues under console timing, and none to a cue test on the frame step. The five films are Medusa&rsquo;s Glare, Lip King&rsquo;s Kiss of Death, Plasma Strike, Doomsday and Aluru Cannon.</p>
-  <ul class="bullets">
-    <li><strong>Kiss of Death, Plasma Strike and Doomsday</strong> lose cues because longer frames change how many passes draw before an arm&rsquo;s roll, so the roll is dealt again. Held on retail&rsquo;s draws, their cues play again.</li>
-    <li><strong>Of the other two,</strong> Glare keeps its cue, and Aluru Cannon lands one a tick outside the score&rsquo;s window.</li>
-  </ul>
-  <p class="provenance">Per-film scores: <a href="battle-stage-camera.html">battle stage and camera</a>.</p>
-  <p>Not every clip holds the ring the same way. On PCSX-Redux a battle CD-XA clip that an item or a Spirit cues holds the ring at its clamp for the clip&rsquo;s whole read span - the stop watch above. A summon module&rsquo;s own voice clip does not: the summon films run frames of <code>250</code> to <code>460</code> hblanks while it plays, so the arms the arm table leaves to the ring, and the Done band after them, run step <code>2</code> or <code>3</code> as retail&rsquo;s do rather than <code>4</code>.</p>
-
-  <h3>Where the polls begin depends on where the drive&rsquo;s head stands</h3>
+  <p>Both play hosts use the console timing. The comparison films, stills and test harnesses use PCSX-Redux&rsquo;s, because the recordings they are scored against come from that emulator, and because changing the timing changes the random rolls of the full-game ladder. <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> selects it in play. The measured agreement and the casts affected are in the <a href="#frame-step-notes">case notes</a>.</p>
+  <p>Clips differ in how they affect the ring. On PCSX-Redux, a CD-XA clip started by an item or by Spirit keeps the ring at its maximum value for as long as the clip is being read. A clip started by a summon module does not. The summon films have frames of <code>250</code> to <code>460</code> hblanks while such a clip plays, so the summon states without a measured step, and the cleanup states after them, run at step <code>2</code> or <code>3</code> as in retail.</p>
+  <h3>Seek time before a clip</h3>
   <p>Between clips the battle parks the idle drive on the acting member&rsquo;s own voice bank. An art&rsquo;s shout from that bank starts reading at once and loads its own frame. A shout from another file waits on PCSX-Redux&rsquo;s seek, about three vsyncs whatever the distance, and its polls start part way into the next frame.</p>
-  <p>The port times a shout&rsquo;s polls from that seek. Timed without it, the first frames of an art&rsquo;s finish run a step short of retail&rsquo;s and every shot change of the per-art camera comes a frame late; timed from it, the arts films&rsquo; camera stands within about two pixels of retail&rsquo;s.</p>
-
-  <h3>The port can price its own frames from the GPU, and leaves that off</h3>
-  <p>An opt-in switch (<code>LEGAIA_BATTLE_GPU_COST=1</code>) has the native window cost every triangle and screen primitive it drew on that GPU model and pushes the longer of that and the CPU table into the ring. It stays off, for a reason on each side of the comparison:</p>
+  <p>The port includes that seek. Without it, the first frames of an art&rsquo;s finish run one step too low and every shot change of the per-art camera is a frame late. With it, the camera in the arts films is within about two pixels of retail&rsquo;s.</p>
+  <h3>Optional GPU cost model</h3>
+  <p>An opt-in switch (<code>LEGAIA_BATTLE_GPU_COST=1</code>) has the native window cost every triangle and screen primitive it drew on that GPU model and store the longer of that and the CPU estimate in the ring. It is off by default for two reasons:</p>
   <ul class="bullets">
-    <li><strong>Against the PCSX-Redux films</strong> the source can only part the port from retail, since that emulator&rsquo;s GPU is free. It does so on the summon flash, where a lone caster&rsquo;s close-up holds step <code>2</code> into it.</li>
-    <li><strong>Against mednafen&rsquo;s own steps</strong> it agrees less, because the port draws geometry retail never links (the stage and bodies under the summon flash, <code>626</code> polygons against retail&rsquo;s <code>48</code>) and lifts light arms over the step-<code>2</code> line.</li>
+    <li>Compared with the PCSX-Redux films it can only add error, since that emulator charges nothing for drawing. The error appears at the summon flash, where the close-up of a lone caster stays at step <code>2</code>.</li>
+    <li>Compared with mednafen&rsquo;s steps it agrees less, because the port draws geometry retail never links (the stage and bodies under the summon flash, <code>626</code> polygons against retail&rsquo;s <code>48</code>) and lifts light arms over the step-<code>2</code> line.</li>
   </ul>
-  <p>What separates the port&rsquo;s summon arms from mednafen&rsquo;s is the CPU half.</p>
+  <p>The remaining difference between the port and mednafen on summons is in CPU time.</p>
 </section>
 
 <section class="doc-section" id="character-record">
@@ -385,7 +361,7 @@
       <tr><td>+0x6F6</td><td>Persistent status word, seeded into actor <code>+0x16E</code> at battle start and mirrored back per frame</td></tr>
     </tbody>
   </table>
-  <p>A per-frame aggregator caps each member's stats at 999 and ORs the abilities block into the global bitmask that every other system reads through one bit-test helper. Accessories therefore work by flipping bits, not by editing stats.</p>
+  <p>A per-frame aggregator caps each member's stats at 999 and ORs the abilities block into the global bitmask that every other system reads through one bit-test helper. Accessories work by setting bits in that mask and do not change the stats.</p>
 </section>
 
 <section class="doc-section" id="monster-record">
@@ -400,7 +376,7 @@
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">head +0x08</span><span class="bm-name">texture pool</span><span class="bm-size">15 CLUTs + 4bpp page</span></div>
   </div>
   <p class="hint">Widths are schematic. The pool is 15 &times; 16 BGR555 CLUTs (<code>0x1E0</code> bytes), then a 4bpp page 128 or 256 texels wide &times; 256 rows.</p>
-  <h3 id="monster-record-source-layout">The stat head, field by field</h3>
+  <h3 id="monster-record-source-layout">Stat head</h3>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Field</th><th>Destination</th></tr></thead>
     <tbody>
@@ -436,8 +412,8 @@
   <p>The on-disc CBA / TSB words (each textured primitive's palette selector and texture-page selector, <a href="../formats/tmd.html">Legaia TMD</a>) are nominal and relocated per slot. Width is 128 texels unless the wide flag is set: <code>width = (pool_len &minus; 0x1E0) / 256 &times; 2</code>.</p>
   <p>The <a href="../monsters.html">monster viewer</a> reproduces the same relocation.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Steal data is not in the monster record</p>
-    <p><strong>Steal data</strong> is <em>not</em> here - it is a static SCUS table (<a href="../formats/steal-table.html">steal table</a>).</p>
+    <p class="callout-title">Steal data</p>
+    <p>Steal data is stored in a separate static table in the executable (<a href="../formats/steal-table.html">steal table</a>).</p>
   </aside>
 </section>
 
@@ -448,7 +424,7 @@
     <li>the <strong>hit leg</strong>, keyed by the kind byte at art descriptor <code>+0x7A</code>;</li>
     <li>the <strong>cast leg</strong>, keyed by spell descriptor byte <code>+0x0A</code>.</li>
   </ul>
-  <p>Nothing wears a bit off with time: every store that clears one is a cure, a strip or a scripted arm, so Venom, Toxic, Rot and Curse last until cured (<a href="battle-round-loop.html#the-0x16e-status-halfword---retail-writer-inventory">round loop</a>). The turn counts the port still keeps on Numb, Sleep and Confuse are its own.</p>
+  <p>Status bits do not expire with time. Every store that clears one is a cure, a removal by an accessory or a hit, or a scripted event, so Venom, Toxic, Rot and Curse last until cured (<a href="battle-round-loop.html#the-0x16e-status-halfword---retail-writer-inventory">round loop</a>). The turn counters the port keeps for Numb, Sleep and Confuse have no retail equivalent.</p>
   <table class="data-table">
     <thead><tr><th>Status</th><th>Kind byte</th><th>Retail effect</th></tr></thead>
     <tbody>
@@ -470,9 +446,92 @@
   <p class="provenance">Full writer inventory: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#the-0x16e-status-halfword---retail-writer-inventory" target="_blank" rel="noopener">battle.md</a>.</p>
 </section>
 
+<section class="doc-section" id="status-recolour">
+  <h2>Status recolour</h2>
+  <p>Stone and Rot change an actor's colours by rewriting its 240-entry palette row. Both start from an unmodified copy of the row, so a new affliction does not build on the result of an earlier one.</p>
+  <ul class="bullets">
+    <li><strong>Stone</strong> replaces every entry with the average of its three colour channels, which gives a grey.</li>
+    <li><strong>Rot</strong> uses the other three status bits, one per limb. It computes the same grey, raises its blue channel by half and sets the semi-transparency bit, but only for the palette entries of the affected limb. Only that range is uploaded.</li>
+  </ul>
+  <p>Each of the four bits has its own latch, so the recolour runs once per affliction. Curing any of them with an item or a healing cast calls <code>FUN_8005133C</code>, which uploads the original row and clears every latch.</p>
+  <p>The pass reads the actor&rsquo;s full status word, whichever routine wrote it. The port runs both recolours and the restore in one model shared by both hosts. In play, Rot is inflicted by some monster special attacks.</p>
+  <figure class="diagram">
+    <svg viewBox="-30 0 890 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A party seat's 240-entry palette row, drawn as fifteen 16-entry blocks. Stone greys every entry. A Rot limb bit tints only that limb's index window, which sits on 16-entry boundaries, blue, and uploads just that span. Both arms read the same pristine copy, so a stoned then rotted seat is grey with one blue limb.">
+      <text x="130" y="22" class="dg-sub dg-start">VRAM row 481 + slot, entries 0..240 in blocks of 16</text>
+      <text x="118" y="47" class="dg-label" style="text-anchor:end">pristine copy</text><text x="118" y="61" class="dg-sub" style="text-anchor:end">never written</text>
+      <rect x="130" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="174" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="218" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="262" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="306" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="350" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="394" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="438" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="482" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="526" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="570" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="614" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="658" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="702" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="746" y="36" width="40" height="24" rx="2" class="dg-node"/>
+      <text x="118" y="97" class="dg-label" style="text-anchor:end">Stone</text><text x="118" y="111" class="dg-sub" style="text-anchor:end">every entry</text>
+      <rect x="130" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="174" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="218" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="262" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="306" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="350" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="394" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="438" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="482" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="526" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="570" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="614" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="658" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="702" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="746" y="86" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <text x="118" y="147" class="dg-label" style="text-anchor:end">Rot, limb n</text><text x="118" y="161" class="dg-sub" style="text-anchor:end">window only</text>
+      <rect x="130" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="174" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="218" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="262" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="306" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="350" y="136" width="40" height="24" rx="2" class="dg-node-accent"/>
+      <rect x="394" y="136" width="40" height="24" rx="2" class="dg-node-accent"/>
+      <rect x="438" y="136" width="40" height="24" rx="2" class="dg-node-accent"/>
+      <rect x="482" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="526" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="570" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="614" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="658" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="702" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <rect x="746" y="136" width="40" height="24" rx="2" class="dg-node"/>
+      <text x="118" y="197" class="dg-label" style="text-anchor:end">Stone, then Rot</text><text x="118" y="211" class="dg-sub" style="text-anchor:end">grey + blue limb</text>
+      <rect x="130" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="174" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="218" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="262" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="306" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="350" y="186" width="40" height="24" rx="2" class="dg-node-accent"/>
+      <rect x="394" y="186" width="40" height="24" rx="2" class="dg-node-accent"/>
+      <rect x="438" y="186" width="40" height="24" rx="2" class="dg-node-accent"/>
+      <rect x="482" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="526" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="570" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="614" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="658" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="702" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <rect x="746" y="186" width="40" height="24" rx="2" class="dg-node" style="fill:var(--dg-ink-dim);fill-opacity:0.35"/>
+      <path d="M350 232 L350 240 L482 240 L482 232" class="dg-edge"/>
+      <text x="416" y="254" class="dg-edge-label" text-anchor="middle">window [lo, hi): the limb's byte pair, uploaded as a (hi - lo) x 1 rect</text>
+    </svg>
+    <figcaption>The limb windows come from a per-character table of byte pairs at <code>0x80078630</code>, one pair per Rot bit. Because a window spans whole 16-colour palettes, a rotted limb's texture turns blue and the rest of the body keeps its colours. The window drawn here is an example; each character has its own.</figcaption>
+  </figure>
+</section>
+
 <section class="doc-section" id="cast-modules">
   <h2>Capture-class cast modules</h2>
-  <p>A spell whose class byte is <code>'c'</code> is too elaborate for the battle overlay to choreograph itself. The action machine pages a small dedicated <a href="../reference/glossary.html#t-cast-module">module</a> - one PROT entry from 0935..0966, chosen by the record's <code>+1</code> sub-id - into the side <a href="../reference/glossary.html#t-overlay">overlay</a> window and re-enters it every frame until it reports done.</p>
+  <p>A spell whose class byte is <code>'c'</code> is animated by its own code module. The action machine loads a small <a href="../reference/glossary.html#t-cast-module">module</a> - one PROT entry from 0935..0966, chosen by the record's <code>+1</code> sub-id - into the side <a href="../reference/glossary.html#t-overlay">overlay</a> window and calls it every frame until it reports that it is finished.</p>
   <table class="data-table">
     <thead><tr><th>Aspect</th><th>Mechanism</th></tr></thead>
     <tbody>
@@ -502,13 +561,13 @@
 
 <section class="doc-section" id="wipe-path">
   <h2>The party-wipe path</h2>
-  <p>The battle always exits the same way - into MAIN INIT, the game mode that loads the field - and the wipe fork lives one mode later. Three steps carry a wipe from the fight to the title screen:</p>
+  <p>Every battle exits into MAIN INIT, the game mode that loads the field. MAIN INIT then decides whether the party was defeated. A wipe reaches the title screen in three steps:</p>
   <ol class="seq">
     <li><p><strong>Detect.</strong> The end-of-action gate counts living, non-petrified party members; none sets the end signal <code>0xFE</code> and wipe cause <code>5</code>, and clears the survived latch.</p><p class="provenance"><code>FUN_801E295C</code> state <code>0x5A</code></p></li>
     <li><p><strong>Exit.</strong> The exit selector writes <code>game_mode = 2</code> (MAIN INIT) wipe or no wipe, with the back-from-battle marker set; it never reads the wipe cause.</p><p class="provenance"><code>FUN_80046A20</code></p></li>
     <li><p><strong>Fork.</strong> With the survived latch and story flag 0 both clear, MAIN INIT writes <code>game_mode = 0x16</code> (CARD), entry context <code>1</code>: the title screen, cursor on Continue.</p><p class="provenance"><code>FUN_8003AEB0</code></p></li>
   </ol>
-  <p>Three latches decide where MAIN INIT sends the game:</p>
+  <p>MAIN INIT reads three flags:</p>
   <table class="data-table">
     <thead><tr><th>Latch</th><th>Set by</th><th>Cleared by</th><th>Role</th></tr></thead>
     <tbody>
@@ -519,9 +578,66 @@
   </table>
   <p>Scripts reach the same hand-off directly through a helper twin of the gate body, called by the field-VM op <code>4C EA</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Nothing on the reachable path draws "GAME OVER"</p>
-    <p>The mode-18/19 game-over artwork overlay (PROT 0902, 29 TIMs) has no static writer and exits to the debug menu: a dev harness around dev art. Nothing on the reachable path draws "GAME OVER".</p>
+    <p class="callout-title">Game-over artwork</p>
+    <p>The overlay for modes 18 and 19 (PROT 0902, 29 TIMs) contains game-over artwork. No code selects those modes, and the overlay exits to the debug menu, so it appears to be a development leftover. No "GAME OVER" screen is drawn in normal play.</p>
   </aside>
+</section>
+
+<section class="doc-section" id="case-notes">
+  <h2>Case notes</h2>
+  <p>Notes on individual battles, monsters and recordings, grouped by the rule they illustrate.</p>
+
+  <h3 id="scripted-boss-entries">Scripted boss entries</h3>
+  <p>Some bosses are started by the scripted-battle op <code>3E FF &lt;row&gt;</code>:</p>
+  <table class="data-table">
+    <thead><tr><th>Scene</th><th>Op</th><th>Formation row</th><th>Contents</th></tr></thead>
+    <tbody>
+      <tr><td><code>garmel</code></td><td><code>3E FF 09</code></td><td>9</td><td>lone Zeto</td></tr>
+      <tr><td><code>garmel</code></td><td><code>3E FF 08</code></td><td>8</td><td>lone Songi</td></tr>
+      <tr><td><code>rikuroa</code></td><td><code>3E FF 11</code></td><td>17</td><td>lone Caruban</td></tr>
+    </tbody>
+  </table>
+  <p>The two garmel battles are started from story event records in partition 2, which the gated record dispatch spawns.</p>
+  <p>The Caruban op is in a partition-1 placement: a special-model actor that stands still until the player reaches it. Its record begins with a flag test, moves the actor to the nest tile, and then suspends itself on a halt-acquire. No script resumes it; the player walking up to it does. The record then sets the staged marker and runs <code>3E FF 11</code>.</p>
+  <p>A global for a forced battle id also exists. If it were set, it would fill the formation cells from that id and exit to the debug menu, but nothing on the disc writes it. It appears to be a development leftover, like the game-over rows of modes 18 and 19. The full trace is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#dat_8007b7fc-is-a-writer-less-debug-forced-battle-id" target="_blank" rel="noopener">battle.md</a>.</p>
+
+  <h3 id="stage-overlay-notes">The evolved Cort intro</h3>
+  <p>The stage overlay for Cort's evolved form plays an intro before the first prompt. It leaves the flow byte at a value the menu state machine does not handle, so the menu stays idle while the module runs its own camera move, banner and countdown. The module then writes the flow byte back, with the intro timer already at zero. The intro cannot be skipped with a button.</p>
+
+  <h3 id="the-boss-effect-page">Boss effect page</h3>
+  <p>For the late boss formations, the monster loader reads one more archive slot after the monster block. The slot holds a bare TIM, which is uploaded to the slot-1 texture column and the next palette row regardless of the position in its header. Cort&rsquo;s two forms are the battles that use it: the Mystic Shield&rsquo;s sphere is drawn from this page (<a href="cast-module-internals.html#waits">cast modules</a>). Both hosts upload it together with the monster mesh.</p>
+
+  <h3 id="boss-hooks">Boss hooks in the per-actor routine</h3>
+  <p>One step of <code>FUN_8004CE2C</code> applies overrides for specific bosses, selected by the first monster in the formation. Four boss formations have camera, pose and scale overrides for that monster. The value they ramp at actor <code>+0x1BA</code> is the <strong>shatter amount</strong>: when it is non-zero, the body is drawn as flying triangles. Jette&rsquo;s override adds spin and shrinking. The cast modules write the same field.</p>
+  <p>Dohati&rsquo;s override scales his body with his Spirit gauge. He starts at half size and reaches full size when the gauge is full. His framing depth, his reach and the distance the party keeps from him grow with him (<code>0x8004D43C..0x8004D530</code>).</p>
+  <p>The clip-tag step also has one case that affects the AI: one of Noa&rsquo;s arts rolls the AI-delegation bits again on every frame in which the keyframe cursor is inside the tag&rsquo;s window.</p>
+
+  <h3 id="terra-companion">Terra and slot numbering</h3>
+  <p>The port&rsquo;s slot numbers differ from retail&rsquo;s when the party has fewer than three members (<a href="battle.html#slot-numbering">slot numbering</a>). The one case in normal play is the party of Noa and Terra, in which the AI controls Terra. Without the conversion she targets one slot past the monster she selected, and against a single monster she passes every turn.</p>
+
+  <h3 id="charm-softlock">Lock-up with the enemy-ally randomizer option</h3>
+  <p>The randomizer&rsquo;s enemy-ally feature changes the end-of-action check so that a living charmed monster counts as defeated.</p>
+  <p>In retail, the wipe check and the initiative scheduler use the same test, so the actor who is acting when the party wins is always a party member. With the change, a charmed ally&rsquo;s killing blow can end the battle while a monster is the acting actor. The win-pose code then reads that actor&rsquo;s character id from beyond the end of the 3-byte party roster and requests an invalid side-band stream, and the battle never ends. Both reroll loops terminate with probability 1, so an unbounded reroll is not the cause.</p>
+  <p>The patcher&rsquo;s fix, <code>legaia_patcher::charm_fix</code>, is a one-word detour at the keep-branch.</p>
+
+  <h3 id="frame-step-notes">Frame-step measurements</h3>
+  <p>Arts and strikes on the PCSX-Redux recordings:</p>
+  <ul class="bullets">
+    <li>When a lone member is struck by a special clip with two ghosts and a four-hit spark burst, the step reaches <code>3</code>, as in retail.</li>
+    <li>Caruban&rsquo;s body has <code>842</code> triangles. In his Fire Breath against a lone Vahn, the after-image ghosts bring the frames close to the step-<code>3</code> threshold and the flames push them over it. The camera then turns at retail&rsquo;s rate, and the stage&rsquo;s horizon mist crosses the view at the end of the turn as it does in retail.</li>
+    <li>In Tri-Somersault, the first slow-motion frame with one ghost must be counted on its own pass. Counted a pass late, it is charged for both ghosts and runs at step <code>4</code> where retail runs at <code>3</code>.</li>
+    <li>Three kinds of frame are close to a threshold: Tri-Somersault&rsquo;s first lone-ghost frame, Gala&rsquo;s chain commit and Noa&rsquo;s two-ghost frames. With a separate cost for each kind of primitive they run at retail&rsquo;s step. With a single cost per primitive, each is one step too high.</li>
+  </ul>
+  <p>Tri-Somersault also shows the effect of the keyframe decode. Retail&rsquo;s first commit pass costs <code>818</code> hblanks, step <code>4</code>. The port estimates <code>816</code> with the decode and <code>682</code> without it, which gives step <code>3</code>. At step <code>3</code>, Vahn&rsquo;s root motion is four units short for the rest of the art. His heading (the direction from his body to the target&rsquo;s) changes with it. The per-art camera uses the negative of that heading as its yaw, and is up to <code>120</code> units away from retail&rsquo;s by the finish.</p>
+  <p>Console CD timing compared with mednafen:</p>
+  <ul class="bullets">
+    <li>With console timing, the port&rsquo;s summon steps match mednafen&rsquo;s on <code>.69</code> of the vsyncs, against <code>.13</code> with PCSX-Redux timing.</li>
+    <li>Cort&rsquo;s Guilty Cross plays its cues at <code>.98</code> correlation with mednafen&rsquo;s recorded sound, against <code>.86</code>.</li>
+    <li>Five enemy-cast films score lower on sound cues under console timing: Medusa&rsquo;s Glare, Lip King&rsquo;s Kiss of Death, Plasma Strike, Doomsday and Aluru Cannon. None of them loses a cue to a test on the frame step.</li>
+    <li>In Kiss of Death, Plasma Strike and Doomsday, longer frames change how many passes draw a random number before the cast&rsquo;s roll, so the roll has a different result. With retail&rsquo;s draws, the cues play.</li>
+    <li>Glare keeps its cue, and Aluru Cannon plays one a tick outside the scoring window.</li>
+  </ul>
+  <p class="provenance">Per-film scores: <a href="battle-stage-camera.html">battle stage and camera</a>.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
