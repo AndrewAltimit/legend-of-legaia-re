@@ -108,7 +108,9 @@ The port draws it as a pass of its own, `renderer/field_ripple.rs`:
 the 3D half then lands in an offscreen input, and one fullscreen draw writes
 each pixel of the first 224 display rows from its own row of that input at the
 column the band maps it to, black outside `x_a .. x_c`, onto the spatial post
-chain's input or the presented frame. The screen layers and the text draw after
+chain's input or the presented frame. In a widened view the band's two slopes
+run on to the view's edges, so the margins sway with the column and nothing
+inside the view is cleared. The screen layers and the text draw after
 it. On the PSX native target a display pixel is a target pixel and the column
 is the GPU's truncated `u`; a larger clean frame carries the same map through
 the stage's scale. The page's `webgl-field-ripple.js` is the same pass over a
