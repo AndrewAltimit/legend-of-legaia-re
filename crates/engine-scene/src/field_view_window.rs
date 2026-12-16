@@ -522,6 +522,57 @@ mod tests {
         assert!(!c.ground_visible(30, 86 + 18));
     }
 
+    /// A widened view only ever adds: whatever window a script sets, every
+    /// cell and decoration retail's own window lets through passes the grown
+    /// one too, at every focus and region. Dropped ones left `town01`'s
+    /// `P2[20]` black in front of Mei's house.
+    #[test]
+    fn a_grown_window_keeps_every_cell_retail_draws() {
+        // A fixed sweep over the windows scripts set (edges `-24..=24`).
+        let mut seed = 0x1234_5678u32;
+        let mut roll = |lo: i32, hi: i32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            lo + ((seed >> 16) as i32) % (hi - lo + 1)
+        };
+        for _ in 0..600 {
+            let (x0, z0) = (roll(-24, 12), roll(-24, 12));
+            let window = [x0, z0, x0 + roll(1, 24), z0 + roll(1, 24)].map(|v| v as i8);
+            let (c, r) = (roll(0, 90), roll(0, 90));
+            let region = [c, r, c + roll(4, 37), r + roll(4, 37)].map(|v| v as u8);
+            let view = |window| FieldCullView {
+                focus_stored: [-(64 * 128 + 37), -(70 * 128 + 90)],
+                attr_box: region,
+                window,
+            };
+            let retail = view_cells(&view(window));
+            for scale in [1.34, 1.66, 2.4] {
+                let grown = view_cells(&view(widened_window(window, scale)));
+                let floor = view_cells(&view(widened_ground_window(window, scale)));
+                for col in 0..0x80 {
+                    for row in 0..0x80 {
+                        for radius in [0, 2] {
+                            assert!(
+                                grown.decoration_visible(col, row, radius)
+                                    || !retail.decoration_visible(col, row, radius),
+                                "decoration {window:?} x{scale} {region:?} ({col}, {row})"
+                            );
+                        }
+                        // A window clamped to nothing still runs one cell,
+                        // wherever its clamp left the first one.
+                        let whole = retail.window[2] > retail.window[0]
+                            && retail.window[3] > retail.window[1];
+                        assert!(
+                            !whole
+                                || floor.ground_visible(col, row)
+                                || !retail.ground_visible(col, row),
+                            "ground {window:?} x{scale} {region:?} ({col}, {row})"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_collapsed_ground_window_still_draws_one_cell() {
         let mut c = view_cells(&town01());
