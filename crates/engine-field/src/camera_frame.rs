@@ -494,8 +494,30 @@ impl BattleLinkClass {
     /// The class as a link rank (`Renderer::set_draw_link_rank`): lower
     /// links first.
     pub fn rank(self) -> u32 {
-        (self as i32 + 1) as u32
+        ((self as i32 + 1) as u32) << 16
     }
+}
+
+/// The packets one battle body's draw links, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyLink {
+    /// Its after-images (`jal 0x80049348` at `0x80048254`).
+    Ghosts = 0,
+    /// The body (`jal 0x80048A08` at `0x800482F8`).
+    Body = 1,
+    /// Its ground shadow, the disc that draw builds last.
+    Shadow = 2,
+}
+
+/// The link rank of one seat's `part`. The bodies' list draws a seat at a time
+/// (`FUN_800480D8`), so a seat's shadow links ahead of the next seat's body:
+/// in a table of `battle_dohaty_gola_gola_strike` the second member's shadow
+/// stands between his body's packets and the monster's, and darkens the
+/// monster's foot where the two share entry `703`.
+///
+/// REF: FUN_800480D8, FUN_80049348, FUN_80048A08
+pub fn battle_body_link_rank(seat: usize, part: BodyLink) -> u32 {
+    BattleLinkClass::Body.rank() + 1 + 3 * (seat as u32).min(0x5000) + part as u32
 }
 
 /// The ordering-table shift byte `0x1F8003A4` on the field: `3` in every
@@ -781,6 +803,16 @@ mod tests {
         assert!(C::Pool.rank() < C::Body.rank());
         assert!(C::Body.rank() < C::Stage.rank());
         assert!(C::Stage.rank() < C::Effect.rank());
+        // A seat's shadow stands between its body and the next seat's.
+        let order = [
+            C::Body.rank(),
+            battle_body_link_rank(0, BodyLink::Body),
+            battle_body_link_rank(0, BodyLink::Shadow),
+            battle_body_link_rank(1, BodyLink::Ghosts),
+            battle_body_link_rank(63, BodyLink::Shadow),
+            C::Stage.rank(),
+        ];
+        assert!(order.is_sorted_by(|a, b| a < b));
     }
 
     /// The overworld's clip `w` is its `SZ`, as in battle; the field's is a

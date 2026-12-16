@@ -14,10 +14,13 @@
   } = window.LegaiaPlayShared;
 
   /* `camera_frame::BattleLinkClass`: the order retail links a battle's draws
-   * in. The bodies, their ghosts and the grid take the default, class 0; the
-   * ground shadows name it. The effect pool's billboards link ahead of the
+   * in. The bodies run a seat at a time inside class 0, a seat's ghosts ahead
+   * of its body (`battle_body_link_rank`). Retail links each ground shadow
+   * straight after its own body; the page bakes them into one stream, linked
+   * behind every body. The effect pool's billboards link ahead of the
    * bodies (the body draw tick's preamble runs the pool's walker). */
-  const LINK_POOL = -1, LINK_BODY = 0, LINK_STAGE = 1, LINK_EFFECT = 2;
+  const LINK_POOL = -1, LINK_SHADOWS = 0.999, LINK_STAGE = 1, LINK_EFFECT = 2;
+  const linkSeat = (i, ghost) => (3 * i + (ghost ? 1 : 2)) / 4096;
 
   /* Collapse the vertices of the objects a battle body leaves out this frame
    * to a point - the page's not-drawn convention. The list is the engine's:
@@ -575,7 +578,7 @@
         const c = (cursor && cursor.length >= (i + 1) * 6) ? i * 6 : -1;
         const roll = (rolls && i < rolls.length) ? rolls[i] : 0;
         draws.push({
-          meshId: drawMeshId,
+          meshId: drawMeshId, linkClass: linkSeat(i, false),
           /* Retail translation with the frame flip on its Y (`T(F pos)`, like
            * the native actor_model): the battle VP ends in a Y-flip, and the
            * placement model's own flip only turns the mesh, so a body's
@@ -719,7 +722,7 @@
               ? rt.play_battle_actor_ghost_link_pos(i, g) : null;
             const at = link && link.length === 3 ? link : null;
             draws.push({
-              meshId: ghostMeshId,
+              meshId: ghostMeshId, linkClass: linkSeat(i, true),
               x: (at ? at[0] : gh[j]) * S, y: (at ? at[1] : gh[j + 1]) * S, z: (at ? at[2] : gh[j + 2]) * S,
               rotY: -tf[o + 3],
               scale: at ? S : S * gh[j + 6],
@@ -810,7 +813,7 @@
       if (typeof rt.play_battle_fx_shadow_vertex_count === 'function'
           && rt.play_battle_fx_shadow_vertex_count() > 0) {
         uploadFxStream(rt, this.renderer, BATTLE_FX_SHADOW_MESH, 'play_battle_fx_shadow_');
-        draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_BODY });
+        draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_SHADOWS });
       }
       const n = rt.play_battle_fx_model_count();
       if (!n) return;

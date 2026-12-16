@@ -22,6 +22,8 @@ pub(super) struct FrameView {
 /// One arts after-image ghost this frame draws: the body's mesh at a
 /// historical pose, uploaded textured with the ghost word's blend.
 pub(super) struct BattleGhostUpload {
+    /// The actor slot it trails.
+    pub seat: usize,
     pub mesh: UploadedVramMesh,
     pub model: Mat4,
     /// The ghost's historical position and the live body's, for the eye push.

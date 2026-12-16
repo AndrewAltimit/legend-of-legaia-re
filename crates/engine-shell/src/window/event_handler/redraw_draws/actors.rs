@@ -306,6 +306,8 @@ impl<'m> DrawCtx<'_, 'm> {
             order_marks,
             body_marks,
             color_body_marks,
+            body_seats,
+            color_body_seats,
             lead_draw,
             ..
         } = out;
@@ -725,6 +727,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         .unwrap_or(false);
                     if in_battle {
                         color_body_marks.push(color_draws.len());
+                        color_body_seats.insert(i);
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh: cmesh,
@@ -734,6 +737,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 if in_battle {
                     body_marks.push(draws.len());
+                    body_seats.insert(i);
                 }
                 draws.push(SceneDraw {
                     mesh,

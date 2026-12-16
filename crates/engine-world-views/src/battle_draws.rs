@@ -572,17 +572,18 @@ pub fn battle_ground_shadows(
 ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
     battle_ground_shadows_at(world, plan_of, None)
         .into_iter()
-        .map(|(d, _)| d)
+        .map(|(_, d, _)| d)
         .collect()
 }
 
-/// [`battle_ground_shadows`], each on the GTE's own state where `place` is the
+/// [`battle_ground_shadows`] with each shadow's caster (its actor slot), each on the GTE's own state where `place` is the
 /// frame's PSX-mode camera ([`battle_ground_shadow_gte`]).
 pub fn battle_ground_shadows_at(
     world: &World,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
     place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
 ) -> Vec<(
+    usize,
     legaia_engine_effects::effect_ribbon::RibbonDraw,
     Option<legaia_render_kernels::gte::ActorGteBone>,
 )> {
@@ -595,8 +596,8 @@ pub fn battle_ground_shadows_at(
             let plan = plan_of(i)?;
             place
                 .and_then(|g| battle_ground_shadow_gte(world, i, &plan, g))
-                .map(|(d, b)| (d, Some(b)))
-                .or_else(|| Some((battle_ground_shadow(world, i, &plan)?, None)))
+                .map(|(d, b)| (i, d, Some(b)))
+                .or_else(|| Some((i, battle_ground_shadow(world, i, &plan)?, None)))
         })
         .collect()
 }

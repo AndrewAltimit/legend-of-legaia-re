@@ -216,6 +216,12 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - Draws link in retail's class order (`camera_frame::BattleLinkClass`): the effect pool's
   billboards, each body and its ground shadow, the backdrop shell, then the effect nodes. A
   packet's address in the frame's arena is its link order, and the captured tables read so.
+- The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick
+  `FUN_800480D8` walks a seat's after-images (`jal 0x80049348` at `0x80048254`) and then draws
+  its body (`jal 0x80048A08` at `0x800482F8`), whose ground shadow follows it and stands ahead
+  of the next seat's body. In a table of `battle_dohaty_gola_gola_strike` the second member's
+  shadow darkens the monster's foot where the two share entry `703`. The page bakes the shadows
+  into one stream and links them behind every body.
 - The pool's billboards are the frame's first battle links. The render walk `FUN_80016444`
   hands list `0`, the bodies', to the draw dispatcher ahead of list `1`, the effect nodes',
   but the pool is not a node: the body draw tick `FUN_800480D8` runs the pool's walker

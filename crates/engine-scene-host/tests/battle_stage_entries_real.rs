@@ -555,3 +555,99 @@ fn a_fight_started_in_rim_elms_village_is_staged_in_the_village() {
     );
     assert_eq!(host.battle_stage_entry(), Some(9));
 }
+
+/// Every stage stream on the disc, with and without object 1 and under both
+/// second copies: the link walk names a place for exactly the primitives each
+/// host's meshes hold, so no primitive falls back to its mesh's own order,
+/// and the two copies of a slot stand half the walk apart.
+#[test]
+fn the_backdrop_walk_places_every_primitive_the_meshes_hold() {
+    use legaia_engine_scene_host::scene_host::{
+        BackdropHalf as Half, BackdropLinkWalk, BattleStageLayers, backdrop_shell_color_mesh,
+        backdrop_shell_mesh,
+    };
+    use legaia_render_kernels::prim_near_reject::{prim_corner_plan, prim_link_ordinals};
+    use legaia_scene_formats::battle_backdrop::{
+        SecondCopy, drawn_object_indices_gated, objects_tmd,
+    };
+    use legaia_tmd::mesh::{tmd_to_color_mesh, tmd_to_vram_mesh, tmd_to_vram_mesh_field_hybrid};
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ or LEGAIA_DISC_BIN missing");
+        return;
+    };
+    let host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+    let prims = |vertices: usize, indices: &[u32]| {
+        prim_link_ordinals(&prim_corner_plan(vertices, indices), indices).1 as usize
+    };
+    let mut stages = 0;
+    for idx in 0..1234 {
+        let Ok(bytes) = host.index.entry_bytes(idx) else {
+            continue;
+        };
+        let Some(s) = legaia_scene_formats::scene_tmd_stream::detect(&bytes) else {
+            continue;
+        };
+        let raw = &bytes[s.tmd_range()];
+        let Ok(tmd) = legaia_tmd::parse(raw) else {
+            continue;
+        };
+        stages += 1;
+        for (keep, second) in [
+            (false, SecondCopy::MirrorX),
+            (true, SecondCopy::MirrorX),
+            (true, SecondCopy::HalfTurn),
+        ] {
+            let objects = drawn_object_indices_gated(tmd.objects.len(), keep);
+            let layers = BattleStageLayers::split(&objects);
+            let walk = BackdropLinkWalk::new(&tmd, raw, &objects, second);
+            let fixed = objects_tmd(&tmd, &layers.fixed);
+            let spun = objects_tmd(&tmd, &layers.spun);
+            let t = backdrop_shell_mesh(&tmd_to_vram_mesh(&fixed, raw), second);
+            let c = backdrop_shell_color_mesh(&tmd_to_color_mesh(&fixed, raw), second);
+            let h = backdrop_shell_mesh(&tmd_to_vram_mesh_field_hybrid(&fixed, raw).0, second);
+            let st = tmd_to_vram_mesh(&spun, raw);
+            let sc = tmd_to_color_mesh(&spun, raw);
+            let sh = tmd_to_vram_mesh_field_hybrid(&spun, raw).0;
+            let what = format!("entry {idx} keep {keep} {second:?}");
+            for (places, n) in [
+                (
+                    walk.shell(Half::Textured),
+                    prims(t.positions.len(), &t.indices),
+                ),
+                (
+                    walk.shell(Half::Untextured),
+                    prims(c.positions.len(), &c.indices),
+                ),
+                (
+                    walk.shell(Half::Hybrid),
+                    prims(h.positions.len(), &h.indices),
+                ),
+                (
+                    walk.spun(Half::Textured, false),
+                    prims(st.positions.len(), &st.indices),
+                ),
+                (
+                    walk.spun(Half::Untextured, false),
+                    prims(sc.positions.len(), &sc.indices),
+                ),
+                (
+                    walk.spun(Half::Hybrid, false),
+                    prims(sh.positions.len(), &sh.indices),
+                ),
+            ] {
+                assert_eq!(places.len(), n, "{what}");
+                assert!(places.iter().all(|&p| p < walk.total()), "{what}");
+            }
+            let (a, b) = (
+                walk.spun(Half::Hybrid, false),
+                walk.spun(Half::Hybrid, true),
+            );
+            assert!(
+                a.iter().zip(&b).all(|(a, b)| b - a == walk.total() / 2),
+                "{what}"
+            );
+        }
+    }
+    eprintln!("[ran] {stages} stage streams");
+    assert!(stages > 150, "{stages} stage streams");
+}

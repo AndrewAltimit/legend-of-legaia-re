@@ -11,6 +11,34 @@ use super::super::*;
 use super::redraw_passes::CutsceneCam;
 use super::redraw_stage::PosedFrame;
 
+/// A set of actor slots, read back in slot order: which seat each of a run of
+/// battle draws belongs to, when the run was pushed in that order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct SeatSet(u128);
+
+impl SeatSet {
+    /// Add `seat`; a battle's slots all fit.
+    pub fn insert(&mut self, seat: usize) {
+        debug_assert!(seat < 128 && self.0 >> seat == 0, "seats run in slot order");
+        self.0 |= 1u128.checked_shl(seat as u32).unwrap_or(0);
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.count_ones() as usize
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = usize> {
+        let mut left = self.0;
+        std::iter::from_fn(move || {
+            let seat = left.trailing_zeros();
+            (seat < 128).then(|| {
+                left &= left - 1;
+                seat as usize
+            })
+        })
+    }
+}
+
 #[path = "redraw_draws/actors.rs"]
 mod actors;
 #[path = "redraw_draws/battle.rs"]
@@ -98,6 +126,13 @@ pub(super) struct DrawLists<'m> {
     /// (`WorldToggles::battle_gpu_census_bodies`).
     pub body_marks: Vec<usize>,
     pub color_body_marks: Vec<usize>,
+    /// The actor slots of [`Self::body_marks`] and
+    /// [`Self::color_body_marks`], which run in slot order.
+    pub body_seats: SeatSet,
+    pub color_body_seats: SeatSet,
+    /// The first after-image's draw; the frame's upload list
+    /// (`PosedFrame::battle_ghost_uploads`) follows from there, one a draw.
+    pub ghost_start: usize,
     /// Each draw's place in the frame's link order on the overworld
     /// (`camera_frame::overworld_link_rank`), by textured draw index; a
     /// draw left out links with the effect nodes.
@@ -194,6 +229,9 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks: Vec::new(),
             body_marks: Vec::new(),
             color_body_marks: Vec::new(),
+            body_seats: SeatSet::default(),
+            color_body_seats: SeatSet::default(),
+            ghost_start: 0,
             link_rank_marks,
             color_link_rank_marks,
             lead_draw: None,
@@ -414,6 +452,7 @@ impl<'m> DrawCtx<'_, 'm> {
             // (screen silhouette unchanged) while the body's opaque depth
             // wins wherever they overlap.
             if in_battle {
+                out.ghost_start = out.draws.len();
                 self.push_battle_ghosts(&mut out, actor_cam);
             }
         }

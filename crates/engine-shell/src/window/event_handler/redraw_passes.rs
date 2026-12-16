@@ -4,6 +4,7 @@
 //! redraw handler and returns the owned GPU resources / matrices it produced.
 
 use super::super::*;
+use super::redraw_draws::SeatSet;
 use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
 /// Decoded cutscene camera inputs to the retail PSX GTE model:
@@ -1371,10 +1372,16 @@ impl PlayWindowApp {
         Vec<(UploadedVramMesh, Mat4, bool)>,
         Vec<(UploadedVramMesh, Mat4, bool, bool)>,
         Vec<(UploadedColorMesh, Mat4, bool, bool)>,
-        usize,
+        SeatSet,
     ) {
         if self.boot_ui.is_active() {
-            return (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0);
+            return (
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                SeatSet::default(),
+            );
         }
         let world = &self.session.host.world;
         let place = self.battle_gte_place(r);
@@ -1458,7 +1465,7 @@ impl PlayWindowApp {
         // every frame so the file holds the captured one.
         let kind4_path = std::env::var_os("LEGAIA_DIAG_KIND4_TRIS");
         let mut kind4_tris = kind4_path.as_ref().map(|_| String::new());
-        let mut shadow_draws = 0;
+        let mut shadow_seats = SeatSet::default();
         let mut gte_positions: Vec<[f32; 3]> = Vec::new();
         for (n, what, shadow) in lists.kind4.iter().map(|n| (n, "draw-kind-4", false)).chain(
             lists
@@ -1529,7 +1536,9 @@ impl PlayWindowApp {
             };
             if let Some(m) = upload_at(positions, mesh, what) {
                 part_draws.push((m, mvp, n.far_corner));
-                shadow_draws += usize::from(shadow);
+                if shadow && let Some(seat) = n.seat {
+                    shadow_seats.insert(seat);
+                }
             }
         }
         if let (Some(path), Some(tris)) = (kind4_path, kind4_tris) {
@@ -1600,7 +1609,7 @@ impl PlayWindowApp {
             part_draws,
             field_fx_draws,
             field_fx_color_draws,
-            shadow_draws,
+            shadow_seats,
         )
     }
 
@@ -1911,6 +1920,7 @@ impl PlayWindowApp {
                         g.color
                     );
                     out.push(super::redraw_stage::BattleGhostUpload {
+                        seat: i,
                         mesh,
                         model,
                         ghost_pos: gpos,
