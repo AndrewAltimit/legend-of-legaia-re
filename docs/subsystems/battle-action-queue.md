@@ -48,11 +48,15 @@ flowchart TD
     I --> J["Total lands on live HP once, on the last beat"]
 ```
 
-## A Tactical Art is an ordinary attack-band action
+## Arts in the attack band
+
+<a id="a-tactical-art-is-an-ordinary-attack-band-action"></a>
 
 There is no Arts band. A recognised art executes through the same category-3 attack band a plain swing does; what makes it an art is the byte the strike loop stages. Three functions carry the chain: the queue builder, the strike loop and the damage kernel.
 
-### 1. The queue builder writes the art constant into the stream
+### 1. Queue building
+
+<a id="1-the-queue-builder-writes-the-art-constant-into-the-stream"></a>
 
 `FUN_801EED1C` writes direction commands into `actor[+0x1DF..]` as
 `0x0B + dir_code`, i.e. `0x0C..0x0F` (`0x801EEDDC`, `0x801EEFF8`), and the
@@ -70,9 +74,7 @@ combo into a single constant:
 801ef7a0  _sb   v0,0x1df(v1)     ; stream[last+1] = art_id + 0x1B
 ```
 
-So only the **last** direction of the match is overwritten - by the starter
-marker `0x19` (art already known) or `0x1A` (art learned on this use) - and the
-art constant `art_id + 0x1B` is *inserted* after it, shifting the tail right by
+Only the last direction of the match is overwritten, by the starter marker `0x19` (art already known) or `0x1A` (art learned on this use). The art constant `art_id + 0x1B` is *inserted* after it, shifting the tail right by
 one. Every direction before it stays in the stream and still executes as its own
 swing.
 
@@ -90,7 +92,9 @@ then walks the art record's `+0x0A..+0x0D` entries (`0x801EF620`:
 whole-window overwrite at `0x801EF4F0..0x801EF524` sourcing
 `0x801F64F4 + (char - 1) * 0x10` for the AI / auto-fight case.
 
-### 2. The strike loop stages one byte per swing and applies no damage
+### 2. Strike loop
+
+<a id="2-the-strike-loop-stages-one-byte-per-swing-and-applies-no-damage"></a>
 
 The `0x1E` body's stage site is `0x801E3734..0x801E3764`:
 
@@ -107,11 +111,10 @@ The cursor is a **battle-controller** byte (`_DAT_8007BD24[+0x15]`, reached as `
 (`0x801E3998..0x801E39AC`), with `0x00` routing to state `0x1F`
 (`0x801E3A7C`).
 
-**`FUN_801E295C` never calls a damage kernel.** `jal 0x801ec3e4` does not
+`FUN_801E295C` does not call a damage kernel. `jal 0x801ec3e4` does not
 appear anywhere in its 4099 instructions; case `0x1E`'s only calls are
 `FUN_801D8DE8`, `FUN_801EED1C`, `FUN_801D5854` and the atan2 `FUN_80019B28`.
-The `0x19` refill loop at `0x801E3A20..0x801E3A64` is the **War God Icon's
-Attack x2 second pass**, not a Miracle continuation. Its guard chain settles
+The `0x19` refill loop at `0x801E3A20..0x801E3A64` is the second pass of the War God Icon's Attack x2. Its guard chain settles
 it: the acting slot must be a party one (`sltiu v0,v0,0x3` on `0x2(s5)` =
 `ctx[+0x13]` at `0x801E39BC`), the acting character's record `+0xF4` must carry
 bit `0x2000` (`0x801E39FC..0x801E3A08`) and `0x5(s5)` = `ctx[+0x16]` must still
@@ -135,7 +138,9 @@ with the counter on `BattleActionCtx::attack_x2_pass` and the marks carried
 from the builder on `BattleActor::starter_marks`
 (`BUILD_STARTER_MARK` / `SUPER_STARTER_MARK`).
 
-#### The per-frame drift and the `0x801F696C` flag
+#### Per-frame drift and the `0x801F696C` flag
+
+<a id="the-per-frame-drift-and-the-0x801f696c-flag"></a>
 
 Both the stage path and the in-flight hold (`bne v1,zero,0x801E37C0` at
 `0x801E3718`) fall into one block at `0x801E37C0` that runs on every frame of
@@ -157,9 +162,7 @@ clip's header byte `ctx[+0x243]`:
 clears it at its head (`sw zero,0x696c` at `0x801EED88`) and three sites set
 it to `1`: the Miracle arm (`0x801EF5B8`), the Super tail match
 (`0x801EFBD4`) and the auto-combo assembler `FUN_801F0450` (`0x801F0518`).
-The last store heads that routine's **auto-fill** arm - it is the first
-instruction past the `+0x16E & 0x404` veto - not its art insertion tail, so the
-flag goes up for every party slot that arm takes, and a delegated member never
+The last store is at the start of that routine's auto-fill arm, just after the `+0x16E & 0x404` test, so the flag is set for every party slot that arm takes, and a delegated member never
 runs `FUN_801EED1C` to clear it again.
 
 Port: `swing_drift_armed` / `swing_drift` in `attack_chain`, with the flag on
@@ -167,7 +170,9 @@ Port: `swing_drift_armed` / `swing_drift` in `attack_chain`, with the flag on
 `finish_action_queue_with_trigger`; the basic-attack build clears it; the
 auto-fill arm in `battle_action::dispatch` raises it).
 
-#### The War God Icon's per-stage bump
+#### War God Icon counter per stage
+
+<a id="the-war-god-icons-per-stage-bump"></a>
 
 The stage site's tail (`0x801E3768..0x801E37BC`) re-reads the acting
 character's record `+0xF4` and, when it carries `0x2000`, increments
@@ -180,14 +185,15 @@ counter at `0`, the end-of-stream refill lifts it to `1` while the first
 pass's last clip is still in flight (its hits read `1` and still carry), and
 the second pass's first stage lifts it to `2` - the value that ends the damage
 kernel's carry arm (`s2 = 0xFF` only while `ctx[+0x16] < 2`). Each further
-second-pass stage bumps it once more. The refill's own `== 0` guard keeps the
-pair at exactly two passes. Port: `attack_x2_stage_bump` in `attack_chain`.
+second-pass stage bumps it once more. The refill's own `== 0` test limits the attack to two passes. Port: `attack_x2_stage_bump` in `attack_chain`.
 
-### 3. Damage is one power byte per animation hit event
+### 3. Damage per hit event
+
+<a id="3-damage-is-one-power-byte-per-animation-hit-event"></a>
 
 `FUN_801EC3E4` is called from the **anim** tick `FUN_80047430`
 (`0x800478A0`, `0x80047BF0`) with the hit-event frame in `a2`, not from the
-state machine. Each call consumes exactly one power byte, indexed by the
+state machine. Each call uses one power byte, indexed by the
 actor's own counter `+0x1F4`:
 
 ```text
@@ -200,15 +206,13 @@ actor's own counter `+0x1F4`:
 801eece8  sb  v0,0x1f4(v1)       ; +0x1F4 += 1, once, in the epilogue
 ```
 
-So **one staged art constant produces as many damage applications as its clip
-has hit events**, capped at four - the art's power list is walked by the
-animation, not by the stream. Every commit zeroes `+0x1F4` (`FUN_8004AD80`,
+One staged art constant therefore applies damage once per hit event of its clip, up to four times. The animation steps through the art's power list. Every commit zeroes `+0x1F4` (`FUN_8004AD80`,
 `0x8004B064`), and the tick's loop-window arm zeroes it again on every rewind
 (`0x80047840..0x80047878`: reached only from the `+0x176` window test, for a
 party slot whose committed id is `0x11` and whose latched id is `>= 0x2B`), so
 a Hyper / Super clip that replays its window re-fires its hits each cycle.
 
-**Which hit lands the total.** Every admitted hit adds its damage to the
+**The hit that applies the total.** Every admitted hit adds its damage to the
 target's combo word `+0x0` and its HP-bar word `+0x10` (`0x801EDB40` /
 `0x801EDB58`); live HP `+0x14C` is written by one arm, `0x801EEA10..0x801EEA3C`
 (`hp - total`, floored at zero, then `sw zero,0x0` at `0x801EEA74`), selected
@@ -243,15 +247,15 @@ ordinary pair (`World::melee_hit_plan`):
 
 Both copies of the kernel gate the whole of this on a **monster** target
 (`sltiu` on the target slot against `3` at `0x801EDEB8` and `0x801EE724`, each
-branching past the look-ahead *and* past the War God arm), which is what makes
-the record-direct `0x801C9348[target - 3]` read in the decision well-defined: a
-party target is always the `s2 = 0` arm.
+branching past the look-ahead *and* past the War God arm), so the direct read of `0x801C9348[target - 3]` is always valid: a party target is always the `s2 = 0` arm.
 
 A swing entry's power byte 0 is **equipment-spliced**, not the command: the
 swing clips are per-item (`swing_battle_animations`), and the same `0x0E` reads
 `0x13` on one save and `0x1D` on another (N = 2 captures).
 
-### 4. The latch is what makes the attack camera reachable
+### 4. Attack-camera latch
+
+<a id="4-the-latch-is-what-makes-the-attack-camera-reachable"></a>
 
 `FUN_8004AD80` ends with an unconditional byte copy
 (`0x8004AEB0`: `lbu v0,0x1da(s1)`; `0x8004AEB8`: `sb v0,0x1db(s1)`) that every
@@ -259,8 +263,7 @@ path converges on, so an art constant staged into `+0x1DA` reaches `+0x1DB`
 unchanged. `+0x1DB` is the byte the per-art attack camera dispatches on
 (`0x1A..=0x2D`, see
 [battle-attack-camera-table.md](../formats/battle-attack-camera-table.md)),
-which is why the camera is unreachable for any action whose stream carries only
-direction swings.
+so the camera is not used for an action whose stream has only direction swings.
 
 ## Building the queue
 
@@ -275,7 +278,9 @@ Before `FUN_801E295C` reaches the inner-state machinery, the battle code resolve
 
 Both passes are from-scratch ports in `legaia_art::MiracleMatcher` / `legaia_art::SuperMatcher`, applied together by `legaia_engine_battle_vm::battle_action::resolve_action_queue`. The engine-vm `BattleActionHost` exposes an `art_record(char_id, art_id)` callback so the SM can fetch the [art record](../formats/art-data.md) for power-byte resolution, hit timing, and status-effect application during the `0x14..0x20` Attack chain.
 
-### The retail queue-builder (`FUN_801EED1C`) and Super applier (`FUN_801EF9E4`)
+### Queue builder (`FUN_801EED1C`) and Super applier (`FUN_801EF9E4`)
+
+<a id="the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4"></a>
 
 The function that turns the player's committed directional chain into the final token stream at
 `actor[+0x1DF..]` - emitting the art constants over the raw arrows and applying both trigger
@@ -311,8 +316,7 @@ re-invokes it for the next queued actor of a multi-actor turn). The full retail 
    two address off, so `+0x76F - 0x5C8 = +0x1A7`. `legaia_save` exposes them as
    `CharacterRecord::auto_command_string` over an `AutoCommandBand` the gauge
    pair selects, and `engine-core` drives both leaves - the write-back on the
-   arts commit and the read at the Attack dispatch, where a replayed string wins
-   over the no-input swing roll and an empty one falls through to it. See
+   arts commit and the read at the Attack dispatch, where a replayed string is used in place of the no-input swing roll, and an empty one falls back to that roll. See
    [save-record.md](../formats/save-record.md).
 2. **Normalize arrows into art constants.** `FUN_801EED1C`'s player path walks the queue,
    matches each token run against the character's art command table (token compare via
@@ -323,8 +327,7 @@ re-invokes it for the next queued actor of a multi-actor turn). The full retail 
    learned → `0x1A`), the shift-up loop `0x801EF708..0x801EF750` opening the slot (the 16-entry
    per-token side array at `0x801F6990` shifts with it, `0x801EF730..0x801EF744`), then
    `addiu v0,s3,0x10; sb v0,0x1df(v1)` at `0x801EF794`/`0x801EF7A0` (grid index + `0x10` → the
-   `0x1B..` constant band). **The run's leading arrows stay in the queue** - it is not compacted -
-   and the walk is tail-first (`s8` from 15 down, `0x801EF848`) restarting at `s8 + 1` after each
+   `0x1B..` constant band). The run's leading arrows stay in the queue, and the walk is tail-first (`s8` from 15 down, `0x801EF848`) restarting at `s8 + 1` after each
    match, so runs **overlap**: `↑↓↑` alone becomes `0F 0E 19 27`, and Tri-Somersault's whole
    input is seven arrows. Byte-level port + the Super-input derivation:
    [`legaia_art::tokenize`](../../crates/art/src/tokenize.rs) (see
@@ -347,7 +350,7 @@ re-invokes it for the next queued actor of a multi-actor turn). The full retail 
    learned it - retail's own seat (`jal 0x801efbfc` at `0x801EF44C`, verdict `+ 0x18` at
    `0x801EF6F0`). The order is load-bearing for one queue shape: with the same art entered twice
    the *last* occurrence is the one the check sees unknown, so it is the one that gets the `0x1A`
-   - and step 4's reorder is what walks that verdict back to the art's first performance. So an art is learned on
+   - and step 4's reorder moves that result to the art's first performance. So an art is learned on
    its first performance, and the learn banner fires once. The innate caps are `[3, 5, 3]`
    on the USA disc, each character's Hyper block, so a Hyper Art's string is dropped until its book
    has taught it (`legaia_game_tables::move_power::innate_art_caps`, installed with the rest of
@@ -382,10 +385,9 @@ re-invokes it for the next queued actor of a multi-actor turn). The full retail 
 
    What the reorder accomplishes in queue terms: when one art appears more than once in a built
    queue, the `0x1A` newly-learned starter is exchanged with the `0x19` starter of the same art
-   earlier in the stream, so the learn verdict travels to the art's **first** performance of the
-   turn. Because the inner scan never exits early, a queue with three same-art slots swaps twice
+   earlier in the stream, so the learn result is attached to the art's first performance of the turn. Because the inner scan never exits early, a queue with three same-art slots swaps twice
    and the *last* match decides what index `i` keeps.
-5. **Super find→tail-replace (helper call).** At its end (`jal 0x801EF9E4` at `0x801EF9AC`) the
+5. **Super replacement (helper call).** At its end (`jal 0x801EF9E4` at `0x801EF9AC`) the
    builder invokes **`FUN_801EF9E4`** (file `+0x211CC`;
    `see ghidra/scripts/funcs/overlay_battle_action_801ef9e4.txt`), which measures the queue
    (zero-terminator scan over `+0x1DF..` at `0x801EFA14..0x801EFA30`), then for each of the
@@ -397,8 +399,7 @@ re-invokes it for the next queued actor of a multi-actor turn). The full retail 
    array `0x801F6990[pos] = 4` for each written `0x1A` SpecialStarter (`0x801EFB84..0x801EFBA8`)
    and sets `0x801F696C = 1` (`0x801EFBD4`). Miracle-before-Super ordering is therefore
    structural: the Miracle branch runs inside the builder body, the Super applier only at its end.
-   Two more of its laws matter to a byte-faithful mirror: rows are scanned **in table order and
-   the first full match wins** (the match path exits the row loop by forcing the counter to 5),
+   Two more details matter for a byte-exact copy: rows are scanned in table order and the first full match is used (the match path exits the row loop by forcing the counter to 5),
    and the replace copy stops at the replace string's own terminator **without re-terminating
    the queue** - a replace longer than its find legally spills past byte 16 of the 19-byte
    stream. Byte-level port: `legaia_engine_battle_vm::battle_action::apply_super_tail_replace`
@@ -410,10 +411,7 @@ re-invokes it for the next queued actor of a multi-actor turn). The full retail 
 
 The engine's entry point `legaia_engine_battle_vm::battle_action::resolve_action_queue` - what
 `engine-core` calls once per committed arts input - runs steps 3, 4 and 5 in that order on a raw
-`ACTION_QUEUE_CAP`-wide byte window, so the live path is the byte applier's arithmetic rather
-than the structural `legaia_art` matchers'. Two retail laws that reach the simulation through
-that change: the Super scan takes the **first matching row in resident-table order** (not the
-longest `find`), and it applies **once** (not to a fixpoint). Retail's Miracle gate has two halves and the port runs both. The per-slot marker `ctx[+0x25F + slot]` is **not** written by an input
+`ACTION_QUEUE_CAP`-wide byte window, so the live path uses the byte applier and not the structural `legaia_art` matchers. As in retail, the Super scan takes the first matching row in table order, even if a longer `find` also matches, and it is applied once. Retail's Miracle gate has two halves and the port runs both. The per-slot marker `ctx[+0x25F + slot]` is **not** written by an input
 recognizer - it has exactly one writer in the corpus, the party battle-actor seeding routine
 `FUN_80053CB8` (`sb v1,0x25f(v0)` at `0x80054270`), which raises it when one equipment byte of
 the acting character's record is occupied: `+0x761` (record-relative `+0x199`) for every roster
@@ -429,13 +427,15 @@ reads zero for a member who has not bonded with a Ra-Seru yet. Port
 commit). The second half is the builder's own combo compare against the ordinal-`0` art record,
 for which the engine keeps its whole-string match against the character's Miracle command table.
 
-The marker gates more than the Miracle: the builder routes **every** special record - ordinal `0`
+The marker also affects other arts: the builder routes every special record - ordinal `0`
 (Miracle) and ordinals `1..=3` (the three Hyper Arts) - through the same `+0x25F` test at
 `0x801EF4C8`, and with the marker clear that arm writes nothing at all (`bne t5,zero,0x801EF7B4`
 at `0x801EF6E0`). So a party member without a Ra-Seru can enter a Hyper or Miracle string and get
 an ordinary chain out of it.
 
-### The Hyper Art arm
+### Hyper Arts
+
+<a id="the-hyper-art-arm"></a>
 
 With the marker set, a Hyper Art (ordinal `1..=3`) is the one match that **collapses** its run
 (`0x801EF5BC..0x801EF6CC`):
@@ -452,7 +452,7 @@ With the marker set, a Hyper Art (ordinal `1..=3`) is the one match that **colla
 Gala's Lightning Storm (`R R U L`) reads `1A 1D` (`koru_pre_*`: Gala's committed queue at the
 Done band). The walk then restarts at `start + 1`, as after a normal match.
 
-**Ordinals count record groups.** The ordinal `0x40(sp)` is zeroed per start position
+An ordinal counts record groups. The ordinal `0x40(sp)` is zeroed per start position
 (`0x801EF300`) and bumped once per record group (`0x801EF838`), while `s3` steps past the group:
 each non-zero `+0x0B..+0x0D` read along the chain moves it one record on, and a chain found skips
 one more (`0x801EF7C8..0x801EF828`). Only Noa's bank carries a chain (record `0x1C`,
@@ -473,16 +473,17 @@ driver's queue clear runs the `sb zero,0x1df(v0)` loop at `0x801D89D8` inside `F
 (the Tetsu-tutorial forced chain `0E 0F 0E 0F` at `0x801EEDE0..0x801EEE04`, the
 no-directional-input arm below) share the same emission sites.
 
-### The no-directional-input attack queue
+### Attack queue without directional input
+
+<a id="the-no-directional-input-attack-queue"></a>
 
 `FUN_801EED1C` has one arm that produces a complete attack queue from **no player input at
 all**. Its head selects the arm on `(&DAT_8007BD10)[slot] == 4` at `0x801EEE40..0x801EEE48`; the
 same table's `!= 4` fall-through is the ordinary player path that normalizes recorded arrows.
-`DAT_8007BD10` is the slot -> **roster character id** table, not a control-mode byte: three
-routines index the character records with it as `0x80084140 + (byte - 1)*0x414`
+`DAT_8007BD10` is the slot -> roster character id table: three routines index the character records with it as `0x80084140 + (byte - 1)*0x414`
 (`0x801EF344..0x801EF360` here, `0x80053CEC..0x80053D10` in the actor seeding, and
 `0x801E39CC..0x801E39F8` in the strike loop). So the arm's condition is "the character seated in
-this slot is roster id 4" - the AI-driven guest - rather than a mode flag.
+this slot is roster id 4" (the AI-driven guest).
 
 The arm's own body is short, and every store in it is a queue store:
 
@@ -507,17 +508,13 @@ The arm's own body is short, and every store in it is a queue store:
 801ef024  _sb   v0,0x1e0(v1)      ;            queue[1] = 0x0C | 0x0D
 ```
 
-So a basic Attack with no directional input is **two arm swings**, each independently rolled
-Left (`0x0C`) or Right (`0x0D`), against an ordinary target - or **one low swing** (`0x0E`)
-against a target whose record `+0x1E` reads `2`. The `% 2` is retail's signed-safe
+A basic Attack with no directional input is therefore two arm swings against an ordinary target, each independently rolled Left (`0x0C`) or Right (`0x0D`), or one low swing (`0x0E`) against a target whose record `+0x1E` reads `2`. The `% 2` is retail's signed-safe
 `v0 - (v0/2)*2` idiom at `0x801EEFE0..0x801EEFF0`. No terminator is written: the window is
 already zeroed by the round-boundary clear, and `0x00` is what the attack band stops on.
 
 `+0x1E` sits between the record's element byte `+0x1D` and its size class `+0x1F`, and is parsed
-as `legaia_actor_formats::monster_archive::MonsterRecord::swing_class`. It is not a rare byte: across the
-186 decodable records of the archive it reads `0` for 127, `1` for one, **`2` for 52** and
-**`3` for six** - so both of the classes the two kernels branch on are ordinary enemies, and both
-arms are reachable in normal play. Two kernels read it, both
+as `legaia_actor_formats::monster_archive::MonsterRecord::swing_class`. Both classes are common: across the 186 decodable records of the archive it reads `0` for 127, `1` for one, **`2` for 52** and
+**`3` for six**, so both arms occur in normal play. Two kernels read it, both
 record-direct through `0x801C9348` and never off the actor: this arm, and the damage kernel - in
 its head, where a party hit whose power byte is of the wrong class **misses** outright
 (`0x801EC488..0x801EC554`,
@@ -535,10 +532,11 @@ precisely this situation: it resolves a target and carries no direction input, s
 retail kernel that applies. The `+0x1E` class reaches it through
 `World::attack_swing_class_of` - the seated monster id resolved through
 `MonsterDef::swing_class` - so a class-`2` disc target takes the single low swing. A party
-target, an empty slot or a synthetic catalog reads `0` and takes the two-arm-swing shape, which
-is retail's own answer for every non-class-`2` target.
+target, an empty slot or a synthetic catalog reads `0` and takes the two-arm-swing shape, as in retail for every target that is not class `2`.
 
-#### One strike per staged swing
+#### Strikes per staged swing
+
+<a id="one-strike-per-staged-swing"></a>
 
 State `0x1E` is a walk over the stream. An Attack that armed the band without seeding `actor[+0x1DF..]` would read the `0x00` terminator on byte 0 and drop to recovery on the first frame: nothing staged into `+0x1DA`, no swing clip committed, no effect script installed, and no move-power record for the weapon-trail streak (its key is the stream's first byte, read at `engine-core`'s `step_actor_effect_script`).
 
@@ -550,22 +548,24 @@ The engine-side translator at `crates/engine-battle/src/art_strike.rs` (`apply_a
 
 `World::fold_battle_event` folds the `ApplyArtStrike` outcome: HP / status into the target, and the outcome's **sound cues** (`cue.is_sound()`, the `HitCue::kind` SfxBank ids - distinct from the move-power `+0x0d` `FUN_8004fcc8` namespace) into a per-frame `BattleSfxCue` queue the host drains via `World::drain_battle_sfx_cues` (the audio sibling of `drain_battle_hit_fx`). The host plays each through `SfxBank::play_one_shot` at the cue's `timing_frames` delay. The live battle loop wires this end to end: the SFX bank is decoded from the user's executable at boot and the cues key on through the per-scene VAB (see [`battle.md`](battle-round-loop.md#sfx-bank--scheduler)).
 
-### Miracle / Super in the live player-driven Arts submenu
+### Miracle and Super Arts in the Arts submenu
+
+<a id="miracle--super-in-the-live-player-driven-arts-submenu"></a>
 
 Both matchers run against a flat **directional command string** with no connector bytes. The live path produces that string two ways: the retail per-press [Arts command input](battle-round-loop.md#arts-command-input) hands `World::build_arts_action_queue` the buffer the player typed, and the legacy saved-chain list (`legaia_engine_battle::battle_arts`, behind `WorldToggles::arts_saved_list`) hands the same builder a stored `legaia_save::SavedChainRecord`'s directional string (`ArtRow::sequence`). Everything below applies to both - "the chain" is whichever string reached the matcher. Two trigger paths interact with that model differently:
 
-- **Miracle Arts are wired.** A Miracle Art's trigger *is* an exact directional-string match (`MiracleMatcher::find`), so `battle_arts::miracle_for_chain` recognises a saved chain whose command string equals the caster's Miracle Art and flags the menu row (`ArtRow::miracle = Some(name)`). `World::build_battle_arts_rows` then resolves the row's per-strike profile from the Miracle's finisher-replacement queue via `resolve_action_queue`: each art constant in the replacement contributes its staged [`ArtRecord`](../formats/art-data.md) power bytes + status effect, or one tier-0 (`x12`) synthetic strike when that art's record isn't loaded (the same graceful-degradation fallback the no-disc-data path uses). The native `play-window` HUD shows the Miracle name on the row.
-- **Super Arts are wired, with the queue connectors abstracted.** A Super fires when the player chains several named arts ending on a known combination. `SuperMatcher`'s `find` patterns match the **tail** of a queue with the *interleaved* shape `Starter Art <dir> Starter Art <dir> Starter Art` (e.g. Vahn's Tri-Somersault `find` = `19 27 0F 19 1F 0E 19 27` = `Starter Somersault Up Starter Cyclone Down Starter Somersault`; see [art-data.md](../formats/art-data.md#super-arts) § Super Arts). The live submenu reaches that match in two steps:
+- **Miracle Arts.** The trigger is an exact match of the directional string (`MiracleMatcher::find`), so `battle_arts::miracle_for_chain` recognises a saved chain whose command string equals the caster's Miracle Art and flags the menu row (`ArtRow::miracle = Some(name)`). `World::build_battle_arts_rows` then resolves the row's per-strike profile from the Miracle's finisher-replacement queue via `resolve_action_queue`: each art constant in the replacement contributes its staged [`ArtRecord`](../formats/art-data.md) power bytes + status effect, or one tier-0 (`x12`) synthetic strike when that art's record isn't loaded (the same graceful-degradation fallback the no-disc-data path uses). The native `play-window` HUD shows the Miracle name on the row.
+- **Super Arts.** The menu path ignores the connecting directions. A Super fires when the player chains several named arts ending on a known combination. `SuperMatcher`'s `find` patterns match the **tail** of a queue with the *interleaved* shape `Starter Art <dir> Starter Art <dir> Starter Art` (e.g. Vahn's Tri-Somersault `find` = `19 27 0F 19 1F 0E 19 27` = `Starter Somersault Up Starter Cyclone Down Starter Somersault`; see [art-data.md](../formats/art-data.md#super-arts) § Super Arts). The live submenu reaches that match in two steps:
   1. **Recognize the named-art sequence.** `legaia_art::recognize_art_sequence` tokenizes a saved chain's flat directional `Command` string into the ordered named arts it performs, identifying each by its own `ArtRecord::commands` (greedy longest-match). `battle_arts::super_for_chain` runs this over the caster's loaded art catalog.
   2. **Tail-match the pinned art ordering.** `SuperMatcher::trigger_by_art_sequence` compares the recognized ordering against each Super's `SuperArt::art_sequence()` - the `find` pattern projected to its art constants only (`[0x27, 0x1F, 0x27]` for Tri-Somersault), with the `0x19` starters and the interleaved connector directions stripped. A tail match flags the menu row (`ArtRow::super_art = Some(name)`), and `World::build_battle_arts_rows` resolves the per-strike profile from the Super's finisher-replacement queue (`SuperArt::replace`) through the same `art_actions_strike_profile` helper the Miracle path uses. The `play-window` HUD shows the Super name on the row. Super is checked *after* Miracle, matching the retail "Miracle replacement runs before Super tail expansion" order.
 
   The match is deliberately **connector-abstracted**. The connector direction after each art is *combo-specific* - the same art appears with different connectors across Supers (Vahn's `0x27` is followed by `0F` in Tri-Somersault but `0E` in Power Slash) - because it is a **leftover of the physical input**, not something typed between arts: the retail tokenizer keeps a matched art's leading arrows and lets arts overlap, so the connector is whatever arrow the previous match left standing (`legaia_art::tokenize`; see [art-data.md](../formats/art-data.md#super-arts) - the byte-exact queue is derivable from the input, and every Super's input from its pattern).
   The live submenu matches the named-art ordering because a saved chain carries no connector bytes, not because the byte-exact strings are unknown.
 
-  **The queue location is pinned by capture:** it is the per-actor action-parameter byte stream at `actor[+0x1DF..+0x1F2]` - **not** `ctx[+0x274]`, which a capture showed is the turn-order active-actor index written by `recompute_battle_order` (`FUN_801DABA4`: `lbu v0,0x11(v1); sb v0,0x274`).
+  The queue location is confirmed by capture. It is the per-actor action-parameter byte stream at `actor[+0x1DF..+0x1F2]`; `ctx[+0x274]` is the turn-order active-actor index written by `recompute_battle_order` (`FUN_801DABA4`: `lbu v0,0x11(v1); sb v0,0x274`).
   Direction/connector bytes encode as `0x0C/0x0D/0x0E/0x0F` = Left/Right/Down/Up and `0x1A` = `SpecialStarter`; a Noa Miracle Art capture read that stream and it matched the engine's modeled replacement string byte-exact (probe `autorun_super_art_action_queue.lua`; runbook [`super-art-queue-capture.md`](../tooling/super-art-queue-capture.md)). A Vahn **Tri-Somersault** capture likewise confirmed the Super path: its resident queue tail `19 27 0F 19 1F 0E 1A 2B 2B 2B` is byte-identical to `super_art.rs`'s `Tri-Somersault` `replace`, validating the combo-specific connectors (`0x27 → 0F`, `0x1F → 0E`) and the finisher tail; the dequeue site is pc `0x801D89D8`.
 
-  **All 15 Supers' `find`/`replace` strings are capture-validated.** The battle overlay keeps the whole trigger table resident; read out of live battle RAM (static-recomp endgame battle state, scene `jou ene`, mode `0x15`) it is:
+  The `find`/`replace` strings of all 15 Supers are confirmed by capture. The battle overlay keeps the whole trigger table resident; read out of live battle RAM (static-recomp endgame battle state, scene `jou ene`, mode `0x15`) it is:
 
   - `0x801F64F4` / `0x801F6504` / `0x801F6514` - the three Miracle-Art replacement strings ([art-data.md](../formats/art-data.md#miracle-arts)'s pinned trigger-entry VAs), leading `0x8C/0x8D/0x8E/0x8F` masked-direction bytes intact, byte-exact against `miracle.rs`;
   - `0x801F6524` - the 15 Super `find` entries, fixed 13-byte stride (`[len u8][bytes][zero pad]`), in `super_art.rs` table order (Vahn ×5, Noa ×5, Gala ×5);
@@ -578,22 +578,24 @@ Both matchers run against a flat **directional command string** with no connecto
 
 ## Port
 
-### What the port does
+### Port behaviour
+
+<a id="what-the-port-does"></a>
 
 The same three things, in the same seats:
 
-- **The queue is byte-exact.** `World::build_arts_action_queue` tokenizes the
+- **Queue.** It is byte-exact with retail. `World::build_arts_action_queue` tokenizes the
   entered arrows (§1), runs the learn-on-use verdict per accepted art and the
   Miracle / MSB-clear / Super finish, and `arm_battle_art_action` copies the
   window verbatim into the actor's action-parameter stream under category `3`.
   A saved-chain row is armed from its directional string through the same
   builder, so there is one arts path.
-- **The strike loop only stages.** `attack_chain` (`engine-vm`,
+- **Strike loop.** `attack_chain` (`engine-vm`,
   `battle_action/attack.rs`) stages one byte per clip behind the `+0x1DC`
   bit-1 latch, tests the terminator at the new cursor, and never touches HP;
   `attack_recovery` waits for the last clip's commit, stages idle over it and
   parks the cursor at `0xFF` (`STRIKE_CURSOR_PARKED`).
-- **Damage is the anim tick's.** `World::tick_battle_hit_events`
+- **Damage.** The animation tick applies it. `World::tick_battle_hit_events`
   (`world/battle/loop_driver/hits.rs`) is the engine seat of the per-frame
   `FUN_801EC3E4` call. For every actor whose committed clip is in flight it
   runs the kernel's head guard chain
@@ -613,8 +615,7 @@ The same three things, in the same seats:
   byte, damage and running total for the impact-FX and HIT / TOTAL layers.
 
 A direction swing's entry carries its own power byte at `+0x00` (Vahn's high
-swing reads `0x18`, his low swing `0x1D`) and one beat, so a swing is exactly
-one hit resolved from the clip, not from the command; an art record's embedded
+swing reads `0x18`, his low swing `0x1D`) and one beat, so a swing is one hit, resolved from the clip; an art record's embedded
 entry carries up to four. The art record is consulted only for what the entry
 does not carry - the status effect and the per-hit sound cue - and the art is
 identified from the latched staged id (`staged_art_constant`), party slots
@@ -637,12 +638,11 @@ decision on every admitted hit
 lands the total on this hit, `APPLY_MODE_CARRY` lands nothing, anything else
 keeps the cursor-parked / last-beat pair.
 
-The size-class byte the early arm needs is `legaia_actor_formats::monster_archive::MonsterRecord::swing_class` (record `+0x1E`), projected into the catalog as `MonsterDef::swing_class`, which also fills the no-input attack queue's class input (`World::attack_swing_class_of`). A synthetic catalog leaves it `0` - the class
-that connects with everything - so a disc-free session never takes the early arm. The `ctx[+0x16]` pair counter the carry arm reads is also the Low command's AP-cost byte, written by the arts-entry gauge build at `0x801D3B3C` on every manual command entry and cleared only on the state `0x19` exit (`0x801E35B4`); inside the action state machine it is written by the strike
+The size-class byte the early arm needs is `legaia_actor_formats::monster_archive::MonsterRecord::swing_class` (record `+0x1E`), projected into the catalog as `MonsterDef::swing_class`, which also fills the no-input attack queue's class input (`World::attack_swing_class_of`). A synthetic catalog leaves it `0` (the class that every swing can hit) so a disc-free session never takes the early arm. The `ctx[+0x16]` pair counter the carry arm reads is also the Low command's AP-cost byte, written by the arts-entry gauge build at `0x801D3B3C` on every manual command entry and cleared only on the state `0x19` exit (`0x801E35B4`); inside the action state machine it is written by the strike
 loop's own Attack x2 refill and by the stage site's per-stage bump, both
 described in §2.
 
-**What the builder tokenizes against.** The records retail's inner loop walks
+**Art records.** The records retail's inner loop walks
 are the character's art-animation bank records (`record[0] +0x58`,
 [battle-data-pack.md](../formats/battle-data-pack.md#art-animation-bank-record0-0x58)):
 record `k` is constant `0x10 + k`, its `+0x00` combo is the arrow string
@@ -661,12 +661,12 @@ contains one.
 Still divergent:
 
 
-- **Empty-event art clips deal nothing through the driver.** The Miracle
+- **Art clips without events.** They cause no damage through the driver. The Miracle
   entry (Vahn's Craze, `0x1B`: 50 frames, `+0x10..+0x13 = 0`) has no hit
   events, so its damage path - the effect script or a chained clip - is
   unpinned; the typed path never reaches it (above), the Miracle replacement
   does.
-- **The starter's rate.** The `0x1A` SpecialStarter arms `ctx[+0x243]`
+- **Starter rate.** The `0x1A` SpecialStarter arms `ctx[+0x243]`
   through its solo byte and the art-constant commit arm halves every actor's
   `+0x21D` while it is set (`0x8004BB78..0x8004BBB0`); the SM clears it at
   `0x38` and `0x50` (`0x801E4E94`, `0x801E5234`) and arms it itself at `0x3C`.
@@ -748,6 +748,4 @@ sites that reach it by absolute address count it in field **walk-regen ticks**, 
 walk tick `FUN_801D0B90` (PROT 0897, `0x801D0CD4..0x801D0CE8`) decrements it once per running tick
 and, on the transition to zero, hands the field a "wore off" event (`_DAT_8007B450 = 0x801F2278`),
 and the region encounter roll `FUN_801D9E1C` skips its whole roll while it is non-zero
-(`0x801DA174`). So an Incense suppresses encounters outright for its window, and `0xE0` is the
-threshold below which another may be used - which is why a host should return `0` ("no window
-outstanding") and not plumb an inventory length in.
+(`0x801DA174`). An Incense therefore stops encounters for its whole window, and another may be used once the counter is below `0xE0`. A host should return `0` ("no window outstanding") here and not an inventory length.

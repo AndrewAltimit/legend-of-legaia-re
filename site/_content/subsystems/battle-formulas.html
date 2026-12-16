@@ -325,7 +325,7 @@ Orb  heals  64 &times; level + 448      across the party row</code></pre>
   <p class="provenance">Roll <code>FUN_801DD0AC</code>, scale <code>FUN_801DD864</code>, finisher <code>FUN_801DDB30</code>. See <a href="#how-we-know">how we know</a>.</p>
 </section>
 
-<section class="doc-section" id="seru-side-effects" data-doc-sub="seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch">
+<section class="doc-section" id="seru-side-effects" data-doc-sub="seru-magic-side-effects-fun_801f3d3c--the-finisher-switch">
   <h2>Seru magic side effects</h2>
   <p>From magic level 3, each hit of a Seru spell also lowers one of the target's stats by a percentage. The stat depends on the element of the summoned creature.</p>
 <pre class="formula"><code>stat = stat &minus; stat &times; pct / 100        on every hit</code></pre>
@@ -540,7 +540,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
   <p>A lone 10% enemy drops 2.5% of the time.</p>
   <p class="provenance">Spoils routine <code>FUN_8004E568</code>. Runtime-confirmed by write-watchpoint (Gimard credits exactly +15 gold) and cross-checked against the curated <a href="../reference/gamedata.html">game-data tables</a> (Gimard drops Healing Leaf at 10%).</p>
 
-  <h3 id="regional-spoils" data-doc-sub="regional-difference---the-pal-executables-pay-more">Regional differences</h3>
+  <h3 id="regional-spoils" data-doc-sub="pal-reward-difference">Regional differences</h3>
   <p>The monster records are identical on every disc, but the Japanese original and the three PAL versions skip the final halving of gold and the reduction of EXP:</p>
   <table class="data-table">
     <thead><tr><th></th><th>NTSC-U</th><th>JP and PAL</th></tr></thead>
@@ -551,7 +551,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
     </tbody>
   </table>
   <p>Community tables that list twice the gold are based on those versions.</p>
-  <h3 id="special-battle-word" data-doc-sub="the-special-battle-words-readers">Battles without rewards</h3>
+  <h3 id="special-battle-word" data-doc-sub="readers-of-the-special-battle-word">Battles without rewards</h3>
   <p>The <strong>special-battle word</strong> <code>_DAT_8007BAC0</code> marks battles that give no rewards. It is non-zero in arena rounds and in the two battles where Ra-Seru cannot be used (the Rim Elm ambush and the one whose first monster is <code>0xAF</code>). It is separate from the scripted-fight flag, and ordinary boss battles do not set it.</p>
   <p>When any bit is set, the game:</p>
   <ul class="bullets">
@@ -630,7 +630,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
   </details>
 </section>
 
-<section class="doc-section" id="case-notes">
+<section class="doc-section" id="case-notes" data-doc="case-notes">
   <h2>Case notes</h2>
   <p>Measurements of particular monsters, characters and recordings.</p>
 

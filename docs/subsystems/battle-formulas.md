@@ -137,7 +137,9 @@ input cursor (`record[+0x1F4]`): `0x801F64EC[(byte - 0x0C) % 5]` is the power
 scalar and `(byte - 0x0C) % 10 < 5` picks UDF over LDF. The Art arms key on a
 second byte, the actor's staged id `+0x1D9` (`> 0x10` = an Art).
 
-### The limb-vs-height miss
+### Limb and height miss
+
+<a id="the-limb-vs-height-miss"></a>
 
 ```text
 if attacker_slot < 3:                         // party attackers only (0x801EC488)
@@ -158,7 +160,7 @@ miss:  ctx[+0x263] = 1                        // 0x801EC554
 
 A class-`2` target is reachable only by power bytes below `0x11`, a class-`3`
 target only by `0x11..=0x15`. A miss draws no `rand`, accumulates nothing,
-writes no HP and plays no flinch. Its only trace is `ctx[+0x263]`, which the
+writes no HP and plays no flinch. It sets only `ctx[+0x263]`, which the
 effect-script stepper `FUN_801DEA50` - called for the same actor straight after
 the kernel (`0x800478A0` / `0x800478B8`) - consumes: it clears the byte and
 bumps the actor's `+0x1F5` effect and `+0x1F6` cue cursors without walking a
@@ -234,22 +236,6 @@ picks into the stream so each swing rolls on its own power byte. Two engine
 choices sit beside it: seating a different monster record drops the seat's
 previous clips, and a combo total still on a target when the band leaves `0x20`
 is landed there, so the `0x51` settle gate (`FUN_801E7250`) cannot hold forever.
-
-**Measured.** A breakpoint probe on the roll (`0x801EC65C` ahead of the first
-draw, `0x801EC878` on the verdict, `0x801ECA84` past the juggle arm) reads `s0`,
-`s1`, the seed word and `s7` for every hit. Fed the same seed words, the engine's
-verdicts are retail's on every hit of three films: Nova's five swings on Gala
-(`battle_jou_nova_v3_strike`, `795` against `795` before the draws, land, block,
-block, land, land), Gaza's four Astral Slash beats on Vahn
-(`battle_kor_gaza_165_astral_slash_mid_cast`) and Vahn's two rolls on the
-Ropeway monster. In Astral Slash the juggle arm cancels the roll: beats
-two to four roll a block (`534 < 996`, `500 < 567`, `612 < 949`, Vahn's Spirit
-stance and his `+0xF4 & 0x100000` passive each `x3/2`), and the juggle arm clears
-each (`0x801ECA4C..0x801ECA68`) because Vahn is mid-flinch (`+0x1F7 = 1`, `+0x1D9 = 2`, not his
-block entry `0x0B`), so all four land (`715`). On a stream whose first beat
-blocks, the defender holds the block clip with the window up and every later
-beat is blocked at `0x801EC984`, so the string is either blocked from the first
-beat or lands in full, depending on the random stream. Grade `capture`.
 
 ### Equipment fold - Base Offense
 
@@ -402,7 +388,7 @@ guard halve, because the Spirit stance is already the Defense triple;
 `--no-damage-finish` skips the ladder. The whole body runs against the retail bytes
 in [the kernel differential](../tooling/retail-kernel-differential.md).
 
-**One stat block a seat.** The rolls, the Elixirs (`FUN_800402F4` class 7) and the cast modules all load and store the
+**Stat block.** Each seat has one. The rolls, the Elixirs (`FUN_800402F4` class 7) and the cast modules all load and store the
 same `+0x158..+0x16A` halfwords: Power Charge steps the caster's `+0x158` / `+0x15A` (`0x801F74BC..0x801F7508`, PROT
 0955) and Melt Spray cuts all ten of its victim's (`0x801F8348..0x801F8554`). The port keeps one copy too
 (`BattleState::attack` and its neighbours, lifted into a module's view by `World::seat_stats`). With a second copy on
@@ -413,20 +399,17 @@ the actor, a module's ATK store never reached the damage roll, and the next spec
 block breaker turned (attacker ability `0x4000`) lands a quarter of its excess
 (`0x801EDA54`) and plays the block pose on a defender left standing. A monster on a
 clip whose `+0x77` is `0x3B` drains: `raw` becomes `raw*7/4`, the hit is that minus
-Defense, and the attacker heals by it (`0x801EDAA4..0x801EDB14`); a heal reaching
-the attacker's max owes its bar nothing, because the delta is read after the HP
-store. The Spirit percent is masked to a byte at every use here (`0x801EDC04`,
+Defense, and the attacker heals by it (`0x801EDAA4..0x801EDB14`); a heal that reaches the attacker's max does not move its bar, because the delta is read after the HP store. The Spirit percent is masked to a byte at every use here (`0x801EDC04`,
 `0x801EDC9C`), where the finisher's is not, so a hit of 256% of max HP adds nothing.
 
-**The Mystic Shield.** While `_DAT_8007BD84` is up, an attacker on a clip below
+**Mystic Shield.** While `_DAT_8007BD84` is set, an attacker on a clip below
 `0x10` is blocked whatever the defender's poses, and an Art passes
 (`0x801ECA84..0x801ECAF8`). The tail clears the reaction, turns the defender and
 raises cue `0x10C` (`0x801EEB60..0x801EEBEC`). This is the one thing the word does
 to a melee hit; the halve is the finisher's alone.
 
 **Approach terms.** `ctx[+0x6D2]` / `+0x6D4` are spent where a block roll grants
-(`0x801EC888`), ahead of the damage roll, so a verdict the juggle window or the
-block breaker overturns rolls without them; a hit that no roll granted spends them
+(`0x801EC888`), ahead of the damage roll, so when the juggle window or the block breaker overrides the result, the damage rolls without them; a hit that no roll granted spends them
 after the damage roll (`0x801EE3C4`), and a block the juggle window forced spends
 nothing.
 
@@ -612,7 +595,7 @@ Seru magic (player summons), monster special attacks and the Muscle Dome's
 rolls run an INT-driven chain of three routines; the capture-class boss casts
 reach the same scale and finisher through two wrappers. `INT` here is the
 actor's `+0x168` stat - record `+0x18` for a monster, the character record's
-live INT `+0x11A` for a party caster - **not** the AGL action gauge.
+live INT `+0x11A` for a party caster; it is not the AGL action gauge.
 
 ```mermaid
 flowchart LR
@@ -773,9 +756,8 @@ the reciprocal pairs and the spell-table element vocabulary. The byte takes only
 `0..=7` across the character table, every monster record and every summon cast
 record (disc-gated tests in `crates/game-tables/tests/`).
 
-**A player cast attacks as the summoned creature.** The attacker element is the
-streamed cast-body record's `+0x1D` - not the caster's element, and not the
-spell's own `SpellElement`, which this routine never reads. Slot 7 resolves
+A player cast uses the summoned creature's element. The attacker element is the
+streamed cast-body record's `+0x1D`; this routine reads neither the caster's element nor the spell's own `SpellElement`. Slot 7 resolves
 through `0x801C9348[4]` = `0x801C9358`, the pointer `FUN_801F19EC` installs when
 a group's actor-record slot streams
 ([summon-readef.md](../formats/summon-readef.md#actor-record-slot-last-streamed-slot-of-a-group)).
@@ -784,7 +766,7 @@ whose readef group streams no actor record resolves through whatever the slot
 last held (null lands the `lbu` on `main_ram[0x1D]`). Live-confirmed on a Gimard
 cast (`scripts/pcsx-redux/autorun_element_attribution_trace.lua`).
 
-**The unread second block.** The 64 bytes after the matrix (`0x801F5428`, file
+**Second block.** It is not read. The 64 bytes after the matrix (`0x801F5428`, file
 `0x26C10`) are a second 8x8 block of the same shape with much stronger values.
 Nothing reads it: no word, `jal`, `j`, branch or `lui` pair names any of its
 words (`find-address-word-refs.py --range --prot`), and no `gp`-relative or
@@ -878,9 +860,8 @@ Copy B's shift/add chain starts in a branch delay slot (the `beq` at
 `0x801EDB74` joins at `0x801EDB80`) and interleaves its own max-HP load. The
 count is exactly two: the `andi v0,v0,0x200` / `andi v0,v0,0x100` tests and the
 `sltiu rX,v0,0x1` min-one floor co-occur at `0x801DE1F8` and `0x801EDBB0` and
-nowhere else. The `100` scale is a shift/add chain, not an immediate, which is
-why the patcher's [`--damage-ap`](../tooling/randomizer/equipment-arts.md#enemy-damage-ap)
-restates it as a multiply - and why an edit must touch both copies.
+nowhere else. The `100` scale is a shift/add chain, not an immediate, so the patcher's [`--damage-ap`](../tooling/randomizer/equipment-arts.md#enemy-damage-ap)
+replaces it with a multiply, and an edit has to change both copies.
 
 **Port.** `spirit_gauge_fill`, one function with two call sites.
 
@@ -1052,7 +1033,7 @@ Modules that credit XP in their own arm, under the same special-battle gate
 | Horn `0x9C` (PROT 0930) | walks every party seat (`0x801F786C..0x801F7B1C`), refills to max HP and clears `+0x16E`; `+3` for a seat missing HP, `+1` for a seat carrying a status | `0x801F79A0`, `0x801F7A14` |
 | Jedo `0x9D` (PROT 0931) | branches on the scripted-fight flag `ctx[+0x287]` (`0x801F8344`). Scripted: strikes, so the tail credits per hit. Otherwise `0x801F8558`: per monster seat `3..=6` with non-zero HP, bump the caster's Monsters Defeated word (record `+0x9C`, [records words](../formats/save-record.md#the-battle-records-words)), set the seat's `+0x21C` to `0xC8`, credit `+3`. | `0x801F8344`, `0x801F8558` |
 
-A seat missing nothing earns nothing. The heal-spell arms of `FUN_800402F4`
+A seat with full HP and no status gives no XP. The heal-spell arms of `FUN_800402F4`
 (selector 0 tiers 3 / 4 / 5: spell ids `0x83` / `0x89`) accrue into the same
 array inline.
 
@@ -1069,7 +1050,9 @@ scripted fight is ported as well: arm 30 of the module breaks up every living
 monster and its exit sets their HP to 0 (`World::apply_summon_body_writes`,
 retail `0x801F8814`).
 
-### Seru-magic side-effects - the element debuffs (`FUN_801F3D3C` + the finisher switch)
+### Seru-magic side effects (`FUN_801F3D3C` + the finisher switch)
+
+<a id="seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch"></a>
 
 Every levelled player Seru-magic cast carries a secondary effect keyed on the
 **summon creature's element**: a stat debuff for the six damaging elements, a
@@ -1128,10 +1111,10 @@ fight class:
 "Once per battle" is literal: the first cast that passes moves the halfword the
 compare reads, so later casts of that element print "No effect.". The byte three
 **summon** ticks read as a resist gate - record `+0x20`, in PROT 0907 / 0908 /
-0916 - is a different mechanism and plays no part here; see
+0916 - is a different mechanism; see
 [battle.md](battle.md#the-instant-death--status-resist-gate-record-0x20).
 
-**Who calls the stager.** The `jal 0x801f3d3c` word `0x0C07CF4F` sits in 19 of
+**Callers.** The `jal 0x801f3d3c` word `0x0C07CF4F` sits in 19 of
 the 21 Seru-magic images `0903..=0923`; **Nighto** `0907` and **Aluru** `0916`
 carry none, and no Ra-Seru image `0927..=0934` does.
 
@@ -1236,8 +1219,7 @@ retail); the sites above are the disassembly behind them.
 `spirit_gauge_fill` for the damage fill, `seru_magic_ticks::cure_tier4_ap` for
 the doubling (run by the Vera and Orb ticks and by
 `seru_magic_ticks::spoon_cure_sweep`). The cure tier is the side-effect
-stager's latch, staged from inside each module, which is what lets Spoon
-(`0x91`, evolved) read its own tier.
+stager's latch, staged from inside each module, so Spoon (`0x91`, evolved) reads its own tier.
 
 ## Stats and the actor record
 
@@ -1330,8 +1312,7 @@ means "has acted this round / dead".
 a dead-slot sweep that zeroes a fallen actor's unspent key, clamps its Spirit to
 100 and hands back an item it had committed. The tiebreak is not an even
 `rand % tie_count`: the tie list starts at seat 0 and a seat that *raises* the
-maximum is entered twice, so the first seat above 0 to reach the top key wins
-`2 / (ties + 2)` of the `rand % (count + 1)` draw (`0x801DAC7C..0x801DAD60`).
+maximum is entered twice, so the first seat above 0 to reach the top key is chosen in `2 / (ties + 2)` of the `rand % (count + 1)` draw (`0x801DAC7C..0x801DAD60`).
 
 **Provenance.** The battle-flow SM calls the seeder at `0x801D0ED8`. The base
 roll alone also appears under the phantom name `overlay_0897_801e23ec`: PROT
@@ -1532,7 +1513,7 @@ lands iff  target.INT < rand() % (attacker.INT + target.INT)
            // probability about attacker / (attacker + target)
 ```
 
-This is an **action-interrupt** roll, not a to-hit roll: it petrifies the
+This roll interrupts an action: it petrifies the
 target, refunds an Item action still owed a turn (`+0x16C`, the initiative key,
 non-zero) and clears the pending action category. No physical swing consults
 it. Selector `0x0A` is the same roll with a different store: it sums the two
@@ -1543,7 +1524,7 @@ into the defender's `+0x16E` (`0x80041EB8..0x80041EEC`, the `ori 0x1000` at
 two bodies with identical stores: a single-target one gated `sltiu v0,s0,0x3`
 (party seats only) and an all-party loop taken when the target index is `8`.
 
-**No item reaches either arm.** The 130 records of the
+No item uses either arm. The 130 records of the
 [item-effect descriptor table](../formats/item-effect-table.md) (`0x800752C0`,
 `+0` = class) carry classes `0`-`8`, `11`-`13` and the `0x7E`-`0x83` tail - no
 `9` or `10`. The arms are reachable only from the streamed capture-class cast
@@ -1791,7 +1772,7 @@ carries the matching guard bit:
 | 27 | `0x400` | (the guard-disable status) |
 | 28 | `0x1C7F` | Master Guard (`0x1C`, all bits) |
 
-The sweep is reached by a tail call from the battle template's tick `FUN_8004DA00` (`0x8004DC4C`), so it runs on every battle frame. It has no HP test, it also stores the word to the record mirror `+0x6F6`, and the same walk pins a living Maximum AP wearer's gauge `+0x170` at `100` (`+0xF8` bit `0x400`). Most appliers have no guard test of their own (the melee status arms, an enemy special's Venom and Toxic, a cast's raw bits), so the sweep is what makes those guards work. Port: `status_effects::guard_sweep_word`, `World::tick_battle_passive_sweep`, run at the head of each battle frame.
+The sweep is reached by a tail call from the battle template's tick `FUN_8004DA00` (`0x8004DC4C`), so it runs on every battle frame. It has no HP test, it also stores the word to the record mirror `+0x6F6`, and the same walk pins a living Maximum AP wearer's gauge `+0x170` at `100` (`+0xF8` bit `0x400`). Most appliers have no guard test of their own (the melee status arms, an enemy special's Venom and Toxic, a cast's raw bits), so those guards depend on this sweep. Port: `status_effects::guard_sweep_word`, `World::tick_battle_passive_sweep`, run at the head of each battle frame.
 
 **No timer.** Nothing in the battle code wears a status off with time. Every store
 to `+0x16E` that clears a bit is a cure, the sweep above, a hit's `0x0F80` strip, the
@@ -1843,9 +1824,8 @@ each member:
 then the drop walk                                           // 0x8004F3D8
 ```
 
-The order is load-bearing: `FUN_801E9504` draws eight `rand()` per level, ahead of
-the drop walk, and a fallen member's Items Up counts because the loop above has
-already stood them up when the scan reads `+0x14C != 0`.
+The order matters: `FUN_801E9504` draws eight `rand()` per level, ahead of
+the drop walk, and a fallen member's Items Up counts because the loop above has already restored them to 1 HP when the scan reads `+0x14C != 0`.
 
 | Record field | Meaning |
 |---|---|
@@ -1867,7 +1847,9 @@ commit through `FUN_80026018`: that is the mode-24 minigame exit, and its
 `World::apply_battle_loot` / `apply_battle_xp`, which credits an EXP Boost
 member (the Crimson Book, passive `0x2F`) the share twice.
 
-#### Regional difference - the PAL executables pay more
+#### PAL reward difference
+
+<a id="regional-difference---the-pal-executables-pay-more"></a>
 
 The record fields are the same bytes on every disc (`PROT 0867` is
 byte-identical USA / FR / DE / IT for the stat and reward columns), but the JP
@@ -1894,7 +1876,9 @@ Community tables that show "double" gold print the JP / PAL payout or the raw
 record. The engine's kernels mirror the NTSC-U chain, the build the port is
 measured against.
 
-#### The victory drop roll
+#### Victory drop roll
+
+<a id="the-victory-drop-roll"></a>
 
 At most **one** item per battle (`0x8004F3D8..0x8004F5A0`):
 
@@ -1914,14 +1898,15 @@ if item != 0 and FUN_80042F4C(item) != 99: grant + banner
 
 Every seat costs one `rand()` whether or not it carries an item, and the
 trailing 1-in-4 draw is taken even in a special battle. Without Items Up a lone
-10% enemy drops 2.5% of the time; the gate stands aside only for a 100% seat or
-the bonus. Items Up is the same `+0xF8` bit the steal attack's doubling reads.
+10% enemy drops 2.5% of the time; the gate is skipped only for a 100% chance or with the bonus. Items Up is the same `+0xF8` bit the steal attack's doubling reads.
 
 **Port.** `victory_drop_roll` (`VictoryDropSeat`), called from
 `World::apply_battle_loot`. The engine logs captures by monster id, so a
 captured id claims the earliest formation seat that carries it.
 
-#### The special-battle word's readers
+#### Readers of the special-battle word
+
+<a id="the-special-battle-words-readers"></a>
 
 `_DAT_8007BAC0` is the **special-battle word**. It is separate from the
 scripted-fight flag: a boss row's header byte sets `ctx+0x287` and does not
@@ -1955,7 +1940,9 @@ steal, no Seru can be absorbed or trained in it, and its monsters cannot flee.
 `BattleState::special_word`) is read at every site above;
 `battle_init_special_word` and `formation_roll_special_word` raise it.
 
-##### The flow readers
+##### Flow readers
+
+<a id="the-flow-readers"></a>
 
 - **The wipe rule** (`0x801E6578..0x801E65AC`), between the party scan and the
   wipe compare: with the word non-zero and actor-table slot `0`'s `+0x16E &
@@ -2062,7 +2049,9 @@ cast, and a caster below the raw price but at the discounted one can cast.
 (`field_menu_dispatch::apply_spell_outcome`), the battle list, the battle fold
 and the Muscle Dome price.
 
-#### The committed spell's turn gate
+#### Turn check for a committed spell
+
+<a id="the-committed-spells-turn-gate"></a>
 
 The Magic menu refuses a spell the member cannot pay for and greys Magic
 under Curse, so a commit is always affordable when it is made. The turn comes
@@ -2110,7 +2099,7 @@ ribbon geometry; the slot machine's pair) are separate words, not reseeds.
 
 <a id="the-battle-frame-driver-draws-once-a-pass-and-discards-it"></a>
 
-**The battle frame driver discards one draw per pass.** `FUN_80046A20` calls the
+The battle frame driver discards one draw per pass. `FUN_80046A20` calls the
 generator unconditionally (`jal 0x80056798` at `0x80046D2C`) and overwrites the
 result at `0x80046D34` without reading it. The stream's position at every
 outcome roll therefore depends on how many driver passes ran before it: how long
@@ -2123,7 +2112,9 @@ prompt (`party_basic_attack_vs_gobu_gobu`, PCSX-Redux, a breakpoint counting
 `0x80056798` hits) drew exactly once per pass and from no other site: 150 draws
 over 300 idle vsyncs, slowing to one every 3 to 6 vsyncs during the swing.
 
-#### How the port draws it
+#### Draws in the port
+
+<a id="how-the-port-draws-it"></a>
 
 Callers test the **low** bits of the result (`rand & 1`, `& 0xF`, `% n`) and
 divide it as a 15-bit quantity, so the shape matters.
@@ -2137,7 +2128,7 @@ divide it as a 15-bit quantity, so the shape matters.
 | `psyq_rand_step`, `BiosRand` | already-shaped generators for minigames and pure kernels with a private seed (the field motion VM's ops step one too, on a seed the host lends from `World::rng_state`) |
 | `World::tick_battle_pass_draw` | the driver's discarded draw: one on the first tick of every battle frame (`BattleFrameClock`), under every battle owner of the frame; `WorldToggles::battle_pass_rand_draw` turns it off for an A/B |
 
-**Which draws are not on the world stream.** Retail has one `rand()` stream, and
+**Draws outside the world stream.** Retail has one `rand()` stream, and
 the overlays' own generators are separate words, not reseeds. The port's
 standing exceptions, each a stand-in for a `jal 0x80056798` that draws a
 private seed instead of the world stream: the PROT
@@ -2162,8 +2153,7 @@ retail's `rand() % party_count` rejection loop. The tile-board fill and the
 overworld region-encounter counter draw through it too, and the ambient element
 channel shapes its own draws the same way.
 
-Draws that run where `&mut World` is not in hand borrow `World::rng_state` and
-write the advanced state back (`world_rand`): the battle camera's shake pair
+Code that has no `&mut World` copies `World::rng_state` and writes the advanced state back (`world_rand`): the battle camera's shake pair
 (`FUN_801D9D30`), strike-loop yaw coin and per-art track column
 (`FUN_8004E13C`) through `battle_cam_script::drive_on_stream`; the field follow
 ease's shake (`FUN_801DB510`) through `Camera::tick_on_stream`; the dome's
@@ -2320,6 +2310,26 @@ in `FUN_801EC3E4` unless a function is named.
 | `FUN_80053CB8` `0x8005417C` | party actor ATK (`+0x158`) seeded from the record with no equipment fold |
 | `0x80074368` / `0x80074F68` | item property records (`0xC` stride, `+1` = equipment row) / equipment stat rows (`8` stride, `+1` = attack byte) |
 | `0x80084708 + (char-1)*0x414` | character record; equipment slots at `+0x196..+0x19A`, ability words `+0xF4` / `+0xF8` |
+
+## Case notes
+
+### Block-roll measurements
+
+A breakpoint probe on the roll (`0x801EC65C` ahead of the first
+draw, `0x801EC878` on the verdict, `0x801ECA84` past the juggle arm) reads `s0`,
+`s1`, the seed word and `s7` for every hit. Fed the same seed words, the engine's
+verdicts are retail's on every hit of three films: Nova's five swings on Gala
+(`battle_jou_nova_v3_strike`, `795` against `795` before the draws, land, block,
+block, land, land), Gaza's four Astral Slash beats on Vahn
+(`battle_kor_gaza_165_astral_slash_mid_cast`) and Vahn's two rolls on the
+Ropeway monster. In Astral Slash the juggle arm cancels the roll: beats
+two to four roll a block (`534 < 996`, `500 < 567`, `612 < 949`, Vahn's Spirit
+stance and his `+0xF4 & 0x100000` passive each `x3/2`), and the juggle arm clears
+each (`0x801ECA4C..0x801ECA68`) because Vahn is mid-flinch (`+0x1F7 = 1`, `+0x1D9 = 2`, not his
+block entry `0x0B`), so all four land (`715`). On a stream whose first beat
+blocks, the defender holds the block clip with the window up and every later
+beat is blocked at `0x801EC984`, so the string is either blocked from the first
+beat or lands in full, depending on the random stream. Grade `capture`.
 
 ## See also
 

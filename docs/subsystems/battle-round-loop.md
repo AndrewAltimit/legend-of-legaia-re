@@ -81,7 +81,9 @@ The port owns one `EncounterSession` per active field scene ([`crates/engine-bat
 
 <a id="the-session-is-a-bracket-not-the-roll"></a>
 
-### The region roll and the bracket
+### Region roll and rate bracket
+
+<a id="the-region-roll-and-the-bracket"></a>
 
 On a scene whose MAN carries encounter regions - every field area that fights - the roll comes from `RegionEncounterTracker` (`crates/engine-battle/src/region_encounter.rs`), the model of `FUN_801D9E1C`: per-region rate counter, formation-range pick, one-step anti-repeat. The session supplies only the `Transition -> Triggered -> Battling -> Grace` bracket around it.
 
@@ -184,7 +186,9 @@ Integration test: `crates/engine-core/tests/live_loop_tick.rs` drives boot -> wa
 - **Auto-resolve** (flag clear: tests, `--no-player-battle`). Every turn commits a generic physical strike against the first living combatant on the opposing side (`World::first_living_opponent_of`). Monsters take turns too, and a party wipe ends the battle the same way a monster wipe does.
 - **Player-driven.** Each party turn pauses the action SM and opens a `battle_input::BattleCommandSession` (`crates/engine-battle-menus/src/battle_input.rs`). While a session is open `live_battle_tick` skips the SM advance and drives the picker from `World::input`. On confirm, `World::tick_battle_command` arms `battle_ctx.{active_actor, queued_action, action_state}` and the actor's `active_target`, then resumes the SM. An abort with no valid target falls back to a default strike. Target selection reuses the [battle target picker](battle-command-flow.md#battle-target-picker).
 
-#### The two bands of a round
+#### Command band and execution band
+
+<a id="the-two-bands-of-a-round"></a>
 
 Retail's two state machines hand a round back and forth (see [the round loop](battle-command-flow.md#the-round-loop---what-re-arms-0x1e)):
 
@@ -197,7 +201,7 @@ The port runs the same bands (`round_flow::RoundFlow`, `RoundPhase::{Command, Ex
 
 - **Command band.** `begin_battle_round` is retail's `0x14`: the actor sweep (`BattleRound::boundary`, the port of `FUN_801D88CC`), the initiative re-seed when no key is live, the per-round DoT ticker (round index `!= 0`), then `Begin | Run` for the first member that owes a command. `World::next_member_owing_command` ports `FUN_801DB81C` / `FUN_801DBA04`: it skips a committed member, one with no HP, and one whose status word carries `+0x16E & 0xF84`. Each commit (`World::commit_party_command`, retail's ten-site idiom at `0x801D16AC`) parks the typed command in `RoundFlow::pending` and walks the ring on, or begins the round.
 - **Execution band.** `begin_round_execution` is `0x6E -> 0xFE`. Every idle of the action SM at `EndOfAction` is one pick by `World::next_combatant_by_initiative` (`FUN_801DABA4`): the actor with the highest unspent key acts.
-  Retail's compare is mixed-sign - the running maximum is sign-extended (`sll` / `sra` at `0x801DACA4` / `0x801DACAC`) and the candidate zero-extended (`lhu` at `0x801DACA8`) - so a key of `0x8000` or more never wins and hands the maximum to the next seat walked; and the loop (`0x801DACA0..0x801DAD08`, seats 1 to 6) carries no HP or occupancy test of its own, so when every remaining key is 0 the result is a random draw over those seats ([`glitches/items-and-equipment.md`](../reference/glitches/items-and-equipment.md)).
+  Retail's compare is mixed-sign - the running maximum is sign-extended (`sll` / `sra` at `0x801DACA4` / `0x801DACAC`) and the candidate zero-extended (`lhu` at `0x801DACA8`) - so a key of `0x8000` or more is never selected and passes the maximum to the next seat; and the loop (`0x801DACA0..0x801DAD08`, seats 1 to 6) carries no HP or occupancy test of its own, so when every remaining key is 0 the result is a random draw over those seats ([`glitches/items-and-equipment.md`](../reference/glitches/items-and-equipment.md)).
   The draw (`jal 0x80056798` at `0x801DAD0C`) is taken on every pick, the round-end one included, and the pick dispatches only when the seat it drew holds a live key (`0x801DAEEC`). The port compares, draws and declines the same way (`initiative_tie_pick` over the seven pool seats, a small party's empty seats included).
   The pick runs a picked monster's AI on the spot (`jal 0x801E9FD4` at `0x801DAF48`, then the redirect `FUN_801DB124` and the counter roll), and the round's first pick runs at the round start, at the seeder's tail (`jal 0x801DABA4` at `0x801DAB80`), so that monster's draws come before the party enters a command. The port makes the same pick at `begin_battle_round` and parks it with the decided action until the dispatch (`World::park_round_start_pick`, `World::decide_monster_turn`); a monster whose status skips its turn has still drawn its pick.
 
@@ -248,7 +252,7 @@ While a submenu is open both the SM and the command session are parked; `World::
 
 Modules: [`battle_input`](../../crates/engine-battle-menus/src/battle_input.rs), [`arts_command_input`](../../crates/engine-battle/src/arts_command_input.rs), [`battle_arts`](../../crates/engine-battle/src/battle_arts.rs), [`battle_magic`](../../crates/engine-battle/src/battle_magic.rs).
 
-Coverage: `crates/engine-core/tests/battle_player_driven.rs` asserts no strike lands until the player confirms, then drives to a monster wipe and loot. `battle_command_arms_reachable.rs` is the hand-off guard: each of Arts / Magic / Item must open exactly its own surface, consume the command session, arm nothing, and (for Arts) consume a directional press.
+Coverage: `crates/engine-core/tests/battle_player_driven.rs` asserts no strike lands until the player confirms, then drives to a monster wipe and loot. `battle_command_arms_reachable.rs` checks the hand-off: each of Arts / Magic / Item must open its own surface, consume the command session, arm nothing, and (for Arts) consume a directional press.
 
 ### Scope of the loop flag
 
@@ -314,11 +318,11 @@ Victory timeline, measured on `rim_elm_gimard_victory` under PCSX-Redux (`script
 | `+335` | exit-fade template (kind 2, `0x40` frames, black -> white), phase halfword from 2 | `screen_fade` = the escape template, drawn by both hosts |
 | `+401` | `ctx[+0x6CE] >= 0x43`: `game_mode = 2` | `finish_battle`, windows come down |
 
-**The load is the drive's.** The `+0..+80` window is three CD waits and nothing else: the win-pose
+The `+0..+80` window consists of three CD waits: the win-pose
 archive's stream (`ctx[+0x26B]`, the hold at `0x8004E5C0`), the hero's `monster.snd` clip
 (`FUN_8003E104` at `0x8004ECE4`, waited out by `FUN_8003DE7C(1)` at `0x8004ED4C`) and PROT 0889
 (`FUN_8001FC00(0x37B, 0xB, ..)` at `0x8004ED98`, waited out at `0x8004EDA8`). The cause word
-`_DAT_8007BD2C` names the wait a pass stands in (`0`, `2`, `4`), so its run lengths price each:
+`_DAT_8007BD2C` names the current wait (`0`, `2`, `4`), so the length of each value gives the length of each wait:
 
 | Recording | Cause `0` (the stream, then phase 0's pass) | Cause `2` (the voice clip) | Cause `4` (PROT 0889) | Signal to results |
 |---|---|---|---|---|
@@ -351,7 +355,7 @@ film's. The seeks' length follows where the head stood and the voice clip's size
 a seeking drive, so a player's hold can differ from a console's by a few vsyncs. Grade `disassembly` (what the hold is made of) +
 `capture` (its length).
 
-**The level-up jingle keys a vsync after the results frame.** A key-on census from
+The level-up jingle starts one vsync after the results frame. A key-on census from
 `rim_elm_gimard_victory` with Vahn's cumulative EXP set one short of his threshold
 (`autorun_keyon_census.lua`, `LEGAIA_XP_TO_LEVEL=80084708`, `LEGAIA_TRACK=8007BD6C,8007B83C`; a RAM
 poke, no state saved) reads the results frame at v406 (the hold word reset to `2`), cue `0x50` keyed
@@ -362,17 +366,17 @@ the jingle. The port queues the cue with no delay on its results frame
 film-cues channel scores at `0` vsyncs; the level-up cue itself is not on a film (inference, not
 measured on the engine side).
 
-**Why the fade is 255 vsyncs after the results frame, not 256.** The hold `gp+0xA54` counts vsyncs, not passes: each pass adds the frame step `0x1F800393` (`0x8004F758..0x8004F76C`), and the results frame zeroes the word (`sw zero,0xa54(gp)` at `0x8004F738`) and then falls into that same add, so the results frame's own step counts. The fade is spawned on the pass that takes the word to `0x100` (`sltiu v0,v0,0x100` at `0x8004F778`), `0x100` vsyncs after the frame *before* the results frame.
+The fade starts 255 vsyncs after the results frame. The hold `gp+0xA54` counts vsyncs, not passes: each pass adds the frame step `0x1F800393` (`0x8004F758..0x8004F76C`), and the results frame zeroes the word (`sw zero,0xa54(gp)` at `0x8004F738`) and then falls into that same add, so the results frame's own step counts. The fade is spawned on the pass that takes the word to `0x100` (`sltiu v0,v0,0x100` at `0x8004F778`), `0x100` vsyncs after the frame *before* the results frame.
 On `rim_elm_gimard_victory` the battle runs at two vsyncs a pass: the word reads `2` on the results frame (v402), `254` at v655 and `256` with the fade template loaded (`0x40` frames) at v657, and `game_mode` reads `2` at v723.
 
 The port counts the same way: the results frame opens on a sequencer pass (the first once the load window is spent) seeded with its step, the hold adds the frame step once a pass, and the exit phase starts at `2` plus the fade pass's step (the store at `0x8004F7FC` falls into the tail's add at `0x8004FC50..0x8004FC7C`) and climbs by the step a pass.
 The frame driver's exit gate reads the phase before the sequencer adds to it (`0x80046DAC` ahead of `jal 0x8004E568` at `0x800470E4`), so the battle leaves on the pass after the add that reaches `0x43` (`World::tick_battle_end_sequence`, `World::open_battle_results_frame`). The escape arm pulls the camera's eye-Z word in by the step every pass (`0x800840C0 -= step << 5`, `0x8004E6E8..0x8004E708`).
 
-**A granted flee pulls the eye in on every pass to the battle's end.** The run band's `0x64` success arm (`0x801E58D8`), each `0x65` success pass (`0x801E59A4`) and the `0x66` teardown (`0x801E5A44`) make the same `-= step << 5` store, and the teardown's pass also runs the sequencer's escape arm, so it pulls twice. The action SM and the sequencer run ahead of the camera walker `FUN_8002149C` in the pass, so while the escape shot's walk is in flight a lane that reaches its endpoint lands on it over the pull.
+After a successful escape roll the camera moves closer on every pass until the battle ends. The run band's `0x64` success arm (`0x801E58D8`), each `0x65` success pass (`0x801E59A4`) and the `0x66` teardown (`0x801E5A44`) make the same `-= step << 5` store, and the teardown's pass also runs the sequencer's escape arm, so it pulls twice. The action SM and the sequencer run ahead of the camera walker `FUN_8002149C` in the pass, so while the escape shot's walk is in flight a lane that reaches its endpoint lands on it over the pull.
 A PCSX-Redux run of a granted flee off `battle_menu_rugi_barra_retail` (step `2`) reads TR.z `7786` after the roll's pass (`0x2000 - 64 - 342`), `406` less a pass through the wait, `0` for the four passes the yaw still walks, then `64` less a pass, `128` on the teardown's pass.
 The port takes the pull on the camera step under the escape shot (`run_band_eye_z_pull`, `escape_exit_eye_z_pull`, `BattleCamera::step_once`); the run band's and the sequencer's arms each have a retail-exec differential. The roll, the flee staging and the shot's snap are `0x64`'s own (`jal 0x801E791C` at `0x801E57C8`, `BattleActionHost::roll_escape`), three passes after the command's dispatch, and its two `rand()` draws fall there. Grade `disassembly` + `capture`.
 
-**A flee's exit waits out the teardown read.** The frame driver's exit gate has a second half: with
+After an escape the battle also waits for the teardown read. The frame driver's exit gate has a second half: with
 the phase halfword at `0x43` or over it reads the still-loading byte `ctx[+0xB]`, and while that is
 set it stores `0x42` back and runs the frame (`0x80046DC0..0x80046DD4`), whose sequencer pass adds
 the step again. The byte is the [teardown staging](minigame-muscle-dome.md#what-arms-the-load)'s:
@@ -389,16 +393,14 @@ loads do everywhere), and `16` vsyncs longer on a seeking drive, the surplus a M
 staging runs over PCSX-Redux's (not measured on a flee). A party wipe arms no staging (`ctx[+0xC]`
 stays `0`). Grade `disassembly` + `capture`.
 
-**The results take no input.** The sequencer's results arm reads no pad word: the hold `gp+0xA54`
+The results screen does not read the pad. The sequencer's results arm reads no pad word: the hold `gp+0xA54`
 counts the frame step to `0x100` and the fade's gate tests the hold, `ctx[+0xB]`, the phase and
-`ctx[+0xC]` (`0x8004F770..0x8004F7B0`). Three end films of `rim_elm_gimard_victory` - no input,
-Cross tapped every twenty vsyncs from the signal, Cross held throughout - read the same length in
-every state on retail and on the port (results hold `256`, exit fade `66`, return load `424`). A
+`ctx[+0xC]` (`0x8004F770..0x8004F7B0`). In three recordings of `rim_elm_gimard_victory` (no input, Cross tapped every twenty vsyncs from the signal, Cross held throughout) every state has the same length on retail and on the port (results hold `256`, exit fade `66`, return load `424`). A
 level-up adds its window and the jingle `0x50` on the results frame and no time:
 `garmel_levelup_vahn` runs `garmel_vahn_tornado_flame_kill`'s lengths. The only pad read is phase
 0's pose select below. Grade `disassembly` + `capture`.
 
-**The pose's commit pass is a dear frame.** The pacer `FUN_80016B6C` stores every frame's cost in
+The pass that commits the win pose takes longer than others. The pacer `FUN_80016B6C` stores every frame's cost in
 its history whichever arm the frame driver ran, so the sequencer's passes are measured like the
 fight's. The win pose's commit decodes its bank record's `"ME"` stream on its pass (`jal 0x8002B28C`
 at `0x8004BCC8`), mostly the results frame's own: every PCSX-Redux end film reads the clamp `0x2BC`
@@ -428,9 +430,9 @@ Grade `disassembly` + `capture`.
 The sequencer reads it at entry (`lbu s8,0x13(a0)` at `0x8004E5A4`, `a0 = *0x8007BD24`, the battle context), and the action SM's victory arm is its last writer: `FUN_801E295C` runs with `s5 = ctx + 0x11` (`0x801E2994`), so the arm's `sb v1,0x2(s5)` stores (`0x801E66EC`, `0x801E6740`, `0x801E6760`) land on `ctx[+0x13]` - the re-pick of a downed finisher and the Songi seats below.
 The three-member `noa_levelup_banner` capture reads `ctx[+0x13] == 0` with seat 0 carrying the staged pose: Vahn finished that fight. `battle_jou_gala_finisher_results_retail` and `battle_jou_noa_finisher_hold_retail` read `2` and `1` on wins Gala and Noa finished, each posing. The pose id comes from the SCUS table at `0x800788A0` through the HP-quarter tier, aged by the round count and forced weak by the `0x107B` status mask (`engine-battle::victory::victory_pose_tier` / `victory_pose_column`). Two overrides follow the pick and its two `rand()` draws:
 
-**The pick waits out the stream hold.** The sequencer returns from its head while the side-band request `ctx[+0x26B]` is up (`0x8004E5C0..0x8004E638`), so phase 0 - the pick and its two `rand()` draws, the voice stream, the framing depth - runs on the first pass after the win-pose archive has landed, and every pass of the hold has drawn the battle pass's own word first. A retail Muscle Dome leg enters `0x5A`, holds sixteen passes, and stores its pose at `gp+0xA4C` on the seventeenth *(capture)*. The port picks there too (`World::run_victory_phase_zero`); picking as the signal rose, it drew the pick sixteen words early and posed `0x11` where retail posed `0x14`.
+The pose is chosen after the stream has loaded. The sequencer returns from its head while the side-band request `ctx[+0x26B]` is up (`0x8004E5C0..0x8004E638`), so phase 0 - the pick and its two `rand()` draws, the voice stream, the framing depth - runs on the first pass after the win-pose archive has landed, and every pass of the hold has drawn the battle pass's own word first. A retail Muscle Dome leg enters `0x5A`, holds sixteen passes, and stores its pose at `gp+0xA4C` on the seventeenth *(capture)*. The port picks there too (`World::run_victory_phase_zero`); picking as the signal rose, it drew the pick sixteen words early and posed `0x11` where retail posed `0x14`.
 
-**The request drops behind the sequencer.** The frame driver runs the sequencer ahead of the loader
+The request is cleared after the sequencer has run. The frame driver runs the sequencer ahead of the loader
 step that lands the stream (`0x800470E4`, then `FUN_800520F0`), so the pass the archive lands in has
 already returned from the sequencer's head and phase 0 runs on the pass after it. End films read the
 request down on the pass `28` vsyncs past the signal and the pose stored at `30` at two vsyncs a
@@ -454,7 +456,7 @@ Nothing in the sequencer keys it: every one of the 24 win-pose records' cue trac
 
 After an unscripted wipe retail is in CARD INIT, so the port runs no further battle frame while it holds the frozen scene for the [game-over hand-off](#the-ports-hand-off).
 
-**The exit fade** is a fade to black. The template's kind word (`2`) is also the quad's blend: the fade actor's tick `FUN_80025000` hands it to the quad emitter `FUN_80024EE4` as the second argument, which folds it into the draw-mode packet's ABR bits (`sll a3,a1,0x5; ori a3,a3,0xe` at `0x80024FB0`) - the law the battle-intro styles obey (`abr == 1` brightens to a white-out, `abr == 2` darkens). Kind 2 is `B - F`, so the black -> white ramp subtracts more each frame, over the scene and the result windows alike.
+**The exit fade** is a fade to black. The template's kind word (`2`) is also the quad's blend: the fade actor's tick `FUN_80025000` hands it to the quad emitter `FUN_80024EE4` as the second argument, which folds it into the draw-mode packet's ABR bits (`sll a3,a1,0x5; ori a3,a3,0xe` at `0x80024FB0`) , the same rule as the battle-intro styles (`abr == 1` brightens to a white-out, `abr == 2` darkens). Kind 2 is `B - F`, so the black -> white ramp subtracts more each frame, over the scene and the result windows alike.
 
 The template's trailing id word, `0`, is the quad's OT bucket (the nearest). Its hold word is `-1`, so the black holds until `finish_battle` tears the battle down with its fade actor. Both hosts draw `World::presentation.fade` through `screen_prim::screen_fade_prim` (`crates/render-kernels`) in their screen-overlay pass.
 
@@ -468,11 +470,13 @@ The action SM's wipe arm stores no seat, so `ctx[+0x13]` still holds whoever act
 
 - stores the yaw counter `ctx[+0x6DA] = 0x7C0` (`0x8004F920`; the capture reads `1984`), `ctx[+0xD] = 1` and the actor's `+0x1FA = 2`;
 - stages the actor's knockout taunt, the first action entry tagged `0x22` (`FUN_80050E2C` over `0x801C9348[seat - 3]`, `0x8004F928..0x8004F9C4`), unless it is already the committed clip - the taunt the action SM withholds from the wiping blow;
-- fires a boss bark once, keyed on the first monster id through `FUN_8004FCC8` (`0x8004FA24..0x8004FAE8`): `0x4C -> 0x1A0`, `0x88 -> 0x19F`, `0xA2 -> 0x1A4`, `0xA3 -> 0x1A5`, `0xA4 -> 0x1A6`, `0xA5 -> 0x1A1`, `0xA6 -> 0x1AF`, `0xA9 -> 0x1A2 + rand() % 2`, `0xB4 -> 0x1A7`. The bark is not tied to the results frame: the results frame clears its latch `gp+0xA3C` (`0x8004F9C8`) and falls through to the gate, so its own pass and every sequencer pass after it, fade included, try the bark while the latch is clear (`0x8004F9FC..0x8004FA28`). The pass whose drive word `_DAT_8007BC20` reads below `2` sets the latch and barks (a formation with no bark sets it too), so a bark waits out a battle voice clip still reading instead of cutting it off.
+- fires a boss bark once, keyed on the first monster id through `FUN_8004FCC8` (`0x8004FA24..0x8004FAE8`): `0x4C -> 0x1A0`, `0x88 -> 0x19F`, `0xA2 -> 0x1A4`, `0xA3 -> 0x1A5`, `0xA4 -> 0x1A6`, `0xA5 -> 0x1A1`, `0xA6 -> 0x1AF`, `0xA9 -> 0x1A2 + rand() % 2`, `0xB4 -> 0x1A7`. The voice line is not limited to the results frame: the results frame clears its latch `gp+0xA3C` (`0x8004F9C8`) and falls through to the gate, so its own pass and every sequencer pass after it, fade included, try to play it while the latch is clear (`0x8004F9FC..0x8004FA28`). The pass whose drive word `_DAT_8007BC20` reads below `2` sets the latch and barks (a formation with no bark sets it too), so a bark waits out a battle voice clip still reading instead of cutting it off.
 
 Each frame the arm also raises the actor's `+0x1DC` bit 2. The port takes the pose seat from `battle_ctx.active_actor` on a wipe (`World::victory_pose_seat`), stages the taunt and the yaw, and fires the bark through `World::dispatch_battle_cue` (`party_wipe_bark`) on the first sequencer pass with no battle clip reading (`AudioState::battle_xa_busy_frames == 0`, `World::try_party_wipe_bark`), the signal tick's results frame (`World::begin_battle_end_sequence`) included: the frame driver calls the sequencer on the pass the action SM stores `0xFE` (`0x800470D0..0x800470E4`). A party seat in `ctx[+0x13]` (a member who downed the last member) makes retail index the monster table at `seat - 3` unguarded; the port stages nothing there.
 
-#### The victory camera
+#### Victory camera
+
+<a id="the-victory-camera"></a>
 
 The sequencer, not the action SM, steps the yaw counter `ctx[+0x6DA]` from the signal on: by `max(1, DAT_1F800393 >> 1)` a pass, with no camera-option test (`0x8004E728..0x8004E758`), half the action SM's `4 * step / 3`. It skips the step on its three early exits: a stage module running (`gp+0x332`, `0x8004E5B8`), the side-band request still up at the load hold's head (`ctx[+0x26B]`, `0x8004E5C8`) and the escape arm (`0x8004E644`). The retail RAM of the wipe states reads the counter `1984` at the results frame and `2044` 126 vsyncs into the hold. The port raises `BattleCamInputs::results_sequencer` past the same exits, and on them, with the action SM stopped by the signal (`0x80047040`), `BattleCamInputs::results_yaw_held` holds the counter: nothing steps it.
 
@@ -529,7 +533,9 @@ Port: `battle_cam_inputs::battle_end_cam_inputs` folds both framings over the ca
 
 <a id="the-loss-window-is-the-result-windows-twin"></a>
 
-### The result and loss windows
+### Result and loss windows
+
+<a id="the-result-and-loss-windows"></a>
 
 The results frame opens one framed window per outcome through the battle HUD's element spawner `FUN_801D8DE8`: element `0x41` on a win (`0x8004F65C`), `0x42` on a wipe (`0x8004F900`), both skipped while the special-battle word is set.
 
@@ -557,13 +563,13 @@ Port: the two defeat pieces are read off PROT 0898 (`battle_party_panel::DefeatT
 `World::finish_battle` (`world/battle/teardown.rs`) is what a resolved battle runs:
 
 - **Party HP / MP persists.** The battle mutates the `BattleActor` mirrors; `finish_battle` writes them into the roster records (`World::save_party`) before restoring the field actor snapshot, then pushes them back onto the restored party actors (`World::resync_party_actors_from_roster`).
-- **A victory raises the result screen in battle** (`engine-battle-hud::battle_spoils_banner`, up from the results frame through the exit while `BattleState::battle_spoils_window_up` holds): retail's two framed windows, described by `engine-ui`'s `battle_spoils_windows` and filled by `battle_spoils_draws_for` on both hosts. Rects and columns are measured off a retail framebuffer; see [level-up](level-up.md#what-the-port-draws-between-the-last-enemy-dying-and-the-field-returning). A `finish_battle` that applies the loot itself (no victory sequence ran) arms the aging `World::SPOILS_BANNER_FRAMES` window instead.
+- **Victory.** The result screen is drawn in battle (`engine-battle-hud::battle_spoils_banner`, up from the results frame through the exit while `BattleState::battle_spoils_window_up` holds): retail's two framed windows, described by `engine-ui`'s `battle_spoils_windows` and filled by `battle_spoils_draws_for` on both hosts. Rects and columns are measured off a retail framebuffer; see [level-up](level-up.md#what-the-port-draws-between-the-last-enemy-dying-and-the-field-returning). A `finish_battle` that applies the loot itself (no victory sequence ran) arms the aging `World::SPOILS_BANNER_FRAMES` window instead.
 - **A wipe raises the loss window** (`engine-battle-hud::battle_defeat_banner`, same span), drawn by `battle_defeat_windows` on both hosts. The spoils panel answers only a win, since `last_rewards` outlives its battle.
 - **A wipe raises `World::game_over`**, which both hosts route to the title screen - see [party wipe](#party-wipe--the-game-over-overlay).
-- **The exit's party loop runs on every exit** (`battle_formulas::battle_exit_party_reset`): statuses clear unless the special-battle word carries the arena bit, and a member at 0 HP stands up at 1 - see [battle-formulas.md](battle-formulas.md#the-flow-readers).
+- **Party reset.** The exit's party loop runs on every exit (`battle_formulas::battle_exit_party_reset`): statuses clear unless the special-battle word carries the arena bit, and a member at 0 HP is set to 1; see [battle-formulas.md](battle-formulas.md#the-flow-readers).
 - **The return flags** are folded by `battle_return_flags` (`crates/engine-battle`); see step 5 of the [wipe destination](#the-retail-wipe-destination-is-the-card-continue-screen).
 - It ends the encounter session's battle (grace + suppression), restores the `field_return` snapshot and flips `mode` to `Field`.
-- **The field camera re-seats on the player**, as a scene entry does. Retail leaves the battle through MAIN INIT back into field mode 3, whose init `FUN_801D6704` runs the camera reset `FUN_80025C24` unconditionally (`0x801D698C`) and, on the back-from-battle word `_DAT_8007B8B8 == 2`, re-centres the window on the saved player tile (`0x801D6E0C..0x801D6ECC`, `FUN_80017DD4`). The port keeps the scene resident and reports no scene entry, so `finish_battle` runs `World::recentre_field_window_on_player` and raises a latch that `frame_step::camera_after_world_tick` takes ahead of the camera step. Without it the camera kept the focus it had pinned onto the party's battle seat, clamped to the region box's corner, until the player moved.
+- **Field camera.** It is placed on the player again, as on a scene entry. Retail leaves the battle through MAIN INIT back into field mode 3, whose init `FUN_801D6704` runs the camera reset `FUN_80025C24` unconditionally (`0x801D698C`) and, on the back-from-battle word `_DAT_8007B8B8 == 2`, re-centres the window on the saved player tile (`0x801D6E0C..0x801D6ECC`, `FUN_80017DD4`). The port keeps the scene resident and reports no scene entry, so `finish_battle` runs `World::recentre_field_window_on_player` and raises a latch that `frame_step::camera_after_world_tick` takes ahead of the camera step. Without it the camera kept the focus it had pinned onto the party's battle seat, clamped to the region box's corner, until the player moved.
 
 ### Leaving a battle early
 
@@ -571,8 +577,8 @@ Port: the two defeat pieces are read off PROT 0898 (`battle_party_panel::DefeatT
 
 Retail leaves a battle only through `finish_battle`'s path. The port's hosts can leave one early: a scene picker, a debug seat, or a test that runs several fights on one runtime. Two resets keep such a battle out of the next one:
 
-- **Battle entry clears the results sequencer.** Battle init `FUN_80055B6C` stores zero to the end-of-battle marker `DAT_8007BD71` (`0x80056014`), the byte whose `0xFE` gives the battle frame to the results sequencer. `World::enter_battle` clears `World::battle.victory` to match, along with its rewards latch and result-window glide. If the sequence survived, it owned the new fight from its first frame: no round prompt and no command session, and the fight ended when the stale sequence did.
-- **A scene load or New Game abandons a live battle** (`World::abandon_live_battle`, called from `SceneHost::load_scene` and `World::begin_new_game`). This is a port-only path. It drops the sequencer, the command sessions, the battle effects and the fade, and restores the field actor snapshot. It stores no outcome: no loot, no return flags and no HP persisted. It also drops the battle-music swap and gives `World::audio.current_bgm` back to the field track the swap stashed: a word left naming the battle track reads to the next fight's swap (`World::swap_to_battle_bgm`) as a track already sounding, so that fight only re-attaches a score the scene load stopped and plays in silence.
+- **Battle entry** clears the results sequencer. Battle init `FUN_80055B6C` stores zero to the end-of-battle marker `DAT_8007BD71` (`0x80056014`), the byte whose `0xFE` gives the battle frame to the results sequencer. `World::enter_battle` clears `World::battle.victory` to match, along with its rewards latch and result-window glide. If it were kept, the new fight would start in the results sequence, without a round prompt or command session, and would end with it.
+- **A scene load or New Game** abandons a battle in progress (`World::abandon_live_battle`, called from `SceneHost::load_scene` and `World::begin_new_game`). This is a port-only path. It drops the sequencer, the command sessions, the battle effects and the fade, and restores the field actor snapshot. It stores no outcome: no loot, no return flags and no HP persisted. It also drops the battle-music swap and gives `World::audio.current_bgm` back to the field track the swap stashed: a word left naming the battle track reads to the next fight's swap (`World::swap_to_battle_bgm`) as a track already sounding, so that fight only re-attaches a score the scene load stopped and plays in silence.
 
 ### Battle rewards composite
 
@@ -646,24 +652,26 @@ Pinned by a write-watch on the game-mode word across live wipes (probe `scripts/
 
 1. **Exit store.** `FUN_80046A20` stores `game_mode = 2` (`0x80046E0C`), wipe or no wipe. It also leaves the battle-return marker `_DAT_8007B8B8 = 2`, but that store (`0x80046E28`) is conditional on the marker already being non-zero (`lw` at `0x80046E14`, `beqz` at `0x80046E1C`); it renormalises the `1` the field left there on the way in (`FUN_80016230`, `0x80016414`; see [`field-locomotion/spawn.md`](field-locomotion/spawn.md#who-writes-the-word)). On the `== 0` arm a second store overrides the first - `0x18` at `0x80046E50` with the arena bit set, `0` at `0x80046E60` otherwise - so a battle entered without a field departure exits to the debug menu.
 2. **The gate.** MAIN INIT's scene-setup flow `FUN_8003AEB0` carries it in its `_DAT_8007B8B8 == 2` back-from-battle arm. When `DAT_8007BD60 & 0x80` is clear and story-flag index 0 (`0x80085758` bit `0x80`) is clear, the store at `0x8003B5D4` writes `game_mode = 0x16` (22, CARD INIT) and sets the CARD entry-context word `_DAT_8007BB00 = 1`. Mode 22 loads the menu overlay 0899 and self-advances to mode 23 (`0x80025974`). With that entry context the CARD surface presents the title screen with the cursor on CONTINUE (framebuffer captured at the wipe destination). Retail's game over is a silent return to the title: no GAME OVER art, no menu of its own.
-3. **`DAT_8007BD60` bit `0x80` is a party-survived latch** by the time the battle ends.
+3. By the time the battle ends, `DAT_8007BD60` bit `0x80` records whether the party survived.
    - Before the fight the bit is the scripted-fight input, seeded by `FUN_8001822C` (`0x80018670` / `0x8001869C`) and by the encounter reader for a non-zero `record[+0]`.
    - Battle init `FUN_800513F0` folds it into `ctx[+0x287]` and clears it (`andi 0x7f` at `0x80051A14`).
    - The `0x5A` wipe scans clear it again (0898 `0x801E65F0` / `0x801E6694`, beside their `_DAT_8007BD2C` writes).
    - The surviving exits re-set it: the results sequencer's victory arm (`ori 0x80` into `0xa48(gp)` at `0x8004EDD8..0x8004EDE0`), the successful-escape arm of `FUN_801E791C` (`0x801E802C`), the sparring fight's exit arm in PROT 0967 (`0x801F735C`) and the minigame exit `FUN_80026018` (`0x800260AC`).
 
    A wipe is the only battle end that leaves it clear. Captured both ways: a victory walks the byte to `0x80` before the mode-2 exit and returns to field even with a stale cause `5` in `_DAT_8007BD2C`; the plain wipe carries `0` into the CARD hand-off.
-4. **Story-flag index 0 is the scripted-loss latch.** In the scripted Rim Elm ambush loss the scene script raises it at battle start, the gate reads it set, the wipe returns to field mode 3 like any battle end, and MAIN INIT consumes the latch (captured: the flag byte walks `0x41 -> 0xC1` at battle entry and back to `0x01` on return). The consumption is unconditional: the survived exit and the loss-return exit join at `0x8003B5F4..0x8003B60C`, whose `andi 0x7f` clears flag 0 on every back-from-battle pass, so it cannot linger or be read back as an outcome (`ghidra/scripts/funcs/8003aeb0.txt`).
-5. **Story-flag index 1 (bit `0x40`) is a script-readable battle-outcome flag.** The gate sets it on the survived path (`ori 0x40` at `0x8003B58C`) and clears it on the wipe path (`andi 0xbf` at `0x8003B5A0`), before either reaches the flag-0 clear. A scene script that runs on the post-battle reload can test flag `1` to tell a won battle from a wiped one. The same block clears story flag 14 on every return and, when flag 28 is set, flags 29 and 30 (`0x8003B530..0x8003B568`).
+4. Story flag 0 marks a scripted loss. In the scripted Rim Elm ambush loss the scene script raises it at battle start, the gate reads it set, the wipe returns to field mode 3 like any battle end, and MAIN INIT consumes the latch (captured: the flag byte walks `0x41 -> 0xC1` at battle entry and back to `0x01` on return). The consumption is unconditional: the survived exit and the loss-return exit join at `0x8003B5F4..0x8003B60C`, whose `andi 0x7f` clears flag 0 on every back-from-battle pass, so it cannot be read later as an outcome (`ghidra/scripts/funcs/8003aeb0.txt`).
+5. Story flag 1 (bit `0x40`) tells scripts the outcome of the battle. The gate sets it on the survived path (`ori 0x40` at `0x8003B58C`) and clears it on the wipe path (`andi 0xbf` at `0x8003B5A0`), before either reaches the flag-0 clear. A scene script that runs on the post-battle reload can test flag `1` to tell a won battle from a wiped one. The same block clears story flag 14 on every return and, when flag 28 is set, flags 29 and 30 (`0x8003B530..0x8003B568`).
 
    The Tetsu sparring capture pair shows the block at once: the flag bank's first four bytes walk `81 02 80 00` in the fight (`v0_1_battle_start_tetsu`) to `41 00 80 00` back in town01 (`v0_1_post_battle_tetsu_town`) - flag 1 up, flag 0 consumed, flag 14 cleared - with `DAT_8007BD60 = 0x81`. That `0x80` is the sparring overlay's close arm (`0x801F7358`): in the fight itself the byte reads `0x01` and `ctx+0x287 = 0`, because town01 row 4 carries header byte `0`.
 
    Tetsu's practice bout in late Rim Elm uses both flags: `town0d` `P1[5]` raises flag `0` before `3E FF 04`, then tests flag `1` and raises `0x3B5` for a win or `0x3B4` for a loss. Either way the party is back on the field, after a loss on 1 HP.
 
    Port: `battle_return_flags`, run by `World::finish_battle` for every ending, with the survived bit keyed on the end cause not being a party wipe.
-6. **Scripts can invoke the hand-off directly.** `FUN_8003C7EC` is a helper twin of the inline gate body (same three stores). Field-VM op `4C EA` (MENU_CTRL nibble-E sub-A, see [script-vm-menuctrl.md](script-vm-menuctrl.md#0x4c-nibble-0xe00xef---misc-scene-writes--emitter-helpers)) calls it and halts - the scripted game-over trigger.
+6. Scripts can call the hand-off directly. `FUN_8003C7EC` is a copy of the inline gate body (same three stores). Field-VM op `4C EA` (MENU_CTRL nibble-E sub-A, see [script-vm-menuctrl.md](script-vm-menuctrl.md#0x4c-nibble-0xe00xef---misc-scene-writes--emitter-helpers)) calls it and halts - the scripted game-over trigger.
 
-### The mode-18/19 overlay
+### Mode-18/19 overlay
+
+<a id="the-mode-1819-overlay"></a>
 
 <a id="the-mode-1819-overlay-is-a-dev-harness"></a>
 
@@ -673,11 +681,13 @@ The pair is unreachable in retail. A scan of every `sb` / `sh` / `sw` to `game_m
 
 Mode numbers are decimal in these docs and hex in the dumps: `_DAT_8007B83C = 0x18` is mode 24 (OTHER / minigame), game over is `0x12`. And `extracted/PROT/0002_gameover_data.BIN` is not game-over art; the +2 CDNAME filename shift makes it town01's table.
 
-### The port's hand-off
+### Hand-off in the port
+
+<a id="the-ports-hand-off"></a>
 
 `game_over::GameOverSession` (`crates/engine-menus/src/game_over.rs`) is the port of the mode-22 store pair, not of a panel. It holds the black the exit fade left, draws nothing, reads no button, and resolves to its single outcome `ReturnToTitle`. Both hosts route it into the title session their boot path uses: native pushes `BootUiState::GameOver`, the browser arms the same `GameOverSession`. There is no Continue / Retry / Quit menu, because retail has none.
 
-**What the black is made of.** The battle exits to mode `2` like any other, so the field init runs its scene reads before the gate turns the mode. A `--cd-trace` film of a wipe on `map01` (PCSX-Redux) reads:
+The black screen has several causes. The battle exits to mode `2` like any other, so the field init runs its scene reads before the gate turns the mode. A `--cd-trace` film of a wipe on `map01` (PCSX-Redux) reads:
 
 | Vsyncs from the battle's exit | Mode | What the drive reads |
 |---|---|---|
@@ -688,7 +698,7 @@ Mode numbers are decimal in these docs and hex in the dumps: `_DAT_8007B83C = 0x
 
 Every frame up to `442` is black. `mode_entry_init::party_wipe_hold_vsyncs` builds the hold from those reads for the scene in place, in the retail-faithful mode; with the port's instant loads the hold is one frame. The exit fade's held black stays up under the hold (`World::finish_battle` keeps the fade on a wipe to the title, `resolve_game_over_hold` drops it), so the frozen battle frame never shows.
 
-**The title washes in on its menu.** The stager seeds the wash level `_DAT_8007BAB4` with `0x100` (`0x8002579C`). The title tick's head draws it each frame, clamped to `0xFF`, as one additive white quad over the whole card (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and sub-mode `0x11` `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`) and reads no button; the frame that finds it spent stores `0x10` `AttractIdle` and re-arms the attract countdown.
+The title screen fades in with its menu open. The stager seeds the wash level `_DAT_8007BAB4` with `0x100` (`0x8002579C`). The title tick's head draws it each frame, clamped to `0xFF`, as one additive white quad over the whole card (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and sub-mode `0x11` `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`) and reads no button; the frame that finds it spent stores `0x10` `AttractIdle` and re-arms the attract countdown.
 
 So the NEW GAME / CONTINUE rows come up out of white over `32` frames, on the row the last title left. Port: `TitleSession::for_front_end_after_wipe` (the menu phase with the wash, no Press Start prompt in front of it), drawn by `title_screens::title_entry_wash_prim` on the native window and by the `wash` level of the page's title draws. The battle-end film `map01_gobu_wipe` reads `442` vsyncs of black and the title at `1.000` on both sides.
 
@@ -776,13 +786,13 @@ The writer set is fully enumerated in the static images (`SCUS_942.54` plus ever
 
 Kinds `1..5` additionally latch `actor[+0x21F] = kind` and stage the effect word `actor[+0x4]` from the table `0x801F53D4[kind-1]` (hit leg `0x801EE3E8..0x801EE430`, guard `sltiu v0,v0,6` at `0x801EE3E0`; special leg `0x801E15A4..0x801E15EC`).
 
-**The two ladders differ in length.** The hit leg tests `4`, `< 5`, `3`, `5`, then `6` (`li v0,0x6` / `beq` at `0x801EE478..0x801EE47C`). The special leg stops at `5`: `0x801E1620` compares against `5` and otherwise jumps to the join at `0x801E178C`. An enemy special attack therefore cannot inflict Curse; only the physical / arts leg can. (The special leg's `3` comparison reuses register `a2`, which still holds the impact-phase byte the `bne` at `0x801E1574` proved equal to `3`.)
+The two test sequences differ in length. The hit leg tests `4`, `< 5`, `3`, `5`, then `6` (`li v0,0x6` / `beq` at `0x801EE478..0x801EE47C`). The special leg stops at `5`: `0x801E1620` compares against `5` and otherwise jumps to the join at `0x801E178C`. An enemy special attack therefore cannot inflict Curse; only the physical / arts leg can. (The special leg's `3` comparison reuses register `a2`, which still holds the impact-phase byte the `bne` at `0x801E1574` proved equal to `3`.)
 
 **Port.** The special leg's ladder is `enemy_impact_status_proc` (`crates/engine-core/src/world/battle/monster_ai/status_procs.rs`), driven by `World::apply_enemy_move_status` off the installed `MovePowerCatalog` at the end of a monster cast. The id -> index map is special-attack-only, so a monster's basic attack resolves to the all-zero record 0 and inflicts nothing.
 
 **Other setters.** `ori 0x4` at `0x80041CF4` / `0x80041DE4` and `ori 0x1000` at `0x80041EE8` / `0x80041F84` (SCUS band `0x80041...`); the each-frame delegation `ori 0x380` at `0x8004D118` (`FUN_8004CE2C`) and `0x80047F88` (`FUN_80047430`); and `ori 0x380` / `ori 0x1` copies of the same shapes in the slot-B battle-support images (PROT 0902 / 0903 / 0905 / 0907, e.g. `0x801F7F50` in 0907's image).
 
-**Bit `0x400` has one retail setter, in a cast image.** PROT 0955's Kiss of Death **miss** arm ORs it in: `lhu v0,0x16e(s0)` at `0x801F8CF4`, `ori v0,v0,0x400` at `0x801F8CFC`, `sh v0,0x16e(s0)` at `0x801F8D04` (port: `FLAG_KISS_OF_DEATH_MARK` in `kiss_of_death_tick`). Outside that slot-B image no instruction in any static image sets bit `0x400` (or `0x800`, or `0x40`): not by immediate, not through the `sllv` appliers (shift range `(rng%3)+3`, bits 3..5 only), not via the kind switch, not through `+0x6F6`, and not by an unaligned store (zero `swl` / `swr` hits near the offset). Every `0x400`-touching write is a clear:
+Bit `0x400` has one retail setter, in a cast image. PROT 0955's Kiss of Death **miss** arm ORs it in: `lhu v0,0x16e(s0)` at `0x801F8CF4`, `ori v0,v0,0x400` at `0x801F8CFC`, `sh v0,0x16e(s0)` at `0x801F8D04` (port: `FLAG_KISS_OF_DEATH_MARK` in `kiss_of_death_tick`). Outside that slot-B image no instruction in any static image sets bit `0x400` (or `0x800`, or `0x40`): not by immediate, not through the `sllv` appliers (shift range `(rng%3)+3`, bits 3..5 only), not via the kind switch, not through `+0x6F6`, and not by an unaligned store (zero `swl` / `swr` hits near the offset). Every `0x400`-touching write is a clear:
 
 - the accessory-passive cure `andi 0xFBFF` at `0x8004CFCC` (`FUN_8004CE2C`, keyed on char passive word `+0x6C0` bit `0x08000000`);
 - the per-round waker `FUN_801F45A4`, which loops the 7 actor slots and clears exactly bit `0x400` behind a `rng & 7 == 0` roll (`andi v0,v0,0xfbff` at `0x801F4610`, `sh` at `0x801F4614`; dump `ghidra/scripts/funcs/overlay_0898_static_801f45a4.txt`). Not `FUN_801F452C`: that is the 30-instruction magic-level-increased banner composer ending at `0x801F45A0`;
@@ -835,10 +845,10 @@ Retail monster AI is two routines in the battle overlay (dumps `ghidra/scripts/f
 2. A `0` selects a physical strike: target `rand % party_count` with no liveness test (the turn picker's `FUN_801DB124` redirect re-rolls a fallen one), then the swing-budget loop over the AGL gauge (`0x801EA1FC..0x801EA3CC`).
 3. Otherwise a **second** roll, `k = rand % (slots >= 2)` (`0x801EA410`), walks the archive entries from index `2`, counting the tag-`0x23` entries: the `k`-th one is the cast clip and the spell is slot `+0x21 + s1 - 1`, `s1` counted down beside `k` ([monster animation](../formats/monster-animation.md#a-magic-picks-cast-clip)). An empty slot or one the caster's MP `actor[+0x150]` cannot pay (`spell_table[id*0xC + 3]`) fails the whole pass.
    The target comes from the shape byte `spell_table[id*0xC + 2] & 0x60`: `0x40` one enemy -> `rand % party_count`; `0x60` all enemies -> class `8`; `0x20` all allies -> class `9` (a heal-class record, `+0 < 2`, first needs a monster below half HP passing a `rand & 3 == 0`); `0x00` one ally -> the weakest monster below half HP on the same per-candidate draw, or for a non-heal record the caster and then the healthiest monster. A match does not end the walk: every later tag-`0x23` entry matches again and re-runs the MP test, the stores and the target arm with its draws, and the `0x00` / `0x20` arms leave `s1` at the seated monster count, so a re-match can read another slot.
-   A pass that fails (no patient for a heal, a slot it cannot pay) goes back to the gate (`blez` at `0x801EA9B8`) and redraws everything. What an earlier entry of the failed walk stored stands: the MP test (`0x801EA51C`) runs ahead of each entry's own `+0x1DE` store, so a later failure undoes nothing, and a retry that matches nothing leaves the earlier cast armed.
+   A pass that fails (no patient for a heal, a slot it cannot pay) goes back to the gate (`blez` at `0x801EA9B8`) and redraws everything. Values stored by an earlier entry of the failed walk are kept: the MP test (`0x801EA51C`) runs ahead of each entry's own `+0x1DE` store, so a later failure does not undo them, and a retry that matches nothing leaves the earlier cast in place.
 4. **The flee checkpoint** `FUN_801EC0DC` runs on the pass that did not fail, on every call of the picker - one per monster turn (`0x801EA974..0x801EA9AC`); a success stores category `5`. Its special-battle word test follows the roll.
 5. A large `switch` on `DAT_8007BD0C[slot]` can then override the choice with bespoke scripted casts (hard-coded ids `0x50` / `0x51` / `0x52` / `0x53` / `0x6f` / `0x40`, cooldowns in `DAT_801C8FE0`). `DAT_8007BD0C[slot]` is the per-slot monster id, filled by `FUN_801DA51C` from the encounter record's `[+4 + slot]` ids, so each case is AI for one monster id.
-6. **The Numb tail.** After the switch and the recent-target ring, a monster whose own `+0x16E` carries Numb (`0x400`) has its category zeroed (`0x801EC094..0x801EC0A8`): every draw is spent and the turn arms nothing.
+6. **Numb.** After the switch and the recent-target ring, a monster whose own `+0x16E` carries Numb (`0x400`) has its category zeroed (`0x801EC094..0x801EC0A8`): every draw is spent and the turn arms nothing.
 
 What the pick leaves in `+0x1DE` is what the turn picker reads next. A walk that matched nothing stores no category, and the redirect `FUN_801DB124` and the Counterattack roll both branch on the stored byte (`0x801DB18C`, `0x801DAF7C`), so a stale `0` neither re-rolls a fallen target nor flips the counter coin. The side scans that let the picker run at all count a seat down on HP `0` or the status word's Stone bit `0x4`, whichever half of the port holds it.
 
@@ -854,7 +864,9 @@ A data constraint hides in the cast path. After a magic choice the picker counts
 
 Context fields: `ctx[+0]` = party count, `ctx[+1]` = monster count, `ctx[+0x13]` = active slot.
 
-### The port
+### Monster AI in the port
+
+<a id="the-port"></a>
 
 | Port symbol | Retail piece |
 |---|---|
@@ -883,7 +895,7 @@ Context fields: `ctx[+0]` = party count, `ctx[+1]` = monster count, `ctx[+0x13]`
 
 **The `'O'` (`0x4F`) post-amble.** Tetsu's first-round pick is cleared to category `0` with his gauge restored, so he waits; on round three a physical turn queues entries `8`, `9`, `0x0B` with a budget of three, and a cast turn's spell byte becomes `8`. Monster `0xB6` picks by round through five cases; past them the generic pick stands.
 
-**Faithful default = uniform-random single target.** Retail's `OneEnemy` / physical target is a uniform random party seat (`rand % party_count`), re-rolled onto a living member by the turn picker's redirect `FUN_801DB124`. An opt-in, non-faithful toggle (`World::toggles.smarter_monster_targeting`, off by default; `play-window --smart-monsters` or `LEGAIA_SMART_MONSTERS=1`, the page's "Smarter monsters" box; retail mode holds it off) redirects a single-target attack to the lowest-HP living member. It is RNG-neutral: the faithful pick is still rolled in full (gate and walk, target draws, flee roll, scripted override, anti-repeat ring) and only the resolved single party slot is replaced, so the RNG stream is byte-identical and all-party / monster-band / self targets are untouched.
+**Default target.** Retail's `OneEnemy` / physical target is a uniform random party seat (`rand % party_count`), re-rolled onto a living member by the turn picker's redirect `FUN_801DB124`. An opt-in, non-faithful toggle (`World::toggles.smarter_monster_targeting`, off by default; `play-window --smart-monsters` or `LEGAIA_SMART_MONSTERS=1`, the page's "Smarter monsters" box; retail mode holds it off) redirects a single-target attack to the lowest-HP living member. It is RNG-neutral: the faithful pick is still rolled in full (gate and walk, target draws, flee roll, scripted override, anti-repeat ring) and only the resolved single party slot is replaced, so the RNG stream is byte-identical and all-party / monster-band / self targets are untouched.
 
 ### State read by the AI
 
@@ -895,29 +907,31 @@ Context fields: `ctx[+0]` = party count, `ctx[+1]` = monster count, `ctx[+0x13]`
   The Rage arm (`0x80047F10..0x80047F98`) runs on every advancing anim tick, so a landed hit's `andi 0xf07f` strip is undone the next tick. It is skipped once the battle-end signal `DAT_8007BD71 == 0xFE` is up and while `+0x21C != 0`.
   Otherwise it stores `+0x04 = 0x3FF00000` and `+0x0C = 0x1000` and ORs `0x380` into `+0x16E`; that `sh` sits in the delay slot of the `+0x21F` test, so it always stores, and only the `sb zero,0x21f` behind it is gated. The group also makes the tint pass draw the seat in the `0xF020F0` status colour (`0x8004AC8C`), the magenta of `evil_medallion_rage_battle`. Port: `World::stamp_rage_delegation`, read by the tint through `World::raw_status_word`. A normal monster keeps `0x380` clear, so its `!ai380` scripted-cast cases fire and `monster_setup` stays dormant - which is what the port does (monster actors carry `field_flags == 0`).
 
-### Enemy-ally charm at the end-of-action gate (the charm battle softlock)
+### Enemy-ally charm and the end-of-action gate
+
+<a id="enemy-ally-charm-at-the-end-of-action-gate-the-charm-battle-softlock"></a>
 
 The randomizer's enemy-ally ("charm") feature rides the stock `0x380` delegation flag plus one overlay word: the monster-wipe scan's down-mask at `0x801E6638` widens from `andi v0,v0,0x4` to `andi v0,v0,0x384`, so a living charmed monster counts as down and the player need not kill their own ally to win (`legaia_patcher::enemy_ally`). That widen breaks a retail invariant in state `0x5A` of `FUN_801E295C`, and the break is the pinned cause of the charm battle hard-freeze. The state is unreachable in retail; it is a randomizer-interaction defect.
 
-**The retail invariant.** The `0x5A` wipe scans count a combatant as standing while `+0x14C != 0 && (+0x16E & 0x4) == 0` (party loop `0x801E6538..0x801E6570`, monster loop `0x801E6614..0x801E664C` with the mask test at `0x801E6638`). The initiative scheduler `FUN_801DABA4` gates on the same predicate (dead-key zeroing `0x801DABD8..0x801DABF8`; living-side scans `0x801DAD94..0x801DADC8` / `0x801DAE18..0x801DAE54`, same `andi 0x4`). So under the retail mask an alive acting actor at monster-wipe victory is always a party member (`0x4` marks a captured monster, staged out of the fight).
+**Retail rule.** The `0x5A` wipe scans count a combatant as standing while `+0x14C != 0 && (+0x16E & 0x4) == 0` (party loop `0x801E6538..0x801E6570`, monster loop `0x801E6614..0x801E664C` with the mask test at `0x801E6638`). The initiative scheduler `FUN_801DABA4` gates on the same predicate (dead-key zeroing `0x801DABD8..0x801DABF8`; living-side scans `0x801DAD94..0x801DADC8` / `0x801DAE18..0x801DAE54`, same `andi 0x4`). So under the retail mask an alive acting actor at monster-wipe victory is always a party member (`0x4` marks a captured monster, staged out of the fight).
 
-**The victory arm leans on it.** After the monster-wipe branch sets the end signal (`0x801E6670..0x801E6680`: `DAT_8007BD71 = 0xFE`, `_DAT_8007BD2C = 0`), it stages the win pose:
+**Victory arm.** It assumes that the acting actor is a party member. After the monster-wipe branch sets the end signal (`0x801E6670..0x801E6680`: `DAT_8007BD71 = 0xFE`, `_DAT_8007BD2C = 0`), it stages the win pose:
 
 - `0x801E6688` / `0x801E6690` - `lhu a0,0x14C(s3)` / `bne a0,zero,0x801E6728`: a living acting actor keeps the acting slot unconditionally;
 - `0x801E66A4..0x801E6724` - only a dead acting actor re-rolls `rand % ctx[+0]` (party count) until a slot with `+0x14C != 0` and `(+0x16E & 0x404) == 0` comes up (back-edges `0x801E670C` / `0x801E6720`);
 - `0x801E6728..0x801E676C` - formation override: first monster id (`DAT_8007BD0C[0]`) `0xB3` forces the pose slot to `2`, `0xB4` to `1` (the Songi fights);
 - `0x801E6770..0x801E6790` - reads the pose slot's character id from the 3-byte party roster `DAT_8007BD10[slot]` and arms the win-pose "ME" archive side-band request `FUN_80055B4C(char_id*3 - 1)` (see [`summon-readef.md`](../formats/summon-readef.md#streaming-state-machine)).
 
-**What the widen breaks.** With the `0x384` mask the scheduler still picks the living charmed ally, but the wipe scan no longer counts it. When the ally's own action kills the last real enemy, victory fires with a living monster (slot `3..6`) as the acting actor. The alive-skip keeps the slot, and the roster read indexes past `DAT_8007BD10[0..2]` into the adjacent globals (`0x8007BD13` pad byte, `0x8007BD14..` the damage-popup accumulator). The stream request then receives a garbage slot: char byte `0` arms request `0` (no transfer ever starts for the win-pose staging), any other byte seeks `((req-1) & 0x7F) * 0x10800` into `readef.DAT` / `summon.dat`, far past either file. Either way the battle wedges at the victory hand-off.
+**Effect of the wider mask.** With the `0x384` mask the scheduler still picks the living charmed ally, but the wipe scan no longer counts it. When the ally's own action kills the last real enemy, victory fires with a living monster (slot `3..6`) as the acting actor. The alive-skip keeps the slot, and the roster read indexes past `DAT_8007BD10[0..2]` into the adjacent globals (`0x8007BD13` pad byte, `0x8007BD14..` the damage-popup accumulator). The stream request then receives a garbage slot: char byte `0` arms request `0` (no transfer ever starts for the win-pose staging), any other byte seeks `((req-1) & 0x7F) * 0x10800` into `readef.DAT` / `summon.dat`, far past either file. Either way the battle wedges at the victory hand-off.
 
-**Not the cause: the reroll loops in `FUN_801E7320`.** Both (`0x801E7370..0x801E73D8` over the monster band, `0x801E7418..0x801E747C` over the party band) are structurally unbounded but terminate with probability 1 in every reachable state. The scheduler guarantees the acting `0x380` actor is alive; in the monster band the acting charmed monster is itself an in-band exit (a self-pick clears `+0x1DE`, a no-op action); and the party band always holds a living member or the previous `0x5A` would have fired the party wipe.
+**Reroll loops.** The loops in `FUN_801E7320` are not the cause of the softlock. Both (`0x801E7370..0x801E73D8` over the monster band, `0x801E7418..0x801E747C` over the party band) are structurally unbounded but terminate with probability 1 in every reachable state. The scheduler guarantees the acting `0x380` actor is alive; in the monster band the acting charmed monster is itself an in-band exit (a self-pick clears `+0x1DE`, a no-op action); and the party band always holds a living member or the previous `0x5A` would have fired the party wipe.
 
 **A different freeze class** lives in the done / cleanup band: state `0x51` refuses to decrement its exit countdown while a party actor's displayed HP `+0x172` disagrees with live HP `+0x14C`, permanently once the pending-bar-delta accumulator `+0x10` reaches zero. The symptom is an endless camera orbit, and the trigger is an HP write that skips the bar bookkeeping. See [battle-action-exit-gates.md](battle-action-exit-gates.md#the-0x51-exit-gate-and-the-hp-bar-settle-invariant).
 
 **Port.** `battle_action`'s `end_of_action` (`crates/engine-battle-vm/src/battle_action/done.rs`) carries the full gate. Both wipe scans mask `0x4`, `BattleActionCtx::charm_widen` models the `0x384` widen, and `victory_pose_fixup` ports the victory arm with the corrected invariant.
 The re-pick triggers whenever the acting slot is not a living party slot (dead, or a monster slot) and picks uniformly among eligible slots instead of rejection-sampling, so it cannot spin.
 The same widened keep covers the one retail path to a standing monster at the victory arm: a monster Stoned on its own turn, which the wipe scan counts down (`andi 0x4`) while its HP stands. Retail keeps that seat and reads its character id past the roster, the charm softlock's request; the port re-picks a standing member, which is what poses (`a_monster_stoned_on_its_own_turn_hands_the_pose_to_a_member`).
-The arm leaves its seat in `World::battle_ctx`'s `active_actor`, which `World::begin_battle_end_sequence` takes as the pose actor; the Songi override reads `BattleActionHost::first_monster_id`, which the engine host answers from the formation's first slot. The archive request itself surfaces as `BattleActionHost::victory_stage(party_slot)`, which no host owes a body: the engine reads the whole side-band file at battle load. Dump: `ghidra/scripts/funcs/overlay_battle_action_801e295c.txt`.
+The arm leaves its seat in `World::battle_ctx`'s `active_actor`, which `World::begin_battle_end_sequence` takes as the pose actor; the Songi override reads `BattleActionHost::first_monster_id`, which the engine host answers from the formation's first slot. The archive request itself surfaces as `BattleActionHost::victory_stage(party_slot)`, which no host has to implement: the engine reads the whole side-band file at battle load. Dump: `ghidra/scripts/funcs/overlay_battle_action_801e295c.txt`.
 
 ## Seru capture + spell learning
 
@@ -928,17 +942,19 @@ Two mechanisms teach Seru magic, and they are separate in retail and in the port
 
 The accumulator lives in [`crates/engine-battle::seru_learning`](../../crates/engine-battle/src/seru_learning.rs). Each captured Seru contributes points toward a per-character learn threshold (default 100). `SeruDef::learnable_mask` is a 3-bit per-character mask (bit 0 = Vahn, bit 1 = Noa, bit 2 = Gala). `record_capture` is the pure resolver; `SeruCaptureSession` drives the banner sequence (`Capturing -> Announcing[i] -> Done`).
 
-### The retail capture roll (`FUN_801ec3e4`)
+### Capture roll (`FUN_801ec3e4`)
+
+<a id="the-retail-capture-roll-fun_801ec3e4"></a>
 
 Retail decides the absorb inside the hit resolver `FUN_801EC3E4` (overlay 0898, base `0x801CE818`; dump `overlay_0898_801ec3e4.txt`, block `0x801ee1c0..0x801ee2e8`) at the moment a physical hit resolves:
 
-1. **Killing blow only.** The block is entered from the damage-vs-HP compare at `0x801ee1cc` (`sltu` of damage against the target's current HP `+0x14C`). The attacker must be a party slot (`< 3`).
-2. **Capturable gate.** The target's record (per-enemy record-pointer table `0x801C9348[slot-3]`) is read directly: `+0x3E` (Seru id) zero -> no roll.
+1. **Killing blow.** The block is entered from the damage-vs-HP compare at `0x801ee1cc` (`sltu` of damage against the target's current HP `+0x14C`). The attacker must be a party slot (`< 3`).
+2. **Capturable monsters.** The target's record (per-enemy record-pointer table `0x801C9348[slot-3]`) is read directly: `+0x3E` (Seru id) zero -> no roll.
 3. **The roll** (`0x801ee268..0x801ee2a8`). Base chance = record `+0x3F` (percent). If the attacker's character record carries ability-word `+0xF8` bit `0x4000` - passive index `0x2E`, Magic Boost (Ivory Book) - a flat `+30` percentage points is added first (`0x801ee238`). Then `rand() % 100 < chance` (rand at `jal 0x80056798`, the `%100` folded through the `0x51EB851F` reciprocal multiply).
 4. **Success.** `FUN_801E91E8` (`jal` at `0x801EE2C0`) asks whether the acting character already knows the Seru. It scans the learned-spell list at `0x80084140 + char*0x414 + 0x704`, whose ids are full `0x8x` spell ids, and answers "known" outright for a slot without its Ra-Seru (`ctx[+0x25F + slot]`) or in a no-reward battle (`_DAT_8007BAC0`). Only an unknown Seru is stored into the battle context at `+0x269` (`sb v0,0x269(a0)` at `0x801ee2e8`, the byte the shiny-Seru patch hooks). The `rand()` is drawn on every Seru kill, before that check.
-5. **The grant is in the same action.** The action SM's Done band reads `ctx[+0x269]` (`0x801E6224`) and calls `FUN_801E92DC` with it (`0x801E6234`), which prepends spell `seru_id + 0x80` to the character's list, raises the learn banner `0x59`, and holds its `0x52` arm `0xB4` frames so the banner can be read. (States `0x68..0x6B` are the capture *spells*' cinematic, not this path.)
+5. **Learning.** The spell is learned in the same action. The action SM's Done band reads `ctx[+0x269]` (`0x801E6224`) and calls `FUN_801E92DC` with it (`0x801E6234`), which prepends spell `seru_id + 0x80` to the character's list, raises the learn banner `0x59`, and holds its `0x52` arm `0xB4` frames so the banner can be read. (States `0x68..0x6B` are the capture *spells*' cinematic, not this path.)
 
-**Which hits reach it.** The kill compare runs on one hit per landing. The resolver's per-hit gates (`0x801EE128..0x801EE1A4`) are its apply gate: the apply mode `s2` (`0x801EE060..0x801EE128`) of `0xFF` skips the check, a non-zero mode on a monster target takes it at once, and otherwise it needs the parked strike cursor (`ctx[+0x15] == 0xFF`, `0x801EE15C`) on the clip's last beat (`entry[0x11 + idx] == 0` or `idx == 3`, `0x801EE180..0x801EE19C`) - the pair that lands the combo total at `0x801EE984`. The compare is then the accumulated total `+0x0` against live HP (`sltu v0,a0,a2` at `0x801EE1CC`). A combo that crosses the target's HP on its second hit rolls once, on the hit that lands the total, after every damage draw of the chain.
+**Multiple hits.** The kill compare runs on one hit per landing. The resolver's per-hit gates (`0x801EE128..0x801EE1A4`) are its apply gate: the apply mode `s2` (`0x801EE060..0x801EE128`) of `0xFF` skips the check, a non-zero mode on a monster target takes it at once, and otherwise it needs the parked strike cursor (`ctx[+0x15] == 0xFF`, `0x801EE15C`) on the clip's last beat (`entry[0x11 + idx] == 0` or `idx == 3`, `0x801EE180..0x801EE19C`) - the pair that lands the combo total at `0x801EE984`. The compare is then the accumulated total `+0x0` against live HP (`sltu v0,a0,a2` at `0x801EE1CC`). A combo that crosses the target's HP on its second hit rolls once, on the hit that lands the total, after every damage draw of the chain.
 
 **Port.** `World::roll_seru_absorb` (`world/battle/seru_absorb.rs`) sits on the melee hit fold's kill check and reads the record's `+0x3E` / `+0x3F` off the monster catalog; the Done band hands the staged byte to `World::learn_absorbed_seru`. The hit fold's callers pass the apply gate as the kill check, as retail shares it. `World::resolve_capture` (a missing-HP-fraction roll feeding the Seru registry) is the separate capture-spell path. The catch-rate byte is the `--seru-catch-rate` randomizer target ([randomizer.md](../tooling/randomizer/battle-tuning.md#seru-catch-rate)).
 
