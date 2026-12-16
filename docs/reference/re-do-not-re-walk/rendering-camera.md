@@ -90,108 +90,55 @@ Readings that need more room than a table cell. Every other reading is a row und
 
 *Status:* falsified. Evidence: `capture`.
 
-The still does not witness Zeto's pose. The image child seats Zeto's idle at the displayed cursor, two passes back of the RAM's (`52`), and `zeto_big_wave_mid_cast` reads `image` `1.000`. Seated instead at `44`, `48`, `56` or `99` (a one-off override of the child's `LEGAIA_SEAT_BATTLE_CLIPS`), it reads `1.000` with the same `mae` each time:
-the near plate fills the close-up and covers the body on retail's frame and the engine's alike. The `48` fit below is an engine frame that drew some of the body where retail's draws none, and the PCSX-Redux film of the cut draws `52`, as the display lag says.
-The remaining reading, the engine's opening running a pass longer than retail's, is falsified too ([below](#the-engines-big-wave-opening-is-not-a-pass-longer)).
+**The reading.** The RAM of `zeto_big_wave_mid_cast` holds Zeto's idle cursor at `60` (rate `+0x21D` `4`, Big Wave's halving; all sixteen frame-history entries step `2`), so two passes of display lag put the shown frame at `52`. The still matches better with Zeto placed at `48`, one pass older:
 
-The facts below stand; none of them asks for an older pass.
+| Cursor | `36` | `42` | `46` | `48` | `50` | `52` | `56` |
+|---|---|---|---|---|---|---|---|
+| `image` | `.877` | `.948` | `.963` | `.980` | `.970` | `.962` | `.929` |
 
-**The lag and the fit.** The RAM holds Zeto's idle cursor at `60` (rate `+0x21D`
-`4`, Big Wave's halving; all sixteen frame-history entries step `2`), so two
-passes of display lag put the shown frame at `52`. The image reads `.962` with
-Zeto seated there and `.980` at `48`, while a display lag one pass longer wrecks
-the pan's framing (`.462`), costs `cort_mystic_shield_mid_cast` and moves the
-other Cort capture-band states by under `.002`: it is not a corpus-wide lag.
-The fit is sharp: Zeto seated at `36` / `42` / `46` / `48` / `50` / `52` / `56`
-reads `.877` / `.948` / `.963` / `.980` / `.970` / `.962` / `.929`, and moving
-the camera's depth (the Big Wave pan's `26` a vsync) does not trade against it -
-at `52` the best depth is thirteen units out (`.966`), at `48` the RAM's
-walk-back stays best.
+Moving the camera's depth (the Big Wave pan's `26` a vsync) does not compensate for the cursor: at `52` the best depth is thirteen units out (`.966`), and at `48` the RAM's walk back stays best. A display lag one pass longer for every body is excluded, since it breaks the pan's framing (`.462`), costs `cort_mystic_shield_mid_cast` and moves the other Cort capture-band states by under `.002`.
 
-**Not the double buffer's phase.** The floor grid of the table under the current
-record index (`0x8007BF30 + i * 0x74`, index `gp+0x434`) fits the RAM's camera,
-so the state was saved mid-pass and the screen is two passes back
-(`cort_mystic_shield_mid_cast` reads the same way, `horn_summon_mid_cast` the
-other: its newest floor sits under the other record). The other framebuffer (the
-draw area, `(0, 4)`) holds a wide shot with no HUD that matches neither table,
-so it is no witness to the lag.
+**Why it is wrong.** Zeto's body is not visible in the still. The near plate fills the close-up and covers the body, on retail's frame and the engine's alike. With the image child's Zeto at the displayed cursor `52` the still reads `1.000`, and at `44`, `48`, `56` or `99` (a one-off override of the child's `LEGAIA_SEAT_BATTLE_CLIPS`) it reads `1.000` with the same `mae`. The fit above came from an engine frame that drew some of the body where retail's draws none.
 
-**Not the module's pacing.** A seat-0 Big Wave recorded on both sides
-(`LEGAIA_POKE32` sends the cast down Big Wave's branch) holds arms 0 and 4 one
-pass each and arms 5 to 8 within two vsyncs of retail's game clock.
+**What is true.** The cut pass draws cursor `52`. From `garmel_zeto_pre_big_wave` (Zeto's own AI pick, PCSX-Redux), `autorun_cast_sequence.lua` logs the camera per vsync and `autorun_drawn_pose_film.lua` the anim ticks and decodes per pass:
 
-**Not draw order, and not a save splitting the seats.** `battle_gimard_tail_fire_b`,
-also saved mid-pass, draws its knockdown exactly two advances behind the RAM's
-cursor (`72` against `56`), where Zeto's idle needs three; and
-`zora_glare_petrify_pre` fits Vahn one advance behind (`96` of `108`) and Zora two
-(`168` of `216`), in band `0x6F`. A PCSX-Redux film of a seat-0 Big Wave
-(`autorun_drawn_pose_film.lua` with `LEGAIA_SPELL=0x56`,
-`LEGAIA_POKE32=0x801C8FE4=1`) logs every pass of the band `0x6E..0x71`: each
-seat's anim tick advances its cursor and the same pass's decode draws the
-advanced value, party and monster alike, through the caster's rate halving on
-the `0x70` entry and a monster commit. No pass skips a decode or draws an older
-cursor. The films put a vsync - the instant a save state is cut - between the
-ticks and the decodes, between two seats' decodes, after the flip, and once
-inside a seat's tick (on `rim_elm_gimard_victory`'s art commit, Vahn's tick,
-which commits clip `0x11` and halves every seat's rate, runs across a vsync
-before Gimard's starts). The actor list ticks nodes in descending address
-order, party seat 0 (`0x800835E4`) first and the monster rows after, in both
-filmed fights, so a save inside the list leaves the party one advance further
-from the screen than the monsters - the reverse of the fits - and no split puts
-a seat three back as Zeto's `48` needs.
+- Arms `0` to `4` run in one pass: the module counter `ctx[+0x279]` reads `0` after one pass and `4` after the next.
+- That next pass halves Zeto's rate (`8` to `4`) and lands the cut on its endpoint (yaw `3956` to `0`, the table's increment `140` clamped; TR z `4714` to `2380`). It ticks Zeto from `72` to `78` at the halved rate and decodes `78`. The cut is on screen two passes later.
+- The mid-cast state's own cursor ring holds the same edge, `60, 56, 52, 48, 36, 24`, with rate `4` from the `48` to `52` step. Its cut pass therefore drew `52`, two passes behind the RAM's `60`.
+- The engine's film of the same cut matches the camera to the unit (yaw `0`, pitch `32`, TR z `2380`, then `2492`, `2604`, a step-`4` pass each), and both sides draw the close-up first on that pass.
 
-**Not the decode.** `FUN_8004998C` builds its pose in the battle context's
-scratch block (`s2 = *(gp+0xA0C) + 0x6F4`, twelve bytes a part, the centroid at
-`+0x120`), and Zeto is the last body the state's pass decoded: all sixteen parts
-are the blend of cursor `60` (frame `3`, fraction `12`) to the halfword, angles
-through the short-arc guards, and the body pair `(-1, 912)` is that pose's
-centroid turned by the heading. The port's blend gives the same pose at the same
-cursor. Zeto's body pair is the live cursor's (saved after the draw), and the
-frame driver's order - ticks, the view build `FUN_800172C0`, the render passes,
-then `FUN_80016B6C`'s `VSync`, `PutDispEnv`, `PutDrawEnv` and `DrawOTag` of the
-table just built (`0x800171C0..0x80017288`) - puts the screen two tables behind
-the cursor at either instant.
+The related reading, that the engine's opening runs a pass longer than retail's, is falsified too ([below](#length-of-big-waves-opening)).
 
-**Not the draw.** Both ordering tables, rasterised in retail's chain order
-against the state's own VRAM (`scripts/mednafen/ot-raster.py`), match the port's
-depth-tested frame at `1.000`: the newest table (record `1`, the current index)
-is the port at cursor `60` on the RAM's camera, the other at cursor `56` with the
-camera one pass back (TR z `52` nearer). No primitive is missing, extra,
-reordered or drawn with another attribute, and the near plate filling the
-close-up is in both, drawn last over the chest. The residual is the displayed
-frame alone, PROT 0946's arm-0 pass: arm 4 adds `scalar << 6` (`512`) to the
-countdown `0x801F7F20` and arm 5 drains `scalar * step` (`16`) a pass
-(`0x801F6F10..0x801F6F5C`), so the RAM's `496` is arm 5's first pass, the older
-table arm 4's, and the screen arm 0's cut, whose TR z `prescale(z / 2) = 2150`
-is the camera the image child draws. On that pass the port's frame fits best
-off the walk - cursor `48` with the camera's yaw `+6` reads `.993` - against the
-`1.000` of the two passes after it.
+#### Other explanations that were excluded
 
-**The cut, filmed.** From `garmel_zeto_pre_big_wave` (Zeto's own AI pick,
-PCSX-Redux), `autorun_cast_sequence.lua` logs the camera per vsync and
-`autorun_drawn_pose_film.lua` the anim ticks and decodes per pass. Arms `0` to
-`4` run in one pass: the module counter `ctx[+0x279]` reads `0` after one pass
-and `4` after the next, and that next pass halves Zeto's rate (`8` to `4`), lands
-the cut on its endpoint (yaw `3956` to `0`, the table's increment `140` clamped;
-TR z `4714` to `2380`), ticks Zeto from `72` to `78` at the halved rate and
-decodes `78`. The cut is on screen two passes later. The mid-cast state's own
-cursor ring holds the same edge - `60, 56, 52, 48, 36, 24`, rate `4` from the
-`48` to `52` step - so its cut pass drew `52`, two passes behind the RAM's `60`.
-The fit's `48` is not the drawn cursor: the cut pass draws `52` on a camera
-already on its endpoint, and the image's preference for `48` with yaw `+6` is
-another residual of that frame (the body's matrix, or the metric trading sway
-against framing). The engine's film of the same cut matches the camera to the
-unit (yaw `0`, pitch `32`, TR z `2380`, then `2492`, `2604`, a step-`4` pass
-each), both sides drawing the close-up first on that pass.
+These were checked while the older pose still looked real. The facts remain valid.
 
-**The engine's idle.** `FUN_801D5854` writes no anim field (its stores go to the
-battle context's framing words, none to the actor's `+0x1D9..+0x1DC` or the
-node's cursor `+0x68`), so retail's idle runs on through the action seed's
-per-pass `pose(Idle)` request. Battle setup seats each body's idle at the phase
-it drew (`World::seat_battle_setup_idle`), so the SM's requests find the loop
-playing ([settled](../re-settled-threads/battle/actions.md#the-action-sms-idle-request-keeps-a-playing-idle)).
-Grade `capture` (the films) and `disassembly` (`FUN_801D5854`'s stores, see
-`ghidra/scripts/funcs/overlay_battle_action_801d5854.txt`).
+- **The phase of the double buffer.** The floor grid of the table under the current record index (`0x8007BF30 + i * 0x74`, index `gp+0x434`) fits the RAM's camera, so the state was saved mid-pass and the screen is two passes back. `cort_mystic_shield_mid_cast` reads the same way and `horn_summon_mid_cast` the other: its newest floor is under the other record. The other framebuffer (the draw area, `(0, 4)`) holds a wide shot with no HUD that matches neither table, so it says nothing about the lag.
+- **The module's pacing.** A seat-0 Big Wave recorded on both sides (`LEGAIA_POKE32` sends the cast down Big Wave's branch) holds arms 0 and 4 one pass each and arms 5 to 8 within two vsyncs of retail's game clock.
+- **The order of ticks and decodes.** A PCSX-Redux film of a seat-0 Big Wave (`autorun_drawn_pose_film.lua` with `LEGAIA_SPELL=0x56`, `LEGAIA_POKE32=0x801C8FE4=1`) logs every pass of the band `0x6E..0x71`. Each seat's anim tick advances its cursor and the same pass's decode draws the advanced value, party and monster alike, through the caster's rate halving on the `0x70` entry and a monster commit. No pass skips a decode or draws an older cursor.
+- **A save state cut between two seats.** Other states fit different lags: `battle_gimard_tail_fire_b`, also
+  saved mid-pass, draws its knockdown two advances behind the RAM's cursor (`72` against `56`), and
+  `zora_glare_petrify_pre` fits Vahn one advance behind (`96` of `108`) and Zora two (`168` of `216`), in band
+  `0x6F`. A vsync, the instant a save state is cut, can fall between the ticks and the decodes, between two
+  seats' decodes, after the flip, and once inside a seat's tick (on the art commit of
+  `rim_elm_gimard_victory`, Vahn's tick, which commits clip `0x11` and halves every seat's rate, runs across a
+  vsync before Gimard's starts). The actor list ticks nodes in descending address order, party seat 0
+  (`0x800835E4`) first and the monster rows after, in both filmed fights. A save inside the list therefore
+  leaves the party one advance further from the screen than the monsters, which is the reverse of the fits,
+  and no cut puts a seat three advances back as `48` needs.
+- **The pose decode.** `FUN_8004998C` builds its pose in the battle context's scratch block
+  (`s2 = *(gp+0xA0C) + 0x6F4`, twelve bytes a part, the centroid at `+0x120`), and Zeto is the last body the
+  state's pass decoded. All sixteen parts are the blend of cursor `60` (frame `3`, fraction `12`) to the
+  halfword, with angles through the short-arc guards, and the body pair `(-1, 912)` is that pose's centroid
+  turned by the heading. The port's blend gives the same pose at the same cursor. Zeto's body pair is the live
+  cursor's (saved after the draw). The frame driver's order is the ticks, the view build `FUN_800172C0`, the
+  render passes, then `FUN_80016B6C`'s `VSync`, `PutDispEnv`, `PutDrawEnv` and `DrawOTag` of the table just
+  built (`0x800171C0..0x80017288`), which puts the screen two tables behind the cursor at either instant.
+- **The draw.** Both ordering tables, rasterised in retail's chain order against the state's own VRAM (`scripts/mednafen/ot-raster.py`), match the port's depth-tested frame at `1.000`. The newest table (record `1`, the current index) is the port at cursor `60` on the RAM's camera, and the other is the port at cursor `56` with the camera one pass back (TR z `52` nearer). No primitive is missing, extra, reordered or drawn with another attribute, and the near plate is in both, drawn last over the chest.
+
+The displayed frame is PROT 0946's arm-0 pass. Arm 4 adds `scalar << 6` (`512`) to the countdown `0x801F7F20` and arm 5 drains `scalar * step` (`16`) a pass (`0x801F6F10..0x801F6F5C`), so the RAM's `496` is arm 5's first pass, the older table arm 4's, and the screen arm 0's cut, whose TR z `prescale(z / 2) = 2150` is the camera the image child draws. On that pass the older engine frame fitted best at cursor `48` with the camera's yaw `+6` (`.993`), against `1.000` on the two passes after it.
+
+`FUN_801D5854` writes no anim field (its stores go to the battle context's framing words, none to the actor's `+0x1D9..+0x1DC` or the node's cursor `+0x68`), so retail's idle runs on through the action seed's per-pass `pose(Idle)` request. Battle setup starts each body's idle at the phase it drew (`World::seat_battle_setup_idle`), so the action machine's requests find the loop playing ([settled](../re-settled-threads/battle/actions.md#idle-request-while-an-idle-plays)). Grade `capture` (the films) and `disassembly` (`FUN_801D5854`'s stores, see `ghidra/scripts/funcs/overlay_battle_action_801d5854.txt`).
 
 <a id="the-engines-big-wave-opening-is-not-a-pass-longer"></a>
 
@@ -201,7 +148,7 @@ Grade `capture` (the films) and `disassembly` (`FUN_801D5854`'s stores, see
 
 On the setup seat the opening is retail's. The `--physical` film from
 `garmel_zeto_pre_big_wave` reads `.985` over `488` pairs, cues `11` of `11`, and
-Zeto's idle cursor is where retail's does on every pass from the cast begin:
+Zeto's idle cursor is where retail's is on every pass from the cast begin:
 `228` on `0x28`, `236` on the `0x6E` entry, then `0`, `12`, `24`, `36`, `48` (the
 `0x6F` entry), at the same pass on both sides. The state opens inside `0x0A` on
 cursor `212` (its loop budget `+0x176` spent as retail's), and both sides reach `0x28`'s `228` two advances on (the engine's

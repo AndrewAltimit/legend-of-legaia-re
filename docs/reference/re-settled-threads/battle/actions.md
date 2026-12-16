@@ -95,7 +95,7 @@ The phase also decides when a cast starts. A clip staged under neither `+0x1DC` 
 
 On the image channel `battle_uru2_nurga_heal_mid_cast` reads `.999` and `battle_rugi_puera_v2_strike` `1.000` with the seat; eleven pad-driven rows read lower on the shifted history, `battle_tunnelc_xain_bloody_horns_mid_cast` the most (`.797`).
 
-A pinned replay opens its fight with no setup draws, so its opening turn's idle phase is its own, and retail's is in no RAM the capture holds: the commit it waits on lies far more than sixteen passes back.
+A pinned replay opens its fight with no setup draws, so its opening turn's idle phase is its own. Retail's phase cannot be read from the capture's RAM, because the commit it depends on is far more than sixteen passes back.
 
 On `battle_bylon_theeder_v2_thunderbolt_mid_cast` the phase moves the harness's undrift search, not the cast: a round eight units of residual nearer moves Gala's seeded ground and the box the displayed walk starts from. The search keeps a round only when it is `UNDRIFT_MIN` nearer, and the still reads `.999` ([retail-compare](../../../tooling/retail-compare/battle-walks.md#a-push-the-capture-already-holds)).
 
@@ -108,7 +108,7 @@ The `super_queue_replace_*` drives meet the Attack arm's seed pass on its yaw ru
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
 `FUN_8004E568` runs every frame the battle-end signal is `0xFE`, the battle exits on
-`ctx[+0x6CE] >= 0x43`, and the **acting slot** `ctx[+0x13]` strikes the pose.
+`ctx[+0x6CE] >= 0x43`, and the fighter in the **acting slot** `ctx[+0x13]` plays the victory pose.
 
 - `FUN_80046A20` stops stepping the action SM once `DAT_8007BD71 == 0xFE` (`0x80047040`) and calls
   `FUN_8004E568` every frame (`0x800470D0..0x800470E8`); the exit test is `slti v0,v0,0x43` on
@@ -430,8 +430,8 @@ no-bit path's `beq` to `0x801E4584` jumps the one `subu s0,s0,v0` at `0x801E4580
 
 `disassembly` + `capture`. An injected Zenoir or Gola Gola reads `9998` / `9999` in retail. The
 summon roll looks the spell up on the caster's list (`FUN_801DD864`); a spell off the list reads list
-slot `0x20`, whose level is `0`, so the power's `srl` by `level - 1` wraps and the roll caps. It is an
-artefact of the injection; no cast in play gets there.
+slot `0x20`, whose level is `0`, so the power's `srl` by `level - 1` wraps and the roll caps. It happens only
+with an injected cast; no cast in play reaches it.
 
 Owning page: [`battle-formulas.md`](../../../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned).
 
@@ -443,7 +443,7 @@ Evidence: `disassembly` for the rules, `capture` for the states. Three separate 
 
 - **The replay's stream.** The strike loop stages a byte and tests the terminator at the new cursor on the same pass (`0x801E3998..0x801E39AC`), so a one-byte queue leaves for `0x1F` on its first pass. `battle_cave01_mushroom_strike` holds `06 06 00`, cursor `1`, the swing staged over the arrival's idle (`+0x1DC` bit 1); a replay that draws `05 00` leaves `0x1E` at age `0`, and `age_short` re-runs it on the state's first tick, ahead of the first case-7 arm. Such a capture takes the [stream fallback](../../../tooling/retail-compare/battle-camera-ease.md#a-swing-staged-behind-the-capture).
 - **A walk-clip capture's accumulator does not date the arrival.** It counts from the walk's last loop re-commit. `battle_nilboa_warfish_strike` reads `288` at gap `1490`, increment `150`, one pass under case 7. The increments fall on a ladder from `0x700` (`ceil(gap / 0xC)`, then `gap -= inc * step`), so the increment names the pass (`strike_passes_off_table`).
-- **The monster's pull-in.** `FUN_801E93C8` keeps `ctx[+0x243]` while the seat's clip has `+0x87` set (`0x801E9458..0x801E94A4`). Without that read the gate stands open, the strike loop's tail clears the latch the commit stored, and case 7's glide chases the unpulled depth.
+- **The monster's pull-in.** `FUN_801E93C8` keeps `ctx[+0x243]` while the seat's clip has `+0x87` set (`0x801E9458..0x801E94A4`). Without that read the gate is open, the strike loop's tail clears the latch the commit stored, and case 7's glide chases the unpulled depth.
 
 Owning pages: [`retail-compare.md`](../../../tooling/retail-compare.md), [`battle-stage-camera.md`](../../../subsystems/battle-stage-camera/camera-action-shots.md#post-strike-shots-cases-7-and-8).
 
@@ -456,7 +456,7 @@ The polls are not idle, so a load the engine answers at once still costs retail'
 
 ### A battle target surface's replay
 
-Grade `disassembly` for the states, `capture` for the frames. The command-flow dispatch tree tests eight sub-cursor values the selection band does not hold (`0x801D0D30..0x801D0DA4`): `0x5B..=0x5E` and `0x64..=0x67`, one per window and target shape, each with its own handler, confirm and cancel. `BattleFlowState` decodes all eight, the World stands the flow byte on the one the open window's session is in, and the magic window's all-target spells wait for their confirm as `0x5E` / `0x67` do. The menu drive walks the window's cursor onto the row the seat's `+0x1DF` names before it confirms.
+Grade `disassembly` for the states, `capture` for the frames. The command-flow dispatch tree tests eight sub-cursor values the selection band does not hold (`0x801D0D30..0x801D0DA4`): `0x5B..=0x5E` and `0x64..=0x67`, one per window and target shape, each with its own handler, confirm and cancel. `BattleFlowState` decodes all eight, the World sets the flow byte to the one the open window's session is in, and the magic window's all-target spells wait for their confirm as `0x5E` / `0x67` do. The menu drive walks the window's cursor onto the row the seat's `+0x1DF` names before it confirms.
 `battle_magic_target_gaza2_retail` (`0x5C`) and `battle_item_allparty_gaza2_retail` (`0x66`) are catalogued and reached on `phase` `1.000`. On the second, the `All Allies` plate is on record `0x3E`'s seat, which `FUN_801D57E8` copies onto the target plaque (`image` `.996`); on the first, the breadcrumb's third tab reads `Magic`, spell `0`'s name, for a Seru spell (`.991`).
 
 Owning page: [`battle-command-flow.md`](../../../subsystems/battle-command-flow.md#the-window-target-sub-cursors).
@@ -470,7 +470,7 @@ Owning page: [`battle-command-flow.md`](../../../subsystems/battle-command-flow.
 `FUN_80047430` hands `(+0x68 >> 4) & 0xFF` to `FUN_801DEA50` at `0x800478B8`, ahead of both the
 `+0x1DC` cut (`0x800478F4`) and the natural-end test (`0x80047A48`). A PCSX-Redux run of
 `cort_evolved_card_first_menu`, breaking on the walker's floor-part seat (`0x801DEF08`), shows the
-evolved Cort's first approach stomp its walk entry's gates `1`, `4`, `7`, `10` and then gate `13` on
+evolved Cort's first approach fire the footstep effects at its walk entry's gates `1`, `4`, `7`, `10` and then gate `13` on
 frame `12` of the 12-keyframe clip (cursor `200`), on the pass the arrival's staged idle cuts the walk.
 `battle_jou_cort_181_strike` holds the same walk: three rings `12` vsyncs apart, the newest on the
 ground Cort arrived on, spaced as the body pair is at keyframes `6`, `9` and `12`.
@@ -488,8 +488,8 @@ Owning page: [`battle-action.md`](../../../subsystems/battle-action.md#the-per-a
 
 *Status:* resolved - the engine re-committed the loop ahead of the cut, and the replay crossed a pass early. Evidence: `disassembly` + `capture`
 
-`battle_jou_cort_181_strike`'s replay drew a walk ring retail's frame lacks, and both halves were the
-port's. In `FUN_80047430` the bit-0 test comes first: `andi v0,v1,0x1` / `bne v0,zero,0x80047940` at
+`battle_jou_cort_181_strike`'s replay drew a walk ring that retail's frame lacks, because of two faults in
+the port. In `FUN_80047430` the bit-0 test comes first: `andi v0,v1,0x1` / `bne v0,zero,0x80047940` at
 `0x800478F4`, the cut's displacement and the commit `jal 0x8004AD80` at `0x80047A3C`, then
 `lw s3,0x4c(s5)` reloads the record the commit installed and falls into the natural-end test at
 `0x80047A48` on that clip, at the zeroed cursor. A loop crossing its end on the pass a bit-0 cut is
