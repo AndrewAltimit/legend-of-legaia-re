@@ -424,7 +424,7 @@
     <li>the <strong>hit leg</strong>, keyed by the kind byte at art descriptor <code>+0x7A</code>;</li>
     <li>the <strong>cast leg</strong>, keyed by spell descriptor byte <code>+0x0A</code>.</li>
   </ul>
-  <p>Status bits do not expire with time. Every store that clears one is a cure, a removal by an accessory or a hit, or a scripted event, so Venom, Toxic, Rot and Curse last until cured (<a href="battle-round-loop.html#the-0x16e-status-halfword---retail-writer-inventory">round loop</a>). The turn counters the port keeps for Numb, Sleep and Confuse have no retail equivalent.</p>
+  <p>Status bits do not expire with time. Every store that clears one is a cure, a removal by an accessory or a hit, or a scripted event, so Venom, Toxic, Rot and Curse last until cured (<a href="battle-round-loop.html#the-0x16e-status-halfword---retail-writer-inventory">round loop</a>). The port has no expiry either: each of its status entries carries a turn byte that starts at 255, which stands for &ldquo;until the battle ends&rdquo;, for Numb, Sleep and Confuse as for the others (<code>StatusKind::default_duration</code>).</p>
   <table class="data-table">
     <thead><tr><th>Status</th><th>Kind byte</th><th>Retail effect</th></tr></thead>
     <tbody>

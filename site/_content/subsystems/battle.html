@@ -196,7 +196,7 @@
   <h3 id="per-frame">Per-frame order</h3>
   <p><code>FUN_80046A20</code> calls the battle routines in the order shown in the upper row. A second routine, <code>FUN_8004CE2C</code>, goes over every actor in four steps.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The battle tick FUN_80046A20 runs one order every battle frame: the scene loader, the seat stager and the party-file loader while the fight loads; then the menu dispatcher on the flow byte, the action state machine on the action byte, the pairwise separation pass, and the actor presentation tick. Beside it, the SCUS sweep FUN_8004CE2C walks every actor in four passes: status reconcile, clip-tag impact arms, per-boss hooks, and the palette-row status recolour.">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The battle tick FUN_80046A20 runs one order every battle frame: the scene loader, the seat stager and the party-file loader while the fight loads; then the menu dispatcher on the flow byte, the action state machine on the action byte, the pairwise separation pass, and the actor presentation tick. Beside it, the SCUS sweep FUN_8004CE2C walks every actor in four passes: guard accessories, clip-tag impact arms, per-boss hooks, and the palette-row status recolour.">
       <defs><marker id="bt-pf-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-group" x="10" y="10" width="860" height="130" rx="6"/>
       <text class="dg-sub dg-start" x="24" y="30">FUN_80046A20, once a battle frame</text>
@@ -217,7 +217,7 @@
       <rect class="dg-group" x="10" y="160" width="860" height="128" rx="6"/>
       <text class="dg-sub dg-start" x="24" y="180">FUN_8004CE2C, a sweep over every actor</text>
       <rect class="dg-node" x="24" y="196" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="119" y="219">1. Status reconcile</text><text class="dg-sub" x="119" y="237">clear expired bits</text>
+      <text class="dg-label" x="119" y="219">1. Guard accessories</text><text class="dg-sub" x="119" y="237">clear blocked statuses</text>
       <rect class="dg-node" x="236" y="196" width="190" height="56" rx="4"/>
       <text class="dg-label" x="331" y="219">2. Clip-tag arms</text><text class="dg-sub" x="331" y="237">tint / freeze / status</text>
       <rect class="dg-node-warn" x="448" y="196" width="190" height="56" rx="4"/>
@@ -232,7 +232,7 @@
   </figure>
   <p>The four steps of the per-actor routine are:</p>
   <ol class="steps">
-    <li><b>Status reconcile</b><span>clears expired status bits</span></li>
+    <li><b>Guard accessories</b><span>clear any status that a worn accessory blocks, such as Venom with a Poison Guard; statuses have no time limit</span></li>
     <li><b>Clip-tag arms</b><span>apply an effect to the target when the acting actor&rsquo;s animation reaches a given keyframe: an impact tint, a pose freeze, a ribbon, or (for one of Noa&rsquo;s arts) the bits that hand a target to the AI</span></li>
     <li><b>Boss hooks</b><span>override camera, pose and scale for the first monster in four boss formations</span></li>
     <li><b>Palette recolour</b><span>tints an actor that has Stone (grey) or Rot (one limb blue)</span></li>

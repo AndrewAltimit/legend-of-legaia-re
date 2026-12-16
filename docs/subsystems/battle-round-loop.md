@@ -794,13 +794,15 @@ So bit `0x400` has a complete consumer / curer lifecycle (hit-strip class, a ded
 
 ## AP / Spirit gauge
 
-Each character has a per-turn AP budget that limits how many art commands they can chain. Retail reads it from the character record's `+0xC9` (`current_ap`) and `+0xCA` (`bonus_ap`) bytes.
+Each turn has a budget of action points that limits how many direction commands the player can enter. In both retail and the port the Arts entry seeds that budget from the battle actor's live AGL gauge (`actor + 0x154`) and subtracts the weapon's cost for each direction ([`arts-command-gauge.md`](arts-command-gauge.md#where-the-gauge-pool-comes-from)).
 
-Port: `ApGauge` ([`crates/engine-battle::ap_gauge`](../../crates/engine-battle/src/ap_gauge.rs)); `World` carries `[ApGauge; 3]`, one per party slot.
+The port also keeps a separate per-member counter, `ApGauge` ([`crates/engine-battle::ap_gauge`](../../crates/engine-battle/src/ap_gauge.rs)), as `[ApGauge; 3]` on the battle state. The Arts entry does not spend it. The Spirit command and the Fury Boost item raise it, and the HUD slot data reads it. It approximates the number of commands a level buys; no retail routine computes it. The character record's `+0xC9` (`current_ap`) and `+0xCA` (`bonus_ap`) bytes are its nominal counterpart, but no traced retail routine reads them for the Arts entry.
 
 - Base AP grows by 1 each 10-level milestone: level 1..9 -> 4 AP, 10..19 -> 5 AP, ..., 60+ -> 10 AP capped (`ap_base_for_level`).
 - `seed_party_battle_stats` seeds `ApGauge::base_ap` from the live character level at battle entry. The round-start `BattleState::reset_party_ap` refills `current_ap` to that base, and Fury Boost extends from / reverts to it.
 - A Spirit press adds `+5` command units (`ApGauge::charge_spirit`). That constant is the port's own; what a retail Spirit turn does is below.
+
+The cost function that goes with this counter, `art_ap_cost`, charges:
 
 | Action constant range | AP cost | Notes |
 |---|---|---|

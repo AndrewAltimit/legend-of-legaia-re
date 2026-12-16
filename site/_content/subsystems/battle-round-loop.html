@@ -297,16 +297,17 @@
     </ul>
   <p>Venom, Toxic, Rot and Curse therefore last until cured, and Sleep and Confuse until a hit or a cure.</p>
   <p>A fallen member keeps its status bits until an item (Medicine or a revival item) or the end of the battle clears them. The poison routine does not test for Stone, so an actor with Stone and Venom still loses HP.</p>
-  <p>The port keeps no count on any status, Numb, Sleep and Confuse included.</p>
+  <p>The port follows the same rule. Its status entries carry a turn byte, but every kind, including Numb, Sleep and Confuse, starts at 255, which no battle reaches (<code>StatusKind::default_duration</code>).</p>
 </section>
 
 <section class="doc-section" id="ap-gauge" data-doc="ap--spirit-gauge">
     <h2>AP and Spirit</h2>
-  <p>The arts entry spends a per-turn budget of action points (<a href="../reference/glossary.html#t-ap-gauge">AP</a>), and the port and retail keep that budget differently.</p>
+  <p>The arts entry spends a per-turn budget of action points (<a href="../reference/glossary.html#t-ap-gauge">AP</a>), and the port uses the same budget as retail.</p>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>What the entry spends is the battle actor&rsquo;s action gauge, seeded at battle setup from the character&rsquo;s live AGL (<a href="arts-command-gauge.html#status-limb-gating">arts command gauge</a>).</dd>
-    <dt class="rpe-port">Port</dt><dd>The port&rsquo;s gauge grows one AP per ten levels - 4 AP at level 1, capped at 10 - and refills at every round start. Every art starter and art body costs one; system actions and the direction bytes are free.</dd>
+    <dt class="rpe-port">Port</dt><dd>The entry seeds its pool from the actor&rsquo;s live AGL gauge and subtracts each direction&rsquo;s weapon cost, as retail does (<code>World::battle.arts_input</code>).</dd>
   </dl>
+  <p>The port also keeps a separate small counter per member, <code>ApGauge</code>, which the Arts entry does not spend. It holds 4 AP at level 1 and one more per ten levels, up to 10, and refills at the start of each round. The Spirit command and the Fury Boost item raise it, and the HUD slot data reads it. Its cost function charges one for each art starter and art body and nothing for system actions and direction bytes. These figures are the port&rsquo;s own approximation of how many commands a level buys, and no retail routine computes them.</p>
   <p>A <strong>Spirit</strong> turn extends that gauge in three steps, all inside the <a href="battle-action.html">action state machine</a>:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Spirit turn. The action seed sends category 4 straight to state 0x46, which sets the Spirit close-up camera and stages an extended gauge of seven fifths of the base plus eight, capped. State 0x47 grows the AP bar one frame step at a time and climbs the plate; 0x48 finishes the plate. The Done band then pays the action accumulator into Spirit, and the next round boundary restores the actor's gauge to the extended value, which the next arts entry opens on.">

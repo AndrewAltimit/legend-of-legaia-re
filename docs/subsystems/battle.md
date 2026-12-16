@@ -635,13 +635,13 @@ A SCUS-resident sweep over the actor table, reached from the battle tick, bounde
 
 ```mermaid
 flowchart TD
-    A["FUN_8004CE2C"] --> B["1. Status reconcile: clear expired +0x16E bits"]
+    A["FUN_8004CE2C"] --> B["1. Guard accessories: clear the +0x16E bits they block"]
     B --> C["2. Clip-tag impact arms: tint / freeze / status on the target"]
     C --> D["3. Boss hooks keyed on DAT_8007BD0C"]
     D --> E["4. CLUT status recolour: Stone grey, blue tint"]
 ```
 
-**1. Status-flag reconcile.** For each actor it walks the condition word in the `0x80084140`-region record and clears matching bits in the status halfword `+0x16E` (masks `0x0001` / `0x0003` / `0x0078` / `0x1000` / `0x0004` / `0x0400`).
+**1. Guard accessories.** For each party member with a non-zero status halfword `+0x16E`, it tests the accessory ability word of the character record (`+0xF4`, read as `0x80084140 + i * 0x414 + 0x6BC`) and clears the status bits that a worn guard accessory blocks. Ability bits `0x400000`, `0x800000`, `0x1000000`, `0x2000000`, `0x4000000` and `0x8000000` clear the masks `0x0001`, `0x0003`, `0x0078`, `0x1000`, `0x0004` and `0x0400`; bit `0x10000000` clears all of these and Sleep (`0x1C7F`). The result is also stored to the record. The step tests no timer, and nothing in it expires (`0x8004CED0..0x8004CFFC`).
 
 **2. Clip-tag impact arms.** Each arm is keyed on the acting actor's committed record `+0x77` (the `attach_key` slot of [`battle-data-pack.md`](../formats/battle-data-pack.md)) and the anim-player node's cursor `+0x68` (sixteenths of a keyframe), and writes to the target named by the acting actor's `+0x1DD`. A tint arm writes the impact-config words `_DAT_801F53D4` / `_DAT_801F53D8` into the target's `+0x04` tint and `+0x21F` selector and stamps `+0x0C = 0x1000`. The table is [below](#the-other-clip-tag-arms).
 

@@ -1064,8 +1064,10 @@ the user's `SCUS_942.54`, disc-gated `magic_xp_disc`),
 `magic_xp::module_heal_xp_gain`, `magic_xp::horn_seat_xp_gain`,
 `magic_xp::JEDO_XP_PER_LIVING_MONSTER`. Live wiring `World::cast_spell_on_slots`
 -> `World::accrue_summon_spell_xp`; XP persists in the record's `+0x8` bytes and
-round-trips through saves. Jedo's non-scripted effect on the monsters themselves
-is not ported (the engine folds the catalog's placeholder outcome).
+round-trips through saves. Jedo's effect on the monsters outside a
+scripted fight is ported as well: arm 30 of the module breaks up every living
+monster and its exit sets their HP to 0 (`World::apply_summon_body_writes`,
+retail `0x801F8814`).
 
 ### Seru-magic side-effects - the element debuffs (`FUN_801F3D3C` + the finisher switch)
 
