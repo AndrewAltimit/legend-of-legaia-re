@@ -142,6 +142,38 @@ fn the_variety_store_opens_after_the_save_point_and_its_line_leaves_the_shop() {
     }
 }
 
+/// A save point opens its menu straight on the Save screen, so backing out of
+/// it closes the menu on the press's own tick, as the native window does: the
+/// root command list is not up for a frame on the way out.
+#[test]
+fn backing_out_of_a_save_point_never_shows_the_root_list() {
+    let Some(mut rt) = village_after_the_mist() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let (_, save) = slots(&rt);
+    rt.debug_talk_to_placement(save);
+    let mut saves = 0;
+    for t in 0..900u32 {
+        let e = match rt.play_menu_owns_frame() {
+            true if saves > 60 && t % 20 == 0 => CIRCLE,
+            false if saves == 0 && t % 12 == 0 => CROSS,
+            _ => 0,
+        };
+        rt.frame_ticks(1, e, e).expect("frame");
+        if rt.play_menu_sub_is_open() {
+            saves += 1;
+        } else if saves > 0 {
+            assert!(
+                !rt.play_menu_is_open(),
+                "tick {t}: the root list came up behind the Save screen"
+            );
+            return;
+        }
+    }
+    panic!("the Save screen was up {saves} ticks and never left");
+}
+
 /// PSX mode hands a reading box's fill over apart from the sprites, a row each,
 /// for the page's GL pass; the clean picture keeps it among them.
 #[test]

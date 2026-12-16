@@ -281,16 +281,22 @@ impl LegaiaRuntime {
                     // `resume(true)` finishes the session and the menu
                     // closes on this same tick.
                     // A Door use's exit code closes the whole menu
-                    // (`FinishedSubsession::close_menu`), as it does natively.
+                    // (`FinishedSubsession::close_menu`), as it does natively,
+                    // and so does a menu that opened straight on its
+                    // sub-screen (a save point's Save): the picker answers
+                    // with its outcome, and a close left to the next tick
+                    // drew the root list for one frame in between.
                     let close = if let Some(m) = self.play_menu.as_mut() {
                         let from_title = m.from_title;
-                        let close = (from_title && m.pending_load_scene.is_none()) || close_menu;
+                        let parked = m.pending_load_scene.is_some();
+                        let mut close = (from_title && !parked) || close_menu;
                         if let Some(root) = self
                             .scene_host
                             .session_mut()
                             .and_then(|s| s.field_menu.as_mut())
                         {
                             let _ = root.resume(from_title || close_menu);
+                            close |= !parked && root.outcome().is_some();
                         }
                         // A parked Load label must outlive this tick: the
                         // page collects it and closes the menu itself.
