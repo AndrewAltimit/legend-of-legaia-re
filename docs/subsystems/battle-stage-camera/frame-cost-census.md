@@ -287,7 +287,8 @@ Gimard breaking up at the end of his summon (`11` objects, `182` triangles, `87`
 The census prices it on the law the field's shattering models already use
 (`derived_cost::SHATTER_CYCLES`: `4774` an object, `50` a vertex, `855` a triangle, `1625` a
 quad). Its triangles and quads come to `297k` of the `298307` cycles retail's `FUN_80029DD8`
-spends on Gimard. `WorldToggles::battle_leaf_shatter`, on by default
+spends on Gimard. The film of Koru's Gigaton Press, which breaks a body up too, reads `1.000`
+with it. `WorldToggles::battle_leaf_shatter`, on by default
 (`LEGAIA_BATTLE_LEAF_SHATTER=0` restores the dispatcher's price). Grade `disassembly` for the
 branch, `capture` (runner) for the cycles.
 
