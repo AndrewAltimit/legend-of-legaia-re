@@ -3670,6 +3670,9 @@ impl World {
                 }
             }
             self.casting.module_flee = true;
+            if let Some(cam) = self.battle.camera.as_mut() {
+                cam.pull_flute_flee_eye();
+            }
             // The creature's node is halted here, its shards with it
             // (`0x801F799C..0x801F79B0`).
             if let Some(slot) = self.casting.summon_actor_slot {
