@@ -334,6 +334,21 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "retail-compare A/B: a body saved inside its own anim tick reads the cursor ring's displayed slot instead of the slot nearer; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_S2C_NO_FLOOR_PIN",
+        "additive": False,
+        "note": "retail-compare A/B: the camera words a pass landed keep the laws' guess instead of the older ordering table's floor; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S2C_NO_LOOP_HEADING",
+        "additive": False,
+        "note": "retail-compare A/B: a strike-loop attacker keeps the RAM's heading instead of the one the camera tasks name; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_BATTLE_CAM_NUDGE",
+        "additive": False,
+        "note": "harness probe (still-camera-fit.py): moves a battle capture's drawn pose by whole units and prints it; a capture child alone reads it",
+    },
+    {
         "env": "LEGAIA_DIAG_UPDATE_SERVER",
         "additive": False,
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",

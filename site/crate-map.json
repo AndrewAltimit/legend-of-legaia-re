@@ -3986,6 +3986,7 @@
     "pcsx-redux",
     "prot",
     "ram-image",
+    "render-kernels",
     "retail-exec",
     "save",
     "scene-formats",
@@ -4000,7 +4001,6 @@
     "lzs",
     "patcher",
     "randomizer",
-    "render-kernels",
     "tmd",
     "ui-formats"
    ],
@@ -4435,6 +4435,7 @@
     "engine-shell",
     "engine-ui",
     "engine-world-views",
+    "parity",
     "web-minigames",
     "web-play",
     "web-viewer"
