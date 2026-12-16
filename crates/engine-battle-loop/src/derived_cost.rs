@@ -286,6 +286,23 @@ mod tests {
         assert_eq!(hblanks(u64::from(VBLANK_IRQ_CYCLES)), 12);
     }
 
+    /// Gimard breaking up at the end of his summon on the retail interpreter:
+    /// `298307` cycles in `FUN_80029DD8`, `388051` in the renderer whole.
+    #[test]
+    fn a_shattering_body_follows_the_runner() {
+        let prims = DerivedUnits {
+            shatter_tris: 182,
+            shatter_quads: 87,
+            ..Default::default()
+        };
+        let got = shatter_walk_cycles(&prims) as i64;
+        assert!((got - 298_307).abs() < 2000, "{got}");
+        assert_eq!(shatter_walk_cycles(&DerivedUnits::default()), 0);
+        // The frame's units and the grounded table both carry it.
+        let base = units_cycles(&DerivedUnits::default());
+        assert_eq!(units_cycles(&prims) - base, shatter_walk_cycles(&prims));
+    }
+
     #[test]
     fn interrupts_land_once_a_vblank() {
         let frame = u64::from(FRAME_IRQ_CYCLES);

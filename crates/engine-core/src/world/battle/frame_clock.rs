@@ -1238,7 +1238,8 @@ impl World {
 
     /// Whether a summon band's arms run on their own frames' cost, the census's
     /// work and the stop watch's polls while the module's line plays, in place
-    /// of the arm table a recording of one fight holds
+    /// of the arm table a recording of one fight holds: the modules of
+    /// [`OWN_COST_SUMMONS`](legaia_engine_cast::cast_module_frame_step::OWN_COST_SUMMONS)
     /// ([`crate::world::WorldToggles::battle_summon_own_cost`]). On PCSX-Redux's
     /// timing alone: a console's and Mednafen's arms keep their own tables.
     pub(in crate::world) fn summon_band_priced(&self) -> bool {
@@ -1250,6 +1251,14 @@ impl World {
             && self.toggles.battle_frame_span_law
             && self.battle.linked_polys.is_some()
             && self.battle.derived_units.is_some()
+            && self
+                .casting
+                .summon_stager
+                .as_ref()
+                .and_then(|st| self.cast_module_for(st.spell_id))
+                .is_some_and(|e| {
+                    legaia_engine_cast::cast_module_frame_step::OWN_COST_SUMMONS.contains(&e)
+                })
     }
 
     /// Whether a capture-band module's own CD-XA line loads the frame now:

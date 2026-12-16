@@ -1680,6 +1680,22 @@ mod tests {
         .linked()
     }
 
+    /// A shattering mesh counts its drawn objects, vertices and shards, and
+    /// nothing of the dispatcher's.
+    #[test]
+    fn a_shattering_mesh_counts_shards_not_links() {
+        let mesh = LinkMesh {
+            objects: vec![quad_object(1.0, 0.5, [0.0, 0.0]); 3],
+        };
+        let mut u = DerivedUnits::default();
+        assert_eq!(count_shatter(&mesh, Some(&[true, false, true]), &mut u), 4);
+        assert_eq!(
+            (u.shatter_objects, u.shatter_verts, u.shatter_quads),
+            (2, 8, 2)
+        );
+        assert_eq!((u.shatter_tris, u.objects, u.prims.linked()), (0, 0, 0));
+    }
+
     /// The units count the primitives the links leave out: the off-screen
     /// ones and the culled ones apart.
     #[test]

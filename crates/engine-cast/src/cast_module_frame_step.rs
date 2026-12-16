@@ -30,6 +30,17 @@
 //! The step matters beyond the camera's rate: a record an arm seats every pass
 //! seats half as many at `4` as at `2`.
 
+/// The summon modules whose band runs on its own frames' cost on PCSX-Redux's
+/// timing, not on [`ARM_STEPS`]: the census's work, times the stop watch's
+/// share from the line's `CdlReadS` to its `Pause`, gives retail's step and
+/// frame length arm by arm in more than the one fight the table was read in.
+/// Gimard's (PROT `0903`) does on the Gobu Gobu opener and on Gaza's second
+/// fight, whose lighter stage retail runs on other steps than the table's. A
+/// module stays on the table until its effects' own work is priced: over
+/// twenty of the casts the census alone reads retail's step on about four
+/// passes in five, the table on nearly all in its own fight.
+pub const OWN_COST_SUMMONS: &[u32] = &[903];
+
 /// `(PROT entry, step by module phase)`, read on PCSX-Redux
 /// ([`CdTiming::PcsxRedux`]).
 const ARM_STEPS: &[(u32, &[u8])] = &[

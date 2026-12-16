@@ -416,3 +416,39 @@ Taking the displayed frame (the gate's tick less the two-frame display lag)
 for every capture on the cadence does not help: on the replayed casts the
 summon flash moves off retail's (`juggernaut_summon_mid_cast` `.788`,
 `freed_summon_mid_cast` `.023`).
+
+## A summon on its own cost
+
+In short: the arm table holds what one fight's frames ran at. Gimard's summon no longer uses it
+on PCSX-Redux's timing, because his frames' own work gives retail's steps in two fights.
+
+The table was read on the Gobu Gobu opener, and retail paces a summon by each frame's cost, so
+on another stage the arms run other steps. Gimard's arm `12` runs `67` passes there and `97` in
+Gaza's second fight, where the table gave `73`.
+
+What a frame of the band costs is its census work, times the CD stop watch's share while the
+module's line polls. The line is timed as the drive runs it: `CdlSetloc` and `CdlSeekL` go out on
+the cue's pass, `CdlReadS` `3.24` vsyncs later when the seek answers, and the `Pause` where the
+sector law puts it (`World::time_summon_line`). Two fights' `--cd-trace` recordings read `186211`
+to `186311` hblanks from `CdlReadS` to `Pause`, and the law gives `186394`. The share is the arts
+shouts' measured one (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`). Retail's frame lengths and
+the port's, in vsyncs, on the polled arms:
+
+| Arm | Gobu Gobu, retail / port | Gaza, retail / port |
+|---|---|---|
+| `4` (after its first two frames) | `8` / `7` to `8` | `9` / `8` |
+| `6`, its first `16` frames | `4` / `4` | `4` / `5` |
+| `11` | not read | `4` to `6` / `4` to `6` |
+| `12`, under the line | `8` / `7` to `8` | `8` to `10` / `8` |
+
+The creature [breaking up](frame-cost-census.md#a-body-breaking-up) is what makes arm `12` open
+dear, and it has to be priced before the arm can leave the table.
+
+`cast_module_frame_step::OWN_COST_SUMMONS` names the modules that run this way, Gimard's alone,
+under `WorldToggles::battle_summon_own_cost` (on; `LEGAIA_BATTLE_SUMMON_OWN_COST=0` restores the
+table). It is not a general switch. Over twenty of the Seru casts on their recorded fight the
+census and the polls read retail's step on `.78` of the band's passes against the table's `.99`:
+the other modules' effects do work the census does not price, and each has to be explained, as
+Gimard's shatter was, before its table can go. A console's and Mednafen's timings keep their own
+tables. Grade `capture` (CD traces, runner) for the work and the window, `capture` (films) for
+the steps.

@@ -275,6 +275,22 @@ agree with retail on `.90` to `.94` of their game time and Tri-Somersault's arts
 (`1.0`, `.964` on the table); the enemy casts' `0x2B..0x2E` and Done band agree further, and Gimard's
 Tail Flare plays all fifteen cues with no window.
 
+## A body breaking up
+
+A body, ghost or effect part whose `+0x7A` is up leaves the dispatcher: `FUN_80048A08` tests the
+floor clip's `+0x42` first (`0x80048E9C`), then `+0x7A` (`0x80048EAC`), and hands each object to
+the [shatter renderer](../renderer/shatter.md) `FUN_80029888`, which splits and moves every
+primitive itself in `FUN_80029DD8`. Counted as a dispatcher draw, such a body reads far too cheap.
+Gimard breaking up at the end of his summon (`11` objects, `182` triangles, `87` quads) costs
+`388051` cycles there, `181` hblanks, about `160` over what the leaves read.
+
+The census prices it on the law the field's shattering models already use
+(`derived_cost::SHATTER_CYCLES`: `4774` an object, `50` a vertex, `855` a triangle, `1625` a
+quad). Its triangles and quads come to `297k` of the `298307` cycles retail's `FUN_80029DD8`
+spends on Gimard. `WorldToggles::battle_leaf_shatter`, on by default
+(`LEGAIA_BATTLE_LEAF_SHATTER=0` restores the dispatcher's price). Grade `disassembly` for the
+branch, `capture` (runner) for the cycles.
+
 ## The derived table
 
 The census's terms are fits to films. `retail-exec` counts what each

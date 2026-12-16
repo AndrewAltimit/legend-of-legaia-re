@@ -426,14 +426,13 @@ Blow falls although it runs fewer passes off retail's step (`6` against `9`): th
 late steps had cancelled.
 
 Garmel's `rand()` word parts from retail's at the end gate under either form, and agrees with
-them off. That agreement is a coincidence. Both runs leave retail's stream on the tenth pass of
-the return `0x20`: the engine's shout polls that pass whole, and retail's drive has stopped
-polling by then. The extra draws are then cancelled by the four passes the line runs short.
-
-Gaza's kill by Gimard (`gaza2_s81_kill`) is another cause. Its summon frames are priced by the
-arm table recorded on the Gobu fight, so phase `12` runs `74` passes against retail's `97`
-(the Gobu fight runs `67` against `67`), while the census prices Gaza's own frames there within
-about twenty hblanks of retail's after the first two dozen passes.
+them off. Pass by pass that agreement is a coincidence of counts. With them off the engine draws
+retail's words for `59` passes from the film's start and parts where the line prices a frame
+`730`, over the step-`4` edge; the later passes' surplus and the four passes it runs short then
+cancel. The per-path term stays on retail's words for `61` passes and parts on one frame priced
+`722`, one hblank over the edge. The shout's polls are not the cause: four `--cd-trace`
+recordings of the fight read `98645` to `98683` hblanks from `CdlReadS` to `Pause`, and the
+sector law (`frame_clock::arts_shout_sector_window_hblanks`) gives `98669`.
 
 Grade `disassembly` for the bank pick and the path difference, `capture` (runner) for the cycles
 and counts, `capture` (films) for the scores.
