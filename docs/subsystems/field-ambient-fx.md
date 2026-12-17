@@ -1155,6 +1155,20 @@ at `0x8003F3C8`), so a read that lands inside the walk sees a partial count.
 The spawner compares that word as the last walk left it, so one frame's
 spawns can overshoot the cap by what one frame can spawn.
 
+<a id="a-raised-gate-can-hold-an-empty-pool"></a>
+
+**A raised gate can hold an empty pool.** The emitter samples the whole
+visible-tile window, but the update frees a record whose two halves both cull
+(`0x8003F7E0..0x8003F804`), so a sheet that projects off the screen lives one
+walk. A scripted shot that frames a small part of the window therefore keeps
+few sheets however fast the emitter spawns. `urudre2`'s dark-floor shot (camera
+`H = 240`, pitch `470`) is the case: its state holds the gate up, the scene's
+one region enabled, the live word at `0` and no alive record, with 33 slots
+written earlier in the beat. A PCSX-Redux probe from that state counts, over the
+next 29 walks, 67 slot pops and 67 frees, and of the 172 halves those walks
+submit to `FUN_8003F86C` 78 cull left of the screen (`0x8003F930`), 54 right
+of it (`0x8003F950`), 21 above or below, and 19 link (capture).
+
 **Sheet size and art.** The half-width is `(0x180 + (age >> 4)) >> 1`.
 Retail adds a byte from `FUN_8003F838` here, but it seeds that PRNG's state
 with the record's age rate first, and the step

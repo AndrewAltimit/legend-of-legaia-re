@@ -228,6 +228,23 @@ passes was one too many on a PCSX-Redux state saved before its walk.
   triangle and the screen does not is this lag, not a draw-order rule.
 - `concnow_field_door_hop` reads `1.000`.
 
+### A raised gate over an empty pool
+
+The child installs only live records, so a state whose pool holds none passes no
+`LEGAIA_SEAT_FOG`, and the frame draws whatever the child's own pool spawned. With the gate up and
+a region enabled, that pool fills on the child's own `rand()` stream, so its sheets stand where no
+retail sheet does. An empty pool under a raised gate is a real retail state: a shot that frames a
+small part of the visible-tile window culls most new sheets on their first walk
+([the pool's cull](../../subsystems/field-ambient-fx.md#a-raised-gate-can-hold-an-empty-pool)).
+
+`urudre2_dark_floor` is the case. Its RAM holds the gate up, the scene's one region enabled and
+no live record, and neither of its two ordering tables holds a sheet (CLUT `0x7640`). The child
+drew four half-sheets of its own pool across the top right of the floor, and the subtractive
+purple grade left them as a brighter patch, two 5-bit steps up on every channel, over rows
+`0..31`. With the shake corrected (`field-shake-displayed-pair`), installing an empty pool
+(`LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG=none'`) takes the still from `.9510` to `.9998`; on its
+own it takes it from `.4005` to `.4237`.
+
 ### Vertical offset
 
 A sheet is drawn against the camera's eased vertical offset `_DAT_8007BCAC` (`FUN_8003F3FC` at
