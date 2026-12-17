@@ -146,8 +146,8 @@ pub const VBLANK_INTERRUPT_CYCLES: u32 = 24_900;
 pub const OTHER_INTERRUPT_CYCLES_PER_VSYNC: u32 = 5_000;
 
 use super::field_frame_cost::{
-    COST_PER_CYCLER_CALL, COST_PER_CYCLER_TEXEL, COST_PER_CYCLER_ZERO_TEXEL, FIELD_FRAME_COST_MAX,
-    FieldFrameFeatures,
+    COST_PER_CYCLER_CALL, COST_PER_CYCLER_TEXEL, COST_PER_CYCLER_ZERO_TEXEL,
+    COST_SAVED_PER_CYCLER_GREY_TEXEL, FIELD_FRAME_COST_MAX, FieldFrameFeatures,
 };
 use legaia_engine_battle_loop::derived_cost::SHATTER_CYCLES;
 
@@ -1351,7 +1351,8 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // The cyclers' measured terms, in 1/1024 hblank.
     let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
         + n(f.cycler_texels) * COST_PER_CYCLER_TEXEL
-        + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL;
+        + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL
+        - n(f.cycler_grey_texels) * COST_SAVED_PER_CYCLER_GREY_TEXEL;
     let work_x100 = cycles * 10_000 / CYCLES_PER_HBLANK_X100
         + (ticked >> 10) * 100
         + if f.other_measured {

@@ -337,10 +337,11 @@ pub fn field_frame_cost(f: &FieldFrameFeatures) -> i32 {
         (f.fog_quads, COST_PER_FOG_HALF_SHEET),
         (f.parts, COST_PER_PART),
     ];
-    let cycler: [(u32, i64); 3] = [
+    let cycler: [(u32, i64); 4] = [
         (f.cycler_calls, COST_PER_CYCLER_CALL),
         (f.cycler_texels, COST_PER_CYCLER_TEXEL),
         (f.cycler_zero_texels, COST_PER_CYCLER_ZERO_TEXEL),
+        (f.cycler_grey_texels, -COST_SAVED_PER_CYCLER_GREY_TEXEL),
     ];
     let sum: i64 = terms
         .iter()
@@ -378,6 +379,14 @@ pub const COST_PER_PART: i64 = 1_426;
 pub const COST_PER_CYCLER_CALL: i64 = 1_311;
 pub const COST_PER_CYCLER_TEXEL: i64 = 234;
 pub const COST_PER_CYCLER_ZERO_TEXEL: i64 = 38;
+/// What an achromatic texel spares of [`COST_PER_CYCLER_TEXEL`], 1/1024
+/// hblank (counted, not fitted): `FUN_8001A78C` returns after its
+/// saturation test (seven instructions and three stores or loads from
+/// `0x8001A7F8`) where a chromatic texel runs the hue division of its
+/// largest channel (`22`, `25` or `27` instructions and five accesses for
+/// red, green or blue), `32..42` cycles more on PCSX-Redux's two a
+/// instruction and one an access: `36` cycles, `17/1024` hblank.
+pub const COST_SAVED_PER_CYCLER_GREY_TEXEL: i64 = 17;
 
 /// Whether the field draw walk `FUN_8001ADA4` drops placed object `p`
 /// before its primitives under the frame's camera `gte`, past the tile cull.
@@ -574,6 +583,10 @@ pub struct FieldFrameFeatures {
     pub cycler_calls: u32,
     pub cycler_texels: u32,
     pub cycler_zero_texels: u32,
+    /// Of [`Self::cycler_texels`]: the achromatic ones, which leave the
+    /// `RGB -> HSV` conversion before its hue division
+    /// ([`super::ambient::achromatic_texels`]).
+    pub cycler_grey_texels: u32,
     /// The derived cost's finer counts ([`super::field_frame_units`]): the
     /// decoration loop's rows and the cells of its span inside the walk
     /// box; the ground window's rows and cells; each layer's dispatcher
@@ -1267,9 +1280,19 @@ impl World {
     fn field_frame_price_now(&mut self, reprice: bool) -> Option<i32> {
         let mut f = self.field_frame_features()?;
         if reprice {
-            (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels) = self.field_cost_open_cyclers;
+            (
+                f.cycler_calls,
+                f.cycler_texels,
+                f.cycler_zero_texels,
+                f.cycler_grey_texels,
+            ) = self.field_cost_open_cyclers;
         } else {
-            self.field_cost_open_cyclers = (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels);
+            self.field_cost_open_cyclers = (
+                f.cycler_calls,
+                f.cycler_texels,
+                f.cycler_zero_texels,
+                f.cycler_grey_texels,
+            );
         }
         let cost = self.field_price(&f) + self.field_cost_offset;
         // Retail's entry is `max(cpu, gpu of the previous table)`.
@@ -2972,6 +2995,7 @@ impl World {
             match p.cycler.texels.as_ref() {
                 Some(t) => {
                     f.cycler_texels += p.cycler.lit;
+                    f.cycler_grey_texels += p.cycler.grey;
                     f.cycler_zero_texels += t.len() as u32 - p.cycler.lit;
                 }
                 None => {

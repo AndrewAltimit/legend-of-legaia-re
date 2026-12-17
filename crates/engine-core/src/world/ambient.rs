@@ -358,9 +358,31 @@ pub struct CyclerCapture {
     /// Of [`Self::texels`], the non-zero ones: what the recolour converts
     /// (a zero texel is copied through).
     pub lit: u32,
+    /// Of [`Self::lit`], the achromatic ones (`r == g == b`): the
+    /// recolour's `RGB -> HSV` leaves them on its saturation test, before
+    /// the hue division ([`achromatic_texels`]).
+    pub grey: u32,
     /// Op `0x2C` ran on this tick: the capture is read once the tick's
     /// uploads have landed.
     pub due: bool,
+}
+
+/// The non-zero texels of a capture whose three 5-bit channels are equal.
+///
+/// The recolour `FUN_80019D50` converts each non-zero texel with
+/// `FUN_8001A78C`, which stores `S = (max - min) * 256 / max` and returns at
+/// once when it is zero (`bne v0,zero` at `0x8001A804`, `jr ra` at
+/// `0x8001A80C`); only a chromatic texel goes on to the hue division of its
+/// largest channel (`0x8001A814..0x8001A890`). The New Game opening's tint
+/// parts capture the rows its grey parts left achromatic, so they take that
+/// return on every texel.
+///
+/// REF: FUN_8001A78C, FUN_80019D50
+pub fn achromatic_texels(texels: &[u16]) -> u32 {
+    texels
+        .iter()
+        .filter(|&&c| c != 0 && c & 0x1F == (c >> 5) & 0x1F && c & 0x1F == (c >> 10) & 0x1F)
+        .count() as u32
 }
 
 /// A mesh-bearing ambient part with armed VDF morph lanes - the input the
@@ -1965,6 +1987,7 @@ impl World {
             // Op `0x30`'s restore reads the rect's newest capture.
             self.ambient.cell_captures.insert(rect, texels.clone());
             self.ambient.fx[i].cycler.lit = texels.iter().filter(|&&c| c != 0).count() as u32;
+            self.ambient.fx[i].cycler.grey = achromatic_texels(&texels);
             self.ambient.fx[i].cycler.texels = Some(texels);
         }
     }

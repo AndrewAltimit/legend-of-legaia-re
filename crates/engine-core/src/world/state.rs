@@ -131,9 +131,9 @@ pub struct World {
     /// off its own draw (`World::reprice_field_frame_in_flight`).
     pub field_cost_reprice_due: bool,
     /// The CLUT-cell cycler uploads the frame in flight was priced with as
-    /// it opened (calls, texels, zero texels): a count of what the frame's
+    /// it opened (calls, texels, zero texels, achromatic texels): a count of what the frame's
     /// own tick uploads, which the re-price keeps.
-    pub field_cost_open_cyclers: (u32, u32, u32),
+    pub field_cost_open_cyclers: (u32, u32, u32, u32),
     /// The CD-XA read's vsyncs left as the field frame in flight opened
     /// (`AudioState::field_xa_busy_frames` at its opening price), and that
     /// count while the frame is re-priced a vsync on
@@ -630,7 +630,7 @@ impl World {
             field_cost_priced: false,
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
-            field_cost_open_cyclers: (0, 0, 0),
+            field_cost_open_cyclers: (0, 0, 0, 0),
             field_cost_open_xa_left: 0,
             field_cost_xa_left_open: None,
             field_cost_event_cycles: 0,
