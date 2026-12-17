@@ -597,6 +597,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // The field ripple's band emitter priced
         // (`WorldToggles::field_cost_ripple`).
         ("LEGAIA_FIELD_COST_RIPPLE", &mut toggles.field_cost_ripple),
+        // The VRAM scrollers priced by whether they fired
+        // (`WorldToggles::field_cost_scroll_fire`).
+        (
+            "LEGAIA_FIELD_COST_SCROLL_FIRE",
+            &mut toggles.field_cost_scroll_fire,
+        ),
         // The swap poller's stage-6 re-attach priced
         // (`WorldToggles::field_cost_bgm_reattach`).
         (

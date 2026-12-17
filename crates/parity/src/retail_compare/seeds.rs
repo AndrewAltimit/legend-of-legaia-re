@@ -2352,9 +2352,16 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
                 field_5c: game_anchors::i16_at(ram, n + 0x5C),
                 pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
                 cell: None,
+                scroll_countdown: scroll_countdown(ram, n),
             })
         })
         .collect()
+}
+
+/// A mode-4 scroller part's period countdown `+0xC6`: time since its spawn,
+/// which an engine that respawns the scene's tree does not replay.
+fn scroll_countdown(ram: &[u8], n: u32) -> Option<i16> {
+    (game_anchors::i16_at(ram, n + 0x5A) == 4).then(|| game_anchors::i16_at(ram, n + 0xC6))
 }
 
 /// Where the field's actor-pool block lives in RAM (`0x8007C348`), which a
@@ -2410,6 +2417,7 @@ pub fn retail_stashed_part_vm(
                     mode: game_anchors::u16_at(ram, n + 0x9E),
                 }
             }),
+            scroll_countdown: scroll_countdown(ram, n),
         })
         .collect()
 }
@@ -2479,6 +2487,7 @@ pub fn retail_emitters(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Am
                     field_5c: h(0x5C),
                     pos: [h(0x14), h(0x16), h(0x18)],
                     cell: None,
+                    scroll_countdown: None,
                 },
                 pos: [h(0x14), h(0x16), h(0x18)],
                 levels: (h(0x90), h(0x92)),

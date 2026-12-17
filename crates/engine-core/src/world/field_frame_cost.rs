@@ -679,6 +679,13 @@ pub struct FieldFrameFeatures {
     pub cycler_parts: u32,
     pub scroll_parts: u32,
     pub emitter_parts: u32,
+    /// Of [`Self::scroll_parts`]: those whose period fired on the frame's
+    /// part tick, so the tick ran the strip rotation
+    /// ([`WorldToggles::field_cost_scroll_fire`](super::WorldToggles::field_cost_scroll_fire)).
+    pub scroll_fired_parts: u32,
+    /// Price the scrollers by whether they fired
+    /// ([`Self::scroll_fired_parts`]) rather than at the class mean.
+    pub scroll_fire_split: bool,
     /// Whether the player moved on the last tick.
     pub player_moving: bool,
     /// The live move-VM parts on draw kind `4` (the sprite emitter).
@@ -1819,9 +1826,26 @@ impl World {
     /// carries only the change. A scene entry drops it. `None` without a
     /// published view.
     pub fn anchor_field_frame_cost(&mut self, measured: i32) -> Option<i32> {
-        // The level is the frame's standing work, not a one-off its tick ran.
+        // The level is the frame's standing work, not a one-off its tick ran:
+        // no re-centre, and only the strip rotations that run on every tick.
+        // The anchor's ring sample is one of the ring's lowest, a frame no
+        // scroller on a longer period fired on; one whose period is under
+        // the frame step fires on every tick (`dolk`'s two waterfall strips).
+        let step = u16::from(self.clock.frame_step.max(1));
+        let every_tick = self
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| {
+                !p.finished
+                    && p.state.move_substate != 4
+                    && p.state.move_submode == legaia_engine_field::vram_scroll::RENDER_MODE_SCROLL
+                    && legaia_engine_field::vram_scroll::period(&p.state) < step
+            })
+            .count() as u32;
         let f = FieldFrameFeatures {
             event_cycles: 0,
+            scroll_fired_parts: every_tick,
             ..self.field_frame_features()?
         };
         self.field_cost_offset = measured - self.field_price(&f);
@@ -2032,6 +2056,7 @@ impl World {
             other_measured: self.toggles.field_cost_other_measured,
             cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
+            scroll_fire_split: self.toggles.field_cost_scroll_fire,
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {
                 self.field_floor_scan_cycles()
             } else {
@@ -2583,7 +2608,10 @@ impl World {
             match (s.move_substate, s.move_submode) {
                 (5, _) => f.static_parts += 1,
                 (_, 3) => f.cycler_parts += 1,
-                (_, 4) => f.scroll_parts += 1,
+                (_, 4) => {
+                    f.scroll_parts += 1;
+                    f.scroll_fired_parts += u32::from(p.scroll_fired);
+                }
                 (_, 5) => f.emitter_parts += 1,
                 // A plain part whose wait runs out on this frame's drain
                 // enters the move VM for the passes its last run took.

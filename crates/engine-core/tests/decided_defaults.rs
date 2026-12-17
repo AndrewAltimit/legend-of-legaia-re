@@ -53,6 +53,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("field_cost_shatter", t.field_cost_shatter),
         ("field_cost_tint_bank", t.field_cost_tint_bank),
         ("field_cost_ripple", t.field_cost_ripple),
+        ("field_cost_scroll_fire", t.field_cost_scroll_fire),
         ("field_cost_clut_fades", t.field_cost_clut_fades),
         ("field_cost_clut_fade_arm", t.field_cost_clut_fade_arm),
         ("field_cost_bgm_reattach", t.field_cost_bgm_reattach),

@@ -464,6 +464,19 @@ const TICK_ACTOR_CYCLES: i64 = 350;
 const TICK_MODEL_ACTOR_CYCLES: i64 = 551;
 const TICK_PLAIN_PART_CYCLES: i64 = 1_303;
 const TICK_SCROLL_PART_CYCLES: i64 = 4_120;
+/// A VRAM scroller's tick by whether its period fires on it
+/// ([`FieldFrameFeatures::scroll_fire_split`]): `720` cycles for the arm
+/// alone (`retail-exec actor-ticks` on a `tunnelc` `P2[14]` film state at
+/// vsync `1752` and the four frames after it). A tick that rotates its strip
+/// runs `StoreImage`, `MoveImage` and `LoadImage` (`0x80022D68..0x80022EDC`):
+/// `5305` cycles of CPU there, and each transfer waits on the GPU (libgpu's
+/// sync polls `VSync(-1)` and three GPU interrupts land inside the tick on
+/// the interpreter's profile), which the CPU count leaves out. The fire is
+/// priced at what the recompiler film's frames add for it: `tunnelc`'s two
+/// scrollers (periods `3` and `7` at step `2`) put `9` hblanks on a frame one
+/// fires on and `14` on one both fire on, about `14700` cycles a fire.
+const TICK_SCROLL_PART_WAIT_CYCLES: i64 = 720;
+const TICK_SCROLL_PART_FIRE_CYCLES: i64 = 14_700;
 const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
@@ -1259,7 +1272,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         }
         + n(f.static_parts) * TICK_STATIC_PART_CYCLES
         + n(f.cycler_parts) * TICK_PART_CYCLES
-        + n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES
+        + if f.scroll_fire_split {
+            n(f.scroll_parts).saturating_sub(n(f.scroll_fired_parts)) * TICK_SCROLL_PART_WAIT_CYCLES
+                + n(f.scroll_fired_parts) * TICK_SCROLL_PART_FIRE_CYCLES
+        } else {
+            n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES
+        }
         + n(f.emitter_parts) * TICK_EMITTER_PART_CYCLES
         + {
             let plain = n(f.parts)

@@ -236,6 +236,11 @@ pub struct AmbientVmSeed {
     /// A mode-3 CLUT-cell cycler's levels where the seed carries them
     /// ([`AmbientCellSeed`]); `None` keeps the engine's.
     pub cell: Option<AmbientCellSeed>,
+    /// A mode-4 scroller's period countdown `+0xC6` where the seed carries
+    /// it; `None` keeps the engine's. The countdown is time since the part's
+    /// spawn, which a respawned tree does not replay: `tunnelc`'s two
+    /// scrollers fired a game frame after retail's on every period.
+    pub scroll_countdown: Option<i16>,
 }
 
 /// A mode-3 CLUT-cell cycler's own words (`clut_cell_fx::mode3_integrate`
@@ -328,6 +333,11 @@ pub struct AmbientPart {
     /// entered the VM ran (`0` before it first ran): what the frame-cost
     /// model prices a tick that enters it by.
     pub last_vm_ops: u16,
+    /// Whether the part's last tick fired its mode-4 strip rotation: the
+    /// tick ran the rotate's `MoveImage` passes (`FUN_80021DF4`'s mode-4
+    /// arm), which the frame-cost model prices
+    /// ([`super::WorldToggles::field_cost_scroll_fire`]).
+    pub scroll_fired: bool,
 }
 
 /// A mode-3 part's own capture buffer and what its arm did this tick.
@@ -681,6 +691,11 @@ impl World {
             st.field_5c = seed.field_5c;
             [st.world_x, st.world_y, st.world_z] = seed.pos;
             st.world_y_mirror = seed.pos[1];
+            if let Some(count) = seed.scroll_countdown
+                && st.move_submode == vram_scroll::RENDER_MODE_SCROLL
+            {
+                st.anim_block_u16_set(vram_scroll::COUNTDOWN_OFFSET, count as u16);
+            }
             if let Some(c) = seed.cell {
                 [st.tween_src_x, st.tween_src_y, st.tween_src_z] = c.adds;
                 [st.tween_scale_x, st.tween_scale_y, st.tween_scale_z] = c.rates;
@@ -1035,6 +1050,7 @@ impl World {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            scroll_fired: false,
         });
         Some(self.ambient.fx.len() - 1)
     }
@@ -1137,6 +1153,7 @@ impl World {
             if captured {
                 part.cycler.due = true;
             }
+            part.scroll_fired = scroll_fx.is_some();
             if let Some(fx) = scroll_fx
                 && part.scroll_fx.len() < MAX_PENDING_SCROLLS
             {
@@ -2220,6 +2237,7 @@ mod part_vm_seat_tests {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            scroll_fired: false,
         }
     }
 
@@ -2232,6 +2250,7 @@ mod part_vm_seat_tests {
             loops: [0; 4],
             field_5c: 0,
             pos: [x, 0, 0],
+            scroll_countdown: None,
         }
     }
 

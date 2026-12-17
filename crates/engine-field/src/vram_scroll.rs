@@ -66,6 +66,8 @@ use legaia_engine_vm::move_vm::ActorState;
 const OFF_PERIOD: usize = 0xC4 - 0xAC;
 /// `+0xC6` - the live countdown.
 const OFF_COUNTDOWN: usize = 0xC6 - 0xAC;
+/// [`OFF_COUNTDOWN`] for a seat from a retail state's `+0xC6`.
+pub const COUNTDOWN_OFFSET: usize = OFF_COUNTDOWN;
 /// `+0xCC` - the horizontal step per fired period.
 const OFF_H_STEP: usize = 0xCC - 0xAC;
 /// `+0xCE` - the vertical step per fired period.
@@ -146,6 +148,13 @@ pub fn rolled_over(state: &ActorState, vsyncs: u32) -> Option<VramScrollFx> {
 /// dropped: the retail descriptor arithmetic (`w - sw` as a `u16` store)
 /// wraps there and would read outside the rect. No authored record in the
 /// retail corpus reaches that case.
+/// A scroller's period reload `+0xC4`: it fires once every
+/// `period / frame_step + 1` ticks, so on every tick when the period is
+/// under the step.
+pub fn period(state: &ActorState) -> u16 {
+    state.anim_block_u16(OFF_PERIOD)
+}
+
 pub fn mode4_integrate(state: &mut ActorState, frame_step: u8) -> Option<VramScrollFx> {
     let step = u16::from(frame_step);
     let next = state.anim_block_u16(OFF_COUNTDOWN).wrapping_sub(step);

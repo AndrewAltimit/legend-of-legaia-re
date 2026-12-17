@@ -1302,6 +1302,7 @@ fn the_hall_hook_copies_the_leader_and_sets_v() {
         cycler: Default::default(),
         prev_morph_weights: Vec::new(),
         last_vm_ops: 0,
+        scroll_fired: false,
     });
     let mut host = crate::world::vm_hosts::MoveVmHostImpl {
         world: &mut world,

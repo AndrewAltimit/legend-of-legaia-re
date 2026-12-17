@@ -842,6 +842,15 @@ pub struct WorldToggles {
     /// had paged its first boxes a frame late. The native session takes
     /// `LEGAIA_FIELD_COST_RIPPLE=1` / `=0` over the default.
     pub field_cost_ripple: bool,
+    /// Under [`Self::derived_frame_cost`], price a mode-4 VRAM scroller part
+    /// by whether its period fired on the frame's tick
+    /// (`AmbientPart::scroll_fired`) rather than at the class mean: the tick
+    /// that rotates the strip runs its `MoveImage` passes (`5305` cycles on
+    /// `retail-exec actor-ticks`), the one that waits only the arm (`720`).
+    /// `tunnelc` `P2[14]`'s camera cut lands on a frame both of its scrollers
+    /// fire. The native session takes `LEGAIA_FIELD_COST_SCROLL_FIRE=1` /
+    /// `=0` over the default.
+    pub field_cost_scroll_fire: bool,
     /// Under the field frame-cost model, price the swap poller's stage-6
     /// pass (the re-attach `FUN_80026478`) on the frame after a track's
     /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]). On by
@@ -1563,6 +1572,7 @@ impl WorldToggles {
             field_cost_actor_outcomes: true,
             field_cost_object_paths: true,
             field_cost_ripple: true,
+            field_cost_scroll_fire: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,
             field_cost_clut_fade_arm: true,

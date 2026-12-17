@@ -142,7 +142,7 @@ register.
 
 **How it is measured.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays the same scene in the port and in retail, and measures the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag means the engine is ahead. Costs are in hblanks. The *anchor* is the starting cost the model takes from the save state's ring of recent frame costs.
 
-**Established.** Over the set the summed last-op lag is `12` vsyncs, the summed widest lag `37`, and the camera is off on `1717` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
+**Established.** Over the set the summed last-op lag is `12` vsyncs, the summed widest lag `35`, and the camera is off on `1717` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
 
 | Film | Last op | Widest | Camera off | Where it differs |
 |---|---|---|---|---|
@@ -216,9 +216,7 @@ On that level, with the parts' ticks and spawns priced, the film keeps retail's 
 
 #### The cut frame in `tunnelc` `P2[14]`
 
-`tunnelc` `P2[14]` cuts the camera at `+0x4D2..+0x4FD`: two `MoveTo` ops (the player and flat `16`), a view-window op `0x46`, a `4C 49` offset and a `45 07` camera configure. Retail stores `512` hblanks for that frame (vsync `1755`), past the `0x1FE` threshold, so it runs step `3` until the sample leaves the ring at vsync `1802`. The port prices the same frame at `499` and stays at step `2`, so from there it runs eight frames ahead and its `rand()` stream reaches each of retail's words `16` vsyncs early. The films agree on every op stop. Grade `capture`.
-
-A PCSX-Redux interpreter profile of the frame (`autorun_field_frame_profile.lua` with the film's `LEGAIA_POKE` and `LEGAIA_PAGE_AFTER`) reads `532` hblanks, about `20` over the recompiler's film. Its re-centre `FUN_80017EC8` costs `313105` cycles, of which the window sweep `FUN_801D7B50` is `272012`; the port charges `314165` for the same work. Beyond the re-centre the cut frame costs about `30` hblanks more than the frame after it on the interpreter, split between the tick pass (about `14`, the cut's ops), the actor draws (`FUN_8001ADA4`, about `15`) and the field VM (about `6`). The port's frame after the re-centre is priced the same as the next frame's. Which of these the port leaves out is not established. Grade `capture`.
+`tunnelc` `P2[14]` cuts the camera at `+0x4D2..+0x4FD`, and retail stores `512` hblanks for that frame (vsync `1755`), past the `0x1FE` threshold. Both of the scene's VRAM scrollers fire on that frame: `retail-exec actor-ticks` on a film state at vsync `1752` reads their ticks at `5306` and `5304` cycles where a waiting tick reads `720`, and the interpreter's profile shows each firing tick's GPU syncs. The port priced every scroller at the class mean and fired them a game frame late. It now prices a scroller by whether it fires, and the walk film seats each countdown off the state ([a scroller's tick](../subsystems/engine/derived-frame-cost.md#a-scrollers-tick)). The cut prices `513`, the film steps `3` from there with retail, and its `rand()` stream agrees end to end. Grade `capture`.
 
 #### `urudre1` flat `35`'s heading on load
 

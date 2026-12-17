@@ -36,6 +36,7 @@ fn mist_sheet() -> crate::world::ambient::AmbientPart {
         cycler: Default::default(),
         prev_morph_weights: Default::default(),
         last_vm_ops: 0,
+        scroll_fired: false,
     }
 }
 
