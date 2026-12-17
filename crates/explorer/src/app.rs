@@ -1819,7 +1819,7 @@ impl App {
         }
         ui.separator();
         ui.label(RichText::new(format!("Zoom ({:.0}%)", ui.ctx().zoom_factor() * 100.0)).strong());
-        egui::gui_zoom::zoom_menu_buttons(ui);
+        zoom_menu_buttons(ui);
         let wanted = crate::settings::sane_zoom(self.explorer.settings.zoom);
         if wanted > ui.ctx().zoom_factor() + 1e-3 {
             ui.label(
@@ -4502,6 +4502,37 @@ const ABOUT_CHROME_H: f32 = 40.0;
 /// window less a margin, with room for at least a few lines.
 fn about_max_height(screen_h: f32) -> f32 {
     (screen_h - 40.0).max(ABOUT_CHROME_H + 80.0)
+}
+
+/// The View menu's zoom buttons: egui's `zoom_menu_buttons` in the menu's
+/// sentence case (it titles them *Zoom In*, *Zoom Out*, *Reset Zoom*, beside
+/// *Keyboard shortcuts* and *Export folder*), at its steps, limits and keys.
+fn zoom_menu_buttons(ui: &mut egui::Ui) {
+    use egui::gui_zoom::{kb_shortcuts, zoom_in, zoom_out};
+    let ctx = ui.ctx().clone();
+    let zoom = ctx.zoom_factor();
+    let button = |text: &str, shortcut: &egui::KeyboardShortcut| {
+        egui::Button::new(text).shortcut_text(ctx.format_shortcut(shortcut))
+    };
+    // egui's own limits (`MIN_ZOOM_FACTOR`, `MAX_ZOOM_FACTOR`).
+    if ui
+        .add_enabled(zoom < 5.0, button("Zoom in", &kb_shortcuts::ZOOM_IN))
+        .clicked()
+    {
+        zoom_in(&ctx);
+    }
+    if ui
+        .add_enabled(zoom > 0.2, button("Zoom out", &kb_shortcuts::ZOOM_OUT))
+        .clicked()
+    {
+        zoom_out(&ctx);
+    }
+    if ui
+        .add_enabled(zoom != 1.0, button("Reset zoom", &kb_shortcuts::ZOOM_RESET))
+        .clicked()
+    {
+        ctx.set_zoom_factor(1.0);
+    }
 }
 
 fn theme_preference(t: crate::settings::Theme) -> egui::ThemePreference {
