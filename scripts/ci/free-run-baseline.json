@@ -1,15 +1,15 @@
 {
   "_doc": "docs/tooling/free-run.md. Anchor-relative vsync counts only: lockstep = first tick mode, scene, position or rand() differs; camera_within = first vsync from which the camera lag stays past 8 vsyncs.",
   "opening": {
-    "lockstep": 3,
+    "lockstep": 3954,
     "camera_within": 6203
   },
   "rim_elm_spar": {
-    "lockstep": 3,
+    "lockstep": 3954,
     "camera_within": 6203
   },
   "rikuroa": {
-    "lockstep": 87,
-    "camera_within": 568
+    "lockstep": 88,
+    "camera_within": 17000
   }
 }

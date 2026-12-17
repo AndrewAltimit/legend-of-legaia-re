@@ -123,36 +123,50 @@ It does not show:
 ## The New Game run
 
 The prologue plays with no input, so it is the clearest test of the engine's script and load
-timing. Three sources of drift are measured on it; the port carries the fix for the second, and
-the first and third are open.
+timing. Mode, position and `rand()` agree through the whole of `opdeene` (3954 ticks, to the
+scene name `opstati`'s request, which retail writes ahead of its load). Four sources of drift are
+measured on it; the port carries the fixes for the first, second and fourth, and the third is
+open.
 
-- **The first placement.** The entry script of `opdeene` moves the player twice on its first
-  frames; retail makes the second move six vsyncs after the first, the engine three. The camera
-  then runs in step, a vsync or two apart, for the rest of the scene (1313 game frames on both
-  sides).
+- **The first field frames.** `opdeene`'s first mode-`3` frame runs the entry script's second
+  pass (a lone `0x21`) and ticks the scene's parts, on the title's step of `1`; the timeline
+  record is spawned on the third pass, on the next frame, and places the player there while both
+  grey cyclers upload. The port ran the passes in the load and the record on its first tick, so
+  it placed the player a frame early and its grey parts uploaded once where retail's upload
+  twice: the second placement came `3` vsyncs early. It now runs that frame without the record
+  ([field frame cost](../subsystems/engine/field-frame-cost.md)). The tint parts' uploads price
+  their achromatic captures short of the hue division, as retail's run `4` vsyncs where the
+  port's ran `5`. The camera then runs in step, a vsync or two apart, for the rest of the scene.
 - **The field init's side-band read.** `opdeene` -> `opstati` and `opstati` -> `opurud` hold
   game mode `2` for `131` and `130` vsyncs on PCSX-Redux. Each entry slice parks both sound slots
   (`35 00 10 01`, `36 01 80 00 10`), so the init's poll (`0x801D72D4..0x801D7320`) finds both
   pairs level after one pass (`0x800244C0..0x800244F0` levels a parked side-band request) and
-  reads nothing. The port charged the side-band read on every door. It now drops it when the
-  entry slice parked the slot.
+  reads nothing. The port drops the side-band read when the entry slice parked the slot.
 - **The crawl under a changing frame step.** The narration roller `FUN_80037174` is an actor:
   it runs once a game frame and adds the frame step `DAT_1F800393` it finds. `opstati`'s second
   block opens at step `3` and scrolls under step `2`; the port's roller keeps its opening step and
-  climbs a pixel every six vsyncs where retail climbs every four, and `opstati` runs 950 game frames
-  against retail's 732: the run leaves `opstati` 339 vsyncs late. A roller that takes the world's
-  step at each pass gives retail's 732, but it moves every later beat of the ladder's continuous
-  run, whose default stream then stalls at `uru` -> `urudre1`, so it is not in the port yet.
+  climbs a pixel every six vsyncs where retail climbs every four, and the run leaves `opstati` 339
+  vsyncs late. A roller that takes the world's step at each pass gives retail's 732 game frames.
+- **The player pack before `map01`.** `opurud`'s record issues `4C E9` ahead of its change to
+  `map01`, which clears the player pack's residency word `_DAT_8007B9C4` (`0x801E34C0`), so
+  `map01`'s init reads PROT 0874 before its counter zero: mode `2` for `229` vsyncs, the read
+  entered `2` vsyncs in and the zero (`0x801D6A64`) at `47`. Its poll then finds sound-flag bit
+  `2` up and latches the track with no read (`0x80024560`, `_DAT_8007BA9C` from `-100` to the
+  request), and reads only the side-band bank. The port priced `184`, a kept-music door with no
+  pack read; the op now drops the residency and the door prices `229`.
 
 The camera stays within 8 vsyncs of retail through `opdeene` and `opstati` (vsync 6203, about
-103 seconds) and reaches Rim Elm 263 vsyncs late. With the crawl's step taken per pass it stays
-within to `opurud`'s narration (vsync 6643) and reaches Rim Elm 77 vsyncs early; the two beats
-behind that are open too:
+103 seconds) and reaches Rim Elm 309 vsyncs late, all but a few of them the crawl's. One beat
+behind it is open:
 
 | Beat | Retail | Engine | Grounding |
 |---|---|---|---|
-| `opurud`'s narration, before the fly-in | | 26 vsyncs shorter | capture (camera lag) |
-| `opurud` -> `map01`, mode `2` | 229 vsyncs: the track word `2064 -> 2000` read (85 vsyncs) and the side-band bank `2035` (54) | 184: priced as a door that keeps its music, with no track read | capture (`0x8007BAC8`, `0x8007BAB8` / `0x8007BA9C`, `0x8007BABC` / `0x8007BAA0`); the poller latches the track without a read only while sound-flag bit 2 is up (`0x80024518`) |
+| `opurud`'s card and narration, before the fly-in | the fly-in's step-`4` frames from vsync `442` | from `418` | capture (frame pacer ring, camera lag) |
+
+`opurud`'s uploading frames run `9, 7, 9, 7` vsyncs on retail and `4, 6, 5, 6` in the port: its
+captures read `opdeene`'s recoloured rows, which survive the load on retail and not in the port
+([field frame cost](../subsystems/engine/field-frame-cost.md)). The rest lies in the card's typing
+and the step the frames after it run at.
 
 Either way the offset carries into Rim Elm, where the hand's presses for the name entry reach
 retail before or after its prompt, and the two runs part there.
@@ -160,20 +174,28 @@ retail before or after its prompt, and the two runs part there.
 ## The card-load run
 
 The `rikuroa` run loads the card's first save, in Mt. Rikuroa, and the hand opens the pause menu
-almost at once to dress the party, then climbs. Mode, position and `rand()` agree for the first
-87 ticks: the first frame's 79 draws and the field's draws after them (3524 by tick 87) land on
-the same vsyncs on both sides, and both open the menu on the same Triangle.
+almost at once to dress the party, then climbs. The `rand()` draws agree for the first 1237
+ticks: the first frame's 79, the field's frames, the frame after the menu's spawn, and the climb
+after the menu closes, on the same vsyncs on both sides.
 
 | Tick | What parts | Grounding |
 |---|---|---|
-| 88 | Retail makes 79 more draws than the engine on the frame the menu opens: it runs one more field frame (the first frame's 79) before the menu takes over, where the engine's field stops on the press | capture (draw counts from the anchor) |
-| 99 | Retail publishes the menu's `CARD INIT` (`0x16`) for 11 vsyncs before `0x17`; the engine's mode seat goes straight to `0x17` | capture (`0x8007B83C`) |
-| 274 | Both close the menu within a vsync of each other. The hand's next Start, on the engine's first field tick after the close, opens the menu again on the engine; retail, a vsync into its own return, ignores it | capture; the hold that blocks it on retail is not traced |
-| 568 | From here the camera lags 10 to 30 vsyncs, then the runs part for good at the first fight one side rolls and the other does not | capture (camera lag) |
+| 88 | Both run one more field frame after the pass that spawns the menu (its 79 draws) and leave the field on the same vsync; retail's mode word reads `CARD INIT` (`0x16`) for 11 vsyncs before `0x17`, where the engine's mode seat goes straight to `0x17` | capture (`0x8007B83C`, draw counts) |
+| 274 | Both close the menu; retail's field returns a vsync ahead of the engine's. The closed menu's session holds the player's engaged bit through its lifting ramp and a teardown frame (`30` vsyncs on retail), so the hand's next press opens nothing on either side | capture (the engaged bit), disassembly (`FUN_801ED308` phase 4) |
+| 1237 | The draws part by 27 on the climb, and the runs part for good at the first fight, which starts 139 vsyncs apart | capture (draw counts, mode) |
 
-The set-flag count differs by one from the first tick in both starts (122 against 123 here, 3
-against 4 at New Game): one flag that retail holds and the engine's start does not, not yet
-named.
+Both sides' field frames up to and around the menu are described in
+[the pause menu's frame after the spawn and hold after the close](../subsystems/field-menu/pause-and-status.md#the-frame-after-the-spawn-and-the-hold-after-the-close).
+The camera never lags more than 8 vsyncs on the changes the two sides share; after the fights
+part there are none to pair.
+
+The set-flag count agrees from the first tick in both starts. The flag the engine's start lacked
+was `0x16`, the MAN installer's "first scene since boot" mark, which a cold-booted New Game holds
+in `opdeene` and a card load in the save's scene. The card load's first tick still reads one flag
+more on the engine (124 against 123): its digest line is sampled before the entry script's install
+pass, which retail runs in game mode `2` and which clears `rikuroa`'s region selector bit `0x1A4`
+that the save carries. From the next tick the counts agree; the bit comes back on vsync `4` on
+retail and tick `6` on the engine.
 
 ## Becoming a gate
 
