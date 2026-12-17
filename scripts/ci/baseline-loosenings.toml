@@ -3301,3 +3301,11 @@ reason = "Gap wave 84. The capture-band seed now opens on the pass that enters i
 changes = [
   ["states/cort_evolved_ultra_charge_mid_cast/camera", 1.0, 0.998],
 ]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "Gap wave 84. A VRAM scroller's tick is now priced by whether it fires (8e7b8f454, WorldToggles::field_cost_scroll_fire, on), which takes tunnelc P2[14]'s camera cut to retail's frame step (widest 2 -> 0, tightened in the same commit). dolk_p2_9 ends one vsync off retail and its camera is off on one more vsync (2 of 4469, first at vsync 846, op 15): bisected over the wave's 127 commits to 8e7b8f454, and LEGAIA_FIELD_COST_SCROLL_FIRE=0 on the wave's tip restores 0 / 1. The lane measured its set on an older base, where the film did not move."
+changes = [
+  ["films/dolk_p2_9/camera", 1, 2],
+  ["films/dolk_p2_9/last", 0, 1],
+]
