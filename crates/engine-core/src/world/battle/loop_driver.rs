@@ -1415,7 +1415,10 @@ impl World {
                 self.battle_frame_id(),
                 self.battle_ctx.action_state,
                 self.audio.battle_xa_cues.len(),
-                std::env::var_os("LEGAIA_DIAG_CAST_SEQ"),
+                std::env::args()
+                    .skip_while(|a| a != "--screenshot")
+                    .nth(1)
+                    .or_else(|| std::env::var("LEGAIA_DIAG_CAST_SEQ").ok()),
             );
         }
         // A request still queued this tick started and stopped inside it.

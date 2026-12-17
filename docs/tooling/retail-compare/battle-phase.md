@@ -226,9 +226,21 @@ and differs from its state by `13` pixels (`5374` held at step `4` from `0x70`'s
 `2637` on the table). `cort_evolved_ultra_charge_mid_cast`'s camera reads `.998` (eye z `7283`
 against `7315`, the same pixel count): its ring is arm 1's clamps alone, and the arm-0 step the
 census gives it is not the one retail ran. A PCSX-Redux capture-band still reads the same either
-way; a PCSX-Redux capture seeded on the default step keeps the table, because there the census
-misses the pager read's own cost (`battle_kor_shade_fatal_decision_mid_cast` prices its `0x6E`
-passes at `330..430` on the census, step `2`, where its recording runs `503..627`, step `3`).
+way; a PCSX-Redux capture seeded on the default step keeps the table.
+
+**The `0x6E` passes the census sees are the drive's hold, not a read.** On the census
+`battle_kor_shade_fatal_decision_mid_cast` prices its `0x6E` passes at `622`, `619`, `554`,
+`465`, then `330` or so, and the still differs by `35995` pixels (`2` on the table). The first
+four track the recording (`kor_shade_pre_fatal_decision__5F`: `514`, `627`, `603`, `611`, `503`),
+and the film of that recording prices the same passes at `504..651` on the census. The cheap
+passes are ones retail never runs: the recording holds `0x6E` for six passes, and the child's
+battle drive holds it for about forty more (`sound_bank_ready` down,
+`legaia_engine_capture::battle_drive`) until the capture's camera accumulator and yaw counter reach the
+state's. No CD-read term is missing from the census: the PCSX-Redux enemy films that hold `0x6E`
+eight or nine passes on a cheap scene (`nilboa_koru_pre_*`, `nivora_duel_pre_megaton_press__7A`,
+`kor_ghost_knight_pre_v_windhash__57`) price them flat at `355..386`, the same as their `0x6F`
+and first `0x70` passes, while the module read is in flight. The hold's price is the open
+question for these stills, not the pager.
 
 **Until which arm.** The child names the capture arm (`LEGAIA_DIAG_FRAME_STEP_SEED_ARM`,
 `BattleState::frame_step_seed_until`). Once the module leaves it, the band's arm tables and the
