@@ -42,6 +42,7 @@ Start with [`verification-ladder.md`](verification-ladder.md).
 |---|---|
 | [`verification-ladder.md`](verification-ladder.md) | Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it. |
 | [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. Topic pages are in `docs/tooling/retail-compare/`. |
+| [`score-distribution.md`](score-distribution.md) | The spread of the stills' and films' picture scores, worst scenes first, generated from the committed baselines. |
 | [`pixel-reasons.md`](pixel-reasons.md) | A register of why pixels differ from the original picture, with the number of pixels measured for each cause. |
 | [`retail-kernel-differential.md`](retail-kernel-differential.md) | Runs a routine from your disc in an R3000 interpreter beside its Rust port, on generated inputs, and compares what each wrote. |
 | [`cast-sequence-oracle.md`](cast-sequence-oracle.md) | Records one spell, summon or monster attack on both sides and scores it frame by frame. |

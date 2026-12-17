@@ -136,6 +136,12 @@
   </div>
 </section>
 
+<section class="doc-section" id="headline-numbers" data-doc="what-the-headline-numbers-show">
+  <h2>What the headline numbers show</h2>
+  <p>The home page reports one figure for several of these levels. Each figure checks one property over a defined set, and none of them, alone or together, establishes that the port behaves as retail does. The table states what each one covers and what it leaves out; its figures are generated from the same baselines as the home page. The <a href="score-distribution.html">score distribution</a> shows the spread behind the pixel average, worst scenes first.</p>
+  <!--CLAIM_LIMITS-->
+</section>
+
 <section class="doc-section" id="terms" data-doc="-">
   <h2>Terms</h2>
   <p>The <a href="../reference/glossary.html">glossary</a> has the rest of the site's terms.</p>
@@ -145,6 +151,10 @@
     <dt>Save state</dt><dd>An emulator's snapshot of the running retail game. It holds the machine's RAM and its video memory (VRAM), so it can be read offline without running anything.</dd>
     <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse. The baseline may only improve. <a href="ratchet-integrity.html">Ratchet integrity</a> covers changes to the baselines.</dd>
     <dt>Gate, report</dt><dd>A <em>gate</em> fails a commit on its own. A <em>report</em> prints numbers for a person to read and fails nothing.</dd>
+    <dt>Still, film</dt><dd>A <em>still</em> compares one frame with a save state. A <em>film</em> is a recorded sequence: the same stretch of play recorded in an emulator and in the port, compared frame by frame.</dd>
+    <dt>Oracle</dt><dd>A reference measurement taken from retail, which a check compares the port with (as opposed to the port's own earlier output). The <em>cast-sequence oracle</em> is the film tool for spells and attacks.</dd>
+    <dt>Harness seat</dt><dd>A value the comparison copies from a retail capture into the engine before measuring, because a save state does not record the history that produced it (an animation's phase, a palette cycle). "To seat" a value is to set it this way. It changes the comparison, not the game.</dd>
+    <dt>Automated player</dt><dd>The full-game ladder's test code that chooses the button presses; its pages call it <em>the hand</em>.</dd>
     <dt>Disc-gated</dt><dd>A test that needs the user's own disc image, because the project commits no game data. Without the disc it skips.</dd>
     <dt>R3000, GTE</dt><dd>The PlayStation's CPU, and the coprocessor the game uses for its 3D arithmetic.</dd>
     <dt><code>rand()</code></dt><dd>The game's random number generator. Two runs that draw from it in a different order diverge even when every routine is right.</dd>

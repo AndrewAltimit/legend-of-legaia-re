@@ -3744,6 +3744,22 @@ a.stat-link:hover, a.stat-link:focus-visible { border-color: var(--border-hi); }
 a.stat-link:hover .lbl { color: var(--text); }
 
 /* ---------- Per-image port status (below the stat strip) ---------- */
+.claim-block { margin-top: 1.6rem; }
+.claim-block h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.claim-block > p { font-size: 0.88rem; color: var(--text-muted); }
+table.claim-limits td { font-size: 0.82rem; line-height: 1.45; vertical-align: top; }
+table.claim-limits td:first-child { font-weight: 600; min-width: 9rem; }
+@media (max-width: 640px) {
+  table.claim-limits thead { display: none; }
+  table.claim-limits, table.claim-limits tbody, table.claim-limits tr, table.claim-limits td { display: block; width: auto; }
+  table.claim-limits tr { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+  table.claim-limits td { border: 0; padding: 0.15rem 0.6rem; }
+  table.claim-limits td:nth-child(2)::before { content: "Shows: "; font-weight: 600; }
+  table.claim-limits td:nth-child(3)::before { content: "Does not show: "; font-weight: 600; }
+}
+table.sd caption { caption-side: top; text-align: left; font-size: 0.85rem; color: var(--text-muted); padding-bottom: 0.3rem; }
+table.sd-hist td.sd-bar-cell { width: 45%; }
+table.sd-hist .sd-bar { display: block; height: 0.7rem; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--acc); }
 .ip-block { margin-top: 2rem; }
 .ip-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; }
 .ip-head h2 {
