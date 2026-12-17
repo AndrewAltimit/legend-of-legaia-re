@@ -252,7 +252,7 @@ vocabulary](../subsystems/battle-stage-camera/frame-cost-census.md#words-the-pri
 | What holds the party arts' films under retail's? | open (narrowed to knife edges on the `0x2D1` rung) | The step agrees with retail's on `.983` of the arts films' frames and every cue lands; `45` passes of `2698` are off, most within `25` hblanks of the edge, and `33` with the HUD and list-walk opt-ins. Grade `capture`. | The strikes' per-fight offset, which keeps the two opt-in terms off ([write-up](#the-party-arts-frame-cost)). |
 | What does a full party cost a summon arm? | open (narrowed to pricing: the unit is named) | The hidden members still tick: one battle anim tick a body and a facial animator a party member, `8` to `9` hblanks of work a frame, which a voiced arm's CD stop watch stretches about threefold. Grade `capture`. | Per-frame costs in the summon arm tables, so the engine has a base to add the bodies' work to at the arm's stretch ([write-up](#a-full-partys-cost-on-a-summon-arm)). |
 | What does a real console's frame cost read? | partial (measured) | The GPU half is modelled with no free constant and the CD half is PCSX-Redux's response time; on Mednafen's CPU model with the GTE's latency in, a battle pass costs `.93` of PCSX-Redux's cycles. Grade `capture`. | A real console's frame ring in a full party's strike and a cast's voice ([write-up](#a-real-consoles-frame-cost)). |
-| What is left of the battle camera against retail? | open (narrowed to sub-unit rows) | On retail's steps and words the strike and arts films hold `0.00` and `0.01` px, the enemy casts `0.001` and the Seru `0.70`, all of it three Seru films that run a pass apart from retail's inside a module arm. Plain runs part on pacing. Grade `disassembly` + `capture`. | The pass `s9C`'s arm 3 loses at retail vsync `463` ([write-up](#the-battle-camera-against-retail)). |
+| What is left of the battle camera against retail? | open (narrowed to sub-unit rows) | On retail's steps and words the strike and arts films hold `0.00` and `0.01` px, the enemy casts `0.001` and the Seru `0.000`, with every Seru film's camera equal on its settled drive seat. Plain runs part on pacing. Grade `disassembly` + `capture`. | The plain runs' pacing, which is the frame step's ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Ozma's arms 8 and 9, Theeder's first sweep frame and Viguro's arm 12 hold retail's objects in retail's places, and what is left is ribbon and ray edges or the frame pairing. Zenoir's arm-7 rays and arm-8 focus are settled. Freed's arms 8 and 9 are settled (the ring nodes' scale goes over their shards). Slippery's arm 10 is the recording emulator's line rasteriser. Kemaro's bite is on retail's pass; its arm 19 reads `.996`. Grade `disassembly` + `capture`. | Kemaro's arm-19 fade, a level apart on its last frames ([write-up](#seru-arms-low-on-retails-steps)). |
 | What step do a summon's opening states run on Mednafen? | mostly resolved (retail's frames accounted for; the port's price is short on Theeder) | The interpreter reads Mednafen's `0x34` CPU words to a few hblanks, and the census links retail's counts under the flash. Census-priced on the console clock (the default), the opening runs retail's steps on Nighto and Swordie. Theeder's close-up tail is work, the `summon.dat` read's sectors and, on its last pass, one more vertical blank; the port prices neither and its flash falls to step `2` early. Grade `capture`. | The read's sectors and the blank they reach priced on the tail's passes, over a census that stands ten hblanks under the interpreter there ([write-up](#a-summons-opening-on-mednafen)). |
 
@@ -442,14 +442,14 @@ The steal's ring cues agree with Mednafen's timing. A cue keys on the first blan
 
 **Why it matters.** Every battle film is scored on its pixels, and a camera that is a few pixels off moves all of them.
 
-**Established.** On retail's own frame steps and `rand()` words the camera matches to well under a pixel. On a plain run, which uses the port's own pricing, it differs because the fight's pace does. The table gives the mean sustained error in pixels for each film set (`cast-sequence.py --camera-only`, which compares cameras without reading frames, and `cast-camera-rank.py`). Grade `capture`.
+**Established.** On retail's own frame steps and `rand()` words the camera matches to well under a pixel. On a plain run, which uses the port's own pricing, it differs because the fight's pace does. The table gives the mean sustained error in pixels for each film set (`cast-sequence.py --camera-only`, which compares cameras without scoring frames once the drive seat is settled, and `cast-camera-rank.py`). Grade `capture`.
 
 | Film set | Films | Plain run | Retail's steps and words |
 |---|---|---|---|
 | Strikes | `170` | `0.29` | `0.000` |
 | Arts | `71` | `1.7` | `0.011` |
 | Enemy casts | `163` | `2.6` | `0.001` |
-| Seru | `29` | `18` | `0.70` |
+| Seru | `29` | `18` | `0.000` |
 
 Where the worst films part, the engine holds retail's pose of the pass before or after, to the unit (the `0x6E` chase of `kor_shade_pre_fatal_decision`). What decides the pass is the frame step ([hit frames of heavy fights](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-heavy-fights-hit-frames)) and, in the harness, where a film opens. The player summons, filmed per arm on retail's steps, hold no sustained error over `5` px, and what is left there is the exit band's pass a vsync apart ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)).
 
@@ -495,19 +495,13 @@ The port kept the mean in the arm's writes, behind the director, so the cut fram
 
 #### What is left
 
-`s86`'s camera now equals retail's on every one of its `1374` rows. The Seru set, re-run on retail's steps and words (`cast-sequence.py --retail-steps --rand-track --camera-only` over `scripts/ci/film-sets/seru.txt`), reads `0.70` px mean over `29` films: `25` are under `0.15`, and three films carry the mean. Grade `capture`.
+`s86`'s camera now equals retail's on every one of its `1374` rows. The Seru set, run on retail's steps and words (`cast-sequence.py --retail-steps --rand-track --camera-only` over `scripts/ci/film-sets/seru.txt`), reads `0.000` px over `29` films, and no row of any film holds a sustained error. Grade `capture`.
 
-| Film | Law px | Where it parts |
-|---|---|---|
-| `s9C` | `16.7` | Arm 3, retail vsyncs `463..466`: the pairing holds engine tick `534` over all four while retail's pass runs step `3` and the engine's `2`, and TR y stays a pass behind (`1551` against `1602`) through arm 4 |
-| `s8C` | `1.8` | Arm 4, `41` vsyncs in |
-| `s9A` | `0.9` | Arm 7, `98` vsyncs in |
-
-Whether `s9C`'s lost pass is the engine's or the step seat's is not known.
+A film's drive seek seat is part of its seat. The seat is read off the frame report ([the drive seek time](../tooling/cast-sequence-oracle/seru-set.md#drive-seek-time)), and a camera-only run on a fresh directory once skipped that and ran every film on the default `2`. Three recordings settle on `4`, and on `2` they lost a pass to the drive: `s9C`'s arm 3 ran one step-`3` pass where retail runs two, and TR y stood a pass behind (`1551` against `1602`) through arm 4 (`16.7` px); `s8C`'s arm 4 read `1.8` px and `s9A`'s arm 7 `0.9`. The port's arm is not the cause: on seat `4` each of the three is equal on every row, as are the earlier waves' strict films of `s9C`, which settle the seat. The camera-only driver now scores frames until the seat is settled. Grade `capture`.
 
 **Ruled out.** A single ratio for the heal clip's polled frames. At `3.4` (`LEGAIA_BATTLE_MODULE_LINE_RATIO=3400`) Orb's heal on the ropeway gains `.021` and Spoon's in `bubu2` loses `.012`. Grade `capture`.
 
-**Next step.** Read `s9C`'s step track (`retail-steps.txt`) against the engine's passes at retail vsyncs `462..471`, to tell a step the seat lands a pass late from an arm the engine leaves a pass early. Then `s8C`'s arm 4.
+**Next step.** The plain runs, whose camera parts where the frame step does ([the frame step's per-fight offset](#the-frame-steps-per-fight-offset)).
 
 ### Seru arms low on retail's steps
 
