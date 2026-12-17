@@ -270,7 +270,7 @@ pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<Seed
         return Vec::new();
     }
     let mut out: Vec<SeededVramRect> = Vec::new();
-    let step = i16::from(crate::retail_compare_battle::frame_step(ram));
+    let step = i16::from(scroll_lag_step(ram, lag));
     for n in crate::retail_compare_script::actor_nodes(ram) {
         if game_anchors::u32_at(ram, n + 0x0C) != PART_TICK
             || game_anchors::i16_at(ram, n + 0x5A) != 4
@@ -546,6 +546,27 @@ pub(super) fn flipbook_displayed(
     }
     let copies = std::mem::take(&mut rows[at].0);
     (!copies.is_empty()).then_some(copies)
+}
+
+/// The frame step a scroller's rolls are taken back over, `lag` passes.
+///
+/// A mode-4 scroller rolls `rate * step` texels a tick, on the step the pass
+/// ran. [`crate::retail_compare_battle::frame_step`] reads that step off the
+/// history's largest entry, which on a clamped history (every entry `0x2BC`)
+/// is `3`, while each pass behind a clamped entry ran step `4`
+/// ([`crate::retail_compare_battle::pass_steps`]). Where the passes taken back
+/// all ran one step ([`crate::retail_compare_battle::display_pass_steps`],
+/// which confirms a clamp against the older table's floor or the pacer's step
+/// bytes) the rolls go back on it; passes of different steps keep the
+/// history's rung.
+fn scroll_lag_step(ram: &[u8], lag: i32) -> u8 {
+    let fs = crate::retail_compare_battle::frame_step(ram);
+    let shown = crate::retail_compare_battle::display_pass_steps(ram);
+    match lag {
+        1 => shown[0],
+        2 if shown[0] == shown[1] => shown[0],
+        _ => fs,
+    }
 }
 
 /// Game frames the displayed frame lags the RAM by (the double-buffer law of

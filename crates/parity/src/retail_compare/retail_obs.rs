@@ -2173,7 +2173,10 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 step_bytes(st.scratch_ram().ok()),
                 || RetailObs::from_ram(ram, frame),
             );
-            obs.seat_scroll_rects(ram, gpu.vram_bytes());
+            crate::retail_compare_battle::with_step_bytes(
+                step_bytes(st.scratch_ram().ok()),
+                || obs.seat_scroll_rects(ram, gpu.vram_bytes()),
+            );
             obs.seat_step_bytes(st.scratch_ram().ok());
             obs.seat_view_window(st.scratch_ram().ok());
             obs.seat_menu_lock(st.scratch_ram().ok());
@@ -2199,7 +2202,9 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 crate::retail_compare_battle::with_step_bytes(step_bytes(st.scratchpad()), || {
                     RetailObs::from_ram(st.main_ram(), frame)
                 });
-            obs.seat_scroll_rects(st.main_ram(), gpu.as_ref().map(|g| g.vram.as_slice()));
+            crate::retail_compare_battle::with_step_bytes(step_bytes(st.scratchpad()), || {
+                obs.seat_scroll_rects(st.main_ram(), gpu.as_ref().map(|g| g.vram.as_slice()))
+            });
             obs.seat_step_bytes(st.scratchpad());
             obs.seat_view_window(st.scratchpad());
             obs.seat_menu_lock(st.scratchpad());
