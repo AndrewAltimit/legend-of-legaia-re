@@ -1030,8 +1030,9 @@ change scene from the title, the pause menu, a fight, a movie or a minigame.
 - *Fishing*, *Slot machine*, *Baka Fighter*, *Muscle Dome*, *Dance* and *Dance
   how-to* start the minigames. *Game modes* and *Trading cards* open the
   port's own.
-- *Party*, *Battle music*, *Teach the lead* (a spell), *Story flag* and
-  *Effect outlines* are for testing ([debug options](#debug-options)).
+- *Party*, *Battle music*, *Teach a spell* (to the member on *Teach to*),
+  *Story flag* and *Effect outlines* are for testing
+  ([debug options](#debug-options)).
 - *GameShark file* loads the codes in the file given with `--cheat-file`, or
   in `legaia-codes.txt` in the settings folder.
 
