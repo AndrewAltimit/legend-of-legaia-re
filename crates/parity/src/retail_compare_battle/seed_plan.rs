@@ -88,7 +88,8 @@ impl RetailBattle {
     /// default all along. The ring is the capture arm's passes, so the seed
     /// opens on the first pass that enters the arm
     /// ([`Self::frame_step_seed_phase`]) and the passes ahead of it are
-    /// priced ([`Self::replay_prices_party_step`]).
+    /// priced ([`Self::replay_prices_party_step`]), on a PCSX-Redux capture
+    /// ([`Self::capture_band_seed_priced`]).
     pub fn capture_band_image_seed(&self) -> Option<FrameStepSeed> {
         let default = self.child_ordinary_step();
         // A monster's capture on the capture band's module tick whose
@@ -117,6 +118,19 @@ impl RetailBattle {
         None
     }
 
+    /// Whether [`Self::capture_band_image_seed`] opens on the capture's arm
+    /// with the passes ahead of it priced: on a PCSX-Redux capture, whose
+    /// clock the price is fitted to. On Mednafen's the price of those passes
+    /// reads a step over what the captures show (`cort_mystic_circle_mid_cast`
+    /// `2637` differing pixels priced, `13` with arm 0 on step `2`;
+    /// `cort_evolved_final_crisis_mid_cast` `1953` priced, `3` seeded from the
+    /// band's first pass), so a Mednafen capture keeps the seed over the band.
+    pub fn capture_band_seed_priced(&self) -> bool {
+        crate::retail_compare_image::capture_emulator() == "pcsx-redux"
+            && self.frame_step_seed().is_none()
+            && self.capture_band_image_seed().is_some()
+    }
+
     /// The module arm a capture-band step seed waits for
     /// (`LEGAIA_BATTLE_FRAME_STEP_PHASE`): the capture's own arm, for a `0x70`
     /// capture past arm 0 that a module countdown places. The ring a capture
@@ -136,7 +150,7 @@ impl RetailBattle {
             && (self
                 .frame_step_seed()
                 .is_some_and(|s| s.0 == default && s.1 == self.action_state)
-                || self.frame_step_seed().is_none() && self.capture_band_image_seed().is_some()))
+                || self.capture_band_seed_priced()))
         .then_some(self.module_phase)
     }
 
@@ -354,8 +368,7 @@ impl RetailBattle {
                 && !matches!(self.seed_plan(), SeedPlan::Cast)
                 && (self.image_frame_step_seed().is_none_or(|s| {
                     s.0 == legaia_engine_battle_loop::frame_clock::DEFAULT_BATTLE_FRAME_STEP
-                }) || self.frame_step_seed().is_none()
-                    && self.capture_band_image_seed().is_some())
+                }) || self.capture_band_seed_priced())
     }
 
     /// The slot-1 backdrop angle the **displayed** frame was drawn at. The

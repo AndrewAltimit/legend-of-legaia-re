@@ -183,6 +183,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_FILM_GHOST_POSE", "additive": False, "note": "cast-film harness seat: the camera of retail's pass before the inject, which the first near-camera ghost pass tests; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},
+    {"env": "LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY", "additive": False, "note": "retail-compare child: an arm-scoped 0x70 step seed opens on the pass entering its arm (PCSX-Redux captures); harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_FRAME_STEP_SEED_ARM", "additive": False, "note": "retail-compare child: the capture arm a 0x70 step seed speaks for; past it the band's arm tables price the passes; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_STEP_ARM", "additive": False, "note": "audio-pcm cast_steps: open the retail step track on the state's own instant (state,phase,band word) instead of cast begin; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_RING_AT_FRAME_END", "additive": False, "note": "audio-pcm cast_steps: key battle ring cues at the end of their frame step, as retail's frame driver does; sound timing of a harness channel, draws nothing"},

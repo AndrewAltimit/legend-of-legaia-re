@@ -1616,7 +1616,19 @@ impl World {
             && self
                 .battle
                 .frame_step_seed_phase
-                .is_none_or(|p| self.battle.frame_step_seed_pass_phases.0 >= p)
+                .is_none_or(|p| self.frame_step_seed_pass_phase() >= p)
+    }
+
+    /// The module phase an arm-scoped seed (`BattleState::frame_step_seed_phase`)
+    /// reads for this pass: the phase the pass entered on under
+    /// `BattleState::frame_step_seed_phase_on_entry`, else the one the SM's
+    /// step left.
+    fn frame_step_seed_pass_phase(&self) -> u8 {
+        if self.battle.frame_step_seed_phase_on_entry {
+            self.battle.frame_step_seed_pass_phases.0
+        } else {
+            self.casting.module_phase
+        }
     }
 
     /// Install a seeded step while the action SM sits in its state, and hand
@@ -1671,7 +1683,7 @@ impl World {
             && self
                 .battle
                 .frame_step_seed_phase
-                .is_some_and(|p| self.battle.frame_step_seed_pass_phases.0 < p)
+                .is_some_and(|p| self.frame_step_seed_pass_phase() < p)
         {
             self.battle.frame_step_seed_in_state = true;
             return;
@@ -4072,6 +4084,7 @@ mod tests {
         w.toggles.battle_party_cost_step = false;
         w.seed_battle_frame_step(2, 0x70);
         w.battle.frame_step_seed_phase = Some(2);
+        w.battle.frame_step_seed_phase_on_entry = true;
         w.battle_ctx.action_state = 0x70;
         w.set_battle_frame_step(3);
         w.casting.module_phase = 1;

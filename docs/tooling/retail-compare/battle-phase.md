@@ -210,8 +210,14 @@ a pass) takes `24` there. Each mist column the charge seats later (`0x801F8238`,
 passes) keeps the charge's yaw of its seat pass. Held at `4` from `0x70`'s first pass, the charge
 turned `32` on that pass, and every column stood `8` units round from the state's
 (`2776` against `2768`): `8223` pixels differed, all of them `+-1` steps of the translucent wall.
-On the priced arm 0 one pixel differs, and `cort_mystic_circle_mid_cast` goes from `5374` to
-`2637`.
+On the priced arm 0 one pixel differs.
+
+The price is fitted to PCSX-Redux's clock, and on a Mednafen capture it reads a step over what
+the captures show, so a Mednafen capture keeps the seed from the band's first pass
+(`RetailBattle::capture_band_seed_priced`). Priced, `cort_mystic_circle_mid_cast` drops from
+`5374` differing pixels to `2637`, and to `13` with arm 0 on step `2`, while
+`cort_evolved_final_crisis_mid_cast` rises from `3` to `1953` and `cort_evolved_ultra_charge_mid_cast`'s
+camera parts (`.998`). What the console's clock charges these arms is open.
 
 **Until which arm.** The child names the capture arm (`LEGAIA_DIAG_FRAME_STEP_SEED_ARM`,
 `BattleState::frame_step_seed_until`). Once the module leaves it, the band's arm tables and the

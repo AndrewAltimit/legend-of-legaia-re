@@ -1486,6 +1486,11 @@ pub struct BattleState {
     /// the charge, whose first spin is `24` on retail's step-`3` pass). Not
     /// a retail field.
     pub frame_step_seed_pass_phases: (u8, u8),
+    /// Whether [`Self::frame_step_seed_phase`] keys on the phase a pass
+    /// entered on ([`Self::frame_step_seed_pass_phases`]) rather than the
+    /// one the action SM's step left: set for a PCSX-Redux capture, whose
+    /// clock the passes ahead of the arm are priced on. Not a retail field.
+    pub frame_step_seed_phase_on_entry: bool,
     /// The last module arm a capture-band step seed speaks for: the
     /// capture's own arm. The ring a capture holds is its arm's passes, so
     /// once the module leaves it the band's arm tables and the ring own the
@@ -2483,6 +2488,7 @@ impl BattleState {
             frame_step_seed_after_accum: None,
             frame_step_seed_phase: None,
             frame_step_seed_pass_phases: (0, 0),
+            frame_step_seed_phase_on_entry: false,
             frame_step_seed_in_state: false,
             frame_step_seed_until: None,
             sm_ran_state: None,

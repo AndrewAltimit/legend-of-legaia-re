@@ -395,6 +395,11 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
     {
         world.battle.frame_step_seed_phase = Some(phase);
     }
+    // `LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY=1`: that arm opens on the pass
+    // that enters it (`BattleState::frame_step_seed_phase_on_entry`).
+    if std::env::var_os("LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY").is_some() {
+        world.battle.frame_step_seed_phase_on_entry = true;
+    }
 
     // `LEGAIA_CAST_STEP_TRACK=<file>` (the cast-sequence oracle's
     // `--retail-steps`): run the action on a recording's own frame steps.
