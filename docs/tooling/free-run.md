@@ -161,12 +161,15 @@ The camera stays within 8 vsyncs of retail through `opdeene`, `opstati` and `opu
 
 | Beat | Retail | Engine | Grounding |
 |---|---|---|---|
-| `opurud`'s card and narration, before the fly-in | the fly-in's step-`4` frames from vsync `442` | from `418` | capture (frame pacer ring, camera lag) |
+| `opurud`'s card and narration, before the fly-in | the fly-in's step-`4` frames from vsync `442` | from `414` | capture (frame pacer ring, camera lag) |
 
-`opurud`'s uploading frames run `9, 7, 9, 7` vsyncs on retail and `4, 6, 5, 6` in the port: its
-captures read `opdeene`'s recoloured rows, which survive the load on retail and not in the port
-([field frame cost](../subsystems/engine/field-frame-cost.md)). The rest lies in the card's typing
-and the step the frames after it run at.
+`opurud`'s uploading frames run `9, 7, 9, 7` vsyncs on retail and `6, 7, 7, 7` in the port, and
+the frames between run `2` where the port's run `4`; the six frames together take `36` vsyncs
+on retail and `35` in the port. Their captures read the rows `opdeene` and `opstati` left in
+VRAM, which the port's field build keeps
+([field frame cost](../subsystems/engine/field-frame-cost.md)). The rest lies in the card's
+typing: retail's card frames drop to step `2` for seven frames in its middle and the port's stay
+at `3`.
 
 Either way the offset carries into Rim Elm, where the hand's presses for the name entry reach
 retail before or after its prompt, and the two runs part there.
