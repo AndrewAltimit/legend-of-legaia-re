@@ -331,6 +331,27 @@ Filmed with the grounded table, both garmel films read `.999` against `.986`, ev
 
 What is left there is the exit fade, which enters on step `2` and lasts `66` vsyncs for retail's `65`. Its length depends on the step alone: the phase counter rises by the frame step to `67`, and retail's rises from `5` at three a frame until its ring falls to `2`. A fade that fell on retail's frame would end on retail's vsync. Grade `capture`.
 
+#### The per-path term at the battle ends
+
+The [per-path term](../subsystems/battle-stage-camera/frame-cost-leaves.md#body-on-bank-2) (`LEGAIA_BATTLE_LEAF_PATHS=1`) lifts Garmel's four holds to `.994` / `1.000` / `1.000` / `1.000` (end gate, stream, load, results) from `.961` / `.968` / `.966` / `.974`, and both films' `0x20` run retail's `71` passes against the line's `67`.
+It does so by a margin of a hblank or two.
+On passes `12..29` of the `0x20` it prices `705..718` where retail's step-`3` frames cost `693..714` and the line `717..730`, so the term lands under the step-`4` threshold without reaching retail's cost.
+Under it both films' end-gate `rand()` word parts from retail's, which the line keeps.
+The bank pick is the smaller part of it.
+Bank 2's leaves `FUN_800457C4` and `FUN_80045988` are one and five instructions shorter than bank 1's `FUN_800453BC` and `FUN_80045584`, and the bank-2 term alone holds these rows at `.990` ([case notes](../subsystems/battle-stage-camera/frame-cost-case-notes.md#bank-2-and-per-path-terms)).
+The rest is every leaf priced at its own path while the frame's mix changes: over passes `12..18` the stage's primitives leave the shot (the census's stage links fall from `335` to `0`) and the tumbling monster's come in.
+Grade `disassembly` for the handler lengths, `capture` for the costs.
+
+Gaza's short section has another cause, which the per-path term does not move.
+In `gaza2_s81_kill` the spell's state `0x36` phase `12` runs `82` passes where retail's runs `96`.
+All fourteen are the phase's tail.
+Retail's frames there cost `210..214` hblanks and take step `1`, while one of `216` takes step `2`.
+The line prices the same frames `225..226` (the derived pricing `218`) and keeps step `2`.
+These frames hold one body, `16` objects and `119` grid cells and nothing else.
+At that count the line's grid term (`74` and `.29` a cell, against the walk's `68` and `.18`) and its shadow price outweigh the terms it is too low on, so the sparse frame prices about `12` hblanks over retail where a full fight's frames cancel.
+Over the whole of state `0x36` the per-path term runs `247` passes, the line `248` and retail `265`.
+Grade `capture`.
+
 #### CD reads at the end of a battle
 
 The ring's high entries at the end of a battle are data reads. A `--cd-trace` recording of the ropeway film, with `--gpu-cost`, shows that the CPU limits every frame. From the Done band through the results, a read starts every `24` vsyncs (`Setloc`, `Setmode 0xA0`, `ReadN`, each `CdControl` waiting in `CdSync` on its acknowledge interrupt). A frame that starts one costs `7` to `44` hblanks more than its neighbours, `22` on the mean over ten. These are the entries of `512..541` that keep retail's step at `3`.
