@@ -84,10 +84,9 @@ placements allowed, and each placement on that pass counts (`LAST_RESORT`, a rel
 headline counts). Part B places as it always has, because its segments start from retail's
 anchors and not from a run that walked there.
 
-On the default stream one stretch takes the last resort, `zora_castle -> conkram_past`, and
-places `taiku`'s four Mist Generator props; every other prop is walked. The run's tally is
-`examine_face=4 examine_far=6 examine_seat=1 restore_xz=4`, all from that pass, and its
-headline counts the one reload.
+On the default stream no stretch takes the last resort: every prop is walked, the run's tally
+is zero, and its headline counts no reload. The same run under `LEGAIA_FGL_NO_SHORTCUTS` is
+identical, milestone for milestone, to the credits.
 
 ### Seats out of reach
 
@@ -96,8 +95,9 @@ through which a walk presses on. A plan to a goal outside the walker's component
 route to its nearest cell, so a seat in another component is not walked. In part C the prop is
 refused; in part B, and on a stretch's last resort, it is placed (`examine_seat` / `touch_seat`).
 
-A prop refused for want of a walkable seat is tried again once any flag has moved, when a
-crossing's beats play it: what kept it out of reach is the gates and doors that other props
+A prop refused for want of a walkable seat is tried again once any flag has moved and one of
+its seats plans as reachable (at most twice a pass, and straight after a walk-on band moves the
+party), and whenever a crossing's beats play it: what kept it out of reach is the gates and doors that other props
 open, which its own record does not test. A crossing's prop pass repeats while it raises a flag
 not seen up before.
 
@@ -139,32 +139,26 @@ presses Square, as a player hands control on, up to twice. In split `nilboa`, th
 at the tunnel entrance (71, 57) is turned back from (47, 112) by the band P2[5] ("go back
 outside?", No, a step back), and the member on the north side walks there.
 
-### What the last resort still places
+### Zora's floating castle
 
 `taiku`'s props at (82, 50), (97, 23), (69, 46) and (73, 46) are the levers P0[14], P0[7], P0[2]
 and P0[11], each a Yes / No picker. They raise `0x389`, `0x38C`, `0x386` and `0x385`; with both
 `0x385` and `0x386` up, P0[2] and P0[11] raise `0x508` and open the door to the Throne Room.
-Retail's `zora_castle` anchor already carries all of them.
+Retail's `zora_castle` anchor carries all of them. The pad hand plays them in this order:
 
-Two things keep the pad off them:
-
-- The walk toward (69, 46) runs down the corridor at x 116, where the walk-on P2[4] at (116, 35)
-  raises `0x384` and `0x53B` and shuts the corridor at z 37, 45 and 53 (`4C 71` wall paints).
-  The lever P0[14] at (82, 50) clears `0x384`. Played on the pad, it is reached once the
-  walk-on P2[2] at (84, 48) has carried the party into its room. That only happens if the hand
-  plays a refused prop again after a band moves the party. That change was tried and set
-  `0x389` on the pad, but it was not kept: the stretch still stalls, and the change re-deals
-  the run from `drake_castle_revisited`.
-- The room of (69, 46) and (73, 46) lies in a group of rooms joined only to each other: that
-  room, the funnel room at (66..86, 3..21), the rooms at (91..97, 44..50) and (98..102,
-  56..62), and the room at (52..56, 0..3). No teleport in the scene's trigger table and no
-  `MoveTo` or wall paint in its MAN leads into the group, and `son`'s doors back land at (8, 8)
-  and (10, 10). Retail's player gets in: the anchor also carries `0x38E`, which only the talk
-  P1[10] sets, and P1[10] stands at (100, 61) inside the group. So the way in is one the
-  planner does not model, and finding it comes before any change to the hand.
-
-Played again with placements, the four levers are placed in the order the seated hand uses,
-and the stretch clears.
+1. The walk toward (69, 46) runs down the corridor at x 116, where the walk-on P2[4] at
+   (116, 35) raises `0x384` and `0x53B` and paints the corridor shut at z 37, 45 and 53
+   (`4C 71`).
+2. The walk-on P2[2] at (84, 48) carries the party into the room of the lever P0[14], which
+   clears `0x384`. A refused prop is played again once flags have moved and a seat plans as
+   reachable, at most twice a pass, and also straight after a walk-on band moves the party, so
+   the lever is pulled before P2[19] carries the party out again.
+3. With `0x53B` up and `0x384` clear, a touch opens each shutter (P0[9], P0[12], P0[13]: a
+   `4C 70` wall clear reachable under the live flags). The continuous run plays such a live wall
+   opener as a beat.
+4. The corridor's far end is the teleport (116, 61) to (101, 44), into the rooms that lead to
+   the funnel room and through (76, 17) to the levers' room. The levers refused earlier are
+   played again from there.
 
 ## When a placement is refused
 
@@ -216,9 +210,8 @@ The flags `0x21B`..`0x21D`, which differ between a walked run and a placed one i
 `LEGAIA_FGL_NO_SHORTCUTS=1` refuses every fallback placement (and keeps the props walked) and
 takes no last resort, so the run is played on the pad alone and a stall is its result. A stall
 that it shows may be a defect of the kind in #653. Reproduce it through `claim_tick` and fix it
-in the engine. On the default stream it plays the same run as the default up to Zora, frame
-for frame, reaching 26 of the 35 milestones, and stalls at `zora_castle -> conkram_past` in
-`taiku` ([what the last resort still places](#what-the-last-resort-still-places)).
+in the engine. On the default stream it plays the same run as the default, frame for frame,
+and reaches the credits (35 of 35).
 
 ## Writes that are not counted
 
