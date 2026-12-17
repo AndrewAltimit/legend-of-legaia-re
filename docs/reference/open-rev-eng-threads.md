@@ -272,6 +272,7 @@ vocabulary](../subsystems/battle-stage-camera/frame-cost-census.md#words-the-pri
 | What moves Genocidal Cannon's stars? | open (a lead) | The stars drift against retail's across the cast, and the word that differs is the part's `+0x32A`. Grade `capture`. | A write watch on `+0x32A` over the cast, naming its writer and the pass it runs on. |
 | Does Eye Beam's opening spawn its first effect on the first frame? | open (a lead) | The opening's first frame differs from retail's in which effect parts are present. Grade `capture`. | An `--fx-spawns` recording of the opening, compared spawn by spawn with the port's first pass. |
 | What covers Lip Kid's pixel `(138, 79)`? | open (narrowed to coverage or vertex placement) | No Lip Kid primitive reaches that pixel under PCSX-Redux's rasteriser, and the port paints it through a folded quad. Grade `capture`. | A GTE trace of quads `800..802` of the strike's table, with each corner's screen position against the port's. |
+| Why is Evil Seru Magic's sky black under the white fade on one arm-28 frame? | open (a lead falsified) | Retail's frame at vsync `4488` reads `30` across the sky band where the port's reads `31`: the fade adds `30` there on both, so retail's sky under it is black. RAM images of the arm-27 to arm-28 passes (`captures/film-retail/_w84-s2f/esm_ram`) clear `ctx[+0x278]` and snap both backdrop weights to `0x800` on the same pass as the port, so neither the grid gate nor the backdrop ramp runs a pass late. Grade `capture`. | A GPU trace of the frame retail displays at `4488`: which backdrop and clear packets it links. |
 
 ### The frame step's per-fight offset
 
@@ -348,7 +349,13 @@ All fourteen are the phase's tail.
 Retail's frames there cost `210..214` hblanks and take step `1`, while one of `216` takes step `2`.
 The line prices the same frames `225..226` (the derived pricing `218`) and keeps step `2`.
 These frames hold one body, `16` objects and `119` grid cells and nothing else.
-At that count the line's grid term (`74` and `.29` a cell, against the walk's `68` and `.18`) and its shadow price outweigh the terms it is too low on, so the sparse frame prices about `12` hblanks over retail where a full fight's frames cancel.
+The step law holds step `2` while any of the last sixteen entries reaches `0xF1`, and the line's entries for the phase's one-body frames before the tail read `243..256` where retail's read `228..238`, so the overcharge is on every sparse frame of the phase, about `12..15` hblanks.
+
+The grid and the shadows priced at their own cycles do not close it.
+The line's grid term (`74` and `.29` a cell) runs over the walk's `68` and `.18`, and its shadow price (`10.5` hblanks a body) over the ring build's `3.6`, but the fit pays those excesses back through its intercept.
+Held at their own cycles on the `--retail-steps` strike, arts and enemy films, a refit puts `21..26` hblanks back into the intercept and `4..5` a drawn body, which leaves the sparse frame `2..4` hblanks dearer, not cheaper.
+Each set held out of that refit reads the step no better than the line (strike `.974..981` against `.978`, arts `.984..989` against `.986`, enemy `.995..996` against `.996`), so the line stands.
+What the sparse frames lack is HUD: the template tick links `25` packets there against the `76` the intercept holds (`frame_clock::HUD_PACKETS_NO_SURFACE`), some `6` hblanks at `266` cycles a packet. That term is the opt-in `LEGAIA_BATTLE_LEAF_HUD`.
 Over the whole of state `0x36` the per-path term runs `247` passes, the line `248` and retail `265`.
 Grade `capture`.
 
