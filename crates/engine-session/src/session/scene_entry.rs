@@ -543,6 +543,8 @@ pub fn start_new_game_on<H: NewGameHost>(host: &mut H) -> Option<&'static str> {
     // opening runs behind them (`World::launch_fade`, `World::field_init_hold`).
     host.new_game_session()?.host.world.launch_fade =
         Some(legaia_engine_system::mode_entry_init::LaunchFade::default());
+    // The first field frame runs on the step the title left.
+    host.new_game_session()?.host.world.open_on_title_step();
     Some(scene)
 }
 

@@ -1999,6 +1999,17 @@ impl World {
                 _ => break,
             }
         }
+        // Retail runs the install pass in the load and one pass a field
+        // frame after it, and a record spawned on pass `n` takes its first
+        // slice in that pass's frame (the walk reaches it behind its
+        // spawner), so the record the engine installed at entry first runs
+        // on field frame `n - 2`.
+        self.cutscene.record_frames_owed = if spawned {
+            u8::try_from(passes.saturating_sub(2)).unwrap_or(u8::MAX)
+        } else {
+            0
+        };
+        self.cutscene.record_deferred = self.cutscene.record_frames_owed > 0;
         // The load-frame run is the install's slice: the entry latch ends.
         self.field_vm.system_install_pass = false;
         self.audio.bgm_entry_latch = false;

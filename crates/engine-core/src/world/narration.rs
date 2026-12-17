@@ -820,7 +820,7 @@ impl World {
                 .cutscene
                 .timeline
                 .as_ref()
-                .is_some_and(|t| t.holds_player())
+                .is_some_and(|t| t.holds_player() || self.cutscene.record_deferred && !t.is_done())
             || self
                 .field_vm
                 .helper_contexts
@@ -1332,6 +1332,21 @@ impl World {
             self.cutscene.timeline = Some(tl);
             return;
         }
+        // The first field frames whose system passes come ahead of the
+        // spawning one run without the record (`pre_run_entry_script`).
+        if self.cutscene.record_frames_owed > 0 {
+            if !self.clock.game_tick_live {
+                self.cutscene.record_frames_owed = 0;
+                self.cutscene.record_deferred = false;
+            } else {
+                if self.clock.game_tick_fired {
+                    self.cutscene.record_frames_owed -= 1;
+                }
+                self.cutscene.timeline = Some(tl);
+                return;
+            }
+        }
+        self.cutscene.record_deferred = false;
         // Freeze the timeline while the name-entry overlay it spawned is open:
         // its op-`0x49` STATE_RESUME is suspended until the player commits a
         // name, so neither the VM nor the frame cap advances meanwhile.

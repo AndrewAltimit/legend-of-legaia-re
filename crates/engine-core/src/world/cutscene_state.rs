@@ -174,6 +174,19 @@ pub struct CutsceneState {
     /// ([`crate::world::CappedTimeline`]): a diagnostic, since retail has no
     /// such cap and each entry is a record the engine cut short.
     pub capped: Vec<CappedTimeline>,
+    /// Game frames the opening record installed at scene entry waits before
+    /// its first slice: the system-script passes retail runs on the first
+    /// mode-`3` frames ahead of the pass that spawns it
+    /// ([`crate::world::World::pre_run_entry_script`]). `opdeene`'s entry
+    /// script spawns its timeline on its third pass, so retail's first field
+    /// frame runs only the second (`0x8C`'s `0x21`) and the actor walk, and
+    /// the record first runs, and places the player, on the frame after.
+    pub record_frames_owed: u8,
+    /// The opening record was held back by [`Self::record_frames_owed`] and
+    /// has not taken its first slice: the system script, whose passes the
+    /// load frame already ran through the spawning one, stays parked as
+    /// retail's is behind the record.
+    pub record_deferred: bool,
 }
 
 /// One script context the engine's anti-hang frame cap ended.
@@ -219,6 +232,8 @@ impl CutsceneState {
             prologue_skip_fade: None,
             new_game_entry_seat: None,
             capped: Vec::new(),
+            record_frames_owed: 0,
+            record_deferred: false,
         }
     }
 }
