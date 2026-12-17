@@ -571,7 +571,9 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
     // the scene's maze has run into the gate ([`gates::shut_gate_beside`]).
     let gated = miss > 1
         && continuous::PLAYS_ON.with(std::cell::Cell::get)
-        && end.is_some_and(|t| shut_gate_beside(session, t));
+        && end.is_some_and(|t| {
+            short_plan_blocked(session, t, (i32::from(seat.0), i32::from(seat.1)))
+        });
     if miss > DOOR_APPROACH_SLACK || gated {
         SeatReach::Unreachable
     } else if session.host.world.scene_can_roll_encounters()

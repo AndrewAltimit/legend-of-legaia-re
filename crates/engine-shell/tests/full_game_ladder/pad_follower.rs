@@ -610,7 +610,11 @@ pub(super) fn pad_walk(
             // against it ([`gates::shut_gate_beside`]).
             let gated = miss > within + 1
                 && continuous::PLAYS_ON.with(std::cell::Cell::get)
-                && shut_gate_beside(session, dispatch_tile(ex, ez));
+                && short_plan_blocked(
+                    session,
+                    dispatch_tile(ex, ez),
+                    (i32::from(goal.0), i32::from(goal.1)),
+                );
             if miss > within + DOOR_APPROACH_SLACK || gated {
                 return Err(format!(
                     "no walkable path: the walk component ends {miss} tiles short of {goal:?} (closest {:?})",
