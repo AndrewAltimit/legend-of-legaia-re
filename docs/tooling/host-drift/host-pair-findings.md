@@ -89,6 +89,7 @@ differed.
 | The party figure is hidden on one host only | The overworld's party figure under a cutscene timeline: both ask `World::overworld_hides_lead` |
 | Data tables are installed on one kind of entry only | The equipment records, the steal table and the joining members' records install on an overworld entry too (`enter_world_map_live`) |
 | A Y-up matrix is applied to a Y-down point | The party readout and passive badges project through `y_down_vp` |
+| A control actor draws a scene mesh on one host | The MAN loader seats its submode driver and scene actor from the top of the pool, ahead of the pre-bind of slot `K` to scene TMD `K`, so on a pack past 62 TMDs both carried a scene mesh, and the window drew it at the origin: `town01`'s palisade under `P2[4]`'s opening shot (`34%` of the picture). A handler actor draws only a model a spawn gave it (`World::actor_slot_drawn`); the page never drew either |
 | A fight starts without its region's setup | The window's sweep started its fight without the region's battle setup (stage and music), where the page's button runs it: both take `force_encounter_at_player` |
 
 ## The cross-mesh blend merge
