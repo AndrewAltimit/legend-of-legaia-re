@@ -2555,6 +2555,49 @@ fn a_loops_overshooting_wrap_is_drawn_on_keyframe_0() {
     );
 }
 
+/// The walks behind a loop's natural-end re-commit read the cursor the commit
+/// zeroed (`lhu a2,0x68(s5)` at `0x80047C28`, after `0x8004B068`): a cue on
+/// keyframe 1 sounds on the pass after the wrap, even when the advance
+/// overshot the end by a whole keyframe (the Lippian Flute creature's walk).
+#[test]
+fn a_loops_keyframe_1_cue_waits_for_the_pass_after_an_overshooting_wrap() {
+    use legaia_engine_system::sound_state::SfxRingOp;
+    let mut world = pose_test_world();
+    world.enter_battle(1, 1);
+    world.toggles.battle_sm_frame_cadence = true;
+    let idle = cue_track_clip(0, &[(1, 0x1A)]);
+    world.actors[0].battle_animation =
+        legaia_engine_battle::battle_anim::MonsterAnimPlayer::new(&pose_test_clip(0, 4, 0));
+    world.actors[0].battle_effect_script = Some(idle.effect_script.clone());
+    world.actors[0].battle.current_anim = 0;
+    world.actors[0].battle.queued_anim = 0;
+    // The first cycle's cue has sounded: the cursor stands on the terminator.
+    world.actors[0].battle_anim_cue_cursor = 1;
+    let p = world.actors[0].battle_animation.as_mut().unwrap();
+    p.step = 672;
+    world.actors[0].pose_frame = Some(p.seat_cursor(52));
+    world.battle.anim_pass_vsyncs = 1;
+    let pass = |world: &mut World| {
+        world.tick_battle_anim_pass();
+        world
+            .take_sfx_ring_ops()
+            .into_iter()
+            .filter(|op| matches!(op, SfxRingOp::PushUnlessSustained { .. }))
+            .count()
+    };
+    // `52 + 28` crosses the 64-sixteenth end by a whole keyframe.
+    assert_eq!(pass(&mut world), 0, "the wrap's walks read keyframe 0");
+    assert_eq!(
+        world.actors[0]
+            .battle_animation
+            .as_ref()
+            .unwrap()
+            .cursor_sixteenths(),
+        0
+    );
+    assert_eq!(pass(&mut world), 1, "keyframe 1 on the next pass");
+}
+
 /// The battle loader seats each body's idle at the phase setup drew
 /// (`FUN_800513F0`, `sh v1,0x68(s1)` at `0x80051574`), and the action SM's
 /// idle requests answer `FUN_801D5854`, which writes no anim field: a request

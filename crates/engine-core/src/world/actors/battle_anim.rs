@@ -884,7 +884,22 @@ impl World {
             if let Some(frame) = frame.filter(|_| !cut) {
                 // A loop's crossing walked its ending cycle above; this walk
                 // is the new cycle's, retail's post-commit walk.
-                let walk_frame = walk_frame.filter(|_| !looped_recommit).unwrap_or(frame);
+                // The post-commit walks read the node cursor the commit left
+                // (`lhu a2,0x68(s5)` at `0x80047BE4` / `0x80047C28`, behind
+                // the commit's `sh zero,0x68` at `0x8004B068`): keyframe 0,
+                // not the advance's overshoot past the loop's end. A cue on
+                // keyframe 1 of a loop whose wrap overshoots by a keyframe
+                // (the Lippian Flute creature's walk, step `3` at rate `8`)
+                // otherwise sounds on the wrap's pass, a pass early.
+                // PORT: FUN_80047430 (`0x80047BC4..0x80047C38`, the walks on the committed cursor)
+                let walk_frame = if looped_recommit {
+                    self.actors[i]
+                        .battle_animation
+                        .as_ref()
+                        .map_or(frame, |p| p.current_frame())
+                } else {
+                    walk_frame.unwrap_or(frame)
+                };
                 if walks.hits_and_effects {
                     self.step_actor_effect_script(i, walk_frame);
                 }
