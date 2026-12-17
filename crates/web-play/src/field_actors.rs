@@ -275,6 +275,16 @@ impl FieldActors {
             .map_or(-1, i32::from)
     }
 
+    /// Every catalog entry's [`Self::live_model`], in catalog order: the key
+    /// the prop light sets are derived under. The native window re-derives
+    /// them whenever an actor's live model leaves the one it bound
+    /// (`npc_models.rs`, `reupload_scene_meshes`), so a prop a script re-binds
+    /// mid-scene lights from its new mesh.
+    pub fn live_models(&self, host: &SceneHost) -> Vec<i32> {
+        let n = self.npcs.as_ref().map_or(0, |n| n.pack.entries.len());
+        (0..n as u32).map(|i| self.live_model(host, i)).collect()
+    }
+
     /// The object count catalog entry `e`'s mesh is cut to: the bone count of
     /// the slot's live clip when it has one (including a clip its first
     /// ANIMATE cue bound after the spawn), else of the placement's spawn clip.

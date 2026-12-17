@@ -74,6 +74,7 @@ differed.
 | Colour interpolates with perspective on one host | The window's untextured colour mesh interpolates its packet colour screen-linearly (`@interpolate(linear)`), as retail and the page do |
 | A colour wash is applied twice | The 2D overlay canvas washes only on a frame whose over half the GL pass cannot draw |
 | The contact-shadow light points from below | The window's field camera takes retail Y-down points and told the contact-shadow march they were Y-up: the key light stood under the floor, and the ground at a character's feet took no shadow. `contact_key_light` states the one frame; `contact_light_disc` reads the light's sign off every camera |
+| A prop's light set goes stale on one host | A script that re-binds an actor to another model mid-scene re-derives the scene's prop light sets on both hosts: the window on its mesh re-upload, the page when the actors' live models change (`FieldActors::live_models`). The page kept its scene-entry sets, so `uru` `P2[30]`'s ring of eight re-bound props lit the party and the floor in the window only |
 
 ### Camera, position and world content
 
