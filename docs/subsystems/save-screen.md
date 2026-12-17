@@ -170,6 +170,13 @@ sub-screen (`0x801DC85C..0x801DC8EC`), tests in this order:
 `ptr[0]` is the record's **kind** byte, so the decode selects a screen family,
 not a save mode: only kind `0x01` reaches a card driver.
 
+A context-selected start screen never passes through `0x01`, so none of the
+root picker's windows open on that path. The port's hosts build the save
+screen a couple of ticks after the menu spawns (the menu overlay's load hold);
+in between, `engine-screens::pause_screens::field_menu_root_draws` draws
+nothing for a menu suspended on a row, where it once stood the root's windows
+on their parks and showed a strip of them at the bottom edge.
+
 The kind byte is the field-VM op-`0x49` **sub-op**. The op's Idle arm reads
 the operand's first byte and then stores the operand pointer into the park:
 
