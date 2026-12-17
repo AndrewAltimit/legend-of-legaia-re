@@ -1148,7 +1148,8 @@
    "name_input_ui": {"area": 2856, "broken": 0, "differing": 1, "digest": "fc090b060b15c6e5", "explained": 1, "left": 0, "mask": "54,18,42,68", "px": "all"}
   },
   "walk-displayed-heading-pad-history": {
-   "kor3_field_route_walk": {"broken": 2, "differing": 10827, "digest": "1c285740132f26e7", "explained": 359, "left": 32, "px": "eNrt1DEKwkAQQNHNBhIbiWU6r+pRvImC55DkCCmFqOMVfjGwFv/VnwlZZrcUSZIkSZIamu6sO0dy99zgvBfr9jfrPl/4XdZNyd0YATs2rw92LjXikrwIbLOOyxX+8Mq6Zc2dd2OLOj42eOVOsJthd4DTKuyG5Hn9nz+BXaMuWy2SJEmSJLX1A5ZoKCU="}
+   "kor3_field_route_walk": {"broken": 2, "differing": 10827, "digest": "1c285740132f26e7", "explained": 359, "left": 32, "px": "eNrt1DEKwkAQQNHNBhIbiWU6r+pRvImC55DkCCmFqOMVfjGwFv/VnwlZZrcUSZIkSZIamu6sO0dy99zgvBfr9jfrPl/4XdZNyd0YATs2rw92LjXikrwIbLOOyxX+8Mq6Zc2dd2OLOj42eOVOsJthd4DTKuyG5Hn9nz+BXaMuWy2SJEmSJLX1A5ZoKCU="},
+   "kor_field_route_walk": {"broken": 11, "differing": 9673, "digest": "7a9e58869324b42a", "explained": 408, "left": 1179, "px": "eNrt0jsKwkAYReGkEC1GZwkpbS3dg5jsw842lYVYTjYkMZ0WQ2YHIgYNuACR+MAtHLD0fvXBCb83ikRERERERETkL0xYFj9YZ7esSz6sm+5Ylx9Zt3iz7sm+L05L1t1erOvYu8OSvZt07N1lvkLdHc6lhas60ZmOYNdU7H7Nms253qBu3F5Ql53ZZeY+Q39I5g8kM70rurT1oWJnKVA3c6wLzqGzFM6i39s7i87XD4HNINRspfWAdYat2UQiIiIiIiLyuy808jSu"}
   }
  }
 }

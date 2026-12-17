@@ -971,7 +971,45 @@ to `0x7F7F7F`. Additive sheets of that texture stacked eight to a node
 saturate to white where they overlap, so a player walked up to the bank sees a
 white screen on retail's rules too.
 
-### A spawned sheet drifts along its spawner's yaw
+### Sol Tower's mist sheets face the screen
+
+The haze across `kor`'s stairwell is the same draw-kind-4 sprite arm, on nodes that
+turn with the camera. Each node is a still `512 x 96` sheet (`+0xB4` / `+0xB6`, plane bits
+`+0x9E & 3 == 0`, speed `+0x98` zero, render mode `+0x5A == 2`) with `+0x52 = 0x180`,
+colour word `0xC9000000` and a level `+0x78` the move VM fades. Its packets are
+`POLY_GT4`s (command `0x3E`) on the fog pool's wisp cells: texture page `0x27`, CLUT
+`0x7640`, `v 88..111`.
+
+The `0x180` word sends the node through `FUN_8001CF50`'s skip arm (`0x8001B398`). Bit
+`0x80` skips `RotMatrixX` of the camera pitch (`0x8001CF88`), bit `0x100` skips
+`RotMatrixY` of the yaw (`0x8001CFAC`), and with `0x200` clear only `RotMatrixZ` of the
+roll runs (`0x8001CFDC..0x8001CFE4`). The node matrix is then scaled by `0x6000`
+(`0x8001CFFC..0x8001D008`). Under a camera with no roll, the sheet is a screen-aligned
+rectangle at any pitch and yaw. Its translation is still the full camera's: the head
+`MVMVA` of the walk (`0x8001AE20`) writes `+0x2C`, and `0x8001B3A8..0x8001B3C8` loads it
+as `TR`.
+
+The port places these corners on the integer chain (`ActorGtePlace::node`, onto the
+pixels retail's `RTPS` writes). On the `kor_field_route_walk` state,
+`FieldGteView::from_globals` over the RAM's camera words (angles `240, 1702, 0`, eye
+`0, 681, 4768`, focus words `-1638, 0, -3748`) gives the state's `0x1F8003C8` matrix and
+every sheet's `+0x2C` bit for bit (grade: capture and disassembly).
+
+On that still, with its follow-ease and heading seats corrected, the nearer group's sheets
+hold most of the remaining difference. These pixels are one 5-bit step above or below
+retail's in equal numbers, in vertical streaks. That is the pattern of one texel-column
+boundary crossing to the next pixel:
+
+- Moving the group one world unit along X takes the lower sheet's pixels from 1002 to 3,
+  and the upper sheet's from 173 to 293.
+- One unit along Z takes the upper sheet's from 173 to 0, and the lower sheet's to 2239.
+- Levels from 1632 to 1696 on one group, and from 751 to 767 on the other, leave the
+  frame unchanged.
+
+So a corner stands one pixel from retail's, and the raster and the colour arithmetic are
+not the cause. The chain is exact on the RAM's words, so the corner comes from the words
+the still is seated on. Those are the displayed pass's, rewound from the RAM's, and the
+corrected follow-ease seat is itself a sweep result.
 
 `garmel`'s cave mist is the same family on a different tree: stager record
 `14` re-seats itself at `(3008, y, 8128)` with a random `y` and a random yaw
