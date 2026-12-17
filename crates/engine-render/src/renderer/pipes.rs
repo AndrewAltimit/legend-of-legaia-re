@@ -21,11 +21,20 @@
 //! so a later launch finds the driver's compiled pipelines. Only Vulkan
 //! offers one; the desktop hosts name no directory (their drivers keep their
 //! own shader caches).
+//!
+//! The warm-up thread is inside the driver for as long as a pipeline compiles,
+//! which on a cold driver cache (a first launch, a new build) is seconds. A
+//! process that ends then runs the driver's library destructors under that
+//! compile, and the thread faults in them (`SIGSEGV` in `libnvidia-glcore`,
+//! the main thread in `_dl_fini`). So the renderer's drop stops and joins the
+//! thread, and a host that leaves through `std::process::exit` with a renderer
+//! alive calls [`stop_pipeline_warmup`] first.
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::thread::JoinHandle;
 use std::time::Instant;
 
 type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
@@ -315,7 +324,7 @@ impl Pipes {
         let mut pipes = self.declared;
         pipes.sort_by_key(|(tier, _)| *tier);
         if warm {
-            let stop = stop.clone();
+            let stop_flag = stop.clone();
             let cache = self.cache.clone();
             let declared = pipes.clone();
             let spawned = std::thread::Builder::new()
@@ -325,7 +334,7 @@ impl Pipes {
                     let t = t0;
                     let mut tier = PipelineTier::Ui;
                     for (t, p) in &declared {
-                        if stop.load(Ordering::Relaxed) {
+                        if stop_flag.load(Ordering::Relaxed) {
                             return;
                         }
                         if *t != tier {
@@ -346,9 +355,10 @@ impl Pipes {
                         crate::profile::uncounted(|| c.save());
                     }
                 });
-            if let Err(e) = spawned {
+            match spawned {
+                Ok(handle) => lock_warmups().push((stop.clone(), handle)),
                 // No thread: each pipeline is built at its first draw.
-                log::warn!("pipelines: no warm-up thread ({e})");
+                Err(e) => log::warn!("pipelines: no warm-up thread ({e})"),
             }
         }
         PipeKeeper {
@@ -379,9 +389,44 @@ impl PipeKeeper {
 
 impl Drop for PipeKeeper {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        stop_warmups(|stop| Arc::ptr_eq(stop, &self.stop));
         if let Some(c) = &self.cache {
             c.save();
         }
     }
+}
+
+/// The running warm-up threads, each with its stop flag.
+static WARMUPS: Mutex<Vec<(Arc<AtomicBool>, JoinHandle<()>)>> = Mutex::new(Vec::new());
+
+fn lock_warmups() -> std::sync::MutexGuard<'static, Vec<(Arc<AtomicBool>, JoinHandle<()>)>> {
+    WARMUPS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Stop the warm-up threads `which` picks and wait for each to leave the
+/// driver: the pipeline it is building completes, the rest are skipped.
+fn stop_warmups(which: impl Fn(&Arc<AtomicBool>) -> bool) {
+    let picked: Vec<_> = {
+        let mut all = lock_warmups();
+        let (picked, kept) = std::mem::take(&mut *all)
+            .into_iter()
+            .partition(|(stop, _)| which(stop));
+        *all = kept;
+        picked
+    };
+    for (stop, handle) in picked {
+        stop.store(true, Ordering::Relaxed);
+        if handle.thread().id() != std::thread::current().id() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Stop every pipeline warm-up thread and wait until none is inside the
+/// driver. Call before `std::process::exit` while a renderer is alive: an
+/// exit under a pipeline compile runs the driver's destructors beneath it,
+/// which faults (see the module notes). A renderer's own drop does the same
+/// for its thread.
+pub fn stop_pipeline_warmup() {
+    stop_warmups(|_| true);
 }
