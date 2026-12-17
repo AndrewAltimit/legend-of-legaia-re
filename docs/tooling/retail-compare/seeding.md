@@ -172,13 +172,16 @@ recaptures sit in the corpus beside the stills they repeat, under the same label
 | `kor3_field_route_walk` | `.8490` | `.9994` |
 | `kor_field_route_walk` | `.8651` | `.9618` |
 | `concnow_field_door_hop` | `.7968` | `.9963` |
-| `urudre2_dark_floor` | `.4005` | `.9510` |
+| `urudre2_dark_floor` | `.4237` | `.9998` |
 | `conc3_ceremony_mist_pillar` | `.5070` | `.7514` |
 | `conc3_ceremony_mist_monsters` | `.3508` | `.8815` |
 
 The `kor`, `kor3` and `conc3` replays are the same walks and shots at other passes: a route
-walk replans its path, and the ceremony replay runs on a clock of its own. What each `_displayed` still loses is the
-engine's: the `kor` walk's Sol Tower mist sheets, the Conkram Mist, the dream floor.
+walk replans its path, and the ceremony replay runs on a clock of its own. The `urudre2` figure
+also takes the [empty pool's seat](seeding-timing.md#the-fog-pool), whose gate is up over no live
+record. What the `_displayed` stills still lose is outside the sidecar's words: the `kor` walk's
+Sol Tower mist sheets, and the Conkram ceremony's fog sheets and steam sprites, whose positions
+are rewound from the RAM's records.
 
 ## Camera block
 
