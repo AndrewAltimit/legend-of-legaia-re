@@ -36,7 +36,13 @@ These run the game in an emulator and record what it does.
 
 ## Comparing the port with the original
 
-Start with [`verification-ladder.md`](verification-ladder.md).
+Start with [`verification-ladder.md`](verification-ladder.md). The project's terms for
+these checks are defined in the site's [glossary](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#project):
+a *film* is a recorded sequence compared frame by frame, an *oracle* is a reference
+measurement taken from retail, a *ratchet* is a regression threshold held in a
+committed baseline, a *gate* is a check that fails a commit, to *seat* a value is to
+copy it from a retail capture into the engine before comparing, and *the hand* is the
+full-game ladder's automated player.
 
 | Page | Covers |
 |---|---|

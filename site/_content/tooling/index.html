@@ -31,7 +31,11 @@
     <dt>Overlay</dt><dd>Code that the game loads into RAM when it needs it, instead of keeping it in the executable. Most of the game's logic is in overlays.</dd>
     <dt>Save state</dt><dd>An emulator's snapshot of the running game, including its memory. The capture and measurement tools read it to see what the original game did.</dd>
     <dt>Ratchet</dt><dd>A check that compares a measurement with a baseline in the repository, and fails when the measurement gets worse.</dd>
-    <dt>Oracle</dt><dd>A check that compares the port with something the original game produced, and not with the port's own earlier output.</dd>
+    <dt>Oracle</dt><dd>A reference measurement taken from the original game, and the check that compares the port with it, not with the port's own earlier output.</dd>
+    <dt>Still, film</dt><dd>A still compares one frame with a save state. A film is a recorded sequence: the same stretch of play recorded in an emulator and in the port, compared frame by frame.</dd>
+    <dt>Gate</dt><dd>A check that fails a commit on its own, as opposed to a report, which prints numbers and fails nothing.</dd>
+    <dt>Seat</dt><dd>In the measurement tools, to copy a value from a retail capture into the engine before comparing (a <em>harness seat</em>), because the save does not record the history that produced it. In the full-game ladder, a <em>seated</em> player is placed on a tile by the test. <a href="../reference/glossary.html#t-seat">More</a></dd>
+    <dt>The hand</dt><dd>The full-game ladder's automated player: the test code that chooses the button presses.</dd>
   </dl>
 </section>
 
