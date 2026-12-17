@@ -141,14 +141,30 @@ outside?", No, a step back), and the member on the north side walks there.
 
 ### What the last resort still places
 
-`taiku`'s props at (82, 50), (97, 23), (69, 46) and (73, 46) raise `0x389`, `0x38C`, `0x386` and
-`0x385` / `0x508`, which retail's `zora_castle` anchor already carries. (69, 46) answers by the
-side it is examined from. Walked, it is reached first from the east, before (82, 50) has opened
-the west side, and raises `0x384` / `0x38B` where the anchor holds `0x386`. After that the
-west seats of (69, 46) and (73, 46) are in another walk component, and Zora's stretch stalls at
-the hop to `son`. Played again with placements, the four are placed in the order the seated hand
-uses and the stretch clears. Walking them needs the hand to choose the order and the side of a
-multi-switch puzzle, which it does not yet do.
+`taiku`'s props at (82, 50), (97, 23), (69, 46) and (73, 46) are the levers P0[14], P0[7], P0[2]
+and P0[11], each a Yes / No picker. They raise `0x389`, `0x38C`, `0x386` and `0x385`; with both
+`0x385` and `0x386` up, P0[2] and P0[11] raise `0x508` and open the door to the Throne Room.
+Retail's `zora_castle` anchor already carries all of them.
+
+Two things keep the pad off them:
+
+- The walk toward (69, 46) runs down the corridor at x 116, where the walk-on P2[4] at (116, 35)
+  raises `0x384` and `0x53B` and shuts the corridor at z 37, 45 and 53 (`4C 71` wall paints).
+  The lever P0[14] at (82, 50) clears `0x384`. Played on the pad, it is reached once the
+  walk-on P2[2] at (84, 48) has carried the party into its room. That only happens if the hand
+  plays a refused prop again after a band moves the party. That change was tried and set
+  `0x389` on the pad, but it was not kept: the stretch still stalls, and the change re-deals
+  the run from `drake_castle_revisited`.
+- The room of (69, 46) and (73, 46) lies in a group of rooms joined only to each other: that
+  room, the funnel room at (66..86, 3..21), the rooms at (91..97, 44..50) and (98..102,
+  56..62), and the room at (52..56, 0..3). No teleport in the scene's trigger table and no
+  `MoveTo` or wall paint in its MAN leads into the group, and `son`'s doors back land at (8, 8)
+  and (10, 10). Retail's player gets in: the anchor also carries `0x38E`, which only the talk
+  P1[10] sets, and P1[10] stands at (100, 61) inside the group. So the way in is one the
+  planner does not model, and finding it comes before any change to the hand.
+
+Played again with placements, the four levers are placed in the order the seated hand uses,
+and the stretch clears.
 
 ## When a placement is refused
 
