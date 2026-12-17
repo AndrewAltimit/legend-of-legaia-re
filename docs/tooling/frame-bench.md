@@ -34,6 +34,12 @@ allocations read zero.
 | Allocations by stage | which stage the allocations happen in |
 | Startup by step | process up to first frame: renderer and pipelines, VRAM, each mesh family, actors |
 
+A run on a cold driver shader cache times its frames while the pipeline warm-up threads
+are still compiling (`renderer::pipes`, up to four), and the main thread's stages read
+about half as slow again for those seconds; a run on a warm cache does not. A new binary
+can start cold, so compare two builds only after each has run once, or both under
+`__GL_SHADER_DISK_CACHE=0` (NVIDIA), which keeps both cold.
+
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
 The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of a hitch.
 
