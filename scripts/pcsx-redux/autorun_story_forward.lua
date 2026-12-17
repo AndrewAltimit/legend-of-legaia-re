@@ -41,7 +41,9 @@
 -- it, or LEGAIA_FRAMES (12000).
 --
 -- Env: LEGAIA_SSTATE, LEGAIA_OUT_DIR, LEGAIA_PREFIX (default "story").
--- No breakpoints, --fast / --turbo are fine.
+-- No breakpoints, --fast / --turbo are fine, unless LEGAIA_DISPLAYED_SIDECAR=1
+-- writes each checkpoint's displayed-frame sidecar (lib/probe/displayed.lua),
+-- whose breakpoints need the interpreter.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -96,6 +98,8 @@ local function save_checkpoint(name, vsync)
         local fh = Support.File.open(probe.out_path(name .. ".rawsstate"), "TRUNCATE")
         fh:writeMoveSlice(w)
         fh:close()
+        -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1).
+        probe.displayed.write(probe.out_path(name .. ".rawsstate"))
     end)
     logf("CKPT %s vsync=%d ok=%s %s", name, vsync, tostring(ok), tostring(err or ""))
 end

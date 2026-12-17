@@ -30,6 +30,8 @@ local sstate   = require("probe.sstate")
 local pad      = require("probe.pad")
 local bp       = require("probe.bp")
 local snapshot = require("probe.snapshot")
+local displayed = require("probe.displayed")
+local env      = require("probe.env")
 
 local M = {}
 
@@ -71,6 +73,11 @@ function M.run(opts)
         if state == STATE_WAIT_BOOT then
             if vsync_count >= boot_delay then
                 ctx.descs = on_arm(ctx) or {}
+                -- The displayed-frame sidecar (probe/displayed.lua), armed
+                -- before the load so the first pass is recorded.
+                if env.getenv("LEGAIA_DISPLAYED_SIDECAR", "") == "1" then
+                    displayed.arm()
+                end
                 if not sstate.load(sstate_path) then
                     PCSX.quit(2)
                     return

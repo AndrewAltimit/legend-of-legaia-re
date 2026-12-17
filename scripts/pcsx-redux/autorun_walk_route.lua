@@ -91,7 +91,9 @@
 -- position, facing and +0x10, the button probe's link (+0x98) with the linked
 -- actor's +0x10, position, object record and touch count, and the box byte.
 -- Beside an ACT or TALK line it says which actor a press was posted on.
--- No breakpoints are armed, so --fast (dynarec) runs are fine.
+-- No breakpoints are armed, so --fast (dynarec) runs are fine, unless
+-- LEGAIA_DISPLAYED_SIDECAR=1 writes each checkpoint's displayed-frame sidecar
+-- (lib/probe/displayed.lua), whose breakpoints need the interpreter.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -210,6 +212,8 @@ local function save_checkpoint(name, vsync)
         local fh = Support.File.open(probe.out_path(name .. ".rawsstate"), "TRUNCATE")
         fh:writeMoveSlice(w)
         fh:close()
+        -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1).
+        probe.displayed.write(probe.out_path(name .. ".rawsstate"))
     end)
     logf("CKPT %s vsync=%d ok=%s %s", name, vsync, tostring(ok), tostring(err or ""))
     return ok

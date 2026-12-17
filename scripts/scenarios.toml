@@ -5149,6 +5149,15 @@ expected_game_mode = 0x03
 expected_active_scene = "kor3"
 topics = ["field", "kor3", "scene coverage", "route walk"]
 
+
+[[scenarios]]
+label = "kor3_field_route_walk_displayed"
+backup_fingerprint = "0c7a47fd97e454b306de7a94296c158e4c7bb458915421314b09e159426079df"
+description = "kor3 (Sol Tower stairs B) free field run, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: kor5_field_card_boot (the cold boot + memory-card load of playthrough-ladder-pro00-14.mcr block 10), then autorun_walk_route.lua on a route planned by plan_walk_route.py over asset scene-nav: kor5:3674,4214:tile:36,33:6, kor4:t=15,64:tile:18,39:0, kor3:t=17,41:world:1502,4934 and on to (1504, 4400); saved by the route_scene_kor3 checkpoint 150 vsyncs after the field resumed in kor3 (vsync 1537), the player walking. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "kor3"
+topics = ["field", "kor3", "scene coverage", "route walk", "displayed sidecar"]
 [[scenarios]]
 label = "koin1_field_route_walk"
 backup_fingerprint = "68949490eda7773f2c97375dec1921732d020e7f9a84cb8a5d780cb554feb056"
@@ -5223,6 +5232,15 @@ expected_game_mode = 0x03
 expected_active_scene = "kor"
 topics = ["field", "kor", "scene coverage", "route walk"]
 
+
+[[scenarios]]
+label = "kor_field_route_walk_displayed"
+backup_fingerprint = "5c2e6054a722ccf2e0f8e2f3e624d1f9b30331441b1296c19fa5a89921f1b0a1"
+description = "kor (Sol Tower stairs A) free field run, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: korb2_field_card_boot (the cold boot + memory-card load of playthrough-ladder-pro00-14.mcr block 11), then autorun_walk_route.lua on a route planned by plan_walk_route.py over asset scene-nav: korb2:9536,13146:tile:68,32:0 (korb2's rec-0 door; random encounters fought with the harvester's hand), kor:t=18,33:far:40; saved by the route_scene_kor checkpoint 150 vsyncs after the field resumed in kor (vsync 8466), the player walking. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "kor"
+topics = ["field", "kor", "scene coverage", "route walk", "displayed sidecar"]
 [[scenarios]]
 label = "conc2_field_route_walk"
 backup_fingerprint = "6d2fa3d108c92655587e75b8479097e8a39f8ecd56de35aeaafec9834bd9e48c"
@@ -5665,6 +5683,15 @@ expected_game_mode = 0x03
 expected_active_scene = "concnow"
 topics = ["field", "concnow", "scene coverage", "door hop"]
 
+
+[[scenarios]]
+label = "concnow_field_door_hop_displayed"
+backup_fingerprint = "950edffa49c1458bbb781017320e9cb31422d74cbe319e5b2490a3543917b649"
+description = "concnow free field run, recaptured with its displayed-frame sidecar. RETAIL disc: uru_field_run crossed uru:39:5;map03:66:101 by autorun_door_hop.lua: player position held on each door walk-on tile, door records run as the disc wrote them, saved 1047 vsyncs in (the hop_scene_concnow checkpoint, as concnow_field_door_hop). No flag or other RAM poke: story flags are the source state plus what the doors wrote. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "concnow"
+topics = ["field", "concnow", "scene coverage", "door hop", "displayed sidecar"]
 [[scenarios]]
 label = "nilboa_field_door_hop"
 backup_fingerprint = "cf8fa7513d5e4819c6c20f9a1c7ee3c4ad2ef15db692df0a92637d4d3fc8471c"
@@ -8733,6 +8760,15 @@ expected_game_mode = 0x03
 expected_active_scene = "conc3"
 topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effects"]
 
+
+[[scenarios]]
+label = "conc3_ceremony_mist_pillar_displayed"
+backup_fingerprint = "c1a6c8e13bcb8bf5e5fc3c55ce6db4bb27a1e43ebb30dbfd3e39763c75bfbc37"
+description = "Conkram ceremony, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: conc3_ceremony_gala_box (5400 vsyncs into the ceremony run) played on by autorun_story_forward.lua, boxes paged with Cross every 20 vsyncs, saved 1200 vsyncs later (the run's 6600, conc3_ceremony_mist_pillar's moment on the recipe's clock). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "conc3"
+topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effects", "displayed sidecar"]
 [[scenarios]]
 label = "conc3_ceremony_mist_monsters"
 backup_fingerprint = "dabdf932dde0db7bf58f89c4987b1508ecefb046c26b7b50467503bc76782254"
@@ -8742,6 +8778,15 @@ expected_game_mode = 0x03
 expected_active_scene = "conc3"
 topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effects"]
 
+
+[[scenarios]]
+label = "conc3_ceremony_mist_monsters_displayed"
+backup_fingerprint = "5e1a766071112a7eeaa6d2240ae1c8a43cde903654b89166d29cc22f449eae74"
+description = "Conkram ceremony, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: conc3_ceremony_gala_box (5400 vsyncs into the ceremony run) played on by autorun_story_forward.lua, boxes paged with Cross every 20 vsyncs, saved 1590 vsyncs later (the run's 6990 on the recipe's clock: this replay's ceremony runs off the original's, and of its checkpoints every 30 vsyncs this is the one standing in conc3_ceremony_mist_monsters's shot, the eye less its jitter pair at (1351, 2595) against that state's (1352, 2599), the shake at amplitude 2). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "conc3"
+topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effects", "displayed sidecar"]
 [[scenarios]]
 label = "conc3_ceremony_noa_box"
 backup_fingerprint = "8b1436f89b00fed7a8d569f028fe814367bed46e924a1c1c4b55404a42640de8"
@@ -9167,6 +9212,15 @@ expected_game_mode = 0x03
 expected_active_scene = "urudre2"
 topics = ["field", "dream", "urudre2", "cutscene", "scene coverage"]
 
+
+[[scenarios]]
+label = "urudre2_dark_floor_displayed"
+backup_fingerprint = "07b6d02b0f25fcc1bf7975cab5b259a37bb4c438175326ba0668988fe61c5bbb"
+description = "Dream of the past (urudre2): the dark purple-lit floor, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: urudre2_king_nebular_dialog (2400 vsyncs after urudre2 loaded) played on by autorun_story_forward.lua with Cross every 20 vsyncs, saved 1600 vsyncs later (4000 after the load, urudre2_dark_floor's moment). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "urudre2"
+topics = ["field", "dream", "urudre2", "cutscene", "scene coverage", "displayed sidecar"]
 [[scenarios]]
 label = "urudre2_rampart_flyer"
 backup_fingerprint = "ea899b178dc7b7d506edd7cd43362bfb1b3803752f5a860f05d2c65fe620cb35"

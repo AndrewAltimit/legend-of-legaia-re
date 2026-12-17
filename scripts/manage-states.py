@@ -74,6 +74,12 @@ def file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+# The displayed-frame sidecar beside a state (`<state>.displayed.csv`): the
+# words the frame on its screen was drawn with, which the retail-compare seat
+# reads (docs/tooling/retail-compare/seeding.md). Not a backup of its own.
+SIDECAR_SUFFIX = ".displayed.csv"
+
+
 def library_path(emulator: str, fingerprint: str, ext: str) -> Path:
     """Resolve the immutable library path for a backed-up save state."""
     return LIBRARY_DIR / emulator / f"{fingerprint}.{ext}"
@@ -425,6 +431,13 @@ def cmd_backup(args: argparse.Namespace) -> int:
     else:
         shutil.copy2(src, dest)
         print(f"BACKED  {src}\n     -> {dest.relative_to(REPO_ROOT)}")
+    # The displayed-frame sidecar a capture wrote beside the state
+    # (scripts/pcsx-redux/lib/probe/displayed.lua) travels with it.
+    sidecar = src.with_name(src.name + SIDECAR_SUFFIX)
+    sidecar_dest = dest.with_name(dest.name + SIDECAR_SUFFIX)
+    if sidecar.is_file() and not sidecar_dest.exists():
+        shutil.copy2(sidecar, sidecar_dest)
+        print(f"        sidecar     -> {sidecar_dest.relative_to(REPO_ROOT)}")
     print(f"        fingerprint = {fingerprint}")
     print(f"        emulator    = {emulator}   ext = {ext}   size = {dest.stat().st_size} bytes")
 
@@ -573,7 +586,7 @@ def cmd_library(args: argparse.Namespace) -> int:
         if not emu_dir.is_dir():
             continue
         for f in sorted(emu_dir.iterdir()):
-            if not f.is_file():
+            if not f.is_file() or f.name.endswith(SIDECAR_SUFFIX):
                 continue
             n += 1
             fp = f.stem

@@ -551,6 +551,12 @@ pub struct RetailObs {
     /// `memory_card`), which a card-screen seed mounts in port 1. Set by the
     /// corpus run, not read from RAM.
     pub memory_card: Option<PathBuf>,
+    /// The frame on the state's screen as its capture recorded it
+    /// ([`super::displayed_sidecar`]), when the state carries the sidecar:
+    /// the image child stands on its words in place of the rewinds from RAM
+    /// ([`Self::seat_displayed_sidecar`]). Read from the file beside the
+    /// state, not from RAM.
+    pub displayed: Option<super::displayed_sidecar::DisplayedFrame>,
 }
 
 /// One field actor's heading as a retail state holds it.
@@ -1049,6 +1055,7 @@ impl RetailObs {
                     field_bgm_playing(ram),
                 )
             }),
+            displayed: None,
         };
         // A walking capture's frame is two passes old ([`super::walk_rewind`]);
         // a focus off the player is a poked or script-carried seat, which
@@ -1416,7 +1423,13 @@ impl RetailObs {
         }
         if !self.fog.is_empty() {
             env.push(("LEGAIA_SEAT_FOG", fog_env(&self.fog)));
-            env.push(("LEGAIA_SEAT_FOG_OFFSET", self.fog_offset.to_string()));
+            // The displayed pass's fog walk read its own offset, which the
+            // sidecar holds; the RAM holds the newest pass's.
+            let offset = self
+                .displayed
+                .and_then(|d| d.fog_offset)
+                .unwrap_or(self.fog_offset);
+            env.push(("LEGAIA_SEAT_FOG_OFFSET", offset.to_string()));
             let [r, g, b] = self.fog_tint;
             env.push(("LEGAIA_SEAT_FOG_TINT", format!("{r},{g},{b}")));
         }
@@ -1547,6 +1560,16 @@ impl RetailObs {
         if let Some([p, y, h]) = self.seat_angles {
             env.push(("LEGAIA_SEAT_ANGLES", format!("{p},{y},{h}")));
         }
+        // A scripted shot drawn while the screen shook stands on the
+        // displayed pass's eye X / Y, its jitter pair in it: the RAM holds
+        // only the newest pair ([`Self::shake_pair`]).
+        if let Some(d) = self.displayed
+            && self.class == StateClass::Field
+            && d.at_draw.amp != 0
+        {
+            let [x, y, _] = d.at_draw.eye;
+            env.push(("LEGAIA_SEAT_SHOT_EYE", format!("{x},{y}")));
+        }
         // The script counters the seed holds through its settle window
         // (`hold_slot_table`): RAM outside the save window, so the child's
         // card load cannot bring them either.
@@ -1614,7 +1637,17 @@ impl RetailObs {
         }
         // The frame child always stands in retail's heading: it seats no
         // arrival facing of its own, and the image channel scores no heading.
-        if let Some(h) = self.player_heading {
+        // The displayed pass's heading where the sidecar holds it: the pad
+        // controller stores the heading with the step it takes
+        // (`FUN_801D01B0`, `0x801D04C4..0x801D0548`), so the RAM's is the
+        // newest pass's.
+        let heading = match self.displayed {
+            Some(d) if self.class == StateClass::Field && self.player.is_some() => {
+                Some(d.at_draw.heading as i16)
+            }
+            _ => self.player_heading,
+        };
+        if let Some(h) = heading {
             env.push(("LEGAIA_SEAT_HEADING", (h & 0x0FFF).to_string()));
         }
         if let Some(kv) = self.vram_rects_env(out_dir, label) {
@@ -1867,6 +1900,54 @@ impl RetailObs {
         self.seat_angles = Some(r.angles);
     }
 
+    /// Stand the image child on the frame the state's screen shows, read from
+    /// the sidecar beside the state ([`super::displayed_sidecar`]), where
+    /// there is one. The seat, eye and angles are the displayed pass's own
+    /// (the follow ease's words as `FUN_801DB510` left them, the player where
+    /// the draw passes found him), in place of the RAM's or of
+    /// [`Self::seat_walk_rewind`]'s two steps back; the fog offset, the
+    /// heading and a shaking shot's eye are taken in [`Self::seat_env`]. A
+    /// state without a sidecar keeps every rewind.
+    pub fn seat_displayed_sidecar(&mut self, state: &Path) {
+        let Some(d) = super::displayed_sidecar::Sidecar::load(state).and_then(|s| s.displayed())
+        else {
+            return;
+        };
+        if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
+            return;
+        }
+        self.displayed = Some(d);
+        if self.player.is_none() || self.seat_eye.is_none() {
+            return;
+        }
+        let r = d.at_draw;
+        // The camera words also where the player stood still on the newest
+        // pass: the ease steps on until the camera closes, and the RAM does
+        // not say how far it came in the lag.
+        self.seat_eye = Some(r.eye);
+        self.seat_angles = Some([r.angles[0], r.angles[1], r.h]);
+        // A script-carried player keeps the carried seat.
+        if self.carried_player.is_none() || self.walk.is_some() {
+            self.image_seat = Some([r.player[0] as i16, r.player[2] as i16]);
+            // The pose the draw passes found, beside the position they found
+            // him on: no rewind of the cursor, and a walk clip too.
+            if let Some(c) = r.clip
+                && (1..0x100).contains(&c.clip)
+                && self.class == StateClass::Field
+            {
+                let scene =
+                    c.node_flags & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG == 0;
+                self.player_clip = Some(ObjectClipSeed {
+                    record: u16::from(scene),
+                    clip: c.clip as u8,
+                    cursor: c.cursor,
+                    flags: c.flags,
+                    rate: c.rate,
+                });
+            }
+        }
+    }
+
     /// [`Self::seat_walk_rewind`] again with the composer's floor under the
     /// walk's two passes, which the engine's seat sampled
     /// (`EngineObs::walk_floors`). The previous pass's target sits on the
@@ -1886,6 +1967,10 @@ impl RetailObs {
         let (Some(walk), Some(_), Some(_)) = (self.walk, self.image_seat, self.seat_eye) else {
             return;
         };
+        // The sidecar's displayed pass outranks every rewind.
+        if self.displayed.is_some() {
+            return;
+        }
         if floors.is_none() && older.is_none() {
             return;
         }
@@ -2203,6 +2288,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             if !obs.fog.is_empty() {
                 obs.fog = retail_fog_displayed(ram, obs.frame_table);
             }
+            obs.seat_displayed_sidecar(&entry.path);
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
@@ -2230,6 +2316,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             if !obs.fog.is_empty() {
                 obs.fog = retail_fog_displayed(st.main_ram(), obs.frame_table);
             }
+            obs.seat_displayed_sidecar(&entry.path);
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)

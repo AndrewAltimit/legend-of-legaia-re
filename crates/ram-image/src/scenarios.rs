@@ -423,6 +423,14 @@ impl LibraryDir {
                 entries
                     .filter_map(|e| e.ok().map(|e| e.path()))
                     .filter(|p| p.is_file())
+                    // A state's displayed-frame sidecar sits beside it under
+                    // the same fingerprint (`<state>.displayed.csv`); it is
+                    // not a backup.
+                    .filter(|p| {
+                        !p.file_name()
+                            .and_then(|n| n.to_str())
+                            .is_some_and(|n| n.ends_with(".displayed.csv"))
+                    })
                     .collect()
             })
             .unwrap_or_default();

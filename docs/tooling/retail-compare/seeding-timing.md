@@ -236,6 +236,12 @@ the records (`LEGAIA_SEAT_FOG_OFFSET`). `concnow_field_door_hop`'s word reads `1
 engine's `233`: every sheet was about `70` units high, and with the seat the frame reads `.996`
 from `.887`.
 
+The RAM's word is the newest pass's, and the ease climbs on through the lag, so the displayed
+sheets stood on an older value. A state that carries the [displayed frame's
+sidecar](seeding.md#the-displayed-frames-sidecar) is seated on the offset its displayed pass's
+fog walk read: `concnow_field_door_hop_displayed` reads `157` there against the RAM's `163`, and
+scores `.9963` where the RAM's word leaves `concnow_field_door_hop` at `.7968`.
+
 ### Sheets near the player
 
 A record near the player ages faster, so the rewind takes back more than its rate there. Inside
