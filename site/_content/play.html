@@ -661,7 +661,9 @@ div.play-vis-head { cursor: default; }
     Play <em>Legend of Legaia</em> in this browser with a disc image of your own copy. Choose the image below
     and the game starts at its title screen. The whole game plays, from New Game to the credits, on a new engine
     written for this project; you may meet an occasional bug, and <a href="#what-works">what works</a> lists the
-    known gaps. To play the original game with mods in an emulator instead, use the
+    known gaps. Play with a game controller, the keyboard, or the touch pad on a phone: any USB or Bluetooth
+    controller the browser recognises works, laid out like a PlayStation pad, and every button can be rebound
+    (<a href="#controllers">controllers</a>). To play the original game with mods in an emulator instead, use the
     <a href="tooling/rom-patcher.html">ROM patcher</a>.
   </p>
 </header>
@@ -677,8 +679,17 @@ div.play-vis-head { cursor: default; }
         <a href="guides/desktop-apps.html#disc-image">How to make an image</a>. The file is read in your
         browser and never uploaded. If you already loaded a disc on another page here, this page uses it.
       </span>
-      <button type="button" id="play-copy-report" class="btn btn-ghost play-report-btn"
-              title="Copy what a bug report needs: the page's version, your browser and graphics chip, what the engine was doing, recent errors. No game data. Nothing is sent anywhere.">Copy report</button>
+      <div class="play-disc-foot">
+        <span class="play-pad-badge" data-pad-badge data-state="off" role="status" aria-live="polite"
+              title="Keyboard, controller and touch all play. Any USB or Bluetooth controller the browser recognises works; a browser only reports a controller after its first button press.">
+          <svg class="play-pad-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M7.5 6h9a5.5 5.5 0 0 1 5.4 6.5l-.9 4.6a2.6 2.6 0 0 1-4.5 1.2L14.4 16H9.6l-2.1 2.3a2.6 2.6 0 0 1-4.5-1.2l-.9-4.6A5.5 5.5 0 0 1 7.5 6zm-.5 3v1.5H5.5V12H7v1.5h1.5V12H10v-1.5H8.5V9H7zm9.75 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm4 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>
+          </svg>
+          <span data-pad-badge-text>No controller detected - connect one and press any button</span>
+        </span>
+        <button type="button" id="play-copy-report" class="btn btn-ghost play-report-btn"
+                title="Copy what a bug report needs: the page's version, your browser and graphics chip, what the engine was doing, recent errors. No game data. Nothing is sent anywhere.">Copy report</button>
+      </div>
     </div>
 
     <!-- Rich save bar (LegaiaSaves.createRichBar, js/legaia-saves.js) - the
@@ -1524,6 +1535,18 @@ div.play-vis-head { cursor: default; }
     <h3>What works here</h3>
     <p>The whole game runs, from New Game to the credits.</p>
 
+    <h4 id="controllers">Controllers</h4>
+    <p>
+      A game controller plays the whole game, menus and minigames included, with no setup. Connect it by USB or
+      Bluetooth, before or after the page loads, and press any button on it; the <em>Controller</em> line under
+      <em>Controls</em> shows the name the browser gives it. Buttons follow their position on the pad (bottom
+      Cross, right Circle, left Square, top Triangle) and the left stick or the d-pad walks. More than one
+      controller can be connected; each drives the player. <em>Rebind keys and buttons</em> under the picture, or
+      Key Config in the pause menu's Options, rebinds any button, and the stick dead zone is set under
+      <em>Controls</em>. A controller the browser reports without the standard layout gets a best guess at its
+      buttons, which the notice line says; set them once in Key Config.
+    </p>
+
     <h4>On a phone</h4>
     <p>
       The touch pad is below the picture when the phone is upright and beside it when the phone is sideways. If you
@@ -1536,7 +1559,7 @@ div.play-vis-head { cursor: default; }
       <li>Each map is built from the disc's own models, tiles and collision data
         (<a href="subsystems/renderer.html">renderer</a>), and you walk it with the original's movement rules
         (<a href="subsystems/field-locomotion.html">field locomotion</a>).</li>
-      <li>Townsfolk follow their routes. Press <kbd>Z</kbd> beside one to talk.</li>
+      <li>Townsfolk follow their routes. Press <kbd>Z</kbd> (Cross on a controller) beside one to talk.</li>
       <li>Walk into a door to load the next scene.</li>
       <li>The world map has its random encounters, ports and town entrances
         (<a href="subsystems/world-map.html">world map</a>).</li>

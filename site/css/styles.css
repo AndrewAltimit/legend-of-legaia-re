@@ -4033,6 +4033,29 @@ table.sd-hist .sd-bar { display: block; height: 0.7rem; min-width: 2px; border-r
   color: var(--text-muted);
 }
 .disc-bar label { color: var(--text); font-weight: 600; }
+/* Play page: the controller badge in the disc bar (js/pad-bindings.js
+   padBadge). Dim until the browser reports a controller, then the ok tone. */
+.play-pad-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  font-size: 0.8rem;
+}
+.play-pad-badge[data-state="on"] { color: var(--ok); border-color: var(--ok); }
+.play-pad-icon { flex: none; }
+.play-disc-foot {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
 
 /* "About this data" - the explanatory prose that used to sit above the
    tool, collapsed below it instead. */

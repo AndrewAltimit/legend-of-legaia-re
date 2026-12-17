@@ -458,9 +458,28 @@
       ? live.map((gp) => shortId(gp.id) + (gp.mapping === 'standard' ? '' : ' (buttons guessed)')).join(', ')
       : 'No controller (press a button on one)';
   }
-  window.legaiaPadStatus = padStatus;
+  /* The always-visible controller badge (`[data-pad-badge]`: a gamepad icon
+   * and one line), so a player sees at a glance that a controller works and
+   * whether the browser has found theirs. */
+  function padBadge() {
+    let pads = [];
+    try { pads = Array.from((navigator.getGamepads && navigator.getGamepads()) || []); } catch (e) {}
+    const live = pads.filter((gp) => gp && gp.connected);
+    document.querySelectorAll('[data-pad-badge]').forEach((badge) => {
+      badge.dataset.state = live.length ? 'on' : 'off';
+      const text = badge.querySelector('[data-pad-badge-text]');
+      if (!text) return;
+      text.textContent = live.length
+        ? (live.length === 1 ? 'Controller detected: ' + shortId(live[0].id) : live.length + ' controllers detected')
+        : 'No controller detected - connect one and press any button';
+    });
+  }
+  window.legaiaPadBadge = padBadge;
+  window.legaiaPadStatus = () => { padStatus(); padBadge(); };
   /* How many controllers are connected now (the on-screen controls' Auto
    * rule, native `Platform::controllers`). */
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', padBadge);
+  else padBadge();
   window.legaiaPadCount = () => {
     let pads = [];
     try { pads = Array.from((navigator.getGamepads && navigator.getGamepads()) || []); } catch (e) {}
@@ -471,12 +490,14 @@
     padNotice('Controller connected: ' + shortId(gp.id)
       + (gp.mapping === 'standard' ? '' : ' - no standard layout, buttons guessed; set them in Options > Key Config'));
     padStatus();
+    padBadge();
   });
   window.addEventListener('gamepaddisconnected', (e) => {
     const gp = e.gamepad;
     padState.delete(padKey(gp));
     padNotice('Controller disconnected: ' + shortId(gp.id));
     padStatus();
+    padBadge();
   });
 
   window.legaiaAdoptPadBindings = adoptPadBindings;
