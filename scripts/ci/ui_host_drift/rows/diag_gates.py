@@ -91,6 +91,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes how many pixels of each captured battle frame the stage hides of the effects without the link rule, and the two pictures; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_PIPELINE_THREADS",
+        "additive": False,
+        "note": "sets how many threads build the render pipelines ahead (a measurement knob); every pipeline is the one it was, so nothing drawn changes",
+    },
+    {
         "env": "LEGAIA_DIAG_NO_STAGE_LINKS",
         "additive": False,
         "note": "depth-tests a clean battle frame's effects against the stage per pixel, the frame without the link rule; draws nothing of its own",
