@@ -195,21 +195,13 @@ pub(super) fn open_pause_menu(session: &mut NativeSession) {
     }
 }
 
-/// Stand out the field pad hold `_DAT_8007B6B4` with the pad released. The
-/// player tick skips the pad controller, and with it the menu accept, while
-/// it drains (`FUN_801D1344`, `0x801D16C8..0x801D16E4`): every map install
-/// seats `0x28` of it (`FUN_8003ADAC`) - scene entry, save load and the
-/// field-back load after each fight - and a conversation's release `0x10`
-/// (`FUN_80039B7C`). A Start sent into it is lost, and the heal, equip and
-/// dress passes that follow a fight walked on as if the menu had nothing to
-/// offer: Koru (`nilboa`) was met with Noa at 8 HP and a bag of Blooms.
-pub(super) fn wait_out_pad_hold(session: &mut NativeSession) {
-    // A closed pause session holds the player's engaged bit through its
-    // lifting ramp and teardown frame, and the field skips the pad and the
-    // menu accept the while (`FUN_801ED308` phase 4, `0x801ED4CC..0x801ED508`;
-    // [`NativeSession::pause_session_holds_player`]): a Start sent into it
-    // is lost, and the heal pass after the Delilas duels (`nilboa` P2[20])
-    // walked out of its HP-item and field-spell menus with nothing used.
+/// Stand out a closed pause session with the pad released. The session
+/// holds the player's engaged bit through its lifting ramp and teardown frame
+/// (`FUN_801ED308` phase 4, `0x801ED4CC..0x801ED508`;
+/// [`NativeSession::pause_session_holds_player`]), and the player tick skips
+/// the pad controller the while: a Start sent into it is lost, and so is the
+/// walk-on step of a player seated onto a band ([`super::seated_hops::step_onto`]).
+pub(super) fn wait_out_pause_session(session: &mut NativeSession) {
     for _ in 0..0x80 {
         if !session.pause_session_holds_player() {
             break;
@@ -219,6 +211,21 @@ pub(super) fn wait_out_pad_hold(session: &mut NativeSession) {
             break;
         }
     }
+}
+
+/// Stand out the field pad hold `_DAT_8007B6B4` with the pad released. The
+/// player tick skips the pad controller, and with it the menu accept, while
+/// it drains (`FUN_801D1344`, `0x801D16C8..0x801D16E4`): every map install
+/// seats `0x28` of it (`FUN_8003ADAC`) - scene entry, save load and the
+/// field-back load after each fight - and a conversation's release `0x10`
+/// (`FUN_80039B7C`). A Start sent into it is lost, and the heal, equip and
+/// dress passes that follow a fight walked on as if the menu had nothing to
+/// offer: Koru (`nilboa`) was met with Noa at 8 HP and a bag of Blooms.
+pub(super) fn wait_out_pad_hold(session: &mut NativeSession) {
+    // The heal pass after the Delilas duels (`nilboa` P2[20]) sent its Start
+    // into a closed menu's hold and walked out of its HP-item and field-spell
+    // menus with nothing used.
+    wait_out_pause_session(session);
     for _ in 0..0x40 {
         // The touch hold the last shown text left (`*(DAT_801C6EA4) +
         // 0x62`) keeps the talk probe off past the pad hold: a player who
