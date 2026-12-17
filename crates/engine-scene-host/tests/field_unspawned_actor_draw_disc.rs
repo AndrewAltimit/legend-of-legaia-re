@@ -49,3 +49,40 @@ fn uru_draws_no_unspawned_bound_actor() {
         drawn.len()
     );
 }
+
+/// The MAN loader's submode driver and scene actor sit on the top pool slots,
+/// which `town01`'s 119-TMD pack pre-binds to its own meshes (TMDs 62 and 63,
+/// a stretch of the palisade). They are control actors: neither draws, so no
+/// palisade stands at the origin under a shot that looks there.
+#[test]
+fn town01_handler_actors_draw_no_pre_bound_mesh() {
+    let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
+        .ok()
+        .filter(|p| std::path::Path::new(p).exists())
+    else {
+        eprintln!("skip: LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let mut host = SceneHost::open_disc(&disc).expect("open disc");
+    host.enter_field_scene("town01", 0).expect("enter town01");
+    let w = &host.world;
+    let none = legaia_engine_field::actor_handler::ActorHandler::None;
+    let bound_handlers: Vec<usize> = (0..w.actors.len())
+        .filter(|&i| {
+            let a = &w.actors[i];
+            a.active && a.handler != none && a.tmd_binding.is_some() && a.tmd_ref.is_none()
+        })
+        .collect();
+    // Non-vacuity: the loader's handler actors really carry a pre-binding.
+    assert!(
+        !bound_handlers.is_empty(),
+        "town01's handler actors sit on pre-bound slots"
+    );
+    for &i in &bound_handlers {
+        assert!(
+            !w.actor_slot_drawn(i),
+            "handler actor {i} draws its slot's scene TMD"
+        );
+    }
+    assert!(w.actor_slot_drawn(0), "the player still draws");
+}
