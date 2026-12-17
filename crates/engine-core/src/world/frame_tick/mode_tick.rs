@@ -688,10 +688,15 @@ impl World {
         // skip; the player skips the WHOLE opening through the hand-off
         // packet instead - see `take_prologue_handoff`). Clear it once every
         // page has scrolled off so the suspended cutscene timeline resumes.
-        // The roller counts vsyncs and runs one handler pass per
-        // `frame_step`-vsync retail frame it was opened at (`cutscene_narration`).
+        // The roller is an actor: the walk runs one handler pass a game
+        // frame, which adds that frame's step (`FUN_80037174`,
+        // `0x80037228..0x80037250`). It counts vsyncs and runs a pass every
+        // `frame_step` of them at the world's step, which follows the step
+        // as it changes under the crawl (`cutscene_narration`).
+        let step = u16::from(self.clock.frame_step);
+        let vsyncs = self.clock.display_frame_step as u32;
         if let Some(narration) = &mut self.cutscene.narration
-            && !narration.tick(self.clock.display_frame_step as u32)
+            && !narration.tick_at_step(vsyncs, step)
         {
             self.cutscene
                 .crawl_released
