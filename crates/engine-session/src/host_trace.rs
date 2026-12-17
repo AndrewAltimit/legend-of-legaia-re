@@ -566,6 +566,33 @@ pub fn emit_tick_digest<S: AudioSink>(session: &BootSession<S>) {
         debug_digest(&world.battle_ctx),
     );
     line.push_str(&format!(" az={}", world.locomotion.camera_azimuth));
+    // The field camera's retail globals: pitch `0x8007B790`, yaw `0x8007B792`,
+    // `H` `0x8007B6F4` and the stored focus `0x80089118` / `0x80089120`, which
+    // the free-running comparison reads beside retail's
+    // (`scripts/ci/free-run.py`).
+    let g = &session.camera.globals.0;
+    line.push_str(&format!(
+        " cam={},{},{},{},{}",
+        g[0], g[1], g[9], g[6], g[8]
+    ));
+    // How many system flags are set in the bank's first 0x200 bytes
+    // (`0x80085758..`, up to the item bag): the story's progress as one
+    // number both sides can count.
+    let set_flags: u32 = world
+        .flags
+        .system_flags
+        .iter()
+        .take(0x200)
+        .map(|b| b.count_ones())
+        .sum();
+    line.push_str(&format!(" sf={set_flags}"));
+    // Whether the last tick was a game frame, and the frame step: retail's
+    // pacer ring cursor `0x8007B758` moves once a game frame.
+    line.push_str(&format!(
+        " gt={},{}",
+        u8::from(world.clock.game_tick_fired),
+        world.clock.frame_step
+    ));
     // What a gate-synchronised replay cuts its beats on
     // (`scripts/ci/gate-replay.py`).
     let player = world
