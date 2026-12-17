@@ -82,6 +82,17 @@ impl<'a> FieldSceneHost for FieldHostImpl<'a> {
         self.world.encounters.pending_scripted = Some(window.to_vec());
     }
 
+    // Field-VM op `4C E9` (`0x801E34C0..0x801E34C8`): `_DAT_8007B9C4 = 0`,
+    // the player pack's residency word, so the next field init's
+    // `FUN_8001E890` reads PROT 0874 again. `opurud`'s record issues it
+    // ahead of its scene change to `map01`, whose mode `2` a cold-booted
+    // PCSX-Redux run holds `44` vsyncs longer for the read (`FUN_8001E890`
+    // entered `2` vsyncs in, the counter zero `0x801D6A64` at `47`).
+    // REF: FUN_8001E890 (`0x8001E900`), FUN_801D6704 (`0x801D6A54`)
+    fn reset_party_pack_load_state(&mut self) {
+        self.world.player_pack_dropped = true;
+    }
+
     // PORT: FUN_8003C7EC
     fn trigger_game_over(&mut self) {
         // Field-VM op `4C EA` - the scripted game-over trigger. Retail
