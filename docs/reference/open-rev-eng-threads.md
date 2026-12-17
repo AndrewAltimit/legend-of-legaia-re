@@ -252,8 +252,8 @@ vocabulary](../subsystems/battle-stage-camera/frame-cost-census.md#words-the-pri
 | What holds the party arts' films under retail's? | open (narrowed to knife edges on the `0x2D1` rung) | The step agrees with retail's on `.983` of the arts films' frames and every cue lands; `45` passes of `2698` are off, most within `25` hblanks of the edge, and `33` with the HUD and list-walk opt-ins. Grade `capture`. | The strikes' per-fight offset, which keeps the two opt-in terms off ([write-up](#the-party-arts-frame-cost)). |
 | What does a full party cost a summon arm? | open (narrowed to pricing: the unit is named) | The hidden members still tick: one battle anim tick a body and a facial animator a party member, `8` to `9` hblanks of work a frame, which a voiced arm's CD stop watch stretches about threefold. Grade `capture`. | Per-frame costs in the summon arm tables, so the engine has a base to add the bodies' work to at the arm's stretch ([write-up](#a-full-partys-cost-on-a-summon-arm)). |
 | What does a real console's frame cost read? | partial (measured) | The GPU half is modelled with no free constant and the CD half is PCSX-Redux's response time; on Mednafen's CPU model with the GTE's latency in, a battle pass costs `.93` of PCSX-Redux's cycles. Grade `capture`. | A real console's frame ring in a full party's strike and a cast's voice ([write-up](#a-real-consoles-frame-cost)). |
-| What is left of the battle camera against retail? | open (narrowed to sub-unit rows) | On retail's steps and words the strike and arts films hold `0.00` and `0.01` px, the enemy casts `0.001` and the Seru `0.021`; no film is over `0.4` px. Plain runs part on pacing. Grade `disassembly` + `capture`. | `s86`'s focus, `4` units, against a RAM read of the pass ([write-up](#the-battle-camera-against-retail)). |
-| What holds Seru arms low on every film seat? | open (narrowed) | Ozma's arms 8 and 9, Theeder's first sweep frame and Viguro's arm 12 hold retail's objects in retail's places, and what is left is ribbon and ray edges or the frame pairing. Zenoir's arm-7 rays and arm-8 focus are settled. Freed's arms 8 and 9 are settled (the ring nodes' scale goes over their shards). Slippery's arm 10 is the recording emulator's line rasteriser. Kemaro's spear leaves its jaws a pass before retail's. Grade `disassembly` + `capture`. | A part recording of Kemaro's arm 13 ([write-up](#seru-arms-low-on-retails-steps)). |
+| What is left of the battle camera against retail? | open (narrowed to sub-unit rows) | On retail's steps and words the strike and arts films hold `0.00` and `0.01` px, the enemy casts `0.001` and the Seru `0.70`, all of it three Seru films that run a pass apart from retail's inside a module arm. Plain runs part on pacing. Grade `disassembly` + `capture`. | The pass `s9C`'s arm 3 loses at retail vsync `463` ([write-up](#the-battle-camera-against-retail)). |
+| What holds Seru arms low on every film seat? | open (narrowed) | Ozma's arms 8 and 9, Theeder's first sweep frame and Viguro's arm 12 hold retail's objects in retail's places, and what is left is ribbon and ray edges or the frame pairing. Zenoir's arm-7 rays and arm-8 focus are settled. Freed's arms 8 and 9 are settled (the ring nodes' scale goes over their shards). Slippery's arm 10 is the recording emulator's line rasteriser. Kemaro's bite is on retail's pass; its arm 19 reads `.996`. Grade `disassembly` + `capture`. | Kemaro's arm-19 fade, a level apart on its last frames ([write-up](#seru-arms-low-on-retails-steps)). |
 | What step do a summon's opening states run on Mednafen? | mostly resolved (retail's frames accounted for; the port's price is short on Theeder) | The interpreter reads Mednafen's `0x34` CPU words to a few hblanks, and the census links retail's counts under the flash. Census-priced on the console clock (the default), the opening runs retail's steps on Nighto and Swordie. Theeder's close-up tail is work, the `summon.dat` read's sectors and, on its last pass, one more vertical blank; the port prices neither and its flash falls to step `2` early. Grade `capture`. | The read's sectors and the blank they reach priced on the tail's passes, over a census that stands ten hblanks under the interpreter there ([write-up](#a-summons-opening-on-mednafen)). |
 
 ### The frame step's per-fight offset
@@ -449,7 +449,7 @@ The steal's ring cues agree with Mednafen's timing. A cue keys on the first blan
 | Strikes | `170` | `0.29` | `0.000` |
 | Arts | `71` | `1.7` | `0.011` |
 | Enemy casts | `163` | `2.6` | `0.001` |
-| Seru | `29` | `18` | `0.021` |
+| Seru | `29` | `18` | `0.70` |
 
 Where the worst films part, the engine holds retail's pose of the pass before or after, to the unit (the `0x6E` chase of `kor_shade_pre_fatal_decision`). What decides the pass is the frame step ([hit frames of heavy fights](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-heavy-fights-hit-frames)) and, in the harness, where a film opens. The player summons, filmed per arm on retail's steps, hold no sustained error over `5` px, and what is left there is the exit band's pass a vsync apart ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)).
 
@@ -477,7 +477,7 @@ On films run with retail's steps and words, the strikes (`108` films) read `0.00
 - PROT 0903's `0xFF` arm frames case 8 once more.
 - Spoon's arm 6 and Nighto's arm 5 build their passing tween over the whole pass's drift.
 
-Framing in that order alone took the enemy casts (`163`) from `0.019` px to `0.011` and the Seru (`29`) from `0.129` to `0.027`. The causes in the next table bring them to the `0.001` and `0.021` of the first table. The score on retail's steps and words rises by up to `.052` (`retona_hells_rat_steal` `.999`) and falls on no film. Grade `disassembly` + `capture`.
+Framing in that order alone took the enemy casts (`163`) from `0.019` px to `0.011` and the Seru (`29`) from `0.129` to `0.027`. The causes in the next table bring the enemy casts to the `0.001` of the first table. The score on retail's steps and words rises by up to `.052` (`retona_hells_rat_steal` `.999`) and falls on no film. Grade `disassembly` + `capture`.
 
 Three more casts had a cause of their own:
 
@@ -495,11 +495,19 @@ The port kept the mean in the arm's writes, behind the director, so the cut fram
 
 #### What is left
 
-Only one film is over `0.1` px: the focus of `s86` is `4` units off, `0.31` px. Grade `capture`.
+`s86`'s camera now equals retail's on every one of its `1374` rows. The Seru set, re-run on retail's steps and words (`cast-sequence.py --retail-steps --rand-track --camera-only` over `scripts/ci/film-sets/seru.txt`), reads `0.70` px mean over `29` films: `25` are under `0.15`, and three films carry the mean. Grade `capture`.
+
+| Film | Law px | Where it parts |
+|---|---|---|
+| `s9C` | `16.7` | Arm 3, retail vsyncs `463..466`: the pairing holds engine tick `534` over all four while retail's pass runs step `3` and the engine's `2`, and TR y stays a pass behind (`1551` against `1602`) through arm 4 |
+| `s8C` | `1.8` | Arm 4, `41` vsyncs in |
+| `s9A` | `0.9` | Arm 7, `98` vsyncs in |
+
+Whether `s9C`'s lost pass is the engine's or the step seat's is not known.
 
 **Ruled out.** A single ratio for the heal clip's polled frames. At `3.4` (`LEGAIA_BATTLE_MODULE_LINE_RATIO=3400`) Orb's heal on the ropeway gains `.021` and Spoon's in `bubu2` loses `.012`. Grade `capture`.
 
-**Next step.** Compare the focus of `s86` with a RAM read of the same pass.
+**Next step.** Read `s9C`'s step track (`retail-steps.txt`) against the engine's passes at retail vsyncs `462..471`, to tell a step the seat lands a pass late from an arm the engine leaves a pass early. Then `s8C`'s arm 4.
 
 ### Seru arms low on retail's steps
 
@@ -511,8 +519,8 @@ Only one film is over `0.1` px: the focus of `s86` is `4` units off, `0.31` px. 
 
 | Cast and arm | Cause | State |
 |---|---|---|
-| Kemaro (PROT 0918, `0x90` film), arm 13 | The port's spear leaves the jaws a pass before retail's | open |
-| Kemaro, arm 19 | Not known; `.973` | open |
+| Kemaro (PROT 0918, `0x90` film), arm 13 | Spear and ring on retail's pass | fixed |
+| Kemaro, arm 19 | The stage's fade back in, a level apart; `.996` | open |
 | Ozma, arms 8 and 9 | Frame pairing | explained |
 | Ozma, arms 7 and 8, body close-up | The port cut the creature's quads on the wrong diagonal | fixed |
 | Zenoir, arms 7 and 8 | The port placed the ray groups a pass ahead; the camera's focus | fixed |
@@ -528,7 +536,9 @@ An arm that is low only on the plain run reflects the recording's pacing and not
 
 #### Kemaro's bite
 
-The port is one pass early. On the `0x90` film (retail vsync `2303`, engine tick `2204`, `.977`) the frame that first shows the bite's ring and cross still holds the spear in retail, on its way out of the right edge, and the port's spear is gone. In the frame before it, retail's spear is at rest and the port's has started to move (`.988`). The arm's close reads `.999`. Arm 19 is the film's other low run (`.973`). Grade `capture`.
+The bite is on retail's pass. A `--retail-parts` recording of the `0x90` film (`captures/film-retail/_w84-s5/s90_parts`) and the engine's `LEGAIA_DIAG_CAST_PARTS` on retail's steps and words both make the spear's first move (`z` `0` to `-1024`, then `-2048`) on the pass that seats the ring and cross (retail vsync `2293`, engine tick `2201`), as arm 13's shared gate on the undrained word requires (`0x801F7C2C..0x801F7D38`). Arm 13 reads `1.000` and the film `.9997` strict on the new recording and on the cached one.
+
+Arm 19 is the film's lowest run, `.996` over `97` pairs. Its lowest pairs, `.973` to `.989` at retail vsyncs `2539..2553`, are the stage fading back in: the difference is spread thinly over the ground and the backdrop (mean `1.7` a channel, luma `153` against `152`), a fade level apart rather than a misplaced object. Grade `disassembly` + `capture`.
 
 #### Ozma
 
@@ -594,7 +604,7 @@ With the floor lifted the run reads `1.000` and the film rises on retail's steps
 - Landing Theeder's camera shots a pass later in the engine. Tried on every shot of `0x82`, it lowered the film from `.998` to `.988`, because every other frame of the film pairs on the cut as the engine lands it. Grade `disassembly` + `capture`.
 - Giving a module arm's own spawn on the body point (`SpawnAnchor::CreatureBody`, `CreatureBodyFacing`) the one-pass delay that Zenoir's ray groups need. Placed on the position the previous pass drew with, Mule's arms 14 and 15 (PROT 0929) fall `.13` and `.37` a pair and Viguro's arm-7 spawns `.017`, while Gizam's arm 7 and Kemaro's films do not move. Those anchors keep the live position. Grade `capture`.
 
-**Next step.** For Kemaro, a `--retail-parts` recording of arm 13, to find which pass first adds to the spear's node in retail and compare it with the port's first step ([where a film leaves retail's words](../tooling/cast-sequence-oracle/seru-set.md#where-a-plain-film-leaves-retails-words)).
+**Next step.** Kemaro's arm 19: read the stage fade's level on both sides across retail vsyncs `2533..2553` (the tint word on the stage, `tint.csv` of the recording) to see which pass the port's fade steps a level early or late.
 
 ### The party arts' frame cost
 
