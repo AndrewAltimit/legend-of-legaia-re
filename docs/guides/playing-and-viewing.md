@@ -158,7 +158,7 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 | `Ctrl`+`O` | Open the file dialog |
 | `Ctrl`+`V`; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | Enter a disc path (`Enter` uses it, `Esc` clears it) |
 | `Ctrl`+`C`, a click on the help box | Copy the report of a game that stopped with an error, for a bug report |
-| `Esc` | Leave the *Controls* or *Recent* page, or quit |
+| `Esc` | Take back a second press the screen is waiting for (a reset, a removal), then leave the disc finder, the *Controls*, *Recent* or *Mods* page, or quit |
 
 With a controller:
 

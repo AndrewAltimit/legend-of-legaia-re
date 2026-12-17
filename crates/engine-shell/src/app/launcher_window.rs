@@ -131,6 +131,9 @@ const COPY_REPORT_HINT: &str = "Click or Ctrl+C: report";
 /// The header's key reminder ([`header_right`]): the keys that work the
 /// screen.
 const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
+/// The Mods page's question after a first Delete on a removable row
+/// ([`LauncherApp::confirm_remove`]); `Esc` takes it back.
+const REMOVE_AGAIN: &str = "Press Delete again to remove";
 /// The option list's last row ([`Item::OptReset`]), and the same row armed.
 const OPT_RESET_LABEL: &str = "All options back to default";
 const OPT_RESET_ARMED: &str = "Press again: every option to default";
@@ -1807,10 +1810,7 @@ impl LauncherApp {
             return true;
         }
         self.pending_remove = Some(path.to_path_buf());
-        self.status = Some(vec![(
-            format!("Press Delete again to remove {what}."),
-            WARN,
-        )]);
+        self.status = Some(vec![(format!("{REMOVE_AGAIN} {what}."), WARN)]);
         false
     }
 
@@ -2999,6 +2999,21 @@ impl LauncherApp {
     /// was opened from, any other page to the options; `false` on the
     /// options, the root, where `Esc` quits.
     fn go_back(&mut self) -> bool {
+        // A second press armed (*All options back to default*, a reset of
+        // the keys, a removal on the Mods page) is taken back first, as the
+        // `F12` panel takes back its armed reset before it closes: `Esc`
+        // never leaves a page with a question still standing.
+        let asking = self.status.as_ref().is_some_and(|m| {
+            m.first()
+                .is_some_and(|(line, _)| line.starts_with(REMOVE_AGAIN))
+        });
+        let take_back = self.reset_armed || (self.pending_remove.is_some() && asking);
+        self.reset_armed = false;
+        self.pending_remove = None;
+        if take_back {
+            self.status = None;
+            return true;
+        }
         if self.finder.is_some() && self.finder_from != Panel::Options {
             let from = self.finder_from;
             self.finder = None;
@@ -4827,16 +4842,27 @@ impl LauncherApp {
                          Delete forgets it.",
                         name_in_text(session)
                     )
-                } else if self.disc.is_some() {
+                } else if self.disc.is_some() && self.panel == Panel::Options {
                     "Start the game at the title screen. In game, F12 or Select+Start \
                      opens these options. Values in green differ from the original game; \
                      gold ones are the port's own settings."
                         .into()
+                } else if self.disc.is_some() {
+                    // Beside the Controls, Recent or Mods page there are no
+                    // option values on the screen to explain.
+                    "Start the game at the title screen. In game, F12 or Select+Start \
+                     opens the options."
+                        .into()
                 } else if let Some(found) = self.found_disc.as_ref() {
                     format!(
                         "Start the game on {}, found in your folders. In game, F12 or \
-                         Select+Start opens these options.",
-                        name_in_text(&found.path)
+                         Select+Start opens {} options.",
+                        name_in_text(&found.path),
+                        if self.panel == Panel::Options {
+                            "these"
+                        } else {
+                            "the"
+                        }
                     )
                 } else {
                     "Choose your disc image first.".into()
@@ -7976,6 +8002,40 @@ mod tests {
         assert!(app.find_typed(String::new(), "C"));
         assert!(!app.find_typed("C".into(), ":"), "a drive letter");
         assert_eq!(app.typed, "C");
+    }
+
+    /// `Esc` (and Circle) takes back an armed second press before it leaves
+    /// a page or quits, as the `F12` panel takes back its armed reset.
+    #[test]
+    fn back_takes_an_armed_press_back_first() {
+        let mut app = LauncherApp::new(None, None, Default::default(), None);
+        app.panel = Panel::Controls;
+        app.focus = Item::BindReset;
+        app.reset_armed = true;
+        assert!(app.go_back(), "the armed reset is taken back");
+        assert!(!app.reset_armed);
+        assert_eq!(app.panel, Panel::Controls, "the page stays");
+        assert!(app.go_back(), "then the page is left");
+        assert_eq!(app.panel, Panel::Options);
+        app.focus = Item::OptReset;
+        app.reset_armed = true;
+        assert!(
+            app.go_back(),
+            "on the root the armed reset goes, not the window"
+        );
+        assert!(!app.go_back(), "the root quits after that");
+        // A removal asked on the Mods page goes the same way; one asked
+        // earlier whose question is no longer up does not hold Esc.
+        app.panel = Panel::Mods;
+        assert!(!app.confirm_remove(Path::new("pack.lxpack"), "the pack".into()));
+        assert!(app.go_back());
+        assert!(app.pending_remove.is_none() && app.status.is_none());
+        assert_eq!(app.panel, Panel::Mods);
+        assert!(!app.confirm_remove(Path::new("pack.lxpack"), "the pack".into()));
+        app.status = None;
+        assert!(app.go_back());
+        assert_eq!(app.panel, Panel::Options);
+        assert!(app.pending_remove.is_none());
     }
 
     /// The disc finder lists a folder's subfolders and disc images under
