@@ -2184,10 +2184,29 @@ impl World {
             .map(|g| g.slot)
             .chain(tl.npc_landed_hold.iter().copied())
             .collect();
+        // Nor is a walk-to-tile's target a move: the `0x47` arm seats the op
+        // on `+0x94`, zeroes `+0x54` and raises `0x400`
+        // (`0x801DF00C..0x801DF044`), and the walk kernel steps `+0x14` /
+        // `+0x18` from where the actor stands. Written through, the target
+        // stood as the walker's seat until its first step, and a face-at
+        // armed in the same slice took its first step toward the tile the
+        // walker was bound for (`kor5` `P2[3]`, `CC 17 85 0A 00 0F` before
+        // `C7 0F 20 5D 33`).
+        let walk_targets: Vec<(u8, (u16, u16))> = tl
+            .npc_walks
+            .iter()
+            .filter_map(|&s| {
+                let m = self.npcs.motions.get(&s)?;
+                Some((s, (m.target.0 as u16, m.target.1 as u16)))
+            })
+            .collect();
+        let walk_target = |slot: u8, at: (u16, u16)| walk_targets.contains(&(slot, at));
         for (c, pre) in channels.iter().zip(channel_pre_pos) {
+            let at = (c.ctx.world_x, c.ctx.world_z);
             if !c.object_bind
-                && (c.ctx.world_x, c.ctx.world_z) != pre
+                && at != pre
                 && !walked.contains(&(c.placement_index as u8))
+                && !walk_target(c.placement_index as u8, at)
             {
                 self.npcs.positions.insert(
                     c.placement_index as u8,

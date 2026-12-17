@@ -778,6 +778,11 @@ impl World {
     }
 
     pub fn tick_field_npc_ambient(&mut self) {
+        self.tick_field_npc_streams();
+        self.aim_face_legs_after_streams();
+    }
+
+    fn tick_field_npc_streams(&mut self) {
         self.tick_object_ambient();
         if self.npcs.ambient.is_empty() {
             return;

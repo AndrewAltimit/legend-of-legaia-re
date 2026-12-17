@@ -27,6 +27,18 @@ pub enum AmbientEngageOwner {
     Object,
 }
 
+/// A face-at step taken ahead of its bind's stream: the leg as it stood
+/// before the step, to be stepped again on the bind's moved seat.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct FaceReaim {
+    pub slot: u8,
+    pub yaw: u16,
+    pub ramp: legaia_engine_field::inline_dialogue::TalkFaceRamp,
+    pub speed: u16,
+    /// The clock's `display_frames` on the step.
+    pub frame: u64,
+}
+
 /// Field NPC state: positions, headings, motions, ambient anims, dialog bindings and the solid / animate toggles.
 #[derive(Debug)]
 pub struct FieldNpcState {
@@ -195,6 +207,10 @@ pub struct FieldNpcState {
     /// ([`crate::world::World::tick_field_npc_face_legs`]).
     pub(crate) face_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::inline_dialogue::TalkFaceRamp>,
+    /// Face-at steps this game frame took toward a bind whose scripted-motion
+    /// stream runs ahead of the turner in the actor list and has not run yet
+    /// ([`crate::world::World::aim_face_legs_after_streams`]).
+    pub(crate) face_reaims: Vec<FaceReaim>,
     /// Budgeted `B8 <id> ..` rotate legs the same contexts armed, keyed and
     /// stepped alongside [`Self::face_legs`].
     pub(crate) rotate_legs:
@@ -500,6 +516,7 @@ impl FieldNpcState {
             default_moves: std::collections::BTreeMap::new(),
             motions: std::collections::BTreeMap::new(),
             face_legs: std::collections::BTreeMap::new(),
+            face_reaims: Vec::new(),
             rotate_legs: std::collections::BTreeMap::new(),
             landed_ticks: std::collections::BTreeMap::new(),
             talk_player_landed: None,
