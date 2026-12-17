@@ -99,10 +99,10 @@ credits = 4
 
 [shortcuts.walked.default]
 box_face = 0
-examine_face = 12
-examine_far = 12
-examine_seat = 3
-restore_xz = 12
+examine_face = 4
+examine_far = 6
+examine_seat = 1
+restore_xz = 4
 touch_far = 0
 touch_seat = 0
 
