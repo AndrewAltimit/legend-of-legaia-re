@@ -78,7 +78,9 @@ deps = ["engine-camera", "engine-system", "engine-vm"]
 [crates.engine-ui]
 role = "renderer-agnostic draw-list builders"
 # engine-camera: the widescreen choices (`UiLayoutPreset`) the UI layout places by.
-deps = ["engine-battle-vm", "engine-camera", "engine-expansion", "engine-modes", "render-kernels"]
+# engine-title: the save UI's centring primitives (`FUN_801E36C4` / `FUN_801E3EE0`)
+# the save-screen messageboxes place through.
+deps = ["engine-battle-vm", "engine-camera", "engine-expansion", "engine-modes", "engine-title", "render-kernels"]
 dev = ["engine-field"]
 
 [crates.engine-effects]

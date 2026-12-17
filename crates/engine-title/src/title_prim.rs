@@ -63,23 +63,25 @@
 //! - `FUN_800198E0` decomp: `ghidra/scripts/funcs/800198e0.txt`
 //!   (146 instructions, 584 bytes).
 //!
-//! ## REPLACED-BY: `legaia_engine_ui`'s `ui_title_save` draw-list builders
+//! ## Which entry points run
 //!
-//! Nothing implements [`PrimHost`], and nothing is expected to. The engine's
-//! title and save screens are drawn from typed text / sprite draws emitted
-//! straight from screen state, so retail's GPU-packet descriptors are never
-//! materialised and there is no queue for a `PrimHost` to push a
-//! `ClearImage` / `MoveImage` / sprite record onto. That covers every `exec_*`
-//! entry point here - the title tick's own three (`exec_clear_image` /
-//! `exec_move_image` / `exec_sprite_descriptor`) and the save/card-screen
-//! anchors (`FUN_801E36C4`, `FUN_801E373C`, `FUN_801E3EE0`).
+//! The save UI's two centring primitives do: [`exec_centered_bar`]
+//! (`FUN_801E36C4`) and [`exec_centered_text`] (`FUN_801E3EE0`) place every
+//! messagebox and centred line of `legaia_engine_ui`'s
+//! `title_save::now_checking` builders, through a `PrimHost` there that
+//! records the box and pen they queue - including the `y >= 0xF1` gate, which
+//! hides a sliding box while it is still under the stage.
 //!
-//! Giving the renderer a packet-level ingest alongside the draw-list one is
-//! the only thing that would put these on a live path, and that is a second
-//! rendering front end rather than a call insertion - the screens themselves
-//! already draw. What the module keeps is the decoded protocol: the
-//! descriptor shape, the tag routing and the alpha-OR pass, each of which the
-//! draw-list builders answer in their own terms.
+//! The title tick's GPU-packet helpers do not. The engine's title screen is
+//! drawn from typed sprite draws emitted straight from screen state, so
+//! retail's GPU-packet descriptors are never materialised and there is no
+//! queue for a `PrimHost` to push a `ClearImage` / `MoveImage` / sprite record
+//! onto; [`exec_sprite_descriptor`] carries its own `REPLACED-BY:`. Giving the
+//! renderer a packet-level ingest alongside the draw-list one is the only
+//! thing that would put it on a live path, and that is a second rendering
+//! front end rather than a call insertion. What the module keeps for it is the
+//! decoded protocol: the descriptor shape, the tag routing and the alpha-OR
+//! pass.
 //!
 //! No Sony bytes are stored in this module - only call shapes, struct
 //! layouts (numeric offsets), and the dispatch control flow.
@@ -345,14 +347,20 @@ pub trait PrimHost {
     /// allocator.)
     fn prim_packet_alloc(&mut self, _packet_type: u8) {}
 
-    /// Equivalent of `FUN_8002c69c(x, y, w, color)` - queue a horizontal
-    /// bar at `(x, y)` of width `w` with the supplied color/style word.
-    /// Consumed by [`exec_centered_bar`].
-    fn queue_horizontal_bar(&mut self, _x: i16, _y: i16, _w: i16, _color: u32) {}
+    /// Equivalent of `FUN_8002c69c(x, y, w, h)` - queue the nine-slice
+    /// window box whose centre rect is `(x, y, w, h)`, in the skin the
+    /// preceding [`Self::prim_packet_alloc`] stored. `h` is the caller's
+    /// `a3` word unchanged (the save UI passes heights `0xD` / `0x1A` /
+    /// `0x20` / `0x30`). Consumed by [`exec_centered_bar`].
+    fn queue_window_box(&mut self, _x: i16, _y: i16, _w: i16, _h: u32) {}
 
-    /// Equivalent of `FUN_8003ca38()` - read the menu-text block height
-    /// in pixel units. Consumed by [`exec_centered_text`].
-    fn menu_text_block_height(&self) -> i32 {
+    /// Equivalent of `FUN_8003ca38(label_ptr)` - the label's length in
+    /// bytes, a `0xC0..=0xCF` escape lead and its follower counting two.
+    /// `FUN_801E3EE0` calls it with the label still in `a0` (the
+    /// `move s1,a0` at `0x801E3EE8` copies it, nothing overwrites `a0`
+    /// before the `jal` at `0x801E3F0C`) and returns half of it, rounded
+    /// up. Consumed by [`exec_centered_text`].
+    fn menu_text_byte_length(&self, _label_ptr: u32) -> i32 {
         0
     }
 
@@ -446,6 +454,10 @@ pub fn exec_move_image<H: PrimHost>(
 /// doc of the item it affects.
 ///
 /// PORT: FUN_800198E0
+/// REPLACED-BY: `legaia_engine_ui`'s `ui_title_save` draw-list builders,
+/// which draw the title screen from typed sprite draws; no GPU-packet
+/// descriptor is materialised for this dispatcher to route (see the module
+/// heading).
 pub fn exec_sprite_descriptor<H: PrimHost>(host: &mut H, desc: &SpriteDescriptor) {
     if desc.tag == 0x11 {
         // Simple variant: one sprite emit, straight to the epilogue
@@ -501,24 +513,25 @@ pub fn exec_sprite_descriptor<H: PrimHost>(host: &mut H, desc: &SpriteDescriptor
 /// sites.
 pub const TITLE_PRIM_Y_GATE: i16 = 0xF1;
 
-/// Port of `FUN_801E36C4` - emit a centered horizontal bar at
-/// `(x - w/2 - 2, y + 6)` of width `w` with the supplied color/style
-/// word. The Y-axis viewport gate short-circuits when `y >= 0xF1`,
-/// matching retail's `slti v0,s1,0xf1; beq v0,zero,...` guard.
+/// Port of `FUN_801E36C4` - the save / menu UI's centred window box: store
+/// skin `0x44`, then draw the nine-slice box of centre rect
+/// `(x - w/2 - 2, y + 6, w, h)`. The Y-axis viewport gate short-circuits
+/// when `y >= 0xF1`, matching retail's `slti v0,s1,0xf1; beq v0,zero,...`
+/// guard. The save screen's messageboxes place through it
+/// (`legaia_engine_ui`'s `title_save::now_checking`).
 ///
 /// PORT: FUN_801E36C4
 ///
 /// Sequence:
 ///
 /// 1. Gate on `y < TITLE_PRIM_Y_GATE` (else no-op).
-/// 2. Allocate a primitive packet of type `0x44` via
-///    [`PrimHost::prim_packet_alloc`].
-/// 3. Emit the bar at `(x - w/2 - 2, y + 6, w, color)` via
-///    [`PrimHost::queue_horizontal_bar`].
+/// 2. Store window skin `0x44` via [`PrimHost::prim_packet_alloc`].
+/// 3. Draw the box at `(x - w/2 - 2, y + 6, w, h)` via
+///    [`PrimHost::queue_window_box`].
 ///
 /// The `w / 2` term is C-style signed-divide rounding toward zero
 /// (retail uses the `srl + addu + sra` idiom for signed division).
-pub fn exec_centered_bar<H: PrimHost + ?Sized>(host: &mut H, x: i16, y: i16, w: i16, color: u32) {
+pub fn exec_centered_bar<H: PrimHost + ?Sized>(host: &mut H, x: i16, y: i16, w: i16, h: u32) {
     if y >= TITLE_PRIM_Y_GATE {
         return;
     }
@@ -529,25 +542,27 @@ pub fn exec_centered_bar<H: PrimHost + ?Sized>(host: &mut H, x: i16, y: i16, w: 
     let half_w = w / 2;
     let bar_x = x.wrapping_sub(half_w).wrapping_sub(2);
     let bar_y = y.wrapping_add(6);
-    host.queue_horizontal_bar(bar_x, bar_y, w, color);
+    host.queue_window_box(bar_x, bar_y, w, h);
 }
 
 /// Port of `FUN_801E3EE0` - emit a centered text label at
-/// `(x - text_width/2, y + 7)` and return `(text_height + 1) / 2`
-/// (half the text block height, useful for vertical-layout callers).
+/// `(x - text_width/2, y + 7)` and return `(byte_length + 1) / 2`, which
+/// the save UI's callers multiply by 13 for the width of the box they
+/// put round the line. The save screen's centred lines place through it
+/// (`legaia_engine_ui`'s `title_save::now_checking`).
 ///
 /// PORT: FUN_801E3EE0
 ///
 /// Sequence:
 ///
 /// 1. Gate on `y < TITLE_PRIM_Y_GATE` (else return `0`).
-/// 2. Read the menu text block height via
-///    [`PrimHost::menu_text_block_height`] (saved as `iVar1`).
+/// 2. Measure the label's byte length via
+///    [`PrimHost::menu_text_byte_length`] (saved in `s0`).
 /// 3. Measure the label width via
 ///    [`PrimHost::menu_text_label_width(label_ptr)`].
 /// 4. Emit the label via
 ///    [`PrimHost::queue_centered_text(label, 0, 0, x - width/2, y + 7)`].
-/// 5. Return `(iVar1 + 1) / 2`.
+/// 5. Return `(byte_length + 1) / 2`.
 pub fn exec_centered_text<H: PrimHost + ?Sized>(
     host: &mut H,
     label_ptr: u32,
@@ -557,14 +572,14 @@ pub fn exec_centered_text<H: PrimHost + ?Sized>(
     if y >= TITLE_PRIM_Y_GATE {
         return 0;
     }
-    let block_height = host.menu_text_block_height();
+    let byte_length = host.menu_text_byte_length(label_ptr);
     let width = host.menu_text_label_width(label_ptr);
     // Signed-divide-toward-zero for the width.
     let half_w = (width / 2) as i16;
     let text_x = x.wrapping_sub(half_w);
     let text_y = y.wrapping_add(7);
     host.queue_centered_text(label_ptr, 0, 0, text_x, text_y);
-    (block_height + 1) / 2
+    (byte_length + 1) / 2
 }
 
 /// Thunk for `FUN_801E373C` (card-init composite).

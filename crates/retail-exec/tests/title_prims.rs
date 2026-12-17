@@ -2,22 +2,28 @@
 //! descriptor dispatcher `FUN_800198E0` (`SCUS_942.54`) against
 //! `exec_sprite_descriptor` over generated descriptors of both variants -
 //! the emits, the STP-OR pass over the pixel bytes and the texpage ->
-//! CLUT-row table `0x8007BEC0` - and the centred bar `FUN_801E36C4` (menu
-//! overlay, PROT 0899) against `exec_centered_bar`. The emit, packet and bar
-//! routines are hooked and logged; the descriptor's main record is resolved
+//! CLUT-row table `0x8007BEC0` - and the save UI's centred box
+//! `FUN_801E36C4` and centred line `FUN_801E3EE0` (menu overlay, PROT 0899)
+//! against `exec_centered_bar` / `exec_centered_text`. The emit, packet, box
+//! and text routines are hooked and logged; the descriptor's main record is resolved
 //! from the bytes the way retail resolves it (`desc + 8 + (len & !3)` under
 //! `flags & 8`), which is the caller's job in the port.
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_title::title_prim::{
-    PrimHost, Rect12, SpriteDescriptor, exec_centered_bar, exec_sprite_descriptor,
+    PrimHost, Rect12, SpriteDescriptor, exec_centered_bar, exec_centered_text,
+    exec_sprite_descriptor,
 };
-use psx_retail_exec::{A0, A1, A2, A3, Cpu, Stop};
+use psx_retail_exec::{A0, A1, A2, A3, Cpu, SP, Stop, V0};
 use std::cell::RefCell;
 use std::rc::Rc;
 
 const DISPATCH: u32 = 0x8001_98E0;
 const BAR: u32 = 0x801E_36C4;
+const LINE: u32 = 0x801E_3EE0;
+const BYTE_LENGTH: u32 = 0x8003_CA38;
+const WIDTH: u32 = 0x8003_5F04;
+const TEXT: u32 = 0x8003_6888;
 const OVERLAY_BASE: u32 = 0x801C_E818;
 const EMIT: u32 = 0x8005_83C8;
 const PACKET: u32 = 0x8003_4B6C;
@@ -32,10 +38,29 @@ enum Ev {
     Emit(Rect12, u32),
     Packet(u32),
     Bar(i16, i16, i16, u32),
+    /// `FUN_8003CA38` asked about this label.
+    Length(u32),
+    /// `FUN_80035F04` asked about this label.
+    Width(u32),
+    /// `FUN_80036888(label, a1, a2, x, y)`.
+    Text(u32, u32, u32, i16, i16),
+}
+
+/// What the two measuring hooks answer for a label: any function of the
+/// pointer will do, as long as both sides answer the same one - a port that
+/// measured anything but the label would read a different value back.
+fn byte_length_of(label: u32) -> i32 {
+    (label.wrapping_mul(0x9E37_79B9) >> 26) as i32
+}
+fn width_of(label: u32) -> i32 {
+    (label.wrapping_mul(0x85EB_CA6B) >> 23) as i32 - 0x80
 }
 
 struct Host {
     events: Vec<Ev>,
+    /// The measuring calls, which take `&self`; folded into `events` ahead
+    /// of the emit they feed.
+    asked: RefCell<Vec<Ev>>,
     gate: bool,
     /// The bytes from `DESC` on, which the STP-OR pass edits in place.
     ram: Vec<u8>,
@@ -71,8 +96,22 @@ impl PrimHost for Host {
     fn prim_packet_alloc(&mut self, t: u8) {
         self.events.push(Ev::Packet(u32::from(t)));
     }
-    fn queue_horizontal_bar(&mut self, x: i16, y: i16, w: i16, color: u32) {
+    fn queue_window_box(&mut self, x: i16, y: i16, w: i16, color: u32) {
         self.events.push(Ev::Bar(x, y, w, color));
+    }
+    fn menu_text_byte_length(&self, label: u32) -> i32 {
+        self.asked.borrow_mut().push(Ev::Length(label));
+        byte_length_of(label)
+    }
+    fn menu_text_label_width(&self, label: u32) -> i32 {
+        self.asked.borrow_mut().push(Ev::Width(label));
+        width_of(label)
+    }
+    fn queue_centered_text(&mut self, label: u32, a: u16, b: u16, x: i16, y: i16) {
+        let asked = std::mem::take(&mut *self.asked.borrow_mut());
+        self.events.extend(asked);
+        self.events
+            .push(Ev::Text(label, u32::from(a), u32::from(b), x, y));
     }
 }
 
@@ -175,6 +214,7 @@ fn the_sprite_dispatcher_emits_and_records_what_retail_does() {
         // The bytes as they were: the run has OR'd the pixels in place.
         let mut port = Host {
             events: Vec::new(),
+            asked: RefCell::new(Vec::new()),
             gate,
             ram: bytes,
             table,
@@ -247,12 +287,77 @@ fn the_centred_bar_emits_where_retail_emits_it() {
         assert_eq!(cpu.call(BAR, &args), Stop::Returned);
         let mut port = Host {
             events: Vec::new(),
+            asked: RefCell::new(Vec::new()),
             gate: false,
             ram: Vec::new(),
             table: [0; 32],
         };
         exec_centered_bar(&mut port, x, y, w, color);
         assert_eq!(*log.borrow(), port.events, "case {case} ({x}, {y}, {w})");
+        drawn += u32::from(!port.events.is_empty());
+    }
+    assert!(drawn > 5000, "{drawn}");
+}
+
+#[test]
+fn the_centred_line_measures_the_label_and_emits_where_retail_does() {
+    differential!(prot(899, LINE));
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem.load(
+        OVERLAY_BASE,
+        &d.read_entry_footprint(899).expect("PROT 0899"),
+    );
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let l = log.clone();
+    cpu.hook(BYTE_LENGTH, move |r, _| {
+        l.borrow_mut().push(Ev::Length(r.r[A0]));
+        r.r[V0] = byte_length_of(r.r[A0]) as u32;
+    });
+    let l = log.clone();
+    cpu.hook(WIDTH, move |r, _| {
+        l.borrow_mut().push(Ev::Width(r.r[A0]));
+        r.r[V0] = width_of(r.r[A0]) as u32;
+    });
+    let l = log.clone();
+    cpu.hook(TEXT, move |r, m| {
+        let y = m.rd32(r.r[SP] + 0x10) as i16;
+        l.borrow_mut()
+            .push(Ev::Text(r.r[A0], r.r[A1], r.r[A2], r.r[A3] as i16, y));
+    });
+    let mut rng = Rng(0x4C49_4E45);
+    let mut drawn = 0;
+    for case in 0..20000 {
+        let label = 0x8010_0000 + rng.below(0x1_0000) * 4;
+        let x = match rng.below(2) {
+            0 => rng.next() as i16,
+            _ => rng.below(0x200) as i16 - 0x40,
+        };
+        let y = match rng.below(3) {
+            0 => rng.next() as i16,
+            1 => rng.below(0x200) as i16 - 0x40,
+            _ => 0xF0 + rng.below(3) as i16,
+        };
+        log.borrow_mut().clear();
+        let args = [label, x as i32 as u32, y as i32 as u32];
+        assert_eq!(cpu.call(LINE, &args), Stop::Returned);
+        let got = cpu.regs.r[V0] as i32;
+        let mut port = Host {
+            events: Vec::new(),
+            asked: RefCell::new(Vec::new()),
+            gate: false,
+            ram: Vec::new(),
+            table: [0; 32],
+        };
+        let want = exec_centered_text(&mut port, label, x, y);
+        assert_eq!(
+            *log.borrow(),
+            port.events,
+            "case {case} ({label:#x}, {x}, {y})"
+        );
+        assert_eq!(got, want, "case {case}: return");
         drawn += u32::from(!port.events.is_empty());
     }
     assert!(drawn > 5000, "{drawn}");
