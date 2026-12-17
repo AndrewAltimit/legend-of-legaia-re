@@ -352,6 +352,16 @@ pub struct AudioState {
     /// clock. Raised by [`crate::world::World::release_field_init_voices`],
     /// ended with [`Self::bgm_entry_latch`].
     pub(crate) bgm_field_init_open: bool,
+    /// The entry script stored the park word as its side-band request inside
+    /// the field init's window ([`Self::bgm_field_init_open`]). The init's
+    /// poll (`0x801D72D4..0x801D7320`) then finds the side-band pair level
+    /// after one pass (`0x800244C0..0x800244F0` copies a park onto the
+    /// acknowledge) and reads no bank, so the load is over at the floor:
+    /// `opdeene` -> `opstati` and `opstati` -> `opurud`, whose slices park
+    /// both slots, hold game mode `2` for `131` and `130` vsyncs on
+    /// PCSX-Redux, against a door's `185` with the read. Read by the scene
+    /// host's hold ([`crate::world::World::field_init_side_band_parked`]).
+    pub(crate) field_init_side_band_park: bool,
     /// The credits latch `_DAT_8007B9B8`: raised once the ending theme
     /// ([`legaia_engine_system::mode_entry_init::FIELD_BGM_TWO_PART_ID`]) has
     /// been started (retail's field init sets it as it stages the two-part
@@ -586,6 +596,7 @@ impl AudioState {
             keep_audio_across_field_init: false,
             bgm_entry_latch: false,
             bgm_field_init_open: false,
+            field_init_side_band_park: false,
             credits_latch: false,
             bgm_swap: legaia_engine_system::sound_state::BgmSwapPoller::default(),
             bgm_install_cycles: 0,
@@ -902,6 +913,9 @@ impl World {
     /// PORT: FUN_800243F0 (0x800244C0..0x800244F0, the second slot's request)
     // REF: FUN_801D6704
     pub fn request_side_band(&mut self, id: i32) -> bool {
+        if self.audio.bgm_field_init_open {
+            self.audio.field_init_side_band_park = id == SIDE_BAND_PARK;
+        }
         if !self.audio.sound_stream.request(id) {
             return false;
         }
@@ -978,6 +992,16 @@ impl World {
     pub fn side_band_pair(&self) -> (i32, i32) {
         let pair = self.audio.sound_stream;
         (pair.requested, pair.acked)
+    }
+
+    /// Whether the entry script parked the side-band slot inside the field
+    /// init's window ([`AudioState::field_init_side_band_park`]): the init's
+    /// poll then reads no side-band bank.
+    ///
+    /// PORT: FUN_801D6704 (0x801D72D4..0x801D7320, the poll's side-band pair)
+    // REF: FUN_800243F0 (0x800244C0..0x800244F0)
+    pub fn field_init_side_band_parked(&self) -> bool {
+        self.audio.field_init_side_band_park
     }
 
     /// The side-band bank the driver holds for the current request pair.

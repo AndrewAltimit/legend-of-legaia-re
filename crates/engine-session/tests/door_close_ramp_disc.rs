@@ -10,7 +10,8 @@
 //! on 235, the new track playing on 291 and mode `3` on 346: the init's
 //! poller loop reads the track the entry script's install slice named, then
 //! the side-band bank, so the new score opens a side-band read ahead of the
-//! first field frame.
+//! first field frame. The door here runs the other way, into `korout`, whose
+//! entry slice parks the side-band slot: that read is not made.
 //!
 //! Skip-pass (CLAUDE.md disc-gated convention): `LEGAIA_DISC_BIN` unset.
 
@@ -114,5 +115,11 @@ fn a_held_doors_score_fades_under_the_load_and_closes_after_the_floor() {
     assert_eq!(close - ramp, 126, "the ramp opens at the init's zero");
     let (start, left): (u32, u16) = start_at.expect("the overworld's track starts");
     assert_eq!(start - close, 56, "the track's read behind the close");
-    assert_eq!(left, 54, "the side-band bank's read is still ahead");
+    // `korout`'s entry slice parks the side-band slot (`36 01 80 00 10`),
+    // which the poller levels with no read (`0x800244C0..0x800244F0`), so
+    // the init returns as the track attaches: no side-band read is left.
+    assert_eq!(
+        left, 0,
+        "a parked side-band slot leaves no read behind the track"
+    );
 }

@@ -94,6 +94,7 @@ impl World {
         // the load, and the install slice's own start loads the same way.
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        self.audio.field_init_side_band_park = false;
         // The same loop runs until the side-band pair is level too
         // (`bne a0,v0,0x801D72D4` at `0x801D7300`).
         if !self.audio.sound_stream.is_settled() {
@@ -130,6 +131,7 @@ impl World {
     pub fn open_battle_return_field_init(&mut self) {
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        self.audio.field_init_side_band_park = false;
         if !self.audio.sound_stream.is_settled() {
             self.land_side_band();
         }
