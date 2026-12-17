@@ -799,17 +799,15 @@ impl RetailObs {
                         u8::try_from(record).ok()?,
                     ))
                 }),
-            battle_prestage: (matches!(class, StateClass::Field | StateClass::WorldMap)
-                || menu_field_seat)
-                .then(|| {
-                    [
-                        game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
-                        game_anchors::u8_at(ram, 0x8007_B648),
-                        game_anchors::u32_at(ram, 0x8007_B858).min(2) as u8,
-                        game_anchors::u8_at(ram, 0x8007_BD94),
-                        game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
-                    ]
-                }),
+            battle_prestage: matches!(class, StateClass::Field | StateClass::WorldMap).then(|| {
+                [
+                    game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
+                    game_anchors::u8_at(ram, 0x8007_B648),
+                    game_anchors::u32_at(ram, 0x8007_B858).min(2) as u8,
+                    game_anchors::u8_at(ram, 0x8007_BD94),
+                    game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
+                ]
+            }),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)
