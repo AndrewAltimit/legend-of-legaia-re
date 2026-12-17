@@ -138,3 +138,11 @@ method = "correct"
 what = "horn_summon_mid_cast (Horn's heal, summon state 0x35, the whole party its target): Noa and Gala stand a pass off retail's pose, every edge of both bodies a pixel off. The harness seats each bystander's idle cursor two slots back in its history ring (+0x17A, the displayed frame two game frames older than the RAM); this capture's frame shows the bodies one slot back."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_BATTLE_CLIPS=1:0:60,2:0:112,3:0:400,4:0:464,5:0:0' (seats 1 and 2 on ring slot 1, 60 and 112, for the seated slot-2 48 and 100)."
 evidence = "The Mednafen state's ring for Noa reads 72, 60, 48 and Gala's 124, 112, 100 (rate 8, entry rate 1, step 3: 12 a pass), node cursor on the newest stamp, step bytes 0x1F800392 / 0x393 both 3. A sweep of both cursors over +-16 peaks at +12 on each (5 pixels left of 4579; +8 / +8 2254, +12 / +8 1058, +8 / +12 1201, +16 / +16 2786). One ring slot for every party seat of every summon still raises only this one: juggernaut_summon_mid_cast (state 0x33, monsters targeted) falls from 522 to 1643, so the rule that places this frame a slot nearer is not found; a heal's party targets are the candidate."
+
+[[cause]]
+id = "ultra-charge-shot-arm0-step"
+kind = "unrecoverable"
+method = "correct"
+what = "cort_evolved_ultra_charge_mid_cast draws its module shot a few units off the displayed pose: the camera channel reads the eye at z 7283 against the state's 7315, and every edge of Cort's body and the floor's rows stand a pixel off. The shot's TR z drifts with the steps of the passes before the capture, and the replay runs arm 0 on the census's step where retail climbed into step 4 through the frame-cost ring; the state's ring holds arm 1's clamps alone, so the step retail's arm 0 ran is not in it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-2,6,0,-1,-6' (still-camera-fit.py's best nudge of the drawn pose)."
+evidence = "still-camera-fit.py over the still: 15682 differing pixels as seated, 2852 at TR y -2, TR z +6, focus y -1, focus z -6 (104 frames searched). Seating Cort's seat-3 clip cursor anywhere in 222..254 leaves the 15682 unchanged, and a frame step of 3 or 2 on the seed arm raises it (20844, 29548), so the loss is the shot's pose, not a body's. The arm-0 step is docs/tooling/retail-compare/battle-phase.md's reading of the same still."

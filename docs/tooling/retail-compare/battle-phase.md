@@ -225,7 +225,11 @@ same passes at `378..391`. On the census `cort_mystic_circle_mid_cast` runs arm 
 and differs from its state by `13` pixels (`5374` held at step `4` from `0x70`'s first pass,
 `2637` on the table). `cort_evolved_ultra_charge_mid_cast`'s camera reads `.998` (eye z `7283`
 against `7315`, the same pixel count): its ring is arm 1's clamps alone, and the arm-0 step the
-census gives it is not the one retail ran. A PCSX-Redux capture-band still reads the same either
+census gives it is not the one retail ran. Most of the still's loss is that pose: moved by
+`still-camera-fit.py`'s best nudge (TR y `-2`, TR z `+6`, focus y `-1`, focus z `-6`), it
+differs from retail in `2852` pixels where it differs in `15682` as seated. Cort's clip cursor
+does not move it. The register files the pose as the cause
+(`ultra-charge-shot-arm0-step`). A PCSX-Redux capture-band still reads the same either
 way; a PCSX-Redux capture seeded on the default step keeps the table.
 
 **The `0x6E` passes the census sees are the drive's hold, not a read.** On the census
