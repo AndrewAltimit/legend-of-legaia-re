@@ -51,11 +51,12 @@ fn uru_draws_no_unspawned_bound_actor() {
 }
 
 /// The MAN loader's submode driver and scene actor sit on the top pool slots,
-/// which `town01`'s 119-TMD pack pre-binds to its own meshes (TMDs 62 and 63,
-/// a stretch of the palisade). They are control actors: neither draws, so no
-/// palisade stands at the origin under a shot that looks there.
+/// which `town01`'s 119-TMD pack covers (TMDs 62 and 63, a stretch of the
+/// palisade). They are control actors with no model (retail's scene actor has
+/// no object table): the pre-bind leaves them unbound, so nothing reads a
+/// palisade for them (draw, floor snap, trace) and none stands at the origin.
 #[test]
-fn town01_handler_actors_draw_no_pre_bound_mesh() {
+fn town01_handler_actors_carry_no_scene_mesh() {
     let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
         .ok()
         .filter(|p| std::path::Path::new(p).exists())
@@ -67,22 +68,28 @@ fn town01_handler_actors_draw_no_pre_bound_mesh() {
     host.enter_field_scene("town01", 0).expect("enter town01");
     let w = &host.world;
     let none = legaia_engine_field::actor_handler::ActorHandler::None;
-    let bound_handlers: Vec<usize> = (0..w.actors.len())
-        .filter(|&i| {
-            let a = &w.actors[i];
-            a.active && a.handler != none && a.tmd_binding.is_some() && a.tmd_ref.is_none()
-        })
+    let tmds = host
+        .resources
+        .as_ref()
+        .map(|r| r.tmds.len())
+        .expect("town01 resources");
+    let handlers: Vec<usize> = (0..w.actors.len())
+        .filter(|&i| w.actors[i].active && w.actors[i].handler != none)
         .collect();
-    // Non-vacuity: the loader's handler actors really carry a pre-binding.
+    // Non-vacuity: the loader's handler actors sit on slots the pack covers.
     assert!(
-        !bound_handlers.is_empty(),
-        "town01's handler actors sit on pre-bound slots"
+        handlers.iter().any(|&i| i < tmds),
+        "town01's handler actors sit inside its {tmds}-TMD pack: {handlers:?}"
     );
-    for &i in &bound_handlers {
+    for &i in &handlers {
+        let a = &w.actors[i];
         assert!(
-            !w.actor_slot_drawn(i),
-            "handler actor {i} draws its slot's scene TMD"
+            a.tmd_binding.is_none() || a.tmd_ref.is_some(),
+            "handler actor {i} ({:?}) carries scene TMD {:?}",
+            a.handler,
+            a.tmd_binding
         );
+        assert!(!w.actor_slot_drawn(i), "handler actor {i} draws");
     }
     assert!(w.actor_slot_drawn(0), "the player still draws");
 }
