@@ -215,15 +215,20 @@ so the walk set out and stalled against the gate, and the stretch reloaded twice
 last resort placed the switch. The engine's walls stand as the scripts paint them; the
 planner's own grid shows the gate shut. In the continuous run:
 
-- a plan that stops more than a tile short beside a shut gate of the scene's maze is no way,
-  both for a prop's seat and for a walk;
+- a plan that stops more than a tile short is no way, both for a prop's seat and for a walk,
+  when a shut gate of the scene's maze stands beside its end or a wall stands on the straight
+  line from its end to the goal (the goal's own tile left out, for a door in its wall). The
+  stone at (35, 34) is examined from (34, 34), and a plan from the pocket at (31, 34), west of
+  the wall block between them, ends where it starts, three tiles short;
 - in a scene with a gate maze, a prop pass whose prop moved flags plays the props it refused
   again at once, when a seat now plans as reachable, so the switch is walked to while the gate
   the stone at (35, 34) has just opened stands open (outside a maze the order of a pass stays
   as it was: in `dolk` the replay put a Lightning Gate before the case whose key it takes);
-- before the hand leaves a scene, it goes back for every band that carries story and whose
-  gates only the scene's stones hold shut; the gate maze (`gates.rs`) presses the stones on the
-  way.
+- before the hand leaves a scene, it goes back for every band that carries story (by the test
+  its own pass makes) and that is live, or whose gates only the scene's stones hold shut; the
+  gate maze (`gates.rs`) presses the stones on the way. A band that leaves the scene is left
+  out. P2[2] can turn live only after the pass has stopped trying it, when the switch at
+  (37, 18) is the last prop the pass walks to.
 
 Before these, the stretch reached `usha_research` on some streams without the band, by the
 hop to `korb2`, and the chain stopped at the hop to `urudre1` (seed 10, and the default stream
