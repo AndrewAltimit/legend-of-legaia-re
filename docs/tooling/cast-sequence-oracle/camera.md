@@ -235,6 +235,13 @@ writes the file and reads no frame, so a recording whose frames have been
 deleted (or one made with `LEGAIA_DIAG_CAST_SEQ_EVERY` raised to skip them)
 still scores; the driver forwards the flag.
 
+The driver still scores frames on a camera-only run until the recording's [drive seek
+seat](seru-set.md#drive-seek-time) is settled, because the seat is read off the frame
+report. Run on the default seat, a film whose recording settles on `4` can lose a pass
+to the drive and with it the camera: `0x9C`'s arm 3 read `16.7` px on seat `2` and is
+equal on `4`. A recording whose frames are gone keeps whatever seat `drive-seek.txt`
+holds, and the driver says which.
+
 [`cast-camera-rank.py`](../../../scripts/ci/cast-camera-rank.py) reads a directory of films and
 ranks them by the camera error. It reports, per film, the first row past `--px`
 pixels, the error held for `--sustain` rows per channel, and two pixel columns, the mean

@@ -153,7 +153,9 @@ def rs_rows(film: Path):
     track = film / "retail-steps.txt"
     if not track.exists():
         return []
-    lines = [tuple(map(int, x.split())) for x in track.read_text().splitlines() if x.strip()]
+    # A row is `state phase step`, then optional `key=value` words (`late=n`) the model skips.
+    lines = [tuple(int(w) for w in x.split() if "=" not in w)
+             for x in track.read_text().splitlines() if x.strip()]
     rf, E = retail_frames(film), engine_passes(film)
     for off in range(3):
         seq = rf[off:off + len(lines)]
