@@ -1080,9 +1080,9 @@ fn play_prop_beats(
     stones_only: bool,
     defer_carriers: bool,
 ) -> Result<Option<String>, String> {
-    // In the continuous run, a pass whose props moved flags plays the props
-    // it refused again at once when a seat now plans as reachable
-    // ([`rearm_reachable`]): `korb3`'s stone (35, 34) raises `0x440` and opens
+    // In the continuous run, in a scene with a gate maze, a pass whose props
+    // moved flags plays the props it refused again at once when a seat now
+    // plans as reachable ([`rearm_reachable`]): `korb3`'s stone (35, 34) raises `0x440` and opens
     // the x 39 gate to the corridor of the stone (37, 18), refused earlier
     // in the pass, and the next stones the pass presses walk the party
     // through the shutters that close it again.
@@ -1283,6 +1283,7 @@ fn play_prop_beats_once(
             dry.insert(anchor, before);
         } else if !examine_placements_allowed()
             && walking(session)
+            && scene_has_gate_maze(session)
             && rearm_reachable(session, name, examined, dry, rearmed, &after)
         {
             *restart = true;

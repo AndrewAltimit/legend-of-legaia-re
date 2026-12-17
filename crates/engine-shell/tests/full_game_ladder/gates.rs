@@ -404,6 +404,12 @@ fn walk_through_gates(session: &mut NativeSession, tiles: &[(i16, i16)]) -> Opti
     done
 }
 
+/// Whether the loaded scene has a gate maze: stones whose touch opens walls
+/// and shutter bands that paint them shut again ([`GateMaze`]).
+pub(super) fn scene_has_gate_maze(session: &NativeSession) -> bool {
+    GateMaze::read(session).is_some()
+}
+
 /// Whether a gate of the scene's maze stands shut within a tile of `tile`
 /// (Chebyshev). A plan to a seat that ends there short of it has run into
 /// the gate, and the walk the hand would press on through stalls against

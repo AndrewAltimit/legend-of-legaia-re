@@ -206,15 +206,28 @@ walked maze can stall once on the way to `korb3`'s P2[2]:
 | `doman` P1[15] | `0x379` |
 | `uru` P2[28], under `0x379` | the hop |
 
-The band P2[2] waits on the stones' `0x41B` and `0x41C` (and `kor5`'s `0x436`). The stone at
-(37, 18) stands across a gate that the stone at (46, 31) swings, and on most dealt streams the
-walk to it stalls at (40, 19). A stretch can then reach `usha_research` by the hop to `korb2`
-without ever trying the band, and the chain stops at the hop to `urudre1` (seed 10, and the
-default stream under several re-deals). Before the continuous hand leaves a scene it goes back
-for every band that carries story and whose gates only the scene's stones hold shut; the gate
-maze (`gates.rs`) presses the stones on the way. On streams where the walk to (37, 18) stalls,
-the stretch still reloads twice for the stalled walk and then takes the last resort, which
-places that one stone (`examine_far`, `examine_face`, `restore_xz`, one each).
+The band P2[2] waits on the switches' `0x41B` and `0x41C` (and `kor5`'s `0x436`). The switch at
+(37, 18) stands in the corridor above the gates at x 35 and x 39, which the stones at (33, 22)
+and (35, 34) open (`0x43F`, `0x440`) and the bands P2[6] at (36, 20) and P2[8] at (38, 20) shut
+again. With the x 39 gate shut, a plan from (47, 31) to the switch's seats ends at (40, 19),
+the notch beside the gate, six tiles short: inside the slack through which a walk presses on,
+so the walk set out and stalled against the gate, and the stretch reloaded twice before its
+last resort placed the switch. The engine's walls stand as the scripts paint them; the
+planner's own grid shows the gate shut. In the continuous run:
+
+- a plan that stops more than a tile short beside a shut gate of the scene's maze is no way,
+  both for a prop's seat and for a walk;
+- in a scene with a gate maze, a prop pass whose prop moved flags plays the props it refused
+  again at once, when a seat now plans as reachable, so the switch is walked to while the gate
+  the stone at (35, 34) has just opened stands open (outside a maze the order of a pass stays
+  as it was: in `dolk` the replay put a Lightning Gate before the case whose key it takes);
+- before the hand leaves a scene, it goes back for every band that carries story and whose
+  gates only the scene's stones hold shut; the gate maze (`gates.rs`) presses the stones on the
+  way.
+
+Before these, the stretch reached `usha_research` on some streams without the band, by the
+hop to `korb2`, and the chain stopped at the hop to `urudre1` (seed 10, and the default stream
+under several re-deals).
 
 The flags `0x21B`..`0x21D`, which differ between a walked run and a placed one in `town01`, are
 `P1[32]`'s talk counter (one set per conversation), not a branch.
