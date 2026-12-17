@@ -144,8 +144,13 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   halves both leave the 4:3 screen; a sheet freed for that reason alone
   joins `FogPool::margin`, a draw-only list that drifts, ages and leaves by
   the pool's own rules against a screen 320 stage pixels wider each side.
-  Back over the 4:3 column after a cut or a turn it fades by the share of its
-  width inside: the pool has spawned another in its place.
+  The 4:3 frame has freed it and the pool has spawned another in its place,
+  so none of it draws over the 4:3 column: the widened host cuts each margin
+  sheet at the column's edges and draws only what lies beside them, its
+  light ramped up from nothing at the edge to full 48 stage pixels out
+  (`screen_passes::margin_sheet_pieces`). Drawn whole, or faded by the share
+  of its width inside, a sheet that a turn or its drift brought back laid a
+  bright band over `retona` `P2[16]`'s sky that the 4:3 frame does not have.
   It holds no slot, draws no `rand()` and never reaches the quad count the
   frame-cost model prices; a widened host draws its sheets beside the
   pool's (`HostView::fog_prims_spanning`).
@@ -170,9 +175,13 @@ turned off those axes its growth also moves the edge nearest the lens: `vozz`
 Vahn's legs, `jagaroom` its stalactites across the shot, `retona` the cliffs
 round the Genesis Tree in front of the sky. So a widened view carries a guard
 (`ViewCells::column`, `WideColumn`): the window it grew from and the camera's
-eye-space map. A cell, ground cell or actor that only the growth lets in
+eye-space map, taken from the shot as the hosts draw it (the live camera
+globals, `frame_step::scripted_view`, not the staged params a glide is still
+moving toward). A cell, ground cell or actor that only the growth lets in
 draws only when its box, from two tiles below the focus to six above, lies
-wholly to one side of the 4:3 column (`EyeProjection::beside_column`). The
+wholly to one side of the 4:3 column (`EyeProjection::beside_column`); a
+ground quad is tested on its own corners (`ViewCells::ground_quad_visible`),
+since a heightfield cell whose corner heights part is a cliff face. The
 margins fill and the column is the 4:3 frame; a cell that straddles the
 column's edge stays out, as it does at 4:3.
 
