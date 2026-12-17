@@ -312,8 +312,8 @@ always gets an entry. The browser counts cover the frame alone, because the page
 counted across them the bytes moved by a few dozen a run.
 
 The native counts leave out pipeline and shader-module builds (`profile::uncounted`). The
-pipeline warm-up thread compiles every pipeline over a run's first seconds, and how many of
-those compiles fall past the skip depends on how fast that thread and the frames run: counted,
+pipeline warm-up threads compile every pipeline over a run's first seconds, and how many of
+those compiles fall past the skip depends on how fast those threads and the frames run: counted,
 one binary's allocations per frame on a scene swung by more than half between runs on a busy
 box, and a loaded gate read that swing as a regression. A build is a one-time cost, which the
 frame times still carry.
