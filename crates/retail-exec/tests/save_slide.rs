@@ -422,20 +422,22 @@ fn the_confirm_question_lands_where_the_port_draws_it() {
         // past the line's leading blanks) against the port's.
         let mut port_lines = Vec::new();
         let mut k = 0;
+        // A line retail hides (`y >= 0xF1`) emits no glyphs on the port
+        // either: the centred-line builder is the ported `FUN_801E3EE0`.
         for (i, text) in [question, "Yes", "No"].into_iter().enumerate() {
+            if !shown.contains(&i) {
+                continue;
+            }
             let n = font.layout_ascii(text).glyphs.len();
             let g = &port[k];
-            if shown.contains(&i) {
-                port_lines.push((g.dst.0, g.dst.1));
-            } else {
-                assert!(
-                    g.dst.1 >= 240,
-                    "case {case}: line {i} hidden at {:?}",
-                    g.dst
-                );
-            }
+            port_lines.push((g.dst.0, g.dst.1));
             k += n;
         }
+        assert_eq!(
+            k,
+            port.len(),
+            "case {case}: port glyphs past the shown lines"
+        );
         let retail_lines: Vec<(i32, i32)> = got
             .iter()
             .map(|(text, x, y)| {
