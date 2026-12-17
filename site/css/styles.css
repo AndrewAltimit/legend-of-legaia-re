@@ -4048,6 +4048,17 @@ table.sd-hist .sd-bar { display: block; height: 0.7rem; min-width: 2px; border-r
 }
 .play-pad-badge[data-state="on"] { color: var(--ok); border-color: var(--ok); }
 .play-pad-icon { flex: none; }
+.play-save-warning {
+  margin: 0.4rem 0 0.9rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--warn-line);
+  background: var(--warn-soft);
+  border-radius: 4px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+.play-save-warning strong { color: var(--text); }
+.play-save-note { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--text-muted); }
 .play-disc-foot {
   flex: 1 0 100%;
   display: flex;

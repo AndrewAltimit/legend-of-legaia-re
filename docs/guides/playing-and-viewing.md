@@ -276,8 +276,9 @@ The browser version differs from the desktop version in these ways:
 - The engine, drawing and sound share one thread. On a slow computer the page
   lowers its quality to keep the frame rate, and a long pause can interrupt
   the sound.
-- Saves are in the browser's storage. Export a save to keep it or to load it
-  in the desktop version.
+- Saves are in the browser's storage, and clearing the browsing history,
+  cache or site data can delete them. Export the memory card or a save to a
+  file to keep it, or to load it in the desktop version.
 - It can join an online room but cannot host one, and it cannot reload an
   expansion pack from a folder as you edit it.
 - It has no DLSS, and its temporal AA does not upscale, so there is no
@@ -627,7 +628,9 @@ set --config-file` for the keys). `LEGAIA_ENGINE_CONFIG_DIR` and
   when the game starts.
 - `window-placement.toml`: The position and size of the windows (`game_size`).
 
-In the browser, everything is in the browser's storage.
+In the browser, everything is in the browser's storage, so clearing the
+site's data removes saves and settings alike; export the memory card to keep
+the saves.
 
 ## Options
 

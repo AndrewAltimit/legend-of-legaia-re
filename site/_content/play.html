@@ -700,6 +700,13 @@ div.play-vis-head { cursor: default; }
          invites the first import. Resume drops a stored save straight into the
          running engine. Nothing is uploaded. -->
     <div id="play-saves-strip" class="play-saves-strip"></div>
+    <p class="play-save-warning" role="note">
+      <strong>Keep a copy of your saves.</strong> Saves made on this page live in this browser's data for the
+      site. Clearing your browsing history or site data can delete them, and a private window or another browser
+      starts with an empty card. Use <em>Export</em> on the memory card (a card with saves you have not exported
+      shows <em>&#9679; not exported</em>) or <em>Export save</em> on the <em>Saves</em> panel, and keep the file
+      (<a href="guides/faq.html#where-saves">where saves are kept</a>).
+    </p>
 
     <!-- Memory-card rack: the console's two card ports. Picking a card image
          here "inserts" it, and the in-game Load / Save screens then read and
@@ -739,6 +746,8 @@ div.play-vis-head { cursor: default; }
           <input type="file" id="save-import" accept=".lgsf,.mcr,.mcd,.srm,.gme,.mcs" disabled>
         </label>
         <div class="play-save-status" id="save-status">Load a disc to export or import saves.</div>
+        <p class="play-save-note">Saves here are kept in this browser only; clearing browsing data can delete
+          them. Export to a file to keep them safe.</p>
       </div>
 
       <div class="play-card" id="play-expansion-card" data-panel="expansion" hidden>
