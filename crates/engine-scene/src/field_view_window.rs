@@ -473,6 +473,15 @@ impl ViewCells {
     /// growth reaches passes only when it and its radius lie beside the 4:3
     /// column.
     pub fn decoration_visible(&self, col: i32, row: i32, radius: u8) -> bool {
+        self.decoration_reaching_visible(col, row, radius, 0)
+    }
+
+    /// [`Self::decoration_visible`] for a draw whose mesh reaches `reach`
+    /// tiles past its cell ([`CellKey::reach`]): under a widescreen guard
+    /// the cell passes on the growth alone only when the mesh's reach lies
+    /// beside the 4:3 column as well. Retail's window test reads the radius
+    /// alone.
+    pub fn decoration_reaching_visible(&self, col: i32, row: i32, radius: u8, reach: u8) -> bool {
         let Some(column) = self.column else {
             return self.decoration_visible_in_window(col, row, radius);
         };
@@ -490,7 +499,7 @@ impl ViewCells {
         if !self.decoration_visible_in_window(col, row, radius) {
             return false;
         }
-        let r = i32::from(radius);
+        let r = i32::from(radius.max(reach));
         column.eye.beside_column(
             (col - r) << 7,
             (row - r) << 7,
@@ -660,6 +669,31 @@ pub struct CellKey {
     /// into its light matrix in its own order
     /// (`legaia_engine_field::field_lit_mesh::cell_light_matrix`).
     pub angles: [u16; 3],
+    /// How many whole tiles the draw's mesh reaches past its own cell
+    /// ([`reach_of_extent`]): read only by a widescreen guard
+    /// ([`ViewCells::column`]), never by retail's window test. A mesh is
+    /// authored to span several cells (`edbalden`'s hedge runs), and a cell
+    /// only the view's growth lets in passed the guard while the hedge it
+    /// anchors reached back into the 4:3 column. `0` tests the cell and its
+    /// radius alone.
+    pub reach: u8,
+}
+
+/// The tiles a mesh whose world `x` / `z` extent is `lo..hi` reaches past the
+/// cell `(col, row)` on its farthest side, rounded up: the margin
+/// [`CellKey::reach`] carries.
+pub fn reach_of_extent(cell: (u8, u8), lo: [f32; 2], hi: [f32; 2]) -> u8 {
+    let centre = [
+        f32::from(cell.0) * 128.0 + 64.0,
+        f32::from(cell.1) * 128.0 + 64.0,
+    ];
+    let far = (0..2)
+        .map(|k| (centre[k] - lo[k]).max(hi[k] - centre[k]))
+        .fold(0.0f32, f32::max);
+    if !far.is_finite() {
+        return 0;
+    }
+    ((far - 64.0) / 128.0).ceil().clamp(0.0, 255.0) as u8
 }
 
 impl CellKey {
@@ -671,6 +705,15 @@ impl CellKey {
             far_corner_order: d.far_corner_order,
             near_reject_exempt: d.near_reject_exempt,
             angles: [d.rot_x, d.rot_y, d.rot_z],
+            reach: 0,
+        }
+    }
+
+    /// [`Self::of_draw`] with the draw's mesh `reach` ([`Self::reach`]).
+    pub fn of_draw_reaching(d: &crate::field_env::EnvDraw, reach: u8) -> Self {
+        CellKey {
+            reach,
+            ..Self::of_draw(d)
         }
     }
 
@@ -688,10 +731,11 @@ impl CellKey {
 /// crop this frame (`cells = None`) every draw is drawn.
 pub fn terrain_draw_visible(cells: Option<&ViewCells>, key: CellKey) -> bool {
     cells.is_none_or(|c| {
-        c.decoration_visible(
+        c.decoration_reaching_visible(
             i32::from(key.cell.0),
             i32::from(key.cell.1),
             key.cull_radius,
+            key.reach,
         )
     })
 }
@@ -722,6 +766,27 @@ mod tests {
         assert!(field.ground_visible(c, r - 1) && !over.ground_visible(c, r - 1));
         assert!(over.ground_visible(c, r + 17) && !field.ground_visible(c, r + 17));
         assert!(over.ground_visible(c + 15, r) && !over.ground_visible(c + 16, r));
+    }
+
+    /// A mesh inside its own cell reaches nothing past it; one running three
+    /// and a half tiles out of the cell's centre on one side reaches four.
+    #[test]
+    fn a_mesh_reach_counts_whole_tiles_past_its_cell() {
+        let c = (10u8, 20u8);
+        let (cx, cz) = (10.0 * 128.0 + 64.0, 20.0 * 128.0 + 64.0);
+        assert_eq!(
+            reach_of_extent(c, [cx - 64.0, cz - 64.0], [cx + 64.0, cz + 64.0]),
+            0
+        );
+        assert_eq!(reach_of_extent(c, [cx - 65.0, cz], [cx, cz]), 1);
+        assert_eq!(
+            reach_of_extent(c, [cx, cz], [cx, cz + 64.0 + 3.5 * 128.0]),
+            4
+        );
+        assert_eq!(
+            reach_of_extent(c, [f32::INFINITY; 2], [f32::NEG_INFINITY; 2]),
+            0
+        );
     }
 
     #[test]

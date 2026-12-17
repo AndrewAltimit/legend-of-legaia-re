@@ -16,6 +16,10 @@ the same surface pixel at every aspect. That is what keeps every
 stage-anchored overlay - a damage number, a name plate, the HUD's projected
 row - on what it points at, and why a 4:3 view is the original matrix
 element for element (`the_widened_projection_keeps_every_points_pixel`).
+The widened rect differs from the stage's width by an even count, so its
+centre is the stage's to the pixel: 16:9 on 480 lines is 853.3 pixels, and a
+rect 853 wide put the whole view half a pixel aside of the 4:3 one (Thunder
+Storm's fine beam texture read as a 23% difference in the twin sweep).
 
 **The 2D layer stays 4:3** under the *Original* UI layout, and is placed
 into the wide frame by the other two ([UI layout presets](ui-layout-presets.md)). Text and
@@ -181,7 +185,12 @@ moving toward). A cell, ground cell or actor that only the growth lets in
 draws only when its box, from two tiles below the focus to six above, lies
 wholly to one side of the 4:3 column (`EyeProjection::beside_column`); a
 ground quad is tested on its own corners (`ViewCells::ground_quad_visible`),
-since a heightfield cell whose corner heights part is a cliff face. The
+since a heightfield cell whose corner heights part is a cliff face. A
+decoration or placed object is tested over its whole mesh, not its cell and
+cull radius alone (`CellKey::reach`, `field_env::draw_reach`: the tiles its
+placed vertices reach past the cell): `edbalden`'s hedge runs are placed
+objects whose radius-3 box stood beside the column while the hedge reached
+into it, and the credits' wide frame drew a hedge the 4:3 frame does not. The
 margins fill and the column is the 4:3 frame; a cell that straddles the
 column's edge stays out, as it does at 4:3.
 

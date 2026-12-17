@@ -209,12 +209,13 @@ impl<'m> DrawCtx<'_, 'm> {
                             model: &Mat4| {
             let key = cell.copied().unwrap_or_default();
             if i < deco_start {
-                legaia_engine_world_views::field_view_window::placed_actor_visible(
+                legaia_engine_world_views::field_view_window::placed_actor_reaching_visible(
                     world,
                     landmark_cells.as_ref(),
                     model.w_axis.x as i32,
                     model.w_axis.z as i32,
                     key.cull_radius,
+                    key.reach,
                 )
             } else {
                 legaia_engine_scene::field_view_window::terrain_draw_visible(

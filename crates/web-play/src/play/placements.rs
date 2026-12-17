@@ -428,17 +428,21 @@ impl LegaiaRuntime {
             .enumerate()
             .map(|(i, (d, m))| {
                 u8::from(if i < actors {
-                    !legaia_engine_world_views::field_view_window::placed_actor_visible(
+                    !legaia_engine_world_views::field_view_window::placed_actor_reaching_visible(
                         &h.world,
                         Some(&cells),
                         d.world_x + m[0],
                         d.world_z + m[2],
                         d.cull_radius,
+                        f.placement_reach.get(i).copied().unwrap_or(0),
                     )
                 } else {
                     !legaia_engine_scene::field_view_window::terrain_draw_visible(
                         Some(&cells),
-                        legaia_engine_scene::field_view_window::CellKey::of_draw(d),
+                        legaia_engine_scene::field_view_window::CellKey::of_draw_reaching(
+                            d,
+                            f.placement_reach.get(i).copied().unwrap_or(0),
+                        ),
                     )
                 })
             })

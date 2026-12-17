@@ -506,6 +506,23 @@ pub fn placed_actor_visible(
     z: i32,
     cull_radius: u8,
 ) -> bool {
+    placed_actor_reaching_visible(world, cells, x, z, cull_radius, 0)
+}
+
+/// [`placed_actor_visible`] for a draw whose mesh reaches `reach` tiles past
+/// its cell ([`legaia_engine_scene::field_view_window::CellKey::reach`]): a
+/// placed object only a widescreen view's growth lets in draws only where
+/// its whole mesh, not its radius alone, stays beside the 4:3 column.
+/// `edbalden`'s hedge runs are placed objects whose radius-3 box stood
+/// beside the column while the hedge reached into it.
+pub fn placed_actor_reaching_visible(
+    world: &World,
+    cells: Option<&ViewCells>,
+    x: i32,
+    z: i32,
+    cull_radius: u8,
+    reach: u8,
+) -> bool {
     cells.is_none_or(|c| {
         actor_visible_in(
             world,
@@ -513,6 +530,7 @@ pub fn placed_actor_visible(
             x.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
             z.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
             i16::from(cull_radius),
+            reach,
         )
     })
 }
@@ -520,7 +538,18 @@ pub fn placed_actor_visible(
 /// The actor cull against `cells`' window, and under a widescreen guard
 /// ([`ViewCells::column`]) an actor only the view's growth lets in passes
 /// only when it and its radius stand beside the 4:3 column.
-fn actor_visible_in(world: &World, cells: &ViewCells, x: i16, z: i16, radius: i16) -> bool {
+///
+/// `reach` is the draw's mesh reach past its cell
+/// ([`legaia_engine_scene::field_view_window::CellKey::reach`]): the guard
+/// tests the wider of it and the radius, the window test the radius alone.
+fn actor_visible_in(
+    world: &World,
+    cells: &ViewCells,
+    x: i16,
+    z: i16,
+    radius: i16,
+    reach: u8,
+) -> bool {
     if world.field_actor_culled_in_window(x, z, radius, cells.window_in) {
         return false;
     }
@@ -530,7 +559,8 @@ fn actor_visible_in(world: &World, cells: &ViewCells, x: i16, z: i16, radius: i1
     if !world.field_actor_culled_in_window(x, z, radius, column.window_in) {
         return true;
     }
-    let (x, z, r) = (i32::from(x), i32::from(z), (i32::from(radius) << 7) + 64);
+    let tiles = i32::from(radius).max(i32::from(reach));
+    let (x, z, r) = (i32::from(x), i32::from(z), (tiles << 7) + 64);
     column.eye.beside_column(x - r, z - r, x + r, z + r)
 }
 
@@ -571,12 +601,13 @@ impl<'a> OccluderGate<'a> {
                     d.window.as_ref(),
                     &self.world.terrain.static_window,
                 )
-                && placed_actor_visible(
+                && placed_actor_reaching_visible(
                     self.world,
                     self.cells,
                     d.world_x,
                     d.world_z,
                     d.key.cull_radius,
+                    d.key.reach,
                 )
         } else {
             legaia_engine_scene::field_view_window::terrain_draw_visible(self.cells, d.key)
@@ -609,7 +640,7 @@ pub fn npc_actor_visible(
     };
     let (x, z) = world.npcs.positions.get(&slot).copied().unwrap_or(spawn);
     // Placement radius: `+0x58` read 0 on every captured placement.
-    actor_visible_in(world, cells, x, z, 0)
+    actor_visible_in(world, cells, x, z, 0, 0)
 }
 
 /// The field-NPC near reject a host applies per draw: `true` = drop
