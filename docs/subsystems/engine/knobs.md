@@ -9,6 +9,8 @@ Every enhancement is a toggle that leaves the faithful mode bit-identical when o
 - [Frame cost and load timing](knobs-frame-cost.md) - the battle and field frame-cost terms and the CD timing models.
 - [Gameplay options and fixes](knobs-gameplay.md) - heal numerals, rate sliders, glitch fixes, cheats and the behaviours that are not knobs.
 
+The frame-cost toggles whose default was decided by measurement are listed with their reasons on [decided defaults](decided-defaults.md). A test fails any commit that changes one of them.
+
 
 Two directions are worth having straight, because they are not uniform:
 

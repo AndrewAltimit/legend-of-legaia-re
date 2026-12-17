@@ -122,6 +122,7 @@ flowchart LR
 
 - [Engine: what retail-faithful means](engine/fidelity.md) - the one definition of retail-faithful, patcher features, the crop and cull under a scripted shot, leavable minigames.
 - [Engine: current knobs and defaults](engine/knobs.md) - every fidelity and enhancement knob with its default.
+- [Engine: decided defaults](engine/decided-defaults.md) - the toggles whose default was decided by measurement, each with its reason; `integration::decided_defaults` in `legaia-engine-core` fails a commit that flips one.
 
 ## Runtime architecture
 

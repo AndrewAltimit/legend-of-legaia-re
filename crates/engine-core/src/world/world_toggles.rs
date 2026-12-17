@@ -939,9 +939,11 @@ pub struct WorldToggles {
     /// (draw kind `4`, `+0x9E & 0x6000` clear) as [`Self::field_cost_sprite_vm`]
     /// prices a sprite-arm part's: the waiting tick plus a price a pass of
     /// the move-VM dispatch loop, since both run the one part tick
-    /// `FUN_80021DF4`. On by default; a timing model, so
-    /// [`Self::pin_retail`] leaves it alone; the native session takes
-    /// `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the default.
+    /// `FUN_80021DF4`. Off by default (it moves the `uru` films further from
+    /// retail's steps; `docs/subsystems/engine/decided-defaults.md`); a
+    /// timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the
+    /// default.
     pub field_cost_default_arm_vm: bool,
     /// Under [`Self::derived_frame_cost`], price a default-arm column part
     /// by the static arm's paths: the scaled matrix set-up, the
@@ -954,8 +956,10 @@ pub struct WorldToggles {
     /// Under [`Self::derived_frame_cost`], price a plain part's tick by its
     /// wait and its move-VM passes, and charge an op-`0x25` child's seat and
     /// first run to the frame whose tick spawns it, rather than one mean
-    /// over both. On by default; a timing model, so [`Self::pin_retail`]
-    /// leaves it alone; the native session takes
+    /// over both. Off by default (its constants are one scene's, and it
+    /// moves `conc2` `P2[12]` off retail's steps;
+    /// `docs/subsystems/engine/decided-defaults.md`); a timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_PLAIN_PART_VM=0` / `=1` over the default.
     pub field_cost_plain_part_vm: bool,
     /// Under the score's note term, charge the flush `FUN_80065BAC` a voice
