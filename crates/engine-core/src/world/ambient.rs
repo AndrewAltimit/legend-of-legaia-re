@@ -902,7 +902,7 @@ impl World {
             Some(b) => b,
             None => {
                 // Word-aligned: the parts address their record in u16 words.
-                if self.props.stager_bytes.len() % 2 != 0 {
+                if !self.props.stager_bytes.len().is_multiple_of(2) {
                     self.props.stager_bytes.push(0);
                 }
                 let b = self.props.stager_bytes.len();
