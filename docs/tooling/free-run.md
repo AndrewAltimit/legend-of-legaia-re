@@ -123,7 +123,8 @@ It does not show:
 ## The New Game run
 
 The prologue plays with no input, so it is the clearest test of the engine's script and load
-timing. Three sources of drift are measured on it.
+timing. Three sources of drift are measured on it; the port carries the fix for the second, and
+the first and third are open.
 
 - **The first placement.** The entry script of `opdeene` moves the player twice on its first
   frames; retail makes the second move six vsyncs after the first, the engine three. The camera
@@ -137,21 +138,24 @@ timing. Three sources of drift are measured on it.
   entry slice parked the slot.
 - **The crawl under a changing frame step.** The narration roller `FUN_80037174` is an actor:
   it runs once a game frame and adds the frame step `DAT_1F800393` it finds. `opstati`'s second
-  block opens at step `3` and scrolls under step `2`; a roller that kept its opening step climbed
-  a pixel every six vsyncs where retail climbs every four, and `opstati` ran 950 game frames
-  against retail's 732. The roller now takes each frame's step.
+  block opens at step `3` and scrolls under step `2`; the port's roller keeps its opening step and
+  climbs a pixel every six vsyncs where retail climbs every four, and `opstati` runs 950 game frames
+  against retail's 732: the run leaves `opstati` 339 vsyncs late. A roller that takes the world's
+  step at each pass gives retail's 732, but it moves every later beat of the ladder's continuous
+  run, whose default stream then stalls at `uru` -> `urudre1`, so it is not in the port yet.
 
-With both fixed the camera stays within 8 vsyncs of retail to `opurud`'s first crawl (vsync
-6643, about 110 seconds), and the run reaches Rim Elm 77 vsyncs early. Two beats are still
-open:
+The camera stays within 8 vsyncs of retail through `opdeene` and `opstati` (vsync 6203, about
+103 seconds) and reaches Rim Elm 263 vsyncs late. With the crawl's step taken per pass it stays
+within to `opurud`'s narration (vsync 6643) and reaches Rim Elm 77 vsyncs early; the two beats
+behind that are open too:
 
 | Beat | Retail | Engine | Grounding |
 |---|---|---|---|
 | `opurud`'s narration, before the fly-in | | 26 vsyncs shorter | capture (camera lag) |
 | `opurud` -> `map01`, mode `2` | 229 vsyncs: the track word `2064 -> 2000` read (85 vsyncs) and the side-band bank `2035` (54) | 184: priced as a door that keeps its music, with no track read | capture (`0x8007BAC8`, `0x8007BAB8` / `0x8007BA9C`, `0x8007BABC` / `0x8007BAA0`); the poller latches the track without a read only while sound-flag bit 2 is up (`0x80024518`) |
 
-The 77 vsyncs carry into Rim Elm, where the hand's presses for the name entry reach retail
-before its prompt is up, and the two runs part there.
+Either way the offset carries into Rim Elm, where the hand's presses for the name entry reach
+retail before or after its prompt, and the two runs part there.
 
 ## The card-load run
 
