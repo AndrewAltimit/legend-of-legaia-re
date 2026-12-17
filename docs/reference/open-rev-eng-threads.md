@@ -214,6 +214,16 @@ On the interpreter the frame from `715` costs `515` and takes two vsyncs (`525.9
 A correct term can move these films off retail as often as on while the anchor is `7` too high. `P2[34]`'s frame at vsync `434` opens on a four-note vblank and prices `503` on the anchor. Any term that adds `4` hblanks to it, such as a spawned child's `3.6` ([the derived model](../subsystems/engine/derived-frame-cost.md)), makes it take three vsyncs where retail's `504` takes two. On the film's own level the same frame prices `499` and keeps its length.
 On that level, with the parts' ticks and spawns priced, the film keeps retail's frames to vsync `716`, where it costs `509` against the `515` the second vblank needs. Its two-vblank frames cost `528` against `538..542`, because the mean costs per class of pass are `8` hblanks short between them. Grade `capture`.
 
+#### The cut frame in `tunnelc` `P2[14]`
+
+`tunnelc` `P2[14]` cuts the camera at `+0x4D2..+0x4FD`: two `MoveTo` ops (the player and flat `16`), a view-window op `0x46`, a `4C 49` offset and a `45 07` camera configure. Retail stores `512` hblanks for that frame (vsync `1755`), past the `0x1FE` threshold, so it runs step `3` until the sample leaves the ring at vsync `1802`. The port prices the same frame at `499` and stays at step `2`, so from there it runs eight frames ahead and its `rand()` stream reaches each of retail's words `16` vsyncs early. The films agree on every op stop. Grade `capture`.
+
+A PCSX-Redux interpreter profile of the frame (`autorun_field_frame_profile.lua` with the film's `LEGAIA_POKE` and `LEGAIA_PAGE_AFTER`) reads `532` hblanks, about `20` over the recompiler's film. Its re-centre `FUN_80017EC8` costs `313105` cycles, of which the window sweep `FUN_801D7B50` is `272012`; the port charges `314165` for the same work. Beyond the re-centre the cut frame costs about `30` hblanks more than the frame after it on the interpreter, split between the tick pass (about `14`, the cut's ops), the actor draws (`FUN_8001ADA4`, about `15`) and the field VM (about `6`). The port's frame after the re-centre is priced the same as the next frame's. Which of these the port leaves out is not established. Grade `capture`.
+
+#### `urudre1` flat `35`'s heading on load
+
+`urudre1_house_free` holds flat `35` parked at `(16320, 16320)` with heading `1024`, its record `P1[6]` past its `38 84 05` (PC `14`), and `+0x10 & 0x400` down. When `P2[1]` places it with `A3 23 19 2C` at vsync `1749`, retail's turn to `3072` starts from that `1024`; the port's starts from `2048`, the compass-`4` heading the `38 84 05` lands on. The parked seat (`World::seed_placement_seat`) is refused because the port holds no position for the slot, and seating it anyway leaves the heading at `2048` and puts its `1724` parked rows off retail's heading. What stopped retail's turn half-way is not established: the state does not show it, and it ran on an earlier entry into the scene. Grade `capture`.
+
 #### Smaller differences
 
 - `kor5` `P2[3]`: the `+1` is the wait on the jumper behind `C3 17 0A`. Both sides land on the arc's eleventh frame, but retail's frame from vsync `1452` takes three vsyncs at step `2`, so it lands a vsync later than the port's count of the same frames. Grade `capture`.
