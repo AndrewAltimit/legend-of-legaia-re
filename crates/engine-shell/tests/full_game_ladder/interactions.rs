@@ -578,7 +578,7 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
 /// and `0x475` on the way on, stand past sixteen tiles of rolling path.
 pub(super) fn far_walk_unsafe(session: &NativeSession) -> bool {
     let lone = session.host.world.party.party_count <= 1;
-    if continuous::PLAYS_ON.with(std::cell::Cell::get) {
+    if !examine_placements_allowed() {
         // Split up, each member walks alone by the story's design.
         let split = session.host.world.dialog.three_actor_talk.is_some();
         return lone && !split && pad_training::below_target(session);

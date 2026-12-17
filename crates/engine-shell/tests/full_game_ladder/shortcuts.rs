@@ -97,9 +97,10 @@ pub(super) fn reset_dry_placements() {
 }
 
 thread_local! {
-    /// Set once a continuous stretch has stalled with every prop it could
-    /// not walk to refused: its beats are played again with the placements
-    /// allowed, each counted ([`take_last_resort`]).
+    /// Set while a continuous stretch that stalled with props refused is
+    /// played again from its milestone's save, with the placements and the
+    /// far-prop rule of part B, each placement counted
+    /// ([`last_resort_wanted`]).
     pub(super) static LAST_RESORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -108,31 +109,21 @@ thread_local! {
 /// and its `rim_elm_restored -> ravine` crosses `dolk` only with the
 /// Lightning Gate switches placed. The continuous run refuses such a
 /// placement, and the prop waits for a round whose flags lead to a seat
-/// the walk takes; only a stretch that stalls so places, as a last resort
-/// ([`take_last_resort`]).
+/// the walk takes; only a stretch that stalls so is played again with
+/// placements, as a last resort ([`last_resort_wanted`]).
 pub(super) fn examine_placements_allowed() -> bool {
     !continuous::PLAYS_ON.with(std::cell::Cell::get) || LAST_RESORT.with(std::cell::Cell::get)
 }
 
-/// Turn the continuous stretch's last resort on: a stretch whose hop failed
-/// for good, in `scene`, plays its beats once more with the placements
-/// allowed (and counted). `false` when it is already on, or under
-/// `LEGAIA_FGL_NO_SHORTCUTS`, where the stall is the result.
-pub(super) fn take_last_resort(session: &NativeSession, scene: &str, why: &str) -> bool {
-    if !continuous::PLAYS_ON.with(std::cell::Cell::get)
-        || shortcuts_refused()
-        || !pad_props()
-        || LAST_RESORT.with(std::cell::Cell::get)
-        || !walking(session)
-    {
-        return false;
-    }
-    LAST_RESORT.with(|l| l.set(true));
-    reset_dry_placements();
-    if shortcut_sites_on() || std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
-        eprintln!("      [last-resort] {scene}: placements allowed after {why}");
-    }
-    true
+/// Whether a continuous stretch that stalled with props refused is played
+/// again from its milestone's save with the placements allowed
+/// ([`LAST_RESORT`]): not under `LEGAIA_FGL_NO_SHORTCUTS`, where the stall
+/// is the result, nor once the stretch has been so played.
+pub(super) fn last_resort_wanted(refused_since: u64) -> bool {
+    pad_props()
+        && !shortcuts_refused()
+        && !LAST_RESORT.with(std::cell::Cell::get)
+        && placements_made() > refused_since
 }
 
 /// Count one use of the shortcut `name`, when the pad hand is driving.

@@ -687,6 +687,10 @@ fn part_c_continuous_run() {
         // A stretch played again after a reload from behind it keeps the
         // attempts it had used.
         let (mut attempt, mut prepare, mut walk_fails) = retries.remove(&i).unwrap_or((0, None, 0));
+        // Each stretch is played on the pad alone first; the placements are
+        // a last resort ([`last_resort_wanted`]).
+        LAST_RESORT.with(|l| l.set(false));
+        let mut refused_from = placements_made();
         // Zora (`taiku`, the stretch to `conkram_past`) beats a party with
         // Glare, which Stones a member a cast, and the `0x5A` wipe scan counts
         // a statue as down: a player who has met her once walks in wearing
@@ -842,6 +846,23 @@ fn part_c_continuous_run() {
                     );
                 }
             }
+            // A stretch that stalled with props it refused to place is
+            // played again from the milestone's save with the placements
+            // allowed, each counted: the last resort, once a stretch, and
+            // a reload the headline counts.
+            let place_retry =
+                !wiped && !run_retry && !stall_retry && last_resort_wanted(refused_from);
+            if place_retry {
+                LAST_RESORT.with(|l| l.set(true));
+                reset_dry_placements();
+                refused_from = placements_made();
+                if std::env::var_os("LEGAIA_FGL_TRACE").is_some() || shortcut_sites_on() {
+                    eprintln!(
+                        "    [reload] {} -> {}: stalled with props refused, playing the stretch again with placements: {err}",
+                        spine[i].id, to.id
+                    );
+                }
+            }
             if run_retry {
                 run_tried = true;
                 pad_field_move_run(&mut session);
@@ -871,7 +892,7 @@ fn part_c_continuous_run() {
                     (wiped && attempt - walk_fails < BOSS_DOOR_WIPE_ATTEMPTS) || stall_retry
                 }
                 _ => (wiped && attempt < CONTINUOUS_WIPE_ATTEMPTS) || stall_retry,
-            };
+            } || place_retry;
             if !again {
                 print_state_diff(&mut session, &inp, to);
                 stall = Some(format!(
