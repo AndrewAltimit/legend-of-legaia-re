@@ -1747,6 +1747,36 @@ impl World {
         self.ambient.ticked_ahead = (self.ambient.ticked_ahead + ticks).min(600);
     }
 
+    /// Bank the part walk of a pass whose part list was empty when the actor
+    /// pool fired but holds parts now: parts the list-`0` script contexts
+    /// (the record contexts and the system script) seated on this pass.
+    ///
+    /// The part stager links each new part at the tail of list `1`
+    /// (`FUN_80021B04` -> `FUN_80020DE0(.., _DAT_8007C350)`, `0x80021B6C..
+    /// 0x80021B78`), and the frame's walk `FUN_80016444` hands `FUN_8002519C`
+    /// list `0` before list `1` (`0x800165A0..`), whether or not list `1`
+    /// held anything when the pass began. So the part takes its walk tick on
+    /// the pass that seats it, after its spawn-time run. `nilboa` `P2[11]`
+    /// seats a spark spawner (stager record `47`, under record `10`) at
+    /// vsync `1191`: retail's first pass draws `54` move-VM `rand()` words
+    /// (`ra 0x801D371C`; the spawn-time run's three sparks, the spawner's walk
+    /// tick and its three more, and the walk ticks of all six), where a port
+    /// that waited a pass for a part tick drew the spawn-time run's `18`.
+    ///
+    /// Only list-`0` installs: a placement's record runs on list `2`, after
+    /// the part walk, and calls this too late to reach it.
+    ///
+    /// REF: FUN_80021B04, FUN_80016444, FUN_8002519C
+    pub(crate) fn bank_part_walk_for_new_parts(&mut self, actor_tick_fired: bool) {
+        if std::mem::take(&mut self.ambient.walk_pass_unbanked)
+            && actor_tick_fired
+            && !self.ambient.fx.is_empty()
+            && self.ambient.pending_game_ticks == 0
+        {
+            self.ambient.pending_game_ticks = 1;
+        }
+    }
+
     /// Drain the banked game ticks and apply the live CLUT-cell effects to
     /// `vram`. Returns `true` when any texels changed (the caller re-uploads
     /// its GPU copy). The renderer-facing sibling of [`World::step_clut_fx`].

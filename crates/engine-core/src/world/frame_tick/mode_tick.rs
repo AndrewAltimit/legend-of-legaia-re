@@ -633,9 +633,11 @@ impl World {
             // once, every `rand()` op among them. The dance hall's tree is
             // its own (`World::stage_dance_ambient`) and does tick.
             // REF: FUN_8001E1B4
-            if !self.ambient.fx.is_empty() && self.field_lists_walk() {
+            let walks = self.field_lists_walk();
+            if !self.ambient.fx.is_empty() && walks {
                 self.ambient.pending_game_ticks = (self.ambient.pending_game_ticks + 1).min(600);
             }
+            self.ambient.walk_pass_unbanked = self.ambient.fx.is_empty() && walks;
             self.tick_actor_physics();
             // The `jalr node[+0x0C]` arm of the same walk: run the ported
             // per-frame handler kernels (the colour tween, the field VM
@@ -1090,6 +1092,7 @@ impl World {
                 if !scripts_held && !install_ran {
                     self.step_field_frame_slice();
                 }
+                self.bank_part_walk_for_new_parts(actor_tick_fired);
                 // The emitter's handler runs behind the scripts in the list
                 // walk, so on the pass a script raises the particle gate
                 // `_DAT_8007B854` (`4C 30`) the emitter already draws: the
@@ -1302,6 +1305,7 @@ impl World {
                 if !install_ran {
                     self.step_field_frame_slice();
                 }
+                self.bank_part_walk_for_new_parts(actor_tick_fired);
                 // The op-`0x43` scripted arcs a world-map record starts fly on
                 // the same field-overlay pool actors as the field's (arc
                 // helper `FUN_801D5C08` + release watcher `FUN_801D5D60`).

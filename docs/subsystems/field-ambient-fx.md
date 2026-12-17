@@ -240,6 +240,21 @@ the placements, each wanderer took the value retail hands a part: `koin6`'s flat
 drew `+X` and walked, and the stream parted from retail's ten vsyncs into the
 film.
 
+A part a script context seats takes its walk tick on the pass that seats it.
+The stager links each new part at the tail of list `1` (`FUN_80021B04` calls
+`FUN_80020DE0` with `_DAT_8007C350`, `0x80021B6C..0x80021B78`), and the record
+contexts and the system script run on list `0`, ahead of it. The walk covers
+list `1` whether or not it held anything when the pass began, so the part runs
+twice on its first pass: the spawn-time run, then its walk tick, and the walk
+reaches every child those runs spawn. `nilboa` `P2[11]` installs record `10`,
+which spawns the spark spawner `47`; on that pass retail draws `54` move-VM
+`rand()` words (`ra 0x801D371C`), the spawn-time run's three sparks, the
+spawner's walk tick with three more, and the walk ticks of all six (grade:
+disassembly and capture). The port banks a part pass even when the list was
+empty when the actor pool fired, once the list-`0` scripts have seated parts
+(`World::bank_part_walk_for_new_parts`). A placement's record runs on list
+`2`, after the part walk, so a part it seats waits for the next pass.
+
 Freeing is one walk later than stopping. The halted arm tests bit
 `0x02000000` and, while it is **clear**, branches past the entire teardown to
 set it (`0x800251F4` `and`/`beq` against `lui s3, 0x200`) - so the first walk

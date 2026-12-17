@@ -40,6 +40,12 @@ pub struct AmbientFxState {
     /// of the actor walk they belong to (`World::tick` banks it where the
     /// actor pool fires).
     pub pending_game_ticks: u32,
+    /// A pass of the field's list walk that banked no part tick because the
+    /// part list was empty when the actor pool fired. Retail walks list `1`
+    /// whatever it holds, behind the list-`0` script contexts, so a part a
+    /// record context seats on this pass still takes its walk tick on it
+    /// ([`crate::world::World::bank_part_walk_for_new_parts`]).
+    pub walk_pass_unbanked: bool,
     /// Banked ticks the world tick already ran ahead of the placements
     /// ([`crate::world::World::run_banked_ambient_part_ticks`]) whose VRAM
     /// half - the mode-4 rotates and the cycler captures - the host's
@@ -204,6 +210,7 @@ impl AmbientFxState {
             venue_restore: None,
             fx: Vec::new(),
             pending_game_ticks: 0,
+            walk_pass_unbanked: false,
             ticked_ahead: 0,
             cell_captures: std::collections::HashMap::new(),
             cell_restores: Vec::new(),
