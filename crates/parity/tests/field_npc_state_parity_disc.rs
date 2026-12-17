@@ -1861,6 +1861,12 @@ fn catalogued_field_states_match_retail_npc_and_flag_state() {
         let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
         host.set_map_resolver(Box::new(DefaultMapIdResolver::from_index(&host.index)));
         host.world.flags.system_flags = cap.flag_bank.clone();
+        // A capture whose bank holds the loader's "first scene since boot"
+        // flag `0x16` was entered under the boot latch (a card load's
+        // scene); the cold entry's MAN load writes the flag from the latch.
+        host.world.man_load_boot_latch = host
+            .world
+            .system_flag_test(legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG);
         // Enter where the capture stands, as a card load's MAN loader does
         // (`FUN_8003AEB0` seats the save's position before its install slice,
         // `FUN_8003AB2C`): the slice's region selector and `CD F8` box tests
