@@ -137,8 +137,9 @@ The renderer's drop stops the warm-up and joins it, so the pipeline being compil
 and the rest are skipped. Every capture path that leaves the window through
 `std::process::exit` with a renderer alive goes through `window::exit_process`, which does the
 same first (`legaia_engine_render::stop_pipeline_warmup`); on the cold cache, the same loop exits
-cleanly. The launcher builds no pipelines ahead. Legaia Explorer and the
-asset viewer drop their renderers on the way out, so the drop covers them.
+cleanly. The launcher builds no pipelines ahead, and Legaia Explorer and the
+asset viewer draw through `eframe` with no engine renderer; Explorer's Play button runs the game
+window as a child process, which takes the fix above.
 
 <a id="a-native-child-that-hangs-before-its-window-maps"></a>
 
