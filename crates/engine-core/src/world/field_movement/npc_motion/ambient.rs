@@ -678,6 +678,15 @@ impl World {
         if !was {
             return Default::default();
         }
+        self.ambient_channels_ahead_of(owner)
+    }
+
+    /// The channels the walk reaches ahead of `owner`'s node this pass.
+    fn ambient_channels_ahead_of(
+        &self,
+        owner: Option<crate::world::AmbientEngageOwner>,
+    ) -> std::collections::BTreeSet<u8> {
+        use crate::world::AmbientEngageOwner as Owner;
         let order = &self.npcs.ambient_order;
         let ahead = match owner {
             // An owner with no stream of its own has no entry here: it sits
@@ -702,6 +711,43 @@ impl World {
             None => 0,
         };
         order[..ahead].iter().copied().collect()
+    }
+
+    /// The channels that still read the engaged bit clear on the pass a
+    /// touched object's record hands the talk to a placement.
+    ///
+    /// A touch that lands on an object whose record forwards the talk to a
+    /// placement (the `retock` inn counter to its keeper) stands every
+    /// stream on the touch pass, and the player's `+0x10 & 0x80000` is down
+    /// again when that pass ends. The placement's record takes its first
+    /// slice on the next pass at its own node of the walk `FUN_8002519C`
+    /// makes over the placements' list, and raises the bit there
+    /// (`0x80039DB8..0x80039DD4`): the streams ahead of it read the bit still
+    /// down and run, those behind it are deferred (`0x8003819C..0x800381B4`).
+    /// The port carries the object's engagement across both passes, so this
+    /// frees the channels ahead of the new owner for the handing pass.
+    /// Capture-pinned by the `inn_stay` film (`retock_inn_stay_prompt`,
+    /// Cross every `40` vsyncs, `autorun_field_rand_callers.lua` with
+    /// `LEGAIA_CTX_LOG=1`): the keeper (flat `51`) takes the touch
+    /// (`+0x10 & 0x100`) on vsync `503` with the player's bit down at the
+    /// pass end, starts its record and raises the bit on `505`; the
+    /// wanderers ahead of it (flats `40..50`) stand on `503`, step on `505`
+    /// and stand from `507`. Without it they stood a pass early and every
+    /// later walk-leg draw (`0x80039080`) came a pass late.
+    ///
+    /// REF: FUN_80039B7C, FUN_8002519C, FUN_80038158
+    fn ambient_engage_handed_free(
+        &self,
+        before: Option<crate::world::AmbientEngageOwner>,
+        engaged: bool,
+    ) -> std::collections::BTreeSet<u8> {
+        use crate::world::AmbientEngageOwner as Owner;
+        match (before, self.npcs.ambient_engage_owner) {
+            (Some(Owner::Object), Some(owner @ Owner::Placement(_))) if engaged => {
+                self.ambient_channels_ahead_of(Some(owner))
+            }
+            _ => Default::default(),
+        }
     }
 
     /// Whether the scene host's walk-on dispatch, behind this tick, spawns a
@@ -836,7 +882,13 @@ impl World {
                         != 0
                 });
         let talker = self.dialog.inline.as_ref().and_then(|id| id.npc_slot);
+        let owner_before = self
+            .npcs
+            .ambient_engaged
+            .then_some(())
+            .and(self.npcs.ambient_engage_owner);
         let release_held = self.ambient_engage_release_held(player_engaged);
+        let handed_free = self.ambient_engage_handed_free(owner_before, player_engaged);
         for slot in slots {
             // A retired actor is off the list `FUN_8002519C` walks: no driver
             // tick, no stream. Its tail-section-1 record restarts if `4C D2`
@@ -927,7 +979,9 @@ impl World {
             // REF: FUN_80038158 (0x80038188..0x800381F4)
             let defer = FieldNpcAmbient::defer_gate(
                 *defers,
-                player_engaged || release_held.contains(&slot) || talker == Some(slot),
+                (player_engaged && !handed_free.contains(&slot))
+                    || release_held.contains(&slot)
+                    || talker == Some(slot),
                 chan_flags,
                 seat,
             );

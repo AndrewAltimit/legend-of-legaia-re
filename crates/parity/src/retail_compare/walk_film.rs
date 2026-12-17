@@ -1217,7 +1217,8 @@ impl WalkFilm {
                 u8::from(world.script_context_engages_player()),
                 tint,
                 world.rng_state,
-                u8::from(world.dialogue_owns_input()),
+                // Retail's `talk` column is the touch hold `*(0x801C6EA4) + 0x62`.
+                world.dialog.touch_hold,
                 world.encounter_step_counter(),
                 menu,
                 cues,
