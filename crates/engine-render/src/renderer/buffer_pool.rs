@@ -48,10 +48,6 @@ impl MeshBufferKind {
 
 type Key = (u64, MeshBufferKind);
 
-/// Where [`BufferPool::upload`] defers a small write: the frame's staged
-/// bytes and its `(target, offset into the staged bytes, size)` copies.
-pub(crate) type Stage<'a> = (&'a mut Vec<u8>, &'a mut Vec<(wgpu::Buffer, u64, u64)>);
-
 /// A free buffer: the buffer, the frame it came back, and the bytes it holds
 /// when it is small enough to keep them (empty otherwise, or when unknown).
 struct Free {
@@ -111,14 +107,6 @@ impl BufferPool {
 
     /// A buffer holding `contents`: a free one that already holds them, else a
     /// free one of the exact size written over, else a new one.
-    ///
-    /// A small write over a free buffer goes into `stage` when there is one:
-    /// its bytes onto the frame's staged bytes and a copy into the buffer
-    /// onto its copies, which the frame's first encoder lands ahead of every
-    /// draw (`Renderer::record_mesh_rewrites`). One queue write then carries
-    /// a frame's small meshes, where a queue write each had the driver
-    /// allocate a staging buffer per mesh. The buffer holds the same bytes
-    /// when the frame draws either way.
     pub(crate) fn upload(
         &self,
         device: &wgpu::Device,
@@ -126,7 +114,6 @@ impl BufferPool {
         label: &'static str,
         kind: MeshBufferKind,
         contents: &[u8],
-        stage: Option<Stage<'_>>,
     ) -> PooledBuffer {
         use wgpu::util::DeviceExt as _;
         let size = contents.len() as u64;
@@ -154,16 +141,7 @@ impl BufferPool {
         let (buf, shadow) = match reused {
             Some((f, true)) => (f.buf, f.shadow),
             Some((f, false)) => {
-                match stage {
-                    Some((staged, copies))
-                        if small && size.is_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT) =>
-                    {
-                        let at = staged.len() as u64;
-                        staged.extend_from_slice(contents);
-                        copies.push((f.buf.clone(), at, size));
-                    }
-                    _ => queue.write_buffer(&f.buf, 0, contents),
-                }
+                queue.write_buffer(&f.buf, 0, contents);
                 let mut shadow = f.shadow;
                 shadow.clear();
                 if small {

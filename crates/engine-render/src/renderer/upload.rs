@@ -180,8 +180,7 @@ fn pack_color_vertices(
 
 /// The vertex bytes the frame's in-place re-placements
 /// ([`Renderer::rewrite_vram_mesh_positions`],
-/// [`Renderer::rewrite_color_mesh_positions`]) and its small fresh uploads
-/// over a recycled buffer (`BufferPool::upload`) stage, and the buffers they
+/// [`Renderer::rewrite_color_mesh_positions`]) stage, and the buffers they
 /// land in: one queue write of every mesh's bytes and one copy each
 /// ([`Renderer::record_mesh_rewrites`]), not a queue write per mesh, whose
 /// staging the driver allocates afresh every call. Kept on the renderer, so
@@ -542,7 +541,6 @@ impl Renderer {
             "vram mesh vertex buffer",
             MeshBufferKind::Vertex,
             &sc.packed,
-            Some((&mut sc.staged, &mut sc.copies)),
         );
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
@@ -562,7 +560,6 @@ impl Renderer {
             "vram mesh index buffer",
             MeshBufferKind::Index,
             bytemuck::cast_slice(&sc.tail),
-            Some((&mut sc.staged, &mut sc.copies)),
         );
         let cpu = self.keep_cpu_meshes.get().then(|| {
             std::sync::Arc::new(MeshCpuCopy {
@@ -619,17 +616,13 @@ impl Renderer {
             legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
         let (indices_with_tail, semi_ranges, semi_prims) =
             psx_blend::append_semi_tail(indices, cba_tsb, positions, &plan);
-        let mut guard = self.mesh_rewrite.borrow_mut();
-        let sc = &mut *guard;
         mesh.index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
             "vram mesh index buffer",
             MeshBufferKind::Index,
             bytemuck::cast_slice(&indices_with_tail),
-            Some((&mut sc.staged, &mut sc.copies)),
         );
-        drop(guard);
         mesh.index_count = indices.len() as u32;
         mesh.semi_ranges = semi_ranges;
         mesh.semi_prims = semi_prims;
@@ -766,7 +759,6 @@ impl Renderer {
             "color mesh vertex buffer",
             MeshBufferKind::Vertex,
             &sc.packed,
-            Some((&mut sc.staged, &mut sc.copies)),
         );
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
@@ -792,7 +784,6 @@ impl Renderer {
             "color mesh index buffer",
             MeshBufferKind::Index,
             bytemuck::cast_slice(&sc.tail),
-            Some((&mut sc.staged, &mut sc.copies)),
         );
         let cpu = self.keep_cpu_meshes.get().then(|| {
             std::sync::Arc::new(MeshCpuCopy {
