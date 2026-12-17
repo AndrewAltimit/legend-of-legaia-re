@@ -197,9 +197,11 @@ on). On the recording's own steps the gate is retail's and the still reads `.983
 engine's priced band it reads the same, `zeto_call_wave_mid_cast` reads `.9998`, and
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, stays at `1.0`.
 
-**The pass that enters the arm.** The step applies from the first pass that enters the capture's
-arm, not from the pass that stores the arm's phase. That pass runs the arm before it, and a
-recording keys each frame on the phase the frame opened with ([frame step of a track
+**The pass that enters the arm.** On a PCSX-Redux capture the step applies from the first pass
+that enters the capture's arm, not from the pass that stores the arm's phase
+(`LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY`, `BattleState::frame_step_seed_phase_on_entry`). That pass
+runs the arm before it, and a recording keys each frame on the phase the frame opened with
+([frame step of a track
 line](../cast-sequence-oracle/camera.md#a-frames-step-belongs-to-its-own-pass)). The same holds
 for a capture whose ring ran one step other than the default all along
 (`RetailBattle::capture_band_image_seed`): its seed is the capture arm's step, and the passes
@@ -214,7 +216,8 @@ On the priced arm 0 one pixel differs.
 
 The price is fitted to PCSX-Redux's clock, and on a Mednafen capture it reads a step over what
 the captures show, so a Mednafen capture keeps the seed from the band's first pass
-(`RetailBattle::capture_band_seed_priced`). Priced, `cort_mystic_circle_mid_cast` drops from
+(`RetailBattle::capture_band_seed_priced`), and its arm-scoped seeds open on the pass that stores
+the arm's phase. Priced, `cort_mystic_circle_mid_cast` drops from
 `5374` differing pixels to `2637`, and to `13` with arm 0 on step `2`, while
 `cort_evolved_final_crisis_mid_cast` rises from `3` to `1953` and `cort_evolved_ultra_charge_mid_cast`'s
 camera parts (`.998`). What the console's clock charges these arms is open.
