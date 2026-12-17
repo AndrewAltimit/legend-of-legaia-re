@@ -135,10 +135,10 @@ touch_seat = 0
 
 [shortcuts.walked.seed_6]
 box_face = 0
-examine_face = 12
-examine_far = 12
-examine_seat = 3
-restore_xz = 12
+examine_face = 1
+examine_far = 1
+examine_seat = 0
+restore_xz = 1
 touch_far = 0
 touch_seat = 0
 
@@ -171,10 +171,10 @@ touch_seat = 0
 
 [shortcuts.walked.seed_10]
 box_face = 0
-examine_face = 12
-examine_far = 12
-examine_seat = 3
-restore_xz = 12
+examine_face = 0
+examine_far = 0
+examine_seat = 0
+restore_xz = 0
 touch_far = 0
 touch_seat = 0
 

@@ -139,6 +139,10 @@ presses Square, as a player hands control on, up to twice. In split `nilboa`, th
 at the tunnel entrance (71, 57) is turned back from (47, 112) by the band P2[5] ("go back
 outside?", No, a step back), and the member on the north side walks there.
 
+A fight won on the walk to a seat is not the prop's beat. Every won random fight leaves `0x035`
+up, and a walk that won one before its band turned it back once read as a played beat, so the
+leader was never handed on (seed 6). The examine and the hand-off compare flags without it.
+
 ### Zora's floating castle
 
 `taiku`'s props at (82, 50), (97, 23), (69, 46) and (73, 46) are the levers P0[14], P0[7], P0[2]
@@ -201,6 +205,16 @@ walked maze can stall once on the way to `korb3`'s P2[2]:
 | the intercom `doman` P1[18], whose password is given for `0x36D` | `0x36E` |
 | `doman` P1[15] | `0x379` |
 | `uru` P2[28], under `0x379` | the hop |
+
+The band P2[2] waits on the stones' `0x41B` and `0x41C` (and `kor5`'s `0x436`). The stone at
+(37, 18) stands across a gate that the stone at (46, 31) swings, and on most dealt streams the
+walk to it stalls at (40, 19). A stretch can then reach `usha_research` by the hop to `korb2`
+without ever trying the band, and the chain stops at the hop to `urudre1` (seed 10, and the
+default stream under several re-deals). Before the continuous hand leaves a scene it goes back
+for every band that carries story and whose gates only the scene's stones hold shut; the gate
+maze (`gates.rs`) presses the stones on the way. On streams where the walk to (37, 18) stalls,
+the stretch still reloads twice for the stalled walk and then takes the last resort, which
+places that one stone (`examine_far`, `examine_face`, `restore_xz`, one each).
 
 The flags `0x21B`..`0x21D`, which differ between a walked run and a placed one in `town01`, are
 `P1[32]`'s talk counter (one set per conversation), not a branch.
