@@ -285,7 +285,7 @@ impl<S: AudioSink> BootSession<S> {
         let step = self.host.world.clock.frame_step;
         self.pause_wipe.tick(step);
         self.step_pause_release(step);
-        self.hand_over_spawned_menu(step);
+        self.hand_over_spawned_menu(step.max(1));
         // The load hold: the field is stopped and its last frame stands under
         // the curtain, drawn by the field's rules (`World::draw_mode`), until
         // the hold ends.
@@ -314,8 +314,9 @@ impl<S: AudioSink> BootSession<S> {
     /// over: the field runs that frame whole (`PauseWipe::Spawning`), and
     /// retail's `CARD INIT` (`0x16`) reads from the vsync its draws land on,
     /// where the field stops. [`Self::tick`] ends the frame as its world tick
-    /// returns ([`Self::finish_pause_spawn`]).
-    fn hand_over_spawned_menu(&mut self, step: u8) {
+    /// returns ([`Self::finish_pause_spawn`]). `since` is the vsyncs since
+    /// the spawning pass, which the load hold counts from.
+    fn hand_over_spawned_menu(&mut self, since: u8) {
         if self.field_menu.is_some()
             && self.host.world.menu.suspended_mode.is_some()
             && self.pause_wipe.menu_spawned()
@@ -324,7 +325,7 @@ impl<S: AudioSink> BootSession<S> {
             // Retail-faithful mode: the menu overlay's CD load before the
             // menu's first frame (`LOAD_HOLD_OPEN_VSYNCS`).
             if !self.host.world.toggles.skip_load_holds {
-                self.pause_wipe.hold_for_load(step.max(1));
+                self.pause_wipe.hold_for_load(since);
             }
         }
     }
@@ -338,8 +339,9 @@ impl<S: AudioSink> BootSession<S> {
             return;
         }
         let step = world.clock.frame_step;
+        // The frame opens on the vsync after the spawning pass's.
         if self.pause_wipe.finish_spawn(step) {
-            self.hand_over_spawned_menu(step);
+            self.hand_over_spawned_menu(1);
         }
     }
 

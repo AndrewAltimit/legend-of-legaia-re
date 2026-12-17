@@ -121,8 +121,8 @@ impl PauseWipe {
     /// Retail-faithful mode: hold the spawned menu off while its overlay
     /// loads. A no-op unless the opening ramp has just spawned the menu.
     /// [`LOAD_HOLD_OPEN_VSYNCS`] runs from the spawning pass, and the hold
-    /// opens a game frame after it ([`PauseWipe::Spawning`]): `ran` is that
-    /// frame's vsyncs.
+    /// opens a game frame after it ([`PauseWipe::Spawning`]): `ran` is the
+    /// vsyncs since the pass.
     pub fn hold_for_load(&mut self, ran: u8) {
         if let PauseWipe::Opening { level, .. } = *self
             && self.menu_spawned()
