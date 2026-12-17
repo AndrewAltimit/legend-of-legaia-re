@@ -64,13 +64,18 @@ frame.
 A spawned slot is not always a body either. The MAN loader seats its submode
 driver and scene actor from a handler descriptor, and the port's pool hands
 handler actors out from the top down, ahead of the pre-bind. On a pack past 62
-TMDs both carry a scene mesh, parked at the origin: drawn, they put a stretch
-of `town01`'s palisade (TMDs 62 and 63) in front of `P2[4]`'s opening shot,
-which looks at `(0, 0, 0)`. A handler actor draws only a model a spawn gave it
-(`tmd_ref`, the object table `FUN_80024D78` builds). In the RAM of the retail
+TMDs (nearly every field scene) those are slots the pack covers. Retail
+allocates both through `FUN_80020DE0` with no model: in the RAM of the retail
 state `town01_field_card_boot` the scene actor's node (handler `0x801DBE9C`)
 has no object table (`+0x44` zero), draw kind `0` at `+0x56`, and the
-renderable bit `0x08000000` clear in `+0x10`. Both cases are pinned by
+renderable bit `0x08000000` clear in `+0x10`; only `FUN_80024D78` builds an
+object table, and nothing calls it for these. So the pre-bind skips a slot a
+handler descriptor seated, and no reader (the draw, the floor snap
+`snap_bound_actors_to_floor`, the host trace's bound-actor list) sees a mesh
+there. Bound, they had put a stretch of `town01`'s palisade (TMDs 62 and 63)
+in front of `P2[4]`'s opening shot, which looks at `(0, 0, 0)`; the draw gate
+also keeps a handler actor to a model a spawn gave it (`tmd_ref`). Both cases
+are pinned by
 `crates/engine-scene-host/tests/field_unspawned_actor_draw_disc.rs`.
 
 **The site play page** (`site/js/play-view-frame.js`) applies the same crop and
