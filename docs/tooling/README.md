@@ -47,7 +47,7 @@ full-game ladder's automated player.
 | Page | Covers |
 |---|---|
 | [`verification-ladder.md`](verification-ladder.md) | Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it. |
-| [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. Topic pages are in `docs/tooling/retail-compare/`. |
+| [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. The hub explains what a score means; [`reference.md`](retail-compare/reference.md) covers running and the ratchet, [`case-notes.md`](retail-compare/case-notes.md) single-state findings, and the other topic pages in `docs/tooling/retail-compare/` each kind of state. |
 | [`score-distribution.md`](score-distribution.md) | The spread of the stills' and films' picture scores, worst scenes first, generated from the committed baselines. |
 | [`pixel-reasons.md`](pixel-reasons.md) | A register of why pixels differ from the original picture, with the number of pixels measured for each cause. |
 | [`retail-kernel-differential.md`](retail-kernel-differential.md) | Runs a routine from your disc in an R3000 interpreter beside its Rust port, on generated inputs, and compares what each wrote. |

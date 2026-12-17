@@ -1144,6 +1144,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/verification-ladder.html", "The verification ladder", "tooling/verification-ladder", "tooling/verification-ladder.html"),
     ("tooling/score-distribution.html", "Score distribution", "tooling/score-distribution", "tooling/score-distribution.html"),
     ("tooling/retail-compare.html", "Retail comparison corpus", "tooling/retail-compare", "tooling/retail-compare.html"),
+    ("tooling/retail-compare-reference.html", "Retail compare: reference", "tooling/retail-compare-reference", "tooling/retail-compare-reference.html"),
+    ("tooling/retail-compare-case-notes.html", "Retail compare: case notes", "tooling/retail-compare-case-notes", "tooling/retail-compare-case-notes.html"),
     ("tooling/retail-compare-seeding.html", "Retail compare: seeding and state kinds", "tooling/retail-compare-seeding", "tooling/retail-compare-seeding.html"),
     ("tooling/retail-compare-battle-seed.html", "Retail compare: what a battle capture holds", "tooling/retail-compare-battle-seed", "tooling/retail-compare-battle-seed.html"),
     ("tooling/retail-compare-battle-drive.html", "Retail compare: driving a battle to its phase", "tooling/retail-compare-battle-drive", "tooling/retail-compare-battle-drive.html"),
