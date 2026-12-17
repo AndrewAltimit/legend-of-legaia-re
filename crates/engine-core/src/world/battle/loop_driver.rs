@@ -1371,6 +1371,67 @@ impl World {
         self.audio.battle_xa_cues.push(cue);
     }
 
+    /// The battle module pager's queue stops a clip that is still armed.
+    ///
+    /// `FUN_8003EC70` loads through `FUN_8003E800`, which calls the stop
+    /// `FUN_8003ED04(0)` whenever the clip starter's armed word `gp+0x928`
+    /// is set (`0x8003E840..0x8003E850`). The starter `FUN_8003D53C` sets it
+    /// with the clip (`0x8003D6F4`) and the read callback's stop
+    /// `FUN_8003EE00` clears it where the read passes the clip's end
+    /// (`0x8003EE18`), so it lives as long as the drive word
+    /// ([`crate::world::AudioState::battle_xa_busy_frames`]). The stop
+    /// pauses the drive (`FUN_8005C160(9, 0, 0)`, `CdlPause`), zeroes the
+    /// drive word `gp+0x908` (`0x8003ED28`) and the armed word
+    /// (`0x8003ED98`): the line goes silent and its polls stop loading the
+    /// frames after. In battle the pager always loads (its game-mode test
+    /// `0x8003ECA0..0x8003ECB0` drops the loaded id), so a capture or a
+    /// summon that pages its module while a clip still sounds cuts it.
+    ///
+    /// `LEGAIA_DIAG_S5E_PAGER_KEEPS_CLIP` keeps the clip (the port before).
+    ///
+    /// PORT: FUN_8003E800 (`0x8003E840..0x8003E850`, the stop on an armed clip)
+    /// REF: FUN_8003ED04, FUN_8003EC70, FUN_8003D53C, FUN_8003EE00
+    pub(in crate::world) fn battle_pager_stops_clip(&mut self) {
+        if self.audio.battle_xa_busy_frames == 0 && self.audio.battle_xa_cues.is_empty() {
+            return;
+        }
+        if std::env::var_os("LEGAIA_DIAG_S5E_PAGER_KEEPS_CLIP").is_some() {
+            return;
+        }
+        if let Some(path) = std::env::var_os("LEGAIA_DIAG_S5E_PAGER_LOG") {
+            use std::io::Write as _;
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .expect("pager log");
+            let _ = writeln!(
+                f,
+                "pager stops clip: busy {} load {} retail_left {} cue_frame {:?} frame {} st {:#04x} queued {} film {:?}",
+                self.audio.battle_xa_busy_frames,
+                self.audio.battle_xa_load_frames,
+                self.audio.battle_xa_retail_left,
+                self.audio.battle_xa_cue_frame,
+                self.battle_frame_id(),
+                self.battle_ctx.action_state,
+                self.audio.battle_xa_cues.len(),
+                std::env::var_os("LEGAIA_DIAG_CAST_SEQ"),
+            );
+        }
+        // A request still queued this tick started and stopped inside it.
+        self.audio.battle_xa_cues.clear();
+        self.audio.battle_xa_busy_frames = 0;
+        self.audio.battle_xa_load_frames = 0;
+        self.audio.battle_xa_load_short = 0;
+        self.audio.battle_xa_retail_left = 0;
+        self.audio.battle_xa_frame_load = false;
+        self.audio.battle_xa_poll_load = false;
+        self.audio.battle_xa_cue_frame = None;
+        self.audio.battle_xa_poll_wait = None;
+        self.audio.battle_xa_start_cycles = None;
+        self.audio.battle_xa_stop = true;
+    }
+
     /// An engine seat index in **retail's** actor-table index space: party
     /// `0..=2`, monsters `3..=7`. The engine compacts monster seating to
     /// `party_count..`, so any retail kernel that switches on "is this index a

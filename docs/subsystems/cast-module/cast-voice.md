@@ -104,6 +104,27 @@ sounding clip does hold is the drive word `0x8007BC20` (`2` for the clip's
 `dur` vsyncs, `AudioState::battle_xa_busy_frames`), which the shout's CD-busy
 fallback and the block grunt read.
 
+### The module pager stops a sounding clip
+
+The battle module pager `FUN_8003EC70` queues its read through
+`FUN_8003E800`, and that queue stops any clip still armed: it tests the clip
+starter's armed word `gp+0x928` and calls the stop `FUN_8003ED04(0)` when it
+is set (`0x8003E840..0x8003E850`). The starter `FUN_8003D53C` sets the word
+with the clip (`0x8003D6F4`) and the read callback's stop `FUN_8003EE00`
+clears it once the read passes the clip's end (`0x8003EE18`), so the word
+lives as long as the drive word. The stop pauses the drive
+(`FUN_8005C160(9, 0, 0)`, `CdlPause`) and zeroes the drive word and the armed
+word (`0x8003ED28`, `0x8003ED98`). In battle the pager always loads: its
+game-mode test (`0x8003ECA0..0x8003ECB0`, mode `0x15`) drops the loaded id.
+
+The action SM pages a module on two routes: the capture route at
+`0x801E44EC` (`FUN_8003EC70(record[+1] + 0x28)`, as the cast enters `0x6E`)
+and the summon route at `0x801E463C` (`FUN_8003EC70(spell - 0x79)`). A line
+still sounding there goes silent and its polls stop loading the frames after
+it. The engine's `World::battle_pager_stops_clip` runs on both routes; the
+play hosts cut the line through `AudioDirector::stop_xa_clip`. Grade
+`disassembly`.
+
 Four dispatcher sites in the band pass an id below `0x100` and raise an SFX,
 not a voice: `0x22` at `0x801F88FC` and `0x801F894C` and `0x21` at
 `0x801F8B54` in PROT 0957, and `0x56` at `0x801F87BC` in PROT 0958. None is a

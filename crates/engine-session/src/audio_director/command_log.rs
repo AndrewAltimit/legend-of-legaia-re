@@ -37,6 +37,9 @@ pub enum AudioCommand {
     SfxReleaseSustained,
     /// A CD-XA clip request: `(clip slot, channel, duration sectors)`.
     XaClip(u32, u32, u32),
+    /// The sounding CD-XA clip stopped (the battle module pager's queue,
+    /// `FUN_8003ED04`).
+    XaStop,
     /// An arts-voice shout request: `(character slot, action)`.
     Shout(u8, u8),
     /// The CD input's reverb send turned on or off (`SPUCNT` bit 2), logged

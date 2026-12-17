@@ -374,6 +374,20 @@ impl<S: AudioSink> AudioDirector<S> {
         Some(frames)
     }
 
+    /// Stop the sounding CD-XA clip: the stop `FUN_8003ED04` pauses the
+    /// drive and mutes the CD input (`FUN_8003EE7C(0)`), and the line goes
+    /// silent at once. A clip still waiting on the host's slice stays staged
+    /// and does not play.
+    // REF: FUN_8003ED04
+    pub fn stop_xa_clip(&mut self) {
+        self.commands.push(super::AudioCommand::XaStop);
+        self.xa_fade = None;
+        self.audio.stop_xa();
+        for p in &mut self.xa_pending {
+            p.replay = false;
+        }
+    }
+
     /// Stage `(clip_slot, channel)` ahead of the request that will ask for
     /// it. The engine lists a round's cast voices at the round's start
     /// (`World::drain_battle_xa_prestage`) and a scene's lines at its load

@@ -345,6 +345,17 @@ pub trait BattleActionHost {
     /// Default no-op.
     fn load_capture_archive(&mut self, _idx: u8) {}
 
+    /// The battle module pager's load, `FUN_8003EC70(id, 0)`: the capture
+    /// route's at `0x801E44EC` (`record[+1] + 0x28`) and the summon route's
+    /// at `0x801E463C` (`spell - 0x79`). In battle the pager always loads
+    /// (the game-mode `0x15` test at `0x8003ECA0..0x8003ECB0` drops its
+    /// loaded id), and its queue `FUN_8003E800` stops a CD-XA clip that is
+    /// still armed (`gp+0x928 != 0` -> `FUN_8003ED04(0)` at `0x8003E850`).
+    /// Default no-op.
+    ///
+    /// REF: FUN_8003EC70, FUN_8003E800, FUN_8003ED04
+    fn battle_module_pager(&mut self) {}
+
     /// Equivalent of `FUN_801DBF9C(party_slot, spell_id)` - spell-anim
     /// trigger. Default no-op.
     fn spell_anim_trigger(&mut self, _party_slot: u8, _spell_id: u8) {}

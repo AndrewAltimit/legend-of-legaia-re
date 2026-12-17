@@ -106,11 +106,18 @@ pub struct AudioState {
     /// the funnel's `FUN_8003DE7C(1)` poll, which asks for a data stream read
     /// (`World::battle_stream_read_in_flight`): a voice request while a clip
     /// sounds replaces it. Counted down once per battle tick. The word's
-    /// other clear, the stop `FUN_8003ED04` a seek or a stream-queue load
-    /// issues, never lands on a sounding battle clip: the selector seeks only
-    /// at `0`, a module seeks ahead of its cue, and the side-band applier
-    /// holds while the word is `2` (`World::tick_sideband_token`).
+    /// other clear is the stop `FUN_8003ED04` a seek or a stream-queue load
+    /// issues. The selector seeks only at `0`, a module seeks ahead of its
+    /// cue, and the side-band applier holds while the word is `2`
+    /// (`World::tick_sideband_token`), but the battle module pager does
+    /// land on a sounding clip: its queue `FUN_8003E800` stops any clip
+    /// still armed (`0x8003E850`), so a capture or a summon that pages its
+    /// module cuts the line (`World::battle_pager_stops_clip`).
     pub battle_xa_busy_frames: u16,
+    /// The battle module pager stopped the sounding clip this tick
+    /// ([`crate::world::World::battle_pager_stops_clip`]): a host cuts its
+    /// CD-XA line ([`crate::world::World::take_battle_xa_stop`]).
+    pub battle_xa_stop: bool,
     /// Whether the clip [`Self::battle_xa_busy_frames`] counts down loads
     /// the battle frame (`frame_clock::XA_STREAM_FRAME_COST`). A clip the
     /// cue funnel, the arts voice or a capture-band module starts does: an
@@ -557,6 +564,7 @@ impl AudioState {
             battle_xa_start_cycles: None,
             battle_xa_prestage: Vec::new(),
             battle_xa_busy_frames: 0,
+            battle_xa_stop: false,
             battle_xa_frame_load: false,
             battle_xa_load_frames: 0,
             battle_xa_retail_left: 0,

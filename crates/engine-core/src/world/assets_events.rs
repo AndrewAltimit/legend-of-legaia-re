@@ -260,6 +260,13 @@ impl World {
         std::mem::take(&mut self.battle.hit_fx)
     }
 
+    /// Whether the battle module pager stopped the sounding CD-XA clip since
+    /// the last call ([`crate::world::World::battle_pager_stops_clip`]). A host
+    /// takes it ahead of [`Self::drain_battle_xa_cues`] and cuts its line.
+    pub fn take_battle_xa_stop(&mut self) -> bool {
+        std::mem::take(&mut self.audio.battle_xa_stop)
+    }
+
     /// Drain the battle sound cues queued this frame (the art-strike `HitCue`
     /// sounds [`Self::fold_battle_event`] resolves). The host plays each through
     /// its `SfxBank::play_one_shot` at the cue's `timing_frames` delay; nothing

@@ -744,3 +744,34 @@ fn an_extra_early_swing_leaves_the_capture_clips_push() {
         "and the clip lands its 15"
     );
 }
+
+/// The battle module pager's queue `FUN_8003E800` stops a clip that is
+/// still armed (`gp+0x928` -> `FUN_8003ED04(0)` at `0x8003E850`): the drive
+/// word and the line's frame load go, and the host is told to cut the line.
+#[test]
+fn the_module_pager_stops_an_armed_clip() {
+    let mut w = duel();
+    w.push_battle_xa_cue(legaia_engine_system::sound_state::XaVoiceClip {
+        clip: 33,
+        channel: 0,
+        duration_sectors: 1710,
+    });
+    let _ = w.drain_battle_xa_cues();
+    assert!(w.audio.battle_xa_busy_frames > 0);
+    assert!(!w.take_battle_xa_stop());
+    w.battle_pager_stops_clip();
+    assert_eq!(w.audio.battle_xa_busy_frames, 0);
+    assert_eq!(w.audio.battle_xa_load_frames, 0);
+    assert!(!w.audio.battle_xa_frame_load);
+    assert_eq!(w.audio.battle_xa_cue_frame, None);
+    assert!(w.take_battle_xa_stop());
+    assert!(!w.take_battle_xa_stop(), "taken once");
+}
+
+/// With no clip armed the pager's queue skips the stop.
+#[test]
+fn the_module_pager_leaves_a_silent_drive_alone() {
+    let mut w = duel();
+    w.battle_pager_stops_clip();
+    assert!(!w.take_battle_xa_stop());
+}

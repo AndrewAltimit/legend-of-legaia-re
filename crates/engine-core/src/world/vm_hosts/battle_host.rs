@@ -516,6 +516,9 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     ///
     /// REF: FUN_8003EC70 (the pager this seam stands for; the pool holds the
     /// band's records instead of streaming one image)
+    fn battle_module_pager(&mut self) {
+        self.world.battle_pager_stops_clip();
+    }
     fn load_capture_archive(&mut self, idx: u8) {
         self.world
             .pending_battle_events
