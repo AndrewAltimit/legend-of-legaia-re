@@ -1136,6 +1136,12 @@ div.play-vis-head { cursor: default; }
               <p class="play-vis-desc">Runs at the European PlayStation&rsquo;s pace, as this disc plays there: 50 frames a second, everything a sixth slower, music at its own tempo. Off plays at the USA disc&rsquo;s speed. Listed for a French, German, Italian or Spanish disc.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>A PAL game switches the console to 50 Hz when it starts but keeps the USA game's steps per frame, so it plays at five sixths of the USA speed; its music is timed at 50 Hz and keeps the same tempo. On, the engine's clock and music run at 50 Hz. It is off by default. On the desktop the option is <code>--pal-50hz</code>.</p></details>
             </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><input type="checkbox" id="play-prewarm-title"> <span class="play-vis-name">Prepare graphics on the title</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">While the title screen is up, builds the 3D renderer and its shaders, so the first step into the game starts sooner. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The work runs in the browser&rsquo;s idle time between title frames, once per visit; a page started from a link already does it while it waits. On a slow device it can make the title&rsquo;s animation hitch once, which is why it is off by default. Remembered for your next visit. The desktop game always prepares its graphics ahead.</p></details>
+            </li>
           </ul>
         </details>
         <details class="play-battle-tools" id="play-gameplay-tweaks">
@@ -1867,7 +1873,19 @@ div.play-vis-head { cursor: default; }
     supersedeStarts();
     if (view) { try { view.stop(); } catch (e) {} }
     runBootTitle(onTitleOutcome);
+    /* *Prepare graphics on the title* (off by default): the first entry's
+     * renderer and menu assets, built in the title's idle time. */
+    if (!view && prewarmTitleEl.checked) prewarmFirstEntry(runtime);
   }
+  /* The box is the page's own, remembered in this browser. */
+  const PREWARM_TITLE_KEY = 'legaia-play-prewarm-title';
+  const prewarmTitleEl = document.getElementById('play-prewarm-title');
+  try { prewarmTitleEl.checked = localStorage.getItem(PREWARM_TITLE_KEY) === '1'; } catch (_) {}
+  prewarmTitleEl.addEventListener('change', () => {
+    try { localStorage.setItem(PREWARM_TITLE_KEY, prewarmTitleEl.checked ? '1' : '0'); } catch (_) {}
+    /* Turned on with the title already up: start now. */
+    if (prewarmTitleEl.checked && runtime && !view && cancelBootTitle) prewarmFirstEntry(runtime);
+  });
   /* For the web benches (frame-bench-web, movie-timeline-web): a fresh title. */
   window.__playBootNewGame = bootNewGameTitle;
   /* Back to title, in the expansion panel and in the row under the picture.

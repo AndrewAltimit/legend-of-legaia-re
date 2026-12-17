@@ -142,6 +142,14 @@ A card load goes through the saves bar's file input and picks a block; the defau
 picker row's is, then the first frame and the worst of the next `--skip` frames. Neither
 path builds `ArrivalCatalog`, so a first picker row is not what either pays.
 
+`--title-wait ms` holds the New Game path on the title that long before its first press
+and prints the title's frame gaps over the wait: the median, the 99th percentile, the
+longest and how many ran past twice the median. `--title-prewarm` turns on the page's
+*Prepare graphics on the title* box first, so a run with and a run without it price the
+box: the hitch its idle-time build puts on the title against the New Game (and card
+load) entry it saves. Run both with `--vsync`: an uncapped title loop leaves the browser
+no idle time, so the build never runs.
+
 The `second_fight` scene plays a first fight to its end, results included (party at level
 99, the confirm button held to a rhythm), then forces the fight the row times: the path
 where a memo would show. It says so if the first did not end and the scene list took it
