@@ -73,6 +73,7 @@ full-game ladder's automated player.
 | [`widescreen-sweep.md`](widescreen-sweep.md) | Draws each frame at 4:3, 16:9 and wider, and looks for defects that only the wider view has. |
 | [`frame-bench.md`](frame-bench.md) | Frame time, memory allocations and scene loading time on a fixed set of scenes, native and in the browser. It prints tables and has no pass or fail. |
 | [`ratchet-integrity.md`](ratchet-integrity.md) | Checks on the checks: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped. |
+| [`lane-guards.md`](lane-guards.md) | Which gates a change needs (`affected-gates.py`), the drivers' refusals of unfiltered, patched-disc and non-`oracles` runs, and the tests that hold decided defaults and identical frames. |
 
 ## Coverage and audits
 

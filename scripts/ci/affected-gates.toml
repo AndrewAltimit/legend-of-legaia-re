@@ -1,0 +1,152 @@
+# The gates a change needs, by what it touches (scripts/ci/affected-gates.py).
+#
+# Each [[rule]] matches changed paths (`paths`, fnmatch globs against the
+# repo-relative path, `**` crossing directories) and, optionally, the added or
+# removed lines of the diff (`diff`, a Python regex). A rule fires when any
+# path matches and, if `diff` is given, any changed line of a matching path
+# matches it. A rule with `diff` and no `paths` looks at every changed file.
+# `browser_hosts` and `selftest` rules are computed (see the script's
+# docstring). Each gate is a command line printed as is; `{crate}` in a gate is replaced
+# by each touched crate's package name (one line per crate). Words in
+# angle brackets are for the reader to fill in.
+#
+# Rules are about what a reviewer has been bitten by: a field-VM change that
+# passed its crate's tests and broke the session or the retail-compare
+# field states, a browser shader that compiled on the desktop and failed in
+# the page, a kernel the browser shares that drifted.
+
+[[rule]]
+name = "touched crate"
+why = "every crate a change touches runs its own tests (tests/ included; never --lib alone)"
+paths = ["crates/*/**"]
+gates = [
+    "cargo test -p {crate} --profile release-test",
+    "cargo clippy -p {crate} --all-targets --profile release-test -- -D warnings",
+    "cargo fmt --all -- --check",
+]
+
+[[rule]]
+name = "field VM, script order, narration"
+why = "a field-VM, script-order or narration change runs the scene host, the session and the touched field states"
+paths = [
+    "crates/engine-vm/src/field*",
+    "crates/engine-vm/src/field/**",
+    "crates/engine-field/**",
+    "crates/engine-scene/**",
+    "crates/engine-scene-host/**",
+    "crates/engine-dialog/**",
+    "crates/engine-core/src/world/field_*",
+    "crates/engine-core/src/world/field_*/**",
+    "crates/engine-core/src/world/narration*",
+    "crates/engine-core/src/world/narration/**",
+    "crates/engine-core/src/world/cutscene_*",
+    "crates/engine-core/src/world/scene_program.rs",
+]
+gates = [
+    "cargo test -p legaia-engine-scene-host --profile release-test",
+    "cargo test -p legaia-engine-session --profile release-test",
+    "python3 scripts/ci/retail-compare.py --images --filter <touched scenes>",
+]
+
+[[rule]]
+name = "walk-on, follow pass, spawn timing"
+why = "walk-on, follow-pass and spawn timing move the cutscene films and the ladder's default seed"
+paths = [
+    "crates/engine-core/src/world/field_loop.rs",
+    "crates/engine-core/src/world/field_movement*",
+    "crates/engine-core/src/world/field_movement/**",
+    "crates/engine-core/src/world/cutscene_*",
+    "crates/engine-core/src/world/camera_*",
+    "crates/engine-field/src/cutscene_*",
+]
+gates = [
+    "python3 scripts/ci/cutscene-films.py --check",
+    "cargo test -p legaia-engine-shell --profile release-test --test integration full_game_ladder::continuous::part_c_continuous_run  # default seed only",
+]
+
+[[rule]]
+name = "browser shader"
+why = "the page's GLSL is evaluated by engine-render's tests; no backticks in shader comments"
+paths = ["site/js/*.js", "site/js/**/*.js"]
+diff = '(gl_|uniform |varying |texture2D|texture\(|precision |#version|vec[234]\()'
+gates = ["cargo test -p legaia-engine-render --profile release-test"]
+
+[[rule]]
+name = "PORT tag"
+why = "code under a PORT: tag moved or changed; the catalogue reads the tags live"
+paths = ["crates/**/*.rs"]
+diff = '(//|//!|///)\s*PORT:'
+gates = ["python3 scripts/ci/port-catalog.py --check --live"]
+
+[[rule]]
+name = "browser-shared kernel"
+why = "a crate the browser hosts depend on changed; say in the report whether the page got the change or drifts"
+browser_hosts = ["crates/web-play", "crates/web-viewer"]
+gates = [
+    "cargo test -p legaia-web-play --profile release-test",
+    "cargo test -p legaia-web-viewer --profile release-test",
+]
+
+[[rule]]
+name = "battle timing"
+why = "battle frame cost and pacing move the PCM check and every film set"
+paths = [
+    "crates/engine-battle-loop/**",
+    "crates/engine-core/src/world/battle/**",
+    "crates/engine-core/src/world/battle*.rs",
+    "crates/engine-cast/**",
+    "crates/engine-battle/src/victory*",
+]
+gates = [
+    "python3 scripts/ci/audio-pcm.py --check",
+    "python3 scripts/ci/film-strict.py --gate --only FILM,.. --out SCRATCH/film-strict",
+    "python3 scripts/ci/battle-end-films.py --gate --out SCRATCH/battle-end",
+    "python3 scripts/ci/retail-compare.py --images --filter battle_<touched>",
+]
+
+[[rule]]
+name = "decided default"
+why = "a WorldToggles default changed; the decided-defaults table and its test must agree"
+paths = ["crates/engine-core/src/world/world_toggles.rs", "docs/subsystems/engine/decided-defaults.md"]
+gates = ["cargo test -p legaia-engine-core --profile release-test --lib integration::decided_defaults::"]
+
+[[rule]]
+name = "new harness env var"
+why = "a new LEGAIA_ env var must be LEGAIA_DIAG_* or declared in the host-drift gates"
+paths = ["crates/**/*.rs"]
+diff = '^\+.*"LEGAIA_[A-Z0-9_]+"'
+gates = ["python3 scripts/ci/check-ui-host-drift.py"]
+
+[[rule]]
+name = "docs"
+why = "docs pages: density, links, register cites, and the site build with its mirrors"
+paths = ["docs/**", "**/README.md", "**/CLAUDE.md"]
+gates = [
+    "python3 scripts/ci/check-doc-density.py",
+    "python3 scripts/ci/check-md-links.py",
+    "python3 scripts/ci/check-register-address-cites.py",
+    "python3 site/_gen.py && python3 scripts/ci/check-site-doc-mirrors.py",
+]
+
+[[rule]]
+name = "site"
+why = "site pages and scripts"
+paths = ["site/**"]
+gates = [
+    "python3 site/_gen.py",
+    "python3 scripts/ci/check-site-links.py",
+    "python3 scripts/ci/check-site-shared-helpers.py",
+]
+
+[[rule]]
+name = "pixel reasons"
+why = "the pixel-reasons register names files and claims"
+paths = ["scripts/ci/pixel-reasons.toml", "scripts/ci/pixel-reasons.py"]
+gates = ["python3 scripts/ci/pixel-reasons.py --check-files"]
+
+[[rule]]
+name = "script selftests"
+why = "a changed driver runs its own self-test"
+paths = ["scripts/ci/*.py"]
+selftest = true
+gates = []

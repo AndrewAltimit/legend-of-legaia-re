@@ -20,7 +20,10 @@ A film whose configuration is not the strict one (`strict.config.problems`) is l
 left out of every number. `--out` writes the whole moment list as TSV, `--bless` a baseline
 of the films' forced means and `--check` holds a run to one: a film may lose at most
 `MARGIN` of `exact` or `step`, may not gain a moment ranked `NEW_MOMENT` above its worst,
-and may not hold fewer frames identical to retail's than it did.
+and may not hold fewer frames identical to retail's than it did. A baseline blessed with
+`identical_at` (each identical scene pair's retail vsync) also fails a film any of whose
+identical frames is no longer identical, even when another frame became identical in its
+place: a frame identical to retail's stays identical.
 
     scripts/ci/film-strict.py --gate --out target/film-strict --jobs 8
 
@@ -153,11 +156,18 @@ def cell(m: dict, c: str) -> str:
     return "-" if v is None else f"{v:.4f}" if isinstance(v, float) else str(v)
 
 
+def identical_at(r: dict) -> list[int]:
+    """The retail vsyncs of a film's scene pairs with every pixel retail's."""
+    return sorted({p["retail_vsync"] for p in r["pairs"]
+                   if p["class"] == "Scene" and p.get("exact") == 1.0 and "retail_vsync" in p})
+
+
 def baseline_of(films: dict[str, dict]) -> dict:
     return {f: {"exact": round(r["strict"]["mean_exact"], 4), "step": round(r["strict"]["mean_step"], 4),
                 "worst": round(max((m["rank"] for m in r["strict"]["moments"]), default=0.0), 3),
                 "rand": r["strict"]["config"]["engine"].get("rand"), "steps": r["strict"]["config"]["engine"].get("steps"),
-                "identical": r["strict"]["identical"], "pairs": r["strict"]["pairs"]} for f, r in films.items()}
+                "identical": r["strict"]["identical"], "pairs": r["strict"]["pairs"],
+                "identical_at": identical_at(r)} for f, r in films.items()}
 
 
 def check(base: dict, films: dict[str, dict]) -> list[str]:
@@ -175,6 +185,10 @@ def check(base: dict, films: dict[str, dict]) -> list[str]:
                 bad.append(f"{f}: {k} {b[k]:.4f} -> {n[k]:.4f}")
         if n["identical"] < b["identical"]:
             bad.append(f"{f}: identical frames {b['identical']} -> {n['identical']}")
+        lost = sorted(set(b.get("identical_at", ())) - set(n["identical_at"]))
+        if lost:
+            shown = ", ".join(map(str, lost[:8])) + (" ..." if len(lost) > 8 else "")
+            bad.append(f"{f}: {len(lost)} frame(s) identical to retail's are not any more (retail vsync {shown})")
         if n["worst"] > b["worst"] + NEW_MOMENT + 1e-9:
             bad.append(f"{f}: worst moment {b['worst']:.3f} -> {n['worst']:.3f}")
     return bad
@@ -241,8 +255,10 @@ def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
 
 
 def self_test() -> int:
-    def film(exact, rank, rand="forced", problems=(), identical=0):
-        return {"mean_within": 1.0, "pairs": [{"class": "Scene", "exact": exact, "step": exact}],
+    def film(exact, rank, rand="forced", problems=(), identical=0, same_at=()):
+        pairs = [{"class": "Scene", "exact": exact, "step": exact, "retail_vsync": 1}]
+        pairs += [{"class": "Scene", "exact": 1.0, "step": 1.0, "retail_vsync": v} for v in same_at]
+        return {"mean_within": 1.0, "pairs": pairs,
                 "strict": {"pairs": 1, "mean_exact": exact, "mean_step": exact, "identical": identical, "same_word": [1, 1],
                            "config": {"engine": {"rand": rand, "steps": "retail"}, "problems": list(problems)},
                            "rand": {"opened_apart": False, "splits": [{"n": 1}, {"n": 2}]},
@@ -254,6 +270,14 @@ def self_test() -> int:
           and len(check(base, {"a": film(0.9, 0.5, "free")})) == 1
           and len(check(base, {})) == 1
           and len(check(baseline_of({"a": film(0.9, 0.5, identical=3)}), {"a": film(0.9, 0.5, identical=2)})) == 1
+          # A frame that was identical must stay so, even when another takes its place in the count.
+          and len(check(baseline_of({"a": film(0.9, 0.5, identical=2, same_at=(10, 20))}),
+                        {"a": film(0.9, 0.5, identical=2, same_at=(10, 30))})) == 1
+          and check(baseline_of({"a": film(0.9, 0.5, identical=2, same_at=(10, 20))}),
+                    {"a": film(0.9, 0.5, identical=3, same_at=(10, 20, 30))}) == []
+          # A baseline blessed before the list existed checks the count only.
+          and check({"a": {k: v for k, v in baseline_of({"a": film(0.9, 0.5, same_at=(10,))})["a"].items()
+                           if k != "identical_at"}}, {"a": film(0.9, 0.5)}) == []
           and len(split_rows({"a": film(1, 0), "b": film(1, 0, "free")})) == 3
           and [m["film"] for m in moment_rows({"a": film(1, 0.1), "b": film(1, 0.2)})] == ["b", "a"])
     print("self-test ok" if ok else "self-test FAILED")
