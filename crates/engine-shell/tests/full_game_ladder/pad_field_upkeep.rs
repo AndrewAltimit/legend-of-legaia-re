@@ -204,6 +204,21 @@ pub(super) fn open_pause_menu(session: &mut NativeSession) {
 /// dress passes that follow a fight walked on as if the menu had nothing to
 /// offer: Koru (`nilboa`) was met with Noa at 8 HP and a bag of Blooms.
 pub(super) fn wait_out_pad_hold(session: &mut NativeSession) {
+    // A closed pause session holds the player's engaged bit through its
+    // lifting ramp and teardown frame, and the field skips the pad and the
+    // menu accept the while (`FUN_801ED308` phase 4, `0x801ED4CC..0x801ED508`;
+    // [`NativeSession::pause_session_holds_player`]): a Start sent into it
+    // is lost, and the heal pass after the Delilas duels (`nilboa` P2[20])
+    // walked out of its HP-item and field-spell menus with nothing used.
+    for _ in 0..0x80 {
+        if !session.pause_session_holds_player() {
+            break;
+        }
+        session.host_pad(0);
+        if session.tick().is_err() {
+            break;
+        }
+    }
     for _ in 0..0x40 {
         // The touch hold the last shown text left (`*(DAT_801C6EA4) +
         // 0x62`) keeps the talk probe off past the pad hold: a player who
