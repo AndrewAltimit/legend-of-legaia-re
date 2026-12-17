@@ -191,13 +191,6 @@ pub(super) fn play_beats(
             dry_props.remove(&a);
             examined.remove(&a);
         }
-        // In the continuous run, a prop refused for want of a seat the walk
-        // takes is tried again once any flag has moved: what kept it out of
-        // reach is the gates and doors other props open, which its own
-        // record does not test. `dolk`'s fourth Lightning Gate key (P0[22]
-        // at (17, 12)) stands in a room that a one-way teleport behind the
-        // first three gates leads to.
-        rearm_refused(&name, &mut examined, &mut dry_props, &round_start);
         // A switch that opens a door standing shut comes first: the way on
         // may be behind it (`jiji` P0[3] opens P0[1] on the way to the
         // `map02` mouth; `bylon` P0[12] opens the West Voz exit's door
@@ -1114,11 +1107,37 @@ fn play_prop_beats(
                 }
             }
             let f0 = flags_of_world(session);
-            let r = if gated {
+            let mut r = if gated {
                 examine_prop(session, anchor, at, walked)
             } else {
                 touch_prop(session, anchor, at)
             };
+            // Split up, the continuous run hands control on with Square
+            // until a member walks to the prop, as for a walk-on band: it
+            // places nobody. Split `nilboa`'s prop at (47, 112) raises
+            // `0x475`, and the member left at the tunnel entrance (71, 57)
+            // is turned back by its band P2[5] from every seat.
+            // The swap itself moves the leader's flags, so each try is
+            // judged against the flags it started under.
+            let mut swaps = 0;
+            let (mut try_flags, mut try_placed) = (f0.clone(), placed_before);
+            while turn == 0
+                && matches!(r, Run::Released)
+                && !examine_placements_allowed()
+                && placements_made() > try_placed
+                && flags_of_world(session) == try_flags
+                && swaps < 2
+                && swap_leader(session)
+            {
+                swaps += 1;
+                try_flags = flags_of_world(session);
+                try_placed = placements_made();
+                r = if gated {
+                    examine_prop(session, anchor, at, walked)
+                } else {
+                    touch_prop(session, anchor, at)
+                };
+            }
             let r = fight_committed(session, r);
             trace_beat(session, &f0, || format!("{name} prop {anchor:?} -> {r:?}"));
             match r {
@@ -1670,12 +1689,12 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         if !(0..128).contains(&sx) || !(0..128).contains(&sz) {
             continue;
         }
-        if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
+        if !try_pad && pad_hand() && (pad_reached || !walking(session)) {
             break;
         }
         // The continuous run places nobody at a touch either, as at an
         // examine ([`examine_placements_allowed`]).
-        if !try_pad && pad_hand() && !examine_placements_allowed() {
+        if !try_pad && pad_hand() && (shortcuts_refused() || !examine_placements_allowed()) {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: no side the walk takes: {}",
                 scene_name(session),

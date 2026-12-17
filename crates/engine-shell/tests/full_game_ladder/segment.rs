@@ -145,6 +145,7 @@ pub(super) fn traverse(
     trail: &mut Vec<String>,
 ) -> Result<(), String> {
     let mut beaten: BTreeSet<String> = BTreeSet::new();
+    shortcuts::LAST_RESORT.with(|l| l.set(false));
     // Scenes whose training a stay carried the party out of (`dolk2`'s inn
     // plays Noa's dream mid-training and brings the party back): the
     // training goes on when the party is back, without the rest of the
@@ -755,6 +756,10 @@ pub(super) fn traverse(
                             }
                         }
                     }
+                }
+                if pad && take_last_resort(session, &cur, &e) {
+                    beaten.remove(&cur);
+                    continue;
                 }
                 if stuck_here {
                     let missing: Vec<String> = target

@@ -253,7 +253,7 @@ pub(super) fn interact_at(
     let mut carried = false;
     let at_start = flags_of_world(session);
     for ((sx, sz, extra), try_pad) in attempts {
-        if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
+        if !try_pad && pad_hand() && (pad_reached || !walking(session)) {
             break;
         }
         // The continuous run places nobody at an examine. A prop whose
@@ -263,7 +263,7 @@ pub(super) fn interact_at(
         // Lightning Gate keys, placed for a level-2 Vahn on his first visit,
         // are walked on the way back to the ravine, as retail's player
         // takes them ([`examine_placements_allowed`]).
-        if !try_pad && pad_hand() && !examine_placements_allowed() {
+        if !try_pad && pad_hand() && (shortcuts_refused() || !examine_placements_allowed()) {
             refuse_placement(format_args!(
                 "examine in {} for {:?}: no seat the walk takes: {}",
                 scene_name(session),
@@ -500,15 +500,6 @@ pub(super) fn interact_at(
     last
 }
 
-/// Whether the pad hand places the player at an examine it cannot walk to.
-/// Part B does: its segments start from retail's anchors, and its
-/// `rim_elm_restored -> ravine` crosses `dolk` only with the Lightning Gate
-/// switches placed. The continuous run does not, and waits for a walkable
-/// seat instead ([`interact_at`]).
-pub(super) fn examine_placements_allowed() -> bool {
-    !continuous::PLAYS_ON.with(std::cell::Cell::get)
-}
-
 /// Cells of planned path the pad hand walks to a prop's seat in a scene
 /// that rolls encounters (sixteen tiles).
 const PROP_WALK_REACH: usize = 64;
@@ -575,17 +566,24 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
 /// runs from what it meets. `taiku`'s far rooms, walked on the way to Zora,
 /// left the party to meet her after its lead-in heal and wipe twice.
 ///
-/// In the continuous run a lone member walks once trained to the stretch's
-/// target ([`pad_training::under_levelled`]): the run's Vahn crosses `dolk`
-/// for the Lightning Gate keys at level 11, after the training that the
-/// stretch to the ravine gives him, where part B's 221-HP Vahn of the
-/// `rim_elm_restored` anchor wiped.
+/// The continuous run walks a party saving for a boss to a far prop, and a
+/// lone member once at the anchors' level for the stretch
+/// ([`pad_training::below_target`]); it places nobody, so a prop it does
+/// not walk to waits. Its Vahn crosses `dolk` for the Lightning Gate keys
+/// at level 11, after the training that the stretch to the ravine gives
+/// him, where part B's 221-HP Vahn of the `rim_elm_restored` anchor wiped,
+/// and leaves them alone at level 2 on his first visit. A member of a split
+/// party walks however levelled. `korb3`'s stone at
+/// (37, 18) and split `nilboa`'s prop at (47, 112), which raise `0x41B`
+/// and `0x475` on the way on, stand past sixteen tiles of rolling path.
 pub(super) fn far_walk_unsafe(session: &NativeSession) -> bool {
     let lone = session.host.world.party.party_count <= 1;
-    (lone
-        && (!continuous::PLAYS_ON.with(std::cell::Cell::get)
-            || !pad_training::under_levelled(session).is_empty()))
-        || continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get)
+    if continuous::PLAYS_ON.with(std::cell::Cell::get) {
+        // Split up, each member walks alone by the story's design.
+        let split = session.host.world.dialog.three_actor_talk.is_some();
+        return lone && !split && pad_training::below_target(session);
+    }
+    lone || continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get)
         || continuous::BOSS_LEAD_IN.with(std::cell::Cell::get)
 }
 

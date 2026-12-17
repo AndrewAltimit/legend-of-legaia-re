@@ -96,6 +96,45 @@ pub(super) fn reset_dry_placements() {
     DRY_PLACED.with(|d| d.borrow_mut().clear());
 }
 
+thread_local! {
+    /// Set once a continuous stretch has stalled with every prop it could
+    /// not walk to refused: its beats are played again with the placements
+    /// allowed, each counted ([`take_last_resort`]).
+    pub(super) static LAST_RESORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the pad hand places the player at an examine or a touch it
+/// cannot walk to. Part B does: its segments start from retail's anchors,
+/// and its `rim_elm_restored -> ravine` crosses `dolk` only with the
+/// Lightning Gate switches placed. The continuous run refuses such a
+/// placement, and the prop waits for a round whose flags lead to a seat
+/// the walk takes; only a stretch that stalls so places, as a last resort
+/// ([`take_last_resort`]).
+pub(super) fn examine_placements_allowed() -> bool {
+    !continuous::PLAYS_ON.with(std::cell::Cell::get) || LAST_RESORT.with(std::cell::Cell::get)
+}
+
+/// Turn the continuous stretch's last resort on: a stretch whose hop failed
+/// for good, in `scene`, plays its beats once more with the placements
+/// allowed (and counted). `false` when it is already on, or under
+/// `LEGAIA_FGL_NO_SHORTCUTS`, where the stall is the result.
+pub(super) fn take_last_resort(session: &NativeSession, scene: &str, why: &str) -> bool {
+    if !continuous::PLAYS_ON.with(std::cell::Cell::get)
+        || shortcuts_refused()
+        || !pad_props()
+        || LAST_RESORT.with(std::cell::Cell::get)
+        || !walking(session)
+    {
+        return false;
+    }
+    LAST_RESORT.with(|l| l.set(true));
+    reset_dry_placements();
+    if shortcut_sites_on() || std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+        eprintln!("      [last-resort] {scene}: placements allowed after {why}");
+    }
+    true
+}
+
 /// Count one use of the shortcut `name`, when the pad hand is driving.
 #[track_caller]
 pub(super) fn shortcut(name: &'static str) {
