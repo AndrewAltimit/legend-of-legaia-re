@@ -214,10 +214,20 @@ impl<S: AudioSink> BootSession<S> {
                 world.menu.suspended_mode = None;
             }
             // The engaged bit the press raised goes with the menu (retail's
-            // field re-install seats the player afresh).
-            if let Some(a) = world
-                .player_actor_slot
-                .and_then(|s| world.actors.get_mut(usize::from(s)))
+            // field re-install seats the player afresh), unless the menu
+            // closed on a Door of Wind or Door of Light: the travel art then
+            // runs on from the pause session with the player still engaged,
+            // up to the warp (a retail Door of Wind film reads the player's
+            // `+0x10` at `0x090A0880` from the close to the warp,
+            // `captures/film-retail/_w84-s2c/menu_doorwind`), and the party
+            // HUD's rearm arm (`0x801D0DC0`) holds the readout down.
+            let travel = world.menu.pending_warp.is_some()
+                || world.menu.pending_escape
+                || world.pause_session_active();
+            if !travel
+                && let Some(a) = world
+                    .player_actor_slot
+                    .and_then(|s| world.actors.get_mut(usize::from(s)))
             {
                 a.move_state.flags &= !PAUSE_ENGAGED_BIT;
             }

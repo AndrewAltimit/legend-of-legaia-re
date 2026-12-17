@@ -927,6 +927,29 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_NEAR=0` /
     /// `=1` over the default.
     pub field_cost_sprite_near: bool,
+    /// Seat the parts a scripted-scene program stages
+    /// (`FUN_801D4A60`'s `FUN_80021B04` calls, the travel arts' sparkles and
+    /// rings) in the ambient pool, where they tick, draw and cost what
+    /// retail's do ([`crate::world::World::stage_program_part`]). On by
+    /// default; retail behaviour, so [`Self::pin_retail`] leaves it on; the
+    /// native session takes `LEGAIA_PROGRAM_PARTS=0` to count the stages
+    /// without seating them.
+    pub program_parts: bool,
+    /// Under [`Self::derived_frame_cost`], price a default-arm part by its
+    /// build's shape (a shape-`2` fan writes six vertices a packet), the
+    /// static arm's camera-relative matrix on a part off the column price,
+    /// and PROT 0901's leaf bank on a kingdom overworld. On by default; a
+    /// timing model like [`Self::field_cost_static_arm_paths`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_DEFAULT_ARM_PATHS=0` / `=1` over the default.
+    pub field_cost_default_arm_paths: bool,
+    /// Free a halted ambient part where the actor-list walk reaches it, on
+    /// the second walk to find it halted (`FUN_8002519C`, `0x800251E8..
+    /// 0x8002521C`), so its slot stays in the pool count the move VM's
+    /// guards read until then. Retail behaviour, on by default; the native
+    /// session takes `LEGAIA_PART_TEARDOWN_WALK=0` to free every halted
+    /// part ahead of the walk.
+    pub part_teardown_walk: bool,
     /// Under [`Self::derived_frame_cost`], price each sprite-arm part's tick
     /// by its move-VM call: the waiting tick's own cycles plus a price a
     /// pass of the dispatch loop its last tick ran, rather than one mean
@@ -1550,6 +1573,9 @@ impl WorldToggles {
             field_cost_score_notes: true,
             field_cost_score_fade: true,
             field_cost_sprite_near: true,
+            program_parts: true,
+            field_cost_default_arm_paths: true,
+            part_teardown_walk: true,
             field_cost_sprite_vm: true,
             field_cost_default_arm_vm: false,
             field_cost_static_arm_paths: true,

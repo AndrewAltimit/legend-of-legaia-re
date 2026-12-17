@@ -95,6 +95,14 @@ pub const RECORD_PAIR_C: (u32, u32) = (0x801F_22F8, 0x801F_2360);
 /// Staged by state `0x17`, alongside the voice cue.
 pub const RECORD_PAIR_D: (u32, u32) = (0x801F_2580, 0x801F_25EC);
 
+/// The span of the field overlay's data segment that holds every record
+/// above, from the first ([`RECORD_PAIR_C`]'s) to the spawn descriptor that
+/// follows the last ([`RECORD_TICK`]). The records are move-VM part records
+/// (`[model_sel][reserved]` and bytecode), and a part reads and writes its
+/// record where it lies, so the port seats the whole span once and each
+/// stage indexes into it.
+pub const RECORD_WINDOW: std::ops::Range<u32> = 0x801F_22F8..SPAWN_DESCRIPTOR;
+
 /// Scale argument every `FUN_80021B04` call passes (`a3 = 0x1000`).
 pub const STAGE_SCALE: i32 = 0x1000;
 

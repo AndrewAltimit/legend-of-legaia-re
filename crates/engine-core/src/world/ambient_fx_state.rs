@@ -13,6 +13,9 @@ pub struct VenueAmbientRestore {
     pub ambient: AmbientFxState,
     pub stagers: Vec<legaia_overlay_images::summon_overlay::SummonPart>,
     pub stager_bytes: Vec<u8>,
+    /// Where the scripted-scene part records sit in `stager_bytes`
+    /// ([`crate::world::FieldPropState::program_part_base`]).
+    pub program_part_base: Option<usize>,
     /// The walked-in scene's frame step (`DAT_1F800393`).
     pub frame_step: u8,
 }

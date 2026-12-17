@@ -405,6 +405,24 @@ const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
 const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
 const DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES: i64 = (6881 - 788) / 15;
+/// A shape-`2` build's packet past a plain one's: the fan writes six
+/// vertices a packet (`0x8002833C`, `nvert = count * 6`) where a plain ring
+/// writes two a column. The Door of Wind's sparkles (`0x801F2658`, `+0x9E =
+/// 0x10`, four packets) each run `FUN_80028158` for `3519` cycles on the
+/// retail state at vsync `300` of the lift
+/// (`captures/film-retail/_w84-s2c/menu_doorwind`, `retail-exec frame-cost
+/// --funcs 80028158 --calls`), against the plain build's `788 + 291` a
+/// packet.
+const DEFAULT_ARM_SHAPE2_BUILD_PACKET_EXTRA_CYCLES: i64 = (3519 - 788) / 4 - 291;
+/// What PROT 0901's leaf bank adds to a drawn default-arm part's model
+/// draw on a kingdom overworld, a part and a packet: on the same state the
+/// draw walk's rest past the build and the camera-relative matrix
+/// (`FUN_8001CF50`, `627` cycles a part) is `3194` cycles for a four-packet
+/// sparkle and `11274` for a 24-packet ring (`retail-exec actor-draws`),
+/// against the field's `1486 + 318` a packet (`rugi` `P2[72]`'s rings, the
+/// prices above less their build and plain multiply).
+const OVERWORLD_DEFAULT_ARM_PART_EXTRA_CYCLES: i64 = 92;
+const OVERWORLD_DEFAULT_ARM_PACKET_EXTRA_CYCLES: i64 = 86;
 /// A fog record, its half-sheets kept (`233`) and culled (`149`); each
 /// record emits two.
 const FOG_RECORD_CYCLES: i64 = 655;
@@ -1196,6 +1214,14 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.default_arm_near_packets) * DEFAULT_ARM_BUILD_PACKET_CYCLES
         + n(f.default_arm_near_shape3_packets)
             * (DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES - DEFAULT_ARM_BUILD_PACKET_CYCLES)
+        + if f.default_arm_paths {
+            n(f.default_arm_shape2_packets) * DEFAULT_ARM_SHAPE2_BUILD_PACKET_EXTRA_CYCLES
+                + n(f.default_arm_facing_parts) * STATIC_ARM_FACING_CYCLES
+                + n(f.default_arm_overworld_parts) * OVERWORLD_DEFAULT_ARM_PART_EXTRA_CYCLES
+                + n(f.default_arm_overworld_packets) * OVERWORLD_DEFAULT_ARM_PACKET_EXTRA_CYCLES
+        } else {
+            0
+        }
         + n(f.morph_calls) * MORPH_CALL_CYCLES
         + n(f.morph_copied) * MORPH_COPY_CYCLES
         + n(f.morph_vertices) * MORPH_VERTEX_CYCLES;

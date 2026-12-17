@@ -102,6 +102,16 @@ pub struct FieldPropState {
     /// The prescript bundle bytes the [`field_stagers`](crate::world::FieldPropState::stagers)
     /// records index into (needed to seed a part's move buffer when spawning).
     pub stager_bytes: Vec<u8>,
+    /// The field overlay's scripted-scene part records
+    /// ([`legaia_engine_field::field_actor_program::RECORD_WINDOW`]), as the
+    /// host read them off the disc's overlay image (PROT 0897). Empty until a
+    /// host installs them ([`crate::world::World::install_program_part_window`]).
+    pub program_part_window: Vec<u8>,
+    /// Where [`Self::program_part_window`] sits in [`Self::stager_bytes`] once
+    /// a stage has appended it there: the parts read and write their record
+    /// in place, as every ambient part does its prescript record. Cleared
+    /// with the scene's bundle ([`crate::world::World::install_field_stagers`]).
+    pub program_part_base: Option<usize>,
     /// Live field move-VM scene-graph effects spawned by op `0x34` sub-3, each a
     /// one-part [`legaia_engine_effects::summon::SummonScene`]; ticked by
     /// [`crate::world::World::tick_field_fx`], drawn via [`crate::world::World::active_field_fx_part_draws`],
@@ -145,6 +155,8 @@ impl FieldPropState {
             object_shifts: Default::default(),
             stagers: Vec::new(),
             stager_bytes: Vec::new(),
+            program_part_window: Vec::new(),
+            program_part_base: None,
             active_fx: Vec::new(),
             boss_stagers: std::collections::HashMap::new(),
             late_slice: false,

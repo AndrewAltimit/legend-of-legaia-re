@@ -596,6 +596,15 @@ impl RetailObs {
             .map(|p| rd16(ram, p + 0x8E));
         let class = StateClass::classify(game_mode, &scene, player.is_some());
         let menu = (class == StateClass::Menu).then(|| RetailMenu::from_ram(ram, &scene));
+        // A pause menu or shop over a field keeps the field's actor pool and
+        // fog pool resident and frozen, and the field resumes from them: seat
+        // the film from what the state holds, as a field state's is. Without
+        // it `menu_door_wind_map03_retail` resumed on an empty fog pool and
+        // the engine's own warm-up parts, whose smoke outlived retail's by
+        // forty frames. A harness seat; `LEGAIA_RC_NO_MENU_FIELD_SEAT=1`
+        // keeps the menu state unseated.
+        let menu_field_seat =
+            class == StateClass::Menu && std::env::var_os("LEGAIA_RC_NO_MENU_FIELD_SEAT").is_none();
         let camera = CameraObs {
             pitch: rd16(ram, CAM_ROT),
             yaw: rd16(ram, CAM_ROT + 2),
@@ -723,13 +732,17 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            fog_live: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            fog_live: if matches!(class, StateClass::Field | StateClass::WorldMap)
+                || menu_field_seat
+            {
                 retail_fog_live(ram)
             } else {
                 Vec::new()
             },
             fog_live_count: game_anchors::u16_at(ram, 0x8007_BCA8),
-            fog_in_flight: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            fog_in_flight: if matches!(class, StateClass::Field | StateClass::WorldMap)
+                || menu_field_seat
+            {
                 retail_fog_in_flight(ram)
             } else {
                 None
@@ -786,15 +799,17 @@ impl RetailObs {
                         u8::try_from(record).ok()?,
                     ))
                 }),
-            battle_prestage: matches!(class, StateClass::Field | StateClass::WorldMap).then(|| {
-                [
-                    game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
-                    game_anchors::u8_at(ram, 0x8007_B648),
-                    game_anchors::u32_at(ram, 0x8007_B858).min(2) as u8,
-                    game_anchors::u8_at(ram, 0x8007_BD94),
-                    game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
-                ]
-            }),
+            battle_prestage: (matches!(class, StateClass::Field | StateClass::WorldMap)
+                || menu_field_seat)
+                .then(|| {
+                    [
+                        game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
+                        game_anchors::u8_at(ram, 0x8007_B648),
+                        game_anchors::u32_at(ram, 0x8007_B858).min(2) as u8,
+                        game_anchors::u8_at(ram, 0x8007_BD94),
+                        game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
+                    ]
+                }),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)
@@ -824,7 +839,8 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            part_vm: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            part_vm: if matches!(class, StateClass::Field | StateClass::WorldMap) || menu_field_seat
+            {
                 retail_part_vm(ram)
             } else {
                 Vec::new()

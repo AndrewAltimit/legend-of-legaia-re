@@ -24,10 +24,15 @@
 //! reading. The engine's bank loads are synchronous, so a request settles in
 //! the same call, exactly as op `0x36` sub `1` does.
 //!
-//! What the engine does not yet render: the part stages
-//! ([`ProgramEffect::StagePart`]) name move-VM effect records resident in the
-//! field overlay's data segment (`0x801F22F8..0x801F2658`), which no engine
-//! loader reads, so they are only counted into [`SceneProgramFrame`].
+//! The part stages ([`ProgramEffect::StagePart`]) name move-VM effect records
+//! resident in the field overlay's data segment (`0x801F22F8..0x801F26D8`).
+//! The scene host installs that span off the disc's overlay image
+//! ([`World::install_program_part_window`]), and each stage seats its record
+//! in the ambient pool ([`World::stage_program_part`]), where it ticks and
+//! draws as the scene's own parts do: the sparkles that wind up around the
+//! party on a travel art, which retail's draw walk spends about `3.4`
+//! hblanks a part on (`7340` cycles, `retail-exec actor-draws` on a Door of
+//! Wind film state).
 //!
 //! The CD-XA voice legs are played. [`ProgramEffect::XaCue`] is
 //! `FUN_8003D53C(clip, chan, dur)` and lands on the field XA queue both hosts
@@ -60,8 +65,11 @@ const RELEASE_GUARD_FLAG: u16 = legaia_engine_field::field_actor_program::FLAG_R
 pub struct SceneProgramFrame {
     /// Program actors stepped this pass.
     pub stepped: usize,
-    /// Part stages the programs asked for (not rendered - see module docs).
+    /// Part stages the programs asked for.
     pub part_stages: usize,
+    /// Of [`Self::part_stages`], the parts seated in the ambient pool (none
+    /// while no host installed the overlay's records).
+    pub parts_seated: usize,
     /// CD-XA legs the programs asked for, `(clip, channel)`; `channel` is
     /// `None` for the whole-clip stream.
     pub xa: Vec<(u8, Option<u8>)>,
@@ -159,7 +167,18 @@ impl World {
                     ProgramEffect::RequestBgm(bank) => {
                         self.request_side_band(bank);
                     }
-                    ProgramEffect::StagePart { .. } => out.part_stages += 1,
+                    ProgramEffect::StagePart { record, pos, rot } => {
+                        out.part_stages += 1;
+                        if self.toggles.program_parts
+                            && self.stage_program_part(
+                                record,
+                                [pos.0, pos.1, pos.2],
+                                [rot.0, rot.1, rot.2],
+                            )
+                        {
+                            out.parts_seated += 1;
+                        }
+                    }
                     ProgramEffect::XaCue { clip, chan, dur } => {
                         self.push_field_xa_cue(clip, chan, dur);
                         out.xa.push((clip, Some(chan)));

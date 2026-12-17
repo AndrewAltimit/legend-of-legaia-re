@@ -737,6 +737,20 @@ pub struct FieldFrameFeatures {
     pub default_arm_near_packets: u32,
     pub default_arm_near_shape3_packets: u32,
     pub default_arm_near_textured_packets: u32,
+    /// Under [`Self::default_arm_paths`]: the default-arm builds on shape `2`
+    /// (`+0x9E >> 3 & 0xF`), whose fan writes six vertices a packet
+    /// (`0x8002833C`), drawn or dropped, with their packets; the drawn parts
+    /// off the column price that are camera-relative nodes (`+0x52 &
+    /// 0x780`); and, on a kingdom overworld, the drawn parts and their
+    /// packets, which the model draw hands to PROT 0901's leaf bank.
+    pub default_arm_shape2_packets: u32,
+    pub default_arm_facing_parts: u32,
+    pub default_arm_overworld_parts: u32,
+    pub default_arm_overworld_packets: u32,
+    /// The default-arm parts are priced by the build's shape, the static
+    /// arm's matrix and the overworld's leaf bank (the four counts above),
+    /// under [`WorldToggles::field_cost_default_arm_paths`](super::WorldToggles::field_cost_default_arm_paths).
+    pub default_arm_paths: bool,
     /// Of [`Self::default_arm_parts`]: the drawn plain shape-`0` builds,
     /// priced by the columns their vertex loop runs over and the packets
     /// they write (`effect_default_arm::default_arm_build_counts`).
@@ -2872,6 +2886,21 @@ impl World {
                         let st = &p.state;
                         (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
                     });
+            if self.toggles.field_cost_default_arm_paths {
+                f.default_arm_paths = true;
+                if (p.state.field_9e >> 3) & 0xF == 2 {
+                    f.default_arm_shape2_packets += n;
+                }
+                if !near {
+                    if !(!textured && columns > 0) && p.state.field_52 & 0x780 != 0 {
+                        f.default_arm_facing_parts += 1;
+                    }
+                    if f.overworld {
+                        f.default_arm_overworld_parts += 1;
+                        f.default_arm_overworld_packets += n;
+                    }
+                }
+            }
             if !near && !textured && columns > 0 {
                 f.default_arm_column_parts += 1;
                 f.default_arm_column_packets += n;
