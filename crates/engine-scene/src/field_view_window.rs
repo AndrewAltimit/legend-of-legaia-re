@@ -73,6 +73,134 @@ pub struct ViewCells {
     /// (PROT 0900) or the kingdom overworld's (PROT 0901). The two take a
     /// different first row ([`Self::ground_visible`]).
     pub ground: GroundEmitter,
+    /// Under a widescreen view, what the window held before the view's
+    /// growth and where the camera stands: a cell or actor only the growth
+    /// lets in draws only where it stays out of the 4:3 column
+    /// ([`WideColumn`]). `None` at every other framing.
+    pub column: Option<WideColumn>,
+}
+
+/// A world point's eye-space `x` and `z` under one camera pose, as the
+/// linear map `R * (p - focus) + tr` of the pose's eye space
+/// (`legaia_engine_camera::psx_camera::FieldCameraView::eye_space`), in
+/// `1/65536` fixed point so a [`ViewCells`] stays `Eq` and `Hash`; plus the
+/// GTE `H` and the focus height the column test samples at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct EyeProjection {
+    /// `[x_eye, z_eye]` rows: the coefficients on world `x`, `y`, `z` and
+    /// the constant, all `* 65536`.
+    rows: [[i64; 4]; 2],
+    /// GTE `H`, the projection plane distance in stage pixels.
+    h: i64,
+    /// The focus's raw (Y-down) height.
+    focus_y: i32,
+}
+
+impl EyeProjection {
+    /// The projection of one camera pose.
+    pub fn of_view(view: &legaia_engine_camera::psx_camera::FieldCameraView) -> Self {
+        const STEP: f32 = 1024.0;
+        let f = view.focus;
+        let at = view.eye_space(f);
+        let along = |axis: usize| {
+            let mut p = f;
+            p[axis] += STEP;
+            let e = view.eye_space(p);
+            [(e[0] - at[0]) / STEP, (e[2] - at[2]) / STEP]
+        };
+        let (dx, dy, dz) = (along(0), along(1), along(2));
+        let q = |v: f32| (f64::from(v) * 65536.0).round() as i64;
+        let row = |k: usize, e: f32| {
+            let c = [dx[k], dy[k], dz[k]];
+            let constant = e - c[0] * f[0] - c[1] * f[1] - c[2] * f[2];
+            [q(c[0]), q(c[1]), q(c[2]), q(constant)]
+        };
+        Self {
+            rows: [row(0, at[0]), row(1, at[2])],
+            h: view.h.round() as i64,
+            focus_y: f[1].round() as i32,
+        }
+    }
+
+    /// Which side of the 4:3 column world point `(x, y, z)` falls on:
+    /// `-1` left of it, `1` right of it, `0` inside it or too near the eye
+    /// to tell.
+    fn side(&self, x: i32, y: i32, z: i32) -> i64 {
+        let p = [i64::from(x), i64::from(y), i64::from(z), 1];
+        let [xe, ze] = self
+            .rows
+            .map(|r| r.iter().zip(p).map(|(c, v)| c * v).sum::<i64>());
+        // Eye depth under a sixteenth of a tile: a point beside or behind the
+        // lens projects to the side its `x` stands on.
+        let near = 8 * 65536;
+        let half = 160;
+        if ze > near {
+            if self.h * xe > half * ze {
+                1
+            } else if self.h * xe < -half * ze {
+                -1
+            } else {
+                0
+            }
+        } else {
+            xe.signum()
+        }
+    }
+
+    /// Whether the world box `[x0, x1] x [z0, z1]`, from two tiles below the
+    /// focus's height to six above it, lies wholly to one side of the 4:3
+    /// column: what stands there can show only in a widened view's margin.
+    pub fn beside_column(&self, x0: i32, z0: i32, x1: i32, z1: i32) -> bool {
+        let mut seen = 0;
+        for y in [self.focus_y + 256, self.focus_y - 768] {
+            for (x, z) in [(x0, z0), (x1, z0), (x0, z1), (x1, z1)] {
+                let s = self.side(x, y, z);
+                if s == 0 || (seen != 0 && s != seen) {
+                    return false;
+                }
+                seen = s;
+            }
+        }
+        true
+    }
+}
+
+/// A widescreen view's guard on its grown window: the window the view grew
+/// from and the camera it is seen through.
+///
+/// [`wide_window`] grows a window along the map's axes, and under a camera
+/// turned off them that also moves the edge nearest the lens. A tile window
+/// a script ended there to keep scenery off the shot (`vozz` `P2[17]`'s
+/// ferns before the hatching Ra-Seru, `retona`, `jagaroom`) then let the
+/// scenery back into the 4:3 column. A cell or actor only the growth admits
+/// draws only where it lies wholly beside the column
+/// ([`EyeProjection::beside_column`]), so the wide frame's 4:3 column is the
+/// 4:3 frame and the margins still fill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WideColumn {
+    /// The window before the widescreen growth, clamped (`ViewCells::window`).
+    pub window: [i8; 4],
+    /// That window as it stood before the clamp (`ViewCells::window_in`).
+    pub window_in: [i8; 4],
+    /// Its clamped first cell (`ViewCells::first`).
+    pub first: [i32; 2],
+    /// Its decoration loop extents (`ViewCells::span`).
+    pub span: [i32; 2],
+    /// The camera.
+    pub eye: EyeProjection,
+}
+
+impl WideColumn {
+    /// The guard of the window `inner` cells, seen through `eye`.
+    pub fn new(inner: &ViewCells, eye: EyeProjection) -> Self {
+        Self {
+            window: inner.window,
+            window_in: inner.window_in,
+            first: inner.first,
+            span: inner.span,
+            eye,
+        }
+    }
 }
 
 /// The ground emitter a [`ViewCells`] rectangle feeds.
@@ -141,6 +269,7 @@ pub fn view_cells(view: &FieldCullView) -> ViewCells {
         region: view.attr_box,
         window_in: view.window,
         ground: GroundEmitter::Field,
+        column: None,
     }
 }
 
@@ -324,7 +453,39 @@ impl ViewCells {
     /// `s4 = 0`, `sp+0x10 = EA - E8 + 1`, `s8 = EB - E9 + 1`).
     ///
     /// PORT: FUN_801F7088 (per-cell loop gates `0x801F74B4..0x801F75D8`, `0x801F78D4..0x801F7900`)
+    ///
+    /// Under a widescreen guard ([`Self::column`]) a cell only the view's
+    /// growth reaches passes only when it and its radius lie beside the 4:3
+    /// column.
     pub fn decoration_visible(&self, col: i32, row: i32, radius: u8) -> bool {
+        let Some(column) = self.column else {
+            return self.decoration_visible_in_window(col, row, radius);
+        };
+        if !self.decoration_visible_in_window(col, row, radius) {
+            return false;
+        }
+        let inner = ViewCells {
+            first: column.first,
+            window: column.window,
+            span: column.span,
+            window_in: column.window_in,
+            column: None,
+            ..*self
+        };
+        if inner.decoration_visible_in_window(col, row, radius) {
+            return true;
+        }
+        let r = i32::from(radius);
+        column.eye.beside_column(
+            (col - r) << 7,
+            (row - r) << 7,
+            (col + 1 + r) << 7,
+            (row + 1 + r) << 7,
+        )
+    }
+
+    /// [`Self::decoration_visible`] on the window alone.
+    fn decoration_visible_in_window(&self, col: i32, row: i32, radius: u8) -> bool {
         let i = col - (self.first[0] - 1);
         let j = row - (self.first[1] - 3);
         if !(0..self.span[0]).contains(&i) || !(0..self.span[1]).contains(&j) {
@@ -362,7 +523,34 @@ impl ViewCells {
     /// PORT: FUN_801F6D48, overlay_summon_render_0900_801f6d48 (cell loop `0x801F6D6C..0x801F6DD8`, `0x801F7028..0x801F7058`)
     /// PORT: FUN_801F89B8 (cell loop `0x801F8A38..0x801F8A48`, `0x801F8E64..0x801F8E8C`)
     // REF: FUN_801F69EC (the same loop, the `_DAT_8007BB4C != 0` emitter)
+    ///
+    /// Under a widescreen guard ([`Self::column`]) a cell only the view's
+    /// growth reaches passes only when it lies beside the 4:3 column: a
+    /// floor that climbs (`retona` `P2[17]`'s cliffs) hides what is past it
+    /// as scenery does.
     pub fn ground_visible(&self, col: i32, row: i32) -> bool {
+        let Some(column) = self.column else {
+            return self.ground_visible_in_window(col, row);
+        };
+        if !self.ground_visible_in_window(col, row) {
+            return false;
+        }
+        let inner = ViewCells {
+            first: column.first,
+            window: column.window,
+            span: column.span,
+            window_in: column.window_in,
+            column: None,
+            ..*self
+        };
+        inner.ground_visible_in_window(col, row)
+            || column
+                .eye
+                .beside_column(col << 7, row << 7, (col + 1) << 7, (row + 1) << 7)
+    }
+
+    /// [`Self::ground_visible`] on the window alone.
+    fn ground_visible_in_window(&self, col: i32, row: i32) -> bool {
         let cols = (i32::from(self.window[2]) - i32::from(self.window[0])).max(1);
         let rows = (i32::from(self.window[3]) - i32::from(self.window[1])).max(1);
         let (c0, r0) = match self.ground {
@@ -390,6 +578,18 @@ impl ViewCells {
         eat(i32::from_le_bytes(self.region));
         eat(i32::from_le_bytes(self.window_in.map(|b| b as u8)));
         eat(self.ground as i32);
+        if let Some(c) = self.column {
+            eat(i32::from_le_bytes(c.window.map(|b| b as u8)));
+            eat(i32::from_le_bytes(c.window_in.map(|b| b as u8)));
+            for v in c.first.into_iter().chain(c.span) {
+                eat(v);
+            }
+            for v in c.eye.rows.iter().flatten().chain([&c.eye.h]) {
+                eat(*v as i32);
+                eat((*v >> 32) as i32);
+            }
+            eat(c.eye.focus_y);
+        }
         h.max(1)
     }
 }
@@ -839,5 +1039,55 @@ mod tests {
         assert_ne!(a, b);
         // The entry window still spans cells - never an empty crop.
         assert!(b.ground_visible(b.first[0], b.first[1] - 1));
+    }
+
+    /// A widescreen guard admits a cell only the view's growth reaches
+    /// where it stands beside the 4:3 column, and never one in front of the
+    /// lens: the wide frame's column stays the 4:3 frame.
+    #[test]
+    fn a_wide_guard_keeps_grown_cells_out_of_the_column() {
+        use legaia_engine_camera::psx_camera::FieldCameraView;
+        // Looking down +Z from 1000 units back, focus at tile (64, 64): eye
+        // space is the world shifted by `tr`, and `H = 256` puts the
+        // column's edge at `|x| = 160 / 256` of the depth.
+        let eye = EyeProjection::of_view(&FieldCameraView {
+            focus: [8256.0, 0.0, 8256.0],
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            h: 256.0,
+            tr_eye: [0.0, 0.0, 1000.0],
+        });
+        let at = |x0: i32, z0: i32, x1: i32, z1: i32| {
+            eye.beside_column(x0 + 8256, z0 + 8256, x1 + 8256, z1 + 8256)
+        };
+        assert!(!at(-64, -64, 64, 64), "the focus");
+        assert!(at(1500, -64, 1700, 64), "well right");
+        assert!(at(-1700, -64, -1500, 64), "well left");
+        assert!(!at(-1700, -64, 1700, 64), "across");
+        assert!(!at(-64, -900, 64, -800), "before the lens");
+        assert!(at(200, -1200, 400, -1100), "beside and behind the lens");
+
+        let view = FieldCullView {
+            focus_stored: [-8256, -8256],
+            attr_box: [0, 0, 127, 127],
+            window: [-2, -2, 2, 2],
+        };
+        let inner = view_cells(&view);
+        let wide = ViewCells {
+            column: Some(WideColumn::new(&inner, eye)),
+            ..view_cells(&FieldCullView {
+                window: [-20, -20, 20, 20],
+                ..view
+            })
+        };
+        // Inside the inner window: drawn as before, column or not.
+        assert!(inner.decoration_visible(64, 64, 0) && wide.decoration_visible(64, 64, 0));
+        // Grown, straight before the lens: kept out.
+        assert!(!wide.decoration_visible(64, 58, 0));
+        assert!(!wide.ground_visible(64, 58));
+        // Grown, far to the side: the margin draws it.
+        assert!(wide.decoration_visible(78, 64, 0));
+        assert!(wide.ground_visible(78, 64));
     }
 }

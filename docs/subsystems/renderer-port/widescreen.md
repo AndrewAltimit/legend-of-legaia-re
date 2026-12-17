@@ -164,9 +164,21 @@ onto the two axes by the camera's yaw). A distance preset's own growth stays
 even and comes first. Grown evenly for the width as well, the room Vahn had
 left hung at the top of the stars and the palm stood in front of him.
 
+A window grown along the map's axes is still a rectangle, and under a camera
+turned off those axes its growth also moves the edge nearest the lens: `vozz`
+`P2[17]` had the ferns the script keeps off the hatching Ra-Seru standing over
+Vahn's legs, `jagaroom` its stalactites across the shot, `retona` the cliffs
+round the Genesis Tree in front of the sky. So a widened view carries a guard
+(`ViewCells::column`, `WideColumn`): the window it grew from and the camera's
+eye-space map. A cell, ground cell or actor that only the growth lets in
+draws only when its box, from two tiles below the focus to six above, lies
+wholly to one side of the 4:3 column (`EyeProjection::beside_column`). The
+margins fill and the column is the 4:3 frame; a cell that straddles the
+column's edge stays out, as it does at 4:3.
+
 The floor runs on past an edge the window holds
-(`wide_ground_window`). The overworld keeps the even growth with retail's far
-edge.
+(`wide_ground_window`), under the same guard. The overworld keeps the even
+growth with retail's far edge.
 
 ## Other passes
 
