@@ -439,19 +439,6 @@ impl CutsceneNarration {
         !self.complete
     }
 
-    /// [`Self::tick`] at the world's current frame step `step`: each pass of
-    /// the handler adds the step `DAT_1F800393` it finds
-    /// (`0x80037228..0x80037250`), so a scene whose step falls under the crawl
-    /// (`opstati`'s second block, opened at step `3`, scrolls under step `2`
-    /// from its fifth line) climbs at the step of each frame, not the one it
-    /// was opened at. A step of `0` keeps the roller's own.
-    pub fn tick_at_step(&mut self, vsyncs: u32, step: u16) -> bool {
-        if step > 0 {
-            self.frame_step = step;
-        }
-        self.tick(vsyncs)
-    }
-
     /// The frame step this roller runs at.
     pub fn frame_step(&self) -> u16 {
         self.frame_step
