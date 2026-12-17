@@ -55,6 +55,7 @@ full-game ladder's automated player.
 | [`walk-film.md`](walk-film.md) | Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music. |
 | [`minigame-film.md`](minigame-film.md) | Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter. |
 | [`gate-replay.md`](gate-replay.md) | Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers. |
+| [`free-run.md`](free-run.md) | Plays one pad stream on the original game and the port for minutes from a cold start, never realigned, and reports where they first differ and how their clocks drift apart. |
 | [`recomp-differential.md`](recomp-differential.md) | Compares state traces from the port and from a static recompilation of the original, and reports the first frame where each value differs. The traces are never committed. |
 | [`retail-frame-cost.md`](retail-frame-cost.md) | Estimates the CPU time of the original code in PCSX-Redux cycles (`retail-exec frame-cost`), checked against the emulator's profile. |
 | [`retail-oracle-method.md`](retail-oracle-method.md) | The measurement method written for another project: capturing states, seeding an engine from them, scoring, baselines and grades of evidence. |

@@ -278,6 +278,7 @@ These checks answer separate questions and do not depend on the six levels.
 |---|---|---|---|
 | Is the engine playing the same sound? | [Audio state sweep](../subsystems/audio/state-sweep.md), [retail audio output](../subsystems/audio/pcm.md) | libsnd's records in a state's RAM; the emulator's recorded output | States with no recording |
 | Does a run stay with retail between two states? | [Gate replay](gate-replay.md), [recomp differential](recomp-differential.md) | The engine's button presses played on retail; a recompilation's trace | Reports only |
+| How long does a run stay with retail with nothing realigned? | [Free-running comparison](free-run.md) | The engine's button presses played on a cold-booted retail from New Game or a card load | Pictures; anything after the first long drift |
 | Does the browser page draw what the window draws? | [Host drift](host-drift.md) checks, the [host pair run](host-drift.md#the-host-pair-run) | The other host, on the same pad script | Retail |
 | Does the same input give the same run? | [Determinism replay](determinism-replay.md#determinism-gate), [frame hash](frame-hash.md) | The same run, twice | Whether the run is right |
 | Does a character lose a line, or say one that retail does not? | [Talker sweep](../subsystems/script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts) (`field_talker_sweep_disc`) | Each silent record's own bytes, in every scene from every tile the player can stand on | Talks that depend on anything but position and story flags |

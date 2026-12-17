@@ -20,6 +20,7 @@ import csv
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -36,10 +37,16 @@ FLOW_BYTES = {"TurnPrompt": 0x1E, "CategoryMenu": 0x28, "EscapePrompt": 0x32, "I
 # The stretches. `until` is the ladder milestone the engine's continuous run
 # stops at; `ticks` the engine ticks compared from the anchor.
 STRETCHES = {
-    "opening": dict(start="newgame", scene="opdeene", until="rim_elm", ticks=11800,
+    "opening": dict(start="newgame", scene="opdeene", until="rim_elm", ticks=11800, rng=0xD6A3F4F5,
                     what="New Game: the prologue's three scenes, the world-map hand-off, Rim Elm's arrival"),
-    "rim_elm_spar": dict(start="newgame", scene="opdeene", until="tetsu_spar", ticks=24000,
+    "rim_elm_spar": dict(start="newgame", scene="opdeene", until="tetsu_spar", ticks=24000, rng=0xD6A3F4F5,
                          what="New Game to the end of the Tetsu spar: the opening, Rim Elm walking and talks, a battle"),
+    # A memory-card load: Continue, the playthrough card's first save, Mt.
+    # Rikuroa's climb with its random fights to the Caruban fight.
+    "rikuroa": dict(start="continue", scene="rikuroa", until="caruban_defeated", ticks=17000, rng=0xFAB46F6D,
+                    from_="mt_rikuroa", card="saves/library/cards/playthrough-ladder-pro00-14.mcr",
+                    seq="2400:CROSS,3400:CROSS,4200:CROSS,5000:CROSS,5600:UP,5900:CROSS",
+                    what="Continue from a memory card (PRO-00) at Mt. Rikuroa: a dungeon walk with encounters"),
 }
 
 
@@ -55,7 +62,9 @@ def engine_rows(path):
                 sessions.append(cur)
                 cur = []
             prev = frame
-            row = {"tick": frame, "kind": parts[2]}
+            # A tick is a line: a sub-screen (the name entry) ticks the
+            # session without advancing its frame counter.
+            row = {"tick": len(cur), "frame": frame, "kind": parts[2]}
             row.update(FIELD_KV.findall(" " + " ".join(parts[3:])))
             cur.append(row)
     sessions.append(cur)
@@ -74,8 +83,15 @@ def xz(pl):
     return (int(v[0]), int(v[-1]))
 
 
-def engine_anchor(rows):
-    """The first tick on which the player stands elsewhere than on tick 0."""
+def engine_anchor(rows, start="newgame"):
+    """New Game: the first tick on which the player stands elsewhere than on
+    tick 0 (the entry script's first placement). A card load: tick 0, the
+    first field tick of the loaded save, tick 0. Its digest line is sampled
+    ahead of the session's first draw, so its camera words are still empty;
+    the `rand()` word and the 79 draws of the first frame pair with retail's
+    first field-run vsync and the one after it."""
+    if start == "continue":
+        return 0
     first = xz(rows[0].get("pl"))
     for i, r in enumerate(rows):
         if xz(r.get("pl")) != first:
@@ -83,18 +99,53 @@ def engine_anchor(rows):
     raise SystemExit("engine digest: the player never moves")
 
 
-def write_pad(rows, anchor, lead, path, ticks):
-    """Engine pad rows as anchor-relative vsyncs, `lead` vsyncs early."""
-    out, last = [], None
-    for r in rows[anchor:anchor + ticks]:
-        mask = int(r["pad"], 16)
+START, TRIANGLE = 0x0008, 0x1000
+
+
+def retail_word(r):
+    """The engine's pad word as retail should get it. Start opens the pause
+    menu in the field on the port only (`MENU_BUTTONS`); retail's accept
+    tests the menu mask `_DAT_800846D8`, Triangle (`FUN_801D01B0`), and does
+    nothing on Start. So a field Start goes to retail as Triangle."""
+    mask = int(r["pad"], 16)
+    if mask & START and r["kind"] == "Field" and r.get("gm") == "3":
+        mask = (mask & ~START) | TRIANGLE
+    return mask
+
+
+def write_pad(rows, anchor, lead, path, ticks, min_press=2):
+    """Engine pad rows as anchor-relative vsyncs, `lead` vsyncs early. In the
+    field a press shorter than `min_press` vsyncs is held that long on retail,
+    which samples the pad once a game frame and can let a one-vsync press fall
+    between two; a pulse that lands inside a widened press is absorbed, so a
+    one-on, one-off mash plays as two on, two off (gate-replay.py's rule)."""
+    span = rows[anchor:anchor + ticks]
+    dense = [retail_word(r) for r in span]
+    out = list(dense)
+    for t in range(1, len(dense)):
+        rising = dense[t] & ~dense[t - 1]
+        # Only the field and the world map read the pad once a game frame of
+        # two or more vsyncs; a menu reads every vsync, and its one-on,
+        # one-off presses are two presses there.
+        if not rising or span[t]["kind"] not in ("Field", "WorldMap"):
+            continue
+        held = 1
+        while t + held < len(dense) and dense[t + held] & rising == rising:
+            held += 1
+        for k in range(held, min(min_press, len(dense) - t)):
+            out[t + k] |= rising
+        end = t + max(held, min_press)
+        if end < len(out) and min_press > held:
+            out[end] &= ~rising
+    rows_out, last = [], None
+    for k, mask in enumerate(out):
         if mask != last:
-            out.append((max(0, r["tick"] - rows[anchor]["tick"] - lead), mask))
+            rows_out.append((max(0, k - lead), mask))
             last = mask
     with open(path, "w") as f:
-        for v, m in out:
+        for v, m in rows_out:
             f.write(f"{v},0x{m:04x}\n")
-    return len(out)
+    return len(rows_out)
 
 
 def lcg_index(start, values, limit=2_000_000):
@@ -138,14 +189,15 @@ def retail_state(r):
 CHANNELS = ("mode", "scene", "flags", "engaged", "page", "flow", "act", "pos", "camera", "rng", "draws")
 
 
-def first_divergence(eng, ret, e_draws, r_draws):
-    """Per channel, the first anchor-relative tick the two sides differ on."""
+def first_divergence(eng, ret, e_draws, r_draws, rng_from=0):
+    """Per channel, the first anchor-relative tick the two sides differ on.
+    The `rand()` channels start at `rng_from`."""
     first = {}
     n = min(len(eng), len(ret))
     for k in range(n):
         e, r = eng[k], ret[k]
         for ch in CHANNELS:
-            if ch in first:
+            if ch in first or (ch in ("rng", "draws") and k < rng_from):
                 continue
             if ch == "draws":
                 a = e_draws[k] if k < len(e_draws) else None
@@ -189,24 +241,49 @@ def event_lags(eng, ret, key):
     return out
 
 
+def lag_track(eng, ret, window=3000):
+    """Each retail camera change paired with the engine tick nearest it that
+    holds the same five words: (retail vsync, engine tick, lag, scene). The
+    lag is engine minus retail; a negative lag is retail behind."""
+    first_seen = {}
+    prev = None
+    for k, s in enumerate(eng):
+        v = s["camera"]
+        if v is not None and v != prev:
+            first_seen.setdefault(v, []).append(k)
+        prev = v
+    out, prev = [], None
+    for k, s in enumerate(ret):
+        v = s["camera"]
+        if v is not None and v != prev:
+            cands = [e for e in first_seen.get(v, []) if abs(e - k) < window]
+            if cands:
+                e = min(cands, key=lambda e: abs(e - k))
+                out.append((k, e, e - k, s["scene"]))
+        prev = v
+    return out
+
+
 def lockstep(first, channels=("mode", "scene", "pos", "rng")):
     ks = [first[c][0] for c in channels if c in first]
     return min(ks) if ks else None
 
 
 def run_engine(stretch, digest, rng_seed):
-    exe = sorted((REPO / "target/release-test/deps").glob("integration-*"), key=lambda p: p.stat().st_mtime)
-    exe = [p for p in exe if os.access(p, os.X_OK) and p.suffix == ""]
-    if not exe:
-        raise SystemExit("build first: cargo test -p legaia-engine-shell --profile release-test --test integration --no-run")
+    # The ladder's test binary, built if stale (`--no-run` names it).
+    built = subprocess.run(["cargo", "test", "-p", "legaia-engine-shell", "--profile", "release-test",
+                            "--test", "integration", "--no-run"], cwd=REPO, capture_output=True, text=True,
+                           check=True)
+    exe = re.search(r"Executable tests/integration\.rs \((\S+)\)", built.stderr).group(1)
     if digest.exists():
         digest.unlink()
     env = dict(os.environ, LEGAIA_EXTRACTED_DIR=str(REPO / "extracted"), LEGAIA_SAVES_LIBRARY=str(REPO / "saves/library"),
                LEGAIA_FGL_PIN_RETAIL="1", LEGAIA_FGL_RETAIL_DECODE="1", LEGAIA_FGL_NO_SHORTCUTS="1",
                LEGAIA_FGL_RNG_SEED=hex(rng_seed), LEGAIA_FGL_CONTINUOUS_UNTIL=stretch["until"],
+               **({"LEGAIA_FGL_CONTINUOUS_FROM": stretch["from_"]} if "from_" in stretch else {}),
                LEGAIA_FIELD_CD_TIMING="pcsx-redux", LEGAIA_BATTLE_CD_TIMING="pcsx-redux",
                LEGAIA_DIAG_TICK_DIGEST=str(digest), XMODIFIERS="@im=none")
-    subprocess.run([str(exe[-1]), "full_game_ladder::continuous::part_c_continuous_run", "--exact",
+    subprocess.run([str(REPO / exe), "full_game_ladder::continuous::part_c_continuous_run", "--exact",
                     "--nocapture", "--test-threads", "1"], cwd=REPO, env=env, check=True,
                    stdout=subprocess.DEVNULL)
 
@@ -215,6 +292,14 @@ def run_retail(stretch, out, pad, frames, iso, shots):
     env = dict(os.environ, LEGAIA_NO_SSTATE="1", LEGAIA_FASTBOOT="1", LEGAIA_FREE_START=stretch["start"],
                LEGAIA_FREE_SCENE=stretch["scene"], LEGAIA_FREE_PAD=str(pad), LEGAIA_FREE_FRAMES=str(frames),
                LEGAIA_SHOT_AT=",".join(str(s) for s in shots))
+    if stretch["start"] == "continue":
+        # The card goes in slot 1 through the runner's config (env only); the
+        # title is pressed through as autorun_boot_continue.lua calibrates it.
+        # A copy: nothing the emulator does reaches the library's card.
+        card = out / "card1.mcd"
+        shutil.copyfile(REPO / stretch["card"], card)
+        env.update(LEGAIA_MCD1=str(card.resolve()), LEGAIA_FREE_ANCHOR="run",
+                   LEGAIA_MASH_UNTIL="1500", LEGAIA_SEQ=stretch["seq"])
     timeout = 600 + frames // 30
     subprocess.run(["timeout", "--kill-after=5", str(timeout), "bash", str(REPO / "scripts/pcsx-redux/run_probe.sh"),
                     "--fast", "--headless", "--iso", iso, "--lua", str(REPO / "scripts/pcsx-redux/autorun_free_run.lua"),
@@ -234,8 +319,8 @@ def main():
     ap.add_argument("--digest", help="an existing engine digest (default <out>/digest.txt, made with --run-engine)")
     ap.add_argument("--run-engine", action="store_true", help="run the engine's continuous run first")
     ap.add_argument("--run-retail", action="store_true", help="run the retail side (else reuse <out>/free_run.csv)")
-    ap.add_argument("--rng-seed", type=lambda s: int(s, 0), default=0xD6A3F4F5,
-                    help="the engine's stream at New Game: retail's rand word at the anchor (cold boot, -fastboot)")
+    ap.add_argument("--rng-seed", type=lambda s: int(s, 0),
+                    help="the engine's stream at its start: retail's rand word at the anchor (default the stretch's)")
     ap.add_argument("--lead", type=int, default=1, help="vsyncs retail gets each pad change ahead of the engine tick")
     ap.add_argument("--ticks", type=int, help="engine ticks compared from the anchor (default the stretch's)")
     ap.add_argument("--shots", default="", help="anchor-relative vsyncs retail screenshots")
@@ -243,18 +328,21 @@ def main():
     ap.add_argument("--json", help="write the summary numbers here")
     ap.add_argument("--check", action="store_true", help="fail if a stretch locks for fewer ticks than the baseline")
     ap.add_argument("--events", type=int, default=40, help="event rows to print per key")
+    ap.add_argument("--min-press", type=int, default=2, help="vsyncs retail holds a press at least (1 = as logged)")
+    ap.add_argument("--slack", type=int, default=8, help="camera lag, in vsyncs, the timeline still counts as with retail")
     a = ap.parse_args()
     st = STRETCHES[a.stretch]
     out = Path(a.out or REPO / "captures" / "free-run" / a.stretch)
     out.mkdir(parents=True, exist_ok=True)
     digest = Path(a.digest) if a.digest else out / "digest.txt"
     if a.run_engine:
-        run_engine(st, digest, a.rng_seed)
+        seed = a.rng_seed if a.rng_seed is not None else st["rng"]
+        run_engine(st, digest, seed)
     rows = engine_rows(digest)
-    anchor = engine_anchor(rows)
+    anchor = engine_anchor(rows, st["start"])
     ticks = min(a.ticks or st["ticks"], len(rows) - anchor)
     pad = out / "pad.txt"
-    n_pad = write_pad(rows, anchor, a.lead, pad, ticks)
+    n_pad = write_pad(rows, anchor, a.lead, pad, ticks, a.min_press)
     print(f"{a.stretch}: {st['what']}")
     print(f"engine: {len(rows)} ticks, anchor at tick {anchor}, {ticks} compared, {n_pad} pad changes (lead {a.lead})")
     if a.run_retail:
@@ -263,12 +351,13 @@ def main():
     ret_rows = retail_rows(out / "free_run.csv")
     eng = [engine_state(r) for r in rows[anchor:anchor + ticks]]
     ret = [retail_state(r) for r in ret_rows[:ticks]]
-    start = eng[0]["rng"]
-    if ret[0]["rng"] != start:
-        print(f"note: rand at the anchor differs: engine {start:08x}, retail {ret[0]['rng']:08x}")
-    e_draws = lcg_index(start, [s["rng"] for s in eng])
-    r_draws = lcg_index(ret[0]["rng"], [s["rng"] for s in ret])
-    first, n = first_divergence(eng, ret, e_draws, r_draws)
+    rng_from = 0
+    start = eng[rng_from]["rng"]
+    if ret[rng_from]["rng"] != start:
+        print(f"note: rand at the anchor differs: engine {start:08x}, retail {ret[rng_from]['rng']:08x}")
+    e_draws = [None] * rng_from + lcg_index(start, [s["rng"] for s in eng[rng_from:]])
+    r_draws = [None] * rng_from + lcg_index(ret[rng_from]["rng"], [s["rng"] for s in ret[rng_from:]])
+    first, n = first_divergence(eng, ret, e_draws, r_draws, rng_from)
     print(f"retail: {len(ret_rows)} vsyncs from the anchor; {n} paired")
     print("\nfirst divergence (anchor-relative tick: engine | retail)")
     for ch in CHANNELS:
@@ -280,7 +369,20 @@ def main():
     ls = lockstep(first)
     print(f"\nlockstep (mode, scene, position, rand all equal): {ls if ls is not None else n} ticks"
           f" ({(ls if ls is not None else n) / 60:.1f} s)")
+    track = lag_track(eng, ret)
+    print("\ncamera lag (retail vsync, engine tick, engine - retail; a row where it moves by more than 2)")
+    last = None
+    for k, e, lag, scene in track:
+        if last is None or abs(lag - last) > 2:
+            print(f"  {k:6d} {e:6d} {lag:+6d}  {scene}")
+            last = lag
+    # The first pair past the slack whose next pair is past it too: a camera
+    # word one side shows for a vsync or two (a load's first frame) is no drift.
+    within = next((track[i][0] for i in range(len(track) - 1)
+                   if abs(track[i][2]) > a.slack and abs(track[i + 1][2]) > a.slack), None)
+    print(f"camera within {a.slack} vsyncs of retail until vsync {within if within is not None else n}")
     summary = {"stretch": a.stretch, "paired": n, "lockstep": ls if ls is not None else n,
+               "camera_within": within if within is not None else n,
                "first": {ch: first[ch][0] for ch in first}, "lags": {}}
     for key in ("scene", "mode", "flags", "engaged", "page", "flow"):
         lags = event_lags(eng, ret, key)
@@ -300,9 +402,10 @@ def main():
         Path(a.json).write_text(json.dumps(summary, indent=2) + "\n")
     if a.check and BASELINE.exists():
         base = json.loads(BASELINE.read_text()).get(a.stretch)
-        if base and summary["lockstep"] < base["lockstep"]:
-            print(f"FAIL: lockstep {summary['lockstep']} < baseline {base['lockstep']}")
-            return 1
+        for key in ("lockstep", "camera_within"):
+            if base and key in base and summary[key] < base[key]:
+                print(f"FAIL: {key} {summary[key]} < baseline {base[key]}")
+                return 1
     return 0
 
 
