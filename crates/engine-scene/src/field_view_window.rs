@@ -569,7 +569,7 @@ impl ViewCells {
     /// `retona`'s cliff faces rose from cells beside the column into it.
     pub fn ground_quad_visible(&self, col: i32, row: i32, corners: &[[f32; 3]]) -> bool {
         let Some(column) = self.column else {
-            return self.ground_visible_in_window(col, row);
+            return self.ground_visible(col, row);
         };
         let inner = ViewCells {
             first: column.first,
