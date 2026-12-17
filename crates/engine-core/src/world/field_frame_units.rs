@@ -1839,6 +1839,45 @@ mod tests {
     /// A sprite part the walk drops at its near reject costs its build
     /// (`705` cycles on `map03_field_door_hop`), not a drawn quad's `3300`;
     /// a keyframe-sheet part its sheets.
+    /// The Door of Wind's sparkles on `map03` (`retail-exec actor-draws` on
+    /// the retail state at vsync `300` of the lift): a four-packet shape-`2`
+    /// build on a camera-relative node through PROT 0901's leaf bank costs
+    /// `7340` cycles on the draw walk, which the default arm's plain price
+    /// (`4886`) read `33%` short.
+    #[test]
+    fn an_overworld_sparkle_prices_its_shape_matrix_and_bank() {
+        let n = 20;
+        let plain = FieldFrameFeatures {
+            overworld: true,
+            sprite_parts: n,
+            default_arm_parts: n,
+            default_arm_packets: 4 * n,
+            ..FieldFrameFeatures::default()
+        };
+        let paths = FieldFrameFeatures {
+            default_arm_paths: true,
+            default_arm_shape2_packets: 4 * n,
+            default_arm_facing_parts: n,
+            default_arm_overworld_parts: n,
+            default_arm_overworld_packets: 4 * n,
+            ..plain
+        };
+        let none = FieldFrameFeatures {
+            overworld: true,
+            ..FieldFrameFeatures::default()
+        };
+        let part = |f: &FieldFrameFeatures| {
+            (derived_field_frame_parts(f)[2] - derived_field_frame_parts(&none)[2]) as f64 * 2146.3
+                / f64::from(n)
+        };
+        assert!((part(&plain) - 4886.0).abs() < 120.0, "{}", part(&plain));
+        assert!(
+            (part(&paths) - 7340.0).abs() < 7340.0 * 0.02,
+            "{}",
+            part(&paths)
+        );
+    }
+
     #[test]
     fn sprite_parts_price_by_what_the_walk_does() {
         let drawn = FieldFrameFeatures {

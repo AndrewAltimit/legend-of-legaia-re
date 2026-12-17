@@ -2892,7 +2892,10 @@ impl World {
                     f.default_arm_shape2_packets += n;
                 }
                 if !near {
-                    if !(!textured && columns > 0) && p.state.field_52 & 0x780 != 0 {
+                    // The column price and the shape-`3` packet price were
+                    // read off parts that take the matrix already (`uru`
+                    // `P2[34]`'s emitter parts read `+0x52 = 0x180`).
+                    if !(!textured && columns > 0) && !shape3 && p.state.field_52 & 0x780 != 0 {
                         f.default_arm_facing_parts += 1;
                     }
                     if f.overworld {

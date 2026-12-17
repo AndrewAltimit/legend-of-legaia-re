@@ -396,10 +396,9 @@ enum Flow {
 /// the blocker on the reading that the engine had only a synchronous BGM
 /// latch; the pair was already there under its bank name.
 ///
-/// What the driver does not render is disclosed on it: the part stages
-/// ([`ProgramEffect::StagePart`]) name effect records resident in the field
-/// overlay's data segment, and the CD-XA legs have no field-side XA sink on
-/// either host.
+/// The driver seats each part stage ([`ProgramEffect::StagePart`]) from the
+/// field overlay's record span ([`RECORD_WINDOW`]) in the world's ambient
+/// pool, and hands the CD-XA legs to the field XA queue both hosts drain.
 ///
 /// Named `step_scene_program` and not `step` on purpose, and it must stay that
 /// way. `port-catalog.py` never gates a *free* function edge - the receiver

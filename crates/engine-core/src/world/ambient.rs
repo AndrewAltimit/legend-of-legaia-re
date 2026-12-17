@@ -2299,3 +2299,91 @@ mod part_vm_seat_tests {
         assert_eq!(lone[0].record_off, 0x79A);
     }
 }
+
+#[cfg(test)]
+mod program_part_tests {
+    use super::*;
+    use legaia_engine_field::field_actor_program as fap;
+
+    /// A record span shaped like the overlay's: every record a transform
+    /// node (`model_sel` `-1`), the per-frame record a bare `HALT` so its
+    /// part halts on its seat run, as a stage the pool guard refuses does.
+    fn window() -> Vec<u8> {
+        let len = (fap::RECORD_WINDOW.end - fap::RECORD_WINDOW.start) as usize;
+        let mut w = vec![0u8; len];
+        for va in [
+            fap::RECORD_TICK,
+            fap::RECORD_PAIR_A.0,
+            fap::RECORD_PAIR_A.1,
+            fap::RECORD_PAIR_B.0,
+            fap::RECORD_PAIR_B.1,
+            fap::RECORD_PAIR_C.0,
+            fap::RECORD_PAIR_C.1,
+            fap::RECORD_PAIR_D.0,
+            fap::RECORD_PAIR_D.1,
+        ] {
+            let off = (va - fap::RECORD_WINDOW.start) as usize;
+            w[off..off + 2].copy_from_slice(&[0xFF, 0xFF]);
+        }
+        let off = (fap::RECORD_TICK - fap::RECORD_WINDOW.start) as usize;
+        w[off + 4..off + 6].copy_from_slice(&8u16.to_le_bytes());
+        w
+    }
+
+    #[test]
+    fn a_stage_seats_its_record_from_the_overlay_window() {
+        let mut w = World::new();
+        assert!(
+            !w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]),
+            "no window installed, nothing staged"
+        );
+        w.install_program_part_window(&window());
+        assert!(w.stage_program_part(fap::RECORD_TICK, [100, -64, 200], [0, 0x400, 0]));
+        let p = w.ambient.fx.last().expect("seated");
+        assert_eq!(p.model_sel, -1);
+        assert_eq!(
+            (p.state.world_x, p.state.world_y, p.state.world_z),
+            (100, -64, 200)
+        );
+        assert!(p.finished, "the bare HALT ran on the seat");
+        // The window went into the bundle once; a second stage reads it there.
+        let len = w.props.stager_bytes.len();
+        assert!(w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        assert_eq!(w.props.stager_bytes.len(), len);
+        assert!(!w.stage_program_part(fap::RECORD_WINDOW.end, [0, 0, 0], [0, 0, 0]));
+    }
+
+    #[test]
+    fn a_window_that_does_not_read_as_records_is_refused() {
+        let mut w = World::new();
+        let mut bad = window();
+        bad[0] = 0;
+        w.install_program_part_window(&bad);
+        assert!(!w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        w.install_program_part_window(&bad[..16]);
+        assert!(w.props.program_part_window.is_empty());
+    }
+
+    /// `FUN_8002519C`'s halted arm: the first walk to find a part halted
+    /// raises `0x02000000` on it, the second frees its slot, and the pool
+    /// count the move VM's guards read holds it until then.
+    #[test]
+    fn a_halted_part_holds_its_slot_until_the_second_walk() {
+        let mut w = World::new();
+        w.install_program_part_window(&window());
+        assert!(w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        let top = w.actor_pool_top();
+        w.tick_ambient_fx();
+        assert_eq!(w.ambient.fx.len(), 1, "the first walk only marks it");
+        assert_ne!(w.ambient.fx[0].state.flags & HALT_SEEN_FLAG, 0);
+        assert_eq!(w.actor_pool_top(), top);
+        w.tick_ambient_fx();
+        assert!(w.ambient.fx.is_empty(), "the second walk frees it");
+        assert_eq!(w.actor_pool_top(), top + 1);
+
+        w.toggles.part_teardown_walk = false;
+        assert!(w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        w.tick_ambient_fx();
+        assert!(w.ambient.fx.is_empty(), "off: freed ahead of the walk");
+    }
+}

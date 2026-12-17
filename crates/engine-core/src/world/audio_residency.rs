@@ -201,6 +201,19 @@ impl World {
         std::mem::take(&mut self.audio.sfx_emitter_ops)
     }
 
+    /// Drain only the emitters' releases, leaving their keys and volume
+    /// calls queued: a release is the departing scene's free of a voice its
+    /// own emitter keyed (`FUN_800250D4` from the actor-list walk's
+    /// teardown), which keys the voice off at once whatever the audio is
+    /// doing, where a key waits for the next scene's banks.
+    pub fn take_sfx_emitter_releases(&mut self) -> Vec<legaia_engine_vm::sfx_emitter::EmitterOp> {
+        let (releases, rest) = std::mem::take(&mut self.audio.sfx_emitter_ops)
+            .into_iter()
+            .partition(|op| matches!(op, legaia_engine_vm::sfx_emitter::EmitterOp::Release { .. }));
+        self.audio.sfx_emitter_ops = rest;
+        releases
+    }
+
     /// Install the camera focus as retail stores it (`_DAT_80089118` /
     /// `_DAT_80089120`, negated) - what the sound emitters listen from and
     /// move-VM ext `0x24` seats a part on. The session writes the frame's

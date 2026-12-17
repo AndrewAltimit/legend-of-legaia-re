@@ -286,6 +286,22 @@ spawns and a constant `11` for list `0`'s handler nodes and the unlinked ones
 less the engine's five world actors, which stand for some of them (the
 morph-weight actors among them).
 
+The port frees a halted part where its walk reaches it and on the second walk
+to find it halted, as `FUN_8002519C` does (`World::tick_ambient_fx`,
+`WorldToggles::part_teardown_walk`, on; `LEGAIA_PART_TEARDOWN_WALK=0` frees
+every halted part ahead of the walk), so the slot is in the count a guard
+reads until then. A part a guard refused at its seat holds its slot through
+the next walk too, and that is what decides a Door of Wind's lift on `map03`:
+the travel art stages a sparkle a vsync (`2F 37 0078`), `map03`'s smoke
+emitter skips its spawn while more than `0x78` actors are live (`2F 36 0078`),
+and a retail state at vsync `300` of the lift reads the free-stack top at
+`0x15`, `0x14` and `0x13` across the frame's three stages and `0x13` at the
+emitter (`retail-exec frame-cost --marks 801D4778` / `801D4758`): the refused
+sparkles are still allocated when the emitter looks, so the smoke falls from
+`41` parts to about `22` while the sparkles stand at about `23`. Freed ahead
+of the walk, the emitter never saw the refused stages, the smoke held at `39`
+and only `15` sparkles stood (grade: disassembly + capture).
+
 An op-`0x25` operand of **0** cannot be authored: table entry 0 is the
 [SFX descriptor bank](#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank),
 not bytecode, and the install op always calls `FUN_800252EC` with `arg + 1`.
