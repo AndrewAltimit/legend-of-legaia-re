@@ -125,8 +125,7 @@ It does not show:
 The prologue plays with no input, so it is the clearest test of the engine's script and load
 timing. Mode, position and `rand()` agree through the whole of `opdeene` (3954 ticks, to the
 scene name `opstati`'s request, which retail writes ahead of its load). Four sources of drift are
-measured on it; the port carries the fixes for the first, second and fourth, and the third is
-open.
+measured on it, and the port carries the fixes for all four.
 
 - **The first field frames.** `opdeene`'s first mode-`3` frame runs the entry script's second
   pass (a lone `0x21`) and ticks the scene's parts, on the title's step of `1`; the timeline
@@ -145,8 +144,9 @@ open.
 - **The crawl under a changing frame step.** The narration roller `FUN_80037174` is an actor:
   it runs once a game frame and adds the frame step `DAT_1F800393` it finds. `opstati`'s second
   block opens at step `3` and scrolls under step `2`; the port's roller keeps its opening step and
-  climbs a pixel every six vsyncs where retail climbs every four, and the run leaves `opstati` 339
-  vsyncs late. A roller that takes the world's step at each pass gives retail's 732 game frames.
+  climbed a pixel every six vsyncs where retail climbs every four, and the run left `opstati` 339
+  vsyncs late. The roller now takes the world's step at each pass, which gives retail's 732 game
+  frames.
 - **The player pack before `map01`.** `opurud`'s record issues `4C E9` ahead of its change to
   `map01`, which clears the player pack's residency word `_DAT_8007B9C4` (`0x801E34C0`), so
   `map01`'s init reads PROT 0874 before its counter zero: mode `2` for `229` vsyncs, the read
@@ -155,9 +155,9 @@ open.
   request), and reads only the side-band bank. The port priced `184`, a kept-music door with no
   pack read; the op now drops the residency and the door prices `229`.
 
-The camera stays within 8 vsyncs of retail through `opdeene` and `opstati` (vsync 6203, about
-103 seconds) and reaches Rim Elm 309 vsyncs late, all but a few of them the crawl's. One beat
-behind it is open:
+The camera stays within 8 vsyncs of retail through `opdeene`, `opstati` and `opurud`'s opening
+(vsync 6643, about 111 seconds) and reaches Rim Elm 31 vsyncs early, nearly all of them
+`opurud`'s. That beat is open:
 
 | Beat | Retail | Engine | Grounding |
 |---|---|---|---|
