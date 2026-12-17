@@ -89,6 +89,8 @@ pub(super) fn play_beats(
     let mut examined: BTreeSet<(u8, u8)> = BTreeSet::new();
     // Props examined to no effect, with the flags they were examined under.
     let mut dry_props: BTreeMap<(u8, u8), BTreeSet<u16>> = BTreeMap::new();
+    // Refused props played again this pass, by anchor ([`rearm_reachable`]).
+    let mut rearmed_refusals: BTreeMap<(u8, u8), u32> = BTreeMap::new();
     let overreach = overreaching_records(session, &mf, &man, 2);
     // A stager's record is often a staged conversation (`tunnelc` P1[4],
     // Xain: `0x323`, `0x324`, `0x325`, then the fight), each contact
@@ -191,6 +193,14 @@ pub(super) fn play_beats(
             dry_props.remove(&a);
             examined.remove(&a);
         }
+        rearm_reachable(
+            session,
+            &name,
+            &mut examined,
+            &mut dry_props,
+            &mut rearmed_refusals,
+            &round_start,
+        );
         // A switch that opens a door standing shut comes first: the way on
         // may be behind it (`jiji` P0[3] opens P0[1] on the way to the
         // `map02` mouth; `bylon` P0[12] opens the West Voz exit's door
@@ -844,6 +854,36 @@ pub(super) fn play_beats(
                 Run::Error(e) => return Err(e),
                 Run::Released | Run::Parked(_) => {}
             }
+            // A band that carried the party into another room plays the
+            // props refused there before the next band carries it on:
+            // `taiku`'s P2[2] at (84, 48) leads into the room of the lever
+            // (82, 50), and P2[19] at (84, 61) out of it.
+            let now = flags_of_world(session);
+            if now != f0
+                && walking(session)
+                && rearm_reachable(
+                    session,
+                    &name,
+                    &mut examined,
+                    &mut dry_props,
+                    &mut rearmed_refusals,
+                    &now,
+                )
+                && let Some(s) = play_prop_beats(
+                    session,
+                    &mf,
+                    &man,
+                    &name,
+                    &mut examined,
+                    &mut dry_props,
+                    &mut ran,
+                    false,
+                    true,
+                )?
+            {
+                finish(session, log, ran);
+                return Ok(Some(s));
+            }
         }
         // Object doors whose live arm spawns a story beat: a `.MAP`-bound
         // partition-0 door record branches on the story flags, and one arm
@@ -1322,13 +1362,16 @@ pub(super) fn prop_beats(
                     .iter()
                     .any(|r| setters2.contains(r)))
     };
+    let opens_wall = |a: (u8, u8)| {
+        continuous::PLAYS_ON.with(std::cell::Cell::get) && live_wall_opener(session, mf, man, a)
+    };
     let beats = w
         .props
         .bank
         .props
         .iter()
         .filter(|(_, p)| !p.collision_exempt())
-        .filter(|(_, p)| sets_wanted(p.record))
+        .filter(|(a, p)| sets_wanted(p.record) || opens_wall(**a))
         .map(|(&a, p)| {
             let at = if p.moving_box() { p.world } else { p.collider };
             (a, at, p.interact_gated())
@@ -1366,6 +1409,58 @@ pub(super) fn prop_beats(
             .any(|f| given.contains(f) && !own.contains(f))
     });
     keys.into_iter().chain(locks).collect()
+}
+
+/// Whether the prop anchored at `anchor` is a shutter its touch opens now:
+/// run under the live flags from its resume point, its record reaches a
+/// wall clear (`4C 70`, [`prop_wall_clears`]) over cells that stand walled.
+/// The continuous run plays such a prop as a beat. `taiku`'s trap band
+/// P2[4] at (116, 35) raises `0x384` and `0x53B` and paints the corridor
+/// at x 116 shut at z 37, 45 and 53; once the lever P0[14] has cleared
+/// `0x384`, the shutters P0[9], P0[12] and P0[13] open on a touch, and the
+/// corridor's far end (116, 61) is the teleport to the rooms around the
+/// Throne Room levers P0[2] / P0[11].
+fn live_wall_opener(
+    session: &NativeSession,
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    anchor: (u8, u8),
+) -> bool {
+    use legaia_engine_field::man_field_scripts::partition_record_span;
+    use legaia_scene_formats::field_disasm::{InsnInfo, LinearWalker, MenuCtrlKind};
+    if prop_wall_clears(session, anchor) != Some(false) {
+        return false;
+    }
+    let w = &session.host.world;
+    let Some(p) = w.props.bank.props.get(&anchor) else {
+        return false;
+    };
+    let Some((start, pc0, len)) = partition_record_span(mf, man, 0, p.record) else {
+        return false;
+    };
+    let body = &man[start..start + len];
+    let resume = if matches!(body.get(pc0), Some(0x24 | 0x25)) {
+        match LinearWalker::new(body, pc0)
+            .map_while(Result::ok)
+            .find(|i| i.opcode == 0x21)
+        {
+            Some(i) => i.pc + i.size,
+            None => return false,
+        }
+    } else {
+        pc0
+    };
+    let live = |f: u16| w.system_flag_test(f);
+    flow_reachable(body, resume, Some(&live)).iter().any(|i| {
+        i.extended.is_none()
+            && matches!(
+                i.info,
+                InsnInfo::MenuCtrl {
+                    kind: MenuCtrlKind::Nibble7Tile { sub: 0, .. },
+                    ..
+                }
+            )
+    })
 }
 
 /// Whether a prop stands on (or beside) a teleport's source tile: touched,
@@ -1975,6 +2070,55 @@ thread_local! {
     /// what the retail run had set by the time it got there.
     pub(super) static NEXT_ANCHOR_FLAGS: std::cell::RefCell<Option<BTreeSet<u16>>> =
         const { std::cell::RefCell::new(None) };
+}
+
+/// In the continuous run, put back in play the props refused for want of a
+/// walkable seat once flags have moved since and a seat plans as reachable,
+/// twice a pass at most. Whether any was. `taiku`'s lever (82, 50), P0[14],
+/// stands in a room that the walk-on P2[2] at (84, 48) leads into, and the
+/// Throne Room levers (69, 46) / (73, 46) in rooms reached past the
+/// corridor shutters it lets open ([`live_wall_opener`]).
+fn rearm_reachable(
+    session: &NativeSession,
+    name: &str,
+    examined: &mut BTreeSet<(u8, u8)>,
+    dry_props: &mut BTreeMap<(u8, u8), BTreeSet<u16>>,
+    rearmed: &mut BTreeMap<(u8, u8), u32>,
+    now: &BTreeSet<u16>,
+) -> bool {
+    if examine_placements_allowed() {
+        return false;
+    }
+    let rearm: Vec<(u8, u8)> = session
+        .host
+        .world
+        .props
+        .bank
+        .props
+        .keys()
+        .copied()
+        .filter(|&a| {
+            refused_under(name, a).is_some_and(|f| &f != now)
+                && rearmed.get(&a).copied().unwrap_or(0) < 2
+                && prop_seat_planned(session, a)
+        })
+        .collect();
+    for &a in &rearm {
+        *rearmed.entry(a).or_insert(0) += 1;
+        dry_props.remove(&a);
+        examined.remove(&a);
+    }
+    !rearm.is_empty()
+}
+
+/// Whether some seat of the prop anchored at `anchor` plans as reachable
+/// from where the player stands ([`interact_seats`] with the walk's test).
+fn prop_seat_planned(session: &NativeSession, anchor: (u8, u8)) -> bool {
+    let Some(p) = session.host.world.props.bank.props.get(&anchor) else {
+        return false;
+    };
+    let at = if p.moving_box() { p.world } else { p.collider };
+    !interact_seats(session, (at.0 as i16, at.1 as i16), true).is_empty()
 }
 
 /// Prop passes a crossing's beats take in the continuous run, each after
