@@ -293,14 +293,14 @@ impl Renderer {
         };
         // The stage's key pass, on a clean battle frame that draws effects.
         let stage_fx = match &target {
-            RenderTarget::Scene(scene) => self.stage_fx_start(scene).inspect(|_| {
+            RenderTarget::Scene(scene) => self.stage_fx_start(scene).inspect(|&from| {
                 let (full_w, full_h) = self.target_size();
                 let vp = temporal
                     .map(|f| f.internal)
                     .or(self.scene_viewport.get().filter(|&(x, y, w, h)| {
                         w > 0 && h > 0 && x + w <= full_w && y + h <= full_h
                     }));
-                self.encode_stage_keys(&mut enc, scene, vp);
+                self.encode_stage_keys(&mut enc, scene, vp, from);
             }),
             _ => None,
         };

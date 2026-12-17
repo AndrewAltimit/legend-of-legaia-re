@@ -472,7 +472,9 @@ link, need no such rule: no stage surface hides any of them. PSX mode runs none 
 frame with no effect. The page also skips the key pass on a frame where no effect
 triangle has a corner past the plane of a stage triangle it overlaps on screen
 (`reaches`): no fragment is hidden there, and most frames' only effects are ground
-shadows standing clear of the shell. `LEGAIA_DIAG_NO_STAGE_LINKS` draws the frame without it, and
+shadows standing clear of the shell. The window's key pass draws the stage only inside the
+effects' projected boxes (`fx_screen_rect`), since an effect fragment reads the key at its own
+pixel alone; a box with a corner at or behind the eye takes the whole view. `LEGAIA_DIAG_NO_STAGE_LINKS` draws the frame without it, and
 `LEGAIA_DIAG_STAGE_EFFECTS=<dir>` counts, per captured frame, the pixels it changes.
 The rule is one law on both hosts (`tests/stage_links_parity.rs`).
 
