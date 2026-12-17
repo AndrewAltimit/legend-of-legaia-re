@@ -584,6 +584,19 @@ mod tests {
         assert!(d.xa_stage_requests().is_empty());
     }
 
+    /// The pager's stop cuts a deferred request: its span still installs,
+    /// and nothing plays when it lands.
+    #[test]
+    fn a_stopped_deferred_clip_installs_without_playing() {
+        let mut d = director();
+        d.set_xa_file_extents([(6, 1000, 8 * 300)]);
+        assert!(d.play_xa_clip(6, 4, 686).is_none());
+        d.stop_xa_clip();
+        assert!(!d.xa_stage_requests()[0].replay);
+        assert!(d.install_xa_span(6, 4, &eight_channel_run()));
+        assert_eq!(d.xa_stats().clips_fired, 0, "the stopped line stays silent");
+    }
+
     /// A live request takes over a prestage one for the same channel.
     #[test]
     fn a_live_request_takes_over_a_pending_prestage() {
