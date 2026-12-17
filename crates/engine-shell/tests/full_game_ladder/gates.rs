@@ -404,6 +404,27 @@ fn walk_through_gates(session: &mut NativeSession, tiles: &[(i16, i16)]) -> Opti
     done
 }
 
+/// Whether a gate of the scene's maze stands shut within a tile of `tile`
+/// (Chebyshev). A plan to a seat that ends there short of it has run into
+/// the gate, and the walk the hand would press on through stalls against
+/// it: `korb3`'s stone (37, 18) sits in the corridor above the gates at
+/// x 35 and x 39, and a plan from (47, 31) ends at (40, 19), beside the
+/// shut x 39 gate, six tiles short.
+pub(super) fn shut_gate_beside(session: &NativeSession, tile: (i32, i32)) -> bool {
+    let Some(maze) = GateMaze::read(session) else {
+        return false;
+    };
+    let grid = &session.host.world.terrain.collision_grid;
+    maze.gates.iter().any(|&g| {
+        gate_bytes(g).any(|b| {
+            let (x, z) = ((b % 0x80) as i32, (b / 0x80) as i32);
+            grid.get(b).is_some_and(|v| v >> 4 != 0)
+                && (x - tile.0).abs() <= 1
+                && (z - tile.1).abs() <= 1
+        })
+    })
+}
+
 thread_local! {
     /// Bands the beats passes of this stretch tried and did not get to, with how
     /// often [`pad_left_bands`] has gone back for each.

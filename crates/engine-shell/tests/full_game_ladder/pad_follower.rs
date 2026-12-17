@@ -605,7 +605,13 @@ pub(super) fn pad_walk(
         if let Some(&end) = plan.last() {
             let (ex, ez) = cell_center(end);
             let miss = dist(dispatch_tile(ex, ez));
-            if miss > within + DOOR_APPROACH_SLACK {
+            // A plan that stops short beside a shut gate of the scene's
+            // maze has run into the gate, and a walk that presses on stalls
+            // against it ([`gates::shut_gate_beside`]).
+            let gated = miss > within + 1
+                && continuous::PLAYS_ON.with(std::cell::Cell::get)
+                && shut_gate_beside(session, dispatch_tile(ex, ez));
+            if miss > within + DOOR_APPROACH_SLACK || gated {
                 return Err(format!(
                     "no walkable path: the walk component ends {miss} tiles short of {goal:?} (closest {:?})",
                     dispatch_tile(ex, ez)

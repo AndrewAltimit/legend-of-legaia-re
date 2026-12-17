@@ -560,12 +560,19 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
         &pad_avoid(session, Some(seat)),
         &doors,
     );
-    let miss = plan.last().map_or(0, |&c| {
+    let end = plan.last().map(|&c| {
         let (x, z) = cell_center(c);
-        let (tx, tz) = dispatch_tile(x, z);
+        dispatch_tile(x, z)
+    });
+    let miss = end.map_or(0, |(tx, tz)| {
         (tx - i32::from(seat.0)).abs() + (tz - i32::from(seat.1)).abs()
     });
-    if miss > DOOR_APPROACH_SLACK {
+    // In the continuous run, a plan that stops short beside a shut gate of
+    // the scene's maze has run into the gate ([`gates::shut_gate_beside`]).
+    let gated = miss > 1
+        && continuous::PLAYS_ON.with(std::cell::Cell::get)
+        && end.is_some_and(|t| shut_gate_beside(session, t));
+    if miss > DOOR_APPROACH_SLACK || gated {
         SeatReach::Unreachable
     } else if session.host.world.scene_can_roll_encounters()
         && rolling_cells(session, &plan) > PROP_WALK_REACH

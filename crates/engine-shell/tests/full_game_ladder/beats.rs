@@ -1080,6 +1080,51 @@ fn play_prop_beats(
     stones_only: bool,
     defer_carriers: bool,
 ) -> Result<Option<String>, String> {
+    // In the continuous run, a pass whose props moved flags plays the props
+    // it refused again at once when a seat now plans as reachable
+    // ([`rearm_reachable`]): `korb3`'s stone (35, 34) raises `0x440` and opens
+    // the x 39 gate to the corridor of the stone (37, 18), refused earlier
+    // in the pass, and the next stones the pass presses walk the party
+    // through the shutters that close it again.
+    let mut rearmed: BTreeMap<(u8, u8), u32> = BTreeMap::new();
+    for _ in 0..4 {
+        let mut restart = false;
+        if let Some(s) = play_prop_beats_once(
+            session,
+            mf,
+            man,
+            name,
+            examined,
+            dry,
+            ran,
+            stones_only,
+            defer_carriers,
+            &mut rearmed,
+            &mut restart,
+        )? {
+            return Ok(Some(s));
+        }
+        if !restart {
+            break;
+        }
+    }
+    Ok(None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn play_prop_beats_once(
+    session: &mut NativeSession,
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    name: &str,
+    examined: &mut BTreeSet<(u8, u8)>,
+    dry: &mut BTreeMap<(u8, u8), BTreeSet<u16>>,
+    ran: &mut usize,
+    stones_only: bool,
+    defer_carriers: bool,
+    rearmed: &mut BTreeMap<(u8, u8), u32>,
+    restart: &mut bool,
+) -> Result<Option<String>, String> {
     for (anchor, at, gated) in prop_beats(session, mf, man) {
         if defer_carriers && carries_away(session, anchor) {
             continue;
@@ -1236,6 +1281,12 @@ fn play_prop_beats(
         );
         if after == before {
             dry.insert(anchor, before);
+        } else if !examine_placements_allowed()
+            && walking(session)
+            && rearm_reachable(session, name, examined, dry, rearmed, &after)
+        {
+            *restart = true;
+            return Ok(None);
         }
     }
     Ok(None)
