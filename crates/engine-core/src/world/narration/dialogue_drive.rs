@@ -1735,8 +1735,23 @@ impl World {
         ramp: &mut legaia_engine_field::inline_dialogue::TalkFaceRamp,
         speed: u16,
     ) -> bool {
+        self.step_npc_face_leg_toward(slot, ramp, speed, None)
+    }
+
+    /// [`Self::step_npc_face_leg_by`] with the bind read at `seat` when
+    /// given: where it stood before a step the port took ahead of the
+    /// turner's.
+    pub(crate) fn step_npc_face_leg_toward(
+        &mut self,
+        slot: u8,
+        ramp: &mut legaia_engine_field::inline_dialogue::TalkFaceRamp,
+        speed: u16,
+        seat: Option<(i16, i16)>,
+    ) -> bool {
         let bind = ramp.program[4];
-        let target = if bind == 0xF8 {
+        let target = if let Some(seat) = seat {
+            Some(seat)
+        } else if bind == 0xF8 {
             self.player_actor_slot
                 .and_then(|s| self.actors.get(usize::from(s)))
                 .map(|a| (a.move_state.world_x, a.move_state.world_z))
@@ -2565,7 +2580,7 @@ impl World {
     /// moved it never gets a surfaced position, yet retail's actor stands
     /// there all the same and its face-at legs run: `jagaroom` `P1[2..=7]`,
     /// the statues turned onto the centre by `CC <id> 85 00 00 26`.
-    fn placement_seat(&self, slot: u8) -> Option<(i16, i16)> {
+    pub(super) fn placement_seat(&self, slot: u8) -> Option<(i16, i16)> {
         self.npcs.positions.get(&slot).copied().or_else(|| {
             self.channel_view()
                 .iter()

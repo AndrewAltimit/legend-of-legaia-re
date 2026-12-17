@@ -298,6 +298,16 @@ impl World {
             Glide(legaia_engine_field::cutscene_timeline::TimelineNpcGlide),
             Face(legaia_engine_field::cutscene_timeline::TimelineNpcFace),
         }
+        // Where each compass walk stepped below stood before its step.
+        let mut glided_from: Vec<(u8, (i16, i16))> = Vec::new();
+        // The face-at legs on the player stepped below, as they stood before
+        // the step, with where the player stood.
+        let mut faced_player: Vec<(
+            u8,
+            u16,
+            legaia_engine_field::inline_dialogue::TalkFaceRamp,
+            (i16, i16),
+        )> = Vec::new();
         let mut legs: Vec<Leg> = std::mem::take(&mut tl.npc_glides)
             .into_iter()
             .map(Leg::Glide)
@@ -318,6 +328,9 @@ impl World {
                         continue;
                     }
                     glide.state.speed = grid;
+                    if let Some(&at) = self.npcs.positions.get(&glide.slot) {
+                        glided_from.push((glide.slot, at));
+                    }
                     if self.step_npc_glide(&mut glide) {
                         tl.npc_glides.push(glide);
                     } else {
@@ -331,6 +344,12 @@ impl World {
                         continue;
                     }
                     face.frames += 1;
+                    if face.ramp.program[4] == 0xF8
+                        && let Some(at) = self.player_field_position()
+                    {
+                        let yaw = self.npcs.headings.get(&face.slot).copied().unwrap_or(0x800);
+                        faced_player.push((face.slot, yaw as u16, face.ramp, at));
+                    }
                     if !self.step_npc_face_leg_by(face.slot, &mut face.ramp, grid)
                         && face.frames < WALK_PARK_TIMEOUT
                     {
@@ -1118,6 +1137,11 @@ impl World {
                     // frame (the player arm does the same).
                     tl.npc_glides.retain(|g| g.slot != slot);
                     glide.state.speed = grid;
+                    if grid != 0
+                        && let Some(&at) = host.world.npcs.positions.get(&slot)
+                    {
+                        glided_from.push((slot, at));
+                    }
                     if grid == 0 || host.world.step_npc_glide(&mut glide) {
                         tl.npc_glides.push(glide);
                     } else {
@@ -2215,13 +2239,42 @@ impl World {
             }
         }
         self.field_vm.channels = channels;
+        // A face-at on the player reads where the record's ops left the
+        // player: the record's node runs ahead of the placements' in the
+        // list, and the player's ahead of theirs, so a walk the record armed
+        // on the player this frame has taken its first step when the
+        // placements' kernels read it. The port steps the legs ahead of the
+        // record's ops, so a step whose player moved since is taken again
+        // from where it began. `bubu2` `P2[2]` turns flats 23 and 24 onto
+        // the player (`CC 17 85 28 00 F8`, `CC 18 85 3C 00 F8`) and walks him
+        // with `C1 F8 03 42`: on the walk's first frame retail's turns step
+        // toward his new seat (`+13` against `+10`).
+        // REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C
+        for (slot, yaw, mut ramp, at) in faced_player {
+            if let Some((px, pz)) = self.player_field_position()
+                && (px, pz) != at
+                && let Some((x, z)) = self.placement_seat(slot)
+            {
+                let (yaw, _) = ramp.step(x, z, yaw, px, pz, grid);
+                self.set_timeline_facing(Some(slot), yaw as i16);
+            }
+        }
         // The armed face legs' first frame, in the targets' own ticks after
-        // the record's (see the arm).
-        // REF: FUN_8003BC08, FUN_8003774C
+        // the record's (see the arm). A bind whose compass walk stepped above
+        // and sits behind the turner in the actor list has not taken that
+        // step yet when the turner's kernel reads it: `taiku` `P2[24]` walks
+        // flat 39 (`C1 27 04 41`, seated to the tail by `A3 27 ..`) and turns
+        // flat 38 onto it (`CC 26 85 13 00 27`), and retail's first step
+        // aims at the walker's seat before its step (`+16` against `+15`).
+        // REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C
         if !armed_faces.is_empty() {
             for mut face in std::mem::take(&mut tl.npc_faces) {
+                let behind = self
+                    .talk_face_bind_slot(face.ramp.program[4])
+                    .filter(|&b| self.actor_list_key(b) > self.actor_list_key(face.slot))
+                    .and_then(|b| glided_from.iter().find(|g| g.0 == b).map(|g| g.1));
                 if armed_faces.contains(&face.slot)
-                    && self.step_npc_face_leg_by(face.slot, &mut face.ramp, arm_step)
+                    && self.step_npc_face_leg_toward(face.slot, &mut face.ramp, arm_step, behind)
                 {
                     tl.npc_landed_hold.push(face.slot);
                 } else {
