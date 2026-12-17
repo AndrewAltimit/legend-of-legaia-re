@@ -309,6 +309,18 @@ pub struct World {
     /// the opening scene is loaded, nothing of it runs and the frame is black
     /// until it hands over to [`Self::field_init_hold`].
     pub launch_fade: Option<legaia_engine_system::mode_entry_init::LaunchFade>,
+    /// The MAN installer's boot latch `DAT_8007B71C`: raised by the boot's
+    /// core reset (`FUN_8001DCF8`, retail leg), spent by the next scene load,
+    /// which raises flag [`super::narration::MAN_LOAD_FIRST_SCENE_FLAG`]
+    /// ([`World::man_load_entry_flags`]). The port raises it where a run
+    /// leaves the title: a New Game ([`World::begin_new_game`]) and a card
+    /// load.
+    pub man_load_boot_latch: bool,
+    /// What the last scene load wrote to flag
+    /// [`super::narration::MAN_LOAD_FIRST_SCENE_FLAG`], for a card load
+    /// that re-applies the save's bank over the landing
+    /// ([`World::reapply_man_load_entry_flags`]).
+    pub man_load_first_scene: bool,
 
     /// Cutscene presentation state: narration, timeline, caption / card / balloon overlays, FMV handoff and the opening-chain latches.
     pub cutscene: CutsceneState,
@@ -677,6 +689,8 @@ impl World {
                 legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS,
             player_pack_dropped: false,
             launch_fade: None,
+            man_load_boot_latch: false,
+            man_load_first_scene: false,
             encounters: EncounterState::new(),
             pending_field_events: Vec::new(),
             pending_actor_spawns: Vec::new(),
@@ -911,6 +925,9 @@ impl World {
         self.field_init_hold_opens_frame = false;
         self.player_pack_dropped = false;
         self.launch_fade = None;
+        // A New Game leaves the title: its first scene load is the first
+        // since boot.
+        self.man_load_boot_latch = true;
         // The staged run's rules take over (retail when nothing is staged).
         self.begin_run_new_game();
         self.flags.story_flags = 0;

@@ -134,8 +134,12 @@ engine that skips the loader's write runs all of them. Engine:
 [`World::man_load_entry_flags`](../../../crates/engine-core/src/world/narration.rs), called from
 `SceneHost::load_scene` and again after a card load re-applies the save's flag bank; disc test
 [`man_load_flag7_dev_records_disc.rs`](../../../crates/engine-scene-host/tests/man_load_flag7_dev_records_disc.rs).
-The loader's next writes (flag `0x16` cleared, then raised under the boot latch `DAT_8007B71C`)
-are not modelled.
+The loader's next write is flag `0x16`: cleared, or raised under the boot latch `DAT_8007B71C`
+with the latch cleared (`0x8003AEFC..0x8003AF28`). The flag reads "the first scene since boot",
+and a cold-booted New Game holds it in `opdeene` as a card load does in the save's scene. The port
+raises the latch where a run leaves the title (`World::begin_new_game`, the card load's
+`resume_card_load`) and the next load spends it (`World::man_load_boot_latch`). The latch's other
+store, `0x80` added to the entry X word `0x80073EF4`, is not modelled.
 
 ## The `opdeene` timeline record
 

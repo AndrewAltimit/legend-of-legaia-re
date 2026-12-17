@@ -92,6 +92,29 @@ fn man_load_raises_flag_7_and_shuts_its_c1_records() {
     assert!(w.p2_record_gates_pass(&[0x225], &[]));
 }
 
+/// The loader's next write is flag `0x16`: raised by the first scene load
+/// after the boot latch and cleared by every other (`0x8003AEFC..0x8003AF28`).
+/// A cold-booted New Game holds it in `opdeene`, a card load in the save's
+/// scene; a card load's re-applied bank keeps what the load wrote.
+#[test]
+fn the_first_scene_since_boot_raises_flag_0x16_once() {
+    use crate::world::MAN_LOAD_FIRST_SCENE_FLAG as FIRST;
+    let mut w = World::default();
+    w.system_flag_set(FIRST);
+    w.man_load_entry_flags();
+    assert!(!w.system_flag_test(FIRST), "no latch: the load clears it");
+    w.begin_new_game();
+    assert!(w.man_load_boot_latch);
+    w.man_load_entry_flags();
+    assert!(w.system_flag_test(FIRST), "the first load raises it");
+    assert!(!w.man_load_boot_latch, "and spends the latch");
+    w.system_flag_clear(FIRST);
+    w.reapply_man_load_entry_flags();
+    assert!(w.system_flag_test(FIRST), "a re-applied bank keeps it");
+    w.man_load_entry_flags();
+    assert!(!w.system_flag_test(FIRST), "the next load clears it");
+}
+
 #[test]
 fn a_raised_retire_bit_parks_the_placement_and_drops_its_channel() {
     use legaia_engine_field::field_channels::{CONTEXT_RETIRE_BIT, FieldChannel, resolve_target};
