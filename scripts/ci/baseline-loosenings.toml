@@ -3294,3 +3294,10 @@ changes = [
   ["counts/bundle/gzip_bytes", 7944483, 7987149],
   ["counts/bundle/play_gzip_bytes", 5781971, 5820756],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Gap wave 84. The capture-band seed now opens on the pass that enters its arm and the image child's lead-in hands over to the census where the acting seat enters the band, on either emulator (cb1600c5f, LEGAIA_DIAG_LEADIN_BAND): mid-cast stills 55855 -> 50494 differing pixels, cort_mystic_circle_mid_cast 5374 -> 13. The headless seed of cort_evolved_ultra_charge_mid_cast lands its eye 32 units short on z (7283 against retail's 7315; pitch, yaw, height and focus equal), the step-0 pass of arm 0 that retail ran not being readable from the state; its frame is unchanged at 15682 differing pixels. The same transition was ledgered in wave 34 and closed since; the step-model reading is in the pixel-reasons register (ultra-charge-shot-arm0-step)."
+changes = [
+  ["states/cort_evolved_ultra_charge_mid_cast/camera", 1.0, 0.998],
+]
