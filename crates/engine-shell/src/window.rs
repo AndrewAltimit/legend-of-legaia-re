@@ -158,7 +158,7 @@ impl PlayWindowApp {
 /// Options config round-trip file (sibling of `legaia-input.toml`). Holds
 /// the retail settings plus the engine-only knobs (BGM / SFX volume,
 /// message speed) that the pause-menu options screen doesn't show.
-const OPTIONS_CONFIG_FILE: &str = "legaia-options.toml";
+pub(crate) const OPTIONS_CONFIG_FILE: &str = "legaia-options.toml";
 
 /// Keyboard binding round-trip file - the same one
 /// `legaia-engine config set --binding` edits and `window/run.rs` loads at

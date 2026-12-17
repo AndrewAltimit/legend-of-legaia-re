@@ -865,8 +865,10 @@ a 4:3 picture they are all the same.
 The save screen stays in the middle in every layout, and Wide Large enlarges
 it where the screen is tall enough. `--ui-layout original|wide|wide-large`
 sets a layout for one session. You can write your own in a `ui_layout.toml`
-file for an [expansion pack](making-expansion-packs.md#ui-layout), and
-`--ui-layout-file <FILE>` tries one without a pack.
+file for an [expansion pack](making-expansion-packs.md#ui-layout), or use one
+without a pack: the *UI layout file* row under it (launcher and `F12`) keeps
+the file you choose for every start, and `--ui-layout-file <FILE>` tries one
+for a single session.
 
 #### Related settings
 

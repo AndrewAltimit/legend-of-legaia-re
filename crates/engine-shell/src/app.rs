@@ -612,6 +612,18 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         log::warn!("{}: {w}", path.display());
                     }
                     legaia_engine_ui::ui_layout::install_layout_file(Some(file));
+                } else if screenshot.is_none() && pad_script.is_none() && key_script.is_none() {
+                    // The launcher's and the `F12` page's saved file
+                    // (`OptionsState::ui_layout_file`); a scripted run reads
+                    // no player choice it was not handed.
+                    let opts = legaia_engine_menus::options::OptionsState::load_or_default(
+                        std::path::Path::new(window::OPTIONS_CONFIG_FILE),
+                    );
+                    if let Err(e) = crate::launcher::install_saved_ui_layout_file(
+                        opts.ui_layout_file.as_deref(),
+                    ) {
+                        log::warn!("UI layout file: {e}; the built-in layouts stand");
+                    }
                 }
                 scene
             },

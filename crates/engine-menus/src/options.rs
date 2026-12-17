@@ -414,6 +414,14 @@ pub struct OptionsState {
     /// preset ([`Self::ui_layout_follows_touch`]); picking a preset on the
     /// row clears it. Default on a touch build, off elsewhere.
     pub ui_layout_auto: bool,
+    /// The desktop's saved layout file (the *UI layout file* row, the
+    /// stored twin of `--ui-layout-file`): a `ui_layout.toml` whose rules
+    /// replace the Wide and Wide Large presets', group by group
+    /// (`legaia_engine_ui::ui_layout::LayoutFile`). `None` (the default):
+    /// the built-in presets. The browser page takes its file for the visit
+    /// only and stores nothing here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ui_layout_file: Option<String>,
     /// How far, in percent of full deflection, a controller's left stick
     /// travels before it holds a d-pad direction (engine-only input choice,
     /// [`STICK_DEAD_ZONE_STEPS`]; default [`STICK_DEAD_ZONE_DEFAULT`], the
@@ -605,6 +613,7 @@ impl Default for OptionsState {
             pillarbox_cutscenes: false,
             ui_layout: legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
             ui_layout_auto: MOBILE,
+            ui_layout_file: None,
         }
     }
 }

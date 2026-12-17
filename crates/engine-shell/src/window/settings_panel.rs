@@ -34,7 +34,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 65] = [
+pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 66] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
@@ -42,6 +42,7 @@ pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 65] = [
     OptionRow::Aspect,
     OptionRow::RenderScale,
     OptionRow::UiLayout,
+    OptionRow::UiLayoutFile,
     OptionRow::PillarboxCutscenes,
     OptionRow::Theme,
     OptionRow::PsxRender,
@@ -115,7 +116,7 @@ pub(super) fn settings_rows() -> &'static [OptionRow] {
         let mut rows: Vec<OptionRow> = SETTINGS_ROWS_DESKTOP
             .iter()
             .copied()
-            .filter(|r| !mobile || *r != OptionRow::Fullscreen)
+            .filter(|r| !mobile || !matches!(r, OptionRow::Fullscreen | OptionRow::UiLayoutFile))
             .filter(|r| pal || *r != OptionRow::PalClock)
             .collect();
         if mobile {
@@ -825,13 +826,43 @@ impl PlayWindowApp {
         if self.on_reset_row() {
             return;
         }
+        let row = settings_rows()[self.settings_cursor];
+        if row == OptionRow::UiLayoutFile && dir > 0 {
+            self.choose_ui_layout_file();
+            return;
+        }
         let aspect = self.options_state.view_aspect;
-        if settings_rows()[self.settings_cursor] == OptionRow::Preset {
+        if row == OptionRow::Preset {
             self.edit_preset(false);
         } else {
             self.edit_setting(|row, opts, s| row.adjust(opts, s, dir));
         }
         self.reshape_for_aspect(aspect);
+    }
+
+    /// The *UI layout file* row pressed: the file dialog over the window,
+    /// then the file installed at once and saved, as the launcher's row
+    /// saves it. A scripted run opens no dialog.
+    fn choose_ui_layout_file(&mut self) {
+        if self.scripted_run() || self.retail_session() {
+            return;
+        }
+        let current = self.options_state.ui_layout_file.clone();
+        let dialog = crate::desktop::FileQuestion {
+            title: "Choose a UI layout file",
+            filters: &[("UI layout", &["toml"]), ("Any file", &["*"])],
+            folder: current
+                .as_deref()
+                .map(std::path::Path::new)
+                .and_then(std::path::Path::parent)
+                .filter(|d| d.is_dir()),
+            parent: self.win.window.as_deref(),
+        };
+        let Some(path) = dialog.ask() else {
+            return;
+        };
+        let path = path.to_string_lossy().into_owned();
+        self.edit_setting(|_, opts, _| opts.ui_layout_file = Some(path));
     }
 
     /// `Delete` / `Backspace`: the row under the cursor back on its default,
@@ -1031,6 +1062,22 @@ impl PlayWindowApp {
                 }
             }
             OptionRow::PalClock => self.apply_pal_clock(),
+            OptionRow::UiLayoutFile => {
+                let path = self.options_state.ui_layout_file.clone();
+                let note = match crate::launcher::install_saved_ui_layout_file(path.as_deref()) {
+                    Ok(()) => format!(
+                        "UI layout file: {}",
+                        crate::launcher::ui_layout_file_label(path.as_deref())
+                    ),
+                    Err(e) => {
+                        // Not a layout: the row goes back to none rather
+                        // than saving a file the next start cannot use.
+                        self.options_state.ui_layout_file = None;
+                        format!("Not a UI layout: {e}")
+                    }
+                };
+                self.show_notice(note);
+            }
             _ if !row.is_game_option() => {
                 self.set_world_switches(&switches.switches);
                 self.remember_switch(|stored| copy_changed(&before, &switches.switches, stored));
@@ -1571,7 +1618,7 @@ pub(super) fn copy_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    const SETTINGS_ROWS: [OptionRow; 65] = SETTINGS_ROWS_DESKTOP;
+    const SETTINGS_ROWS: [OptionRow; 66] = SETTINGS_ROWS_DESKTOP;
 
     /// A controller line names the buttons the game's Cross and Circle are on.
     #[test]

@@ -2710,6 +2710,35 @@ impl LauncherApp {
         }
     }
 
+    /// The *UI layout file* row pressed: the file dialog, then the file
+    /// checked and saved as the row's value (`OptionsState::ui_layout_file`,
+    /// which the game installs as it starts). A file that does not read as
+    /// a layout says why on the status line and changes nothing.
+    fn choose_ui_layout_file(&mut self) {
+        let current = self.options.ui_layout_file.clone();
+        let dialog = FileQuestion {
+            title: "Choose a UI layout file",
+            filters: &[("UI layout", &["toml"]), ("Any file", &["*"])],
+            folder: current
+                .as_deref()
+                .map(Path::new)
+                .and_then(Path::parent)
+                .filter(|d| d.is_dir()),
+            parent: self.win.window.as_deref(),
+        };
+        let Some(path) = dialog.ask() else {
+            return;
+        };
+        match launcher::read_ui_layout_file(&path) {
+            Ok(_) => {
+                self.options.ui_layout_file = Some(path.to_string_lossy().into_owned());
+                self.option_changed(OptionRow::UiLayoutFile);
+            }
+            Err(e) => self.status = Some(vec![(format!("Not a UI layout: {e}"), WARN)]),
+        }
+        self.win.request_redraw();
+    }
+
     /// Whether the *Update* button shares *Play online*'s row: while there
     /// is an update (on offer, installing, failed or installed). It takes
     /// half a row rather than a row of its own, which the help box under
@@ -2901,6 +2930,9 @@ impl LauncherApp {
                 Some(p) => p.leave(),
                 None => evl.exit(),
             },
+            Item::Opt(OptionRow::UiLayoutFile) if dir >= 0 && self.panel == Panel::Options => {
+                self.choose_ui_layout_file();
+            }
             Item::Opt(row) => {
                 if self.panel != Panel::Options {
                     return;
