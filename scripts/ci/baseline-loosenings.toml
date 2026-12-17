@@ -3309,3 +3309,11 @@ changes = [
   ["films/dolk_p2_9/camera", 1, 2],
   ["films/dolk_p2_9/last", 0, 1],
 ]
+
+[[loosening]]
+file = "scripts/ci/pixel-reasons-baseline.json"
+reason = "Gap wave 85. Six field stills were recaptured beside their originals with the displayed-frame sidecar (the _displayed labels: conc3_ceremony_mist_monsters, conc3_ceremony_mist_pillar, concnow_field_door_hop, kor3_field_route_walk, kor_field_route_walk, urudre2_dark_floor). They join the stills set with 29376 differing pixels that no cause claims yet (pillar 17822, monsters 8493, kor 2735, concnow 267, kor3 43, urudre2 16), which is the whole rise; no existing still lost pixels. The fog-pool-empty-unseated cause closed when its seat moved into code, and field-shake-displayed-pair was re-measured on urudre2_dark_floor's new frame."
+changes = [
+  ["floors/stills/field/unexplained", 75368, 103492],
+  ["floors/stills/unexplained", 169834, 197821],
+]
