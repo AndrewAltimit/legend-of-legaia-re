@@ -482,7 +482,14 @@ impl FieldOccluders {
                 arms,
                 source: OccluderDraw {
                     list,
-                    key: crate::field_view_window::CellKey::of_draw(d),
+                    key: crate::field_view_window::CellKey::of_draw_reaching(
+                        d,
+                        crate::field_view_window::reach_of_extent(
+                            d.cell,
+                            [lo[0], lo[2]],
+                            [hi[0], hi[2]],
+                        ),
+                    ),
                     world_x: d.world_x,
                     world_z: d.world_z,
                     window: None,

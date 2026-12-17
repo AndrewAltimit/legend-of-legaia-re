@@ -22,6 +22,7 @@ impl World {
             ambient: std::mem::take(&mut self.ambient),
             stagers: std::mem::take(&mut self.props.stagers),
             stager_bytes: std::mem::take(&mut self.props.stager_bytes),
+            program_part_base: self.props.program_part_base,
             frame_step: self.clock.frame_step,
         };
         // A capture seat aims at the frame the comparison scores, which the
@@ -79,6 +80,7 @@ impl World {
             self.ambient = r.ambient;
             self.props.stagers = r.stagers;
             self.props.stager_bytes = r.stager_bytes;
+            self.props.program_part_base = r.program_part_base;
             self.clock.frame_step = r.frame_step;
         }
     }

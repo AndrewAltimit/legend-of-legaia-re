@@ -7,6 +7,7 @@
 //       [--vsync] [--paths] [--card file.mcr] [--card-block n] [--cpu-throttle n] [--trace]
 //       [--screens [scene]] [--trees n]
 //       [--uncheck id,id] [--check id,id] [--no-msaa] [--canvas-scale s] [--auto-quality]
+//       [--title-wait ms] [--title-prewarm]
 //
 // Serves `site/` itself, loads the disc named by LEGAIA_DISC_BIN through the page's
 // own file input, enters each scene through the page's own scene list and times the
@@ -24,6 +25,13 @@
 //
 // `--idle` waits that long at the boot-mode prompt before the first pick, as a player
 // reading it does: the page prewarms the first entry then.
+//
+// `--title-wait ms` holds the New Game path (`--paths`) on the title that long before
+// its first press and reports the title's animation-frame gaps over the wait (the
+// longest, the 99th percentile, and how many ran past twice the median): the title's
+// stutter. `--title-prewarm` turns on the page's *Prepare graphics on the title* box
+// first (stored in the page's localStorage), so the pair of runs prices the box: the
+// stutter it adds and the New Game entry it saves.
 //
 // `--vsync` leaves the browser's frame pacing on. Without it the cadence row reads how
 // fast the page can go; with it, whether it holds the display's rate.
@@ -687,6 +695,9 @@ async function playerPath(browser, port, kind, errors) {
   const page = await context.newPage();
   page.on('pageerror', (e) => { errors.push(e.message); console.error('PAGEERR', e.message); });
   await page.addInitScript(instrument, NO_MSAA);
+  if (arg('title-prewarm')) {
+    await page.addInitScript(() => { try { localStorage.setItem('legaia-play-prewarm-title', '1'); } catch (e) { /* blocked */ } });
+  }
   if (THROTTLE) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
   await page.goto(`http://127.0.0.1:${port}/${PLAY_URL}`);
   await (await page.$('input[type=file]')).setInputFiles(disc);
@@ -709,8 +720,34 @@ async function playerPath(browser, port, kind, errors) {
     B.on = false;
   });
   let block = null;
+  let title = null;
   if (kind === 'new_game') {
     await page.evaluate(() => { window.__playBootNewGame(); });
+    if (arg('title-wait')) {
+      /* The title's own frames, timed by a frame callback beside its loop. */
+      title = await page.evaluate(async (ms) => {
+        const gaps = [];
+        let last = 0;
+        const t0 = performance.now();
+        await new Promise((res) => {
+          const tick = (t) => {
+            if (last) gaps.push(t - last);
+            last = t;
+            if (performance.now() - t0 < ms) requestAnimationFrame(tick); else res();
+          };
+          requestAnimationFrame(tick);
+        });
+        const sorted = gaps.slice().sort((a, b) => a - b);
+        const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] || 0;
+        const median = at(0.5);
+        return { frames: gaps.length, median_ms: median, p99_ms: at(0.99), max_ms: sorted[sorted.length - 1] || 0,
+          over_2x_median: gaps.filter((g) => g > 2 * median).length,
+          prewarmed: !!document.getElementById('play-prewarm-title') && document.getElementById('play-prewarm-title').checked };
+      }, +arg('title-wait'));
+      console.log(`${kind}: title over ${arg('title-wait')} ms${title.prewarmed ? ' (Prepare graphics on the title: on)' : ''}: `
+        + `${title.frames} frames, median ${title.median_ms.toFixed(1)} ms, p99 ${title.p99_ms.toFixed(1)}, `
+        + `longest ${title.max_ms.toFixed(1)}, ${title.over_2x_median} past twice the median`);
+    }
     /* Past the logos, the title's Start, its New Game row and the rules screen. */
     const started = Date.now();
     for (let i = 0; Date.now() - started < 60000; i++) {
@@ -759,7 +796,7 @@ async function playerPath(browser, port, kind, errors) {
     await context.close();
     return { reading: false, why: 'no scene entered' };
   }
-  const row = { reading: true, ...r, memory: await memoryRow(page), card_block: block };
+  const row = { reading: true, ...r, memory: await memoryRow(page), card_block: block, title };
   console.log(`${kind}: entry ${r.entry_ms.toFixed(0)} ms, first ${(r.first_ms || 0).toFixed(0)}, worst of the next ${r.frames_after} ${r.entry_worst_ms.toFixed(0)}; landed in ${r.scene}${block ? `; card ${path.basename(CARD)}: ${block}` : ''}`);
   printRows({ memory: row.memory });
   await context.close();

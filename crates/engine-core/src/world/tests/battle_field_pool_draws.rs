@@ -36,6 +36,7 @@ fn mist_sheet() -> crate::world::ambient::AmbientPart {
         cycler: Default::default(),
         prev_morph_weights: Default::default(),
         last_vm_ops: 0,
+        scroll_fired: false,
     }
 }
 
@@ -102,4 +103,32 @@ fn the_camera_offset_ease_stands_still_in_a_battle() {
         let _ = w.tick();
     }
     assert_eq!(w.camera.offset_ease, 0x3C);
+}
+
+/// Retail walks the part list behind the list-`0` script contexts whether
+/// or not it held anything when the pass began, so a part a record context
+/// seats takes its walk tick on that pass (`FUN_80021B04` links it at list
+/// `1`'s tail). A pass that banked no tick on an empty list banks one when
+/// the scripts seated parts, and only on a pass.
+#[test]
+fn a_part_seated_on_an_empty_list_takes_the_pass_walk() {
+    let mut w = World::new();
+    w.ambient.walk_pass_unbanked = true;
+    w.bank_part_walk_for_new_parts(true);
+    assert_eq!(
+        w.ambient.pending_game_ticks, 0,
+        "nothing seated, nothing to walk"
+    );
+    assert!(!w.ambient.walk_pass_unbanked, "the pass's mark is spent");
+
+    w.ambient.walk_pass_unbanked = true;
+    w.ambient.fx.push(mist_sheet());
+    w.bank_part_walk_for_new_parts(false);
+    assert_eq!(w.ambient.pending_game_ticks, 0, "no walk between passes");
+
+    w.ambient.walk_pass_unbanked = true;
+    w.bank_part_walk_for_new_parts(true);
+    assert_eq!(w.ambient.pending_game_ticks, 1, "the seating pass walks it");
+    w.bank_part_walk_for_new_parts(true);
+    assert_eq!(w.ambient.pending_game_ticks, 1, "one walk a pass");
 }

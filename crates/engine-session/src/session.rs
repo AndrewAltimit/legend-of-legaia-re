@@ -40,6 +40,7 @@ mod cast_pace;
 mod construct;
 mod disc_tables;
 mod field_menu;
+use field_menu::PauseRelease;
 mod frame_steps;
 mod frame_tick;
 mod scene_entry;
@@ -308,6 +309,11 @@ pub struct BootSession<S: AudioSink> {
     /// The field's fade to black around the pause menu (`FUN_801ED308`'s
     /// `_DAT_8007B440`) - see [`legaia_engine_system::pause_wipe`].
     pause_wipe: legaia_engine_system::pause_wipe::PauseWipe,
+    /// The pause session `FUN_801ED308` still runs after its menu closed:
+    /// `Some(vsyncs)` once its lifting ramp has run out, the teardown frame
+    /// left; `None` with no closed session alive
+    /// ([`Self::pause_session_holds_player`]).
+    pause_release: Option<PauseRelease>,
     /// The blip the pause menu's last [`Self::tick`] sounds
     /// ([`Self::take_pause_menu_blip`]): the play hosts' rule
     /// (`field_menu_dispatch::pause_frame_blip`) over the edge the menu read.
@@ -582,6 +588,12 @@ mod tests {
         // The hold over, the menu covers the field and draws as the menu.
         assert_eq!(s.frame_draw_mode(), SceneMode::Menu);
         s.close_field_menu();
+        // The closed menu's session holds the player until it has ramped
+        // the wipe down and torn down.
+        assert!(s.pause_session_holds_player());
+        while s.pause_session_holds_player() {
+            s.step_pause_wipe();
+        }
         // With the hold skipped (the enhanced default) there is no such frame.
         s.host.world.mode = SceneMode::Field;
         s.host.world.toggles.skip_load_holds = true;

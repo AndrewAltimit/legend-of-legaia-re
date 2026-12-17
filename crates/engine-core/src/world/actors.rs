@@ -249,11 +249,27 @@ impl World {
     /// is the GTE blend `FUN_8005B038`), and what shows the blend is the
     /// environment instances of that model.
     // REF: FUN_8002174C
+    ///
+    /// A pool actor seated from a handler descriptor
+    /// ([`Self::spawn_handler_actor`]: the MAN loader's submode driver and
+    /// scene actor, a scripted-scene controller, a colour tween, a
+    /// reflection controller) draws nothing either unless a spawn gave it a
+    /// model of its own (`tmd_ref`, the `FUN_80024D78` object table that sets
+    /// the renderable bit). The pool hands these out from the top down, so
+    /// on a scene whose pack runs past slot 62 they sit on slots the scene
+    /// pre-binds to its own TMDs, parked at the origin: drawn, they painted
+    /// `town01`'s TMDs 62 and 63 (a stretch of the palisade) wherever a
+    /// shot looked at `(0, 0, 0)`.
     // REF: FUN_8001D140 (the render dispatcher's allocated-list walk)
+    // REF: FUN_80020DE0, FUN_80024D78
     pub fn actor_slot_drawn(&self, slot: usize) -> bool {
-        self.actors
-            .get(slot)
-            .is_some_and(|a| a.tmd_binding.is_some() && a.active && a.morph_weights.is_none())
+        self.actors.get(slot).is_some_and(|a| {
+            a.tmd_binding.is_some()
+                && a.active
+                && a.morph_weights.is_none()
+                && (a.handler == legaia_engine_field::actor_handler::ActorHandler::None
+                    || a.tmd_ref.is_some())
+        })
     }
 
     /// Whether the scene hides actor `slot` outright: the opening prologue

@@ -67,6 +67,13 @@ pub(super) fn dry_placement(scene: &str, anchor: (u8, u8), flags: &BTreeSet<u16>
         })
 }
 
+/// The flags under which prop `anchor` in `scene` was last played from
+/// placed seats alone, or refused for want of a walkable one, to no effect
+/// ([`note_placement`]).
+pub(super) fn refused_under(scene: &str, anchor: (u8, u8)) -> Option<BTreeSet<u16>> {
+    DRY_PLACED.with(|d| d.borrow().get(&(scene.to_string(), anchor)).cloned())
+}
+
 /// Record how the walked hand's beat on prop `anchor` in `scene` went:
 /// `dry` when it was played from placed seats alone and moved no flag
 /// (`flags` as they stand), else the memo is cleared.
@@ -87,6 +94,36 @@ pub(super) fn note_placement(scene: &str, anchor: (u8, u8), dry: bool, flags: &B
 /// Forget every dry placement: a fresh run.
 pub(super) fn reset_dry_placements() {
     DRY_PLACED.with(|d| d.borrow_mut().clear());
+}
+
+thread_local! {
+    /// Set while a continuous stretch that stalled with props refused is
+    /// played again from its milestone's save, with the placements and the
+    /// far-prop rule of part B, each placement counted
+    /// ([`last_resort_wanted`]).
+    pub(super) static LAST_RESORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the pad hand places the player at an examine or a touch it
+/// cannot walk to. Part B does: its segments start from retail's anchors,
+/// and its `rim_elm_restored -> ravine` crosses `dolk` only with the
+/// Lightning Gate switches placed. The continuous run refuses such a
+/// placement, and the prop waits for a round whose flags lead to a seat
+/// the walk takes; only a stretch that stalls so is played again with
+/// placements, as a last resort ([`last_resort_wanted`]).
+pub(super) fn examine_placements_allowed() -> bool {
+    !continuous::PLAYS_ON.with(std::cell::Cell::get) || LAST_RESORT.with(std::cell::Cell::get)
+}
+
+/// Whether a continuous stretch that stalled with props refused is played
+/// again from its milestone's save with the placements allowed
+/// ([`LAST_RESORT`]): not under `LEGAIA_FGL_NO_SHORTCUTS`, where the stall
+/// is the result, nor once the stretch has been so played.
+pub(super) fn last_resort_wanted(refused_since: u64) -> bool {
+    pad_props()
+        && !shortcuts_refused()
+        && !LAST_RESORT.with(std::cell::Cell::get)
+        && placements_made() > refused_since
 }
 
 /// Count one use of the shortcut `name`, when the pad hand is driving.

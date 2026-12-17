@@ -158,7 +158,7 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 | `Ctrl`+`O` | Open the file dialog |
 | `Ctrl`+`V`; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | Enter a disc path (`Enter` uses it, `Esc` clears it) |
 | `Ctrl`+`C`, a click on the help box | Copy the report of a game that stopped with an error, for a bug report |
-| `Esc` | Leave the *Controls* or *Recent* page, or quit |
+| `Esc` | Take back a second press the screen is waiting for (a reset, a removal), then leave the disc finder, the *Controls*, *Recent* or *Mods* page, or quit |
 
 With a controller:
 
@@ -276,8 +276,9 @@ The browser version differs from the desktop version in these ways:
 - The engine, drawing and sound share one thread. On a slow computer the page
   lowers its quality to keep the frame rate, and a long pause can interrupt
   the sound.
-- Saves are in the browser's storage. Export a save to keep it or to load it
-  in the desktop version.
+- Saves are in the browser's storage, and clearing the browsing history,
+  cache or site data can delete them. Export the memory card or a save to a
+  file to keep it, or to load it in the desktop version.
 - It can join an online room but cannot host one, and it cannot reload an
   expansion pack from a folder as you edit it.
 - It has no DLSS, and its temporal AA does not upscale, so there is no
@@ -341,8 +342,14 @@ your controller if you used that last.
 
 ### Quitting
 
-Press `Esc` twice within three seconds to quit the desktop version. The first
-press shows *Press Esc again to quit*. If you started from the launcher, press
+Inside a menu `Esc` goes back, as Circle does: it closes the pause menu's
+screens one at a time, backs out of the title's Continue and New Game rules
+screens, and closes the `F12` panel. In the launcher it returns from a page
+(and from the disc finder to the page that opened it).
+
+On the field, in a battle or on the title, press `Esc` twice within three
+seconds to quit the desktop version. The first press shows *Press Esc again to
+quit*. If you started from the launcher, press
 `Esc` and then `Backspace` to return to it, or use *Back to launcher* on the
 `F12` Tools page. The window's close button and `Alt`+`F4` also ask first.
 
@@ -621,7 +628,9 @@ set --config-file` for the keys). `LEGAIA_ENGINE_CONFIG_DIR` and
   when the game starts.
 - `window-placement.toml`: The position and size of the windows (`game_size`).
 
-In the browser, everything is in the browser's storage.
+In the browser, everything is in the browser's storage, so clearing the
+site's data removes saves and settings alike; export the memory card to keep
+the saves.
 
 ## Options
 
@@ -859,8 +868,10 @@ a 4:3 picture they are all the same.
 The save screen stays in the middle in every layout, and Wide Large enlarges
 it where the screen is tall enough. `--ui-layout original|wide|wide-large`
 sets a layout for one session. You can write your own in a `ui_layout.toml`
-file for an [expansion pack](making-expansion-packs.md#ui-layout), and
-`--ui-layout-file <FILE>` tries one without a pack.
+file for an [expansion pack](making-expansion-packs.md#ui-layout), or use one
+without a pack: the *UI layout file* row under it (launcher and `F12`) keeps
+the file you choose for every start, and `--ui-layout-file <FILE>` tries one
+for a single session.
 
 #### Related settings
 
@@ -1022,8 +1033,9 @@ change scene from the title, the pause menu, a fight, a movie or a minigame.
 - *Fishing*, *Slot machine*, *Baka Fighter*, *Muscle Dome*, *Dance* and *Dance
   how-to* start the minigames. *Game modes* and *Trading cards* open the
   port's own.
-- *Party*, *Battle music*, *Teach the lead* (a spell), *Story flag* and
-  *Effect outlines* are for testing ([debug options](#debug-options)).
+- *Party*, *Battle music*, *Teach a spell* (to the member on *Teach to*),
+  *Story flag* and *Effect outlines* are for testing
+  ([debug options](#debug-options)).
 - *GameShark file* loads the codes in the file given with `--cheat-file`, or
   in `legaia-codes.txt` in the settings folder.
 

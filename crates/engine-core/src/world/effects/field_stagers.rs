@@ -16,6 +16,7 @@ impl World {
     pub fn install_field_stagers(&mut self, entry_bytes: &[u8]) {
         self.props.active_fx.clear();
         self.props.stager_bytes = entry_bytes.to_vec();
+        self.props.program_part_base = None;
         self.props.stagers =
             legaia_scene_formats::scene_event_scripts::move_stager_records(entry_bytes)
                 .unwrap_or_default();

@@ -235,6 +235,7 @@
 /tooling/field-op-census.html
 /tooling/frame-bench.html
 /tooling/frame-hash.html
+/tooling/free-run.html
 /tooling/full-game-ladder.html
 /tooling/gate-replay.html
 /tooling/ghidra.html
@@ -259,8 +260,10 @@
 /tooling/releases.html
 /tooling/retail-compare-battle-drive.html
 /tooling/retail-compare-battle-seed.html
+/tooling/retail-compare-case-notes.html
 /tooling/retail-compare-divergence.html
 /tooling/retail-compare-image.html
+/tooling/retail-compare-reference.html
 /tooling/retail-compare-seeding.html
 /tooling/retail-compare.html
 /tooling/retail-kernel-differential-cast-walks.html
@@ -273,6 +276,7 @@
 /tooling/rom-patcher-options.html
 /tooling/rom-patcher.html
 /tooling/save-editor.html
+/tooling/score-distribution.html
 /tooling/soak-harness.html
 /tooling/spine-flag-writers-capture.html
 /tooling/static-overlay-pipeline.html

@@ -237,6 +237,10 @@ pub struct AudioDirector<S: AudioSink> {
     switch: scene_switch::SceneSwitchHold,
     /// The ticks go undrawn: nothing keys ([`Self::begin_undrawn`]).
     undrawn: bool,
+    /// The voice span each positional emitter's key started, by its `(cue,
+    /// first voice)`: what its release keys off when the cue's descriptor
+    /// no longer resolves ([`Self::drive_sfx_emitters`]).
+    emitter_spans: Vec<((i32, i16), std::ops::Range<i32>)>,
     /// The sounding CD-XA line's fade, `(frames left, of)`
     /// ([`Self::fade_out_xa`]).
     xa_fade: Option<(u8, u8)>,
@@ -346,6 +350,7 @@ impl<S: AudioSink> AudioDirector<S> {
             pack: Default::default(),
             switch: Default::default(),
             undrawn: false,
+            emitter_spans: Vec::new(),
             xa_fade: None,
         }
     }

@@ -38,6 +38,9 @@ use wasm_bindgen::prelude::*;
 pub(crate) struct SceneLightCache {
     /// The scene the cache was derived for.
     pub scene: String,
+    /// The actors' live models the prop sets were derived under
+    /// (`FieldActors::live_models`).
+    pub models: Vec<i32>,
     /// The static (`.MAP` placement + terrain) lights, world space.
     pub statics: Vec<ScenePointLight>,
     /// The MAN actor props' light sets at their spawn anchors.
@@ -63,14 +66,37 @@ impl LegaiaRuntime {
         )
     }
 
-    /// Derive (once per scene) the static + prop light sets.
+    /// Derive the static + prop light sets once per scene, and the prop sets
+    /// again when a script re-binds an actor to another model: the native
+    /// window re-derives them on that re-upload, and a stale set left the
+    /// page without the lights of props a cutscene re-binds (`uru` `P2[30]`'s
+    /// ring of eight, slots 7 to 14).
     fn ensure_scene_lights(&mut self) {
         let name = self.scene_name();
-        if self.scene_lights.as_ref().is_some_and(|c| c.scene == name) {
+        let models = self
+            .scene_host
+            .host()
+            .map(|h| self.actors.live_models(h))
+            .unwrap_or_default();
+        if let Some(c) = self.scene_lights.as_mut()
+            && c.scene == name
+        {
+            if c.models == models {
+                return;
+            }
+            c.models = models;
+            if let Some(host) = self.scene_host.host() {
+                let banks = crate::field_actors::ActorBanks {
+                    scene_anm: self.scene_anm.as_ref(),
+                    locomotion_anm: self.locomotion_anm.as_ref(),
+                };
+                c.props = self.actors.prop_light_sets(host, banks);
+            }
             return;
         }
         let mut cache = SceneLightCache {
             scene: name,
+            models,
             ..Default::default()
         };
         if let (Some(f), Some(res)) = (self.field.as_ref(), self.res()) {

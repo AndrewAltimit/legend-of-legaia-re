@@ -513,6 +513,13 @@ fn seed_and_settle_cut(
     let save = retail
         .seed_save()
         .context("retail state has no liftable save window")?;
+    // The seed's card load raises the loader's "first scene since boot"
+    // flag (`World::man_load_entry_flags`); a state is no such scene unless
+    // its own bank says so, so it keeps the state's bit.
+    let first_scene = super::save_flags::system_flag_held(
+        &save,
+        legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
+    );
     match order {
         // The engine's own card-load path: flags, landing, whole save.
         SeedOrder::Resume => match door {
@@ -535,6 +542,8 @@ fn seed_and_settle_cut(
             session.host.world.load_full(save);
         }
     }
+    session.host.world.man_load_first_scene = first_scene;
+    session.host.world.reapply_man_load_entry_flags();
     // Retail's measured frame step is load history (`World::seed_frame_step`,
     // `RetailObs::seat_step`).
     session.host.world.seed_frame_step(retail.seat_step());

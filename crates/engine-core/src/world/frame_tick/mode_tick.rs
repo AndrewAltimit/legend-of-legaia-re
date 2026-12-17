@@ -633,9 +633,11 @@ impl World {
             // once, every `rand()` op among them. The dance hall's tree is
             // its own (`World::stage_dance_ambient`) and does tick.
             // REF: FUN_8001E1B4
-            if !self.ambient.fx.is_empty() && self.field_lists_walk() {
+            let walks = self.field_lists_walk();
+            if !self.ambient.fx.is_empty() && walks {
                 self.ambient.pending_game_ticks = (self.ambient.pending_game_ticks + 1).min(600);
             }
+            self.ambient.walk_pass_unbanked = self.ambient.fx.is_empty() && walks;
             self.tick_actor_physics();
             // The `jalr node[+0x0C]` arm of the same walk: run the ported
             // per-frame handler kernels (the colour tween, the field VM
@@ -688,10 +690,15 @@ impl World {
         // skip; the player skips the WHOLE opening through the hand-off
         // packet instead - see `take_prologue_handoff`). Clear it once every
         // page has scrolled off so the suspended cutscene timeline resumes.
-        // The roller counts vsyncs and runs one handler pass per
-        // `frame_step`-vsync retail frame it was opened at (`cutscene_narration`).
+        // The roller is an actor: the walk runs one handler pass a game
+        // frame, which adds that frame's step (`FUN_80037174`,
+        // `0x80037228..0x80037250`). It counts vsyncs and runs a pass every
+        // `frame_step` of them at the world's step, which follows the step
+        // as it changes under the crawl (`cutscene_narration`).
+        let step = u16::from(self.clock.frame_step);
+        let vsyncs = self.clock.display_frame_step as u32;
         if let Some(narration) = &mut self.cutscene.narration
-            && !narration.tick(self.clock.display_frame_step as u32)
+            && !narration.tick_at_step(vsyncs, step)
         {
             self.cutscene
                 .crawl_released
@@ -1085,6 +1092,7 @@ impl World {
                 if !scripts_held && !install_ran {
                     self.step_field_frame_slice();
                 }
+                self.bank_part_walk_for_new_parts(actor_tick_fired);
                 // The emitter's handler runs behind the scripts in the list
                 // walk, so on the pass a script raises the particle gate
                 // `_DAT_8007B854` (`4C 30`) the emitter already draws: the
@@ -1297,6 +1305,7 @@ impl World {
                 if !install_ran {
                     self.step_field_frame_slice();
                 }
+                self.bank_part_walk_for_new_parts(actor_tick_fired);
                 // The op-`0x43` scripted arcs a world-map record starts fly on
                 // the same field-overlay pool actors as the field's (arc
                 // helper `FUN_801D5C08` + release watcher `FUN_801D5D60`).

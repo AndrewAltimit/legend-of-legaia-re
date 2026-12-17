@@ -91,6 +91,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes how many pixels of each captured battle frame the stage hides of the effects without the link rule, and the two pictures; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_PIPELINE_THREADS",
+        "additive": False,
+        "note": "sets how many threads build the render pipelines ahead (a measurement knob); every pipeline is the one it was, so nothing drawn changes",
+    },
+    {
         "env": "LEGAIA_DIAG_NO_STAGE_LINKS",
         "additive": False,
         "note": "depth-tests a clean battle frame's effects against the stage per pixel, the frame without the link rule; draws nothing of its own",
@@ -183,6 +188,10 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_FILM_GHOST_POSE", "additive": False, "note": "cast-film harness seat: the camera of retail's pass before the inject, which the first near-camera ghost pass tests; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},
+    {"env": "LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY", "additive": False, "note": "retail-compare child: a capture-band 0x70 step seed opens on the pass entering its arm; harness seat, draws nothing"},
+    {"env": "LEGAIA_DIAG_LEADIN_BAND", "additive": False, "note": "retail-compare child: the lead-in's table pricing ends where the drive's acting seat enters the capture band (0x6E..=0x70), so the census prices the band's opening; harness seat, draws nothing"},
+    {"env": "LEGAIA_DIAG_S5E_PAGER_KEEPS_CLIP", "additive": False, "note": "battle: the module pager's queue leaves a sounding CD-XA clip playing (the port before FUN_8003E800's stop at 0x8003E850); A/B seat, draws nothing"},
+    {"env": "LEGAIA_DIAG_S5E_PAGER_LOG", "additive": False, "note": "append a line to the named file whenever the battle module pager stops a sounding clip; diagnostics, draws nothing"},
     {"env": "LEGAIA_DIAG_FRAME_STEP_SEED_ARM", "additive": False, "note": "retail-compare child: the capture arm a 0x70 step seed speaks for; past it the band's arm tables price the passes; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_STEP_ARM", "additive": False, "note": "audio-pcm cast_steps: open the retail step track on the state's own instant (state,phase,band word) instead of cast begin; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_RING_AT_FRAME_END", "additive": False, "note": "audio-pcm cast_steps: key battle ring cues at the end of their frame step, as retail's frame driver does; sound timing of a harness channel, draws nothing"},

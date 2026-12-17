@@ -24,6 +24,16 @@
 
 set -euo pipefail
 
+# Warn (never fail) when CARGO_TARGET_DIR points into another worktree, even
+# on a skipped run: a lane that builds into another tree's target/ tests that
+# tree's artefacts.
+_target_dir_lib="$(git rev-parse --show-toplevel)/scripts/lib/target-dir.sh"
+if [[ -f "$_target_dir_lib" ]]; then
+    # shellcheck source=../lib/target-dir.sh
+    source "$_target_dir_lib"
+    legaia_check_target_dir || true
+fi
+
 if [[ "${LEGAIA_SKIP_PRECOMMIT:-0}" == "1" ]]; then
     printf '[pre-commit] LEGAIA_SKIP_PRECOMMIT=1 -- skipping checks\n' >&2
     exit 0

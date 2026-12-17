@@ -3011,6 +3011,7 @@
     "engine-screens",
     "engine-session",
     "engine-shell",
+    "engine-ui",
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-title/README.md"
@@ -3048,6 +3049,7 @@
     "engine-camera",
     "engine-expansion",
     "engine-modes",
+    "engine-title",
     "expansion-format",
     "font",
     "game-tables",

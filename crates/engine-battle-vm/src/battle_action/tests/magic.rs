@@ -16,7 +16,20 @@ fn magic_cast_begin_capture_spell_routes_to_capture_branch() {
             ..
         } if to == ActionState::MagicCaptureBranch.as_byte()
     ));
-    assert!(host.take().contains(&Event::LoadCapture(0x42)));
+    let events = host.take();
+    assert!(events.contains(&Event::LoadCapture(0x42)));
+    // `jal 0x8003EC70` at `0x801E44EC`: the capture route pages its module.
+    assert!(events.contains(&Event::ModulePager));
+}
+
+/// A plain cast pages no module.
+#[test]
+fn magic_cast_begin_plain_spell_pages_no_module() {
+    let (mut ctx, mut host) = fresh(ActionCategory::Magic, 1);
+    ctx.action_state = ActionState::MagicCastBegin.as_byte();
+    host.actors[1].params[0] = 0x42;
+    step(&mut host, &mut ctx);
+    assert!(!host.take().contains(&Event::ModulePager));
 }
 
 /// The capture route raises the action-in-progress marker `ctx[+0x243]`
@@ -116,6 +129,8 @@ fn magic_pre_cast_wait_summon_route() {
             ..
         } if to == ActionState::SummonInvoke.as_byte()
     ));
+    // `jal 0x8003EC70` at `0x801E463C`: the summon route pages its module.
+    assert!(host.take().contains(&Event::ModulePager));
 }
 
 /// Full magic-spell flow walking from `MagicCastBegin` all the way to

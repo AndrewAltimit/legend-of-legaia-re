@@ -124,6 +124,12 @@ pub struct FieldRender {
     /// [`LegaiaRuntime::field_mesh_key`]: taken on the first ask after a
     /// rebuild and dropped by the next tick, which may animate the VRAM.
     pub mesh_key_vram: Option<legaia_engine_scene::mesh_memo::ContentKey>,
+    /// Per-draw mesh reach past its cell (`field_env::draw_reach`), parallel
+    /// to [`Self::placements`] and [`Self::terrain`]: the widescreen column
+    /// guard's margin (`CellKey::reach`), the native window's `cell_keys`.
+    pub placement_reach: Vec<u8>,
+    /// See [`Self::placement_reach`].
+    pub terrain_reach: Vec<u8>,
 }
 
 /// The lead party member's field-form actor: the object-local mesh, its
@@ -379,6 +385,8 @@ pub fn build_field_render(
     let planes = legaia_engine_scene::coplanar_draws::draw_plane_summaries(&combined, res);
     let coplanar_offsets =
         legaia_engine_scene::coplanar_draws::coplanar_draw_offsets(&combined, &planes);
+    let placement_reach = field_env::draw_reaches(&placements, res);
+    let terrain_reach = field_env::draw_reaches(&terrain, res);
     FieldRender {
         env_tmds,
         placements,
@@ -396,6 +404,8 @@ pub fn build_field_render(
         placement_scales,
         decoration_start,
         mesh_key_vram: None,
+        placement_reach,
+        terrain_reach,
     }
 }
 

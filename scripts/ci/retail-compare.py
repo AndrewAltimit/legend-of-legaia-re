@@ -8,11 +8,11 @@ the main checkout, not beside the worktree - builds the engine binary unless
 told not to, and runs the corpus with the report under a gitignored
 directory. See `docs/tooling/retail-compare.md`.
 
-    scripts/ci/retail-compare.py                 # state channels only
-    scripts/ci/retail-compare.py --images        # + frames (needs a display)
-    scripts/ci/retail-compare.py --check         # assert the committed ratchet
-    scripts/ci/retail-compare.py --bless         # update the baseline (merges: unmeasured states/channels keep their values)
-    scripts/ci/retail-compare.py --smoke clean   # smoke tier: clean 3x frames, broken-frame check, no ratchet
+    scripts/ci/retail-compare.py --filter garmel          # state channels of the matching states
+    scripts/ci/retail-compare.py --images --filter =LABEL # + frames (needs a display)
+    scripts/ci/retail-compare.py --all --images --check  # the whole corpus against the committed ratchet
+    scripts/ci/retail-compare.py --all --bless           # update the baseline (merges: unmeasured states/channels keep their values)
+    scripts/ci/retail-compare.py --all --smoke clean     # smoke tier: clean 3x frames, broken-frame check, no ratchet
     scripts/ci/retail-compare.py --jobs 1        # one state at a time (default: several, same report)
     scripts/ci/retail-compare.py --fresh         # measure every state, ignoring the result cache
     scripts/ci/retail-compare.py --check-split   # disc-free: the baseline's retail / patched-disc lists match the manifest
@@ -23,6 +23,15 @@ manifest tags with a `resident_patch` (mod states: Delilas party swap,
 shiny-Seru, the location rename, the seed-code starting bag), which `--check`
 reports as `[patched-drift]` and never fails on. `--check-split` needs neither
 the disc nor a build, so it runs as a repo gate.
+
+A run takes `--filter` or `--all`. The whole corpus is the end gate's run and
+holds the box for a long time, so an unfiltered run without `--all` is refused.
+A filtered run leaves out the states the manifest marks with a
+`resident_patch` (they measure a mod, not retail) unless `--allow-patched` is
+given, and refuses outright when the filter selects only such states. The
+driver also refuses an engine binary built without the `oracles` feature
+(`lane_guards.require_oracles`) and warns when `CARGO_TARGET_DIR` points into
+another worktree.
 
 Exit 0 and a `[skip]` line when the library or the extracted disc is missing,
 matching the repo's disc-gated convention.
@@ -35,6 +44,9 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "retail-compare-baseline.json"
@@ -129,6 +141,21 @@ def check_split(verbose: bool) -> int:
     return 0
 
 
+def retail_filter(spec: str, allow_patched: bool) -> str | None:
+    """`spec` with the patched-disc states it selects left out; None (refused)
+    when it selects only those (`lane_guards.retail_only_filter`)."""
+    if allow_patched:
+        return spec
+    kept, patched = lane_guards.retail_only_filter(spec, lane_guards.scenarios(MANIFEST))
+    if patched:
+        print(f"[retail-compare] leaving out {len(patched)} patched-disc state(s) "
+              f"({', '.join(patched[:6])}{', ...' if len(patched) > 6 else ''}); "
+              "--allow-patched keeps them", file=sys.stderr)
+    if kept is None:
+        print("[retail-compare] refuse: the filter selects only patched-disc states", file=sys.stderr)
+    return kept
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--images", action="store_true", help="score frames too")
@@ -152,9 +179,22 @@ def main() -> int:
     ap.add_argument("--check-split", action="store_true",
                     help="disc-free: check the baseline's retail / patched-disc lists against the manifest, run nothing")
     ap.add_argument("--verbose", action="store_true", help="--check-split: list the patched-disc states")
+    ap.add_argument("--all", action="store_true",
+                    help="run the whole corpus (the end gate's run); a run without --filter needs it")
+    ap.add_argument("--allow-patched", action="store_true",
+                    help="keep the patched-disc (resident_patch) states a --filter selects")
     a = ap.parse_args()
     if a.check_split:
         return check_split(a.verbose)
+    if a.all and a.filter:
+        ap.error("--all and --filter exclude each other")
+    if not a.all and not a.filter:
+        ap.error("a run takes --filter (the states your change touches) or --all (the whole "
+                 "corpus, the end gate's run)")
+    if a.filter:
+        a.filter = retail_filter(a.filter, a.allow_patched)
+        if a.filter is None:
+            return 2
     if a.bless and a.no_build:
         ap.error("--bless always builds: a baseline must come from the tree it is committed with")
     if a.smoke and (a.bless or a.check):
@@ -172,12 +212,14 @@ def main() -> int:
         return 0
 
     if not a.no_build:
+        lane_guards.warn_foreign_target_dir("retail-compare")
         subprocess.run(
             ["cargo", "build", "-p", "legaia-engine-shell", "--profile", PROFILE,
              "--features", "oracles", "--bin", "legaia-engine"],
             cwd=REPO, check=True,
         )
     exe = Path(os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target" / PROFILE / "legaia-engine")
+    lane_guards.require_oracles(exe, "retail-compare")
     cmd = [str(exe), "retail-compare", "--out", a.out,
            "--library", str(library), "--extracted-root", str(extracted),
            "--manifest", str(REPO / "scripts" / "scenarios.toml"),

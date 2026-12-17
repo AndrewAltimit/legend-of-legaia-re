@@ -219,6 +219,7 @@ pub(super) fn magic_cast_begin<H: BattleActionHost + ?Sized>(
     let spell_id = host.actor(slot).map(|a| a.params[0]).unwrap_or(0);
     let capture = host.is_capture_spell(spell_id);
     if capture {
+        host.battle_module_pager();
         host.load_capture_archive(spell_id);
         // The capture path raises the action-in-progress marker on its way
         // into the debit (`li v0,0x1; sb v0,0x243(v1)` at `0x801E44F8`), so
@@ -306,6 +307,8 @@ pub(super) fn magic_pre_cast_wait<H: BattleActionHost + ?Sized>(
         // still steps, and a `0xFF` there still ends the action.
         ctx.camera_frame_height = super::summon::SUMMON_ROUTE_FRAME_HEIGHT;
         host.camera_frame_height(super::summon::SUMMON_ROUTE_FRAME_HEIGHT);
+        // `jal 0x8003EC70` at `0x801E463C`: the summon's module page.
+        host.battle_module_pager();
     }
 
     // Bump, then read + stage (`0x801E4644..0x801E4664`).

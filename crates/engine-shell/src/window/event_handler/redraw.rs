@@ -169,6 +169,32 @@ impl PlayWindowApp {
         }
     }
 
+    /// `LEGAIA_DIAG_LEADIN_BAND=1`: the lead-in ends where the drive's
+    /// acting seat enters the capture band (its pager `0x6E`), not at the
+    /// capture's gate. The band's opening passes are the captured action's
+    /// own, and the census prices them on the capture's clock where the
+    /// action-state table holds a PCSX-Redux row for every console: the
+    /// table's `595` over Mednafen's poll share read `647` a pass, step
+    /// `3`, where `cort_evolved_final_crisis_mid_cast`'s ring holds the
+    /// late `0x6F` passes at `333..335` (step `2`). A harness device.
+    fn capture_band_opened(&self) -> bool {
+        use legaia_engine_capture::battle_drive::{BattleDrive, engine_seat};
+        if std::env::var_os("LEGAIA_DIAG_LEADIN_BAND").is_none() {
+            return false;
+        }
+        let world = &self.session.host.world;
+        let Some(BattleDrive::Action { seat, .. }) = self
+            .screenshot
+            .as_ref()
+            .and_then(|sc| sc.battle_drive.as_ref())
+        else {
+            return false;
+        };
+        world.mode == legaia_engine_mode::mode::SceneMode::Battle
+            && world.battle_ctx.active_actor == engine_seat(*seat, world.party.party_count)
+            && (0x6E..=0x70).contains(&world.battle_ctx.action_state)
+    }
+
     /// `LEGAIA_LEADIN_TABLE_COST` / `LEGAIA_LEADIN_SPAN_LAW`: hold the
     /// polygon census (with the command surfaces' pricing) / the span law
     /// off through the lead-in and give each
@@ -185,6 +211,7 @@ impl PlayWindowApp {
             return;
         }
         let met = self.capture_gate_met()
+            || self.capture_band_opened()
             || super::redraw_present::CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed);
         let toggles = &mut self.session.host.world.toggles;
         let Some(sc) = self.screenshot.as_mut() else {

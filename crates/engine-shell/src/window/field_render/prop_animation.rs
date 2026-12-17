@@ -283,12 +283,13 @@ impl PlayWindowApp {
                 }
                 None => base,
             };
-            if !legaia_engine_world_views::field_view_window::placed_actor_visible(
+            if !legaia_engine_world_views::field_view_window::placed_actor_reaching_visible(
                 &self.session.host.world,
                 view_cells.as_ref(),
                 model.w_axis.x as i32,
                 model.w_axis.z as i32,
                 p.key.cull_radius,
+                p.key.reach,
             ) {
                 continue;
             }
@@ -315,6 +316,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
                 if let Some(i) = p.baked.color {
@@ -324,6 +326,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
                 continue;
@@ -399,6 +402,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
             }
@@ -424,6 +428,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
             }

@@ -26,6 +26,17 @@ pub fn system_flag_held(save: &legaia_save::SaveFile, idx: u16) -> bool {
         .is_some_and(|b| b & (0x80u8 >> (idx & 7)) != 0)
 }
 
+/// The seed's card load raises the MAN loader's "first scene since boot"
+/// flag (`World::man_load_entry_flags`); a retail state is no such scene
+/// unless its own bank says so, so the seed keeps the state's bit.
+pub fn keep_first_scene_flag(
+    session: &mut legaia_engine_session::native::NativeSession,
+    held: bool,
+) {
+    session.host.world.man_load_first_scene = held;
+    session.host.world.reapply_man_load_entry_flags();
+}
+
 /// Raise or lower one system flag in a lifted save.
 pub fn set_system_flag(save: &mut legaia_save::SaveFile, idx: u16, on: bool) {
     if let Some(b) = save

@@ -2817,6 +2817,7 @@ dependencies = [
  "legaia-engine-expansion",
  "legaia-engine-field",
  "legaia-engine-modes",
+ "legaia-engine-title",
  "legaia-expansion-format",
  "legaia-font",
  "legaia-game-tables",

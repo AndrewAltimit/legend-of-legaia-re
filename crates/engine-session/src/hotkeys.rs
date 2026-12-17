@@ -258,7 +258,40 @@ impl FrontEndScreens {
         } = self;
         boot_logos || title || save_select || pause_menu || game_over
     }
+
+    /// What `Esc` does on a play host with these screens up
+    /// ([`EscapeAction`]). `rules_screen` is the New Game rules screen,
+    /// which sits on the world rather than among the front-end screens.
+    pub fn escape_action(self, rules_screen: bool) -> EscapeAction {
+        if self.pause_menu || self.save_select || rules_screen {
+            EscapeAction::Back
+        } else {
+            EscapeAction::QuitPrompt
+        }
+    }
 }
+
+/// What `Esc` does on a play host. Inside a menu it is the menu's own back
+/// press; at a root - the field, a battle, the title card, the logos, the
+/// game-over panel - it arms the native window's quit prompt (the page has
+/// no quit and leaves the key alone there).
+///
+/// Every menu that takes it backs out on Circle (the pause menu and the
+/// screens behind it, the title's Continue screen, the rules screen), so
+/// [`ESCAPE_BACK_BUTTON`] is that one button, tapped for one tick: the menu
+/// cannot tell the key from a controller's Circle, and a rebound Circle
+/// changes nothing (the tap is the button, not a key).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EscapeAction {
+    /// Tap [`ESCAPE_BACK_BUTTON`] into the menu.
+    Back,
+    /// The root: the quit prompt (native window only).
+    QuitPrompt,
+}
+
+/// The pad button `Esc` taps inside a menu ([`EscapeAction::Back`]).
+pub const ESCAPE_BACK_BUTTON: legaia_engine_system::input::PadButton =
+    legaia_engine_system::input::PadButton::Circle;
 
 /// Apply `hotkey`'s edit to the persisted options, if it is an options
 /// hotkey. `true` when `opts` changed; the caller persists and pushes the
@@ -400,6 +433,44 @@ pub fn pack_reload_notice(outcome: &PackReloadOutcome) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `Esc` backs out of the menus and keeps the quit prompt at the roots.
+    #[test]
+    fn escape_backs_out_of_menus_only() {
+        let none = FrontEndScreens::default();
+        assert_eq!(none.escape_action(false), EscapeAction::QuitPrompt);
+        assert_eq!(none.escape_action(true), EscapeAction::Back);
+        for menu in [
+            FrontEndScreens {
+                pause_menu: true,
+                ..none
+            },
+            FrontEndScreens {
+                save_select: true,
+                ..none
+            },
+        ] {
+            assert_eq!(menu.escape_action(false), EscapeAction::Back);
+        }
+        for root in [
+            FrontEndScreens {
+                title: true,
+                ..none
+            },
+            FrontEndScreens {
+                boot_logos: true,
+                ..none
+            },
+            FrontEndScreens {
+                game_over: true,
+                ..none
+            },
+        ] {
+            assert_eq!(root.escape_action(false), EscapeAction::QuitPrompt);
+        }
+        // The key is not bindable, so the tap never doubles a binding.
+        assert!(legaia_engine_system::input::key_name_for_dom_code("Escape").is_none());
+    }
 
     /// No hotkey sits on a bindable key: the native window's hotkey arms run
     /// before its pad lookup, so a collision would take a button off the

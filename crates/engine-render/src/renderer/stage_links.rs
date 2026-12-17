@@ -471,6 +471,7 @@ impl Renderer {
         enc: &mut wgpu::CommandEncoder,
         scene: &Scene<'_>,
         viewport: Option<(u32, u32, u32, u32)>,
+        fx_from: usize,
     ) {
         let (w, h) = self.target_size();
         let mut slot = self.stage_key_target.borrow_mut();
@@ -546,6 +547,16 @@ impl Renderer {
         if let Some((x, y, w, h)) = viewport {
             rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
         }
+        // Only the effects' own pixels read a key: the stage draws there.
+        let fx = scene.draws[fx_from..]
+            .iter()
+            .filter(|d| d.mesh.index_count > 0)
+            .map(|d| (d.mesh.bounds, d.mvp));
+        match fx_screen_rect(fx, (vx, vy, vw, vh)) {
+            FxRect::Whole => {}
+            FxRect::Rect(x, y, w, h) => rp.set_scissor_rect(x, y, w, h),
+            FxRect::Nothing => return,
+        }
         let (stage_t, stage_c) = self.occl_env_counts.get();
         let bg_borrow = self.scene_uniforms_bg.borrow();
         let bg: &wgpu::BindGroup = &bg_borrow;
@@ -574,6 +585,78 @@ impl Renderer {
     }
 }
 
+/// Where a frame's effect draws can put a fragment, for the key pass's
+/// scissor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FxRect {
+    /// Somewhere a projected box cannot bound (a corner at or behind the eye).
+    Whole,
+    /// Inside this rect of target pixels `(x, y, w, h)`.
+    Rect(u32, u32, u32, u32),
+    /// Nowhere in the viewport.
+    Nothing,
+}
+
+/// Pixels of margin past an effect's projected box: the CPU's projection and
+/// the GPU's need not round alike, and a fragment's pixel is the one its
+/// centre falls in.
+const FX_RECT_MARGIN: f32 = 2.0;
+
+/// The rect of `viewport` (target pixels) that holds every fragment of
+/// `draws` (each mesh's model-space box and clip matrix): the box's corners
+/// through the matrix. A clean
+/// frame's vertex stage places a corner at `mvp * position` in x and y (what
+/// it changes past that, the depth, moves no pixel; the PSX-mode corner
+/// rules never run on a frame with a key pass), so the projected corners of
+/// the box bound the draw's pixels. An effect fragment reads the key at its
+/// own pixel alone (`fx_depth`), so keys drawn inside the rect are every key
+/// the frame reads.
+fn fx_screen_rect(
+    draws: impl Iterator<Item = (([f32; 3], [f32; 3]), Mat4)>,
+    viewport: (u32, u32, u32, u32),
+) -> FxRect {
+    let (vx, vy, vw, vh) = viewport;
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for ((lo, hi), mvp) in draws {
+        if lo[0] > hi[0] {
+            continue;
+        }
+        for k in 0..8 {
+            let c = glam::Vec4::new(
+                if k & 1 == 0 { lo[0] } else { hi[0] },
+                if k & 2 == 0 { lo[1] } else { hi[1] },
+                if k & 4 == 0 { lo[2] } else { hi[2] },
+                1.0,
+            );
+            let p = mvp * c;
+            if !p.is_finite() || p.w <= 1.0e-3 {
+                return FxRect::Whole;
+            }
+            let (nx, ny) = (p.x / p.w, p.y / p.w);
+            let px = vx as f32 + (nx * 0.5 + 0.5) * vw as f32;
+            let py = vy as f32 + (0.5 - ny * 0.5) * vh as f32;
+            x0 = x0.min(px);
+            y0 = y0.min(py);
+            x1 = x1.max(px);
+            y1 = y1.max(py);
+        }
+    }
+    let clamp_x = |v: f32| v.clamp(vx as f32, (vx + vw) as f32);
+    let clamp_y = |v: f32| v.clamp(vy as f32, (vy + vh) as f32);
+    let (x0, x1) = (
+        clamp_x((x0 - FX_RECT_MARGIN).floor()),
+        clamp_x((x1 + FX_RECT_MARGIN).ceil()),
+    );
+    let (y0, y1) = (
+        clamp_y((y0 - FX_RECT_MARGIN).floor()),
+        clamp_y((y1 + FX_RECT_MARGIN).ceil()),
+    );
+    if x1 <= x0 || y1 <= y0 {
+        return FxRect::Nothing;
+    }
+    FxRect::Rect(x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -593,6 +676,42 @@ mod tests {
     /// The three rewritten sources build, as written, with the Android build's
     /// affine emulation, which rewrites the same entries, and under its
     /// GPU-driver guard.
+    /// The key pass's scissor holds every corner an effect projects to, with
+    /// its margin, and gives up on a box that reaches behind the eye.
+    #[test]
+    fn the_key_scissor_bounds_the_effects_on_screen() {
+        // x and y pass through, w = 1 + z: a box at z = 0 sits at its own NDC.
+        let mvp = Mat4::from_cols_array(&[
+            1.0, 0.0, 0.0, 0.0, //
+            0.0, 1.0, 0.0, 0.0, //
+            0.0, 0.0, 0.0, 1.0, //
+            0.0, 0.0, 0.0, 1.0,
+        ]);
+        let vp = (10, 20, 200, 100);
+        let one = |lo, hi| std::iter::once(((lo, hi), mvp));
+        // NDC x -0.5..0.5, y -0.5..0.5: pixels 60..160 by 45..95, margin 2.
+        assert_eq!(
+            fx_screen_rect(one([-0.5, -0.5, 0.0], [0.5, 0.5, 0.0]), vp),
+            FxRect::Rect(58, 43, 104, 54)
+        );
+        // Past the right edge: clamped to the viewport.
+        assert_eq!(
+            fx_screen_rect(one([0.5, -0.5, 0.0], [3.0, 0.5, 0.0]), vp),
+            FxRect::Rect(158, 43, 52, 54)
+        );
+        // Wholly off it.
+        assert_eq!(
+            fx_screen_rect(one([2.0, 2.0, 0.0], [3.0, 3.0, 0.0]), vp),
+            FxRect::Nothing
+        );
+        assert_eq!(fx_screen_rect(std::iter::empty(), vp), FxRect::Nothing);
+        // A corner at or behind the eye (w <= 0).
+        assert_eq!(
+            fx_screen_rect(one([-0.5, -0.5, -1.0], [0.5, 0.5, 0.0]), vp),
+            FxRect::Whole
+        );
+    }
+
     #[test]
     fn the_stage_link_shaders_validate() {
         for (label, src) in [

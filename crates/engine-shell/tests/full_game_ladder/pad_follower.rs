@@ -605,7 +605,17 @@ pub(super) fn pad_walk(
         if let Some(&end) = plan.last() {
             let (ex, ez) = cell_center(end);
             let miss = dist(dispatch_tile(ex, ez));
-            if miss > within + DOOR_APPROACH_SLACK {
+            // A plan that stops short beside a shut gate of the scene's
+            // maze has run into the gate, and a walk that presses on stalls
+            // against it ([`gates::shut_gate_beside`]).
+            let gated = miss > within + 1
+                && continuous::PLAYS_ON.with(std::cell::Cell::get)
+                && short_plan_blocked(
+                    session,
+                    dispatch_tile(ex, ez),
+                    (i32::from(goal.0), i32::from(goal.1)),
+                );
+            if miss > within + DOOR_APPROACH_SLACK || gated {
                 return Err(format!(
                     "no walkable path: the walk component ends {miss} tiles short of {goal:?} (closest {:?})",
                     dispatch_tile(ex, ez)
@@ -1908,6 +1918,14 @@ const FIELD_INIT_HOLD_TICKS: usize = 1_200;
 /// holds the menu's exit for its overlay load (`WorldToggles::skip_load_holds`
 /// off, `World::mode` still `Menu`). A walk that took its mode then read the
 /// field coming back as a mode change (`town0b` P2[17] after a heal).
+///
+/// The field's return is not the end of the close: the pause session runs
+/// on through its lifting ramp and teardown frame with the player's engaged
+/// bit up, and the player tick skips the pad the while
+/// ([`super::pad_field_upkeep::wait_out_pause_session`]). A walk started
+/// into it pressed for thirty vsyncs and stood: after the heal behind
+/// `chitei2`'s P2[9] ride the walk to P2[10] rode the car between (99, 102)
+/// and (94, 22) until its stretch ran out. The walk waits as a player does.
 pub(super) fn wait_out_menu_close(session: &mut NativeSession) {
     for _ in 0..MENU_CLOSE_TICKS {
         if session.host.world.mode != SceneMode::Menu || session.field_menu.is_some() {
@@ -1917,5 +1935,8 @@ pub(super) fn wait_out_menu_close(session: &mut NativeSession) {
         if session.tick().is_err() {
             break;
         }
+    }
+    if session.field_menu.is_none() {
+        super::pad_field_upkeep::wait_out_pause_session(session);
     }
 }

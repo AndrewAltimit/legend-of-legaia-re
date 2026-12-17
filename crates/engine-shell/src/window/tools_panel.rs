@@ -46,8 +46,11 @@ pub(super) enum ToolRow {
     Party,
     /// The track a fight plays (`--battle-bgm`); picked, then applied.
     BattleBgm,
-    /// Teach the lead a spell (`--learn-spell`); picked, then applied.
+    /// Teach a party member a spell (`--learn-spell`); picked, then applied.
     LearnSpell,
+    /// Who [`Self::LearnSpell`] teaches: Vahn, Noa or Gala (the page's
+    /// *Learn spell* member picker).
+    LearnTo,
     /// Raise or clear one story / system flag (`--set-flag`, the page's
     /// *Flag* box); picked, then flipped.
     StoryFlag,
@@ -89,7 +92,7 @@ impl ToolRow {
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 30] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 31] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -147,8 +150,13 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 30] = [
     ),
     (
         ToolRow::LearnSpell,
-        "Teach the lead",
-        "Left/Right pick, Cross teach: adds the Seru spell to the first party member's list.",
+        "Teach a spell",
+        "Left/Right pick, Cross teach: adds the Seru spell to the list of the member on Teach to.",
+    ),
+    (
+        ToolRow::LearnTo,
+        "Teach to",
+        "Left/Right pick: who Teach a spell teaches, Vahn, Noa or Gala.",
     ),
     (
         ToolRow::StoryFlag,
@@ -278,6 +286,10 @@ const SHOWN: usize = super::settings_panel::SHOWN_ROWS;
 /// leader, or ahead of a member the companion always follows. The play page's
 /// free-text party field and `--party` take `terra` and seat her that same
 /// way, as the companion (`party_spec::split_ai_companion`).
+/// Who *Teach a spell* teaches, by roster slot (the page's member picker,
+/// `LegaiaRuntime::learn_spell`'s `roster_slot`).
+const LEARN_TO: [&str; 3] = ["Vahn", "Noa", "Gala"];
+
 const PARTY_PICKS: [&str; 7] = [
     "vahn",
     "vahn,noa",
@@ -450,6 +462,8 @@ pub(super) struct ToolsPage {
     party: usize,
     bgm: usize,
     spell: usize,
+    /// The roster slot *Teach a spell* teaches ([`LEARN_TO`]).
+    learn_to: usize,
     /// The story-flag row's index.
     flag: usize,
     /// The memory-card row's pick: `0` is the empty port, `n` is
@@ -499,6 +513,7 @@ impl ToolsPage {
             ToolRow::Party => (&mut self.party, PARTY_PICKS.len()),
             ToolRow::BattleBgm => (&mut self.bgm, BGM_PICKS),
             ToolRow::LearnSpell => (&mut self.spell, SPELL_PICKS.count()),
+            ToolRow::LearnTo => (&mut self.learn_to, LEARN_TO.len()),
             ToolRow::StoryFlag => (&mut self.flag, STORY_FLAG_COUNT),
             _ => return false,
         };
@@ -519,12 +534,12 @@ const WIDTH: i32 = 300;
 const ROW_H: i32 = super::settings_panel::ROW_H;
 const HELP_H: i32 = 12;
 const NOTE_LINES: usize = 2;
-const CONTROLS: &str = "Arrows pick  Enter use  Esc close";
+const CONTROLS: &str = "Arrows change  Enter use  Esc close";
 /// [`CONTROLS`] on a controller (`settings_panel::pad_controls`).
-const PAD_CONTROLS: &str = "D-pad pick  {cross} use  {circle} close";
+const PAD_CONTROLS: &str = "D-pad change  {cross} use  {circle} close";
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// (`PlayWindowApp::flip_hint`).
-const FLIP_TO: &str = "keys";
+const FLIP_TO: &str = "Keys";
 /// The expansion-pack row with no pack to name.
 const NO_PACK: &str = "None";
 /// What a refused minigame press says.
@@ -561,6 +576,7 @@ impl PlayWindowApp {
             ToolRow::EffectOutlines => self.fx_outline,
             ToolRow::Party => return ToolValue::Pick(party_label(PARTY_PICKS[page.party])),
             ToolRow::BattleBgm => return ToolValue::Pick(bgm_pick_label(page.bgm)),
+            ToolRow::LearnTo => return ToolValue::Pick(LEARN_TO[page.learn_to].to_string()),
             ToolRow::LearnSpell => {
                 let id = SPELL_PICKS.clone().nth(page.spell).unwrap_or(0x81);
                 return ToolValue::Pick(spell_pick_label(world, id));
@@ -764,14 +780,22 @@ impl PlayWindowApp {
                     .unwrap_or(0x81);
                 let world = &mut self.session.host.world;
                 let label = spell_pick_label(world, id);
-                let lead = world.party.active_party.first().copied().unwrap_or(0) as usize;
-                self.tools_page.note = Some(match world.party.roster.members.get_mut(lead) {
+                let slot = self.tools_page.learn_to;
+                let who = LEARN_TO[slot];
+                self.tools_page.note = Some(match world.party.roster.members.get_mut(slot) {
                     Some(record) => {
                         legaia_engine_battle::magic_xp::learn_spell_prepend(record, id);
-                        format!("Learned {label}.")
+                        format!("{who} learned {label}.")
                     }
-                    None => "No party member to teach yet.".to_string(),
+                    None => format!("No {who} to teach yet."),
                 });
+            }
+            // A picker only: Teach a spell does the teaching.
+            ToolRow::LearnTo => {
+                self.tools_page.note = Some(format!(
+                    "Teach a spell teaches {}.",
+                    LEARN_TO[self.tools_page.learn_to]
+                ));
             }
             ToolRow::StoryFlag => {
                 let id = self.tools_page.flag as u16;
@@ -1312,6 +1336,7 @@ mod tests {
             ToolRow::Party => ("play-party-apply", None),
             ToolRow::BattleBgm => ("play-battle-bgm", None),
             ToolRow::LearnSpell => ("play-learn-apply", None),
+            ToolRow::LearnTo => ("play-learn-slot", None),
             ToolRow::StoryFlag => ("play-flag-set", None),
             // The page takes pasted codes where the window reads a file.
             ToolRow::GameShark => ("play-cheat-codes-apply", None),

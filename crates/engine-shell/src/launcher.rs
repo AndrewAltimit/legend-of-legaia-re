@@ -2015,6 +2015,10 @@ pub enum OptionRow {
     /// Where the HUD, dialogue and menus sit in widescreen
     /// (`OptionsState::ui_layout`).
     UiLayout,
+    /// A `ui_layout.toml` whose rules replace the Wide and Wide Large
+    /// presets' (`OptionsState::ui_layout_file`, `--ui-layout-file`): Cross
+    /// chooses one, Left or Delete goes back to the built-in presets.
+    UiLayoutFile,
     /// The last pass over the presented picture: sharp-bilinear,
     /// scanlines, CRT or LCD (`OptionsState::display_filter`).
     DisplayFilter,
@@ -2101,7 +2105,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 66] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 67] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -2110,6 +2114,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 66] = [
     (None, OptionRow::Aspect),
     (None, OptionRow::RenderScale),
     (None, OptionRow::UiLayout),
+    (None, OptionRow::UiLayoutFile),
     (None, OptionRow::PillarboxCutscenes),
     (None, OptionRow::Theme),
     (Some("Graphics"), OptionRow::PsxRender),
@@ -2251,7 +2256,12 @@ pub fn mobile_rows(
                     .map(|(i, r)| ((i == 0).then_some(TOUCH_SECTION), *r)),
             );
         }
-        if matches!(row, OptionRow::Fullscreen | OptionRow::WindowSize) {
+        // The layout file is chosen from a file dialog, which a phone's
+        // option list has no way to open.
+        if matches!(
+            row,
+            OptionRow::Fullscreen | OptionRow::WindowSize | OptionRow::UiLayoutFile
+        ) {
             pending = h.or(pending);
             continue;
         }
@@ -2539,6 +2549,49 @@ fn bus_level_label(level: u8) -> String {
     format!("{}%", u32::from(level) * 10)
 }
 
+/// The *UI layout file* row's value as shown: the file's name, or `None`
+/// for the built-in presets.
+pub fn ui_layout_file_label(path: Option<&str>) -> String {
+    match path {
+        Some(p) => Path::new(p)
+            .file_name()
+            .map_or_else(|| p.to_string(), |n| n.to_string_lossy().into_owned()),
+        None => "None".to_string(),
+    }
+}
+
+/// Read and check the layout file at `path` (`--ui-layout-file`'s rules):
+/// the file, or what is wrong with it in a line a status bar can show.
+pub fn read_ui_layout_file(
+    path: &Path,
+) -> std::result::Result<legaia_engine_ui::ui_layout::LayoutFile, String> {
+    let name = path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{name}: {e}"))?;
+    legaia_engine_ui::ui_layout::LayoutFile::from_toml(&text).map_err(|e| format!("{name}: {e}"))
+}
+
+/// Install the saved layout file (`OptionsState::ui_layout_file`) for this
+/// process, or lift it: what a play window opened from the launcher, and
+/// the `F12` row, do. A file that no longer reads is lifted, with a log
+/// line, so a moved file never stops the game.
+pub fn install_saved_ui_layout_file(path: Option<&str>) -> std::result::Result<(), String> {
+    let file = match path {
+        Some(p) => match read_ui_layout_file(Path::new(p)) {
+            Ok(f) => Some(f),
+            Err(e) => {
+                legaia_engine_ui::ui_layout::install_layout_file(None);
+                return Err(e);
+            }
+        },
+        None => None,
+    };
+    legaia_engine_ui::ui_layout::install_layout_file(file);
+    Ok(())
+}
+
 /// The *Resolution* row's value as shown.
 fn render_scale_label(r: legaia_engine_camera::widescreen::RenderScale) -> &'static str {
     match r {
@@ -2552,7 +2605,9 @@ impl OptionRow {
     /// Whether the preset speaks for the row: everything but the window and
     /// the sound levels, which are the player's machine and not a look.
     pub fn in_preset(self) -> bool {
-        self != Self::Preset
+        // The layout file is the player's own content, as a pack is, and
+        // no preset chooses or clears it.
+        !matches!(self, Self::Preset | Self::UiLayoutFile)
             && (self.overridden_by_retail() || matches!(self, Self::PsxRender | Self::Retail))
     }
 
@@ -2568,6 +2623,7 @@ impl OptionRow {
             Self::RenderScale => "Resolution",
             Self::PillarboxCutscenes => "Pillarbox cutscenes",
             Self::UiLayout => "UI layout",
+            Self::UiLayoutFile => "UI layout file",
             Self::DisplayFilter => "Display filter",
             Self::Theme => "Menu colours",
             Self::EnhancedLighting => "Enhanced lighting",
@@ -2679,6 +2735,10 @@ impl OptionRow {
             Self::UiLayout => {
                 "The HUD, menus and boxes in widescreen: kept 4:3, moved out to \
                  the edges, or moved and drawn larger."
+            }
+            Self::UiLayoutFile => {
+                "Your own layout file in place of Wide and Wide Large. Enter: choose \
+                 a .toml file. Left: back to the built-in layouts."
             }
             Self::Theme => {
                 "The colours of the launcher, the game's settings and Legaia Explorer: \
@@ -2994,6 +3054,7 @@ impl OptionRow {
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
             Self::UiLayout if opts.ui_layout_follows_touch() => "Auto".to_string(),
             Self::UiLayout => opts.ui_layout.title().to_string(),
+            Self::UiLayoutFile => ui_layout_file_label(opts.ui_layout_file.as_deref()),
             Self::DisplayFilter => opts.display_filter.title().to_string(),
             Self::EnhancedLighting => on_off(opts.enhanced_lighting),
             Self::TimeOfDay => capitalise(&opts.lighting_time_of_day),
@@ -3095,6 +3156,7 @@ impl OptionRow {
     pub fn original_value(self) -> Option<String> {
         match self {
             Self::Preset
+            | Self::UiLayoutFile
             | Self::Fullscreen
             | Self::WindowSize
             | Self::WholeStepScale
@@ -3288,6 +3350,7 @@ impl OptionRow {
                 opts.ui_layout = o.ui_layout;
                 opts.ui_layout_auto = o.ui_layout_auto;
             }
+            Self::UiLayoutFile => opts.ui_layout_file = o.ui_layout_file,
             Self::DisplayFilter => opts.display_filter = o.display_filter,
             Self::EnhancedLighting => opts.enhanced_lighting = o.enhanced_lighting,
             Self::TimeOfDay => opts.lighting_time_of_day = o.lighting_time_of_day,
@@ -3384,6 +3447,10 @@ impl OptionRow {
             Self::RenderScale => opts.render_scale = opts.render_scale.stepped(dir),
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
             Self::UiLayout => opts.step_ui_layout(dir, offers_touch_layout()),
+            // Forward is the host's file dialog (`choose_ui_layout_file`);
+            // back lets the file go.
+            Self::UiLayoutFile if dir < 0 => opts.ui_layout_file = None,
+            Self::UiLayoutFile => {}
             Self::DisplayFilter => opts.display_filter = opts.display_filter.stepped(dir),
             Self::TextureFilter => opts.texture_filter = opts.texture_filter.stepped(dir),
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),
@@ -4865,6 +4932,7 @@ mod tests {
             RenderScale => "play-render-scale",
             PillarboxCutscenes => "play-pillarbox-cutscenes",
             UiLayout => "play-ui-layout",
+            UiLayoutFile => "play-ui-layout-file",
             DisplayFilter => "play-display-filter",
             // The page's Look and feel selector, over the same shared preset.
             Preset => "play-look-and-feel",
@@ -5049,8 +5117,10 @@ mod tests {
     fn every_row_resets_to_its_default_alone() {
         use legaia_engine_menus::options::OptionsState;
         for (_, row) in OPTION_ROWS {
-            // The preset's reset is every row's: its own test has it.
-            if row == OptionRow::Preset {
+            // The preset's reset is every row's: its own test has it. The
+            // layout file steps through a host's file dialog
+            // (`ui_layout_file_row_names_clears_and_resets`).
+            if matches!(row, OptionRow::Preset | OptionRow::UiLayoutFile) {
                 continue;
             }
             let mut o = OptionsState::default();
@@ -5210,6 +5280,28 @@ mod tests {
         assert_eq!(OptionRow::MusicVolume.value(&opts, &s), "80%");
     }
 
+    /// The *UI layout file* row shows the chosen file's name, and Left and
+    /// `Delete` let it go; forward is the host's dialog and changes nothing
+    /// here.
+    #[test]
+    fn ui_layout_file_row_names_clears_and_resets() {
+        use legaia_engine_menus::options::OptionsState;
+        let row = OptionRow::UiLayoutFile;
+        let mut o = OptionsState::default();
+        let mut s = LauncherSettings::default();
+        assert_eq!(row.default_value(), "None");
+        o.ui_layout_file = Some("/layouts/mine.toml".into());
+        assert_eq!(row.value(&o, &s), "mine.toml");
+        row.adjust(&mut o, &mut s, 1);
+        assert_eq!(row.value(&o, &s), "mine.toml", "forward is the dialog's");
+        row.adjust(&mut o, &mut s, -1);
+        assert!(row.is_default(&o, &s));
+        o.ui_layout_file = Some("/layouts/mine.toml".into());
+        row.reset(&mut o, &mut s);
+        assert_eq!(o, OptionsState::default());
+        assert!(!row.in_preset());
+    }
+
     #[test]
     fn option_rows_step_and_wrap() {
         use legaia_engine_camera::camera_distance::CameraDistance;
@@ -5219,6 +5311,11 @@ mod tests {
         // Every row changes its shown value when stepped either way, and a
         // switch / list returns to the start after a full cycle.
         for (_, row) in OPTION_ROWS {
+            // Chosen through a file dialog, not stepped
+            // (`ui_layout_file_row_names_clears_and_resets`).
+            if row == OptionRow::UiLayoutFile {
+                continue;
+            }
             let before = row.value(&o, &s);
             row.adjust(&mut o, &mut s, 1);
             assert_ne!(row.value(&o, &s), before, "{row:?} forward");

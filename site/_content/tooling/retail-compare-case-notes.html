@@ -1,0 +1,66 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="retail-compare.html">retail comparison corpus</a> &middot; case notes</div>
+  <h1>Retail compare: case notes</h1>
+  <p class="lede">Findings about one state or one capture of the <a href="retail-compare.html">retail comparison corpus</a>, kept apart from the general rules. Each note names the rule it illustrates; the rules are on the hub and the <a href="retail-compare-reference.html">reference</a>.</p>
+</header>
+
+<section class="doc-section" id="door-captures" data-doc="-">
+  <h2>Field states captured across a door</h2>
+  <p>The rule is in <a href="retail-compare-reference.html#running-scene">names of field states</a>: a state captured between a door&rsquo;s scene-change packet and the destination&rsquo;s field init is scored as the scene that is running.</p>
+  <p>Such a state holds the old scene's records. The engine leaves that scene when the gate's resume replays the scene change. A still samples at the gate's deadline. A <a href="walk-film.html">walk film</a> starts at the gate if the engine reaches it, as <code>s2_rimelm_town01</code> and <code>son_arrival_from_doman</code> do on the outgoing world map, deep into its cutscene. If the engine never reaches the gate, the state is seeded again with the gate at the end of the settle window, and the film runs from there. An example is <code>doman_arrival_from_korb2</code>: it holds map03's flat <code>49</code> on its idle <code>26</code> at <code>+0x2E</code>, a record that the engine's map03 never runs as a context.</p>
+</section>
+
+<section class="doc-section" id="npc-extra" data-doc="-">
+  <h2>A record retail ran earlier in the visit</h2>
+  <p><code>LEGAIA_RC_NPC_EXTRA=1</code> lists placements the engine stands on the map with no retail node for their flat index (<a href="retail-compare-reference.html#trace-switches">switches</a>).</p>
+  <p>On <code>chapter2_garmel_pre_songi</code> the extras are records retail ran earlier in the visit: <code>P2[12]</code> / <code>P2[14]</code> retire slots 13..26 before the capture.</p>
+</section>
+
+<section class="doc-section" id="ratchet-shiny" data-doc="-">
+  <h2>Shiny Seru: one draw short</h2>
+  <p>The rule is in <a href="retail-compare-reference.html#ratchet-shiny">shiny Seru states</a>: the patch calls <code>rand()</code> once at battle init, and the run turns the engine&rsquo;s equivalent roll back on for those states. Without it, the child replays <code>shiny_refactor_gimard_levelup</code>'s Gimard cast one draw short, and its frame shows the cast's hit counter where retail shows the magic level-up notice.</p>
+</section>
+
+<section class="doc-section" id="ratchet-delilas" data-doc="-">
+  <h2>Delilas captures</h2>
+  <p>These record defects of the patcher builds they were made on (the welded hammer slab and its stray texels, Gi's detached fist). On those images the engine draws the same defects. To see the same battle on the current patch, put a new <code>legaia-patcher</code> build in a directory under the capture's image name and point <code>LEGAIA_PATCHED_DISCS</code> at it. The result checks the mod and is not a score, because the retail frame still shows the old build.</p>
+</section>
+
+<section class="doc-section" id="channel-cases" data-doc="-">
+  <h2>Channel case notes</h2>
+  <p>These states show how a low <code>facing</code> or <code>npcs</code> score was traced to its cause.</p>
+  <h3 id="ch-case-intro">Facing: the opening cutscene</h3>
+  <p>In <code>new_game_cutscene_intro_a</code> the score depends on how the engine times the record&rsquo;s waits. The capture is held on <code>opdeene</code> <code>P2[18]</code> <code>+0x6F6</code> (<code>B3 05 0A</code>, the wait on flat 5&rsquo;s compass walk <code>C1 05 00 C4</code>) behind flat 8&rsquo;s 40-vsync <code>B8 08 86 28</code>. Flat 5&rsquo;s walk cursor <code>+0x54</code> reads <code>54</code> of its <code>128</code>, so retail had finished the turn well before the capture.</p>
+  <p>The gate aligns the two sides on the record&rsquo;s 4800-vsync camera glide, <code>939</code> vsyncs in on both sides. The heading matches only if the record runs at retail&rsquo;s pace against that glide. A per-vsync capture of the record (<code>scripts/pcsx-redux/autorun_opdeene_pacing.lua</code>) shows retail reaching the walk <code>888</code> vsyncs after the glide starts. That is fifty-one before the capture, so the 40-vsync turn had been finished for about ten.</p>
+  <p>The engine can count a <code>0x4A</code> wait in two ways:</p>
+  <ul class="bullets">
+    <li><strong>One unit per vsync.</strong> The engine reaches the walk at <code>925</code> and is sampled fifteen vsyncs into the turn. Every wait between the glide&rsquo;s start and the walk is up to two vsyncs longer than retail&rsquo;s, because retail also counts the three-vsync game frame that reaches the op (<a href="../subsystems/cutscene.html">cutscene</a>).</li>
+    <li><strong>On the game-frame grid.</strong> The engine&rsquo;s record is on retail&rsquo;s vsync at every wait up to the last vignette (<code>+0x67A</code>, <code>675</code> vsyncs into the glide on both sides), reaches the walk at <code>896</code>, and has finished the turn when the gate samples it. This is the method in use.</li>
+  </ul>
+  <p>The remaining eight vsyncs are the end-latch waits on flat 5 (<code>AD 05 08</code> after clips <code>8</code>, <code>9</code> and <code>8</code> reversed): <code>27</code>, <code>57</code> and <code>27</code> vsyncs in retail, <code>30</code>, <code>60</code> and <code>29</code> in the engine. Their length depends on the actor&rsquo;s clip tick.</p>
+  <h3 id="ch-case-parked">npcs: a cast parked by an earlier cutscene</h3>
+  <p><code>town01_tetsu_topic_prompt</code> was captured during Tetsu&rsquo;s talk (<code>P1[10]</code>, flat <code>46</code>), after the cutscene <code>P2[4]</code>:</p>
+  <ul class="bullets">
+    <li><code>P2[4]</code> sets <code>0x226</code> as its first op (<code>+0x12</code>) and ends by parking flats <code>70</code> / <code>69</code> with <code>CC 46 51 7F 7F</code> / <code>CC 45 51 7F 7F</code> (<code>+0x6F7</code> / <code>+0x6FE</code>).</li>
+    <li>With <code>0x226</code> up and <code>0x227</code> down, <code>P1[33]</code>&rsquo;s arm at <code>+0x45</code> places them at tile <code>(98, 13)</code>.</li>
+  </ul>
+  <p><code>nivora_cutscene_delilas_intro</code> (parked in <code>nilboa</code> <code>P2[3]</code>) holds two cases:</p>
+  <ul class="bullets">
+    <li><strong>Gala</strong> (flat 50, <code>P1[24]</code>) holds <code>+0x94</code> on <code>P2[0]</code> <code>+0x5D8</code>, his compass walk in the first-visit cutscene <code>P2[0]</code>. That cutscene is gated on, and sets, system flag <code>0x47C</code>, and ends by parking him (<code>A3 32 7F 7F</code>, <code>+0x990</code>). The seed enters with <code>0x47C</code> already set, so <code>P2[0]</code> never runs and he stands on his header tile <code>(0x50, 0x64)</code>.</li>
+    <li><strong>The two pushable blocks</strong> (flats 39 / 40, <code>P1[13]</code> / <code>P1[14]</code>, model 116) sit on the park seat with <code>+0x8C</code> / <code>+0x8D</code> at <code>7F 7F</code> and their records looping at the <code>0x457</code> test. With <code>0x457</code> set, their own prologue moves them to the pushed tiles.</li>
+  </ul>
+  <p>The record that parks both blocks and lays the bridge tiles under them is <code>P2[26]</code> (global record <code>0x68</code>: <code>A3 27 7F 7F</code>, <code>A3 28 7F 7F</code>, then <code>4C 83</code> fills and <code>4C 70</code> / <code>4C 71</code> wall paints). It is a walk-on record: six kind-1 records in <code>nilboa</code>&rsquo;s <code>.PCH</code> sidecar (<a href="../formats/scene-v12-table.html">scene v12 table</a>; extraction <code>0636</code>, filed under <code>jou</code> by the +2 label shift) name <code>b2 = 0x1A</code> on tiles <code>(46, 63..=65)</code> and <code>(54, 62..=64)</code>, the two ends of the pushed-block bridge, which retail&rsquo;s player crossed on the way to Thunder Ravine. No op-<code>0x44</code> site in <code>nilboa</code> names <code>0x68</code>.</p>
+  <p>All of these are copied from the capture (the park arm of <code>scripted_seats</code>, in <a href="retail-compare.html#seeding">the seeding model</a>), and both states read <code>npcs</code> <code>1.000</code>. The walk-on&rsquo;s wall paints are not copied, so the seed&rsquo;s grid keeps the walls without the bridge.</p>
+  <p>The same state also shows an older value of the region selector. Retail&rsquo;s <code>P1[0]</code> region bit is <code>0x52C</code> (box <code>[26, 0 .. 126, 87]</code>) although the player is at tile row <code>114</code>, in <code>0x52B</code>&rsquo;s box <code>[16, 88 .. 126, 126]</code>. Retail&rsquo;s last region pass ran before the cutscene walked the player in, and the seed&rsquo;s settle ran one after (<a href="retail-compare-divergence.html#the-region-selector-band-and-the-entry-order">the band is held</a>).</p>
+
+  <h3 id="ch-case-closing">npcs: placements half a tile off their spawn tile</h3>
+  <p>A placement can stand 64 units (half a tile) off the tile its spawn decodes (<code>(b &amp; 0x7F) * 0x80 + 0x40</code>, <code>+ 0x80</code> instead with bit 7; <code>0x8003A330..0x8003A384</code>) for two reasons.</p>
+  <p>Most are the spawn section&rsquo;s own <code>0x41</code> compass walk, which the engine plays out as retail does (<a href="../subsystems/script-vm.html">script VM</a>): <code>dolk</code> flats 47 / 48, <code>dolk2</code> flat 56, the ropeway shopkeepers 46 / 50 and <code>izumi</code> flat 6 all stand on retail&rsquo;s position.</p>
+  <p>The rest were moved by a script:</p>
+  <ul class="bullets">
+    <li><code>town0c</code> flat 59 in <code>rim_elm_queen_bee_battle</code> was captured part of the way along <code>P1[21]</code>&rsquo;s <code>C1 3B 02 46</code> leg, which the gate now carries (<a href="retail-compare-divergence.html#a-capture-held-behind-a-walking-placement-gates-on-the-leg">a capture held behind a walking placement</a>).</li>
+    <li><code>dolk2</code> flat 70 in <code>dolk2_market_noa</code> stands where <code>P2[7]</code>&rsquo;s audience beat left it (its <code>+0x94</code> is that record&rsquo;s <code>CC 46 85 14 00 F8</code> face-at), a cutscene that ran earlier in the visit.</li>
+    <li><code>kor5</code> flat 14 (Old Deez) is the clearest case. The cutscene <code>P2[3]</code> walks him off and puts him back with <code>A3 0E 20 5D</code> (<code>+0x115E</code>, tile <code>(32, 93)</code> = <code>(4160, 11968)</code>), not on his spawn byte <code>0xDC</code> (<code>11904</code>), then latches <code>0x43A</code> (<code>+0x14CB</code>). A later entry, retail&rsquo;s or the engine&rsquo;s, runs no <code>P2[3]</code> and spawns him on <code>0xDC</code>.</li>
+  </ul>
+  <p>The two <code>kor5</code> states were captured in the visit the cutscene ran in; <code>kor5_field_card_boot</code>, before it, scores him exact. The engine reaches both seats: <code>engine-scene-host</code>&rsquo;s <code>kor5_old_deez_seat_disc</code> enters <code>kor5</code> on <code>0xDC</code>, plays <code>P2[3]</code> and lands him on <code>(4160, 11968)</code> with <code>0x43A</code> set.</p>
+</section>

@@ -226,7 +226,12 @@ pub fn entry_latches(
         player_battle: true,
         ..Default::default()
     };
+    let first_scene = crate::retail_compare::system_flag_held(
+        &save,
+        legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
+    );
     let _landing = session.resume_save(save, &retail.scene, &opts);
+    crate::retail_compare::keep_first_scene_flag(&mut session, first_scene);
     let man = session
         .host
         .scene
@@ -458,7 +463,12 @@ pub fn run_engine_battle(
     // The flags the fight's own record raised are not the entry's to read
     // ([`entry_latches`]).
     crate::retail_compare::clear_system_flags(&mut save, &battle.entry_latches);
+    let first_scene = crate::retail_compare::system_flag_held(
+        &save,
+        legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
+    );
     let _landing = session.resume_save(save, &retail.scene, &opts);
+    crate::retail_compare::keep_first_scene_flag(&mut session, first_scene);
     let mut director = crate::retail_compare::RecordingDirector::default();
     session.host.route_bgm_events(&mut director)?;
     // The fight is entered from a settled field, as retail's was: the

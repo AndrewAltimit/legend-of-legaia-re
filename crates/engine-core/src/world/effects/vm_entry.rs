@@ -233,11 +233,28 @@ impl World {
     ///
     /// Because `ensure_actor` preserves these fields across resets, the
     /// bindings survive the first field-VM actor-spawn opcode.
+    ///
+    /// A slot already seated from a handler descriptor
+    /// ([`Self::spawn_handler_actor`]) takes no binding: the MAN loader seats
+    /// its submode driver and scene actor from the top of the pool before
+    /// this runs, and on a pack past 62 TMDs those are slots the pack covers.
+    /// Retail allocates them through `FUN_80020DE0` with no model (the scene
+    /// actor's node has `+0x44` zero, draw kind `0` at `+0x56`); only
+    /// `FUN_80024D78` gives a node an object table, and nothing calls it for
+    /// these. `FUN_8001E890` registers the pack's TMDs in the pointer table
+    /// and binds no actor to them.
+    // REF: FUN_8001E890, FUN_80020DE0, FUN_80024D78
     pub fn init_scene_animations(
         &mut self,
         resources: &legaia_engine_scene::scene_resources::SceneResources,
     ) {
         for (i, actor) in self.actors.iter_mut().enumerate() {
+            if actor.active
+                && actor.handler != legaia_engine_field::actor_handler::ActorHandler::None
+            {
+                actor.tmd_binding = None;
+                continue;
+            }
             if i < resources.tmds.len() {
                 actor.tmd_binding = Some(i);
             } else {

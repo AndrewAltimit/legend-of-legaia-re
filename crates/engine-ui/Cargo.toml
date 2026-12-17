@@ -15,6 +15,7 @@ legaia-engine-battle-vm.workspace = true
 legaia-engine-camera.workspace = true
 legaia-engine-expansion.workspace = true
 legaia-engine-modes.workspace = true
+legaia-engine-title.workspace = true
 legaia-expansion-format.workspace = true
 legaia-render-kernels.workspace = true
 bytemuck.workspace = true

@@ -56,6 +56,27 @@ impl World {
         self.clock.frame_step = floor;
     }
 
+    /// Open the New Game's first field frame on the step the title left.
+    ///
+    /// The step byte `DAT_1F800393` is the pacer's alone: the field init
+    /// stores only the floor (`0x801D6990`) and the load's mode-`2` frames
+    /// run no pacer, so the first mode-`3` frame runs on whatever step the
+    /// previous mode left, and the title's CARD modes leave `1` (a
+    /// cold-booted PCSX-Redux run reads `1` through `opdeene`'s load and `3`
+    /// once its first frame's pacer has run). That frame's tick credits one
+    /// vsync to the waits and the parts' drains, and its `VSync` (on the
+    /// previous step byte, `1`: `VSync(0)` at `0x800171BC`) ends it on the
+    /// next vblank. The entry script's floor (`3`) takes over from the
+    /// second frame. Only under the frame-cost model: without it nothing
+    /// resolves the step again.
+    ///
+    /// REF: FUN_80016B6C (`0x8001719C..0x800171D8`), FUN_801D6704
+    pub fn open_on_title_step(&mut self) {
+        if self.toggles.field_frame_cost {
+            self.clock.frame_step = 1;
+        }
+    }
+
     /// Run the game tick at `step` vsyncs a frame, a cadence retail
     /// **measured** rather than installed: `FUN_80016B6C` steps by the longest
     /// of its last sixteen frame times, raised to the floor, so a scene that

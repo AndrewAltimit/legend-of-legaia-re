@@ -34,7 +34,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 65] = [
+pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 66] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
@@ -42,6 +42,7 @@ pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 65] = [
     OptionRow::Aspect,
     OptionRow::RenderScale,
     OptionRow::UiLayout,
+    OptionRow::UiLayoutFile,
     OptionRow::PillarboxCutscenes,
     OptionRow::Theme,
     OptionRow::PsxRender,
@@ -115,7 +116,7 @@ pub(super) fn settings_rows() -> &'static [OptionRow] {
         let mut rows: Vec<OptionRow> = SETTINGS_ROWS_DESKTOP
             .iter()
             .copied()
-            .filter(|r| !mobile || *r != OptionRow::Fullscreen)
+            .filter(|r| !mobile || !matches!(r, OptionRow::Fullscreen | OptionRow::UiLayoutFile))
             .filter(|r| pal || *r != OptionRow::PalClock)
             .collect();
         if mobile {
@@ -363,7 +364,9 @@ const HELP_LINES: usize = 4;
 const PREVIEW_LINES: usize = 3;
 const HELP_H: i32 = 12;
 const CONTROLS: &str = "Arrows change  PgDn section  Del reset  Esc close";
-/// [`CONTROLS`] while a controller was pressed last ([`pad_controls`]).
+/// [`CONTROLS`] while a controller was pressed last ([`pad_controls`]). The
+/// other pages' `D-pad change` leads it only where it fits: with a pad's
+/// longest labels it runs past the plate here.
 const PAD_CONTROLS: &str = "{r2} section  {square} reset  {circle} close";
 /// The longest button labels a page's controller line names: what the
 /// tests fit each line with (a PlayStation pad, or Cross rebound to
@@ -401,11 +404,21 @@ pub(super) fn pad_controls(template: &str, cross: &str, circle: &str) -> String 
 }
 
 pub(super) use legaia_engine_ui::prompt_words::device_words;
+
+/// The port screens' prompt source over a fixed `(word, label)` table.
+fn set_prompt_names(names: Vec<(&'static str, Option<String>)>) {
+    legaia_engine_ui::prompt_words::set_prompt_source(move |b| {
+        names
+            .iter()
+            .find(|(n, _)| *n == b)
+            .and_then(|(_, label)| label.clone())
+    });
+}
 /// The gap between a row's label and the window key lettered after it.
 const KEY_GAP: i32 = 6;
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// ([`PlayWindowApp::flip_hint`]).
-const FLIP_TO: &str = "cheats";
+const FLIP_TO: &str = "Cheats";
 
 /// The scrim under every page of the `F12` panel. Near-opaque: the panel
 /// is read while the game holds still, and over the party readout's bright
@@ -513,14 +526,35 @@ impl PlayWindowApp {
     /// screen, the saved-arts editor, a pack's screens) as the device used
     /// last does ([`legaia_engine_ui::prompt_words`]).
     pub(super) fn name_prompt_buttons(&self) {
-        use legaia_engine_ui::prompt_words::{PROMPT_BUTTONS, set_prompt_source};
-        let names = PROMPT_BUTTONS.map(|b| (b, self.mapping.prompt_label(b, self.last_pad)));
-        set_prompt_source(move |b| {
-            names
-                .iter()
-                .find(|(n, _)| *n == b)
-                .and_then(|(_, label)| label.clone())
-        });
+        use legaia_engine_ui::prompt_words::PROMPT_BUTTONS;
+        let mut names: Vec<(&str, Option<String>)> = PROMPT_BUTTONS
+            .iter()
+            .map(|&b| (b, self.mapping.prompt_label(b, self.last_pad)))
+            .collect();
+        names.push(self.arrows_word());
+        set_prompt_names(names);
+    }
+
+    /// Name the pad buttons as the panel does ([`Self::panel_words`]): on
+    /// the keyboard Cross and Circle are `Enter` and `Esc`. The Multiplayer
+    /// screen draws in these words, as it takes those keys
+    /// (`PlayWindowApp::netplay_key`, `escape_press`), so its footer reads
+    /// as the `F12` pages' do.
+    pub(in crate::window) fn name_panel_prompt_buttons(&self) {
+        let mut names: Vec<(&str, Option<String>)> = self
+            .panel_word_table()
+            .into_iter()
+            .map(|(b, label)| (b, Some(label)))
+            .collect();
+        names.push(self.arrows_word());
+        set_prompt_names(names);
+    }
+
+    /// The direction keys' word on the device used last: `D-pad` on a
+    /// controller, as the panel's own pad footers say.
+    fn arrows_word(&self) -> (&'static str, Option<String>) {
+        use legaia_engine_ui::prompt_words::ARROWS;
+        (ARROWS, self.last_pad.map(|_| "D-pad".to_string()))
     }
 
     fn panel_word_table(&self) -> Vec<(&'static str, String)> {
@@ -792,13 +826,43 @@ impl PlayWindowApp {
         if self.on_reset_row() {
             return;
         }
+        let row = settings_rows()[self.settings_cursor];
+        if row == OptionRow::UiLayoutFile && dir > 0 {
+            self.choose_ui_layout_file();
+            return;
+        }
         let aspect = self.options_state.view_aspect;
-        if settings_rows()[self.settings_cursor] == OptionRow::Preset {
+        if row == OptionRow::Preset {
             self.edit_preset(false);
         } else {
             self.edit_setting(|row, opts, s| row.adjust(opts, s, dir));
         }
         self.reshape_for_aspect(aspect);
+    }
+
+    /// The *UI layout file* row pressed: the file dialog over the window,
+    /// then the file installed at once and saved, as the launcher's row
+    /// saves it. A scripted run opens no dialog.
+    fn choose_ui_layout_file(&mut self) {
+        if self.scripted_run() || self.retail_session() {
+            return;
+        }
+        let current = self.options_state.ui_layout_file.clone();
+        let dialog = crate::desktop::FileQuestion {
+            title: "Choose a UI layout file",
+            filters: &[("UI layout", &["toml"]), ("Any file", &["*"])],
+            folder: current
+                .as_deref()
+                .map(std::path::Path::new)
+                .and_then(std::path::Path::parent)
+                .filter(|d| d.is_dir()),
+            parent: self.win.window.as_deref(),
+        };
+        let Some(path) = dialog.ask() else {
+            return;
+        };
+        let path = path.to_string_lossy().into_owned();
+        self.edit_setting(|_, opts, _| opts.ui_layout_file = Some(path));
     }
 
     /// `Delete` / `Backspace`: the row under the cursor back on its default,
@@ -998,6 +1062,22 @@ impl PlayWindowApp {
                 }
             }
             OptionRow::PalClock => self.apply_pal_clock(),
+            OptionRow::UiLayoutFile => {
+                let path = self.options_state.ui_layout_file.clone();
+                let note = match crate::launcher::install_saved_ui_layout_file(path.as_deref()) {
+                    Ok(()) => format!(
+                        "UI layout file: {}",
+                        crate::launcher::ui_layout_file_label(path.as_deref())
+                    ),
+                    Err(e) => {
+                        // Not a layout: the row goes back to none rather
+                        // than saving a file the next start cannot use.
+                        self.options_state.ui_layout_file = None;
+                        format!("Not a UI layout: {e}")
+                    }
+                };
+                self.show_notice(note);
+            }
             _ if !row.is_game_option() => {
                 self.set_world_switches(&switches.switches);
                 self.remember_switch(|stored| copy_changed(&before, &switches.switches, stored));
@@ -1538,7 +1618,7 @@ pub(super) fn copy_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    const SETTINGS_ROWS: [OptionRow; 65] = SETTINGS_ROWS_DESKTOP;
+    const SETTINGS_ROWS: [OptionRow; 66] = SETTINGS_ROWS_DESKTOP;
 
     /// A controller line names the buttons the game's Cross and Circle are on.
     #[test]

@@ -270,7 +270,7 @@ pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<Seed
         return Vec::new();
     }
     let mut out: Vec<SeededVramRect> = Vec::new();
-    let step = i16::from(crate::retail_compare_battle::frame_step(ram));
+    let step = i16::from(scroll_lag_step(ram, lag));
     for n in crate::retail_compare_script::actor_nodes(ram) {
         if game_anchors::u32_at(ram, n + 0x0C) != PART_TICK
             || game_anchors::i16_at(ram, n + 0x5A) != 4
@@ -546,6 +546,27 @@ pub(super) fn flipbook_displayed(
     }
     let copies = std::mem::take(&mut rows[at].0);
     (!copies.is_empty()).then_some(copies)
+}
+
+/// The frame step a scroller's rolls are taken back over, `lag` passes.
+///
+/// A mode-4 scroller rolls `rate * step` texels a tick, on the step the pass
+/// ran. [`crate::retail_compare_battle::frame_step`] reads that step off the
+/// history's largest entry, which on a clamped history (every entry `0x2BC`)
+/// is `3`, while each pass behind a clamped entry ran step `4`
+/// ([`crate::retail_compare_battle::pass_steps`]). Where the passes taken back
+/// all ran one step ([`crate::retail_compare_battle::display_pass_steps`],
+/// which confirms a clamp against the older table's floor or the pacer's step
+/// bytes) the rolls go back on it; passes of different steps keep the
+/// history's rung.
+fn scroll_lag_step(ram: &[u8], lag: i32) -> u8 {
+    let fs = crate::retail_compare_battle::frame_step(ram);
+    let shown = crate::retail_compare_battle::display_pass_steps(ram);
+    match lag {
+        1 => shown[0],
+        2 if shown[0] == shown[1] => shown[0],
+        _ => fs,
+    }
 }
 
 /// Game frames the displayed frame lags the RAM by (the double-buffer law of
@@ -2331,9 +2352,16 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
                 field_5c: game_anchors::i16_at(ram, n + 0x5C),
                 pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
                 cell: None,
+                scroll_countdown: scroll_countdown(ram, n),
             })
         })
         .collect()
+}
+
+/// A mode-4 scroller part's period countdown `+0xC6`: time since its spawn,
+/// which an engine that respawns the scene's tree does not replay.
+fn scroll_countdown(ram: &[u8], n: u32) -> Option<i16> {
+    (game_anchors::i16_at(ram, n + 0x5A) == 4).then(|| game_anchors::i16_at(ram, n + 0xC6))
 }
 
 /// Where the field's actor-pool block lives in RAM (`0x8007C348`), which a
@@ -2389,6 +2417,7 @@ pub fn retail_stashed_part_vm(
                     mode: game_anchors::u16_at(ram, n + 0x9E),
                 }
             }),
+            scroll_countdown: scroll_countdown(ram, n),
         })
         .collect()
 }
@@ -2458,6 +2487,7 @@ pub fn retail_emitters(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Am
                     field_5c: h(0x5C),
                     pos: [h(0x14), h(0x16), h(0x18)],
                     cell: None,
+                    scroll_countdown: None,
                 },
                 pos: [h(0x14), h(0x16), h(0x18)],
                 levels: (h(0x90), h(0x92)),

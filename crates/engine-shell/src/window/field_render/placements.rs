@@ -134,7 +134,12 @@ impl PlayWindowApp {
                     * Mat4::from_scale(Vec3::splat(scale));
             props.push(PosedPropDraw {
                 anchor: d.anchor,
-                key: legaia_engine_scene::field_view_window::CellKey::of_draw(d),
+                key: legaia_engine_scene::field_view_window::CellKey::of_draw_reaching(
+                    d,
+                    res.tmds
+                        .get(d.res_tmd)
+                        .map_or(0, |t| legaia_engine_scene::field_env::draw_reach(d, &t.tmd)),
+                ),
                 anim_id: d.anim_id,
                 model: t * rot,
                 lift: off.into(),
@@ -631,7 +636,14 @@ impl PlayWindowApp {
             draws.push((mesh_idx, model));
             floors.push(d.floor);
             window_keys.push(legaia_engine_scene::field_env::placed_window_key(d, binds));
-            cell_keys.push(legaia_engine_scene::field_view_window::CellKey::of_draw(d));
+            cell_keys.push(
+                legaia_engine_scene::field_view_window::CellKey::of_draw_reaching(
+                    d,
+                    res.tmds
+                        .get(d.res_tmd)
+                        .map_or(0, |t| legaia_engine_scene::field_env::draw_reach(d, &t.tmd)),
+                ),
+            );
             records.push(record);
             facing.push((d.view_skip != 0 && !flip_y).then_some((d.view_skip, rot)));
             lifts.push(off);

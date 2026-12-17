@@ -690,6 +690,14 @@ pub struct WorldToggles {
     /// it alone; the native session takes `LEGAIA_FIELD_COST_FRAME_VIEW=0` /
     /// `=1` over the default.
     pub field_cost_frame_view: bool,
+    /// A field scene's build keeps the previous scene's VRAM words wherever
+    /// it uploads nothing (`psx_tim::Vram::carry_unwritten`): retail's GPU
+    /// memory survives the load, so a CLUT-cell cycler's `StoreImage` reads
+    /// the rows the scenes before left there (the New Game opening's
+    /// `opstati` and `opurud` capture `opdeene`'s). On by default; it is
+    /// what retail does, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_VRAM_CARRY=0` / `=1` over the default.
+    pub field_vram_carry: bool,
     /// Under [`Self::derived_frame_cost`], price each decoration primitive by
     /// what its leaf does with it under the frame's camera (back face, near,
     /// off screen, linked) rather than at its kind's pooled outcome mix
@@ -842,6 +850,15 @@ pub struct WorldToggles {
     /// had paged its first boxes a frame late. The native session takes
     /// `LEGAIA_FIELD_COST_RIPPLE=1` / `=0` over the default.
     pub field_cost_ripple: bool,
+    /// Under [`Self::derived_frame_cost`], price a mode-4 VRAM scroller part
+    /// by whether its period fired on the frame's tick
+    /// (`AmbientPart::scroll_fired`) rather than at the class mean: the tick
+    /// that rotates the strip runs its `MoveImage` passes (`5305` cycles on
+    /// `retail-exec actor-ticks`), the one that waits only the arm (`720`).
+    /// `tunnelc` `P2[14]`'s camera cut lands on a frame both of its scrollers
+    /// fire. The native session takes `LEGAIA_FIELD_COST_SCROLL_FIRE=1` /
+    /// `=0` over the default.
+    pub field_cost_scroll_fire: bool,
     /// Under the field frame-cost model, price the swap poller's stage-6
     /// pass (the re-attach `FUN_80026478`) on the frame after a track's
     /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]). On by
@@ -927,6 +944,29 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_NEAR=0` /
     /// `=1` over the default.
     pub field_cost_sprite_near: bool,
+    /// Seat the parts a scripted-scene program stages
+    /// (`FUN_801D4A60`'s `FUN_80021B04` calls, the travel arts' sparkles and
+    /// rings) in the ambient pool, where they tick, draw and cost what
+    /// retail's do ([`crate::world::World::stage_program_part`]). On by
+    /// default; retail behaviour, so [`Self::pin_retail`] leaves it on; the
+    /// native session takes `LEGAIA_PROGRAM_PARTS=0` to count the stages
+    /// without seating them.
+    pub program_parts: bool,
+    /// Under [`Self::derived_frame_cost`], price a default-arm part by its
+    /// build's shape (a shape-`2` fan writes six vertices a packet), the
+    /// static arm's camera-relative matrix on a part off the column price,
+    /// and PROT 0901's leaf bank on a kingdom overworld. On by default; a
+    /// timing model like [`Self::field_cost_static_arm_paths`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_DEFAULT_ARM_PATHS=0` / `=1` over the default.
+    pub field_cost_default_arm_paths: bool,
+    /// Free a halted ambient part where the actor-list walk reaches it, on
+    /// the second walk to find it halted (`FUN_8002519C`, `0x800251E8..
+    /// 0x8002521C`), so its slot stays in the pool count the move VM's
+    /// guards read until then. Retail behaviour, on by default; the native
+    /// session takes `LEGAIA_PART_TEARDOWN_WALK=0` to free every halted
+    /// part ahead of the walk.
+    pub part_teardown_walk: bool,
     /// Under [`Self::derived_frame_cost`], price each sprite-arm part's tick
     /// by its move-VM call: the waiting tick's own cycles plus a price a
     /// pass of the dispatch loop its last tick ran, rather than one mean
@@ -939,9 +979,11 @@ pub struct WorldToggles {
     /// (draw kind `4`, `+0x9E & 0x6000` clear) as [`Self::field_cost_sprite_vm`]
     /// prices a sprite-arm part's: the waiting tick plus a price a pass of
     /// the move-VM dispatch loop, since both run the one part tick
-    /// `FUN_80021DF4`. On by default; a timing model, so
-    /// [`Self::pin_retail`] leaves it alone; the native session takes
-    /// `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the default.
+    /// `FUN_80021DF4`. Off by default (it moves the `uru` films further from
+    /// retail's steps; `docs/subsystems/engine/decided-defaults.md`); a
+    /// timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the
+    /// default.
     pub field_cost_default_arm_vm: bool,
     /// Under [`Self::derived_frame_cost`], price a default-arm column part
     /// by the static arm's paths: the scaled matrix set-up, the
@@ -954,8 +996,10 @@ pub struct WorldToggles {
     /// Under [`Self::derived_frame_cost`], price a plain part's tick by its
     /// wait and its move-VM passes, and charge an op-`0x25` child's seat and
     /// first run to the frame whose tick spawns it, rather than one mean
-    /// over both. On by default; a timing model, so [`Self::pin_retail`]
-    /// leaves it alone; the native session takes
+    /// over both. Off by default (its constants are one scene's, and it
+    /// moves `conc2` `P2[12]` off retail's steps;
+    /// `docs/subsystems/engine/decided-defaults.md`); a timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_PLAIN_PART_VM=0` / `=1` over the default.
     pub field_cost_plain_part_vm: bool,
     /// Under the score's note term, charge the flush `FUN_80065BAC` a voice
@@ -1521,6 +1565,7 @@ impl WorldToggles {
             field_cost_placed_walk: true,
             field_cost_own_draw: true,
             field_cost_frame_view: true,
+            field_vram_carry: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
             field_cost_hud: true,
@@ -1536,6 +1581,7 @@ impl WorldToggles {
             field_cost_actor_outcomes: true,
             field_cost_object_paths: true,
             field_cost_ripple: true,
+            field_cost_scroll_fire: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,
             field_cost_clut_fade_arm: true,
@@ -1546,6 +1592,9 @@ impl WorldToggles {
             field_cost_score_notes: true,
             field_cost_score_fade: true,
             field_cost_sprite_near: true,
+            program_parts: true,
+            field_cost_default_arm_paths: true,
+            part_teardown_walk: true,
             field_cost_sprite_vm: true,
             field_cost_default_arm_vm: false,
             field_cost_static_arm_paths: true,

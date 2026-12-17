@@ -1,4 +1,5 @@
 use crate::*;
+use legaia_engine_title::title_prim::{PrimHost, Rect12, exec_centered_bar, exec_centered_text};
 
 /// Retail PSX framebuffer placement of the "Now checking" dialog panel,
 /// parked. Retail draws it with `FUN_801E36C4(160, 97, 169, 26)` (args traced
@@ -115,7 +116,7 @@ pub fn card_banner_text_draws_for(
         font,
         lines.0,
         DIALOG_TEXT_CENTER_X + slide_offset.0,
-        NOW_CHECKING_TEXT_LINE1_Y + slide_offset.1,
+        NOW_CHECKING_TEXT_LINE1_Y - DIALOG_TEXT_BASELINE_DY + slide_offset.1,
         stage_origin,
         stage_scale,
     );
@@ -124,37 +125,124 @@ pub fn card_banner_text_draws_for(
         font,
         lines.1,
         DIALOG_TEXT_CENTER_X + slide_offset.0,
-        NOW_CHECKING_TEXT_LINE2_Y + slide_offset.1,
+        NOW_CHECKING_TEXT_LINE2_Y - DIALOG_TEXT_BASELINE_DY + slide_offset.1,
         stage_origin,
         stage_scale,
     );
     out
 }
 
-/// `FUN_801E3EE0(text, center_x, y)`'s placement: the string centred on
-/// `center_x`, glyph tops at `top_y` (the caller passes retail's `y + 7`).
+/// The save UI's two centring primitives, run through their ports
+/// ([`exec_centered_bar`] = `FUN_801E36C4`, [`exec_centered_text`] =
+/// `FUN_801E3EE0`) over a host that records what they queue: the window box's
+/// centre rect and the label's pen. The label handle is always `0` - this
+/// host serves the one string it was built with.
+struct CentringPrims<'a> {
+    font: Option<&'a legaia_font::Font>,
+    label: &'a str,
+    window_box: Option<(i16, i16, i16, u32)>,
+    pen: Option<(i16, i16)>,
+}
+
+impl<'a> CentringPrims<'a> {
+    fn new(font: Option<&'a legaia_font::Font>, label: &'a str) -> Self {
+        Self {
+            font,
+            label,
+            window_box: None,
+            pen: None,
+        }
+    }
+}
+
+impl PrimHost for CentringPrims<'_> {
+    fn queue_clear_rect(&mut self, _: Rect12, _: u8, _: u8, _: u8) {}
+    fn queue_move_image(&mut self, _: Rect12, _: u16, _: i16) {}
+    fn emit_sprite(&mut self, _: Rect12, _: u32, _: bool) {}
+    fn stp_or_gate_set(&self) -> bool {
+        false
+    }
+    fn queue_window_box(&mut self, x: i16, y: i16, w: i16, h: u32) {
+        self.window_box = Some((x, y, w, h));
+    }
+    /// `FUN_8003CA38` over the port's decoded string: the save UI's lines are
+    /// plain ASCII, one byte a glyph.
+    fn menu_text_byte_length(&self, _: u32) -> i32 {
+        self.label.len() as i32
+    }
+    /// `FUN_80035F04`: the line's advance in the menu font.
+    fn menu_text_label_width(&self, _: u32) -> i32 {
+        self.font
+            .map_or(0, |f| f.layout_ascii(self.label).advance_x as i32)
+    }
+    fn queue_centered_text(&mut self, _: u32, _: u16, _: u16, x: i16, y: i16) {
+        self.pen = Some((x, y));
+    }
+}
+
+/// `FUN_801E3EE0(text, center_x, y)`: the pen the line's glyphs start at
+/// (`(center_x - width/2, y + 7)`, `None` when `y >= 0xF1` gates it off) and
+/// the routine's return, `(byte length + 1) / 2`, which a caller multiplies
+/// by 13 for the width of the box round the line.
+fn centred_line(
+    font: Option<&legaia_font::Font>,
+    text: &str,
+    center_x: i32,
+    y: i32,
+) -> (Option<(i32, i32)>, i32) {
+    let mut prims = CentringPrims::new(font, text);
+    let half = exec_centered_text(&mut prims, 0, center_x as i16, y as i16);
+    (prims.pen.map(|(x, y)| (i32::from(x), i32::from(y))), half)
+}
+
+/// One line through [`centred_line`], as glyph quads: retail's
+/// `FUN_801E3EE0(text, center_x, y)`. Returns the routine's half length.
 fn emit_centered_text(
     out: &mut Vec<TextDraw>,
     font: &legaia_font::Font,
     text: &str,
     center_x: i32,
-    top_y: i32,
+    y: i32,
+    stage_origin: (i32, i32),
+    stage_scale: u32,
+) -> i32 {
+    let (pen, half) = centred_line(Some(font), text, center_x, y);
+    if let Some((left_x, top_y)) = pen {
+        glyphs_at(
+            out,
+            font,
+            text,
+            (left_x, top_y),
+            SAVE_SELECT_TITLE_COLOR,
+            stage_origin,
+            stage_scale,
+        );
+    }
+    half
+}
+
+/// The glyph quads of `text` with its pen at `pen`.
+fn glyphs_at(
+    out: &mut Vec<TextDraw>,
+    font: &legaia_font::Font,
+    text: &str,
+    pen: (i32, i32),
+    color: [f32; 4],
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) {
     let scale = stage_scale.max(1);
     let layout = font.layout_ascii(text);
-    let left_x = center_x - (layout.advance_x as i32 / 2);
     for g in &layout.glyphs {
         out.push(TextDraw {
             dst: (
-                stage_origin.0 + (left_x + g.dst_x) * scale as i32,
-                stage_origin.1 + (top_y + g.dst_y) * scale as i32,
+                stage_origin.0 + (pen.0 + g.dst_x) * scale as i32,
+                stage_origin.1 + (pen.1 + g.dst_y) * scale as i32,
                 g.width * scale,
                 g.height * scale,
             ),
             src: (g.atlas_x, g.atlas_y, g.width, g.height),
-            color: SAVE_SELECT_TITLE_COLOR,
+            color,
         });
     }
 }
@@ -313,14 +401,9 @@ pub fn card_banner_draws_for(
             + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.slide_t)
                 / 0x1000;
         if let Some(rects) = rects {
-            nine_slice_panel_into(
-                &mut sprites,
-                rects,
-                messagebox_rect(x, y, w, h),
-                stage_origin,
-                stage_scale,
-                false,
-            );
+            if let Some(frame) = messagebox_rect(x, y, w, h) {
+                nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
+            }
             card_work_progress_into(
                 &mut sprites,
                 x,
@@ -343,7 +426,7 @@ pub fn card_banner_draws_for(
             font,
             banner.lines.0,
             x + lead,
-            y + 7,
+            y,
             stage_origin,
             stage_scale,
         );
@@ -352,7 +435,7 @@ pub fn card_banner_draws_for(
             font,
             banner.lines.1,
             x,
-            y + 0x10 + 7,
+            y + 0x10,
             stage_origin,
             stage_scale,
         );
@@ -362,53 +445,42 @@ pub fn card_banner_draws_for(
         // `FUN_801E36C4(0xA0, 0x50, 13 * n, 0x30)` where `n` is the text
         // drawer's `(strlen + 1) / 2` return for the **last** line.
         let x = DIALOG_TEXT_CENTER_X;
-        let half = (banner.note.len() as i32 + 1) / 2;
-        if let Some(rects) = rects {
-            nine_slice_panel_into(
-                &mut sprites,
-                rects,
-                messagebox_rect(x, CARD_DAMAGED_Y, 13 * half, 0x30),
-                stage_origin,
-                stage_scale,
-                false,
-            );
-        }
+        let mut half = 0;
         for (i, line) in [banner.lines.0, banner.lines.1, banner.note]
             .into_iter()
             .enumerate()
         {
-            emit_centered_text(
+            half = emit_centered_text(
                 &mut texts,
                 font,
                 line,
                 x,
-                CARD_DAMAGED_Y + 0x10 * i as i32 + 7,
+                CARD_DAMAGED_Y + 0x10 * i as i32,
                 stage_origin,
                 stage_scale,
             );
+        }
+        if let Some(rects) = rects
+            && let Some(frame) = messagebox_rect(x, CARD_DAMAGED_Y, 13 * half, 0x30)
+        {
+            nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
         }
     } else {
         let x = DIALOG_TEXT_CENTER_X;
-        let half = (banner.lines.0.len() as i32 + 1) / 2;
-        if let Some(rects) = rects {
-            nine_slice_panel_into(
-                &mut sprites,
-                rects,
-                messagebox_rect(x, CARD_RESULT_Y, 13 * half, 0xD),
-                stage_origin,
-                stage_scale,
-                false,
-            );
-        }
-        emit_centered_text(
+        let half = emit_centered_text(
             &mut texts,
             font,
             banner.lines.0,
             x,
-            CARD_RESULT_Y + 7,
+            CARD_RESULT_Y,
             stage_origin,
             stage_scale,
         );
+        if let Some(rects) = rects
+            && let Some(frame) = messagebox_rect(x, CARD_RESULT_Y, 13 * half, 0xD)
+        {
+            nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
+        }
     }
     (sprites, texts)
 }
@@ -447,8 +519,23 @@ pub const CONFIRM_DIALOG_SLIDE_TARGET_Y: i32 = 88;
 /// edge-tile extents. (An earlier `+14 / -9 / -1` model, measured off
 /// gold-border pixel scans, was 1px short on every side - the outermost
 /// tile ring reads as background in a framebuffer scan.)
-fn messagebox_rect(center_x: i32, y: i32, w: i32, h: i32) -> (i32, i32, i32, i32) {
-    (center_x - w / 2 - 10, y - 2, w + 16, h + 16)
+///
+/// The placement is the port of `FUN_801E36C4` itself ([`exec_centered_bar`]),
+/// so its `y >= 0xF1` gate holds here too: a box whose `y` is still under the
+/// stage draws nothing (`None`), which is what keeps the confirm dialog's
+/// slide from showing a sliver of border on the stage's bottom rows before
+/// retail draws it.
+fn messagebox_rect(center_x: i32, y: i32, w: i32, h: i32) -> Option<(i32, i32, i32, i32)> {
+    let mut prims = CentringPrims::new(None, "");
+    exec_centered_bar(&mut prims, center_x as i16, y as i16, w as i16, h as u32);
+    let (x, y, w, h) = prims.window_box?;
+    // `FUN_8002C69C` inflates the centre rect 8px on every side.
+    Some((
+        i32::from(x) - 8,
+        i32::from(y) - 8,
+        i32::from(w) + 16,
+        h as i32 + 16,
+    ))
 }
 
 /// The confirm dialog is **two** panels, not one: a near-full-width prompt bar
@@ -487,14 +574,14 @@ const CONFIRM_OPTION_NO_DY: i32 = 48;
 /// Prompt-bar rect of the confirm dialog for a given slide `y`.
 /// At the parked `y = 88` this is `(8, 86, 300, 29)` (the gold border
 /// scan reads the ring one pixel inside the footprint).
-fn confirm_prompt_rect(slide_y: i32) -> (i32, i32, i32, i32) {
+fn confirm_prompt_rect(slide_y: i32) -> Option<(i32, i32, i32, i32)> {
     let (w, h) = CONFIRM_PROMPT_PANEL;
     messagebox_rect(CONFIRM_DIALOG_CENTER_X, slide_y, w, h)
 }
 
 /// `Yes`/`No` box rect of the confirm dialog for a given slide `y`.
 /// At the parked `y = 88` this is `(129, 118, 58, 42)`.
-fn confirm_options_rect(slide_y: i32) -> (i32, i32, i32, i32) {
+fn confirm_options_rect(slide_y: i32) -> Option<(i32, i32, i32, i32)> {
     let (w, h) = CONFIRM_OPTIONS_PANEL;
     messagebox_rect(CONFIRM_DIALOG_CENTER_X, slide_y + CONFIRM_OPTIONS_DY, w, h)
 }
@@ -502,13 +589,16 @@ fn confirm_options_rect(slide_y: i32) -> (i32, i32, i32, i32) {
 /// The confirm dialog's two frames for a given slide `y`, prompt bar first:
 /// the footprints [`confirm_dialog_panel_draws_for`] boxes, which cover the
 /// info panel's text under them.
-pub(crate) fn confirm_dialog_frames(slide_y: i32) -> [(i32, i32, i32, i32); 2] {
+pub(crate) fn confirm_dialog_frames(slide_y: i32) -> Vec<(i32, i32, i32, i32)> {
     [confirm_prompt_rect(slide_y), confirm_options_rect(slide_y)]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// The frame [`card_banner_draws_for`] boxes for `banner`: the sliding write
 /// / read panel, the damaged-data box or the result line's box.
-pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> (i32, i32, i32, i32) {
+pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> Option<(i32, i32, i32, i32)> {
     if banner.work {
         let (y, w, h, _) = CARD_WORK_PANEL;
         let x = CARD_WORK_SLIDE_START_X
@@ -516,10 +606,15 @@ pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> (i32, i32, i32, 
                 / 0x1000;
         messagebox_rect(x, y, w, h)
     } else if !banner.note.is_empty() {
-        let half = (banner.note.len() as i32 + 1) / 2;
+        let (_, half) = centred_line(
+            None,
+            banner.note,
+            DIALOG_TEXT_CENTER_X,
+            CARD_DAMAGED_Y + 0x20,
+        );
         messagebox_rect(DIALOG_TEXT_CENTER_X, CARD_DAMAGED_Y, 13 * half, 0x30)
     } else {
-        let half = (banner.lines.0.len() as i32 + 1) / 2;
+        let (_, half) = centred_line(None, banner.lines.0, DIALOG_TEXT_CENTER_X, CARD_RESULT_Y);
         messagebox_rect(DIALOG_TEXT_CENTER_X, CARD_RESULT_Y, 13 * half, 0xD)
     }
 }
@@ -577,7 +672,7 @@ pub fn confirm_dialog_panel_draws_for(
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
     let mut out = Vec::with_capacity(32);
-    for rect in [confirm_prompt_rect(slide_y), confirm_options_rect(slide_y)] {
+    for rect in confirm_dialog_frames(slide_y) {
         nine_slice_panel_into(&mut out, rects, rect, stage_origin, stage_scale, false);
     }
     out
@@ -626,24 +721,7 @@ pub fn confirm_dialog_text_draws_for(
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<TextDraw> {
-    let scale = stage_scale.max(1);
     let mut out = Vec::with_capacity(48);
-
-    let mut emit = |text: &str, left_x: i32, top_y: i32, color: [f32; 4]| {
-        let layout = font.layout_ascii(text);
-        for g in &layout.glyphs {
-            out.push(TextDraw {
-                dst: (
-                    stage_origin.0 + (left_x + g.dst_x) * scale as i32,
-                    stage_origin.1 + (top_y + g.dst_y) * scale as i32,
-                    g.width * scale,
-                    g.height * scale,
-                ),
-                src: (g.atlas_x, g.atlas_y, g.width, g.height),
-                color,
-            });
-        }
-    };
 
     // Retail's emitter centres on the passed x and drops the glyphs 7px:
     // (x - width/2, y + 7). The width is the whole line's, its blanks
@@ -652,22 +730,27 @@ pub fn confirm_dialog_text_draws_for(
     // and the `No` row's string carries two trailing ones, so the glyphs
     // land two spaces right of a bare centre on the question and one left
     // on `No`.
-    let centered_at =
-        |font: &legaia_font::Font, lead: &str, text: &str, trail: &str, center_x: i32| {
-            let line = format!("{lead}{text}{trail}");
-            center_x - (font.layout_ascii(&line).advance_x as i32 / 2)
-                + font.layout_ascii(lead).advance_x as i32
-        };
+    let mut emit = |lead: &str, text: &str, trail: &str, center_x: i32, y: i32, color| {
+        let line = format!("{lead}{text}{trail}");
+        if let (Some((left_x, top_y)), _) = centred_line(Some(font), &line, center_x, y) {
+            let pen_x = left_x + font.layout_ascii(lead).advance_x as i32;
+            glyphs_at(
+                &mut out,
+                font,
+                text,
+                (pen_x, top_y),
+                color,
+                stage_origin,
+                stage_scale,
+            );
+        }
+    };
     emit(
+        CONFIRM_PROMPT_LEAD,
         prompt,
-        centered_at(
-            font,
-            CONFIRM_PROMPT_LEAD,
-            prompt,
-            "",
-            CONFIRM_DIALOG_CENTER_X + CONFIRM_PROMPT_CENTER_DX,
-        ),
-        slide_y + DIALOG_TEXT_BASELINE_DY,
+        "",
+        CONFIRM_DIALOG_CENTER_X + CONFIRM_PROMPT_CENTER_DX,
+        slide_y,
         SAVE_SELECT_TITLE_COLOR,
     );
 
@@ -692,12 +775,7 @@ pub fn confirm_dialog_text_draws_for(
         } else {
             dim
         };
-        emit(
-            opt,
-            centered_at(font, "", opt, trail, option_center_x),
-            slide_y + dy + DIALOG_TEXT_BASELINE_DY,
-            color,
-        );
+        emit("", opt, trail, option_center_x, slide_y + dy, color);
     }
     out
 }
@@ -724,9 +802,14 @@ pub fn save_refusal_panel_draws_for(
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
     let mut out = Vec::with_capacity(16);
-    let (w, h) = REFUSAL_PANEL;
-    let rect = messagebox_rect(CONFIRM_DIALOG_CENTER_X, REFUSAL_NOTICE_Y, w, h);
-    nine_slice_panel_into(&mut out, rects, rect, stage_origin, stage_scale, false);
+    nine_slice_panel_into(
+        &mut out,
+        rects,
+        save_refusal_frame(),
+        stage_origin,
+        stage_scale,
+        false,
+    );
     out
 }
 
@@ -735,6 +818,7 @@ pub fn save_refusal_panel_draws_for(
 pub fn save_refusal_frame() -> (i32, i32, i32, i32) {
     let (w, h) = REFUSAL_PANEL;
     messagebox_rect(CONFIRM_DIALOG_CENTER_X, REFUSAL_NOTICE_Y, w, h)
+        .expect("the notice parks above the 0xF1 gate")
 }
 
 /// Build the [`TextDraw`]s for a save-screen refusal notice: one line,
@@ -746,23 +830,16 @@ pub fn save_refusal_text_draws_for(
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<TextDraw> {
-    let scale = stage_scale.max(1);
-    let layout = font.layout_ascii(message);
-    let left_x = CONFIRM_DIALOG_CENTER_X - (layout.advance_x as i32 / 2);
-    let top_y = REFUSAL_NOTICE_Y + DIALOG_TEXT_BASELINE_DY;
-    let mut out = Vec::with_capacity(layout.glyphs.len());
-    for g in &layout.glyphs {
-        out.push(TextDraw {
-            dst: (
-                stage_origin.0 + (left_x + g.dst_x) * scale as i32,
-                stage_origin.1 + (top_y + g.dst_y) * scale as i32,
-                g.width * scale,
-                g.height * scale,
-            ),
-            src: (g.atlas_x, g.atlas_y, g.width, g.height),
-            color: SAVE_SELECT_TITLE_COLOR,
-        });
-    }
+    let mut out = Vec::with_capacity(message.len());
+    emit_centered_text(
+        &mut out,
+        font,
+        message,
+        CONFIRM_DIALOG_CENTER_X,
+        REFUSAL_NOTICE_Y,
+        stage_origin,
+        stage_scale,
+    );
     out
 }
 
@@ -817,17 +894,17 @@ mod messagebox_geometry_tests {
         // The Load/Save header tab (slide mode 1, held at (48, 6)):
         // the model must predict the Load panel's byte-pinned 14-sprite
         // composition at (6, 4) size 81x29.
-        assert_eq!(messagebox_rect(48, 6, 65, 13), (6, 4, 81, 29));
+        assert_eq!(messagebox_rect(48, 6, 65, 13), Some((6, 4, 81, 29)));
 
         // "Now checking" (mode 0) mid-slide, center_x = 240. The archived
         // capture that pinned this dialog caught it part-way in; its
         // gold-border scan read left = 147 = one pixel inside the
         // footprint the model predicts.
-        assert_eq!(messagebox_rect(240, 97, 169, 26), (146, 95, 185, 42));
+        assert_eq!(messagebox_rect(240, 97, 169, 26), Some((146, 95, 185, 42)));
 
         // The same dialog parked (center_x = 160): the live GP0 dump has
         // edge tiles at x = 66 / 247 and rows 95..137.
-        assert_eq!(messagebox_rect(160, 97, 169, 26), (66, 95, 185, 42));
+        assert_eq!(messagebox_rect(160, 97, 169, 26), Some((66, 95, 185, 42)));
     }
 
     /// The published NowChecking constants must BE the parked rect, and the
@@ -856,20 +933,38 @@ mod messagebox_geometry_tests {
     #[test]
     fn confirm_dialog_panels_match_parked_capture() {
         let y = CONFIRM_DIALOG_SLIDE_TARGET_Y;
-        assert_eq!(confirm_prompt_rect(y), (8, 86, 300, 29));
-        assert_eq!(confirm_options_rect(y), (129, 118, 58, 42));
+        assert_eq!(confirm_prompt_rect(y), Some((8, 86, 300, 29)));
+        assert_eq!(confirm_options_rect(y), Some((129, 118, 58, 42)));
     }
 
     /// Both panels ride the slide together: at the start of the slide the
     /// dialog is below the 240-line stage, which is what makes it slide *up*
-    /// into view.
+    /// into view - and `FUN_801E36C4`'s `y < 0xF1` gate draws neither box
+    /// until its `y` is on the stage.
     #[test]
     fn confirm_dialog_panels_start_offstage() {
         let y = CONFIRM_DIALOG_SLIDE_START_Y;
-        let (_, prompt_top, _, _) = confirm_prompt_rect(y);
-        let (_, options_top, _, _) = confirm_options_rect(y);
-        assert!(prompt_top >= 240, "prompt starts below the stage");
-        assert!(options_top > prompt_top, "options box rides below the bar");
+        assert_eq!(confirm_prompt_rect(y), None, "prompt gated below the stage");
+        assert_eq!(
+            confirm_options_rect(y),
+            None,
+            "options gated below the stage"
+        );
+        assert!(confirm_dialog_frames(y).is_empty());
+    }
+
+    /// The gate is per box, on each box's own `y`: with the bar at `y = 0xD0`
+    /// the options box (`y + 0x20 = 0xF0`) still draws, one step lower it
+    /// does not. Without the gate its footprint top (`y - 2`) would put a
+    /// row of border on the stage's last line.
+    #[test]
+    fn each_confirm_box_is_gated_on_its_own_y() {
+        assert!(confirm_options_rect(0xD0).is_some());
+        assert_eq!(confirm_options_rect(0xD1), None);
+        assert!(confirm_prompt_rect(0xD1).is_some());
+        assert_eq!(confirm_dialog_frames(0xD1).len(), 1);
+        assert_eq!(confirm_prompt_rect(0xF0).map(|r| r.1), Some(0xEE));
+        assert_eq!(confirm_prompt_rect(0xF1), None);
     }
 
     /// Retail stacks Yes over No at a single centre inside the small box -
@@ -909,7 +1004,7 @@ mod messagebox_geometry_tests {
         );
 
         // And both sit inside the options panel they are drawn in.
-        let (px, _, pw, _) = confirm_options_rect(CONFIRM_DIALOG_SLIDE_TARGET_Y);
+        let (px, _, pw, _) = confirm_options_rect(CONFIRM_DIALOG_SLIDE_TARGET_Y).unwrap();
         for d in yes.iter().chain(no.iter()) {
             assert!(
                 d.dst.0 >= px && d.dst.0 < px + pw,

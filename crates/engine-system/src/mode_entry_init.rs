@@ -328,7 +328,10 @@ pub fn door_poll_vsyncs(keeps_music: bool, seeking: bool) -> (u16, u16) {
 /// reads it only while its residency word `0x8007B9C4` is `0`
 /// (`0x8001E900..0x8001E944`) and leaves the word at `1`; a menu-overlay screen
 /// (game modes `0x16` / `0x17`: the pause menu, a shop) zeroes it, so the first
-/// door after one pays for the read. `korout` -> `kor` on PCSX-Redux holds
+/// door after one pays for the read. So does field-VM op `4C E9`
+/// (`0x801E34C0`): `opurud`'s record issues it ahead of its change to
+/// `map01`, and that door holds mode `2` for `229` vsyncs, the read entered
+/// `2` vsyncs in and the counter zero at `47`. `korout` -> `kor` on PCSX-Redux holds
 /// mode `2` for `241` vsyncs, and for `286` with the pause menu opened and
 /// closed on the way; a Door of Light and a Door of Wind, used from the menu,
 /// hold `287`.

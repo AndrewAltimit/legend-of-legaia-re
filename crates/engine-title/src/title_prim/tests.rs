@@ -41,8 +41,10 @@ enum Event {
 struct RecHost {
     events: RefCell<Vec<Event>>,
     alpha_gate: bool,
-    text_block_height: i32,
+    text_byte_length: i32,
     text_label_widths: std::collections::HashMap<u32, i32>,
+    /// The label `menu_text_byte_length` was last asked about.
+    byte_length_asked: std::cell::Cell<Option<u32>>,
 }
 
 impl RecHost {
@@ -83,13 +85,14 @@ impl PrimHost for RecHost {
     fn prim_packet_alloc(&mut self, packet_type: u8) {
         self.events.borrow_mut().push(Event::PrimAlloc(packet_type));
     }
-    fn queue_horizontal_bar(&mut self, x: i16, y: i16, w: i16, color: u32) {
+    fn queue_window_box(&mut self, x: i16, y: i16, w: i16, color: u32) {
         self.events
             .borrow_mut()
             .push(Event::HBar { x, y, w, color });
     }
-    fn menu_text_block_height(&self) -> i32 {
-        self.text_block_height
+    fn menu_text_byte_length(&self, label_ptr: u32) -> i32 {
+        self.byte_length_asked.set(Some(label_ptr));
+        self.text_byte_length
     }
     fn menu_text_label_width(&self, label_ptr: u32) -> i32 {
         self.text_label_widths.get(&label_ptr).copied().unwrap_or(0)
@@ -407,15 +410,17 @@ fn exec_centered_bar_signed_divide_matches_retail_idiom() {
 // ----- exec_centered_text (FUN_801E3EE0) -----------------------------
 
 #[test]
-fn exec_centered_text_returns_half_height_and_emits_at_centered_position() {
+fn exec_centered_text_returns_half_byte_length_and_emits_at_centered_position() {
     let mut host = RecHost {
-        text_block_height: 11, // odd value to verify rounding
+        text_byte_length: 11, // odd value to verify rounding
         ..Default::default()
     };
     host.text_label_widths.insert(0x8010_0000, 60);
     let half = exec_centered_text(&mut host, 0x8010_0000, 160, 100);
     // (11 + 1) / 2 = 6.
     assert_eq!(half, 6);
+    // The length is the label's own (`a0` still holds it at `0x801E3F0C`).
+    assert_eq!(host.byte_length_asked.get(), Some(0x8010_0000));
     // text_x = 160 - 60/2 = 130; text_y = 100 + 7 = 107.
     let events = host.take();
     assert_eq!(events.len(), 1);
@@ -434,7 +439,7 @@ fn exec_centered_text_returns_half_height_and_emits_at_centered_position() {
 #[test]
 fn exec_centered_text_gated_off_screen_returns_zero_with_no_emit() {
     let mut host = RecHost {
-        text_block_height: 14,
+        text_byte_length: 14,
         ..Default::default()
     };
     host.text_label_widths.insert(0xDEAD_BEEF, 100);
@@ -446,7 +451,7 @@ fn exec_centered_text_gated_off_screen_returns_zero_with_no_emit() {
 #[test]
 fn exec_centered_text_handles_zero_width_label() {
     let mut host = RecHost {
-        text_block_height: 8,
+        text_byte_length: 8,
         ..Default::default()
     };
     // No widths registered → default 0; text_x = 160 - 0 = 160.

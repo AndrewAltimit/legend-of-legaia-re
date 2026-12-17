@@ -1735,8 +1735,23 @@ impl World {
         ramp: &mut legaia_engine_field::inline_dialogue::TalkFaceRamp,
         speed: u16,
     ) -> bool {
+        self.step_npc_face_leg_toward(slot, ramp, speed, None)
+    }
+
+    /// [`Self::step_npc_face_leg_by`] with the bind read at `seat` when
+    /// given: where it stood before a step the port took ahead of the
+    /// turner's.
+    pub(crate) fn step_npc_face_leg_toward(
+        &mut self,
+        slot: u8,
+        ramp: &mut legaia_engine_field::inline_dialogue::TalkFaceRamp,
+        speed: u16,
+        seat: Option<(i16, i16)>,
+    ) -> bool {
         let bind = ramp.program[4];
-        let target = if bind == 0xF8 {
+        let target = if let Some(seat) = seat {
+            Some(seat)
+        } else if bind == 0xF8 {
             self.player_actor_slot
                 .and_then(|s| self.actors.get(usize::from(s)))
                 .map(|a| (a.move_state.world_x, a.move_state.world_z))
@@ -1757,9 +1772,69 @@ impl World {
         // A never-posed NPC stands at the retail spawn default `0` (engine
         // `0x800`).
         let yaw = self.npcs.headings.get(&slot).copied().unwrap_or(0x800);
-        let (yaw, done) = ramp.step(x, z, yaw as u16, tx, tz, speed);
-        self.set_timeline_facing(Some(slot), yaw as i16);
+        let before = *ramp;
+        let (new_yaw, done) = ramp.step(x, z, yaw as u16, tx, tz, speed);
+        self.set_timeline_facing(Some(slot), new_yaw as i16);
+        if bind != 0xF8
+            && let Some(b) = self.talk_face_bind_slot(bind)
+            && b != slot
+            && (self.npcs.motions.contains_key(&b) || self.npcs.ambient.contains_key(&b))
+            && self.actor_list_key(b) < self.actor_list_key(slot)
+        {
+            self.npcs
+                .face_reaims
+                .push(crate::world::field_npc_state::FaceReaim {
+                    slot,
+                    yaw: yaw as u16,
+                    ramp: before,
+                    speed,
+                    frame: self.clock.display_frames,
+                });
+        }
         done
+    }
+
+    /// The face-at steps of this game frame whose bind walks ahead of the
+    /// turner, stepped again on the bind's moved seat.
+    ///
+    /// `FUN_8003BC08` visits each actor of the list `FUN_8002519C` walks
+    /// once a game frame and runs both halves on that actor's node: the walk
+    /// kernel `FUN_8003774C` on a `0x400` halt (a face-at or a walk-to-tile
+    /// leg) and the scripted-motion stream `FUN_80038158` (`jal` at
+    /// `0x8003BD98`). A bind ahead of the turner in the list has therefore
+    /// taken its step before the turner's kernel reads its `+0x14` /
+    /// `+0x18`. The port steps the face-at legs ahead of the walk-to-tile
+    /// legs and the streams, so this repeats each such step from the leg's
+    /// state before it, once both have run. `kor5` `P2[3]` walks flat 14
+    /// (`C7 0E 9E 5D 33`) and turns flat 23 onto it (`CC 17 85 14 00 0E`),
+    /// both seated earlier in the record, 14 first: retail's turn lands on
+    /// `0x7AF`, the bearing to the walker's seat of the same frame, where
+    /// the bearing a frame behind lands on `0x800`. A bind behind the turner
+    /// keeps the earlier read (`tunnelc` `P2[14]`).
+    ///
+    /// REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C (the 0x4C and 0x47 arms), FUN_80038158
+    pub(crate) fn aim_face_legs_after_streams(&mut self) {
+        let frame = self.clock.display_frames;
+        for r in std::mem::take(&mut self.npcs.face_reaims) {
+            if r.frame != frame {
+                continue;
+            }
+            let bind = r.ramp.program[4];
+            let target = self
+                .talk_face_bind_slot(bind)
+                .and_then(|s| {
+                    self.arced_seat_after_walk(
+                        legaia_engine_field::field_script_actor_state::ScriptActorRef::Npc(s),
+                    )
+                })
+                .or_else(|| self.talk_face_target(bind));
+            let (Some((tx, tz)), Some((x, z))) = (target, self.placement_seat(r.slot)) else {
+                continue;
+            };
+            let mut ramp = r.ramp;
+            let (yaw, _) = ramp.step(x, z, r.yaw, tx, tz, r.speed);
+            self.set_timeline_facing(Some(r.slot), yaw as i16);
+        }
     }
 
     /// Arm a compass-walk leg (`B7` / `C1 <id> b0 b1`) on placement `slot`
@@ -2505,7 +2580,7 @@ impl World {
     /// moved it never gets a surfaced position, yet retail's actor stands
     /// there all the same and its face-at legs run: `jagaroom` `P1[2..=7]`,
     /// the statues turned onto the centre by `CC <id> 85 00 00 26`.
-    fn placement_seat(&self, slot: u8) -> Option<(i16, i16)> {
+    pub(super) fn placement_seat(&self, slot: u8) -> Option<(i16, i16)> {
         self.npcs.positions.get(&slot).copied().or_else(|| {
             self.channel_view()
                 .iter()

@@ -39,6 +39,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 PROFILE = "release-test"
 # Ticks `gate_film_skip` may drop: a frame step of 4 plus an overrun.
 MAX_GATE_FILM_SKIP = 8
@@ -2573,6 +2575,28 @@ def drive_seek_seat(out: Path) -> int | None:
     return int(kv["seek"])
 
 
+def _seat_settled(out: Path) -> bool:
+    kv = read_kv(_drive_seek_file(out))
+    return kv.get("recording") == _recording_id(out) and kv.get("settled") == "1"
+
+
+def camera_settles_seat(a, out: Path) -> bool:
+    """Whether a `--camera-only` run scores frames on this pass, to settle the
+    drive seat first. The seat is read off the frame report's `drive_wait`, so
+    a camera-only run on a fresh directory never settled it and ran every film
+    on the default seat: `0x9C`, `0x8C` and `0x9A` settle on `4`, and on `2`
+    `0x9C`'s arm 3 lost a pass to the drive (`16.7` px, every other row of the
+    Seru set equal). Once settled, or where the recording's frames are gone,
+    the run is camera-only again."""
+    if a.physical or _seat_settled(out) or any(kv.startswith("LEGAIA_SEAT_DRIVE_SEEK=") for kv in a.engine_env):
+        return False
+    if not any((out / "retail").glob("r_*.raw")):
+        print(f"[score] {out.name}: no retail frames to settle the drive seat on; "
+              f"camera scored on LEGAIA_SEAT_DRIVE_SEEK={drive_seek_seat(out) or DRIVE_SEEK_DEFAULT}")
+        return False
+    return True
+
+
 def settle_drive_seek(a, out: Path) -> bool:
     """Seat the cast drive's seek on the recording's own poll.
 
@@ -2586,7 +2610,9 @@ def settle_drive_seek(a, out: Path) -> bool:
     The seat is kept in `drive-seek.txt` beside the recording's id. One pass more or less in the poll arm is one frame-driver `rand()`,
     which parts the stream for the rest of the cast. A harness seat. Returns
     whether the engine side must run again."""
-    if a.physical or a.camera_only or any(kv.startswith("LEGAIA_SEAT_DRIVE_SEEK=") for kv in a.engine_env):
+    if a.physical or any(kv.startswith("LEGAIA_SEAT_DRIVE_SEEK=") for kv in a.engine_env):
+        return False
+    if a.camera_only and not camera_settles_seat(a, out):
         return False
     kv = read_kv(_drive_seek_file(out))
     fresh = kv.get("recording") == _recording_id(out)
@@ -2641,10 +2667,11 @@ def score(a, out: Path) -> int:
         cmd += ["--sound-tolerance", str(a.sound_tolerance)]
     if a.strict_drive:
         cmd += ["--strict-drive"]
-    if a.camera_only:
+    camera_only = a.camera_only and not camera_settles_seat(a, out)
+    if camera_only:
         cmd += ["--camera-only"]
     r = subprocess.run(cmd, cwd=REPO)
-    if r.returncode == 0 and not a.camera_only:
+    if r.returncode == 0 and not camera_only:
         rep = json.loads((out / "report.json").read_text())
         print(f"[score] {out.name}: mean {rep['mean_within']:.3f} over {rep['valid_pairs']} pairs "
               f"(min {rep['min_within']:.3f}; white {rep['white_pairs']}, dark {rep['dark_pairs']}, "
@@ -2910,7 +2937,8 @@ def main() -> int:
                          "strike wipe a lone member, for an end film of a loss)")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--camera-only", action="store_true",
-                    help="score only the camera channel (camera.csv); no frame is read")
+                    help="score only the camera channel (camera.csv); frames are read only until the "
+                         "recording's drive seat is settled (drive-seek.txt)")
     a = ap.parse_args()
     if sum((a.spell is not None, a.item is not None, a.spirit, a.physical)) != 1:
         ap.error("give one of --spell, --item, --spirit and --physical")
@@ -2937,6 +2965,7 @@ def main() -> int:
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_build and not a.retail_only:
+        lane_guards.warn_foreign_target_dir("cast-sequence")
         subprocess.run(["cargo", "build", "-p", "legaia-engine-shell", "-p", "psx-pcsx-redux", "--profile", PROFILE,
                         "--features", "legaia-engine-shell/oracles", "--bin", "legaia-engine",
                         "--bin", "pcsxr-state"], cwd=REPO, check=True)
@@ -2957,6 +2986,8 @@ def main() -> int:
               f"read through it: cargo build -p psx-pcsx-redux --profile {PROFILE} --bin pcsxr-state "
               "(or run without --no-build)")
         return 1
+    if not a.score_only:
+        lane_guards.require_oracles(EXE, "cast-sequence")
     if not a.score_only and not run_engine(a, out):
         return 1
     if not (out / "retail" / "meta.csv").exists():

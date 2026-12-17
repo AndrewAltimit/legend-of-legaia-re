@@ -19,7 +19,56 @@ const IDENTITY4 = new Float32Array([
   0, 0, 0, 1,
 ]);
 
+/* A program started ahead of its first use (`startProgram`): compiled and
+ * linked with no status query, so the main thread does not wait on it, and
+ * taken by the `compileProgram` call with the same two sources. */
+function startProgram(gl, vsSrc, fsSrc) {
+  const pending = gl.__pendingPrograms || (gl.__pendingPrograms = new Map());
+  const key = vsSrc + '\u0000' + fsSrc;
+  const had = pending.get(key);
+  if (had) return had.prog;
+  const vs = gl.createShader(gl.VERTEX_SHADER);
+  gl.shaderSource(vs, vsSrc);
+  gl.compileShader(vs);
+  const fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(fs, fsSrc);
+  gl.compileShader(fs);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  pending.set(key, { vs, fs, prog });
+  return prog;
+}
+
+/* Whether a started program's link has finished, asked without waiting for it
+ * (KHR_parallel_shader_compile, enabled on `gl.__parallelCompile`). True
+ * where the context has no such query: the next status read waits. */
+function programLinked(gl, prog) {
+  const ext = gl.__parallelCompile;
+  return !ext || !!gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR);
+}
+
 function compileProgram(gl, vsSrc, fsSrc) {
+  const started = gl.__pendingPrograms && gl.__pendingPrograms.get(vsSrc + '\u0000' + fsSrc);
+  if (started) {
+    /* The same program, its statuses read now: the checks and their errors
+     * are the ones below. */
+    gl.__pendingPrograms.delete(vsSrc + '\u0000' + fsSrc);
+    const { vs, fs, prog } = started;
+    if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+      throw new Error('vertex shader: ' + gl.getShaderInfoLog(vs));
+    }
+    if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+      throw new Error('fragment shader: ' + gl.getShaderInfoLog(fs));
+    }
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error('link: ' + gl.getProgramInfoLog(prog));
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return prog;
+  }
   const vs = gl.createShader(gl.VERTEX_SHADER);
   gl.shaderSource(vs, vsSrc);
   gl.compileShader(vs);

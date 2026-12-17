@@ -136,6 +136,12 @@
   </div>
 </section>
 
+<section class="doc-section" id="headline-numbers" data-doc="what-the-headline-numbers-show">
+  <h2>What the headline numbers show</h2>
+  <p>The home page reports one figure for several of these levels. Each figure checks one property over a defined set, and none of them, alone or together, establishes that the port behaves as retail does. The table states what each one covers and what it leaves out; its figures are generated from the same baselines as the home page. The <a href="score-distribution.html">score distribution</a> shows the spread behind the pixel average, worst scenes first.</p>
+  <!--CLAIM_LIMITS-->
+</section>
+
 <section class="doc-section" id="terms" data-doc="-">
   <h2>Terms</h2>
   <p>The <a href="../reference/glossary.html">glossary</a> has the rest of the site's terms.</p>
@@ -145,6 +151,10 @@
     <dt>Save state</dt><dd>An emulator's snapshot of the running retail game. It holds the machine's RAM and its video memory (VRAM), so it can be read offline without running anything.</dd>
     <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse. The baseline may only improve. <a href="ratchet-integrity.html">Ratchet integrity</a> covers changes to the baselines.</dd>
     <dt>Gate, report</dt><dd>A <em>gate</em> fails a commit on its own. A <em>report</em> prints numbers for a person to read and fails nothing.</dd>
+    <dt>Still, film</dt><dd>A <em>still</em> compares one frame with a save state. A <em>film</em> is a recorded sequence: the same stretch of play recorded in an emulator and in the port, compared frame by frame.</dd>
+    <dt>Oracle</dt><dd>A reference measurement taken from retail, which a check compares the port with (as opposed to the port's own earlier output). The <em>cast-sequence oracle</em> is the film tool for spells and attacks.</dd>
+    <dt>Harness seat</dt><dd>A value the comparison copies from a retail capture into the engine before measuring, because a save state does not record the history that produced it (an animation's phase, a palette cycle). "To seat" a value is to set it this way. It changes the comparison, not the game.</dd>
+    <dt>Automated player</dt><dd>The full-game ladder's test code that chooses the button presses; its pages call it <em>the hand</em>.</dd>
     <dt>Disc-gated</dt><dd>A test that needs the user's own disc image, because the project commits no game data. Without the disc it skips.</dd>
     <dt>R3000, GTE</dt><dd>The PlayStation's CPU, and the coprocessor the game uses for its 3D arithmetic.</dd>
     <dt><code>rand()</code></dt><dd>The game's random number generator. Two runs that draw from it in a different order diverge even when every routine is right.</dd>
@@ -209,7 +219,7 @@
     <thead><tr><th>Score</th><th>Counts</th><th>Use</th></tr></thead>
     <tbody>
       <tr><td><code>image</code></td><td><code>8 x 8</code> blocks whose mean colour is within a tolerance of retail's</td><td>Shows when something is visibly wrong. At <code>1.000</code> the picture can still differ in single pixels</td></tr>
-      <tr><td><code>exact</code></td><td><a href="retail-compare.html#the-pixel-scores">Identical pixels</a></td><td>Only a frame at <code>1.000</code> is a match. A frame may not fall by more than a small cross-GPU margin, and an identical frame may not lose a pixel</td></tr>
+      <tr><td><code>exact</code></td><td><a href="retail-compare-reference.html#the-pixel-scores">Identical pixels</a></td><td>Only a frame at <code>1.000</code> is a match. A frame may not fall by more than a small cross-GPU margin, and an identical frame may not lose a pixel</td></tr>
     </tbody>
   </table>
   </div>
@@ -335,6 +345,7 @@
     <tbody>
       <tr><td>Is the engine playing the same sound?</td><td><a href="../subsystems/audio.html#state-sweep">Audio state sweep</a>, <a href="../subsystems/audio-internals.html#real-pcm">retail audio output</a></td><td>libsnd's records in a state's RAM; the emulator's recorded output</td><td>States with no recording</td></tr>
       <tr><td>Does a run stay with retail between two states?</td><td><a href="gate-replay.html">Gate replay</a>, <a href="recomp-differential.html">recomp differential</a></td><td>The engine's button presses played on retail; a recompilation's trace</td><td>Reports only</td></tr>
+      <tr><td>How long does a run stay with retail with nothing realigned?</td><td><a href="free-run.html">Free-running comparison</a></td><td>The engine's button presses played on a cold-booted retail from New Game or a card load</td><td>Pictures; anything after the first long drift</td></tr>
       <tr><td>Does the browser page draw what the window draws?</td><td><a href="host-drift.html">Host drift</a> checks, the <a href="host-drift.html#host-pair">host pair run</a></td><td>The other host, on the same pad script</td><td>Retail</td></tr>
       <tr><td>Does the same input give the same run?</td><td><a href="determinism-replay.html#gate">Determinism replay</a>, <a href="frame-hash.html">frame hash</a></td><td>The same run, twice</td><td>Whether the run is right</td></tr>
       <tr><td>Does a character lose a line, or say one that retail does not?</td><td><a href="../subsystems/script-vm.html#silent-talkers">Talker sweep</a> (<code>field_talker_sweep_disc</code>)</td><td>Each silent record's own bytes, in every scene from every tile the player can stand on</td><td>Talks that depend on anything but position and story flags</td></tr>

@@ -437,6 +437,28 @@ function elideSameUniforms(gl) {
 }
 
 class TmdRenderer {
+  /* The renderer's slow first steps, started ahead of the constructor on
+   * `canvas` and left to finish off the main thread: the context, and the
+   * scene, glow and ocean programs compiling in parallel where the context
+   * offers KHR_parallel_shader_compile. Returns a check that is true once
+   * those links are done, when `new TmdRenderer(canvas)` waits on nothing
+   * they cover; null with no WebGL2. A second call starts nothing new. The
+   * constructor takes the same context and programs, so what it builds is
+   * the same. */
+  static startPrewarm(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    if (!gl) return null;
+    if (gl.__parallelCompile === undefined) {
+      gl.__parallelCompile = gl.getExtension('KHR_parallel_shader_compile') || null;
+    }
+    const progs = [
+      startProgram(gl, VS_SRC, FS_SRC),
+      startProgram(gl, GLOW_VS_SRC, GLOW_FS_SRC),
+      startProgram(gl, OCEAN_VS_SRC, OCEAN_FS_SRC),
+    ];
+    return () => progs.every((p) => programLinked(gl, p));
+  }
+
   constructor(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
     /* Still a throw, so every existing caller behaves exactly as before - but

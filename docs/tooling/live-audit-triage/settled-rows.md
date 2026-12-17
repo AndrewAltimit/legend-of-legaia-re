@@ -28,6 +28,7 @@ crates; each row's site names the owning crate.
 | `801d092c` | `max_qty` | `crates/engine-fishing/src/fishing/prize.rs` | FALSE INERT |
 | `801d0b90` | `tick_walk_regen` | `crates/engine-field/src/walk_regen.rs` | WIRE (wired) |
 | `801d0c3c` | `first_visible` | `crates/engine-fishing/src/fishing/prize.rs` | FALSE INERT |
+| `801da6b4` | `stamp_target_cursor` | `crates/engine-battle-vm/src/battle_action/target_cursor.rs` | WIRE (wired) |
 | `801d4040` | `symbol_pad_bit` | `crates/engine-minigames/src/dance/types.rs` | DELETE (done) |
 | `801d6f90` | `is_available` | `crates/engine-fishing/src/fishing/prize.rs` | FALSE INERT |
 | `801d712c` | `select_owned_rod` | `crates/engine-fishing/src/fishing/rod_menu.rs` | FALSE INERT |
@@ -55,9 +56,9 @@ crates; each row's site names the owning crate.
 | `801d829c` | `build_camera_angle_tween` | `crates/engine-camera/src/battle_camera.rs` | WIRE (wired) |
 | `801d9d30` | `apply_shake` | `crates/engine-camera/src/battle_camera.rs` | DISCLOSE |
 | `801e0088` | `child_billboards` / `pass2_brightness` | `crates/engine-vm/src/effect_vm/pool.rs` | FALSE INERT |
-| `801e36c4` | `exec_centered_bar` | `crates/engine-title/src/title_prim.rs` | DISCLOSE |
+| `801e36c4` | `exec_centered_bar` | `crates/engine-title/src/title_prim.rs` | WIRE (wired) |
 | `801e373c` | `card_init` (the `title_prim` hook is a `REF`) | `crates/engine-menus/src/card_flow.rs` | REPLACE |
-| `801e3ee0` | `exec_centered_text` | `crates/engine-title/src/title_prim.rs` | DISCLOSE |
+| `801e3ee0` | `exec_centered_text` | `crates/engine-title/src/title_prim.rs` | WIRE (wired) |
 | `801f0348` | `camera_height_from_size_class` | `crates/engine-battle-vm/src/battle_formulas/round.rs` | DELETE |
 
 ## `FALSE INERT` evidence

@@ -21,12 +21,14 @@ fn cycler(fx: Option<ClutCellFx>, texels: Option<Vec<u16>>, due: bool) -> Ambien
         cell_fx: fx,
         cycler: CyclerCapture {
             lit: 0,
+            grey: 0,
             texels,
             due,
         },
         scroll_fx: Vec::new(),
         prev_morph_weights: Vec::new(),
         last_vm_ops: 0,
+        scroll_fired: false,
     }
 }
 

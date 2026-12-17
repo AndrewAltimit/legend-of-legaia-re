@@ -170,6 +170,13 @@ sub-screen (`0x801DC85C..0x801DC8EC`), tests in this order:
 `ptr[0]` is the record's **kind** byte, so the decode selects a screen family,
 not a save mode: only kind `0x01` reaches a card driver.
 
+A context-selected start screen never passes through `0x01`, so none of the
+root picker's windows open on that path. The port's hosts build the save
+screen a couple of ticks after the menu spawns (the menu overlay's load hold);
+in between, `engine-screens::pause_screens::field_menu_root_draws` draws
+nothing for a menu suspended on a row, where it once stood the root's windows
+on their parks and showed a strip of them at the bottom edge.
+
 The kind byte is the field-VM op-`0x49` **sub-op**. The op's Idle arm reads
 the operand's first byte and then stores the operand pointer into the park:
 
@@ -1671,6 +1678,20 @@ Checked against the GP0 draw list: the header tab `(48, 6, 65, 13)` gives
 checking" dialog `(160, 97, 169, 26)` gives `(66, 95, 185, 42)`. Measure from
 the draw list, not from framebuffer border scans: the outermost tile ring
 reads as background and a scan comes out 1 px short on every side.
+
+The port places every messagebox and centred line of `engine-ui::title_save::now_checking`
+through the two routines' ports, `engine-title`'s `exec_centered_bar` and
+`exec_centered_text`, over a `PrimHost` that records the box and pen they
+queue. The `y >= 0xF1` gate comes with them, which matters on one screen: the
+confirm dialog slides up from `y = 344`, and while a box's own `y` is still
+at or past `0xF1` retail draws nothing for it, where a footprint computed
+without the gate (`y - 2 = 239`) would put a row of border on the stage's last
+line.
+
+`FUN_801E3EE0` returns `(n + 1) / 2`, where `n` is `FUN_8003CA38`'s byte
+length of the label itself: `a0` still holds the label at the `jal`
+(`0x801E3F0C`), which the decompiled C drops. That return times 13 is the
+width of the box the card result and damaged-data messages sit in.
 
 #### Confirm dialog panels (mode 3)
 

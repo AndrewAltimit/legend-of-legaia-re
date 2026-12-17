@@ -78,7 +78,7 @@ Look at the pairing count first: if it is low, the two walked different paths.
 |---|---|---|
 | The player's clip | bound record `+0x5E`, cursor `+0x68`, rate `+0x6A` | bound clip, cursor and `locomotion.player_clip_rate` |
 | A placement's clip | `+0x5C` / `+0x68` / `+0x6A` in `walk_film_actors.csv` | the bound cursor (`FieldNpcState::clip_cursors`) in `engine.actors.csv` |
-| Talk state | the dialogue byte `*(0x801C6EA4) + 0x62` (`talk`), each placement's talk save `+0x5A` and record cursor `+0x9E` | `World::dialogue_owns_input` |
+| Talk state | the touch hold `*(0x801C6EA4) + 0x62` (`talk`), each placement's talk save `+0x5A` and record cursor `+0x9E` | `DialogState::touch_hold` |
 | Draw walk's inputs | per placement: view depth `+0x34`, near-reject exemption `+0x52`, draw kind `+0x56`, cull radius `+0x58` | - |
 | Encounter steps (`enc`) | `_DAT_8007B5FC` | `World::encounter_step_counter` |
 | Random seed (`rng`) | the seed word | the seed word |
@@ -698,6 +698,7 @@ Agreement counts are draws, out of the film's total.
 | The fog emitter is centred on the camera translation, not on the player ([field-ambient-fx](../subsystems/field-ambient-fx.md#mechanism-4---the-ambient-particle-emitter)) | `taiku2_field_door_hop` (`51` to `150` of `151`), `rikuroa2_field_door_hop` (`46` to `150`), `rikuroa_field_cave_exit_arrival` (`71` to `150`), `map01_tree_revival_cutscene` (`2` to `76` of `76`), `s2_rimelm_town01` (`5` to `17` of `18`) |
 | A part spawned by op `0x25` makes its first run inside the op, so its draws fall between its parent's ([field-ambient-fx](../subsystems/field-ambient-fx.md#fan-out-and-loops)) | `uru2_field_door_hop` (`1` to `100` of `101`), `jagaroom_field_door_hop` (`4` to `38` of `38`), `vozz_ozma_hatching_crawl` (to its end) |
 | The fog walk uses the smoothed camera offset that the state holds ([below](#fog-walk-inputs)) | `teien_field_run` (`38` to `100` of `101`) |
+| A touch an object hands to a placement stands every stream on the touch pass; on the next pass the placement's record raises the engaged bit at its own node, so the streams ahead of it still run (`World::ambient_engage_handed_free`) | field-sound `inn_stay` (`447` to `515` of `516`; the keeper takes the inn counter's touch on vsync `503` and starts its record on `505`) |
 | A fog record whose draw is in progress at the save is still allocated ([below](#fog-walk-inputs)) | `son_arrival_from_doman` (`4` to `13` of `17`, up to the scene load; [the rand ratchet](#the-rand-ratchet) counts across it) |
 
 The probe's `spawner_calls.csv` (every spawner entry with its tile, the walk-region box and the

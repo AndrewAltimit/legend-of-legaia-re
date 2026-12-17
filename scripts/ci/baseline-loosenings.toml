@@ -3294,3 +3294,18 @@ changes = [
   ["counts/bundle/gzip_bytes", 7944483, 7987149],
   ["counts/bundle/play_gzip_bytes", 5781971, 5820756],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Gap wave 84. The capture-band seed now opens on the pass that enters its arm and the image child's lead-in hands over to the census where the acting seat enters the band, on either emulator (cb1600c5f, LEGAIA_DIAG_LEADIN_BAND): mid-cast stills 55855 -> 50494 differing pixels, cort_mystic_circle_mid_cast 5374 -> 13. The headless seed of cort_evolved_ultra_charge_mid_cast lands its eye 32 units short on z (7283 against retail's 7315; pitch, yaw, height and focus equal), the step-0 pass of arm 0 that retail ran not being readable from the state; its frame is unchanged at 15682 differing pixels. The same transition was ledgered in wave 34 and closed since; the step-model reading is in the pixel-reasons register (ultra-charge-shot-arm0-step)."
+changes = [
+  ["states/cort_evolved_ultra_charge_mid_cast/camera", 1.0, 0.998],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "Gap wave 84. A VRAM scroller's tick is now priced by whether it fires (8e7b8f454, WorldToggles::field_cost_scroll_fire, on), which takes tunnelc P2[14]'s camera cut to retail's frame step (widest 2 -> 0, tightened in the same commit). dolk_p2_9 ends one vsync off retail and its camera is off on one more vsync (2 of 4469, first at vsync 846, op 15): bisected over the wave's 127 commits to 8e7b8f454, and LEGAIA_FIELD_COST_SCROLL_FIRE=0 on the wave's tip restores 0 / 1. The lane measured its set on an older base, where the film did not move."
+changes = [
+  ["films/dolk_p2_9/camera", 1, 2],
+  ["films/dolk_p2_9/last", 0, 1],
+]

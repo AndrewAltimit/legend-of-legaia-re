@@ -57,14 +57,48 @@ impl PlayWindowApp {
         self.handle_key(code, state);
     }
 
-    /// A leading-edge `Escape` short of leaving: on the hotkey panel it
-    /// closes the panel, otherwise it arms the quit prompt, and `true` says
-    /// this press confirms a prompt still up. The caller owns the exit, so
+    /// A leading-edge `Escape` short of leaving: `Esc` goes back one level
+    /// and arms the quit prompt only at a root, and `true` says this press
+    /// confirms a prompt still up. The caller owns the exit, so
     /// `--key-script` presses Esc through here and never quits.
+    ///
+    /// Back, innermost first: an armed reset on the `F12` panel is taken
+    /// back, then the panel closes, then the offline Multiplayer screen
+    /// closes; inside a menu ([`FrontEndScreens::escape_action`]: the pause
+    /// menu and its screens, the title's Continue, the rules screen) the key
+    /// taps the menu's back button, Circle, for one tick. The field, a
+    /// battle, the title card and the game-over panel are roots.
+    ///
+    /// [`FrontEndScreens::escape_action`]: legaia_engine_session::hotkeys::FrontEndScreens::escape_action
     pub(in crate::window) fn escape_press(&mut self, now: std::time::Instant) -> bool {
+        use legaia_engine_session::hotkeys::ESCAPE_BACK_BUTTON;
         if self.hotkey_help {
-            // On the panel, Esc is the way out of the panel.
-            self.hotkey_help = false;
+            // On the panel, Esc takes an armed reset back, else closes it.
+            if self.settings_reset == crate::window::settings_panel::SettingsReset::Armed {
+                self.settings_reset = Default::default();
+            } else if self.keys_reset == crate::window::hud::KeysReset::Armed {
+                self.keys_reset = Default::default();
+            } else {
+                self.hotkey_help = false;
+            }
+            return false;
+        }
+        if self.netplay.is_none() && self.netplay_menu_up() {
+            self.netplay_menu = None;
+            return false;
+        }
+        // The room screen closes on its Circle, which `Esc` is there as on
+        // the panel (`netplay_panel_keys`).
+        if self.netplay.is_some() && self.netplay_panel_keys() {
+            self.pad_taps
+                .press(legaia_engine_system::input::PadButton::Circle.mask());
+            return false;
+        }
+        if self.escape_taps_back() {
+            // The menu reads the tap as a Circle press, a controller's or a
+            // key's alike; a prompt armed at the root no longer stands.
+            self.pad_taps.press(ESCAPE_BACK_BUTTON.mask());
+            self.quit_prompt = None;
             return false;
         }
         if escape_quits(self.quit_prompt, now) {
@@ -73,6 +107,17 @@ impl PlayWindowApp {
         log::info!("Escape: press it again to quit");
         self.quit_prompt = Some(now);
         false
+    }
+
+    /// Whether `Esc` now taps the menu's back button: no panel or
+    /// Multiplayer screen to close first, and a menu up
+    /// ([`legaia_engine_session::hotkeys::FrontEndScreens::escape_action`]).
+    pub(in crate::window) fn escape_taps_back(&self) -> bool {
+        let rules = matches!(self.boot_ui, BootUiState::RunRules);
+        !self.hotkey_help
+            && !(self.netplay.is_none() && self.netplay_menu_up())
+            && self.front_end_screens().escape_action(rules)
+                == legaia_engine_session::hotkeys::EscapeAction::Back
     }
 
     /// Whether closing the window asks first: a game is in progress (not the
@@ -183,7 +228,7 @@ impl PlayWindowApp {
         // The panel first: `Tab` is the multiplayer screen's key everywhere else.
         if self.panel_key(code, state, repeat)
             || self.debug_spawn_key(code, state)
-            || self.netplay_key(code, state)
+            || self.netplay_key(code, state, repeat)
             || self.minigame_key(code, state)
             || self.option_key(code, state, repeat)
             || self.help_key(code, state)

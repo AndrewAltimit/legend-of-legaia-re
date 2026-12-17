@@ -245,13 +245,21 @@ impl PlayWindowApp {
             let s = stage_scale as i32;
             // The text keeps the plate's own inset: 6 stage px at the sides
             // (the list pages' left edge), 2 at the head and the foot.
+            // Its heading's ink tops out where the other pages' does (they
+            // set it at `Y0 + 1`), so the title holds still as the pages
+            // flip; centred, it sat a line's air lower than theirs.
+            let head_top =
+                text_draws_for(&self.font.layout_ascii(HELP_TITLE), (x, y + 1), [1.0; 4])
+                    .first()
+                    .map_or(y + KEYS_INSET_Y, |g| g.dst.1);
+            let bottom = y + ph - KEYS_INSET_Y;
             let rect = (
                 stage_origin.0 + (x + KEYS_INSET_X) * s,
-                stage_origin.1 + (y + KEYS_INSET_Y) * s,
+                stage_origin.1 + head_top * s,
                 (pw - 2 * KEYS_INSET_X) * s,
-                (ph - 2 * KEYS_INSET_Y) * s,
+                (bottom - head_top) * s,
             );
-            fit_draws_into(&mut keys_page, rect, stage_scale);
+            fit_draws_into(&mut keys_page, rect, stage_scale, true);
         }
         stage.extend(keys_page);
         stage
@@ -357,7 +365,7 @@ impl PlayWindowApp {
             ink.changed,
         );
         if self.netplay.is_none() && !self.netplay_menu_up() {
-            let back = self.flip_hint("settings");
+            let back = self.flip_hint("Settings");
             let w = self.font.layout_ascii(&back).advance_x as i32;
             put(&back, (l.x0 + l.width - w, l.y0), ink.text);
         }
@@ -367,7 +375,7 @@ impl PlayWindowApp {
         // The quick pair's key is wider than the column's keys: its text
         // follows its own key, so the column's key cell stays narrow.
         put(HELP_QUICK_KEYS, (l.x0 + l.col_w, y), ink.key);
-        let quick_key_w = self.font.layout_ascii(HELP_QUICK_KEYS).advance_x as i32 + KEY_TEXT_GAP;
+        let quick_key_w = self.font.layout_ascii(HELP_QUICK_KEYS).advance_x as i32 + QUICK_KEY_GAP;
         put(HELP_QUICK, (l.x0 + l.col_w + quick_key_w, y), ink.text);
         y += l.line_h + 2;
         for (((k, line), &(col, row)), state) in entries.iter().zip(&l.cells).zip(&states) {
@@ -1030,13 +1038,15 @@ pub(in crate::window) fn keys_plate_round(
     (x0, y0, x1 - x0, y1 - y0)
 }
 
-/// Scale stage-pixel `draws` into the window rect `(x, y, w, h)`, centred:
+/// Scale stage-pixel `draws` into the window rect `(x, y, w, h)`, centred
+/// (across only, against the rect's top, when `pin_top`):
 /// the largest quarter step that fits, never above the stage's whole step
 /// `stage_scale` (half a step at the least).
 pub(in crate::window) fn fit_draws_into(
     draws: &mut [TextDraw],
     (rx, ry, rw, rh): (i32, i32, i32, i32),
     stage_scale: u32,
+    pin_top: bool,
 ) {
     let Some(first) = draws.first() else {
         return;
@@ -1057,7 +1067,8 @@ pub(in crate::window) fn fit_draws_into(
             stage_scale.max(1) as i32 * PLATE_STEP_DEN,
         );
     let px = |v: i32| (v * q).div_euclid(PLATE_STEP_DEN);
-    let origin = (rx + (rw - px(bw)) / 2, ry + (rh - px(bh)) / 2);
+    let top = if pin_top { ry } else { ry + (rh - px(bh)) / 2 };
+    let origin = (rx + (rw - px(bw)) / 2, top);
     for d in draws.iter_mut() {
         let (lx, ly) = (d.dst.0 - x0, d.dst.1 - y0);
         let (ex, ey) = (lx + d.dst.2 as i32, ly + d.dst.3 as i32);
@@ -1151,7 +1162,7 @@ const HELP_LEGEND: &str = "Green: not original";
 const HELP_TITLE: &str = "Keys";
 /// The widest page-flip hint the title row carries on its right
 /// (`flip_hint`: `Tab` on the keyboard, a pad's `R1` label otherwise).
-const HELP_FLIP_RESERVE: &str = "R1: settings";
+const HELP_FLIP_RESERVE: &str = "R1: Settings";
 
 /// The fullscreen key's help row. Window chrome outside the shared
 /// [`HOST_HOTKEYS`](legaia_engine_session::hotkeys::HOST_HOTKEYS) table:
@@ -1275,6 +1286,10 @@ fn pad_row_width(width: &dyn Fn(&str) -> i32, row: &[(&str, String)]) -> i32 {
 
 /// The space between a key and its row's text.
 const KEY_TEXT_GAP: i32 = 5;
+/// The space between the quick pair's key and its text: `PgUp/Dn` is wider
+/// than the column's key cell, so its text follows the key itself, and at
+/// [`KEY_TEXT_GAP`] the slash-ended key ran into `Quick`.
+const QUICK_KEY_GAP: i32 = 9;
 /// The space between the left column's widest text and the right column's
 /// keys.
 const COLUMN_GAP: i32 = 8;
@@ -1323,7 +1338,7 @@ fn help_panel_layout_with(
         let keys = [key_w(false, "Esc"), key_w(true, "")];
         let left_w = keys[0] + text_w(false, HELP_QUIT) + COLUMN_GAP;
         let right_w = (keys[1] + text_w(true, ""))
-            .max(width(HELP_QUICK_KEYS) + KEY_TEXT_GAP + width(HELP_QUICK));
+            .max(width(HELP_QUICK_KEYS) + QUICK_KEY_GAP + width(HELP_QUICK));
         let in_right = right.iter().filter(|r| **r).count();
         let rows = in_right.max(n - in_right);
         let body = (left_w + right_w)
@@ -1441,7 +1456,7 @@ mod help_panel_tests {
                 (ph - 2 * KEYS_INSET_Y) * scale,
             );
             let mut d = vec![glyph(14, 4, 290, 12), glyph(14, 228, 200, 12)];
-            fit_draws_into(&mut d, rect, scale as u32);
+            fit_draws_into(&mut d, rect, scale as u32, false);
             for g in &d {
                 assert!(g.dst.0 >= rect.0 && g.dst.0 + g.dst.2 as i32 <= rect.0 + rect.2);
                 assert!(g.dst.1 >= rect.1 && g.dst.1 + g.dst.3 as i32 <= rect.1 + rect.3);

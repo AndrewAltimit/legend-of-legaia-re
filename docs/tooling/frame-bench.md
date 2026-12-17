@@ -34,6 +34,12 @@ allocations read zero.
 | Allocations by stage | which stage the allocations happen in |
 | Startup by step | process up to first frame: renderer and pipelines, VRAM, each mesh family, actors |
 
+A run on a cold driver shader cache times its frames while the pipeline warm-up threads
+are still compiling (`renderer::pipes`, up to four), and the main thread's stages read
+about half as slow again for those seconds; a run on a warm cache does not. A new binary
+can start cold, so compare two builds only after each has run once, or both under
+`__GL_SHADER_DISK_CACHE=0` (NVIDIA), which keeps both cold.
+
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
 The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of a hitch.
 
@@ -141,6 +147,14 @@ A card load goes through the saves bar's file input and picks a block; the defau
 `--card-block`). Each row's `entry` is the synchronous stretch a player sits through, as a
 picker row's is, then the first frame and the worst of the next `--skip` frames. Neither
 path builds `ArrivalCatalog`, so a first picker row is not what either pays.
+
+`--title-wait ms` holds the New Game path on the title that long before its first press
+and prints the title's frame gaps over the wait: the median, the 99th percentile, the
+longest and how many ran past twice the median. `--title-prewarm` turns on the page's
+*Prepare graphics on the title* box first, so a run with and a run without it price the
+box: the hitch its idle-time build puts on the title against the New Game (and card
+load) entry it saves. Run both with `--vsync`: an uncapped title loop leaves the browser
+no idle time, so the build never runs.
 
 The `second_fight` scene plays a first fight to its end, results included (party at level
 99, the confirm button held to a rhythm), then forces the fight the row times: the path
@@ -304,8 +318,8 @@ always gets an entry. The browser counts cover the frame alone, because the page
 counted across them the bytes moved by a few dozen a run.
 
 The native counts leave out pipeline and shader-module builds (`profile::uncounted`). The
-pipeline warm-up thread compiles every pipeline over a run's first seconds, and how many of
-those compiles fall past the skip depends on how fast that thread and the frames run: counted,
+pipeline warm-up threads compile every pipeline over a run's first seconds, and how many of
+those compiles fall past the skip depends on how fast those threads and the frames run: counted,
 one binary's allocations per frame on a scene swung by more than half between runs on a busy
 box, and a loaded gate read that swing as a regression. A build is a one-time cost, which the
 frame times still carry.

@@ -197,6 +197,55 @@ on). On the recording's own steps the gate is retail's and the still reads `.983
 engine's priced band it reads the same, `zeto_call_wave_mid_cast` reads `.9998`, and
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, stays at `1.0`.
 
+**The pass that enters the arm.** For a capture-band seed the step applies from the first pass
+that enters the capture's arm, not from the pass that stores the arm's phase
+(`LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY`, `BattleState::frame_step_seed_phase_on_entry`). That pass
+runs the arm before it, and a recording keys each frame on the phase the frame opened with
+([frame step of a track
+line](../cast-sequence-oracle/camera.md#a-frames-step-belongs-to-its-own-pass)). The same holds
+for a capture whose ring ran one step other than the default all along
+(`RetailBattle::capture_band_image_seed`): its seed is the capture arm's step, and the passes
+ahead of it are priced. `battle_teien_berserker_stone_circle_mid_cast` seeds arm 1's `4`. Its
+recording (`teien_berserker_pre_stone_circle__B9`) runs `0x6E`, `0x6F` and arm 0 on step `3`, and
+arm 0's pass seats the charge record `0x801F8218`, whose spin (`+0x82 = 64`, `rate * delta >> 6`
+a pass) takes `24` there. Each mist column the charge seats later (`0x801F8238`, one every six
+passes) keeps the charge's yaw of its seat pass. Held at `4` from `0x70`'s first pass, the charge
+turned `32` on that pass, and every column stood `8` units round from the state's
+(`2776` against `2768`): `8223` pixels differed, all of them `+-1` steps of the translucent wall.
+On the priced arm 0 one pixel differs.
+
+**The band's opening on the census.** The image child's lead-in prices its passes on the
+action-state table until the capture's gate (`LEGAIA_LEADIN_TABLE_COST`), and for a capture-band
+seed it hands over to the census where the drive's acting seat enters the band
+(`LEGAIA_DIAG_LEADIN_BAND`, the pager `0x6E`). The table has no row for the CD holds `0x6E` /
+`0x6F`, and the default full-party row (`595`, a PCSX-Redux reading) over Mednafen's poll share
+priced each pass at `647`, step `3`. `cort_evolved_final_crisis_mid_cast`'s Mednafen ring holds
+the late `0x6F` passes, arm 0 and arm 1 at `333..390`, all step `2`, and the census prices the
+same passes at `378..391`. On the census `cort_mystic_circle_mid_cast` runs arm 0 on step `2`
+and differs from its state by `13` pixels (`5374` held at step `4` from `0x70`'s first pass,
+`2637` on the table). `cort_evolved_ultra_charge_mid_cast`'s camera reads `.998` (eye z `7283`
+against `7315`, the same pixel count): its ring is arm 1's clamps alone, and the arm-0 step the
+census gives it is not the one retail ran. Most of the still's loss is that pose: moved by
+`still-camera-fit.py`'s best nudge (TR y `-2`, TR z `+6`, focus y `-1`, focus z `-6`), it
+differs from retail in `2852` pixels where it differs in `15682` as seated. Cort's clip cursor
+does not move it. The register files the pose as the cause
+(`ultra-charge-shot-arm0-step`). A PCSX-Redux capture-band still reads the same either
+way; a PCSX-Redux capture seeded on the default step keeps the table.
+
+**The `0x6E` passes the census sees are the drive's hold, not a read.** On the census
+`battle_kor_shade_fatal_decision_mid_cast` prices its `0x6E` passes at `622`, `619`, `554`,
+`465`, then `330` or so, and the still differs by `35995` pixels (`2` on the table). The first
+four track the recording (`kor_shade_pre_fatal_decision__5F`: `514`, `627`, `603`, `611`, `503`),
+and the film of that recording prices the same passes at `504..651` on the census. The cheap
+passes are ones retail never runs: the recording holds `0x6E` for six passes, and the child's
+battle drive holds it for about forty more (`sound_bank_ready` down,
+`legaia_engine_capture::battle_drive`) until the capture's camera accumulator and yaw counter reach the
+state's. No CD-read term is missing from the census: the PCSX-Redux enemy films that hold `0x6E`
+eight or nine passes on a cheap scene (`nilboa_koru_pre_*`, `nivora_duel_pre_megaton_press__7A`,
+`kor_ghost_knight_pre_v_windhash__57`) price them flat at `355..386`, the same as their `0x6F`
+and first `0x70` passes, while the module read is in flight. The hold's price is the open
+question for these stills, not the pager.
+
 **Until which arm.** The child names the capture arm (`LEGAIA_DIAG_FRAME_STEP_SEED_ARM`,
 `BattleState::frame_step_seed_until`). Once the module leaves it, the band's arm tables and the
 ring price the passes again, and the state's exit hands the frame back to the ordinary step. Held

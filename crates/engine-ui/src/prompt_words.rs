@@ -1,7 +1,7 @@
 //! The button words of the port's own screens, in the player's controls.
 //!
 //! The port's screens are written in one vocabulary, the PlayStation pad's
-//! button names (`"Cross: go   Circle: close"`). A player at a keyboard has
+//! button names (`"Cross use  Circle close"`). A player at a keyboard has
 //! no Cross, so each screen passes its hints through [`prompt_words`], which
 //! names the key bound to the button, or the button of the controller
 //! pressed last in its maker's letters. The host says what those are once
@@ -18,6 +18,10 @@ use std::cell::RefCell;
 pub const PROMPT_BUTTONS: [&str; 10] = [
     "Cross", "Circle", "Square", "Triangle", "Start", "Select", "L1", "R1", "L2", "R2",
 ];
+
+/// The footers' word for the direction keys; a host's source may name it
+/// (`D-pad` on a controller) as it names a button.
+pub const ARROWS: &str = "Arrows";
 
 /// What the host calls a pad button on the device pressed last; `None` when
 /// nothing is bound to it there.
@@ -47,6 +51,12 @@ pub fn prompt_words(text: &str) -> String {
             // The narrow footers' short form.
             if let Some(t) = text.contains("Tri").then(|| label("Triangle")).flatten() {
                 table.push(("Tri", t));
+            }
+            // The direction keys as a whole, which a controller names
+            // `D-pad` (the `F12` panel's footers' word); a host that names
+            // nothing for them keeps `Arrows`.
+            if let Some(t) = text.contains(ARROWS).then(|| label(ARROWS)).flatten() {
+                table.push((ARROWS, t));
             }
             device_words(text, &table)
         }
@@ -112,5 +122,16 @@ mod tests {
             "Circle: go  Cross: back"
         );
         assert_eq!(prompt_words("Crossing"), "Crossing");
+        // The direction keys keep their word unless the host names them.
+        set_prompt_source(|b| (b == "Cross").then(|| "Z".to_string()));
+        assert_eq!(
+            prompt_words("Arrows change  Cross use"),
+            "Arrows change  Z use"
+        );
+        set_prompt_source(|b| (b == ARROWS).then(|| "D-pad".to_string()));
+        assert_eq!(
+            prompt_words("Arrows change  Cross use"),
+            "D-pad change  Cross use"
+        );
     }
 }

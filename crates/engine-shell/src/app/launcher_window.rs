@@ -58,8 +58,8 @@
 //!   failure, with the end of the game's log (`legaia-engine-game.log`).
 //!
 //! A controller works the screen as the game's menus do: the D-pad or left
-//! stick moves, Cross activates, Triangle is the right-click, Circle leaves
-//! the Controls page, Square is `Delete` (an option back on its default, a
+//! stick moves, Cross activates, Triangle is the right-click, Circle goes
+//! back a level (the finder to its page, a page to the options), Square is `Delete` (an option back on its default, a
 //! remembered disc or card forgotten), Start plays, L1 / R1 page the
 //! options; while a controller was pressed last the help box names its
 //! buttons where the help says `Enter`, `Delete` or `Esc`.
@@ -67,7 +67,8 @@
 //! The screen is keyboard-first: arrows move, Enter activates, Left / Right
 //! change a value, Tab jumps between the columns, Page Up / Page Down / Home
 //! / End move through the option list, Delete puts the focused option back
-//! on its default (a changed row carries a gold dot), Esc quits; the mouse
+//! on its default (a changed row carries a gold dot), Esc goes back a level
+//! as Circle does and quits from the options; the mouse
 //! hovers, clicks (right-click steps a value back, middle-click restores the
 //! default) and its wheel scrolls the option list.
 //!
@@ -130,6 +131,9 @@ const COPY_REPORT_HINT: &str = "Click or Ctrl+C: report";
 /// The header's key reminder ([`header_right`]): the keys that work the
 /// screen.
 const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
+/// The Mods page's question after a first Delete on a removable row
+/// ([`LauncherApp::confirm_remove`]); `Esc` takes it back.
+const REMOVE_AGAIN: &str = "Press Delete again to remove";
 /// The option list's last row ([`Item::OptReset`]), and the same row armed.
 const OPT_RESET_LABEL: &str = "All options back to default";
 const OPT_RESET_ARMED: &str = "Press again: every option to default";
@@ -839,6 +843,8 @@ struct LauncherApp {
     finder: Option<PathBuf>,
     /// What [`Self::finder`] was opened to pick.
     finder_for: FinderTarget,
+    /// The page the finder was opened from, where `Esc` / Circle returns.
+    finder_from: Panel,
     /// The controller pressed last, by the labels on its buttons; `None`
     /// once a key or the mouse was used. The key reminder and the "press
     /// to play" lines name its buttons while it is set.
@@ -983,6 +989,7 @@ impl LauncherApp {
             recent_scroll: 0,
             finder: None,
             finder_for: FinderTarget::Disc,
+            finder_from: Panel::Options,
             pad_last: None,
             pending_session: None,
             set_report: None,
@@ -1803,10 +1810,7 @@ impl LauncherApp {
             return true;
         }
         self.pending_remove = Some(path.to_path_buf());
-        self.status = Some(vec![(
-            format!("Press Delete again to remove {what}."),
-            WARN,
-        )]);
+        self.status = Some(vec![(format!("{REMOVE_AGAIN} {what}."), WARN)]);
         false
     }
 
@@ -2295,6 +2299,9 @@ impl LauncherApp {
         let mut setup = legaia_engine_render::window::WindowSetup {
             warm_pipelines: false,
             fit_to_monitor: self.screenshot.is_none(),
+            // On a 1440p or larger screen the desktop leaves at 100%, the
+            // stage opens a step or two up rather than at a quarter of it.
+            double_on_large_unscaled: true,
             ..Default::default()
         };
         // Where the window last closed, when that is still on a monitor; a
@@ -2314,7 +2321,9 @@ impl LauncherApp {
             .and_then(|v| v.split_once('x').map(|(w, h)| (w.parse(), h.parse())))
             .and_then(|(w, h)| Some((w.ok()?, h.ok()?)))
         {
+            // A size asked for by name is the size: never doubled.
             setup.logical_size = (w, h);
+            setup.double_on_large_unscaled = false;
         }
         legaia_engine_render::profile::startup("launcher: window opening");
         if !self.win.open_with(evl, TITLE, setup) {
@@ -2418,9 +2427,7 @@ impl LauncherApp {
                 PadNav::Horizontal(d) => self.horizontal(d, evl),
                 PadNav::Page(d) => self.step_option(d * (self.lines_shown() as i32 - 2)),
                 PadNav::Back => {
-                    if self.panel != Panel::Options {
-                        self.leave_page();
-                    }
+                    self.go_back();
                 }
                 // The desktop's file dialog cannot be worked with a
                 // controller: Cross opens the launcher's own finder there.
@@ -2703,6 +2710,35 @@ impl LauncherApp {
         }
     }
 
+    /// The *UI layout file* row pressed: the file dialog, then the file
+    /// checked and saved as the row's value (`OptionsState::ui_layout_file`,
+    /// which the game installs as it starts). A file that does not read as
+    /// a layout says why on the status line and changes nothing.
+    fn choose_ui_layout_file(&mut self) {
+        let current = self.options.ui_layout_file.clone();
+        let dialog = FileQuestion {
+            title: "Choose a UI layout file",
+            filters: &[("UI layout", &["toml"]), ("Any file", &["*"])],
+            folder: current
+                .as_deref()
+                .map(Path::new)
+                .and_then(Path::parent)
+                .filter(|d| d.is_dir()),
+            parent: self.win.window.as_deref(),
+        };
+        let Some(path) = dialog.ask() else {
+            return;
+        };
+        match launcher::read_ui_layout_file(&path) {
+            Ok(_) => {
+                self.options.ui_layout_file = Some(path.to_string_lossy().into_owned());
+                self.option_changed(OptionRow::UiLayoutFile);
+            }
+            Err(e) => self.status = Some(vec![(format!("Not a UI layout: {e}"), WARN)]),
+        }
+        self.win.request_redraw();
+    }
+
     /// Whether the *Update* button shares *Play online*'s row: while there
     /// is an update (on offer, installing, failed or installed). It takes
     /// half a row rather than a row of its own, which the help box under
@@ -2894,6 +2930,9 @@ impl LauncherApp {
                 Some(p) => p.leave(),
                 None => evl.exit(),
             },
+            Item::Opt(OptionRow::UiLayoutFile) if dir >= 0 && self.panel == Panel::Options => {
+                self.choose_ui_layout_file();
+            }
             Item::Opt(row) => {
                 if self.panel != Panel::Options {
                     return;
@@ -2988,6 +3027,41 @@ impl LauncherApp {
 
     /// Back from the Controls or Recent page to the options; a focus on one
     /// of its rows goes to the button that opened it.
+    /// `Esc` or Circle: one level back. The finder returns to the page it
+    /// was opened from, any other page to the options; `false` on the
+    /// options, the root, where `Esc` quits.
+    fn go_back(&mut self) -> bool {
+        // A second press armed (*All options back to default*, a reset of
+        // the keys, a removal on the Mods page) is taken back first, as the
+        // `F12` panel takes back its armed reset before it closes: `Esc`
+        // never leaves a page with a question still standing.
+        let asking = self.status.as_ref().is_some_and(|m| {
+            m.first()
+                .is_some_and(|(line, _)| line.starts_with(REMOVE_AGAIN))
+        });
+        let take_back = self.reset_armed || (self.pending_remove.is_some() && asking);
+        self.reset_armed = false;
+        self.pending_remove = None;
+        if take_back {
+            self.status = None;
+            return true;
+        }
+        if self.finder.is_some() && self.finder_from != Panel::Options {
+            let from = self.finder_from;
+            self.finder = None;
+            self.panel = from;
+            self.build_recent();
+            self.focus = self.first_recent_row();
+            self.reveal_recent();
+            return true;
+        }
+        if self.panel != Panel::Options {
+            self.leave_page();
+            return true;
+        }
+        false
+    }
+
     fn leave_page(&mut self) {
         self.finder = None;
         // Read off the page being left.
@@ -3091,6 +3165,9 @@ impl LauncherApp {
             )]);
             return;
         };
+        if self.finder.is_none() {
+            self.finder_from = self.panel;
+        }
         self.panel = Panel::Recent;
         self.show_folder(dir);
     }
@@ -4797,16 +4874,27 @@ impl LauncherApp {
                          Delete forgets it.",
                         name_in_text(session)
                     )
-                } else if self.disc.is_some() {
+                } else if self.disc.is_some() && self.panel == Panel::Options {
                     "Start the game at the title screen. In game, F12 or Select+Start \
                      opens these options. Values in green differ from the original game; \
                      gold ones are the port's own settings."
                         .into()
+                } else if self.disc.is_some() {
+                    // Beside the Controls, Recent or Mods page there are no
+                    // option values on the screen to explain.
+                    "Start the game at the title screen. In game, F12 or Select+Start \
+                     opens the options."
+                        .into()
                 } else if let Some(found) = self.found_disc.as_ref() {
                     format!(
                         "Start the game on {}, found in your folders. In game, F12 or \
-                         Select+Start opens these options.",
-                        name_in_text(&found.path)
+                         Select+Start opens {} options.",
+                        name_in_text(&found.path),
+                        if self.panel == Panel::Options {
+                            "these"
+                        } else {
+                            "the"
+                        }
                     )
                 } else {
                     "Choose your disc image first.".into()
@@ -5331,9 +5419,7 @@ impl ApplicationHandler for LauncherApp {
                         if typing {
                             self.typed.clear();
                             self.typed_tried = false;
-                        } else if self.panel != Panel::Options {
-                            self.leave_page();
-                        } else {
+                        } else if !self.go_back() {
                             evl.exit();
                         }
                     }
@@ -7948,6 +8034,40 @@ mod tests {
         assert!(app.find_typed(String::new(), "C"));
         assert!(!app.find_typed("C".into(), ":"), "a drive letter");
         assert_eq!(app.typed, "C");
+    }
+
+    /// `Esc` (and Circle) takes back an armed second press before it leaves
+    /// a page or quits, as the `F12` panel takes back its armed reset.
+    #[test]
+    fn back_takes_an_armed_press_back_first() {
+        let mut app = LauncherApp::new(None, None, Default::default(), None);
+        app.panel = Panel::Controls;
+        app.focus = Item::BindReset;
+        app.reset_armed = true;
+        assert!(app.go_back(), "the armed reset is taken back");
+        assert!(!app.reset_armed);
+        assert_eq!(app.panel, Panel::Controls, "the page stays");
+        assert!(app.go_back(), "then the page is left");
+        assert_eq!(app.panel, Panel::Options);
+        app.focus = Item::OptReset;
+        app.reset_armed = true;
+        assert!(
+            app.go_back(),
+            "on the root the armed reset goes, not the window"
+        );
+        assert!(!app.go_back(), "the root quits after that");
+        // A removal asked on the Mods page goes the same way; one asked
+        // earlier whose question is no longer up does not hold Esc.
+        app.panel = Panel::Mods;
+        assert!(!app.confirm_remove(Path::new("pack.lxpack"), "the pack".into()));
+        assert!(app.go_back());
+        assert!(app.pending_remove.is_none() && app.status.is_none());
+        assert_eq!(app.panel, Panel::Mods);
+        assert!(!app.confirm_remove(Path::new("pack.lxpack"), "the pack".into()));
+        app.status = None;
+        assert!(app.go_back());
+        assert_eq!(app.panel, Panel::Options);
+        assert!(app.pending_remove.is_none());
     }
 
     /// The disc finder lists a folder's subfolders and disc images under

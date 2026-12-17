@@ -37,6 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _registers  # noqa: E402
+import _scores  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "_content"
@@ -1141,7 +1142,10 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/determinism-replay.html","Determinism + replay",      "tooling/determinism-replay", "tooling/determinism-replay.html"),
     ("tooling/measuring-parity.html", "Measuring against retail", "tooling/measuring-parity", "tooling/measuring-parity.html"),
     ("tooling/verification-ladder.html", "The verification ladder", "tooling/verification-ladder", "tooling/verification-ladder.html"),
+    ("tooling/score-distribution.html", "Score distribution", "tooling/score-distribution", "tooling/score-distribution.html"),
     ("tooling/retail-compare.html", "Retail comparison corpus", "tooling/retail-compare", "tooling/retail-compare.html"),
+    ("tooling/retail-compare-reference.html", "Retail compare: reference", "tooling/retail-compare-reference", "tooling/retail-compare-reference.html"),
+    ("tooling/retail-compare-case-notes.html", "Retail compare: case notes", "tooling/retail-compare-case-notes", "tooling/retail-compare-case-notes.html"),
     ("tooling/retail-compare-seeding.html", "Retail compare: seeding and state kinds", "tooling/retail-compare-seeding", "tooling/retail-compare-seeding.html"),
     ("tooling/retail-compare-battle-seed.html", "Retail compare: what a battle capture holds", "tooling/retail-compare-battle-seed", "tooling/retail-compare-battle-seed.html"),
     ("tooling/retail-compare-battle-drive.html", "Retail compare: driving a battle to its phase", "tooling/retail-compare-battle-drive", "tooling/retail-compare-battle-drive.html"),
@@ -1151,6 +1155,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/walk-film.html", "Field walk film", "tooling/walk-film", "tooling/walk-film.html"),
     ("tooling/minigame-film.html", "Minigame film", "tooling/minigame-film", "tooling/minigame-film.html"),
     ("tooling/gate-replay.html", "Gate replay", "tooling/gate-replay", "tooling/gate-replay.html"),
+    ("tooling/free-run.html", "Free-running comparison", "tooling/free-run", "tooling/free-run.html"),
     ("tooling/pixel-reasons.html", "Pixel reasons", "tooling/pixel-reasons", "tooling/pixel-reasons.html"),
     ("tooling/ratchet-integrity.html", "Ratchet integrity", "tooling/ratchet-integrity", "tooling/ratchet-integrity.html"),
     ("tooling/capture-coverage.html", "Capture coverage", "tooling/capture-coverage", "tooling/capture-coverage.html"),
@@ -1946,16 +1951,28 @@ def _playability_tiles() -> list[str]:
     # segmented tiles (each segment seeded from a retail save) only add
     # information while the continuous run falls short of them.
     whole = bool(n) and reached == n
+    lad = _scores.ladder()
+    shortcuts = lad["shortcuts"]
+    if lad["pad_only"]:
+        how = "on pad input alone by an automated player, with no shortcuts"
+        rule = ("The automated player never places or turns the player directly: the "
+                "baseline allows no shortcut use on this run or any seeded run.")
+    else:
+        how = (f"on pad input by an automated player ({shortcuts} shortcut uses where it "
+               f"found no pad route)")
+        rule = (f"Where the automated player finds no pad route to a prop it places or "
+                f"turns the player directly; the default run's baseline allows {shortcuts} "
+                f"such uses.")
     if whole:
         tiles.append(tile(
             f"{n}<small>/{n}</small>",
-            "story milestones, New Game to the credits in one unbroken run on pad input",
+            f"story milestones, New Game to the credits in one unbroken run {how}",
             100.0,
             f"Continuous run: one New Game reaches all {n} story milestones in order "
             f"on pad input, without a retail save",
             f"Continuous run: one New Game plays toward each milestone in turn on pad "
             f"input, never re-seeded from a retail save and reloading only the engine's "
-            f"own saves; it reaches all {n}, through the credits.",
+            f"own saves; it reaches all {n}, through the credits. {rule}",
             href + "#the-continuous-run"))
     if n and not whole and "contiguous_progresses" in head:
         k = int(head["contiguous_progresses"])
@@ -1965,7 +1982,7 @@ def _playability_tiles() -> list[str]:
             100.0 * k / n,
             f"Full-game ladder: {k} of {n} story segments reach their next milestone, "
             f"each started from a retail save",
-            f"Full-game ladder: the story spine is driven segment by segment, each "
+            f"Full-game ladder: the story is played segment by segment, each "
             f"segment seeded from the retail save taken at its milestone; {k} of the "
             f"{n} segments reach their next milestone (tier 'progresses': scripted "
             f"traversal plus the story beats).",
@@ -2025,8 +2042,8 @@ def _playability_tiles() -> list[str]:
         total = max(total, len(states))
         tiles.append(tile(
             f"{mean:.1f}<small>%</small>",
-            f"of pixels identical to retail's, averaged over {len(scores)} scored frames "
-            f"({identical} identical outright)",
+            f"of pixels identical to retail's, averaged over {len(scores)} still frames "
+            f"set up from retail save states ({identical} identical outright)",
             mean,
             f"Retail compare: {mean:.1f} percent of pixels identical to retail on average "
             f"over {len(scores)} scored frames; {identical} frames identical outright",
@@ -2035,8 +2052,10 @@ def _playability_tiles() -> list[str]:
             f"for pixel. {len(scores)} states carry a scored frame (of {total} catalogued "
             f"retail saves; the rest are not scored). The figure is the share "
             f"of pixels identical to retail's, averaged over the scored frames; only a "
-            f"frame at 100% counts as a match, and {identical} are.",
-            DOCS_BLOB + "tooling/retail-compare.md"))
+            f"frame at 100% counts as a match, and {identical} are. Values the save cannot "
+            f"replay (camera, animation, effect and palette phases) are copied from the "
+            f"capture, so this measures the renderer at that instant, not free play.",
+            "tooling/score-distribution.html"))
     return tiles
 
 
@@ -2713,6 +2732,10 @@ def main() -> int:
             body = body.replace("<!--DIFFERENTIAL_COVERAGE-->", differential_coverage)
         if "<!--IMAGE_PORT_STATUS-->" in body:
             body = body.replace("<!--IMAGE_PORT_STATUS-->", image_port_status)
+        if "<!--CLAIM_LIMITS-->" in body:
+            body = body.replace("<!--CLAIM_LIMITS-->", _scores.claim_limits("../" * depth))
+        if "<!--SCORE_DISTRIBUTION-->" in body:
+            body = body.replace("<!--SCORE_DISTRIBUTION-->", _scores.score_distribution())
         if "<!--SAMPLE_PACK_CONTENTS-->" in body:
             body = body.replace("<!--SAMPLE_PACK_CONTENTS-->", build_sample_pack_contents())
 

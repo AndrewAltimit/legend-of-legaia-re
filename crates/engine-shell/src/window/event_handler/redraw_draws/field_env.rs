@@ -448,7 +448,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         .get(di)
                         .and_then(Option::as_ref),
                     static_window,
-                ) || !legaia_engine_world_views::field_view_window::placed_actor_visible(
+                ) || !legaia_engine_world_views::field_view_window::placed_actor_reaching_visible(
                     &app.session.host.world,
                     view_cells.as_ref(),
                     model.w_axis.x as i32,
@@ -456,6 +456,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     app.field_placement_cell_keys
                         .get(di)
                         .map_or(0, |k| k.cull_radius),
+                    app.field_placement_cell_keys.get(di).map_or(0, |k| k.reach),
                 ) {
                     continue;
                 }
@@ -568,7 +569,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                     draws.push(SceneDraw {
                         mesh,
-                        mvp: cam * p.mesh_model(),
+                        mvp: p.draw_mvp(cam, linked),
                         cue: object_cue(*record),
                     });
                 }
@@ -592,7 +593,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 draws.push(SceneDraw {
                     mesh,
-                    mvp: cam * p.mesh_model(),
+                    mvp: p.draw_mvp(cam, linked),
                     cue: object_cue(*record),
                 });
             }
@@ -617,7 +618,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         .get(di)
                         .and_then(Option::as_ref),
                     static_window,
-                ) || !legaia_engine_world_views::field_view_window::placed_actor_visible(
+                ) || !legaia_engine_world_views::field_view_window::placed_actor_reaching_visible(
                     &app.session.host.world,
                     view_cells.as_ref(),
                     model.w_axis.x as i32,
@@ -625,6 +626,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     app.field_placement_color_cell_keys
                         .get(di)
                         .map_or(0, |k| k.cull_radius),
+                    app.field_placement_color_cell_keys
+                        .get(di)
+                        .map_or(0, |k| k.reach),
                 ) {
                     continue;
                 }
@@ -688,7 +692,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh,
-                        mvp: cam * p.mesh_model(),
+                        mvp: p.draw_mvp(cam, linked),
                         cue: object_cue(*record),
                     });
                 }
@@ -712,7 +716,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 color_draws.push(ColorSceneDraw {
                     mesh,
-                    mvp: cam * p.mesh_model(),
+                    mvp: p.draw_mvp(cam, linked),
                     cue: object_cue(*record),
                 });
             }

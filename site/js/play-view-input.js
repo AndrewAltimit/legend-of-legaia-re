@@ -38,6 +38,22 @@
             && this.rt.play_menu_key(e.code)) {
           e.preventDefault();
         }
+        /* `Esc` inside a menu is the menu's back press: the engine names
+         * when (`play_escape_goes_back`, the native window's rule) and the
+         * button (Circle), tapped for one tick as a controller's would be.
+         * At a root the key stays the browser's (it leaves full screen). */
+        if (e.code === 'Escape') {
+          if (down && !e.repeat && typeof this.rt.play_escape_goes_back === 'function') {
+            let back = false;
+            try { back = this.rt.play_escape_goes_back(); } catch (_) { back = false; }
+            if (back) {
+              e.preventDefault();
+              this.pulse.add('Gamepad:' + this.rt.play_escape_back_button());
+              this._repack();
+            }
+          }
+          return;
+        }
         const table = padTable();
         if (!table || table[e.code] === undefined) return;
         if (window.legaiaPadSwallows(e.code)) e.preventDefault();

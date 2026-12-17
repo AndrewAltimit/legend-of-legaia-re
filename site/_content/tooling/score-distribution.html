@@ -1,0 +1,24 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; score distribution</div>
+  <h1>Score distribution</h1>
+  <p class="lede">The spread of the port's picture scores against the original game, worst scenes included. The home page and the verification ladder give averages; this page shows how the scores are distributed around them. It is generated from the committed baselines every time the site is built.</p>
+</header>
+
+<section class="doc-section" id="reading">
+  <h2>Reading this page</h2>
+  <p>Every score here compares a frame the port draws with the frame the original game (<em>retail</em>) showed, in PSX mode, which reproduces the console's rasteriser at its native 320x240 resolution. Two kinds of score appear.</p>
+  <dl class="kv terms">
+    <dt>Identical pixels</dt><dd>The share of the frame's pixels whose colour equals retail's exactly. A frame counts as a match only at 100%.</dd>
+    <dt>Block score</dt><dd>The share of 8x8 pixel blocks whose mean colour is within a tolerance of retail's. It flags a fault a viewer would see and stays high when the differences are scattered single pixels.</dd>
+    <dt>Still</dt><dd>One frame, drawn after the port is set up from a retail save state.</dd>
+    <dt>Film</dt><dd>A recorded sequence: the same stretch of play recorded in an emulator and in the port, compared frame by frame.</dd>
+  </dl>
+  <p>A still is not free play. Where a save state cannot reproduce something (the phase of an animation, an effect or a palette cycle, the camera's position in a glide), the comparison copies the value from the capture before drawing, so the score measures the renderer and the game state at that instant. The <a href="retail-compare.html">retail comparison corpus</a> explains the set-up and the <a href="verification-ladder.html">verification ladder</a> places these scores among the other checks.</p>
+</section>
+
+<!--SCORE_DISTRIBUTION-->
+
+<section class="doc-section" id="source">
+  <h2>Source</h2>
+  <p>The tables are read at build time from <code>scripts/ci/retail-compare-baseline.json</code>, <code>scripts/ci/film-strict-baseline.json</code>, <code>scripts/ci/film-image-table.tsv</code> and <code>scripts/ci/battle-end-baseline.json</code> by <code>site/_scores.py</code>. A baseline changes only when a run is accepted into it, so the page shows the last accepted measurement. <code>python3 site/_scores.py</code> prints the same tables as Markdown.</p>
+</section>

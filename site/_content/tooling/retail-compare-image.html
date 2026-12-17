@@ -26,8 +26,8 @@
   <a id="img-smoke-reference"></a><a id="img-smoke-thresholds"></a><a id="img-smoke-limits"></a>
   <h2>The smoke tier</h2>
   <p>The smoke tier checks the two render modes that players use: the clean rasteriser at the window's <code>3x</code> stage, and the same with the enhancements. They are not what retail draws, so they do not count for the score or the ratchet. A run in either mode finds a black frame, a pass that stopped drawing, or a misplaced stage:</p>
-<pre><code>scripts/ci/retail-compare.py --smoke clean      # --retail
-scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</code></pre>
+<pre><code>scripts/ci/retail-compare.py --all --smoke clean      # --retail
+scripts/ci/retail-compare.py --all --smoke enhanced   # --retail --dynamic-lighting</code></pre>
   <p>The driver runs the image corpus in accuracy mode, or takes a finished run with <code>--smoke-reference</code>, then runs it again with <code>legaia-engine retail-compare --render &lt;mode&gt; --smoke-check &lt;baseline&gt; --smoke-reference &lt;accuracy run&gt;</code> and writes its report to <code>captures/retail-compare-smoke-&lt;mode&gt;/</code>.</p>
   <p>The frames are compared with the same engine's accuracy frame and not with retail's, because these modes are meant to differ from retail. A frame counts as broken when any of these holds (<code>SmokeFrame::broken</code>):</p>
   <ul class="bullets">

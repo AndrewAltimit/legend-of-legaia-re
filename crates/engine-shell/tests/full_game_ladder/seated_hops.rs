@@ -152,6 +152,11 @@ pub(super) fn doors_to(
 /// Seat one tile off `tile` and onto it, so the walk-on dispatch sees a
 /// genuine tile change.
 pub(super) fn step_onto(session: &mut NativeSession, tile: (u8, u8)) {
+    // The step is the player tick's, and a pause session closed just before
+    // (the heal ahead of a boss's band) holds the tick off the pad and the
+    // dispatch: seated inside the hold, the player is already on the tile
+    // when it ends and the band never fires (`rugi` P2[38], Rogue).
+    super::pad_field_upkeep::wait_out_pause_session(session);
     session.host_pad(0);
     // The approach tile must itself be inert: a kind-1 band there spawns its
     // own record, and a kind-0 teleport there arms a warp whose landing, a

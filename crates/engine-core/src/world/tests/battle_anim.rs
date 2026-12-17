@@ -892,6 +892,8 @@ fn the_commit_pass_stamps_the_ring_with_the_committed_clip() {
     world.actors[0].battle.queued_anim = 0x1A;
     world.commit_staged_battle_anim(0);
     assert_eq!(world.actors[0].battle.current_anim, 0x11);
+    // The seat's tick pushed its slot on this frame.
+    world.battle.ring_push_frame = vec![world.battle_frame_id()];
     world.show_committed_first_keyframe(0);
     let ring = &world.actors[0].battle_pose_history;
     assert!(
@@ -903,6 +905,42 @@ fn the_commit_pass_stamps_the_ring_with_the_committed_clip() {
     world.actors[0].battle.current_anim = 0x0F;
     world.show_committed_first_keyframe(0);
     assert!(!world.actors[0].battle_pose_history[0].ghost_eligible);
+}
+
+/// A commit made ahead of the pass's push (a cast module's bump, retail's
+/// commit inside the node tick ahead of the ring shift `0x80047E58`) leaves
+/// the newest ring entry to the push: the entry in front is still the last
+/// pass's, and it keeps the outgoing clip's id.
+#[test]
+fn a_commit_ahead_of_the_push_leaves_the_last_pass_entry() {
+    let mut world = pose_test_world();
+    let frame = crate::world::BattleGhostFrame {
+        last_key: None,
+        ring_cursor: None,
+        morphs: Vec::new(),
+        pose: legaia_anm::player::PoseFrame {
+            bone_outputs: Vec::new(),
+            factor: 0,
+            finished: false,
+        },
+        pos: [0; 3],
+        ghost_eligible: true,
+        clip_key: 0,
+        variant_track: Default::default(),
+        frame: 7,
+    };
+    let mut bank: Vec<Option<MonsterAnimation>> = vec![None; 16];
+    bank[0xA] = Some(pose_test_clip(0x1A, 60, 0));
+    world.set_actor_battle_art_bank(0, std::sync::Arc::new(bank));
+    world.actors[0].battle.queued_anim = 0x1A;
+    world.commit_staged_battle_anim(0);
+    assert!(world.actors[0].battle_animation.is_some());
+    world.actors[0].battle_pose_history = std::iter::repeat_n(frame, 8).collect();
+    // The last push was on another frame.
+    world.battle.ring_push_frame = vec![world.battle_frame_id().wrapping_sub(1)];
+    world.show_committed_first_keyframe(0);
+    let ring = &world.actors[0].battle_pose_history;
+    assert!(ring.iter().all(|f| f.ghost_eligible && f.frame == 7));
 }
 
 /// The pass that commits the idle draws the idle's keyframe 0: the idle
@@ -2553,6 +2591,49 @@ fn a_loops_overshooting_wrap_is_drawn_on_keyframe_0() {
         world.actors[0].battle_pose_history.front().unwrap().frame,
         0
     );
+}
+
+/// The walks behind a loop's natural-end re-commit read the cursor the commit
+/// zeroed (`lhu a2,0x68(s5)` at `0x80047C28`, after `0x8004B068`): a cue on
+/// keyframe 1 sounds on the pass after the wrap, even when the advance
+/// overshot the end by a whole keyframe (the Lippian Flute creature's walk).
+#[test]
+fn a_loops_keyframe_1_cue_waits_for_the_pass_after_an_overshooting_wrap() {
+    use legaia_engine_system::sound_state::SfxRingOp;
+    let mut world = pose_test_world();
+    world.enter_battle(1, 1);
+    world.toggles.battle_sm_frame_cadence = true;
+    let idle = cue_track_clip(0, &[(1, 0x1A)]);
+    world.actors[0].battle_animation =
+        legaia_engine_battle::battle_anim::MonsterAnimPlayer::new(&pose_test_clip(0, 4, 0));
+    world.actors[0].battle_effect_script = Some(idle.effect_script.clone());
+    world.actors[0].battle.current_anim = 0;
+    world.actors[0].battle.queued_anim = 0;
+    // The first cycle's cue has sounded: the cursor stands on the terminator.
+    world.actors[0].battle_anim_cue_cursor = 1;
+    let p = world.actors[0].battle_animation.as_mut().unwrap();
+    p.step = 672;
+    world.actors[0].pose_frame = Some(p.seat_cursor(52));
+    world.battle.anim_pass_vsyncs = 1;
+    let pass = |world: &mut World| {
+        world.tick_battle_anim_pass();
+        world
+            .take_sfx_ring_ops()
+            .into_iter()
+            .filter(|op| matches!(op, SfxRingOp::PushUnlessSustained { .. }))
+            .count()
+    };
+    // `52 + 28` crosses the 64-sixteenth end by a whole keyframe.
+    assert_eq!(pass(&mut world), 0, "the wrap's walks read keyframe 0");
+    assert_eq!(
+        world.actors[0]
+            .battle_animation
+            .as_ref()
+            .unwrap()
+            .cursor_sixteenths(),
+        0
+    );
+    assert_eq!(pass(&mut world), 1, "keyframe 1 on the next pass");
 }
 
 /// The battle loader seats each body's idle at the phase setup drew

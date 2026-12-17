@@ -423,8 +423,11 @@ pub(super) fn cmd_play_window_with_record(
     // A capture driver reads this line as "past the X11 startup race": a
     // child that dies of SIGSEGV without it died inside `EventLoop::new`
     // (libXi's first-use race) and is retried once
-    // (`legaia_parity::window_child`).
-    log::info!("{}", legaia_engine_capture::EVENT_LOOP_OPEN_MARKER);
+    // (`legaia_parity::window_child`). Written to stderr whatever the log
+    // level: the retail-compare driver runs its children under
+    // `RUST_LOG=error`, where a logged marker never reached it and every
+    // later crash read as this one.
+    eprintln!("{}", legaia_engine_capture::EVENT_LOOP_OPEN_MARKER);
     play_intro_movie(
         &mut event_loop,
         scene,
@@ -514,7 +517,7 @@ pub(super) fn cmd_play_window_with_record(
     }
     if app.to_launcher {
         drop(app);
-        std::process::exit(legaia_app_theme::game_exit::BACK_TO_LAUNCHER_EXIT);
+        crate::window::exit_process(legaia_app_theme::game_exit::BACK_TO_LAUNCHER_EXIT);
     }
     Ok(())
 }

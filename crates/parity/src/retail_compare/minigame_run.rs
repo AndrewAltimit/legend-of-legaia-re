@@ -933,7 +933,14 @@ fn run_engine_minigame(
         Vec::new()
     };
     super::save_flags::clear_system_flags(&mut save, &seat_latches);
+    // The state's own "first scene since boot" bit, not the seed's card load's.
+    let first_scene = super::save_flags::system_flag_held(
+        &save,
+        legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
+    );
     let _landing = session.resume_save(save, departure, &FieldLiveOpts::default());
+    session.host.world.man_load_first_scene = first_scene;
+    session.host.world.reapply_man_load_entry_flags();
     for _ in 0..WARP_TICK {
         tick(&mut session)?;
     }

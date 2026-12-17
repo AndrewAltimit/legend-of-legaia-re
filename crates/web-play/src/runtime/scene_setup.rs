@@ -231,6 +231,11 @@ impl LegaiaRuntime {
         self.scene_anm = None;
         self.locomotion_anm = None;
         self.field_vram_anim = None;
+        // The scene's light sets are the static draws' and the actors': the
+        // native window derives them on every scene load, so a door back into
+        // a scene of the same name (its story-hidden placements and its
+        // actors re-staged) derives them afresh here too.
+        self.scene_lights = None;
         let Some(host) = self.scene_host.host() else {
             return Ok(());
         };

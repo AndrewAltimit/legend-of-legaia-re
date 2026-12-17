@@ -81,12 +81,27 @@ pub fn context_locked_screen_draws(
 /// every frame (`FUN_801D0148`, `lw v1,0x430(s4)` at `0x801D0204` with `s4 =
 /// 0x80084140`), and the counter runs while the menu is open, so the clock
 /// ticks on the open menu.
+///
+/// A menu suspended on a row with no sub-session up yet draws nothing: the
+/// only way there is a script's menu press that opens a screen directly (a
+/// save point's `49 01`, entry context kind `1`), and retail never opens the
+/// root's windows on that path - the session actor goes straight to the save
+/// screen's state (`FUN_801ED308` with `+0x50 = 0x30`, the PCSX-Redux log in
+/// `engine-core/tests/save_point_menu_press_disc.rs`). Drawing the root
+/// there stood its windows on their parks below the screen, a strip of the
+/// menu for the ticks before the hosts built the save screen.
 pub fn field_menu_root_draws(
     ctx: &PauseMenuCtx<'_>,
     root: &FieldMenuSession,
     world: &World,
     refusal: Option<&str>,
 ) -> PauseMenuDraws {
+    if matches!(
+        root.phase(),
+        legaia_engine_menus::field_menu::FieldMenuPhase::Suspended { .. }
+    ) {
+        return PauseMenuDraws::default();
+    }
     let view = root.view();
     // The root rows are the overlay pool's strings (`FUN_801CFD68` loads
     // `0x801CE9D0` and its six siblings); the engine's names stand in only

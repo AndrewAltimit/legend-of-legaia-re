@@ -82,6 +82,7 @@ mod clut_blend_fx;
 mod confused_monster_target_gate;
 mod cutscene_element_channel_disc;
 mod cutscene_timeline_synthetic;
+mod decided_defaults;
 mod door_item_retail_timeline;
 mod effect_playback;
 mod effect_ribbon_carriers_real;

@@ -337,10 +337,11 @@ pub fn field_frame_cost(f: &FieldFrameFeatures) -> i32 {
         (f.fog_quads, COST_PER_FOG_HALF_SHEET),
         (f.parts, COST_PER_PART),
     ];
-    let cycler: [(u32, i64); 3] = [
+    let cycler: [(u32, i64); 4] = [
         (f.cycler_calls, COST_PER_CYCLER_CALL),
         (f.cycler_texels, COST_PER_CYCLER_TEXEL),
         (f.cycler_zero_texels, COST_PER_CYCLER_ZERO_TEXEL),
+        (f.cycler_grey_texels, -COST_SAVED_PER_CYCLER_GREY_TEXEL),
     ];
     let sum: i64 = terms
         .iter()
@@ -378,6 +379,14 @@ pub const COST_PER_PART: i64 = 1_426;
 pub const COST_PER_CYCLER_CALL: i64 = 1_311;
 pub const COST_PER_CYCLER_TEXEL: i64 = 234;
 pub const COST_PER_CYCLER_ZERO_TEXEL: i64 = 38;
+/// What an achromatic texel spares of [`COST_PER_CYCLER_TEXEL`], 1/1024
+/// hblank (counted, not fitted): `FUN_8001A78C` returns after its
+/// saturation test (seven instructions and three stores or loads from
+/// `0x8001A7F8`) where a chromatic texel runs the hue division of its
+/// largest channel (`22`, `25` or `27` instructions and five accesses for
+/// red, green or blue), `32..42` cycles more on PCSX-Redux's two a
+/// instruction and one an access: `36` cycles, `17/1024` hblank.
+pub const COST_SAVED_PER_CYCLER_GREY_TEXEL: i64 = 17;
 
 /// Whether the field draw walk `FUN_8001ADA4` drops placed object `p`
 /// before its primitives under the frame's camera `gte`, past the tile cull.
@@ -574,6 +583,10 @@ pub struct FieldFrameFeatures {
     pub cycler_calls: u32,
     pub cycler_texels: u32,
     pub cycler_zero_texels: u32,
+    /// Of [`Self::cycler_texels`]: the achromatic ones, which leave the
+    /// `RGB -> HSV` conversion before its hue division
+    /// ([`super::ambient::achromatic_texels`]).
+    pub cycler_grey_texels: u32,
     /// The derived cost's finer counts ([`super::field_frame_units`]): the
     /// decoration loop's rows and the cells of its span inside the walk
     /// box; the ground window's rows and cells; each layer's dispatcher
@@ -679,6 +692,13 @@ pub struct FieldFrameFeatures {
     pub cycler_parts: u32,
     pub scroll_parts: u32,
     pub emitter_parts: u32,
+    /// Of [`Self::scroll_parts`]: those whose period fired on the frame's
+    /// part tick, so the tick ran the strip rotation
+    /// ([`WorldToggles::field_cost_scroll_fire`](super::WorldToggles::field_cost_scroll_fire)).
+    pub scroll_fired_parts: u32,
+    /// Price the scrollers by whether they fired
+    /// ([`Self::scroll_fired_parts`]) rather than at the class mean.
+    pub scroll_fire_split: bool,
     /// Whether the player moved on the last tick.
     pub player_moving: bool,
     /// The live move-VM parts on draw kind `4` (the sprite emitter).
@@ -737,6 +757,20 @@ pub struct FieldFrameFeatures {
     pub default_arm_near_packets: u32,
     pub default_arm_near_shape3_packets: u32,
     pub default_arm_near_textured_packets: u32,
+    /// Under [`Self::default_arm_paths`]: the default-arm builds on shape `2`
+    /// (`+0x9E >> 3 & 0xF`), whose fan writes six vertices a packet
+    /// (`0x8002833C`), drawn or dropped, with their packets; the drawn parts
+    /// off the column price that are camera-relative nodes (`+0x52 &
+    /// 0x780`); and, on a kingdom overworld, the drawn parts and their
+    /// packets, which the model draw hands to PROT 0901's leaf bank.
+    pub default_arm_shape2_packets: u32,
+    pub default_arm_facing_parts: u32,
+    pub default_arm_overworld_parts: u32,
+    pub default_arm_overworld_packets: u32,
+    /// The default-arm parts are priced by the build's shape, the static
+    /// arm's matrix and the overworld's leaf bank (the four counts above),
+    /// under [`WorldToggles::field_cost_default_arm_paths`](super::WorldToggles::field_cost_default_arm_paths).
+    pub default_arm_paths: bool,
     /// Of [`Self::default_arm_parts`]: the drawn plain shape-`0` builds,
     /// priced by the columns their vertex loop runs over and the packets
     /// they write (`effect_default_arm::default_arm_build_counts`).
@@ -1246,9 +1280,19 @@ impl World {
     fn field_frame_price_now(&mut self, reprice: bool) -> Option<i32> {
         let mut f = self.field_frame_features()?;
         if reprice {
-            (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels) = self.field_cost_open_cyclers;
+            (
+                f.cycler_calls,
+                f.cycler_texels,
+                f.cycler_zero_texels,
+                f.cycler_grey_texels,
+            ) = self.field_cost_open_cyclers;
         } else {
-            self.field_cost_open_cyclers = (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels);
+            self.field_cost_open_cyclers = (
+                f.cycler_calls,
+                f.cycler_texels,
+                f.cycler_zero_texels,
+                f.cycler_grey_texels,
+            );
         }
         let cost = self.field_price(&f) + self.field_cost_offset;
         // Retail's entry is `max(cpu, gpu of the previous table)`.
@@ -1805,9 +1849,26 @@ impl World {
     /// carries only the change. A scene entry drops it. `None` without a
     /// published view.
     pub fn anchor_field_frame_cost(&mut self, measured: i32) -> Option<i32> {
-        // The level is the frame's standing work, not a one-off its tick ran.
+        // The level is the frame's standing work, not a one-off its tick ran:
+        // no re-centre, and only the strip rotations that run on every tick.
+        // The anchor's ring sample is one of the ring's lowest, a frame no
+        // scroller on a longer period fired on; one whose period is under
+        // the frame step fires on every tick (`dolk`'s two waterfall strips).
+        let step = u16::from(self.clock.frame_step.max(1));
+        let every_tick = self
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| {
+                !p.finished
+                    && p.state.move_substate != 4
+                    && p.state.move_submode == legaia_engine_field::vram_scroll::RENDER_MODE_SCROLL
+                    && legaia_engine_field::vram_scroll::period(&p.state) < step
+            })
+            .count() as u32;
         let f = FieldFrameFeatures {
             event_cycles: 0,
+            scroll_fired_parts: every_tick,
             ..self.field_frame_features()?
         };
         self.field_cost_offset = measured - self.field_price(&f);
@@ -2018,6 +2079,7 @@ impl World {
             other_measured: self.toggles.field_cost_other_measured,
             cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
+            scroll_fire_split: self.toggles.field_cost_scroll_fire,
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {
                 self.field_floor_scan_cycles()
             } else {
@@ -2569,7 +2631,10 @@ impl World {
             match (s.move_substate, s.move_submode) {
                 (5, _) => f.static_parts += 1,
                 (_, 3) => f.cycler_parts += 1,
-                (_, 4) => f.scroll_parts += 1,
+                (_, 4) => {
+                    f.scroll_parts += 1;
+                    f.scroll_fired_parts += u32::from(p.scroll_fired);
+                }
                 (_, 5) => f.emitter_parts += 1,
                 // A plain part whose wait runs out on this frame's drain
                 // enters the move VM for the passes its last run took.
@@ -2872,6 +2937,24 @@ impl World {
                         let st = &p.state;
                         (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
                     });
+            if self.toggles.field_cost_default_arm_paths {
+                f.default_arm_paths = true;
+                if (p.state.field_9e >> 3) & 0xF == 2 {
+                    f.default_arm_shape2_packets += n;
+                }
+                if !near {
+                    // The column price and the shape-`3` packet price were
+                    // read off parts that take the matrix already (`uru`
+                    // `P2[34]`'s emitter parts read `+0x52 = 0x180`).
+                    if !(!textured && columns > 0) && !shape3 && p.state.field_52 & 0x780 != 0 {
+                        f.default_arm_facing_parts += 1;
+                    }
+                    if f.overworld {
+                        f.default_arm_overworld_parts += 1;
+                        f.default_arm_overworld_packets += n;
+                    }
+                }
+            }
             if !near && !textured && columns > 0 {
                 f.default_arm_column_parts += 1;
                 f.default_arm_column_packets += n;
@@ -2912,6 +2995,7 @@ impl World {
             match p.cycler.texels.as_ref() {
                 Some(t) => {
                     f.cycler_texels += p.cycler.lit;
+                    f.cycler_grey_texels += p.cycler.grey;
                     f.cycler_zero_texels += t.len() as u32 - p.cycler.lit;
                 }
                 None => {

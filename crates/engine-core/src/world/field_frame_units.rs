@@ -146,8 +146,8 @@ pub const VBLANK_INTERRUPT_CYCLES: u32 = 24_900;
 pub const OTHER_INTERRUPT_CYCLES_PER_VSYNC: u32 = 5_000;
 
 use super::field_frame_cost::{
-    COST_PER_CYCLER_CALL, COST_PER_CYCLER_TEXEL, COST_PER_CYCLER_ZERO_TEXEL, FIELD_FRAME_COST_MAX,
-    FieldFrameFeatures,
+    COST_PER_CYCLER_CALL, COST_PER_CYCLER_TEXEL, COST_PER_CYCLER_ZERO_TEXEL,
+    COST_SAVED_PER_CYCLER_GREY_TEXEL, FIELD_FRAME_COST_MAX, FieldFrameFeatures,
 };
 use legaia_engine_battle_loop::derived_cost::SHATTER_CYCLES;
 
@@ -405,6 +405,24 @@ const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
 const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
 const DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES: i64 = (6881 - 788) / 15;
+/// A shape-`2` build's packet past a plain one's: the fan writes six
+/// vertices a packet (`0x8002833C`, `nvert = count * 6`) where a plain ring
+/// writes two a column. The Door of Wind's sparkles (`0x801F2658`, `+0x9E =
+/// 0x10`, four packets) each run `FUN_80028158` for `3519` cycles on the
+/// retail state at vsync `300` of the lift
+/// (`captures/film-retail/_w84-s2c/menu_doorwind`, `retail-exec frame-cost
+/// --funcs 80028158 --calls`), against the plain build's `788 + 291` a
+/// packet.
+const DEFAULT_ARM_SHAPE2_BUILD_PACKET_EXTRA_CYCLES: i64 = (3519 - 788) / 4 - 291;
+/// What PROT 0901's leaf bank adds to a drawn default-arm part's model
+/// draw on a kingdom overworld, a part and a packet: on the same state the
+/// draw walk's rest past the build and the camera-relative matrix
+/// (`FUN_8001CF50`, `627` cycles a part) is `3194` cycles for a four-packet
+/// sparkle and `11274` for a 24-packet ring (`retail-exec actor-draws`),
+/// against the field's `1486 + 318` a packet (`rugi` `P2[72]`'s rings, the
+/// prices above less their build and plain multiply).
+const OVERWORLD_DEFAULT_ARM_PART_EXTRA_CYCLES: i64 = 92;
+const OVERWORLD_DEFAULT_ARM_PACKET_EXTRA_CYCLES: i64 = 86;
 /// A fog record, its half-sheets kept (`233`) and culled (`149`); each
 /// record emits two.
 const FOG_RECORD_CYCLES: i64 = 655;
@@ -446,6 +464,19 @@ const TICK_ACTOR_CYCLES: i64 = 350;
 const TICK_MODEL_ACTOR_CYCLES: i64 = 551;
 const TICK_PLAIN_PART_CYCLES: i64 = 1_303;
 const TICK_SCROLL_PART_CYCLES: i64 = 4_120;
+/// A VRAM scroller's tick by whether its period fires on it
+/// ([`FieldFrameFeatures::scroll_fire_split`]): `720` cycles for the arm
+/// alone (`retail-exec actor-ticks` on a `tunnelc` `P2[14]` film state at
+/// vsync `1752` and the four frames after it). A tick that rotates its strip
+/// runs `StoreImage`, `MoveImage` and `LoadImage` (`0x80022D68..0x80022EDC`):
+/// `5305` cycles of CPU there, and each transfer waits on the GPU (libgpu's
+/// sync polls `VSync(-1)` and three GPU interrupts land inside the tick on
+/// the interpreter's profile), which the CPU count leaves out. The fire is
+/// priced at what the recompiler film's frames add for it: `tunnelc`'s two
+/// scrollers (periods `3` and `7` at step `2`) put `9` hblanks on a frame one
+/// fires on and `14` on one both fire on, about `14700` cycles a fire.
+const TICK_SCROLL_PART_WAIT_CYCLES: i64 = 720;
+const TICK_SCROLL_PART_FIRE_CYCLES: i64 = 14_700;
 const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
@@ -1196,6 +1227,14 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.default_arm_near_packets) * DEFAULT_ARM_BUILD_PACKET_CYCLES
         + n(f.default_arm_near_shape3_packets)
             * (DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES - DEFAULT_ARM_BUILD_PACKET_CYCLES)
+        + if f.default_arm_paths {
+            n(f.default_arm_shape2_packets) * DEFAULT_ARM_SHAPE2_BUILD_PACKET_EXTRA_CYCLES
+                + n(f.default_arm_facing_parts) * STATIC_ARM_FACING_CYCLES
+                + n(f.default_arm_overworld_parts) * OVERWORLD_DEFAULT_ARM_PART_EXTRA_CYCLES
+                + n(f.default_arm_overworld_packets) * OVERWORLD_DEFAULT_ARM_PACKET_EXTRA_CYCLES
+        } else {
+            0
+        }
         + n(f.morph_calls) * MORPH_CALL_CYCLES
         + n(f.morph_copied) * MORPH_COPY_CYCLES
         + n(f.morph_vertices) * MORPH_VERTEX_CYCLES;
@@ -1233,7 +1272,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         }
         + n(f.static_parts) * TICK_STATIC_PART_CYCLES
         + n(f.cycler_parts) * TICK_PART_CYCLES
-        + n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES
+        + if f.scroll_fire_split {
+            n(f.scroll_parts).saturating_sub(n(f.scroll_fired_parts)) * TICK_SCROLL_PART_WAIT_CYCLES
+                + n(f.scroll_fired_parts) * TICK_SCROLL_PART_FIRE_CYCLES
+        } else {
+            n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES
+        }
         + n(f.emitter_parts) * TICK_EMITTER_PART_CYCLES
         + {
             let plain = n(f.parts)
@@ -1307,7 +1351,8 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // The cyclers' measured terms, in 1/1024 hblank.
     let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
         + n(f.cycler_texels) * COST_PER_CYCLER_TEXEL
-        + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL;
+        + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL
+        - n(f.cycler_grey_texels) * COST_SAVED_PER_CYCLER_GREY_TEXEL;
     let work_x100 = cycles * 10_000 / CYCLES_PER_HBLANK_X100
         + (ticked >> 10) * 100
         + if f.other_measured {
@@ -1813,6 +1858,45 @@ mod tests {
     /// A sprite part the walk drops at its near reject costs its build
     /// (`705` cycles on `map03_field_door_hop`), not a drawn quad's `3300`;
     /// a keyframe-sheet part its sheets.
+    /// The Door of Wind's sparkles on `map03` (`retail-exec actor-draws` on
+    /// the retail state at vsync `300` of the lift): a four-packet shape-`2`
+    /// build on a camera-relative node through PROT 0901's leaf bank costs
+    /// `7340` cycles on the draw walk, which the default arm's plain price
+    /// (`4886`) read `33%` short.
+    #[test]
+    fn an_overworld_sparkle_prices_its_shape_matrix_and_bank() {
+        let n = 20;
+        let plain = FieldFrameFeatures {
+            overworld: true,
+            sprite_parts: n,
+            default_arm_parts: n,
+            default_arm_packets: 4 * n,
+            ..FieldFrameFeatures::default()
+        };
+        let paths = FieldFrameFeatures {
+            default_arm_paths: true,
+            default_arm_shape2_packets: 4 * n,
+            default_arm_facing_parts: n,
+            default_arm_overworld_parts: n,
+            default_arm_overworld_packets: 4 * n,
+            ..plain
+        };
+        let none = FieldFrameFeatures {
+            overworld: true,
+            ..FieldFrameFeatures::default()
+        };
+        let part = |f: &FieldFrameFeatures| {
+            (derived_field_frame_parts(f)[2] - derived_field_frame_parts(&none)[2]) as f64 * 2146.3
+                / f64::from(n)
+        };
+        assert!((part(&plain) - 4886.0).abs() < 120.0, "{}", part(&plain));
+        assert!(
+            (part(&paths) - 7340.0).abs() < 7340.0 * 0.02,
+            "{}",
+            part(&paths)
+        );
+    }
+
     #[test]
     fn sprite_parts_price_by_what_the_walk_does() {
         let drawn = FieldFrameFeatures {

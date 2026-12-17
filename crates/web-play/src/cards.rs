@@ -959,6 +959,15 @@ mod cross_host {
             if let Some(w) = sf.ext_v2.retail_window.as_mut() {
                 w[legaia_save::card::RETAIL_SUMMARY_SLOT_OFFSET
                     - legaia_save::card::RETAIL_LIVE_WINDOW_OFFSET] = 0;
+                // System flag `0x16` (`0x8008575A` bit `0x02`, SC `0x161A`)
+                // is the MAN loader's "first scene since boot" write, which a
+                // card load raises on the live bank whatever the block held
+                // (`World::man_load_entry_flags`): a block written after a
+                // load carries it, the window lifted from the loaded block
+                // does not.
+                if let Some(b) = w.get_mut(0x161A - legaia_save::card::RETAIL_LIVE_WINDOW_OFFSET) {
+                    *b &= !0x02;
+                }
             }
             sf
         };

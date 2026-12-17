@@ -181,6 +181,23 @@ impl SceneHost {
         let (poll, side_band) =
             legaia_engine_system::mode_entry_init::door_poll_vsyncs(door.keeps_music, door.seeking);
         self.world.field_init_side_band = side_band;
+        // An entry slice that ran with the commit and parked the side-band
+        // slot leaves the poll nothing to read on that slot: one pass finds
+        // the pair level, a vsync, and the init returns. The scripted scene
+        // changes of the opening (`opdeene` -> `opstati` -> `opurud`) run their
+        // slices here and park both slots: PCSX-Redux holds mode `2` for
+        // `131` and `130` vsyncs behind step-`3` and step-`2` frames, the
+        // counter zero and the floor and one vsync.
+        // REF: FUN_801D6704 (0x801D72D4..0x801D7320), FUN_800243F0 (0x800244C0..0x800244F0)
+        if self.world.field_init_hold > 0
+            && !self.world.audio.credits_latch
+            && self.world.field_init_side_band_parked()
+        {
+            self.world.field_init_hold = self
+                .world
+                .field_init_hold
+                .saturating_sub(side_band.saturating_sub(1));
+        }
         // The init closes the field-BGM source after its floor, with the
         // poll's reads still to come, and ramps it down until then: the old
         // score is heard fading under the black, not cut at the door.
@@ -638,6 +655,14 @@ impl SceneHost {
                 // in place of the record's wide one).
                 // REF: FUN_801D6704, FUN_8003AB2C, FUN_8002519C
                 self.install_pending_record_spawns(false);
+                // The rest of the hold is the poll's side-band read. A slice
+                // that parked the slot leaves the pair level after one pass,
+                // so the init reads nothing and returns at once: the
+                // opening's three scenes, each of which parks both slots.
+                // REF: FUN_801D6704 (0x801D72D4..0x801D7320), FUN_800243F0 (0x800244C0..0x800244F0)
+                if !self.world.audio.credits_latch && self.world.field_init_side_band_parked() {
+                    self.world.field_init_hold = 0;
+                }
             }
             if self.world.field_init_hold == 0
                 && std::mem::take(&mut self.world.field_init_hold_opens_frame)

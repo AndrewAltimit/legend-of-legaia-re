@@ -1102,6 +1102,7 @@ fn the_intro_drops_an_emitters_key_latch() {
         cycler: Default::default(),
         prev_morph_weights: Vec::new(),
         last_vm_ops: 0,
+        scroll_fired: false,
     });
     let mut session = legaia_engine_battle::encounter::EncounterSession::new(
         legaia_engine_battle::encounter::EncounterTracker::new(

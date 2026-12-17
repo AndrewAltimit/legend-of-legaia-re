@@ -253,7 +253,23 @@ pub(super) fn interact_at(
     let mut carried = false;
     let at_start = flags_of_world(session);
     for ((sx, sz, extra), try_pad) in attempts {
-        if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
+        if !try_pad && pad_hand() && (pad_reached || !walking(session)) {
+            break;
+        }
+        // The continuous run places nobody at an examine. A prop whose
+        // seats all lie in another walk component, or far across rolling
+        // ground while the walk is unsafe ([`far_walk_unsafe`]), waits for
+        // a round whose flags lead to a seat the walk takes: `dolk`'s
+        // Lightning Gate keys, placed for a level-2 Vahn on his first visit,
+        // are walked on the way back to the ravine, as retail's player
+        // takes them ([`examine_placements_allowed`]).
+        if !try_pad && pad_hand() && (shortcuts_refused() || !examine_placements_allowed()) {
+            refuse_placement(format_args!(
+                "examine in {} for {:?}: no seat the walk takes: {}",
+                scene_name(session),
+                (nx, nz),
+                whys.join("; ")
+            ));
             break;
         }
         if !try_pad && pad_hand() && carried && !far && unwalkable_placement_refused() {
@@ -319,7 +335,8 @@ pub(super) fn interact_at(
                 Reach::Short(_)
                     if walking(session)
                         && !session.host.world.field_scripts_held_for_battle()
-                        && flags_of_world(session) != at_start =>
+                        && beyond_fight_marker(&flags_of_world(session))
+                            != beyond_fight_marker(&at_start) =>
                 {
                     break;
                 }
@@ -484,6 +501,23 @@ pub(super) fn interact_at(
     last
 }
 
+/// The flag every won random fight leaves up (`0x035`, raised on each
+/// `[battle] ended` of a won fight in the trace).
+const FIGHT_WON_MARKER: u16 = 0x035;
+
+/// `flags` less [`FIGHT_WON_MARKER`]: a fight won on the walk to a seat is
+/// not the prop's beat. Split `nilboa`'s prop at (47, 112): the walk from
+/// the tunnel mouth won a fight before its band turned it back, read as a
+/// played beat, and the leader was never handed on to the member who
+/// walks there (seed 6).
+pub(super) fn beyond_fight_marker(flags: &BTreeSet<u16>) -> BTreeSet<u16> {
+    flags
+        .iter()
+        .copied()
+        .filter(|&f| f != FIGHT_WON_MARKER)
+        .collect()
+}
+
 /// Cells of planned path the pad hand walks to a prop's seat in a scene
 /// that rolls encounters (sixteen tiles).
 const PROP_WALK_REACH: usize = 64;
@@ -526,12 +560,21 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
         &pad_avoid(session, Some(seat)),
         &doors,
     );
-    let miss = plan.last().map_or(0, |&c| {
+    let end = plan.last().map(|&c| {
         let (x, z) = cell_center(c);
-        let (tx, tz) = dispatch_tile(x, z);
+        dispatch_tile(x, z)
+    });
+    let miss = end.map_or(0, |(tx, tz)| {
         (tx - i32::from(seat.0)).abs() + (tz - i32::from(seat.1)).abs()
     });
-    if miss > DOOR_APPROACH_SLACK {
+    // In the continuous run, a plan that stops short beside a shut gate of
+    // the scene's maze has run into the gate ([`gates::shut_gate_beside`]).
+    let gated = miss > 1
+        && continuous::PLAYS_ON.with(std::cell::Cell::get)
+        && end.is_some_and(|t| {
+            short_plan_blocked(session, t, (i32::from(seat.0), i32::from(seat.1)))
+        });
+    if miss > DOOR_APPROACH_SLACK || gated {
         SeatReach::Unreachable
     } else if session.host.world.scene_can_roll_encounters()
         && rolling_cells(session, &plan) > PROP_WALK_REACH
@@ -549,9 +592,25 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
 /// ([`continuous::SAVING_FOR_BOSS`], [`continuous::BOSS_LEAD_IN`]), which
 /// runs from what it meets. `taiku`'s far rooms, walked on the way to Zora,
 /// left the party to meet her after its lead-in heal and wipe twice.
+///
+/// The continuous run walks a party saving for a boss to a far prop, and a
+/// lone member once at the anchors' level for the stretch
+/// ([`pad_training::below_target`]); it places nobody, so a prop it does
+/// not walk to waits. Its Vahn crosses `dolk` for the Lightning Gate keys
+/// at level 11, after the training that the stretch to the ravine gives
+/// him, where part B's 221-HP Vahn of the `rim_elm_restored` anchor wiped,
+/// and leaves them alone at level 2 on his first visit. A member of a split
+/// party walks however levelled. `korb3`'s stone at
+/// (37, 18) and split `nilboa`'s prop at (47, 112), which raise `0x41B`
+/// and `0x475` on the way on, stand past sixteen tiles of rolling path.
 pub(super) fn far_walk_unsafe(session: &NativeSession) -> bool {
-    session.host.world.party.party_count <= 1
-        || continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get)
+    let lone = session.host.world.party.party_count <= 1;
+    if !examine_placements_allowed() {
+        // Split up, each member walks alone by the story's design.
+        let split = session.host.world.dialog.three_actor_talk.is_some();
+        return lone && !split && pad_training::below_target(session);
+    }
+    lone || continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get)
         || continuous::BOSS_LEAD_IN.with(std::cell::Cell::get)
 }
 

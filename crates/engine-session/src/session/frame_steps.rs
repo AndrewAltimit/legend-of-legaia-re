@@ -333,6 +333,7 @@ impl<S: AudioSink> BootSession<S> {
         let first_enemy = world.formation_slot0_monster_id();
         let cues = world.drain_battle_sfx_cues();
         let shouts = world.drain_battle_shout_cues();
+        let xa_stop = world.take_battle_xa_stop();
         let xa_cues = world.drain_battle_xa_cues();
         // The head seek parks the drive for the module's voice alone.
         let xa_parked = if xa_cues.is_empty() {
@@ -366,6 +367,11 @@ impl<S: AudioSink> BootSession<S> {
         }
         for xa in &xa_prestage {
             bgm.prestage_xa_clip(xa.clip, xa.channel, xa.duration_sectors);
+        }
+        // The battle module pager stopped the line (`World::battle_pager_stops_clip`),
+        // ahead of any clip this tick raises after it.
+        if xa_stop {
+            bgm.stop_xa_clip();
         }
         let last = xa_cues.len().saturating_sub(1);
         for (i, xa) in xa_cues.iter().enumerate() {

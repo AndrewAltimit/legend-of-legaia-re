@@ -77,6 +77,9 @@ pub(crate) struct PosedPropFrame<M> {
     /// The corners stand where the GTE puts them (PSX mode), so the mesh
     /// draws through the camera alone.
     pub placed: bool,
+    /// The coplanar lift folded into `model`'s translation (zero on a
+    /// `placed` mesh, whose corners stand without it).
+    pub lift: Vec3,
 }
 
 impl<M> PosedPropFrame<M> {
@@ -87,6 +90,23 @@ impl<M> PosedPropFrame<M> {
         } else {
             self.model
         }
+    }
+
+    /// The draw's clip matrix: its coplanar lift taken out of the model and
+    /// tested in depth instead, as every static placement draws
+    /// ([`super::field_render::FieldDrawLifts::depth_draw`]) and as the page
+    /// draws a posed prop, which is one of its placements. Moved in space by
+    /// its lift, a prop beside the lens stood most of a texel off the page's
+    /// (`kor5`'s shelves under `P2[3]`'s static shot).
+    pub fn draw_mvp(&self, cam: Mat4, linked: bool) -> Mat4 {
+        let (m, c) = super::field_render::FieldDrawLifts::depth_draw(
+            &[self.lift.to_array()],
+            0,
+            self.mesh_model(),
+            cam,
+            linked,
+        );
+        c * m
     }
 }
 

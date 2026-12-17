@@ -1080,6 +1080,11 @@ dl.kv dt {
 }
 
 dl.kv dd { color: var(--text); line-height: 1.55; min-width: 0; }
+/* Two-column kv: a dd always sits in the value column, so a key with two
+   dd (or a dd after a missing dt) never lands in the key column. */
+@media (min-width: 561px) {
+  dl.kv:not(.stack) > dd { grid-column: 2; }
+}
 /* Phones: key above value instead of a squeezed two-column grid. */
 @media (max-width: 560px) {
   dl.kv { grid-template-columns: 1fr; gap: 0.1rem 0; }
@@ -3739,6 +3744,22 @@ a.stat-link:hover, a.stat-link:focus-visible { border-color: var(--border-hi); }
 a.stat-link:hover .lbl { color: var(--text); }
 
 /* ---------- Per-image port status (below the stat strip) ---------- */
+.claim-block { margin-top: 1.6rem; }
+.claim-block h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.claim-block > p { font-size: 0.88rem; color: var(--text-muted); }
+table.claim-limits td { font-size: 0.82rem; line-height: 1.45; vertical-align: top; }
+table.claim-limits td:first-child { font-weight: 600; min-width: 9rem; }
+@media (max-width: 640px) {
+  table.claim-limits thead { display: none; }
+  table.claim-limits, table.claim-limits tbody, table.claim-limits tr, table.claim-limits td { display: block; width: auto; }
+  table.claim-limits tr { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+  table.claim-limits td { border: 0; padding: 0.15rem 0.6rem; }
+  table.claim-limits td:nth-child(2)::before { content: "Shows: "; font-weight: 600; }
+  table.claim-limits td:nth-child(3)::before { content: "Does not show: "; font-weight: 600; }
+}
+table.sd caption { caption-side: top; text-align: left; font-size: 0.85rem; color: var(--text-muted); padding-bottom: 0.3rem; }
+table.sd-hist td.sd-bar-cell { width: 45%; }
+table.sd-hist .sd-bar { display: block; height: 0.7rem; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--acc); }
 .ip-block { margin-top: 2rem; }
 .ip-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; }
 .ip-head h2 {
@@ -4012,6 +4033,40 @@ a.stat-link:hover .lbl { color: var(--text); }
   color: var(--text-muted);
 }
 .disc-bar label { color: var(--text); font-weight: 600; }
+/* Play page: the controller badge in the disc bar (js/pad-bindings.js
+   padBadge). Dim until the browser reports a controller, then the ok tone. */
+.play-pad-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  font-size: 0.8rem;
+}
+.play-pad-badge[data-state="on"] { color: var(--ok); border-color: var(--ok); }
+.play-pad-icon { flex: none; }
+.play-save-warning {
+  margin: 0.4rem 0 0.9rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--warn-line);
+  background: var(--warn-soft);
+  border-radius: 4px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+.play-save-warning strong { color: var(--text); }
+.play-save-note { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--text-muted); }
+.play-disc-foot {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
 
 /* "About this data" - the explanatory prose that used to sit above the
    tool, collapsed below it instead. */
@@ -5045,7 +5100,11 @@ dl.rpe > dt {
 dl.rpe > dt.rpe-retail   { --rpe: var(--accent); }
 dl.rpe > dt.rpe-port     { --rpe: var(--ok); }
 dl.rpe > dt.rpe-evidence { --rpe: var(--prov); }
-dl.rpe > dd { color: var(--text); line-height: 1.6; min-width: 0; }
+dl.rpe > dd { grid-column: 2; color: var(--text); line-height: 1.6; min-width: 0; }
+/* A second dd under the same dt continues that row: keep it in the text
+   column (auto-placement would drop it into the label column) and join it
+   to the paragraph above. */
+dl.rpe > dd + dd { border-top: 0; padding-top: 0; }
 dl.rpe > dd > :first-child { margin-top: 0; }
 dl.rpe > dd > :last-child { margin-bottom: 0; }
 @media (max-width: 560px) {
@@ -5053,6 +5112,8 @@ dl.rpe > dd > :last-child { margin-bottom: 0; }
   dl.rpe > dt { padding-bottom: 0; }
   dl.rpe > dt + dd { border-top: 0; border-left: 3px solid transparent; padding-top: 0.25rem; }
   dl.rpe > dt:first-of-type + dd { border-top: 0; }
+  dl.rpe > dd { grid-column: 1; }
+  dl.rpe > dd + dd { border-left: 3px solid transparent; }
 }
 
 /* ===================================================================

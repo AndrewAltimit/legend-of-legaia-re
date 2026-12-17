@@ -404,6 +404,62 @@ fn walk_through_gates(session: &mut NativeSession, tiles: &[(i16, i16)]) -> Opti
     done
 }
 
+/// Whether a plan that ends at tile `end`, short of tile `goal`, has run into
+/// a wall the walk cannot press on through: a shut gate of the scene's maze
+/// beside its end ([`shut_gate_beside`]), or a wall on the straight line
+/// from its end to the goal. `korb3`'s stone (35, 34) is examined from
+/// (34, 34); a plan from (31, 34), in the pocket west of it, ends where it
+/// starts, three tiles short with the wall block between, and the walk the
+/// hand pressed on stalled there until the stretch reloaded.
+pub(super) fn short_plan_blocked(
+    session: &NativeSession,
+    end: (i32, i32),
+    goal: (i32, i32),
+) -> bool {
+    if shut_gate_beside(session, end) {
+        return true;
+    }
+    let w = &session.host.world;
+    let centre = |t: (i32, i32)| (t.0 * 128 + 64, t.1 * 128 + 64);
+    let (ax, az) = centre(end);
+    let (bx, bz) = centre(goal);
+    let steps = ((bx - ax).abs().max((bz - az).abs()) / 32).max(1);
+    // The goal's own tile is left out: a door stands in its wall, and the
+    // walk to it presses into it.
+    (1..steps).any(|i| {
+        let x = ax + (bx - ax) * i / steps;
+        let z = az + (bz - az) * i / steps;
+        (x >> 7, z >> 7) != goal && w.field_tile_is_wall(x as i16, z as i16)
+    })
+}
+
+/// Whether the loaded scene has a gate maze: stones whose touch opens walls
+/// and shutter bands that paint them shut again ([`GateMaze`]).
+pub(super) fn scene_has_gate_maze(session: &NativeSession) -> bool {
+    GateMaze::read(session).is_some()
+}
+
+/// Whether a gate of the scene's maze stands shut within a tile of `tile`
+/// (Chebyshev). A plan to a seat that ends there short of it has run into
+/// the gate, and the walk the hand would press on through stalls against
+/// it: `korb3`'s stone (37, 18) sits in the corridor above the gates at
+/// x 35 and x 39, and a plan from (47, 31) ends at (40, 19), beside the
+/// shut x 39 gate, six tiles short.
+pub(super) fn shut_gate_beside(session: &NativeSession, tile: (i32, i32)) -> bool {
+    let Some(maze) = GateMaze::read(session) else {
+        return false;
+    };
+    let grid = &session.host.world.terrain.collision_grid;
+    maze.gates.iter().any(|&g| {
+        gate_bytes(g).any(|b| {
+            let (x, z) = ((b % 0x80) as i32, (b / 0x80) as i32);
+            grid.get(b).is_some_and(|v| v >> 4 != 0)
+                && (x - tile.0).abs() <= 1
+                && (z - tile.1).abs() <= 1
+        })
+    })
+}
+
 thread_local! {
     /// Bands the beats passes of this stretch tried and did not get to, with how
     /// often [`pad_left_bands`] has gone back for each.
@@ -429,6 +485,23 @@ pub(super) fn note_band(session: &NativeSession, rec: u8, reached: bool) {
     });
 }
 
+/// Whether a band's gates (`c1` all down, `c2` all up) would pass once the
+/// stones in `stone_flags` are pressed: every `c2` flag that is down is a
+/// stone's, and no `c1` flag is up. [`walk_through_gates`] presses them on
+/// the way.
+fn stones_make_live(
+    session: &NativeSession,
+    c1: &[u16],
+    c2: &[u16],
+    stone_flags: &BTreeSet<u16>,
+) -> bool {
+    let w = &session.host.world;
+    !c1.iter().any(|&f| w.p2_gate_flag_set(f))
+        && c2
+            .iter()
+            .all(|&f| w.p2_gate_flag_set(f) || stone_flags.contains(&f))
+}
+
 /// Before the continuous hand leaves a scene: go back for each band its passes
 /// tried and did not get to, where the story needs it and a way there exists.
 ///
@@ -446,13 +519,83 @@ pub(super) fn pad_left_bands(
     if session.host.world.mode != SceneMode::Field || !walking(session) {
         return Ok(None);
     }
-    let left: Vec<u8> = LEFT_BANDS.with(|l| {
+    let mut left: Vec<u8> = LEFT_BANDS.with(|l| {
         l.borrow()
             .iter()
             .filter(|((s, _), n)| *s == name && **n < BAND_GOES)
             .map(|((_, r), _)| *r)
             .collect()
     });
+    // The continuous hand also goes back for a band that is live, or that
+    // the stones would make live ([`stones_make_live`]), and that no pass
+    // has tried, because its gates stood shut each time: `korb3` P2[2] waits on the stones'
+    // `0x41B` / `0x41C`, and a stretch whose walk to the stone (37, 18)
+    // stalled left the maze without ever trying the band.
+    let mut by_stones: BTreeSet<u8> = BTreeSet::new();
+    if continuous::PLAYS_ON.with(std::cell::Cell::get)
+        && let Some((mf, man, triggers)) = scene_man_and_triggers(session)
+        && let Some(maze) = GateMaze::read(session)
+    {
+        let stone_flags: BTreeSet<u16> = maze.stones.iter().map(|s| s.flag).collect();
+        let mut recs: Vec<u8> = triggers
+            .iter()
+            .filter(|t| t.gate == 1)
+            .map(|t| t.record)
+            .collect();
+        recs.sort_unstable();
+        recs.dedup();
+        // A band that leaves the scene is the way on, not a beat left
+        // behind (`korb3` P2[0] at (36..38, 41), the stairs to `korb2`).
+        let exits: BTreeSet<u8> = overworld_portal_sites(&mf, &man, &triggers)
+            .iter()
+            .map(|s| s.record)
+            .collect();
+        recs.retain(|r| !exits.contains(r));
+        for rec in recs {
+            let r = usize::from(rec);
+            let gone = LEFT_BANDS.with(|l| {
+                l.borrow()
+                    .get(&(name.clone(), rec))
+                    .is_some_and(|n| *n >= BAND_GOES)
+            });
+            if left.contains(&rec) || gone {
+                continue;
+            }
+            // Live already (the last switch raised its flag after the
+            // band's last try), or live once the stones are pressed.
+            // The story test the pass below makes: the band raises a flag
+            // the anchors ahead carry, or stands on a tile that raises a
+            // missing one.
+            let story = || {
+                let tiles: Vec<(i16, i16)> = triggers
+                    .iter()
+                    .filter(|t| t.gate == 1 && t.record == rec)
+                    .map(|t| (i16::from(t.tile_x), i16::from(t.tile_z)))
+                    .collect();
+                let lowered = lowered_flags(&mf, &man);
+                let c1 = partition2_record_gates(&mf, &man, r)
+                    .map(|g| g.0)
+                    .unwrap_or_default();
+                let missing: Vec<u16> = NEXT_ANCHOR_FLAGS
+                    .with(|a| a.borrow().clone())
+                    .into_iter()
+                    .flatten()
+                    .filter(|f| !session.host.world.system_flag_test(*f))
+                    .filter(|f| !lowered.contains(f) || c1.contains(f))
+                    .collect();
+                let raises = reach_flag_bands(session, &missing);
+                band_carries_story(session, &mf, &man, r)
+                    || tiles.iter().any(|t| raises.contains(t))
+            };
+            if let Some((c1, c2)) = partition2_record_gates(&mf, &man, r)
+                && stones_make_live(session, &c1, &c2, &stone_flags)
+                && story()
+            {
+                left.push(rec);
+                by_stones.insert(rec);
+            }
+        }
+    }
     for rec in left {
         let Some((mf, man, triggers)) = scene_man_and_triggers(session) else {
             break;
@@ -461,7 +604,7 @@ pub(super) fn pad_left_bands(
         let Some((c1, c2)) = partition2_record_gates(&mf, &man, r) else {
             continue;
         };
-        let live = session.host.world.p2_record_gates_pass(&c1, &c2);
+        let live = session.host.world.p2_record_gates_pass(&c1, &c2) || by_stones.contains(&rec);
         let tiles: Vec<(i16, i16)> = triggers
             .iter()
             .filter(|t| t.gate == 1 && t.record == rec)

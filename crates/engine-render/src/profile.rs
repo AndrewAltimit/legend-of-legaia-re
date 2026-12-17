@@ -433,6 +433,7 @@ pub fn end_frame() {
         startup("first frame");
     }
     if done {
+        crate::stop_pipeline_warmup();
         std::process::exit(0);
     }
 }

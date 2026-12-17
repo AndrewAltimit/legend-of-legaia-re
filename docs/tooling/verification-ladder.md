@@ -22,6 +22,7 @@ the repository and fails when the measurement gets worse.
 
 ## Contents
 
+- [What the headline numbers show](#what-the-headline-numbers-show)
 - [Level 1: format docs](#rung-1-format-docs)
 - [Level 2: port provenance](#rung-2-port-provenance)
 - [Level 3: the retail kernel
@@ -32,6 +33,24 @@ the repository and fails when the measurement gets worse.
 - [Other checks](#other-checks)
 - [Why level 3 matters](#why-level-3-matters)
 - [What a passing check means](#what-a-passing-check-means)
+
+## What the headline numbers show
+
+The site's home page reports one figure for several of these levels. Each
+figure checks one property over a defined set. None of them, alone or together,
+establishes that the port behaves as retail does. The site's copy of this table
+carries the current figures, generated from the same baselines as the home page;
+[score distribution](score-distribution.md) describes the page that shows the
+spread behind the pixel average.
+
+| Figure | What it shows | What it does not show |
+|---|---|---|
+| Story milestones reached in one run | An automated player (the test code that presses the buttons) plays one New Game to the credits on pad input, over a set of random-number seeds | Accuracy, optional content or free play; every run is held to zero [shortcuts](full-game-ladder/shortcuts.md) (no direct placing or turning of the player), but a run may reload its own save after a lost fight |
+| Share of pixels identical to retail's | The mean over the still frames, each drawn from a retail save state with values the save cannot replay copied from the capture ([copied values](retail-compare/seeding-timing.md#list-of-seats)) | Free play, or anything over time; it measures the renderer and game state at the captured instant |
+| Executable code traced | Every code byte of the main executable sits in a dumped function | That each function is understood or correctly ported |
+| Disc bytes classified | Every byte of the archive's content belongs to a documented format | That every field is decoded; it is format recognition |
+| Functions accounted for | Every function in a game image is ported, covered natively, or has no behaviour to carry | That a port computes what retail does, or is called when retail calls it |
+| Differential coverage | Every `// PORT:` address is run beside its Rust function by at least one test | That every branch is exercised or compared ([branch coverage](retail-kernel-differential.md#branch-coverage)), or that the call happens at the right moment |
 
 <a id="rung-1-format-docs"></a>
 
@@ -259,6 +278,7 @@ These checks answer separate questions and do not depend on the six levels.
 |---|---|---|---|
 | Is the engine playing the same sound? | [Audio state sweep](../subsystems/audio/state-sweep.md), [retail audio output](../subsystems/audio/pcm.md) | libsnd's records in a state's RAM; the emulator's recorded output | States with no recording |
 | Does a run stay with retail between two states? | [Gate replay](gate-replay.md), [recomp differential](recomp-differential.md) | The engine's button presses played on retail; a recompilation's trace | Reports only |
+| How long does a run stay with retail with nothing realigned? | [Free-running comparison](free-run.md) | The engine's button presses played on a cold-booted retail from New Game or a card load | Pictures; anything after the first long drift |
 | Does the browser page draw what the window draws? | [Host drift](host-drift.md) checks, the [host pair run](host-drift.md#the-host-pair-run) | The other host, on the same pad script | Retail |
 | Does the same input give the same run? | [Determinism replay](determinism-replay.md#determinism-gate), [frame hash](frame-hash.md) | The same run, twice | Whether the run is right |
 | Does a character lose a line, or say one that retail does not? | [Talker sweep](../subsystems/script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts) (`field_talker_sweep_disc`) | Each silent record's own bytes, in every scene from every tile the player can stand on | Talks that depend on anything but position and story flags |

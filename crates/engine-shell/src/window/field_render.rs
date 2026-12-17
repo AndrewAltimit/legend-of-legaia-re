@@ -344,7 +344,16 @@ impl PlayWindowApp {
         let started = std::time::Instant::now();
         legaia_engine_render::profile::startup("scene swap begins");
         match build_window_scene_resources(&self.session) {
-            Ok(res) => {
+            Ok(mut res) => {
+                // The GPU's memory outlives the load: what this build does
+                // not upload keeps the image the window showed, as the scene
+                // host's build does for the page
+                // (`WorldToggles::field_vram_carry`).
+                if self.session.host.world.toggles.field_vram_carry
+                    && let Some(prev) = self.cpu_vram_base.as_ref()
+                {
+                    res.vram.carry_unwritten(prev, &res.scene_tim_rects);
+                }
                 legaia_engine_render::profile::startup("scene resources");
                 // Spawn-slot drain state is per-scene (the new scene's field
                 // VM re-issues its own actor spawns; `upload_assets` re-seats

@@ -95,6 +95,14 @@ pub const RECORD_PAIR_C: (u32, u32) = (0x801F_22F8, 0x801F_2360);
 /// Staged by state `0x17`, alongside the voice cue.
 pub const RECORD_PAIR_D: (u32, u32) = (0x801F_2580, 0x801F_25EC);
 
+/// The span of the field overlay's data segment that holds every record
+/// above, from the first ([`RECORD_PAIR_C`]'s) to the spawn descriptor that
+/// follows the last ([`RECORD_TICK`]). The records are move-VM part records
+/// (`[model_sel][reserved]` and bytecode), and a part reads and writes its
+/// record where it lies, so the port seats the whole span once and each
+/// stage indexes into it.
+pub const RECORD_WINDOW: std::ops::Range<u32> = 0x801F_22F8..SPAWN_DESCRIPTOR;
+
 /// Scale argument every `FUN_80021B04` call passes (`a3 = 0x1000`).
 pub const STAGE_SCALE: i32 = 0x1000;
 
@@ -388,10 +396,9 @@ enum Flow {
 /// the blocker on the reading that the engine had only a synchronous BGM
 /// latch; the pair was already there under its bank name.
 ///
-/// What the driver does not render is disclosed on it: the part stages
-/// ([`ProgramEffect::StagePart`]) name effect records resident in the field
-/// overlay's data segment, and the CD-XA legs have no field-side XA sink on
-/// either host.
+/// The driver seats each part stage ([`ProgramEffect::StagePart`]) from the
+/// field overlay's record span ([`RECORD_WINDOW`]) in the world's ambient
+/// pool, and hands the CD-XA legs to the field XA queue both hosts drain.
 ///
 /// Named `step_scene_program` and not `step` on purpose, and it must stay that
 /// way. `port-catalog.py` never gates a *free* function edge - the receiver

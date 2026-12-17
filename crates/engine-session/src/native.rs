@@ -525,6 +525,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_FRAME_VIEW",
             &mut toggles.field_cost_frame_view,
         ),
+        // A field build keeps the last scene's VRAM where it uploads nothing
+        // (`WorldToggles::field_vram_carry`).
+        ("LEGAIA_FIELD_VRAM_CARRY", &mut toggles.field_vram_carry),
         // Decoration primitives priced by their leaf outcome
         // (`WorldToggles::field_cost_prim_outcomes`).
         (
@@ -597,6 +600,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // The field ripple's band emitter priced
         // (`WorldToggles::field_cost_ripple`).
         ("LEGAIA_FIELD_COST_RIPPLE", &mut toggles.field_cost_ripple),
+        // The VRAM scrollers priced by whether they fired
+        // (`WorldToggles::field_cost_scroll_fire`).
+        (
+            "LEGAIA_FIELD_COST_SCROLL_FIRE",
+            &mut toggles.field_cost_scroll_fire,
+        ),
         // The swap poller's stage-6 re-attach priced
         // (`WorldToggles::field_cost_bgm_reattach`).
         (
@@ -654,6 +663,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_SPRITE_NEAR",
             &mut toggles.field_cost_sprite_near,
         ),
+        // The scripted-scene programs' part stages seated
+        // (`WorldToggles::program_parts`).
+        ("LEGAIA_PROGRAM_PARTS", &mut toggles.program_parts),
+        // Default-arm parts priced by shape, matrix and leaf bank
+        // (`WorldToggles::field_cost_default_arm_paths`).
+        (
+            "LEGAIA_FIELD_COST_DEFAULT_ARM_PATHS",
+            &mut toggles.field_cost_default_arm_paths,
+        ),
+        // Halted ambient parts freed where the walk reaches them
+        // (`WorldToggles::part_teardown_walk`).
+        ("LEGAIA_PART_TEARDOWN_WALK", &mut toggles.part_teardown_walk),
         // Sprite parts' ticks priced by their move-VM passes
         // (`WorldToggles::field_cost_sprite_vm`).
         (

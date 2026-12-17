@@ -57,6 +57,7 @@ bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/<script> [--scenar
 | [`autorun_replay_inputs.lua`](../../../scripts/pcsx-redux/autorun_replay_inputs.lua) | Replays that CSV through `pad.force` / `pad.release`, then checkpoints | headless; `LEGAIA_CKPT_FRAME=N` checkpoints at field tick N | Deterministic replay. RAM writes to the mask do not stick: `FUN_8001822C` rebuilds it from the pad. Source of `town01_tetsu_topic_prompt` (frame 1290) |
 | [`autorun_btnmap.lua`](../../../scripts/pcsx-redux/autorun_btnmap.lua) | Forces each pad button alone and reads `0x8007B850` | any field state | The mask is the byte-swapped controller word: index `b` -> `1<<(b+8)` for `b<8`, else `1<<(b-8)`. UP `0x1000`, RIGHT `0x2000`, DOWN `0x4000`, LEFT `0x8000`, CROSS `0x0040`, CIRCLE `0x0020` |
 | [`autorun_gate_replay.lua`](../../../scripts/pcsx-redux/autorun_gate_replay.lua) | An engine run's pad replayed beat by beat, each beat resynchronised at its closing state gate | started by [`gate-replay.py`](../gate-replay.md) | Beat table, per-vsync rows and every synthetic press |
+| [`autorun_free_run.lua`](../../../scripts/pcsx-redux/autorun_free_run.lua) | Cold boot to New Game or a card load, then an engine run's pad played vsync for vsync with nothing realigned | started by [`free-run.py`](../free-run.md); `--fast --headless`, `-fastboot` | Per-vsync state rows, each flag flip, the boot's mode timeline |
 
 ### Films
 

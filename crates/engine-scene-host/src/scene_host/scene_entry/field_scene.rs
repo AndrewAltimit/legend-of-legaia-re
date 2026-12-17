@@ -356,6 +356,22 @@ impl SceneHost {
         // read as `FUN_800252EC` stager records) so field-VM op 0x34 sub-3 can
         // spawn 3D-anim effects via `World::spawn_field_stager`.
         self.world.install_field_stagers(&stager_entry_bytes);
+        // The scripted-scene programs' part records (the travel arts'
+        // sparkles) live in the field overlay's data segment, which every
+        // field scene has resident: read them once off the overlay image.
+        if self.world.props.program_part_window.is_empty() {
+            use legaia_engine_field::field_actor_program::RECORD_WINDOW;
+            use legaia_engine_field::field_overlay::FIELD_OVERLAY_BASE;
+            let start = (RECORD_WINDOW.start - FIELD_OVERLAY_BASE) as usize;
+            let end = (RECORD_WINDOW.end - FIELD_OVERLAY_BASE) as usize;
+            if let Ok(image) = self
+                .index
+                .entry_bytes(legaia_engine_core::incense_notice::FIELD_OVERLAY_PROT_INDEX)
+                && let Some(window) = image.get(start..end)
+            {
+                self.world.install_program_part_window(window);
+            }
+        }
         // Configure the party leader (slot 0) as the free-movement player.
         // (This also clears the collision grid; we repopulate it below.)
         // Mirrors the retail scene-entry player setup in `FUN_8003aeb0`.
@@ -1293,6 +1309,15 @@ impl SceneHost {
                 // Soft-fails (the pool just stays absent).
                 if let Err(err) = underlay_field_texture_pool(&self.index, &mut res.vram) {
                     eprintln!("[scene] effect-texture VRAM underlay skipped: {err:#}");
+                }
+                // The GPU's memory outlives the load: what this build does not
+                // upload still holds the scene before's words, its cyclers'
+                // recolours included (`WorldToggles::field_vram_carry`).
+                // `opstati` and `opurud` capture `opdeene`'s CLUT rows there.
+                if self.world.toggles.field_vram_carry
+                    && let Some(prev) = self.resources.as_ref()
+                {
+                    res.vram.carry_unwritten(&prev.vram, &res.scene_tim_rects);
                 }
                 // What a battle's return reloads: the scene's own TIMs as the
                 // load placed them (`World::reload_field_tims`). The overworld's

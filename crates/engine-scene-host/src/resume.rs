@@ -212,16 +212,20 @@ pub fn resume_card_load(
     // its park with it.
     host.card_load_world().drop_field_submode_screen_for_title();
     host.card_load_world().load_story_flags(&save);
+    // A card load leaves the title: its scene load is the first since boot.
+    host.card_load_world().man_load_boot_latch = true;
     let current = host.card_load_running_scene();
     let landing = land_save(save_scene, current.as_deref(), |scene| {
         host.card_load_enter(scene, &save, save_scene)
     });
     host.card_load_world().load_full(save);
     // Retail restores the save's flag bank first and runs the MAN loader
-    // over it, so the loader's flag 7 is up whatever the save carried. The
-    // landing here runs before the save is re-applied: raise it again.
-    // REF: FUN_8003AEB0 (`0x8003AEEC..0x8003AEF8`)
-    host.card_load_world().man_load_entry_flags();
+    // over it, so the loader's flags stand whatever the save carried: `7`
+    // up, and `0x16` as the landing's load wrote it (raised, a card load
+    // being the first scene load since boot). The landing here runs before
+    // the save is re-applied: write them again.
+    // REF: FUN_8003AEB0 (`0x8003AEEC..0x8003AF28`)
+    host.card_load_world().reapply_man_load_entry_flags();
     host.card_load_hydrated();
     landing
 }

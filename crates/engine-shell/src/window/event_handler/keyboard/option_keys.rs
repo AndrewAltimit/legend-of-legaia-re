@@ -41,13 +41,7 @@ impl PlayWindowApp {
         let Some(hotkey) = HostHotkey::from_dom_code(&format!("{code:?}")) else {
             return false;
         };
-        let screens = legaia_engine_session::hotkeys::FrontEndScreens {
-            boot_logos: self.boot_ui.logos_session().is_some(),
-            title: self.boot_ui.title_session().is_some(),
-            save_select: matches!(self.boot_ui, BootUiState::Continue(_)),
-            pause_menu: matches!(self.boot_ui, BootUiState::FieldMenu { .. }),
-            game_over: matches!(self.boot_ui, BootUiState::GameOver(_)),
-        };
+        let screens = self.front_end_screens();
         if hotkey.refused(screens) {
             // The key reached the window; say why nothing changed rather
             // than leave the press looking dead.
@@ -105,6 +99,20 @@ impl PlayWindowApp {
         let notice = self.hotkey_notice(hotkey);
         self.show_notice(notice);
         true
+    }
+
+    /// The front-end screens owning the window's frame, as the shared
+    /// hotkey and `Esc` rules read them (the page fills the same struct).
+    pub(in crate::window) fn front_end_screens(
+        &self,
+    ) -> legaia_engine_session::hotkeys::FrontEndScreens {
+        legaia_engine_session::hotkeys::FrontEndScreens {
+            boot_logos: self.boot_ui.logos_session().is_some(),
+            title: self.boot_ui.title_session().is_some(),
+            save_select: matches!(self.boot_ui, BootUiState::Continue(_)),
+            pause_menu: matches!(self.boot_ui, BootUiState::FieldMenu { .. }),
+            game_over: matches!(self.boot_ui, BootUiState::GameOver(_)),
+        }
     }
 
     /// The state `hotkey` is in now, worded for the notice line and the

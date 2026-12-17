@@ -94,6 +94,7 @@ impl World {
         // the load, and the install slice's own start loads the same way.
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        self.audio.field_init_side_band_park = false;
         // The same loop runs until the side-band pair is level too
         // (`bne a0,v0,0x801D72D4` at `0x801D7300`).
         if !self.audio.sound_stream.is_settled() {
@@ -130,6 +131,7 @@ impl World {
     pub fn open_battle_return_field_init(&mut self) {
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        self.audio.field_init_side_band_park = false;
         if !self.audio.sound_stream.is_settled() {
             self.land_side_band();
         }
@@ -197,6 +199,19 @@ impl World {
     /// resolves each cue's descriptor and bank and drives the voices.
     pub fn take_sfx_emitter_ops(&mut self) -> Vec<legaia_engine_vm::sfx_emitter::EmitterOp> {
         std::mem::take(&mut self.audio.sfx_emitter_ops)
+    }
+
+    /// Drain only the emitters' releases, leaving their keys and volume
+    /// calls queued: a release is the departing scene's free of a voice its
+    /// own emitter keyed (`FUN_800250D4` from the actor-list walk's
+    /// teardown), which keys the voice off at once whatever the audio is
+    /// doing, where a key waits for the next scene's banks.
+    pub fn take_sfx_emitter_releases(&mut self) -> Vec<legaia_engine_vm::sfx_emitter::EmitterOp> {
+        let (releases, rest) = std::mem::take(&mut self.audio.sfx_emitter_ops)
+            .into_iter()
+            .partition(|op| matches!(op, legaia_engine_vm::sfx_emitter::EmitterOp::Release { .. }));
+        self.audio.sfx_emitter_ops = rest;
+        releases
     }
 
     /// Install the camera focus as retail stores it (`_DAT_80089118` /

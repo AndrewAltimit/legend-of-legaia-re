@@ -475,8 +475,9 @@ pub fn save_select_overlay_draws(
         let room = slide_room(view.side, banner.slide_t);
         shift_right(&mut sprites, room, stage_scale);
         shift_right(&mut texts, room, stage_scale);
-        if rects.is_some() {
-            let (x, y, w, h) = super::now_checking::card_banner_frame(banner);
+        if rects.is_some()
+            && let Some((x, y, w, h)) = super::now_checking::card_banner_frame(banner)
+        {
             occlude_text_under_frames(
                 &mut out.texts,
                 &[(x + room, y, w, h)],

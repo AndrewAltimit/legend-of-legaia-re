@@ -596,6 +596,15 @@ impl RetailObs {
             .map(|p| rd16(ram, p + 0x8E));
         let class = StateClass::classify(game_mode, &scene, player.is_some());
         let menu = (class == StateClass::Menu).then(|| RetailMenu::from_ram(ram, &scene));
+        // A pause menu or shop over a field keeps the field's actor pool and
+        // fog pool resident and frozen, and the field resumes from them: seat
+        // the film from what the state holds, as a field state's is. Without
+        // it `menu_door_wind_map03_retail` resumed on an empty fog pool and
+        // the engine's own warm-up parts, whose smoke outlived retail's by
+        // forty frames. A harness seat; `LEGAIA_RC_NO_MENU_FIELD_SEAT=1`
+        // keeps the menu state unseated.
+        let menu_field_seat =
+            class == StateClass::Menu && std::env::var_os("LEGAIA_RC_NO_MENU_FIELD_SEAT").is_none();
         let camera = CameraObs {
             pitch: rd16(ram, CAM_ROT),
             yaw: rd16(ram, CAM_ROT + 2),
@@ -723,13 +732,17 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            fog_live: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            fog_live: if matches!(class, StateClass::Field | StateClass::WorldMap)
+                || menu_field_seat
+            {
                 retail_fog_live(ram)
             } else {
                 Vec::new()
             },
             fog_live_count: game_anchors::u16_at(ram, 0x8007_BCA8),
-            fog_in_flight: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            fog_in_flight: if matches!(class, StateClass::Field | StateClass::WorldMap)
+                || menu_field_seat
+            {
                 retail_fog_in_flight(ram)
             } else {
                 None
@@ -824,7 +837,8 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            part_vm: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            part_vm: if matches!(class, StateClass::Field | StateClass::WorldMap) || menu_field_seat
+            {
                 retail_part_vm(ram)
             } else {
                 Vec::new()
@@ -2173,7 +2187,10 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 step_bytes(st.scratch_ram().ok()),
                 || RetailObs::from_ram(ram, frame),
             );
-            obs.seat_scroll_rects(ram, gpu.vram_bytes());
+            crate::retail_compare_battle::with_step_bytes(
+                step_bytes(st.scratch_ram().ok()),
+                || obs.seat_scroll_rects(ram, gpu.vram_bytes()),
+            );
             obs.seat_step_bytes(st.scratch_ram().ok());
             obs.seat_view_window(st.scratch_ram().ok());
             obs.seat_menu_lock(st.scratch_ram().ok());
@@ -2199,7 +2216,9 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 crate::retail_compare_battle::with_step_bytes(step_bytes(st.scratchpad()), || {
                     RetailObs::from_ram(st.main_ram(), frame)
                 });
-            obs.seat_scroll_rects(st.main_ram(), gpu.as_ref().map(|g| g.vram.as_slice()));
+            crate::retail_compare_battle::with_step_bytes(step_bytes(st.scratchpad()), || {
+                obs.seat_scroll_rects(st.main_ram(), gpu.as_ref().map(|g| g.vram.as_slice()))
+            });
             obs.seat_step_bytes(st.scratchpad());
             obs.seat_view_window(st.scratchpad());
             obs.seat_menu_lock(st.scratchpad());

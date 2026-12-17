@@ -90,6 +90,16 @@ mod str_player;
 mod title_save_draws;
 mod tools_panel;
 mod view_frame;
+/// End the process from inside the play window (a capture that has written
+/// its frame, a recorder at its last tick) with the renderer still alive.
+/// The pipeline warm-up thread is stopped and joined first: an exit while it
+/// compiles a pipeline runs the GPU driver's destructors under that compile
+/// and dies of `SIGSEGV` (`legaia_engine_render::stop_pipeline_warmup`).
+pub(crate) fn exit_process(code: i32) -> ! {
+    legaia_engine_render::stop_pipeline_warmup();
+    std::process::exit(code)
+}
+
 pub use netplay::NetLaunch;
 
 pub use record::cmd_record;
@@ -148,7 +158,7 @@ impl PlayWindowApp {
 /// Options config round-trip file (sibling of `legaia-input.toml`). Holds
 /// the retail settings plus the engine-only knobs (BGM / SFX volume,
 /// message speed) that the pause-menu options screen doesn't show.
-const OPTIONS_CONFIG_FILE: &str = "legaia-options.toml";
+pub(crate) const OPTIONS_CONFIG_FILE: &str = "legaia-options.toml";
 
 /// Keyboard binding round-trip file - the same one
 /// `legaia-engine config set --binding` edits and `window/run.rs` loads at

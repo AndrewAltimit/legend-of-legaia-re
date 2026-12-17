@@ -1413,6 +1413,12 @@ pub struct BattleState {
     /// `0x80047D20..0x80047E18`), so `World::tick_battle_anim_pass` re-seats
     /// each pushed slot's position once the pass's root motion has run.
     pub ring_pushed: Vec<usize>,
+    /// The battle frame (`World::battle_frame_id`) each actor's anim tick
+    /// last pushed its pose-history ring on. A commit made outside the tick
+    /// ahead of this pass's push (a cast module's bump) finds the previous
+    /// frame here and leaves the ring to the push
+    /// (`World::show_committed_first_keyframe`).
+    pub ring_push_frame: Vec<u64>,
     /// Each actor's clip-commit count as its own slice of the last anim
     /// walk left it (retail's cadence; `World::tick_battle_animations_walk`).
     /// A commit landed on the seat after that - by the SM's pass, a cast
@@ -1477,6 +1483,20 @@ pub struct BattleState {
     /// its own arm's passes, not the arms ahead of it, which keep the band's
     /// own step (the ring and the arm tables). Not a retail field.
     pub frame_step_seed_phase: Option<u8>,
+    /// The capture module's phase `ctx[+0x279]` the action SM's latest pass
+    /// entered on, and the one it left: [`Self::frame_step_seed_phase`]
+    /// opens on the first pass that enters its arm. The pass that runs the
+    /// arm ahead and stores the arm's phase drains the step of its own
+    /// frame, which the recording keys on the phase that frame opened with
+    /// (`battle_teien_berserker_stone_circle_mid_cast`: arm 0's pass seats
+    /// the charge, whose first spin is `24` on retail's step-`3` pass). Not
+    /// a retail field.
+    pub frame_step_seed_pass_phases: (u8, u8),
+    /// Whether [`Self::frame_step_seed_phase`] keys on the phase a pass
+    /// entered on ([`Self::frame_step_seed_pass_phases`]) rather than the
+    /// one the action SM's step left: set for a capture-band seed, whose
+    /// opening passes are priced on the census. Not a retail field.
+    pub frame_step_seed_phase_on_entry: bool,
     /// The last module arm a capture-band step seed speaks for: the
     /// capture's own arm. The ring a capture holds is its arm's passes, so
     /// once the module leaves it the band's arm tables and the ring own the
@@ -2464,6 +2484,7 @@ impl BattleState {
             arts_banner_drawn_level: None,
             hit_commit_rewalk: Vec::new(),
             ring_pushed: Vec::new(),
+            ring_push_frame: Vec::new(),
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),
             anim_slice_skipped: Vec::new(),
@@ -2473,6 +2494,8 @@ impl BattleState {
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,
             frame_step_seed_phase: None,
+            frame_step_seed_pass_phases: (0, 0),
+            frame_step_seed_phase_on_entry: false,
             frame_step_seed_in_state: false,
             frame_step_seed_until: None,
             sm_ran_state: None,

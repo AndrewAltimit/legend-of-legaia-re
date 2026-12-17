@@ -234,7 +234,8 @@ pub fn widened_scene_rect(
     let stage_aspect = sw as f32 / sh.max(1) as f32;
     let want = match aspect.fixed_ratio() {
         Some(r) if r <= ORIGINAL_ASPECT => return (stage, stage_aspect),
-        Some(r) => (sh as f32 * r).round() as u32,
+        // The stage's width plus an even widening (see the parity step below).
+        Some(r) => sw + (((sh as f32 * r - sw as f32) / 2.0).round().max(0.0) as u32) * 2,
         None => surf_w.min((sh as f32 * MAX_MATCH_RATIO).round() as u32),
     };
     let mut w = want.clamp(sw, surf_w.max(sw));
@@ -242,6 +243,16 @@ pub fn widened_scene_rect(
     // count: take its last pixel column or two rather than leave them black.
     if surf_w >= w && surf_w - w <= 2 {
         w = surf_w;
+    }
+    // The rect is centred on the stage's centre, which falls on a pixel
+    // boundary (a stage is `320 n` wide): a rect whose width differs from the
+    // stage's by an odd count has its centre half a pixel off it, and the
+    // whole widened view draws half a pixel aside of the 4:3 one (16:9 on
+    // 480 lines is 853.3 pixels). A fixed ratio widens by an even count; a
+    // rect sized by the surface steps to the stage's parity, up where the
+    // surface has the room.
+    if (w - sw) % 2 == 1 {
+        w = if w < surf_w { w + 1 } else { w - 1 };
     }
     if w == sw {
         return (stage, stage_aspect);
@@ -460,8 +471,10 @@ mod tests {
         let stage = (320, 60, 1280, 960);
         let (r, a) = widened_scene_rect(stage, (1920, 1080), ViewAspect::Wide16x9);
         assert_eq!(r.3, 960);
-        assert_eq!(r.2, 1707);
-        assert!((r.0 + r.2 / 2).abs_diff(320 + 640) <= 1);
+        assert_eq!(r.2, 1706);
+        // Centred on the stage's centre exactly: an odd widening would put
+        // the view half a pixel aside of the 4:3 one.
+        assert_eq!(r.0 + r.2 / 2, 320 + 640);
         assert!((a - 16.0 / 9.0).abs() < 0.002);
         // 21:9 on a 16:9 window stops at the window's edges.
         let (r, _) = widened_scene_rect(stage, (1920, 1080), ViewAspect::Wide21x9);

@@ -31,6 +31,7 @@ differed.
 | A balloon's end is left to another step | Retail's accept raises the engaged bit and the unlinked balloon ends on it: `open_field_menu` ends it (`World::end_unlinked_balloon_on_engage`), pinned by `save_gate_field_menu::the_pause_press_ends_the_place_name_banner`. A save crystal's edges, a hair apart on the load hold's frames, stay open |
 | The load hold is drawn by the menu's rules | The pause menu's load hold draws by the field's rules (`MenuState::held_frame_mode`), pinned by `the_load_hold_draws_the_field_by_its_own_rules` |
 | A sub-screen closes the menu one tick late | A sub-screen that closes the whole menu closes it on its own tick (`close_finished_menu`) |
+| A layer drawn under a reading box is dropped | A cutscene's narration crawl draws under an open reading box on both hosts, as the window's text list orders it (crawl, then the field message layer). The page's box branch returned before its crawl branch, so `urudre1` `P2[2]`'s crawl beneath Vahn's call showed in the window only |
 
 ### Depth and blending
 
@@ -74,6 +75,8 @@ differed.
 | Colour interpolates with perspective on one host | The window's untextured colour mesh interpolates its packet colour screen-linearly (`@interpolate(linear)`), as retail and the page do |
 | A colour wash is applied twice | The 2D overlay canvas washes only on a frame whose over half the GL pass cannot draw |
 | The contact-shadow light points from below | The window's field camera takes retail Y-down points and told the contact-shadow march they were Y-up: the key light stood under the floor, and the ground at a character's feet took no shadow. `contact_key_light` states the one frame; `contact_light_disc` reads the light's sign off every camera |
+| A prop's light set goes stale on one host | A script that re-binds an actor to another model mid-scene re-derives the scene's prop light sets on both hosts: the window on its mesh re-upload, the page when the actors' live models change (`FieldActors::live_models`). The page kept its scene-entry sets, so `uru` `P2[30]`'s ring of eight re-bound props lit the party and the floor in the window only |
+| A scene's light sets outlive the scene on one host | Both hosts derive the static and prop light sets on every scene load: the window in `upload_assets`, the page in `rebuild_render_state`. The page keyed them on the scene's name, so a door back into a scene of the same name kept the visit before's sets |
 
 ### Camera, position and world content
 
@@ -86,6 +89,8 @@ differed.
 | The party figure is hidden on one host only | The overworld's party figure under a cutscene timeline: both ask `World::overworld_hides_lead` |
 | Data tables are installed on one kind of entry only | The equipment records, the steal table and the joining members' records install on an overworld entry too (`enter_world_map_live`) |
 | A Y-up matrix is applied to a Y-down point | The party readout and passive badges project through `y_down_vp` |
+| A control actor draws a scene mesh on one host | The MAN loader seats its submode driver and scene actor from the top of the pool, ahead of the pre-bind of slot `K` to scene TMD `K`, so on a pack past 62 TMDs both carried a scene mesh, and the window drew it at the origin: `town01`'s palisade under `P2[4]`'s opening shot (`34%` of the picture). The pre-bind leaves a handler-seated slot unbound (`init_scene_animations`), and a handler actor draws only a model a spawn gave it (`World::actor_slot_drawn`); the page never drew either |
+| A coplanar lift moves a mesh on one host | The window drew a posed placed prop with its coplanar lift in the model's translation, where its static placements and every page placement (posed props included) take the lift out and test it in depth. Beside the lens it moved `kor5`'s shelves and rope posts most of a texel under `P2[3]`'s static shot (`3.7%` of a clean frame). Both take `FieldDrawLifts::depth_draw` (`PosedPropFrame::draw_mvp`) |
 | A fight starts without its region's setup | The window's sweep started its fight without the region's battle setup (stage and music), where the page's button runs it: both take `force_encounter_at_player` |
 
 ## The cross-mesh blend merge

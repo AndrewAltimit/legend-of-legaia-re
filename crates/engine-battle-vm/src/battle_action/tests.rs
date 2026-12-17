@@ -34,6 +34,8 @@ enum Event {
     Brightness(u8),
     BattleEnd(BattleEndCause),
     LoadCapture(u8),
+    /// The battle module pager's load (`FUN_8003EC70`).
+    ModulePager,
     Recompute,
     VictoryStage(u8),
     Sfx(u16),
@@ -201,6 +203,9 @@ impl BattleActionHost for RecHost {
     }
     fn load_capture_archive(&mut self, idx: u8) {
         self.record(Event::LoadCapture(idx));
+    }
+    fn battle_module_pager(&mut self) {
+        self.record(Event::ModulePager);
     }
     fn camera_variant_pinned(&mut self, style: u8) {
         let ticks = *self.capture_ticks.borrow();

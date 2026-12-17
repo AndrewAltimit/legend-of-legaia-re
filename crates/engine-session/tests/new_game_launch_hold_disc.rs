@@ -65,7 +65,13 @@ fn the_launch_fade_holds_the_opening() {
     let Some(t) = ticks_to_the_record(true) else {
         return;
     };
-    assert_eq!(t, 109, "LaunchFade's 108 frames and LaunchGame's");
+    // The record first runs on the second field frame: the first runs the
+    // entry script's second pass and the actor walk alone, one vsync on the
+    // title's step (`World::open_on_title_step`).
+    assert_eq!(
+        t, 110,
+        "LaunchFade's 108 frames, LaunchGame's and the first field frame"
+    );
 }
 
 #[test]
@@ -75,7 +81,7 @@ fn the_faithful_mode_holds_the_main_init_too() {
     };
     assert_eq!(
         t,
-        109 + 380,
+        110 + 380,
         "the launch, then mode 2's overlay and scene loads"
     );
 }

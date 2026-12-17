@@ -389,6 +389,32 @@ landed on `0x4F9`.
 The port steps a record's compass walks and face-at legs together in list
 order (`World::actor_list_key`, `FieldNpcState::tail_relinks`).
 
+The same rule holds for every way a bind moves, and for the record's own
+ops. On one game frame the record's node runs first, then the player's, then
+the placements' in list order; each placement's visit (`FUN_8003BC08`) runs
+the walk kernel on its halt and then its scripted-motion stream
+(`FUN_80038158`). So a turner reads:
+
+- a bind that walks to a tile (`C7 <id>`) or on its stream, ahead of it in
+  the list, after this frame's step. `kor5` `P2[3]` walks flat 14
+  (`C7 0E 9E 5D 33`) and turns flat 23 onto it (`CC 17 85 14 00 0E`);
+  retail's turn lands on `0x7AF`, the bearing to the walker's seat of that
+  frame. The port steps the face-at legs ahead of the walk-to-tile legs and
+  the streams, so it repeats such a step once they have run
+  (`World::aim_face_legs_after_streams`).
+- a bind whose compass walk the record armed this frame, behind it in the
+  list, before the walk's first step. `taiku` `P2[24]` walks flat 39
+  (`C1 27 04 41`) and turns flat 38 onto it (`CC 26 85 13 00 27`).
+- the player after a walk the record armed on him this frame has taken its
+  first step. `bubu2` `P2[2]` turns flats 23 and 24 onto the player and then
+  walks him (`C1 F8 03 42`); on that frame both turns step toward his new
+  seat.
+
+The `0x47` arm writes no position: it seats the op on `+0x94`, zeroes `+0x54`
+and raises `0x400` (`0x801DF00C..0x801DF044`). The walker stands where it was
+until the kernel's first step, and a turner armed in the same slice aims
+there, not at the tile.
+
 A placement's own spawn section can aim the cross-context form at itself.
 `kor3` `P1[11]` (flat 20) runs `CC 14 85 00 00 13` and `P1[6]` (flat 15)
 `CC 0F 85 00 00 10` in the load-frame slice: each halts its own context,
@@ -878,7 +904,7 @@ stride, walking successive `vdf_idx` values.
 | 6 | 8 bytes | `FUN_801D8280`. |
 | 7 | 7 bytes | Camera animate: 24-bit LE target + 16-bit LE duration; `func_0x8003C5F0` tween, or an instant write when the duration is 0. |
 | 8 | 10 bytes | The crawl roller's control op ([cutscene.md](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174)): `w3 = 0` seeds the geometry words `+0x4C/+0x4E/+0x50`, `1` pauses the live roller or writes its release count `+0x52`, `2` resumes it, `3` kills it. Port `FieldHostImpl::configure_crawl_roller`. |
-| 9 | `[4C E9]` | Clear `_DAT_8007B9C4`; PC += 2. |
+| 9 | `[4C E9]` | Clear `_DAT_8007B9C4`, the player pack's residency word, so the next field init reads PROT 0874 again (`FUN_8001E890`); PC += 2. `opurud` issues it ahead of its change to `map01`. Port: `World::player_pack_dropped`. |
 | A | `[4C EA]` | Call `func_0x8003C7EC` and advance past the op. |
 | B | `[4C EB actor lo hi]` | Guard - [below](#4c-eb-actor-guard). |
 | C | `[4C EC]` | [Encounter step-counter reroll](#encounter-step-counter-reroll-fun_801ddf48); no shipped script issues a clean `4C EC`. |

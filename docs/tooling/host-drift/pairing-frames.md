@@ -40,6 +40,7 @@ Each of these has caused a false report of a difference:
 | headless GPU | `--use-angle=swiftshader` runs a few frames a second; `--use-angle=vulkan` keeps a run to minutes. |
 | real-GPU page frames | `--gl egl` on an NVIDIA GB10 drops every textured draw from scattered page frames: the slot cabinet, a venue, a battle stage come back black for one frame while untextured lines, the 2D layers and the trace agree, and which frames moves with `--every`. The same pairs on SwiftShader agree to a few tenths of a percent. The pattern is tied to the page's antialiased drawing buffer: the same pairs under `--no-msaa` agree on `--gl egl` too, to a hundredth of a percent in the field and in a fight. A pair that fails on isolated frames with the trace agreeing is re-run with `--no-msaa` (or on SwiftShader) before it is read as drift. |
 | startup `SIGSEGV` | A native child killed by `SIGSEGV` with empty stdout and stderr died in libXi before its event loop opened; spawn it through `legaia_parity::window_child`, which retries exactly that death once ([below](#a-native-child-that-dies-before-its-event-loop-opens)). |
+| exit `SIGSEGV` | A native child killed by `SIGSEGV` after its frames were written ended under a pipeline compile; a cold driver shader cache makes it likely ([below](#a-native-child-that-dies-on-exit)). |
 | startup hang | A native child at 0 CPU that never maps is waiting on a wedged input-method server; scripted windows opt out of XIM ([below](#a-native-child-that-hangs-before-its-window-maps)). |
 
 <a id="a-native-child-that-dies-before-its-event-loop-opens"></a>
@@ -100,9 +101,11 @@ the fault ends the process as before. With pointer motion flooded through `xdoto
 launch opens its event loop.
 
 The launchers that wait on `play-window` also relaunch it once, for a child built without the
-guard or one that has used up its starts. The child logs `play-window: event loop open` as soon as
-`EventLoop::new` returns, so a `SIGSEGV` without that line is this fault, and a `SIGSEGV` after it
-is a different crash and is never relaunched.
+guard or one that has used up its starts. The child writes `play-window: event loop open` to stderr
+as soon as `EventLoop::new` returns, whatever the log level, so a `SIGSEGV` without that line is
+this fault, and a `SIGSEGV` after it is a different crash and is never relaunched. The line was
+once a log record, and the retail-compare driver runs its children under `RUST_LOG=error`, so
+every later crash there was relaunched as this one.
 
 | Launcher | Where | On a second startup death |
 |---|---|---|
@@ -112,6 +115,31 @@ is a different crash and is never relaunched.
 The film driver (`scripts/ci/cast-sequence.py`) has no relaunch of its own and relies on the
 guard. Legaia Explorer builds its event loop under the guard and passes it to `eframe`, and each
 of the asset viewer's windows does the same.
+
+<a id="a-native-child-that-dies-on-exit"></a>
+
+## Native process that dies on exit
+
+A play window that ends while its pipeline warm-up thread (`legaia-pipelines`,
+`engine-render::renderer::pipes`) is still compiling dies of `SIGSEGV`. The main thread runs the
+GPU driver's library destructors (`_dl_fini` into `libGLX_nvidia`), and the warm-up thread,
+inside `vkCreateGraphicsPipelines`, faults in `libnvidia-glcore` on a lock those destructors have
+freed. Every core caught shows that pair of stacks.
+
+The thread is still compiling only when the driver's own shader cache is cold, as on a first
+launch, after a driver update or on the first runs of a fresh build (the cache is kept per
+executable), and that is why the rate varies by machine and by hour. On a warm cache the warm-up
+ends in about 300 ms and exits are clean. Pointing `__GL_SHADER_DISK_CACHE_PATH` at a directory
+that does not exist keeps the cache cold, and a two-second capture run without the join below dies
+on exit on most runs.
+
+The renderer's drop stops the warm-up and joins it, so the pipeline being compiled finishes
+and the rest are skipped. Every capture path that leaves the window through
+`std::process::exit` with a renderer alive goes through `window::exit_process`, which does the
+same first (`legaia_engine_render::stop_pipeline_warmup`); on the cold cache, the same loop exits
+cleanly. The launcher builds no pipelines ahead, and Legaia Explorer and the
+asset viewer draw through `eframe` with no engine renderer; Explorer's Play button runs the game
+window as a child process, which takes the fix above.
 
 <a id="a-native-child-that-hangs-before-its-window-maps"></a>
 

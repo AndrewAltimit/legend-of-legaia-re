@@ -42,7 +42,8 @@ pub enum Purpose {
 impl Purpose {
     pub fn title(self) -> &'static str {
         match self {
-            Self::Disc => "Find your disc image",
+            // The launcher's disc finder says the same (`FinderTarget::heading`).
+            Self::Disc => "Find your disc",
             Self::ExtractedFolder => "Find an extracted folder",
             Self::OutputFolder => "Choose where to extract to",
             Self::ExportFolder => "Choose where exports go",
@@ -151,7 +152,8 @@ pub struct FileBrowser {
 }
 
 /// The usual places, each a folder that exists: the home folder,
-/// Downloads, Desktop, Documents, then the drives.
+/// Downloads, Desktop, Documents, the program's own folder, then the
+/// drives (the launcher's disc finder lists the same).
 pub fn places() -> Vec<(String, PathBuf)> {
     let home = dirs::home_dir();
     let mut out: Vec<(String, PathBuf)> = Vec::new();
@@ -168,6 +170,14 @@ pub fn places() -> Vec<(String, PathBuf)> {
         (
             "Documents",
             dirs::document_dir().or_else(|| home.as_ref().map(|h| h.join("Documents"))),
+        ),
+        // Where a portable unpack keeps its disc beside the programs, as the
+        // launcher's finder lists it (`launcher::disc_finder_places`).
+        (
+            "This program's folder",
+            std::env::current_exe()
+                .ok()
+                .and_then(|e| e.parent().map(Path::to_path_buf)),
         ),
     ];
     let named = named

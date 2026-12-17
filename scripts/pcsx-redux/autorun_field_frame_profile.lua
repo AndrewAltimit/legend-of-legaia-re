@@ -15,7 +15,11 @@
 -- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR,
 --      LEGAIA_PROFILE_FUNCS  comma-separated hex entries (default below),
 --      LEGAIA_PRESS_AT  comma-separated vsyncs Cross goes down on, held 4
---                       (a walk film's `--pad N-N+4:CROSS` presses).
+--                       (a walk film's `--pad N-N+4:CROSS` presses),
+--      LEGAIA_POKE      `V:X:Z` entries: the walk film's player seat,
+--      LEGAIA_PAGE_AFTER  the cutscene films' pager (Cross held 4 vsyncs
+--                       after a page or picker wait has stood this long),
+--                       so a cutscene film's frame is profiled on its path.
 -- Output: frame_profile.csv (`vsync,frame_cost,step,func,calls,cycles,irq_cycles`,
 -- one row per routine per vsync it ran in). `irq_cycles` is the part of
 -- `cycles` spent in the exception handler on an interrupt that landed inside
@@ -53,6 +57,25 @@ local RING, RING_CURSOR = 0x80084098, 0x8007B758
 local PRESS = {}
 for h in string.gmatch(probe.getenv("LEGAIA_PRESS_AT", ""), "[^,]+") do
     PRESS[tonumber(h)] = true
+end
+
+local PLAYER_PTR, GAME_MODE = 0x8007C364, 0x8007B83C
+local pokes = {}
+for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
+    pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
+end
+local PAGE_AFTER = probe.getenv_num("LEGAIA_PAGE_AFTER", 0)
+local PAGE_HOLD = 4
+local PAGE_WAITS = { [0x12] = true, [0x14] = true, [0x16] = true, [0x18] = true, [0x19] = true, [0x100] = true }
+local page_state, page_stood, page_held = 1, 0, false
+-- The same pager as autorun_field_rand_callers.lua / autorun_field_walk_film.lua.
+local function page_press(state)
+    if state ~= page_state then page_state, page_stood = state, 0 end
+    if not PAGE_WAITS[state] then return false end
+    page_stood = page_stood + 1
+    local down = page_stood > PAGE_AFTER
+    if page_stood == PAGE_AFTER + PAGE_HOLD then page_stood = 0 end
+    return down
 end
 
 local fh = assert(io.open(probe.out_path("frame_profile.csv"), "w"))
@@ -126,10 +149,27 @@ probe.run({
         return {}
     end,
     on_capture = function(_, el)
+        if pokes[el] then
+            local pl = probe.read_u32(PLAYER_PTR)
+            if probe.in_ram(pl) then
+                probe.write_u16(pl + 0x14, pokes[el][1] % 0x10000)
+                probe.write_u16(pl + 0x18, pokes[el][2] % 0x10000)
+            end
+        end
         if PRESS[el] then
             probe.pad_force(probe.BTN.CROSS)
         elseif PRESS[el - 4] then
             probe.pad_release(probe.BTN.CROSS)
+        end
+        if PAGE_AFTER > 0 then
+            local want = false
+            if probe.read_u32(GAME_MODE) % 256 == 3 then
+                local state = (probe.read_u32(0x801F2734) or 1) % 256
+                if (probe.read_u32(0x8007B450) or 0) > 1 then state = 0x100 end
+                want = page_press(state)
+            end
+            if want and not page_held then probe.pad_force(probe.BTN.CROSS); page_held = true
+            elseif not want and page_held then probe.pad_release(probe.BTN.CROSS); page_held = false end
         end
         local cur = probe.read_u32(RING_CURSOR) or 1
         local cost = probe.read_u16(RING + ((cur - 1) % 16) * 2) or 0

@@ -166,6 +166,11 @@ const MAX_SPAWN_DEPTH: usize = 16;
 /// and [`World::ambient_pool_exhausted`] makes the state queryable.
 pub const MAX_AMBIENT_PARTS: usize = 143;
 
+/// The bit the actor-list walk `FUN_8002519C` raises on a halted node the
+/// first time it reaches it (`lui s3,0x200`, `or` at `0x800252A0`); the walk
+/// after that tears the node down and frees its slot.
+const HALT_SEEN_FLAG: u32 = 0x0200_0000;
+
 /// Cap on a mode-4 part's undrained strip rotations. Retail applies each
 /// one inside the tick that fired it; this only bounds a host that banks
 /// ticks without ever passing a VRAM surface (headless sims, tests).
@@ -231,6 +236,11 @@ pub struct AmbientVmSeed {
     /// A mode-3 CLUT-cell cycler's levels where the seed carries them
     /// ([`AmbientCellSeed`]); `None` keeps the engine's.
     pub cell: Option<AmbientCellSeed>,
+    /// A mode-4 scroller's period countdown `+0xC6` where the seed carries
+    /// it; `None` keeps the engine's. The countdown is time since the part's
+    /// spawn, which a respawned tree does not replay: `tunnelc`'s two
+    /// scrollers fired a game frame after retail's on every period.
+    pub scroll_countdown: Option<i16>,
 }
 
 /// A mode-3 CLUT-cell cycler's own words (`clut_cell_fx::mode3_integrate`
@@ -323,6 +333,11 @@ pub struct AmbientPart {
     /// entered the VM ran (`0` before it first ran): what the frame-cost
     /// model prices a tick that enters it by.
     pub last_vm_ops: u16,
+    /// Whether the part's last tick fired its mode-4 strip rotation: the
+    /// tick ran the rotate's `MoveImage` passes (`FUN_80021DF4`'s mode-4
+    /// arm), which the frame-cost model prices
+    /// ([`super::WorldToggles::field_cost_scroll_fire`]).
+    pub scroll_fired: bool,
 }
 
 /// A mode-3 part's own capture buffer and what its arm did this tick.
@@ -343,9 +358,31 @@ pub struct CyclerCapture {
     /// Of [`Self::texels`], the non-zero ones: what the recolour converts
     /// (a zero texel is copied through).
     pub lit: u32,
+    /// Of [`Self::lit`], the achromatic ones (`r == g == b`): the
+    /// recolour's `RGB -> HSV` leaves them on its saturation test, before
+    /// the hue division ([`achromatic_texels`]).
+    pub grey: u32,
     /// Op `0x2C` ran on this tick: the capture is read once the tick's
     /// uploads have landed.
     pub due: bool,
+}
+
+/// The non-zero texels of a capture whose three 5-bit channels are equal.
+///
+/// The recolour `FUN_80019D50` converts each non-zero texel with
+/// `FUN_8001A78C`, which stores `S = (max - min) * 256 / max` and returns at
+/// once when it is zero (`bne v0,zero` at `0x8001A804`, `jr ra` at
+/// `0x8001A80C`); only a chromatic texel goes on to the hue division of its
+/// largest channel (`0x8001A814..0x8001A890`). The New Game opening's tint
+/// parts capture the rows its grey parts left achromatic, so they take that
+/// return on every texel.
+///
+/// REF: FUN_8001A78C, FUN_80019D50
+pub fn achromatic_texels(texels: &[u16]) -> u32 {
+    texels
+        .iter()
+        .filter(|&&c| c != 0 && c & 0x1F == (c >> 5) & 0x1F && c & 0x1F == (c >> 10) & 0x1F)
+        .count() as u32
 }
 
 /// A mesh-bearing ambient part with armed VDF morph lanes - the input the
@@ -676,6 +713,11 @@ impl World {
             st.field_5c = seed.field_5c;
             [st.world_x, st.world_y, st.world_z] = seed.pos;
             st.world_y_mirror = seed.pos[1];
+            if let Some(count) = seed.scroll_countdown
+                && st.move_submode == vram_scroll::RENDER_MODE_SCROLL
+            {
+                st.anim_block_u16_set(vram_scroll::COUNTDOWN_OFFSET, count as u16);
+            }
             if let Some(c) = seed.cell {
                 [st.tween_src_x, st.tween_src_y, st.tween_src_z] = c.adds;
                 [st.tween_scale_x, st.tween_scale_y, st.tween_scale_z] = c.rates;
@@ -845,6 +887,84 @@ impl World {
         true
     }
 
+    /// Install the field overlay's scripted-scene part records: the bytes of
+    /// [`legaia_engine_field::field_actor_program::RECORD_WINDOW`] as the
+    /// disc's overlay image holds them. A window whose records do not read as
+    /// part records (`model_sel` `-1` and a bytecode word behind it at each
+    /// record the programs stage) is refused, so a build that moved the data
+    /// stages nothing rather than garbage.
+    pub fn install_program_part_window(&mut self, window: &[u8]) {
+        use legaia_engine_field::field_actor_program as fap;
+        let records = [
+            fap::RECORD_TICK,
+            fap::RECORD_PAIR_A.0,
+            fap::RECORD_PAIR_A.1,
+            fap::RECORD_PAIR_B.0,
+            fap::RECORD_PAIR_B.1,
+            fap::RECORD_PAIR_C.0,
+            fap::RECORD_PAIR_C.1,
+            fap::RECORD_PAIR_D.0,
+            fap::RECORD_PAIR_D.1,
+        ];
+        let len = (fap::RECORD_WINDOW.end - fap::RECORD_WINDOW.start) as usize;
+        let sane = window.len() == len
+            && records.iter().all(|&va| {
+                let off = (va - fap::RECORD_WINDOW.start) as usize;
+                window.get(off..off + 2) == Some(&[0xFF, 0xFF][..])
+            });
+        self.props.program_part_window = if sane { window.to_vec() } else { Vec::new() };
+        self.props.program_part_base = None;
+    }
+
+    /// Stage a scripted-scene program's part record (`FUN_80021B04(pos, rot,
+    /// record, 0x1000)` from `FUN_801D4A60`) as an ambient part, and run its
+    /// first move-VM slice as the stager does. The record is the field
+    /// overlay's (`record` its retail address inside
+    /// [`legaia_engine_field::field_actor_program::RECORD_WINDOW`]); the
+    /// window is appended to the scene's bundle on the first stage, so the
+    /// part reads and writes its record in place as retail's does the
+    /// overlay's. `false` when no window is installed, the address is outside
+    /// it or the pool is full.
+    ///
+    /// PORT: FUN_80021B04 (the stage `FUN_801D4A60`'s arms make)
+    pub fn stage_program_part(&mut self, record: u32, origin: [i16; 3], rot: [i16; 3]) -> bool {
+        use legaia_engine_field::field_actor_program::RECORD_WINDOW;
+        if self.props.program_part_window.is_empty()
+            || !RECORD_WINDOW.contains(&record)
+            || self.ambient.fx.len() >= MAX_AMBIENT_PARTS
+        {
+            return false;
+        }
+        let base = match self.props.program_part_base {
+            Some(b) => b,
+            None => {
+                // Word-aligned: the parts address their record in u16 words.
+                if !self.props.stager_bytes.len().is_multiple_of(2) {
+                    self.props.stager_bytes.push(0);
+                }
+                let b = self.props.stager_bytes.len();
+                let window = std::mem::take(&mut self.props.program_part_window);
+                self.props.stager_bytes.extend_from_slice(&window);
+                self.props.program_part_window = window;
+                self.props.program_part_base = Some(b);
+                b
+            }
+        };
+        let record_off = base + (record - RECORD_WINDOW.start) as usize;
+        let end = base + self.props.program_part_window.len();
+        let Some(head) = self.props.stager_bytes.get(record_off..record_off + 4) else {
+            return false;
+        };
+        let model_sel = i16::from_le_bytes([head[0], head[1]]);
+        let reserved = u16::from_le_bytes([head[2], head[3]]);
+        let Some(idx) = self.seat_ambient_part(record_off, end, model_sel, reserved, origin, rot)
+        else {
+            return false;
+        };
+        self.tick_ambient_part(idx, 0);
+        true
+    }
+
     /// `true` when the ambient pool is full, so the next spawn is refused.
     /// The retail sibling is `FUN_80020454` returning null with the free
     /// stack empty; retail's own caller treats that as an error rather than
@@ -873,6 +993,23 @@ impl World {
         }
         let rec = self.props.stagers.get(id)?;
         let (record_off, end) = (rec.record_off, rec.bytecode.end);
+        let (model_sel, reserved) = (rec.model_sel, rec.reserved);
+        self.seat_ambient_part(record_off, end, model_sel, reserved, origin, rot)
+    }
+
+    /// Seat the move-VM part record at `record_off..end` of the scene's
+    /// bundle ([`crate::world::FieldPropState::stager_bytes`]) as a new
+    /// ambient part at `origin` / `rot` (no first run): `FUN_80021B04`'s seat
+    /// at scale `0x1000`. Returns the part index.
+    fn seat_ambient_part(
+        &mut self,
+        record_off: usize,
+        end: usize,
+        model_sel: i16,
+        reserved: u16,
+        origin: [i16; 3],
+        rot: [i16; 3],
+    ) -> Option<usize> {
         let bytes = self.props.stager_bytes.get(record_off..end)?;
         let buf: Vec<u16> = bytes
             .as_chunks::<2>()
@@ -909,7 +1046,7 @@ impl World {
         state.render_24 = rot[0];
         state.render_26 = rot[1];
         state.render_28 = rot[2];
-        if !(0x4000..=0x4001).contains(&(rec.model_sel as u16)) {
+        if !(0x4000..=0x4001).contains(&(model_sel as u16)) {
             state.tween_scale_x = rot[1] & 0x0FFF;
         }
         // The draw kind `+0x56` and part-tick mode `+0x5A` the spawn leaves:
@@ -919,14 +1056,14 @@ impl World {
         // cycler `3` (`0x80021CE4`) and `0x4001` the positional sound emitter
         // `5` (`0x80021D08`), on kind `0`. Both skip the motion block, and
         // mode 5 is what the emitter arm keys on.
-        let (kind, mode) = legaia_engine_vm::move_vm::SpawnSubmode::classify(rec.model_sel as u16)
+        let (kind, mode) = legaia_engine_vm::move_vm::SpawnSubmode::classify(model_sel as u16)
             .draw_kind_and_mode();
         state.move_substate = kind;
         state.move_submode = mode;
         self.ambient.fx.push(AmbientPart {
             record_off,
-            model_sel: rec.model_sel,
-            reserved: rec.reserved,
+            model_sel,
+            reserved,
             buf,
             state,
             finished: false,
@@ -935,6 +1072,7 @@ impl World {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            scroll_fired: false,
         });
         Some(self.ambient.fx.len() - 1)
     }
@@ -1037,6 +1175,7 @@ impl World {
             if captured {
                 part.cycler.due = true;
             }
+            part.scroll_fired = scroll_fx.is_some();
             if let Some(fx) = scroll_fx
                 && part.scroll_fx.len() < MAX_PENDING_SCROLLS
             {
@@ -1088,7 +1227,7 @@ impl World {
         }
     }
 
-    /// Free the parts that halted on an earlier tick - retail's actor-list
+    /// Free a part that halted on an earlier tick - retail's actor-list
     /// walk, not a housekeeping convenience.
     ///
     /// `FUN_8002519C` walks the live actor list once per frame and, **before**
@@ -1105,10 +1244,16 @@ impl World {
     /// the next walk that still sees the actor halted runs `FUN_80024DFC`,
     /// releases the heap buffers - including the mode-3 capture at `+0xA8`
     /// when the tick word is the stager render tail `FUN_80021DF4` and
-    /// `+0x5A == 3` - and pushes the pool slot back with `FUN_800204A4`. This
-    /// port drops the part one tick earlier, which shifts nothing observable:
-    /// by then it has already stopped ticking and rendering, and the only
-    /// difference is how long its slot stays occupied.
+    /// `+0x5A == 3` - and pushes the pool slot back with `FUN_800204A4`.
+    /// [`Self::tick_ambient_fx`] keeps that order, part by part where the walk
+    /// reaches it: the slot stays occupied for those walks, and the move VM's
+    /// pool guards (ext sub-ops `0x36` / `0x37`, which read the allocator's
+    /// free-stack top) count it. A Door of Wind's sparkle stages refused by
+    /// their guard (`2F 37 0078`) hold their slots through the next walk, and
+    /// `map03`'s smoke emitter, whose spawn waits on the same count
+    /// (`2F 36 0078`), reads them: a retail state at vsync `300` of the lift
+    /// reads the top at `0x15`, `0x14`, `0x13` across the three stages and
+    /// `0x13` at the emitter (`retail-exec frame-cost --marks 801D4778`).
     ///
     /// The free also silences a positional sound emitter. For a part whose
     /// tick word is `FUN_80021DF4` and whose `+0x5A` is `5`, the teardown
@@ -1132,50 +1277,50 @@ impl World {
     ///
     /// PORT: FUN_8002519C (the halt arm of the per-frame actor-list walk)
     /// REF: FUN_800204A4, FUN_80020454, FUN_800203EC, FUN_800250D4
-    fn retire_finished_ambient_parts(&mut self) {
-        if !self
-            .ambient
-            .fx
-            .iter()
-            .any(|p| p.finished && p.scroll_fx.is_empty())
-        {
-            return;
-        }
-        let mut retired_rects: Vec<(u16, u16, u16, u16)> = Vec::new();
-        let emitter_ops = &mut self.audio.sfx_emitter_ops;
-        self.ambient.fx.retain(|p| {
+    /// Free every halted part ahead of the walk
+    /// (`WorldToggles::part_teardown_walk` off).
+    fn retire_halted_ambient_parts(&mut self) {
+        let mut idx = 0;
+        while idx < self.ambient.fx.len() {
+            let p = &self.ambient.fx[idx];
             if p.finished && p.scroll_fx.is_empty() {
-                if let Some(fx) = p.cell_fx {
-                    retired_rects.push(fx.rect);
-                }
-                if let Some(op) = legaia_engine_vm::sfx_emitter::emitter_free(&p.state) {
-                    emitter_ops.push(op);
-                }
-                false
+                self.retire_ambient_part_at(idx);
             } else {
-                true
+                idx += 1;
             }
-        });
+        }
+    }
+
+    fn retire_ambient_part_at(&mut self, idx: usize) {
+        let p = self.ambient.fx.remove(idx);
+        if let Some(op) = legaia_engine_vm::sfx_emitter::emitter_free(&p.state) {
+            self.audio.sfx_emitter_ops.push(op);
+        }
         // The freed part's `+0xA8` capture buffer goes with it. Keep the
         // engine's capture cache in step, but only for a rect no surviving
         // part still cycles (retail's buffers are per-actor; the cache is
         // keyed by rect and several parts may share one).
-        for rect in retired_rects {
-            if !self
+        if let Some(fx) = p.cell_fx
+            && !self
                 .ambient
                 .fx
                 .iter()
-                .any(|p| p.cell_fx.is_some_and(|f| f.rect == rect))
-            {
-                self.ambient.cell_captures.remove(&rect);
-            }
+                .any(|q| q.cell_fx.is_some_and(|f| f.rect == fx.rect))
+        {
+            self.ambient.cell_captures.remove(&fx.rect);
         }
     }
 
     /// Advance every live ambient part one retail game tick.
     pub fn tick_ambient_fx(&mut self) {
-        // Retail's walk frees the halted parts before ticking the rest.
-        self.retire_finished_ambient_parts();
+        if !self.toggles.part_teardown_walk {
+            self.retire_halted_ambient_parts();
+        }
+        // Retail's walk frees each halted part where it reaches it
+        // (below, [`Self::retire_ambient_part_at`]), not all of them ahead
+        // of the walk: a part halted at its seat since the last walk - a
+        // stage the guard refused - holds its pool slot while the parts ahead
+        // of it in the list tick, and the pool guards those run read it.
         // This tick's framebuffer grabs replace the last tick's: a host that
         // did not take them (no frame was drawn) has nothing to copy from.
         self.ambient.vram_grabs.clear();
@@ -1195,6 +1340,23 @@ impl World {
         // REF: FUN_8002519C, FUN_80021B04
         let mut idx = 0;
         while idx < self.ambient.fx.len() {
+            if self.toggles.part_teardown_walk
+                && self.ambient.fx[idx].finished
+                && self.ambient.fx[idx].scroll_fx.is_empty()
+            {
+                // The halted arm (`0x800251E8..0x800251F8`): the first walk
+                // that finds the part halted only raises `0x02000000` on it
+                // (`0x80025298`); the next runs the teardown and frees the
+                // slot (`FUN_800204A4` at `0x8002521C`).
+                let flags = &mut self.ambient.fx[idx].state.flags;
+                if *flags & HALT_SEEN_FLAG == 0 {
+                    *flags |= HALT_SEEN_FLAG;
+                    idx += 1;
+                    continue;
+                }
+                self.retire_ambient_part_at(idx);
+                continue;
+            }
             let this = idx;
             idx += 1;
             let idx = this;
@@ -1624,6 +1786,36 @@ impl World {
         self.ambient.ticked_ahead = (self.ambient.ticked_ahead + ticks).min(600);
     }
 
+    /// Bank the part walk of a pass whose part list was empty when the actor
+    /// pool fired but holds parts now: parts the list-`0` script contexts
+    /// (the record contexts and the system script) seated on this pass.
+    ///
+    /// The part stager links each new part at the tail of list `1`
+    /// (`FUN_80021B04` -> `FUN_80020DE0(.., _DAT_8007C350)`, `0x80021B6C..
+    /// 0x80021B78`), and the frame's walk `FUN_80016444` hands `FUN_8002519C`
+    /// list `0` before list `1` (`0x800165A0..`), whether or not list `1`
+    /// held anything when the pass began. So the part takes its walk tick on
+    /// the pass that seats it, after its spawn-time run. `nilboa` `P2[11]`
+    /// seats a spark spawner (stager record `47`, under record `10`) at
+    /// vsync `1191`: retail's first pass draws `54` move-VM `rand()` words
+    /// (`ra 0x801D371C`; the spawn-time run's three sparks, the spawner's walk
+    /// tick and its three more, and the walk ticks of all six), where a port
+    /// that waited a pass for a part tick drew the spawn-time run's `18`.
+    ///
+    /// Only list-`0` installs: a placement's record runs on list `2`, after
+    /// the part walk, and calls this too late to reach it.
+    ///
+    /// REF: FUN_80021B04, FUN_80016444, FUN_8002519C
+    pub(crate) fn bank_part_walk_for_new_parts(&mut self, actor_tick_fired: bool) {
+        if std::mem::take(&mut self.ambient.walk_pass_unbanked)
+            && actor_tick_fired
+            && !self.ambient.fx.is_empty()
+            && self.ambient.pending_game_ticks == 0
+        {
+            self.ambient.pending_game_ticks = 1;
+        }
+    }
+
     /// Drain the banked game ticks and apply the live CLUT-cell effects to
     /// `vram`. Returns `true` when any texels changed (the caller re-uploads
     /// its GPU copy). The renderer-facing sibling of [`World::step_clut_fx`].
@@ -1795,6 +1987,7 @@ impl World {
             // Op `0x30`'s restore reads the rect's newest capture.
             self.ambient.cell_captures.insert(rect, texels.clone());
             self.ambient.fx[i].cycler.lit = texels.iter().filter(|&&c| c != 0).count() as u32;
+            self.ambient.fx[i].cycler.grey = achromatic_texels(&texels);
             self.ambient.fx[i].cycler.texels = Some(texels);
         }
     }
@@ -2067,6 +2260,7 @@ mod part_vm_seat_tests {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            scroll_fired: false,
         }
     }
 
@@ -2079,6 +2273,7 @@ mod part_vm_seat_tests {
             loops: [0; 4],
             field_5c: 0,
             pos: [x, 0, 0],
+            scroll_countdown: None,
         }
     }
 
@@ -2174,5 +2369,93 @@ mod part_vm_seat_tests {
             Some(BASE + 0x554 - 0x79A)
         );
         assert_eq!(lone[0].record_off, 0x79A);
+    }
+}
+
+#[cfg(test)]
+mod program_part_tests {
+    use super::*;
+    use legaia_engine_field::field_actor_program as fap;
+
+    /// A record span shaped like the overlay's: every record a transform
+    /// node (`model_sel` `-1`), the per-frame record a bare `HALT` so its
+    /// part halts on its seat run, as a stage the pool guard refuses does.
+    fn window() -> Vec<u8> {
+        let len = (fap::RECORD_WINDOW.end - fap::RECORD_WINDOW.start) as usize;
+        let mut w = vec![0u8; len];
+        for va in [
+            fap::RECORD_TICK,
+            fap::RECORD_PAIR_A.0,
+            fap::RECORD_PAIR_A.1,
+            fap::RECORD_PAIR_B.0,
+            fap::RECORD_PAIR_B.1,
+            fap::RECORD_PAIR_C.0,
+            fap::RECORD_PAIR_C.1,
+            fap::RECORD_PAIR_D.0,
+            fap::RECORD_PAIR_D.1,
+        ] {
+            let off = (va - fap::RECORD_WINDOW.start) as usize;
+            w[off..off + 2].copy_from_slice(&[0xFF, 0xFF]);
+        }
+        let off = (fap::RECORD_TICK - fap::RECORD_WINDOW.start) as usize;
+        w[off + 4..off + 6].copy_from_slice(&8u16.to_le_bytes());
+        w
+    }
+
+    #[test]
+    fn a_stage_seats_its_record_from_the_overlay_window() {
+        let mut w = World::new();
+        assert!(
+            !w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]),
+            "no window installed, nothing staged"
+        );
+        w.install_program_part_window(&window());
+        assert!(w.stage_program_part(fap::RECORD_TICK, [100, -64, 200], [0, 0x400, 0]));
+        let p = w.ambient.fx.last().expect("seated");
+        assert_eq!(p.model_sel, -1);
+        assert_eq!(
+            (p.state.world_x, p.state.world_y, p.state.world_z),
+            (100, -64, 200)
+        );
+        assert!(p.finished, "the bare HALT ran on the seat");
+        // The window went into the bundle once; a second stage reads it there.
+        let len = w.props.stager_bytes.len();
+        assert!(w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        assert_eq!(w.props.stager_bytes.len(), len);
+        assert!(!w.stage_program_part(fap::RECORD_WINDOW.end, [0, 0, 0], [0, 0, 0]));
+    }
+
+    #[test]
+    fn a_window_that_does_not_read_as_records_is_refused() {
+        let mut w = World::new();
+        let mut bad = window();
+        bad[0] = 0;
+        w.install_program_part_window(&bad);
+        assert!(!w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        w.install_program_part_window(&bad[..16]);
+        assert!(w.props.program_part_window.is_empty());
+    }
+
+    /// `FUN_8002519C`'s halted arm: the first walk to find a part halted
+    /// raises `0x02000000` on it, the second frees its slot, and the pool
+    /// count the move VM's guards read holds it until then.
+    #[test]
+    fn a_halted_part_holds_its_slot_until_the_second_walk() {
+        let mut w = World::new();
+        w.install_program_part_window(&window());
+        assert!(w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        let top = w.actor_pool_top();
+        w.tick_ambient_fx();
+        assert_eq!(w.ambient.fx.len(), 1, "the first walk only marks it");
+        assert_ne!(w.ambient.fx[0].state.flags & HALT_SEEN_FLAG, 0);
+        assert_eq!(w.actor_pool_top(), top);
+        w.tick_ambient_fx();
+        assert!(w.ambient.fx.is_empty(), "the second walk frees it");
+        assert_eq!(w.actor_pool_top(), top + 1);
+
+        w.toggles.part_teardown_walk = false;
+        assert!(w.stage_program_part(fap::RECORD_TICK, [0, 0, 0], [0, 0, 0]));
+        w.tick_ambient_fx();
+        assert!(w.ambient.fx.is_empty(), "off: freed ahead of the walk");
     }
 }

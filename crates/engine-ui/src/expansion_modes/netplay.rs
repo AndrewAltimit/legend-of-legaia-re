@@ -319,9 +319,9 @@ fn compose_screen(s: &NetScreen<'_>) -> Canvas {
     footer(
         &mut c,
         if s.draft.is_some() {
-            "Enter: send   Esc: cancel"
+            "Enter send  Esc cancel"
         } else {
-            "Arrows: pick, change   Cross: go   Circle: close"
+            "Arrows change  Cross use  Circle close"
         },
     );
     c

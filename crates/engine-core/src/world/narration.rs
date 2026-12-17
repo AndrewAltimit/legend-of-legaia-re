@@ -10,6 +10,10 @@ mod dialogue_drive;
 /// ([`World::man_load_entry_flags`]): byte `0x80085758`, bit `0x01`.
 pub const MAN_LOAD_FLAG: u16 = 7;
 
+/// The system flag the MAN installer writes next ([`World::man_load_entry_flags`]):
+/// byte `0x8008575A`, bit `0x02`, up only on the first scene load since boot.
+pub const MAN_LOAD_FIRST_SCENE_FLAG: u16 = 0x16;
+
 /// One frame's grade staging ([`World::frame_grade`]): what each play host
 /// hands its renderer's colour-grade, palette-grade and depth-cue setters.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -676,9 +680,11 @@ impl World {
     /// under the boot latch `DAT_8007B71C` raised, with the latch cleared and
     /// `0x80` added to the entry X word `0x80073EF4`
     /// (`0x8003AF10..0x8003AF28`). So the flag reads "this is the first scene
-    /// since boot". The port does not carry it: the latch is boot state the
-    /// world has no seat for, a card save taken in such a scene holds the bit
-    /// set, and no scene script on the disc tests or writes flag `0x16`.
+    /// since boot": a cold-booted New Game holds it in `opdeene` and a card
+    /// load in the save's scene (the free-running comparison counts it in
+    /// both starts). The port seats the latch where a run leaves the title
+    /// ([`World::man_load_boot_latch`]). No scene script on the disc tests or
+    /// writes flag `0x16`, and the entry X word is not carried.
     ///
     /// The MAN loader's equipment re-bake: `FUN_8003AEB0` calls the stat and
     /// ability rebuild `FUN_80042558` as it walks the scene's MAN
@@ -697,6 +703,21 @@ impl World {
     /// PORT: FUN_8003AEB0 (`0x8003AEEC..0x8003AEF8`)
     pub fn man_load_entry_flags(&mut self) {
         self.system_flag_set(MAN_LOAD_FLAG);
+        // PORT: FUN_8003AEB0 (`0x8003AEFC..0x8003AF28`)
+        self.man_load_first_scene = std::mem::take(&mut self.man_load_boot_latch);
+        self.reapply_man_load_entry_flags();
+    }
+
+    /// The flags [`Self::man_load_entry_flags`] wrote, again: a card load
+    /// re-applies the save's bank over the scene it landed in, where retail
+    /// restores the bank first and runs the loader over it.
+    pub fn reapply_man_load_entry_flags(&mut self) {
+        self.system_flag_set(MAN_LOAD_FLAG);
+        if self.man_load_first_scene {
+            self.system_flag_set(MAN_LOAD_FIRST_SCENE_FLAG);
+        } else {
+            self.system_flag_clear(MAN_LOAD_FIRST_SCENE_FLAG);
+        }
     }
 
     /// Evaluate a partition-2 record's C1 / C2 story-flag gates: C1 blocks
@@ -820,7 +841,7 @@ impl World {
                 .cutscene
                 .timeline
                 .as_ref()
-                .is_some_and(|t| t.holds_player())
+                .is_some_and(|t| t.holds_player() || self.cutscene.record_deferred && !t.is_done())
             || self
                 .field_vm
                 .helper_contexts
@@ -1332,6 +1353,21 @@ impl World {
             self.cutscene.timeline = Some(tl);
             return;
         }
+        // The first field frames whose system passes come ahead of the
+        // spawning one run without the record (`pre_run_entry_script`).
+        if self.cutscene.record_frames_owed > 0 {
+            if !self.clock.game_tick_live {
+                self.cutscene.record_frames_owed = 0;
+                self.cutscene.record_deferred = false;
+            } else {
+                if self.clock.game_tick_fired {
+                    self.cutscene.record_frames_owed -= 1;
+                }
+                self.cutscene.timeline = Some(tl);
+                return;
+            }
+        }
+        self.cutscene.record_deferred = false;
         // Freeze the timeline while the name-entry overlay it spawned is open:
         // its op-`0x49` STATE_RESUME is suspended until the player commits a
         // name, so neither the VM nor the frame cap advances meanwhile.

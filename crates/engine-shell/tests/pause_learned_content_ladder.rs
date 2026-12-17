@@ -862,6 +862,16 @@ fn a_coin_holder_s_root_menu_shows_the_coin_row() {
         tap(&mut s, PadButton::Circle);
     }
     assert!(!s.field_menu_is_open(), "the menu did not close");
+    // The closed session holds the pad through its lifting ramp and
+    // teardown frame (`FUN_801ED308` phase 4, `0x801ED4CC..0x801ED508`;
+    // `NativeSession::pause_session_holds_player`): a Start inside it is lost.
+    for _ in 0..0x80 {
+        if !s.pause_session_holds_player() {
+            break;
+        }
+        s.host.world.set_pad(0);
+        let _ = s.tick();
+    }
 
     s.host.world.minigames.casino_coins = 42;
     tap(&mut s, PadButton::Start);

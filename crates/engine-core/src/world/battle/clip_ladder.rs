@@ -437,6 +437,17 @@ impl World {
     // REF: FUN_8004998C (the draw's decode at the zeroed cursor)
     pub(in crate::world) fn show_committed_first_keyframe(&mut self, i: usize) {
         let creature_seat = self.casting.summon_actor_slot == Some(i as u8);
+        // The ring slot this pass's push wrote, if the seat's tick has pushed
+        // on this frame yet. A cast module's bump commits ahead of the tick
+        // (`World::commit_bumped_clip`), where retail's commit runs inside it
+        // ahead of the push (`0x800478EC..0x80047A44`, then `0x80047E58`):
+        // the push then stamps the new clip, and the slot in front is still
+        // the last pass's, the old clip's. Rewritten, the ring held two of
+        // the new clip's entries for retail's one, and Lu Delilas' last
+        // ghost of Plasma Strike (depth `4` at rate `8` on the Done band's
+        // first frame, `--ghost-trace`) went out a pass early.
+        let pushed_now = self.battle.ring_push_frame.get(i).copied()
+            == Some(self.battle.frame_clock.frame_of(self.clock.display_frames));
         let a = &mut self.actors[i];
         if let Some(p) = a.battle_animation.as_ref() {
             // The ring's id for this pass is the committed clip's as well:
@@ -473,7 +484,7 @@ impl World {
                 a.battle_clip_morphs.as_deref(),
                 0,
             );
-            if let Some(front) = a.battle_pose_history.front_mut() {
+            if let Some(front) = a.battle_pose_history.front_mut().filter(|_| pushed_now) {
                 front.pose = pose.clone();
                 front.last_key = None;
                 front.ring_cursor = None;

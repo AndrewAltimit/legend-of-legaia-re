@@ -11,8 +11,9 @@ use legaia_engine_core::world::World;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::field_view_window::{
-    ViewCells, framing_is_retail, overworld_view_cells, preset_only_scale, view_cells,
-    wide_ground_window, wide_window, widened_ground_window, widened_window,
+    EyeProjection, ViewCells, WideColumn, framing_is_retail, overworld_view_cells,
+    preset_only_scale, view_cells, wide_ground_window, wide_window, widened_ground_window,
+    widened_window,
 };
 
 /// How this frame's camera stands against retail's, for the visible-tile
@@ -29,8 +30,14 @@ pub enum CropFraming {
     /// A widescreen view at retail's angles, `widen` times wider than the
     /// stage, from a camera at `yaw` radians: the `preset`'s even growth
     /// (`1` at retail's distance), then the wider view's across the line of
-    /// sight alone ([`wide_window`]).
-    Wide { preset: f32, widen: f32, yaw: f32 },
+    /// sight alone ([`wide_window`]). With the camera's `eye`, what only
+    /// that growth lets in keeps out of the 4:3 column ([`WideColumn`]).
+    Wide {
+        preset: f32,
+        widen: f32,
+        yaw: f32,
+        eye: Option<EyeProjection>,
+    },
     /// A view retail's window says nothing about (a swung, tilted or
     /// wheeled follow camera, a host's debug vantage): the window is lifted
     /// ([`REGION_ONLY_WINDOW`]) and the crop keeps only the latched walk
@@ -97,12 +104,28 @@ pub fn crop_framing_at(
     if widen <= 1.0 || framing == CropFraming::Free {
         return framing;
     }
-    let yaw = if crate::camera_view::cutscene_owns_camera(world) {
-        crate::camera_view::cutscene_view(world, [0.0; 2]).yaw
+    // The shot as the hosts draw it: the live camera globals
+    // (`frame_step::scripted_view`), which a glide or the mover has moved
+    // off the staged params.
+    let view = if crate::camera_view::cutscene_owns_camera(world) {
+        Some(legaia_engine_field::frame_step::scripted_view(
+            camera,
+            crate::camera_view::cutscene_view(world, [0.0; 2]),
+        ))
     } else {
-        crate::camera_view::field_follow_view(camera, world).map_or(0.0, |v| v.yaw)
+        crate::camera_view::field_follow_view(camera, world)
     };
-    widen_framing(framing, widen, yaw)
+    match widen_framing(framing, widen, view.as_ref().map_or(0.0, |v| v.yaw)) {
+        CropFraming::Wide {
+            preset, widen, yaw, ..
+        } => CropFraming::Wide {
+            preset,
+            widen,
+            yaw,
+            eye: view.as_ref().map(EyeProjection::of_view),
+        },
+        other => other,
+    }
 }
 
 /// Grow a [`CropFraming`] for a view `widen` times the stage's width, from a
@@ -113,7 +136,12 @@ pub fn widen_framing(framing: CropFraming, widen: f32, yaw: f32) -> CropFraming 
     if widen <= 1.0 {
         return framing;
     }
-    let wide = |preset| CropFraming::Wide { preset, widen, yaw };
+    let wide = |preset| CropFraming::Wide {
+        preset,
+        widen,
+        yaw,
+        eye: None,
+    };
     match framing {
         CropFraming::Retail => wide(1.0),
         CropFraming::Widened(preset) => wide(preset),
@@ -338,18 +366,27 @@ fn field_cells_grown_by(
     if (tx < r0 || tx >= r2 || tz < r1 || tz >= r3) && !scripted_shot(world) {
         return None;
     }
+    let cells_of =
+        |window| view_cells(&legaia_engine_field::camera::FieldCullView { window, ..*view });
     let window = match framing {
         CropFraming::Retail => view.window,
         CropFraming::Widened(scale) => grow(view.window, scale),
-        CropFraming::Wide { preset, widen, yaw } => {
-            grow_wide(grow(view.window, preset), widen, yaw)
+        CropFraming::Wide {
+            preset,
+            widen,
+            yaw,
+            eye,
+        } => {
+            let inner = grow(view.window, preset);
+            let wide = grow_wide(inner, widen, yaw);
+            return Some(ViewCells {
+                column: eye.map(|eye| WideColumn::new(&cells_of(inner), eye)),
+                ..cells_of(wide)
+            });
         }
         CropFraming::Free => REGION_ONLY_WINDOW,
     };
-    Some(view_cells(&legaia_engine_field::camera::FieldCullView {
-        window,
-        ..*view
-    }))
+    Some(cells_of(window))
 }
 
 /// The cell rectangle this frame's **ground** is cropped to, or `None` to
@@ -469,14 +506,62 @@ pub fn placed_actor_visible(
     z: i32,
     cull_radius: u8,
 ) -> bool {
+    placed_actor_reaching_visible(world, cells, x, z, cull_radius, 0)
+}
+
+/// [`placed_actor_visible`] for a draw whose mesh reaches `reach` tiles past
+/// its cell ([`legaia_engine_scene::field_view_window::CellKey::reach`]): a
+/// placed object only a widescreen view's growth lets in draws only where
+/// its whole mesh, not its radius alone, stays beside the 4:3 column.
+/// `edbalden`'s hedge runs are placed objects whose radius-3 box stood
+/// beside the column while the hedge reached into it.
+pub fn placed_actor_reaching_visible(
+    world: &World,
+    cells: Option<&ViewCells>,
+    x: i32,
+    z: i32,
+    cull_radius: u8,
+    reach: u8,
+) -> bool {
     cells.is_none_or(|c| {
-        !world.field_actor_culled_in_window(
+        actor_visible_in(
+            world,
+            c,
             x.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
             z.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
             i16::from(cull_radius),
-            c.window_in,
+            reach,
         )
     })
+}
+
+/// The actor cull against `cells`' window, and under a widescreen guard
+/// ([`ViewCells::column`]) an actor only the view's growth lets in passes
+/// only when it and its radius stand beside the 4:3 column.
+///
+/// `reach` is the draw's mesh reach past its cell
+/// ([`legaia_engine_scene::field_view_window::CellKey::reach`]): the guard
+/// tests the wider of it and the radius, the window test the radius alone.
+fn actor_visible_in(
+    world: &World,
+    cells: &ViewCells,
+    x: i16,
+    z: i16,
+    radius: i16,
+    reach: u8,
+) -> bool {
+    if world.field_actor_culled_in_window(x, z, radius, cells.window_in) {
+        return false;
+    }
+    let Some(column) = cells.column else {
+        return true;
+    };
+    if !world.field_actor_culled_in_window(x, z, radius, column.window_in) {
+        return true;
+    }
+    let tiles = i32::from(radius).max(i32::from(reach));
+    let (x, z, r) = (i32::from(x), i32::from(z), (tiles << 7) + 64);
+    column.eye.beside_column(x - r, z - r, x + r, z + r)
 }
 
 /// The occlusion fade's draw gate
@@ -516,12 +601,13 @@ impl<'a> OccluderGate<'a> {
                     d.window.as_ref(),
                     &self.world.terrain.static_window,
                 )
-                && placed_actor_visible(
+                && placed_actor_reaching_visible(
                     self.world,
                     self.cells,
                     d.world_x,
                     d.world_z,
                     d.key.cull_radius,
+                    d.key.reach,
                 )
         } else {
             legaia_engine_scene::field_view_window::terrain_draw_visible(self.cells, d.key)
@@ -554,7 +640,7 @@ pub fn npc_actor_visible(
     };
     let (x, z) = world.npcs.positions.get(&slot).copied().unwrap_or(spawn);
     // Placement radius: `+0x58` read 0 on every captured placement.
-    !world.field_actor_culled_in_window(x, z, 0, cells.window_in)
+    actor_visible_in(world, cells, x, z, 0, 0)
 }
 
 /// The field-NPC near reject a host applies per draw: `true` = drop
@@ -896,6 +982,7 @@ mod tests {
             preset,
             widen: 1.5,
             yaw,
+            eye: None,
         };
         assert_eq!(widen_framing(CropFraming::Retail, 1.5, yaw), wide(1.0));
         assert_eq!(
@@ -927,6 +1014,7 @@ mod tests {
                 preset,
                 widen: 1.66,
                 yaw: 0.0,
+                eye: None,
             });
             assert!(wide.window[0] < narrow.window[0] && wide.window[2] > narrow.window[2]);
             assert_eq!(

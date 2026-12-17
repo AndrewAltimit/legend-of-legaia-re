@@ -79,14 +79,17 @@ fn walk_in(rt: &mut LegaiaRuntime, route: &Route, idle: u32) -> Vec<u8> {
     panic!("the walk never entered {}", route.scene);
 }
 
-/// VRAM cells (as `(x, y)`) where two images differ.
+/// VRAM cells (as `(x, y)`) where the walked-in image `a` differs from the
+/// direct entry's `b` on a cell the direct entry's build filled. The rest
+/// of a walked-in image holds what the scene before left there, as retail's
+/// does (`psx_tim::Vram::carry_unwritten`), where a direct entry has none.
 fn differing_cells(a: &[u8], b: &[u8]) -> Vec<(usize, usize)> {
     a.as_chunks::<2>()
         .0
         .iter()
         .zip(b.as_chunks::<2>().0)
         .enumerate()
-        .filter(|(_, (p, q))| p != q)
+        .filter(|(_, (p, q))| p != q && **q != [0, 0])
         .map(|(i, _)| (i % 1024, i / 1024))
         .collect()
 }
@@ -158,13 +161,16 @@ fn a_walked_in_scene_holds_the_direct_entrys_texture_image() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
         return;
     };
-    let mut rt = LegaiaRuntime::new();
-    rt.load_disc(std::fs::read(disc).expect("read disc"), String::new())
-        .expect("load disc");
+    let disc = std::fs::read(disc).expect("read disc");
     // Both routes are walked before anything is asserted, so a failure
-    // names each route that lost its image.
+    // names each route that lost its image. Each starts on a fresh runtime:
+    // a scene entry keeps what the scene before left in the VRAM it does not
+    // upload, so the direct entry is the first of its runtime.
     let mut lost = Vec::new();
     for route in [&HUNTERS_SPRING, &RIM_ELM] {
+        let mut rt = LegaiaRuntime::new();
+        rt.load_disc(disc.clone(), String::new())
+            .expect("load disc");
         // Non-vacuous: the scene's ground does sample the cell the
         // overworld's walker writes.
         rt.enter_field(route.scene).expect("enter the scene");

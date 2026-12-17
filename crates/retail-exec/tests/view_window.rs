@@ -286,6 +286,7 @@ fn the_ground_emitter_visits_the_cells_the_gate_names() {
             region: [0, 0, 0x80, 0x80],
             window_in: window,
             ground: GroundEmitter::Field,
+            column: None,
         };
         visits.borrow_mut().clear();
         let a1 = (first[1] - 1) as u32;
@@ -386,6 +387,7 @@ fn the_overworld_ground_emitter_visits_the_cells_the_gate_names() {
             region: [0, 0, 0x80, 0x80],
             window_in: window,
             ground: GroundEmitter::Overworld,
+            column: None,
         };
         visits.borrow_mut().clear();
         // `FUN_801F69D8` hands it the clamped first cell itself

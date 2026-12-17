@@ -61,6 +61,8 @@ import tomllib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 BASELINE = REPO / "scripts" / "ci" / "walk-film-rand-baseline.json"
 CACHE = REPO / "captures" / "walk-film-retail"
 DRIVER = REPO / "scripts" / "ci" / "walk-film.py"
@@ -313,8 +315,7 @@ def main() -> int:
         labels = [x for x in labels if any(fnmatch.fnmatchcase(x, g) for g in a.only)]
         base = {k: v for k, v in base.items() if k in labels}
     exe = os.environ.get("LEGAIA_ENGINE_BIN") or str(REPO / "target" / "release-test" / "legaia-engine")
-    if not Path(exe).is_file():
-        sys.exit(f"no engine binary at {exe} (cargo build -p legaia-engine-shell --profile release-test --features oracles)")
+    lane_guards.require_oracles(exe, "walk-film-rand")
     a.out.mkdir(parents=True, exist_ok=True)
     t0 = time.monotonic()
     films: dict[str, dict] = {}

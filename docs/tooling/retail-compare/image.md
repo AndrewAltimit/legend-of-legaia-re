@@ -136,8 +136,8 @@ draws, so they do not count for the score or the ratchet. A run in either mode f
 black frame, a pass that stopped drawing, or a misplaced stage:
 
 ```bash
-scripts/ci/retail-compare.py --smoke clean      # --retail
-scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting
+scripts/ci/retail-compare.py --all --smoke clean      # --retail
+scripts/ci/retail-compare.py --all --smoke enhanced   # --retail --dynamic-lighting
 ```
 
 The driver runs the image corpus in accuracy mode, or takes a finished run with

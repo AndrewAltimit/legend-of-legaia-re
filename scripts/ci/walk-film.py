@@ -17,9 +17,12 @@ import csv
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 CAMERA = ["pitch", "yaw", "h", "eye_x", "eye_y", "eye_z", "focus_x", "focus_z"]
 
 
@@ -96,7 +99,10 @@ def main():
     ap.add_argument("--json", help="write the cue and music pairings to this file (the sound film set's rows)")
     ap.add_argument("--audio", action="store_true",
                     help="run the engine side with its audio director and score the music columns")
+    ap.add_argument("--allow-patched", action="store_true",
+                    help="film a state saved on a patched disc (refused by default unless a committed film set names it)")
     a = ap.parse_args()
+    lane_guards.refuse_patched_state(a.label, a.allow_patched, "walk-film")
     out = Path(a.out or REPO / "captures" / "walk-film" / a.label)
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_retail:
@@ -123,6 +129,7 @@ def main():
         if a.audio:
             env["LEGAIA_RC_WALK_AUDIO"] = "1"
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target" / "release-test" / "legaia-engine"
+        lane_guards.require_oracles(exe, "walk-film")
         subprocess.run(
             [str(exe), "retail-compare", "--out", str(out / "rc"), "--library", str(REPO / "saves/library"),
              "--extracted-root", str(REPO / "extracted"), "--manifest", str(REPO / "scripts/scenarios.toml"),

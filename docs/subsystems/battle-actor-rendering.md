@@ -382,6 +382,12 @@ Both hosts build a shattered ghost through the same kernel (`BattleGhostDraw::sh
 
 **Clearing at each art.** An art's ghosts disappear at the next art and come back one ring depth at a time. A party seat's art-bank install (staged id `>= 0x10`) zeroes the seat's whole ring id column before the shout (`sb zero,0x1fb(v0)` over `0..0x20`, `0x8004BCD4..0x8004BCE8` in `FUN_8004AD80`), so every entry fails the gate until later passes refill it. A `--ghost-trace` recording of Tri-Somersault (`battle_jou_party_vahn_tri_somersault_super_open`) drops both ghosts at the `0x1E` / `0x1F` boundary, brings the depth-`4` one back three passes in and the depth-`8` one seven. The port marks the history ineligible at the same install (`World::commit_staged_battle_anim`). Grade `disassembly` + `capture`.
 
+**One entry a commit.** A clip's commit stamps one ring entry: the commit runs inside the node tick ahead of the ring shift (`0x800478EC..0x80047A44`, then `0x80047E58`), so the pass's own push carries the new clip's id and the slot in front of it keeps the outgoing clip's.
+A cast module's bump commits its seat's clip in the port ahead of the tick (`World::commit_bumped_clip`), and the commit's first-keyframe rewrite of the ring's front then lands on the last pass's slot.
+The rewrite runs only on a slot the seat's tick pushed on the same battle frame (`BattleState::ring_push_frame`).
+A `--ghost-trace` recording of Lu Delilas' Plasma Strike (`captures/film-retail/_w84-s2f/plasma_ghost`) changes clip on a pass at rate `4` and draws the depth-`4` ghost on the next three, then one ghost at depth `4` on rate `8` on the Done band's first frame.
+Grade `disassembly` + `capture`.
+
 **Colour.** A ghost is the body's texture modulated by the ghost colour and added over the frame; it is not a flat fill. The walk changes two words of the render node and calls the ordinary object draw: the colour word `+0x74 = rgb | 0x85000000` (`0x800494A4..0x800494C4`) and the weight `+0x78 = 0x1000` (`0x800493D8`). The draw wrapper `FUN_80043390` decodes the mode byte:
 
 | Bit of `0x85` | Effect | Site |

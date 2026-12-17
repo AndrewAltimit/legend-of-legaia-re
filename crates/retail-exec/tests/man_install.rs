@@ -320,6 +320,7 @@ fn the_man_installer_is_retails() {
                 }
             }
         }
+        w.man_load_boot_latch = latch;
         w.man_load_entry_flags();
         let mut timer = EscapeTimer {
             remaining: clock,
@@ -444,13 +445,12 @@ fn the_man_installer_is_retails() {
             "case {case}: bank {bank:02x?} entry {entry} survived {survived} name {name:02x?}"
         );
         // Flag `0x16` is the installer's "first scene since boot" mark:
-        // cleared here, raised under the boot latch. The port carries
-        // neither, so it is held to retail on its own and left out of the
-        // comparison.
-        let mut retail_bank = cpu.mem.read(FLAG_BANK, 4);
+        // cleared here, raised under the boot latch, which the port seats
+        // as `World::man_load_boot_latch`.
+        let retail_bank = cpu.mem.read(FLAG_BANK, 4);
         assert_eq!(retail_bank[2] & 2 != 0, latch, "{ctx}: flag 0x16");
         assert_eq!(cpu.mem.rd32(BOOT_LATCH), 0, "{ctx}: the latch is spent");
-        retail_bank[2] = retail_bank[2] & !2 | bank[2] & 2;
+        assert!(!w.man_load_boot_latch, "{ctx}: the port's latch is spent");
         let port_bank: Vec<u8> = (0..4u16)
             .map(|i| {
                 (0..8u16).fold(0u8, |b, bit| {

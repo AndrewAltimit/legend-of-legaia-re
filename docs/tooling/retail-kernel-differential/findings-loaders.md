@@ -76,10 +76,11 @@ and the map-install tail live beneath it. It matches the port's pieces in the or
 the entry flag, the save permission, the back-from-battle flag stores with the game-over hand-off
 and the escape clock's penalty, and the place-name banner with the flag it consumes.
 
-One write has no port. System flag `0x16` is cleared on every scene load and raised only under the
-boot latch `DAT_8007B71C`, so it means "the first scene since boot". A card save taken in such a
-scene holds it set, and no scene script on the disc reads it. The test checks that retail keeps
-that rule and leaves the bit out of the comparison.
+System flag `0x16` is cleared on every scene load and raised only under the boot latch
+`DAT_8007B71C`, so it means "the first scene since boot". A card save taken in such a scene holds
+it set, and no scene script on the disc reads it. The port seats the latch as
+`World::man_load_boot_latch`, and the test hands it the case's latch and compares the bit with the
+rest.
 
 The MAN section-0 carve `FUN_8003A110` and the motion-script installer `FUN_8003A9D4` match over
 every scene.

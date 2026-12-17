@@ -661,7 +661,9 @@ div.play-vis-head { cursor: default; }
     Play <em>Legend of Legaia</em> in this browser with a disc image of your own copy. Choose the image below
     and the game starts at its title screen. The whole game plays, from New Game to the credits, on a new engine
     written for this project; you may meet an occasional bug, and <a href="#what-works">what works</a> lists the
-    known gaps. To play the original game with mods in an emulator instead, use the
+    known gaps. Play with a game controller, the keyboard, or the touch pad on a phone: any USB or Bluetooth
+    controller the browser recognises works, laid out like a PlayStation pad, and every button can be rebound
+    (<a href="#controllers">controllers</a>). To play the original game with mods in an emulator instead, use the
     <a href="tooling/rom-patcher.html">ROM patcher</a>.
   </p>
 </header>
@@ -677,8 +679,17 @@ div.play-vis-head { cursor: default; }
         <a href="guides/desktop-apps.html#disc-image">How to make an image</a>. The file is read in your
         browser and never uploaded. If you already loaded a disc on another page here, this page uses it.
       </span>
-      <button type="button" id="play-copy-report" class="btn btn-ghost play-report-btn"
-              title="Copy what a bug report needs: the page's version, your browser and graphics chip, what the engine was doing, recent errors. No game data. Nothing is sent anywhere.">Copy report</button>
+      <div class="play-disc-foot">
+        <span class="play-pad-badge" data-pad-badge data-state="off" role="status" aria-live="polite"
+              title="Keyboard, controller and touch all play. Any USB or Bluetooth controller the browser recognises works; a browser only reports a controller after its first button press.">
+          <svg class="play-pad-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M7.5 6h9a5.5 5.5 0 0 1 5.4 6.5l-.9 4.6a2.6 2.6 0 0 1-4.5 1.2L14.4 16H9.6l-2.1 2.3a2.6 2.6 0 0 1-4.5-1.2l-.9-4.6A5.5 5.5 0 0 1 7.5 6zm-.5 3v1.5H5.5V12H7v1.5h1.5V12H10v-1.5H8.5V9H7zm9.75 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm4 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>
+          </svg>
+          <span data-pad-badge-text>No controller detected - connect one and press any button</span>
+        </span>
+        <button type="button" id="play-copy-report" class="btn btn-ghost play-report-btn"
+                title="Copy what a bug report needs: the page's version, your browser and graphics chip, what the engine was doing, recent errors. No game data. Nothing is sent anywhere.">Copy report</button>
+      </div>
     </div>
 
     <!-- Rich save bar (LegaiaSaves.createRichBar, js/legaia-saves.js) - the
@@ -689,6 +700,13 @@ div.play-vis-head { cursor: default; }
          invites the first import. Resume drops a stored save straight into the
          running engine. Nothing is uploaded. -->
     <div id="play-saves-strip" class="play-saves-strip"></div>
+    <p class="play-save-warning" role="note">
+      <strong>Keep a copy of your saves.</strong> Saves made on this page live in this browser's data for the
+      site. Clearing your browsing history or site data can delete them, and a private window or another browser
+      starts with an empty card. Use <em>Export</em> on the memory card (a card with saves you have not exported
+      shows <em>&#9679; not exported</em>) or <em>Export save</em> on the <em>Saves</em> panel, and keep the file
+      (<a href="guides/faq.html#where-saves">where saves are kept</a>).
+    </p>
 
     <!-- Memory-card rack: the console's two card ports. Picking a card image
          here "inserts" it, and the in-game Load / Save screens then read and
@@ -728,6 +746,8 @@ div.play-vis-head { cursor: default; }
           <input type="file" id="save-import" accept=".lgsf,.mcr,.mcd,.srm,.gme,.mcs" disabled>
         </label>
         <div class="play-save-status" id="save-status">Load a disc to export or import saves.</div>
+        <p class="play-save-note">Saves here are kept in this browser only; clearing browsing data can delete
+          them. Export to a file to keep them safe.</p>
       </div>
 
       <div class="play-card" id="play-expansion-card" data-panel="expansion" hidden>
@@ -768,9 +788,9 @@ div.play-vis-head { cursor: default; }
         </div>
         <div class="play-btn-row play-touch-look" id="play-touch-look"
              title="The on-screen controls of a touch screen (the native launcher's touch rows): how see-through and how big they are, and a short vibration under each press where the browser offers one. Remembered for your next visit.">
-          <label class="play-volume">On-screen opacity <input type="range" id="play-touch-opacity" min="20" max="100" step="10" value="100">
+          <label class="play-volume">Controls opacity <input type="range" id="play-touch-opacity" min="20" max="100" step="10" value="100">
             <span id="play-touch-opacity-value">100%</span></label>
-          <label class="play-volume">On-screen size <input type="range" id="play-touch-size" min="60" max="150" step="10" value="100">
+          <label class="play-volume">Controls size <input type="range" id="play-touch-size" min="60" max="150" step="10" value="100">
             <span id="play-touch-size-value">100%</span></label>
           <label><input type="checkbox" id="play-touch-vibrate"> Vibrate on touch</label>
         </div>
@@ -1102,8 +1122,8 @@ div.play-vis-head { cursor: default; }
               <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them an eighth larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original. On a touch screen, Auto is Wide Large with the original layout while the on-screen controls are up.</p>
               <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Each layout sets the position and size of the battle HUD, the party readout, the dialogue boxes, the post-battle report, the pause menu and the shops. In the wide layouts the battle panels spread to the corners, the plaques take the top corners, dialogue boxes sit at the top or bottom edge, and the columns of the pause menu and shops move apart. Wide Large also draws them an eighth larger, rounded to whole pixels where that is close so that text stays crisp, and keeps every window a safe margin in from the edges; menus and shops are enlarged only where the screen is tall enough. No enhancements uses Original. The small pictures are drawn from the layouts themselves.</p>
-              <p><label>Layout file (TOML): <input type="file" id="play-ui-layout-file" accept=".toml"></label> <button type="button" id="play-ui-layout-file-clear" hidden>Stop using it</button></p>
-              <p>Uses your own layout in place of Wide and Wide Large until the page closes, like <code>--ui-layout-file</code> on the desktop. <a href="guides/making-expansion-packs.html#ui-layout">What goes in the file</a></p>
+              <p><label>UI layout file (TOML): <input type="file" id="play-ui-layout-file" accept=".toml"></label> <button type="button" id="play-ui-layout-file-clear" hidden>Stop using it</button></p>
+              <p>Uses your own layout in place of Wide and Wide Large until the page closes, like the desktop's <em>UI layout file</em> row, which keeps its file. <a href="guides/making-expansion-packs.html#ui-layout">What goes in the file</a></p>
               <p id="play-ui-layout-file-status" role="status"></p></details>
             </li>
             <li class="play-vis-row">
@@ -1135,6 +1155,12 @@ div.play-vis-head { cursor: default; }
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Runs at the European PlayStation&rsquo;s pace, as this disc plays there: 50 frames a second, everything a sixth slower, music at its own tempo. Off plays at the USA disc&rsquo;s speed. Listed for a French, German, Italian or Spanish disc.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>A PAL game switches the console to 50 Hz when it starts but keeps the USA game's steps per frame, so it plays at five sixths of the USA speed; its music is timed at 50 Hz and keeps the same tempo. On, the engine's clock and music run at 50 Hz. It is off by default. On the desktop the option is <code>--pal-50hz</code>.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><input type="checkbox" id="play-prewarm-title"> <span class="play-vis-name">Prepare graphics on the title</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">While the title screen is up, builds the 3D renderer and its shaders, so the first step into the game starts sooner. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The work runs in the browser&rsquo;s idle time between title frames, once per visit; a page started from a link already does it while it waits. On a slow device it can make the title&rsquo;s animation hitch once, which is why it is off by default. Remembered for your next visit. The desktop game always prepares its graphics ahead.</p></details>
             </li>
           </ul>
         </details>
@@ -1518,6 +1544,18 @@ div.play-vis-head { cursor: default; }
     <h3>What works here</h3>
     <p>The whole game runs, from New Game to the credits.</p>
 
+    <h4 id="controllers">Controllers</h4>
+    <p>
+      A game controller plays the whole game, menus and minigames included, with no setup. Connect it by USB or
+      Bluetooth, before or after the page loads, and press any button on it; the <em>Controller</em> line under
+      <em>Controls</em> shows the name the browser gives it. Buttons follow their position on the pad (bottom
+      Cross, right Circle, left Square, top Triangle) and the left stick or the d-pad walks. More than one
+      controller can be connected; each drives the player. <em>Rebind keys and buttons</em> under the picture, or
+      Key Config in the pause menu's Options, rebinds any button, and the stick dead zone is set under
+      <em>Controls</em>. A controller the browser reports without the standard layout gets a best guess at its
+      buttons, which the notice line says; set them once in Key Config.
+    </p>
+
     <h4>On a phone</h4>
     <p>
       The touch pad is below the picture when the phone is upright and beside it when the phone is sideways. If you
@@ -1530,7 +1568,7 @@ div.play-vis-head { cursor: default; }
       <li>Each map is built from the disc's own models, tiles and collision data
         (<a href="subsystems/renderer.html">renderer</a>), and you walk it with the original's movement rules
         (<a href="subsystems/field-locomotion.html">field locomotion</a>).</li>
-      <li>Townsfolk follow their routes. Press <kbd>Z</kbd> beside one to talk.</li>
+      <li>Townsfolk follow their routes. Press <kbd>Z</kbd> (Cross on a controller) beside one to talk.</li>
       <li>Walk into a door to load the next scene.</li>
       <li>The world map has its random encounters, ports and town entrances
         (<a href="subsystems/world-map.html">world map</a>).</li>
@@ -1866,8 +1904,27 @@ div.play-vis-head { cursor: default; }
     if (!runtime) return;
     supersedeStarts();
     if (view) { try { view.stop(); } catch (e) {} }
+    /* *Prepare graphics on the title* (off by default): the first entry's
+     * renderer and menu assets, built in the title's idle time. Its WebGL
+     * context and programs are started here, ahead of the boot's first frame:
+     * the GPU process holds the page's frames while it creates a context,
+     * which over the moving title was a visible hitch. */
+    const prewarm = !view && prewarmTitleEl.checked;
+    if (prewarm && window.TmdRenderer && window.TmdRenderer.startPrewarm) {
+      try { window.TmdRenderer.startPrewarm(canvas); } catch (e) { /* the entry reports it */ }
+    }
     runBootTitle(onTitleOutcome);
+    if (prewarm) prewarmFirstEntry(runtime, true);
   }
+  /* The box is the page's own, remembered in this browser. */
+  const PREWARM_TITLE_KEY = 'legaia-play-prewarm-title';
+  const prewarmTitleEl = document.getElementById('play-prewarm-title');
+  try { prewarmTitleEl.checked = localStorage.getItem(PREWARM_TITLE_KEY) === '1'; } catch (_) {}
+  prewarmTitleEl.addEventListener('change', () => {
+    try { localStorage.setItem(PREWARM_TITLE_KEY, prewarmTitleEl.checked ? '1' : '0'); } catch (_) {}
+    /* Turned on with the title already up: start now. */
+    if (prewarmTitleEl.checked && runtime && !view && cancelBootTitle) prewarmFirstEntry(runtime, true);
+  });
   /* For the web benches (frame-bench-web, movie-timeline-web): a fresh title. */
   window.__playBootNewGame = bootNewGameTitle;
   /* Back to title, in the expansion panel and in the row under the picture.
@@ -1927,12 +1984,12 @@ div.play-vis-head { cursor: default; }
    * shaders and the menu assets. A pick that beats the idle callback builds
    * them where it always did. */
   let prewarmedRenderer = null;
-  function prewarmFirstEntry(rt) {
+  function prewarmFirstEntry(rt, overTitle) {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 100));
     idle(() => {
       if (view || runtime !== rt) return;
       try { if (typeof rt.play_prewarm === 'function') rt.play_prewarm(); } catch (e) { console.warn(e); }
-      idle(() => {
+      const build = () => idle(() => {
         if (view || prewarmedRenderer) return;
         try {
           prewarmedRenderer = new window.TmdRenderer(canvas);
@@ -1941,6 +1998,29 @@ div.play-vis-head { cursor: default; }
           gl.clearColor(5 / 255, 7 / 255, 12 / 255, 1);
           gl.clear(gl.COLOR_BUFFER_BIT);
         } catch (e) { /* the entry reports it */ }
+      });
+      /* Over the title (`overTitle`), the renderer is built once the context
+       * and the big programs are linked, compiled off the main thread
+       * (TmdRenderer.startPrewarm, which `bootNewGameTitle` called ahead of
+       * the boot's first frame): built in one go, its first status read
+       * waited out the context's creation and every compile, one long hitch
+       * on the animated title. A linked start's page stands still, so it
+       * builds at once. */
+      if (!overTitle) { build(); return; }
+      idle(() => {
+        if (view || prewarmedRenderer) return;
+        let linked = null;
+        try { linked = window.TmdRenderer.startPrewarm ? window.TmdRenderer.startPrewarm(canvas) : null; }
+        catch (e) { linked = null; }
+        if (!linked) { build(); return; }
+        const t0 = performance.now();
+        const poll = () => {
+          if (view || prewarmedRenderer) return;
+          let done = true;
+          try { done = linked() || performance.now() - t0 > 10000; } catch (e) { done = true; }
+          if (done) build(); else setTimeout(poll, 16);
+        };
+        poll();
       });
     });
   }
@@ -2882,6 +2962,19 @@ div.play-vis-head { cursor: default; }
     };
     const pulse = new Set();
     const onKey = (e) => {
+      /* `Esc` on the Continue, Options or rules screen backs out: one tap of
+       * the back button (Circle), the native window's rule. On the title
+       * card itself it stays the browser's. */
+      if (e.code === 'Escape') {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+        if (!e.repeat && handoff) {
+          e.preventDefault();
+          pulse.add('Gamepad:' + (typeof runtime.play_escape_back_button === 'function'
+            ? runtime.play_escape_back_button() : 'Circle'));
+        }
+        return;
+      }
       if (!PAD || PAD[e.code] === undefined) return;
       /* Typing in the scene search (or any field) is not a pad press. */
       const t = e.target;

@@ -149,10 +149,13 @@ impl<S: AudioSink> BootSession<S> {
         } else {
             edge
         };
+        // A closed menu's session still holds the player's engaged bit until
+        // it has ramped the wipe down: the pad controller, and the accept in
+        // it, does not run (`Self::pause_session_holds_player`).
+        let pad_press = menu_edge & self.menu_buttons != 0 && !self.pause_session_holds_player();
         if !claims.overlay_open
             && claims.pause_menu_ready
-            && let PauseMenuPress::Opened { scripted } =
-                self.press_field_menu(menu_edge & self.menu_buttons != 0)
+            && let PauseMenuPress::Opened { scripted } = self.press_field_menu(pad_press)
         {
             return TickOwner::PauseMenuOpened(scripted);
         }

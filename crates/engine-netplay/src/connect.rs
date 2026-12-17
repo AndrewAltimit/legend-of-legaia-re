@@ -260,7 +260,7 @@ impl ConnectMenu {
         }
         out.push("Join: the host's address and room code.".to_string());
         out.push(prompt_words(
-            "Cross on a field types into it; Enter keeps it.",
+            "Cross on a field types; Enter keeps the text.",
         ));
         if let Some(v) = &self.release {
             out.push(format!("Version {v}"));

@@ -173,11 +173,12 @@ impl LegaiaRuntime {
         let cells = self.field_view_cells_now(debug_camera);
         f.terrain
             .iter()
-            .map(|d| {
+            .zip(f.terrain_reach.iter().copied().chain(std::iter::repeat(0)))
+            .map(|(d, reach)| {
                 u8::from(
                     legaia_engine_scene::field_view_window::terrain_draw_visible(
                         cells.as_ref(),
-                        legaia_engine_scene::field_view_window::CellKey::of_draw(d),
+                        legaia_engine_scene::field_view_window::CellKey::of_draw_reaching(d, reach),
                     ),
                 )
             })

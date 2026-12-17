@@ -942,6 +942,21 @@
           rt.play_intro_wants_capture()) {
         try {
           const gl = this.renderer.gl;
+          /* The text layer is part of the frame the player sees - a
+           * place-name banner still up when the fight starts shatters with
+           * the field, as on the native window, whose capture target holds
+           * it. Off the GL frame here (a frame with no `over` primitives
+           * keeps it a DOM canvas), it goes in now, and the DOM copy hides
+           * for this frame so it is not drawn twice; the next frame's
+           * `_drawScreenPrimsOver` sets it back. */
+          const ov = this.menuOverlay;
+          if (!this._layersInGl && ov && !ov.hidden && ov.width > 0 && ov.height > 0
+              && !this._screenPrimBroken) {
+            if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
+            this._screenPrims.drawLayer(ov);
+            this._layersInGl = true;
+            ov.style.visibility = 'hidden';
+          }
           const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
           const buf = new Uint8Array(cw * ch * 4);
           gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, buf);

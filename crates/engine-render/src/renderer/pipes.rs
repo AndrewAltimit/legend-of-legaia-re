@@ -8,9 +8,10 @@
 //! Android launcher on a black screen for tens of seconds, though it draws
 //! one text pipeline. So every pipeline the constructor declares is a
 //! [`Pipe`]: its build is stored, run by the first draw that needs it, or
-//! sooner by the warm-up thread ([`Pipes::warm`]) the game's renderer starts,
-//! which builds them all in declaration order while the game loads. A draw
-//! that reaches a pipeline the thread is still building waits for it.
+//! sooner by the warm-up threads the game's renderer starts ([`Pipes::finish`]),
+//! which build them all in declaration order while the game loads, each
+//! taking the next one not yet taken. A draw that reaches a pipeline a thread
+//! is still building waits for it.
 //!
 //! The build is the same descriptor either way, so what a pipeline draws does
 //! not depend on when or on which thread it was made.
@@ -21,16 +22,25 @@
 //! so a later launch finds the driver's compiled pipelines. Only Vulkan
 //! offers one; the desktop hosts name no directory (their drivers keep their
 //! own shader caches).
+//!
+//! The warm-up thread is inside the driver for as long as a pipeline compiles,
+//! which on a cold driver cache (a first launch, a new build) is seconds. A
+//! process that ends then runs the driver's library destructors under that
+//! compile, and the thread faults in them (`SIGSEGV` in `libnvidia-glcore`,
+//! the main thread in `_dl_fini`). So the renderer's drop stops and joins the
+//! thread, and a host that leaves through `std::process::exit` with a renderer
+//! alive calls [`stop_pipeline_warmup`] first.
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::thread::JoinHandle;
 use std::time::Instant;
 
 type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
 
-/// A render pipeline built on first use ([`Deref`]) or by the warm-up thread.
+/// A render pipeline built on first use ([`Deref`]) or by a warm-up thread.
 #[derive(Clone)]
 pub(crate) struct Pipe(Arc<LazyLock<wgpu::RenderPipeline, Build>>);
 
@@ -308,47 +318,80 @@ impl Pipes {
     }
 
     /// What is left after construction: the cache to write back on drop and,
-    /// when `warm`, the thread that builds every declared pipeline now, tier
-    /// by tier and in declaration order within a tier.
+    /// when `warm`, the threads that build every declared pipeline now, tier
+    /// by tier and in declaration order within a tier: each takes the next
+    /// pipeline not yet taken ([`warm_threads`] of them).
     pub(crate) fn finish(self, warm: bool) -> PipeKeeper {
         let stop = Arc::new(AtomicBool::new(false));
         let mut pipes = self.declared;
         pipes.sort_by_key(|(tier, _)| *tier);
         if warm {
-            let stop = stop.clone();
-            let cache = self.cache.clone();
-            let declared = pipes.clone();
-            let spawned = std::thread::Builder::new()
-                .name("legaia-pipelines".into())
-                .spawn(move || {
-                    let t0 = Instant::now();
-                    let t = t0;
-                    let mut tier = PipelineTier::Ui;
-                    for (t, p) in &declared {
-                        if stop.load(Ordering::Relaxed) {
-                            return;
+            let declared: Arc<[(PipelineTier, Pipe)]> = pipes.clone().into();
+            let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let left = Arc::new(std::sync::atomic::AtomicUsize::new(declared.len()));
+            let ui_left = Arc::new(std::sync::atomic::AtomicUsize::new(
+                declared
+                    .iter()
+                    .filter(|(t, _)| *t == PipelineTier::Ui)
+                    .count(),
+            ));
+            let t0 = Instant::now();
+            let threads = warm_threads();
+            for n in 0..threads {
+                let stop_flag = stop.clone();
+                let (stop, declared, next, left, ui_left) = (
+                    stop.clone(),
+                    declared.clone(),
+                    next.clone(),
+                    left.clone(),
+                    ui_left.clone(),
+                );
+                let cache = self.cache.clone();
+                let spawned = std::thread::Builder::new()
+                    .name("legaia-pipelines".into())
+                    .spawn(move || {
+                        loop {
+                            if stop.load(Ordering::Relaxed) {
+                                return;
+                            }
+                            let i = next.fetch_add(1, Ordering::Relaxed);
+                            let Some((tier, p)) = declared.get(i) else {
+                                return;
+                            };
+                            let _ = &**p;
+                            if *tier == PipelineTier::Ui
+                                && ui_left.fetch_sub(1, Ordering::AcqRel) == 1
+                            {
+                                log::info!(
+                                    "pipelines: Ui tier built ahead in {:.1} ms",
+                                    t0.elapsed().as_secs_f64() * 1e3
+                                );
+                            }
+                            // The last one built writes the cache back.
+                            if left.fetch_sub(1, Ordering::AcqRel) == 1 {
+                                log::info!(
+                                    "pipelines: {} built ahead in {:.1} ms on {threads} thread(s)",
+                                    declared.len(),
+                                    t0.elapsed().as_secs_f64() * 1e3
+                                );
+                                if let Some(c) = cache {
+                                    crate::profile::uncounted(|| c.save());
+                                }
+                                return;
+                            }
                         }
-                        if *t != tier {
-                            log::info!(
-                                "pipelines: {tier:?} tier built ahead in {:.1} ms",
-                                t0.elapsed().as_secs_f64() * 1e3
-                            );
-                            tier = *t;
-                        }
-                        let _ = &**p;
+                    });
+                match spawned {
+                    // Joined before the process ends (`stop_warmups`): a
+                    // compile still running under the driver's teardown
+                    // faults.
+                    Ok(handle) => lock_warmups().push((stop_flag, handle)),
+                    Err(e) => {
+                        // No thread: each pipeline is built at its first draw.
+                        log::warn!("pipelines: warm-up thread {n} not started ({e})");
+                        break;
                     }
-                    log::info!(
-                        "pipelines: {} built ahead in {:.1} ms",
-                        declared.len(),
-                        t.elapsed().as_secs_f64() * 1e3
-                    );
-                    if let Some(c) = cache {
-                        crate::profile::uncounted(|| c.save());
-                    }
-                });
-            if let Err(e) = spawned {
-                // No thread: each pipeline is built at its first draw.
-                log::warn!("pipelines: no warm-up thread ({e})");
+                }
             }
         }
         PipeKeeper {
@@ -359,7 +402,28 @@ impl Pipes {
     }
 }
 
-/// Stops the warm-up thread and writes the cache back when the renderer
+/// How many threads build the pipelines ahead. A pipeline's build is mostly
+/// the driver compiling its shaders, which runs on the calling thread, so a
+/// few threads take a cold start's warm-up (tens of seconds of compiling on
+/// a desktop driver with nothing cached) down by about as many times. A third
+/// of the cores, at most four, leaves the game's own loading its share. One
+/// on Android, whose GPU-driver guard names the pipeline a crashing compiler
+/// was building. `LEGAIA_DIAG_PIPELINE_THREADS` sets it (a measurement knob).
+fn warm_threads() -> usize {
+    if let Some(n) = std::env::var("LEGAIA_DIAG_PIPELINE_THREADS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        return n.clamp(1, 16);
+    }
+    if cfg!(target_os = "android") {
+        return 1;
+    }
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    cores.div_ceil(3).clamp(1, 4)
+}
+
+/// Stops the warm-up threads and writes the cache back when the renderer
 /// goes.
 pub(crate) struct PipeKeeper {
     stop: Arc<AtomicBool>,
@@ -379,9 +443,44 @@ impl PipeKeeper {
 
 impl Drop for PipeKeeper {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        stop_warmups(|stop| Arc::ptr_eq(stop, &self.stop));
         if let Some(c) = &self.cache {
             c.save();
         }
     }
+}
+
+/// The running warm-up threads, each with its stop flag.
+static WARMUPS: Mutex<Vec<(Arc<AtomicBool>, JoinHandle<()>)>> = Mutex::new(Vec::new());
+
+fn lock_warmups() -> std::sync::MutexGuard<'static, Vec<(Arc<AtomicBool>, JoinHandle<()>)>> {
+    WARMUPS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Stop the warm-up threads `which` picks and wait for each to leave the
+/// driver: the pipeline it is building completes, the rest are skipped.
+fn stop_warmups(which: impl Fn(&Arc<AtomicBool>) -> bool) {
+    let picked: Vec<_> = {
+        let mut all = lock_warmups();
+        let (picked, kept) = std::mem::take(&mut *all)
+            .into_iter()
+            .partition(|(stop, _)| which(stop));
+        *all = kept;
+        picked
+    };
+    for (stop, handle) in picked {
+        stop.store(true, Ordering::Relaxed);
+        if handle.thread().id() != std::thread::current().id() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Stop every pipeline warm-up thread and wait until none is inside the
+/// driver. Call before `std::process::exit` while a renderer is alive: an
+/// exit under a pipeline compile runs the driver's destructors beneath it,
+/// which faults (see the module notes). A renderer's own drop does the same
+/// for its thread.
+pub fn stop_pipeline_warmup() {
+    stop_warmups(|_| true);
 }

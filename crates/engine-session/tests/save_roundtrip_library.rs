@@ -259,6 +259,13 @@ fn retail_carried(sf: &SaveFile) -> SaveFile {
 fn card_view(sf: &SaveFile) -> SaveFile {
     let mut out = sf.clone();
     out.ext.story_flags = 0;
+    // System flag `0x16` (window byte `0x15A`, bit `0x02`) is the MAN
+    // loader's write, not the block's: a card load is the first scene load
+    // since boot, which raises it (`World::man_load_entry_flags`), whatever
+    // the block held.
+    if let Some(b) = out.ext.story_flag_bits.get_mut(0x15A) {
+        *b &= !0x02;
+    }
     out
 }
 

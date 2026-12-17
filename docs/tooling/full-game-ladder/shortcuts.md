@@ -13,6 +13,11 @@ and for the run:
 [shortcuts] 2 use(s): examine_face=1 examine_seat=1
 ```
 
+Every walked row in the baseline is zero: the default stream and seeds 3 to 16 each reach the
+credits with no shortcut use, so part C plays the whole game on the pad alone and fails on the
+first placement any change brings back. A run may still reload its own save after a lost fight;
+reloads are counted apart from shortcuts and appear in the headline line.
+
 ## The tally and its baseline
 
 The baseline holds one row per prop mode and stream (`[shortcuts.placed.default]`,
@@ -26,7 +31,7 @@ because the seated tier places the player by definition.
 |---|---|
 | `examine_seat`, `examine_face` | An examined prop with no seat the walk reaches: the player is placed on a seat and turned to it. |
 | `touch_seat` | A touched prop with no side the walk reaches: the player is placed beside it. |
-| `examine_far`, `touch_far` | A prop whose seats all lie beyond sixteen tiles of rolling path (cells in an encounter region with a rate and a formation range), placed as above, for a lone member or a party saving for a boss ahead (a lone member across `dolk`, `taiku`'s far rooms before Zora). See [far props](#far-props). |
+| `examine_far`, `touch_far` | A prop whose seats all lie beyond sixteen tiles of rolling path (cells in an encounter region with a rate and a formation range), placed as above, where the walk is unsafe. See [far props](#far-props). |
 | `box_face` | A placed box talk (`talk_from_box`) whose facing was set by hand, where no pad lean from any of the box's stands opened the talk. |
 | `restore_xz` | The player put back where it stood after a placed interaction, or after a box lean that its pad step back did not return. A give-back to where the player already stands moves nobody and is not counted. |
 | `run_switch` | The Field Move switch, where the pause menu's Options screen did not take it. |
@@ -39,7 +44,7 @@ because the seated tier places the player by definition.
 The pad hand plays examines, touches and box talks on the pad. (`LEGAIA_FGL_PAD_PROPS=0` places
 the player instead.) It walks to each seat in the seated tier's order of sides, leans in until the
 probe lands, turns to an interact-class door before its tap, and places the player only where no
-seat is in reach. A walked prop answers by the side from which it is reached and by the fights met
+seat is in reach ([in part C only as a last resort](#when-the-player-is-placed)). A walked prop answers by the side from which it is reached and by the fights met
 on the way, so the story branches of this run differ from a placed run's: `stone`'s statues turn
 to face their examiner, and `dolk`'s Lightning Gate rooms, which retail's player left alone, are a
 long walk across a rolling castle.
@@ -77,40 +82,92 @@ long walk across a rolling castle.
 
 ## When the player is placed
 
+Part C plays every stretch on the pad alone first. It places nobody at an examine or a touch:
+a prop that it cannot walk to is refused, and waits for a round whose flags lead to a seat the
+walk takes. Only a stretch that then stalls is played again, from its milestone's save, with
+placements allowed, and each placement on that pass counts (`LAST_RESORT`, a reload the
+headline counts). Part B places as it always has, because its segments start from retail's
+anchors and not from a run that walked there.
+
+On the default stream no stretch takes the last resort: every prop is walked, the run's tally
+is zero, and its headline counts no reload. The same run under `LEGAIA_FGL_NO_SHORTCUTS` is
+identical, milestone for milestone, to the credits.
+
 ### Seats out of reach
 
 A seat is in reach only when the plan that the walk would make ends on it, or within the slack
 through which a walk presses on. A plan to a goal outside the walker's component comes back as the
-route to its nearest cell, so a seat in another component is counted `examine_seat` / `touch_seat`
-and not walked.
+route to its nearest cell, so a seat in another component is not walked. In part C the prop is
+refused; in part B, and on a stretch's last resort, it is placed (`examine_seat` / `touch_seat`).
+
+A prop refused for want of a walkable seat is tried again once any flag has moved and one of
+its seats plans as reachable (at most twice a pass, and straight after a walk-on band moves the
+party), and whenever a crossing's beats play it: what kept it out of reach is the gates and doors that other props
+open, which its own record does not test. A crossing's prop pass repeats while it raises a flag
+not seen up before.
 
 <a id="far-props"></a>
 
 ### Far props
 
-A lone member, or a party saving for a boss, is placed at a prop whose seats are all more than
-sixteen tiles of rolling path away. Most `examine_far` placements are `stone`'s statues and
-`taiku`'s and `dolk`'s rooms. Any other party walks, and a party of two or more walks to a door or
-a lift however far it is.
+A prop whose seats all lie more than sixteen tiles of rolling path away is walked unless the
+walk is unsafe. In part C it is unsafe only for a lone member below the anchors' level for the
+stretch (`pad_training::below_target`), and never for a member of a split party, who walks
+alone by the story's design. In part B, and on a last-resort pass, a lone member or a party
+saving for a boss is placed, as before. Two props on the way on stand that far:
 
-### The Lightning Gate switches
+- `korb3`'s gate stone at (37, 18), which raises `0x41B`, walked by a party saving for the boss
+  on the band ring;
+- split `nilboa`'s prop at (47, 112), which raises `0x475`, walked by the member on the north
+  side.
 
-`dolk`'s Lightning Gate switches at (12, 8) and (17, 12), which raise `0x276` and `0x26E`, are
-placed for a lone member, across components. The castle's rooms are separate map regions joined by
-kind-0 teleports, and a gate opens on a `31 00` behind its key flag, which the planner follows:
-P0[15] at (17, 120) runs it once `0x270` is up, and its examine raises `0x270` (taking the key)
-only once the switch flag `0x26B` is. The pair's room is entered only by a one-way teleport, (70,
-122) to (14, 5), from a hall that the walker's component joins only past the gates.
+### The Lightning Gate keys
 
-Nothing in the engine's walls or gates keeps the room shut. With the gates up (`0x270..0x272`,
-from a seeded `rim_elm_restored` segment) the planner reaches all three seats, (17, 11), (11, 8)
-and (13, 8). The beats pass plays the pair while the gates are still down, because they are the
-first props that it comes to.
+`dolk`'s Lightning Gates open on four keys from four cases (P0[19..22], raising `0x26B..0x26E`),
+each inserted at its gate (P0[15..18], `0x270..0x273`), and a switch at (12, 8) raises `0x276`.
+The fourth case, at (17, 12), and the switch stand in a room entered only by a one-way teleport,
+(70, 122) to (14, 5), from a hall that the walker's component joins only past the first three
+gates. Retail's `rim_elm_restored` anchor carries none of these flags, and its `ravine` anchor
+carries all of them, so a player takes them on the way back to the ravine.
 
-They cannot be refused yet. Retail's anchors through `rim_elm_restored` carry neither the
-switches' flags nor the gates', so a player there has left them alone. Without the pair, part B's
-`rim_elm_restored -> ravine` walk back across `dolk` takes a route that the lone, 221-HP Vahn of
-the segment does not survive.
+Part C does the same. On the first visit, Vahn alone at level 2 is below the anchors' level and
+the cases are far or unreachable, so all four are refused. On the stretch to the ravine he
+trains to level 11 and walks them on the crossing: the three cases and their gates, then,
+re-armed once the gates are up, the switch and the fourth case. Part B still places the switch
+and the fourth case, because its segment starts from retail's anchor with a 221-HP Vahn who does
+not survive the other route across the castle.
+
+### A split party
+
+A prop that the leader of a split party cannot walk to is tried by the next member: the hand
+presses Square, as a player hands control on, up to twice. In split `nilboa`, the member left
+at the tunnel entrance (71, 57) is turned back from (47, 112) by the band P2[5] ("go back
+outside?", No, a step back), and the member on the north side walks there.
+
+A fight won on the walk to a seat is not the prop's beat. Every won random fight leaves `0x035`
+up, and a walk that won one before its band turned it back once read as a played beat, so the
+leader was never handed on (seed 6). The examine and the hand-off compare flags without it.
+
+### Zora's floating castle
+
+`taiku`'s props at (82, 50), (97, 23), (69, 46) and (73, 46) are the levers P0[14], P0[7], P0[2]
+and P0[11], each a Yes / No picker. They raise `0x389`, `0x38C`, `0x386` and `0x385`; with both
+`0x385` and `0x386` up, P0[2] and P0[11] raise `0x508` and open the door to the Throne Room.
+Retail's `zora_castle` anchor carries all of them. The pad hand plays them in this order:
+
+1. The walk toward (69, 46) runs down the corridor at x 116, where the walk-on P2[4] at
+   (116, 35) raises `0x384` and `0x53B` and paints the corridor shut at z 37, 45 and 53
+   (`4C 71`).
+2. The walk-on P2[2] at (84, 48) carries the party into the room of the lever P0[14], which
+   clears `0x384`. A refused prop is played again once flags have moved and a seat plans as
+   reachable, at most twice a pass, and also straight after a walk-on band moves the party, so
+   the lever is pulled before P2[19] carries the party out again.
+3. With `0x53B` up and `0x384` clear, a touch opens each shutter (P0[9], P0[12], P0[13]: a
+   `4C 70` wall clear reachable under the live flags). The continuous run plays such a live wall
+   opener as a beat.
+4. The corridor's far end is the teleport (116, 61) to (101, 44), into the rooms that lead to
+   the funnel room and through (76, 17) to the levers' room. The levers refused earlier are
+   played again from there.
 
 ## When a placement is refused
 
@@ -121,7 +178,7 @@ flag moves. `LEGAIA_FGL_PLACE_UNWALKABLE=1` places them again, as a probe that k
 | Case | Why | Examples |
 |---|---|---|
 | a script on the way carried the walk off | The walk itself set the prop or its band going, so a placement would play the beat again, from a seat where no player stands | `town0b`'s house door at (31..33, 81) opens on the walk and its exit band sets the walker back out at (32, 83); `balden`'s lift at (97, 9), walked to from its own side, rides to (29, 16) |
-| every seat is in a walk component that the player's does not join | The party would cross by a teleport that no player makes. This applies to a door (a touch that moves the player) for any party, and to any other prop for a full party | [below](#props-in-another-component) |
+| every seat is in a walk component that the player's does not join | The party would cross by a teleport that no player makes. Part C refuses any prop so; part B a door (a touch that moves the player) for any party, and any other prop for a full party | [below](#props-in-another-component) |
 | a door whose every side is out of reach, one of them past a band that leaves the scene | The band is the way through, and not the door. A lone member is refused too | `town0b`'s house door |
 | the walk stalls on a talk that changes nothing | Somebody keeps the way shut; the prop is walked to once it is open | `bylon`'s guard P1[33] holds the gate to West Voz, and the switch past it at (55, 43), until Zopu gives leave |
 
@@ -154,14 +211,44 @@ walked maze can stall once on the way to `korb3`'s P2[2]:
 | `doman` P1[15] | `0x379` |
 | `uru` P2[28], under `0x379` | the hop |
 
+The band P2[2] waits on the switches' `0x41B` and `0x41C` (and `kor5`'s `0x436`). The switch at
+(37, 18) stands in the corridor above the gates at x 35 and x 39, which the stones at (33, 22)
+and (35, 34) open (`0x43F`, `0x440`) and the bands P2[6] at (36, 20) and P2[8] at (38, 20) shut
+again. With the x 39 gate shut, a plan from (47, 31) to the switch's seats ends at (40, 19),
+the notch beside the gate, six tiles short: inside the slack through which a walk presses on,
+so the walk set out and stalled against the gate, and the stretch reloaded twice before its
+last resort placed the switch. The engine's walls stand as the scripts paint them; the
+planner's own grid shows the gate shut. In the continuous run:
+
+- a plan that stops more than a tile short is no way, both for a prop's seat and for a walk,
+  when a shut gate of the scene's maze stands beside its end or a wall stands on the straight
+  line from its end to the goal (the goal's own tile left out, for a door in its wall). The
+  stone at (35, 34) is examined from (34, 34), and a plan from the pocket at (31, 34), west of
+  the wall block between them, ends where it starts, three tiles short;
+- in a scene with a gate maze, a prop pass whose prop moved flags plays the props it refused
+  again at once, when a seat now plans as reachable, so the switch is walked to while the gate
+  the stone at (35, 34) has just opened stands open (outside a maze the order of a pass stays
+  as it was: in `dolk` the replay put a Lightning Gate before the case whose key it takes);
+- before the hand leaves a scene, it goes back for every band that carries story (by the test
+  its own pass makes) and that is live, or whose gates only the scene's stones hold shut; the
+  gate maze (`gates.rs`) presses the stones on the way. A band that leaves the scene is left
+  out. P2[2] can turn live only after the pass has stopped trying it, when the switch at
+  (37, 18) is the last prop the pass walks to.
+
+Before these, the stretch reached `usha_research` on some streams without the band, by the
+hop to `korb2`, and the chain stopped at the hop to `urudre1` (seed 10, and the default stream
+under several re-deals).
+
 The flags `0x21B`..`0x21D`, which differ between a walked run and a placed one in `town01`, are
 `P1[32]`'s talk counter (one set per conversation), not a branch.
 
 ## Playing without shortcuts
 
-`LEGAIA_FGL_NO_SHORTCUTS=1` refuses every fallback placement (and keeps the props walked), so a
-stretch is played on the pad alone. A stall that it shows may be a defect of the kind in #653.
-Reproduce it through `claim_tick` and fix it in the engine.
+`LEGAIA_FGL_NO_SHORTCUTS=1` refuses every fallback placement (and keeps the props walked) and
+takes no last resort, so the run is played on the pad alone and a stall is its result. A stall
+that it shows may be a defect of the kind in #653. Reproduce it through `claim_tick` and fix it
+in the engine. On the default stream it plays the same run as the default, frame for frame,
+and reaches the credits (35 of 35).
 
 ## Writes that are not counted
 

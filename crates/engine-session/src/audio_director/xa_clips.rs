@@ -374,6 +374,20 @@ impl<S: AudioSink> AudioDirector<S> {
         Some(frames)
     }
 
+    /// Stop the sounding CD-XA clip: the stop `FUN_8003ED04` pauses the
+    /// drive and mutes the CD input (`FUN_8003EE7C(0)`), and the line goes
+    /// silent at once. A clip still waiting on the host's slice stays staged
+    /// and does not play.
+    // REF: FUN_8003ED04
+    pub fn stop_xa_clip(&mut self) {
+        self.commands.push(super::AudioCommand::XaStop);
+        self.xa_fade = None;
+        self.audio.stop_xa();
+        for p in &mut self.xa_pending {
+            p.replay = false;
+        }
+    }
+
     /// Stage `(clip_slot, channel)` ahead of the request that will ask for
     /// it. The engine lists a round's cast voices at the round's start
     /// (`World::drain_battle_xa_prestage`) and a scene's lines at its load
@@ -568,6 +582,19 @@ mod tests {
         assert_eq!(d.xa_stats().clips_deferred, 0);
         d.prestage_xa_clip(6, 4, 686);
         assert!(d.xa_stage_requests().is_empty());
+    }
+
+    /// The pager's stop cuts a deferred request: its span still installs,
+    /// and nothing plays when it lands.
+    #[test]
+    fn a_stopped_deferred_clip_installs_without_playing() {
+        let mut d = director();
+        d.set_xa_file_extents([(6, 1000, 8 * 300)]);
+        assert!(d.play_xa_clip(6, 4, 686).is_none());
+        d.stop_xa_clip();
+        assert!(!d.xa_stage_requests()[0].replay);
+        assert!(d.install_xa_span(6, 4, &eight_channel_run()));
+        assert_eq!(d.xa_stats().clips_fired, 0, "the stopped line stays silent");
     }
 
     /// A live request takes over a prestage one for the same channel.

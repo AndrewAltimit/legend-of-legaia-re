@@ -36,18 +36,26 @@ These run the game in an emulator and record what it does.
 
 ## Comparing the port with the original
 
-Start with [`verification-ladder.md`](verification-ladder.md).
+Start with [`verification-ladder.md`](verification-ladder.md). The project's terms for
+these checks are defined in the site's [glossary](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#project):
+a *film* is a recorded sequence compared frame by frame, an *oracle* is a reference
+measurement taken from retail, a *ratchet* is a regression threshold held in a
+committed baseline, a *gate* is a check that fails a commit, to *seat* a value is to
+copy it from a retail capture into the engine before comparing, and *the hand* is the
+full-game ladder's automated player.
 
 | Page | Covers |
 |---|---|
 | [`verification-ladder.md`](verification-ladder.md) | Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it. |
-| [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. Topic pages are in `docs/tooling/retail-compare/`. |
+| [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. The hub explains what a score means; [`reference.md`](retail-compare/reference.md) covers running and the ratchet, [`case-notes.md`](retail-compare/case-notes.md) single-state findings, and the other topic pages in `docs/tooling/retail-compare/` each kind of state. |
+| [`score-distribution.md`](score-distribution.md) | The spread of the stills' and films' picture scores, worst scenes first, generated from the committed baselines. |
 | [`pixel-reasons.md`](pixel-reasons.md) | A register of why pixels differ from the original picture, with the number of pixels measured for each cause. |
 | [`retail-kernel-differential.md`](retail-kernel-differential.md) | Runs a routine from your disc in an R3000 interpreter beside its Rust port, on generated inputs, and compares what each wrote. |
 | [`cast-sequence-oracle.md`](cast-sequence-oracle.md) | Records one spell, summon or monster attack on both sides and scores it frame by frame. |
 | [`walk-film.md`](walk-film.md) | Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music. |
 | [`minigame-film.md`](minigame-film.md) | Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter. |
 | [`gate-replay.md`](gate-replay.md) | Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers. |
+| [`free-run.md`](free-run.md) | Plays one pad stream on the original game and the port for minutes from a cold start, never realigned, and reports where they first differ and how their clocks drift apart. |
 | [`recomp-differential.md`](recomp-differential.md) | Compares state traces from the port and from a static recompilation of the original, and reports the first frame where each value differs. The traces are never committed. |
 | [`retail-frame-cost.md`](retail-frame-cost.md) | Estimates the CPU time of the original code in PCSX-Redux cycles (`retail-exec frame-cost`), checked against the emulator's profile. |
 | [`retail-oracle-method.md`](retail-oracle-method.md) | The measurement method written for another project: capturing states, seeding an engine from them, scoring, baselines and grades of evidence. |
@@ -65,6 +73,7 @@ Start with [`verification-ladder.md`](verification-ladder.md).
 | [`widescreen-sweep.md`](widescreen-sweep.md) | Draws each frame at 4:3, 16:9 and wider, and looks for defects that only the wider view has. |
 | [`frame-bench.md`](frame-bench.md) | Frame time, memory allocations and scene loading time on a fixed set of scenes, native and in the browser. It prints tables and has no pass or fail. |
 | [`ratchet-integrity.md`](ratchet-integrity.md) | Checks on the checks: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped. |
+| [`lane-guards.md`](lane-guards.md) | Which gates a change needs (`affected-gates.py`), the drivers' refusals of unfiltered, patched-disc and non-`oracles` runs, and the tests that hold decided defaults and identical frames. |
 
 ## Coverage and audits
 

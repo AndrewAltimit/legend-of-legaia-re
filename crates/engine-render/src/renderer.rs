@@ -32,7 +32,7 @@ mod pipeline_probe;
 pub(crate) mod pipes;
 pub use pipeline_probe::{ShaderWorkaround, run_pipeline_probe};
 use pipes::{Module, Pipe, PipeKeeper, Pipes};
-pub use pipes::{PipelineTier, set_pipeline_cache_dir};
+pub use pipes::{PipelineTier, set_pipeline_cache_dir, stop_pipeline_warmup};
 pub mod post_fx;
 mod render;
 #[cfg(test)]

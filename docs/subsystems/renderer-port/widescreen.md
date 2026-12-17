@@ -16,6 +16,10 @@ the same surface pixel at every aspect. That is what keeps every
 stage-anchored overlay - a damage number, a name plate, the HUD's projected
 row - on what it points at, and why a 4:3 view is the original matrix
 element for element (`the_widened_projection_keeps_every_points_pixel`).
+The widened rect differs from the stage's width by an even count, so its
+centre is the stage's to the pixel: 16:9 on 480 lines is 853.3 pixels, and a
+rect 853 wide put the whole view half a pixel aside of the 4:3 one (Thunder
+Storm's fine beam texture read as a 23% difference in the twin sweep).
 
 **The 2D layer stays 4:3** under the *Original* UI layout, and is placed
 into the wide frame by the other two ([UI layout presets](ui-layout-presets.md)). Text and
@@ -144,8 +148,13 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   halves both leave the 4:3 screen; a sheet freed for that reason alone
   joins `FogPool::margin`, a draw-only list that drifts, ages and leaves by
   the pool's own rules against a screen 320 stage pixels wider each side.
-  Back over the 4:3 column after a cut or a turn it fades by the share of its
-  width inside: the pool has spawned another in its place.
+  The 4:3 frame has freed it and the pool has spawned another in its place,
+  so none of it draws over the 4:3 column: the widened host cuts each margin
+  sheet at the column's edges and draws only what lies beside them, its
+  light ramped up from nothing at the edge to full 48 stage pixels out
+  (`screen_passes::margin_sheet_pieces`). Drawn whole, or faded by the share
+  of its width inside, a sheet that a turn or its drift brought back laid a
+  bright band over `retona` `P2[16]`'s sky that the 4:3 frame does not have.
   It holds no slot, draws no `rand()` and never reaches the quad count the
   frame-cost model prices; a widened host draws its sheets beside the
   pool's (`HostView::fog_prims_spanning`).
@@ -164,9 +173,30 @@ onto the two axes by the camera's yaw). A distance preset's own growth stays
 even and comes first. Grown evenly for the width as well, the room Vahn had
 left hung at the top of the stars and the palm stood in front of him.
 
+A window grown along the map's axes is still a rectangle, and under a camera
+turned off those axes its growth also moves the edge nearest the lens: `vozz`
+`P2[17]` had the ferns the script keeps off the hatching Ra-Seru standing over
+Vahn's legs, `jagaroom` its stalactites across the shot, `retona` the cliffs
+round the Genesis Tree in front of the sky. So a widened view carries a guard
+(`ViewCells::column`, `WideColumn`): the window it grew from and the camera's
+eye-space map, taken from the shot as the hosts draw it (the live camera
+globals, `frame_step::scripted_view`, not the staged params a glide is still
+moving toward). A cell, ground cell or actor that only the growth lets in
+draws only when its box, from two tiles below the focus to six above, lies
+wholly to one side of the 4:3 column (`EyeProjection::beside_column`); a
+ground quad is tested on its own corners (`ViewCells::ground_quad_visible`),
+since a heightfield cell whose corner heights part is a cliff face. A
+decoration or placed object is tested over its whole mesh, not its cell and
+cull radius alone (`CellKey::reach`, `field_env::draw_reach`: the tiles its
+placed vertices reach past the cell): `edbalden`'s hedge runs are placed
+objects whose radius-3 box stood beside the column while the hedge reached
+into it, and the credits' wide frame drew a hedge the 4:3 frame does not. The
+margins fill and the column is the 4:3 frame; a cell that straddles the
+column's edge stays out, as it does at 4:3.
+
 The floor runs on past an edge the window holds
-(`wide_ground_window`). The overworld keeps the even growth with retail's far
-edge.
+(`wide_ground_window`), under the same guard. The overworld keeps the even
+growth with retail's far edge.
 
 ## Other passes
 

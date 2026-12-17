@@ -375,6 +375,25 @@ fn underlay_fills_only_unwritten_words() {
 }
 
 #[test]
+fn a_new_build_keeps_the_last_scenes_words_where_it_writes_nothing() {
+    let mut prev = Vram::new();
+    for x in 0..4 {
+        prev.write_block(x, 480, 1, 1, &0x4321u16.to_le_bytes());
+    }
+    let mut next = Vram::new();
+    // The new scene writes (0, 480); its own rect (2, 480, 1, 1) went
+    // unbuilt (a targeted build skips it) but is still the scene's.
+    next.write_block(0, 480, 1, 1, &0x1111u16.to_le_bytes());
+    next.carry_unwritten(&prev, &[(2, 480, 1, 1)]);
+    assert_eq!(next.pixel(0, 480), 0x1111);
+    assert_eq!(next.pixel(1, 480), 0x4321);
+    assert_eq!(next.pixel(2, 480), 0);
+    assert_eq!(next.pixel(3, 480), 0x4321);
+    // Carried words are the old scene's, not this build's uploads.
+    assert!(!next.is_written(1, 480));
+}
+
+#[test]
 fn a_second_underlay_stays_beneath_the_first() {
     let mut scene = Vram::new();
     let mut boot = Vram::new();

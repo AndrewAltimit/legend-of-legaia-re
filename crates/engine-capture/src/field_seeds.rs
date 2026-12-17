@@ -915,6 +915,7 @@ pub fn part_vm_from_env(v: &str) -> Vec<legaia_engine_core::world::ambient::Ambi
                     f.next()?.parse().ok()?,
                 ],
                 cell: None,
+                scroll_countdown: None,
             };
             let rest: Vec<&str> = f.collect();
             if !rest.is_empty() {
@@ -1015,6 +1016,7 @@ mod part_vm_env_tests {
                 field_5c: -1,
                 pos: [10, -20, 30],
                 cell: None,
+                scroll_countdown: None,
             },
             AmbientVmSeed {
                 record_off: 0xCE4,
@@ -1030,6 +1032,7 @@ mod part_vm_env_tests {
                     gate: 332,
                     mode: 0,
                 }),
+                scroll_countdown: None,
             },
         ];
         assert_eq!(part_vm_from_env(&part_vm_env(&seeds)), seeds);

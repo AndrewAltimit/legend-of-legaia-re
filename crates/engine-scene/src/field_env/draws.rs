@@ -148,6 +148,30 @@ impl EnvDraw {
     }
 }
 
+/// How many tiles `d`'s mesh reaches past its cell once placed
+/// ([`crate::field_view_window::CellKey::reach`]): the world `x` / `z` extent
+/// of every vertex through [`EnvDraw::place_point`].
+pub fn draw_reach(d: &EnvDraw, tmd: &legaia_tmd::Tmd) -> u8 {
+    let mut lo = [f32::INFINITY; 2];
+    let mut hi = [f32::NEG_INFINITY; 2];
+    for v in tmd.objects.iter().flat_map(|o| &o.vertices) {
+        let w = d.place_point([f32::from(v.x), f32::from(v.y), f32::from(v.z)], [0.0; 3]);
+        for (k, a) in [0, 2].into_iter().enumerate() {
+            lo[k] = lo[k].min(w[a]);
+            hi[k] = hi[k].max(w[a]);
+        }
+    }
+    crate::field_view_window::reach_of_extent(d.cell, lo, hi)
+}
+
+/// [`draw_reach`] for each of `draws`, `0` where the mesh is not in `res`.
+pub fn draw_reaches(draws: &[EnvDraw], res: &crate::scene_resources::SceneResources) -> Vec<u8> {
+    draws
+        .iter()
+        .map(|d| res.tmds.get(d.res_tmd).map_or(0, |t| draw_reach(d, &t.tmd)))
+        .collect()
+}
+
 /// Why a placement produced no [`EnvDraw`]. Surfaced so callers can log
 /// diagnostics (the shell's `LEGAIA_DIAG_PLACE` path) without re-walking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

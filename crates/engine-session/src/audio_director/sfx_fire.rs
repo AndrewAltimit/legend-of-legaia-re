@@ -651,7 +651,12 @@ impl<S: AudioSink> AudioDirector<S> {
         // voices and emitters stay queued on the world: they key once the
         // old scene's voices are cut and its banks restaged
         // ([`Self::begin_scene_switch`]).
+        // A release is not held: it is the departing scene's emitter freed
+        // by the walk's teardown, which keys its voice off on the frame it
+        // runs (`map01_tree_revival_cutscene`'s emitter, freed `580` vsyncs
+        // in, under the door's fade).
         if self.scene_switch_holding() {
+            self.drive_sfx_emitters(&world.take_sfx_emitter_releases());
             self.settle_evicted_voices();
             return;
         }
@@ -687,6 +692,7 @@ impl<S: AudioSink> AudioDirector<S> {
     /// PORT: FUN_80021DF4 (the mode-5 arm's driver calls)
     pub fn drive_sfx_emitters(&mut self, ops: &[legaia_engine_vm::sfx_emitter::EmitterOp]) {
         use legaia_engine_vm::sfx_emitter::EmitterOp;
+        let mut keyed: Vec<((i32, i16), std::ops::Range<i32>)> = Vec::new();
         for op in ops {
             let (cue, voice) = match *op {
                 EmitterOp::Key { cue, voice, .. }
@@ -715,6 +721,23 @@ impl<S: AudioSink> AudioDirector<S> {
                 })
             };
             let Some(((program, tone, note, count), vab)) = resolved else {
+                // The door's switch cleared the scene's descriptors before
+                // the walk's teardown freed the emitter: key off the span its
+                // key started (`map01_tree_revival_cutscene`'s rumble,
+                // freed under the fade).
+                if matches!(op, EmitterOp::Release { .. })
+                    && let Some(i) = self
+                        .emitter_spans
+                        .iter()
+                        .position(|(k, _)| *k == (cue, voice))
+                {
+                    let (_, span) = self.emitter_spans.swap_remove(i);
+                    let stop: Vec<u8> = span
+                        .filter(|v| (0..24).contains(v))
+                        .map(|v| v as u8)
+                        .collect();
+                    self.stop_sfx_voices(&stop);
+                }
                 continue;
             };
             // The key and release arms walk `row[3] & 0x1F` voices from the
@@ -737,6 +760,10 @@ impl<S: AudioSink> AudioDirector<S> {
             match *op {
                 EmitterOp::Key { .. } if self.undrawn => {}
                 EmitterOp::Key { vol_l, vol_r, .. } => {
+                    keyed.push((
+                        (cue, voice),
+                        legaia_engine_vm::sfx_emitter::emitter_voices(voice, count),
+                    ));
                     let voices: Vec<_> = voices.collect();
                     self.audio.with_spu(|spu| {
                         for (v, i) in voices {
@@ -766,9 +793,17 @@ impl<S: AudioSink> AudioDirector<S> {
                     self.audio.stage_bgm_volume_writes(mask);
                 }
                 EmitterOp::Release { .. } => {
+                    keyed.retain(|(k, _)| *k != (cue, voice));
+                    self.emitter_spans.retain(|(k, _)| *k != (cue, voice));
                     let stop: Vec<u8> = voices.map(|(v, _)| v as u8).collect();
                     self.stop_sfx_voices(&stop);
                 }
+            }
+        }
+        for (key, span) in keyed {
+            match self.emitter_spans.iter_mut().find(|(k, _)| *k == key) {
+                Some(e) => e.1 = span,
+                None => self.emitter_spans.push((key, span)),
             }
         }
     }

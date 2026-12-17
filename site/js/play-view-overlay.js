@@ -300,12 +300,22 @@
         try { dlgJson = this.rt.play_dialog_draws_json(ov.width, ov.height); }
         catch (e) { dlgJson = null; }
       }
+      /* A cutscene's narration crawl or title card can be up under a reading
+       * box (`urudre1` P2[2] scrolls its crawl beneath Vahn's call): the
+       * window draws the crawl ahead of the field message layer
+       * (`hud/text_list.rs`), so the box branch below paints it too. */
+      let cutJson = null;
+      if (this._cut && (this._cut.narration || this._cut.card)
+          && typeof this.rt.play_cutscene_text_draws_json === 'function') {
+        try { cutJson = this.rt.play_cutscene_text_draws_json(ov.width, ov.height); }
+        catch (e) { cutJson = null; }
+      }
       /* The canvas keeps its pixels. The answers these layers paint from are
        * all of what they read, so a frame that hands back the strings the last
        * one painted has nothing to do: the field HUD standing still costs no
        * parse, no blit and no fresh canvas for the compositor. */
       const washJson = this._textWashJson();
-      const paintKey = [shopJson, dlgJson, this._menuFont, this._menuChrome, ov.width, ov.height, washJson];
+      const paintKey = [shopJson, dlgJson, this._menuFont, this._menuChrome, ov.width, ov.height, washJson, cutJson];
       if (paintedLast && paintKey.every((v, i) => v === paintedLast[i])) {
         this._overlayPainted = paintedLast;
         this._dialogFill = fillLast;
@@ -389,9 +399,16 @@
           }
         }
         if (this._menuChrome) this._menuChrome.blit(ctx, dlg.sprites);
+        let crawl = null;
+        if (cutJson !== null) {
+          try { crawl = JSON.parse(cutJson); }
+          catch (e) { crawl = null; }
+        }
+        const crawlTexts = crawl && crawl.open ? crawl.texts : null;
+        if (crawlTexts && this._menuFont) this._menuFont.blit(ctx, crawlTexts);
         if (this._menuFont) this._menuFont.blit(ctx, dlg.texts);
         this._overlayActive = true;
-        this._applyTextWash(ctx, ov, shopBlack ? null : [dlg.sprites, dlg.texts, overlayDrew && shop.sprites, overlayDrew && shop.texts], paintKey);
+        this._applyTextWash(ctx, ov, shopBlack ? null : [dlg.sprites, dlg.texts, crawlTexts, overlayDrew && shop.sprites, overlayDrew && shop.texts], paintKey);
         /* Blitters that were still missing at the key's read came up inside
          * this paint, so the next frame's key differs and paints once more. */
         this._overlayPainted = paintKey;
@@ -410,7 +427,7 @@
           || this._cut.caption_alpha > 0.001)
           && typeof this.rt.play_cutscene_text_draws_json === 'function') {
         let txt = null;
-        try { txt = JSON.parse(this.rt.play_cutscene_text_draws_json(ov.width, ov.height)); }
+        try { txt = JSON.parse(cutJson !== null ? cutJson : this.rt.play_cutscene_text_draws_json(ov.width, ov.height)); }
         catch (e) { txt = null; }
         this._ensureMenuBlitters();
         ctx.clearRect(0, 0, ov.width, ov.height);

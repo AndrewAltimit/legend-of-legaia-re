@@ -509,6 +509,25 @@ pub(super) fn under_levelled(session: &NativeSession) -> Vec<(u8, u8, u8)> {
     })
 }
 
+/// Whether a present member stands below the anchors' target level itself,
+/// with no margin over it ([`under_levelled`] adds one).
+pub(super) fn below_target(session: &NativeSession) -> bool {
+    let w = &session.host.world;
+    TARGET_LEVELS.with(|t| {
+        let t = t.borrow();
+        w.present_party_list().into_iter().any(|ch| {
+            let want = t.get(usize::from(ch)).copied();
+            let have = w
+                .party
+                .roster
+                .members
+                .get(usize::from(ch))
+                .map(|m| m.level());
+            matches!((want, have), (Some(want), Some(have)) if have < want)
+        })
+    })
+}
+
 /// Levels over the anchors' target a party trains to: the anchors are one
 /// player's growth, and the hand's fights are dealt off other streams, so a
 /// party a level under them met the bosses the anchors' player only just

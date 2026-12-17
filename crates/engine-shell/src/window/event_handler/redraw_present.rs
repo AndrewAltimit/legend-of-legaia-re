@@ -250,17 +250,17 @@ pub(super) fn capture_sweep_frame<'a>(
                 }
                 Err(e) => {
                     eprintln!("screenshot write failed: {e:#}");
-                    std::process::exit(1);
+                    crate::window::exit_process(1);
                 }
             },
             Err(e) => {
                 eprintln!("screenshot capture failed: {e:#}");
-                std::process::exit(1);
+                crate::window::exit_process(1);
             }
         }
         if last_tick.is_some_and(|lt| tick_no >= lt) {
             flush_capture_audio();
-            std::process::exit(0);
+            crate::window::exit_process(0);
         }
     }
 }
@@ -646,7 +646,7 @@ impl PlayWindowApp {
                 "phase gate not met by tick {} (action state 0x{:02X})",
                 self.tick_no, self.session.host.world.battle_ctx.action_state
             );
-            std::process::exit(3);
+            crate::window::exit_process(3);
         }
         let capture_due = self.screenshot.as_ref().is_some_and(|sc| {
             sc.path.is_some()
@@ -680,16 +680,16 @@ impl PlayWindowApp {
                             img.height,
                             self.tick_no
                         );
-                        std::process::exit(0);
+                        crate::window::exit_process(0);
                     }
                     Err(e) => {
                         eprintln!("screenshot write failed: {e:#}");
-                        std::process::exit(1);
+                        crate::window::exit_process(1);
                     }
                 },
                 Err(e) => {
                     eprintln!("screenshot capture failed: {e:#}");
-                    std::process::exit(1);
+                    crate::window::exit_process(1);
                 }
             }
         }
@@ -1160,11 +1160,11 @@ impl PlayWindowApp {
                         rec.path.display(),
                         rec.start
                     );
-                    std::process::exit(0);
+                    crate::window::exit_process(0);
                 }
                 Err(e) => {
                     eprintln!("audio wav: write {}: {e:#}", rec.path.display());
-                    std::process::exit(1);
+                    crate::window::exit_process(1);
                 }
             }
         }
@@ -2606,7 +2606,7 @@ impl PlayWindowApp {
                 rec.shots,
                 rec.dir.display()
             );
-            std::process::exit(0);
+            crate::window::exit_process(0);
         }
     }
 

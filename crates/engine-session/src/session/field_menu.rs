@@ -6,6 +6,15 @@ use super::*;
 /// The player's engaged bit (`+0x10 & 0x80000`) the menu accept raises.
 const PAUSE_ENGAGED_BIT: u32 = 0x0008_0000;
 
+/// Where a closed pause session stands ([`BootSession::pause_session_holds_player`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PauseRelease {
+    /// The lifting ramp runs (or the reload hold ahead of it).
+    Ramp,
+    /// The ramp has run out: the session's teardown frame, `vsyncs` left.
+    Teardown(u8),
+}
+
 impl<S: AudioSink> BootSession<S> {
     /// Open the in-field pause menu (the retail Start-press path into the
     /// CARD mode pair, `game_mode 0x17`). Builds a [`FieldMenuSession`]
@@ -162,6 +171,7 @@ impl<S: AudioSink> BootSession<S> {
             // `0x801D02F0..0x801D0308`), which holds the walk, the talk and
             // the menu accept themselves.
             self.pause_wipe.open();
+            self.pause_release = None;
             let resume = self.field_menu_resume;
             let world = &mut self.host.world;
             world.menu.suspended_mode = Some(resume);
@@ -213,11 +223,39 @@ impl<S: AudioSink> BootSession<S> {
                 world.mode = self.field_menu_resume;
                 world.menu.suspended_mode = None;
             }
-            // The engaged bit the press raised goes with the menu (retail's
-            // field re-install seats the player afresh).
-            if let Some(a) = world
-                .player_actor_slot
-                .and_then(|s| world.actors.get_mut(usize::from(s)))
+            // The engaged bit the press raised stays up while the session
+            // runs on past the close. On a Door of Wind or Door of Light the
+            // travel art runs on from the pause session with the player still
+            // engaged, up to the warp (a retail Door of Wind film reads the
+            // player's `+0x10` at `0x090A0880` from the close to the warp,
+            // `captures/film-retail/_w84-s2c/menu_doorwind`), and the party
+            // HUD's rearm arm (`0x801D0DC0`) holds the readout down; the warp
+            // releases it. On a plain close the session lifts the level in
+            // phase `4` and tears down a frame after it reaches `0`: phase 4
+            // ends by storing the exit code less one as the next state
+            // (`0x801ED4F4..0x801ED508`), which is the teardown arm for a
+            // plain close and the travel arms for a door. The player's tick
+            // skips the pad controller under the bit the whole time - no walk,
+            // no talk, no menu accept: a cold-booted PCSX-Redux run over
+            // `rikuroa` reads the bit up for `30` vsyncs from the field's
+            // return at step `2` and the Triangle pressed on the return's
+            // first vsync opens nothing. A menu closed before its wipe ramped
+            // has no session to wait on.
+            // REF: FUN_801ED308 (phase 4, `0x801ED4CC..0x801ED508`), FUN_801D1344 (`0x801D1694`)
+            let travel = world.menu.pending_warp.is_some()
+                || world.menu.pending_escape
+                || world.pause_session_active();
+            let ramps = matches!(
+                self.pause_wipe,
+                legaia_engine_system::pause_wipe::PauseWipe::Closing { .. }
+                    | legaia_engine_system::pause_wipe::PauseWipe::Reloading { .. }
+            );
+            if !travel && ramps {
+                self.pause_release = Some(PauseRelease::Ramp);
+            } else if !travel
+                && let Some(a) = world
+                    .player_actor_slot
+                    .and_then(|s| world.actors.get_mut(usize::from(s)))
             {
                 a.move_state.flags &= !PAUSE_ENGAGED_BIT;
             }
@@ -246,20 +284,8 @@ impl<S: AudioSink> BootSession<S> {
     pub fn step_pause_wipe(&mut self) {
         let step = self.host.world.clock.frame_step;
         self.pause_wipe.tick(step);
-        // The pass that spawns the menu hands the mode word over: retail's
-        // `CARD INIT` (`0x16`) reads from the next vsync, and the field
-        // stops there.
-        if self.field_menu.is_some()
-            && self.host.world.menu.suspended_mode.is_some()
-            && self.pause_wipe.menu_spawned()
-        {
-            self.enter_card_mode();
-            // Retail-faithful mode: the menu overlay's CD load before the
-            // menu's first frame (`LOAD_HOLD_OPEN_VSYNCS`).
-            if !self.host.world.toggles.skip_load_holds {
-                self.pause_wipe.hold_for_load();
-            }
-        }
+        self.step_pause_release(step);
+        self.hand_over_spawned_menu(step.max(1));
         // The load hold: the field is stopped and its last frame stands under
         // the curtain, drawn by the field's rules (`World::draw_mode`), until
         // the hold ends.
@@ -282,6 +308,74 @@ impl<S: AudioSink> BootSession<S> {
                 self.mode_seat.adopt_scene_mode(resume);
             }
         }
+    }
+
+    /// The frame after the pass that spawns the menu hands the mode word
+    /// over: the field runs that frame whole (`PauseWipe::Spawning`), and
+    /// retail's `CARD INIT` (`0x16`) reads from the vsync its draws land on,
+    /// where the field stops. [`Self::tick`] ends the frame as its world tick
+    /// returns ([`Self::finish_pause_spawn`]). `since` is the vsyncs since
+    /// the spawning pass, which the load hold counts from.
+    fn hand_over_spawned_menu(&mut self, since: u8) {
+        if self.field_menu.is_some()
+            && self.host.world.menu.suspended_mode.is_some()
+            && self.pause_wipe.menu_spawned()
+        {
+            self.enter_card_mode();
+            // Retail-faithful mode: the menu overlay's CD load before the
+            // menu's first frame (`LOAD_HOLD_OPEN_VSYNCS`).
+            if !self.host.world.toggles.skip_load_holds {
+                self.pause_wipe.hold_for_load(since);
+            }
+        }
+    }
+
+    /// End the frame after the spawning pass on the tick that ran it: the
+    /// field's work is done and the mode word moves (`CARD INIT`). A host
+    /// that ticks the world itself calls it after a world tick.
+    pub fn finish_pause_spawn(&mut self) {
+        let world = &self.host.world;
+        if !world.clock.game_tick_fired {
+            return;
+        }
+        let step = world.clock.frame_step;
+        // The frame opens on the vsync after the spawning pass's.
+        if self.pause_wipe.finish_spawn(step) {
+            self.hand_over_spawned_menu(1);
+        }
+    }
+
+    /// Whether a pause session whose menu has closed still runs and holds
+    /// the player's engaged bit: through the lifting ramp and the session's
+    /// teardown frame after it.
+    pub fn pause_session_holds_player(&self) -> bool {
+        self.pause_release.is_some()
+    }
+
+    /// One vsync of a closed pause session: the ramp's end starts the
+    /// teardown frame, whose end drops the engaged bit the press raised.
+    fn step_pause_release(&mut self, step: u8) {
+        self.pause_release = match self.pause_release {
+            Some(PauseRelease::Ramp)
+                if self.pause_wipe == legaia_engine_system::pause_wipe::PauseWipe::Idle =>
+            {
+                Some(PauseRelease::Teardown(step.max(1)))
+            }
+            Some(PauseRelease::Teardown(left)) if left > 1 => {
+                Some(PauseRelease::Teardown(left - 1))
+            }
+            Some(PauseRelease::Teardown(_)) => {
+                let world = &mut self.host.world;
+                if let Some(a) = world
+                    .player_actor_slot
+                    .and_then(|s| world.actors.get_mut(usize::from(s)))
+                {
+                    a.move_state.flags &= !PAUSE_ENGAGED_BIT;
+                }
+                None
+            }
+            other => other,
+        };
     }
 
     /// Whether the open pause menu reads the pad on its next frame: it has

@@ -81,14 +81,14 @@
    },
    "town01": {
     "enhanced": {
-     "alloc_kb_per_frame": 893.7,
+     "alloc_kb_per_frame": 876.8,
      "allocs_per_frame": 656.1,
-     "draws_per_frame": 68
+     "draws_per_frame": 66
     },
     "retail": {
      "alloc_kb_per_frame": 553.8,
      "allocs_per_frame": 433.2,
-     "draws_per_frame": 46
+     "draws_per_frame": 44
     }
    },
    "world_map": {

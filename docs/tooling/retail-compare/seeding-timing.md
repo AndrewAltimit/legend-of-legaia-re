@@ -380,7 +380,16 @@ fires every `period / step + 1` ticks. The rotations that it fired over the last
 are undone (`scroll_fires_within`, `unrotate_rect`). `jouine`'s two flesh columns, period `2` on a
 step-`3` frame, fire every tick.
 
-Two cases need more care:
+The step is the one the two displayed passes ran (`scroll_lag_step`), not the history's rung. A
+history of clamped entries (`0x2BC` in all sixteen) reads step `3` off its largest entry, while
+each pass behind a clamp ran step `4` (`pass_steps`, confirmed by the older table's floor or the
+pacer's step bytes, `display_pass_steps`). Burning Attack's fire tunnel, PROT 0903's row scroller
+on `(504, 112, 8, 128)` at `dy 1`, therefore goes back eight rows and not six:
+`gimard_burning_attack` reads `.9998`, against `.7002` on the rung, and the scrollers of
+`cort_mystic_circle_mid_cast` (the shield sphere), Big Wave, Doomsday and Genocidal Cannon close
+part of their difference the same way. Passes of two different steps keep the rung.
+
+Three cases need more care:
 
 - **Two parts on one rect.** Each rolls it, so every part's rolls are undone (`keikoku`'s mist
   holds two on `(576, 0, 32, 256)`).
