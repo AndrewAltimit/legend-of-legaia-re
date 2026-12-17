@@ -1488,8 +1488,8 @@ pub struct BattleState {
     pub frame_step_seed_pass_phases: (u8, u8),
     /// Whether [`Self::frame_step_seed_phase`] keys on the phase a pass
     /// entered on ([`Self::frame_step_seed_pass_phases`]) rather than the
-    /// one the action SM's step left: set for a PCSX-Redux capture, whose
-    /// clock the passes ahead of the arm are priced on. Not a retail field.
+    /// one the action SM's step left: set for a capture-band seed, whose
+    /// opening passes are priced on the census. Not a retail field.
     pub frame_step_seed_phase_on_entry: bool,
     /// The last module arm a capture-band step seed speaks for: the
     /// capture's own arm. The ring a capture holds is its arm's passes, so

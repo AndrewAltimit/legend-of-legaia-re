@@ -1514,14 +1514,18 @@ pub(super) fn battle_image(
         }
         if let Some(phase) = battle.frame_step_seed_phase() {
             env.push(("LEGAIA_BATTLE_FRAME_STEP_PHASE", phase.to_string()));
-            // On a PCSX-Redux capture the arm opens on the pass that enters
-            // it, the passes ahead priced on the clock the price is fitted
-            // to; on Mednafen's that price reads a step dear, and the pass
-            // that stores the arm's phase keeps the seed
-            // (`cort_evolved_final_crisis_mid_cast` `3` differing pixels
-            // against `1953`).
-            if crate::retail_compare_image::capture_emulator() == "pcsx-redux" {
+            // A capture-band seed (`RetailBattle::capture_band_seed_priced`)
+            // opens on the pass that enters the arm, and the band's opening
+            // passes are priced on the census from the pager on, not on the
+            // lead-in's action-state table (`LEGAIA_DIAG_LEADIN_BAND`): the
+            // table's PCSX-Redux row over Mednafen's poll share read `647`
+            // a pass where `cort_evolved_final_crisis_mid_cast`'s ring holds
+            // `333..390` (`cort_mystic_circle_mid_cast` `5374` differing
+            // pixels to `13`). An arm-scoped seed opens on the pass that
+            // stores the arm's phase.
+            if battle.capture_band_seed_priced() {
                 env.push(("LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY", "1".to_string()));
+                env.push(("LEGAIA_DIAG_LEADIN_BAND", "1".to_string()));
             }
         }
         // A capture-band seed is the capture arm's ring: the arms after it

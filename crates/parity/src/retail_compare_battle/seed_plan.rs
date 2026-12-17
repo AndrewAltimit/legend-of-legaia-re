@@ -119,16 +119,15 @@ impl RetailBattle {
     }
 
     /// Whether [`Self::capture_band_image_seed`] opens on the capture's arm
-    /// with the passes ahead of it priced: on a PCSX-Redux capture, whose
-    /// clock the price is fitted to. On Mednafen's the price of those passes
-    /// reads a step over what the captures show (`cort_mystic_circle_mid_cast`
-    /// `2637` differing pixels priced, `13` with arm 0 on step `2`;
-    /// `cort_evolved_final_crisis_mid_cast` `1953` priced, `3` seeded from the
-    /// band's first pass), so a Mednafen capture keeps the seed over the band.
+    /// with the passes ahead of it priced, on either emulator's capture. The
+    /// band's opening passes are priced on the census from the pager on
+    /// (`LEGAIA_DIAG_LEADIN_BAND`, the image child's lead-in handing over
+    /// there): the lead-in's action-state table holds a PCSX-Redux row, and
+    /// on a Mednafen capture it read a step over the ring
+    /// (`cort_mystic_circle_mid_cast` `2637` differing pixels on the table,
+    /// `13` on the census).
     pub fn capture_band_seed_priced(&self) -> bool {
-        crate::retail_compare_image::capture_emulator() == "pcsx-redux"
-            && self.frame_step_seed().is_none()
-            && self.capture_band_image_seed().is_some()
+        self.frame_step_seed().is_none() && self.capture_band_image_seed().is_some()
     }
 
     /// The module arm a capture-band step seed waits for
