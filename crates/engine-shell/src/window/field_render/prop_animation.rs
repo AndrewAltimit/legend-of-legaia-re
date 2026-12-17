@@ -316,6 +316,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
                 if let Some(i) = p.baked.color {
@@ -325,6 +326,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
                 continue;
@@ -400,6 +402,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
             }
@@ -425,6 +428,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
+                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
                     });
                 }
             }

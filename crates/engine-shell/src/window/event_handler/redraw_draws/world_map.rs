@@ -408,7 +408,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 order_marks.push((draws.len(), record_order(Some(&p.key))));
                 draws.push(SceneDraw {
                     mesh,
-                    mvp: cam * p.mesh_model(),
+                    mvp: p.draw_mvp(cam, linked),
                     cue: posed_cue(&p.record),
                 });
             }
@@ -421,7 +421,7 @@ impl<'m> DrawCtx<'_, 'm> {
             order_marks.push((draws.len(), record_order(Some(&p.key))));
             draws.push(SceneDraw {
                 mesh,
-                mvp: cam * p.mesh_model(),
+                mvp: p.draw_mvp(cam, linked),
                 cue: posed_cue(&p.record),
             });
         }
@@ -434,7 +434,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
                 color_draws.push(ColorSceneDraw {
                     mesh,
-                    mvp: cam * p.mesh_model(),
+                    mvp: p.draw_mvp(cam, linked),
                     cue: posed_cue(&p.record),
                 });
             }
@@ -447,7 +447,7 @@ impl<'m> DrawCtx<'_, 'm> {
             color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
             color_draws.push(ColorSceneDraw {
                 mesh,
-                mvp: cam * p.mesh_model(),
+                mvp: p.draw_mvp(cam, linked),
                 cue: posed_cue(&p.record),
             });
         }

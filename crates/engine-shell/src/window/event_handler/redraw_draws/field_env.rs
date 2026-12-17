@@ -569,7 +569,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                     draws.push(SceneDraw {
                         mesh,
-                        mvp: cam * p.mesh_model(),
+                        mvp: p.draw_mvp(cam, linked),
                         cue: object_cue(*record),
                     });
                 }
@@ -593,7 +593,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 draws.push(SceneDraw {
                     mesh,
-                    mvp: cam * p.mesh_model(),
+                    mvp: p.draw_mvp(cam, linked),
                     cue: object_cue(*record),
                 });
             }
@@ -692,7 +692,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh,
-                        mvp: cam * p.mesh_model(),
+                        mvp: p.draw_mvp(cam, linked),
                         cue: object_cue(*record),
                     });
                 }
@@ -716,7 +716,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 color_draws.push(ColorSceneDraw {
                     mesh,
-                    mvp: cam * p.mesh_model(),
+                    mvp: p.draw_mvp(cam, linked),
                     cue: object_cue(*record),
                 });
             }
