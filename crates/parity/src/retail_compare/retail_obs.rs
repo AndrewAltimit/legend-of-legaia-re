@@ -1432,6 +1432,13 @@ impl RetailObs {
             env.push(("LEGAIA_SEAT_FOG_OFFSET", offset.to_string()));
             let [r, g, b] = self.fog_tint;
             env.push(("LEGAIA_SEAT_FOG_TINT", format!("{r},{g},{b}")));
+        } else if self.fog_gate && matches!(self.class, StateClass::Field | StateClass::WorldMap) {
+            // A raised gate over an empty pool says so: the child's own pool
+            // spawned on its own `rand()` stream, and its sheets are not
+            // retail's. `urudre2_dark_floor` holds the gate up and no live
+            // record, every sheet its emitter spawned in the shot having
+            // culled off screen on its first walk.
+            env.push(("LEGAIA_SEAT_FOG", "none".to_string()));
         }
         // A field or overworld state that holds no sheet says so: the child
         // ran the scene from its entry, and an emitter that spawned on the way
