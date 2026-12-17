@@ -230,10 +230,10 @@ passes was one too many on a PCSX-Redux state saved before its walk.
 
 ### A raised gate over an empty pool
 
-The child installs only live records, so a state whose pool holds none passes no
-`LEGAIA_SEAT_FOG`, and the frame draws whatever the child's own pool spawned. With the gate up and
-a region enabled, that pool fills on the child's own `rand()` stream, so its sheets stand where no
-retail sheet does. An empty pool under a raised gate is a real retail state: a shot that frames a
+The child installs only live records. Left to itself under a raised gate and an enabled region,
+it fills its own pool on its own `rand()` stream, so its sheets stand where no retail sheet does.
+A field or world-map state whose gate is up over no live record therefore passes
+`LEGAIA_SEAT_FOG=none`, which installs the empty pool retail holds. An empty pool under a raised gate is a real retail state: a shot that frames a
 small part of the visible-tile window culls most new sheets on their first walk
 ([the pool's cull](../../subsystems/field-ambient-fx.md#a-raised-gate-can-hold-an-empty-pool)).
 
@@ -241,9 +241,8 @@ small part of the visible-tile window culls most new sheets on their first walk
 no live record, and neither of its two ordering tables holds a sheet (CLUT `0x7640`). The child
 drew four half-sheets of its own pool across the top right of the floor, and the subtractive
 purple grade left them as a brighter patch, two 5-bit steps up on every channel, over rows
-`0..31`. With the shake corrected (`field-shake-displayed-pair`), installing an empty pool
-(`LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG=none'`) takes the still from `.9510` to `.9998`; on its
-own it takes it from `.4005` to `.4237`.
+`0..31`. With the shake corrected (`field-shake-displayed-pair`), the empty pool takes the still from `.9510` to `.9998`; on its own it takes it from `.4005` to
+`.4237`.
 
 ### Vertical offset
 

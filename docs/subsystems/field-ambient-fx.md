@@ -1011,6 +1011,8 @@ not the cause. The chain is exact on the RAM's words, so the corner comes from t
 the still is seated on. Those are the displayed pass's, rewound from the RAM's, and the
 corrected follow-ease seat is itself a sweep result.
 
+### A spawned sheet drifts along its spawner's yaw
+
 `garmel`'s cave mist is the same family on a different tree: stager record
 `14` re-seats itself at `(3008, y, 8128)` with a random `y` and a random yaw
 (`2F 05` writes `rand` into the `07` and `06` operands that follow it) and
