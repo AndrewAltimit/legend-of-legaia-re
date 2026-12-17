@@ -52,14 +52,6 @@ how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG=none' (an empty pool installed on
 evidence = "The state's RAM holds the gate _DAT_8007B854 at 1, its one MAN region enabled, the live word _DAT_8007BCA8 at 0 and no record with its alive byte set; neither of its two ordering tables (ot-soft records 0 and 1) holds a CLUT 0x7640 packet. A PCSX-Redux probe from the state finds the emitter spawning from its first pass and every new record freed: over 29 walks, 67 slot pops (0x801D647C), 67 frees (0x8003F800), 153 of 172 halves culled in FUN_8003F86C, so the shot keeps few sheets (docs/subsystems/field-ambient-fx.md#a-raised-gate-can-hold-an-empty-pool). The child's own pool, under the same gate, drew 34 to 43 half-sheets through the shot before the cut and kept four across it. Shake-corrected, the still reads .9510 with the child's sheets and .9998 with an empty pool; with the shake seated it reads .4005 and .4237."
 
 [[cause]]
-id = "fog-pool-empty-unseated"
-kind = "test-setup"
-method = "correct"
-what = "A field state whose fog pool holds no live record under a raised gate passes no fog seat, so the image child draws the sheets its own pool spawned on its own rand() stream. urudre2_dark_floor's frame carries four half-sheets (CLUT 0x7640, page 0x27, additive) across the floor's top right, rows 0..31, which the subtractive purple grade leaves two 5-bit steps bright on every channel; retail's frame has none."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG=none' (an empty pool installed on the captured frame), run over the field-shake-displayed-pair correction: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_CUTCAM_EYE=-1258,3522;LEGAIA_SEAT_FOG=none'."
-evidence = "The state's RAM holds the gate _DAT_8007B854 at 1, its one MAN region enabled, the live word _DAT_8007BCA8 at 0 and no record with its alive byte set; neither of its two ordering tables (ot-soft records 0 and 1) holds a CLUT 0x7640 packet. A PCSX-Redux probe from the state finds the emitter spawning from its first pass and every new record freed: over 29 walks, 67 slot pops (0x801D647C), 67 frees (0x8003F800), 153 of 172 halves culled in FUN_8003F86C, so the shot keeps few sheets (docs/subsystems/field-ambient-fx.md#a-raised-gate-can-hold-an-empty-pool). The child's own pool, under the same gate, drew 34 to 43 half-sheets through the shot before the cut and kept four across it. Shake-corrected, the still reads .9510 with the child's sheets and .9998 with an empty pool; with the shake seated it reads .4005 and .4237."
-
-[[cause]]
 id = "fog-sheets-newest-offset-word"
 kind = "test-setup"
 method = "correct"
