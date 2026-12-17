@@ -279,8 +279,9 @@ choice is stored under `legaia.touch-pad`. Hiding it releases whatever it held. 
 one of its buttons is pressed, prompts name the pad's buttons instead of keys
 (`pad_note_touch`), until a key or a controller is pressed.
 
-The Controls card carries the native touch rows a page can honour: *On-screen
-opacity* (20 to 100%), *On-screen size* (60 to 150%) and *Vibrate on touch*
+The Controls card carries the native touch rows a page can honour, under the
+launcher's and the Android settings' names: *Controls opacity* (20 to 100%),
+*Controls size* (60 to 150%) and *Vibrate on touch*
 (`navigator.vibrate`, a 12 ms tick under each press; the box is disabled where the
 browser has no motor API), stored under `legaia.touch-look` and handed to the pad's
 `setLook`. Size scales the D-pad from its bottom left and the face buttons from
