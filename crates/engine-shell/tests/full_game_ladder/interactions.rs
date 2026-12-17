@@ -335,7 +335,8 @@ pub(super) fn interact_at(
                 Reach::Short(_)
                     if walking(session)
                         && !session.host.world.field_scripts_held_for_battle()
-                        && flags_of_world(session) != at_start =>
+                        && beyond_fight_marker(&flags_of_world(session))
+                            != beyond_fight_marker(&at_start) =>
                 {
                     break;
                 }
@@ -498,6 +499,23 @@ pub(super) fn interact_at(
         restore_player_xz(session, (bx, bz));
     }
     last
+}
+
+/// The flag every won random fight leaves up (`0x035`, raised on each
+/// `[battle] ended` of a won fight in the trace).
+const FIGHT_WON_MARKER: u16 = 0x035;
+
+/// `flags` less [`FIGHT_WON_MARKER`]: a fight won on the walk to a seat is
+/// not the prop's beat. Split `nilboa`'s prop at (47, 112): the walk from
+/// the tunnel mouth won a fight before its band turned it back, read as a
+/// played beat, and the leader was never handed on to the member who
+/// walks there (seed 6).
+pub(super) fn beyond_fight_marker(flags: &BTreeSet<u16>) -> BTreeSet<u16> {
+    flags
+        .iter()
+        .copied()
+        .filter(|&f| f != FIGHT_WON_MARKER)
+        .collect()
 }
 
 /// Cells of planned path the pad hand walks to a prop's seat in a scene

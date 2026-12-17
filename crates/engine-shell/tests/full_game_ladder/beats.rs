@@ -1165,7 +1165,7 @@ fn play_prop_beats(
                 && matches!(r, Run::Released)
                 && !examine_placements_allowed()
                 && placements_made() > try_placed
-                && flags_of_world(session) == try_flags
+                && beyond_fight_marker(&flags_of_world(session)) == beyond_fight_marker(&try_flags)
                 && swaps < 2
                 && swap_leader(session)
             {
