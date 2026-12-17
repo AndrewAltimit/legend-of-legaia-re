@@ -61,6 +61,9 @@ pub struct CutsceneState {
     /// blocks (a non-blocking crawl opens the next block the same tick the prior
     /// scrolls out) that a rising-edge `active`-watch would merge into one.
     pub narration_seq: u32,
+    /// The world frame ([`crate::world::World::frame`]) the current roller
+    /// was installed on: its first handler pass is the next game frame's.
+    pub narration_opened_frame: u64,
     /// Crawl parents a retirement or a kill released whose halt bit `0x400`
     /// is still to clear: the roller's `+0x94` link, by the crawl op's
     /// target byte ([`crate::world::World::release_crawl_parents`]). A kill
@@ -201,6 +204,7 @@ impl CutsceneState {
             finished_fmv: None,
             narration: None,
             narration_seq: 0,
+            narration_opened_frame: 0,
             crawl_released: Vec::new(),
             narration_seed: legaia_engine_field::cutscene_narration::RollerSeed::SCENE_RESET,
             timeline: None,

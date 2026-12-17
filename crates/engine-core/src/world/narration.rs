@@ -310,6 +310,7 @@ impl World {
         // `active && !was_active` observer can miss a block; observers count
         // this instead. Never reset within a scene's opening.
         self.cutscene.narration_seq = self.cutscene.narration_seq.wrapping_add(1);
+        self.cutscene.narration_opened_frame = self.frame;
     }
 
     /// `true` while the opening-cutscene narration is on screen (not yet

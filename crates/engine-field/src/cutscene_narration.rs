@@ -439,6 +439,23 @@ impl CutsceneNarration {
         !self.complete
     }
 
+    /// Run one pass of the handler for a game frame of `step` vsyncs, as the
+    /// actor walk runs `FUN_80037174` once a frame and the pass adds the
+    /// frame step `DAT_1F800393` it finds (`0x80037228..0x80037250`). A scene
+    /// whose step falls under the crawl (`opstati`'s second block, opened at
+    /// step `3`, scrolls under step `2` from its fifth line) climbs at the
+    /// step of each frame, not the one it was opened at. Returns what
+    /// [`Self::tick`] returns.
+    pub fn game_frame(&mut self, step: u16) -> bool {
+        if self.complete {
+            return false;
+        }
+        self.frame_step = step.max(1);
+        self.vsyncs = 0;
+        self.frame();
+        !self.complete
+    }
+
     /// The frame step this roller runs at.
     pub fn frame_step(&self) -> u16 {
         self.frame_step
