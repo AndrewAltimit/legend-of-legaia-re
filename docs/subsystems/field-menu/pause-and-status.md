@@ -126,6 +126,37 @@ a town. That is the only reason the Save row is reachable. `FUN_801E76D4` is
 the top-view debug renderer, not a second controller; see
 [`save-screen.md`](../save-screen.md#where-the-save-rows-pad-route-is).
 
+<a id="the-frame-after-the-spawn-and-the-hold-after-the-close"></a>
+
+### The frame after the spawn and the hold after the close
+
+The pause session `FUN_801ED308` runs once a game frame from the field's actor
+walk. The pass whose level crosses `0xF2 - 0x70` calls `FUN_801D841C`, which
+links the menu actor (`0x801ED3DC`), and the menu actor runs from the next
+frame's walk. That next frame is still a field frame: its ticks, its draws and
+its `rand()` calls all run, under the curtain one pass darker, and the mode
+word moves to `CARD INIT` (`0x16`) at its end. A cold-booted PCSX-Redux run
+over `rikuroa` (the free-running comparison's card-load stretch) reads the
+field's `79` draws of a frame and game mode `0x16` on the same vsync, one frame
+after the spawning pass (grade: capture, disassembly for the link). The port
+runs that frame as `PauseWipe::Spawning`: `PauseWipe::menu_spawned` is false
+through it, and `BootSession::tick` hands the mode word over as the frame's
+world tick returns (`BootSession::finish_pause_spawn`). The retail-faithful
+load hold (`LOAD_HOLD_OPEN_VSYNCS`) still counts from the spawning pass.
+
+The session outlives the menu. On the close it draws one more pass at `0xF2`,
+lowers the level by `10 * DAT_1F800393` a pass (phase `4`,
+`0x801ED4CC..0x801ED508`) and tears down a frame after the level reaches `0`.
+The player's engaged bit the accept raised stays up the whole time, so the
+field tick skips the pad controller (`0x801D1694`): no walk, no talk and no
+menu accept. The same `rikuroa` run reads the bit up for `30` vsyncs from the
+field's return at step `2`, and a Triangle pressed on the return's first vsync
+opens nothing. The port keeps the bit up through `PauseWipe::Closing` and one
+game frame after it (`BootSession::pause_session_holds_player`), and both
+hosts' pad accept (`BootSession::claim_tick`, and the headless `tick`) waits
+for it. The page's own menu button (`play_menu_open`) is not a pad press and
+is not held.
+
 ### Port: session and composition
 
 The port runs the menu as a two-level session owned by

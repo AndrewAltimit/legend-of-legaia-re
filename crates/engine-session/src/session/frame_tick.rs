@@ -479,6 +479,7 @@ impl<S: AudioSink> BootSession<S> {
                 self.press_field_menu({
                     let pad = &self.host.world.input;
                     pad.pad() & !pad.pad_prev() & self.menu_buttons != 0
+                        && !self.pause_session_holds_player()
                 }),
                 PauseMenuPress::Opened { .. }
             );
@@ -501,6 +502,7 @@ impl<S: AudioSink> BootSession<S> {
             self.camera_azimuth_override.take(),
         );
         let event = self.host.tick()?;
+        self.finish_pause_spawn();
         if let Some(bgm) = self.bgm.as_mut() {
             // SceneHost::route_bgm_events drains the world's pending BGM
             // events and dispatches into the director.

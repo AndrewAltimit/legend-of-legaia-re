@@ -77,6 +77,14 @@ pub enum PauseWipe {
     Picking { vsyncs: u8 },
     /// Phases `1..=3`: the field darkening, then held black under the menu.
     Opening { level: i32, vsyncs: u8 },
+    /// The game frame after the pass that spawned the menu (`FUN_801D841C`):
+    /// the menu actor the pass linked runs from the next frame's walk, so
+    /// this frame is still the field's - its ticks, its draws, its `rand()`
+    /// calls - under the curtain one pass darker, and the mode word goes to
+    /// `CARD INIT` at its end. A cold-booted PCSX-Redux run over `rikuroa`
+    /// reads the field's `79` draws of a frame and game mode `0x16` on the
+    /// same vsync, a frame after the spawning pass.
+    Spawning { level: i32, vsyncs: u8 },
     /// Phase `4`: the menu has closed and the field is brightening.
     Closing { level: i32, vsyncs: u8 },
     /// The menu has spawned and its overlay is loading
@@ -102,7 +110,7 @@ impl PauseWipe {
     /// before the first step down, as phase `3`'s last pass draws it.
     pub fn close(&mut self) {
         match *self {
-            PauseWipe::Opening { level, .. } => {
+            PauseWipe::Opening { level, .. } | PauseWipe::Spawning { level, .. } => {
                 *self = PauseWipe::Closing { level, vsyncs: 0 };
             }
             PauseWipe::Picking { .. } => *self = PauseWipe::Idle,
@@ -112,12 +120,36 @@ impl PauseWipe {
 
     /// Retail-faithful mode: hold the spawned menu off while its overlay
     /// loads. A no-op unless the opening ramp has just spawned the menu.
-    pub fn hold_for_load(&mut self) {
+    /// [`LOAD_HOLD_OPEN_VSYNCS`] runs from the spawning pass, and the hold
+    /// opens a game frame after it ([`PauseWipe::Spawning`]): `ran` is that
+    /// frame's vsyncs.
+    pub fn hold_for_load(&mut self, ran: u8) {
         if let PauseWipe::Opening { level, .. } = *self
             && self.menu_spawned()
         {
-            *self = PauseWipe::Loading { level, held: 0 };
+            *self = PauseWipe::Loading {
+                level,
+                held: u16::from(ran),
+            };
         }
+    }
+
+    /// The game frame after the spawning pass has run its field work
+    /// ([`PauseWipe::Spawning`]): the menu takes the frames from here. The
+    /// session calls it at the end of that frame's tick, so the mode word
+    /// moves on the vsync the frame's draws land on; [`Self::tick`] ends the
+    /// frame on its own a vsync later for a host that ticks no field.
+    /// Returns whether the wipe was spawning.
+    pub fn finish_spawn(&mut self, frame_step: u8) -> bool {
+        if let PauseWipe::Spawning { level, .. } = *self {
+            *self = PauseWipe::Opening {
+                level: (level + PAUSE_WIPE_STEP * i32::from(frame_step.max(1)))
+                    .min(PAUSE_WIPE_FULL),
+                vsyncs: 0,
+            };
+            return true;
+        }
+        false
     }
 
     /// Retail-faithful mode: the menu closed, hold black while the field
@@ -156,7 +188,25 @@ impl PauseWipe {
                 level,
                 vsyncs: vsyncs + 1,
             },
+            PauseWipe::Opening { level, .. }
+                if level + PAUSE_WIPE_SPAWN_OFFSET <= PAUSE_WIPE_FULL
+                    && (level + step).min(PAUSE_WIPE_FULL) + PAUSE_WIPE_SPAWN_OFFSET
+                        > PAUSE_WIPE_FULL =>
+            {
+                PauseWipe::Spawning {
+                    level: (level + step).min(PAUSE_WIPE_FULL),
+                    vsyncs: 0,
+                }
+            }
             PauseWipe::Opening { level, .. } => PauseWipe::Opening {
+                level: (level + step).min(PAUSE_WIPE_FULL),
+                vsyncs: 0,
+            },
+            PauseWipe::Spawning { level, vsyncs } if vsyncs + 1 < wait => PauseWipe::Spawning {
+                level,
+                vsyncs: vsyncs + 1,
+            },
+            PauseWipe::Spawning { level, .. } => PauseWipe::Opening {
                 level: (level + step).min(PAUSE_WIPE_FULL),
                 vsyncs: 0,
             },
@@ -193,7 +243,9 @@ impl PauseWipe {
     pub fn menu_spawned(&self) -> bool {
         match *self {
             PauseWipe::Opening { level, .. } => level + PAUSE_WIPE_SPAWN_OFFSET > PAUSE_WIPE_FULL,
-            PauseWipe::Picking { .. } | PauseWipe::Loading { .. } => false,
+            PauseWipe::Picking { .. } | PauseWipe::Spawning { .. } | PauseWipe::Loading { .. } => {
+                false
+            }
             _ => true,
         }
     }
@@ -205,12 +257,11 @@ impl PauseWipe {
     pub fn curtain_level(&self) -> Option<u8> {
         let level = match *self {
             PauseWipe::Opening { level, .. } if !self.menu_spawned() => level,
+            PauseWipe::Spawning { level, .. } => level,
             PauseWipe::Closing { level, .. } => level,
             PauseWipe::Picking { .. } => 0,
-            // The spawning pass's frame, one pass on, then black.
-            PauseWipe::Loading { level, held } if held < LOAD_HOLD_LAST_FRAME_VSYNCS => {
-                level + PAUSE_WIPE_STEP * 2
-            }
+            // The frame after the spawning pass, one pass on, then black.
+            PauseWipe::Loading { level, held } if held < LOAD_HOLD_LAST_FRAME_VSYNCS => level,
             PauseWipe::Loading { .. } | PauseWipe::Reloading { .. } => PAUSE_WIPE_FULL,
             _ => return None,
         };
@@ -257,7 +308,7 @@ mod tests {
                 spawned_at = Some(v);
             }
         }
-        assert_eq!(spawned_at, Some(16));
+        assert_eq!(spawned_at, Some(18), "a frame after the spawning pass");
         assert_eq!(
             w,
             PauseWipe::Opening {
@@ -313,15 +364,15 @@ mod tests {
         while !w.menu_spawned() {
             w.tick(2);
         }
-        w.hold_for_load();
+        w.hold_for_load(2);
         assert!(!w.menu_spawned());
         assert_eq!(w.curtain_level(), Some(160));
-        let mut n = 0;
+        let mut n = 2;
         while !w.menu_spawned() {
             w.tick(2);
             n += 1;
         }
-        assert_eq!(n, LOAD_HOLD_OPEN_VSYNCS);
+        assert_eq!(n, LOAD_HOLD_OPEN_VSYNCS, "from the spawning pass");
         w.close_with_reload();
         assert!(w.reloading());
         assert_eq!(w.curtain_level(), Some(0xF2));
