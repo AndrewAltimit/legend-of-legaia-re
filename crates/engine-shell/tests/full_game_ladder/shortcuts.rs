@@ -67,6 +67,13 @@ pub(super) fn dry_placement(scene: &str, anchor: (u8, u8), flags: &BTreeSet<u16>
         })
 }
 
+/// The flags under which prop `anchor` in `scene` was last played from
+/// placed seats alone, or refused for want of a walkable one, to no effect
+/// ([`note_placement`]).
+pub(super) fn refused_under(scene: &str, anchor: (u8, u8)) -> Option<BTreeSet<u16>> {
+    DRY_PLACED.with(|d| d.borrow().get(&(scene.to_string(), anchor)).cloned())
+}
+
 /// Record how the walked hand's beat on prop `anchor` in `scene` went:
 /// `dry` when it was played from placed seats alone and moved no flag
 /// (`flags` as they stand), else the memo is cleared.

@@ -191,6 +191,13 @@ pub(super) fn play_beats(
             dry_props.remove(&a);
             examined.remove(&a);
         }
+        // In the continuous run, a prop refused for want of a seat the walk
+        // takes is tried again once any flag has moved: what kept it out of
+        // reach is the gates and doors other props open, which its own
+        // record does not test. `dolk`'s fourth Lightning Gate key (P0[22]
+        // at (17, 12)) stands in a room that a one-way teleport behind the
+        // first three gates leads to.
+        rearm_refused(&name, &mut examined, &mut dry_props, &round_start);
         // A switch that opens a door standing shut comes first: the way on
         // may be behind it (`jiji` P0[3] opens P0[1] on the way to the
         // `map02` mouth; `bylon` P0[12] opens the West Voz exit's door
@@ -225,19 +232,33 @@ pub(super) fn play_beats(
         }
         if CROSSING_BEATS.with(std::cell::Cell::get) {
             let props_start = flags_of_world(session);
-            if let Some(s) = play_prop_beats(
-                session,
-                &mf,
-                &man,
-                &name,
-                &mut examined,
-                &mut dry_props,
-                &mut ran,
-                false,
-                false,
-            )? {
-                finish(session, log, ran);
-                return Ok(Some(s));
+            // The continuous run plays the crossing's props again while a
+            // pass raises a flag not seen up before, with the props it
+            // refused re-armed ([`rearm_refused`]): `dolk`'s first three
+            // Lightning Gates open the way to the fourth key's room.
+            let mut seen_up = props_start.clone();
+            for _ in 0..CROSSING_PROP_PASSES {
+                if let Some(s) = play_prop_beats(
+                    session,
+                    &mf,
+                    &man,
+                    &name,
+                    &mut examined,
+                    &mut dry_props,
+                    &mut ran,
+                    false,
+                    false,
+                )? {
+                    finish(session, log, ran);
+                    return Ok(Some(s));
+                }
+                let now = flags_of_world(session);
+                let fresh = now.difference(&seen_up).next().is_some();
+                seen_up.extend(now.iter().copied());
+                if examine_placements_allowed() || !fresh || !walking(session) {
+                    break;
+                }
+                rearm_refused(&name, &mut examined, &mut dry_props, &now);
             }
             if flags_of_world(session) != props_start {
                 finish(session, log, ran);
@@ -1652,6 +1673,16 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
             break;
         }
+        // The continuous run places nobody at a touch either, as at an
+        // examine ([`examine_placements_allowed`]).
+        if !try_pad && pad_hand() && !examine_placements_allowed() {
+            refuse_placement(format_args!(
+                "touch in {} for {anchor:?}: no side the walk takes: {}",
+                scene_name(session),
+                whys.join("; ")
+            ));
+            break;
+        }
         if !try_pad && pad_hand() && carried && !far && unwalkable_placement_refused() {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: {}",
@@ -1681,7 +1712,8 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
             && unreachable == sides.len()
             && (banded
                 || touch_moves_player(session, anchor)
-                || session.host.world.party.party_count > 1)
+                || session.host.world.party.party_count > 1
+                || !examine_placements_allowed())
         {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: out of reach: {}",
@@ -1924,6 +1956,36 @@ thread_local! {
     /// what the retail run had set by the time it got there.
     pub(super) static NEXT_ANCHOR_FLAGS: std::cell::RefCell<Option<BTreeSet<u16>>> =
         const { std::cell::RefCell::new(None) };
+}
+
+/// Prop passes a crossing's beats take in the continuous run, each after
+/// one that raised a flag not seen up before.
+const CROSSING_PROP_PASSES: usize = 4;
+
+/// In the continuous run, put the props refused for want of a seat the walk
+/// takes back in play once any flag has moved since: what kept them out of
+/// reach is the gates and doors other props open, which their own records
+/// do not test. `dolk`'s fourth Lightning Gate key (P0[22] at (17, 12))
+/// stands in a room that a one-way teleport behind the first three gates
+/// leads to.
+fn rearm_refused(
+    name: &str,
+    examined: &mut BTreeSet<(u8, u8)>,
+    dry_props: &mut BTreeMap<(u8, u8), BTreeSet<u16>>,
+    now: &BTreeSet<u16>,
+) {
+    if examine_placements_allowed() {
+        return;
+    }
+    let rearm: Vec<(u8, u8)> = examined
+        .iter()
+        .copied()
+        .filter(|&a| refused_under(name, a).is_some_and(|f| &f != now))
+        .collect();
+    for a in rearm {
+        dry_props.remove(&a);
+        examined.remove(&a);
+    }
 }
 
 /// Rounds of the talk + walk-on beat passes per scene visit.
