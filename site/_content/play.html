@@ -1872,10 +1872,17 @@ div.play-vis-head { cursor: default; }
     if (!runtime) return;
     supersedeStarts();
     if (view) { try { view.stop(); } catch (e) {} }
-    runBootTitle(onTitleOutcome);
     /* *Prepare graphics on the title* (off by default): the first entry's
-     * renderer and menu assets, built in the title's idle time. */
-    if (!view && prewarmTitleEl.checked) prewarmFirstEntry(runtime);
+     * renderer and menu assets, built in the title's idle time. Its WebGL
+     * context and programs are started here, ahead of the boot's first frame:
+     * the GPU process holds the page's frames while it creates a context,
+     * which over the moving title was a visible hitch. */
+    const prewarm = !view && prewarmTitleEl.checked;
+    if (prewarm && window.TmdRenderer && window.TmdRenderer.startPrewarm) {
+      try { window.TmdRenderer.startPrewarm(canvas); } catch (e) { /* the entry reports it */ }
+    }
+    runBootTitle(onTitleOutcome);
+    if (prewarm) prewarmFirstEntry(runtime, true);
   }
   /* The box is the page's own, remembered in this browser. */
   const PREWARM_TITLE_KEY = 'legaia-play-prewarm-title';
@@ -1884,7 +1891,7 @@ div.play-vis-head { cursor: default; }
   prewarmTitleEl.addEventListener('change', () => {
     try { localStorage.setItem(PREWARM_TITLE_KEY, prewarmTitleEl.checked ? '1' : '0'); } catch (_) {}
     /* Turned on with the title already up: start now. */
-    if (prewarmTitleEl.checked && runtime && !view && cancelBootTitle) prewarmFirstEntry(runtime);
+    if (prewarmTitleEl.checked && runtime && !view && cancelBootTitle) prewarmFirstEntry(runtime, true);
   });
   /* For the web benches (frame-bench-web, movie-timeline-web): a fresh title. */
   window.__playBootNewGame = bootNewGameTitle;
@@ -1945,12 +1952,12 @@ div.play-vis-head { cursor: default; }
    * shaders and the menu assets. A pick that beats the idle callback builds
    * them where it always did. */
   let prewarmedRenderer = null;
-  function prewarmFirstEntry(rt) {
+  function prewarmFirstEntry(rt, overTitle) {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 100));
     idle(() => {
       if (view || runtime !== rt) return;
       try { if (typeof rt.play_prewarm === 'function') rt.play_prewarm(); } catch (e) { console.warn(e); }
-      idle(() => {
+      const build = () => idle(() => {
         if (view || prewarmedRenderer) return;
         try {
           prewarmedRenderer = new window.TmdRenderer(canvas);
@@ -1959,6 +1966,29 @@ div.play-vis-head { cursor: default; }
           gl.clearColor(5 / 255, 7 / 255, 12 / 255, 1);
           gl.clear(gl.COLOR_BUFFER_BIT);
         } catch (e) { /* the entry reports it */ }
+      });
+      /* Over the title (`overTitle`), the renderer is built once the context
+       * and the big programs are linked, compiled off the main thread
+       * (TmdRenderer.startPrewarm, which `bootNewGameTitle` called ahead of
+       * the boot's first frame): built in one go, its first status read
+       * waited out the context's creation and every compile, one long hitch
+       * on the animated title. A linked start's page stands still, so it
+       * builds at once. */
+      if (!overTitle) { build(); return; }
+      idle(() => {
+        if (view || prewarmedRenderer) return;
+        let linked = null;
+        try { linked = window.TmdRenderer.startPrewarm ? window.TmdRenderer.startPrewarm(canvas) : null; }
+        catch (e) { linked = null; }
+        if (!linked) { build(); return; }
+        const t0 = performance.now();
+        const poll = () => {
+          if (view || prewarmedRenderer) return;
+          let done = true;
+          try { done = linked() || performance.now() - t0 > 10000; } catch (e) { done = true; }
+          if (done) build(); else setTimeout(poll, 16);
+        };
+        poll();
       });
     });
   }
