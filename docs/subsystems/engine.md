@@ -45,7 +45,7 @@ The topic pages under `docs/subsystems/engine/`:
 
 ## Goals and non-goals
 
-**Goal:** a playable port of the NA release on modern systems, native and in the browser. The engine targets the NA disc; other regions are not supported by it yet. (The official PAL discs matter to the [translation toolchain](../tooling/pal-localizations.md), which works on the disc.)
+**Goal:** a playable port of the NA release on modern systems, native and in the browser. The engine is built and measured against the NA disc. The French, German, Italian and Spanish PAL discs also play, as an experiment, through per-build relocation maps ([PAL builds](../reference/pal-builds.md)); the English European and Japanese discs do not. The patcher, translations and mods need the NA disc.
 
 Retail behaviour is the reference for the port. The dumps, the format docs and the parity oracles establish what the original does, including damage arithmetic, RNG, script pacing and save-record layout, and the engine reproduces it in its retail-faithful mode. Outside that mode the port may improve on it.
 

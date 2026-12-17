@@ -49,13 +49,13 @@
     <li>The port is not frame-identical to retail. The <a href="../tooling/retail-compare.html">retail comparison corpus</a> scores it against every catalogued save state. Game state (scene, position, party, flags, bag, enemy roster) matches almost everywhere. Field, world-map and menu frames are close to retail's, and frames in the middle of a battle differ most.</li>
     <li>The ladder covers the critical path. Optional content, rare script branches and long unscripted play are covered by a seeded <a href="../tooling/soak-harness.html">soak harness</a> that looks for panics, softlocks and stalled scripts.</li>
     <li>Occasional visual or timing errors occur outside the measured states. A useful report names the scene and the steps that led to the problem.</li>
-    <li>The port targets the USA release. The Japanese and PAL builds have different executables and are not yet a target.</li>
+    <li>The port is built and measured against the USA release. The French, German, Italian and Spanish discs play as an experiment (<a href="../reference/pal-builds.html">PAL builds</a>); the English European and Japanese discs do not.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="goal-non-goals">
   <h2>Goals and non-goals</h2>
-  <p>The goal is a playable port of the NA release on modern systems, native (Rust + wgpu) and in the browser (WASM). Other regions are not supported by the engine yet; JP and EU follow once NA is solid. (The official PAL discs matter to the <a href="../tooling/pal-localizations.html">translation toolchain</a>, which works on the disc.)</p>
+  <p>The goal is a playable port of the NA release on modern systems, native (Rust + wgpu) and in the browser (WASM). The engine is built and measured against the NA disc. The French, German, Italian and Spanish PAL discs also play, as an experiment, through per-build relocation maps (<a href="../reference/pal-builds.html">PAL builds</a>); the English European and Japanese discs do not. The patcher, translations and mods need the NA disc.</p>
   <p>The simulation must be deterministic. It uses a seeded random-number generator and a fixed timestep, which record / replay depends on.</p>
   <p>The following are outside the project's scope:</p>
   <ul class="bullets">
