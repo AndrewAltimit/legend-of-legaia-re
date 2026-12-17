@@ -197,6 +197,22 @@ on). On the recording's own steps the gate is retail's and the still reads `.983
 engine's priced band it reads the same, `zeto_call_wave_mid_cast` reads `.9998`, and
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, stays at `1.0`.
 
+**The pass that enters the arm.** The step applies from the first pass that enters the capture's
+arm, not from the pass that stores the arm's phase. That pass runs the arm before it, and a
+recording keys each frame on the phase the frame opened with ([frame step of a track
+line](../cast-sequence-oracle/camera.md#a-frames-step-belongs-to-its-own-pass)). The same holds
+for a capture whose ring ran one step other than the default all along
+(`RetailBattle::capture_band_image_seed`): its seed is the capture arm's step, and the passes
+ahead of it are priced. `battle_teien_berserker_stone_circle_mid_cast` seeds arm 1's `4`. Its
+recording (`teien_berserker_pre_stone_circle__B9`) runs `0x6E`, `0x6F` and arm 0 on step `3`, and
+arm 0's pass seats the charge record `0x801F8218`, whose spin (`+0x82 = 64`, `rate * delta >> 6`
+a pass) takes `24` there. Each mist column the charge seats later (`0x801F8238`, one every six
+passes) keeps the charge's yaw of its seat pass. Held at `4` from `0x70`'s first pass, the charge
+turned `32` on that pass, and every column stood `8` units round from the state's
+(`2776` against `2768`): `8223` pixels differed, all of them `+-1` steps of the translucent wall.
+On the priced arm 0 one pixel differs, and `cort_mystic_circle_mid_cast` goes from `5374` to
+`2637`.
+
 **Until which arm.** The child names the capture arm (`LEGAIA_DIAG_FRAME_STEP_SEED_ARM`,
 `BattleState::frame_step_seed_until`). Once the module leaves it, the band's arm tables and the
 ring price the passes again, and the state's exit hands the frame back to the ordinary step. Held

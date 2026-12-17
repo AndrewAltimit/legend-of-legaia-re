@@ -1477,6 +1477,15 @@ pub struct BattleState {
     /// its own arm's passes, not the arms ahead of it, which keep the band's
     /// own step (the ring and the arm tables). Not a retail field.
     pub frame_step_seed_phase: Option<u8>,
+    /// The capture module's phase `ctx[+0x279]` the action SM's latest pass
+    /// entered on, and the one it left: [`Self::frame_step_seed_phase`]
+    /// opens on the first pass that enters its arm. The pass that runs the
+    /// arm ahead and stores the arm's phase drains the step of its own
+    /// frame, which the recording keys on the phase that frame opened with
+    /// (`battle_teien_berserker_stone_circle_mid_cast`: arm 0's pass seats
+    /// the charge, whose first spin is `24` on retail's step-`3` pass). Not
+    /// a retail field.
+    pub frame_step_seed_pass_phases: (u8, u8),
     /// The last module arm a capture-band step seed speaks for: the
     /// capture's own arm. The ring a capture holds is its arm's passes, so
     /// once the module leaves it the band's arm tables and the ring own the
@@ -2473,6 +2482,7 @@ impl BattleState {
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,
             frame_step_seed_phase: None,
+            frame_step_seed_pass_phases: (0, 0),
             frame_step_seed_in_state: false,
             frame_step_seed_until: None,
             sm_ran_state: None,

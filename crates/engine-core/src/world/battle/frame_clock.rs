@@ -1616,13 +1616,16 @@ impl World {
             && self
                 .battle
                 .frame_step_seed_phase
-                .is_none_or(|p| self.casting.module_phase >= p)
+                .is_none_or(|p| self.battle.frame_step_seed_pass_phases.0 >= p)
     }
 
     /// Install a seeded step while the action SM sits in its state, and hand
     /// the frame back to the ordinary step on the pass that leaves it. Called
     /// after every action-SM step.
     pub(in crate::world) fn apply_battle_frame_step_seed(&mut self) {
+        // The phase this pass entered on is the one the last pass left.
+        let left = self.battle.frame_step_seed_pass_phases.1;
+        self.battle.frame_step_seed_pass_phases = (left, self.casting.module_phase);
         let Some((step, state)) = self.clock.battle_frame_step_seed else {
             return;
         };
@@ -1668,7 +1671,7 @@ impl World {
             && self
                 .battle
                 .frame_step_seed_phase
-                .is_some_and(|p| self.casting.module_phase < p)
+                .is_some_and(|p| self.battle.frame_step_seed_pass_phases.0 < p)
         {
             self.battle.frame_step_seed_in_state = true;
             return;
@@ -4075,7 +4078,13 @@ mod tests {
         w.apply_battle_frame_step_seed();
         assert_eq!(w.battle_frame_step(), 3);
         assert!(!w.battle_frame_step_seed_active());
+        // The pass that runs arm 1 and stores arm 2 entered on arm 1: its
+        // frame is not the arm's.
         w.casting.module_phase = 2;
+        w.apply_battle_frame_step_seed();
+        assert_eq!(w.battle_frame_step(), 3);
+        assert!(!w.battle_frame_step_seed_active());
+        // The next pass enters on arm 2.
         w.apply_battle_frame_step_seed();
         assert_eq!(w.battle_frame_step(), 2);
         assert!(w.battle_frame_step_seed_active());
