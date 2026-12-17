@@ -1679,6 +1679,20 @@ checking" dialog `(160, 97, 169, 26)` gives `(66, 95, 185, 42)`. Measure from
 the draw list, not from framebuffer border scans: the outermost tile ring
 reads as background and a scan comes out 1 px short on every side.
 
+The port places every messagebox and centred line of `engine-ui::title_save::now_checking`
+through the two routines' ports, `engine-title`'s `exec_centered_bar` and
+`exec_centered_text`, over a `PrimHost` that records the box and pen they
+queue. The `y >= 0xF1` gate comes with them, which matters on one screen: the
+confirm dialog slides up from `y = 344`, and while a box's own `y` is still
+at or past `0xF1` retail draws nothing for it, where a footprint computed
+without the gate (`y - 2 = 239`) would put a row of border on the stage's last
+line.
+
+`FUN_801E3EE0` returns `(n + 1) / 2`, where `n` is `FUN_8003CA38`'s byte
+length of the label itself: `a0` still holds the label at the `jal`
+(`0x801E3F0C`), which the decompiled C drops. That return times 13 is the
+width of the box the card result and damaged-data messages sit in.
+
 #### Confirm dialog panels (mode 3)
 
 The prompt is **two** panels plus stacked options, at slide y `param_4`:
