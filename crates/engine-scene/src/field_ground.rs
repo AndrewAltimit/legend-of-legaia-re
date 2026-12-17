@@ -318,7 +318,13 @@ pub fn crop_indices(
         };
         let col = (p[0] / 128.0).floor() as i32;
         let row = (p[2] / 128.0).floor() as i32;
-        if cells.ground_visible(col, row) {
+        let mut corners = [[0.0f32; 3]; 6];
+        let mut n = 0;
+        for p in quad.iter().filter_map(|&i| positions.get(i as usize)) {
+            corners[n] = *p;
+            n += 1;
+        }
+        if cells.ground_quad_visible(col, row, &corners[..n]) {
             out.extend_from_slice(quad);
         }
     }

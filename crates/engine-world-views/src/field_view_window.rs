@@ -104,8 +104,14 @@ pub fn crop_framing_at(
     if widen <= 1.0 || framing == CropFraming::Free {
         return framing;
     }
+    // The shot as the hosts draw it: the live camera globals
+    // (`frame_step::scripted_view`), which a glide or the mover has moved
+    // off the staged params.
     let view = if crate::camera_view::cutscene_owns_camera(world) {
-        Some(crate::camera_view::cutscene_view(world, [0.0; 2]))
+        Some(legaia_engine_field::frame_step::scripted_view(
+            camera,
+            crate::camera_view::cutscene_view(world, [0.0; 2]),
+        ))
     } else {
         crate::camera_view::field_follow_view(camera, world)
     };

@@ -1023,22 +1023,24 @@ impl FogPool {
             let extra = FOG_MARGIN_EXTRA;
             let (l, lq) = emit_half_in_view(view, p, -2 * hw, 0, FOG_LEFT_UV_ROW, rgb, ow, extra);
             let (r, rq) = emit_half_in_view(view, p, 0, 2 * hw, FOG_RIGHT_UV_ROW, rgb, ow, extra);
-            let share = margin_share(&lq, &rq);
-            quads.extend([lq, rq].into_iter().flatten().filter_map(|mut q| {
-                q.rgb = q.rgb.map(|c| (f32::from(c) * share).round() as u8);
-                (share > 0.0).then_some(q)
-            }));
+            // Whole, at full light: the widened host draws only what lies
+            // beside the display, ramped up from its edges
+            // (`screen_passes::margin_sheet_pieces`). A sheet wholly over
+            // the display draws nothing.
+            if margin_share(&lq, &rq) > 0.0 {
+                quads.extend([lq, rq].into_iter().flatten());
+            }
             l || r
         });
         self.margin_quads = quads;
     }
 }
 
-/// How much of a margin sheet's light it draws with: the share of its width
-/// past the 4:3 display. The pool has spawned another in its place by the
-/// time a turn or a cut of the camera brings one back over the display, so a
-/// sheet drawn whole there doubles the fog of a shot the 4:3 frame shows
-/// thin. The sheets are additive, so it fades as it drifts in.
+/// The share of a margin sheet's width past the 4:3 display: `0` for one
+/// wholly over the display, which draws nothing. The pool has spawned
+/// another in its place by the time a turn or a cut of the camera brings one
+/// back over the display, so a sheet drawn there doubles the fog of a shot
+/// the 4:3 frame shows thin.
 fn margin_share(left: &Option<FogQuad>, right: &Option<FogQuad>) -> f32 {
     let xs = [left, right].into_iter().flatten().flat_map(|q| q.xy);
     let (lo, hi) = xs.fold((i32::MAX, i32::MIN), |(lo, hi), (x, _)| {
@@ -1693,7 +1695,7 @@ mod tests {
         // It keeps drawing on the next step, and a reset drops it.
         pool.render_step(&view, &env());
         assert!(!pool.margin_quads.is_empty());
-        // Turned back over the display it fades out; its slot has gone to
+        // Turned back over the display it draws nothing; its slot has gone to
         // another sheet there.
         let at = |x0: i16, x1: i16| {
             let mut q = pool.margin_quads[0];

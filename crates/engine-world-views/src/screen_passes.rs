@@ -181,31 +181,33 @@ impl<'a> HostView<'a> {
             } else {
                 &[]
             };
-            out.reserve(world.fog_quads().len() + margin.len());
-            out.extend(
-                world
-                    .fog_quads()
-                    .iter()
-                    .chain(margin)
-                    .filter_map(|q| match &reproject {
-                        Some(v) => q.reproject(v),
-                        None => Some(*q),
-                    })
-                    .map(|q| match &link_view {
-                        Some(v) => q.linked_at_entry(v),
-                        None => q,
-                    })
-                    .map(|q| {
-                        let mut prim =
-                            fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth);
-                        // The field's sheets sort among the scene's blended
-                        // primitives at their link (`FogQuad::scene_key`).
-                        if let (ScreenPrim::Textured(t), Some(key)) = (&mut prim, q.scene_key) {
-                            t.depth = t.depth.map(|d| d.with_scene_key(key));
-                        }
-                        prim
-                    }),
-            );
+            out.reserve(world.fog_quads().len() + 2 * margin.len());
+            let pool = world.fog_quads().len();
+            for (i, q) in world.fog_quads().iter().chain(margin).enumerate() {
+                let Some(q) = (match &reproject {
+                    Some(v) => q.reproject(v),
+                    None => Some(*q),
+                }) else {
+                    continue;
+                };
+                let q = match &link_view {
+                    Some(v) => q.linked_at_entry(v),
+                    None => q,
+                };
+                let mut prim =
+                    fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth);
+                // The field's sheets sort among the scene's blended
+                // primitives at their link (`FogQuad::scene_key`).
+                if let (ScreenPrim::Textured(t), Some(key)) = (&mut prim, q.scene_key) {
+                    t.depth = t.depth.map(|d| d.with_scene_key(key));
+                }
+                match prim {
+                    ScreenPrim::Textured(t) if i >= pool => {
+                        out.extend(margin_sheet_pieces(&t).map(ScreenPrim::Textured));
+                    }
+                    prim => out.push(prim),
+                }
+            }
         }
         if world.expansion.map.is_some()
             && let Some(view) = self.follow_frame().field_view()
@@ -701,9 +703,133 @@ fn cast_ribbon_prims_at(
     out
 }
 
+/// How far past the 4:3 display, in stage pixels, a margin fog sheet's light
+/// takes to come up to full ([`margin_sheet_pieces`]).
+pub const FOG_MARGIN_RAMP: f32 = 48.0;
+
+/// A margin fog sheet (`FogPool::margin`) as the widened frame draws it: the
+/// parts of it beside the 4:3 display, each lit from nothing at the
+/// display's edge to full [`FOG_MARGIN_RAMP`] pixels out.
+///
+/// The 4:3 frame has freed such a sheet, and the pool has spawned another in
+/// its place, so whatever of it a turn, a cut or its own drift brings over
+/// the display is light the 4:3 frame does not have: drawn there, it laid a
+/// bright band over `retona` `P2[16]`'s sky. Cut at the display's edges the
+/// wide frame's column is the 4:3 frame; the ramp keeps the cut from
+/// showing as a seam, and a sheet drifting off the display comes up
+/// smoothly rather than appearing whole.
+pub fn margin_sheet_pieces(
+    q: &legaia_render_kernels::screen_prim::ScreenQuad,
+) -> impl Iterator<Item = legaia_render_kernels::screen_prim::ScreenQuad> + use<> {
+    const EDGE: [f32; 2] = [0.0, 320.0];
+    let q = *q;
+    let base = [16, 8, 0].map(|sh| ((q.color >> sh) & 0xFF) as f32);
+    // The corners in `POLY_FT4` order: `0 -> 1` the top edge, `2 -> 3` the
+    // bottom one.
+    let x = q.xy.map(|(x, _)| f32::from(x));
+    let at = |a: usize, b: usize, t: f32| {
+        let l = |u: f32, v: f32| u + (v - u) * t;
+        let (xa, ya) = q.xy[a];
+        let (xb, yb) = q.xy[b];
+        let (ua, va) = q.uv[a];
+        let (ub, vb) = q.uv[b];
+        (
+            (
+                l(f32::from(xa), f32::from(xb)).round() as i16,
+                l(f32::from(ya), f32::from(yb)).round() as i16,
+            ),
+            (
+                l(f32::from(ua), f32::from(ub)).round() as u8,
+                l(f32::from(va), f32::from(vb)).round() as u8,
+            ),
+        )
+    };
+    // The span `[t0, t1]` of each edge on one side of the display.
+    let side = move |left: bool| {
+        let span = |a: usize, b: usize| {
+            let (xa, xb) = (x[a], x[b]);
+            let cut = if left { EDGE[0] } else { EDGE[1] };
+            let out = |v: f32| if left { v < cut } else { v > cut };
+            let t = || ((cut - xa) / (xb - xa)).clamp(0.0, 1.0);
+            match (out(xa), out(xb)) {
+                (true, true) => (0.0, 1.0),
+                (true, false) => (0.0, t()),
+                (false, true) => (t(), 1.0),
+                (false, false) => (1.0, 1.0),
+            }
+        };
+        let (top, bottom) = (span(0, 1), span(2, 3));
+        if top.1 - top.0 <= 0.0 && bottom.1 - bottom.0 <= 0.0 {
+            return None;
+        }
+        let (p0, p1) = (at(0, 1, top.0), at(0, 1, top.1));
+        let (p2, p3) = (at(2, 3, bottom.0), at(2, 3, bottom.1));
+        let corners = [p0, p1, p2, p3];
+        if corners.iter().all(|((cx, _), _)| {
+            let cx = f32::from(*cx);
+            if left { cx >= EDGE[0] } else { cx <= EDGE[1] }
+        }) {
+            return None;
+        }
+        let light = corners.map(|((cx, _), _)| {
+            let past = if left {
+                EDGE[0] - f32::from(cx)
+            } else {
+                f32::from(cx) - EDGE[1]
+            };
+            let w = (past / FOG_MARGIN_RAMP).clamp(0.0, 1.0);
+            let c = base.map(|b| (b * w).round() as u32);
+            (c[0] << 16) | (c[1] << 8) | c[2]
+        });
+        Some(legaia_render_kernels::screen_prim::ScreenQuad {
+            xy: corners.map(|(p, _)| p),
+            uv: corners.map(|(_, t)| t),
+            gouraud: Some(light),
+            ..q
+        })
+    };
+    [side(true), side(false)].into_iter().flatten()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A margin fog sheet draws only beside the 4:3 display: nothing of it
+    /// over the display, its light rising from nothing at the display's edge.
+    #[test]
+    fn a_margin_fog_sheet_draws_only_beside_the_display() {
+        let q = |x0: i16, x1: i16| legaia_render_kernels::screen_prim::ScreenQuad {
+            xy: [(x0, 10), (x1, 10), (x0, 60), (x1, 60)],
+            uv: [(0, 0), (64, 0), (0, 32), (64, 32)],
+            clut: 0,
+            tpage: 0,
+            color: 0x40_40_40,
+            gouraud: None,
+            semi_transparent: true,
+            ot_index: 0,
+            depth: None,
+        };
+        // Wholly over the display: nothing.
+        assert_eq!(margin_sheet_pieces(&q(40, 200)).count(), 0);
+        // Across the left edge: the part left of column 0, dark at the edge.
+        let left: Vec<_> = margin_sheet_pieces(&q(-96, 32)).collect();
+        assert_eq!(left.len(), 1);
+        let l = left[0];
+        assert!(l.xy.iter().all(|&(x, _)| x <= 0));
+        assert_eq!(l.xy[1].0, 0);
+        let g = l.gouraud.expect("ramped");
+        assert_eq!(g[1], 0, "dark at the display's edge");
+        assert_eq!(g[0], 0x40_40_40, "full past the ramp");
+        assert_eq!(l.uv[1].0, 48, "the texel at the cut");
+        // Across both edges: one piece each side.
+        assert_eq!(margin_sheet_pieces(&q(-80, 400)).count(), 2);
+        // Wholly in the right margin, well past the ramp: whole and full.
+        let right: Vec<_> = margin_sheet_pieces(&q(400, 480)).collect();
+        assert_eq!(right.len(), 1);
+        assert_eq!(right[0].xy, q(400, 480).xy);
+        assert_eq!(right[0].gouraud, Some([0x40_40_40; 4]));
+    }
 
     const AABB: SceneBox = ([0.0, -500.0, 0.0], [4000.0, 0.0, 2000.0]);
 

@@ -147,6 +147,21 @@ impl EyeProjection {
         }
     }
 
+    /// Whether every world point of `points` lies to one side of the 4:3
+    /// column, the same side for all: their hull can show only in a widened
+    /// view's margin.
+    pub fn points_beside_column(&self, points: impl IntoIterator<Item = [i32; 3]>) -> bool {
+        let mut seen = 0;
+        for [x, y, z] in points {
+            let s = self.side(x, y, z);
+            if s == 0 || (seen != 0 && s != seen) {
+                return false;
+            }
+            seen = s;
+        }
+        seen != 0
+    }
+
     /// Whether the world box `[x0, x1] x [z0, z1]`, from two tiles below the
     /// focus's height to six above it, lies wholly to one side of the 4:3
     /// column: what stands there can show only in a widened view's margin.
@@ -461,9 +476,6 @@ impl ViewCells {
         let Some(column) = self.column else {
             return self.decoration_visible_in_window(col, row, radius);
         };
-        if !self.decoration_visible_in_window(col, row, radius) {
-            return false;
-        }
         let inner = ViewCells {
             first: column.first,
             window: column.window,
@@ -474,6 +486,9 @@ impl ViewCells {
         };
         if inner.decoration_visible_in_window(col, row, radius) {
             return true;
+        }
+        if !self.decoration_visible_in_window(col, row, radius) {
+            return false;
         }
         let r = i32::from(radius);
         column.eye.beside_column(
@@ -532,9 +547,6 @@ impl ViewCells {
         let Some(column) = self.column else {
             return self.ground_visible_in_window(col, row);
         };
-        if !self.ground_visible_in_window(col, row) {
-            return false;
-        }
         let inner = ViewCells {
             first: column.first,
             window: column.window,
@@ -544,9 +556,34 @@ impl ViewCells {
             ..*self
         };
         inner.ground_visible_in_window(col, row)
-            || column
-                .eye
-                .beside_column(col << 7, row << 7, (col + 1) << 7, (row + 1) << 7)
+            || (self.ground_visible_in_window(col, row)
+                && column
+                    .eye
+                    .beside_column(col << 7, row << 7, (col + 1) << 7, (row + 1) << 7))
+    }
+
+    /// [`Self::ground_visible`] for a ground quad whose corners are known:
+    /// under a widescreen guard the cell's own corners, not a box at the
+    /// focus's height, decide whether it lies beside the 4:3 column. A
+    /// heightfield cell is a wall where its corners' heights part, and
+    /// `retona`'s cliff faces rose from cells beside the column into it.
+    pub fn ground_quad_visible(&self, col: i32, row: i32, corners: &[[f32; 3]]) -> bool {
+        let Some(column) = self.column else {
+            return self.ground_visible_in_window(col, row);
+        };
+        let inner = ViewCells {
+            first: column.first,
+            window: column.window,
+            span: column.span,
+            window_in: column.window_in,
+            column: None,
+            ..*self
+        };
+        inner.ground_visible_in_window(col, row)
+            || (self.ground_visible_in_window(col, row)
+                && column
+                    .eye
+                    .points_beside_column(corners.iter().map(|p| p.map(|c| c.round() as i32))))
     }
 
     /// [`Self::ground_visible`] on the window alone.
