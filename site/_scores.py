@@ -71,6 +71,10 @@ def ladder() -> dict:
     shortcuts = lb.get("shortcuts", {}).get("walked", {}).get("default", {})
     cats = {k: int(v) for k, v in shortcuts.items() if isinstance(v, int) and v}
     seeds = lb.get("continuous_seeds", {})
+    walked = lb.get("shortcuts", {}).get("walked", {})
+    every_row_zero = bool(walked) and all(
+        not any(isinstance(v, int) and v for v in row.values()) for row in walked.values()
+    )
     return {
         "milestones": n,
         "reached": lb.get("continuous", {}).get("reached"),
@@ -78,6 +82,8 @@ def ladder() -> dict:
         "seeds_full": sum(1 for v in seeds.values() if v == n),
         "shortcuts": sum(cats.values()),
         "shortcut_cats": cats,
+        # Every stream's row (default and each seed) holds no shortcut use.
+        "pad_only": every_row_zero,
     }
 
 
@@ -248,10 +254,17 @@ def claim_limits(prefix: str = "") -> str:
             f"{reached} of {n} story milestones in one run",
             f"An automated player (the test code that presses the buttons) plays one New Game "
             f"to the credits on pad input, and {lad['seeds_full']} of {lad['seeds']} other "
-            f"random-number seeds do the same. Where it finds no pad route to a prop, it "
-            f"places or turns the player directly and puts the player back afterwards: "
-            f"the default run's baseline allows {lad['shortcuts']} such shortcut uses "
-            f"({cats}).",
+            f"random-number seeds do the same. "
+            + (
+                "Every one of those runs is played on the pad alone: the baseline allows "
+                "no shortcut use (placing or turning the player directly) on any of them, "
+                "so a run that needs one fails. A run may reload its own save after a "
+                "lost fight."
+                if lad["pad_only"]
+                else f"Where it finds no pad route to a prop, it places or turns the player "
+                f"directly and puts the player back afterwards: the default run's baseline "
+                f"allows {lad['shortcuts']} such shortcut uses ({cats})."
+            ),
             "That the run matches retail, or that optional content and free play off the "
             "route work. The test compares nothing with retail.",
             f'{DOCS_BLOB}tooling/full-game-ladder/shortcuts.md',

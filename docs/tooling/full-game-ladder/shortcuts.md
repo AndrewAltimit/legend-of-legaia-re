@@ -13,6 +13,11 @@ and for the run:
 [shortcuts] 2 use(s): examine_face=1 examine_seat=1
 ```
 
+Every walked row in the baseline is zero: the default stream and seeds 3 to 16 each reach the
+credits with no shortcut use, so part C plays the whole game on the pad alone and fails on the
+first placement any change brings back. A run may still reload its own save after a lost fight;
+reloads are counted apart from shortcuts and appear in the headline line.
+
 ## The tally and its baseline
 
 The baseline holds one row per prop mode and stream (`[shortcuts.placed.default]`,

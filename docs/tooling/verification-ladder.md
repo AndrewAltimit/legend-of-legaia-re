@@ -45,7 +45,7 @@ spread behind the pixel average.
 
 | Figure | What it shows | What it does not show |
 |---|---|---|
-| Story milestones reached in one run | An automated player (the test code that presses the buttons) plays one New Game to the credits on pad input, over a set of random-number seeds | Accuracy, optional content or free play; the player is placed or turned directly where no pad route was found ([shortcuts](full-game-ladder/shortcuts.md)) |
+| Story milestones reached in one run | An automated player (the test code that presses the buttons) plays one New Game to the credits on pad input, over a set of random-number seeds | Accuracy, optional content or free play; every run is held to zero [shortcuts](full-game-ladder/shortcuts.md) (no direct placing or turning of the player), but a run may reload its own save after a lost fight |
 | Share of pixels identical to retail's | The mean over the still frames, each drawn from a retail save state with values the save cannot replay copied from the capture ([copied values](retail-compare/seeding-timing.md#list-of-seats)) | Free play, or anything over time; it measures the renderer and game state at the captured instant |
 | Executable code traced | Every code byte of the main executable sits in a dumped function | That each function is understood or correctly ported |
 | Disc bytes classified | Every byte of the archive's content belongs to a documented format | That every field is decoded; it is format recognition |

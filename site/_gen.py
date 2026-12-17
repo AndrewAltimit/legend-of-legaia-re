@@ -1951,20 +1951,28 @@ def _playability_tiles() -> list[str]:
     # segmented tiles (each segment seeded from a retail save) only add
     # information while the continuous run falls short of them.
     whole = bool(n) and reached == n
-    shortcuts = _scores.ladder()["shortcuts"]
+    lad = _scores.ladder()
+    shortcuts = lad["shortcuts"]
+    if lad["pad_only"]:
+        how = "on pad input alone by an automated player, with no shortcuts"
+        rule = ("The automated player never places or turns the player directly: the "
+                "baseline allows no shortcut use on this run or any seeded run.")
+    else:
+        how = (f"on pad input by an automated player ({shortcuts} shortcut uses where it "
+               f"found no pad route)")
+        rule = (f"Where the automated player finds no pad route to a prop it places or "
+                f"turns the player directly; the default run's baseline allows {shortcuts} "
+                f"such uses.")
     if whole:
         tiles.append(tile(
             f"{n}<small>/{n}</small>",
-            f"story milestones, New Game to the credits in one unbroken run on pad input "
-            f"by an automated player ({shortcuts} shortcut uses where it found no pad route)",
+            f"story milestones, New Game to the credits in one unbroken run {how}",
             100.0,
             f"Continuous run: one New Game reaches all {n} story milestones in order "
             f"on pad input, without a retail save",
             f"Continuous run: one New Game plays toward each milestone in turn on pad "
             f"input, never re-seeded from a retail save and reloading only the engine's "
-            f"own saves; it reaches all {n}, through the credits. Where the automated player "
-            f"finds no pad route to a prop it places or turns the player directly; the "
-            f"default run's baseline allows {shortcuts} such uses.",
+            f"own saves; it reaches all {n}, through the credits. {rule}",
             href + "#the-continuous-run"))
     if n and not whole and "contiguous_progresses" in head:
         k = int(head["contiguous_progresses"])
