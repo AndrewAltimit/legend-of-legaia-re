@@ -30,16 +30,17 @@
 <section class="doc-section" id="running" data-doc="-">
   <h2>Running it</h2>
 
-<pre><code>scripts/ci/retail-compare.py                  # state channels, report under captures/retail-compare/
-scripts/ci/retail-compare.py --images         # + the image channel (needs a display)
-scripts/ci/retail-compare.py --images --check # assert the baseline
-scripts/ci/retail-compare.py --images --bless # fold a reviewed rise into the baseline
+<pre><code>scripts/ci/retail-compare.py --all           # every state's channels, report under captures/retail-compare/
+scripts/ci/retail-compare.py --all --images  # + the image channel (needs a display)
+scripts/ci/retail-compare.py --all --images --check # assert the baseline
+scripts/ci/retail-compare.py --all --images --bless # fold a reviewed rise into the baseline
 scripts/ci/retail-compare.py --filter town01  # only matching labels (a,b = either)
 scripts/ci/retail-compare.py --filter =battle_gaza2_park_0x19  # that label exactly
-scripts/ci/retail-compare.py --smoke clean    # smoke tier: clean 3x frames, loose check
-scripts/ci/retail-compare.py --smoke enhanced # smoke tier: + enhanced lighting
-scripts/ci/retail-compare.py --images --jobs 12 # more states at once
-scripts/ci/retail-compare.py --images --fresh # measure every state, reuse nothing
+scripts/ci/retail-compare.py --filter delilas --allow-patched  # keep the patched-disc states a filter selects
+scripts/ci/retail-compare.py --all --smoke clean    # smoke tier: clean 3x frames, loose check
+scripts/ci/retail-compare.py --all --smoke enhanced # smoke tier: + enhanced lighting
+scripts/ci/retail-compare.py --all --images --jobs 12 # more states at once
+scripts/ci/retail-compare.py --all --images --fresh # measure every state, reuse nothing
 
 LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   cargo test -p legaia-engine-shell --profile release-test --test integration retail_compare_corpus:: -- --nocapture</code></pre>

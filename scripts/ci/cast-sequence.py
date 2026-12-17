@@ -39,6 +39,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 PROFILE = "release-test"
 # Ticks `gate_film_skip` may drop: a frame step of 4 plus an overrun.
 MAX_GATE_FILM_SKIP = 8
@@ -2963,6 +2965,7 @@ def main() -> int:
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_build and not a.retail_only:
+        lane_guards.warn_foreign_target_dir("cast-sequence")
         subprocess.run(["cargo", "build", "-p", "legaia-engine-shell", "-p", "psx-pcsx-redux", "--profile", PROFILE,
                         "--features", "legaia-engine-shell/oracles", "--bin", "legaia-engine",
                         "--bin", "pcsxr-state"], cwd=REPO, check=True)
@@ -2983,6 +2986,8 @@ def main() -> int:
               f"read through it: cargo build -p psx-pcsx-redux --profile {PROFILE} --bin pcsxr-state "
               "(or run without --no-build)")
         return 1
+    if not a.score_only:
+        lane_guards.require_oracles(EXE, "cast-sequence")
     if not a.score_only and not run_engine(a, out):
         return 1
     if not (out / "retail" / "meta.csv").exists():

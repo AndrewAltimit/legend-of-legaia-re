@@ -39,6 +39,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 CACHE = REPO / "captures" / "film-retail" / "field-cost"
 FILMS = REPO / "scripts" / "ci" / "film-sets" / "field-cost.txt"
 STATES = REPO / "scripts" / "ci" / "film-sets" / "field-cost-states.txt"
@@ -267,8 +269,7 @@ def main():
         return 0
     if not a.no_run:
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or str(REPO / "target" / "release-test" / "legaia-engine")
-        if not Path(exe).is_file():
-            sys.exit(f"no engine binary at {exe} (cargo build -p legaia-engine-shell --profile release-test --features oracles)")
+        lane_guards.require_oracles(exe, "field-cost-films")
         jobs = [(lab, a.out / "films", n) for lab, (_, n) in films.items()] + [(lab, a.out / "states", STATE_TICKS) for lab in states]
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
             list(pool.map(lambda j: engine_run(*j, exe, a.timeout), jobs))

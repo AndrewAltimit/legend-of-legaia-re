@@ -57,6 +57,8 @@ from collections import defaultdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 SET = REPO / "scripts/ci/film-sets/cutscene.txt"
 CACHE = REPO / "captures/film-retail/cutscene"
 BASELINE = REPO / "scripts/ci/cutscene-baseline.json"
@@ -415,6 +417,8 @@ def main():
             errors[f["name"]] = f"engine exited {e.returncode} (see {Path(a.out) / f['name'] / 'engine.log'})"
 
     if not a.no_engine:
+        lane_guards.require_oracles(os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target/release-test/legaia-engine",
+                                    "cutscene-films")
         with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
             list(pool.map(engine, todo))
     todo = [f for f in todo if f["name"] not in errors]

@@ -93,8 +93,10 @@ checks or updates the baseline:
 
 ```bash
 scripts/ci/retail-compare.py --images --filter town01   # one scene, with the picture
-scripts/ci/retail-compare.py --images --check            # every state, against the baseline
+scripts/ci/retail-compare.py --all --images --check      # every state, against the baseline
 ```
+
+A run takes `--filter` or `--all`: the whole corpus is the end gate's run. A filtered run leaves out the states saved on a patched disc unless `--allow-patched` is given ([run guards](lane-guards.md)).
 
 It needs the disc, the extracted tree and the save library, and skips without
 them. Every option, the subcommand, the code map and the test that runs the

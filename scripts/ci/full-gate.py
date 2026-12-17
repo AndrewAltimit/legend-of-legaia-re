@@ -569,7 +569,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "retail-compare",
             "retail",
-            "python3 scripts/ci/retail-compare.py --images --check --no-build "
+            "python3 scripts/ci/retail-compare.py --all --images --check --no-build "
             f"--jobs {image_jobs(a.jobs)} --out \"{drop('retail-compare')}\"",
             env=engine_env,
             cpu=a.jobs,
@@ -584,7 +584,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             Gate(
                 f"smoke-{mode}",
                 "retail",
-                f"python3 scripts/ci/retail-compare.py --smoke {mode} --no-build --jobs {image_jobs(a.jobs)} "
+                f"python3 scripts/ci/retail-compare.py --all --smoke {mode} --no-build --jobs {image_jobs(a.jobs)} "
                 f"--smoke-reference \"{drop('retail-compare')}\" --out \"{drop(f'smoke-{mode}')}\"",
                 env=engine_env,
                 cpu=a.jobs,

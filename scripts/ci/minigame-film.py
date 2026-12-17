@@ -16,9 +16,12 @@ import argparse
 import csv
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lane_guards  # noqa: E402
 
 # Per minigame: the retail words (name, address, kind), the columns that make
 # a game frame (a row is kept when one of them moved) and the pairing key.
@@ -277,7 +280,10 @@ def main():
     ap.add_argument("--replay", action="store_true",
                     help="rules differential: the engine ticks the session once per retail game frame on "
                          "retail's step and pad words (fishing; harness-only), paired by retail vsync")
+    ap.add_argument("--allow-patched", action="store_true",
+                    help="film a state saved on a patched disc (refused by default unless a committed film set names it)")
     a = ap.parse_args()
+    lane_guards.refuse_patched_state(a.label, a.allow_patched, "minigame-film")
     spec = SETS[a.set]
     shots = []
     for item in filter(None, (i.strip() for i in a.shots.split(","))):
@@ -329,6 +335,7 @@ def main():
             env["LEGAIA_RC_MINIGAME_FILM_SHOTS"] = ",".join(f"{v}:{v + lead}" for v in shots)
             env.setdefault("XMODIFIERS", "@im=none")
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target" / "release-test" / "legaia-engine"
+        lane_guards.require_oracles(exe, "minigame-film")
         subprocess.run(
             [str(exe), "retail-compare", "--out", str(out / "rc"), "--library", str(REPO / "saves/library"),
              "--extracted-root", str(REPO / "extracted"), "--manifest", str(REPO / "scripts/scenarios.toml"),

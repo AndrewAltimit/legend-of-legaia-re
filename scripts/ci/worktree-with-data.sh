@@ -42,3 +42,9 @@ for rel in extracted saves captures ghidra/scripts/funcs; do
     ln -s "$src" "$dst"
     echo "linked $rel"
 done
+
+# A CARGO_TARGET_DIR exported for another worktree would make this one's
+# builds reuse that tree's artefacts.
+# shellcheck source=../lib/target-dir.sh
+source "$main/scripts/lib/target-dir.sh"
+legaia_check_target_dir "$path" || true

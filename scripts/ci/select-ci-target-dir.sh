@@ -41,6 +41,12 @@ case "$(basename "$BASE")" in
         ;;
 esac
 
+# The cache root is never a worktree's own target/ (above); warn if it sits
+# inside another worktree all the same.
+# shellcheck source=../lib/target-dir.sh
+source "$(dirname "$0")/../lib/target-dir.sh"
+legaia_check_target_dir || true
+
 RUSTC_VV="$(rustc -vV)"
 RUSTC_V="$(rustc -V)"
 RUSTDOC_V="$(rustdoc -V)"
