@@ -1613,8 +1613,12 @@ const KOIN3_KING_MID_TALK: &str = "saved inside the Disco King's talk: the conve
      until the talk runs.";
 
 fn known(label: &str, key: &str) -> Option<&'static KnownDivergence> {
+    // A `_displayed` recapture is the same beat as the still it stands beside,
+    // saved with the displayed-frame sidecar: it carries that still's
+    // classified divergences.
+    let base = label.strip_suffix("_displayed").unwrap_or(label);
     KNOWN_DIVERGENCES.iter().find(|k| {
-        k.label == label
+        k.label == base
             && match k.key.strip_suffix('*') {
                 Some(prefix) => key.starts_with(prefix),
                 None => k.key == key,
