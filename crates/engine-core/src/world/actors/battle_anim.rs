@@ -646,6 +646,11 @@ impl World {
                 let ghost_eligible =
                     legaia_engine_battle::battle_afterimage::ghost_eligible(ring_id);
                 self.battle.ring_pushed.push(i);
+                let frame_id = self.battle.frame_clock.frame_of(self.clock.display_frames);
+                if self.battle.ring_push_frame.len() <= i {
+                    self.battle.ring_push_frame.resize(i + 1, u64::MAX);
+                }
+                self.battle.ring_push_frame[i] = frame_id;
                 actor.battle_pose_history.push_front(BattleGhostFrame {
                     pose: pose.clone(),
                     pos: [
