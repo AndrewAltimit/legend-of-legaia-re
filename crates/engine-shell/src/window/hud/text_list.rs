@@ -357,7 +357,7 @@ impl PlayWindowApp {
             ink.changed,
         );
         if self.netplay.is_none() && !self.netplay_menu_up() {
-            let back = self.flip_hint("settings");
+            let back = self.flip_hint("Settings");
             let w = self.font.layout_ascii(&back).advance_x as i32;
             put(&back, (l.x0 + l.width - w, l.y0), ink.text);
         }
@@ -1151,7 +1151,7 @@ const HELP_LEGEND: &str = "Green: not original";
 const HELP_TITLE: &str = "Keys";
 /// The widest page-flip hint the title row carries on its right
 /// (`flip_hint`: `Tab` on the keyboard, a pad's `R1` label otherwise).
-const HELP_FLIP_RESERVE: &str = "R1: settings";
+const HELP_FLIP_RESERVE: &str = "R1: Settings";
 
 /// The fullscreen key's help row. Window chrome outside the shared
 /// [`HOST_HOTKEYS`](legaia_engine_session::hotkeys::HOST_HOTKEYS) table:

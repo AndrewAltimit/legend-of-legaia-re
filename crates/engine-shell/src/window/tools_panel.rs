@@ -524,7 +524,7 @@ const CONTROLS: &str = "Arrows pick  Enter use  Esc close";
 const PAD_CONTROLS: &str = "D-pad pick  {cross} use  {circle} close";
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// (`PlayWindowApp::flip_hint`).
-const FLIP_TO: &str = "keys";
+const FLIP_TO: &str = "Keys";
 /// The expansion-pack row with no pack to name.
 const NO_PACK: &str = "None";
 /// What a refused minigame press says.

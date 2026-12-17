@@ -405,7 +405,7 @@ pub(super) use legaia_engine_ui::prompt_words::device_words;
 const KEY_GAP: i32 = 6;
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// ([`PlayWindowApp::flip_hint`]).
-const FLIP_TO: &str = "cheats";
+const FLIP_TO: &str = "Cheats";
 
 /// The scrim under every page of the `F12` panel. Near-opaque: the panel
 /// is read while the game holds still, and over the party readout's bright

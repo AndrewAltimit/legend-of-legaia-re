@@ -135,7 +135,7 @@ const CONTROLS: &str = "Arrows pick, choose  Enter apply  Esc close";
 const PAD_CONTROLS: &str = "D-pad pick, choose  {cross} apply  {circle} close";
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// (`PlayWindowApp::flip_hint`).
-const FLIP_TO: &str = "scenes";
+const FLIP_TO: &str = "Scenes";
 
 impl PlayWindowApp {
     /// Left / Right on the Cheats page: pick a value; a switch flips.

@@ -191,7 +191,7 @@ const CONTROLS: &str = "Arrows pick, page  Enter go  Esc close";
 const PAD_CONTROLS: &str = "D-pad pick, page  {cross} go  {circle} close";
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// (`PlayWindowApp::flip_hint`).
-const FLIP_TO: &str = "tools";
+const FLIP_TO: &str = "Tools";
 
 impl PlayWindowApp {
     /// Why a jump cannot be made now, if it cannot.
