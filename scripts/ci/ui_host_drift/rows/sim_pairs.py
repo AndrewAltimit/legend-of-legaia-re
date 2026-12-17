@@ -840,13 +840,15 @@ SIM_PAIRS: list[dict[str, object]] = [
         "(`HostHotkey::from_dom_code`), refuse the field-only keys under a "
         "front-end screen (`HostHotkey::refused` over a `FrontEndScreens` "
         "each host fills field by field - the page's fill is "
-        "`hotkey_screens`, shared by the press and its refusal notice, so "
-        "its site is the whole file - the page once tested `needs_field` "
+        "`hotkey_screens`, shared by the press and its refusal notice, and "
+        "the window's `front_end_screens`, shared by the press and the `Esc` "
+        "rule (`FrontEndScreens::escape_action`), so each site is its whole "
+        "file - the page once tested `needs_field` "
         "against the title and logos alone, so `T` / `R` persisted options "
         "behind its pause menu), and make the options edit through "
         "`apply_options_hotkey` before persisting",
         "sites": {
-            "native": (NATIVE_KEYBOARD_OPTION, "option_key"),
+            "native": (NATIVE_KEYBOARD_OPTION, None),
             "web": (WEB_PLAY_HOTKEYS, None),
         },
         "mode": "symbols_all",

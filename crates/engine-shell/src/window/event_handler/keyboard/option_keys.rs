@@ -101,6 +101,20 @@ impl PlayWindowApp {
         true
     }
 
+    /// The front-end screens owning the window's frame, as the shared
+    /// hotkey and `Esc` rules read them (the page fills the same struct).
+    pub(in crate::window) fn front_end_screens(
+        &self,
+    ) -> legaia_engine_session::hotkeys::FrontEndScreens {
+        legaia_engine_session::hotkeys::FrontEndScreens {
+            boot_logos: self.boot_ui.logos_session().is_some(),
+            title: self.boot_ui.title_session().is_some(),
+            save_select: matches!(self.boot_ui, BootUiState::Continue(_)),
+            pause_menu: matches!(self.boot_ui, BootUiState::FieldMenu { .. }),
+            game_over: matches!(self.boot_ui, BootUiState::GameOver(_)),
+        }
+    }
+
     /// The state `hotkey` is in now, worded for the notice line and the
     /// hotkey help: the shared wording for an options key, this window's
     /// own for the keys whose state it holds.

@@ -113,20 +113,6 @@ impl PlayWindowApp {
                 == legaia_engine_session::hotkeys::EscapeAction::Back
     }
 
-    /// The front-end screens owning the window's frame, as the shared
-    /// hotkey and `Esc` rules read them (the page fills the same struct).
-    pub(in crate::window) fn front_end_screens(
-        &self,
-    ) -> legaia_engine_session::hotkeys::FrontEndScreens {
-        legaia_engine_session::hotkeys::FrontEndScreens {
-            boot_logos: self.boot_ui.logos_session().is_some(),
-            title: self.boot_ui.title_session().is_some(),
-            save_select: matches!(self.boot_ui, BootUiState::Continue(_)),
-            pause_menu: matches!(self.boot_ui, BootUiState::FieldMenu { .. }),
-            game_over: matches!(self.boot_ui, BootUiState::GameOver(_)),
-        }
-    }
-
     /// Whether closing the window asks first: a game is in progress (not the
     /// title's screens) and no capture drives the window.
     pub(in crate::window) fn close_needs_confirm(&self) -> bool {
