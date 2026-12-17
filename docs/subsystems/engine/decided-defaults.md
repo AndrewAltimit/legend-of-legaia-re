@@ -68,6 +68,7 @@ Every knob with its effect is in [the knobs pages](knobs.md). This page lists on
 | `field_cost_static_arm_paths` | `LEGAIA_FIELD_COST_STATIC_ARM_PATHS` | on | `uru` `P2[34]`'s rings cost `1159` cycles over the plain price, `1133` of them on these three paths. | [Derived model](derived-frame-cost.md) |
 | `field_cost_cd_sectors` | `LEGAIA_FIELD_COST_CD_SECTORS` | on | A streaming read's sector interrupts are charged to the frames they land in. | [Derived model](derived-frame-cost.md) |
 | `field_cost_frame_view` | `LEGAIA_FIELD_COST_FRAME_VIEW` | on | The re-price reads the view the frame draws through. | [Field frame cost](field-frame-cost.md) |
+| `field_vram_carry` | `LEGAIA_FIELD_VRAM_CARRY` | on | Retail's VRAM survives a scene load: `opurud`'s cyclers capture `4629` lit texels, the port's fresh build `2492`. | [Field frame cost](field-frame-cost.md) |
 | `pager_frame_phase` | `LEGAIA_PAGER_FRAME_PHASE` | on | The cutscene films' summed last-op lag falls `155` to `148` vsyncs. | [The pager on the game frames](../../formats/mes.md#the-pager-on-the-game-frames) |
 
 ## Presentation

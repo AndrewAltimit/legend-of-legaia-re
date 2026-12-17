@@ -291,6 +291,34 @@ impl Vram {
         }
     }
 
+    /// Keep what a previous VRAM held wherever this build wrote nothing and
+    /// no rect of `owned` covers: the GPU's memory outlives a load, so the
+    /// words a new scene does not upload still hold the last scene's -
+    /// recolours included. The carried words take the old values only;
+    /// they do not count as written, so a later [`Self::underlay`] still
+    /// fills beneath them. `owned` names the rects the new scene's own
+    /// uploads cover (`(x, y, w, h)` in halfwords) whether or not this
+    /// build wrote them.
+    pub fn carry_unwritten(&mut self, prev: &Vram, owned: &[(u16, u16, u16, u16)]) {
+        self.touch_rows(0, VRAM_HEIGHT);
+        let mut keep = vec![0u64; self.written.len()];
+        for &(x, y, w, h) in owned {
+            let (x, y) = (usize::from(x), usize::from(y));
+            for row in y..(y + usize::from(h)).min(VRAM_HEIGHT) {
+                for col in x..(x + usize::from(w)).min(VRAM_WIDTH) {
+                    let i = row * VRAM_WIDTH + col;
+                    keep[i / 64] |= 1u64 << (i % 64);
+                }
+            }
+        }
+        for (i, (dst, &src)) in self.pixels.iter_mut().zip(prev.pixels.iter()).enumerate() {
+            let (word, bit) = (i / 64, 1u64 << (i % 64));
+            if (self.written[word] | keep[word]) & bit == 0 {
+                *dst = src;
+            }
+        }
+    }
+
     /// Has any upload written the cell at `(x, y)`? `false` outside VRAM.
     pub fn is_written(&self, x: usize, y: usize) -> bool {
         if x >= VRAM_WIDTH || y >= VRAM_HEIGHT {

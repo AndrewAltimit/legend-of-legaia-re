@@ -15,6 +15,11 @@
 //! once a game frame too, so `opurud`'s title card, typed over those frames,
 //! parks its record `61` vsyncs.
 //!
+//! The strips the parts capture are not only the scene's own: retail's VRAM
+//! survives a load, so `opurud`'s wide capture holds `4374` lit texels
+//! (`opdeene`'s and `opstati`'s rows among them) where its own TIMs light
+//! `2237`, and its first upload frame measures `1937` hblanks.
+//!
 //! Skips (and passes) without `LEGAIA_DISC_BIN`.
 
 use legaia_engine_session::native::NativeSession;
@@ -51,6 +56,7 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
     let mut waits: std::collections::BTreeMap<String, Vec<u8>> = Default::default();
     let mut first_wait: Option<(u32, u32)> = None;
     let mut card_hold = 0u32;
+    let mut opurud_lit: Option<u32> = None;
     let mut strip_before: Option<Vec<u16>> = None;
     let mut strip_after: Option<Vec<u16>> = None;
     let strip = |s: &NativeSession| -> Option<Vec<u16>> {
@@ -63,6 +69,14 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
         let label = w.active_scene_label.clone();
         if label == "map01" {
             break;
+        }
+        if label == "opurud" && opurud_lit.is_none() {
+            opurud_lit = w
+                .ambient
+                .fx
+                .iter()
+                .filter(|p| p.state.keyframe_desc[..4] == [0, 476, 320, 34])
+                .find_map(|p| p.cycler.texels.as_ref().map(|_| p.cycler.lit));
         }
         if w.clock.game_tick_fired && matches!(label.as_str(), "opstati" | "opurud") {
             let v = waits.entry(label.clone()).or_default();
@@ -91,13 +105,8 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
     let opstati = waits.get("opstati").expect("opstati played");
     let opurud = waits.get("opurud").expect("opurud played");
     let long = |v: &[u8]| v.iter().filter(|&&w| w > 4).count();
-    // `opurud`'s first upload frame prices short of its step's rung: retail's
-    // capture there reads `opdeene`'s recoloured rows, which survive the
-    // load, where the port's scene build starts its VRAM afresh and the
-    // strip holds fewer lit texels (`docs/subsystems/engine/field-frame-cost.md`),
-    // so three of its four uploading frames outlast their step.
     assert!(
-        long(opstati) >= 3 && long(opurud) >= 3,
+        long(opstati) >= 3 && long(opurud) >= 4,
         "the uploading frames outlast their step: opstati {opstati:?}, opurud {opurud:?}"
     );
     let (a, b) = first_wait.expect("opstati's 4A 5A ran");
@@ -116,6 +125,15 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
     assert!(
         (50..=64).contains(&card_hold),
         "opurud's card holds its record near retail's 61 vsyncs: {card_hold}"
+    );
+    // The wide strip's first capture in `opurud` reads the rows `opdeene`
+    // and `opstati` left in VRAM (retail: `4374` lit texels; the scene's own
+    // TIMs alone light `2237`).
+    let lit = opurud_lit.expect("opurud's grey part captured its strip");
+    eprintln!("[long-frames] opurud wide capture {lit} lit");
+    assert!(
+        (4000..=4700).contains(&lit),
+        "opurud's capture holds the earlier scenes' rows: {lit} lit"
     );
     let (before, after) = (strip_before.unwrap(), strip_after.unwrap());
     assert_ne!(before, after, "the cyclers recolour the scene's CLUT rows");

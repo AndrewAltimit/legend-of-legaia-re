@@ -1310,6 +1310,15 @@ impl SceneHost {
                 if let Err(err) = underlay_field_texture_pool(&self.index, &mut res.vram) {
                     eprintln!("[scene] effect-texture VRAM underlay skipped: {err:#}");
                 }
+                // The GPU's memory outlives the load: what this build does not
+                // upload still holds the scene before's words, its cyclers'
+                // recolours included (`WorldToggles::field_vram_carry`).
+                // `opstati` and `opurud` capture `opdeene`'s CLUT rows there.
+                if self.world.toggles.field_vram_carry
+                    && let Some(prev) = self.resources.as_ref()
+                {
+                    res.vram.carry_unwritten(&prev.vram, &res.scene_tim_rects);
+                }
                 // What a battle's return reloads: the scene's own TIMs as the
                 // load placed them (`World::reload_field_tims`). The overworld's
                 // kingdom loader is another walk, and keeps its VRAM.

@@ -690,6 +690,14 @@ pub struct WorldToggles {
     /// it alone; the native session takes `LEGAIA_FIELD_COST_FRAME_VIEW=0` /
     /// `=1` over the default.
     pub field_cost_frame_view: bool,
+    /// A field scene's build keeps the previous scene's VRAM words wherever
+    /// it uploads nothing (`psx_tim::Vram::carry_unwritten`): retail's GPU
+    /// memory survives the load, so a CLUT-cell cycler's `StoreImage` reads
+    /// the rows the scenes before left there (the New Game opening's
+    /// `opstati` and `opurud` capture `opdeene`'s). On by default; it is
+    /// what retail does, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_VRAM_CARRY=0` / `=1` over the default.
+    pub field_vram_carry: bool,
     /// Under [`Self::derived_frame_cost`], price each decoration primitive by
     /// what its leaf does with it under the frame's camera (back face, near,
     /// off screen, linked) rather than at its kind's pooled outcome mix
@@ -1557,6 +1565,7 @@ impl WorldToggles {
             field_cost_placed_walk: true,
             field_cost_own_draw: true,
             field_cost_frame_view: true,
+            field_vram_carry: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
             field_cost_hud: true,

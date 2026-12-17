@@ -525,6 +525,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_FRAME_VIEW",
             &mut toggles.field_cost_frame_view,
         ),
+        // A field build keeps the last scene's VRAM where it uploads nothing
+        // (`WorldToggles::field_vram_carry`).
+        ("LEGAIA_FIELD_VRAM_CARRY", &mut toggles.field_vram_carry),
         // Decoration primitives priced by their leaf outcome
         // (`WorldToggles::field_cost_prim_outcomes`).
         (
