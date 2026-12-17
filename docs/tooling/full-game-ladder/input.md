@@ -32,6 +32,12 @@ stuck. Both passes follow the rules below.
   release of a conversation `0x10` (`FUN_80039B7C`). The player tick skips the pad controller and
   its menu accept while it drains, so a Start sent during it is lost. The heal and dress passes
   after a fight wait for it.
+- **A closed menu's pause session is waited out as well** (`BootSession::pause_session_holds_player`).
+  It holds the player's engaged bit through its lifting ramp and teardown frame (`30` vsyncs on
+  retail, `FUN_801ED308` phase 4), and the player tick skips the pad and the walk-on step the
+  while. A press, a pad walk or a seat onto a band made inside it is lost: the seated heal before
+  Rogue's band (`rugi` P2[38]) seated the player onto it unseen, and the band never fired. Menu
+  presses, pad walks (`wait_out_menu_close`) and seats (`step_onto`) all wait for it to end.
 - **A press into an open menu waits for its windows to land** (`BootSession::field_menu_settled`).
   Every menu screen ignores the pad while a window slides, thirteen frames after a press that
   changes the screen
