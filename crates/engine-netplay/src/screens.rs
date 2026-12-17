@@ -105,6 +105,12 @@ fn with_overlay<R>(
     }
 }
 
+/// Whether the room screen itself is up (its menu, not a party card or a
+/// game's overlay): the frame whose footer names the menu's keys.
+pub fn room_screen_up(net: &NetPlay) -> bool {
+    matches!(overlay(net), Overlay::Screen)
+}
+
 /// Whether the room screen (or a party card) owns the frame (the host
 /// draws nothing of the field's HUD over it).
 pub fn screen_owns_frame(net: &NetPlay) -> bool {

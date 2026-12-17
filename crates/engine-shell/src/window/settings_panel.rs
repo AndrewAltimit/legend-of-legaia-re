@@ -363,7 +363,9 @@ const HELP_LINES: usize = 4;
 const PREVIEW_LINES: usize = 3;
 const HELP_H: i32 = 12;
 const CONTROLS: &str = "Arrows change  PgDn section  Del reset  Esc close";
-/// [`CONTROLS`] while a controller was pressed last ([`pad_controls`]).
+/// [`CONTROLS`] while a controller was pressed last ([`pad_controls`]). The
+/// other pages' `D-pad change` leads it only where it fits: with a pad's
+/// longest labels it runs past the plate here.
 const PAD_CONTROLS: &str = "{r2} section  {square} reset  {circle} close";
 /// The longest button labels a page's controller line names: what the
 /// tests fit each line with (a PlayStation pad, or Cross rebound to
@@ -401,6 +403,16 @@ pub(super) fn pad_controls(template: &str, cross: &str, circle: &str) -> String 
 }
 
 pub(super) use legaia_engine_ui::prompt_words::device_words;
+
+/// The port screens' prompt source over a fixed `(word, label)` table.
+fn set_prompt_names(names: Vec<(&'static str, Option<String>)>) {
+    legaia_engine_ui::prompt_words::set_prompt_source(move |b| {
+        names
+            .iter()
+            .find(|(n, _)| *n == b)
+            .and_then(|(_, label)| label.clone())
+    });
+}
 /// The gap between a row's label and the window key lettered after it.
 const KEY_GAP: i32 = 6;
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
@@ -513,14 +525,35 @@ impl PlayWindowApp {
     /// screen, the saved-arts editor, a pack's screens) as the device used
     /// last does ([`legaia_engine_ui::prompt_words`]).
     pub(super) fn name_prompt_buttons(&self) {
-        use legaia_engine_ui::prompt_words::{PROMPT_BUTTONS, set_prompt_source};
-        let names = PROMPT_BUTTONS.map(|b| (b, self.mapping.prompt_label(b, self.last_pad)));
-        set_prompt_source(move |b| {
-            names
-                .iter()
-                .find(|(n, _)| *n == b)
-                .and_then(|(_, label)| label.clone())
-        });
+        use legaia_engine_ui::prompt_words::PROMPT_BUTTONS;
+        let mut names: Vec<(&str, Option<String>)> = PROMPT_BUTTONS
+            .iter()
+            .map(|&b| (b, self.mapping.prompt_label(b, self.last_pad)))
+            .collect();
+        names.push(self.arrows_word());
+        set_prompt_names(names);
+    }
+
+    /// Name the pad buttons as the panel does ([`Self::panel_words`]): on
+    /// the keyboard Cross and Circle are `Enter` and `Esc`. The Multiplayer
+    /// screen draws in these words, as it takes those keys
+    /// (`PlayWindowApp::netplay_key`, `escape_press`), so its footer reads
+    /// as the `F12` pages' do.
+    pub(in crate::window) fn name_panel_prompt_buttons(&self) {
+        let mut names: Vec<(&str, Option<String>)> = self
+            .panel_word_table()
+            .into_iter()
+            .map(|(b, label)| (b, Some(label)))
+            .collect();
+        names.push(self.arrows_word());
+        set_prompt_names(names);
+    }
+
+    /// The direction keys' word on the device used last: `D-pad` on a
+    /// controller, as the panel's own pad footers say.
+    fn arrows_word(&self) -> (&'static str, Option<String>) {
+        use legaia_engine_ui::prompt_words::ARROWS;
+        (ARROWS, self.last_pad.map(|_| "D-pad".to_string()))
     }
 
     fn panel_word_table(&self) -> Vec<(&'static str, String)> {

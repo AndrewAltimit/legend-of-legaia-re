@@ -130,9 +130,9 @@ const ROW_H: i32 = super::settings_panel::ROW_H;
 const HELP_H: i32 = 12;
 /// The help / outcome line budget under the rows.
 const NOTE_LINES: usize = 2;
-const CONTROLS: &str = "Arrows pick, choose  Enter apply  Esc close";
+const CONTROLS: &str = "Arrows change  Enter use  Esc close";
 /// [`CONTROLS`] on a controller (`settings_panel::pad_controls`).
-const PAD_CONTROLS: &str = "D-pad pick, choose  {cross} apply  {circle} close";
+const PAD_CONTROLS: &str = "D-pad change  {cross} use  {circle} close";
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// (`PlayWindowApp::flip_hint`).
 const FLIP_TO: &str = "Scenes";

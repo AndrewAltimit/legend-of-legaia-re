@@ -600,8 +600,22 @@ impl PlayWindowApp {
             // and a scripted run never leaves on it; `--screenshot-last-tick`
             // ends the run. A menu's back press is this tick's pad word, as
             // a bound key's is (the run's pad write drops the tap latch).
+            // On the Multiplayer screen `Enter` is its Cross and `Esc` the
+            // room screen's Circle (`netplay_key`, `escape_press`), pressed
+            // here as this tick's pad word for the same reason.
+            if matches!(code, KeyCode::Enter | KeyCode::NumpadEnter)
+                && self.netplay_panel_keys()
+                && !self
+                    .netplay_menu
+                    .as_ref()
+                    .is_some_and(|m| m.menu.editing.is_some())
+            {
+                scripted_key_pad |= legaia_engine_system::input::PadButton::Cross.mask();
+                continue;
+            }
             if code == KeyCode::Escape {
-                if self.escape_taps_back() {
+                if self.escape_taps_back() || (self.netplay.is_some() && self.netplay_panel_keys())
+                {
                     scripted_key_pad |= legaia_engine_session::hotkeys::ESCAPE_BACK_BUTTON.mask();
                 }
                 if self.escape_press(std::time::Instant::now()) {

@@ -87,6 +87,13 @@ impl PlayWindowApp {
             self.netplay_menu = None;
             return false;
         }
+        // The room screen closes on its Circle, which `Esc` is there as on
+        // the panel (`netplay_panel_keys`).
+        if self.netplay.is_some() && self.netplay_panel_keys() {
+            self.pad_taps
+                .press(legaia_engine_system::input::PadButton::Circle.mask());
+            return false;
+        }
         if self.escape_taps_back() {
             // The menu reads the tap as a Circle press, a controller's or a
             // key's alike; a prompt armed at the root no longer stands.
@@ -221,7 +228,7 @@ impl PlayWindowApp {
         // The panel first: `Tab` is the multiplayer screen's key everywhere else.
         if self.panel_key(code, state, repeat)
             || self.debug_spawn_key(code, state)
-            || self.netplay_key(code, state)
+            || self.netplay_key(code, state, repeat)
             || self.minigame_key(code, state)
             || self.option_key(code, state, repeat)
             || self.help_key(code, state)

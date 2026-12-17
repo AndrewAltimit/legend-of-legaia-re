@@ -351,9 +351,29 @@ impl PlayWindowApp {
 
     /// `Tab`: open or close the room screen (and, online, the backquote
     /// key does the same instead of the offline mode picker). `T` on the
-    /// room screen starts a chat line. `true` when the key was taken.
-    pub(in crate::window) fn netplay_key(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if state != ElementState::Pressed || self.boot_ui.is_active() {
+    /// room screen starts a chat line. `Enter` on the Multiplayer screen
+    /// (the menu before a room, or the room screen) is its Cross, as on the
+    /// `F12` panel, and its footer names it so
+    /// ([`Self::name_panel_prompt_buttons`]). `true` when the key was taken.
+    pub(in crate::window) fn netplay_key(
+        &mut self,
+        code: KeyCode,
+        state: ElementState,
+        repeat: bool,
+    ) -> bool {
+        if self.boot_ui.is_active() {
+            return false;
+        }
+        if matches!(code, KeyCode::Enter | KeyCode::NumpadEnter) && self.netplay_panel_keys() {
+            // The release is taken too, so a bound Start never sees half a
+            // press.
+            if state == ElementState::Pressed && !repeat {
+                self.pad_taps
+                    .press(legaia_engine_system::input::PadButton::Cross.mask());
+            }
+            return true;
+        }
+        if state != ElementState::Pressed {
             return false;
         }
         let pad_bound = self
@@ -426,6 +446,18 @@ impl PlayWindowApp {
             }
         }
         true
+    }
+
+    /// Whether the Multiplayer screen takes the panel's keys now: its menu
+    /// before a room, or the room screen, with no line being typed
+    /// (`Enter` is Cross, `Esc` is Circle).
+    pub(in crate::window) fn netplay_panel_keys(&self) -> bool {
+        match &self.netplay {
+            Some(nh) => {
+                nh.net.draft.is_none() && legaia_engine_netplay::screens::room_screen_up(&nh.net)
+            }
+            None => self.netplay_menu_up(),
+        }
     }
 
     /// Whether the Multiplayer screen's menu is on screen. *Play online*
@@ -547,6 +579,19 @@ impl PlayWindowApp {
 
     /// The room screen / roaming panel's labels, in stage pixels.
     pub(in crate::window) fn netplay_stage_texts(&self) -> Vec<legaia_engine_ui::TextDraw> {
+        // The screen takes `Enter` and `Esc` as the `F12` panel does, and
+        // names them as it does; the other port screens go back to the
+        // game's own keys after.
+        if !self.netplay_panel_keys() {
+            return self.netplay_stage_texts_named();
+        }
+        self.name_panel_prompt_buttons();
+        let out = self.netplay_stage_texts_named();
+        self.name_prompt_buttons();
+        out
+    }
+
+    fn netplay_stage_texts_named(&self) -> Vec<legaia_engine_ui::TextDraw> {
         match (&self.netplay, &self.netplay_menu) {
             (Some(nh), _) => legaia_engine_netplay::screens::net_overlay_stage_texts(
                 &nh.net,
