@@ -1,6 +1,6 @@
 //! Target-select cursor highlight over the monster actor slots.
 //!
-//! The retail kernel's anchor sits on [`target_cursor_highlight`], not on this
+//! The retail kernel's anchor sits on [`stamp_target_cursor`], not on this
 //! module: the module is live through the cursor constants and [`cursor_cue`],
 //! which both battle hosts use, and none of that is the ported routine.
 //!
@@ -30,23 +30,15 @@
 //! different colour and skips that shared store. This module reproduces that
 //! exactly.
 //!
-//! The engine replaces the kernel with
-//! `engine_core::world::battle::command_flow::World::apply_target_cursor_tint`,
-//! which stamps the same render-flag / colour / blend triple over the engine's
-//! **compacted** monster window and is called every command tick from the
-//! battle loop both hosts drive.
-//!
-//! The fixed slot window above is what settles this as a replacement rather
-//! than a gap. Retail seats monsters at actor-table entries `3..=6` whatever
-//! the party size; the engine seats them from `party_count..`, so run against
-//! the port's seating this kernel can only tint empty slots. There is no
-//! correct work left for it to do and no host is owed a call - and the port's
-//! own output is not wrong, which is the test that keeps this out of a
-//! disclosure.
-//!
-//! The module stays as the retail-numbering reference: it is what pins the
-//! slot window, the flag/colour/blend words and the shared-store fall-through
-//! against the disassembly, and the live pass imports its constants.
+//! The engine runs the same walk, [`stamp_target_cursor`], from
+//! `engine_core::world::battle::command_flow::World::apply_target_cursor_tint`
+//! every command tick of the battle loop both hosts drive. The one thing it
+//! changes is the window's base: retail seats monsters at actor-table entries
+//! `3..=6` whatever the party size, while the engine seats them from
+//! `party_count..`, so the engine passes its own base where retail's call
+//! ([`target_cursor_highlight`]) passes `3`. Run at retail's base against the
+//! engine's seating, the walk would tint empty slots with fewer than three
+//! party members.
 
 use super::*;
 
@@ -87,17 +79,78 @@ pub fn cursor_cue(render_flag: u8) -> Option<([f32; 3], f32)> {
     }
 }
 
-/// Stamp (or clear) the target-select cursor tint across the monster slots.
+/// The monster seats a cursor stamp walks, as a window of four consecutive
+/// actor slots.
+///
+/// Retail's window is fixed at [`TARGET_CURSOR_FIRST_SLOT`]..=
+/// [`TARGET_CURSOR_LAST_SLOT`] because its monsters always seat at actor-table
+/// entries `3..=6`; the engine seats them from `party_count..`, so its window
+/// starts there. The routine is the same walk either way - only the base of
+/// the four slots moves.
+pub trait CursorWindow {
+    /// The battle state of actor `slot`, or `None` for an empty seat.
+    fn cursor_actor_mut(&mut self, slot: u8) -> Option<&mut BattleActor>;
+}
+
+/// Stamp (or clear) the target-select cursor tint across the four monster
+/// slots from `first_slot`.
 ///
 /// PORT: FUN_801da6b4
 ///
-/// REPLACED-BY: `engine_core::world::battle::command_flow::World::apply_target_cursor_tint`
-/// (the same triple over the engine's compacted monster window; see the
-/// module docs for why retail's fixed slot window leaves no work here).
+/// The loop of `0x801DA6B4` with its window base as a parameter. Retail calls
+/// it through [`target_cursor_highlight`] at base `3`; the engine's battle
+/// command tick (`World::apply_target_cursor_tint`, both hosts) calls it at
+/// its compacted monster base `party_count`.
 ///
-/// `enable` is retail's highlight-on case (`param_1 == 0`); `false` clears the
-/// tint on every live monster slot. Dead slots (`liveness == 0`) are skipped,
-/// matching retail's `+0x14C != 0` gate.
+/// `active_target` is the acting actor's `+0x1DD`; `enable` is retail's
+/// highlight-on case (`param_1 == 0`), and `false` clears the tint on every
+/// live monster slot. Dead slots (`liveness == 0`) are skipped, matching
+/// retail's `+0x14C != 0` gate.
+pub fn stamp_target_cursor<W: CursorWindow + ?Sized>(
+    window: &mut W,
+    first_slot: u8,
+    active_target: u8,
+    enable: bool,
+) {
+    let last = first_slot.saturating_add(TARGET_CURSOR_LAST_SLOT - TARGET_CURSOR_FIRST_SLOT);
+    for slot in first_slot..=last {
+        // Skip missing / dead slots.
+        let Some(actor) = window.cursor_actor_mut(slot) else {
+            continue;
+        };
+        if actor.liveness == 0 {
+            continue;
+        }
+        if !enable {
+            actor.render_flag = 0;
+            actor.render_blend = 0;
+            actor.render_color = CURSOR_COLOR_BRIGHT;
+        } else if slot == active_target {
+            actor.render_blend = CURSOR_BLEND_ON;
+            actor.render_flag = CURSOR_FLAG_SELECTED;
+            actor.render_color = CURSOR_COLOR_BRIGHT;
+        } else {
+            actor.render_blend = CURSOR_BLEND_ON;
+            actor.render_flag = CURSOR_FLAG_DIMMED;
+            actor.render_color = CURSOR_COLOR_DIM;
+        }
+    }
+}
+
+/// A [`BattleActionHost`] seen as a cursor window.
+struct HostWindow<'a, H: ?Sized>(&'a mut H);
+
+impl<H: BattleActionHost + ?Sized> CursorWindow for HostWindow<'_, H> {
+    fn cursor_actor_mut(&mut self, slot: u8) -> Option<&mut BattleActor> {
+        self.0.actor_mut(slot)
+    }
+}
+
+/// `FUN_801DA6B4` at retail's own seating: the acting actor's `+0x1DD` read
+/// through the host, and the fixed window `3..=6`.
+///
+/// REF: FUN_801da6b4 - [`stamp_target_cursor`] is the port; this is its
+/// retail call shape, which the retail-exec differential drives.
 pub fn target_cursor_highlight<H: BattleActionHost + ?Sized>(
     host: &mut H,
     ctx: &BattleActionCtx,
@@ -108,28 +161,10 @@ pub fn target_cursor_highlight<H: BattleActionHost + ?Sized>(
         .actor(ctx.active_actor)
         .map(|a| a.active_target)
         .unwrap_or(0);
-
-    for slot in TARGET_CURSOR_FIRST_SLOT..=TARGET_CURSOR_LAST_SLOT {
-        // Skip missing / dead slots.
-        if host.actor(slot).is_none_or(|a| a.liveness == 0) {
-            continue;
-        }
-        let selected = slot == active_target;
-        let Some(actor) = host.actor_mut(slot) else {
-            continue;
-        };
-        if !enable {
-            actor.render_flag = 0;
-            actor.render_blend = 0;
-            actor.render_color = CURSOR_COLOR_BRIGHT;
-        } else if selected {
-            actor.render_blend = CURSOR_BLEND_ON;
-            actor.render_flag = CURSOR_FLAG_SELECTED;
-            actor.render_color = CURSOR_COLOR_BRIGHT;
-        } else {
-            actor.render_blend = CURSOR_BLEND_ON;
-            actor.render_flag = CURSOR_FLAG_DIMMED;
-            actor.render_color = CURSOR_COLOR_DIM;
-        }
-    }
+    stamp_target_cursor(
+        &mut HostWindow(host),
+        TARGET_CURSOR_FIRST_SLOT,
+        active_target,
+        enable,
+    );
 }

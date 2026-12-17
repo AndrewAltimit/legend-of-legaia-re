@@ -588,26 +588,6 @@ impl World {
             .unwrap_or(0)
     }
 
-    /// Stamp (or clear) the retail target-select tint across the monster
-    /// slots for the open command session.
-    ///
-    /// Retail's picker writes the pointed-at slot straight into the acting
-    /// actor's `+0x1DD` and `FUN_801DA6B4` reads it back from there, so the
-    /// port mirrors the engine picker's cursor onto `active_target` while an
-    /// enemy row is live. Any other phase - the command menu, an ally row, a
-    /// resolved session - runs the clear pass, which is retail's
-    /// `param_1 != 0` arm.
-    ///
-    /// The stamps are the kernel's three render words
-    /// ([`vm::battle_action::target_cursor_highlight`] - flag 5/200, the
-    /// bright/dim colour words, the q12 tint blend), applied here over the
-    /// **engine's** monster window: retail walks the fixed table slots
-    /// `3..=6` because its monsters always seat there, but the engine
-    /// compacts seating to `party_count..`, so with fewer than three party
-    /// members the kernel's fixed window lands on empty slots and no monster
-    /// is ever tinted. Same law, engine seat numbering.
-    ///
-    /// REF: FUN_801DA6B4
     /// Seat a just-opened attack-target cursor on `actor`'s current target
     /// (`+0x1DD`, the actor's `battle.active_target`) when that is a
     /// standing monster.
@@ -645,19 +625,31 @@ impl World {
         }
     }
 
-    /// `FUN_801DA6B4` over the engine's monster window: on (`a0 = 0`) while
-    /// `cursor` stands on a monster, which also becomes `actor`'s target
-    /// `+0x1DD`; off otherwise.
+    /// Stamp (or clear) the retail target-select tint across the monster
+    /// slots for the open command session.
+    ///
+    /// Retail's picker writes the pointed-at slot straight into the acting
+    /// actor's `+0x1DD` and `FUN_801DA6B4` reads it back from there, so the
+    /// port mirrors the engine picker's cursor onto `active_target` while an
+    /// enemy row is live. Any other phase - the command menu, an ally row, a
+    /// resolved session - runs the clear pass, which is retail's
+    /// `param_1 != 0` arm.
+    ///
+    /// The stamp is the ported walk itself
+    /// ([`vm::battle_action::stamp_target_cursor`] - flag 5/200, the
+    /// bright/dim colour words, the q12 tint blend), run over the
+    /// **engine's** monster window: retail walks the fixed table slots
+    /// `3..=6` because its monsters always seat there, but the engine
+    /// compacts seating to `party_count..`, so the walk's base is
+    /// `party_count` here. Same law, engine seat numbering.
+    ///
+    /// REF: FUN_801DA6B4
     pub(in crate::world) fn apply_target_cursor_tint(
         &mut self,
         actor: u8,
         cursor: Option<legaia_engine_battle::target_picker::PickerState>,
     ) {
         use legaia_engine_battle::target_picker::{CursorRow, PickerState};
-        use legaia_engine_battle_vm::battle_action::{
-            CURSOR_BLEND_ON, CURSOR_COLOR_BRIGHT, CURSOR_COLOR_DIM, CURSOR_FLAG_DIMMED,
-            CURSOR_FLAG_SELECTED,
-        };
         let party_count = self.party.party_count.clamp(1, 3);
         let enable = match cursor {
             Some(PickerState::Cursor {
@@ -677,31 +669,23 @@ impl World {
             .get(actor as usize)
             .map(|a| a.battle.active_target)
             .unwrap_or(0);
-        // The engine's four-slot monster window (retail `3..=6` re-based to
-        // the compacted seating).
-        for slot in party_count..party_count.saturating_add(4) {
-            let selected = slot == active_target;
-            let Some(actor) = self.actors.get_mut(slot as usize).map(|a| &mut a.battle) else {
-                continue;
-            };
-            // Dead slots keep their state (retail `+0x14C != 0` gate).
-            if actor.liveness == 0 {
-                continue;
-            }
-            if !enable {
-                actor.render_flag = 0;
-                actor.render_blend = 0;
-                actor.render_color = CURSOR_COLOR_BRIGHT;
-            } else if selected {
-                actor.render_blend = CURSOR_BLEND_ON;
-                actor.render_flag = CURSOR_FLAG_SELECTED;
-                actor.render_color = CURSOR_COLOR_BRIGHT;
-            } else {
-                actor.render_blend = CURSOR_BLEND_ON;
-                actor.render_flag = CURSOR_FLAG_DIMMED;
-                actor.render_color = CURSOR_COLOR_DIM;
+        // The engine's four-slot monster window: retail's `3..=6` re-based to
+        // the compacted seating.
+        struct Seats<'a>(&'a mut [Actor]);
+        impl legaia_engine_battle_vm::battle_action::CursorWindow for Seats<'_> {
+            fn cursor_actor_mut(
+                &mut self,
+                slot: u8,
+            ) -> Option<&mut legaia_engine_battle_vm::battle_action::BattleActor> {
+                self.0.get_mut(usize::from(slot)).map(|a| &mut a.battle)
             }
         }
+        legaia_engine_battle_vm::battle_action::stamp_target_cursor(
+            &mut Seats(&mut self.actors),
+            party_count,
+            active_target,
+            enable,
+        );
     }
 
     /// Write the clip a ring commit stages behind the action
