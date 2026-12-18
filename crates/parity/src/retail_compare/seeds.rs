@@ -2765,6 +2765,36 @@ pub fn retail_stashed_streams(ram: &[u8], vram: &[u8]) -> Vec<RetailAmbientStrea
         .unwrap_or_default()
 }
 
+/// What else of the field a battle state will return to stands in the
+/// parked pool, beside its ambient parts and streams: touch, walk and
+/// cutscene history a replay's fresh scene does not hold.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RetailStashedField {
+    /// The placed objects' and placements' clip words ([`retail_object_clips_ram`]).
+    pub object_clips: Vec<ObjectClipSeed>,
+    /// The armed morph lanes ([`retail_morphs_ram`]): `jou`'s sea.
+    pub morphs: Vec<MorphSeed>,
+    /// The player's heading `+0x26` (retail space, `0` = -Z).
+    pub heading: Option<i16>,
+    /// The player's clip words ([`retail_player_clip_ram`]).
+    pub player_clip: Option<ObjectClipSeed>,
+}
+
+/// [`RetailStashedField`] of a battle state, read as the RAM holds it: the
+/// return copies the block back whole and the field's first frame runs on
+/// from those words. Empty as [`retail_stashed_part_vm`] is.
+pub fn retail_stashed_field(ram: &[u8], vram: &[u8]) -> RetailStashedField {
+    let Some(ram) = &stashed_field_ram(ram, vram) else {
+        return RetailStashedField::default();
+    };
+    RetailStashedField {
+        object_clips: retail_object_clips_ram(ram),
+        morphs: retail_morphs_ram(ram),
+        heading: game_anchors::player_ptr(ram).map(|p| game_anchors::i16_at(ram, p + 0x26)),
+        player_clip: retail_player_clip_ram(ram),
+    }
+}
+
 /// A battle state's RAM with the field's parked actor-pool block copied back
 /// over it, as the return does; `None` when the re-entry word is not `1` or
 /// no VRAM is at hand.

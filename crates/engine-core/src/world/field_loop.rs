@@ -1213,6 +1213,19 @@ impl World {
         }
     }
 
+    /// Capture alignment: stand the player in a retail heading (`+0x26`,
+    /// `0` = -Z) and leave the arrival facing alone, so an entry script's
+    /// `4C 3A` still hands over the scene's own. The battle-end film's
+    /// child only.
+    pub fn seed_player_heading(&mut self, heading: i16) {
+        if let Some(actor) = self
+            .player_actor_slot
+            .and_then(|slot| self.actors.get_mut(usize::from(slot)))
+        {
+            actor.move_state.render_26 = heading.wrapping_add(0x800) & 0x0FFF;
+        }
+    }
+
     /// Face the player along a warp-arrival compass sector: arm the arrival
     /// facing ([`Self::arm_arrival_facing`]) and apply it at once
     /// ([`Self::apply_arrival_facing`]), the pair the door's `0x3F` and the

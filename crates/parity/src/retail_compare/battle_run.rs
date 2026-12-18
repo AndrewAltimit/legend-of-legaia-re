@@ -1131,6 +1131,26 @@ pub(super) fn battle_image(
             legaia_engine_capture::field_seeds::streams_env(&rows),
         ));
     }
+    // ... and its clip words, morph lanes and player (`retail_stashed_field`).
+    let field = &retail.return_field;
+    if !field.object_clips.is_empty() {
+        env.push((
+            "LEGAIA_DIAG_RETURN_FIELD_CLIPS",
+            object_clips_env(&field.object_clips),
+        ));
+    }
+    if !field.morphs.is_empty() {
+        env.push(("LEGAIA_DIAG_RETURN_FIELD_MORPHS", morphs_env(&field.morphs)));
+    }
+    if let Some(h) = field.heading {
+        env.push(("LEGAIA_DIAG_RETURN_FIELD_HEADING", (h & 0x0FFF).to_string()));
+    }
+    if let Some(c) = field.player_clip {
+        env.push((
+            "LEGAIA_DIAG_RETURN_FIELD_PLAYER_CLIP",
+            object_clips_env(&[c]),
+        ));
+    }
     // A round prompt caught with its far framing still walking: the
     // engine's own case-9 arm, stood as far along as retail's displayed
     // frame had come (`RetailBattle::menu_glide_left`).

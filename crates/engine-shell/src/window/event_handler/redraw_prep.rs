@@ -126,6 +126,39 @@ impl PlayWindowApp {
                     rows.len()
                 );
             }
+            // ... and its clip words, morph lanes and player
+            // (`LEGAIA_DIAG_RETURN_FIELD_*`): touch, walk and cutscene
+            // history the replay's fresh scene does not hold.
+            if mode == legaia_engine_mode::mode::SceneMode::Field
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(seat) = sc.seat_return_field.take()
+            {
+                let world = &mut self.session.host.world;
+                for c in &seat.clips {
+                    world.seed_object_prop_clip(
+                        usize::from(c.record),
+                        c.clip,
+                        c.cursor,
+                        c.flags,
+                        c.rate,
+                    );
+                }
+                for m in &seat.morphs {
+                    world.seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+                }
+                if let Some(c) = seat.player_clip {
+                    world.seed_player_clip(c.clip, c.cursor, c.flags, c.rate, c.record == 1);
+                }
+                if let Some(h) = seat.heading {
+                    world.seed_player_heading(h);
+                }
+                log::info!(
+                    "capture: seated {} returned clips, {} morphs, heading {:?}",
+                    seat.clips.len(),
+                    seat.morphs.len(),
+                    seat.heading
+                );
+            }
             // ... and the dance's marker tiles on the steps the displayed frame
             // drew (`LEGAIA_SEAT_DANCE_MARKERS`).
             if due

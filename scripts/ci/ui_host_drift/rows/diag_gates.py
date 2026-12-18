@@ -55,6 +55,26 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-end films in the window: seats the placements' motion streams and seats a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_CLIPS",
+        "additive": False,
+        "note": "battle-end films in the window: seats the placed objects' and placements' clip words a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_MORPHS",
+        "additive": False,
+        "note": "battle-end films in the window: seats the armed morph lanes a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_HEADING",
+        "additive": False,
+        "note": "battle-end films in the window: seats the player's heading a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_PLAYER_CLIP",
+        "additive": False,
+        "note": "battle-end films in the window: seats the player's clip words a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_WALK_POKE",
         "additive": False,
         "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",

@@ -373,6 +373,10 @@ pub struct RetailObs {
     /// ([`retail_stashed_streams`]), handed to the child as
     /// `LEGAIA_DIAG_RETURN_STREAMS` beside [`Self::return_part_vm`].
     pub return_streams: Vec<RetailAmbientStream>,
+    /// The same field's clip words, morph lanes and player
+    /// ([`retail_stashed_field`]), handed to the child as
+    /// `LEGAIA_DIAG_RETURN_FIELD_*` beside [`Self::return_part_vm`].
+    pub return_field: RetailStashedField,
     /// The live positional sound emitters ([`retail_emitters`]), which an
     /// audio seed spawns where the engine's history did not
     /// ([`seat_missing_emitters`]).
@@ -860,6 +864,7 @@ impl RetailObs {
             },
             return_part_vm: Vec::new(),
             return_streams: Vec::new(),
+            return_field: RetailStashedField::default(),
             emitters: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_emitters(ram)
             } else {
@@ -1342,6 +1347,7 @@ impl RetailObs {
         {
             self.return_part_vm = retail_stashed_part_vm(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);
+            self.return_field = retail_stashed_field(ram, v);
         }
         if let Some(v) = vram
             && self.class == StateClass::Battle
