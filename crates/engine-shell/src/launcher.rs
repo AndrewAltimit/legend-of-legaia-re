@@ -736,7 +736,8 @@ pub struct FolderEntry {
 /// launcher's own disc finder: the list a controller can work, where the
 /// desktop's file dialog takes a mouse or a keyboard. Folders come first,
 /// then the images, each by name ignoring case; hidden entries (a leading
-/// `.`) and every other file are left out. Reads at most as many entries as
+/// `.`) and every other file are left out. A `.cue` beside its `.bin` is
+/// one row, the `.bin` (`folder_list::fold_cue_pairs`). Reads at most as many entries as
 /// [`find_disc`] does from one folder.
 pub fn list_disc_folder(dir: &Path) -> std::io::Result<Vec<FolderEntry>> {
     list_finder_folder(dir, &["bin", "cue"])
@@ -748,7 +749,11 @@ pub fn list_disc_folder(dir: &Path) -> std::io::Result<Vec<FolderEntry>> {
 /// Explorer's file browser shares).
 pub fn list_finder_folder(dir: &Path, extensions: &[&str]) -> std::io::Result<Vec<FolderEntry>> {
     use legaia_app_theme::folder_list;
-    Ok(folder_list::list(dir, extensions, FIND_DISC_ENTRY_LIMIT)?
+    let mut entries = folder_list::list(dir, extensions, FIND_DISC_ENTRY_LIMIT)?;
+    if extensions.contains(&"cue") {
+        entries = folder_list::fold_cue_pairs(entries);
+    }
+    Ok(entries
         .into_iter()
         .map(|e| FolderEntry {
             kind: match e.kind {
@@ -3779,6 +3784,8 @@ mod tests {
         for f in [
             "zeta.CUE",
             "alpha.bin",
+            // Folds into alpha.bin's row: one disc, one row.
+            "alpha.cue",
             "notes.txt",
             ".hidden.bin",
             "save.mcr",

@@ -184,7 +184,8 @@ opens the launcher's own file finder. From the keyboard, open it with *Find a
 disc on this computer...* on the *Recent* page.
 
 It lists the folders and the `.bin` and `.cue` files, starting in the folder
-of your last disc, or in Downloads or your home folder. Below them are your
+of your last disc (a `.cue` with its `.bin` beside it is one row, the
+`.bin`), or in Downloads or your home folder. Below them are your
 home folder, Downloads, Desktop, Documents, the program's folder and each
 drive. Cross opens a folder or uses a disc, *Up one folder* or `Backspace`
 goes up, and Circle or `Esc` closes it. Disc images are checked as they are

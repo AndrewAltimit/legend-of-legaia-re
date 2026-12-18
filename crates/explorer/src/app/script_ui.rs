@@ -349,6 +349,9 @@ impl App {
         let mark_bg = ui.visuals().selection.bg_fill;
         let ink = ui.visuals().text_color();
         let mark_ink = ui.visuals().selection.stroke.color;
+        // The pane's visible width: what a record's heading is fitted to,
+        // whatever the longest line scrolls the area out to.
+        let pane_w = ui.available_width();
         let mut area = egui::ScrollArea::both().auto_shrink([false, false]);
         if let Some((rec, pc)) = self.script.goto.take()
             && let Some(row) = row_of(rec, pc)
@@ -367,21 +370,25 @@ impl App {
                     Row::Head(r) => {
                         ui.horizontal(|ui| {
                             ui.set_min_height(h);
+                            // The heading fits the pane, cut with an
+                            // ellipsis and whole on hover: at the minimum
+                            // window it ran past the edge and only a
+                            // sideways scroll showed its record number.
+                            let full = format!(
+                                "{}  (partition {}, record {}, MAN 0x{:X})",
+                                r.label(),
+                                r.partition,
+                                r.record,
+                                r.start
+                            );
+                            ui.set_max_width(pane_w);
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(format!(
-                                        "{}  (partition {}, record {}, MAN 0x{:X})",
-                                        r.label(),
-                                        r.partition,
-                                        r.record,
-                                        r.start
-                                    ))
-                                    .monospace()
-                                    .strong()
-                                    .color(accent),
+                                    RichText::new(&full).monospace().strong().color(accent),
                                 )
-                                .extend(),
-                            );
+                                .truncate(),
+                            )
+                            .on_hover_text(full);
                         });
                     }
                     Row::Line(rec, l) => {

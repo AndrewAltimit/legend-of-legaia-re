@@ -73,6 +73,31 @@ pub fn list(dir: &Path, extensions: &[&str], limit: usize) -> std::io::Result<Ve
     Ok(out)
 }
 
+/// `entries` (a [`list`] of disc images) with each `.cue` dropped whose
+/// `.bin` of the same name (ignoring case) is listed beside it: a dump's
+/// `.cue` and `.bin` are one disc, so a finder shows one row for them, the
+/// `.bin` (the raw image the engine reads; a `.cue` only names it). A
+/// `.cue` with no `.bin` of its name beside it (a multi-track rip's
+/// `Track 1.bin`) keeps its row.
+pub fn fold_cue_pairs(entries: Vec<Entry>) -> Vec<Entry> {
+    let bins: Vec<std::string::String> = entries
+        .iter()
+        .filter(|e| e.kind == EntryKind::File && has_extension(&e.path, &["bin"]))
+        .filter_map(|e| e.path.file_stem()?.to_str().map(str::to_lowercase))
+        .collect();
+    entries
+        .into_iter()
+        .filter(|e| {
+            !(e.kind == EntryKind::File
+                && has_extension(&e.path, &["cue"])
+                && e.path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|s| bins.contains(&s.to_lowercase())))
+        })
+        .collect()
+}
+
 /// The tops of the computer's drives that exist, labelled for a player:
 /// `C:\` and on (*Drive C:*) on Windows; elsewhere the whole file system
 /// (*Whole computer*) and the removable drives mounted under `/media/<user>`
@@ -243,6 +268,35 @@ mod tests {
         assert_eq!(names(&["mcr"]).last().unwrap().0, "card.mcr");
         assert!(list(&root.join("missing"), &[], 16).is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A `.cue` beside its `.bin` folds into the `.bin`'s row; a `.cue`
+    /// naming another file, and every folder, stay.
+    #[test]
+    fn a_cue_beside_its_bin_folds_into_one_row() {
+        let e = |name: &str, kind| Entry {
+            path: PathBuf::from(std::format!("/d/{name}")),
+            name: name.into(),
+            kind,
+        };
+        use EntryKind::*;
+        let rows = fold_cue_pairs(std::vec![
+            e("Legaia.cue", Folder),
+            e("Legend of Legaia (USA).bin", File),
+            e("Legend of Legaia (USA).CUE", File),
+            e("rip.cue", File),
+            e("Track 1.bin", File),
+        ]);
+        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Legaia.cue",
+                "Legend of Legaia (USA).bin",
+                "rip.cue",
+                "Track 1.bin"
+            ]
+        );
     }
 
     /// The USA dump sorts ahead of the PAL ones beside it, so a small cap
