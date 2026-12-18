@@ -406,19 +406,18 @@ impl VabBank {
         let vel = velocity as i32;
         let bank_master = self.master_vol as i32;
         let step = (vel * bank_master * 0x3FFF) / 0x3F01;
-        let combined = ((step * prog.mvol as i32 * tone.vol as i32) / 0x3F01) as i16;
+        let combined = ((step * prog.mvol as i32 * tone.vol as i32) / 0x3F01) as u32;
         // Retail attenuates once per pan source, in order: tone pan, then
         // program pan. The channel pan is the sequencer's own source,
-        // applied on top by `channel_mix`.
-        let (l, r) = pan_split(combined, tone.pan as i32);
-        let (l, r) = pan_attenuate(l, r, prog.mpan as i32);
+        // applied on top by `channel_mix`. The sides stay in 32-bit
+        // registers through the stages and the shadow register takes the low
+        // half (`sh` at `0x800678B4` / `0x800678B8`).
+        let (l, r) = pan_stage(combined, combined, tone.pan);
+        let (l, r) = pan_stage(l, r, prog.mpan);
         // The cue path's third stage: the pan staged from its volume pair
         // (`0x40`, a no-op, for the sequencer and every equal pair).
-        let (vol_l, vol_r) = if stage_pan == 0x40 {
-            (l, r)
-        } else {
-            pan_attenuate(l, r, stage_pan)
-        };
+        let (l, r) = pan_stage(l, r, stage_pan.clamp(0, 0x7F) as u8);
+        let (vol_l, vol_r) = (l as i16, r as i16);
         {
             let v = &mut spu.voices[voice];
             v.start_addr = vag.addr;
@@ -619,9 +618,10 @@ impl VabBank {
         let tone = prog.tones.get(tone_index)?;
         let head = (velocity as i32 * (self.master_vol as i32 * 0x3FFF)) / 0x3F01;
         let head = (head as u32 * prog.mvol as u32 * tone.vol as u32) / 0x3F01;
-        let side = (head * seq_vol.min(127) as u32 / 0x7F) as i16;
-        let (l, r) = pan_attenuate(side, side, tone.pan as i32);
-        Some(pan_attenuate(l, r, prog.mpan as i32))
+        let side = head * seq_vol.min(127) as u32 / 0x7F;
+        let (l, r) = pan_stage(side, side, tone.pan);
+        let (l, r) = pan_stage(l, r, prog.mpan);
+        Some((l as i16, r as i16))
     }
 
     fn tone_at(&self, program: usize, tone_index: usize) -> Option<&VagAtr> {
@@ -873,20 +873,34 @@ pub fn cue_volume_pair(vol_l: i16, vol_r: i16) -> (u8, i32) {
     }
 }
 
+#[cfg(test)]
 fn pan_split(vol: i16, pan: i32) -> (i16, i16) {
-    pan_attenuate(vol, vol, pan)
+    let (l, r) = pan_stage(vol as u32, vol as u32, pan as u8);
+    (l as i16, r as i16)
 }
 
-/// One application of the same pan law over an already-split `(left, right)`
-/// pair. Retail runs this once per pan source in order - tone pan, then
-/// program pan (`ProgAtr.mpan`), then the sequencer's channel pan - each
-/// stage only ever attenuating its far side.
-fn pan_attenuate(left: i16, right: i16, pan: i32) -> (i16, i16) {
-    let pan = pan.clamp(0, 0x7f);
+/// One pan stage of `FUN_80067550` over the `(left, right)` pair it carries
+/// in 32-bit registers. Retail runs this once per pan source in order - tone
+/// pan, then program pan (`ProgAtr.mpan`), then the staged channel or cue
+/// pan - each attenuating its far side: the right by `pan / 63` below
+/// `0x40`, the left by `(0x7F - pan) / 63` from there.
+///
+/// The pan is the byte as authored, read unsigned (`lbu`) and never clamped.
+/// The test is `sltiu v0,v1,0x40`, so a byte above `0x7F` takes the left
+/// arm with a negative factor (`li v0,0x7f` / `subu v0,v0,v1`), the product
+/// keeps its low 32 bits (`mult` / `mflo`) and the divide by `63` is
+/// unsigned (the `0x04104105` reciprocal through `multu`). The left side then
+/// wraps instead of going silent: the three scene banks that carry such a
+/// tone (pan `0xD5`, the `urudre` side-band banks) key its left at `0x0570`
+/// beside a right of `0x2BA5`.
+///
+/// PORT: FUN_80067550 (`0x8006769C..0x800677F0`)
+fn pan_stage(left: u32, right: u32, pan: u8) -> (u32, u32) {
+    let pan = u32::from(pan);
     if pan < 0x40 {
-        (left, (right as i32 * pan / 0x3f) as i16)
+        (left, right.wrapping_mul(pan) / 0x3F)
     } else {
-        ((left as i32 * (0x7f - pan) / 0x3f) as i16, right)
+        (left.wrapping_mul(0x7Fu32.wrapping_sub(pan)) / 0x3F, right)
     }
 }
 
@@ -1135,6 +1149,24 @@ mod tests {
         let (l, r) = pan_split(0x3FFF, 64);
         // Center pan: left ≈ vol * 63/64, right = vol. Difference is ~vol/64.
         assert!((l as i32 - r as i32).abs() <= 0x100);
+    }
+
+    /// A pan byte above `0x7F` wraps the left side instead of silencing it:
+    /// retail's key-on of the `urudre` tone (volume `110`, pan `0xD5`) stages
+    /// `(0x0570, 0x2BA5)` (`cue-differential`, rows `0x206` / `0x216` /
+    /// `0x21F`).
+    #[test]
+    fn a_pan_byte_above_0x7f_wraps_the_left_side() {
+        let (l, r) = pan_stage(0x2BA5, 0x2BA5, 0xD5);
+        assert_eq!((l, r), (0x0410_0570, 0x2BA5));
+        // The later stages at centre leave the wrapped side where it is.
+        let (l, r) = pan_stage(l, r, 0x40);
+        let (l, r) = pan_stage(l, r, 0x40);
+        assert_eq!((l as i16, r as i16), (0x0570, 0x2BA5));
+        // In range the law is the plain one.
+        assert_eq!(pan_stage(0x3FFF, 0x3FFF, 0x7F), (0, 0x3FFF));
+        assert_eq!(pan_stage(0x3FFF, 0x3FFF, 0), (0x3FFF, 0));
+        assert_eq!(pan_stage(0x3FFF, 0x3FFF, 0x40), (0x3FFF, 0x3FFF));
     }
 
     /// VabBank::play_note returns false for an invalid program index without

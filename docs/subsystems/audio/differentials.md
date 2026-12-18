@@ -121,8 +121,23 @@ rules are confirmed this way:
   so a field row with more voices than the limit's two keeps only its last two passes. The port
   keeps the same last two, so `jouina`..`jouind`, `jiji`, `rugi`, `uru` and `kor5` read alike.
 
+- **Pan.** A pan byte is read unsigned and never clamped. Each of `FUN_80067550`'s three stages
+  tests `sltiu v0,v1,0x40` (`0x800676A8`, `0x80067720`, `0x80067790`), so a byte above `0x7F`
+  takes the left arm with a negative factor (`li v0,0x7f` / `subu`), the product keeps its low
+  32 bits and the divide by `63` is unsigned. The left side wraps and the shadow register takes
+  its low half (`sh` at `0x800678B4`). Three side-band banks carry such a tone (extraction
+  `1116`, `1117` and `1119`: program `1`, tone `3`, volume `110`, pan `0xD5`), and the rows
+  `0x206`, `0x216` and `0x21F` of `urudre1` and `urudre3` key it at `(0x0570, 0x2BA5)`, where a
+  clamped pan would silence the left. No other VAB on the disc holds a pan above `0x7F`. The
+  port carries the sides as retail does (`vab_bind::pan_stage`). Neither scene's MAN holds an
+  op `0x36` push of those three ids, so no producer of the row is known.
+
 A state saved in Monaural folds each cue voice to its larger side in retail's key-on chain and at
 the port's mix, so the probe folds the port's registers to compare.
+
+`--staged` prints, under each differing row, the descriptor row retail read and the key-on
+chain's staged inputs as its last voice left them (`0x801CE340..0x801CE360`: the tone table's
+address, the velocity, the program and its tone page, the masters and the three pan bytes).
 
 ### Accepted differences
 

@@ -158,6 +158,31 @@ impl RetailDrainer {
         Ok(out)
     }
 
+    /// The key-on chain's staged inputs as the last voice of the last cue left
+    /// them (`0x801CE340..0x801CE360`): the velocity, the bank and program
+    /// masters, the tone's volume and the three pan bytes among them.
+    pub fn staged(&mut self) -> Vec<u8> {
+        (0..0x20)
+            .map(|i| self.cpu.mem.rd8(0x801C_E340 + i))
+            .collect()
+    }
+
+    /// The descriptor row retail's drainer reads for `id`: the static table's
+    /// (`DAT_8006F198`) below `0x200`, the current bundle's record 0 from there.
+    pub fn row(&mut self, id: u16) -> Vec<u8> {
+        let m = &mut self.cpu.mem;
+        let at = if id < RUNTIME_BASE {
+            0x8006_F198 + u32::from(id) * 8
+        } else {
+            let bundle = m.rd32(GP_VALUE + GP_RUNTIME_BANK);
+            let hdr = i32::from(m.rd16(bundle + 2) as i16);
+            bundle
+                .wrapping_add(((hdr / 2) * 2) as u32)
+                .wrapping_add(u32::from(id - RUNTIME_BASE) * 8)
+        };
+        (0..8).map(|i| m.rd8(at + i)).collect()
+    }
+
     /// Whether the state has a runtime descriptor bank at all.
     pub fn has_runtime_bank(&mut self) -> bool {
         self.cpu.mem.rd32(GP_VALUE + GP_RUNTIME_BANK) != 0
@@ -180,6 +205,11 @@ pub struct CueDifferentialArgs {
     /// `monster.snd` banks and `bse.dat` with the categories the state's RAM holds.
     #[arg(long)]
     pub battle: bool,
+    /// Beside each differing row, retail's descriptor row and the key-on
+    /// chain's staged inputs (`0x801CE340..0x801CE360`) as its last voice left
+    /// them.
+    #[arg(long)]
+    pub staged: bool,
 }
 
 pub fn run(args: CueDifferentialArgs) -> Result<()> {
@@ -285,6 +315,7 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
                     .collect::<Vec<_>>()
             };
             let r = audible(&retail.key(id)?);
+            let staged = args.staged.then(|| (retail.row(id), retail.staged()));
             let p = audible(&keyed.get(&id).cloned().unwrap_or_default());
             // Past the end of a runtime bank retail keys whatever follows.
             if id >= RUNTIME_BASE && p.is_empty() {
@@ -295,6 +326,9 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
                 row_same += 1;
             } else {
                 lines.push(format!("    {id:#05x}: retail {r:x?} port {p:x?}"));
+                if let Some((row, staged)) = staged {
+                    lines.push(format!("           row {row:02x?} staged {staged:02x?}"));
+                }
             }
         }
         total += row_total;
