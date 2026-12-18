@@ -11,6 +11,7 @@ These are engineering work and not open questions about the retail game, which a
 |---|---|
 | battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders every pair of overlapping prims whose blends do not commute as the window's one list does, two average prims included. The one pair it leaves in placement order is two placements of one mesh, average against average ([the merge](host-pair-findings.md#the-cross-mesh-blend-merge)). |
 | the clean frame's near plane | The two hosts test a vertex within ten buckets of the eye at the near plane ([renderer-port](../../subsystems/renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)), but the planes still differ (view depth `PSX_NEAR` against about half of it), a band no measured frame reaches. |
+| TAA upscale | The window's *Upscale quality* row draws the 3D half at an internal rect below the shown size and upsamples in the resolve (`UpscaleQuality::ratio`). The page resolves at its canvas size (`webgl-taa.js`, `in_rect` = `out_rect`). Its scene pass, SSAO, fog, bloom and flip copy each size themselves from the drawing buffer, so a twin needs the internal rect carried through every one of them. |
 | op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio/bgm-control.md`](../../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)). |
 
 ## By choice or by platform
