@@ -588,6 +588,23 @@ impl World {
                     store: Some(WashStore::Set(v)),
                     ..
                 } if once || (s.guard.is_some() && each) => {
+                    // A store of the frame step itself arms the wash at the
+                    // pass's whole step, and the tail's scroll opens on it
+                    // (`ModulePresentation::finish_cast_wash_tick`): the
+                    // decode folds the step at one vsync, which left
+                    // Genocidal Cannon's stars three lines under retail's
+                    // from arm 1 to the cast's end.
+                    let v = if entry == 963
+                        && field == 0x27A
+                        && s.va
+                            == legaia_engine_cast::cast_module_camera::GENOCIDAL_CANNON_WASH_ARM_STORE
+                    {
+                        let step = self.battle_frame_step().max(1);
+                        self.casting.module_pres.wash_pass_vsyncs = step;
+                        i32::from(step)
+                    } else {
+                        v
+                    };
                     self.casting.module_pres.wash.store(field, v);
                 }
                 PresentationCall::WashField {

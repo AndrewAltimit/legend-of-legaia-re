@@ -1571,7 +1571,8 @@ pub use element_change::{
 pub use evil_seru_magic::*;
 pub use freed::*;
 pub use genocidal_cannon::{
-    GENOCIDAL_CANNON_BODY, GENOCIDAL_CANNON_FLUSH_SPARES, genocidal_cannon_camera,
+    GENOCIDAL_CANNON_BODY, GENOCIDAL_CANNON_FLUSH_SPARES, GENOCIDAL_CANNON_WASH_ARM_STORE,
+    genocidal_cannon_camera,
 };
 pub use gilium_palma_horn::*;
 pub use gola_mushura_barra::*;
