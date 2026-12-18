@@ -5142,6 +5142,7 @@ topics = ["field", "kor4", "scene coverage", "route walk"]
 
 [[scenarios]]
 label = "kor3_field_route_walk"
+superseded_by = "kor3_field_route_walk_displayed"
 backup_fingerprint = "5653b2518f2bbb278bcae02674e2000871e28859de1f61836bebd6d90bd9e0b3"
 description = "kor3 (Sol Tower stairs B, the Sol Broadway banner) free field run. RETAIL disc, pad only, no pokes: cold boot + memory-card load of playthrough-ladder-pro00-14.mcr block 10 (kor5_field_card_boot), then autorun_walk_route.lua on a route planned by plan_walk_route.py over asset scene-nav: kor5 -> kor4 -> kor3; from the kor3 arrival state a second walk saved it 151 vsyncs into the field once the player had moved."
 phase = "field"
@@ -5225,6 +5226,7 @@ arrival = { from = "kor4", door = 9 }
 
 [[scenarios]]
 label = "kor_field_route_walk"
+superseded_by = "kor_field_route_walk_displayed"
 backup_fingerprint = "25994a85aba792d55dcf7ef57da734137c8e838397ab28110eddb9a679561d0c"
 description = "kor (Sol Tower stairs A) free field run beside the elevator. RETAIL disc, pad only, no pokes: cold boot + memory-card load of playthrough-ladder-pro00-14.mcr block 11 (korb2_field_card_boot), then autorun_walk_route.lua korb2 -> kor (korb2's rec-0 door; random encounters fought with the harvester's hand), saved 8557 vsyncs in, once the scene had settled and the player had moved."
 phase = "field"
@@ -5676,6 +5678,7 @@ topics = ["field", "bubu2", "scene coverage", "door hop"]
 
 [[scenarios]]
 label = "concnow_field_door_hop"
+superseded_by = "concnow_field_door_hop_displayed"
 backup_fingerprint = "e10afa09d192a4fbda0abd319c45c4e3cc43a879389d01f8a86e773e33bb7894"
 description = "concnow free field run. RETAIL disc: uru_field_run crossed uru:39:5;map03:66:101 by autorun_door_hop.lua: player position held on each door walk-on tile, door records run as the disc wrote them, saved 1047 vsyncs in. No flag or other RAM poke: story flags are the source state plus what the doors wrote."
 phase = "field"
@@ -8753,6 +8756,7 @@ topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "dialog", "clos
 
 [[scenarios]]
 label = "conc3_ceremony_mist_pillar"
+superseded_by = "conc3_ceremony_mist_pillar_displayed"
 backup_fingerprint = "494164d7ba4924424b435223b126e811073402a864e0472b7a01b254c706d016"
 description = "Conkram ceremony: the Mist rising out of the glass pedestal. RETAIL disc, pad only, no pokes: conc3_field_inn_night walked by autorun_walk_route.lua out of the inn (its door teleport lands the party on conc3 P2[0]'s gate-1 tile (22, 20)) toward P2[10]'s tiles (23..24, 20..22), boxes paged with Cross while the ceremony plays; saved 6600 vsyncs into the run."
 phase = "field"
@@ -8771,6 +8775,7 @@ expected_active_scene = "conc3"
 topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effects", "displayed sidecar"]
 [[scenarios]]
 label = "conc3_ceremony_mist_monsters"
+superseded_by = "conc3_ceremony_mist_monsters_displayed"
 backup_fingerprint = "dabdf932dde0db7bf58f89c4987b1508ecefb046c26b7b50467503bc76782254"
 description = "Conkram ceremony: the purple Mist over the plaza, a soldier turning into a Mist monster. RETAIL disc, pad only, no pokes: conc3_field_inn_night walked by autorun_walk_route.lua out of the inn (its door teleport lands the party on conc3 P2[0]'s gate-1 tile (22, 20)) toward P2[10]'s tiles (23..24, 20..22), boxes paged with Cross while the ceremony plays; saved 7200 vsyncs into the run."
 phase = "field"
@@ -9205,6 +9210,7 @@ topics = ["field", "dream", "urudre2", "cutscene", "scene coverage"]
 
 [[scenarios]]
 label = "urudre2_dark_floor"
+superseded_by = "urudre2_dark_floor_displayed"
 backup_fingerprint = "85794069365e5d2a2597dc3dc4b4ea998b49b3c7d45dac1e5e482a469d9903b4"
 description = "Dream of the past (urudre2): the dark purple-lit floor, two small figures. RETAIL disc: doman_field_card_boot played forward on PCSX-Redux, pad only, no RAM pokes: autorun_walk_route.lua walked to Dr. Usha (doman P1[15]) and paged his talk with Cross (sets 0x379), then to Mrs. Usha (P1[3]), whose quiz autorun_story_forward.lua's picker drive answers rows 2,1,3,1 (sets 0x4FF); the lift (walk-on (71,90), P2[1]), map03 and uru walked by autorun_walk_route.lua (random fights won with Attack); uru P2[28] and P2[38] (the voice beat, sets 0x3FC) played with Cross every 20 vsyncs; then the hub's west door (object P0[16]) and the walk-on band (10..12, 98), P2[33], played on with Cross every 20 vsyncs; saved 4000 vsyncs after urudre2 loaded."
 phase = "field"

@@ -241,8 +241,9 @@ small part of the visible-tile window culls most new sheets on their first walk
 no live record, and neither of its two ordering tables holds a sheet (CLUT `0x7640`). The child
 drew four half-sheets of its own pool across the top right of the floor, and the subtractive
 purple grade left them as a brighter patch, two 5-bit steps up on every channel, over rows
-`0..31`. With the shake corrected (`field-shake-displayed-pair`), the empty pool takes the still from `.9510` to `.9998`; on its own it takes it from `.4005` to
-`.4237`.
+`0..31`. With the shake corrected (the displayed pass's eye, which the [sidecar](seeding.md#the-displayed-frames-sidecar)
+records), the empty pool takes the still from `.9510` to `.9998`; on its own it takes it from
+`.4005` to `.4237`. `urudre2_dark_floor_displayed` reads `.9998`.
 
 ### Vertical offset
 

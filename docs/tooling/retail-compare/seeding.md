@@ -163,9 +163,11 @@ The headless half keeps the RAM's values, so its channels still score the state 
 A capture replayed from the same recipe can land on the same pass as the state it stands beside,
 and there the sidecar reads the values the diagnostic sweeps had found as the best fit. The
 `concnow` door hop's displayed fog walk read `157`, the sweep's peak, where the RAM holds `163`;
-the `urudre2` floor's displayed eye is `(-1258, 3522)` with pair `(5, -9)`, the sweep's peak. The
-recaptures sit in the corpus beside the stills they repeat, under the same label with
-`_displayed`:
+the `urudre2` floor's displayed eye is `(-1258, 3522)` with pair `(5, -9)`, the sweep's peak. Each
+recapture takes the label of the still it repeats with `_displayed`, and replaces it in the
+stills. The original's scenario names its recapture in `superseded_by`: it stays in the manifest as
+a staging source and a film's start, leaves the baseline (`retail-compare.py --check-split` holds
+both halves), and runs only when a filter names it exactly (`--filter =label`).
 
 | Still | Without the sidecar | `_displayed` |
 |---|---|---|

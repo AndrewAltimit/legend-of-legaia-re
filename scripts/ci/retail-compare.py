@@ -105,6 +105,16 @@ def split_problems(manifest: dict, baseline: dict) -> tuple[list[str], list[str]
         if len(kinds) > 1:
             names = [s["label"] for s in manifest["scenarios"] if s.get("backup_fingerprint") == fp]
             problems.append(f"backup {fp[:12]}: scenarios disagree on resident_patch: {', '.join(names)}")
+    for s in manifest.get("scenarios", []):
+        by = s.get("superseded_by")
+        if by is None:
+            continue
+        if any(s["label"] in baseline.get(key, {}) for key in ("states", "patched_states")):
+            problems.append(f"{s['label']}: superseded by {by}, so it leaves the baseline")
+        if by not in scenarios:
+            problems.append(f"{s['label']}: superseded_by names {by}, no scenario of that label")
+        elif not any(by in baseline.get(key, {}) for key in ("states", "patched_states")):
+            problems.append(f"{s['label']}: superseded_by names {by}, which the baseline does not ratchet")
     patched: list[str] = []
     for key, want_patched in (("states", False), ("patched_states", True)):
         for label in sorted(baseline.get(key, {})):

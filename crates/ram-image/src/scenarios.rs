@@ -226,6 +226,13 @@ pub struct Scenario {
     /// replay stands the combatants instead.
     #[serde(default)]
     pub cast_ground_source: Option<String>,
+    /// The label of a recapture of the same beat that replaces this state in
+    /// the retail-compare stills: a capture taken without the displayed-frame
+    /// sidecar, whose frame no seat read from RAM can reach, beside its
+    /// `_displayed` recapture. The scenario stays, as a staging source and a
+    /// film's start; the stills run it only when a filter names it exactly.
+    #[serde(default)]
+    pub superseded_by: Option<String>,
 }
 
 /// [`Scenario::arrival`]: the door a capture came through.
