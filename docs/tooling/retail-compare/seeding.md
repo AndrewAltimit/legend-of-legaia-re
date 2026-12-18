@@ -189,14 +189,17 @@ scores `.8029` without the seat. The Doomsday recapture's screen is the original
 A harvest recipe does not replay to its original's frame: the run walks, fights and picks
 on the emulator's own timing, and the interpreter the recorder needs paces it otherwise than
 the recompiler the harvests ran on. Their recaptures are other fights' frames of the same
-shots, kept beside the originals rather than in their place, and the displayed pass's camera
-there is the one the walk-backs already reach:
+shots, kept beside the originals rather than in their place. On most of them the displayed
+pass's camera is the one the walk-backs already reach; the Kabuki Rat's stands TR z on `4912`,
+three short of the endpoint the RAM holds, the shape the walk-backs cannot settle, and only
+the seat draws it:
 
 | Recapture | With the seat | Without |
 |---|---|---|
 | `battle_retona_hells_rat_strike_displayed` | `.9998` | `.9998` |
 | `battle_map02_high_gomboo_strike_displayed` | `.9998` | `.9998` |
 | `battle_jou_mad_golem_forced_earthcrush_mid_cast_displayed` | `1.0000` | `1.0000` |
+| `battle_geremi_kabuki_rat_strike_displayed` | `.9997` | `.9314` |
 | `cort_evolved_ultra_charge_displayed` | `.8923` | `.8923` |
 
 A capture replayed from the same recipe can land on the same pass as the state it stands beside,
