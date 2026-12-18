@@ -120,6 +120,7 @@ Sony-derived and belongs in a scratch directory only.
 | Scenes | Reach |
 |---|---|
 | `town_walk`, `map_walk`, `menu`, `dialog`, `shop`, `inn`, `battle`, `results`, `cast` | a door entry: field, each pause row, a talk, a shop, the `retock` innkeeper's stay, a fight to its results and back, a seeded summon |
+| `banner_fight`, `save_point` | a fight forced in Snowdrift Cave under its place-name banner, which shatters with the field; Rim Elm's save point (placement `52`), whose `49 01` opens the save screen with no tick of the root menu |
 | `town_slope`, `town_seat` | town01 with the player seated at tile (30, 22) (`LEGAIA_SEAT` / `play_debug_seat`): the first with the follow knobs held at orbit 2.7, tilt -0.5 (`LEGAIA_DIAG_FOLLOW_KNOBS` / the page's knob setters), the view past the plateau ramp to the sea off retail's vantage; the second at retail's |
 | `cast_big_wave`, `cast_thunder` | a seeded Seru cast in a map01 fight: Big Wave's opaque Gouraud band wash, Thunder Storm's persisting arms. Under `--mode retail` with `--every 1` they pair the PSX target's ring frame for frame |
 | `cast_cannon` | Genocidal Cannon in its own fight: `noaru`'s formation row `4` (Songi's third form, monster `179`, `LEGAIA_CAPTURE_BATTLE=30@4` natively, `debug_force_battle(4)` on the page), cast by seat `3` from the first command prompt (`LEGAIA_BATTLE_MONSTER_CAST=3,0xB3,p`, `debug_seed_monster_cast(3, 0xB3, true)`) after a Begin press. Songi's latch streams the cannon's starfield page; a party seat's seeded cast streamed a dev placeholder |
@@ -163,6 +164,10 @@ key. Both also use the cast speed controls, as a player has them (`LEGAIA_DIAG_C
 doubled or skipped frame runs several ticks and pairs on the tick it ends on, and the summary
 counts native frames that fell inside one. The `rules` scene's trace differs by the scene that the
 window has loaded behind the title.
+
+A scene's story flags (`flags`) are raised before the entry and again after it on both hosts, as
+the window's `--set-flag` is. A flag that the scene's loader consumes, such as system flag `2`
+(the place-name banner's gate), stays raised on both.
 
 When the page loads a card, it enters from its running scene, so its audio record starts one
 command apart and the actor table is longer. Scenes of that kind (`monkey_fight`, `late_*` and the

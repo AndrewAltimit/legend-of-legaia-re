@@ -175,6 +175,12 @@ export const SCENES = {
   /* The retock innkeeper (placement 26, the 240 G stay): the field-VM inn record's prompt,
    * picker and rest fade, stepped on Cross. */
   inn: { scene: 'retock', ticks: 900, every: 30, talk: { tick: 30, slot: 26 }, taps: every(90, 890, 30, 'Cross') },
+  /* Rim Elm's save point (placement 52): its `49 01` opens the pause menu straight on the save
+   * screen, with no tick of the root menu's windows on their parks; then out on Circle. */
+  /* A fight forced while the place-name banner is up (system flag 2 raised ahead of the entry):
+   * the encounter transition's capture holds the banner, so it shatters with the field. */
+  banner_fight: { scene: 'cave01', flags: [2], ticks: 240, every: 2, battle: 40 },
+  save_point: { scene: 'town01', ticks: 300, every: 2, reach: PAUSE_MENU, talk: { tick: 30, slot: 52 }, taps: [[200, 'Circle'], [240, 'Circle']] },
   /* Pause menu Save on the world map (saving works anywhere there): slot, block, Yes. */
   save: { scene: 'map01', ticks: 780, every: 30, hold: [PAUSE_PRESS], taps: savePause(), reach: PAUSE_MENU },
   /* Off retail's vantage over sloped ground: the player seated at town01 tile (30, 22) and
@@ -512,6 +518,10 @@ async function pageRun(cfg) {
     view.enterExpansionMap(sc.pack.map, sc.pack.spawn || '');
   } else if (!pick) { seedRng(); view.enter(sc.scene); }
   if (sc.viaTown || sc.pack) seedRng();
+  /* ... and again once it has entered (`seed_debug_story_flags` after `--seed-party`), so a
+   * flag the scene's loader consumes - system flag 2, the place-name banner's gate - stays
+   * raised on both. */
+  for (const f of sc.flags || []) rt.set_system_flag(f, true);
   /* The window's `--play-record`, once the scene is entered. */
   if (sc.record && !rt.debug_play_record(sc.record[0], sc.record[1])) throw new Error('record refused');
   if (sc.seat && !rt.play_debug_seat(sc.seat[0], sc.seat[1])) throw new Error('seat refused');
