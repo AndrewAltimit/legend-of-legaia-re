@@ -1092,19 +1092,24 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
 /// the ten-bit lanes) at scale `4` under weight `0x1000`: `32` lane units a
 /// vsync (`FUN_80050F30`, `8 * scale`). The RAM's lanes are the newest pass's;
 /// the frame on screen stood `32 * lag` units nearer the neutral `0x200` the
-/// dim set out from. A walk back that reaches neutral puts the commit inside
-/// the lag, where the displayed frame may predate the dim, so it seats
-/// nothing (`battle_jou_spoon_v3_hyper_heal_mid_cast`: `0x140` six vsyncs
-/// back reads `.8634` seated on neutral against `.9291` left alone).
+/// dim set out from.
 /// `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party seats
 /// (colour `0x30`); its displayed table ghosts Vahn and Gala in a flat
 /// `0x4F`, and seated seven vsyncs back (`0x1A0`) the still reads `.9917`
 /// against `.8850`.
 ///
-/// A walk back that runs past neutral puts the commit after the displayed
-/// frame: that frame drew the body undimmed, in the decay arm with its lanes
-/// home, which the seat names by its blend
-/// ([`legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND`]).
+/// A walk back that reaches neutral or runs past it puts the commit after
+/// the displayed frame: that frame drew the body undimmed, in the decay arm
+/// with its lanes home, which the seat names by its blend
+/// ([`legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND`]). On
+/// neutral exactly, the lanes have eased for the lag's passes and no more,
+/// so the arm rose after the displayed pass's ease; had that pass drawn the
+/// arm, it would have drawn the lanes at full weight, a flat `0x80` on every
+/// packet, which is not on screen. `battle_jou_spoon_v3_hyper_heal_mid_cast`
+/// holds four seats at `0x140` six vsyncs on: seated undimmed it reads
+/// `.9998`, in the arm on neutral lanes `.8644`, left on the RAM's lanes
+/// `.9302`. `battle_bubu2_spoon_heal_mid_cast` (`0x180`, four vsyncs)
+/// reads `.9996` from `.9675`.
 /// `battle_nilboa_aluru_v2_aluru_cannon_mid_cast` holds the two ghost
 /// Alurus at `0x180` (four vsyncs of dim) behind a lag of six or more; the
 /// state's older ordering table draws their packets undimmed (record 1:
@@ -1137,14 +1142,11 @@ pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u1
             std::cmp::Ordering::Less => (lane - walk).max(0),
             _ => lane,
         };
-        if lane < NEUTRAL_LANE && back > NEUTRAL_LANE {
+        if lane < NEUTRAL_LANE && back >= NEUTRAL_LANE {
             return Some((
                 legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND as u16,
                 legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL,
             ));
-        }
-        if lane < NEUTRAL_LANE && back == NEUTRAL_LANE {
-            return None;
         }
         lanes |= (back as u32) << (10 * i);
     }

@@ -145,9 +145,13 @@ display lag:
   `+0x87` is set raises the dim arm (`+0x21C = 1`) on every live body but the actor and its target
   (`FUN_8004E13C`), and `FUN_80050120`'s arm 1 eases the lanes toward `0x20` a channel at scale
   `4` under weight `0x1000`: `32` lane units a vsync. The lanes are walked back toward the neutral
-  `0x200`. If they reach neutral exactly, the commit is on the edge of the lag and nothing is set.
-  If they run past it, the commit came after the displayed frame, which drew the body undimmed,
-  and the seat puts it in the decay arm with its lanes home and no blend (`DIM_PREDATES_BLEND`).
+  `0x200`. If they reach neutral or run past it, the displayed frame drew the body undimmed, and
+  the seat puts it in the decay arm with its lanes home and no blend (`DIM_PREDATES_BLEND`). On
+  neutral exactly the lanes have eased for the lag's passes and no more, so the displayed pass
+  drew ahead of the arm's first ease; the arm on neutral lanes at full weight would be a flat
+  `0x80` on every packet, which the screen does not show
+  (`battle_jou_spoon_v3_hyper_heal_mid_cast`: `.9998` undimmed, `.8644` flat, `.9302` on the
+  RAM's lanes; `battle_bubu2_spoon_heal_mid_cast` `.9996` from `.9675`).
   `LEGAIA_DIAG_S4_NO_DIM_LANES` turns this off.
 - **A bystander dim that landed inside the lag** (`ram_read::dim_commit_dated_lanes`). Lanes on
   their home `0x80` do not say when they got there, but the acting seat's clip-record ring

@@ -4383,8 +4383,8 @@ fn a_draining_flash_is_read_back_the_display_lag() {
 
 /// A bystander dim comes out walked back toward neutral at `32` lane units
 /// a vsync (`battle_ropeway_orb_heal_mid_cast`'s `0xC0`, seven vsyncs back
-/// `0x1A0`), and not at all where the walk reaches neutral or the arm is
-/// another.
+/// `0x1A0`), as undimmed where the walk reaches neutral, and not at all
+/// where the arm is another.
 #[test]
 fn a_bystander_dim_is_read_back_the_display_lag() {
     let mut ram = vec![0u8; 0x20_0000];
@@ -4397,9 +4397,15 @@ fn a_bystander_dim_is_read_back_the_display_lag() {
         displayed_dim_lanes(&ram, 0, 7),
         Some((0x1000, 0x1A0 | 0x1A0 << 10 | 0x1A0 << 20))
     );
-    // `0x140` six vsyncs back is the neutral the dim set out from.
+    // `0x140` six vsyncs back is the neutral the dim set out from: the
+    // displayed frame predates the dim, as it does a vsync further back.
     put32(&mut ram, base + 0x04, 0x140 | 0x140 << 10 | 0x140 << 20);
-    assert_eq!(displayed_dim_lanes(&ram, 0, 6), None);
+    let predates = Some((
+        legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND as u16,
+        legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL,
+    ));
+    assert_eq!(displayed_dim_lanes(&ram, 0, 6), predates);
+    assert_eq!(displayed_dim_lanes(&ram, 0, 7), predates);
     put8(&mut ram, base + 0x21C, 0);
     assert_eq!(displayed_dim_lanes(&ram, 0, 1), None);
 }
@@ -4444,14 +4450,21 @@ fn a_landed_dim_is_dated_by_the_acting_clip_commit() {
         displayed_dim_lanes(&ram, 4, 6),
         Some((0x1000, 0x140 | 0x140 << 10 | 0x140 << 20))
     );
-    // Committed on the displayed pass: the walk back's answer stands.
+    // Committed on the displayed pass: the walk back's answer stands, the
+    // frame drawn ahead of the arm's first ease.
     ring(&mut ram, 2);
     put32(
         &mut ram,
         bystander + 0x04,
         0x140 | 0x140 << 10 | 0x140 << 20,
     );
-    assert_eq!(displayed_dim_lanes(&ram, 4, 6), None);
+    assert_eq!(
+        displayed_dim_lanes(&ram, 4, 6),
+        Some((
+            legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND as u16,
+            legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL,
+        ))
+    );
 }
 
 /// A fixed-colour arm's lanes come out walked back away from the arm's
