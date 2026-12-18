@@ -985,6 +985,11 @@ pub struct RetailBattle {
     /// where the chain cannot name it. `None` outside the band or where the
     /// chain breaks.
     pub summon_eye: Option<[Option<i32>; 3]>,
+    /// Each live monster seat's live pair on the displayed frame inside a
+    /// summon module's band (`0x35` / `0x36`): slot `DISPLAYED_FRAMES_BACK`
+    /// of its position ring `+0x4C`, as `(pool slot, x, z)`. Empty outside
+    /// the band.
+    pub module_band_ground: Vec<(u8, i16, i16)>,
     /// The idle-loop cursor each engine battle slot takes at an in-flight
     /// cast's dispatch ([`legaia_engine_battle_loop::battle_state::InflightCastSeed::idle`]):
     /// empty on the RAM read, filled from a first replay's measured advance

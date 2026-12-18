@@ -2467,6 +2467,26 @@ impl RetailBattle {
                     .flatten()
                     .map(|p| [p[3], p[4], p[5]])
             },
+            // The module's sweeps knock the victims back a pass at a time on
+            // retail's own steps; the position ring keeps one pair a pass,
+            // so the displayed frame's ground is its slot two.
+            module_band_ground: if matches!(action_state, 0x35 | 0x36) {
+                (3..8u32)
+                    .filter_map(|slot| {
+                        let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+                        (in_ram(p) && game_anchors::u16_at(ram, p + 0x14C) != 0).then(|| {
+                            let at = p + POSITION_RING + DISPLAYED_FRAMES_BACK * 8;
+                            (
+                                slot as u8,
+                                game_anchors::u32_at(ram, at) as i32 as i16,
+                                game_anchors::u32_at(ram, at + 4) as i32 as i16,
+                            )
+                        })
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
             clip_cursors: (0..8u32)
                 .filter_map(|slot| displayed_clip_cursor(ram, slot))
                 .collect(),

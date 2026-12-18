@@ -216,6 +216,16 @@ same cast in `0x33`, before every hit, and name it as their `cast_ground_source`
 that state's grounds (`RetailObs::seat_cast_ground`, the report's `cast_ground_source` detail),
 and the replay puts every combatant on them.
 
+**The displayed ground.** Seeded on the right grounds, the replay still knocks the victims back
+on its own passes, and stands them a few units to tens of units off the frame on screen
+(`theeder_summon_value_rows_rising`'s Gilium `$2` at `(-1033, -108)` where retail's RAM holds
+`(-1025, -110)`; Palma's victims up to `100` units off). Each seat's position ring `+0x4C` holds
+one live pair a pass, so in the module band (`0x35` / `0x36`) the harness reads every live
+monster's pair two slots back (`RetailBattle::module_band_ground`) and the image child stands the
+victims there on the captured frame (`LEGAIA_BATTLE_MODULE_GROUND`). `palma_summon_mid_cast`
+`.9733` to `.9922`, the Theeder rows `.9801` / `.9806` to `.9890` / `.9879`; no other summon still
+moves. `LEGAIA_DIAG_S86_NO_MODULE_GROUND` turns it off.
+
 **Value rows.** A row-aimed cast's value window opens each row's name plate (records `0x60..`) and
 its value record (`0x5C..`) on one frame (`0x801E8128..`). The seed lists the plates' glides still
 in flight, and the host uses their elapsed for the rows' glide too (`MultiReadout::age`). On the

@@ -708,6 +708,25 @@ impl PlayWindowApp {
         {
             cam.align_summon_eye(eye);
         }
+        // ... and the module's victims on the displayed frame's ground
+        // (`LEGAIA_BATTLE_MODULE_GROUND`).
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| !sc.battle_module_ground.is_empty())
+            && self.session.host.world.mode == SceneMode::Battle
+            && self.capture_phase_met()
+        {
+            let snaps = self
+                .screenshot
+                .as_ref()
+                .map(|sc| sc.battle_module_ground.clone())
+                .unwrap_or_default();
+            let _ = legaia_engine_capture::ground_snap::snap_battle_ground(
+                &mut self.session.host.world,
+                &snaps,
+            );
+        }
         // The capture band's stage cue on the captured phase
         // (`LEGAIA_BATTLE_BACKDROP_CUE`, `RetailBattle::capture_band_backdrop_cue`).
         if let Some(w) = self

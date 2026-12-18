@@ -1193,6 +1193,30 @@ pub(super) fn battle_image(
             format!("{},{},{}", w(eye[0]), w(eye[1]), w(eye[2])),
         ));
     }
+    // A summon module's victims on the displayed frame's ground: the replay
+    // knocks them back on its own passes (`RetailBattle::module_band_ground`).
+    if !battle.module_band_ground.is_empty()
+        && std::env::var_os("LEGAIA_DIAG_S86_NO_MODULE_GROUND").is_none()
+    {
+        let pc = battle.party_count.clamp(1, 3);
+        let snaps: Vec<_> = battle
+            .module_band_ground
+            .iter()
+            .map(
+                |&(seat, x, z)| legaia_engine_capture::ground_snap::GroundSnap {
+                    slot: pc + seat - 3,
+                    x,
+                    z,
+                    facing: None,
+                    body: None,
+                },
+            )
+            .collect();
+        env.push((
+            "LEGAIA_BATTLE_MODULE_GROUND",
+            legaia_engine_capture::ground_snap::ground_snaps_to_env(&snaps),
+        ));
+    }
     if let Some([x, z]) = battle.summon_focus {
         env.push(("LEGAIA_BATTLE_SUMMON_FOCUS", format!("{x},{z}")));
     }

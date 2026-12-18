@@ -569,6 +569,10 @@ pub struct ScreenshotConfig {
     /// ([`legaia_engine_battle_vm::battle_cam_script::BattleCamera::align_summon_eye`]).
     /// Set by the retail-compare image channel.
     pub battle_summon_eye: Option<[Option<f32>; 3]>,
+    /// `LEGAIA_BATTLE_MODULE_GROUND=slot:x:z,...`: the summon module's
+    /// victims on the displayed frame's ground, off retail's position ring.
+    /// Set by the retail-compare image channel.
+    pub battle_module_ground: Vec<legaia_engine_capture::ground_snap::GroundSnap>,
     /// `LEGAIA_SEAT_HUD_GLIDES_LANDED=1`: the retail capture's HUD widget
     /// glides had all landed, so the captured frame lands the engine's too
     /// (`BattleState::land_battle_hud_glides`). Set by the retail-compare image
@@ -1879,6 +1883,9 @@ impl ScreenshotConfig {
                         v.split(',').map(|n| n.trim().parse::<f32>().ok()).collect();
                     (w.len() == 3).then(|| [w[0], w[1], w[2]])
                 }),
+            battle_module_ground: std::env::var("LEGAIA_BATTLE_MODULE_GROUND")
+                .map(|v| legaia_engine_capture::ground_snap::ground_snaps_from_env(&v))
+                .unwrap_or_default(),
             gate_cam_target: std::cell::Cell::new(None),
             battle_cam_gate_target: std::env::var("LEGAIA_BATTLE_CAM_GATE_TARGET")
                 .ok()
