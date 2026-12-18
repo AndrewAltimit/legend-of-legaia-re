@@ -114,3 +114,19 @@ method = "correct"
 what = "cort_evolved_ultra_charge_mid_cast draws its module shot a few units off the displayed pose: the camera channel reads the eye at z 7283 against the state's 7315, and every edge of Cort's body and the floor's rows stand a pixel off. The shot's TR z drifts with the steps of the passes before the capture, and the replay runs arm 0 on the census's step where retail climbed into step 4 through the frame-cost ring; the state's ring holds arm 1's clamps alone, so the step retail's arm 0 ran is not in it."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-2,6,0,-1,-6' (still-camera-fit.py's best nudge of the drawn pose)."
 evidence = "still-camera-fit.py over the still: 15682 differing pixels as seated, 2852 at TR y -2, TR z +6, focus y -1, focus z -6 (104 frames searched). Seating Cort's seat-3 clip cursor anywhere in 222..254 leaves the 15682 unchanged, and a frame step of 3 or 2 on the seed arm raises it (20844, 29548), so the loss is the shot's pose, not a body's. The arm-0 step is docs/tooling/retail-compare/battle-phase.md's reading of the same still."
+
+[[cause]]
+id = "kor-mist-parts-rolled-back-by-vsync"
+kind = "test-setup"
+method = "mask"
+what = "field_kor_incense_notice_retail's Sol Tower mist sheets, the draw-kind-4 sprite-arm parts over the stair well and the lower left, stand off retail's by a pixel or so at their quad edges, so the still differs in straight horizontal and vertical runs across the sheets' footprint. The state carries no displayed-frame sidecar, so the seat takes each part back from the RAM a vsync at a time (LEGAIA_SEAT_SPRITE_ARMS), where the parts move a pass at a time."
+how = "A computed region: the pixels the engine's frame changes when the sprite-arm seat is set to none (LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_SPRITE_ARMS=none'), 28330 pixels."
+evidence = "With the sheets removed the still's loss rises from 4093 to 28269 pixels, all inside the sheets' footprint; with them seated 3883 of the 4093 differing pixels lie in it, along sheet edges. The yaw is retail's (seated 1157 against 1155 or 1159, .8015 / .7885). The same parts on the kor walk read .9618 rolled back and .9999 seated on the displayed pass's part rows (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar), so a _displayed recapture of this still is the expected correction."
+
+[[cause]]
+id = "eddoman-tube-arm-level-from-ram"
+kind = "test-setup"
+method = "mask"
+what = "credits_eddoman_fullscreen_pcsx's glass tube (record 0x4F2 of the scene's stager, a sprite-arm part at (13632, -192, 12752)) draws its blue wisps where retail's frame shows them faint or elsewhere. The seat installs the RAM's words for the part: its level +0x78 reads 0 (the colour word 0xC9000000 drawn with no depth cue, at full strength) and its banks and pose are the RAM's pass, two passes past the displayed frame."
+how = "A computed region: the pixels the engine's frame changes when the part is left out of LEGAIA_SEAT_SPRITE_ARMS (the 34 record-0x616 entries kept), 2438 pixels."
+evidence = "Leaving that one part out takes the still from 3000 differing pixels to 2634 (1862 colour, 772 off); removing the mesh-part seat changes nothing. 2302 of the 3000 differing pixels lie in the part's footprint. The displayed-frame sidecar's part rows hold the banks, scale, colour word and level of every draw-kind-4 part on the displayed pass, so a _displayed recapture is the expected correction."
