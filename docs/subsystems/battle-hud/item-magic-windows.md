@@ -127,7 +127,7 @@ The magic window uses the item window's frame and lists the member's spells. A P
 | description window | the item description's rect, x `8..=167`, y `122..=164`; two lines, the spell's name then its scope (`Inferno` / `Attack all enemies.`), pitch 14 |
 | hand cursor | the item window's seat and pitch |
 | rows | eight per page; a leading element icon at the item rows' pen, the name 25 px right of it (32 px past the wider winged Ra-Seru icon) |
-| `Lv` / `MP` tabs | two gold tab plates top right, x `188..=247` and `250..=313`, y `8..=28`: the highlighted spell's level and MP cost |
+| `Lv` / `MP` tabs | two gold tab plates top right, placement records `0x64` and `0x1F` (seat B `(196, 14)` / `(257, 14)`, content widths `45` / `49`, gliding down from `y = -24`): plates x `188..=248` and `249..=313`, y `8..=28`, the highlighted spell's level and MP cost |
 | breadcrumbs | `Begin` \| member \| the Ra-Seru arm's label - the HUD's trail (record `0x0E`), not the window's |
 
 The magic window's target step closes both windows; with an all-enemies spell

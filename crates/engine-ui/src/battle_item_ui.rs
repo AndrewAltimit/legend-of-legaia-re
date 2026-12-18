@@ -545,11 +545,15 @@ pub const SPELL_NAME_ADVANCE_RA_SERU: i32 = 32;
 /// Second description line, one row pitch under [`DESC_SEAT`]
 /// (screenshot-read: `Attack all enemies.` sits at y 146).
 pub const DESC_LINE_PITCH: i32 = 14;
-/// The `Lv` tab plate's glyph pen and interior width (screenshot-read: the
-/// gold plate spans x `188..=247`, y `8..=28`).
-pub const SPELL_LV_TAB: ((i32, i32), i32) = ((196, 12), 43);
-/// The `MP` tab plate's glyph pen and interior width (plate x `250..=313`).
-pub const SPELL_MP_TAB: ((i32, i32), i32) = ((258, 12), 47);
+/// The `Lv` tab plate's glyph pen and interior width: placement record
+/// `0x64` (`0x80076C10 + 0x64 * 24`), seat B `(196, 14)` less the walker's
+/// `2` (`0x801D9368`) and content width `+0x06 = 45`, so the gold plate
+/// spans x `188..=248`.
+pub const SPELL_LV_TAB: ((i32, i32), i32) = ((196, 12), 45);
+/// The `MP` tab plate's glyph pen and interior width: placement record
+/// `0x1F`, seat B `(257, 14)`, content width `49` (plate x `249..=313`,
+/// flush against the `Lv` plate).
+pub const SPELL_MP_TAB: ((i32, i32), i32) = ((257, 12), 49);
 
 /// The magic window's whole composition at rest, stage `[x, y, w, h]`: the
 /// tabs' top row down to the list's foot, the description's left edge to the
@@ -1104,7 +1108,7 @@ mod tests {
             (HAND_SEAT.0, HAND_SEAT.1 + ROW_PITCH)
         );
         // Both tab plates are there: a left cap at each pinned plate edge.
-        for x in [188, 250] {
+        for x in [188, 249] {
             assert!(
                 sprites
                     .iter()
