@@ -3143,6 +3143,10 @@ impl World {
             // retail's clock (the whole pass's product in one `subu`), and
             // its re-arm adds to that residue.
             self.casting.module_cam.countdown.1 = delta - 1 - i;
+            let opened_on = self
+                .casting
+                .module_mule_backdrop_follow
+                .then(|| self.battle_cam_pose());
             live = tick(self);
             if !live || self.casting.module_phase != phase {
                 if !cadence && live && self.casting.module_phase != phase {
@@ -3158,6 +3162,9 @@ impl World {
                     let owed = u16::from(delta - 1 - i);
                     self.tip_summon_creature(self.casting.module_tick_creature_pitch * owed);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
+                    if let Some(pose) = opened_on {
+                        self.store_mule_handover_origin(&pose, i32::from(delta - i));
+                    }
                 } else if !live
                     && matches!(
                         self.battle_ctx.action_state,
@@ -3209,6 +3216,38 @@ impl World {
     /// z `3p` (`0x801F7A70..`) on the pass that hands over to arm 10: the
     /// `0x83` film's retail camera reads pitch `108` to `112` there, where
     /// the port's one handing tick moved it to `109`.
+    /// Mule's backdrop origin on a pass that hands over. The tail stores it
+    /// off the globals the arm's whole drift left
+    /// (`0x801F8B08..0x801F8BF8`, behind the arm), and the shot the arm armed
+    /// lands in the walker behind that. The handing-over tick stored it ahead
+    /// of its own drift: `pose` is the camera that tick opened on, `ticks`
+    /// the pass's ticks from it on, so the origin is `pose` walked by the
+    /// tick's drift and nudge that many times. Arm 15 turns `2` yaw units a
+    /// vsync into arm 16, and its last pass stood a texel short.
+    fn store_mule_handover_origin(
+        &mut self,
+        pose: &legaia_engine_camera::projection::BattleCamPose,
+        ticks: i32,
+    ) {
+        let d = self.casting.module_tick_drift;
+        let n = self.casting.module_tick_nudge;
+        if d.is_none() && n.is_none() {
+            return;
+        }
+        let sum = |a: Option<i16>, b: Option<i16>| {
+            (i32::from(a.unwrap_or(0)) + i32::from(b.unwrap_or(0))) * ticks
+        };
+        let (u, v) = legaia_engine_cast::cast_module_camera::mule_backdrop_origin(
+            pose.pitch as i32 + sum(d.map(|d| d.pitch), n.map(|n| n.pitch)),
+            pose.yaw as i32 + sum(d.map(|d| d.yaw), None),
+            pose.tr[0] as i32 + sum(d.map(|d| d.tr_x), n.map(|n| n.tr_x)),
+            pose.tr[1] as i32 + sum(d.map(|d| d.tr_y), n.map(|n| n.tr_y)),
+        );
+        let wash = &mut self.casting.module_pres.wash;
+        wash.u_base = u;
+        wash.v_base = v;
+    }
+
     fn nudge_rest_of_pass(&mut self, ticks: u8) {
         let Some(n) = self.casting.module_tick_nudge else {
             return;
