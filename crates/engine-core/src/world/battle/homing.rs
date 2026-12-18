@@ -331,7 +331,20 @@ impl World {
         };
         let clamp =
             |p: [i32; 3]| p.map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
+        // The slot loop runs one slot to its end before the next
+        // (`0x801E0F7C..0x801E1A70`, on `s3`): a flying or landed slot's
+        // ribbons, or the hit of a slot whose counter has run out. So a
+        // later slot's bolts draw their words behind an earlier slot's
+        // damage roll, and its hit behind the earlier slots' bolts.
+        let caster = self.battle_ctx.active_actor;
+        let folds = self
+            .casting
+            .pending_cast
+            .as_ref()
+            .is_some_and(|pc| pc.on_flight && pc.caster == caster);
+        let spirit = !folds && self.spirit_band_flight(caster);
         for i in 0..homing.slots.len() {
+            let dealt = ring.count;
             let trail = homing.trails[i].map(|p| (clamp(p), trails));
             let shock = (homing.shocks[i] != 0).then(|| (clamp(homing.slots[i].pos), bolts));
             for (p, n) in trail.into_iter().chain(shock) {
@@ -342,38 +355,27 @@ impl World {
                     }
                 }
             }
-        }
-        if ring.count > 0 {
-            self.battle.flight_ribbons = Some(ring);
-            self.deal_flight_ribbon_rands(&ring);
-        }
-        // A landed slot's hit opens on the record's impact cue
-        // (`lbu a0,0xd(v0)` / `jal 0x8004FCC8` at `0x801E184C..0x801E1854`).
-        // Id `0` rings `-1`, which the drainer never plays.
-        for _ in homing.hits.iter().filter(|&&child| child != 0) {
+            if ring.count > dealt {
+                self.battle.flight_ribbons = Some(ring);
+                self.deal_flight_ribbon_rands_from(&ring, dealt);
+            }
+            let child = homing.hits[i];
+            if child == 0 {
+                continue;
+            }
+            // A landed slot's hit opens on the record's impact cue
+            // (`lbu a0,0xd(v0)` / `jal 0x8004FCC8` at `0x801E184C..0x801E1854`).
+            // Id `0` rings `-1`, which the drainer never plays.
             if raw[0x0D] != 0 {
                 self.dispatch_battle_cue(u16::from(raw[0x0D]));
             }
-        }
-        // A landed slot's hit (`0x801E1844..0x801E1A68`): the cast that rides
-        // this flight folds onto that slot's victim now.
-        let caster = self.battle_ctx.active_actor;
-        if self
-            .casting
-            .pending_cast
-            .as_ref()
-            .is_some_and(|pc| pc.on_flight && pc.caster == caster)
-        {
-            for child in homing.hits {
-                if let Some(victim) = child.checked_sub(1) {
-                    self.fold_pending_cast_target(victim);
-                }
-            }
-        } else if self.spirit_band_flight(caster) {
-            for child in homing.hits {
-                if let Some(victim) = child.checked_sub(1) {
-                    self.land_spirit_band_flight_hit(caster, victim);
-                }
+            // The hit (`0x801E1844..0x801E1A68`): the cast that rides this
+            // flight folds onto that slot's victim now.
+            let victim = child - 1;
+            if folds {
+                self.fold_pending_cast_target(victim);
+            } else if spirit {
+                self.land_spirit_band_flight_hit(caster, victim);
             }
         }
         if !homing.emits {

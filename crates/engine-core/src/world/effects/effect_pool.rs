@@ -429,15 +429,33 @@ impl World {
     /// [`Self::deal_cast_ribbon_rands`] for a homing flight's bolts: the
     /// same `FUN_801E1D98` calls from the flight's slot loop
     /// (`0x801E1284..0x801E12D8`, `0x801E17EC..0x801E1834`), dealt on the
-    /// pass that makes them.
-    pub(in crate::world) fn deal_flight_ribbon_rands(
+    /// pass that makes them. These are the calls of `ring` from `from` on,
+    /// behind the ones already dealt this pass: the slot loop makes one
+    /// slot's calls and then that slot's hit before it moves to the next
+    /// slot, so a slot's bolts stand behind every draw of an earlier slot's
+    /// damage roll (`0x801E0F7C..0x801E1A70`, the loop on `s3`).
+    pub(in crate::world) fn deal_flight_ribbon_rands_from(
         &mut self,
         ring: &legaia_engine_cast::cast_module_camera::CastRibbonRing,
+        from: u8,
     ) {
-        let (seeds, quads, links) = self.deal_ribbon_rands(ring);
+        let from = usize::from(from.min(ring.count));
+        let mut part = legaia_engine_cast::cast_module_camera::CastRibbonRing {
+            points: [[0; 3]; 16],
+            trail_id: ring.trail_id,
+            count: ring.count - from as u8,
+        };
+        let n = usize::from(part.count);
+        part.points[..n].copy_from_slice(&ring.points[from..from + n]);
+        let (part_seeds, part_quads, part_links) = self.deal_ribbon_rands(&part);
+        let mut seeds = self.battle.flight_ribbon_seeds.take().unwrap_or([0; 16]);
+        let mut quads = self.battle.flight_ribbon_quads.take().unwrap_or_default();
+        quads.truncate(from);
+        seeds[from..from + n].copy_from_slice(&part_seeds[..n]);
+        self.battle.flight_ribbon_links[from..from + n].copy_from_slice(&part_links[..n]);
+        quads.extend(part_quads);
         self.battle.flight_ribbon_seeds = Some(seeds);
         self.battle.flight_ribbon_quads = Some(quads);
-        self.battle.flight_ribbon_links = links;
     }
 
     /// The move-FX streak emitter of `FUN_801E09F8`'s phase-1 arm, run where

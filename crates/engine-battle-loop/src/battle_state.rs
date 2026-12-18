@@ -1822,7 +1822,7 @@ pub struct BattleState {
     /// (`World::tick_homing_slots`), drawn beside [`Self::cast_ribbons`].
     pub flight_ribbons: Option<legaia_engine_cast::cast_module_camera::CastRibbonRing>,
     /// The `rand()` word each of [`Self::flight_ribbons`] starts from, dealt
-    /// on the pass that made them (`World::deal_flight_ribbon_rands`), as
+    /// on the pass that made them (`World::deal_flight_ribbon_rands_from`), as
     /// [`Self::cast_ribbon_seeds`] is for a module arm's ring.
     pub flight_ribbon_seeds: Option<[u32; 16]>,
     /// The packets [`Self::flight_ribbons`]' calls built, as

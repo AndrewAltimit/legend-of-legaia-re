@@ -612,7 +612,7 @@ fn cast_ribbon_prims_at(
     // A landed move projectile's bolts (`BattleState::flight_ribbons`) are the
     // same call on the slot's position, numbered on after the arm's points.
     // Each ring replays the words its pass dealt it
-    // (`World::deal_cast_ribbon_rands`, `World::deal_flight_ribbon_rands`).
+    // (`World::deal_cast_ribbon_rands`, `World::deal_flight_ribbon_rands_from`).
     //
     // The packets the dealing pass built are what retail's frame shows
     // (`BattleState::cast_ribbon_quads`): built once, through the view and off
