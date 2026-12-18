@@ -1626,9 +1626,11 @@ impl World {
             let incoming = key(q);
             if outgoing != 0 {
                 self.battle.monster_move_label = None;
+                self.battle.cast_label_commit = Some(None);
             }
             if incoming != 0 {
                 self.battle.monster_move_label = Some(incoming);
+                self.battle.cast_label_commit = Some(Some(incoming));
             }
         }
         // The idle commit's fade re-raise (`0x8004B6A4..0x8004B6DC`), on the

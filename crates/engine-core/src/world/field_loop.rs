@@ -933,6 +933,7 @@ impl World {
         self.battle.steal_caption = None;
         self.battle.move_label_closed = false;
         self.battle.monster_move_label = None;
+        self.battle.cast_label_commit = None;
         // The turn-order keys are not rolled here. Retail's seeder
         // `FUN_801DA780` runs from the flow's round start (state `0x14`,
         // `jal 0x801da780` at `0x801D0ED8`; the back-attack arm of `0x0B`,

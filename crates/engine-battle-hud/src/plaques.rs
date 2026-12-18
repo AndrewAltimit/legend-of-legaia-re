@@ -168,6 +168,10 @@ pub fn battle_ring_ap_plate_value(world: &legaia_engine_core::world::World) -> O
 /// The cast-begin state whose pass opens a monster spell's name label
 /// (`FUN_801D8DE8(0x4C, 0)` at `0x801E4458`).
 const MONSTER_CAST_BEGIN_STATE: u8 = 0x28;
+/// The item band's opening state, whose pass opens the label a monster's
+/// Heal shows (`0x801E3DC8`), so the seeding pass shows none; from the open
+/// on the label is the latch's (`BattleState::spirit_cast_label`).
+const MONSTER_SPIRIT_BEGIN_STATE: u8 = 0x3C;
 
 /// The art byte whose name a party attacker's label shows, and the character
 /// whose name table it reads.
@@ -285,6 +289,22 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
     if let Some(id) = world.battle.item_move_label {
         return item_label_text(world, id);
     }
+    // So does a monster's spell that rides the item band
+    // (`BattleState::spirit_cast_label`), under the commit rule every
+    // monster label takes (`BattleState::cast_label_commit`).
+    if let Some(opened) = world.battle.spirit_cast_label.filter(|_| a >= pc) {
+        let id = match world.battle.cast_label_commit {
+            Some(None) => return None,
+            Some(Some(id)) => id,
+            None => opened,
+        };
+        return world
+            .menu
+            .text
+            .as_ref()
+            .and_then(|t| t.spell_name(id))
+            .map(str::to_string);
+    }
     if cat == ActionCategory::Attack.as_byte() || cat == ActionCategory::TacticalArts.as_byte() {
         if a >= pc {
             // A monster's swing names its move off the clip entry's `+0x77`
@@ -346,7 +366,7 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
         // the seed's case 6 frames, and the label on the next.
         if matches!(
             world.battle_ctx.action_state,
-            0x00..=0x0C | MONSTER_CAST_BEGIN_STATE
+            0x00..=0x0C | MONSTER_CAST_BEGIN_STATE | MONSTER_SPIRIT_BEGIN_STATE
         ) {
             return None;
         }
@@ -355,7 +375,15 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
         if world.casting.module_cam.move_label_closed {
             return None;
         }
-        let id = actor.battle.params[0];
+        // A monster's clip commit works on the same window: leaving a clip
+        // whose entry names a move destroys it, and entering one opens it on
+        // that move's name (`FUN_8004AD80` `0x8004AED8..0x8004AF88`,
+        // `BattleState::cast_label_commit`).
+        let id = match world.battle.cast_label_commit {
+            Some(None) => return None,
+            Some(Some(id)) => id,
+            None => actor.battle.params[0],
+        };
         world
             .menu
             .text

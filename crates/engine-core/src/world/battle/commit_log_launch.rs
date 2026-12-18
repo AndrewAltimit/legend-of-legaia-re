@@ -69,6 +69,7 @@ impl World {
             self.battle.action_hud_wiped = false;
             self.battle.counter_hud = None;
             self.battle.item_move_label = None;
+            self.battle.spirit_cast_label = None;
             // A module's panel raise belongs to the action that made it.
             self.battle.action_panels_glide = None;
             // The seed's own record-7 open (`0x801E2F24..0x801E2F44`): the
@@ -87,12 +88,29 @@ impl World {
             // on the same pass and ride the one glide.
             self.battle.action_panels_glide = Some(LogLaunch::new(false));
         } else if element == MOVE_NAME_ELEMENT {
+            // The label's own open: no commit has touched this one yet.
+            self.battle.cast_label_commit = None;
             self.battle.item_move_label = self
                 .actors
                 .get(usize::from(self.battle_ctx.active_actor))
                 .filter(|a| {
                     a.battle.action_category
                         == legaia_engine_battle_vm::battle_action::ActionCategory::Item.as_byte()
+                })
+                .map(|a| a.battle.params[0]);
+            // The same pass under a monster's Magic action (`0x801E3DC8`).
+            let caster = self.battle_ctx.active_actor;
+            self.battle.spirit_cast_label = self
+                .actors
+                .get(usize::from(caster))
+                .filter(|a| {
+                    caster >= self.party.party_count
+                        && self.battle_ctx.action_state
+                            == legaia_engine_battle_vm::battle_action::ActionState::SpiritPreArm
+                                .as_byte()
+                        && a.battle.action_category
+                            == legaia_engine_battle_vm::battle_action::ActionCategory::Magic
+                                .as_byte()
                 })
                 .map(|a| a.battle.params[0]);
         } else if element == READOUT_BAR_ELEMENT {

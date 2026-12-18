@@ -461,12 +461,26 @@ pub struct BattleState {
     /// (`0x8004AF08..0x8004AF88`). A physical attack's clip names its move
     /// this way (Nighto's swing), with no spell queued.
     pub monster_move_label: Option<u8>,
+    /// What a monster's clip commit made of the label a cast's `0x28` arm
+    /// opened, the same widget `0x21`: `Some(None)` once an outgoing clip
+    /// whose `+0x77` is set destroyed it, `Some(Some(id))` where the incoming
+    /// clip opened it again on that spell id ([`Self::monster_move_label`]'s
+    /// two halves). `None` from the label's own open. Astral Slash's caster
+    /// leaves its named slash clip mid-cast and the spell's label goes with
+    /// it.
+    pub cast_label_commit: Option<Option<u8>>,
     /// The item id the name label was opened for: the Item band's `0x3C`
     /// pass opens it (`FUN_801D8DE8(0x4C, 0)` at `0x801E3DC8`), so the pass
     /// that seeds `0x3C` shows none, and it stands through the Done band's
     /// `0x50` after `0x40` has zeroed the actor's category, until the
     /// teardown wipes the list ([`Self::action_hud_wiped`]).
     pub item_move_label: Option<u8>,
+    /// The spell id the name label was opened for by the same `0x3C` pass
+    /// under a monster's Magic action (a Heal or Hyper Heal rides the item
+    /// band): as [`Self::item_move_label`], the seeding pass shows none and
+    /// the label stands past `0x40`'s category clear through `0x50` and
+    /// `0x51`, until the teardown's wipe.
+    pub spirit_cast_label: Option<u8>,
     /// The field-to-battle transition entity, live only while the encounter
     /// session sits in [`legaia_engine_battle::encounter::EncounterPhase::Transition`].
     /// `None` outside that window.
@@ -2304,7 +2318,9 @@ impl BattleState {
             art_turn_spirit: 0,
             move_label_closed: false,
             monster_move_label: None,
+            cast_label_commit: None,
             item_move_label: None,
+            spirit_cast_label: None,
             player_driven: false,
             command: None,
             item_menu: None,
