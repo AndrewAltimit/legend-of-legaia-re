@@ -68,6 +68,12 @@ fights the battle instead of fleeing it.
   (93, 108) to the column at (94, 5..24), the room behind it and the corridor down to the Jette
   gate (41, 122). The `.MAP` also has a kind-0 teleport on the near car's tile to (94, 24), which
   no walk reaches past the car's box.
+- A ride prop's own body stays solid to the planner. The planner counts a solid leaf beside an
+  object door's contact as open, because the press that opens the door is the touch; a ride's
+  contact is the centre of its own box, and its touch carries the walker off instead of opening.
+  Read open, `chitei2`'s far car P0[12] let the planner step east from (94, 23) to (95, 23) through
+  the car's body. The walker stalled against it, slid into the contact and rode back to (98, 102),
+  six times a segment, until the loop guard stopped the walk.
 
 ### Doors with more than one approach
 

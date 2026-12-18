@@ -1250,8 +1250,17 @@ pub(super) fn plan_search(
                         (i32::from(ax) - tx).abs() + (i32::from(az) - tz).abs() <= 1
                     })
                     }) || doors.iter().any(|&((x, z), _)| {
+                        // The leaf beside a contact, not the contact's own
+                        // body: a prop whose touch is the ride
+                        // ([`walk_links::prop_rides`], contact at its box
+                        // centre) carries the press off rather than opening,
+                        // so its body stays solid to a walk past it.
+                        // `chitei2`'s far car P0[12] at (94, 24): read open,
+                        // the step east from (94, 23) to (95, 23) ran into
+                        // the car, which rode the walker back to (98, 102).
                         (c.center.0 - i32::from(x)).abs() <= 128
                             && (c.center.1 - i32::from(z)).abs() <= 128
+                            && c.center != (i32::from(x), i32::from(z))
                     })))
     });
     // Everything below reads the world only through what has been gathered
