@@ -3294,6 +3294,7 @@ topics = ["battle", "boss", "Cort", "evolved Cort", "jouine", "PROT 0968", "card
 [[scenarios]]
 slot = 255
 label = "gaza2_card_first_menu"
+superseded_by = "gaza2_card_first_menu_displayed"
 backup_fingerprint = "40d6a9ac5b396a8678009a2c7bca061ef3c6f8cd5a856d2ca155efc9026ff6d7"
 phase = "battle"
 expected_game_mode = 0x15
