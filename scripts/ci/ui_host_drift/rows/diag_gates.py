@@ -266,6 +266,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_NO_MODULE_GROUND", "additive": False, "note": "retail-compare parent: withholds a summon module's victims' displayed-frame ground from the image child (A/B attribution; draws nothing of its own)"},
     {"env": "LEGAIA_DIAG_NO_PARTY_DISPLAYED_CLIP", "additive": False, "note": "retail-compare parent: seats the party on the live clip instead of the displayed one from the clip table (A/B attribution; draws nothing of its own)"},
     {"env": "LEGAIA_DIAG_NO_DIM_COMMIT_DATE", "additive": False, "note": "retail-compare RAM read: dates the battle dim by the live state instead of the acting clip's commit (A/B attribution; draws nothing of its own)"},
+    {"env": "LEGAIA_DIAG_W87B_NO_AFTER_FLIP_CLIPS", "additive": False, "note": "retail-compare RAM read: reads an after-flip state's bodies two ring slots back instead of one (A/B attribution; draws nothing of its own)"},
     {"env": "LEGAIA_DIAG_NO_GHOSTS", "additive": False, "note": "suppress the battle after-image ghost pass (A/B attribution)"},
     {"env": "LEGAIA_DIAG_TABLE_CLIP_SHADER", "additive": False, "note": "clip a raised battle body by the fragment discard instead of the table renderer's CPU clip under PSX mode (A/B attribution)"},
     {"env": "LEGAIA_DIAG_NO_BODY_UNTEXTURED", "additive": False, "note": "draw battle bodies textured-only, without their untextured half (A/B attribution)"},
