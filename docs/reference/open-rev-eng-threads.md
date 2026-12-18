@@ -131,7 +131,6 @@ register.
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
 | Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed beats `62` end within `4` vsyncs of retail and the camera differs on `0.9%` of the set's vsyncs ([cutscene films](../tooling/walk-film.md#cutscene-films)). The remaining differences are in frames whose cost is close to a threshold of the frame step. On its own anchor `korb3` `P2[2]` parts where its frames price within `3` hblanks of a rung that retail's clear. `uru` `P2[32]` / `P2[34]` hold another camera through their emitter beat. Grade `capture`. | Retail's work on `korb3`'s rung frames (vsyncs `747..774` and `3763..3790`) read on the film's own core, then `uru`'s emitter beat ([write-up](#the-cutscene-films-that-end-off-retail)). |
-| Why does `tunnelc` `P2[6]` park on the op aimed at placed object `3` where the port parks on the player's? | open (a lead) | Retail stops the record on `C1 03 00 82` and `CC 03 48 ..` (`+0xA5`, `+0x8F6`, `+0x90C` and fifteen more), the port on the `F8` op behind each; both wait the same vsyncs and the film's lag stays `0`. Grade `capture`. | The dispatcher's halt test (`0x801DE90C..0x801DE944`) on the object's `+0x10` over one of those legs, against the port's walk of a placed object. |
 
 ### The cutscene films that end off retail
 

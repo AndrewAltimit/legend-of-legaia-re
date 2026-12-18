@@ -754,6 +754,31 @@ impl World {
                                 || tl.npc_faces.iter().any(|f| f.slot == slot)
                                 || tl.npc_facings.iter().any(|f| f.slot == Some(slot))
                         });
+                // A placed object's leg holds its halt bit the same way
+                // (`World::arm_object_glide_leg` raises `0x400` on the
+                // object's context and the kernel clears it as it lands), and
+                // the dispatcher's refusal reads whichever actor the id
+                // resolves to. `tunnelc` `P2[6]` walks the raft (object `3`)
+                // and the player in pairs, `C1 03 00 82` then `C1 F8 00 82`:
+                // retail's record stops on the next op aimed at `3`
+                // (`+0xA5`, `+0x8F6`, `+0x90C`), ahead of the player's.
+                // REF: FUN_801DE840 (0x801DE90C..0x801DE944)
+                let own_object_leg_target = opcode_byte & 0x80 != 0
+                    && !(opcode_byte & 0x7F == 0x32 && tl.bytecode.get(pc + 2) == Some(&0x0A))
+                    && vm::field::peek_extended(&tl.bytecode, pc)
+                        .filter(|&t| t != 0xF8 && t != 0xFB)
+                        .and_then(|t| {
+                            legaia_engine_field::field_channels::resolve_target(&channels, t)
+                        })
+                        .is_some_and(|ci| {
+                            channels[ci].object_bind
+                                && channels[ci].ctx.flags & 0x400 != 0
+                                && host
+                                    .world
+                                    .field_vm
+                                    .object_glide_legs
+                                    .contains_key(&channels[ci].ctx.script_id)
+                        });
                 // The engaged actor's own leg in flight: as in the talk runner
                 // (`InlineDialogue::own_turn`), plain ops run on, another
                 // acquire on it waits, and `33 0A` spins on the bit the leg
@@ -787,7 +812,11 @@ impl World {
                         }
                     }
                 }
-                if halted_target || own_glide_target || own_npc_glide_target {
+                if halted_target
+                    || own_glide_target
+                    || own_npc_glide_target
+                    || own_object_leg_target
+                {
                     tl.frames = tl.frames.saturating_sub(1);
                     break;
                 }
