@@ -262,6 +262,11 @@ def main() -> int:
     ap.add_argument("--settle", type=float, default=0.6,
                     help="seconds between launch and pausing; the game runs meanwhile, so a "
                          "shorter one logs the frames just after the state")
+    ap.add_argument("--states-out", metavar="DIR",
+                    help="keep the stepped save state of every frame whose action state `ctx[+0x07]` differs "
+                         "from the frame before, as `<vsync>_<action state>.mcr`: with `--tap`, the states a "
+                         "played fight passes through (an action's first frame, the results sequencer's), "
+                         "for the PCM oracle's cast channel. Sony-derived: a scratch or `captures/` folder")
     ap.add_argument("--tap", metavar="KEY:PERIOD",
                     help="hold this X key (mednafen's default pad map: KP_2 is Cross) over two frames every "
                          "PERIOD frames until the battle-end signal rises: plays a fight parked on a menu to its end")
@@ -333,6 +338,11 @@ def main() -> int:
                         r = row(saved)
                         if r:
                             seen = saved.stat().st_mtime_ns
+                            # `action_state` is column 4; the header row is a list of names.
+                            if a.states_out and len(rows) > 1 and r[4] != rows[-1][4]:
+                                keep = Path(a.states_out)
+                                keep.mkdir(parents=True, exist_ok=True)
+                                shutil.copy(saved, keep / f"{r[0]}_{int(r[4]):02x}.mcr")
                             rows.append(r)
                             break
             if partial:

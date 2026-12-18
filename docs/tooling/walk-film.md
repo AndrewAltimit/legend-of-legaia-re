@@ -312,6 +312,8 @@ scripts/ci/field-sound-films.py --iso <scratch disc> --out captures/films/field-
 
 The engine side opens its session with the hosts' audio director behind a detached output (`LEGAIA_RC_WALK_AUDIO`), settles it as the audio sweep settles one, and steps the audio frame once a tick (`audio_sweep::film_frame`), pulling one video frame of samples through the mix so the sequencer and the voices run on their own clock. Without the flag the film runs as before and the engine's music columns read `-1`.
 
+`LEGAIA_RC_WALK_WAV=<path>` also writes that mix to a 44.1 kHz stereo WAV, with the sounding score stood on the state's own bar first; the PCM oracle's [mix channel](../subsystems/audio/pcm-cast-core.md#seats-of-the-mix-channel) reads a field state through it.
+
 ### Edges that are paired
 
 The report pairs each retail edge with the engine's nearest edge of the same kind:

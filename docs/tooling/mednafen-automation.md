@@ -365,6 +365,27 @@ scripts/mednafen/drive-timeline.py cort_guilty_cross_mid_cast --frames 1350 --se
     --steps-out gc.steps --wav-out gc.wav --keys-out gc.keys
 ```
 
+### Play a parked fight on and keep its states
+
+`--tap KEY:PERIOD` holds one pad key over two frames every `PERIOD` frames until the battle-end
+signal rises, which plays a fight parked on its command menu to the results screen with every
+seat on its default attack. `--states-out DIR` keeps the stepped state of each frame whose action
+state `ctx[+0x07]` differs from the frame before, named `<vsync>_<action state>.mcr`. Together
+they turn one menu state into the states the PCM oracle's cast channel wants: each action's first
+frame (`_0a`), each string's first swing (`_20`), and the last frame before the win (`_5a` ahead
+of the signal's `0xFE`).
+
+```bash
+scripts/mednafen/drive-timeline.py party_battle_gobu_gobu --frames 3000 --settle 0.15 --tap KP_2:20 \
+    --out fight.csv --end-out fight.end.csv --seats-out fight.seats.csv --states-out fight-states
+```
+
+From `party_battle_gobu_gobu` this is Noa's string, Vahn's string, the Gobu Gobu's death and the
+three-member victory. The kept states are Sony-derived: they go to a scratch folder and into the
+library through `scripts/manage-states.py`, never into the tree. The tap is one key, so a menu
+path with a turn in it (an item, an art's directions) is not reachable this way; those are in the
+[capture list](../subsystems/audio/pcm-cast-core.md#capture-list).
+
 ### Byte-match a player battle file (`battle_data` block) against VRAM
 
 ```bash
