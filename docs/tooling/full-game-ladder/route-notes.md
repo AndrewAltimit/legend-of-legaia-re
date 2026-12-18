@@ -71,6 +71,9 @@ fights the battle instead of fleeing it.
 - A ride prop's own body stays solid to the planner. The planner counts a solid leaf beside an
   object door's contact as open, because the press that opens the door is the touch; a ride's
   contact is the centre of its own box, and its touch carries the walker off instead of opening.
+  Only a ride whose bind record spawns it as a partition-2 record is held solid: a walk-touch door
+  whose contact shares its leaf's centre keeps the leaf rule, and so does a lift whose own record
+  walks the player across its platform (`taiku` P0[6]); held solid, that lift cut the way to `son`.
   Read open, `chitei2`'s far car P0[12] let the planner step east from (94, 23) to (95, 23) through
   the car's body. The walker stalled against it, slid into the contact and rode back to (98, 102),
   six times a segment, until the loop guard stopped the walk.

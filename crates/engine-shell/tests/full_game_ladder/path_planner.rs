@@ -1235,6 +1235,15 @@ pub(super) fn plan_search(
     // teleport or not ([`walk_links::idle_touch_props`]).
     let idle = walk_links::idle_touch_props(session);
     let touch_opens = |a: Option<(u8, u8)>| a.is_none_or(|a| !idle.contains(&a));
+    // The contacts that are the own box centre of a ride prop whose record
+    // spawns the ride elsewhere ([`walk_links::prop_ride_kinds`]): a
+    // walk-touch door and a lift the record walks the player across keep
+    // the leaf rule.
+    let ride_bodies: HashSet<(i32, i32)> = walk_links::prop_ride_kinds(session)
+        .into_iter()
+        .filter(|&(_, _, spawned)| spawned)
+        .map(|((x, z), _, _)| (i32::from(x), i32::from(z)))
+        .collect();
     let blockers = Blockers::build(w, Some(goal), |c| {
         !c.moving_box
             && (c.anchor.is_some_and(|a| self_opening.contains(&a))
@@ -1260,7 +1269,8 @@ pub(super) fn plan_search(
                         // the car, which rode the walker back to (98, 102).
                         (c.center.0 - i32::from(x)).abs() <= 128
                             && (c.center.1 - i32::from(z)).abs() <= 128
-                            && c.center != (i32::from(x), i32::from(z))
+                            && !(c.center == (i32::from(x), i32::from(z))
+                                && ride_bodies.contains(&c.center))
                     })))
     });
     // Everything below reads the world only through what has been gathered
