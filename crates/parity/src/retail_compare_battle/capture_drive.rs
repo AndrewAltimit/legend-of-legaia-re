@@ -2234,6 +2234,41 @@ impl RetailBattle {
             .and(self.backdrop_cue)
     }
 
+    /// The backdrop pair's weight on the displayed frame of a summon
+    /// close-up (`0x33` / `0x34` on the invoke clip): eight times the
+    /// close-up accumulator the image child is aligned to, up to the ceiling.
+    ///
+    /// The two are one clock. The band calls the camera driver `FUN_801DC0A0`
+    /// with case `0x12` on every pass of the close-up: its prologue adds
+    /// `step * 8` to `ctx[+0x87C]` (`0x801DC120..0x801DC138`) and the case
+    /// raises the latch `ctx[+0x243]` (`0x801DCCFC`), and the depth-cue pass
+    /// `FUN_80050120` then adds `step << 6` to the weight later in the same
+    /// frame-driver pass (`jal` at `0x8004712C`, behind the action SM's at
+    /// `0x80047048`). Every close-up state below its ceiling holds the weight
+    /// at eight times the accumulator (`gimard_summon_start` `160` / `1280`,
+    /// `theeder_summon_mid_cast` `72` / `576`, `juggernaut_summon_mid_cast`
+    /// `240` / `1920`).
+    ///
+    /// The gate aligns the engine's accumulator onto the displayed value
+    /// ([`PhaseGate::accum_align`](legaia_engine_capture::phase_gate::PhaseGate)),
+    /// and the weight follows it: a replay whose passes ran on other steps
+    /// stands a vsync or two aside, and a RAM weight on its ceiling does not
+    /// say where the displayed pass stood (`gizam_summon_mid_cast`: the RAM
+    /// at accumulator `280` on the `0x800` ceiling, the screen at `232`,
+    /// weight `1856`, where the replay drew `1920`). Seats nothing where the
+    /// RAM's own pair breaks the rule.
+    fn close_up_backdrop_cue(&self) -> Option<u16> {
+        let ram = self.backdrop_cue?;
+        let shown = self.display_phase_gate()?.accum_align?;
+        let ceiling = if matches!(ram, 0x800 | 0xC00 | 0x1000) {
+            u32::from(ram)
+        } else {
+            u32::MAX
+        };
+        (self.backdrop_latch != 0 && u32::from(ram) == (self.cam_accum * 8).min(ceiling))
+            .then(|| (shown * 8).min(ceiling) as u16)
+    }
+
     /// [`Self::capture_band_backdrop_cue`] on the **displayed** frame, for
     /// the image child: the weight climbed `64` a vsync of the display lag
     /// since that frame was drawn (`step << 6` a pass), so the frame on
@@ -2249,6 +2284,9 @@ impl RetailBattle {
     /// `0`, step `3`) holds `896`; its displayed frame drew `1280`, two step-`3`
     /// passes back (`image` `.985` to `.991`).
     pub fn displayed_backdrop_cue(&self) -> Option<u16> {
+        if let Some(w) = self.close_up_backdrop_cue() {
+            return Some(w);
+        }
         if self.backdrop_latch == 0
             && self.capture_band_backdrop_cue().is_none()
             && matches!(self.seed_plan(), SeedPlan::Action { .. })

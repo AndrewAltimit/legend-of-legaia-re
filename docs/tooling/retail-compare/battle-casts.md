@@ -158,6 +158,31 @@ from retail's also differs in the creature focus.
 Known image differences on a mid-cast frame: in retail the caster's name plate is drawn over the
 flash, where the engine's flash covers it, and the engine captions the spell name over the caster.
 
+### The backdrop weight in the close-up
+
+The close-up darkens the stage on the same clock as its camera. Case `0x12` of the camera driver
+runs on every pass of `0x33` / `0x34`: the driver's prologue adds `step * 8` to the accumulator
+`ctx[+0x87C]` (`0x801DC120..0x801DC138`) and the case raises the latch `ctx[+0x243]`
+(`0x801DCCFC`). The depth-cue pass `FUN_80050120` runs later in the same frame-driver pass (`jal`
+at `0x8004712C`, the action SM's at `0x80047048`) and adds `step << 6` to the backdrop pair's
+weight `+0x78`. The weight is therefore eight times the accumulator until it reaches its ceiling,
+and every close-up state below the ceiling holds the pair that way:
+
+| State | Accumulator | Weight |
+|---|---|---|
+| `theeder_summon_mid_cast` | `72` | `576` |
+| `gimard_summon_start` | `160` | `1280` |
+| `juggernaut_summon_mid_cast` | `240` | `1920` |
+
+The gate aligns the engine's accumulator to the displayed frame's, and the image child's weight is
+seated beside it at eight times that value, up to the RAM's ceiling
+(`RetailBattle::displayed_backdrop_cue`, `LEGAIA_BATTLE_BACKDROP_CUE`). A replay whose passes ran
+on other steps stops a vsync or two aside of the capture, and a weight that reached its ceiling
+inside the display lag does not say where the displayed pass stood. `gizam_summon_mid_cast` holds
+accumulator `280` on the `0x800` ceiling; its screen stood at `232`, weight `1856`, where the
+replay drew `1920` and a sixth of the backdrop a 5-bit step darker (`.9494` to `.9999`). Grade
+`disassembly` + `capture`.
+
 ### Yaw that runs on a clock
 
 **Idle orbit.** The orbit's yaw moves by `-2 * step` a pass from whatever azimuth the field left,
