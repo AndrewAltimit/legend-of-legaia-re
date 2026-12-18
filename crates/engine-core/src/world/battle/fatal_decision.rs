@@ -445,7 +445,11 @@ impl World {
                     amount,
                     is_heal: restores,
                     is_crit: false,
-                    numeral_only: false,
+                    // The body's five pushes are bare `FUN_801F44A0` calls
+                    // (`0x801F7DEC`, `0x801F7E48`, `0x801F7E94`, `0x801F8084`,
+                    // `0x801F813C`): PROT 0954 calls no damage wrapper and
+                    // stores no readout flag, so no cluster opens.
+                    numeral_only: !restores,
                 });
         }
         step.reaction
