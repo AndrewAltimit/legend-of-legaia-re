@@ -89,14 +89,15 @@ Measured on PCSX-Redux, lengths in vsyncs:
 
 | State | Retail | Engine | Image |
 |---|---|---|---|
-| stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
-| load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.83` to `1.000` |
-| results hold | `255` to `257` (`267` on the wipe) | the same on every win (`268` on the wipe) | `.975` to `1.000` |
-| exit fade | `65` / `66` | `66` | `.860` to `1.000` |
-| escape exit | `195` | `195` | `.919` |
+| end gate | `2`, `3` at three vsyncs a pass (`5` on the wipe) | the same | `.965` to `1.000` |
+| stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.968` to `1.000` |
+| load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.966` to `1.000` |
+| results hold | `255` to `257` (`267` on the wipe) | the same but on `gaza2` (`255` for `256`) and the wipe (`268`) | `.974` to `1.000` |
+| exit fade | `65` / `66` | `66` | `.986` to `1.000` |
+| escape exit | `195` | `194` | `.984` |
 | return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `0` or `1` on all but `gaza2` (`2`) and `rugi` (`3`) | black |
 | title | - | - | `1.000` |
-| field | - | - | `.994` to `.999` |
+| field | - | - | `.993` to `.999` |
 
 These lengths led to three rules in the port ([round
 loop](../../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)): the

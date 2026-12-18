@@ -334,6 +334,14 @@ Bank 2's leaves `FUN_800457C4` and `FUN_80045988` are one and five instructions 
 The rest is every leaf priced at its own path while the frame's mix changes: over passes `12..18` the stage's primitives leave the shot (the census's stage links fall from `335` to `0`) and the tumbling monster's come in.
 Grade `disassembly` for the handler lengths, `capture` for the costs.
 
+On the battle-end set the term raises every image row it moves and lowers none: Garmel's end gate, three holds and exit fade read `1.000` on both films, ropeway's end gate, stream and load holds `1.000` with retail's `rand()` word at each, and Gaza's end gate, stream, load and results holds `1.000` / `.998` / `.998` / `.997`.
+The one value it costs is Garmel's word at the end gate and the stream hold, four draws over.
+Pass by pass, both sides run `71` passes of the `0x20` and differ on two.
+The term prices the eighteenth `722`, over the step-`4` edge, where retail's costs `714` and stays at step `3`.
+Retail's forty-eighth (vsync `511`, as `ctx[+0x87C]` wraps to `0`) stores the clamp between neighbours of `704` and `703` and runs four vsyncs, where the term prices `716`.
+Each flips the phase of an emitter that draws four words on every second pass at step `3` and on every pass at step `4`, and the two flips leave the surplus of four.
+Grade `capture`.
+
 Gaza's short section has another cause, which the per-path term does not move.
 In `gaza2_s81_kill` the spell's state `0x36` phase `12` runs `82` passes where retail's runs `96`.
 All fourteen are the phase's tail.
@@ -348,6 +356,15 @@ Held at their own cycles on the `--retail-steps` strike, arts and enemy films, a
 Each set held out of that refit reads the step no better than the line (strike `.974..981` against `.978`, arts `.984..989` against `.986`, enemy `.995..996` against `.996`), so the line stands.
 What the sparse frames lack is HUD: the template tick links `25` packets there against the `76` the intercept holds (`frame_clock::HUD_PACKETS_NO_SURFACE`), some `6` hblanks at `266` cycles a packet. That term is the opt-in `LEGAIA_BATTLE_LEAF_HUD`.
 Over the whole of state `0x36` the per-path term runs `247` passes, the line `248` and retail `265`.
+Grade `capture`.
+
+#### Gaza's results commit pass
+
+`gaza2_s81_kill`'s results hold runs `255` ticks for retail's `256`, the one results hold of the set off retail's length on a win.
+The vsync is the pose's commit pass, the second of the hold: retail's frame `705` spans five vsyncs (`1889..1893`) and stores the clamp between entries of `569` and `567`, and the port prices that pass `1036` hblanks and runs it four.
+The pose is `0x13`, the only film of the set to deal it.
+The cue `573` rings on that pass on both sides (`+5` against `+3`, retail's drain two vsyncs into its longer frame).
+A per-frame hblank count of the pass (the ring clamps it) would say which term is short: the pose record's decode or the pass's own work.
 Grade `capture`.
 
 #### CD reads at the end of a battle
