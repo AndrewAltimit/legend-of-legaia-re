@@ -33,7 +33,9 @@
 -- Env: LEGAIA_SSTATE, LEGAIA_HOPS, LEGAIA_OUT_DIR, LEGAIA_PREFIX (default
 -- "hop"), LEGAIA_FRAMES (default 6000), LEGAIA_DEPART_CSV=1 (depart.csv: per
 -- vsync mode, scene, the scene-change countdown gp+0x710, the screen byte
--- 0x8007B648, the frame step and the pacer's ring cursor). No breakpoints, --fast is fine.
+-- 0x8007B648, the frame step and the pacer's ring cursor). No breakpoints, --fast is fine,
+-- unless LEGAIA_DISPLAYED_SIDECAR=1 writes each checkpoint's displayed-frame
+-- sidecar (lib/probe/displayed.lua), whose breakpoints need the interpreter.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -113,6 +115,8 @@ local function save_checkpoint(name, vsync)
         local fh = Support.File.open(probe.out_path(name .. ".rawsstate"), "TRUNCATE")
         fh:writeMoveSlice(w)
         fh:close()
+        -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1).
+        probe.displayed.write(probe.out_path(name .. ".rawsstate"))
     end)
     logf("CKPT %s vsync=%d ok=%s %s", name, vsync, tostring(ok), tostring(err or ""))
 end

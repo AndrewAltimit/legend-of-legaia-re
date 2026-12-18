@@ -28,6 +28,7 @@
 --   probe.sm        lib/probe/sm.lua        run (the WAIT_BOOT -> ARMED -> DONE driver)
 --   probe.symbols   lib/probe/symbols.lua   FUN_*/DAT_* lookup with fail-closed guard
 --   probe.step      lib/probe/step.lua      trace (instruction tracer) + find_writer (range write attribution)
+--   probe.displayed lib/probe/displayed.lua the displayed-frame sidecar written beside a state
 
 local env      = require("probe.env")
 local mem      = require("probe.mem")
@@ -39,6 +40,7 @@ local snapshot = require("probe.snapshot")
 local sm       = require("probe.sm")
 local watch    = require("probe.watch")
 local step     = require("probe.step")
+local displayed = require("probe.displayed")
 -- Lazy-require for symbols: it does a filesystem lookup on first access,
 -- so don't pay that cost just because a probe required the umbrella.
 local _symbols_cached = nil
@@ -62,6 +64,7 @@ M.snapshot = snapshot
 M.sm       = sm
 M.watch    = watch
 M.step     = step
+M.displayed = displayed
 setmetatable(M, { __index = function(t, k)
     if k == "symbols" then return get_symbols() end
     return nil

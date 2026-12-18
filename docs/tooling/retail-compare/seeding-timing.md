@@ -228,6 +228,23 @@ passes was one too many on a PCSX-Redux state saved before its walk.
   triangle and the screen does not is this lag, not a draw-order rule.
 - `concnow_field_door_hop` reads `1.000`.
 
+### A raised gate over an empty pool
+
+The child installs only live records. Left to itself under a raised gate and an enabled region,
+it fills its own pool on its own `rand()` stream, so its sheets stand where no retail sheet does.
+A field or world-map state whose gate is up over no live record therefore passes
+`LEGAIA_SEAT_FOG=none`, which installs the empty pool retail holds. An empty pool under a raised gate is a real retail state: a shot that frames a
+small part of the visible-tile window culls most new sheets on their first walk
+([the pool's cull](../../subsystems/field-ambient-fx.md#a-raised-gate-can-hold-an-empty-pool)).
+
+`urudre2_dark_floor` is the case. Its RAM holds the gate up, the scene's one region enabled and
+no live record, and neither of its two ordering tables holds a sheet (CLUT `0x7640`). The child
+drew four half-sheets of its own pool across the top right of the floor, and the subtractive
+purple grade left them as a brighter patch, two 5-bit steps up on every channel, over rows
+`0..31`. With the shake corrected (the displayed pass's eye, which the [sidecar](seeding.md#the-displayed-frames-sidecar)
+records), the empty pool takes the still from `.9510` to `.9998`; on its own it takes it from
+`.4005` to `.4237`. `urudre2_dark_floor_displayed` reads `.9998`.
+
 ### Vertical offset
 
 A sheet is drawn against the camera's eased vertical offset `_DAT_8007BCAC` (`FUN_8003F3FC` at
@@ -235,6 +252,12 @@ A sheet is drawn against the camera's eased vertical offset `_DAT_8007BCAC` (`FU
 the records (`LEGAIA_SEAT_FOG_OFFSET`). `concnow_field_door_hop`'s word reads `163` to the
 engine's `233`: every sheet was about `70` units high, and with the seat the frame reads `.996`
 from `.887`.
+
+The RAM's word is the newest pass's, and the ease climbs on through the lag, so the displayed
+sheets stood on an older value. A state that carries the [displayed frame's
+sidecar](seeding.md#the-displayed-frames-sidecar) is seated on the offset its displayed pass's
+fog walk read: `concnow_field_door_hop_displayed` reads `157` there against the RAM's `163`, and
+scores `.9963` where the RAM's word leaves `concnow_field_door_hop` at `.7968`.
 
 ### Sheets near the player
 

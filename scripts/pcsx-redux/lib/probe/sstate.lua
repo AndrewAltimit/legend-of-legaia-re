@@ -14,6 +14,8 @@
 --   if not sstate.load("/path/to/state.sstate7") then PCSX.quit(2) end
 --   sstate.save("/path/to/autosave.sstate")
 
+local displayed = require("probe.displayed")
+
 local M = {}
 
 local function is_gzip(path)
@@ -60,6 +62,8 @@ function M.save(path)
     end
     fh:writeMoveSlice(slice)
     fh:close()
+    -- The displayed-frame sidecar beside it, when armed.
+    displayed.write(path)
     return true
 end
 

@@ -1522,15 +1522,21 @@ impl PlayWindowApp {
                 lead,
             );
             let mut out = (v.focus, v.pitch, v.yaw, v.roll, v.h, v.tr_eye);
+            // `LEGAIA_SEAT_SHOT_EYE=X,Y` (the retail-compare image channel): a
+            // shot drawn while the screen shook stands on the eye X / Y the
+            // capture recorded for the displayed pass (raw globals, its
+            // jitter pair in it), which no replay of `rand()` deals again.
             // Diagnostic: `LEGAIA_DIAG_CUTCAM_EYE=X,Y` draws the shot from
             // this eye X / Y (raw globals) instead of the live pair.
-            if let Some([x, y]) = std::env::var("LEGAIA_DIAG_CUTCAM_EYE").ok().and_then(|s| {
-                let v: Vec<f32> = s.split(',').filter_map(|v| v.trim().parse().ok()).collect();
-                <[f32; 2]>::try_from(v).ok()
-            }) {
-                use legaia_engine_field::camera::CUTSCENE_WORLD_SCALE as S;
-                out.5[0] = x / S;
-                out.5[1] = y / S;
+            for var in ["LEGAIA_SEAT_SHOT_EYE", "LEGAIA_DIAG_CUTCAM_EYE"] {
+                if let Some([x, y]) = std::env::var(var).ok().and_then(|s| {
+                    let v: Vec<f32> = s.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+                    <[f32; 2]>::try_from(v).ok()
+                }) {
+                    use legaia_engine_field::camera::CUTSCENE_WORLD_SCALE as S;
+                    out.5[0] = x / S;
+                    out.5[1] = y / S;
+                }
             }
             let apply = self.session.host.world.camera.state.apply_trigger;
             if std::env::var_os("LEGAIA_DIAG_CUTCAM").is_some() {

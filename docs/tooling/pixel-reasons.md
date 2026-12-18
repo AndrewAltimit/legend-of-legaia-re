@@ -44,6 +44,12 @@ The kinds say whose difference it is:
 - `other-emulator`: the capture's emulator draws what the rule in use does not;
 - `unrecoverable`: the capture does not hold what decides the pixels.
 
+A cause of either of the last two kinds can be closed by the capture rather than the engine.
+When the values that decide the pixels are words a later pass overwrote, a recapture that
+records them is seated on retail's own values instead of a fitted one ([the displayed frame's
+sidecar](retail-compare/seeding.md#the-displayed-frames-sidecar)). The recapture is a new still
+beside the old one, and the old still keeps its claim.
+
 A row is not a reason by itself. The tool measures which pixels the cause accounts for
 and files a **claim** for each still or film stretch, and a row with no claim fails the
 check. A claim on a still records:

@@ -2108,7 +2108,6 @@ pub fn retail_sprite_arms(
     ram: &[u8],
     lag: u16,
 ) -> Vec<legaia_engine_core::world::ambient::SpriteArmSeed> {
-    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .filter(|&n| {
@@ -2116,43 +2115,89 @@ pub fn retail_sprite_arms(
                 && game_anchors::u16_at(ram, n + 0x56) == 4
                 && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
         })
-        .filter_map(|n| {
-            let rec = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
-            let sheet = game_anchors::u16_at(ram, n + 0x9E) & 0x4000 != 0;
+        .filter_map(|n| sprite_arm_seed(ram, n, lag))
+        .collect()
+}
+
+/// [`retail_sprite_arms`] as a capture's displayed-frame sidecar recorded the
+/// parts on the displayed pass ([`super::displayed_sidecar::PartRow`]): the
+/// parts that pass drew, in its list order, each on the position, banks,
+/// scale, colour word and level the pass's draw passes read. A part still
+/// standing on its node in the RAM keeps its pose entries and shape taken
+/// back from the RAM as [`retail_sprite_arms`] takes them.
+pub fn retail_sprite_arms_displayed(
+    ram: &[u8],
+    lag: u16,
+    parts: &[super::displayed_sidecar::PartRow],
+) -> Vec<legaia_engine_core::world::ambient::SpriteArmSeed> {
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    parts
+        .iter()
+        .filter_map(|p| {
+            let record_off = p.record.checked_sub(base)?;
+            let same_node = game_anchors::u32_at(ram, p.node + 0x48) == p.record
+                && game_anchors::u32_at(ram, p.node + 0x0C) == PART_TICK;
+            let from_ram = same_node
+                .then(|| sprite_arm_seed(ram, p.node, lag))
+                .flatten();
             Some(legaia_engine_core::world::ambient::SpriteArmSeed {
-                record_off: rec,
-                pos: [0x14u16, 0x16, 0x18].map(|o| {
-                    crate::retail_compare_battle::ram_read::displayed_part_halfword(
-                        ram,
-                        n,
-                        o,
-                        i32::from(lag),
-                    ) as i16
-                }),
-                rot: [0x24, 0x26, 0x28].map(|o| game_anchors::i16_at(ram, n + o)),
-                // A sheet is seated whole; a ring or a wall's scale is taken
-                // back with its channels.
-                scale: if sheet {
-                    game_anchors::u16_at(ram, n + 0x72)
-                } else {
-                    displayed_part_scale(ram, n, lag)
-                },
-                colour: game_anchors::u32_at(ram, n + 0x74),
-                level: displayed_part_level(ram, n, lag),
-                pose: displayed_pose_entries(ram, n, lag),
-                shape: (!sheet).then(|| {
-                    [0xB4u16, 0xB6, 0xB8, 0xBA, 0xC8].map(|o| {
-                        crate::retail_compare_battle::ram_read::displayed_part_halfword(
-                            ram,
-                            n,
-                            o,
-                            i32::from(lag),
-                        ) as i16
-                    })
-                }),
+                record_off,
+                pos: p.pos,
+                rot: p.rot,
+                scale: p.scale,
+                colour: p.colour,
+                level: p.level,
+                pose: from_ram
+                    .as_ref()
+                    .map(|s| s.pose.clone())
+                    .unwrap_or_default(),
+                shape: from_ram.and_then(|s| s.shape),
             })
         })
         .collect()
+}
+
+/// One draw-kind-4 part's seed, taken back `lag` vsyncs ([`retail_sprite_arms`]).
+fn sprite_arm_seed(
+    ram: &[u8],
+    n: u32,
+    lag: u16,
+) -> Option<legaia_engine_core::world::ambient::SpriteArmSeed> {
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    let rec = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
+    let sheet = game_anchors::u16_at(ram, n + 0x9E) & 0x4000 != 0;
+    Some(legaia_engine_core::world::ambient::SpriteArmSeed {
+        record_off: rec,
+        pos: [0x14u16, 0x16, 0x18].map(|o| {
+            crate::retail_compare_battle::ram_read::displayed_part_halfword(
+                ram,
+                n,
+                o,
+                i32::from(lag),
+            ) as i16
+        }),
+        rot: [0x24, 0x26, 0x28].map(|o| game_anchors::i16_at(ram, n + o)),
+        // A sheet is seated whole; a ring or a wall's scale is taken
+        // back with its channels.
+        scale: if sheet {
+            game_anchors::u16_at(ram, n + 0x72)
+        } else {
+            displayed_part_scale(ram, n, lag)
+        },
+        colour: game_anchors::u32_at(ram, n + 0x74),
+        level: displayed_part_level(ram, n, lag),
+        pose: displayed_pose_entries(ram, n, lag),
+        shape: (!sheet).then(|| {
+            [0xB4u16, 0xB6, 0xB8, 0xBA, 0xC8].map(|o| {
+                crate::retail_compare_battle::ram_read::displayed_part_halfword(
+                    ram,
+                    n,
+                    o,
+                    i32::from(lag),
+                ) as i16
+            })
+        }),
+    })
 }
 
 /// A field part's render scale `+0x72` as the displayed frame held it, `lag`

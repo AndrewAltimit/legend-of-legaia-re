@@ -61,6 +61,7 @@ pub use battle_run::*;
 
 mod baseline_report;
 mod corpus_run;
+pub mod displayed_sidecar;
 mod engine_run;
 mod minigame_film;
 mod minigame_run;

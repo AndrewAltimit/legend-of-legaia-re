@@ -211,9 +211,10 @@ The player's heading is two passes old on that frame too. The pad controller sto
 with the step it takes (`0x801D04C4..0x801D0548`), so the RAM's `0` is the newest pass's.
 `kor3_field_route_walk`'s frame shows the diagonal `512` of the route walker's earlier press: of
 the eight compass headings only that one fits (`.9995` over the follow-ease seat `435` / `1363`,
-`.9945` on the RAM's). The node keeps one previous position and no previous heading, so the seat
-stands the player on the RAM's ([pixel reasons](../pixel-reasons.md),
-`walk-displayed-heading-pad-history`).
+`.9945` on the RAM's). The node keeps one previous position and no previous heading, so no seat
+read from the RAM reaches the frame. The [displayed frame's
+sidecar](seeding.md#the-displayed-frames-sidecar) records the stored heading on each pass, and
+`kor3_field_route_walk_displayed` stands the player on the displayed pass's.
 
 From such a state on, the engine's ease is retail's. A 110-vsync film of `kor3_field_route_walk`
 under a held Left ([walk film](../walk-film.md#what-it-has-settled)) starts on the state's live

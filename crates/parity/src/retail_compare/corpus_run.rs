@@ -131,10 +131,25 @@ pub struct StateTiming {
     pub cached: bool,
 }
 
-/// The states `filter` keeps, in corpus order.
+/// The states `filter` keeps, in corpus order. A scenario another state
+/// supersedes (`superseded_by`) runs only when the filter names it exactly.
 pub(super) fn filtered_corpus(opts: &RunOptions<'_>) -> Vec<CorpusEntry> {
+    let superseded = |label: &str| {
+        opts.manifest
+            .scenarios
+            .iter()
+            .any(|s| s.label == label && s.superseded_by.is_some())
+    };
+    let named_exactly = |label: &str| {
+        opts.filter.is_some_and(|f| {
+            f.split(',')
+                .filter_map(|alt| alt.strip_prefix('='))
+                .any(|exact| exact == label)
+        })
+    };
     enumerate_corpus(opts.manifest, opts.library)
         .into_iter()
+        .filter(|entry| !superseded(&entry.label) || named_exactly(&entry.label))
         .filter(|entry| {
             opts.filter.is_none_or(|f| {
                 f.split(',')
