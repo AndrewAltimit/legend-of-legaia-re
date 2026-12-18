@@ -215,7 +215,14 @@ the seat draws it:
 | `battle_map02_high_gomboo_strike_displayed` | `.9998` | `.9998` |
 | `battle_jou_mad_golem_forced_earthcrush_mid_cast_displayed` | `1.0000` | `1.0000` |
 | `battle_geremi_kabuki_rat_strike_displayed` | `.9997` | `.9314` |
-| `cort_evolved_ultra_charge_displayed` | `.8923` | `.8923` |
+| `cort_evolved_ultra_charge_displayed` | `.9999` | `.9999` |
+
+The Ultra Charge recapture's green backdrop band is `POLY_GT4`s (`0x3C`) on CLUT `0x77C2`, the
+cell `(32, 479, 16, 1)` the evolved Cort's cycler rewrites every pass (`FUN_80019D50`). Its
+sidecar's `cell` row for the displayed pass is, texel for texel, the row the image child's
+cycler writes at hue and value adds `132`: the cycler's adds walked back two passes on step
+`4` ([the CLUT-cell cyclers](seeding-timing.md#clut-cell-cyclers)). Walked back on step `3` (`140`) the band draws a
+red step darker and a green step brighter on about ten thousand pixels (`.8923`).
 
 A capture replayed from the same recipe can land on the same pass as the state it stands beside,
 and there the sidecar reads the values the diagnostic sweeps had found as the best fit. The
