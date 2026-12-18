@@ -277,6 +277,9 @@ local function save_checkpoint(name, vsync)
         fh:writeMoveSlice(w)
         fh:close()
     end)
+    -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1,
+    -- lib/probe/displayed.lua), whose breakpoints need the interpreter.
+    probe.displayed.write(probe.out_path(name .. ".rawsstate"))
     logf("CKPT %s vsync=%d ok=%s %s", name, vsync, tostring(ok), tostring(err or ""))
     return ok
 end

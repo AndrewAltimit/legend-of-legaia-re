@@ -126,11 +126,12 @@ the image child is seated on its words; a state without one is seated exactly as
 
 The recorder is [`lib/probe/displayed.lua`](../../../scripts/pcsx-redux/lib/probe/displayed.lua),
 armed for any capture script by `LEGAIA_DISPLAYED_SIDECAR=1` (it needs the interpreter, since
-it sets breakpoints). It taps five addresses in `SCUS_942.54`:
+it sets breakpoints). It taps six addresses in `SCUS_942.54`:
 
 | Event | Address | What the row holds |
 |---|---|---|
 | `build` | `FUN_800172C0` entry, the view build | the words it is about to read, and its caller (`0x801D185C` the player tick's build, `0x80016678` the frame driver's) |
+| `build` (battle) | `FUN_80026F50` entry, the battle's view build (mode `0x15`, called from `FUN_80026CE4`, caller `0x80026DE8`) | the camera words its view matrix is built from (`0x80026F60..0x8002707C`) |
 | `pool` | `FUN_8003F348` entry, the pool walk | then one `fogrec` row per live record of the pool `*(0x8007B7E0)`: the records from `+0xA4` at a stride of `0x18`, of the first `+2` slots, whose alive byte `+5` is up (the walk's own test, `0x8003F3A4..0x8003F3D4`) |
 | `fog` | `FUN_8003F3FC` entry, the sheet step (the first record of a pass) | the offset it subtracts (`lw v0,0x994(gp)` at `0x8003F448`) |
 | `flip` | `0x80017254`, the pacer's `PutDispEnv` | the display moving onto the page the previous pass drew |
@@ -165,6 +166,25 @@ From the displayed pass (`RetailObs::seat_displayed_sidecar`, `retail_compare::d
 | `LEGAIA_SEAT_SHOT_EYE=X,Y` (a field state with the shake live on the displayed pass) | nothing: a scripted shot draws from this eye X / Y, its jitter pair in it |
 
 The headless half keeps the RAM's values, so its channels still score the state as before.
+
+A battle state takes one seat from its sidecar: the camera the displayed pass's battle view
+build read (`DisplayedFrame::battle_pose`), handed to the image child as
+`LEGAIA_SEAT_BATTLE_DRAWN_CAM` and stood on after every other seat, at the capture. The
+walk-backs that infer the displayed pose from the RAM ([the displayed frame](displayed-frame.md))
+leave a word that landed on its tween endpoint inside the lag a few values open, and the
+sidecar names the one on screen. The capture scripts that write a battle state with its sidecar
+are `autorun_cast_sequence.lua` (the inject state and every `LEGAIA_RAM_AT` state) and
+`autorun_battle_harvest.lua`.
+
+| Still | Without the sidecar | `_displayed` |
+|---|---|---|
+| `gaza2_card_pre_neo_star_slash` | `.7983` | `1.0000` |
+| `cort_evolved_card_pre_doomsday` | `.9398` | `1.0000` |
+
+Both recaptures replay the original's recipe to the same frame counter and camera words. On
+`gaza2_card_pre_neo_star_slash_displayed` the displayed pass's focus z is `437`, the value the
+diagnostic sweep had found, where the RAM's walk-back stood it a step short; the recapture
+scores `.8029` without the seat. The Doomsday recapture's screen is the original's to the pixel.
 
 A capture replayed from the same recipe can land on the same pass as the state it stands beside,
 and there the sidecar reads the values the diagnostic sweeps had found as the best fit. The

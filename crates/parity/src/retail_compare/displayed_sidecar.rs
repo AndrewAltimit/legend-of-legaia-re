@@ -21,11 +21,21 @@
 //! `FUN_80016444` runs the update sweeps, then build C (`0x80016670`), then the
 //! draw passes `FUN_8001D140` and the pacer, so a pass draws with the words
 //! its `draw` row holds and its fog walk with its `fog` row's offset.
+//!
+//! A battle pass also runs the mode-`0x15` view build `FUN_80026F50`
+//! (a `build` row with site [`BATTLE_VIEW_BUILD_SITE`]); its words are the
+//! camera the displayed battle frame was drawn with
+//! ([`DisplayedFrame::battle_pose`]).
 
 use std::path::{Path, PathBuf};
 
 /// The sidecar's file name suffix, appended to the state's own path.
 pub const SUFFIX: &str = ".displayed.csv";
+
+/// A battle's view build site: `FUN_80026CE4`'s call of `FUN_80026F50`
+/// (`jal` at `0x80026DE0`), which builds the mode-`0x15` view matrix off the
+/// camera words (`0x80026F60..0x8002707C`).
+pub const BATTLE_VIEW_BUILD_SITE: u32 = 0x8002_6DE8;
 
 /// One recorded event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +106,26 @@ pub struct DisplayedFrame {
     pub at_draw: Row,
     /// The offset the pass's fog walk read, when the pass ran one.
     pub fog_offset: Option<i32>,
+    /// The pass's battle view build ([`BATTLE_VIEW_BUILD_SITE`]), the last
+    /// one it ran: the camera words its view matrix was built from.
+    pub battle_build: Option<Row>,
+}
+
+impl DisplayedFrame {
+    /// The battle camera the displayed frame was drawn with, in the
+    /// retail-compare pose's units (12-bit pitch / yaw, the eye
+    /// translation, the focus un-negated), when the pass ran the battle's
+    /// view build.
+    pub fn battle_pose(&self) -> Option<legaia_engine_camera::projection::BattleCamPose> {
+        let r = self.battle_build?;
+        Some(legaia_engine_camera::projection::BattleCamPose {
+            pitch: (r.angles[0] & 0xFFF) as f32,
+            yaw: (r.angles[1] & 0xFFF) as f32,
+            tr: r.eye.map(|v| v as f32),
+            focus: r.focus.map(|v| -v as f32),
+            roll: r.angles[2] as f32,
+        })
+    }
 }
 
 /// One live fog record as the pool walk `FUN_8003F348` found it on entry
@@ -225,12 +255,19 @@ impl Sidecar {
             .iter()
             .find(|r| r.pass == pass && r.event == Event::Fog)
             .map(|r| r.offset_ease);
+        let battle_build = self
+            .rows
+            .iter()
+            .rev()
+            .find(|r| r.pass == pass && r.event == Event::Build && r.site == BATTLE_VIEW_BUILD_SITE)
+            .copied();
         let save = self.rows.iter().rev().find(|r| r.event == Event::Save)?;
         Some(DisplayedFrame {
             pass,
             behind: save.pass - pass,
             at_draw,
             fog_offset,
+            battle_build,
         })
     }
 }
@@ -411,6 +448,37 @@ save,214,0x00000000,237,-26,0,349,4,2160,5502,-3904,0,-3498,0,0,0,163,3904,-220,
         let mut later = d;
         later.pass = 213;
         assert_eq!(s.displayed_fog(&later), None);
+    }
+
+    #[test]
+    fn a_battle_pass_names_its_view_build_pose() {
+        // gaza2_card_pre_neo_star_slash_displayed's displayed pass: focus z
+        // stored negated.
+        let text = "\
+build,436,0x80016678,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+build,436,0x80026DE8,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+flip,436,0x00000000,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+draw,436,0x00000000,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+build,437,0x80026DE8,0,1369,0,256,0,1283,5128,195,0,-437,0,0,0,0,0,0,0,0
+flip,437,0x00000000,0,1369,0,256,0,1283,5128,195,0,-437,0,0,0,0,0,0,0,0
+draw,437,0x00000000,0,1369,0,256,0,1283,5128,195,0,-437,0,0,0,0,0,0,0,0
+save,438,0x00000000,0,1375,0,256,0,1283,4777,213,0,-500,0,0,0,0,0,0,0,0
+";
+        let d = Sidecar::parse(text).unwrap().displayed().unwrap();
+        assert_eq!(d.pass, 436);
+        let p = d.battle_pose().unwrap();
+        assert_eq!((p.pitch, p.yaw, p.roll), (0.0, 1366.0, 0.0));
+        assert_eq!(p.tr, [0.0, 1286.0, 5029.0]);
+        assert_eq!(p.focus, [-195.0, -0.0, 437.0]);
+        // A field pass runs no battle build.
+        assert_eq!(
+            Sidecar::parse(TEXT)
+                .unwrap()
+                .displayed()
+                .unwrap()
+                .battle_pose(),
+            None
+        );
     }
 
     #[test]

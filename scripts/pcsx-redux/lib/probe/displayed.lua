@@ -11,11 +11,13 @@
 -- rewinding from RAM (docs/tooling/retail-compare/seeding.md, "The displayed
 -- frame's sidecar").
 --
--- Five exec breakpoints, all in SCUS_942.54:
+-- Six exec breakpoints, all in SCUS_942.54:
 --   0x800172C0  FUN_800172C0 entry, the view build: the camera words it reads
 --               (pitch / yaw / roll 0x8007B790, H 0x8007B6F4, TR 0x800840B8,
 --               focus 0x80089118) and its caller's ra (the site: 0x801D0F98
 --               build A, 0x801D185C build B, 0x80016678 build C)
+--   0x80026F50  FUN_80026F50 entry, the battle's view build (mode 0x15,
+--               called from FUN_80026CE4 with ra 0x80026DE8): the same words
 --   0x8003F3FC  FUN_8003F3FC entry, the fog walk: the eased offset
 --               _DAT_8007BCAC it subtracts (lw v0,0x994(gp) at 0x8003F448)
 --   0x80017254  the pacer's PutDispEnv call: the display flips onto the page
@@ -181,6 +183,13 @@ function M.arm()
         local ra = tonumber(r.GPR.n.ra) % 0x100000000
         row("build", ra)
         if ra == 0x80016678 then parts() end
+    end)
+    -- The battle's view build (mode 0x15): FUN_80026CE4's call at 0x80026DE0
+    -- builds the view matrix off the same camera words (pitch / yaw / roll
+    -- 0x8007B790, TR 0x800840B8, focus 0x80089118: 0x80026F60..0x8002707C).
+    bp.arm(0x80026F50, "Exec", 4, "displayed_battle_view_build", function()
+        local r = PCSX.getRegisters()
+        row("build", tonumber(r.GPR.n.ra) % 0x100000000)
     end)
     bp.arm(0x8003F348, "Exec", 4, "displayed_fog_pool", function()
         row("pool", 0)

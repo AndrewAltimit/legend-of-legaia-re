@@ -1933,6 +1933,13 @@ impl RetailObs {
         let Some(d) = sidecar.displayed() else {
             return;
         };
+        // A battle state keeps the frame: its image child stands the
+        // captured frame's camera on the displayed pass's view build
+        // (`DisplayedFrame::battle_pose`, `LEGAIA_SEAT_BATTLE_DRAWN_CAM`).
+        if self.class == StateClass::Battle {
+            self.displayed = Some(d);
+            return;
+        }
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
             return;
         }

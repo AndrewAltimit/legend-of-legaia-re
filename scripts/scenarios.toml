@@ -3293,6 +3293,7 @@ topics = ["battle", "boss", "Gaza", "korb3", "card boot", "probe state"]
 
 [[scenarios]]
 label = "gaza2_card_pre_neo_star_slash"
+superseded_by = "gaza2_card_pre_neo_star_slash_displayed"
 backup_fingerprint = "26619335f5edfc23a7770b8a951fdf9a396e92e752bab417b8195f5bb45e3460"
 description = "RETAIL executable, probe-poked: gaza2_card_first_menu played forward until Sim-Seru Gaza (seat 3)'s turn, where the monster-pick probe (autorun_cast_sequence.lua, LEGAIA_MONSTER_PICK, LEGAIA_PRESS_UNTIL=3000) rewrote the AI pick's queue at 0x801DAF50 to cat=2 spell=0xA6 (Neo Star Slash, PROT 0960) with the party-wide target +0x1DD = 8; saved one vsync later (LEGAIA_SAVE_INJECT). Load and wait: the cast fires on its own. The action is the probe's, not the AI's; everything else is retail. The retail replacement for gaza2_pre_neo_star_slash."
 topics = ["battle", "boss", "cast module", "monster pick", "Gaza", "Neo Star Slash", "spell 0xA6", "card boot"]
@@ -3301,10 +3302,29 @@ expected_game_mode = 0x15
 expected_active_scene = "korb3"
 
 [[scenarios]]
+label = "gaza2_card_pre_neo_star_slash_displayed"
+backup_fingerprint = "7223e41a500cbb081e915d3a9594bc950f1371251fe322291131cb83ce1dede9"
+description = "gaza2_card_pre_neo_star_slash recaptured with its displayed-frame sidecar. RETAIL executable, probe-poked: gaza2_card_first_menu played forward by autorun_cast_sequence.lua (LEGAIA_MONSTER_PICK=1, LEGAIA_SPELL=0xA6, LEGAIA_CASTER_SEAT=3, LEGAIA_TARGET_SEAT=8, LEGAIA_PRESS_UNTIL=3000) until Sim-Seru Gaza (seat 3)'s turn, the AI pick's queue rewritten at 0x801DAF50 to cat=2 spell=0xA6 (Neo Star Slash) with the party-wide target +0x1DD = 8; saved one vsync later (LEGAIA_SAVE_INJECT). The same moment as the original (the frame counter, the camera words and the action state agree); its screen differs from the original's at 649 pixels of effect sparkle. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+topics = ["battle", "boss", "cast module", "monster pick", "Gaza", "Neo Star Slash", "spell 0xA6", "card boot", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb3"
+
+[[scenarios]]
 label = "cort_evolved_card_pre_doomsday"
+superseded_by = "cort_evolved_card_pre_doomsday_displayed"
 backup_fingerprint = "32000e2881e67919c63e4667b6c9d49b6382644a9da81679a1ad56250b9a53a8"
 description = "RETAIL executable, probe-poked: cort_evolved_card_first_menu played forward until the evolved Cort (seat 3)'s turn, where the monster-pick probe (autorun_cast_sequence.lua, LEGAIA_MONSTER_PICK, LEGAIA_PRESS_UNTIL=3000) rewrote the AI pick's queue at 0x801DAF50 to cat=2 spell=0xB6 (Doomsday, PROT 0965) with the party-wide target +0x1DD = 8; saved one vsync later (LEGAIA_SAVE_INJECT). Load and wait: the cast fires on its own. The action is the probe's, not the AI's; everything else is retail. The retail replacement for cort_evolved_pre_doomsday."
 topics = ["battle", "boss", "cast module", "monster pick", "Cort", "evolved Cort", "Doomsday", "spell 0xB6", "card boot"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jouine"
+
+[[scenarios]]
+label = "cort_evolved_card_pre_doomsday_displayed"
+backup_fingerprint = "e3875b273598afc18d91c78d43016ca4f77eecc3a0da7c3bc637d49a1d8a80e9"
+description = "cort_evolved_card_pre_doomsday recaptured with its displayed-frame sidecar. RETAIL executable, probe-poked: cort_evolved_card_first_menu played forward by autorun_cast_sequence.lua (LEGAIA_MONSTER_PICK=1, LEGAIA_SPELL=0xB6, LEGAIA_CASTER_SEAT=3, LEGAIA_TARGET_SEAT=8, LEGAIA_PRESS_UNTIL=3000) until the evolved Cort (seat 3)'s turn, the AI pick's queue rewritten at 0x801DAF50 to cat=2 spell=0xB6 (Doomsday) with the party-wide target +0x1DD = 8; saved one vsync later (LEGAIA_SAVE_INJECT). Its screen is the original's to the pixel. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+topics = ["battle", "boss", "cast module", "monster pick", "Cort", "evolved Cort", "Doomsday", "spell 0xB6", "card boot", "displayed sidecar"]
 phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "jouine"

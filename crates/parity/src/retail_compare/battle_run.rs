@@ -1693,6 +1693,15 @@ pub(super) fn battle_image(
         }
         tick += legaia_engine_capture::battle_drive::DRIVE_DEADLINE.max(u64::from(drive.budget()));
     }
+    // The camera the displayed frame was drawn with, recorded by the
+    // capture at that pass's view build (`DisplayedFrame::battle_pose`):
+    // stood on after every other seat, in place of the walk-backs' pick.
+    if let Some(p) = retail.displayed.as_ref().and_then(|d| d.battle_pose()) {
+        env.push((
+            "LEGAIA_SEAT_BATTLE_DRAWN_CAM",
+            legaia_engine_capture::camera_align::cam_pose_to_env(&p),
+        ));
+    }
     match crate::retail_compare_image::engine_frame_with(
         exe,
         opts.extracted,
