@@ -28,11 +28,10 @@ pub fn retail_stream_turns(ram: &[u8], n: u32) -> bool {
     retail_stream_heading_op(ram, n).is_some()
 }
 
-/// The first heading op of the variant node `n`'s ambient stream PC sits in
-/// (`None` when the node runs no ambient stream or the variant never turns
-/// it): which op makes `+0x26` stream history.
-pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
-    use legaia_scene_formats::man_motion::op_width;
+/// Node `n`'s ambient stream (`+0x10 & 0x80`, the stream `+0x80`): the
+/// code start of the variant its PC sits in (`*(+0x80) + *(+0x84)`, the
+/// variant table `[u16 selector][s16 delta]` the preamble walks) and the PC.
+fn stream_variant_code(ram: &[u8], n: u32) -> Option<(u32, u32)> {
     let flags = game_anchors::u32_at(ram, n + 0x10);
     if flags & 0x80 == 0 {
         return None;
@@ -42,9 +41,7 @@ pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
         return None;
     }
     let pc = stream + u32::from(game_anchors::u16_at(ram, n + 0x84));
-    // The variant whose code holds the PC.
     let mut header = stream;
-    let mut code = None;
     for _ in 0..64 {
         let selector = game_anchors::u16_at(ram, header);
         let delta = game_anchors::i16_at(ram, header + 2);
@@ -54,15 +51,99 @@ pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
             header + delta as u32
         };
         if (header + 4..end).contains(&pc) {
-            code = Some(header + 4);
-            break;
+            return Some((header + 4, pc));
         }
         if end == u32::MAX {
             break;
         }
         header = end;
     }
-    let mut at = code?;
+    None
+}
+
+/// The heading node `n`'s op-`0x04` facing ramp drew `passes` stream ticks
+/// before the RAM's: `None` when its PC is not on an op `0x04` whose leg the
+/// stream reached from another op-`0x04` leg.
+///
+/// The ramp is not undone from `+0x26` alone. Its step `arc / remaining`
+/// truncates, so two headings a unit apart can step to the same one. It is
+/// replayed from the leg's start instead: the op before it in the variant
+/// (the last one before the loop-back `0x01` when the PC is on the first)
+/// is a ramp whose terminal tick stores its compass entry verbatim, and the
+/// cursor `+0x8B` counts the ticks this leg has stepped since
+/// (`0x800385D0..0x800386A0`, the cursor unit-per-tick, not frame-scaled).
+/// The terminal tick runs the next op in the same tick, so a leg spends
+/// `b2 & 0x7F` ticks and the one before a cursor-`c` leg ended `c` ticks
+/// back: a displayed pass further back than that is on the previous leg,
+/// that many steps short of its end. The replay of the live leg must land
+/// on the RAM's `+0x26`, or the seat keeps the RAM's word.
+///
+/// `conc3`'s Mist rings over the plaza basin (records `14`, `16`, `17` and
+/// `18`, `04 04 0C` / `04 00 0C`) are such legs:
+/// `conc3_ceremony_mist_monsters_displayed` holds record `18` at cursor `4`
+/// on `2728`, and the displayed pass drew `2388`.
+// REF: FUN_80038158 (case `0x04`, `0x8003859C`)
+pub(super) fn displayed_ramp_heading(ram: &[u8], n: u32, passes: u32) -> Option<u16> {
+    use legaia_engine_motion_vm::ambient_motion::heading_lut_retail;
+    use legaia_engine_motion_vm::motion_vm::rotate_step;
+    use legaia_scene_formats::man_motion::op_width;
+    let (code, pc) = stream_variant_code(ram, n)?;
+    // The variant's ops up to its loop-back, and which one the PC is on.
+    let mut ops = Vec::new();
+    let mut at = code;
+    for _ in 0..256 {
+        let op = game_anchors::u8_at(ram, at);
+        match (op, op_width(op)) {
+            (0x01, _) | (_, None) => break,
+            (_, Some(w)) => {
+                ops.push(at);
+                at += w as u32;
+            }
+        }
+    }
+    let i = ops.iter().position(|&a| a == pc)?;
+    let before = |k: usize| ops[(k + ops.len() - 1) % ops.len()];
+    // A ramp leg's heading after `steps` ticks, from the compass entry the
+    // ramp before it landed on; `None` unless both are op-`0x04` legs.
+    let leg = |at: u32, steps: u32| -> Option<u16> {
+        let prev = ops[(ops.iter().position(|&a| a == at)? + ops.len() - 1) % ops.len()];
+        if prev == at
+            || game_anchors::u8_at(ram, at) != 0x04
+            || game_anchors::u8_at(ram, prev) != 0x04
+        {
+            return None;
+        }
+        let b1 = game_anchors::u8_at(ram, at + 1);
+        let frames = u32::from(game_anchors::u8_at(ram, at + 2) & 0x7F);
+        if steps > frames {
+            return None;
+        }
+        let target = heading_lut_retail(b1);
+        let decreasing = b1 & 0x80 != 0;
+        let start = heading_lut_retail(game_anchors::u8_at(ram, prev + 1));
+        Some((0..steps).fold(start, |h, c| {
+            rotate_step(h, target, decreasing, 1, frames - c)
+        }))
+    };
+    let cursor = u32::from(game_anchors::u8_at(ram, n + 0x8B));
+    if cursor == 0 || leg(pc, cursor)? != game_anchors::u16_at(ram, n + 0x26) {
+        return None;
+    }
+    if cursor >= passes {
+        return leg(pc, cursor - passes);
+    }
+    let prev = before(i);
+    let frames = u32::from(game_anchors::u8_at(ram, prev + 2) & 0x7F);
+    leg(prev, (frames + cursor).checked_sub(passes)?)
+}
+
+/// The first heading op of the variant node `n`'s ambient stream PC sits in
+/// (`None` when the node runs no ambient stream or the variant never turns
+/// it): which op makes `+0x26` stream history.
+pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
+    use legaia_scene_formats::man_motion::op_width;
+    let (code, _) = stream_variant_code(ram, n)?;
+    let mut at = code;
     for _ in 0..256 {
         if at >= 0x8020_0000 {
             break;
@@ -1374,6 +1455,66 @@ pub fn retail_object_tilts(ram: &[u8]) -> Vec<(u16, i16, i16)> {
         .collect()
 }
 
+/// The field placements a ramp-pool slot is tinting (`+0x74` colour, kind
+/// `3`, and `+0x78` blend, kind `2`: field-VM `4C 81`, `FUN_8003C5F0`), with
+/// both words as the displayed frame drew them: `(flat, colour, blend)`.
+/// The tick subtracts the frame step from `remaining` (`+0x14`) and stores
+/// the lerp of `start` / `end` by it, so the displayed frame's word is the
+/// same lerp `lag * step` higher, the install's `start` at most
+/// ([`retail_object_tilts`]'s law). The dispatcher stages the pair as the GTE
+/// far colour and `IR0` (`FUN_8001ADA4` -> `FUN_80043390`).
+///
+/// `conc3_ceremony_mist_pillar_displayed`'s basin soldier (flat `64`) fades
+/// out of a white cue, `0x400 -> 0` over `60` with `8` left: the RAM's
+/// `136`, the displayed `238`.
+// REF: FUN_80036D80 (the ticker), FUN_8003C5F0
+pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
+    let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
+    let slot = |dest: u32, kind: u16| {
+        (1..64u32).map(|i| RAMP_POOL + i * 0x20).find(|&s| {
+            game_anchors::u16_at(ram, s + 0x1E) != 0
+                && game_anchors::u32_at(ram, s + 4) == dest
+                && game_anchors::u16_at(ram, s + 0x18) == kind
+        })
+    };
+    let displayed = |s: u32, colour: bool| -> Option<i32> {
+        let start = game_anchors::u32_at(ram, s + 8) as i32;
+        let end = game_anchors::u32_at(ram, s + 0xC) as i32;
+        let total = game_anchors::u32_at(ram, s + 0x10) as i32;
+        let left = game_anchors::u32_at(ram, s + 0x14) as i32;
+        (total > 0).then(|| {
+            let left = (left + back).min(total);
+            if colour {
+                legaia_engine_motion_vm::ambient_motion::rgb_lerp(start, end, left, total, false)
+            } else {
+                end + (start - end) * left / total
+            }
+        })
+    };
+    let player = game_anchors::player_ptr(ram);
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let colour = slot(n + 0x74, 3);
+            let blend = slot(n + 0x78, 2);
+            if colour.is_none() && blend.is_none() || !seen.insert(flat) {
+                return None;
+            }
+            let c = colour
+                .and_then(|s| displayed(s, true))
+                .map_or(game_anchors::u32_at(ram, n + 0x74), |v| v as u32);
+            let b = blend
+                .and_then(|s| displayed(s, false))
+                .map_or(game_anchors::u16_at(ram, n + 0x78), |v| v as u16);
+            Some((flat, c & 0x00FF_FFFF, b))
+        })
+        .collect()
+}
+
 /// The player's clip words as the displayed frame stood them. The player's
 /// node ticks through its own handler `FUN_801D2298`, so
 /// [`retail_object_clips`] does not list it, and a seat stands it idle; a
@@ -1531,7 +1672,11 @@ pub fn retail_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
                 flat,
                 x,
                 z,
-                heading: game_anchors::u16_at(ram, n + 0x26) & 0x0FFF,
+                // A facing ramp turns the walker a step every tick: the
+                // displayed pass drew it `DISPLAY_LAG_FRAMES` steps back.
+                heading: displayed_ramp_heading(ram, n, DISPLAY_LAG_FRAMES as u32)
+                    .unwrap_or_else(|| game_anchors::u16_at(ram, n + 0x26))
+                    & 0x0FFF,
             })
         })
         .collect()
@@ -4368,5 +4513,58 @@ mod object_tilt_tests {
         assert_eq!(retail_object_tilts(&ram(-2, Some(6))), vec![(11, 0, -4)]);
         assert_eq!(retail_object_tilts(&ram(-19, Some(57))), vec![(11, 0, -20)]);
         assert_eq!(retail_object_tilts(&ram(-7, None)), vec![(11, 0, -7)]);
+    }
+}
+
+#[cfg(test)]
+mod displayed_ramp_heading_tests {
+    use super::displayed_ramp_heading;
+
+    const NODE: u32 = 0x8001_0000;
+    const STREAM: u32 = 0x8002_0000;
+
+    /// A RAM with `conc3`'s Mist-ring stream (`04 04 0C` / `04 00 0C`, loop),
+    /// the node on the leg at `pc` with ramp cursor `cursor` and `+0x26`
+    /// `heading`.
+    fn ram(pc: u16, cursor: u8, heading: u16) -> Vec<u8> {
+        let mut r = vec![0u8; 0x20_0000];
+        let code: &[u8] = &[
+            0xFF, 0xFF, 0x0B, 0x00, // default variant
+            0x04, 0x04, 0x0C, // 4: toward 0x800
+            0x04, 0x00, 0x0C, // 7: toward 0
+            0x01,
+        ];
+        let s = (STREAM & 0x1F_FFFF) as usize;
+        r[s..s + code.len()].copy_from_slice(code);
+        let n = (NODE & 0x1F_FFFF) as usize;
+        r[n + 0x10..n + 0x14].copy_from_slice(&0x80u32.to_le_bytes());
+        r[n + 0x26..n + 0x28].copy_from_slice(&heading.to_le_bytes());
+        r[n + 0x80..n + 0x84].copy_from_slice(&STREAM.to_le_bytes());
+        r[n + 0x84..n + 0x86].copy_from_slice(&pc.to_le_bytes());
+        r[n + 0x8B] = cursor;
+        r
+    }
+
+    /// `conc3_ceremony_mist_monsters_displayed`'s ring: four steps from
+    /// `0x800` toward `0` hold `2728`, and two passes back it stood on
+    /// `2388`. A leg one step old was two passes back on the leg before it,
+    /// a step short of that leg's end; a `+0x26` the leg cannot reach, or a
+    /// PC off a ramp, keeps the RAM's word.
+    #[test]
+    fn the_displayed_pass_replays_the_leg_from_its_start() {
+        assert_eq!(
+            displayed_ramp_heading(&ram(7, 4, 2728), NODE, 2),
+            Some(2388)
+        );
+        assert_eq!(
+            displayed_ramp_heading(&ram(7, 4, 2728), NODE, 0),
+            Some(2728)
+        );
+        assert_eq!(
+            displayed_ramp_heading(&ram(7, 1, 2218), NODE, 2),
+            Some(1877)
+        );
+        assert_eq!(displayed_ramp_heading(&ram(7, 4, 2729), NODE, 2), None);
+        assert_eq!(displayed_ramp_heading(&ram(10, 4, 2728), NODE, 2), None);
     }
 }

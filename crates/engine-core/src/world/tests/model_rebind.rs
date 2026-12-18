@@ -156,6 +156,40 @@ fn an_object_stream_tints_its_record() {
     assert_eq!(w.object_draw_tints().get(&9), Some(&(0, 0x0640)));
 }
 
+/// The turning arm: an object stream's facing ramp turns its record's draw.
+/// `conc3`'s Mist ring (record `18`) runs `04 04 0C` / `04 00 0C`, half a turn
+/// every twelve ticks; its bind seat stands it at yaw `0`, and the case-5 draw
+/// composes the actor's `+0x26`, so the ring turns on screen.
+#[test]
+fn an_object_streams_facing_ramp_turns_its_records_draw() {
+    let mut w = World::new();
+    w.field_vm.object_channel_rots.insert(18, [0, 0, 0]);
+    w.npcs.object_ambient.insert(
+        18,
+        FieldNpcAmbient {
+            defers: false,
+            walks: false,
+            variants: vec![(
+                legaia_scene_formats::man_motion::SELECTOR_DEFAULT,
+                vec![0x04, 0x04, 0x0C, 0x04, 0x00, 0x0C, 0x01],
+            )],
+            live: None,
+            vm: legaia_engine_motion_vm::ambient_motion::AmbientMotion::new(18, 0),
+        },
+    );
+    assert!(w.object_draw_turns().is_empty());
+    w.tick_field_npc_ambient();
+    // The first of twelve steps toward `0x800`: a twelfth of the arc.
+    assert_eq!(w.object_draw_turns().get(&18), Some(&[0, 0x800 / 12, 0]));
+    for _ in 1..12 {
+        w.tick_field_npc_ambient();
+    }
+    assert_eq!(w.object_draw_turns().get(&18), Some(&[0, 0x800, 0]));
+    // The seat stands the ring on a retail state's displayed heading.
+    w.seed_ambient_walker(18, 3872, 4032, 2388);
+    assert_eq!(w.object_draw_turns().get(&18), Some(&[0, 2388, 0]));
+}
+
 /// A re-stage rebuilds the actor's render node from the new TMD
 /// (`FUN_80024D78`), so the bone count the slot's clips were bound with goes
 /// with the old model; re-issuing the same model keeps it.

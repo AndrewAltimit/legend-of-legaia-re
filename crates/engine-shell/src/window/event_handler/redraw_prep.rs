@@ -547,6 +547,9 @@ impl PlayWindowApp {
                         .world
                         .seed_placement_tilt(flat, pitch, roll);
                 }
+                for &(flat, colour, blend) in &sc.seat_tints {
+                    self.session.host.world.seed_npc_tint(flat, colour, blend);
+                }
                 for w in &sc.seat_walkers {
                     self.session
                         .host

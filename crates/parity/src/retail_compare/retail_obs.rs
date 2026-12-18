@@ -416,6 +416,10 @@ pub struct RetailObs {
     /// drew them ([`retail_object_tilts`]), handed to the image child as
     /// `LEGAIA_SEAT_TILTS`.
     pub object_tilts: Vec<(u16, i16, i16)>,
+    /// Placements a ramp-pool slot tints, both words as the displayed frame
+    /// drew them ([`retail_actor_tints`]), handed to the image child as
+    /// `LEGAIA_SEAT_TINTS`.
+    pub actor_tints: Vec<(u16, u32, u16)>,
     /// Each bind record's collision-exempt bits `+0x10 & 3`
     /// ([`retail_object_exempt_bits`]): the walk film's seat of a door the
     /// state holds open.
@@ -986,6 +990,11 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            actor_tints: if matches!(class, StateClass::Field) {
+                retail_actor_tints(ram)
+            } else {
+                Vec::new()
+            },
             // A kingdom map's placements tick through the same driver
             // (`FUN_8003BC08`), so their clips seat the same way (`map01`'s
             // parked flats `15..=17` hold cursor `132` in the state).
@@ -1515,6 +1524,12 @@ impl RetailObs {
         }
         if !self.object_tilts.is_empty() {
             env.push(("LEGAIA_SEAT_TILTS", tilts_env(&self.object_tilts)));
+        }
+        if !self.actor_tints.is_empty() {
+            env.push((
+                "LEGAIA_SEAT_TINTS",
+                legaia_engine_capture::field_seeds::tints_env(&self.actor_tints),
+            ));
         }
         if !self.morphs.is_empty() {
             env.push(("LEGAIA_SEAT_MORPHS", morphs_env(&self.morphs)));

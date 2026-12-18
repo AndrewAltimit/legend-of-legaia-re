@@ -557,6 +557,28 @@ pub(super) fn run_one(
                         ));
                     }
                     env.extend(retail.seat_env(opts.out_dir, &entry.label));
+                    // The gate record's own face legs are the replay's: on a
+                    // frame taken the lag back, a leg that landed inside the
+                    // lag still turns, so its landed heading is not seated
+                    // ([`scripted_seats::record_face_flats`]).
+                    if g.takes_displayed_frame() && !retail.scripted_headings.is_empty() {
+                        let replayed = scene_man(opts.extracted, &retail.scene)
+                            .map(|man| record_face_flats(&man, g.flat_index))
+                            .unwrap_or_default();
+                        let kept: Vec<_> = retail
+                            .scripted_headings
+                            .iter()
+                            .filter(|w| !replayed.contains(&w.flat))
+                            .cloned()
+                            .collect();
+                        env.retain(|(k, _)| *k != "LEGAIA_SEAT_HEADINGS");
+                        if !kept.is_empty() {
+                            env.push((
+                                "LEGAIA_SEAT_HEADINGS",
+                                legaia_engine_capture::field_seeds::walkers_env(&kept),
+                            ));
+                        }
+                    }
                     if let Some(n) = retail.hud_countdown {
                         env.push(("LEGAIA_HUD_COUNTDOWN", n.to_string()));
                     }

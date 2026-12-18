@@ -430,7 +430,8 @@ impl World {
 
     /// Flat record -> the live `(pitch, yaw, roll)` of each object-bind
     /// actor a script has **turned** away from its bind-time angles (op
-    /// `0x38`'s compass write, op `4C 48`'s heading write). Retail's case-5
+    /// `0x38`'s compass write, op `4C 48`'s heading write, an ambient
+    /// stream's facing ramp). Retail's case-5
     /// draw composes the actor's `+0x24 / +0x26 / +0x28`, not the `.MAP`
     /// record's, so the drawn mesh turns with it: `town0c`'s two exit rocks
     /// are seated off the path and turned a quarter-plus (`38 83 00` /
@@ -442,15 +443,40 @@ impl World {
     /// listed.
     // REF: FUN_8001ADA4 (case 5 composes the actor's angles), FUN_8003A55C
     pub fn object_draw_turns(&self) -> std::collections::HashMap<usize, [u16; 3]> {
-        self.field_vm
+        let channels = self
+            .field_vm
             .channels
             .iter()
             .filter(|c| c.object_bind)
-            .filter_map(|c| {
-                let seed = *self.field_vm.object_channel_rots.get(&c.placement_index)?;
-                let live = [c.ctx.field_24 as u16, c.ctx.field_26, c.ctx.field_28 as u16];
+            .map(|c| {
+                (
+                    c.placement_index,
+                    [c.ctx.field_24 as u16, c.ctx.field_26, c.ctx.field_28 as u16],
+                )
+            });
+        // An object with no channel holds its stream's heading on its own
+        // (`FieldNpcState::object_headings`, `World::publish_object_heading`).
+        let streams = self
+            .npcs
+            .object_headings
+            .iter()
+            .filter(|&(&r, _)| {
+                !self
+                    .field_vm
+                    .channels
+                    .iter()
+                    .any(|c| c.object_bind && c.placement_index == r)
+            })
+            .filter_map(|(&r, &h)| {
+                let seed = *self.field_vm.object_channel_rots.get(&r)?;
+                Some((r, [seed[0], h, seed[2]]))
+            });
+        channels
+            .chain(streams)
+            .filter_map(|(record, live)| {
+                let seed = *self.field_vm.object_channel_rots.get(&record)?;
                 let turned = live.iter().zip(seed).any(|(&l, s)| (l ^ s) & 0x0FFF != 0);
-                turned.then_some((c.placement_index, live))
+                turned.then_some((record, live))
             })
             .flat_map(|(k, live)| self.object_draw_keys(k).map(move |k| (k, live)))
             .collect()

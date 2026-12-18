@@ -777,6 +777,11 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::retail_object_tilts`), stood on the
     /// capture frame (`World::seed_placement_tilt`).
     pub seat_tilts: Vec<(u16, i16, i16)>,
+    /// `LEGAIA_SEAT_TINTS=<flat>:<colour>:<blend>,..`: a retail state's
+    /// placements a ramp-pool slot tints, both words as the displayed frame
+    /// drew them (`legaia_parity::retail_compare::retail_actor_tints`), stood
+    /// on the capture frame (`World::seed_npc_tint`).
+    pub seat_tints: Vec<(u16, u32, u16)>,
     /// `LEGAIA_SEAT_PANEL=<fields>`: a retail state's live image-panel
     /// widget (`legaia_parity::retail_compare::retail_panel`), installed on
     /// the capture frame - the vignette record that spawned it ran before
@@ -2144,6 +2149,9 @@ impl ScreenshotConfig {
                 .unwrap_or_default(),
             seat_tilts: std::env::var("LEGAIA_SEAT_TILTS")
                 .map(|v| legaia_engine_capture::field_seeds::tilts_from_env(&v))
+                .unwrap_or_default(),
+            seat_tints: std::env::var("LEGAIA_SEAT_TINTS")
+                .map(|v| legaia_engine_capture::field_seeds::tints_from_env(&v))
                 .unwrap_or_default(),
             seat_morphs: std::env::var("LEGAIA_SEAT_MORPHS")
                 .map(|v| legaia_engine_capture::field_seeds::morphs_from_env(&v))
