@@ -314,6 +314,7 @@ driver says so.
 |---|---|---|---|
 | `noa_levelup_fight_pre` | `0.84` | `0.10` s | the battle score's ramp, the close and the field track's head |
 | `rim_elm_gimard_seru_capture_after` | `0.91` | `0.10` s | the same from a scripted fight, with the river behind it |
+| `noa_levelup_banner` | `0.88` | `0.35` s | the victory theme under the level-up banner, its close and the field track's head; seconds `0`, `1` and `6..8` are outside the tolerance, and from second `2` each second's level is within `1` dB of the recording's |
 | `minigame_muscle_dome` | `1.00` | `0.10` s | the ROUND card's line, silence, the battle theme |
 | `minigame_baka_fighter` | `1.00` | `0.10` s | the duel's theme |
 | `new_game_cutscene_intro_a` | `1.00` | `0.10` s | the prologue |
@@ -322,6 +323,19 @@ driver says so.
 A battle end is read from its score's ramp on, because a replay can be anywhere in the fight's
 score. Both returns' fields open within `0.1` s of mednafen's, on the [seeking drive's
 reads](../cutscene/credits-hold.md#a-return-on-a-seeking-drive).
+
+The channel reads the child's seat where the child does not carry the state's own history, so a
+low row is not yet the engine's. Three cases, each measured on a state the library holds:
+
+- **Score position.** A field state stands somewhere in its track and the child starts the track
+  where its seed does. `door_warp_town01_to_map01` and `door_warp_rim_elm_to_mei_house` read the
+  recording's own levels a second or more apart (`0.43` and `0.13` within).
+- **Title time-out.** `title_screen_new_game` stands `11` s short of the attract movie: the
+  recording falls silent on seconds `11..14` and plays the movie from `15`, and the child, whose
+  idle countdown opens full at its own title, plays the title theme throughout (`0.0` within).
+  Scoring the movie's sound this way needs the countdown `_DAT_801EF16C` seated off the state.
+- **Fight outcome.** `player_steal_skeleton_banner` stays on its battle theme for the whole
+  recording, and the child's fight ends `16` s in and returns to the field (`0.0` within).
 
 ### Gimard's field return
 

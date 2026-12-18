@@ -297,6 +297,9 @@ MIX_STATES = {
     "new_game_cutscene_intro_a": (0, 44),
     "vahn_walks_out": (0, 44),
     "rim_elm_zoom_intro": (0, 44),
+    # The victory theme under the level-up banner, its close and the field's
+    # return.
+    "noa_levelup_banner": (0, 44),
 }
 MIX_BANDS = ((40, 250), (250, 1000), (1000, 4000), (4000, 12000))
 MIX_WITHIN_DB = 2.5  # a second's mean envelope difference
