@@ -3059,8 +3059,19 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
     // node `0` over ring `36, 24, 12`, the screen shows `24`, `image` `.8828`
     // to `.9992`, while Vahn and Noa, node on ring, show the displayed slot).
     // Grade capture: which of the two left the node word is not pinned.
-    let back_slots = if std::env::var_os("LEGAIA_DIAG_S4_NO_RING_STALE").is_none()
-        && cursor != i32::from(game_anchors::u16_at(ram, p + RING_CURSOR))
+    //
+    // A state saved after the flip, its current table still empty and a
+    // screen fade linked under the other record ([`fade_passes_back`]
+    // `Some(1)`), shows the pass just before the newest: every body one slot
+    // back. `horn_summon_mid_cast`'s Noa and Gala (rings `72, 60, 48` and
+    // `124, 112, 100`, twelve a pass) stand on `60` and `112` on screen,
+    // `.9361` to `.9999`, and `palma_summon_mid_cast` reads `.9922` to
+    // `.9951`.
+    let after_flip = std::env::var_os("LEGAIA_DIAG_W87B_NO_AFTER_FLIP_CLIPS").is_none()
+        && fade_passes_back(ram) == Some(1);
+    let back_slots = if after_flip
+        || std::env::var_os("LEGAIA_DIAG_S4_NO_RING_STALE").is_none()
+            && cursor != i32::from(game_anchors::u16_at(ram, p + RING_CURSOR))
     {
         DISPLAYED_FRAMES_BACK - 1
     } else {

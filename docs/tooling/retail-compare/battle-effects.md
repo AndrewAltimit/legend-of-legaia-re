@@ -438,3 +438,10 @@ two-pass rule made the replay's flash a pass too young. Moving the gate of those
 later moved their sparks off retail's (`horn` loses `.006`). The gate therefore keeps the rule,
 and the image child steps only the fades on, by `display_lag - display_fade_lag` vsyncs, after the
 gate's own flash alignment (`LEGAIA_SEAT_FADE_LEAD`, `World::lead_screen_fades`).
+
+The bodies of such a state stand one pass back as well. Each body's anim tick stamps its cursor
+into the history ring `+0x17A` a pass, and the seat reads the displayed cursor two slots down
+it; on a state saved after the flip the screen shows the pass just before the newest, one slot
+down (`ram_read::displayed_clip_cursor`). `horn_summon_mid_cast`'s Noa and Gala hold rings
+`72, 60, 48` and `124, 112, 100` (twelve a pass) and stand on `60` and `112` on screen: `.9361`
+to `.9999`. `palma_summon_mid_cast` reads `.9922` to `.9951`. Grade `capture`.
