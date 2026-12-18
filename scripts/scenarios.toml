@@ -7139,6 +7139,15 @@ expected_game_mode = 0x15
 expected_active_scene = "retona"
 topics = ["battle", "enemy attack", "retona", "harvest"]
 
+
+[[scenarios]]
+label = "battle_retona_songi_strike_displayed"
+backup_fingerprint = "245ca7f0d649da02246be63294e5f187e0c1321339bf60ad63e4b1c715463be7"
+description = "retona battle, formation [136]: monster id 136 (seat 3) mid physical attack: category 3, action state 0x1E (strike loop), recaptured with its displayed-frame sidecar. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua, formation row picked by LEGAIA_WANT=136 (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD): saved 961 vsyncs in, 8 vsyncs into the strike loop. The recipe of battle_retona_songi_strike replayed on the interpreter: another fight's frame of the same shot. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+topics = ["battle", "enemy attack", "retona", "harvest", "displayed sidecar"]
 [[scenarios]]
 label = "battle_jagaroom_van_saryu_earthquake_mid_cast"
 backup_fingerprint = "0f708feff784aba023e4567eef2b23404077a5b9a0afd61e86bd8d767d6bf0f2"
