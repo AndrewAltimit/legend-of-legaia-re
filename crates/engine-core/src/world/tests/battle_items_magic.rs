@@ -1125,3 +1125,70 @@ fn fixed_point_card_cursor_stays_on_the_monster_row() {
         "on by default"
     );
 }
+
+/// The magic window's one-enemy sub-cursor `0x5C` stamps the target tint on
+/// every pass it stands in (`FUN_801DA6B4` at `0x801D2590` / `0x801D277C`):
+/// the pointed-at monster takes flag `5` at weight `0x1000`, and the cancel
+/// back to the list clears it.
+#[test]
+fn magic_one_enemy_cursor_stamps_the_target_tint() {
+    use legaia_engine_battle::spells::SpellCatalog;
+    use legaia_engine_system::input::PadButton;
+
+    let mut world = World {
+        party: legaia_engine_menus::party_state::PartyState {
+            party_count: 1,
+            ..Default::default()
+        },
+        ..World::default()
+    };
+    world.battle.player_driven = true;
+    world.mode = SceneMode::Battle;
+    world.actors[0].battle.max_hp = 100;
+    world.actors[0].battle.hp = 100;
+    world.actors[0].battle.mp = 20;
+    world.actors[0].battle.liveness = 1;
+    world.actors[1].active = true;
+    world.actors[1].battle.max_hp = 200;
+    world.actors[1].battle.hp = 200;
+    world.actors[1].battle.liveness = 1;
+    world.tables.spell_catalog = SpellCatalog::vanilla();
+    world.battle_ctx.active_actor = 0;
+    world.battle.spell_menu = Some(legaia_engine_battle::battle_magic::BattleSpellSession::new(
+        0,
+        0,
+        &[0x20],
+        &world.tables.spell_catalog,
+        20,
+        0,
+    ));
+
+    world.set_pad(0);
+    world.settle_battle_pad_hold();
+    world.set_pad(PadButton::Cross.mask());
+    world.tick_battle_spell_menu();
+    assert!(
+        matches!(
+            world.battle.spell_menu.as_ref().map(|m| &m.phase),
+            Some(legaia_engine_battle::battle_magic::SpellPhase::Targeting { .. })
+        ),
+        "the commit raises the one-enemy cursor"
+    );
+    assert_eq!(world.actors[1].battle.render_flag, 5);
+    assert_eq!(world.actors[1].battle.render_blend, 0x1000);
+
+    world.set_pad(0);
+    world.tick_battle_spell_menu();
+    assert_eq!(
+        world.actors[1].battle.render_flag, 5,
+        "the tail stamps again"
+    );
+
+    world.set_pad(PadButton::Circle.mask());
+    world.tick_battle_spell_menu();
+    assert_eq!(
+        world.actors[1].battle.render_flag, 0,
+        "the cancel clears it"
+    );
+    assert_eq!(world.actors[1].battle.render_blend, 0);
+}
