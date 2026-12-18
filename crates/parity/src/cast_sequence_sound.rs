@@ -155,10 +155,21 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
     );
     let (rv, ev) = (retail.dir.join("sfxcall.csv"), engine.dir.join("xa.csv"));
     if rv.exists() && ev.exists() {
+        // The caller log's clock opens a vsync ahead of the frame rows: a
+        // `--physical` state that stands on the frame dispatching its clip
+        // logs the call on vsync `0`, and the first frame row is vsync `1`.
+        // That call belongs to the state's first frame, where the engine's
+        // replay issues it.
+        let mut calls = read_voice_calls(&rv)?;
+        if let (true, Some(open)) = (physical, retail.rows.first().map(|r| r.t)) {
+            for c in &mut calls {
+                c.t = c.t.max(open);
+            }
+        }
         report.voice = Some(Box::new(compare(
             retail,
             engine,
-            &read_voice_calls(&rv)?,
+            &calls,
             &read_voice_clips(&ev)?,
             tolerance,
             physical,

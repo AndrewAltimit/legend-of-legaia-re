@@ -135,10 +135,21 @@ rules are confirmed this way:
 A state saved in Monaural folds each cue voice to its larger side in retail's key-on chain and at
 the port's mix, so the probe folds the port's registers to compare.
 
-`scripts/ci/cue-differential.py` runs both passes (the scenes, then `--battle`) and holds each
-state's count of differing rows to a baseline beside it (`cue-differential-baseline.json`), once
-one is committed: `--check` fails
-where a count rises or a baselined state no longer seeds, and `--propose` writes a candidate.
+A keyed voice is compared on its levels, pitch and ADSR, on its reverb bit (the staged `EON`
+mask at `0x801CDB4C` / `0x801CDB4E` against the port's reverb send) and on the sample it plays:
+a digest of the SPU-ADPCM blocks from the voice's start address to the first end flag, read from
+the state's own sound RAM on retail's side and from the port's SPU on the other. The SPU core
+renders retail's samples exactly ([SPU core
+comparison](pcm-residuals.md#the-spu-core-is-mednafens-to-the-sample)), so equal registers over
+equal blocks are equal sound, for every cue a scene, a menu or a fight can raise, without a
+recording of each.
+
+`scripts/ci/cue-differential.py` runs three passes: the scenes, `--battle`, and the [sequencer
+differential](#the-keying-differential) over every track (`--track all`). It holds each state's
+count of differing rows, and each track's differing vsyncs on `key`, `voice`, `release` and
+`sound`, to `scripts/ci/cue-differential-baseline.json`: `--check` fails where a count rises or a
+baselined state is no longer measured, and `--propose` writes a candidate. The [full
+gate](../../tooling/build-and-test-speed.md#the-full-gate) runs it as `cue-differential`.
 
 `--staged` prints, under each differing row, the descriptor row retail read and the key-on
 chain's staged inputs as its last voice left them (`0x801CE340..0x801CE360`: the tone table's
@@ -194,6 +205,21 @@ the minigames are known to raise.
 written. These read alike, with two exceptions: a state in the battle loader (slot `2` not open
 yet, as `v0_1_battle_loading_tetsu` shows beside `v0_1_battle_start_tetsu`), and the reward cue
 `0x50`, whose bank the port loads on demand.
+
+A state at a fight's end holds the pose's victory voice in slot `7`, streamed over the formation's
+bank ([victory voices](loading.md#victory-voices)). The probe names the bank each open slot holds
+by its VAB header and keys that one, so the voice row `0x23D` is compared as any other
+(`battle_jou_gala_finisher_hold_retail`: Gala's bank `0xBD`, alike).
+
+One row differs on its sample alone. Monster `0x86`'s bank is slot `8`'s in two formations of the
+library (`battle_retockin_evil_shadow_fatal_decision_mid_cast`, `battle_retona_viguro_lv2_strike`),
+and its fourth sample, row `0x236`, matches the disc for `0x3F70` bytes of its `0x4250` and then
+holds other bytes, different in each state. The bank's bodies run from slot `8`'s base `0x6C810`
+to `0x79300`, and the reverb work area opens at `0x79020`
+([libspu](libspu.md)), so the sample's last `0x2E0` bytes lie inside the area the reverb writes.
+The port parks the bank behind the BGM and plays the sample whole. Grade `capture` for the bytes;
+what retail sounds there is an [open
+thread](../../reference/open-rev-eng-threads.md#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area).
 
 The engine side takes the rows as retail's RAM holds them, so the run checks the port's `+4`
 writes separately: it prints each seat's category byte at node `+0x80` against

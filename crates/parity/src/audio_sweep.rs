@@ -556,9 +556,16 @@ pub(crate) struct FilmAudio {
 /// scheduler step alone under a screen that freezes the field), one video
 /// frame of samples through the mix core, then what keyed and what sounds.
 /// `None` on a session with no director.
+///
+/// `seen` is each voice's key-on count as the last call left it, so a tick's
+/// key-ons include the ones the session's own tick made ahead of this call:
+/// an emitter's key (`AudioDirector::route_world_sfx`, inside
+/// `BootSession::tick`) is a cue-bus key-on like a ring cue's. Empty on the
+/// first call, which counts from its own entry.
 pub(crate) fn film_frame<S: AudioSink>(
     session: &mut BootSession<S>,
     field_frozen: bool,
+    seen: &mut Vec<u32>,
 ) -> Option<FilmAudio> {
     let keys = |session: &BootSession<S>| -> Option<Vec<u32>> {
         let d = session.bgm.as_ref()?;
@@ -567,7 +574,12 @@ pub(crate) fn film_frame<S: AudioSink>(
                 .with_spu(|spu| spu.voices.iter().map(|v| v.key_on_count()).collect()),
         )
     };
-    let before = keys(session)?;
+    let entry = keys(session)?;
+    let before = if seen.len() == entry.len() {
+        std::mem::take(seen)
+    } else {
+        entry
+    };
     let report = if field_frozen {
         session.step_overlay_sfx()
     } else {
@@ -586,6 +598,7 @@ pub(crate) fn film_frame<S: AudioSink>(
         ..FilmAudio::default()
     };
     d.audio().with_spu(|spu| {
+        *seen = spu.voices.iter().map(|v| v.key_on_count()).collect();
         for (i, v) in spu.voices.iter().enumerate() {
             let keyed = v
                 .key_on_count()

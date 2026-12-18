@@ -20,9 +20,10 @@ The set is also a ratchet, held to `scripts/ci/field-sound-baseline.json`:
     scripts/ci/field-sound-films.py --bless                            # write the committed baseline
     scripts/ci/field-sound-films.py --self-test
 
-A film's row is four groups - `cues` (the cue ring's pushes), `heard` (close,
+A film's row is five groups - `cues` (the cue ring's pushes), `heard` (close,
 stop, attach, first key), `word` (track word, swap, side-band request and
-acknowledge) and `emitter` (a placed emitter's loop on and off) - each with
+acknowledge), `emitter` (a placed emitter's loop on and off) and `cuekey` (the
+cue-slot voices keyed, one edge a voice) - each with
 the edges retail made (`retail`, a property of the recording), how many the
 engine paired (`paired`), the widest offset of a pair in vsyncs (`widest`)
 and the edges the engine has alone (`engine_only`). `paired` may not fall,
@@ -59,6 +60,7 @@ GROUPS = {
     "heard": ("close", "stop", "attach", "key"),
     "word": ("word", "swap", "side", "ack"),
     "emitter": ("amb_on", "amb_off"),
+    "cuekey": ("cuekey",),
 }
 
 
@@ -276,7 +278,7 @@ def main():
                 errors[name] = why
             else:
                 rows[name] = row
-    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22} {'emitter on+off':16}")
+    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22} {'emitter on+off':16} {'cue voices keyed':16}")
     for name in names:
         if name not in doc:
             continue
@@ -284,7 +286,8 @@ def main():
         cues = [dict(r, kind="cue") for r in rep["cues"]]
         fmt = lambda s: f"{s[0]}/{s[1]}/{s[2]}/{s[3]}/{s[4]}"
         print(f"{name:16} {fmt(score(cues)):32} {fmt(score(rep['music'], GROUPS['heard'])):22} "
-              f"{fmt(score(rep['music'], GROUPS['word'])):22} {fmt(score(rep['music'], GROUPS['emitter'])):16}")
+              f"{fmt(score(rep['music'], GROUPS['word'])):22} {fmt(score(rep['music'], GROUPS['emitter'])):16} "
+              f"{fmt(score(rep['music'], GROUPS['cuekey'])):16}")
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
     if not ratchet:

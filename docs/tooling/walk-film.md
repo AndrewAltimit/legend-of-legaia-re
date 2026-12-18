@@ -326,7 +326,7 @@ The report pairs each retail edge with the engine's nearest edge of the same kin
 | `stop` | the source stays open and its sequence stops | the attached track stops playing |
 | `side` / `ack` | the side-band pair parts and levels | the same pair |
 | `amb_on` / `amb_off` | any of cue voices `16..21` sounding for six vsyncs, a placed emitter's loop: the voice record's `+0x06`, the envelope the flush read last | the same voices on the cue bus, each held sounding two rows past its envelope's zero (the driver's view) |
-| `cuekey` | a cue-slot voice record newly sounding | key-ons on the cue bus |
+| `cuekey` | a cue-slot voice record newly sounding, one edge a voice | key-ons on the cue bus since the last row, one edge a voice: a ring cue's, a screen's blip and an emitter's alike |
 
 The two `key` columns describe the same flush and differ by one row. Retail's calc stages the
 note-on, raising the voice record's `+0x6`, and the next calc's head flush writes the KON
@@ -884,7 +884,7 @@ scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate
 scripts/ci/field-sound-films.py --self-test
 ```
 
-A film's row has the four groups below. Each group holds the edges that retail made, how many the
+A film's row has the five groups below. Each group holds the edges that retail made, how many the
 engine paired (`paired`, which may not fall), the widest offset of a pair in vsyncs, and the edges
 that only the engine makes (`widest` and `engine_only`, which may not rise).
 
@@ -894,6 +894,7 @@ that only the engine makes (`widest` and `engine_only`, which may not rise).
 | `heard` | `close`, `stop`, `attach`, `key` |
 | `word` | `word`, `swap`, `side`, `ack` |
 | `emitter` | `amb_on`, `amb_off` |
+| `cuekey` | the cue-slot voices keyed, one edge a voice |
 
 The films run headless, `--jobs` at once, and read the same from run to run.
 

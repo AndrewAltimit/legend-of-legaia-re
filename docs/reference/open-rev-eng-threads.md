@@ -803,7 +803,32 @@ Answered questions: [settled battle / arts / level-up](re-settled-threads/battle
 
 ## Audio / BGM
 
-No open threads. Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
+Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
+
+### A slot-8 monster bank that runs into the reverb work area
+
+*Status:* open - grade `capture` (sound RAM of two states) + `docs` (the slot bases)
+
+A `monster.snd` bank loaded in VAB slot `8` starts at `0x6C810`, and the reverb work area starts
+at `0x79020`, `0xC810` bytes on. Sixteen banks hold more sample bytes than that (monster ids
+`0x49..=0x4C`, `0x86..=0x88`, `0x8B`, `0xA3`, `0xA5`, `0xA6`, `0xAA..=0xAC`, `0xB4`, `0xB5`, by
+`736` to `7968` bytes). Slot `8` holds the largest id of a mixed formation, so in such a fight the
+tail of the bank's last sample is inside the area the reverb network writes every sample. Two
+library states show it: monster `0x86`'s fourth sample reads the disc's bytes up to `0x79020` and
+other bytes past it, different in each state
+([cue differential](../subsystems/audio/differentials.md#battles)). The port parks the bank
+behind the BGM and plays the sample whole.
+
+Not known: what the voice sounds once it reads the work area, and where it stops, since the
+sample's own end block is among the bytes replaced. A second case is inferred only: a slot-`7`
+bank longer than `0x7800` bytes passes slot `8`'s base, and slot `8`'s bank loads after it, so in
+a mixed formation it would replace that tail too (`29` banks are that long; no library state
+holds one in slot `7` beside a slot-`8` bank).
+
+*Closes it:* a Mednafen state of a mixed formation whose largest id is one of the sixteen, taken
+ahead of the monster's last-sample cue (row `0x236` for `0x86`), and its recording scored on the
+`cast_core` channel; for the second case, a sound RAM dump of a mixed formation whose smaller id
+has a bank over `0x7800` bytes.
 
 ## Title / boot / overlays
 

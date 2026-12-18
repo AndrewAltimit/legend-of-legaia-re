@@ -516,6 +516,9 @@ impl WalkFilm {
         let run_overlay = std::env::var_os("LEGAIA_RC_NO_OVERLAY").is_none();
         let menu_cues = std::env::var_os("LEGAIA_RC_NO_MENU_CUES").is_none();
         let mut prev_pad = 0u16;
+        // Each voice's key-on count as the last film tick left it
+        // (`audio_sweep::film_frame`).
+        let mut film_keys: Vec<u32> = Vec::new();
         // The screen blip the overlay raised this tick: a play host keys it
         // on its own channel, so it reaches the film's `cues` column here.
         let mut overlay_cue: Option<u8> = None;
@@ -837,10 +840,19 @@ impl WalkFilm {
                     overlay_cue = cue.or(overlay_cue);
                 }
             }
+            // A screen's blip sounds as the hosts sound it: on the delay
+            // scheduler at zero delay, keyed by this tick's scheduler step
+            // (`AudioDirector::queue_ui_cue`). The cue column takes it below.
+            if let (Some(cue), Some(d)) = (overlay_cue, session.bgm.as_mut()) {
+                d.queue_ui_cue(u16::from(cue));
+            }
             // The audio frame a play host runs once a sim tick, and one
             // video frame of samples through the mix (`listens`).
-            let mut film_audio =
-                crate::audio_sweep::film_frame(session, run_overlay && overlay.suspends_field());
+            let mut film_audio = crate::audio_sweep::film_frame(
+                session,
+                run_overlay && overlay.suspends_field(),
+                &mut film_keys,
+            );
             // `cv` is the column retail's film reads: the voice record's
             // `+0x06`, the envelope the driver's flush read last
             // (`FUN_80065BAC`), which a key-on raises as it is staged and a

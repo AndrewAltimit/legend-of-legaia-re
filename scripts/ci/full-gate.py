@@ -607,6 +607,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "cue-differential",
+            "retail",
+            # Retail's own drainer and sequencer run beside the port's: every cue of
+            # every scene and formation, then every track's score.
+            "python3 scripts/ci/cue-differential.py --check --no-build",
+            env=engine_env,
+            scope=True,
+            needs=("engine-bin",),
+        )
+    )
+    p.add(
+        Gate(
             "audio-pcm",
             "retail",
             audio_pcm_cmd(p),
