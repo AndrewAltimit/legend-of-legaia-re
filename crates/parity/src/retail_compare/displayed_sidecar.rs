@@ -21,11 +21,21 @@
 //! `FUN_80016444` runs the update sweeps, then build C (`0x80016670`), then the
 //! draw passes `FUN_8001D140` and the pacer, so a pass draws with the words
 //! its `draw` row holds and its fog walk with its `fog` row's offset.
+//!
+//! A battle pass also runs the mode-`0x15` view build `FUN_80026F50`
+//! (a `build` row with site [`BATTLE_VIEW_BUILD_SITE`]); its words are the
+//! camera the displayed battle frame was drawn with
+//! ([`DisplayedFrame::battle_pose`]).
 
 use std::path::{Path, PathBuf};
 
 /// The sidecar's file name suffix, appended to the state's own path.
 pub const SUFFIX: &str = ".displayed.csv";
+
+/// A battle's view build site: `FUN_80026CE4`'s call of `FUN_80026F50`
+/// (`jal` at `0x80026DE0`), which builds the mode-`0x15` view matrix off the
+/// camera words (`0x80026F60..0x8002707C`).
+pub const BATTLE_VIEW_BUILD_SITE: u32 = 0x8002_6DE8;
 
 /// One recorded event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +106,26 @@ pub struct DisplayedFrame {
     pub at_draw: Row,
     /// The offset the pass's fog walk read, when the pass ran one.
     pub fog_offset: Option<i32>,
+    /// The pass's battle view build ([`BATTLE_VIEW_BUILD_SITE`]), the last
+    /// one it ran: the camera words its view matrix was built from.
+    pub battle_build: Option<Row>,
+}
+
+impl DisplayedFrame {
+    /// The battle camera the displayed frame was drawn with, in the
+    /// retail-compare pose's units (12-bit pitch / yaw, the eye
+    /// translation, the focus un-negated), when the pass ran the battle's
+    /// view build.
+    pub fn battle_pose(&self) -> Option<legaia_engine_camera::projection::BattleCamPose> {
+        let r = self.battle_build?;
+        Some(legaia_engine_camera::projection::BattleCamPose {
+            pitch: (r.angles[0] & 0xFFF) as f32,
+            yaw: (r.angles[1] & 0xFFF) as f32,
+            tr: r.eye.map(|v| v as f32),
+            focus: r.focus.map(|v| -v as f32),
+            roll: r.angles[2] as f32,
+        })
+    }
 }
 
 /// One live fog record as the pool walk `FUN_8003F348` found it on entry
@@ -138,6 +168,63 @@ pub struct PartRow {
     pub colour: u32,
     /// `+0x78`.
     pub level: u16,
+    /// The ring-shape words `+0xB4 / +0xB6 / +0xB8 / +0xBA / +0xC8` (the
+    /// radii, the heights and the length), in a sidecar that records them.
+    pub shape: Option<[i16; 5]>,
+    /// The mode word `+0x9E` (bit `0x4000`: a sheet), beside [`Self::shape`].
+    pub mode: Option<u16>,
+}
+
+impl PartRow {
+    /// Whether the part is a sheet (`+0x9E & 0x4000`), where recorded: its
+    /// [`Self::shape`] words hold its size `+0xB4 / +0xB6`.
+    pub fn is_sheet(&self) -> bool {
+        self.mode.is_some_and(|m| m & 0x4000 != 0)
+    }
+}
+
+/// One field actor (tick `FUN_8003BC08`: a placement or a placed object) as
+/// the frame driver's view build (`0x80016670`) found it, after the update
+/// sweeps ran its walk kernel, motion stream and anim tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorRow {
+    pub pass: u32,
+    /// The node's address.
+    pub node: u32,
+    /// The flat MAN index `+0x50`.
+    pub flat: u16,
+    /// The flag word `+0x10`.
+    pub flags: u32,
+    /// `+0x14 / +0x16 / +0x18`.
+    pub pos: [i16; 3],
+    /// `+0x24`, `+0x26` (raw, a ramp may hold it past `0xFFF`), `+0x28`.
+    pub pitch: i16,
+    pub heading: u16,
+    pub roll: i16,
+    /// The clip `+0x5C`, its flags `+0x62`, cursor `+0x68` and rate `+0x6A`.
+    pub clip: u16,
+    pub clip_flags: u16,
+    pub cursor: i16,
+    pub rate: i16,
+}
+
+/// A mode-6 part's packed pose as the frame driver's view build found it:
+/// the block `*(+0x4C)`'s 8-byte entries from `+8`, `count` of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartPose {
+    pub pass: u32,
+    pub node: u32,
+    pub entries: Vec<[u8; 8]>,
+}
+
+/// One CLUT-cell upload: `FUN_80019D50`'s `LoadImage` (`0x8001A030`) of a
+/// cycled cell's repacked row, its rect and texels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CellUpload {
+    pub pass: u32,
+    /// `x, y, w, h` in VRAM.
+    pub rect: (u16, u16, u16, u16),
+    pub texels: Vec<u16>,
 }
 
 /// A parsed sidecar.
@@ -146,6 +233,9 @@ pub struct Sidecar {
     pub rows: Vec<Row>,
     pub fog: Vec<FogRecord>,
     pub parts: Vec<PartRow>,
+    pub poses: Vec<PartPose>,
+    pub cells: Vec<CellUpload>,
+    pub actors: Vec<ActorRow>,
 }
 
 /// The sidecar path of a state file.
@@ -173,6 +263,12 @@ impl Sidecar {
                 out.fog.push(parse_fog(rest)?);
             } else if let Some(rest) = line.strip_prefix("part,") {
                 out.parts.push(parse_part(rest)?);
+            } else if let Some(rest) = line.strip_prefix("cell,") {
+                out.cells.push(parse_cell(rest)?);
+            } else if let Some(rest) = line.strip_prefix("actor,") {
+                out.actors.push(parse_actor(rest)?);
+            } else if let Some(rest) = line.strip_prefix("ppose,") {
+                out.poses.push(parse_pose(rest)?);
             } else {
                 out.rows.push(parse_row(line)?);
             }
@@ -211,6 +307,43 @@ impl Sidecar {
             })
     }
 
+    /// The field actors of the displayed pass, when the sidecar recorded
+    /// them at its frame-driver view build (a sidecar with `actor` rows).
+    pub fn displayed_actors(&self, d: &DisplayedFrame) -> Option<Vec<ActorRow>> {
+        let rows: Vec<ActorRow> = self
+            .actors
+            .iter()
+            .filter(|a| a.pass == d.pass)
+            .copied()
+            .collect();
+        (!rows.is_empty()).then_some(rows)
+    }
+
+    /// The CLUT cells as the displayed pass's table sampled them: for each
+    /// rect the sidecar saw uploaded, the last upload at or before that pass
+    /// (`LoadImage` queues behind the table drawn before it, so a later
+    /// pass's upload lands after the displayed table was drawn). Empty where
+    /// the sidecar recorded no upload in its passes.
+    pub fn displayed_cells(&self, d: &DisplayedFrame) -> Vec<CellUpload> {
+        let mut out: Vec<CellUpload> = Vec::new();
+        for c in self.cells.iter().filter(|c| c.pass <= d.pass) {
+            match out.iter_mut().find(|o| o.rect == c.rect) {
+                Some(o) => *o = c.clone(),
+                None => out.push(c.clone()),
+            }
+        }
+        out
+    }
+
+    /// The packed pose a part drew with on the displayed pass, where the
+    /// sidecar recorded one (a mode-6 part, in a sidecar with `ppose` rows).
+    pub fn displayed_part_pose(&self, d: &DisplayedFrame, node: u32) -> Option<Vec<[u8; 8]>> {
+        self.poses
+            .iter()
+            .find(|p| p.pass == d.pass && p.node == node)
+            .map(|p| p.entries.clone())
+    }
+
     /// The displayed pass: the pass before the one that holds the last flip
     /// (its `PutDispEnv` showed the page the previous pass's `DrawOTag` drew).
     pub fn displayed(&self) -> Option<DisplayedFrame> {
@@ -225,12 +358,19 @@ impl Sidecar {
             .iter()
             .find(|r| r.pass == pass && r.event == Event::Fog)
             .map(|r| r.offset_ease);
+        let battle_build = self
+            .rows
+            .iter()
+            .rev()
+            .find(|r| r.pass == pass && r.event == Event::Build && r.site == BATTLE_VIEW_BUILD_SITE)
+            .copied();
         let save = self.rows.iter().rev().find(|r| r.event == Event::Save)?;
         Some(DisplayedFrame {
             pass,
             behind: save.pass - pass,
             at_draw,
             fog_offset,
+            battle_build,
         })
     }
 }
@@ -318,6 +458,83 @@ fn parse_part(rest: &str) -> Option<PartRow> {
         scale: f[9].parse().ok()?,
         colour: f[10].parse().ok()?,
         level: f[11].parse().ok()?,
+        shape: (f.len() >= 18)
+            .then(|| Some([h(12)?, h(13)?, h(14)?, h(15)?, h(16)?]))
+            .flatten(),
+        mode: f.get(17).and_then(|v| v.parse().ok()),
+    })
+}
+
+fn parse_actor(rest: &str) -> Option<ActorRow> {
+    let f: Vec<&str> = rest.split(',').map(str::trim).collect();
+    if f.len() < 14 {
+        return None;
+    }
+    let h = |i: usize| f[i].parse::<i16>().ok();
+    Some(ActorRow {
+        pass: f[0].parse().ok()?,
+        node: hex(f[1])?,
+        flat: f[2].parse().ok()?,
+        flags: f[3].parse::<i64>().ok()? as u32,
+        pos: [h(4)?, h(5)?, h(6)?],
+        pitch: h(7)?,
+        heading: f[8].parse().ok()?,
+        roll: h(9)?,
+        clip: f[10].parse().ok()?,
+        clip_flags: f[11].parse().ok()?,
+        cursor: h(12)?,
+        rate: h(13)?,
+    })
+}
+
+fn parse_cell(rest: &str) -> Option<CellUpload> {
+    let f: Vec<&str> = rest.split(',').map(str::trim).collect();
+    if f.len() < 6 {
+        return None;
+    }
+    let n = |i: usize| f[i].parse::<u16>().ok();
+    let rect = (n(1)?, n(2)?, n(3)?, n(4)?);
+    let count = usize::from(rect.2) * usize::from(rect.3);
+    let hexs = f[5].as_bytes();
+    if hexs.len() != count * 4 {
+        return None;
+    }
+    let texels = hexs
+        .chunks(4)
+        .map(|c| u16::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok())
+        .collect::<Option<Vec<_>>>()?;
+    Some(CellUpload {
+        pass: f[0].parse().ok()?,
+        rect,
+        texels,
+    })
+}
+
+fn parse_pose(rest: &str) -> Option<PartPose> {
+    let f: Vec<&str> = rest.split(',').map(str::trim).collect();
+    if f.len() < 4 {
+        return None;
+    }
+    let count: usize = f[2].parse().ok()?;
+    let bytes = f[3].as_bytes();
+    if bytes.len() != count * 16 {
+        return None;
+    }
+    let byte =
+        |i: usize| u8::from_str_radix(std::str::from_utf8(&bytes[i * 2..i * 2 + 2]).ok()?, 16).ok();
+    let entries = (0..count)
+        .map(|e| {
+            let mut out = [0u8; 8];
+            for (b, o) in out.iter_mut().enumerate() {
+                *o = byte(e * 8 + b)?;
+            }
+            Some(out)
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(PartPose {
+        pass: f[0].parse().ok()?,
+        node: hex(f[1])?,
+        entries,
     })
 }
 
@@ -407,10 +624,105 @@ save,214,0x00000000,237,-26,0,349,4,2160,5502,-3904,0,-3498,0,0,0,163,3904,-220,
         assert_eq!(parts[0].node, 0x801F_0000);
         assert_eq!(parts[0].pos, [10, -20, 30]);
         assert_eq!(parts[0].level, 2048);
+        assert_eq!(parts[0].shape, None);
         // Pass 213 ran no pool walk in the text, so it reads as unrecorded.
         let mut later = d;
         later.pass = 213;
         assert_eq!(s.displayed_fog(&later), None);
+    }
+
+    #[test]
+    fn a_battle_pass_names_its_view_build_pose() {
+        // gaza2_card_pre_neo_star_slash_displayed's displayed pass: focus z
+        // stored negated.
+        let text = "\
+build,436,0x80016678,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+build,436,0x80026DE8,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+flip,436,0x00000000,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+draw,436,0x00000000,0,1366,0,256,0,1286,5029,195,0,-437,0,0,0,0,0,0,0,0
+build,437,0x80026DE8,0,1369,0,256,0,1283,5128,195,0,-437,0,0,0,0,0,0,0,0
+flip,437,0x00000000,0,1369,0,256,0,1283,5128,195,0,-437,0,0,0,0,0,0,0,0
+draw,437,0x00000000,0,1369,0,256,0,1283,5128,195,0,-437,0,0,0,0,0,0,0,0
+save,438,0x00000000,0,1375,0,256,0,1283,4777,213,0,-500,0,0,0,0,0,0,0,0
+";
+        let d = Sidecar::parse(text).unwrap().displayed().unwrap();
+        assert_eq!(d.pass, 436);
+        let p = d.battle_pose().unwrap();
+        assert_eq!((p.pitch, p.yaw, p.roll), (0.0, 1366.0, 0.0));
+        assert_eq!(p.tr, [0.0, 1286.0, 5029.0]);
+        assert_eq!(p.focus, [-195.0, -0.0, 437.0]);
+        // A field pass runs no battle build.
+        assert_eq!(
+            Sidecar::parse(TEXT)
+                .unwrap()
+                .displayed()
+                .unwrap()
+                .battle_pose(),
+            None
+        );
+    }
+
+    #[test]
+    fn a_part_row_carries_its_ring_shape_and_pose() {
+        let text = TEXT.replace(
+            "fog,212,",
+            "build,212,0x80016678,253,-26,0,352,2,2159,5746,-3904,0,-3487,0,0,0,157,3904,-219,3776,2048\n\
+             part,212,0x801F0000,0x80120000,10,-20,30,0,1,2,4096,8421504,2048,96,112,-40,-48,8,0\n\
+             part,212,0x801F0100,0x80120040,0,0,0,0,0,0,4096,0,0,1,2,3,4,5,16384\n\
+             ppose,212,0x801F0000,2,0102030405060708A0B0C0D0E0F00010\n\
+             fog,212,",
+        );
+        let s = Sidecar::parse(&text).unwrap();
+        let d = s.displayed().unwrap();
+        let parts = s.displayed_parts(&d).unwrap();
+        assert_eq!(parts[0].shape, Some([96, 112, -40, -48, 8]));
+        assert!(!parts[0].is_sheet());
+        assert!(parts[1].is_sheet());
+        let pose = s.displayed_part_pose(&d, 0x801F_0000).unwrap();
+        assert_eq!(
+            pose,
+            vec![
+                [1, 2, 3, 4, 5, 6, 7, 8],
+                [0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0, 0, 0x10]
+            ]
+        );
+        assert_eq!(s.displayed_part_pose(&d, 0x801F_0100), None);
+    }
+
+    #[test]
+    fn the_displayed_cell_is_the_last_upload_up_to_its_pass() {
+        let text = TEXT.replace(
+            "fog,212,",
+            "cell,211,32,507,2,1,00010002\n\
+             cell,212,32,507,2,1,00030004\n\
+             cell,211,96,507,1,1,7FFF\n\
+             fog,212,",
+        ) + "cell,213,32,507,2,1,00050006\n";
+        let s = Sidecar::parse(&text).unwrap();
+        let d = s.displayed().unwrap();
+        assert_eq!(d.pass, 212);
+        let cells = s.displayed_cells(&d);
+        assert_eq!(cells.len(), 2);
+        assert_eq!(cells[0].rect, (32, 507, 2, 1));
+        assert_eq!(cells[0].texels, vec![3, 4]);
+        assert_eq!(cells[1].texels, vec![0x7FFF]);
+    }
+
+    #[test]
+    fn actor_rows_belong_to_their_pass() {
+        let text = TEXT.replace(
+            "fog,212,",
+            "actor,211,0x80081F1C,61,138546308,3776,-256,3584,0,2228,0,40,21,168,8\n\
+             actor,212,0x80081F1C,61,138546308,3776,-256,3584,0,2289,0,40,21,192,8\n\
+             fog,212,",
+        ) + "actor,213,0x80081F1C,61,138545284,3776,-256,3584,0,2350,0,40,277,0,8\n";
+        let s = Sidecar::parse(&text).unwrap();
+        let d = s.displayed().unwrap();
+        let a = s.displayed_actors(&d).unwrap();
+        assert_eq!(a.len(), 1);
+        assert_eq!((a[0].flat, a[0].heading, a[0].cursor), (61, 2289, 192));
+        assert_eq!(a[0].pos, [3776, -256, 3584]);
+        assert_eq!(Sidecar::parse(TEXT).unwrap().displayed_actors(&d), None);
     }
 
     #[test]

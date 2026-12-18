@@ -64,16 +64,8 @@ id = "camera-word-landed-inside-lag-off-its-seat"
 kind = "unrecoverable"
 method = "correct"
 what = "Six battle stills whose displayed camera is the RAM's to the unit but for one eye or focus word, which an intervening pass landed on its tween endpoint. Any start within one step of the endpoint lands on it alike, so the RAM and the pass between leave two to three values, and the seat's pick is not the one on screen: the backdrop, the floor and the bodies sit a fraction of a pixel off."
-how = "One word moved, the rest of the seated pose as it is. LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=..' with TR z 4912 (battle_retona_hells_rat_strike, battle_geremi_kabuki_rat_strike), TR y 1027 (battle_map02_high_gomboo_strike), TR y 1022 (rim_elm_gimard_victory); 'LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-1,0,0,0,0' (battle_jou_mad_golem_forced_earthcrush_mid_cast, TR y 1277) and '0,0,0,0,0,0,0,-1' (cort_evolved_card_pre_doomsday)."
+how = "One word moved, the rest of the seated pose as it is. LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=..' with TR z 4912 (battle_retona_hells_rat_strike, battle_geremi_kabuki_rat_strike), TR y 1027 (battle_map02_high_gomboo_strike), TR y 1022 (rim_elm_gimard_victory); 'LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-1,0,0,0,0' (battle_jou_mad_golem_forced_earthcrush_mid_cast, TR y 1277)."
 evidence = "The walker adds its increment a vsync and stores the endpoint past it, so the landing pass does not date its start, and the older ordering table's floor was drawn after the landing. walker_tasks::stand_open_words_on_floor picks the value nearest the endpoint, which is the frame's on battle_stone_zenoir_v2_strike, battle_rugi_slippery_strike, battle_jou_freed_v3_strike, battle_chitei2_gilium_strike and battle_doman_killer_wolf_terror_scream_mid_cast and not here. No rule parts them: battle_chitei2_gilium_strike and battle_geremi_kabuki_rat_strike walk TR z between the same endpoints at the same step and stood one short and three short. Differing pixels seated / corrected: 3728 / 636, 2247 / 1, 4518 / 14, 2913 / 117, 3017 / 0, 4314 / 1."
-
-[[cause]]
-id = "focus-z-landed-inside-lag-on-its-endpoint"
-kind = "unrecoverable"
-method = "correct"
-what = "gaza2_card_pre_neo_star_slash's displayed pass belongs to a task whose predecessor's slot was handed out again, and that task walks focus z -1 a vsync onto -437, where the RAM's pass found it. Whether it had landed before the displayed frame is not in the RAM: the seat stands it a whole step-3 walk short (-434), the frame on screen stands on the endpoint, and the floor and the bodies sit a fraction of a pixel off with it."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN_DISPLAYED=0,1366,0,1286,5029,-195,0,437,0,0,1383,0,1283,3726,-261,-0,680,0': the seated pose with focus z 437 (retail-compare.py --images --fresh --filter =gaza2_card_pre_neo_star_slash)."
-evidence = "A sweep of the seated focus z reads exact .7979 / .8527 / .9204 / .9993 / .9243 at 434 / 435 / 436 / 437 / 438: one peak on the endpoint. The task's yaw endpoint (1375) stands two passes of the counter's drift (4 a pass at step 3, 0x801E29E4..0x801E2A24) behind its successor's (1383), so it walked a pass before the displayed one and its -1 had six vsyncs to close a gap of at most twelve; the arms admit -437..-434 there. The same shape on cort_evolved_card_pre_doomsday stands three short of its endpoint (.9397 against .8726 on it), so the endpoint is not a rule."
 
 [[cause]]
 id = "page-wait-began-inside-lag"
@@ -114,3 +106,27 @@ method = "correct"
 what = "cort_evolved_ultra_charge_mid_cast draws its module shot a few units off the displayed pose: the camera channel reads the eye at z 7283 against the state's 7315, and every edge of Cort's body and the floor's rows stand a pixel off. The shot's TR z drifts with the steps of the passes before the capture, and the replay runs arm 0 on the census's step where retail climbed into step 4 through the frame-cost ring; the state's ring holds arm 1's clamps alone, so the step retail's arm 0 ran is not in it."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-2,6,0,-1,-6' (still-camera-fit.py's best nudge of the drawn pose)."
 evidence = "still-camera-fit.py over the still: 15682 differing pixels as seated, 2852 at TR y -2, TR z +6, focus y -1, focus z -6 (104 frames searched). Seating Cort's seat-3 clip cursor anywhere in 222..254 leaves the 15682 unchanged, and a frame step of 3 or 2 on the seed arm raises it (20844, 29548), so the loss is the shot's pose, not a body's. The arm-0 step is docs/tooling/retail-compare/battle-phase.md's reading of the same still."
+
+[[cause]]
+id = "kor-mist-parts-rolled-back-by-vsync"
+kind = "test-setup"
+method = "mask"
+what = "field_kor_incense_notice_retail's Sol Tower mist sheets, the draw-kind-4 sprite-arm parts over the stair well and the lower left, stand off retail's by a pixel or so at their quad edges, so the still differs in straight horizontal and vertical runs across the sheets' footprint. The state carries no displayed-frame sidecar, so the seat takes each part back from the RAM a vsync at a time (LEGAIA_SEAT_SPRITE_ARMS), where the parts move a pass at a time."
+how = "A computed region: the pixels the engine's frame changes when the sprite-arm seat is set to none (LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_SPRITE_ARMS=none'), 28330 pixels."
+evidence = "With the sheets removed the still's loss rises from 4093 to 28269 pixels, all inside the sheets' footprint; with them seated 3883 of the 4093 differing pixels lie in it, along sheet edges. The yaw is retail's (seated 1157 against 1155 or 1159, .8015 / .7885). The same parts on the kor walk read .9618 rolled back and .9999 seated on the displayed pass's part rows (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar), so a _displayed recapture of this still is the expected correction."
+
+[[cause]]
+id = "popup-numeral-drawn-ahead-of-chrome-draw-mode"
+kind = "engine-gap"
+method = "mask"
+what = "battle_gimard_tail_fire_a and _b (Mednafen captures) draw the damage popup's digits one 5-bit step darker than the engine at every pixel of the dither table's negative half (a checkerboard). The popup renderer FUN_801DF6B8 links each digit POLY_FT4 (colour 0x808080) at ot + 4, bucket 1, after the HUD, so the digits head bucket 1 and draw before the HUD's first E1 that lowers the dither bit; the console dithers them. The port treats every quad in buckets 0..2 as the 2D chrome (screen_prim::CHROME_OT_BUCKETS) and writes the digits undithered. PCSX-Redux captures do not show it: that emulator's software GPU leaves a flat textured polygon undithered."
+how = "Mask the popup's digits: battle_gimard_tail_fire_a (231, 34) 41 x 22, battle_gimard_tail_fire_b (233, 34) 32 x 16."
+evidence = "battle_menu_rugi_barra_retail's ordering table (both records, PCSX-Redux state 7295d47c): bucket 1 opens with the three digit packets (cmd 0x2C, CLUT 0x7703, page 0x27), then E1 0xE100001E (dither bit 9 clear) ahead of the HUD's sprites; the DRAWENV's E1 0xE100061F has the bit up. The differing pixels sit on the console dither table's entries -4..-1 ((x + y) even within each 2 x 2) and each is +1 in all three channels on the engine's side (69 of 270 at (4,4,4) against (5,5,5) on _a)."
+
+[[cause]]
+id = "strike-camera-word-off-its-displayed-seat"
+kind = "unrecoverable"
+method = "correct"
+what = "Five battle stills on a strike or an art draw the floor, the backdrop strip and the bodies a fraction of a pixel off retail's: one eye word of the displayed camera stands off the seat. TR z, seated / on screen: battle_map02_death_wings_strike 4914 / 4912, battle_garmel_vera_v2_strike 4914 / 4912, battle_garmel_party_noa_lizard_tail_mid 4916 / 4918, battle_retona_songi_strike 4916 / 4917 (the RAM's word 4915 on all four); battle_garmel_party_gala_thunder_punch_open TR y 1279 / 1278 (the RAM's 1280). The walker lands a word on its endpoint inside the display lag, so the RAM does not date where it stood two passes back; the displayed-frame sidecar's camera record would close it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,0,N,0,0,0' with N = -2 (battle_map02_death_wings_strike, battle_garmel_vera_v2_strike), +2 (battle_garmel_party_noa_lizard_tail_mid), +1 (battle_retona_songi_strike); '0,0,0,-1,0,0,0,0' (battle_garmel_party_gala_thunder_punch_open)."
+evidence = "still-camera-fit.py, differing pixels seated -> at the nudge: death_wings 4315 -> 14 (TR z -2), vera_v2 1148 -> 6 (TR z -2), lizard_tail 1472 -> 32 (TR z +2), songi 863 -> 5 (TR z +1), thunder_punch 2744 -> 5 (TR y -1). No other word moves any count. Each seated pose is LEGAIA_BATTLE_CAM_ALIGN's displayed half, one unit from the RAM's word on the axis the fit names: the same shape as camera-word-landed-inside-lag-off-its-seat, which holds TR z 4912 on two other strikes."

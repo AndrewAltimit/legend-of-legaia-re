@@ -149,6 +149,17 @@ display lag:
   If they run past it, the commit came after the displayed frame, which drew the body undimmed,
   and the seat puts it in the decay arm with its lanes home and no blend (`DIM_PREDATES_BLEND`).
   `LEGAIA_DIAG_S4_NO_DIM_LANES` turns this off.
+- **A bystander dim that landed inside the lag** (`ram_read::dim_commit_dated_lanes`). Lanes on
+  their home `0x80` do not say when they got there, but the acting seat's clip-record ring
+  (`+0x234`) and cursor ring (`+0x17A`) do: the live clip, if its entry raises the dim
+  (`+0x87`, read at `0x8004BE18`), committed on the oldest slot of its run, at cursor `0`. The
+  lanes eased `32` a vsync on each pass after that one, on each pass's own step, so the displayed
+  frame drew the lanes of the passes from the commit to its own. The date is used only where it
+  gives back the RAM's lanes and the commit is older than the displayed pass: on the displayed
+  pass itself the stills disagree on whether the commit's pass drew its first ease.
+  `battle_jou_orb_v3_grand_beam_displayed_pass` holds the two dimmed Orbs on `0x80` four step-`3`
+  passes after Grand Beam's commit, and draws them at `0x140` (`image` `.9652` to `.99999`).
+  `LEGAIA_DIAG_NO_DIM_COMMIT_DATE` turns this off.
 - **A fixed-colour arm that is easing** (`LEGAIA_SEAT_ARM_LANES=slot:lanes`,
   `World::seat_battle_arm_lanes`, `ram_read::displayed_arm_lanes`). The arms `3`, `4` and `6..=10`
   of `+0x21C` ease each lane toward the arm's colour at `8 * scale` lane units a vsync (the scales

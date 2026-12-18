@@ -282,24 +282,47 @@ spawner pass) open on `2F 37 0082`, so whether a group stands turns on a few
 nodes either way.
 
 Walked list by list (`0x8007C34C`, `0x8007C350`, `0x8007C354`, `0x8007C36C`;
-`0x8007C364` is the player pointer, not a list), five `garmel` states give the
-same breakdown: live is list `0`'s nine handler nodes (the player tick
-`FUN_801D1344`, the two morph-weight actors `FUN_8002174C`, the camera and
-scene handlers) plus one
-`FUN_8003BC08` node for a running record context, list `1`'s parts, list
-`2`'s placement contexts, list `8`'s window objects (the static objects of the window sweep
-`FUN_801D7B50`) and seven nodes on no list. The Zeto line's states carry a record context and six window objects
+`0x8007C364` is the player pointer, not a list), every field and overworld
+state reads the same shape: list `0` holds six handler nodes in every scene
+(the player tick `FUN_801D1344`, the submode driver `FUN_801D84D0`, the
+scheduler `FUN_80036D80`, `FUN_801E76D4`, the world-map entity tick
+`FUN_801DA51C` and the ambient emitter `FUN_801D6058`) plus what the scene
+adds there: one CLUT-walk actor per entry of the scene's CLUT-walk table
+(tick `FUN_8002504C`, draw kind `0xB`, spawned by the field init
+`FUN_801D6704` at `0x801D6CA4..0x801D6CD4`), the morph-weight actors
+`FUN_8002174C` a script spawns, a `FUN_8003BC08` node for each running record
+context, the op-`0x49` subsystem actor `FUN_801F159C` while a pause menu, its
+session or a travel art runs, and a travel art's opener program
+`FUN_801D4A60`. The rest is list `1`'s parts, list `2`'s placement contexts,
+list `8`'s window objects (the static objects of the window sweep
+`FUN_801D7B50`) and seven nodes on no list, the list sentinels:
+
+| State | List `0` | Parts | Placements | Window objects | Live |
+|---|---|---:|---:|---:|---:|
+| `town01_field_card_boot`, `jou_field_card_walk` | the six | `2`, `19` | `89`, `29` | `0`, `3` | `104`, `64` |
+| `garmel_field_card_boot` | the six, one CLUT walker, two morph-weight actors | `29` | `69` | `0` | `114` |
+| `map01_field_door_hop`, `map03_field_door_hop` | the six, eight CLUT walkers | `5`, `44` | `14`, `39` | `0`, `5` | `40`, `109` |
+| the Door of Wind film at vsync `300` | the six, eight CLUT walkers, the subsystem actor, the opener | `53` | `39` | `5` | `120` |
+
+The Zeto line's states carry a record context and six window objects
 (`116` to `129` live), so a spark group born while Zeto's rising effect
 (records `10` and `13`) fills the pool halts at birth and the states hold
 `25` live sparks where the spawn rate alone would stand `36`; the cave before
 Songi carries a record context and no window objects (`123` live), and the
 card-boot state neither (`114`), and their sparks all stand (grade: capture).
-The port's count is `World::actor_pool_top`: its world actors, parts, script
-arcs and lights, plus in a field scene its live field-VM channels, its running
-record contexts (the cutscene timeline and helpers), the window sweep's
-spawns and a constant `11` for list `0`'s handler nodes and the unlinked ones
-less the engine's five world actors, which stand for some of them (the
-morph-weight actors among them).
+
+The port's count is `World::actor_pool_top`: its world actors (the player,
+the submode driver, the scene actor, the morph-weight actors and the opener
+programs), parts, script arcs and lights, plus in a field scene its live
+field-VM channels, its running record contexts (the cutscene timeline and
+helpers), the window sweep's spawns, the scene's CLUT-walk actors
+(`FieldTerrain::clut_walk_actors`, the table's entry count, seated by the
+scene load), the subsystem actor while a pause session runs, and a constant
+`10` for the four other handler nodes and the seven sentinels, less the scene
+actor, which no retail list holds in these states. Each row of the table reads
+its retail count. The CLUT walkers are what the overworld's count had been
+missing: eight nodes short there, the travel art's sparkle guard (below) let
+about a third more sparkles stand than retail's.
 
 The port frees a halted part where its walk reaches it and on the second walk
 to find it halted, as `FUN_8002519C` does (`World::tick_ambient_fx`,

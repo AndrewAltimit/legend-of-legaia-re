@@ -822,7 +822,9 @@ Over the fixed monster-slot window `3..=6` it brightens the acting actor's curre
 
 The blend word is the q12 intensity `FUN_8004A908` copies into the render packet's `+0x78` whenever it is non-zero. It weights how hard the `+0x4` colour modulates the mesh; it is not a mesh scale. `FUN_80050120` arm 0 drains it by `0x20` per frame back to `0` once the colour word has eased neutral. The item / spirit cue-group expander `FUN_801E22C8` flashes it to `0x2000`.
 
-Port: `battle_action::target_cursor_highlight`. See `overlay_battle_action_801da6b4.txt`.
+The round driver `FUN_801D0748` calls it from each window's one-enemy sub-cursor on every pass the flow byte stands there: the magic window's `0x5C` clears at its head (`a0 = 1` at `0x801D2590`), stamps after a cursor step (`a0 = 0` at `0x801D2634`) and stamps again at its tail while the byte still reads `0x5C` (`0x801D2770..0x801D2780`); the item window's `0x5B` joins the same tail. So a confirm or a cancel leaves the slots cleared, and the pointed-at monster draws on the stamped weight `0x1000` rather than its distance-fade weight (`battle_magic_target_gaza2_retail`: Gaza one 5-bit step brighter than the unstamped body).
+
+Port: `battle_action::target_cursor_highlight`; the command ring and the spell window's one-enemy cursor (`World::tick_battle_spell_menu`) stamp through `World::apply_target_cursor_tint`. See `overlay_battle_action_801da6b4.txt`.
 
 #### `FUN_801DBDDC` - the Rot stamp over an arts-entry chip
 

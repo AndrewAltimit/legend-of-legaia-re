@@ -44,6 +44,16 @@ impl World {
     /// with it, so its next step starts from the seat.
     pub fn seed_ambient_walker(&mut self, flat: u16, x: i16, z: i16, heading: u16) {
         let Some(slot) = self.ambient_seat_slot(flat) else {
+            // A placed object's stream (`conc3`'s turning Mist ring): its
+            // heading is the one the case-5 draw composes. The object stands
+            // on its bind seat, so only the heading is taken.
+            let record = usize::from(flat);
+            if self.npcs.object_ambient.contains_key(&record) {
+                self.publish_object_heading(record, heading);
+                if let Some(chan) = self.npcs.object_ambient.get_mut(&record) {
+                    chan.vm.heading = heading;
+                }
+            }
             return;
         };
         // A stream-bound placement no talk or menu arm seats publishes its
@@ -367,6 +377,27 @@ impl World {
         true
     }
 
+    /// Capture alignment for the retail comparison's `play-window` child
+    /// (`LEGAIA_SEAT_TINTS`): the draw tint of the placement whose flat MAN
+    /// index is `flat` (`+0x74` far colour, `+0x78` its `IR0`) as a retail
+    /// state's displayed frame drew it. A `4C 81` fade's phase is the time
+    /// since the op, which the replay re-times. The tween is dropped: the
+    /// frame is the capture's. Returns whether a placement answered.
+    pub fn seed_npc_tint(&mut self, flat: u16, colour: u32, blend: u16) -> bool {
+        let Some(slot) = self.ambient_seat_slot(flat) else {
+            return false;
+        };
+        self.field_vm.actor_tints.insert(
+            legaia_engine_field::object_tint::ActorTintKey::Npc(usize::from(slot)),
+            legaia_engine_field::object_tint::ActorTint {
+                colour: colour & 0x00FF_FFFF,
+                blend,
+                ..Default::default()
+            },
+        );
+        true
+    }
+
     pub(crate) fn resync_ambient_start_positions(&mut self) {
         for (slot, chan) in self.npcs.ambient.iter_mut() {
             if chan.live.is_some() {
@@ -430,6 +461,7 @@ impl World {
         // carries in `+0x50`.
         self.npcs.object_ambient.clear();
         self.npcs.object_models.clear();
+        self.npcs.object_headings.clear();
         for rec in &records {
             for b in &rec.bindings {
                 let record = usize::from(b.actor_id);
@@ -1338,13 +1370,49 @@ impl World {
         }
     }
 
+    /// Object `record`'s live `+0x26`: its object-bind channel's context
+    /// word, else the heading its stream last wrote
+    /// ([`crate::world::FieldNpcState::object_headings`]), else its bind-time
+    /// `.MAP` yaw; `None` for a record with no bind.
+    pub(crate) fn object_live_heading(&self, record: usize) -> Option<u16> {
+        self.field_vm
+            .channels
+            .iter()
+            .find(|c| c.object_bind && c.placement_index == record)
+            .map(|c| c.ctx.field_26)
+            .or_else(|| self.npcs.object_headings.get(&record).copied())
+            .or_else(|| self.object_bind_rot(record).map(|r| r[1]))
+    }
+
+    /// Store a heading object `record`'s stream turned it to, on the one
+    /// `+0x26` its draw reads ([`Self::object_draw_turns`]).
+    ///
+    /// REF: FUN_80038158 (op `0x04` writes `+0x26`, `0x800385D0..0x800386A0`),
+    /// FUN_8001ADA4 (the case-5 draw composes `+0x24..+0x28`)
+    pub(crate) fn publish_object_heading(&mut self, record: usize, heading: u16) {
+        match self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| c.object_bind && c.placement_index == record)
+        {
+            Some(c) => c.ctx.field_26 = heading,
+            None => {
+                self.npcs.object_headings.insert(record, heading);
+            }
+        }
+    }
+
     /// Step the placed objects' scripted-motion streams
     /// ([`crate::world::FieldNpcState::object_ambient`]) one actor game tick.
-    /// Two of its writes draw: the model swap (op `0x0E`, into
-    /// [`crate::world::FieldNpcState::object_models`]) and the tint fade
+    /// Three of its writes draw: the model swap (op `0x0E`, into
+    /// [`crate::world::FieldNpcState::object_models`]), the tint fade
     /// (op `0x0C`, through [`Self::publish_ambient_tint`] into
     /// [`Self::object_draw_tints`]) - the disc binds `0x0C` streams to
-    /// objects in `ropeway` / `ropeway2`, `taiku`, `koin3` and `other7`.
+    /// objects in `ropeway` / `ropeway2`, `taiku`, `koin3` and `other7` -
+    /// and the heading (`+0x26`, [`Self::publish_object_heading`]): `conc3`'s
+    /// Mist ring over the plaza basin (record `18`) turns half a circle every
+    /// twelve ticks on two op-`0x04` legs, `04 04 0C` / `04 00 0C`.
     ///
     /// REF: FUN_80038158, FUN_8003BC08 (the same per-actor driver as the
     /// placements' streams)
@@ -1383,6 +1451,9 @@ impl World {
                         .get(&legaia_engine_field::object_tint::ActorTintKey::Object(r))
                         .map(|t| (t.colour, t.blend))
                 });
+            // The object's live `+0x26`: its stream's heading ops ramp the
+            // actor's own word, which a field script may have turned too.
+            let heading_in = self.object_live_heading(record);
             let Some(chan) = self.npcs.object_ambient.get_mut(&record) else {
                 continue;
             };
@@ -1405,11 +1476,19 @@ impl World {
                 vm.blend = blend;
             }
             let tint_in = (vm.tint, vm.blend);
+            if let Some(h) = heading_in {
+                vm.heading = h;
+            }
+            let heading_before = vm.heading;
             vm.rng = self.rng_state;
             vm.tick_with(code, speed, &probe);
             self.rng_state = vm.rng;
             let tint_out = (vm.tint, vm.blend);
+            let heading_out = vm.heading;
             let effects = std::mem::take(&mut vm.effects);
+            if heading_out != heading_before {
+                self.publish_object_heading(record, heading_out);
+            }
             if tint_out != tint_in
                 && let Ok(r) = u16::try_from(record)
             {

@@ -1494,7 +1494,7 @@ fn trace_effect_pool(world: &legaia_engine_core::world::World) {
             continue;
         }
         eprintln!(
-            "[fx] actor {i} pos ({}, {}, {}) impact {} colour {:#x} monster {:?} flags {:#010x} clip {:#04x} cursor {:?}",
+            "[fx] actor {i} pos ({}, {}, {}) impact {} colour {:#x} monster {:?} flags {:#010x} clip {:#04x} cursor {:?} tint {}:{:#x}",
             a.move_state.world_x,
             a.move_state.world_y,
             a.move_state.world_z,
@@ -1503,7 +1503,9 @@ fn trace_effect_pool(world: &legaia_engine_core::world::World) {
             a.battle_monster_id,
             a.battle.flag_word,
             world.battle_current_anim(i),
-            a.battle_animation.as_ref().map(|p| p.cursor_sixteenths())
+            a.battle_animation.as_ref().map(|p| p.cursor_sixteenths()),
+            a.battle.render_flag,
+            a.battle.render_blend,
         );
     }
     let pool = &world.effect_pool;

@@ -946,6 +946,18 @@ fn spawned_ride_landing(session: &NativeSession, global_index: u8) -> Option<Cel
 }
 
 pub(super) fn prop_rides(session: &NativeSession) -> Vec<((i16, i16), Cell)> {
+    prop_ride_kinds(session)
+        .into_iter()
+        .map(|(c, l, _)| (c, l))
+        .collect()
+}
+
+/// [`prop_rides`], each with whether its bind record spawns the ride as a
+/// partition-2 record (`chitei2`'s cars) rather than walking the player
+/// itself (`taiku`'s lift P0[6], whose `C7 F8` legs walk the player across
+/// its own platform). A spawned ride seats the party somewhere else, so the
+/// prop's body is never walked through; a walked one is stood on.
+pub(super) fn prop_ride_kinds(session: &NativeSession) -> Vec<((i16, i16), Cell, bool)> {
     use legaia_scene_formats::field_disasm::{InsnInfo, decode};
     let w = &session.host.world;
     if w.mode != SceneMode::Field {
@@ -976,6 +988,7 @@ pub(super) fn prop_rides(session: &NativeSession) -> Vec<((i16, i16), Cell)> {
         let mut pc = prop.parked_pc;
         let mut seen = HashSet::new();
         let mut last = None;
+        let mut spawned = false;
         while seen.insert(pc) {
             let Ok(insn) = decode(body, pc) else { break };
             // A touch resumes past the yield it parked on.
@@ -992,6 +1005,7 @@ pub(super) fn prop_rides(session: &NativeSession) -> Vec<((i16, i16), Cell)> {
             // player.
             if let InsnInfo::SpawnRecord { global_index } = insn.info {
                 last = spawned_ride_landing(session, global_index);
+                spawned = true;
                 break;
             }
             // A record that leaves the scene or teleports the player after
@@ -1038,7 +1052,7 @@ pub(super) fn prop_rides(session: &NativeSession) -> Vec<((i16, i16), Cell)> {
                     prop.parked_pc
                 );
             }
-            out.push(((x, z), land));
+            out.push(((x, z), land, spawned));
         }
     }
     out

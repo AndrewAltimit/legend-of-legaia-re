@@ -547,6 +547,9 @@ impl PlayWindowApp {
                         .world
                         .seed_placement_tilt(flat, pitch, roll);
                 }
+                for &(flat, colour, blend) in &sc.seat_tints {
+                    self.session.host.world.seed_npc_tint(flat, colour, blend);
+                }
                 for w in &sc.seat_walkers {
                     self.session
                         .host
@@ -695,6 +698,34 @@ impl PlayWindowApp {
             && let Some(cam) = self.session.host.world.battle.camera.as_mut()
         {
             cam.align_summon_focus(body);
+        }
+        // ... and its eye where retail's walker tasks name it
+        // (`LEGAIA_BATTLE_SUMMON_EYE`, `BattleCamera::align_summon_eye`).
+        if let Some(eye) = self.screenshot.as_ref().and_then(|sc| sc.battle_summon_eye)
+            && self.session.host.world.mode == SceneMode::Battle
+            && self.capture_phase_met()
+            && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+        {
+            cam.align_summon_eye(eye);
+        }
+        // ... and the module's victims on the displayed frame's ground
+        // (`LEGAIA_BATTLE_MODULE_GROUND`).
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| !sc.battle_module_ground.is_empty())
+            && self.session.host.world.mode == SceneMode::Battle
+            && self.capture_phase_met()
+        {
+            let snaps = self
+                .screenshot
+                .as_ref()
+                .map(|sc| sc.battle_module_ground.clone())
+                .unwrap_or_default();
+            let _ = legaia_engine_capture::ground_snap::snap_battle_ground(
+                &mut self.session.host.world,
+                &snaps,
+            );
         }
         // The capture band's stage cue on the captured phase
         // (`LEGAIA_BATTLE_BACKDROP_CUE`, `RetailBattle::capture_band_backdrop_cue`).
@@ -1171,7 +1202,32 @@ impl PlayWindowApp {
                 let _ = legaia_engine_capture::ground_snap::snap_battle_ground(world, &bystanders);
             }
         }
+        self.seat_drawn_capture_camera();
         self.nudge_capture_camera();
+    }
+
+    /// `LEGAIA_SEAT_BATTLE_DRAWN_CAM=pitch,yaw,tx,ty,tz,fx,fy,fz,roll`: the
+    /// pose a battle capture's frame draws, stood on after every other seat.
+    /// The retail-compare image channel sets it from a state's displayed-frame
+    /// sidecar: the camera words the displayed pass's view build read
+    /// (`FUN_80026F50`), which the RAM's walk-backs can leave a landed word
+    /// off. HARNESS.
+    fn seat_drawn_capture_camera(&mut self) {
+        static POSE: std::sync::OnceLock<Option<legaia_engine_camera::projection::BattleCamPose>> =
+            std::sync::OnceLock::new();
+        let Some(p) = *POSE.get_or_init(|| {
+            std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_CAM")
+                .ok()
+                .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v))
+        }) else {
+            return;
+        };
+        if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
+            return;
+        }
+        if let Some(cam) = self.session.host.world.battle.camera.as_mut() {
+            cam.stand_on_pose(p);
+        }
     }
 
     /// `LEGAIA_DIAG_BATTLE_CAM_NUDGE=pitch,yaw,tx,ty,tz,fx,fy,fz`: the pose a

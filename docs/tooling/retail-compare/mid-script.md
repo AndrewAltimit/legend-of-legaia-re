@@ -203,6 +203,19 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
   a pass past the displayed frame's turn (image `.943`, facing `.998`); with the rule it reads
   `.961` and `1.0`.
 
+- **A face leg of the gate's record.** The resume replays the gate's record from its first opcode,
+  so its face legs (`CC <flat> 85|8E|8F`) turn in the engine on the replay's own clock. A leg that
+  landed inside the display lag is still turning on the frame the child takes the lag back, and the
+  RAM's landed heading is newer than that frame. On such a gate
+  (`ScriptGate::takes_displayed_frame`) the child takes no [heading
+  seat](seeding.md#placement-headings) for a flat the record turns this way
+  (`scripted_seats::record_face_flats`). `conc3_ceremony_mist_monsters_displayed`, recaptured two
+  passes on from `conc3_ceremony_mist_monsters`, holds flat `61` landed on `2350`; seated there, the
+  soldier stood a turn's last steps ahead of retail's (image `.9054`), and on the replay's turn the
+  still reads `.9263`. A sidecar with `actor` rows names the displayed pass's heading, and the
+  child takes that one ([the sidecar](seeding.md#the-displayed-frames-sidecar)): the recaptured
+  still reads `.9622`.
+
 ### Scene changes
 
 A capture parked on the PC right after a record's `0x3F` scene change is inside the departing

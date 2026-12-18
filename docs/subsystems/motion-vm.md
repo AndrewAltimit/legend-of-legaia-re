@@ -992,6 +992,22 @@ screen - but a port that masks per tick diverges from the traced `+0x26` on
 every wrap-crossing turn. The arc measurement inside `0x04` *is* taken mod
 `0x1000`, which is why a raw out-of-range heading still feeds back correctly.
 
+#### Placed objects turn on their streams
+
+A tail-section-1 record bound to a partition-0 record (`FUN_8003A9D4` matches its `actor_id`
+against `+0x50`) runs on a `.MAP` object's own actor, and its heading ops write that actor's
+`+0x26`. The placed-object draw composes the actor's `+0x24` / `+0x26` / `+0x28`, not the `.MAP`
+record's angles (`FUN_8001ADA4` hands `actor+0x24` to `FUN_80026988`), so an object a stream
+turns turns on screen. `conc3`'s four Mist rings over the plaza basin (records `14`, `16`, `17`,
+`18`) run `04 04 0C` / `04 00 0C`, half a turn every twelve ticks; `urudre2`, `vell`, `concnow` and
+`station` bind ramp streams to objects as well.
+
+The port steps these streams in `World::tick_object_ambient` from the object's live `+0x26` (its
+object-bind channel's context word, or the word the stream last wrote) and stores the result back
+there (`World::publish_object_heading`), which `World::object_draw_turns` hands to both hosts'
+placed draws on the table matrix of the live angles
+([placement rotation](renderer.md#placement-rotation)).
+
 #### The generic ramp scheduler
 
 `FUN_80036D80` walks the 64-slot pool at `0x801C66A0` (stride `0x20`; slot 0

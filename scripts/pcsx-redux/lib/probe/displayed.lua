@@ -11,11 +11,15 @@
 -- rewinding from RAM (docs/tooling/retail-compare/seeding.md, "The displayed
 -- frame's sidecar").
 --
--- Five exec breakpoints, all in SCUS_942.54:
+-- Seven exec breakpoints, all in SCUS_942.54:
 --   0x800172C0  FUN_800172C0 entry, the view build: the camera words it reads
 --               (pitch / yaw / roll 0x8007B790, H 0x8007B6F4, TR 0x800840B8,
 --               focus 0x80089118) and its caller's ra (the site: 0x801D0F98
 --               build A, 0x801D185C build B, 0x80016678 build C)
+--   0x80026F50  FUN_80026F50 entry, the battle's view build (mode 0x15,
+--               called from FUN_80026CE4 with ra 0x80026DE8): the same words
+--   0x800583C8  LoadImage, called from FUN_80019D50 (ra 0x8001A038): a
+--               cycled CLUT cell's upload, its rect and texels (`cell` rows)
 --   0x8003F3FC  FUN_8003F3FC entry, the fog walk: the eased offset
 --               _DAT_8007BCAC it subtracts (lw v0,0x994(gp) at 0x8003F448)
 --   0x80017254  the pacer's PutDispEnv call: the display flips onto the page
@@ -23,7 +27,11 @@
 --   0x80017288  the pacer's DrawOTag call: this pass's table is complete
 --   0x8003F348  FUN_8003F348 entry, the pool walk: the live fog records
 -- (`fogrec` rows), and at the frame driver's view build the draw-kind-4
--- parts (`part` rows); see fog_records() and parts() below.
+-- parts (`part` rows, with the ring-shape words +0xB4/+0xB6/+0xB8/+0xBA/+0xC8
+-- and the mode word +0x9E; a `ppose` row with a mode-6 part's packed pose);
+-- see fog_records() and parts() below; and the field actors (`actor` rows,
+-- each placement's and placed object's position, angles and clip words; see
+-- actors()).
 -- Every row also carries the shake (amplitude _DAT_8007B630, the pair at the
 -- scene control block *(0x801C6EA4) +0x18 / +0x1C, FUN_801D9D30) and the
 -- player node *(0x8007C364)'s +0x14 / +0x16 / +0x18 and heading +0x26 (the
@@ -146,11 +154,55 @@ local function parts()
             if mem.read_u32(p + 0x0C) == 0x80021DF4 and mem.read_u16(p + 0x56) == 4
                 and bit.band(mem.read_u32(p + 0x10) or 0, 8) == 0 then
                 rows[#rows + 1] = string.format(
-                    "part,%d,0x%08X,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    "part,%d,0x%08X,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
                     pass, p, mem.read_u32(p + 0x48) or 0,
                     s16(mem.read_u16(p + 0x14)), s16(mem.read_u16(p + 0x16)), s16(mem.read_u16(p + 0x18)),
                     s16(mem.read_u16(p + 0x24)), s16(mem.read_u16(p + 0x26)), s16(mem.read_u16(p + 0x28)),
-                    mem.read_u16(p + 0x72) or 0, mem.read_u32(p + 0x74) or 0, mem.read_u16(p + 0x78) or 0)
+                    mem.read_u16(p + 0x72) or 0, mem.read_u32(p + 0x74) or 0, mem.read_u16(p + 0x78) or 0,
+                    s16(mem.read_u16(p + 0xB4)), s16(mem.read_u16(p + 0xB6)), s16(mem.read_u16(p + 0xB8)),
+                    s16(mem.read_u16(p + 0xBA)), s16(mem.read_u16(p + 0xC8)), mem.read_u16(p + 0x9E) or 0)
+                -- A mode-6 part's packed pose (+0x5A == 6): the block +0x4C,
+                -- its part count byte at +0, 8-byte entries from +8.
+                local block = mem.read_u32(p + 0x4C)
+                if s16(mem.read_u16(p + 0x5A)) == 6 and ok_ptr(block) then
+                    local count = mem.read_u8(block) or 0
+                    if count > 32 then count = 32 end
+                    local hex = {}
+                    for i = 0, count * 8 - 1 do
+                        hex[#hex + 1] = string.format("%02X", mem.read_u8(block + 8 + i) or 0)
+                    end
+                    rows[#rows + 1] = string.format("ppose,%d,0x%08X,%d,%s",
+                        pass, p, count, table.concat(hex))
+                end
+            end
+            p = mem.read_u32(p)
+            n = n + 1
+        end
+    end
+end
+
+-- The field actors (tick FUN_8003BC08: placements and placed objects) on the
+-- actor lists, at the same point as parts(): after the update sweeps ran
+-- their walk kernel (FUN_8003774C's face-at and compass legs), motion stream
+-- (FUN_80038158) and anim tick, ahead of the draw passes. One `actor` row
+-- each: node, flat index +0x50, flag word +0x10, position +0x14 / +0x16 /
+-- +0x18, angles +0x24 / +0x26 / +0x28, clip +0x5C, clip flags +0x62, cursor
+-- +0x68, rate +0x6A.
+local function actors()
+    local seen = {}
+    for k = 0, 8 do
+        local p = mem.read_u32(0x8007C34C + 4 * k)
+        local n = 0
+        while ok_ptr(p) and n < 512 and not seen[p] do
+            seen[p] = true
+            if mem.read_u32(p + 0x0C) == 0x8003BC08 then
+                rows[#rows + 1] = string.format(
+                    "actor,%d,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    pass, p, mem.read_u16(p + 0x50) or 0, mem.read_u32(p + 0x10) or 0,
+                    s16(mem.read_u16(p + 0x14)), s16(mem.read_u16(p + 0x16)), s16(mem.read_u16(p + 0x18)),
+                    s16(mem.read_u16(p + 0x24)), mem.read_u16(p + 0x26) or 0, s16(mem.read_u16(p + 0x28)),
+                    mem.read_u16(p + 0x5C) or 0, mem.read_u16(p + 0x62) or 0,
+                    s16(mem.read_u16(p + 0x68)), s16(mem.read_u16(p + 0x6A)))
             end
             p = mem.read_u32(p)
             n = n + 1
@@ -180,7 +232,33 @@ function M.arm()
         local r = PCSX.getRegisters()
         local ra = tonumber(r.GPR.n.ra) % 0x100000000
         row("build", ra)
-        if ra == 0x80016678 then parts() end
+        if ra == 0x80016678 then parts(); actors() end
+    end)
+    -- The battle's view build (mode 0x15): FUN_80026CE4's call at 0x80026DE0
+    -- builds the view matrix off the same camera words (pitch / yaw / roll
+    -- 0x8007B790, TR 0x800840B8, focus 0x80089118: 0x80026F60..0x8002707C).
+    bp.arm(0x80026F50, "Exec", 4, "displayed_battle_view_build", function()
+        local r = PCSX.getRegisters()
+        row("build", tonumber(r.GPR.n.ra) % 0x100000000)
+    end)
+    -- The CLUT-cell uploads: FUN_80019D50 builds a cycled cell's row as a
+    -- [x, y, w, h] rect and its texels at the packet cursor *(0x1F8003A0)
+    -- and hands them to LoadImage FUN_800583C8 (jal at 0x8001A030, ra
+    -- 0x8001A038). One `cell` row per upload: the rect and the texels.
+    bp.arm(0x800583C8, "Exec", 4, "displayed_cell_upload", function()
+        local r = PCSX.getRegisters()
+        if tonumber(r.GPR.n.ra) % 0x100000000 ~= 0x8001A038 then return end
+        local rect = tonumber(r.GPR.n.a0) % 0x100000000
+        local data = tonumber(r.GPR.n.a1) % 0x100000000
+        if not ok_ptr(rect) or not ok_ptr(data) then return end
+        local x, y = mem.read_u16(rect) or 0, mem.read_u16(rect + 2) or 0
+        local w, h = mem.read_u16(rect + 4) or 0, mem.read_u16(rect + 6) or 0
+        if w == 0 or h == 0 or w * h > 4096 then return end
+        local hex = {}
+        for i = 0, w * h - 1 do
+            hex[#hex + 1] = string.format("%04X", mem.read_u16(data + 2 * i) or 0)
+        end
+        rows[#rows + 1] = string.format("cell,%d,%d,%d,%d,%d,%s", pass, x, y, w, h, table.concat(hex))
     end)
     bp.arm(0x8003F348, "Exec", 4, "displayed_fog_pool", function()
         row("pool", 0)

@@ -1248,6 +1248,32 @@ impl BattleCamera {
         true
     }
 
+    /// Stand the summon close-up's eye on the words a retail capture's
+    /// **displayed** frame drew (`None` keeps the replay's word).
+    ///
+    /// The close-up re-arms every pass from the live eye
+    /// (`FUN_801DC0A0` case `0x12`, `FUN_801D829C`), so the eye carries its
+    /// own history: on step `2` the walker adds `2 * ceil(gap / 3)` a pass
+    /// and an odd unit never leaves the chain. A replay that set out a unit
+    /// off retail stays a unit off (`gimard_summon_start` walks
+    /// `2161, 2085, 2009, 1931` against the replay's `2162, 2086, 2008,
+    /// 1932`). The harness reads retail's words off the walker tasks;
+    /// returns whether the close-up owns the camera and took them. Nothing
+    /// in play calls it.
+    pub fn align_summon_eye(&mut self, eye: [Option<f32>; 3]) -> bool {
+        if self.phase != BattleCamPhase::Action
+            || !SUMMON_CAST_STATES.contains(&self.last_action_state)
+        {
+            return false;
+        }
+        for (k, w) in eye.into_iter().enumerate() {
+            if let Some(w) = w {
+                self.pose.tr[k] = w;
+            }
+        }
+        true
+    }
+
     /// Seat the framing prologue's counters as a state's RAM holds them:
     /// the pitch ramp `ctx[+0x26E]`, its latch `+0x26F`, the death ramp
     /// `+0x270` and the close-up accumulator `+0x87C`

@@ -197,8 +197,9 @@ pub struct SpriteArmSeed {
     /// For a default-arm node (no sprite-arm bit), the builder's growing
     /// channels as the displayed frame drew them: the radii `+0xB4` /
     /// `+0xB6`, the heights `+0xB8` / `+0xBA` and the length `+0xC8`, each
-    /// taken back the display lag along its own rate `+0xC0..+0xCA`. `None`
-    /// keeps the engine's own.
+    /// taken back the display lag along its own rate `+0xC0..+0xCA`. For a
+    /// sheet, the same words (its size `+0xB4 / +0xB6`) where a capture's
+    /// sidecar recorded them. `None` keeps the engine's own.
     pub shape: Option<[i16; 5]>,
 }
 
@@ -459,6 +460,14 @@ impl World {
             if st.field_9e & 0x4000 != 0 {
                 st.field_74 = seed.colour;
                 st.field_78 = seed.level;
+                // A sheet's size words `+0xB4 / +0xB6` (and the rest of the
+                // block), where the capture's sidecar recorded what the
+                // displayed pass drew.
+                if let Some(shape) = seed.shape {
+                    for (off, v) in [0xB4, 0xB6, 0xB8, 0xBA, 0xC8].into_iter().zip(shape) {
+                        st.set_actor_u16(off, v as u16);
+                    }
+                }
             } else if let Some(shape) = seed.shape {
                 // A default-arm node's rings grow by their rates every pass
                 // from the spawn, and the spawn falls on the frame clock:

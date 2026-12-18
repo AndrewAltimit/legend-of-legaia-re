@@ -948,6 +948,12 @@ pub struct RetailBattle {
     /// hold). It differs from the RAM's clip where the anim node committed
     /// inside the display lag, which the walk back cannot see.
     pub displayed_clips: Vec<Option<(u8, u16)>>,
+    /// Each party seat's clip on the displayed frame and on the RAM's, as
+    /// `(displayed (clip, cursor), live clip)`: the clip-record ring
+    /// `+0x234` resolved through the member's clip table `0x801C9360 +
+    /// seat * 4` ([`ram_read::party_ring_clip`]). `None` where a ring word
+    /// is not in the table.
+    pub party_clips: Vec<Option<((u8, u16), u8)>>,
     /// Each pool slot: the `+0x77` byte of the clip entry its displayed frame
     /// played (`0` for a party seat or an entry the ring does not name) -
     /// the spell id a monster clip's commit names its move by
@@ -979,6 +985,17 @@ pub struct RetailBattle {
     /// the displayed frame's pass read the pair of the pose three passes
     /// behind the RAM's cursor (`framing_body`). `None` outside the band.
     pub summon_focus: Option<[i16; 2]>,
+    /// The eye trio `0x800840B8..0x800840C0` the displayed frame's summon
+    /// close-up drew, in the band's `0x33` / `0x34`: the walker tasks'
+    /// chain back from the RAM's live task ([`walker_tasks`]), a word `None`
+    /// where the chain cannot name it. `None` outside the band or where the
+    /// chain breaks.
+    pub summon_eye: Option<[Option<i32>; 3]>,
+    /// Each live monster seat's live pair on the displayed frame inside a
+    /// summon module's band (`0x35` / `0x36`): slot `DISPLAYED_FRAMES_BACK`
+    /// of its position ring `+0x4C`, as `(pool slot, x, z)`. Empty outside
+    /// the band.
+    pub module_band_ground: Vec<(u8, i16, i16)>,
     /// The idle-loop cursor each engine battle slot takes at an in-flight
     /// cast's dispatch ([`legaia_engine_battle_loop::battle_state::InflightCastSeed::idle`]):
     /// empty on the RAM read, filled from a first replay's measured advance

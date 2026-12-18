@@ -81,6 +81,7 @@ impl World {
         n.ambient_engage_owner = None;
         n.object_ambient.clear();
         n.object_models.clear();
+        n.object_headings.clear();
         n.models.clear();
         n.clip_cursors.clear();
         n.clip_held.clear();

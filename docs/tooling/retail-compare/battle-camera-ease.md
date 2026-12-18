@@ -343,6 +343,14 @@ displayed pair (`RetailBattle::engine_image_displayed_clips`, `LEGAIA_SEAT_DISPL
 instead, the Gilium frame reads `.840` against `.902` on its `0`, which shows that the screen is
 on slot two.
 
+A party member's strike loop takes the same seat. Its ring words are elements of the member's
+clip table, the array `FUN_80052FA0` builds at `*(0x801C9360 + seat * 4)`, whose index is the
+clip the engine plays (`ram_read::party_ring_clip`); the ring id `+0x1FB` is not, since a commit
+off a reused slot keeps the old id. `battle_jou_party_vahn_chain_late` holds the chain's next
+arrow (table entry `16`) committed one pass back at cursor `32`, while the displayed slot still
+shows the arrow before it, entry `13` at `144`, under id `0`. Posed there, the frame reads `.9897`
+for `.9717`. `LEGAIA_DIAG_NO_PARTY_DISPLAYED_CLIP` turns it off.
+
 The same seat covers other captures whose live clip is newer than the screen:
 
 | Capture | What the rings show | `image` |

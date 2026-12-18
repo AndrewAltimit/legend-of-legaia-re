@@ -563,6 +563,16 @@ pub struct ScreenshotConfig {
     /// ([`legaia_engine_battle_vm::battle_cam_script::BattleCamera::align_summon_focus`]).
     /// Set by the retail-compare image channel.
     pub battle_summon_focus: Option<[f32; 2]>,
+    /// `LEGAIA_BATTLE_SUMMON_EYE=<x>,<y>,<z>` (`-` for a word left as the
+    /// replay has it): the eye trio the displayed frame's summon close-up
+    /// drew, off retail's walker tasks
+    /// ([`legaia_engine_battle_vm::battle_cam_script::BattleCamera::align_summon_eye`]).
+    /// Set by the retail-compare image channel.
+    pub battle_summon_eye: Option<[Option<f32>; 3]>,
+    /// `LEGAIA_BATTLE_MODULE_GROUND=slot:x:z,...`: the summon module's
+    /// victims on the displayed frame's ground, off retail's position ring.
+    /// Set by the retail-compare image channel.
+    pub battle_module_ground: Vec<legaia_engine_capture::ground_snap::GroundSnap>,
     /// `LEGAIA_SEAT_HUD_GLIDES_LANDED=1`: the retail capture's HUD widget
     /// glides had all landed, so the captured frame lands the engine's too
     /// (`BattleState::land_battle_hud_glides`). Set by the retail-compare image
@@ -771,6 +781,11 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::retail_object_tilts`), stood on the
     /// capture frame (`World::seed_placement_tilt`).
     pub seat_tilts: Vec<(u16, i16, i16)>,
+    /// `LEGAIA_SEAT_TINTS=<flat>:<colour>:<blend>,..`: a retail state's
+    /// placements a ramp-pool slot tints, both words as the displayed frame
+    /// drew them (`legaia_parity::retail_compare::retail_actor_tints`), stood
+    /// on the capture frame (`World::seed_npc_tint`).
+    pub seat_tints: Vec<(u16, u32, u16)>,
     /// `LEGAIA_SEAT_PANEL=<fields>`: a retail state's live image-panel
     /// widget (`legaia_parity::retail_compare::retail_panel`), installed on
     /// the capture frame - the vignette record that spawned it ran before
@@ -1861,6 +1876,16 @@ impl ScreenshotConfig {
                     let mut it = v.split(',').map(|n| n.trim().parse::<f32>().ok());
                     Some([it.next()??, it.next()??])
                 }),
+            battle_summon_eye: std::env::var("LEGAIA_BATTLE_SUMMON_EYE")
+                .ok()
+                .and_then(|v| {
+                    let w: Vec<Option<f32>> =
+                        v.split(',').map(|n| n.trim().parse::<f32>().ok()).collect();
+                    (w.len() == 3).then(|| [w[0], w[1], w[2]])
+                }),
+            battle_module_ground: std::env::var("LEGAIA_BATTLE_MODULE_GROUND")
+                .map(|v| legaia_engine_capture::ground_snap::ground_snaps_from_env(&v))
+                .unwrap_or_default(),
             gate_cam_target: std::cell::Cell::new(None),
             battle_cam_gate_target: std::env::var("LEGAIA_BATTLE_CAM_GATE_TARGET")
                 .ok()
@@ -2131,6 +2156,9 @@ impl ScreenshotConfig {
                 .unwrap_or_default(),
             seat_tilts: std::env::var("LEGAIA_SEAT_TILTS")
                 .map(|v| legaia_engine_capture::field_seeds::tilts_from_env(&v))
+                .unwrap_or_default(),
+            seat_tints: std::env::var("LEGAIA_SEAT_TINTS")
+                .map(|v| legaia_engine_capture::field_seeds::tints_from_env(&v))
                 .unwrap_or_default(),
             seat_morphs: std::env::var("LEGAIA_SEAT_MORPHS")
                 .map(|v| legaia_engine_capture::field_seeds::morphs_from_env(&v))

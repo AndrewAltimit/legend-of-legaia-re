@@ -37,7 +37,7 @@ Three rules apply to all of them:
 | [Turning parts](#turning-ambient-parts-text-balloons-and-notices) | `retail_turning_parts` | `LEGAIA_SEAT_TURNING_PARTS` | `World::seat_ambient_part_banks` |
 | Text balloon | `retail_balloon` | `LEGAIA_SEAT_BALLOON` | on the capture frame |
 | Incense notice | entry context `_DAT_8007B450` | `LEGAIA_SEAT_INCENSE_NOTICE` | at seeding |
-| [Scrollers, flipbooks](#vram-scrollers-and-flipbooks) | `retail_scroll_rects`, `retail_flipbook_rects` | `LEGAIA_SEAT_VRAM_RECTS` | `AmbientFxState::vram_rect_seed` |
+| [Scrollers, flipbooks, CLUT walk](#vram-scrollers-and-flipbooks) | `retail_scroll_rects`, `retail_flipbook_rects`, `retail_clut_walk_rects` | `LEGAIA_SEAT_VRAM_RECTS` | `AmbientFxState::vram_rect_seed` |
 | [Vertex morphs](#vertex-morph-envelopes) | `retail_morphs`, `retail_morph_weights` | `LEGAIA_SEAT_MORPHS`, `LEGAIA_SEAT_MORPH_WEIGHTS` | `World::seed_field_morph` |
 | [Walkers](#walkers-the-player-and-placed-objects-clips) | `retail_walkers` | `LEGAIA_SEAT_WALKERS` | `World::seed_ambient_walker` |
 | Other moving placements | `retail_displayed_movers` | `LEGAIA_SEAT_PLACEMENTS` | with the scripted seats |
@@ -48,6 +48,7 @@ Three rules apply to all of them:
 | Credit lines | `retail_sprite_seats` | `LEGAIA_SEAT_SPRITES`, `LEGAIA_SEAT_SPRITE_WAIT` | on the capture frame |
 | [Scene grade](#grades-attached-lights-and-rolled-parts) | `retail_scene_grade` | `LEGAIA_SEAT_GRADE` | `World::seat_held_scene_grade` |
 | Attached lights | `retail_attached_lights` | `LEGAIA_SEAT_LIGHTS` | `World::seat_attached_light` |
+| [Placement tints](#placement-tints) | `retail_actor_tints` | `LEGAIA_SEAT_TINTS` | `World::seed_npc_tint` |
 | Rolled mesh parts | `retail_mesh_parts` | `LEGAIA_SEAT_MESH_PARTS` | `World::install_mesh_part_snapshot` |
 | [Clear colour](#clear-colour-curvature-and-the-screens-timers) | `retail_clear_rgb` | `LEGAIA_SEAT_CLEAR` | on the capture frame |
 | Overworld curvature offset | `retail_curve_bias` | `LEGAIA_SEAT_CURVE_BIAS` | on the capture frame |
@@ -118,6 +119,13 @@ frames older and its own uploads are gone, so the seed works its phase out from 
 `frame step * 8`; integrate `(velocity * frame step * 8) >> 6` into each add; upload; then enter
 the move VM while the wait is below zero. The state therefore holds enough to walk back two ticks:
 
+- **The step of the lag's ticks.** The two ticks walked back ran on the two passes the displayed
+  frame lags by, so the walk takes their step where the state confirms it, as the scroller's rolls
+  do (`scroll_lag_step`): a battle history whose two newest entries are clamps ran both on step
+  `4`, while the history's rung reads `3`. `cort_evolved_card_doomsday_mid_cast`'s flesh cycler
+  set its hue and value rate `+4` on the RAM's tick; two step-`4` ticks back its adds read `36`,
+  and the rung's two step-`3` ticks read `28`, which left the flesh a 5-bit step off at `2434`
+  pixels.
 - **Ticks since the last run.** A program parked on a `WAIT_SET v` holds `v << 3` on the tick it
   ran and `frame step * 8` less on each tick after (`cell_fx_idle_ticks`). A run that ends on
   `WAIT_SET v` follows the one before by `(v << 3) / (frame step * 8) + 1` ticks.
@@ -441,6 +449,18 @@ rect is passed in the same file (`retail_flipbook_rects`). The displayed frame s
 copy that its own pass made, two ticks before the RAM's, and that copy's source is still in VRAM.
 `koin3` turns six frames onto `(704, 256)`, one a pass.
 
+### The CLUT walk
+
+The water and shimmer palettes are copied 16x1 by the CLUT-walk actors (`FUN_8001ADA4` case
+`0xB`, [world-map ground texturing](../../subsystems/world-map/ground-texturing.md#water-and-clut-animation)),
+and which strip frame a cell holds is time since the scene's entry. The same file passes each
+cell as the displayed frame sampled it (`retail_clut_walk_rects`): the actor's accumulator
+`+0x68` and next frame `+0x6E` are run back two ticks by the walker's own rule (a tick that left
+the accumulator at zero fired and stepped the frame; any other took one frame step off it), and
+the frame that state had copied last is read from its source strip. `map02_field_door_hop`'s
+ocean head `(0, 506)` holds frame `3` in the RAM and frame `2` on screen; seated, the still reads
+`.9950` against `.9480`.
+
 ## Vertex-morph envelopes
 
 ### Envelopes armed by op `0x4B`
@@ -487,6 +507,23 @@ began. The displayed position is two game frames older than `+0x14` / `+0x18`, s
 back twice by that one tick's move (`walker_displayed_seat`); a still walker keeps its place.
 `rikuroa_pre_caruban`'s Caruban walks `+32` Z a tick: at the RAM's `9792` it was drawn about eight
 pixels right of retail's frame, which shows `9728`.
+
+A walker on a facing ramp (op `0x04`) turns a step every tick, so its heading is taken back too
+(`displayed_ramp_heading`). The ramp's step `arc / remaining` truncates, and two headings a unit
+apart can step onto the same one, so the seat does not undo `+0x26`: it replays the leg from its
+start. The op before the leg is a ramp whose terminal tick stores its compass entry verbatim, and
+the cursor `+0x8B` counts the steps since. A displayed pass older than the leg is that many steps
+short of the end of the leg before it. The replay of the live leg has to land on the RAM's
+`+0x26`, or the seat keeps the RAM's word. A sidecar with `actor` rows outranks the rewind
+([the sidecar](seeding.md#the-displayed-frames-sidecar)); on the recaptured
+`conc3_ceremony_mist_monsters_displayed` the two agree. The seat reaches a placed object's stream too, whose
+heading the case-5 draw composes ([motion
+VM](../../subsystems/motion-vm.md#placed-objects-turn-on-their-streams)).
+
+Example: `conc3`'s Mist ring (record `18`) runs `04 04 0C` / `04 00 0C`, and
+`conc3_ceremony_mist_monsters_displayed` holds it four steps from `0x800` toward `0` on `2728`.
+The displayed pass drew `2388`; seated on the RAM's word, the ring's eight faces stood one face
+over and its mist texture moved with them.
 
 The headless half places the same walkers, including ones with the player engaged, at the resume
 tick before a talk starts, because the talk turns a placement to the bearing from its own
@@ -624,6 +661,22 @@ its from-values, because that frame captured them and drew the light unchanged.
 still draws `0x49`. With the seat `dream_noa_lights`, `dream_noa_name_dialog` and
 `dream_noa_desperate_dialog` read `1.000`.
 
+### Placement tints
+
+Field-VM `4C 81` fades a placement's draw tint, the far colour `+0x74` and its `IR0` `+0x78`,
+on a ramp-pool slot (`FUN_8003C5F0`, kind `3` for the colour and `2` for the blend). The fade's
+phase is the time since the op, which the replay re-times. The tick subtracts the frame step from
+the slot's `remaining` and stores the lerp of its endpoints, so the displayed pass's word is the
+same lerp `lag * step` further from the end, the install's `start` at most, the law
+`retail_object_tilts` uses. Every placement a live slot tints is passed with both words
+(`retail_actor_tints`, `LEGAIA_SEAT_TINTS`) and set on the capture frame
+(`World::seed_npc_tint`), the tween dropped.
+
+Example: `conc3_ceremony_mist_pillar_displayed`'s figure in the basin (flat `64`) fades out of a
+white cue, `0x400 -> 0` over `60` with `8` left. The RAM holds `136`; the displayed pass drew
+`273` on the state's step-`4` passes. Without the seat the figure drew a 5-bit step darker than
+retail's on most of its pixels.
+
 ### Mesh parts placed by a roll
 
 `juui1`'s vortex shards (stager record `0x3D0`, mesh `6`, two a spawn) each take a random roll
@@ -665,6 +718,11 @@ engine's offset on the capture frame (`LEGAIA_SEAT_CURVE_BIAS`, `retail_curve_bi
 changes every sixteen vsyncs from when the box first waited. The state's frame index and timer
 (`0x801C6004` / `0x801C6014`), taken back by the lag, are set on the capture frame
 (`LEGAIA_SEAT_PAGE_MARK`, `retail_page_mark`, `World::seat_page_mark_frame`).
+The kind's state is global, so the Incense wear-off notice's painter (`FUN_801F1B64`, whose
+marker call is `FUN_8002B994(1, 1, x + w - 0x10, y - 2)`) steps the same strip with no page
+waiting: a state with that notice armed takes the same seat (`retail_mark_strip_frame`), and the
+notice's mark draws it (`World::incense_notice_mark`). Like every call of the primitive, the mark
+shows 15 texels over 16 pixels (`cursor_prim_texel_span`).
 
 **Hand and triangle bob.** The hands and the pager triangles are drawn by the same primitive, with
 timers at `0x801C6010 + kind*4` that count vsyncs since the cursor arrived where it is. A menu or

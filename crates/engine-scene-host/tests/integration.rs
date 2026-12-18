@@ -33,6 +33,7 @@ mod cave01_naming_lead_mesh_disc;
 mod cave01_terra_talk_disc;
 mod chapter2_sebucus_hub_sweep_disc;
 mod chitei2_collapse_beats_disc;
+mod clut_walk_pool_actors_disc;
 mod code_lock_doman_disc;
 mod cold_boot_default_party_disc;
 mod cold_seat_walkable_disc;

@@ -277,6 +277,30 @@ pub fn tilts_from_env(v: &str) -> Vec<(u16, i16, i16)> {
         .collect()
 }
 
+/// `LEGAIA_SEAT_TINTS`: `flat:colour:blend`, `,`-joined - each placement's
+/// draw tint, the GTE far colour `+0x74` (`0xBBGGRR`) and its `IR0` `+0x78`.
+pub fn tints_env(tints: &[(u16, u32, u16)]) -> String {
+    tints
+        .iter()
+        .map(|(f, c, b)| format!("{f}:{c}:{b}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Inverse of [`tints_env`]; a malformed entry is dropped.
+pub fn tints_from_env(v: &str) -> Vec<(u16, u32, u16)> {
+    v.split(',')
+        .filter_map(|e| {
+            let mut f = e.split(':').map(str::trim);
+            Some((
+                f.next()?.parse().ok()?,
+                f.next()?.parse().ok()?,
+                f.next()?.parse().ok()?,
+            ))
+        })
+        .collect()
+}
+
 /// One ambient walker's live seat: flat MAN index `+0x50`, `+0x14` /
 /// `+0x18`, and the retail-space heading `+0x26`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

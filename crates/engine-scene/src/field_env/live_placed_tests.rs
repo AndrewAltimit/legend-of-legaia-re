@@ -38,3 +38,21 @@ fn model_swaps_take_the_first_placement_below_the_sentinel() {
         vec![Some(9), None, None, None, None]
     );
 }
+
+/// A turned draw stands on the table matrix of its live angles, as an
+/// untouched draw stands on its seed's: the turn undoes the seed's q3.12
+/// matrix exactly and applies the live one (`FUN_80026988`).
+#[test]
+fn a_turned_draw_stands_on_the_live_angles_table_matrix() {
+    let seed = [0x010, 0x300, 0x000];
+    let live = [0x010, 2388, 0x000];
+    let spawn = legaia_render_kernels::battle_intro::placement_rotation(seed[0], seed[1], seed[2])
+        .to_cols_array();
+    let turn = object_turn_matrix(seed, live);
+    let got = turn_placed_model(&spawn, &turn);
+    let want = legaia_render_kernels::battle_intro::placement_rotation(live[0], live[1], live[2])
+        .to_cols_array();
+    for (g, w) in got.iter().zip(want) {
+        assert!((g - w).abs() < 1e-6, "{got:?} vs {want:?}");
+    }
+}

@@ -152,6 +152,28 @@ impl World {
                     Some(legaia_engine_battle_loop::battle_state::TargetStepPick::Spell(spell_id));
             }
         }
+        // The one-enemy sub-cursor `0x5C` tints the monster slots on every
+        // pass it stands in: its head clears them (`jal 0x801DA6B4` with
+        // `a0 = 1` at `0x801D2590`), a cursor step stamps them (`a0 = 0` at
+        // `0x801D2634`), and the tail stamps them again while the flow byte
+        // still reads `0x5C` (`0x801D2770..0x801D2780`), so the pointed-at
+        // monster draws on the stamped weight `0x1000` and a confirm or a
+        // cancel leaves them cleared.
+        //
+        // PORT: FUN_801D0748 (`0x801D2590..0x801D2780`)
+        {
+            use legaia_engine_battle::battle_magic::SpellPhase;
+            let enemy_cursor = |p: &SpellPhase| match p {
+                SpellPhase::Targeting { picker, .. } if picker.kind().picks_enemy() => {
+                    Some(picker.state())
+                }
+                _ => None,
+            };
+            let now = enemy_cursor(&menu.phase);
+            if enemy_cursor(&phase_before).is_some() || now.is_some() {
+                self.apply_target_cursor_tint(menu.actor, now);
+            }
+        }
         // The kernel's confirm writes over the step it queued this frame
         // (`lh a0,0x15a(gp)` at `0x80032D14` / `0x80032D2C`), so the press
         // decides when both land together.

@@ -545,11 +545,23 @@ pub const SPELL_NAME_ADVANCE_RA_SERU: i32 = 32;
 /// Second description line, one row pitch under [`DESC_SEAT`]
 /// (screenshot-read: `Attack all enemies.` sits at y 146).
 pub const DESC_LINE_PITCH: i32 = 14;
-/// The `Lv` tab plate's glyph pen and interior width (screenshot-read: the
-/// gold plate spans x `188..=247`, y `8..=28`).
-pub const SPELL_LV_TAB: ((i32, i32), i32) = ((196, 12), 43);
-/// The `MP` tab plate's glyph pen and interior width (plate x `250..=313`).
-pub const SPELL_MP_TAB: ((i32, i32), i32) = ((258, 12), 47);
+/// The `Lv` tab plate's glyph pen and interior width: placement record
+/// `0x64` (`0x80076C10 + 0x64 * 24`), seat B `(196, 14)` less the walker's
+/// `2` (`0x801D9368`) and content width `+0x06 = 45`, so the gold plate
+/// spans x `188..=248`.
+pub const SPELL_LV_TAB: ((i32, i32), i32) = ((196, 12), 45);
+/// The `MP` tab plate's glyph pen and interior width: placement record
+/// `0x1F`, seat B `(257, 14)`, content width `49` (plate x `249..=313`,
+/// flush against the `Lv` plate).
+pub const SPELL_MP_TAB: ((i32, i32), i32) = ((257, 12), 49);
+
+/// The `Lv` tab's figure: its number record's x offset from the tab's pen
+/// and its cell count (`FUN_8003563C(0x0D, ctx + 0x15, 1, 0x26, 0, 1, 7)`
+/// at `0x801D1500..0x801D151C`).
+pub const SPELL_LV_FIGURE: (i32, i16) = (0x26, 1);
+/// The `MP` tab's figure (`FUN_8003563C(0x25, ctx + 0x13, 1, 0x1A, 0, 3, 7)`
+/// at `0x801D14D0..0x801D14F8`).
+pub const SPELL_MP_FIGURE: (i32, i16) = (0x1A, 3);
 
 /// The magic window's whole composition at rest, stage `[x, y, w, h]`: the
 /// tabs' top row down to the list's foot, the description's left edge to the
@@ -707,10 +719,22 @@ pub fn battle_spell_window_text(
         emit(&mut out, font, line, pen, DESC_INK, desc_origin, scale);
     }
     if let Some((lv, mp)) = frame.level_mp {
-        for ((((pen, interior), label), value), d) in [SPELL_LV_TAB, SPELL_MP_TAB]
+        // Each tab's label is its placement record's string (`0x64`:
+        // `" $"`, the space then font cell `0x24`, the level mark; `0x1F`:
+        // `"MP"`), and each figure is a number record the window's open
+        // registers on the tab's element (`FUN_8003563C` at
+        // `0x801D14D0..0x801D151C`): type `1` (a byte) on element `0x0D`
+        // (the `Lv` tab) at `x + 0x26`, one cell, and on element `0x25`
+        // (the `MP` tab) at `x + 0x1A`, three cells. `FUN_80031D00` draws
+        // every type through the 8x12 menu numeral cells (`uv = (8d,
+        // 0xD0)`, `0x80032108..0x80032130`) on the record's place walk.
+        for ((((pen, _), label), (value, (dx, cells))), d) in [SPELL_LV_TAB, SPELL_MP_TAB]
             .into_iter()
-            .zip(["Lv", "MP"])
-            .zip([lv.to_string(), mp.to_string()])
+            .zip([" $", "MP"])
+            .zip([
+                (u32::from(lv), SPELL_LV_FIGURE),
+                (u32::from(mp), SPELL_MP_FIGURE),
+            ])
             .zip(frame.slide.tabs)
         {
             let tab_origin = shifted(stage_origin, d, scale);
@@ -723,16 +747,20 @@ pub fn battle_spell_window_text(
                 tab_origin,
                 scale,
             );
-            let vw = font.layout_ascii(&value).advance_x as i32;
-            emit(
-                &mut out,
-                font,
-                &value,
-                (pen.0 + interior - vw, pen.1),
-                crate::READOUT_NORMAL,
-                tab_origin,
-                scale,
-            );
+            let value = i32::try_from(value).unwrap_or(i32::MAX);
+            for (cx, digit) in crate::battle_chrome::number_record_cells(value, cells) {
+                let ch = char::from(b'0' + digit.min(9));
+                let x = pen.0 + dx + i32::from(cx);
+                for mut td in crate::numeral_cell_draws(font, ch, (0, 0), crate::READOUT_NORMAL) {
+                    td.dst = (
+                        tab_origin.0 + (x + td.dst.0) * scale,
+                        tab_origin.1 + (pen.1 + td.dst.1) * scale,
+                        td.dst.2 * scale as u32,
+                        td.dst.3 * scale as u32,
+                    );
+                    out.push(td);
+                }
+            }
         }
     }
     out
@@ -1104,7 +1132,7 @@ mod tests {
             (HAND_SEAT.0, HAND_SEAT.1 + ROW_PITCH)
         );
         // Both tab plates are there: a left cap at each pinned plate edge.
-        for x in [188, 250] {
+        for x in [188, 249] {
             assert!(
                 sprites
                     .iter()

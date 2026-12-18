@@ -72,6 +72,29 @@ impl ClutWalkAnim {
         Self::Walk { table, state }
     }
 
+    /// How many CLUT-walk actors the scene's field init spawns: the entry
+    /// count of the table [`Self::install`] resolves (a field bundle's type-6
+    /// slot, a kingdom's slot 5), `0` when the scene carries none. Retail's
+    /// `FUN_801D6704` loops `FUN_80024CFC` once per entry
+    /// (`0x801D6CA4..0x801D6CD4`), each walker an actor on list `0`; the
+    /// legacy ocean-head fallback stands for no retail actor.
+    ///
+    /// REF: FUN_801D6704, FUN_80024CFC
+    pub fn walker_count(scene: &Scene) -> usize {
+        let table = if is_world_map_scene(&scene.name) {
+            scene
+                .entries
+                .iter()
+                .find_map(|e| clut_walk::from_kingdom_entry(&e.bytes).ok())
+        } else {
+            scene
+                .entries
+                .iter()
+                .find_map(|e| clut_walk::from_scene_bundle(&e.bytes).ok())
+        };
+        table.map_or(0, |t| t.entries.len())
+    }
+
     /// Resolve the scene's CLUT-walk animation and park its source strips
     /// into `vram`.
     ///

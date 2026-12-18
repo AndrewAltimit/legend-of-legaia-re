@@ -127,8 +127,19 @@ The magic window uses the item window's frame and lists the member's spells. A P
 | description window | the item description's rect, x `8..=167`, y `122..=164`; two lines, the spell's name then its scope (`Inferno` / `Attack all enemies.`), pitch 14 |
 | hand cursor | the item window's seat and pitch |
 | rows | eight per page; a leading element icon at the item rows' pen, the name 25 px right of it (32 px past the wider winged Ra-Seru icon) |
-| `Lv` / `MP` tabs | two gold tab plates top right, x `188..=247` and `250..=313`, y `8..=28`: the highlighted spell's level and MP cost |
+| `Lv` / `MP` tabs | two gold tab plates top right, placement records `0x64` and `0x1F` (seat B `(196, 14)` / `(257, 14)`, content widths `45` / `49`, gliding down from `y = -24`): plates x `188..=248` and `249..=313`, y `8..=28`; [labels and figures](#the-tabs-labels-and-figures) |
 | breadcrumbs | `Begin` \| member \| the Ra-Seru arm's label - the HUD's trail (record `0x0E`), not the window's |
+
+<a id="the-tabs-labels-and-figures"></a>
+
+**The tabs' labels and figures.** Each label is its record's string: `0x64` holds `" $"`, a space
+and font cell `0x24`, the level mark, and `0x1F` holds `"MP"`. The figures are number records,
+which the window's open registers on the tabs' elements (`FUN_8003563C` at
+`0x801D14D0..0x801D151C`): the MP cost `ctx[+0x13]` on element `0x25` at `x + 0x1A` in three
+cells, the level `ctx[+0x15]` on element `0x0D` at `x + 0x26` in one, both type `1` (a byte).
+`FUN_80031D00` draws every number record type through the 8x12 menu numeral cells
+(`uv = (8d, 0xD0)`, `0x80032108..0x80032130`) on the place walk the HUD's figures use, so the
+tabs' digits are the bold fixed-width ones, not the dialog font's.
 
 The magic window's target step closes both windows; with an all-enemies spell
 the screen keeps only the trail and an `All` plate.

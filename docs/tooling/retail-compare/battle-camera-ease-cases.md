@@ -74,6 +74,20 @@ child stands the close-up's focus on it (`LEGAIA_BATTLE_SUMMON_FOCUS`,
 `gizam_summon_mid_cast` reads `image` `1.000`; the two or three units of focus had drawn Noa two
 pixels right.
 
+The eye carries its own history the same way. Case `0x12` re-arms the close-up from the live eye
+every pass, and on step `2` the walker adds `2 * ceil(gap / 3)` a pass, an even amount, so a unit
+of parity never leaves the chain: a replay that set out one unit off retail stays one unit off
+however far it walks. `gimard_summon_start`'s walker tasks hold retail's eye `z` at `2161`, `2085`,
+`2009`, `1931` on four passes (the endpoints `2048`, `1971`, `1894`, `prescale(0x680 - 3 * acc)`,
+agree with the replay's); the replay walks `2162`, `2086`, `2008`, `1932`. Every endpoint, every
+increment and every step matches, and only the start differs. The harness reads the displayed
+pass's eye off the tasks (`walker_tasks::displayed_raw_pose_on`, `RetailBattle::summon_eye`) and
+the image child stands the close-up's eye on it (`LEGAIA_BATTLE_SUMMON_EYE`,
+`BattleCamera::align_summon_eye`). `iota_summon_mid_cast` `.9885` to `1.0000`,
+`mule_summon_mid_cast` `.9745` to `1.0000` (its creature's apparent pose gap was this unit),
+`gimard_summon_start` `.9885` to `.9997`, `juggernaut_summon_mid_cast` `.9927` to `.9999`.
+`LEGAIA_DIAG_NO_SUMMON_EYE` turns it off.
+
 <a id="a-re-armed-table-whose-endpoint-the-pass-moved"></a>
 
 ## Re-armed step tables

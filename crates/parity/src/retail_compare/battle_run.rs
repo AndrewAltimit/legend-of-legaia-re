@@ -1182,6 +1182,41 @@ pub(super) fn battle_image(
     // A summon close-up re-framed on the caster's body pair every pass: the
     // frame on screen stood on the pair of the pose three passes behind the
     // RAM's cursor, not the live pair (`RetailBattle::summon_focus`).
+    // ... and its eye where the walker tasks name it
+    // (`RetailBattle::summon_eye`).
+    if let Some(eye) = battle.summon_eye.filter(|e| e.iter().any(Option::is_some))
+        && std::env::var_os("LEGAIA_DIAG_NO_SUMMON_EYE").is_none()
+    {
+        let w = |v: Option<i32>| v.map_or_else(|| "-".to_string(), |v| v.to_string());
+        env.push((
+            "LEGAIA_BATTLE_SUMMON_EYE",
+            format!("{},{},{}", w(eye[0]), w(eye[1]), w(eye[2])),
+        ));
+    }
+    // A summon module's victims on the displayed frame's ground: the replay
+    // knocks them back on its own passes (`RetailBattle::module_band_ground`).
+    if !battle.module_band_ground.is_empty()
+        && std::env::var_os("LEGAIA_DIAG_NO_MODULE_GROUND").is_none()
+    {
+        let pc = battle.party_count.clamp(1, 3);
+        let snaps: Vec<_> = battle
+            .module_band_ground
+            .iter()
+            .map(
+                |&(seat, x, z)| legaia_engine_capture::ground_snap::GroundSnap {
+                    slot: pc + seat - 3,
+                    x,
+                    z,
+                    facing: None,
+                    body: None,
+                },
+            )
+            .collect();
+        env.push((
+            "LEGAIA_BATTLE_MODULE_GROUND",
+            legaia_engine_capture::ground_snap::ground_snaps_to_env(&snaps),
+        ));
+    }
     if let Some([x, z]) = battle.summon_focus {
         env.push(("LEGAIA_BATTLE_SUMMON_FOCUS", format!("{x},{z}")));
     }
@@ -1692,6 +1727,15 @@ pub(super) fn battle_image(
             }
         }
         tick += legaia_engine_capture::battle_drive::DRIVE_DEADLINE.max(u64::from(drive.budget()));
+    }
+    // The camera the displayed frame was drawn with, recorded by the
+    // capture at that pass's view build (`DisplayedFrame::battle_pose`):
+    // stood on after every other seat, in place of the walk-backs' pick.
+    if let Some(p) = retail.displayed.as_ref().and_then(|d| d.battle_pose()) {
+        env.push((
+            "LEGAIA_SEAT_BATTLE_DRAWN_CAM",
+            legaia_engine_capture::camera_align::cam_pose_to_env(&p),
+        ));
     }
     match crate::retail_compare_image::engine_frame_with(
         exe,

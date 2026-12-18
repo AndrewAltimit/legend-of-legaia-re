@@ -309,6 +309,13 @@ pub struct FieldNpcState {
     /// (op `0x0E`), keyed by bind record; both hosts draw the record's
     /// placed objects with that mesh instead of the `.MAP` pack slot.
     pub(crate) object_models: std::collections::BTreeMap<usize, i16>,
+    /// The `+0x26` an object's stream turned (ops `0x04` / `0x0D` and the
+    /// directional steps), keyed by bind record, for an object with no
+    /// object-bind channel to hold it: the case-5 draw composes the actor's
+    /// angles ([`crate::world::World::object_draw_turns`]). An object with a
+    /// channel keeps the word on its context's `field_26`, the one `+0x26`
+    /// both its script and its stream write.
+    pub(crate) object_headings: std::collections::BTreeMap<usize, u16>,
     /// Every animated actor's side-buffer look rotation (field-VM `4C 45`)
     /// and the ramps driving it - [`legaia_engine_field::actor_look`].
     pub looks: legaia_engine_field::actor_look::ActorLooks,
@@ -531,6 +538,7 @@ impl FieldNpcState {
             ambient_engage_owner: None,
             object_ambient: std::collections::BTreeMap::new(),
             object_models: std::collections::BTreeMap::new(),
+            object_headings: std::collections::BTreeMap::new(),
             looks: Default::default(),
             animate: false,
             anim_cues: std::collections::HashMap::new(),

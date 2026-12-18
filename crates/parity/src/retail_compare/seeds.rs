@@ -28,11 +28,10 @@ pub fn retail_stream_turns(ram: &[u8], n: u32) -> bool {
     retail_stream_heading_op(ram, n).is_some()
 }
 
-/// The first heading op of the variant node `n`'s ambient stream PC sits in
-/// (`None` when the node runs no ambient stream or the variant never turns
-/// it): which op makes `+0x26` stream history.
-pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
-    use legaia_scene_formats::man_motion::op_width;
+/// Node `n`'s ambient stream (`+0x10 & 0x80`, the stream `+0x80`): the
+/// code start of the variant its PC sits in (`*(+0x80) + *(+0x84)`, the
+/// variant table `[u16 selector][s16 delta]` the preamble walks) and the PC.
+fn stream_variant_code(ram: &[u8], n: u32) -> Option<(u32, u32)> {
     let flags = game_anchors::u32_at(ram, n + 0x10);
     if flags & 0x80 == 0 {
         return None;
@@ -42,9 +41,7 @@ pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
         return None;
     }
     let pc = stream + u32::from(game_anchors::u16_at(ram, n + 0x84));
-    // The variant whose code holds the PC.
     let mut header = stream;
-    let mut code = None;
     for _ in 0..64 {
         let selector = game_anchors::u16_at(ram, header);
         let delta = game_anchors::i16_at(ram, header + 2);
@@ -54,15 +51,99 @@ pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
             header + delta as u32
         };
         if (header + 4..end).contains(&pc) {
-            code = Some(header + 4);
-            break;
+            return Some((header + 4, pc));
         }
         if end == u32::MAX {
             break;
         }
         header = end;
     }
-    let mut at = code?;
+    None
+}
+
+/// The heading node `n`'s op-`0x04` facing ramp drew `passes` stream ticks
+/// before the RAM's: `None` when its PC is not on an op `0x04` whose leg the
+/// stream reached from another op-`0x04` leg.
+///
+/// The ramp is not undone from `+0x26` alone. Its step `arc / remaining`
+/// truncates, so two headings a unit apart can step to the same one. It is
+/// replayed from the leg's start instead: the op before it in the variant
+/// (the last one before the loop-back `0x01` when the PC is on the first)
+/// is a ramp whose terminal tick stores its compass entry verbatim, and the
+/// cursor `+0x8B` counts the ticks this leg has stepped since
+/// (`0x800385D0..0x800386A0`, the cursor unit-per-tick, not frame-scaled).
+/// The terminal tick runs the next op in the same tick, so a leg spends
+/// `b2 & 0x7F` ticks and the one before a cursor-`c` leg ended `c` ticks
+/// back: a displayed pass further back than that is on the previous leg,
+/// that many steps short of its end. The replay of the live leg must land
+/// on the RAM's `+0x26`, or the seat keeps the RAM's word.
+///
+/// `conc3`'s Mist rings over the plaza basin (records `14`, `16`, `17` and
+/// `18`, `04 04 0C` / `04 00 0C`) are such legs:
+/// `conc3_ceremony_mist_monsters_displayed` holds record `18` at cursor `4`
+/// on `2728`, and the displayed pass drew `2388`.
+// REF: FUN_80038158 (case `0x04`, `0x8003859C`)
+pub(super) fn displayed_ramp_heading(ram: &[u8], n: u32, passes: u32) -> Option<u16> {
+    use legaia_engine_motion_vm::ambient_motion::heading_lut_retail;
+    use legaia_engine_motion_vm::motion_vm::rotate_step;
+    use legaia_scene_formats::man_motion::op_width;
+    let (code, pc) = stream_variant_code(ram, n)?;
+    // The variant's ops up to its loop-back, and which one the PC is on.
+    let mut ops = Vec::new();
+    let mut at = code;
+    for _ in 0..256 {
+        let op = game_anchors::u8_at(ram, at);
+        match (op, op_width(op)) {
+            (0x01, _) | (_, None) => break,
+            (_, Some(w)) => {
+                ops.push(at);
+                at += w as u32;
+            }
+        }
+    }
+    let i = ops.iter().position(|&a| a == pc)?;
+    let before = |k: usize| ops[(k + ops.len() - 1) % ops.len()];
+    // A ramp leg's heading after `steps` ticks, from the compass entry the
+    // ramp before it landed on; `None` unless both are op-`0x04` legs.
+    let leg = |at: u32, steps: u32| -> Option<u16> {
+        let prev = ops[(ops.iter().position(|&a| a == at)? + ops.len() - 1) % ops.len()];
+        if prev == at
+            || game_anchors::u8_at(ram, at) != 0x04
+            || game_anchors::u8_at(ram, prev) != 0x04
+        {
+            return None;
+        }
+        let b1 = game_anchors::u8_at(ram, at + 1);
+        let frames = u32::from(game_anchors::u8_at(ram, at + 2) & 0x7F);
+        if steps > frames {
+            return None;
+        }
+        let target = heading_lut_retail(b1);
+        let decreasing = b1 & 0x80 != 0;
+        let start = heading_lut_retail(game_anchors::u8_at(ram, prev + 1));
+        Some((0..steps).fold(start, |h, c| {
+            rotate_step(h, target, decreasing, 1, frames - c)
+        }))
+    };
+    let cursor = u32::from(game_anchors::u8_at(ram, n + 0x8B));
+    if cursor == 0 || leg(pc, cursor)? != game_anchors::u16_at(ram, n + 0x26) {
+        return None;
+    }
+    if cursor >= passes {
+        return leg(pc, cursor - passes);
+    }
+    let prev = before(i);
+    let frames = u32::from(game_anchors::u8_at(ram, prev + 2) & 0x7F);
+    leg(prev, (frames + cursor).checked_sub(passes)?)
+}
+
+/// The first heading op of the variant node `n`'s ambient stream PC sits in
+/// (`None` when the node runs no ambient stream or the variant never turns
+/// it): which op makes `+0x26` stream history.
+pub fn retail_stream_heading_op(ram: &[u8], n: u32) -> Option<u8> {
+    use legaia_scene_formats::man_motion::op_width;
+    let (code, _) = stream_variant_code(ram, n)?;
+    let mut at = code;
     for _ in 0..256 {
         if at >= 0x8020_0000 {
             break;
@@ -167,6 +248,17 @@ pub fn retail_page_mark(ram: &[u8]) -> Option<u8> {
     {
         return None;
     }
+    retail_mark_strip_frame(ram)
+}
+
+/// The kind-1 strip frame the displayed frame drew, whichever painter called
+/// the primitive: the RAM's frame word, flipped when its timer is younger
+/// than the display lag. The kind's state is global (`0x801C6004` /
+/// `0x801C6014`), so the Incense wear-off notice's painter `FUN_801F1B64`,
+/// whose marker call is `FUN_8002B994(1, 1, x + w - 0x10, y - 2)`, steps the
+/// same strip the dialogue pager does. `None` when the words are not a
+/// two-frame strip's.
+pub fn retail_mark_strip_frame(ram: &[u8]) -> Option<u8> {
     let frame = game_anchors::u32_at(ram, PAGE_MARK_FRAME);
     let timer = game_anchors::u32_at(ram, PAGE_MARK_TIMER) as i32;
     if frame > 1 || !(0..16).contains(&timer) {
@@ -503,6 +595,120 @@ pub fn retail_flipbook_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
         }
     }
     out
+}
+
+/// The actor walker's draw kind for a CLUT-walk shimmer actor
+/// (`FUN_8001ADA4` case `0xB`, `+0x56`).
+const CLUT_WALK_KIND: u16 = 0xB;
+
+/// Every CLUT-walk cell as the displayed frame sampled it: the water and
+/// shimmer palettes the walker actors copy 16x1 onto their destinations
+/// (`FUN_8001ADA4` case `0xB`; port `ClutWalkAnim`).
+///
+/// An actor's record `+0x4C` is the table entry (`+1` frame count, `+4` /
+/// `+6` the destination, then per frame `+1` the hold and `+4` / `+6` the
+/// source strip); `+0x68` is its accumulator and `+0x6E` the frame it copies
+/// next. Each game tick the accumulator banks the frame step, and once it
+/// reaches the frame's hold the walker copies that frame, resets the
+/// accumulator to zero and steps the index. Which frame a destination holds
+/// is therefore time since the scene's entry, which the replay does not
+/// share; the displayed frame holds the copy of its own pass,
+/// [`DISPLAY_LAG_FRAMES`] ticks before the RAM's, and its source strip still
+/// stands in VRAM. `map02_field_door_hop`'s ocean head `(0, 506)` holds frame
+/// `3` in the RAM's pass and frame `2` on screen.
+pub fn retail_clut_walk_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
+    if vram.len() != 1024 * 512 * 2 {
+        return Vec::new();
+    }
+    let step = crate::retail_compare_battle::frame_step(ram);
+    let end = 0x8000_0000u32 + ram.len() as u32;
+    let mut out: Vec<SeededVramRect> = Vec::new();
+    for n in crate::retail_compare_script::actor_nodes(ram) {
+        if game_anchors::u16_at(ram, n + 0x56) != CLUT_WALK_KIND {
+            continue;
+        }
+        let rec = game_anchors::u32_at(ram, n + 0x4C);
+        if !(0x8000_0000..end.saturating_sub(8)).contains(&rec)
+            || game_anchors::u8_at(ram, rec) != 1
+        {
+            continue;
+        }
+        let frames = u32::from(game_anchors::u8_at(ram, rec + 1));
+        if frames == 0 || rec + 8 + frames * 8 > end {
+            continue;
+        }
+        let holds: Vec<u8> = (0..frames)
+            .map(|i| game_anchors::u8_at(ram, rec + 8 + i * 8 + 1))
+            .collect();
+        let Some(f) = clut_walk_displayed(
+            &holds,
+            game_anchors::u16_at(ram, n + 0x68),
+            game_anchors::u16_at(ram, n + 0x6E),
+            step,
+            DISPLAY_LAG_FRAMES,
+        ) else {
+            continue;
+        };
+        let at = rec + 8 + f as u32 * 8;
+        let (sx, sy) = (
+            usize::from(game_anchors::u16_at(ram, at + 4)),
+            usize::from(game_anchors::u16_at(ram, at + 6)),
+        );
+        let (dx, dy) = (
+            game_anchors::u16_at(ram, rec + 4),
+            game_anchors::u16_at(ram, rec + 6),
+        );
+        let rect = (dx, dy, 16, 1);
+        if sx + 16 > 1024 || sy >= 512 || usize::from(dx) + 16 > 1024 || dy >= 512 {
+            continue;
+        }
+        if out.iter().any(|(r, _)| *r == rect) {
+            continue;
+        }
+        let texels = (0..16)
+            .map(|col| {
+                let o = (sy * 1024 + sx + col) * 2;
+                u16::from_le_bytes([vram[o], vram[o + 1]])
+            })
+            .collect();
+        out.push((rect, texels));
+    }
+    out
+}
+
+/// The frame a CLUT-walk actor's destination held `lag` game ticks before
+/// the state whose accumulator is `acc` and next frame `idx`, at a frame step
+/// of `step` vsyncs: the walker's tick run backwards. A tick that left the
+/// accumulator at zero fired and stepped the index; any other took one step
+/// off it. Before a fire the accumulator stood at the last multiple of the
+/// step short of the fired frame's hold. `None` for a word the walker cannot
+/// have left (an index past the strip, an accumulator off the step).
+pub(super) fn clut_walk_displayed(
+    holds: &[u8],
+    acc: u16,
+    idx: u16,
+    step: u8,
+    lag: i32,
+) -> Option<usize> {
+    let n = holds.len();
+    let step = u32::from(step.max(1));
+    let mut idx = usize::from(idx);
+    if n == 0 || idx >= n {
+        return None;
+    }
+    let mut acc = u32::from(acc);
+    for _ in 0..lag {
+        if acc == 0 {
+            idx = (idx + n - 1) % n;
+            let hold = u32::from(holds[idx]);
+            acc = hold.div_ceil(step).saturating_sub(1) * step;
+        } else if acc >= step && acc % step == 0 {
+            acc -= step;
+        } else {
+            return None;
+        }
+    }
+    Some((idx + n - 1) % n)
 }
 
 /// The copies (`[sx, sy, w, h, dx, dy]`) of the row a flipbook had run `lag`
@@ -1249,6 +1455,66 @@ pub fn retail_object_tilts(ram: &[u8]) -> Vec<(u16, i16, i16)> {
         .collect()
 }
 
+/// The field placements a ramp-pool slot is tinting (`+0x74` colour, kind
+/// `3`, and `+0x78` blend, kind `2`: field-VM `4C 81`, `FUN_8003C5F0`), with
+/// both words as the displayed frame drew them: `(flat, colour, blend)`.
+/// The tick subtracts the frame step from `remaining` (`+0x14`) and stores
+/// the lerp of `start` / `end` by it, so the displayed frame's word is the
+/// same lerp `lag * step` higher, the install's `start` at most
+/// ([`retail_object_tilts`]'s law). The dispatcher stages the pair as the GTE
+/// far colour and `IR0` (`FUN_8001ADA4` -> `FUN_80043390`).
+///
+/// `conc3_ceremony_mist_pillar_displayed`'s basin soldier (flat `64`) fades
+/// out of a white cue, `0x400 -> 0` over `60` with `8` left: the RAM's
+/// `136`, the displayed `238`.
+// REF: FUN_80036D80 (the ticker), FUN_8003C5F0
+pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
+    let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
+    let slot = |dest: u32, kind: u16| {
+        (1..64u32).map(|i| RAMP_POOL + i * 0x20).find(|&s| {
+            game_anchors::u16_at(ram, s + 0x1E) != 0
+                && game_anchors::u32_at(ram, s + 4) == dest
+                && game_anchors::u16_at(ram, s + 0x18) == kind
+        })
+    };
+    let displayed = |s: u32, colour: bool| -> Option<i32> {
+        let start = game_anchors::u32_at(ram, s + 8) as i32;
+        let end = game_anchors::u32_at(ram, s + 0xC) as i32;
+        let total = game_anchors::u32_at(ram, s + 0x10) as i32;
+        let left = game_anchors::u32_at(ram, s + 0x14) as i32;
+        (total > 0).then(|| {
+            let left = (left + back).min(total);
+            if colour {
+                legaia_engine_motion_vm::ambient_motion::rgb_lerp(start, end, left, total, false)
+            } else {
+                end + (start - end) * left / total
+            }
+        })
+    };
+    let player = game_anchors::player_ptr(ram);
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let colour = slot(n + 0x74, 3);
+            let blend = slot(n + 0x78, 2);
+            if colour.is_none() && blend.is_none() || !seen.insert(flat) {
+                return None;
+            }
+            let c = colour
+                .and_then(|s| displayed(s, true))
+                .map_or(game_anchors::u32_at(ram, n + 0x74), |v| v as u32);
+            let b = blend
+                .and_then(|s| displayed(s, false))
+                .map_or(game_anchors::u16_at(ram, n + 0x78), |v| v as u16);
+            Some((flat, c & 0x00FF_FFFF, b))
+        })
+        .collect()
+}
+
 /// The player's clip words as the displayed frame stood them. The player's
 /// node ticks through its own handler `FUN_801D2298`, so
 /// [`retail_object_clips`] does not list it, and a seat stands it idle; a
@@ -1406,7 +1672,11 @@ pub fn retail_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
                 flat,
                 x,
                 z,
-                heading: game_anchors::u16_at(ram, n + 0x26) & 0x0FFF,
+                // A facing ramp turns the walker a step every tick: the
+                // displayed pass drew it `DISPLAY_LAG_FRAMES` steps back.
+                heading: displayed_ramp_heading(ram, n, DISPLAY_LAG_FRAMES as u32)
+                    .unwrap_or_else(|| game_anchors::u16_at(ram, n + 0x26))
+                    & 0x0FFF,
             })
         })
         .collect()
@@ -2122,13 +2392,16 @@ pub fn retail_sprite_arms(
 /// [`retail_sprite_arms`] as a capture's displayed-frame sidecar recorded the
 /// parts on the displayed pass ([`super::displayed_sidecar::PartRow`]): the
 /// parts that pass drew, in its list order, each on the position, banks,
-/// scale, colour word and level the pass's draw passes read. A part still
-/// standing on its node in the RAM keeps its pose entries and shape taken
-/// back from the RAM as [`retail_sprite_arms`] takes them.
+/// scale, colour word and level the pass's draw passes read, and, where the
+/// sidecar records them, its ring-shape words and packed pose (`pose_of`, by
+/// node). In an older sidecar a part still standing on its node in the RAM
+/// keeps its pose entries and shape taken back from the RAM as
+/// [`retail_sprite_arms`] takes them.
 pub fn retail_sprite_arms_displayed(
     ram: &[u8],
     lag: u16,
     parts: &[super::displayed_sidecar::PartRow],
+    pose_of: impl Fn(u32) -> Option<Vec<[u8; 8]>>,
 ) -> Vec<legaia_engine_core::world::ambient::SpriteArmSeed> {
     let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
     parts
@@ -2147,11 +2420,23 @@ pub fn retail_sprite_arms_displayed(
                 scale: p.scale,
                 colour: p.colour,
                 level: p.level,
-                pose: from_ram
-                    .as_ref()
-                    .map(|s| s.pose.clone())
-                    .unwrap_or_default(),
-                shape: from_ram.and_then(|s| s.shape),
+                // The pose entries and ring words the pass drew with, where
+                // the sidecar recorded them; else taken back from the RAM.
+                // (a sidecar that records the ring words records a mode-6
+                // part's pose too, so a part with none drew no pose).
+                pose: if p.shape.is_some() {
+                    pose_of(p.node).unwrap_or_default()
+                } else {
+                    from_ram
+                        .as_ref()
+                        .map(|s| s.pose.clone())
+                        .unwrap_or_default()
+                },
+                shape: if p.shape.is_some() {
+                    p.shape
+                } else {
+                    from_ram.and_then(|s| s.shape)
+                },
             })
         })
         .collect()
@@ -2809,6 +3094,14 @@ pub(super) fn cell_fx_displayed_phase(
         return Some(cell);
     }
     let lag = DISPLAY_LAG_FRAMES;
+    // The ticks taken back ran on the lag's own passes: a battle history
+    // whose two newest entries are clamps ran both on step `4`, where the
+    // history's rung reads `3` ([`scroll_lag_step`]). The evolved-Cort
+    // arena's flesh cycler (`0x80078760`, CLUT `(32, 479)`) in
+    // `cort_evolved_card_doomsday_mid_cast` set its hue / value rate `+4`
+    // on the RAM's tick: two step-`4` ticks back the adds read `36`, where
+    // the rung's two step-`3` ticks read `28`.
+    let step = scroll_lag_step(ram, lag);
     let k = cell_fx_idle_ticks(ram, n, step)?;
     let vel = [
         game_anchors::i16_at(ram, n + 0x96),
@@ -4220,5 +4513,58 @@ mod object_tilt_tests {
         assert_eq!(retail_object_tilts(&ram(-2, Some(6))), vec![(11, 0, -4)]);
         assert_eq!(retail_object_tilts(&ram(-19, Some(57))), vec![(11, 0, -20)]);
         assert_eq!(retail_object_tilts(&ram(-7, None)), vec![(11, 0, -7)]);
+    }
+}
+
+#[cfg(test)]
+mod displayed_ramp_heading_tests {
+    use super::displayed_ramp_heading;
+
+    const NODE: u32 = 0x8001_0000;
+    const STREAM: u32 = 0x8002_0000;
+
+    /// A RAM with `conc3`'s Mist-ring stream (`04 04 0C` / `04 00 0C`, loop),
+    /// the node on the leg at `pc` with ramp cursor `cursor` and `+0x26`
+    /// `heading`.
+    fn ram(pc: u16, cursor: u8, heading: u16) -> Vec<u8> {
+        let mut r = vec![0u8; 0x20_0000];
+        let code: &[u8] = &[
+            0xFF, 0xFF, 0x0B, 0x00, // default variant
+            0x04, 0x04, 0x0C, // 4: toward 0x800
+            0x04, 0x00, 0x0C, // 7: toward 0
+            0x01,
+        ];
+        let s = (STREAM & 0x1F_FFFF) as usize;
+        r[s..s + code.len()].copy_from_slice(code);
+        let n = (NODE & 0x1F_FFFF) as usize;
+        r[n + 0x10..n + 0x14].copy_from_slice(&0x80u32.to_le_bytes());
+        r[n + 0x26..n + 0x28].copy_from_slice(&heading.to_le_bytes());
+        r[n + 0x80..n + 0x84].copy_from_slice(&STREAM.to_le_bytes());
+        r[n + 0x84..n + 0x86].copy_from_slice(&pc.to_le_bytes());
+        r[n + 0x8B] = cursor;
+        r
+    }
+
+    /// `conc3_ceremony_mist_monsters_displayed`'s ring: four steps from
+    /// `0x800` toward `0` hold `2728`, and two passes back it stood on
+    /// `2388`. A leg one step old was two passes back on the leg before it,
+    /// a step short of that leg's end; a `+0x26` the leg cannot reach, or a
+    /// PC off a ramp, keeps the RAM's word.
+    #[test]
+    fn the_displayed_pass_replays_the_leg_from_its_start() {
+        assert_eq!(
+            displayed_ramp_heading(&ram(7, 4, 2728), NODE, 2),
+            Some(2388)
+        );
+        assert_eq!(
+            displayed_ramp_heading(&ram(7, 4, 2728), NODE, 0),
+            Some(2728)
+        );
+        assert_eq!(
+            displayed_ramp_heading(&ram(7, 1, 2218), NODE, 2),
+            Some(1877)
+        );
+        assert_eq!(displayed_ramp_heading(&ram(7, 4, 2729), NODE, 2), None);
+        assert_eq!(displayed_ramp_heading(&ram(10, 4, 2728), NODE, 2), None);
     }
 }

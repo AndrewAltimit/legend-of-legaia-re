@@ -283,6 +283,16 @@ yaw, `+0x0C` roll), and retail composes all three as `Rx * Ry * Rz`
 `legaia_render_kernels::battle_intro::placement_rotation`, the browser's is
 `placementModelEuler` in `site/js/webgl-math.js`).
 
+A placed object a script or its motion stream turns draws on the same table
+matrix of its live angles: the case-5 draw rebuilds it from the actor's
+`+0x24..+0x28` every frame (`FUN_8001ADA4`, `addiu a0,s0,0x24` /
+`jal 0x80026988` at `0x8001AF04`). The port turns the spawn model by
+`R(live) * R(seed)^-1` with both matrices the q3.12 table pair and the seed's
+undone by its inverse (`field_env::object_turn_matrix`). An exact-trigonometry
+turn stood a turned draw's corners up to a pixel off the GTE's: on
+`conc3_ceremony_mist_monsters_displayed` the Mist ring's sheets left 595
+differing pixels that way, and none on the table matrix.
+
 The yaw-only builders (`placementModelScaled*`) take a **negated** yaw,
 because their inline `Ry` is transposed and the two negations cancel. That
 cancellation is specific to `Ry`: a tilted placement has to be handed a whole

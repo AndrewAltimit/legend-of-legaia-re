@@ -183,13 +183,16 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.incense_notice_mark() {
-                out.sprites.push(ui::notice_mark_sprite(
-                    legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
-                        [usize::from(frame) & 1],
-                    pos,
-                    origin,
-                    scale,
-                ));
+                push_notice_mark(
+                    &mut out.sprites,
+                    ui::notice_mark_sprite(
+                        legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
+                            [usize::from(frame) & 1],
+                        pos,
+                        origin,
+                        scale,
+                    ),
+                );
             }
         }
         if let Some(line) = host.incense_notice_line() {
@@ -214,13 +217,16 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.art_notice_mark() {
-                out.sprites.push(ui::notice_mark_sprite(
-                    legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
-                        [usize::from(frame) & 1],
-                    pos,
-                    origin,
-                    scale,
-                ));
+                push_notice_mark(
+                    &mut out.sprites,
+                    ui::notice_mark_sprite(
+                        legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
+                            [usize::from(frame) & 1],
+                        pos,
+                        origin,
+                        scale,
+                    ),
+                );
             }
         }
         if let Some(lines) = host.art_notice_lines() {
@@ -242,13 +248,16 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.genesis_notice_mark() {
-                out.sprites.push(ui::notice_mark_sprite(
-                    legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
-                        [usize::from(frame) & 1],
-                    pos,
-                    origin,
-                    scale,
-                ));
+                push_notice_mark(
+                    &mut out.sprites,
+                    ui::notice_mark_sprite(
+                        legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
+                            [usize::from(frame) & 1],
+                        pos,
+                        origin,
+                        scale,
+                    ),
+                );
             }
         }
         for (pen, line) in host.genesis_notice_lines().unwrap_or_default() {
@@ -273,6 +282,15 @@ pub fn field_message_frame(
             ));
     }
     out
+}
+
+/// A notice painter's page mark is a `FUN_8002B994` kind-1 call, whose quad
+/// shows 15 texels over 16 pixels (`ui::cursor_prim_texel_span`), as the
+/// pager's own mark does.
+fn push_notice_mark(out: &mut Vec<SpriteDraw>, d: SpriteDraw) {
+    let (body, edge) = ui::cursor_prim_texel_span(d);
+    out.push(body);
+    out.extend(edge);
 }
 
 /// The live dialog source for these inputs
@@ -373,15 +391,19 @@ mod tests {
         let got: Vec<_> = f.sprites.iter().map(|s| s.dst).collect();
         let mut want: Vec<_> = want.iter().map(|s| s.dst).collect();
         // The painter's page mark at `(x + w - 0x10, y - 2)`, on top.
-        want.push(
+        // It is the cursor primitive's quad: 15 texels over 16 pixels.
+        let mut mark = Vec::new();
+        push_notice_mark(
+            &mut mark,
             ui::notice_mark_sprite(
                 legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON[0],
                 (0x10E, 0x1E),
                 origin,
                 scale,
-            )
-            .dst,
+            ),
         );
+        assert_eq!(mark.len(), 2);
+        want.extend(mark.iter().map(|s| s.dst));
         assert_eq!(got, want);
         assert!(f.stage_texts.is_empty());
     }

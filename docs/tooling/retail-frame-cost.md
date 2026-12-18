@@ -24,6 +24,7 @@ cargo build --release -p psx-retail-exec
 | `frame-cost` | [each pass of the next frames](#the-frame-runner) |
 | `field-units`, `actor-units` | [cost per repeated unit](#per-unit-costs) of a field frame, or of one actor |
 | `actor-draws`, `actor-ticks` | every entry of the render lists or tick lists, with its cost |
+| `ot-dump` | every primitive the frame linked, in draw order: bucket, command, semi-transparency and ABR, vertices |
 | `battle-cost --mode ...` | [a battle frame by unit](#battle-frames-by-unit) |
 | `first-passes` | when retail's first game frames open after a save |
 

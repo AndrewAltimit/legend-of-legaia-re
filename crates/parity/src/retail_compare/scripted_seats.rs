@@ -287,6 +287,43 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
     out
 }
 
+/// The flats record `flat` (the flat MAN index a script gate names) turns
+/// toward another placement (`CC <flat> 85|8E|8F lo hi <target>`, the
+/// face-at leg [`beat_move_targets`] reads as a beat's history).
+///
+/// A gate on that record is replayed by the image child from its first
+/// opcode, so the child's own walk kernel runs those legs. Where the child
+/// takes its frame the display lag back
+/// (`ScriptGate::takes_displayed_frame`), a leg that landed inside the lag
+/// is still turning on that frame, and the RAM's landed heading is newer
+/// than the frame: `conc3_ceremony_mist_monsters_displayed`'s gate record
+/// (flat `90`) turns flat `61` toward flat `64` with `CC 3D 85 0F 00 40` and
+/// the state holds `61` landed on `2350`, where the replay's displayed frame
+/// is still on the turn.
+pub fn record_face_flats(man: &[u8], flat: u16) -> std::collections::BTreeSet<u16> {
+    let mut out = std::collections::BTreeSet::new();
+    let Ok(mf) = legaia_scene_formats::man_section::parse(man) else {
+        return out;
+    };
+    let Some((start, pc0, len)) =
+        legaia_engine_field::man_field_scripts::flat_record_span(&mf, man, usize::from(flat))
+    else {
+        return out;
+    };
+    let Some(body) = man.get(start..start + len) else {
+        return out;
+    };
+    for insn in LinearWalker::new(body, pc0).flatten() {
+        if let (Some(f), InsnInfo::MenuCtrl { .. }) = (insn.extended, &insn.info)
+            && body.get(insn.pc) == Some(&0xCC)
+            && matches!(body.get(insn.pc + 2), Some(0x85 | 0x8E | 0x8F))
+        {
+            out.insert(u16::from(f));
+        }
+    }
+    out
+}
+
 /// The retail placements standing exactly on a beat's `MOVE_TO` target for
 /// them, or parked where a beat parks them ([`beat_move_targets`]), as seats.
 pub fn scripted_seats(beats: &BeatMoves, facings: &[ActorFacing]) -> Vec<WalkerSeed> {

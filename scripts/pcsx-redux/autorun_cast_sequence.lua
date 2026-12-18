@@ -1458,6 +1458,8 @@ probe.run({
                 local sh = Support.File.open(probe.out_path("state_inject.rawsstate"), "TRUNCATE")
                 sh:writeMoveSlice(w); sh:close()
             end)
+            -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1).
+            probe.displayed.write(probe.out_path("state_inject.rawsstate"))
             PCSX.log(string.format("[inject t%d] state written: state_inject.rawsstate", elapsed))
         end
         -- Cast begin (0x28) is the state every Magic action passes through
@@ -1539,6 +1541,8 @@ probe.run({
                 local sh = Support.File.open(probe.out_path(string.format("state_%05d.rawsstate", elapsed)), "TRUNCATE")
                 sh:writeMoveSlice(w); sh:close()
             end)
+            -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1).
+            probe.displayed.write(probe.out_path(string.format("state_%05d.rawsstate", elapsed)))
         end
         local hp = {}
         for s = 0, 7 do

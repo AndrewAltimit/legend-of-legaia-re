@@ -4367,6 +4367,56 @@ fn a_bystander_dim_is_read_back_the_display_lag() {
     assert_eq!(displayed_dim_lanes(&ram, 0, 1), None);
 }
 
+/// A dim whose lanes landed on home inside the lag is dated by the acting
+/// seat's rings: Grand Beam's clip committed four step-`3` passes back, so
+/// the displayed frame (two passes back) drew `0x140`
+/// (`battle_jou_orb_v3_grand_beam_displayed_pass`). A commit on the
+/// displayed pass is left to the walk back.
+#[test]
+fn a_landed_dim_is_dated_by_the_acting_clip_commit() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put16(&mut ram, STEP_MODE, 0x10);
+    for i in 0..16 {
+        put16(&mut ram, FRAME_HISTORY + i * 2, 600);
+    }
+    let ctx = 0x801C_0000;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 0x13, 3);
+    let (actor, bystander) = (0x800E_D264, 0x800E_D538);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, actor);
+    put32(&mut ram, ACTOR_TABLE + 4 * 4, bystander);
+    let (cast, idle) = (0x800B_8044, 0x800B_1BE8);
+    put8(&mut ram, cast + 0x87, 1);
+    let ring = |ram: &mut Vec<u8>, commit: u32| {
+        for k in 0..8 {
+            let on_cast = k <= commit;
+            put32(
+                ram,
+                actor + 0x234 + k * 4,
+                if on_cast { cast } else { idle },
+            );
+            let cursor = if on_cast { 12 * (commit - k) } else { 216 };
+            put16(ram, actor + 0x17A + k * 2, cursor as u16);
+        }
+    };
+    ring(&mut ram, 4);
+    put8(&mut ram, bystander + 0x21C, 1);
+    put32(&mut ram, bystander + 0x0C, 0x1000);
+    put32(&mut ram, bystander + 0x04, 0x80 | 0x80 << 10 | 0x80 << 20);
+    assert_eq!(
+        displayed_dim_lanes(&ram, 4, 6),
+        Some((0x1000, 0x140 | 0x140 << 10 | 0x140 << 20))
+    );
+    // Committed on the displayed pass: the walk back's answer stands.
+    ring(&mut ram, 2);
+    put32(
+        &mut ram,
+        bystander + 0x04,
+        0x140 | 0x140 << 10 | 0x140 << 20,
+    );
+    assert_eq!(displayed_dim_lanes(&ram, 4, 6), None);
+}
+
 /// A fixed-colour arm's lanes come out walked back away from the arm's
 /// target at `8 * scale` a vsync (`battle_nilboa_neo_grude_power_up_mid_cast`:
 /// the soft red's `928 / 96 / 96` eight vsyncs back is `864 / 160 / 160`),

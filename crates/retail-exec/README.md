@@ -62,6 +62,10 @@ by kind and outcome), each priced from its own instructions
 `retail-exec actor-draws --scenario <label>` lists each actor-list entry's
 draws, groups, primitives, cycles, morph vertices and colour word;
 `actor-ticks` lists each tick-pass entry's handler and cycles.
+`retail-exec ot-dump --state <state>` runs whole frames and lists every
+primitive the last one linked, far bucket first: its bucket, command,
+semi-transparency and blend mode, and vertices, so the draw order between
+two kinds of primitive (a mesh and the fog's sheets, say) reads off the table.
 
 [`docs/tooling/retail-frame-cost.md`](../../docs/tooling/retail-frame-cost.md)
 compares these prices with PCSX-Redux's own profile of the same code.
