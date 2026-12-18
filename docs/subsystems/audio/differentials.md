@@ -136,8 +136,8 @@ A state saved in Monaural folds each cue voice to its larger side in retail's ke
 the port's mix, so the probe folds the port's registers to compare.
 
 `scripts/ci/cue-differential.py` runs both passes (the scenes, then `--battle`) and holds each
-state's count of differing rows to `scripts/ci/cue-differential-baseline.json` once one is
-committed: `--check` fails
+state's count of differing rows to a baseline beside it (`cue-differential-baseline.json`), once
+one is committed: `--check` fails
 where a count rises or a baselined state no longer seeds, and `--propose` writes a candidate.
 
 `--staged` prints, under each differing row, the descriptor row retail read and the key-on
