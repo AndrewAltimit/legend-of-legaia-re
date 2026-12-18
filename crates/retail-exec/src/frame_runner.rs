@@ -99,6 +99,99 @@ pub fn linked_primitives(m: &mut Memory) -> u32 {
     n
 }
 
+/// Every primitive linked into the frame's ordering table, in the order
+/// `DrawOTag` walks them (far bucket first), one CSV row each:
+/// `bucket,addr,words,cmd,semi,abr,x0,y0,..` with the vertices of a polygon,
+/// line or rectangle. `abr` is the polygon's own texpage ABR when textured,
+/// otherwise the last `0xE1` draw mode the walk passed (`-1` before any).
+pub fn ot_dump(m: &mut Memory) -> String {
+    let (base, len) = (m.rd32(OT_BASE), u32::from(m.rd16(OT_LEN)));
+    let mut out = String::from("bucket,addr,words,cmd,semi,abr,verts\n");
+    if base & 0x1FFF_FFFF >= 0x20_0000 || len == 0 || len > 0x4000 {
+        return out;
+    }
+    let table = (base & 0x00FF_FFFF)..((base & 0x00FF_FFFF) + len * 4);
+    let mut p = base.wrapping_add(len * 4 - 4) & 0x00FF_FFFF;
+    let mut bucket: i64 = -1;
+    let mut abr: i32 = -1;
+    for _ in 0..0x8_0000 {
+        let tag = m.rd32(0x8000_0000 | p);
+        if table.contains(&p) {
+            bucket = i64::from((p - table.start) / 4);
+        }
+        let n = tag >> 24;
+        if n != 0 {
+            let w: Vec<u32> = (1..=n).map(|i| m.rd32(0x8000_0000 | (p + i * 4))).collect();
+            let cmd = w[0] >> 24;
+            let mut verts = Vec::new();
+            let mut semi = 0;
+            let mut pabr = abr;
+            match cmd {
+                0x20..=0x3F => {
+                    let (gour, quad, tex) = (cmd & 0x10 != 0, cmd & 0x08 != 0, cmd & 0x04 != 0);
+                    semi = u32::from(cmd & 0x02 != 0);
+                    let nv = if quad { 4 } else { 3 };
+                    let mut i = 1usize;
+                    for v in 0..nv {
+                        if gour && v > 0 {
+                            i += 1;
+                        }
+                        if let Some(&xy) = w.get(i) {
+                            verts.push((xy as i16, (xy >> 16) as i16));
+                        }
+                        i += 1;
+                        if tex {
+                            if v == 1
+                                && let Some(&uv) = w.get(i)
+                            {
+                                pabr = ((uv >> 16 >> 5) & 3) as i32;
+                            }
+                            i += 1;
+                        }
+                    }
+                }
+                0x40..=0x5F => {
+                    semi = u32::from(cmd & 0x02 != 0);
+                    let gour = cmd & 0x10 != 0;
+                    let mut i = 1usize;
+                    for v in 0..2 {
+                        if gour && v > 0 {
+                            i += 1;
+                        }
+                        if let Some(&xy) = w.get(i) {
+                            verts.push((xy as i16, (xy >> 16) as i16));
+                        }
+                        i += 1;
+                    }
+                }
+                0x60..=0x7F => {
+                    semi = u32::from(cmd & 0x02 != 0);
+                    if let Some(&xy) = w.get(1) {
+                        verts.push((xy as i16, (xy >> 16) as i16));
+                    }
+                }
+                _ => {}
+            }
+            for &word in &w {
+                if word >> 24 == 0xE1 {
+                    abr = ((word >> 5) & 3) as i32;
+                }
+            }
+            let vs: Vec<String> = verts.iter().map(|(x, y)| format!("{x} {y}")).collect();
+            out.push_str(&format!(
+                "{bucket},{p:06X},{n},{cmd:02X},{semi},{pabr},{}\n",
+                vs.join(" ")
+            ));
+        }
+        let next = tag & 0x00FF_FFFF;
+        if next == 0x00FF_FFFF || next >= 0x20_0000 {
+            break;
+        }
+        p = next;
+    }
+    out
+}
+
 /// A routine whose cost a frame reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Routine {
@@ -353,4 +446,60 @@ fn seat_vram(cpu: &mut Cpu, bytes: &[u8]) {
             v[at(dx + i, dy + j)] = block[k];
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A two-entry `ClearOTagR` table with one additive `FT4` on the far
+    /// entry and one opaque `G3` on the near one: the dump walks far to near
+    /// and reads each packet's bucket, blend and vertices.
+    #[test]
+    fn ot_dump_walks_the_table_far_entry_first() {
+        let mut m = Memory::default();
+        let base = 0x8001_0000u32;
+        m.wr32(OT_BASE, base);
+        m.wr16(OT_LEN, 2);
+        // Entry 1 (far) -> FT4 -> entry 0 (near) -> G3 -> terminator.
+        let (ft4, g3) = (0x0002_0000u32, 0x0002_0100u32);
+        m.wr32(base + 4, ft4);
+        m.wr32(0x8000_0000 | ft4, (9 << 24) | base & 0x00FF_FFFF);
+        let words = [
+            0x2E80_8080u32,
+            0x0010_0020,
+            0x7F84_0000,
+            0x0010_0040,
+            0x003F_0000, // texpage word: ABR 1 (bit 5)
+            0x0030_0020,
+            0,
+            0x0030_0040,
+            0,
+        ];
+        for (i, w) in words.iter().enumerate() {
+            m.wr32(0x8000_0000 | (ft4 + 4 + 4 * i as u32), *w);
+        }
+        m.wr32(base, g3);
+        m.wr32(0x8000_0000 | g3, (6 << 24) | 0x00FF_FFFF);
+        let g = [
+            0x3000_00FFu32,
+            0x0001_0001,
+            0xFF,
+            0x0002_0002,
+            0xFF,
+            0x0003_0003,
+        ];
+        for (i, w) in g.iter().enumerate() {
+            m.wr32(0x8000_0000 | (g3 + 4 + 4 * i as u32), *w);
+        }
+        let out = ot_dump(&mut m);
+        let rows: Vec<&str> = out.lines().skip(1).collect();
+        assert_eq!(
+            rows,
+            [
+                "1,020000,9,2E,1,1,32 16 64 16 32 48 64 48",
+                "0,020100,6,30,0,-1,1 1 2 2 3 3",
+            ]
+        );
+    }
 }

@@ -126,6 +126,16 @@ enum Cmd {
         #[arg(long)]
         disc: Option<PathBuf>,
     },
+    /// Run whole frames off a state and list every primitive the last
+    /// frame linked into its ordering table, far bucket first (the order
+    /// `DrawOTag` draws them): `bucket,addr,words,cmd,semi,abr,x0,y0,..`.
+    OtDump {
+        #[command(flatten)]
+        state: StateArg,
+        /// Whole frames to run after the state's frame in progress.
+        #[arg(long, default_value_t = 1)]
+        frames: usize,
+    },
     Census {
         /// Labels in `scripts/scenarios.toml` with a PCSX-Redux state.
         #[arg(long, value_delimiter = ',')]
@@ -259,6 +269,18 @@ impl StateArg {
 
 fn main() -> Result<()> {
     match Cli::parse().cmd {
+        Cmd::OtDump { state, frames } => {
+            let s = state.load()?;
+            let mut run = FrameRunner::new(&s);
+            run.settle()?;
+            for _ in 0..frames {
+                run.frame()?;
+            }
+            print!(
+                "{}",
+                psx_retail_exec::frame_runner::ot_dump(&mut run.cpu.mem)
+            );
+        }
         Cmd::Census {
             scenario,
             list,
