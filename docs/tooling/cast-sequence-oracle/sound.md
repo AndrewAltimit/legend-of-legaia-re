@@ -86,6 +86,21 @@ Power Up, Element Change, Terror Scream, Void Accessories, Bull Charge, and the 
 Tornado Flame arts openers. Each plays one clip, which the engine's `xa.csv` lists, and their cue
 score of `1.000` is `0` of `0`. Only a `--sfx-callers` recording scores the clip.
 
+Recorded that way, eighteen of the nineteen call the dispatcher with the id the engine's `xa.csv`
+row makes (`0x100 + slot * 8 + channel`), and the eleven whose call falls inside the film pair
+it inside the tolerance. Grade `capture`. The other eight are mid-cast states:
+
+- Seven stand on the frame that dispatches the clip. The call is on the recording's vsync `0`,
+  ahead of the window a `--physical` film opens on its first vsync, so the report reads retail
+  `0`, engine `1` and lists the engine's clip as an extra. The ids agree (Lapis Wave `0x1C3`,
+  Paralyzing Wave `0x15B`, Clone `0x1A9`, White Shield `0x196`, Curse All `0x142`, Power Charge
+  `0x194`, Bull Charge `0x159`).
+- `map01_green_slime_divide` stands a frame past its dispatch (its caller log opens on vsync
+  `2`), so the recording holds no call and the film cannot score the engine's `0x141`.
+
+No film of the committed sets is recorded with `--sfx-callers`, so the baseline holds no `voice`
+row.
+
 ### Other sound logs
 
 Both are retail only.
