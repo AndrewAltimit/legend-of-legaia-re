@@ -1032,6 +1032,10 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
 /// state's older ordering table draws their packets undimmed (record 1:
 /// `0x808080`, `0x4F794F`, `0x497949`, where the RAM's record 0 draws
 /// `0x606060`), and seated so the still reads `.9634` against `.8741`.
+///
+/// Lanes on their home `0x80` say nothing of when they landed. Where the
+/// acting seat's history rings date the commit that raised the dim, the
+/// displayed lanes come off that date instead ([`dim_commit_dated_lanes`]).
 pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u16, u32)> {
     const DIM_HOME: i32 = 0x80;
     const NEUTRAL_LANE: i32 = 0x200;
@@ -1041,6 +1045,11 @@ pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u1
     }
     let blend = game_anchors::u32_at(ram, p + 0x0C);
     let word = game_anchors::u32_at(ram, p + 0x04);
+    if std::env::var_os("LEGAIA_DIAG_S86_NO_DIM_COMMIT_DATE").is_none()
+        && let Some(lanes) = dim_commit_dated_lanes(ram, word)
+    {
+        return Some((blend.min(0xFFFF) as u16, lanes | (word & 0xC000_0000)));
+    }
     let walk = 32 * i32::from(lag);
     let mut lanes = 0u32;
     for i in 0..3 {
@@ -1062,6 +1071,74 @@ pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u1
         lanes |= (back as u32) << (10 * i);
     }
     Some((blend.min(0xFFFF) as u16, lanes | (word & 0xC000_0000)))
+}
+
+/// A bystander's dim lanes on the displayed frame, dated by the commit that
+/// raised them, or `None` where the rings do not date it or the commit is
+/// not older than the displayed pass.
+///
+/// The clip commit `FUN_8004AD80` calls `FUN_8004E13C` when the committed
+/// entry's header byte `+0x87` is set (`lbu v0,0x87(v1)` / `jal 0x8004E13C`
+/// at `0x8004BE18..0x8004BE28`), raising the dim on every body but the
+/// acting seat `ctx[+0x13]` and its target. The acting seat's clip-record
+/// ring `+0x234` and cursor ring `+0x17A` hold one slot a pass, so the live
+/// clip's commit is the oldest slot of the run on its record, at cursor `0`.
+/// Arm 1 then eases each lane `32` a vsync from the neutral `0x200` toward
+/// its home `0x80` on every pass after the commit's
+/// ([`crate::retail_compare_battle::recent_pass_steps`] gives each pass's
+/// step). The date is taken only where it reproduces the RAM's own lanes.
+/// Pass for pass, the displayed frame drew the lanes of the passes after the
+/// commit up to its own.
+///
+/// `battle_jou_orb_v3_grand_beam_displayed_pass`: Orb `$3`'s Grand Beam clip
+/// (entry `10`, `+0x87 = 1`) committed four step-`3` passes back, so the two
+/// dimmed Orbs reached `0x80` on the RAM's pass and stood at `0x140` on the
+/// displayed one, two passes after the commit.
+fn dim_commit_dated_lanes(ram: &[u8], word: u32) -> Option<u32> {
+    const DIM_HOME: i32 = 0x80;
+    const NEUTRAL_LANE: i32 = 0x200;
+    const EASE_PER_VSYNC: i32 = 32;
+    let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
+    if !in_ram(ctx) {
+        return None;
+    }
+    let actor = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if actor >= 8 {
+        return None;
+    }
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + actor * 4);
+    if !in_ram(p) {
+        return None;
+    }
+    let rec = |k: u32| game_anchors::u32_at(ram, p + RING_RECORD + k * 4);
+    let cur = |k: u32| game_anchors::u16_at(ram, p + RING_CURSOR + k * 2);
+    let live = rec(0);
+    if !in_ram(live) || game_anchors::u8_at(ram, live + 0x87) == 0 {
+        return None;
+    }
+    let steps = crate::retail_compare_battle::recent_pass_steps(ram);
+    let commit = (0..steps.len() as u32 - 1)
+        .take_while(|&k| rec(k) == live)
+        .find(|&k| cur(k) == 0 && rec(k + 1) != live)?;
+    let eased = |passes: std::ops::Range<u32>| {
+        let vsyncs: i32 = passes.map(|k| i32::from(steps[k as usize])).sum();
+        (NEUTRAL_LANE - EASE_PER_VSYNC * vsyncs).max(DIM_HOME)
+    };
+    let now = eased(0..commit);
+    if (0..3).any(|i| (word >> (10 * i) & 0x3FF) as i32 != now) {
+        return None;
+    }
+    // A commit on the displayed pass or after it is left to the walk back:
+    // the pass that committed may or may not have drawn its own first ease
+    // (`battle_bubu2_spoon_heal_mid_cast` drew neutral there,
+    // `battle_jou_spoon_v3_hyper_heal_mid_cast` and
+    // `battle_jou_aluru_v3_aluru_cannon_mid_cast` did not), which the rings
+    // do not say.
+    if commit <= DISPLAYED_FRAMES_BACK {
+        return None;
+    }
+    let shown = eased(DISPLAYED_FRAMES_BACK..commit) as u32;
+    Some(shown | shown << 10 | shown << 20)
 }
 
 /// A seat's colour lanes `+0x04` as the displayed frame drew them, for a
