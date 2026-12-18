@@ -258,6 +258,12 @@ impl PlayWindowApp {
                 if let Some(shown) = sc.seat_menu_glide_pose {
                     cam.align_menu_glide_pose(shown, left);
                 }
+                // ... and on the pose the displayed pass's view build read,
+                // where the state's sidecar holds it: its pitch and yaw too,
+                // which the table's walk-back leaves to the engine's arm.
+                if let Some(drawn) = drawn_capture_pose() {
+                    cam.stand_on_pose(drawn);
+                }
             }
             if sc.seat_sideband_seek.is_some() {
                 self.session.host.world.casting.sideband_first_seek_seat = sc.seat_sideband_seek;
@@ -1234,13 +1240,7 @@ impl PlayWindowApp {
     /// (`FUN_80026F50`), which the RAM's walk-backs can leave a landed word
     /// off. HARNESS.
     fn seat_drawn_capture_camera(&mut self) {
-        static POSE: std::sync::OnceLock<Option<legaia_engine_camera::projection::BattleCamPose>> =
-            std::sync::OnceLock::new();
-        let Some(p) = *POSE.get_or_init(|| {
-            std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_CAM")
-                .ok()
-                .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v))
-        }) else {
+        let Some(p) = drawn_capture_pose() else {
             return;
         };
         if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
@@ -1719,4 +1719,16 @@ fn diag_cast_hide() -> Option<&'static Vec<u32>> {
         )
     })
     .as_ref()
+}
+
+/// `LEGAIA_SEAT_BATTLE_DRAWN_CAM`, read once: the pose a battle capture's
+/// displayed pass built its view from. HARNESS.
+fn drawn_capture_pose() -> Option<legaia_engine_camera::projection::BattleCamPose> {
+    static POSE: std::sync::OnceLock<Option<legaia_engine_camera::projection::BattleCamPose>> =
+        std::sync::OnceLock::new();
+    *POSE.get_or_init(|| {
+        std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_CAM")
+            .ok()
+            .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v))
+    })
 }

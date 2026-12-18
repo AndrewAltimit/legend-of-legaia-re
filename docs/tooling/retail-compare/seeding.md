@@ -192,8 +192,17 @@ build read (`DisplayedFrame::battle_pose`), handed to the image child as
 walk-backs that infer the displayed pose from the RAM ([the displayed frame](displayed-frame.md))
 leave a word that landed on its tween endpoint inside the lag a few values open, and the
 sidecar names the one on screen. The capture scripts that write a battle state with its sidecar
-are `autorun_cast_sequence.lua` (the inject state and every `LEGAIA_RAM_AT` state) and
-`autorun_battle_harvest.lua`.
+are `autorun_cast_sequence.lua` (the inject state and every `LEGAIA_RAM_AT` state),
+`autorun_battle_harvest.lua` and `autorun_battle_flow_capture.lua` (a prompt or first-menu frame
+of a state run on with no input).
+
+A round prompt caught with its far framing still walking takes its frame on the settle tick, not
+on a gate, and there the seat stands on the sidecar's pose beside the menu glide's own
+(`LEGAIA_SEAT_MENU_GLIDE_POSE`). The glide's walk-back gives the translation and focus and
+leaves the pitch and yaw to the engine's arm; `gaza2_card_first_menu_displayed`, the original's
+recipe replayed onto the original's own frame, holds pitch `15` and yaw `4090` on its displayed
+pass (the table steps them `9` and `-6` a frame) and reads `1.0000`, where the original and the
+recapture without the seat read `.9734`.
 
 | Still | Without the sidecar | `_displayed` |
 |---|---|---|
@@ -220,6 +229,10 @@ the seat draws it:
 | `battle_jou_mad_golem_forced_earthcrush_mid_cast_displayed` | `1.0000` | `1.0000` |
 | `battle_geremi_kabuki_rat_strike_displayed` | `.9997` | `.9314` |
 | `cort_evolved_ultra_charge_displayed` | `.9999` | `.9999` |
+
+Three more strikes recaptured the same way read `.9999` on the seat:
+`battle_map02_death_wings_strike_displayed` (TR z `4889` on its displayed pass, mid-walk),
+`battle_retona_songi_strike_displayed` and `battle_garmel_vera_v2_strike_displayed`.
 
 The Ultra Charge recapture's green backdrop band is `POLY_GT4`s (`0x3C`) on CLUT `0x77C2`, the
 cell `(32, 479, 16, 1)` the evolved Cort's cycler rewrites every pass (`FUN_80019D50`). Its

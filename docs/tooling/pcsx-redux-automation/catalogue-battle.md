@@ -53,6 +53,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): the probes that me
 | Probe | Captures | Run | Output / answer |
 |---|---|---|---|
 | [`autorun_battle_harvest.lua`](../../../scripts/pcsx-redux/autorun_battle_harvest.lua) | From a field state: walks until an encounter, plays each round with Spirit, and saves a raw state when a monster's action sits in a mid-action state (strike loop `0x1E`, cast `0x2B` / `0x2C`, module `0x6F` / `0x70`); pad only without `LEGAIA_WANT` | `--fast`, a retail field state; `LEGAIA_MAX_CAPS`, `LEGAIA_PER_KEY`, [`LEGAIA_WANT`](../capture-coverage.md#filling-the-worklist) | `<prefix>_m<id>_c<cat>_q<id>_<scene>_st<state>_v<vsync>.rawsstate`: corpus candidates for the [capture-coverage](../capture-coverage.md) worklist's enemy attacks; with `LEGAIA_SCENES=1` also one `<prefix>_scene_<label>_v<vsync>.rawsstate` per scene the walk reaches, once it has settled and the player moves |
+| [`autorun_battle_flow_capture.lua`](../../../scripts/pcsx-redux/autorun_battle_flow_capture.lua) | From a battle state, with no input: saves a raw state once the command flow `ctx[+0x06]` has sat `LEGAIA_HOLD` vsyncs on `LEGAIA_FLOW` (a first-menu or prompt frame), with its displayed-frame sidecar | a retail battle state; `LEGAIA_FLOW` (default `0x1E`), `LEGAIA_HOLD` (default `10`); the interpreter for `LEGAIA_DISPLAYED_SIDECAR=1` | `<prefix>_f<flow>_v<vsync>.rawsstate`, its sidecar and `flow.log` (one line per change of the flow byte) |
 
 ## Cast modules and battle voice
 

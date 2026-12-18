@@ -3290,6 +3290,7 @@ expected_active_scene = "jouine"
 description = "Evolved-Cort fight (scene jouine, formation [0xB5]) at the first command input (flow ctx[+6] = 0x1E), retail executable: cort_evolved_card_battle_init run on with no input until PROT 0968's arrival hands the flow back (0x0C -> 0x14 -> 0x1E about 3200 vsyncs in; loader-B tracker 0x8007BC4C = 0x49), checkpointed 10 vsyncs into 0x1E. The retail twin of cort_evolved_battle_first_menu (a location-rename image)."
 topics = ["battle", "boss", "Cort", "evolved Cort", "jouine", "PROT 0968", "card boot", "probe state"]
 
+
 [[scenarios]]
 slot = 255
 label = "gaza2_card_first_menu"
@@ -3300,6 +3301,15 @@ expected_active_scene = "korb3"
 description = "Gaza 2 fight (scene korb3, formation [0xA6]) at the first command input (flow ctx[+6] = 0x1E), retail executable: gaza2_card_battle_init run on with no input through the intro (0x0A -> 0x0B -> 0x14 -> 0x1E about 140 vsyncs in), checkpointed 10 vsyncs into 0x1E. The retail twin of battle_gaza2_prompt (an arts-AP-override image)."
 topics = ["battle", "boss", "Gaza", "korb3", "card boot", "probe state"]
 
+
+[[scenarios]]
+label = "gaza2_card_first_menu_displayed"
+backup_fingerprint = "69117dd36f43dad917d1260c24cfb3347885d5834f186d5762d57cdac7d98a7f"
+description = "Gaza 2 fight (scene korb3, formation [0xA6]) at the first command input (flow ctx[+6] = 0x1E), retail executable, recaptured with its displayed-frame sidecar: gaza2_card_battle_init run on with no input through the intro (0x0A at 44 vsyncs, 0x0B at 47, 0x14 at 139, 0x1E at 141), checkpointed 10 vsyncs into 0x1E by autorun_battle_flow_capture.lua. The recipe of gaza2_card_first_menu replayed on the interpreter. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb3"
+topics = ["battle", "boss", "Gaza", "korb3", "card boot", "probe state", "displayed sidecar"]
 [[scenarios]]
 label = "gaza2_card_pre_neo_star_slash"
 superseded_by = "gaza2_card_pre_neo_star_slash_displayed"
