@@ -1136,6 +1136,14 @@ impl WalkFilm {
                     .map_or(-1, |&(f, _)| i32::from(f));
                 writeln!(rec, "{t},{flat},{}", tl.pc)?;
             }
+            // The touched record the talk runner steps (retail's dialog SM
+            // `FUN_80039B7C` runs it on the touched actor's own context, so
+            // retail's row is that placement's `+0x9E`). A prop's record has
+            // no placement slot here and is written as flat `-2`.
+            if let Some(i) = world.dialog.inline.as_ref().filter(|i| !i.done) {
+                let flat = i.npc_slot.map_or(-2, |s| i32::from(n0 + u16::from(s)));
+                writeln!(rec, "{t},{flat},{}", i.pc)?;
+            }
             for (&slot, &(x, z)) in &world.npcs.positions {
                 let h = world.npcs.heading(slot).wrapping_sub(0x800);
                 // The placement's clip cursor, against retail's `+0x5C` /
