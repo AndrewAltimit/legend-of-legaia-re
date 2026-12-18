@@ -1070,7 +1070,7 @@ pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u1
     }
     let blend = game_anchors::u32_at(ram, p + 0x0C);
     let word = game_anchors::u32_at(ram, p + 0x04);
-    if std::env::var_os("LEGAIA_DIAG_S86_NO_DIM_COMMIT_DATE").is_none()
+    if std::env::var_os("LEGAIA_DIAG_NO_DIM_COMMIT_DATE").is_none()
         && let Some(lanes) = dim_commit_dated_lanes(ram, word)
     {
         return Some((blend.min(0xFFFF) as u16, lanes | (word & 0xC000_0000)));

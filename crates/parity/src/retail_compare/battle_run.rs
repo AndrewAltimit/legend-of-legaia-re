@@ -1185,7 +1185,7 @@ pub(super) fn battle_image(
     // ... and its eye where the walker tasks name it
     // (`RetailBattle::summon_eye`).
     if let Some(eye) = battle.summon_eye.filter(|e| e.iter().any(Option::is_some))
-        && std::env::var_os("LEGAIA_DIAG_S86_NO_SUMMON_EYE").is_none()
+        && std::env::var_os("LEGAIA_DIAG_NO_SUMMON_EYE").is_none()
     {
         let w = |v: Option<i32>| v.map_or_else(|| "-".to_string(), |v| v.to_string());
         env.push((
@@ -1196,7 +1196,7 @@ pub(super) fn battle_image(
     // A summon module's victims on the displayed frame's ground: the replay
     // knocks them back on its own passes (`RetailBattle::module_band_ground`).
     if !battle.module_band_ground.is_empty()
-        && std::env::var_os("LEGAIA_DIAG_S86_NO_MODULE_GROUND").is_none()
+        && std::env::var_os("LEGAIA_DIAG_NO_MODULE_GROUND").is_none()
     {
         let pc = battle.party_count.clamp(1, 3);
         let snaps: Vec<_> = battle

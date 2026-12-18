@@ -224,7 +224,7 @@ one live pair a pass, so in the module band (`0x35` / `0x36`) the harness reads 
 monster's pair two slots back (`RetailBattle::module_band_ground`) and the image child stands the
 victims there on the captured frame (`LEGAIA_BATTLE_MODULE_GROUND`). `palma_summon_mid_cast`
 `.9733` to `.9922`, the Theeder rows `.9801` / `.9806` to `.9890` / `.9879`; no other summon still
-moves. `LEGAIA_DIAG_S86_NO_MODULE_GROUND` turns it off.
+moves. `LEGAIA_DIAG_NO_MODULE_GROUND` turns it off.
 
 **Value rows.** A row-aimed cast's value window opens each row's name plate (records `0x60..`) and
 its value record (`0x5C..`) on one frame (`0x801E8128..`). The seed lists the plates' glides still

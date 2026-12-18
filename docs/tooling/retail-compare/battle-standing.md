@@ -159,7 +159,7 @@ display lag:
   pass itself the stills disagree on whether the commit's pass drew its first ease.
   `battle_jou_orb_v3_grand_beam_displayed_pass` holds the two dimmed Orbs on `0x80` four step-`3`
   passes after Grand Beam's commit, and draws them at `0x140` (`image` `.9652` to `.99999`).
-  `LEGAIA_DIAG_S86_NO_DIM_COMMIT_DATE` turns this off.
+  `LEGAIA_DIAG_NO_DIM_COMMIT_DATE` turns this off.
 - **A fixed-colour arm that is easing** (`LEGAIA_SEAT_ARM_LANES=slot:lanes`,
   `World::seat_battle_arm_lanes`, `ram_read::displayed_arm_lanes`). The arms `3`, `4` and `6..=10`
   of `+0x21C` ease each lane toward the arm's colour at `8 * scale` lane units a vsync (the scales

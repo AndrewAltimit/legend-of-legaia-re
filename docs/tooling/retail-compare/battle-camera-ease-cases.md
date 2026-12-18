@@ -86,7 +86,7 @@ the image child stands the close-up's eye on it (`LEGAIA_BATTLE_SUMMON_EYE`,
 `BattleCamera::align_summon_eye`). `iota_summon_mid_cast` `.9885` to `1.0000`,
 `mule_summon_mid_cast` `.9745` to `1.0000` (its creature's apparent pose gap was this unit),
 `gimard_summon_start` `.9885` to `.9997`, `juggernaut_summon_mid_cast` `.9927` to `.9999`.
-`LEGAIA_DIAG_S86_NO_SUMMON_EYE` turns it off.
+`LEGAIA_DIAG_NO_SUMMON_EYE` turns it off.
 
 <a id="a-re-armed-table-whose-endpoint-the-pass-moved"></a>
 

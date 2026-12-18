@@ -1600,7 +1600,7 @@ impl RetailBattle {
         // names ([`ram_read::party_ring_clip`]).
         if pool < 3 {
             if !matches!(self.seed_plan(), SeedPlan::Action { state: 0x1E, .. })
-                || std::env::var_os("LEGAIA_DIAG_S86_NO_PARTY_DISPLAYED_CLIP").is_some()
+                || std::env::var_os("LEGAIA_DIAG_NO_PARTY_DISPLAYED_CLIP").is_some()
             {
                 return None;
             }

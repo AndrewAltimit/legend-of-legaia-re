@@ -349,7 +349,7 @@ clip the engine plays (`ram_read::party_ring_clip`); the ring id `+0x1FB` is not
 off a reused slot keeps the old id. `battle_jou_party_vahn_chain_late` holds the chain's next
 arrow (table entry `16`) committed one pass back at cursor `32`, while the displayed slot still
 shows the arrow before it, entry `13` at `144`, under id `0`. Posed there, the frame reads `.9897`
-for `.9717`. `LEGAIA_DIAG_S86_NO_PARTY_DISPLAYED_CLIP` turns it off.
+for `.9717`. `LEGAIA_DIAG_NO_PARTY_DISPLAYED_CLIP` turns it off.
 
 The same seat covers other captures whose live clip is newer than the screen:
 

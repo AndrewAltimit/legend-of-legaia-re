@@ -343,10 +343,13 @@ fn an_object_bind_prologue_turn_reaches_the_draw() {
     ];
     let turned = legaia_engine_scene::field_env::turn_placed_model(&model, &m);
     assert_eq!(&turned[12..16], &[5.0, 6.0, 7.0, 1.0], "origin kept");
+    // R(live) * R(seed)^-1 off retail's q3.12 sine table (`euler_q12`), so
+    // the turn holds to the table's step, not to exact trigonometry.
     let a = f32::from(0x600u16 - 320) * std::f32::consts::TAU / 4096.0;
-    assert!((turned[0] - a.cos()).abs() < 1e-5);
+    let q12 = 2.0 / 4096.0;
+    assert!((turned[0] - a.cos()).abs() < q12, "{}", turned[0]);
     assert!(
-        (turned[8] - a.sin()).abs() < 1e-5,
+        (turned[8] - a.sin()).abs() < q12,
         "Ry: local +Z leans to +X"
     );
 
