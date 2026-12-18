@@ -8034,6 +8034,15 @@ expected_game_mode = 0x15
 expected_active_scene = "garmel"
 topics = ["battle", "enemy attack", "garmel", "harvest"]
 
+
+[[scenarios]]
+label = "battle_garmel_vera_v2_strike_displayed"
+backup_fingerprint = "203b949868eaac1033d8f2685d3a391afb739260435d31373a18409b3ef6e695"
+description = "garmel battle, formation [29, 64]: monster id 29 (seat 3) mid physical attack: category 3, action state 0x1E (strike loop), recaptured with its displayed-frame sidecar. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua, formation row picked by LEGAIA_WANT=64+29 (the MAN region rows point at it), monster HP cut to a third at round prompts from round 2 (LEGAIA_WOUND, LEGAIA_WOUND_EVERY), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD): saved 1344 vsyncs in, 8 vsyncs into the strike loop. The recipe of battle_garmel_vera_v2_strike replayed on the interpreter: the first round's strike, on the interpreter's own timing. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+topics = ["battle", "enemy attack", "garmel", "harvest", "displayed sidecar"]
 [[scenarios]]
 label = "battle_garmel_vera_v2_heal_mid_cast"
 backup_fingerprint = "4ed402f63bc0ecd4ea746933deec5a55338160770c093ae229c845145559c8f0"
