@@ -1043,6 +1043,15 @@ pub const FLAG_GOURAUD: u32 = 4;
 /// flat or Gouraud, so PSX mode's console rule reads it; the chrome's own
 /// draw-mode packets lower the bit ahead of buckets `0` and `1`.
 pub const FLAG_BLENDED_POLY: u32 = 8;
+/// A [`ScreenQuad::tpage`] bit a flat textured quad in a chrome bucket carries
+/// when its packet is drawn ahead of the chrome's first draw-mode packet, with
+/// the frame's dither still up: bit `9`, the draw-mode word's own dither bit,
+/// which a polygon's texture-page attribute leaves unused. The battle popup's
+/// digits are the case: `FUN_801DF6B8` links them at `ot + 4` after the HUD,
+/// so they head bucket `1` and draw before the HUD's `0xE100001E`. Such a
+/// quad takes [`FLAG_BLENDED_POLY`] as one behind the chrome does; the bit
+/// never reaches a vertex.
+pub const TPAGE_DITHER_UP: u16 = 1 << 9;
 /// The ordering-table buckets the 2D chrome links in, behind a draw-mode
 /// packet that lowers the dither bit: retail's `0` and `1`, and the one the
 /// port stands a window box in to keep it behind its own words.
@@ -1537,14 +1546,14 @@ fn push_prim(
             idx,
             q.xy,
             q.uv,
-            [q.clut as u32, q.tpage as u32],
+            [q.clut as u32, (q.tpage & !TPAGE_DITHER_UP) as u32],
             match q.gouraud {
                 Some(c) => std::array::from_fn(|i| tex_mod_factor(c[i])),
                 None => [tex_mod_factor(q.color); 4],
             },
             if q.gouraud.is_some() {
                 FLAG_TEXTURED | gouraud_flags(q.ot_index)
-            } else if q.ot_index >= CHROME_OT_BUCKETS {
+            } else if q.ot_index >= CHROME_OT_BUCKETS || q.tpage & TPAGE_DITHER_UP != 0 {
                 FLAG_TEXTURED | FLAG_BLENDED_POLY
             } else {
                 FLAG_TEXTURED
@@ -2393,6 +2402,39 @@ mod tests {
         let flat_v0 = geo.vertices[12];
         assert_eq!(flat_v0.flags, 0);
         assert_eq!(flat_v0.color, [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// A flat textured quad in a chrome bucket is undithered unless it is
+    /// marked as drawn ahead of the chrome's draw-mode packet
+    /// ([`TPAGE_DITHER_UP`]); the mark stays off the vertex's page word.
+    #[test]
+    fn chrome_quad_drawn_ahead_of_the_draw_mode_packet_is_dithered() {
+        let quad = |tpage| {
+            ScreenPrim::Textured(ScreenQuad {
+                xy: [(0, 0), (8, 0), (0, 8), (8, 8)],
+                uv: [(0, 0), (7, 0), (0, 7), (7, 7)],
+                clut: 0x7703,
+                tpage,
+                color: 0x0080_8080,
+                gouraud: None,
+                semi_transparent: false,
+                ot_index: 1,
+                depth: None,
+            })
+        };
+        let plain = build_geometry(&[quad(0x27)], 320, 240).vertices[0];
+        assert_eq!(plain.flags, FLAG_TEXTURED);
+        let ahead = build_geometry(&[quad(0x27 | TPAGE_DITHER_UP)], 320, 240).vertices[0];
+        assert_eq!(ahead.flags, FLAG_TEXTURED | FLAG_BLENDED_POLY);
+        assert_eq!(ahead.cba_tsb, plain.cba_tsb);
+        assert!(dithers_opaque_write(stamp_rule_flags(
+            ahead.flags,
+            psx_rule_flags(PsxScreenRule::Gpu, true)
+        )));
+        assert!(!dithers_opaque_write(stamp_rule_flags(
+            ahead.flags,
+            psx_rule_flags(PsxScreenRule::PcsxRedux, true)
+        )));
     }
 
     /// An untextured quad with per-corner colours is a `POLY_G4`: it carries

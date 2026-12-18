@@ -171,10 +171,11 @@ The chrome's draw-mode packet heads the HUD's run, not bucket `1` itself: a pack
 bucket after the HUD lands ahead of it and draws with the dither still up. The battle damage
 popup is one (`FUN_801DF6B8` links its digits at `ot + 4` after the HUD, and
 `battle_menu_rugi_barra_retail`'s table opens bucket `1` with the three digit `POLY_FT4`s, then
-`0xE100001E`). The console dithers those digits; the port's bucket rule (`CHROME_OT_BUCKETS`)
-writes them undithered, which shows only on a Mednafen capture, since PCSX-Redux leaves a flat
-textured polygon undithered (`battle_gimard_tail_fire_a` / `_b`, register row
-`popup-numeral-drawn-ahead-of-chrome-draw-mode`). A field
+`0xE100001E`). The console dithers those digits, so the port marks them as drawn with the dither
+up (`screen_prim::TPAGE_DITHER_UP`, set by `battle_numerals` on a quad at `POPUP_OT`) and they
+take the blended-polygon dither that the bucket rule (`CHROME_OT_BUCKETS`) keeps off the rest of
+the chrome. It shows only on a Mednafen capture, since PCSX-Redux leaves a flat textured polygon
+undithered (`battle_gimard_tail_fire_a` / `_b`). A field
 table's `E3` / `E4` pair narrows the drawing area and puts it back before any
 packet draws.
 
