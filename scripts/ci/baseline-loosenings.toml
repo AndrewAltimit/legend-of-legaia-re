@@ -3405,12 +3405,3 @@ changes = [
   ["states/urudre2_dark_floor/scene", 1.0, "absent"],
   ["states/urudre2_dark_floor/view_window", 1.0, "absent"],
 ]
-
-
-[[loosening]]
-file = "scripts/ci/pixel-reasons-baseline.json"
-reason = "Gap wave 85. The six superseded field stills leave the register with their claims, and the four causes that claimed only them close (field-shake-displayed-pair, fog-sheets-newest-offset-word, follow-ease-step-back-floor-roots, walk-displayed-heading-pad-history: the displayed-frame sidecar seats each from retail), as does fog-pool-empty-unseated (its seat is in code). The six _displayed recaptures join with 29376 differing pixels no cause claims yet (pillar 17822, monsters 8493, kor 2735, concnow 267, kor3 43, urudre2 16). Unexplained still pixels fall from the wave's 197821 to 171246; against main they rise 1412, the recaptures' unclaimed residue less what the originals held unexplained."
-changes = [
-  ["floors/stills/field/unexplained", 75368, 76917],
-  ["floors/stills/unexplained", 169834, 171246],
-]
