@@ -1618,6 +1618,31 @@ mod tests {
         assert_eq!(w.battle_draw_root(0).unwrap().1, 3900.0);
     }
 
+    /// The homing flight's hit arm turns its victim from the draw tick,
+    /// behind every node tick (`jal 0x801E09F8` at `0x80048130`): the
+    /// landing pass draws the old heading. The same turn made by a module's
+    /// own pass, ahead of the node ticks, shows at once.
+    #[test]
+    fn a_flights_hit_turns_its_victim_from_the_next_pass() {
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.actors[1].active = true;
+        w.actors[0].battle.facing_angle = 0;
+        w.actors[1].move_state.world_x = 1000;
+        w.battle.in_draw_cast_tick = true;
+        w.turn_victim_to_caster(0, 1);
+        w.battle.in_draw_cast_tick = false;
+        let turned = w.actors[0].battle.facing_angle;
+        assert_ne!(turned, 0);
+        assert_eq!(w.battle_node_yaw(0), Some(0));
+        w.tick_battle_animations_walk(false);
+        assert_eq!(w.battle_node_yaw(0), Some(turned));
+        // Outside the draw tick nothing is held.
+        w.actors[0].battle.facing_angle = 0;
+        w.turn_victim_to_caster(0, 1);
+        assert_eq!(w.battle_node_yaw(0), Some(turned));
+    }
+
     /// Off retail's cadence the walk runs every vsync and nothing is held.
     #[test]
     fn the_per_vsync_cadence_holds_no_node_heading() {
