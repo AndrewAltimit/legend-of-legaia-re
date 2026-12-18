@@ -184,7 +184,11 @@ same vsync. The lift is the fade run back: filmed from
 vsyncs, stepped a game frame at a time (`219` off on vsync `139`, then `182`,
 `146`, `109`, `73`, `36`, clear on `151`). The port spawns it as the shop or the
 prize counter closes, in every mode (`World::spawn_menu_return_fade`), and
-steps it a vsync at a time. The field runs before the lift: the reload is two
+steps it a vsync at a time. On the `shop_leave` film the port's first lifted
+frame is tick `138` (`218` off) and its ramp reads `0` on tick `150`
+(`LEGAIA_RC_WALK_FADES`, beside retail's screenshots of the same vsyncs): a
+vsync ahead of the frame retail has on screen, which trails its own pass by
+the display lag, and on the vsync retail's completion gate lowers. The field runs before the lift: the reload is two
 reads (`FUN_8003E800` from `0x8003EC40` and `0x8003ECE8`, `74` and `5`
 sectors, each issued the frame after the last one's poll reads it done), and
 the game is in mode `3` two vsyncs after the second with the screen still

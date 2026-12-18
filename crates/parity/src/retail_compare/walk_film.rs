@@ -570,6 +570,20 @@ impl WalkFilm {
             }
             None => None,
         };
+        // `LEGAIA_RC_WALK_FADES=1`: what stands between the field and the
+        // screen a tick (`engine.fades.csv`): whether a menu-overlay screen
+        // holds it black, and each module fade's blend mode and colour, the
+        // rows a retail film's screenshots (`LEGAIA_SHOT_EVERY`) date.
+        let mut fades = match std::env::var_os("LEGAIA_RC_WALK_FADES") {
+            Some(_) => {
+                let mut p = self.out.clone();
+                p.set_extension("fades.csv");
+                let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
+                writeln!(w, "tick,covered,fades")?;
+                Some(w)
+            }
+            None => None,
+        };
         // `LEGAIA_RC_WALK_COST=1`: what each tick's field frame draws
         // (`World::field_frame_features`) beside the step it runs at
         // (`engine.cost.csv`), the engine side of a film's `frame_cost` column.
@@ -924,6 +938,21 @@ impl WalkFilm {
             // The pool's render step a play host runs from its draw pass: it
             // writes the live count the next tick's fog spawns read.
             session.fog_render_tick();
+            if let Some(w) = fades.as_mut() {
+                let rows: Vec<String> = session
+                    .host
+                    .world
+                    .screen_fade_draws()
+                    .iter()
+                    .map(|(rgb, abr, _)| format!("{abr}:{rgb:06X}"))
+                    .collect();
+                writeln!(
+                    w,
+                    "{t},{},{}",
+                    u8::from(run_overlay && overlay.covers_field()),
+                    rows.join(";")
+                )?;
+            }
             if let Some(w) = fog.as_mut() {
                 let pool = &session.host.world.fog;
                 let mut recs: Vec<_> = pool.records.iter().filter(|r| r.alive).collect();

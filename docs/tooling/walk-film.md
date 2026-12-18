@@ -783,6 +783,14 @@ game-frame phase.
 Camera and position rows off retail: the `conc` menu film opened on Select reads `0` (`556`
 without these steps), and the `retock` shop film `0` (`336`) with its seven cues paired.
 
+`LEGAIA_RC_WALK_FADES=1` writes `engine.fades.csv`, a row a tick: whether a menu-overlay screen
+holds the field black (`covered`), and each full-screen fade quad as `abr:RRGGBB`. Retail's side of
+the same question is the film's screenshots (`LEGAIA_SHOT_EVERY=1` with `LEGAIA_SHOT_FROM` /
+`LEGAIA_SHOT_TO`), whose mean level dates each step of a ramp. On `shop_leave` retail's screen is
+black through vsync `136` and all but black on `137` and `138`, takes a step every second vsync from
+`139` and stands clear on `151`; the engine's rows are uncovered from tick `138` and read `0` on
+`150`.
+
 <a id="what-the-menu-sound-set-reads"></a>
 
 ### Menu sound set
