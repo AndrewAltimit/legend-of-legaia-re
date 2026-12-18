@@ -7817,6 +7817,15 @@ expected_active_scene = "map02"
 topics = ["battle", "enemy attack", "map02", "harvest"]
 
 [[scenarios]]
+label = "battle_map02_death_wings_strike_displayed"
+backup_fingerprint = "041dbe4f57937616324166a1771e4d8868f3bbbd194dc4ea7b88cfb8a3995a46"
+description = "map02 battle, formation [2, 67]: monster id 2 (seat 4) mid physical attack: category 3, action state 0x1E (strike loop), recaptured with its displayed-frame sidecar. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua, formation row picked by LEGAIA_WANT=67+2 (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), LEGAIA_HOLD_EXTRA=1,2: saved 1689 vsyncs in, 2 vsyncs into the strike loop, which this monster leaves before the default hold. The recipe of battle_map02_death_wings_strike replayed on the interpreter: another fight's frame of the same shot. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+topics = ["battle", "enemy attack", "map02", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_map02_lip_kid_strike"
 backup_fingerprint = "e4eeb8424f8e2b1aef5e06e27c03b0bffacf615ca9c708bf8b5b4188c50bfd00"
 description = "map02 battle, formation [58, 32]: monster id 32 mid physical attack: category 3, action state 0x1E. RETAIL disc: map02_field_door_hop played forward (saved 3371 vsyncs in), formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own."
