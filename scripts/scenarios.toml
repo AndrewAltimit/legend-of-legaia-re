@@ -1987,6 +1987,15 @@ description = "Evolved (second-form) Cort casting Ultra Charge mid-cast. Loader-
 topics = ["battle", "Cort", "evolved Cort", "boss", "stager", "loader-B", "Ultra Charge", "enemy cast"]
 
 [[scenarios]]
+label = "cort_evolved_ultra_charge_displayed"
+backup_fingerprint = "961b03b68d571be56b0655b4b6bb363ed27bbd445633662e359ce8e91b3868a7"
+description = "Evolved Cort mid-cast Ultra Charge (spell 0xA5, stager 0962), arm 1 (module phase 1, action state 0x70), with its displayed-frame sidecar. RETAIL executable, probe-poked: cort_evolved_card_first_menu played forward by autorun_cast_sequence.lua (LEGAIA_MONSTER_PICK=1, LEGAIA_SPELL=0xA5, LEGAIA_CASTER_SEAT=3, LEGAIA_TARGET_SEAT=3, LEGAIA_CAST_QUEUE=04,05,04: the target and queue cort_evolved_ultra_charge_mid_cast's caster holds) until the evolved Cort (seat 3)'s turn, the AI pick's queue rewritten at 0x801DAF50; saved by LEGAIA_RAM_AT=904, 904 vsyncs past the cast begin, the shot's TR z on 7315 as in cort_evolved_ultra_charge_mid_cast. Not that still's frame: that one is a Mednafen capture from another fight, whose shot stands at yaw 0 where this one's arm-0 shot set out at 3773. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+topics = ["battle", "Cort", "evolved Cort", "boss", "stager", "Ultra Charge", "enemy cast", "monster pick", "card boot", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jouine"
+
+[[scenarios]]
 slot = 6
 label = "cort_evolved_final_crisis_mid_cast"
 ram_fingerprint_sha256 = "7a1a2e231d86649383ac6149824d077b9020a9222884c9339880f3d5cde8ce3d"
@@ -3411,6 +3420,15 @@ expected_active_scene = "retona"
 topics = ["battle", "enemy attack", "Hell's Rat", "retona", "harvest"]
 
 [[scenarios]]
+label = "battle_retona_hells_rat_strike_displayed"
+backup_fingerprint = "3528cb13fa5074ca0bb917ac0d63f5992f8af696cdaac467b5465ecb9c47890d"
+description = "retona battle, formation [0x21, 0x44]: Hell's Rat (seat 4, monster id 68) mid physical attack: category 3, action state 0x1E (strike loop), recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: retona_field_card_boot played forward by autorun_battle_harvest.lua (walk until an encounter, Spirit for three rounds then Attack, LEGAIA_MAX_CAPS=8), saved 3409 vsyncs in, 8 vsyncs into the mid-action state. The recipe of battle_retona_hells_rat_strike replayed on the interpreter: another fight's frame (this one frames the strike at pitch 0 and TR y 1280, that one at 128 and 1024). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+topics = ["battle", "enemy attack", "Hell's Rat", "retona", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_rugi_barra_windcutter_mid_cast"
 backup_fingerprint = "5da06182626b4266e6264e6fe7e4efdffe0431d72a62e5aaa4ebd66af25f952c"
 description = "rugi battle, formation [0x8D, 0x8D, 0x96]: Barra (seat 4, monster id 141) mid-cast Windcutter (spell 0x3A): category 2, action state 0x2B. RETAIL disc, pad only, no pokes: rugi_field_card_boot played forward by autorun_battle_harvest.lua (walk until an encounter, Spirit for three rounds then Attack), saved 9326 vsyncs in, 8 vsyncs into the mid-action state."
@@ -4736,6 +4754,15 @@ phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "map02"
 topics = ["battle", "enemy attack", "High Gomboo", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_high_gomboo_strike_displayed"
+backup_fingerprint = "76e5ee1acadabe3727cc9d766ea761c4feb1bdb3879556c657c29c6a2c1b6220"
+description = "map02 battle, formation [0x28, 0x28, 0x06]: High Gomboo (seat 5, monster id 6) mid physical attack: category 3, action state 0x1E, recaptured with its displayed-frame sidecar. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua (LEGAIA_WANT=40+40+6: the MAN region rows point at the formation's own row), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH=1, LEGAIA_WOUND=2); the action is the AI's own. Saved 1646 vsyncs in, 8 vsyncs into the mid-action state. The recipe of battle_map02_high_gomboo_strike replayed on the interpreter: another fight's frame (this one frames the strike at pitch 0 and TR y 1280, that one at 128 and 1024). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+topics = ["battle", "enemy attack", "High Gomboo", "map02", "harvest", "displayed sidecar"]
 
 [[scenarios]]
 label = "battle_map02_oak_slime_strike"
@@ -8473,6 +8500,16 @@ expected_game_mode = 0x15
 expected_active_scene = "jou"
 ram_poked = ["MAN formation row 0 and region rows (forced formation), party and monster HP at round prompts"]
 topics = ["battle", "enemy attack", "synthetic formation", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_mad_golem_forced_earthcrush_mid_cast_displayed"
+backup_fingerprint = "b24918578f6b9256c1d6cd1cd15451b25dcec5c011c3aa221e35eb10af3ed776"
+description = "SYNTHETIC formation on the jou stage: Mad Golem (130) mid-cast Earthcrush (0x66), recaptured with its displayed-frame sidecar. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT=121+130 and LEGAIA_WANT_FORCE=1 (the concnow-only formation written over MAN row 0, region rows pointed at it), party and monster HP poked at round prompts (LEGAIA_TOUGH=2, LEGAIA_WOUND=2, LEGAIA_FINISH=1); the action is the AI's own. Saved 1909 vsyncs in, 8 vsyncs into the cast state 0x2B. The recipe of battle_jou_mad_golem_forced_earthcrush_mid_cast replayed on the interpreter: another fight's frame (the cast's camera stands at pitch 49, TR z 5801 against that still's 4 and 4766). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN formation row 0 and region rows (forced formation), party and monster HP at round prompts"]
+topics = ["battle", "enemy attack", "synthetic formation", "harvest", "displayed sidecar"]
 
 [[scenarios]]
 label = "battle_jou_lamia_forced_strike"
