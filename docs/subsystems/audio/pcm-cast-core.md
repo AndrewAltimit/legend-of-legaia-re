@@ -325,6 +325,7 @@ driver says so.
 | `door_warp_town01_to_map01`, `door_warp_rim_elm_to_mei_house` | `1.00`, `1.00` | `0.15` s | a town's track from mid-score, through the heard walk film ([seats](#seats-of-the-mix-channel)) |
 | `keikoku_chest_open` | `1.00` | `0.10` s | the same, at a chest |
 | `minigame_fishing` | `1.00` | `0.15` s | the fishing shore, idle, on the venue's track |
+| `player_steal_skeleton_banner` | `1.00` | `0.15` s | a steal's banner, then the battle theme over an idle command menu |
 | `minigame_muscle_dome` | `1.00` | `0.10` s | the ROUND card's line, silence, the battle theme |
 | `minigame_baka_fighter` | `1.00` | `0.10` s | the duel's theme |
 | `new_game_cutscene_intro_a` | `1.00` | `0.10` s | the prologue |
@@ -346,19 +347,20 @@ measured on a state the library holds; all are harness-only:
   left (`audio_sweep::seat_sounding_score`), and records from there. `door_warp_town01_to_map01`,
   `door_warp_rim_elm_to_mei_house` and `keikoku_chest_open` read `0.43`, `0.13` and `0.0` within
   on the still's child and `1.00` each through the film.
-- **A venue's track.** A minigame's child takes the same seat at its gate
+- **A track the seed starts elsewhere.** A minigame's or a fight's child takes the same seat at its gate
   (`LEGAIA_SEAT_W87C_SCORE_STATE`). `minigame_fishing` reads `0.075` without it and `0.40` with.
 - **The departure scene's emitter.** The fishing state's seed launches from Rim Elm's shore, and
   the river's three voices loop on under the venue: `4` to `11` dB over the recording in the two
   top bands on every second. The state holds no sounding cue voice (its voices `18..20` carry the
   river's registers at volume `0`, released, the mark of an earlier field init), so the child cuts
   its own at the gate (`LEGAIA_SEAT_W87C_GATE_CUE_VOICES`), and the row reads `1.00`.
-- **The round's remaining actors.** `player_steal_skeleton_banner` stays on its battle theme for
-  the whole recording. Frame-stepped, retail's action state runs `0x20`, `0x50` (`32` vsyncs on),
-  `0x51`, `0x5A` (`116`) and then `0xFF`, the command menu, where it stays: Vahn stands alone
-  against one monster at `99` HP. The child follows the same states to `0x5A` and then starts an
-  action for seat `2` (`0x0A` at tick `134`), which ends the fight `19` s in. The seed does not
-  carry who is left to act in the round, so the row is not kept.
+- **The capture drive.** `player_steal_skeleton_banner` stays on its battle theme for the whole
+  recording. Frame-stepped, retail's action state runs `0x20`, `0x50` (`32` vsyncs on), `0x51`,
+  `0x5A` (`116`) and then `0xFF`, the command menu, where it stays with nobody on the pad. The
+  child follows the same states to `0x5A`; its drive then answers the next round's prompt, the
+  skeleton acts (`0x0A` at tick `134`) and the fight ends `19` s in (`0.0` within). The row's
+  child lets go of the drive at the gate (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`) and takes the score
+  seat, and reads `1.00`.
 
 `title_screen_new_game` is not a row either. It stands `646` frames short of the attract movie
 (`_DAT_801EF16C`): the recording falls silent on seconds `11..14` and plays the movie from `15`.

@@ -1028,6 +1028,58 @@ pub fn run(args: AudioSweepArgs) -> Result<()> {
     Ok(())
 }
 
+/// Stand the session's sounding score where the state's stands: pull whole
+/// vsyncs of samples through the mix, discarded, until the sequencer waits on
+/// the event the state's libsnd record waits on with the same `+0x90` left
+/// ([`crate::pcm_retail::retail_position`]). The notes held at that point are
+/// then the ones the score's own run keyed. `false` when the session plays
+/// another track than the state's or never reaches the position. A harness
+/// seat for a film that is heard (`LEGAIA_RC_WALK_WAV`).
+pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &[u8]) -> bool {
+    let bank = TrackBank::load(&session.host);
+    let audio = RetailAudio::from_ram(ram, &bank, None);
+    let Some(track) = audio.music_slot().and_then(|s| s.track) else {
+        return false;
+    };
+    let Some(d) = session.bgm.as_ref() else {
+        return false;
+    };
+    if d.last_started != Some(track) {
+        return false;
+    }
+    let Ok(Some(bytes)) = session.host.music_bank_entry_bytes(track) else {
+        return false;
+    };
+    let Ok(pos) = crate::pcm_retail::retail_position(ram, &bank, &bytes) else {
+        return false;
+    };
+    // Ten minutes of vsyncs from where the score stands.
+    for _ in 0..36_000 {
+        let at = d.audio().with_core(|core| core.sequencer_position());
+        if at == Some((pos.event, Some(pos.wait))) {
+            return true;
+        }
+        d.audio().with_core(|core| {
+            for _ in 0..FRAMES_PER_TICK {
+                core.next_frame();
+            }
+        });
+    }
+    false
+}
+
+/// [`seat_sounding_score`] off a Mednafen state file, for a play-window child
+/// that holds no retail RAM (`LEGAIA_SEAT_W87C_SCORE_STATE`).
+pub fn seat_sounding_score_from_state<S: AudioSink>(
+    session: &BootSession<S>,
+    state: &std::path::Path,
+) -> bool {
+    psx_mednafen::SaveState::from_path(state)
+        .ok()
+        .and_then(|st| st.main_ram().ok().map(<[u8]>::to_vec))
+        .is_some_and(|ram| seat_sounding_score(session, &ram))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1207,56 +1259,4 @@ mod tests {
         assert_eq!(a.cue_sounds, 1);
         assert_eq!(a.seq_voices, 1);
     }
-}
-
-/// Stand the session's sounding score where the state's stands: pull whole
-/// vsyncs of samples through the mix, discarded, until the sequencer waits on
-/// the event the state's libsnd record waits on with the same `+0x90` left
-/// ([`crate::pcm_retail::retail_position`]). The notes held at that point are
-/// then the ones the score's own run keyed. `false` when the session plays
-/// another track than the state's or never reaches the position. A harness
-/// seat for a film that is heard (`LEGAIA_RC_WALK_WAV`).
-pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &[u8]) -> bool {
-    let bank = TrackBank::load(&session.host);
-    let audio = RetailAudio::from_ram(ram, &bank, None);
-    let Some(track) = audio.music_slot().and_then(|s| s.track) else {
-        return false;
-    };
-    let Some(d) = session.bgm.as_ref() else {
-        return false;
-    };
-    if d.last_started != Some(track) {
-        return false;
-    }
-    let Ok(Some(bytes)) = session.host.music_bank_entry_bytes(track) else {
-        return false;
-    };
-    let Ok(pos) = crate::pcm_retail::retail_position(ram, &bank, &bytes) else {
-        return false;
-    };
-    // Ten minutes of vsyncs from where the score stands.
-    for _ in 0..36_000 {
-        let at = d.audio().with_core(|core| core.sequencer_position());
-        if at == Some((pos.event, Some(pos.wait))) {
-            return true;
-        }
-        d.audio().with_core(|core| {
-            for _ in 0..FRAMES_PER_TICK {
-                core.next_frame();
-            }
-        });
-    }
-    false
-}
-
-/// [`seat_sounding_score`] off a Mednafen state file, for a play-window child
-/// that holds no retail RAM (`LEGAIA_SEAT_W87C_SCORE_STATE`).
-pub fn seat_sounding_score_from_state<S: AudioSink>(
-    session: &BootSession<S>,
-    state: &std::path::Path,
-) -> bool {
-    psx_mednafen::SaveState::from_path(state)
-        .ok()
-        .and_then(|st| st.main_ram().ok().map(<[u8]>::to_vec))
-        .is_some_and(|ram| seat_sounding_score(session, &ram))
 }

@@ -308,6 +308,9 @@ MIX_STATES = {
     # The fishing shore, idle, its venue track stood on the state's bar
     # (MIX_SCORE_SEAT_STATES).
     "minigame_fishing": (0, 44),
+    # A steal's banner, then the battle theme over an idle command menu
+    # (MIX_IDLE_PROMPT_STATES).
+    "player_steal_skeleton_banner": (0, 44),
 }
 # Field states of MIX_STATES whose engine side is the walk film instead of the
 # still's child: the film's session resumes the state as the walk films do
@@ -324,7 +327,11 @@ MIX_FILM_STATES = {
 # the state's bar at the gate (`LEGAIA_SEAT_W87C_SCORE_STATE`), and cuts the
 # cue voices its own departure scene left sounding when the state holds none
 # (`LEGAIA_SEAT_W87C_GATE_CUE_VOICES`).
-MIX_SCORE_SEAT_STATES = {"minigame_fishing"}
+MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner"}
+# Battle mix states whose recording returns to the command menu and stays
+# there, nobody on the pad: the child's drive lets go at the gate
+# (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`) instead of committing the next round.
+MIX_IDLE_PROMPT_STATES = {"player_steal_skeleton_banner"}
 MIX_BANDS = ((40, 250), (250, 1000), (1000, 4000), (4000, 12000))
 MIX_WITHIN_DB = 2.5  # a second's mean envelope difference
 MIX_FLOOR_DB = 5.0  # both sides under this are silence
@@ -948,6 +955,10 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     })
     if mix_seconds:
         env.update({"LEGAIA_DIAG_AUDIO_WAV_SECONDS": str(mix_seconds), "LEGAIA_DIAG_AUDIO_WAV_BUS": "all"})
+        # The capture drive answers every command prompt; a state whose
+        # recording sits on the prompt lets go of it at the gate.
+        if label in MIX_IDLE_PROMPT_STATES:
+            env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
         if label in MIX_SCORE_SEAT_STATES and (st := state_file(label, library, manifest)):
             env["LEGAIA_SEAT_W87C_SCORE_STATE"] = str(st)
             # The seed departs from a scene whose emitter sounds; a state
