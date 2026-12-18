@@ -412,6 +412,15 @@ to the displayed pass (`retired_children`). `battle_gimard_tail_fire_a`'s slot 6
 that the older table draws at `x 148..238` with brightness `18` and the newer one not at all, is
 the faint haze left of the flame on the displayed frame.
 
+**A reseeded slot** is not recovered. The burning-body emitter seeds a flame puff every two
+sweeps (one a step-`2` pass), each on a pose object picked and jittered off `rand()`, into the
+first free slot. `battle_gimard_tail_fire_b` holds ten live puffs of ages `1, 3, .. 19` sweeps
+and no dead slot: the two that would be `21` and `23` have retired and their slots hold the two
+youngest. Four sweeps back both were alive (`17` and `19`), and the displayed frame drew them
+where the image child draws nothing, a red haze of one to four 5-bit steps over `2415` pixels
+left of the flame. Their positions went with the slots, and the body pose that the emitter read
+them off is not in the state either.
+
 **An empty pool** is copied too (`RetailBattle::effect_children` is `None` only when the state
 holds no pool), because a replay that reaches the capture behind retail's clock still carries
 children that retail's walker has retired. In `rim_elm_gimard_seru_capture_before` the replayed
