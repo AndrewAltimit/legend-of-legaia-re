@@ -75,13 +75,57 @@ pub const THEEDER_CORE_RGB: [u8; 3] = [0x40, 0x40, 0xC0];
 fn g4(xy: [Xy; 4], rgb: [[u8; 3]; 4], ot: u32) -> ScreenPrim {
     let c = |c: [u8; 3]| [c[0], c[1], c[2], 0xFF];
     ScreenPrim::Flat(FlatQuad {
-        xy,
+        xy: xy.map(gpu_vertex),
         color: c(rgb[0]),
         gouraud: Some(rgb.map(c)),
         semi_transparent: true,
         abr_mode: THEEDER_ABR_MODE,
         ot_index: ot,
         depth: None,
+    })
+}
+
+/// A packet vertex as the GPU reads it: each coordinate is a signed 11-bit
+/// field, so `-1026` draws at `1022`.
+fn gpu_vertex(p: Xy) -> Xy {
+    let f = |v: i16| ((i32::from(v) + 1024).rem_euclid(2048) - 1024) as i16;
+    (f(p.0), f(p.1))
+}
+
+/// Whether the GPU draws a quad on these (wrapped) corners. The console
+/// skips a triangle wider than `1023` or taller than `511`; taken here for
+/// the quad whole. The PCSX-Redux software GPU measures a corner pair only
+/// from a negative corner (`SoftRenderer::checkCoord4`, the rule
+/// `engine-render`'s `pcsx_quad_rejected` carries for the scene), so while
+/// the window draws for that emulator's capture
+/// (`ui_tint::truncated_rows`) a quad the wrap stretched across the screen
+/// is drawn.
+fn gpu_draws_quad(q: [Xy; 4]) -> bool {
+    let axis = |k: usize| -> [i32; 4] { q.map(|p| i32::from(if k == 0 { p.0 } else { p.1 })) };
+    if legaia_render_kernels::ui_tint::truncated_rows() {
+        for (k, lim) in [(0, 1024), (1, 512)] {
+            let [p0, p1, p2, p3] = axis(k);
+            let outer = |a: i32, b: i32| {
+                a < 0 && (p1 - a > lim || p2 - a > lim) && {
+                    // The x test of the first and last corner asks both.
+                    k == 1 || (b < 0 && (p1 - b > lim || p2 - b > lim))
+                }
+            };
+            if (k == 0 && (outer(p0, p3) || outer(p3, p0)))
+                || (k == 1 && (outer(p0, p0) || (p3 < 0 && (p1 - p3 > lim || p2 - p3 > lim))))
+                || (p1 < 0 && (p0 - p1 > lim || p2 - p1 > lim || p3 - p1 > lim))
+                || (p2 < 0 && (p0 - p2 > lim || p1 - p2 > lim || p3 - p2 > lim))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+    [(0, 1023), (1, 511)].into_iter().all(|(k, lim)| {
+        let p = axis(k);
+        [[p[0], p[1], p[2]], [p[1], p[2], p[3]]]
+            .iter()
+            .all(|t| t.iter().max().unwrap() - t.iter().min().unwrap() <= lim)
     })
 }
 
@@ -260,12 +304,37 @@ pub fn theeder_prims_depth(
             }
         }
     }
+    // What the GPU does not draw: a quad the 11-bit wrap stretched past its
+    // span limit (the core's glow on a tip the projector clamped to
+    // `-1024`, whose `x - 2` wraps to `1022`).
+    out.retain(|p| match p {
+        ScreenPrim::Flat(q) => gpu_draws_quad(q.xy),
+        ScreenPrim::Textured(_) => true,
+    });
     out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The core's left glow on a tip clamped to `-1024`: the packet's
+    /// `-1026` is the GPU's `1022`, a quad `2046` wide. The console skips
+    /// it; PCSX-Redux measures from a negative corner only where the first
+    /// corner is negative too, and draws it.
+    #[test]
+    fn a_wrapped_glow_is_the_emulators_wedge_and_the_consoles_skip() {
+        let q = [(180, 132), (182, 132), (-1026, 1023), (-1024, 1023)].map(gpu_vertex);
+        assert_eq!(q[2], (1022, 1023));
+        legaia_render_kernels::ui_tint::set_truncated_rows(false);
+        assert!(!gpu_draws_quad(q));
+        assert!(gpu_draws_quad([(10, 10), (20, 10), (10, 20), (20, 20)]));
+        legaia_render_kernels::ui_tint::set_truncated_rows(true);
+        assert!(gpu_draws_quad(q));
+        // A negative second corner past the limit drops it there too.
+        assert!(!gpu_draws_quad([(1022, 0), (-10, 0), (1022, 9), (0, 9)]));
+        legaia_render_kernels::ui_tint::set_truncated_rows(false);
+    }
 
     fn flat(p: &ScreenPrim) -> &FlatQuad {
         match p {

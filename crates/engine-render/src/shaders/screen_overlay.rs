@@ -91,6 +91,16 @@ fn vs_main(
 // for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
 // emulator's walk of the whole outline. The fragment as it came when the quad
 // carries no packet.
+// Whether the triangle on these corners holds `p`, its edges included.
+fn overlay_tri_holds(x: vec3<f32>, y: vec3<f32>, p: vec2<f32>) -> bool {
+    let e = vec3<f32>(
+        (x.y - x.x) * (p.y - y.x) - (y.y - y.x) * (p.x - x.x),
+        (x.z - x.y) * (p.y - y.y) - (y.z - y.y) * (p.x - x.y),
+        (x.x - x.z) * (p.y - y.z) - (y.x - y.z) * (p.x - x.z),
+    );
+    return all(e >= vec3<f32>(0.0)) || all(e <= vec3<f32>(0.0));
+}
+
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
     if in.pkt_n != 4u {
@@ -100,7 +110,23 @@ fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     let z = select(2.0, 3.0, pcsx);
     let gouraud = (in.flags & 4u) != 0u;
     let textured = (in.flags & 1u) != 0u;
-    let t = prim_tri_at(in.pkt_x, in.pkt_y, 4u, prim_host_point(in.clip_pos.xy, z));
+    let host = prim_host_point(in.clip_pos.xy, z);
+    var t = prim_tri_at(in.pkt_x, in.pkt_y, 4u, host);
+    if quad_folded(in.pkt_x, in.pkt_y, 4u) {
+        // A folded quad's halves lie on one side of their shared edge, so the
+        // side test names the first for both. They are drawn in turn: the
+        // console's second half over its first, PCSX-Redux's first over its
+        // second (`drawPolyShade4`). Theeder's beam core on a tip the
+        // projector clamped is such a quad, a corner wrapped across the
+        // screen (`engine-ui::cast_theeder`).
+        let first = overlay_tri_holds(in.pkt_x.xyz, in.pkt_y.xyz, host);
+        let last = overlay_tri_holds(in.pkt_x.yzw, in.pkt_y.yzw, host);
+        if select(last, !first, pcsx) {
+            t = PrimTri(vec3<i32>(in.pkt_x.yzw), vec3<i32>(in.pkt_y.yzw));
+        } else {
+            t = PrimTri(vec3<i32>(in.pkt_x.xyz), vec3<i32>(in.pkt_y.xyz));
+        }
+    }
     let second = all(t.x == vec3<i32>(in.pkt_x.yzw)) && all(t.y == vec3<i32>(in.pkt_y.yzw));
     if textured {
         if pcsx && !gouraud {
