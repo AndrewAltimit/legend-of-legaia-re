@@ -8853,8 +8853,8 @@ topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effect
 
 [[scenarios]]
 label = "conc3_ceremony_mist_pillar_displayed"
-backup_fingerprint = "9bcb600829459cc9be87deb97d160bf93eaa5c188e0af477abc870b8f5393dfe"
-description = "Conkram ceremony, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: conc3_ceremony_gala_box (5400 vsyncs into the ceremony run) played on by autorun_story_forward.lua, boxes paged with Cross every 20 vsyncs, saved 1200 vsyncs later (the run's 6600, conc3_ceremony_mist_pillar's moment on the recipe's clock). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+backup_fingerprint = "0d84d8588f1b021379985c7ac0861d548fc7b68c0ad40d9ac18bd0984cc1d4be"
+description = "Conkram ceremony, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: conc3_ceremony_gala_box (5400 vsyncs into the ceremony run) played on by autorun_story_forward.lua, boxes paged with Cross every 20 vsyncs, saved 1200 vsyncs later (the run's 6600, conc3_ceremony_mist_pillar's moment on the recipe's clock). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar). The state is the second capture of the same recipe (LEGAIA_CKPT_AT=1200, LEGAIA_CKPT_SCENES=conc3), whose sidecar adds the field actors' actor rows; its VRAM, camera words and actor nodes are the first capture's (9bcb6008...)."
 phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "conc3"

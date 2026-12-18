@@ -281,6 +281,10 @@ What the two `conc3` stills lost beyond that was three placements the sidecar do
   `192` on the displayed pass, where the RAM holds `2350` and `24` (the clip restarted on the
   pass after), and the still reads `.9622`; `18` of its differing pixels are left on the soldier.
   The rows also read the Mist ring at `2388`, the walker rewind's value.
+  `conc3_ceremony_mist_pillar_displayed` was recaptured the same way and is the same moment too
+  (VRAM byte-identical, camera words and actor nodes identical; the RAM differs in the sound
+  driver's state, a few ordering-table links and the frame-time words `0x8007B6C0` / `0x8007B6C4`,
+  `745` hblanks against `744`). Its scenario names the new state; it reads `.9860` either way.
 - The figure in the pillar's basin (flat `64`) fades out of a white cue on a `4C 81` tween. Seated
   on the tween's displayed level ([placement tints](seeding-timing.md#placement-tints)), the pillar
   goes from `.9617` to `.9860`.
