@@ -2934,6 +2934,14 @@ pub(super) fn cell_fx_displayed_phase(
         return Some(cell);
     }
     let lag = DISPLAY_LAG_FRAMES;
+    // The ticks taken back ran on the lag's own passes: a battle history
+    // whose two newest entries are clamps ran both on step `4`, where the
+    // history's rung reads `3` ([`scroll_lag_step`]). The evolved-Cort
+    // arena's flesh cycler (`0x80078760`, CLUT `(32, 479)`) in
+    // `cort_evolved_card_doomsday_mid_cast` set its hue / value rate `+4`
+    // on the RAM's tick: two step-`4` ticks back the adds read `36`, where
+    // the rung's two step-`3` ticks read `28`.
+    let step = scroll_lag_step(ram, lag);
     let k = cell_fx_idle_ticks(ram, n, step)?;
     let vel = [
         game_anchors::i16_at(ram, n + 0x96),

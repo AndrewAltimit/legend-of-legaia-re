@@ -118,6 +118,13 @@ frames older and its own uploads are gone, so the seed works its phase out from 
 `frame step * 8`; integrate `(velocity * frame step * 8) >> 6` into each add; upload; then enter
 the move VM while the wait is below zero. The state therefore holds enough to walk back two ticks:
 
+- **The step of the lag's ticks.** The two ticks walked back ran on the two passes the displayed
+  frame lags by, so the walk takes their step where the state confirms it, as the scroller's rolls
+  do (`scroll_lag_step`): a battle history whose two newest entries are clamps ran both on step
+  `4`, while the history's rung reads `3`. `cort_evolved_card_doomsday_mid_cast`'s flesh cycler
+  set its hue and value rate `+4` on the RAM's tick; two step-`4` ticks back its adds read `36`,
+  and the rung's two step-`3` ticks read `28`, which left the flesh a 5-bit step off at `2434`
+  pixels.
 - **Ticks since the last run.** A program parked on a `WAIT_SET v` holds `v << 3` on the tick it
   ran and `frame step * 8` less on each tick after (`cell_fx_idle_ticks`). A run that ends on
   `WAIT_SET v` follows the one before by `(v << 3) / (frame step * 8) + 1` ticks.
