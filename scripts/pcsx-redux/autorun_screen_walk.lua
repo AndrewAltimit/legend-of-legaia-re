@@ -96,6 +96,9 @@ local function save_state(name, vsync)
         fh:writeMoveSlice(w)
         fh:close()
     end)
+    -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1,
+    -- lib/probe/displayed.lua), whose breakpoints need the interpreter.
+    probe.displayed.write(probe.out_path(name .. ".rawsstate"))
     logf("SAVE %s vsync=%d mode=0x%02x sub=0x%02x scene=%s ok=%s %s", name, vsync, mode_now(),
         sub_now(), scene_name(), tostring(ok), tostring(err or ""))
 end

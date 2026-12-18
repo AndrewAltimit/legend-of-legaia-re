@@ -1964,12 +1964,20 @@ impl RetailObs {
                 })
                 .collect();
         }
+        // The CLUT cells the displayed pass's table sampled, as their
+        // uploads wrote them, over the RAM's reconstructions of the same
+        // rects.
+        for c in sidecar.displayed_cells(&d) {
+            self.scroll_rects.retain(|(r, _)| *r != c.rect);
+            self.scroll_rects.push((c.rect, c.texels));
+        }
         // The draw-kind-4 parts the displayed pass drew, where it drew them.
         if let Some(parts) = sidecar.displayed_parts(&d) {
             self.sprite_arms = super::seeds::retail_sprite_arms_displayed(
                 ram,
                 crate::retail_compare_battle::display_lag_vsyncs(ram),
                 &parts,
+                |node| sidecar.displayed_part_pose(&d, node),
             );
         }
         if self.player.is_none() || self.seat_eye.is_none() {

@@ -372,6 +372,8 @@ probe.run({
                 local f = Support.File.open(path, "TRUNCATE")
                 f:writeMoveSlice(w); f:close()
             end)
+            -- The displayed-frame sidecar beside it (LEGAIA_DISPLAYED_SIDECAR=1).
+            probe.displayed.write(path)
             PCSX.log(string.format("[walk_film] state %s ok=%s %s", path, tostring(ok), tostring(err or "")))
         end
         if SHOT_EVERY > 0 and el >= SHOT_FROM and el <= SHOT_TO and (el - SHOT_FROM) % SHOT_EVERY == 0 then

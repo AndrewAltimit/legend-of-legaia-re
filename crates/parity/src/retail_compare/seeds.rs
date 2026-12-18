@@ -2247,13 +2247,16 @@ pub fn retail_sprite_arms(
 /// [`retail_sprite_arms`] as a capture's displayed-frame sidecar recorded the
 /// parts on the displayed pass ([`super::displayed_sidecar::PartRow`]): the
 /// parts that pass drew, in its list order, each on the position, banks,
-/// scale, colour word and level the pass's draw passes read. A part still
-/// standing on its node in the RAM keeps its pose entries and shape taken
-/// back from the RAM as [`retail_sprite_arms`] takes them.
+/// scale, colour word and level the pass's draw passes read, and, where the
+/// sidecar records them, its ring-shape words and packed pose (`pose_of`, by
+/// node). In an older sidecar a part still standing on its node in the RAM
+/// keeps its pose entries and shape taken back from the RAM as
+/// [`retail_sprite_arms`] takes them.
 pub fn retail_sprite_arms_displayed(
     ram: &[u8],
     lag: u16,
     parts: &[super::displayed_sidecar::PartRow],
+    pose_of: impl Fn(u32) -> Option<Vec<[u8; 8]>>,
 ) -> Vec<legaia_engine_core::world::ambient::SpriteArmSeed> {
     let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
     parts
@@ -2272,11 +2275,23 @@ pub fn retail_sprite_arms_displayed(
                 scale: p.scale,
                 colour: p.colour,
                 level: p.level,
-                pose: from_ram
-                    .as_ref()
-                    .map(|s| s.pose.clone())
-                    .unwrap_or_default(),
-                shape: from_ram.and_then(|s| s.shape),
+                // The pose entries and ring words the pass drew with, where
+                // the sidecar recorded them; else taken back from the RAM.
+                // (a sidecar that records the ring words records a mode-6
+                // part's pose too, so a part with none drew no pose).
+                pose: if p.shape.is_some() {
+                    pose_of(p.node).unwrap_or_default()
+                } else {
+                    from_ram
+                        .as_ref()
+                        .map(|s| s.pose.clone())
+                        .unwrap_or_default()
+                },
+                shape: if p.shape.is_some() {
+                    p.shape
+                } else {
+                    from_ram.and_then(|s| s.shape)
+                },
             })
         })
         .collect()
