@@ -62,8 +62,9 @@ is, so later edits to it take effect. `legaia-engine packs` lists the packs
 found. The packs included with the release are listed after yours.
 
 To change packs while the game runs, drop one on the game window or use the
-*Expansion pack* row on the `F12` Tools page. This does not work during a
-fight, a movie or an open menu.
+*Expansion pack* row on the `F12` Tools page; its *None* turns the pack off,
+as the play page's *Disable* does. This does not work during a fight, a movie
+or an open menu, or while you stand on one of the pack's own maps.
 
 ### The Mods page
 

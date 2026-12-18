@@ -207,6 +207,45 @@ impl PlayWindowApp {
         pack_reload_notice(&outcome)
     }
 
+    /// Turn the playing pack off over the running game: the `F12` Tools
+    /// page's *Expansion pack* row stepped to `None`, the page's *Disable*
+    /// (`LegaiaRuntime::unload_expansion`). Both drop it through
+    /// `World::deactivate_expansion`, which parks the pack's progress for the
+    /// next save. Refused where a pack switch is, on one of the pack's maps
+    /// (which would leave the player nowhere), and when the pack seated a
+    /// party of its own, which only a new start takes out again. Returns the
+    /// notice line's text.
+    pub(in crate::window) fn disable_expansion_pack(&mut self) -> String {
+        if self.session.host.world.expansion.pack.is_none() {
+            return "No pack is playing: the game as it shipped.".to_string();
+        }
+        let situation = self.quick_save_situation();
+        if let Some(why) = legaia_engine_session::quick_save::dropped_save_refusal(&situation) {
+            return format!("Pack not turned off: {why}");
+        }
+        if self.boot_ui.is_active() {
+            return "Pack not turned off: start or continue a game first".to_string();
+        }
+        match self.session.host.expansion_reload_seat() {
+            ExpansionReloadSeat::OffPack => {}
+            ExpansionReloadSeat::Busy { .. } => {
+                return "Pack not turned off: wait for the scene to settle".to_string();
+            }
+            ExpansionReloadSeat::Field { .. } => {
+                return "Pack not turned off: walk off this pack's map first".to_string();
+            }
+        }
+        if let Some(why) = party_change(self.boot_party.as_ref(), &Default::default()) {
+            return format!("Pack not turned off: {why}");
+        }
+        self.session.host.world.deactivate_expansion();
+        log::info!("expansion: turned off");
+        self.pack_reload = None;
+        self.scenes_page.pack_maps_changed();
+        self.tools_page.forget_packs();
+        "Pack off: the game as it shipped. The pack's progress stays in your saves.".to_string()
+    }
+
     /// The one path a pack goes in by while the game runs (`End`, a watched
     /// change, a switch): read and check `launch`, activate it, put the
     /// running pack back on failure, and re-seat the player on the map they
