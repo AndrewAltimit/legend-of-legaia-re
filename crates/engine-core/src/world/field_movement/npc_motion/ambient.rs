@@ -298,6 +298,33 @@ impl World {
         match self.npcs.positions.get(&slot) {
             Some(&p) if p != (x, z) => {}
             Some(_) if parked => {}
+            // A placement whose own record seats it nowhere is parked in
+            // the port without a position. The beat that parked it in
+            // retail left its last walk's heading, and the record's own
+            // budgeted turn (`38 <op0> <op1>`) landed long before, so the
+            // seat takes the heading and retires the turn the load armed:
+            // `urudre1`'s elder (flat `35`) walks out on `C7 23 61 0A 33`
+            // facing `1024` and is parked there, where a load past the beat
+            // would land its `38 84 05` on `2048`.
+            None if parked => {
+                self.npcs.rotate_legs.remove(&slot);
+                self.npcs.face_legs.remove(&slot);
+                if let Some(c) = self
+                    .field_vm
+                    .channels
+                    .iter_mut()
+                    .find(|c| !c.object_bind && c.ctx.script_id == flat)
+                {
+                    c.ctx.flags &= !0x400;
+                }
+                self.npcs
+                    .headings
+                    .insert(slot, (heading as i16).wrapping_add(0x800));
+                if let Some(chan) = self.npcs.ambient.get_mut(&slot) {
+                    chan.vm.heading = heading;
+                }
+                return true;
+            }
             _ => return false,
         }
         self.npcs.positions.insert(slot, (x, z));
