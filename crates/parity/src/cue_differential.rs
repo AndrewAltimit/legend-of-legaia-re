@@ -38,6 +38,8 @@ const GP_DEBUG_DRAW: u32 = 0x3B4;
 const GP_RUNTIME_BANK: u32 = 0x5B8;
 const KEY_ON_LO: u32 = 0x801C_DB48;
 const REVERB_ON_LO: u32 = 0x801C_DB4C;
+/// The reverb work area's first byte in sound RAM (`mBASE` `0xF204`).
+const REVERB_WORK_AREA: usize = 0x7_9020;
 const SHADOW_REGS: u32 = 0x801C_E080;
 const SEQ_LOCK: u32 = 0x801C_D2B4;
 /// The VAB slot records (`0x80091508 + slot * 12`): the header buffer at
@@ -60,12 +62,20 @@ pub type CueVoice = ((i16, i16), u16, (u16, u16), u32, bool);
 /// different addresses, so a block's bytes are what can be compared, and with
 /// the SPU core sample-exact ([`crate::pcm_retail`]'s `core` channel) equal
 /// registers over equal blocks are equal PCM.
-pub fn sample_digest(ram: &[u8], start: usize) -> u32 {
+///
+/// A sample that reaches `work_area` before its end flag runs into the
+/// reverb work area, whose bytes are the network's and differ from one
+/// instant to the next: the digest closes there on a mark of its own, so two
+/// sides agree when their blocks below the area do and both read on into it.
+pub fn sample_digest(ram: &[u8], start: usize, work_area: Option<usize>) -> u32 {
     // FNV-1a.
     let mut h = 0x811C_9DC5u32;
     let mut at = start;
     let mut blocks = 0;
     while let Some(block) = ram.get(at..at + 16) {
+        if work_area.is_some_and(|w| at >= w) {
+            return (h ^ 0xFF).wrapping_mul(0x0100_0193);
+        }
         for b in block {
             h = (h ^ u32::from(*b)).wrapping_mul(0x0100_0193);
         }
@@ -119,7 +129,11 @@ pub fn probe<S: AudioSink>(session: &mut BootSession<S>, audio: &mut EngineAudio
                             vols,
                             v.pitch,
                             v.adsr_cfg.raw,
-                            sample_digest(s.ram.slice(0, u32::MAX), v.start_addr as usize),
+                            sample_digest(
+                                s.ram.slice(0, u32::MAX),
+                                v.start_addr as usize,
+                                v.tail_boundary.map(|b| b as usize),
+                            ),
                             v.reverb_send,
                         )
                     })
@@ -200,7 +214,11 @@ impl RetailDrainer {
                     m.rd16(r + 4).min(0x4000),
                     (m.rd16(r + 8), m.rd16(r + 0xA)),
                     // The start address register, in 8-byte units.
-                    sample_digest(&self.spu_ram, usize::from(m.rd16(r + 6)) << 3),
+                    sample_digest(
+                        &self.spu_ram,
+                        usize::from(m.rd16(r + 6)) << 3,
+                        Some(REVERB_WORK_AREA),
+                    ),
                     eon & (1 << v) != 0,
                 )
             })

@@ -211,15 +211,11 @@ bank ([victory voices](loading.md#victory-voices)). The probe names the bank eac
 by its VAB header and keys that one, so the voice row `0x23D` is compared as any other
 (`battle_jou_gala_finisher_hold_retail`: Gala's bank `0xBD`, alike).
 
-One row differs on its sample alone. Monster `0x86`'s bank is slot `8`'s in two formations of the
-library (`battle_retockin_evil_shadow_fatal_decision_mid_cast`, `battle_retona_viguro_lv2_strike`),
-and its fourth sample, row `0x236`, matches the disc for `0x3F70` bytes of its `0x4250` and then
-holds other bytes, different in each state. The bank's bodies run from slot `8`'s base `0x6C810`
-to `0x79300`, and the reverb work area opens at `0x79020`
-([libspu](libspu.md)), so the sample's last `0x2E0` bytes lie inside the area the reverb writes.
-The port parks the bank behind the BGM and plays the sample whole. Grade `capture` for the bytes;
-what retail sounds there is an [open
-thread](../../reference/open-rev-eng-threads.md#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area).
+A sample can run into the reverb work area. Monster `0x86`'s bank is slot `8`'s in three library
+states, and its fourth sample (row `0x236`) reaches `0x79020` with `0x2E0` bytes to go, where the
+network's bytes take over ([settled](../../reference/re-settled-threads/audio.md#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area)).
+The digest closes on a mark where a sample enters the area, on both sides, since the bytes past
+it differ from one instant to the next; the row reads alike.
 
 The engine side takes the rows as retail's RAM holds them, so the run checks the port's `+4`
 writes separately: it prints each seat's category byte at node `+0x80` against

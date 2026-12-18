@@ -250,6 +250,9 @@ impl<S: AudioSink> AudioDirector<S> {
         let end = legaia_engine_audio::bgm_tail::track_end(self.bank.as_ref());
         for b in self.tail.observe_bgm_end_spans(end) {
             self.sfx_vabs.remove(&b.slot);
+            if b.slot == 8 {
+                self.audio.with_spu(|spu| spu.ram.clear_tail_alias());
+            }
             let voices = self.audio.with_spu(|spu| {
                 let mask = spu.voices_reading(b.base..b.end);
                 (0..spu.voices.len())
@@ -483,6 +486,7 @@ impl<S: AudioSink> AudioDirector<S> {
             for slot in self.tail.drop_monsters() {
                 self.sfx_vabs.remove(&slot);
             }
+            self.audio.with_spu(|spu| spu.ram.clear_tail_alias());
         }
         let key: legaia_engine_audio::bgm_tail::MonsterBankKey = want.to_vec();
         if key.is_empty() || !self.tail.begin_monster_attempt(&key) {

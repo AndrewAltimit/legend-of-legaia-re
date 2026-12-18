@@ -313,6 +313,11 @@ pub struct Reverb {
     out_hist: [[i16; RESAMPLE_OUT_LEN]; 2],
     /// Write cursor into [`Self::out_hist`].
     out_pos: usize,
+    /// The buffer cells the last [`Self::tick`] stored, for a caller that
+    /// keeps the work area's bytes beside sound RAM
+    /// ([`super::ram::TailAlias`]).
+    wrote: [usize; 8],
+    wrote_len: usize,
 }
 
 /// The non-zero even taps of the SPU's reverb resampler, a 39-tap half-band
@@ -384,6 +389,8 @@ impl Reverb {
             in_pos: 0,
             out_hist: [[0; RESAMPLE_OUT_LEN]; 2],
             out_pos: 0,
+            wrote: [0; 8],
+            wrote_len: 0,
         };
         r.set_mode(mode);
         r
@@ -484,6 +491,34 @@ impl Reverb {
 
     /// Register value (8-byte units) as a halfword offset relative to `cur`.
     #[inline]
+    fn note_write(&mut self, i: usize) {
+        if self.wrote_len < self.wrote.len() {
+            self.wrote[self.wrote_len] = i;
+            self.wrote_len += 1;
+        }
+    }
+
+    /// The work area, one `i16` a halfword from its base (`mBASE`).
+    pub fn work_area(&self) -> &[i16] {
+        &self.buf
+    }
+
+    /// The cells the last [`Self::tick`] stored, with their values.
+    pub fn last_writes(&self) -> impl Iterator<Item = (usize, i16)> + '_ {
+        self.wrote[..self.wrote_len]
+            .iter()
+            .map(|&i| (i, self.buf[i]))
+    }
+
+    /// Store bytes into the work area from its base, as a sample transfer
+    /// that runs past `mBASE` does: the network then reads them as its own.
+    pub fn poke_bytes(&mut self, bytes: &[u8]) {
+        for (cell, pair) in self.buf.iter_mut().zip(bytes.as_chunks::<2>().0) {
+            *cell = i16::from_le_bytes(*pair);
+        }
+    }
+
+    #[inline]
     fn off(&self, reg: usize) -> i32 {
         self.regs[reg] as i32 * 4
     }
@@ -578,8 +613,10 @@ impl Reverb {
                 >> 1);
             let i = self.idx(self.off(dest_a));
             self.buf[i] = iir_a;
+            self.note_write(i);
             let i = self.idx(self.off(dest_b));
             self.buf[i] = iir_b;
+            self.note_write(i);
 
             let acc: i32 = combs
                 .iter()
@@ -593,8 +630,10 @@ impl Reverb {
             let ivb = sat(fb_b + rmul(mdb as i32, r[VAPF2]));
             let i = self.idx(self.off(apf1));
             self.buf[i] = mda;
+            self.note_write(i);
             let i = self.idx(self.off(apf2));
             self.buf[i] = mdb;
+            self.note_write(i);
             out[lr] = ivb;
         }
 
@@ -615,6 +654,7 @@ impl Reverb {
     /// call steps the network on its output, and every call reads one
     /// up-sampled wet sample.
     pub fn tick(&mut self, send_l: i16, send_r: i16) -> (i16, i16) {
+        self.wrote_len = 0;
         if self.size_hw == 0 {
             return (0, 0);
         }

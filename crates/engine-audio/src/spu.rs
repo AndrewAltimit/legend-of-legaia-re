@@ -201,6 +201,26 @@ impl Spu {
         }
     }
 
+    /// Sound RAM's sample space ends where the reverb work area begins, and
+    /// retail's slot-8 `monster.snd` bank can be longer than the room it has
+    /// below that (`0x6C810..0x79020`). Call this once such a bank's bodies
+    /// stand at `bank` in this RAM, `reach` being the bytes of them that fit
+    /// below the work area: the bytes past `reach` go into the work area, as
+    /// the transfer stores them, and voices keyed in `bank` read the area
+    /// from there on ([`ram::TailAlias`]). A no-op with the reverb off.
+    ///
+    /// REF: FUN_800265E8 (the slot bases), FUN_8003E104 (the bank's load)
+    pub fn overrun_into_work_area(&mut self, bank: std::ops::Range<u32>, reach: u32) {
+        let boundary = bank.start + reach;
+        if boundary >= bank.end || self.reverb.work_area().is_empty() {
+            return;
+        }
+        let spill = self.ram.slice(boundary, bank.end - boundary).to_vec();
+        self.reverb.poke_bytes(&spill);
+        self.ram
+            .set_tail_alias(bank, boundary, self.reverb.work_area());
+    }
+
     /// Set the active reverb mode. The [`Reverb`] processor's buffers are
     /// resized; in-flight wet signal is dropped.
     pub fn set_reverb_mode(&mut self, mode: ReverbMode) {
@@ -280,6 +300,13 @@ impl Spu {
         let send_l_i16 = send_l.clamp(i16::MIN as i64, i16::MAX as i64) as i16;
         let send_r_i16 = send_r.clamp(i16::MIN as i64, i16::MAX as i64) as i16;
         let (wet_l, wet_r) = self.reverb.tick(send_l_i16, send_r_i16);
+        // A bank that overruns into the work area reads what the network
+        // stores there ([`ram::TailAlias`]).
+        if let Some(alias) = self.ram.tail_alias_mut() {
+            for (i, v) in self.reverb.last_writes() {
+                alias.set_halfword(i, v);
+            }
+        }
         acc_l += wet_l as i64;
         acc_r += wet_r as i64;
         // Apply master volume.
@@ -478,5 +505,55 @@ mod tests {
             wet[2048..].iter().any(|&(l, r)| l != 0 || r != 0),
             "the reverb tail outlives the CD burst"
         );
+    }
+
+    /// A bank longer than the room below the reverb work area: the bytes past
+    /// the reach go into the area, a voice keyed in the bank reads the area
+    /// from the boundary on, and what the network stores there is what the
+    /// voice finds. A voice keyed outside the bank reads plain RAM.
+    #[test]
+    fn a_bank_past_the_work_area_reads_what_the_network_left() {
+        let mut spu = Spu::new();
+        spu.set_retail_reverb();
+        // Three blocks at 0x2000; the reach covers the first two.
+        let mut bank = vec![0u8; 48];
+        bank[32] = 0x12;
+        bank[33] = 0x01;
+        bank[34] = 0x34;
+        spu.ram.write_at(0x2000, &bank);
+        spu.overrun_into_work_area(0x2000..0x2030, 32);
+        assert_eq!(spu.ram.tail_boundary_for(0x2010), Some(0x2020));
+        assert_eq!(spu.ram.tail_boundary_for(0x3000), None);
+        // The transfer's bytes are in the work area, and read back from it.
+        assert_eq!(spu.reverb.work_area()[0], 0x0112);
+        assert_eq!(
+            spu.ram.block(0x2020, Some(0x2020), 16)[..3],
+            [0x12, 0x01, 0x34]
+        );
+        // The network's stores reach the voice's view of the area.
+        spu.cd_reverb = true;
+        for _ in 0..4096 {
+            spu.tick_with_cd_input((0x2000, 0x2000));
+        }
+        let area: Vec<u8> = spu
+            .reverb
+            .work_area()
+            .iter()
+            .flat_map(|h| h.to_le_bytes())
+            .collect();
+        assert!(
+            area.iter()
+                .any(|&b| b != 0 && b != 0x12 && b != 0x01 && b != 0x34)
+        );
+        for at in [0u32, 0x400, 0x2000] {
+            assert_eq!(
+                spu.ram.block(0x2020 + at, Some(0x2020), 16),
+                &area[at as usize..at as usize + 16]
+            );
+        }
+        // Plain RAM for a voice with no boundary.
+        assert_eq!(spu.ram.block(0x2020, None, 16)[..3], [0x12, 0x01, 0x34]);
+        spu.ram.clear_tail_alias();
+        assert_eq!(spu.ram.tail_boundary_for(0x2010), None);
     }
 }
