@@ -1594,7 +1594,27 @@ impl RetailBattle {
         // reads `image` `.894` to `.997`).
         let band_cast = self.action_state == 0x70 && !walk_arm && !walked_cast;
         let magic_band = magic_band || band_cast;
-        if pool < 3 || !(strike || walked_cast || walk_arm || magic_band) {
+        // A party member in the strike loop whose next clip (a chain's
+        // next arrow) committed inside the display lag: the frame on screen
+        // still shows the clip before it, which the member's clip table
+        // names ([`ram_read::party_ring_clip`]).
+        if pool < 3 {
+            if !matches!(self.seed_plan(), SeedPlan::Action { state: 0x1E, .. })
+                || std::env::var_os("LEGAIA_DIAG_S86_NO_PARTY_DISPLAYED_CLIP").is_some()
+            {
+                return None;
+            }
+            let ((clip, cursor), live) = (*self.party_clips.get(pool)?)?;
+            return (clip != live).then_some((
+                legaia_engine_capture::clip_cursors::ClipCursorSeed {
+                    slot: pool as u8,
+                    clip,
+                    cursor: i32::from(cursor),
+                },
+                None,
+            ));
+        }
+        if !(strike || walked_cast || walk_arm || magic_band) {
             return None;
         }
         let (clip, cursor) = (*self.displayed_clips.get(pool)?)?;

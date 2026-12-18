@@ -799,6 +799,31 @@ fn displayed_monster_clip(ram: &[u8], slot: u32) -> Option<(u8, u16)> {
     let cursor = game_anchors::u16_at(ram, p + RING_CURSOR + DISPLAYED_FRAMES_BACK * 2);
     Some((idx as u8, cursor))
 }
+/// Party seat `slot`'s clip and cursor `depth` slots down its history rings:
+/// the clip-record ring `+0x234` holds the committed entry pointer, which is
+/// an element of the member's clip table, the array `FUN_80052FA0` builds and
+/// stores at `0x801C9360 + seat * 4`; its index is the clip the engine
+/// plays. The ring id `+0x1FB` is not: a commit off a reused slot keeps the
+/// old id (`battle_jou_party_vahn_chain_late`: Vahn's previous arrow, table
+/// entry `13`, under id `0`).
+pub(super) fn party_ring_clip(ram: &[u8], slot: u32, depth: u32) -> Option<(u8, u16)> {
+    const PARTY_CLIP_TABLES: u32 = 0x801C_9360;
+    const PARTY_CLIP_SEARCH: u32 = 40;
+    if slot >= 3 || depth >= RING_SLOTS {
+        return None;
+    }
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    let table = game_anchors::u32_at(ram, PARTY_CLIP_TABLES + slot * 4);
+    let shown = game_anchors::u32_at(ram, p + RING_RECORD + depth * 4);
+    if !in_ram(p) || !in_ram(table) || !in_ram(shown) {
+        return None;
+    }
+    let idx =
+        (0..PARTY_CLIP_SEARCH).find(|&i| game_anchors::u32_at(ram, table + i * 4) == shown)?;
+    let cursor = game_anchors::u16_at(ram, p + RING_CURSOR + depth * 2);
+    Some((idx as u8, cursor))
+}
+
 /// The ring's depth (`0x1F` shifts and slot 0).
 const RING_SLOTS: u32 = 32;
 /// The walk entry a monster's approach plays: the tag-`1` entry `0x14`
@@ -2570,6 +2595,13 @@ impl RetailBattle {
                 .or_else(|| displayed_cast_begin_heading(ram, ctx)),
             displayed_clips: (0..8u32)
                 .map(|slot| displayed_monster_clip(ram, slot))
+                .collect(),
+            party_clips: (0..3u32)
+                .map(|slot| {
+                    let shown = party_ring_clip(ram, slot, DISPLAYED_FRAMES_BACK)?;
+                    let live = party_ring_clip(ram, slot, 0)?;
+                    Some((shown, live.0))
+                })
                 .collect(),
             displayed_move_labels: (0..8u32)
                 .map(|slot| {

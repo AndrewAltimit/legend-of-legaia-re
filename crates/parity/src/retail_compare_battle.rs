@@ -948,6 +948,12 @@ pub struct RetailBattle {
     /// hold). It differs from the RAM's clip where the anim node committed
     /// inside the display lag, which the walk back cannot see.
     pub displayed_clips: Vec<Option<(u8, u16)>>,
+    /// Each party seat's clip on the displayed frame and on the RAM's, as
+    /// `(displayed (clip, cursor), live clip)`: the clip-record ring
+    /// `+0x234` resolved through the member's clip table `0x801C9360 +
+    /// seat * 4` ([`ram_read::party_ring_clip`]). `None` where a ring word
+    /// is not in the table.
+    pub party_clips: Vec<Option<((u8, u16), u8)>>,
     /// Each pool slot: the `+0x77` byte of the clip entry its displayed frame
     /// played (`0` for a party seat or an entry the ring does not name) -
     /// the spell id a monster clip's commit names its move by
