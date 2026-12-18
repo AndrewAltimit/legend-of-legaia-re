@@ -56,7 +56,7 @@ impl World {
         stand: Option<[i16; 3]>,
     ) {
         use legaia_engine_effects::action_effect_script as fx;
-        self.reseat_effect_follow_handle(i);
+        self.reseat_effect_follow_handle(i, stand);
         let Some(actor) = self.actors.get(i) else {
             return;
         };
@@ -207,7 +207,15 @@ impl World {
     /// steps through its clip, as Songi's Hyper Wave does.
     ///
     /// PORT: FUN_801DEA50 (`0x801DEA88..0x801DEBE4`, the follow-handle prologue)
-    fn reseat_effect_follow_handle(&mut self, i: usize) {
+    ///
+    /// `stand` is where the actor stood when retail's walk ran, for the
+    /// post-commit walk ([`Self::step_actor_effect_script_from`]): the
+    /// prologue re-seats the handle ahead of the pass's back-off and root
+    /// motion, so on the pass a clip commits the part stays where the body
+    /// was and follows its first step a pass later. A `--retail-parts`
+    /// recording of Maximum Blow holds the burst at `(-231, 556)` on the
+    /// pass its clip commits and at `(-228, 549)` on the next.
+    fn reseat_effect_follow_handle(&mut self, i: usize, stand: Option<[i16; 3]>) {
         use legaia_engine_effects::action_effect_script as fx;
         for scene in &mut self.casting.active_action_fx {
             if scene.follow_legs.is_some() && scene.parts.first().is_none_or(|p| p.finished) {
@@ -220,10 +228,15 @@ impl World {
         let Some(actor) = self.actors.get(i) else {
             return;
         };
+        let stand = stand.unwrap_or([
+            actor.move_state.world_x,
+            actor.move_state.world_y,
+            actor.move_state.world_z,
+        ]);
         let world = (
-            i32::from(actor.move_state.world_x),
-            i32::from(actor.move_state.world_y),
-            i32::from(actor.move_state.world_z),
+            i32::from(stand[0]),
+            i32::from(stand[1]),
+            i32::from(stand[2]),
         );
         let facing = actor.battle.facing_angle;
         let lut = legaia_engine_system::rotation_lut::retail_rotation_lut();
