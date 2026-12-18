@@ -931,6 +931,7 @@ fn both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike() {
                                     "pkt_n" => Val::u(&[0]),
                                     "pkt_r" | "pkt_g" | "pkt_b" => Val::u(&[0; 4]),
                                     n if n.starts_with("pkt_") => Val::f(&[0.0; 4]),
+                                    "first_corner" => Val::f(&[1.0]),
                                     other => panic!("unstaged overlay input {other}"),
                                 })
                                 .collect(),
@@ -1061,6 +1062,8 @@ fn both_hosts_interpolate_a_screen_packet_alike() {
                             "pkt_g" => by(q.g),
                             "pkt_b" => by(q.b),
                             "pkt_n" => Val::u(&[q.n]),
+                            // Read only on a folded quad, which these are not.
+                            "first_corner" => Val::f(&[1.0]),
                             other => panic!("unstaged overlay input {other}"),
                         })
                         .collect(),

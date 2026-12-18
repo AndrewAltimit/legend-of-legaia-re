@@ -40,6 +40,10 @@ struct VsOut {
     @location(9) @interpolate(flat) pkt_g: vec4<u32>,
     @location(10) @interpolate(flat) pkt_b: vec4<u32>,
     @location(11) @interpolate(flat) pkt_n: u32,
+    // The first corner's weight: zero across a quad's second half
+    // `(v1, v2, v3)`, which is how a fragment knows the half it was
+    // rasterised for.
+    @location(12) @interpolate(linear) first_corner: f32,
 };
 
 @vertex
@@ -58,6 +62,7 @@ fn vs_main(
     @location(11) pkt_g: vec4<u32>,
     @location(12) pkt_b: vec4<u32>,
     @location(13) pkt_n: u32,
+    @builtin(vertex_index) vertex: u32,
 ) -> VsOut {
     var out: VsOut;
     // z = 1.0 is the reversed-Z near plane: overlay quads pass the
@@ -83,6 +88,8 @@ fn vs_main(
     out.pkt_g = pkt_g;
     out.pkt_b = pkt_b;
     out.pkt_n = pkt_n;
+    // Every overlay primitive is a quad of four vertices in packet order.
+    out.first_corner = select(0.0, 1.0, vertex % 4u == 0u);
     return out;
 }
 
@@ -91,16 +98,6 @@ fn vs_main(
 // for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
 // emulator's walk of the whole outline. The fragment as it came when the quad
 // carries no packet.
-// Whether the triangle on these corners holds `p`, its edges included.
-fn overlay_tri_holds(x: vec3<f32>, y: vec3<f32>, p: vec2<f32>) -> bool {
-    let e = vec3<f32>(
-        (x.y - x.x) * (p.y - y.x) - (y.y - y.x) * (p.x - x.x),
-        (x.z - x.y) * (p.y - y.y) - (y.z - y.y) * (p.x - x.y),
-        (x.x - x.z) * (p.y - y.z) - (y.x - y.z) * (p.x - x.z),
-    );
-    return all(e >= vec3<f32>(0.0)) || all(e <= vec3<f32>(0.0));
-}
-
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
     if in.pkt_n != 4u {
@@ -114,14 +111,13 @@ fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var t = prim_tri_at(in.pkt_x, in.pkt_y, 4u, host);
     if quad_folded(in.pkt_x, in.pkt_y, 4u) {
         // A folded quad's halves lie on one side of their shared edge, so the
-        // side test names the first for both. They are drawn in turn: the
-        // console's second half over its first, PCSX-Redux's first over its
-        // second (`drawPolyShade4`). Theeder's beam core on a tip the
-        // projector clamped is such a quad, a corner wrapped across the
+        // side test names the first for both. Theeder's beam core on a tip
+        // the projector clamped is such a quad, a corner wrapped across the
         // screen (`engine-ui::cast_theeder`).
-        let first = overlay_tri_holds(in.pkt_x.xyz, in.pkt_y.xyz, host);
-        let last = overlay_tri_holds(in.pkt_x.yzw, in.pkt_y.yzw, host);
-        if select(last, !first, pcsx) {
+        // The half the fragment was rasterised for: both are drawn, so
+        // where they overlap each adds its own colour, as the two
+        // triangles of the packet do on either GPU.
+        if in.first_corner == 0.0 {
             t = PrimTri(vec3<i32>(in.pkt_x.yzw), vec3<i32>(in.pkt_y.yzw));
         } else {
             t = PrimTri(vec3<i32>(in.pkt_x.xyz), vec3<i32>(in.pkt_y.xyz));
