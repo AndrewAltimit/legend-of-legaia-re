@@ -94,8 +94,9 @@ On the first start the launcher looks for a disc image. It checks the discs
 you opened in Legaia Explorer, then its own folder, Downloads, the Desktop,
 Documents and your home folder, and the folders directly inside those, for a
 `.bin` or `.cue` that is named for the game or is in a folder named for it. If
-it finds one, the card reads *Found your disc: Legend of Legaia (USA)*. *Play*
-uses it and starts the game, and *Use this disc* selects it without starting.
+it finds one, the card reads *Found your disc: Legend of Legaia (USA)*. When it
+finds several releases, it offers the USA disc. *Play* uses it and starts the
+game, and *Use this disc* selects it without starting.
 
 To choose a file yourself, use any of these:
 

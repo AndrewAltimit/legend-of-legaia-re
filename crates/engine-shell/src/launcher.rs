@@ -674,7 +674,7 @@ pub fn disc_search_dirs() -> Vec<PathBuf> {
 /// (`legaia_app_theme::folder_list::FIND_ENTRY_LIMIT`).
 const FIND_DISC_ENTRY_LIMIT: usize = legaia_app_theme::folder_list::FIND_ENTRY_LIMIT;
 /// How many candidates [`find_disc`] checks with `validate`.
-const FIND_DISC_CANDIDATE_LIMIT: usize = 8;
+const FIND_DISC_CANDIDATE_LIMIT: usize = 12;
 
 /// A disc image in `dirs` (each folder and its direct subfolders) that passes
 /// `validate` ([`validate_disc`] in the binary). Offered, never adopted, on a
@@ -682,14 +682,22 @@ const FIND_DISC_CANDIDATE_LIMIT: usize = 8;
 /// Enter instead of hunting through a file dialog. Only files named for the
 /// game are checked (`legaia_app_theme::folder_list::find_dumps`, the search
 /// Explorer's first run makes too). A `.cue` is preferred to the `.bin`
-/// beside it.
+/// beside it, and the USA disc ([`USA_EXECUTABLE`]) to any other release
+/// found beside it: a folder of dumps that sorts *Legend of Legaia
+/// (France)* first still offers the disc the game is built on.
 pub fn find_disc(
     dirs: &[PathBuf],
     validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
 ) -> Option<DiscInfo> {
-    legaia_app_theme::folder_list::find_dumps(dirs, FIND_DISC_CANDIDATE_LIMIT)
-        .iter()
-        .find_map(|p| validate(p).ok())
+    let mut first = None;
+    for p in legaia_app_theme::folder_list::find_dumps(dirs, FIND_DISC_CANDIDATE_LIMIT) {
+        let Ok(info) = validate(&p) else { continue };
+        if info.executable == USA_EXECUTABLE {
+            return Some(info);
+        }
+        first.get_or_insert(info);
+    }
+    first
 }
 
 /// The remembered disc `missing` under its own file name in `dirs` (each
@@ -3702,6 +3710,36 @@ mod tests {
         });
         assert_eq!(none, None);
         assert_eq!(find_disc(&[Pb::from("/does/not/exist")], accept_all), None);
+    }
+
+    /// A folder of dumps where a PAL release sorts first still offers the
+    /// USA disc, by its executable, not by its file name.
+    #[test]
+    fn find_disc_prefers_the_usa_disc_to_a_pal_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for n in ["France", "Germany", "Italy", "Spain"] {
+            for ext in ["bin", "cue"] {
+                std::fs::write(root.join(format!("Legend of Legaia ({n}).{ext}")), b"x").unwrap();
+            }
+        }
+        std::fs::write(root.join("Legend of Legaia.bin"), b"x").unwrap();
+        let by_name = |p: &Path| {
+            let pal = ["France", "Germany", "Italy", "Spain"]
+                .iter()
+                .any(|n| p.to_string_lossy().contains(n));
+            Ok(DiscInfo {
+                path: p.to_path_buf(),
+                bin: p.to_path_buf(),
+                executable: if pal {
+                    "SLES_000.00".into()
+                } else {
+                    USA_EXECUTABLE.into()
+                },
+            })
+        };
+        let found = find_disc(&[root.to_path_buf()], by_name).expect("found");
+        assert_eq!(found.path.file_name().unwrap(), "Legend of Legaia.bin");
     }
 
     /// A remembered disc that moved turns up under its own name in a
