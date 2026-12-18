@@ -165,7 +165,16 @@ the dither bit comes ahead of the 2D chrome (the HUD's buckets `0..1`, the menu 
 shop windows) and, on the overworld, in the farthest bucket of all: the sky band
 [`FUN_801F73E4`](../world-map/terrain-placing.md#sky-band-fun_801f73e4) links its draw-mode packet
 there with `dtd` clear, so every overworld frame draws undithered from its first
-primitive. `World::frame_dither` answers no while the overworld shows. A field
+primitive. `World::frame_dither` answers no while the overworld shows.
+
+The chrome's draw-mode packet heads the HUD's run, not bucket `1` itself: a packet linked into the
+bucket after the HUD lands ahead of it and draws with the dither still up. The battle damage
+popup is one (`FUN_801DF6B8` links its digits at `ot + 4` after the HUD, and
+`battle_menu_rugi_barra_retail`'s table opens bucket `1` with the three digit `POLY_FT4`s, then
+`0xE100001E`). The console dithers those digits; the port's bucket rule (`CHROME_OT_BUCKETS`)
+writes them undithered, which shows only on a Mednafen capture, since PCSX-Redux leaves a flat
+textured polygon undithered (`battle_gimard_tail_fire_a` / `_b`, register row
+`popup-numeral-drawn-ahead-of-chrome-draw-mode`). A field
 table's `E3` / `E4` pair narrows the drawing area and puts it back before any
 packet draws.
 
