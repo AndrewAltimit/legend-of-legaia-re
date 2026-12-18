@@ -1005,7 +1005,8 @@ turns turns on screen. `conc3`'s four Mist rings over the plaza basin (records `
 The port steps these streams in `World::tick_object_ambient` from the object's live `+0x26` (its
 object-bind channel's context word, or the word the stream last wrote) and stores the result back
 there (`World::publish_object_heading`), which `World::object_draw_turns` hands to both hosts'
-placed draws.
+placed draws on the table matrix of the live angles
+([placement rotation](renderer.md#placement-rotation)).
 
 #### The generic ramp scheduler
 

@@ -348,38 +348,54 @@ pub fn placed_draw_displacements(
 
 /// The rotation that takes an object drawn at its bind-time angles `seed` to
 /// the angles its actor holds now, `live` (both PSX `(pitch, yaw, roll)`, see
-/// `World::object_draw_turns`): `R(live) * R(seed)^-1`, with
-/// `R = Rx * Ry * Rz` in the retail field frame - the composition
-/// `FUN_80026988` builds for the case-5 draw. Column-major 4x4, rotation
-/// only.
+/// `World::object_draw_turns`): `R(live) * R(seed)^-1`, column-major 4x4,
+/// rotation only.
+///
+/// `R` is the matrix the case-5 draw builds from the actor's angles,
+/// `FUN_80026988`'s q3.12 `Rx * Ry * Rz` off the truncated sine table
+/// ([`legaia_engine_camera::psx_camera::euler_q12`]), the same one a
+/// placement's spawn model carries
+/// (`legaia_render_kernels::battle_intro::placement_rotation`). The seed's
+/// matrix is undone by its inverse, not its transpose: its truncated entries
+/// are not quite a rotation. A turned draw then stands on `R(live)` entry for
+/// entry, as an untouched one stands on `R(seed)`; an exact-trigonometry turn
+/// left the turned draw's corners up to a pixel from the GTE's (`conc3`'s Mist
+/// rings, `+0.46` / `+0.35` px a corner on average against retail's table).
 ///
 /// A host turns a placed draw about its own origin `o` (the model's
 /// translation) as `T(o) * M * T(-o) * model`, before the
 /// `World::object_draw_displacements` translation.
-// REF: FUN_80026988, FUN_8001ADA4
+// REF: FUN_80026988, FUN_8001ADA4 (`addiu a0,s0,0x24` / `jal 0x80026988` at 0x8001AF04)
 pub fn object_turn_matrix(seed: [u16; 3], live: [u16; 3]) -> [f32; 16] {
-    let r = |a: [u16; 3]| -> [[f32; 3]; 3] {
-        let ang = |v: u16| f32::from(v & 0x0FFF) * (std::f32::consts::TAU / 4096.0);
-        let (sx, cx) = ang(a[0]).sin_cos();
-        let (sy, cy) = ang(a[1]).sin_cos();
-        let (sz, cz) = ang(a[2]).sin_cos();
-        let rx = [[1.0, 0.0, 0.0], [0.0, cx, -sx], [0.0, sx, cx]];
-        let ry = [[cy, 0.0, sy], [0.0, 1.0, 0.0], [-sy, 0.0, cy]];
-        let rz = [[cz, -sz, 0.0], [sz, cz, 0.0], [0.0, 0.0, 1.0]];
-        mul3(&mul3(&rx, &ry), &rz)
+    let r = |a: [u16; 3]| -> [[f64; 3]; 3] {
+        let e = legaia_engine_camera::psx_camera::euler_q12(a.map(|v| i32::from(v & 0x0FFF)));
+        e.map(|row| row.map(|v| f64::from(v) / 4096.0))
     };
     let (a, b) = (r(live), r(seed));
-    // R(seed) is orthonormal: its inverse is its transpose.
-    let bt: [[f32; 3]; 3] = std::array::from_fn(|i| std::array::from_fn(|j| b[j][i]));
-    let m = mul3(&a, &bt);
+    let m = mul3d(&a, &inverse3d(&b));
     let mut out = [0.0f32; 16];
     for c in 0..3 {
         for row in 0..3 {
-            out[c * 4 + row] = m[row][c];
+            out[c * 4 + row] = m[row][c] as f32;
         }
     }
     out[15] = 1.0;
     out
+}
+
+fn mul3d(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
+}
+
+fn inverse3d(m: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    let c = |r: usize, k: usize| {
+        let (r0, r1) = ((r + 1) % 3, (r + 2) % 3);
+        let (k0, k1) = ((k + 1) % 3, (k + 2) % 3);
+        m[r0][k0] * m[r1][k1] - m[r0][k1] * m[r1][k0]
+    };
+    let det: f64 = (0..3).map(|k| m[0][k] * c(0, k)).sum();
+    // The adjugate over the determinant: entry (i, j) is cofactor (j, i).
+    std::array::from_fn(|i| std::array::from_fn(|j| c(j, i) / det))
 }
 
 /// Turn a placed draw's column-major `model` about its own origin (its
@@ -444,10 +460,6 @@ pub fn placed_model_swaps(
                 .map(|&id| id as usize)
         })
         .collect()
-}
-
-fn mul3(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> [[f32; 3]; 3] {
-    std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
 }
 
 /// The identity a window-owned placed draw shares with the actor the sub-area
