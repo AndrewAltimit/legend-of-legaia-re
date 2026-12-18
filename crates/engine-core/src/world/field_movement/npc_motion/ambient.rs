@@ -73,6 +73,73 @@ impl World {
         }
     }
 
+    /// The placement slot of the ambient walker whose flat MAN index is
+    /// `flat`: a stream-bound placement whose stream carries a walk op.
+    pub fn ambient_walker_slot(&self, flat: u16) -> Option<u8> {
+        self.ambient_seat_slot(flat)
+            .filter(|slot| self.npcs.ambient.get(slot).is_some_and(|c| c.walks))
+    }
+
+    /// Capture alignment for the retail comparison: put the ambient walker
+    /// whose flat MAN index is `flat` on the clip a retail state holds for
+    /// it (`+0x5C`), when the engine's own stream has it on another.
+    ///
+    /// A walking stream requests its walk move at the head of a leg and its
+    /// stand move at the leg's end (`FUN_80038158` writes `+0x5C`, the
+    /// consumer `FUN_800204F8` binds it), so which of the two a wanderer
+    /// shows is its `rand()` picks and time since the entry, as its seat
+    /// and heading are ([`Self::seed_ambient_walker`]). The clip is bound
+    /// as the cue drain binds a re-target ([`Self::drain_field_anim_cues`]):
+    /// out of the slot's bank, refused on another skeleton, the cursor at
+    /// frame `0` for the clip seat to place. Returns whether the clip
+    /// changed.
+    // REF: FUN_80038158, FUN_800204F8
+    pub fn seed_ambient_walker_clip(
+        &mut self,
+        flat: u16,
+        clip: u8,
+        scene_bundle: Option<&legaia_actor_formats::player_anm::PlayerAnmBundle>,
+        locomotion_bundle: Option<&legaia_actor_formats::player_anm::PlayerAnmBundle>,
+        spawn_party: bool,
+    ) -> bool {
+        let Some(slot) = self.ambient_walker_slot(flat) else {
+            return false;
+        };
+        if self
+            .npcs
+            .clip_cursors
+            .get(&slot)
+            .is_none_or(|c| c.anim_id == clip)
+        {
+            return false;
+        }
+        let bundle = if self.npc_clip_party_bank(slot, spawn_party) {
+            locomotion_bundle
+        } else {
+            scene_bundle
+        };
+        let Some(player) = bundle
+            .zip(usize::from(clip).checked_sub(1))
+            .and_then(|(b, rec)| {
+                legaia_engine_field::field_anim::FieldClipPlayer::from_record(b, rec)
+            })
+            .filter(|p| {
+                self.npcs
+                    .clip_bones
+                    .get(&slot)
+                    .is_none_or(|&b| p.bone_count() == b)
+            })
+        else {
+            return false;
+        };
+        self.script_npc_move(slot, clip);
+        self.npcs.clip_held.remove(&slot);
+        self.npcs.clip_current.insert(slot, clip);
+        self.bind_npc_clip_cursor(slot, clip, &player);
+        self.npcs.clip_players.insert(slot, player);
+        true
+    }
+
     /// Capture alignment for a retail-seeded run: resume the walker `seat`
     /// names where the capture holds its stream - the live variant, op
     /// cursor, cursor word, wander phase and direction and default-move

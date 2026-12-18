@@ -525,6 +525,18 @@ Example: `conc3`'s Mist ring (record `18`) runs `04 04 0C` / `04 00 0C`, and
 The displayed pass drew `2388`; seated on the RAM's word, the ring's eight faces stood one face
 over and its mist texture moved with them.
 
+A walker's clip is the same history. Its stream requests the walk move at the head of a leg and
+the stand move at its end (`FUN_80038158` writes `+0x5C`, the consumer `FUN_800204F8` binds it),
+so the image child's own stream can stand mid-leg where retail's waits. The [clip
+seat](#clips) leaves a clip the engine chose alone, and for a walker that kept the engine's
+stride under a standing retail figure: `izumi_arrival_revisit`'s hunters (flats `7` and `11`)
+hold the stand clip `1` in the RAM and drew the walk clip `2`. A stream-bound placement whose
+stream walks takes the state's clip before the cursor is placed
+(`World::seed_ambient_walker_clip`, bound out of the slot's bank as a cue's re-target is;
+`LEGAIA_DIAG_W87H_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` reads `.9994`
+from `.9893`, `izumi_hunters_field` `.9944` from `.9891` and `doman_field_card_boot` `.9998`
+from `.9954`.
+
 The headless half places the same walkers, including ones with the player engaged, at the resume
 tick before a talk starts, because the talk turns a placement to the bearing from its own
 position. `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off its `4C 51` tile before

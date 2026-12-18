@@ -374,6 +374,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "retail-compare A/B: the camera words a pass landed keep the laws' guess instead of the older ordering table's floor; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_W87H_NO_WALKER_CLIP",
+        "additive": False,
+        "note": "retail-compare A/B: a capture's ambient walker keeps the clip the engine's own stream holds instead of the state's; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_S2C_NO_LOOP_HEADING",
         "additive": False,
         "note": "retail-compare A/B: a strike-loop attacker keeps the RAM's heading instead of the one the camera tasks name; draws nothing",

@@ -535,6 +535,28 @@ impl PlayWindowApp {
                 world.presentation.fx = fx;
             }
             if due {
+                // A wanderer the engine's own stream has on its other move
+                // (walking where retail's stands, or the reverse) takes
+                // retail's clip first, so the cursor below lands on it.
+                // `LEGAIA_DIAG_W87H_NO_WALKER_CLIP=1` keeps the engine's.
+                if std::env::var_os("LEGAIA_DIAG_W87H_NO_WALKER_CLIP").is_none() {
+                    for c in &sc.seat_object_clips {
+                        let world = &mut self.session.host.world;
+                        let Some(special) = world
+                            .ambient_walker_slot(c.record)
+                            .and_then(|slot| self.npc_bundle_special.get(&slot).copied())
+                        else {
+                            continue;
+                        };
+                        world.seed_ambient_walker_clip(
+                            c.record,
+                            c.clip,
+                            self.npc_anim_bundles.0.as_ref(),
+                            self.npc_anim_bundles.1.as_ref(),
+                            special,
+                        );
+                    }
+                }
                 for c in &sc.seat_object_clips {
                     self.session.host.world.seed_object_prop_clip(
                         usize::from(c.record),

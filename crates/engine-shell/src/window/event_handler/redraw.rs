@@ -726,6 +726,20 @@ impl PlayWindowApp {
                 c.ctx.flags,
             );
         }
+        // Every placement's clip cursor: the clip, cursor, control word and
+        // rate its draw poses from, against a retail node's `+0x5C`, `+0x68`,
+        // `+0x62` and `+0x6A`.
+        for (slot, c) in &w.npcs.clip_cursors {
+            eprintln!(
+                "capture npc clip slot {slot}: clip {} cursor {} flags {:#x} rate {} at {:?} heading {:?}",
+                c.anim_id,
+                c.cursor,
+                c.flags,
+                c.rate,
+                w.npcs.positions.get(slot),
+                w.npcs.headings.get(slot),
+            );
+        }
         eprintln!(
             "capture field camera: globals {:?} mover {:?}",
             self.session.camera.globals, self.session.camera.mover,
