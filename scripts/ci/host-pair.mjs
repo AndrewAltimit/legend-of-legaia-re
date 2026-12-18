@@ -241,6 +241,11 @@ SCENES.rules = { scene: 'town01', boot: true, ticks: 1080, every: 10, hold: [[43
   [360, 'R1'], [390, 'Down'], [410, 'Down'], [520, 'R1'], [540, 'Down'], [560, 'Right'],
   [590, 'R1'], [620, 'R1'], [640, 'Cross'], [670, 'Down'], [690, 'Cross'],
   ...every(710, 890, 12, 'Cross'), [900, 'Right'], [912, 'Cross'], [930, 'Start'], [980, 'Start'], [1040, 'Circle']] };
+/* A New Game from a cold boot: the title, the rules screen begun at once, then on through the
+ * opening (its movie, the hand-off to the first scene and the naming prompt) on a Cross a
+ * second. */
+SCENES.new_game = { scene: 'town01', boot: true, ticks: 3000, every: 30, taps: [
+  [20, 'Cross'], [140, 'Start'], [190, 'Cross'], [260, 'Start'], [300, 'Cross'], [330, 'Cross'], ...every(400, 2990, 60, 'Cross')] };
 /* The rules screen's Random tab from a cold boot: the randomizer on, then down its parts to the
  * last four (spell costs, gear stats, gear owners, weapon skill), each turned on. */
 SCENES.rules_random = { scene: 'town01', boot: true, ticks: 760, every: 20, taps: [
@@ -405,6 +410,16 @@ const MODES = {
   taa_performance: { native: ['--temporal-aa', 'taa', '--temporal-aa-quality', 'performance'], boxes: [],
     selects: { 'play-temporal-aa': 'taa', 'play-temporal-aa-quality': 'performance' } },
   sharpen_vivid: { native: ['--sharpen', '50', '--color-grade', 'vivid'], boxes: [], selects: { 'play-sharpen': '50', 'play-color-grade': 'vivid' } },
+  /* Each enhancement on its own, for the sweep that pairs them one at a time. */
+  bloom: { native: [], options: 'bloom = true\n', boxes: ['play-bloom'] },
+  fog: { native: [], options: 'volumetric_fog = true\n', boxes: ['play-ground-fog'] },
+  sharpen: { native: ['--sharpen', '50'], boxes: [], selects: { 'play-sharpen': '50' } },
+  grade_vivid: { native: ['--color-grade', 'vivid'], boxes: [], selects: { 'play-color-grade': 'vivid' } },
+  sharp_bilinear: { native: ['--display-filter', 'sharp-bilinear'], boxes: [], selects: { 'play-display-filter': 'sharp-bilinear' } },
+  scanlines: { native: ['--display-filter', 'scanlines'], boxes: [], selects: { 'play-display-filter': 'scanlines' } },
+  crt: { native: ['--display-filter', 'crt'], boxes: [], selects: { 'play-display-filter': 'crt' } },
+  lcd: { native: ['--display-filter', 'lcd'], boxes: [], selects: { 'play-display-filter': 'lcd' } },
+  no_precise: { native: [], options: 'free_angle_movement = false\n', boxes: [], unboxes: ['play-precise-move'] },
   bilinear: { native: ['--texture-filter', 'bilinear'], boxes: [], selects: { 'play-texture-filter': 'bilinear' } },
   xbr: { native: ['--texture-filter', 'xbr'], boxes: [], selects: { 'play-texture-filter': 'xbr' } },
   /* Widescreen at a fixed shape: a scripted window and an automated page both draw 4:3 unless
