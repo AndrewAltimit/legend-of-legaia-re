@@ -6,16 +6,23 @@ pub(in crate::world) mod battle_anim;
 mod battle_fx;
 mod mode_entry;
 
-/// The field actor-pool nodes no engine population stands for: list `0`'s
-/// handler nodes (the player tick, the two morph-weight actors
-/// `FUN_8002174C`, the camera, the ambient emitter and the scene handlers)
-/// and the allocations linked on no list, less the engine's world actors,
-/// which stand for some of them (the morph-weight actors among them).
-/// Measured on five `garmel` states (`0x8007C34C..0x8007C36C` walked list by
-/// list): live is always list `0`'s nine handler nodes, its record contexts,
-/// list `1`'s parts, list `2`'s placements, list `8`'s window objects and
-/// seven nodes on no list, against the engine's five world actors.
-const FIELD_POOL_SYSTEM_ACTORS: usize = 11;
+/// The field actor-pool nodes no engine population stands for: the four
+/// list-`0` handler nodes every field and overworld scene holds besides the
+/// player and the submode driver (`FUN_80036D80`, `FUN_801E76D4`,
+/// `FUN_801DA51C`, the ambient emitter `FUN_801D6058`) and the seven list
+/// sentinels linked on no list, less one for the engine's scene actor, which
+/// no retail list holds in the measured states.
+/// The engine's world actors stand for the player (`FUN_801D1344`), the
+/// submode driver (`FUN_801D84D0`), the morph-weight actors (`FUN_8002174C`)
+/// and the scripted-scene programs (`FUN_801D4A60`); the CLUT-walk actors
+/// come from [`crate::world::FieldTerrain::clut_walk_actors`] and the op-`0x49`
+/// subsystem actor (`FUN_801F159C`) from the pause session.
+/// Measured on `garmel`, `town01`, `jou`, `map01`, `map03` and the Door of
+/// Wind film (`0x8007C34C..0x8007C36C` walked list by list): live is always
+/// list `0`'s six handler nodes, its CLUT walkers, morph-weight actors,
+/// record contexts and program actors, list `1`'s parts, list `2`'s
+/// placements, list `8`'s window objects and seven nodes on no list.
+const FIELD_POOL_SYSTEM_ACTORS: usize = 10;
 
 impl World {
     /// The actor allocator's free-stack top `_DAT_8007C348` as the move VM's
@@ -49,6 +56,8 @@ impl World {
             .count();
         let system = if channels > 0 {
             FIELD_POOL_SYSTEM_ACTORS
+                + self.terrain.clut_walk_actors
+                + usize::from(self.pause_session_active())
                 + usize::from(self.cutscene.timeline.is_some())
                 + self.field_vm.helper_contexts.len()
                 + self.terrain.static_window.spawns.len()

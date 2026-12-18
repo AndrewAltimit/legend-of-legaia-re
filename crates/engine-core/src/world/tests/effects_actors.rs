@@ -505,11 +505,12 @@ fn actor_pool_top_counts_field_placements() {
         object_bind: false,
     };
     world.field_vm.channels = vec![channel(false), channel(false), channel(true)];
-    assert_eq!(world.actor_pool_top(), 0x8E - 11 - 2);
+    assert_eq!(world.actor_pool_top(), 0x8E - 10 - 2);
     // `garmel`'s Zeto line: 55 placements, a record context, six window
-    // objects and 5 world actors leave the spark guard (`2F 37 0082`: live
-    // below 130) room for 52 parts.
+    // objects, its one CLUT walker and 5 world actors leave the spark guard
+    // (`2F 37 0082`: live below 130) room for 52 parts.
     world.field_vm.channels = (0..55).map(|_| channel(false)).collect();
+    world.terrain.clut_walk_actors = 1;
     for _ in 0..5 {
         world.actors.push(Actor {
             active: true,
@@ -532,6 +533,47 @@ fn actor_pool_top_counts_field_placements() {
     };
     world.terrain.static_window.spawns = vec![spawn; 6];
     assert_eq!(0x8E - i32::from(world.actor_pool_top()), 78);
+}
+
+/// A kingdom overworld's field init spawns one CLUT-walk actor per slot-5
+/// entry (eight on `map03`), and the Door of Wind's op-`0x49` subsystem actor
+/// stands while the pause session and its travel art run: the Door of Wind
+/// film's state at vsync `300` reads `120` live - list `0`'s six handlers,
+/// eight walkers, the subsystem actor and the opener program, `53` parts,
+/// `39` placements, five window objects and seven sentinels.
+#[test]
+fn actor_pool_top_counts_clut_walkers_and_the_pause_session() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    let mut world = World::new();
+    world.field_vm.channels = (0..39)
+        .map(|_| FieldChannel {
+            placement_index: 1,
+            ctx: Default::default(),
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: false,
+        })
+        .collect();
+    // The player, the submode driver, the scene actor and the opener program.
+    for _ in 0..4 {
+        world.actors.push(Actor {
+            active: true,
+            ..Default::default()
+        });
+    }
+    let before = world.actor_pool_top();
+    world.terrain.clut_walk_actors = 8;
+    assert_eq!(before - world.actor_pool_top(), 8);
+    world.begin_pause_session_exit(
+        5,
+        crate::world::pause_session::PauseTravelTarget {
+            scene: "town01".into(),
+            tile_x: 0,
+            tile_z: 0,
+        },
+    );
+    assert_eq!(before - world.actor_pool_top(), 9);
 }
 
 /// A battle effect part seated in render mode 4 (PROT 0903's fire tunnel

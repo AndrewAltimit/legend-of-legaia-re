@@ -110,6 +110,15 @@ pub struct FieldTerrain {
     /// Empty until a field scene supplies it - then every tile reads as a
     /// plain bilinear tile, the pre-override behaviour.
     pub object_cells: Vec<u16>,
+    /// The scene's CLUT-walk actors: one per entry of its CLUT-walk table
+    /// (a field bundle's type-6 slot, a kingdom's slot 5). Retail's field
+    /// init `FUN_801D6704` spawns one walker actor per entry onto list `0`
+    /// (`FUN_80024CFC` off template `0x801F2704`, `0x801D6CA4..0x801D6CD4`),
+    /// and each holds a pool slot for the scene's life: eight on a kingdom
+    /// overworld, one in `garmel`. The engine steps the walkers on the host
+    /// (`legaia_engine_scene::clut_walk_anim`), so the pool count
+    /// ([`crate::world::World::actor_pool_top`]) takes them from here.
+    pub clut_walk_actors: usize,
     /// Which object-grid cell bit this scene records its **standable floor**
     /// with - [`legaia_scene_formats::field_objects::CELL_WALK_VISIBLE`] (`0x1000`) for
     /// the scenes that set it, [`legaia_scene_formats::field_objects::CELL_VISIBLE`]
@@ -207,6 +216,7 @@ impl FieldTerrain {
             step_tile: None,
             region_tracker: None,
             static_window: Default::default(),
+            clut_walk_actors: 0,
         }
     }
 }
