@@ -5237,7 +5237,7 @@ topics = ["field", "kor", "scene coverage", "route walk"]
 
 [[scenarios]]
 label = "kor_field_route_walk_displayed"
-backup_fingerprint = "5c2e6054a722ccf2e0f8e2f3e624d1f9b30331441b1296c19fa5a89921f1b0a1"
+backup_fingerprint = "25b079a6146e6d8a43ff46b0fa13828037b7bcaafb5aed4e656c072f8832327c"
 description = "kor (Sol Tower stairs A) free field run, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: korb2_field_card_boot (the cold boot + memory-card load of playthrough-ladder-pro00-14.mcr block 11), then autorun_walk_route.lua on a route planned by plan_walk_route.py over asset scene-nav: korb2:9536,13146:tile:68,32:0 (korb2's rec-0 door; random encounters fought with the harvester's hand), kor:t=18,33:far:40; saved by the route_scene_kor checkpoint 150 vsyncs after the field resumed in kor (vsync 8466), the player walking. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
 phase = "field"
 expected_game_mode = 0x03
@@ -8767,7 +8767,7 @@ topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effect
 
 [[scenarios]]
 label = "conc3_ceremony_mist_pillar_displayed"
-backup_fingerprint = "c1a6c8e13bcb8bf5e5fc3c55ce6db4bb27a1e43ebb30dbfd3e39763c75bfbc37"
+backup_fingerprint = "9bcb600829459cc9be87deb97d160bf93eaa5c188e0af477abc870b8f5393dfe"
 description = "Conkram ceremony, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: conc3_ceremony_gala_box (5400 vsyncs into the ceremony run) played on by autorun_story_forward.lua, boxes paged with Cross every 20 vsyncs, saved 1200 vsyncs later (the run's 6600, conc3_ceremony_mist_pillar's moment on the recipe's clock). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
 phase = "field"
 expected_game_mode = 0x03
@@ -8786,7 +8786,7 @@ topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "effect
 
 [[scenarios]]
 label = "conc3_ceremony_mist_monsters_displayed"
-backup_fingerprint = "5e1a766071112a7eeaa6d2240ae1c8a43cde903654b89166d29cc22f449eae74"
+backup_fingerprint = "78f1272968f8c86d3296d11a7978d133816d1ff979af7007e86654b77cf7c543"
 description = "Conkram ceremony, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: conc3_ceremony_gala_box (5400 vsyncs into the ceremony run) played on by autorun_story_forward.lua, boxes paged with Cross every 20 vsyncs, saved 1590 vsyncs later (the run's 6990 on the recipe's clock: this replay's ceremony runs off the original's, and of its checkpoints every 30 vsyncs this is the one standing in conc3_ceremony_mist_monsters's shot, the eye less its jitter pair at (1351, 2595) against that state's (1352, 2599), the shake at amplitude 2). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
 phase = "field"
 expected_game_mode = 0x03

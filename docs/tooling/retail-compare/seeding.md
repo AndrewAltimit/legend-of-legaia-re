@@ -126,20 +126,24 @@ the image child is seated on its words; a state without one is seated exactly as
 
 The recorder is [`lib/probe/displayed.lua`](../../../scripts/pcsx-redux/lib/probe/displayed.lua),
 armed for any capture script by `LEGAIA_DISPLAYED_SIDECAR=1` (it needs the interpreter, since
-it sets breakpoints). It taps four addresses in `SCUS_942.54`:
+it sets breakpoints). It taps five addresses in `SCUS_942.54`:
 
 | Event | Address | What the row holds |
 |---|---|---|
 | `build` | `FUN_800172C0` entry, the view build | the words it is about to read, and its caller (`0x801D185C` the player tick's build, `0x80016678` the frame driver's) |
-| `fog` | `FUN_8003F3FC` entry, the fog walk (first entry of a pass) | the offset it subtracts (`lw v0,0x994(gp)` at `0x8003F448`) |
+| `pool` | `FUN_8003F348` entry, the pool walk | then one `fogrec` row per live record of the pool `*(0x8007B7E0)`: the records from `+0xA4` at a stride of `0x18`, of the first `+2` slots, whose alive byte `+5` is up (the walk's own test, `0x8003F3A4..0x8003F3D4`) |
+| `fog` | `FUN_8003F3FC` entry, the sheet step (the first record of a pass) | the offset it subtracts (`lw v0,0x994(gp)` at `0x8003F448`) |
 | `flip` | `0x80017254`, the pacer's `PutDispEnv` | the display moving onto the page the previous pass drew |
 | `draw` | `0x80017288`, the pacer's `DrawOTag` | the pass's table complete; this row closes the pass |
 
 Every row carries pitch / yaw / roll, `H`, the eye and focus trios, the shake amplitude
 `_DAT_8007B630` and pair (`*(0x801C6EA4)` `+0x18` / `+0x1C`, `FUN_801D9D30`), the eased offset,
 and the player node's position, heading `+0x26` (stored by `FUN_801D01B0` at
-`0x801D04C4..0x801D0548`) and clip words (`+0x5C`, `+0x62`, `+0x68`, `+0x6A`). The ring keeps the
-last six passes and a `save` row closes the file.
+`0x801D04C4..0x801D0548`) and clip words (`+0x5C`, `+0x62`, `+0x68`, `+0x6A`). At the frame
+driver's view build the recorder also writes a `part` row for each draw-kind-4 part on the actor
+lists (tick `FUN_80021DF4`, `+0x56 == 4`, not halted): its node, record `+0x48`, position, banks
+`+0x24..+0x28`, scale `+0x72`, colour word `+0x74` and level `+0x78`. The ring keeps the last six
+passes and a `save` row closes the file.
 
 The displayed pass is the one before the pass that holds the last `flip`. The frame driver
 `FUN_80016444` runs the update sweeps, then its view build (`0x80016670`), then the actor draw
@@ -156,6 +160,8 @@ From the displayed pass (`RetailObs::seat_displayed_sidecar`, `retail_compare::d
 | `LEGAIA_SEAT_EYE`, `LEGAIA_SEAT_ANGLES` | the walk rewind's two ease steps, or the RAM's words where the player stood still on the newest pass while the camera eased on |
 | `LEGAIA_SEAT_HEADING` | the RAM's heading |
 | `LEGAIA_SEAT_FOG_OFFSET` | the RAM's offset |
+| `LEGAIA_SEAT_FOG`, the pool the displayed pass's walk set out from (empty when it found no live record) | the RAM's records rolled back ([the fog pool](seeding-timing.md#the-fog-pool)) |
+| `LEGAIA_SEAT_SPRITE_ARMS`, the parts the displayed pass drew, on its position, banks, scale, colour and level (pose entries and shape still from the RAM's node) | the RAM's parts taken back the lag a vsync at a time |
 | `LEGAIA_SEAT_SHOT_EYE=X,Y` (a field state with the shake live on the displayed pass) | nothing: a scripted shot draws from this eye X / Y, its jitter pair in it |
 
 The headless half keeps the RAM's values, so its channels still score the state as before.
@@ -172,18 +178,25 @@ both halves), and runs only when a filter names it exactly (`--filter =label`).
 | Still | Without the sidecar | `_displayed` |
 |---|---|---|
 | `kor3_field_route_walk` | `.8490` | `.9994` |
-| `kor_field_route_walk` | `.8651` | `.9618` |
+| `kor_field_route_walk` | `.8651` | `.9999` |
 | `concnow_field_door_hop` | `.7968` | `.9963` |
 | `urudre2_dark_floor` | `.4237` | `.9998` |
-| `conc3_ceremony_mist_pillar` | `.5070` | `.7514` |
+| `conc3_ceremony_mist_pillar` | `.5070` | `.9422` |
 | `conc3_ceremony_mist_monsters` | `.3508` | `.8815` |
 
 The `kor`, `kor3` and `conc3` replays are the same walks and shots at other passes: a route
 walk replans its path, and the ceremony replay runs on a clock of its own. The `urudre2` figure
 also takes the [empty pool's seat](seeding-timing.md#the-fog-pool), whose gate is up over no live
-record. What the `_displayed` stills still lose is outside the sidecar's words: the `kor` walk's
-Sol Tower mist sheets, and the Conkram ceremony's fog sheets and steam sprites, whose positions
-are rewound from the RAM's records.
+record.
+
+The parts carried most of what was left. Seated on the displayed pass's parts, the `kor` walk's
+Sol Tower mist goes from `.9618` to `.9999` and the Conkram pillar's steam from `.7514` to
+`.9422`: the RAM's rollback takes a part back a vsync at a time where it moves a pass at a time.
+The fog pool needed no correction: on `conc3_ceremony_mist_monsters_displayed` the displayed
+pass's walk set out from the very records the rollback rebuilds from the RAM, and the still reads
+`.8815` either way. What it loses is in the engine's sheets drawn over a camera the sidecar
+records: dropping the sheets leaves `.7467`, and the shot on the player tick's build (the pair
+before the mover's draw) leaves `.2608`, so the frame's own camera is the one seated.
 
 ## Camera block
 

@@ -11,7 +11,7 @@
 -- rewinding from RAM (docs/tooling/retail-compare/seeding.md, "The displayed
 -- frame's sidecar").
 --
--- Four exec breakpoints, all in SCUS_942.54:
+-- Five exec breakpoints, all in SCUS_942.54:
 --   0x800172C0  FUN_800172C0 entry, the view build: the camera words it reads
 --               (pitch / yaw / roll 0x8007B790, H 0x8007B6F4, TR 0x800840B8,
 --               focus 0x80089118) and its caller's ra (the site: 0x801D0F98
@@ -21,6 +21,9 @@
 --   0x80017254  the pacer's PutDispEnv call: the display flips onto the page
 --               the previous pass drew
 --   0x80017288  the pacer's DrawOTag call: this pass's table is complete
+--   0x8003F348  FUN_8003F348 entry, the pool walk: the live fog records
+-- (`fogrec` rows), and at the frame driver's view build the draw-kind-4
+-- parts (`part` rows); see fog_records() and parts() below.
 -- Every row also carries the shake (amplitude _DAT_8007B630, the pair at the
 -- scene control block *(0x801C6EA4) +0x18 / +0x1C, FUN_801D9D30) and the
 -- player node *(0x8007C364)'s +0x14 / +0x16 / +0x18 and heading +0x26 (the
@@ -102,6 +105,59 @@ local function row(event, site)
         amp, px, py, s32(mem.read_u32(0x8007BCAC)), x, y, z, h, nf, clip, cf, cur, rate)
 end
 
+-- The fog pool as the pool walk FUN_8003F348 finds it on entry: the pool
+-- *(0x8007B7E0), its slot count +2, records from +0xA4 at a stride of 0x18,
+-- a record walked (FUN_8003F3FC) when its alive byte +5 is up
+-- (0x8003F348..0x8003F3D4). One `fogrec` row per live record: the slot index
+-- and age +0, rate +2, slot byte +4, alive +5, drift +6 / +7, x +8, z +0xC,
+-- y +0x10, grey +0x14.
+local function fog_records()
+    local pool = mem.read_u32(0x8007B7E0)
+    if not ok_ptr(pool) then return end
+    local n = mem.read_u16(pool + 2) or 0
+    if n > 0x50 then n = 0x50 end
+    for i = 0, n - 1 do
+        local r = pool + 0xA4 + i * 0x18
+        local alive = mem.read_u8(r + 5) or 0
+        if alive ~= 0 then
+            local vx = mem.read_u8(r + 6) or 0; if vx >= 0x80 then vx = vx - 0x100 end
+            local vz = mem.read_u8(r + 7) or 0; if vz >= 0x80 then vz = vz - 0x100 end
+            rows[#rows + 1] = string.format("fogrec,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                pass, i, mem.read_u16(r) or 0, mem.read_u16(r + 2) or 0, mem.read_u8(r + 4) or 0,
+                alive, vx, vz, s32(mem.read_u32(r + 8)), s32(mem.read_u32(r + 0xC)),
+                s16(mem.read_u16(r + 0x10)), mem.read_u8(r + 0x14) or 0)
+        end
+    end
+end
+
+-- The draw-kind-4 parts (tick FUN_80021DF4, +0x56 == 4, not halted +0x10 & 8)
+-- on the actor lists (heads 0x8007C34C, nine lists, linked through +0), as
+-- the frame driver's view build finds them: after the update sweeps, ahead
+-- of the draw passes. One `part` row each: node, record +0x48, position
+-- +0x14 / +0x16 / +0x18, banks +0x24..+0x28, scale +0x72, colour +0x74,
+-- level +0x78.
+local function parts()
+    local seen = {}
+    for k = 0, 8 do
+        local p = mem.read_u32(0x8007C34C + 4 * k)
+        local n = 0
+        while ok_ptr(p) and n < 512 and not seen[p] do
+            seen[p] = true
+            if mem.read_u32(p + 0x0C) == 0x80021DF4 and mem.read_u16(p + 0x56) == 4
+                and bit.band(mem.read_u32(p + 0x10) or 0, 8) == 0 then
+                rows[#rows + 1] = string.format(
+                    "part,%d,0x%08X,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    pass, p, mem.read_u32(p + 0x48) or 0,
+                    s16(mem.read_u16(p + 0x14)), s16(mem.read_u16(p + 0x16)), s16(mem.read_u16(p + 0x18)),
+                    s16(mem.read_u16(p + 0x24)), s16(mem.read_u16(p + 0x26)), s16(mem.read_u16(p + 0x28)),
+                    mem.read_u16(p + 0x72) or 0, mem.read_u32(p + 0x74) or 0, mem.read_u16(p + 0x78) or 0)
+            end
+            p = mem.read_u32(p)
+            n = n + 1
+        end
+    end
+end
+
 -- Drop rows older than KEEP_PASSES passes.
 local function trim()
     local oldest = pass - KEEP_PASSES
@@ -124,6 +180,11 @@ function M.arm()
         local r = PCSX.getRegisters()
         local ra = tonumber(r.GPR.n.ra) % 0x100000000
         row("build", ra)
+        if ra == 0x80016678 then parts() end
+    end)
+    bp.arm(0x8003F348, "Exec", 4, "displayed_fog_pool", function()
+        row("pool", 0)
+        fog_records()
     end)
     bp.arm(0x8003F3FC, "Exec", 4, "displayed_fog_walk", function()
         if fog_seen ~= pass then

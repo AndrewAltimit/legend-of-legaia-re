@@ -1915,15 +1915,45 @@ impl RetailObs {
     /// [`Self::seat_walk_rewind`]'s two steps back; the fog offset, the
     /// heading and a shaking shot's eye are taken in [`Self::seat_env`]. A
     /// state without a sidecar keeps every rewind.
-    pub fn seat_displayed_sidecar(&mut self, state: &Path) {
-        let Some(d) = super::displayed_sidecar::Sidecar::load(state).and_then(|s| s.displayed())
-        else {
+    pub fn seat_displayed_sidecar(&mut self, state: &Path, ram: &[u8]) {
+        let Some(sidecar) = super::displayed_sidecar::Sidecar::load(state) else {
+            return;
+        };
+        let Some(d) = sidecar.displayed() else {
             return;
         };
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
             return;
         }
         self.displayed = Some(d);
+        // The pool the displayed pass's walk set out from, in place of the
+        // RAM's records rolled back ([`retail_fog_displayed`]): the walk ages
+        // and drifts each record on the capture frame as retail's did.
+        if let Some(records) = sidecar.displayed_fog(&d) {
+            self.fog = records
+                .iter()
+                .map(|r| legaia_engine_field::fog_particles::FogParticle {
+                    age: r.age,
+                    rate: r.rate,
+                    slot: r.slot,
+                    alive: true,
+                    vx: r.vx,
+                    vz: r.vz,
+                    x: r.x,
+                    z: r.z,
+                    y: r.y,
+                    grey: r.grey,
+                })
+                .collect();
+        }
+        // The draw-kind-4 parts the displayed pass drew, where it drew them.
+        if let Some(parts) = sidecar.displayed_parts(&d) {
+            self.sprite_arms = super::seeds::retail_sprite_arms_displayed(
+                ram,
+                crate::retail_compare_battle::display_lag_vsyncs(ram),
+                &parts,
+            );
+        }
         if self.player.is_none() || self.seat_eye.is_none() {
             return;
         }
@@ -2295,7 +2325,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             if !obs.fog.is_empty() {
                 obs.fog = retail_fog_displayed(ram, obs.frame_table);
             }
-            obs.seat_displayed_sidecar(&entry.path);
+            obs.seat_displayed_sidecar(&entry.path, ram);
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
@@ -2323,7 +2353,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             if !obs.fog.is_empty() {
                 obs.fog = retail_fog_displayed(st.main_ram(), obs.frame_table);
             }
-            obs.seat_displayed_sidecar(&entry.path);
+            obs.seat_displayed_sidecar(&entry.path, st.main_ram());
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)

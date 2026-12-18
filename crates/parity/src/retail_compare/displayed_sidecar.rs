@@ -75,6 +75,9 @@ pub struct ClipWords {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
     Build,
+    /// The pool walk `FUN_8003F348`'s entry; its live records follow as
+    /// [`FogRecord`]s.
+    Pool,
     Fog,
     Flip,
     Draw,
@@ -95,10 +98,54 @@ pub struct DisplayedFrame {
     pub fog_offset: Option<i32>,
 }
 
+/// One live fog record as the pool walk `FUN_8003F348` found it on entry
+/// (pool `*(0x8007B7E0)`, records from `+0xA4` at a stride of `0x18`, alive
+/// byte `+5` up).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FogRecord {
+    pub pass: u32,
+    /// The slot index in the pool.
+    pub index: u16,
+    pub age: u16,
+    pub rate: u16,
+    /// The slot byte `+4`.
+    pub slot: u8,
+    pub alive: u8,
+    pub vx: i8,
+    pub vz: i8,
+    pub x: i32,
+    pub z: i32,
+    pub y: i16,
+    pub grey: u8,
+}
+
+/// One draw-kind-4 part as the frame driver's view build (`0x80016670`)
+/// found it, after the update sweeps and ahead of the draw passes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PartRow {
+    pub pass: u32,
+    /// The node's address.
+    pub node: u32,
+    /// Its record pointer `+0x48`.
+    pub record: u32,
+    /// `+0x14 / +0x16 / +0x18`.
+    pub pos: [i16; 3],
+    /// `+0x24..+0x28`.
+    pub rot: [i16; 3],
+    /// `+0x72`.
+    pub scale: u16,
+    /// `+0x74`.
+    pub colour: u32,
+    /// `+0x78`.
+    pub level: u16,
+}
+
 /// A parsed sidecar.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sidecar {
     pub rows: Vec<Row>,
+    pub fog: Vec<FogRecord>,
+    pub parts: Vec<PartRow>,
 }
 
 /// The sidecar path of a state file.
@@ -116,15 +163,52 @@ impl Sidecar {
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        let mut rows = Vec::new();
+        let mut out = Self::default();
         for line in text.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') || line.starts_with("event,") {
                 continue;
             }
-            rows.push(parse_row(line)?);
+            if let Some(rest) = line.strip_prefix("fogrec,") {
+                out.fog.push(parse_fog(rest)?);
+            } else if let Some(rest) = line.strip_prefix("part,") {
+                out.parts.push(parse_part(rest)?);
+            } else {
+                out.rows.push(parse_row(line)?);
+            }
         }
-        (!rows.is_empty()).then_some(Self { rows })
+        (!out.rows.is_empty()).then_some(out)
+    }
+
+    /// The fog pool the displayed pass's walk set out from, when the sidecar
+    /// recorded that pass's pool walk (an empty list: the walk found no live
+    /// record).
+    pub fn displayed_fog(&self, d: &DisplayedFrame) -> Option<Vec<FogRecord>> {
+        self.rows
+            .iter()
+            .any(|r| r.pass == d.pass && r.event == Event::Pool)
+            .then(|| {
+                self.fog
+                    .iter()
+                    .filter(|f| f.pass == d.pass)
+                    .copied()
+                    .collect()
+            })
+    }
+
+    /// The draw-kind-4 parts of the displayed pass, when the sidecar
+    /// recorded its frame-driver view build.
+    pub fn displayed_parts(&self, d: &DisplayedFrame) -> Option<Vec<PartRow>> {
+        self.rows
+            .iter()
+            .any(|r| r.pass == d.pass && r.event == Event::Build && r.site == 0x8001_6678)
+            .then(|| {
+                self.parts
+                    .iter()
+                    .filter(|p| p.pass == d.pass)
+                    .copied()
+                    .collect()
+            })
     }
 
     /// The displayed pass: the pass before the one that holds the last flip
@@ -158,6 +242,7 @@ fn parse_row(line: &str) -> Option<Row> {
     }
     let event = match f[0] {
         "build" => Event::Build,
+        "pool" => Event::Pool,
         "fog" => Event::Fog,
         "flip" => Event::Flip,
         "draw" => Event::Draw,
@@ -190,6 +275,49 @@ fn parse_row(line: &str) -> Option<Row> {
                 })
             })
             .flatten(),
+    })
+}
+
+fn hex(s: &str) -> Option<u32> {
+    u32::from_str_radix(s.trim_start_matches("0x"), 16).ok()
+}
+
+fn parse_fog(rest: &str) -> Option<FogRecord> {
+    let f: Vec<&str> = rest.split(',').map(str::trim).collect();
+    if f.len() < 12 {
+        return None;
+    }
+    Some(FogRecord {
+        pass: f[0].parse().ok()?,
+        index: f[1].parse().ok()?,
+        age: f[2].parse().ok()?,
+        rate: f[3].parse().ok()?,
+        slot: f[4].parse().ok()?,
+        alive: f[5].parse().ok()?,
+        vx: f[6].parse().ok()?,
+        vz: f[7].parse().ok()?,
+        x: f[8].parse().ok()?,
+        z: f[9].parse().ok()?,
+        y: f[10].parse().ok()?,
+        grey: f[11].parse().ok()?,
+    })
+}
+
+fn parse_part(rest: &str) -> Option<PartRow> {
+    let f: Vec<&str> = rest.split(',').map(str::trim).collect();
+    if f.len() < 12 {
+        return None;
+    }
+    let h = |i: usize| f[i].parse::<i16>().ok();
+    Some(PartRow {
+        pass: f[0].parse().ok()?,
+        node: hex(f[1])?,
+        record: hex(f[2])?,
+        pos: [h(3)?, h(4)?, h(5)?],
+        rot: [h(6)?, h(7)?, h(8)?],
+        scale: f[9].parse().ok()?,
+        colour: f[10].parse().ok()?,
+        level: f[11].parse().ok()?,
     })
 }
 
@@ -256,6 +384,33 @@ save,214,0x00000000,237,-26,0,349,4,2160,5502,-3904,0,-3498,0,0,0,163,3904,-220,
         assert_eq!(d.pass, 213);
         assert_eq!(d.behind, 1);
         assert_eq!(d.fog_offset, Some(160));
+    }
+
+    #[test]
+    fn pool_and_part_rows_belong_to_their_pass() {
+        let text = TEXT.replace(
+            "fog,212,",
+            "build,212,0x80016678,253,-26,0,352,2,2159,5746,-3904,0,-3487,0,0,0,157,3904,-219,3776,2048\n\
+             part,212,0x801F0000,0x80120000,10,-20,30,0,1,2,4096,8421504,2048\n\
+             pool,212,0x00000000,253,-26,0,352,2,2159,5746,-3904,0,-3487,0,0,0,157,3904,-219,3776,2048\n\
+             fogrec,212,7,300,16,7,1,-2,3,64000,-48000,-120,90\n\
+             fogrec,213,7,316,16,7,1,-2,3,63996,-47994,-120,90\n\
+             fog,212,",
+        );
+        let s = Sidecar::parse(&text).unwrap();
+        let d = s.displayed().unwrap();
+        let fog = s.displayed_fog(&d).unwrap();
+        assert_eq!(fog.len(), 1);
+        assert_eq!((fog[0].index, fog[0].age, fog[0].x), (7, 300, 64000));
+        let parts = s.displayed_parts(&d).unwrap();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].node, 0x801F_0000);
+        assert_eq!(parts[0].pos, [10, -20, 30]);
+        assert_eq!(parts[0].level, 2048);
+        // Pass 213 ran no pool walk in the text, so it reads as unrecorded.
+        let mut later = d;
+        later.pass = 213;
+        assert_eq!(s.displayed_fog(&later), None);
     }
 
     #[test]
