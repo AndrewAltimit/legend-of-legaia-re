@@ -4333,6 +4333,15 @@ expected_active_scene = "geremi"
 topics = ["battle", "enemy attack", "Kabuki Rat", "geremi", "harvest"]
 
 [[scenarios]]
+label = "battle_geremi_kabuki_rat_strike_displayed"
+backup_fingerprint = "8bf7d70e73a61fc9e6c0392a810a93c87f127b88f222c18a0df8b9e335d5258a"
+description = "geremi battle, formation [0x43, 0x6B]: Kabuki Rat (seat 3, monster id 67) mid physical attack: category 3, action state 0x1E, recaptured with its displayed-frame sidecar. RETAIL disc: geremi_field_door_hop played forward by autorun_battle_harvest.lua (LEGAIA_WANT=107+67, the order the scene's row holds them: the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH=1, LEGAIA_WOUND=2); the action is the AI's own. Saved 2716 vsyncs in, 8 vsyncs into the mid-action state. The recipe of battle_geremi_kabuki_rat_strike replayed on the interpreter: another fight's frame (this one frames the strike at pitch 0 and TR y 1280, that one at 128 and 1024). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "geremi"
+topics = ["battle", "enemy attack", "Kabuki Rat", "geremi", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_geremi_ogre_strike"
 backup_fingerprint = "45d50e20e59a87ed703650ebdcdf61e908ec569e273015afaeaf885fb7276647"
 description = "geremi battle, formation [0x43, 0x6B]: Ogre (seat 4, monster id 107) mid physical attack: category 3, action state 0x1E. RETAIL disc: geremi_field_door_hop played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH, LEGAIA_WOUND); the action is the AI's own. Saved 13995 vsyncs in."
