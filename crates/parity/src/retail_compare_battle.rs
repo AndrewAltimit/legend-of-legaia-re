@@ -979,6 +979,12 @@ pub struct RetailBattle {
     /// the displayed frame's pass read the pair of the pose three passes
     /// behind the RAM's cursor (`framing_body`). `None` outside the band.
     pub summon_focus: Option<[i16; 2]>,
+    /// The eye trio `0x800840B8..0x800840C0` the displayed frame's summon
+    /// close-up drew, in the band's `0x33` / `0x34`: the walker tasks'
+    /// chain back from the RAM's live task ([`walker_tasks`]), a word `None`
+    /// where the chain cannot name it. `None` outside the band or where the
+    /// chain breaks.
+    pub summon_eye: Option<[Option<i32>; 3]>,
     /// The idle-loop cursor each engine battle slot takes at an in-flight
     /// cast's dispatch ([`legaia_engine_battle_loop::battle_state::InflightCastSeed::idle`]):
     /// empty on the RAM read, filled from a first replay's measured advance

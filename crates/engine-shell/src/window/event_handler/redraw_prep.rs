@@ -696,6 +696,15 @@ impl PlayWindowApp {
         {
             cam.align_summon_focus(body);
         }
+        // ... and its eye where retail's walker tasks name it
+        // (`LEGAIA_BATTLE_SUMMON_EYE`, `BattleCamera::align_summon_eye`).
+        if let Some(eye) = self.screenshot.as_ref().and_then(|sc| sc.battle_summon_eye)
+            && self.session.host.world.mode == SceneMode::Battle
+            && self.capture_phase_met()
+            && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+        {
+            cam.align_summon_eye(eye);
+        }
         // The capture band's stage cue on the captured phase
         // (`LEGAIA_BATTLE_BACKDROP_CUE`, `RetailBattle::capture_band_backdrop_cue`).
         if let Some(w) = self

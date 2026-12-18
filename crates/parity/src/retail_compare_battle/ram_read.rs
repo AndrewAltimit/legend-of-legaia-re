@@ -2446,6 +2446,27 @@ impl RetailBattle {
                             .all(|&s| u32::from(s) >= SUMMON_CAST_TWEEN_FRAMES)
                 })
                 .and_then(|p| super::framing_body::displayed_framing_body(ram, p)),
+            // `FUN_801DC0A0` case `0x12` re-arms the close-up every pass from
+            // the live eye, so the replay's eye carries whatever its own
+            // earlier passes left: on step `2` every increment is even and a
+            // unit's parity never leaves the chain. The walker tasks hold
+            // retail's own passes back to the displayed one.
+            summon_eye: {
+                use legaia_engine_battle_vm::battle_cam_script::SUMMON_CAST_STATES;
+                SUMMON_CAST_STATES
+                    .contains(&action_state)
+                    .then(|| {
+                        let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
+                        super::walker_tasks::displayed_raw_pose_on(
+                            ram,
+                            ctx,
+                            &display_pass_steps(ram),
+                            None,
+                        )
+                    })
+                    .flatten()
+                    .map(|p| [p[3], p[4], p[5]])
+            },
             clip_cursors: (0..8u32)
                 .filter_map(|slot| displayed_clip_cursor(ram, slot))
                 .collect(),

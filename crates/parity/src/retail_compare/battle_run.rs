@@ -1182,6 +1182,17 @@ pub(super) fn battle_image(
     // A summon close-up re-framed on the caster's body pair every pass: the
     // frame on screen stood on the pair of the pose three passes behind the
     // RAM's cursor, not the live pair (`RetailBattle::summon_focus`).
+    // ... and its eye where the walker tasks name it
+    // (`RetailBattle::summon_eye`).
+    if let Some(eye) = battle.summon_eye.filter(|e| e.iter().any(Option::is_some))
+        && std::env::var_os("LEGAIA_DIAG_S86_NO_SUMMON_EYE").is_none()
+    {
+        let w = |v: Option<i32>| v.map_or_else(|| "-".to_string(), |v| v.to_string());
+        env.push((
+            "LEGAIA_BATTLE_SUMMON_EYE",
+            format!("{},{},{}", w(eye[0]), w(eye[1]), w(eye[2])),
+        ));
+    }
     if let Some([x, z]) = battle.summon_focus {
         env.push(("LEGAIA_BATTLE_SUMMON_FOCUS", format!("{x},{z}")));
     }
