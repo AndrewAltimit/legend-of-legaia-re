@@ -514,7 +514,9 @@ apart can step onto the same one, so the seat does not undo `+0x26`: it replays 
 start. The op before the leg is a ramp whose terminal tick stores its compass entry verbatim, and
 the cursor `+0x8B` counts the steps since. A displayed pass older than the leg is that many steps
 short of the end of the leg before it. The replay of the live leg has to land on the RAM's
-`+0x26`, or the seat keeps the RAM's word. The seat reaches a placed object's stream too, whose
+`+0x26`, or the seat keeps the RAM's word. A sidecar with `actor` rows outranks the rewind
+([the sidecar](seeding.md#the-displayed-frames-sidecar)); on the recaptured
+`conc3_ceremony_mist_monsters_displayed` the two agree. The seat reaches a placed object's stream too, whose
 heading the case-5 draw composes ([motion
 VM](../../subsystems/motion-vm.md#placed-objects-turn-on-their-streams)).
 

@@ -561,6 +561,11 @@ pub struct RetailObs {
     /// ([`Self::seat_displayed_sidecar`]). Read from the file beside the
     /// state, not from RAM.
     pub displayed: Option<super::displayed_sidecar::DisplayedFrame>,
+    /// The field actors the displayed pass drew, from a sidecar with `actor`
+    /// rows ([`Self::seat_displayed_sidecar`]): the placements' and placed
+    /// objects' seats, headings and clip words in place of the rewinds from
+    /// RAM ([`Self::displayed_walker`], [`Self::displayed_clip`]).
+    pub displayed_actors: Vec<super::displayed_sidecar::ActorRow>,
 }
 
 /// One field actor's heading as a retail state holds it.
@@ -1074,6 +1079,7 @@ impl RetailObs {
                 )
             }),
             displayed: None,
+            displayed_actors: Vec::new(),
         };
         // A walking capture's frame is two passes old ([`super::walk_rewind`]);
         // a focus off the player is a poked or script-carried seat, which
@@ -1508,10 +1514,12 @@ impl RetailObs {
             ));
         }
         if !self.object_clips.is_empty() {
-            env.push((
-                "LEGAIA_SEAT_OBJECT_CLIPS",
-                object_clips_env(&self.object_clips),
-            ));
+            let clips: Vec<ObjectClipSeed> = self
+                .object_clips
+                .iter()
+                .map(|c| self.displayed_clip(*c))
+                .collect();
+            env.push(("LEGAIA_SEAT_OBJECT_CLIPS", object_clips_env(&clips)));
         }
         if let Some(c) = self.player_clip {
             env.push(("LEGAIA_SEAT_PLAYER_CLIP", object_clips_env(&[c])));
@@ -1554,7 +1562,12 @@ impl RetailObs {
             ));
         }
         if !self.walkers.is_empty() {
-            env.push(("LEGAIA_SEAT_WALKERS", walkers_env(&self.walkers)));
+            let walkers: Vec<WalkerSeed> = self
+                .walkers
+                .iter()
+                .map(|w| self.displayed_walker(*w))
+                .collect();
+            env.push(("LEGAIA_SEAT_WALKERS", walkers_env(&walkers)));
         }
         // A scripted seat names a finished beat's tile, which outranks a
         // mover's extrapolated one for the same placement.
@@ -1562,14 +1575,17 @@ impl RetailObs {
             .displayed_movers
             .iter()
             .filter(|m| !self.scripted_seats.iter().any(|s| s.flat == m.flat))
-            .copied()
+            .map(|m| self.displayed_walker(*m))
             .collect();
         placements.extend(self.scripted_seats.iter().copied());
         if !placements.is_empty() {
             env.push(("LEGAIA_SEAT_PLACEMENTS", walkers_env(&placements)));
         }
         if !self.scripted_headings.is_empty() {
-            env.push(("LEGAIA_SEAT_HEADINGS", walkers_env(&self.scripted_headings)));
+            env.push((
+                "LEGAIA_SEAT_HEADINGS",
+                walkers_env(&self.displayed_headings(None)),
+            ));
         }
         if let Some([r, g, b]) = self.clear_rgb {
             env.push(("LEGAIA_SEAT_CLEAR", format!("{r},{g},{b}")));
@@ -1933,6 +1949,71 @@ impl RetailObs {
         self.seat_angles = Some(r.angles);
     }
 
+    /// The displayed pass's actor of flat MAN index `flat`, from a sidecar
+    /// with `actor` rows.
+    pub fn displayed_actor(&self, flat: u16) -> Option<&super::displayed_sidecar::ActorRow> {
+        self.displayed_actors.iter().find(|a| a.flat == flat)
+    }
+
+    /// A walker or mover seat on the displayed pass's own position and
+    /// heading where the sidecar recorded the actor, in place of the rewind
+    /// from RAM ([`super::seeds::displayed_ramp_heading`],
+    /// [`super::seeds::walker_displayed_seat`]).
+    pub fn displayed_walker(&self, w: WalkerSeed) -> WalkerSeed {
+        match self.displayed_actor(w.flat) {
+            Some(a) => WalkerSeed {
+                flat: w.flat,
+                x: a.pos[0],
+                z: a.pos[2],
+                heading: a.heading & 0x0FFF,
+            },
+            None => w,
+        }
+    }
+
+    /// A clip seat on the displayed pass's own clip words where the sidecar
+    /// recorded the actor, in place of the cursor taken back by the lag.
+    pub fn displayed_clip(&self, c: ObjectClipSeed) -> ObjectClipSeed {
+        match self
+            .displayed_actor(c.record)
+            .filter(|a| (1..0x100).contains(&a.clip))
+        {
+            Some(a) => ObjectClipSeed {
+                record: c.record,
+                clip: a.clip as u8,
+                cursor: a.cursor,
+                flags: a.clip_flags,
+                rate: a.rate,
+            },
+            None => c,
+        }
+    }
+
+    /// The heading seats (`LEGAIA_SEAT_HEADINGS`) on the displayed pass's
+    /// headings where the sidecar recorded the actor. `replayed` names the
+    /// flats a script gate's replay turns on its own clock
+    /// ([`super::scripted_seats::record_face_flats`]): one of those is seated
+    /// only on a recorded displayed heading, never on the RAM's landed one.
+    pub fn displayed_headings(
+        &self,
+        replayed: Option<&std::collections::BTreeSet<u16>>,
+    ) -> Vec<WalkerSeed> {
+        self.scripted_headings
+            .iter()
+            .filter(|w| {
+                replayed.is_none_or(|r| !r.contains(&w.flat))
+                    || self.displayed_actor(w.flat).is_some()
+            })
+            .map(|w| match self.displayed_actor(w.flat) {
+                Some(a) => WalkerSeed {
+                    heading: a.heading & 0x0FFF,
+                    ..*w
+                },
+                None => *w,
+            })
+            .collect()
+    }
+
     /// Stand the image child on the frame the state's screen shows, read from
     /// the sidecar beside the state ([`super::displayed_sidecar`]), where
     /// there is one. The seat, eye and angles are the displayed pass's own
@@ -1959,6 +2040,10 @@ impl RetailObs {
             return;
         }
         self.displayed = Some(d);
+        // The placements and placed objects as the displayed pass drew them.
+        if let Some(actors) = sidecar.displayed_actors(&d) {
+            self.displayed_actors = actors;
+        }
         // The pool the displayed pass's walk set out from, in place of the
         // RAM's records rolled back ([`retail_fog_displayed`]): the walk ages
         // and drifts each record on the capture frame as retail's did.

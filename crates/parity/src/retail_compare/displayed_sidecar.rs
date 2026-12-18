@@ -183,6 +183,31 @@ impl PartRow {
     }
 }
 
+/// One field actor (tick `FUN_8003BC08`: a placement or a placed object) as
+/// the frame driver's view build (`0x80016670`) found it, after the update
+/// sweeps ran its walk kernel, motion stream and anim tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorRow {
+    pub pass: u32,
+    /// The node's address.
+    pub node: u32,
+    /// The flat MAN index `+0x50`.
+    pub flat: u16,
+    /// The flag word `+0x10`.
+    pub flags: u32,
+    /// `+0x14 / +0x16 / +0x18`.
+    pub pos: [i16; 3],
+    /// `+0x24`, `+0x26` (raw, a ramp may hold it past `0xFFF`), `+0x28`.
+    pub pitch: i16,
+    pub heading: u16,
+    pub roll: i16,
+    /// The clip `+0x5C`, its flags `+0x62`, cursor `+0x68` and rate `+0x6A`.
+    pub clip: u16,
+    pub clip_flags: u16,
+    pub cursor: i16,
+    pub rate: i16,
+}
+
 /// A mode-6 part's packed pose as the frame driver's view build found it:
 /// the block `*(+0x4C)`'s 8-byte entries from `+8`, `count` of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -210,6 +235,7 @@ pub struct Sidecar {
     pub parts: Vec<PartRow>,
     pub poses: Vec<PartPose>,
     pub cells: Vec<CellUpload>,
+    pub actors: Vec<ActorRow>,
 }
 
 /// The sidecar path of a state file.
@@ -239,6 +265,8 @@ impl Sidecar {
                 out.parts.push(parse_part(rest)?);
             } else if let Some(rest) = line.strip_prefix("cell,") {
                 out.cells.push(parse_cell(rest)?);
+            } else if let Some(rest) = line.strip_prefix("actor,") {
+                out.actors.push(parse_actor(rest)?);
             } else if let Some(rest) = line.strip_prefix("ppose,") {
                 out.poses.push(parse_pose(rest)?);
             } else {
@@ -277,6 +305,18 @@ impl Sidecar {
                     .copied()
                     .collect()
             })
+    }
+
+    /// The field actors of the displayed pass, when the sidecar recorded
+    /// them at its frame-driver view build (a sidecar with `actor` rows).
+    pub fn displayed_actors(&self, d: &DisplayedFrame) -> Option<Vec<ActorRow>> {
+        let rows: Vec<ActorRow> = self
+            .actors
+            .iter()
+            .filter(|a| a.pass == d.pass)
+            .copied()
+            .collect();
+        (!rows.is_empty()).then_some(rows)
     }
 
     /// The CLUT cells as the displayed pass's table sampled them: for each
@@ -422,6 +462,28 @@ fn parse_part(rest: &str) -> Option<PartRow> {
             .then(|| Some([h(12)?, h(13)?, h(14)?, h(15)?, h(16)?]))
             .flatten(),
         mode: f.get(17).and_then(|v| v.parse().ok()),
+    })
+}
+
+fn parse_actor(rest: &str) -> Option<ActorRow> {
+    let f: Vec<&str> = rest.split(',').map(str::trim).collect();
+    if f.len() < 14 {
+        return None;
+    }
+    let h = |i: usize| f[i].parse::<i16>().ok();
+    Some(ActorRow {
+        pass: f[0].parse().ok()?,
+        node: hex(f[1])?,
+        flat: f[2].parse().ok()?,
+        flags: f[3].parse::<i64>().ok()? as u32,
+        pos: [h(4)?, h(5)?, h(6)?],
+        pitch: h(7)?,
+        heading: f[8].parse().ok()?,
+        roll: h(9)?,
+        clip: f[10].parse().ok()?,
+        clip_flags: f[11].parse().ok()?,
+        cursor: h(12)?,
+        rate: h(13)?,
     })
 }
 
@@ -644,6 +706,23 @@ save,438,0x00000000,0,1375,0,256,0,1283,4777,213,0,-500,0,0,0,0,0,0,0,0
         assert_eq!(cells[0].rect, (32, 507, 2, 1));
         assert_eq!(cells[0].texels, vec![3, 4]);
         assert_eq!(cells[1].texels, vec![0x7FFF]);
+    }
+
+    #[test]
+    fn actor_rows_belong_to_their_pass() {
+        let text = TEXT.replace(
+            "fog,212,",
+            "actor,211,0x80081F1C,61,138546308,3776,-256,3584,0,2228,0,40,21,168,8\n\
+             actor,212,0x80081F1C,61,138546308,3776,-256,3584,0,2289,0,40,21,192,8\n\
+             fog,212,",
+        ) + "actor,213,0x80081F1C,61,138545284,3776,-256,3584,0,2350,0,40,277,0,8\n";
+        let s = Sidecar::parse(&text).unwrap();
+        let d = s.displayed().unwrap();
+        let a = s.displayed_actors(&d).unwrap();
+        assert_eq!(a.len(), 1);
+        assert_eq!((a[0].flat, a[0].heading, a[0].cursor), (61, 2289, 192));
+        assert_eq!(a[0].pos, [3776, -256, 3584]);
+        assert_eq!(Sidecar::parse(TEXT).unwrap().displayed_actors(&d), None);
     }
 
     #[test]

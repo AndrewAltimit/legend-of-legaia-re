@@ -212,7 +212,9 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
   (`scripted_seats::record_face_flats`). `conc3_ceremony_mist_monsters_displayed`, recaptured two
   passes on from `conc3_ceremony_mist_monsters`, holds flat `61` landed on `2350`; seated there, the
   soldier stood a turn's last steps ahead of retail's (image `.9054`), and on the replay's turn the
-  still reads `.9263`.
+  still reads `.9263`. A sidecar with `actor` rows names the displayed pass's heading, and the
+  child takes that one ([the sidecar](seeding.md#the-displayed-frames-sidecar)): the recaptured
+  still reads `.9622`.
 
 ### Scene changes
 

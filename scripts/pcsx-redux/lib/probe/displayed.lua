@@ -29,7 +29,9 @@
 -- (`fogrec` rows), and at the frame driver's view build the draw-kind-4
 -- parts (`part` rows, with the ring-shape words +0xB4/+0xB6/+0xB8/+0xBA/+0xC8
 -- and the mode word +0x9E; a `ppose` row with a mode-6 part's packed pose);
--- see fog_records() and parts() below.
+-- see fog_records() and parts() below; and the field actors (`actor` rows,
+-- each placement's and placed object's position, angles and clip words; see
+-- actors()).
 -- Every row also carries the shake (amplitude _DAT_8007B630, the pair at the
 -- scene control block *(0x801C6EA4) +0x18 / +0x1C, FUN_801D9D30) and the
 -- player node *(0x8007C364)'s +0x14 / +0x16 / +0x18 and heading +0x26 (the
@@ -179,6 +181,35 @@ local function parts()
     end
 end
 
+-- The field actors (tick FUN_8003BC08: placements and placed objects) on the
+-- actor lists, at the same point as parts(): after the update sweeps ran
+-- their walk kernel (FUN_8003774C's face-at and compass legs), motion stream
+-- (FUN_80038158) and anim tick, ahead of the draw passes. One `actor` row
+-- each: node, flat index +0x50, flag word +0x10, position +0x14 / +0x16 /
+-- +0x18, angles +0x24 / +0x26 / +0x28, clip +0x5C, clip flags +0x62, cursor
+-- +0x68, rate +0x6A.
+local function actors()
+    local seen = {}
+    for k = 0, 8 do
+        local p = mem.read_u32(0x8007C34C + 4 * k)
+        local n = 0
+        while ok_ptr(p) and n < 512 and not seen[p] do
+            seen[p] = true
+            if mem.read_u32(p + 0x0C) == 0x8003BC08 then
+                rows[#rows + 1] = string.format(
+                    "actor,%d,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    pass, p, mem.read_u16(p + 0x50) or 0, mem.read_u32(p + 0x10) or 0,
+                    s16(mem.read_u16(p + 0x14)), s16(mem.read_u16(p + 0x16)), s16(mem.read_u16(p + 0x18)),
+                    s16(mem.read_u16(p + 0x24)), mem.read_u16(p + 0x26) or 0, s16(mem.read_u16(p + 0x28)),
+                    mem.read_u16(p + 0x5C) or 0, mem.read_u16(p + 0x62) or 0,
+                    s16(mem.read_u16(p + 0x68)), s16(mem.read_u16(p + 0x6A)))
+            end
+            p = mem.read_u32(p)
+            n = n + 1
+        end
+    end
+end
+
 -- Drop rows older than KEEP_PASSES passes.
 local function trim()
     local oldest = pass - KEEP_PASSES
@@ -201,7 +232,7 @@ function M.arm()
         local r = PCSX.getRegisters()
         local ra = tonumber(r.GPR.n.ra) % 0x100000000
         row("build", ra)
-        if ra == 0x80016678 then parts() end
+        if ra == 0x80016678 then parts(); actors() end
     end)
     -- The battle's view build (mode 0x15): FUN_80026CE4's call at 0x80026DE0
     -- builds the view matrix off the same camera words (pitch / yaw / roll

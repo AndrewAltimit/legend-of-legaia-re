@@ -147,8 +147,11 @@ lists (tick `FUN_80021DF4`, `+0x56 == 4`, not halted): its node, record `+0x48`,
 `+0x24..+0x28`, scale `+0x72`, colour word `+0x74`, level `+0x78`, the shape words
 `+0xB4 / +0xB6 / +0xB8 / +0xBA / +0xC8` (a ring's radii, heights and length; a sheet's size)
 and mode word `+0x9E`, and for a mode-`6` part (`+0x5A == 6`) a `ppose` row with its packed
-pose (the block `*(+0x4C)`, entries from `+8`). The ring keeps the last six
-passes and a `save` row closes the file.
+pose (the block `*(+0x4C)`, entries from `+8`). At the same point it writes an `actor` row for
+each field actor (tick `FUN_8003BC08`: the placements and the placed objects): its node, flat
+index `+0x50`, flag word `+0x10`, position, angles `+0x24` / `+0x26` / `+0x28` and clip words,
+as the update sweeps left them after the walk kernel's legs, the motion streams and the anim tick
+ran. The ring keeps the last six passes and a `save` row closes the file.
 
 The displayed pass is the one before the pass that holds the last `flip`. The frame driver
 `FUN_80016444` runs the update sweeps, then its view build (`0x80016670`), then the actor draw
@@ -170,6 +173,7 @@ From the displayed pass (`RetailObs::seat_displayed_sidecar`, `retail_compare::d
 | The parts' shape words and packed poses, where recorded | the RAM's words taken back along their rates, and its pose cursor rewound |
 | `LEGAIA_SEAT_VRAM_RECTS`: each CLUT cell's last upload at or before the displayed pass (`LoadImage` queues behind the table drawn before it) | the RAM's reconstruction of the same rect |
 | `LEGAIA_SEAT_SHOT_EYE=X,Y` (a field state with the shake live on the displayed pass) | nothing: a scripted shot draws from this eye X / Y, its jitter pair in it |
+| `LEGAIA_SEAT_WALKERS`, `LEGAIA_SEAT_PLACEMENTS`, `LEGAIA_SEAT_HEADINGS` and `LEGAIA_SEAT_OBJECT_CLIPS` on the `actor` rows of the flats they name | the walker rewind ([ambient walkers](seeding-timing.md#ambient-walkers)), the movers' step back, a beat's landed heading, and the clip cursor taken back by the lag |
 
 The headless half keeps the RAM's values, so its channels still score the state as before.
 
@@ -269,7 +273,14 @@ What the two `conc3` stills lost beyond that was three placements the sidecar do
   monsters still goes from `.8815` to `.9054` and the pillar from `.9422` to `.9617`.
 - The soldier in front of the monsters camera (flat `61`) lands a face-at leg of the gate's own
   record inside the display lag. Its landed heading is newer than the frame, and the replay draws
-  the turn itself ([mid-script states](mid-script.md#walks-and-turns)): `.9054` to `.9263`.
+  the turn itself ([mid-script states](mid-script.md#walks-and-turns)): `.9054` to `.9263`. The
+  still was then recaptured from the same recipe with `actor` rows. The recapture is the same
+  moment: its VRAM is byte-identical to the earlier state's, as are the camera words and every
+  actor node; the RAM differs in the sound driver's voice state, the stack and a few ordering-table
+  links. Its scenario now names the new state. The rows give the soldier `2289` and clip cursor
+  `192` on the displayed pass, where the RAM holds `2350` and `24` (the clip restarted on the
+  pass after), and the still reads `.9622`; `18` of its differing pixels are left on the soldier.
+  The rows also read the Mist ring at `2388`, the walker rewind's value.
 - The figure in the pillar's basin (flat `64`) fades out of a white cue on a `4C 81` tween. Seated
   on the tween's displayed level ([placement tints](seeding-timing.md#placement-tints)), the pillar
   goes from `.9617` to `.9860`.

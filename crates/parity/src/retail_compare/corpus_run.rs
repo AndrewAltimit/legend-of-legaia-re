@@ -560,17 +560,13 @@ pub(super) fn run_one(
                     // The gate record's own face legs are the replay's: on a
                     // frame taken the lag back, a leg that landed inside the
                     // lag still turns, so its landed heading is not seated
-                    // ([`scripted_seats::record_face_flats`]).
+                    // ([`scripted_seats::record_face_flats`]) unless the
+                    // sidecar recorded the displayed pass's.
                     if g.takes_displayed_frame() && !retail.scripted_headings.is_empty() {
                         let replayed = scene_man(opts.extracted, &retail.scene)
                             .map(|man| record_face_flats(&man, g.flat_index))
                             .unwrap_or_default();
-                        let kept: Vec<_> = retail
-                            .scripted_headings
-                            .iter()
-                            .filter(|w| !replayed.contains(&w.flat))
-                            .cloned()
-                            .collect();
+                        let kept = retail.displayed_headings(Some(&replayed));
                         env.retain(|(k, _)| *k != "LEGAIA_SEAT_HEADINGS");
                         if !kept.is_empty() {
                             env.push((
