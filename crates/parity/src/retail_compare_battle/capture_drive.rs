@@ -1772,6 +1772,16 @@ impl RetailBattle {
                 // the loop began - a clock the replay reaches on its own
                 // (`gimard_summon_start`'s Gobu Gobu).
                 let summon_band_idle = clip == 0 && (0x32..=0x34).contains(&self.action_state);
+                // ... and the victim still idling under the module (`0x35` /
+                // `0x36`), the same clock carried on: a module arm ahead of
+                // its hit stages nothing on the victim either, and its loop
+                // advances by the pass's step where the replay's passes ran
+                // on other steps (`mushura_summon_mid_cast`, PROT 0915's arm
+                // 3 with the victim alone on screen: its ring `+0x17A` reads
+                // `320` / `296` / `272` and the screen shows the `272`).
+                let module_band_idle = clip == 0
+                    && slot == self.target_code
+                    && (0x35..=0x36).contains(&self.action_state);
                 let target_reaction = slot == self.target_code
                     && cursor >= 0
                     && if slot < 3 {
@@ -1849,6 +1859,7 @@ impl RetailBattle {
                     || cast_target_idle
                     || spirit_target_idle
                     || summon_band_idle
+                    || module_band_idle
                     || target_reaction
                     || (slot != self.active_actor && slot != self.target_code)
             })
