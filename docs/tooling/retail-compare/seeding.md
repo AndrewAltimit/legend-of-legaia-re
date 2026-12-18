@@ -219,11 +219,15 @@ both halves), and runs only when a filter names it exactly (`--filter =label`).
 | `urudre2_dark_floor` | `.4237` | `.9998` |
 | `conc3_ceremony_mist_pillar` | `.5070` | `.9422` |
 | `conc3_ceremony_mist_monsters` | `.3508` | `.8815` |
+| `credits_eddoman_fullscreen_pcsx` | `.9581` | `.9841` |
 
 The `kor`, `kor3` and `conc3` replays are the same walks and shots at other passes: a route
 walk replans its path, and the ceremony replay runs on a clock of its own. The `urudre2` figure
 also takes the [empty pool's seat](seeding-timing.md#the-fog-pool), whose gate is up over no live
-record.
+record. The `eddoman` credits replay from the first credits shot lands on the original's own
+moment: every actor node's id, position, clip and cursor match. Its tube part pulses its level
+`+0x78` every pass (`4096`, `2048`, `0`, `1364`, `2728` in the sidecar's last part rows), so
+the RAM's `0` drew it at full strength where the displayed pass drew `2728`.
 
 The parts carried most of what was left. Seated on the displayed pass's parts, the `kor` walk's
 Sol Tower mist goes from `.9618` to `.9999` and the Conkram pillar's steam from `.7514` to

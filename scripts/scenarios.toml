@@ -9104,6 +9104,7 @@ kept_bgm = 2068
 
 [[scenarios]]
 label = "credits_eddoman_fullscreen_pcsx"
+superseded_by = "credits_eddoman_fullscreen_pcsx_displayed"
 backup_fingerprint = "3672708c622e1d1796ba1543b547d0c880592f85c4e22580088e8ac03bee8af9"
 description = "End credits on PCSX-Redux: the Usha lab vignette full screen. RETAIL disc, pad only but for the final fight's HP poke: town0e_epilogue_vahn_alone walked by autorun_walk_route.lua to the south gate, the Village Elder talked to (town0e P1[24]) and his talk paged to its end, which lets the gate band P2[6] carry Vahn out, then autorun_story_forward.lua through the credits; saved 700 vsyncs after eddoman loaded."
 phase = "field"
@@ -9111,6 +9112,17 @@ expected_game_mode = 0x03
 expected_active_scene = "eddoman"
 ram_poked = ["Cort's HP written to 1 at round 1's prompt of the final fight (jouine), before this state"]
 topics = ["ending", "credits", "cutscene", "eddoman"]
+kept_bgm = 2068
+
+[[scenarios]]
+label = "credits_eddoman_fullscreen_pcsx_displayed"
+backup_fingerprint = "11bf8a0916879210cb5d8f3842b437fb4f8fefc0a4ab3c24a74a855f2e5c5707"
+description = "End credits on PCSX-Redux: the Usha lab vignette full screen, recaptured with its displayed-frame sidecar. RETAIL disc, pad only but for the final fight's HP poke: credits_rimelm_walkaway_pcsx (inherits its source's poke) played on by autorun_story_forward.lua through the credits (LEGAIA_CKPT_SCENES=eddoman, LEGAIA_CKPT_AT=700); saved 700 vsyncs after eddoman loaded, the moment of credits_eddoman_fullscreen_pcsx (every actor node's id, position, clip and cursor equal; 507 RAM bytes differ, none in the actor nodes). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "eddoman"
+ram_poked = ["Cort's HP written to 1 at round 1's prompt of the final fight (jouine), before this state"]
+topics = ["ending", "credits", "cutscene", "eddoman", "displayed sidecar"]
 kept_bgm = 2068
 
 [[scenarios]]
