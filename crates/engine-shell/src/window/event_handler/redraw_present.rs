@@ -1035,6 +1035,32 @@ impl PlayWindowApp {
                 );
                 bank.seat_one_shot_cursor(cursor);
             }
+            // `LEGAIA_SEAT_W87C_GATE_CUE_VOICES=0`: the state holds no
+            // sounding cue voice, so the ones the seed's departure scene left
+            // looping (Rim Elm's river under a minigame launched from its
+            // shore) are cut at the gate. `audio-pcm.py`'s `mix` channel.
+            if std::env::var("LEGAIA_SEAT_W87C_GATE_CUE_VOICES").as_deref() == Ok("0") {
+                director.audio().with_spu(|spu| {
+                    for v in spu.voices.iter_mut() {
+                        if v.bus == VoiceBus::Sfx && !v.is_off() {
+                            v.cut();
+                        }
+                    }
+                });
+            }
+            // `LEGAIA_SEAT_W87C_SCORE_STATE=<mednafen state>`: stand the
+            // sounding score on the bar the state's stands on
+            // (`audio_sweep::seat_sounding_score`), for a state whose seed
+            // starts its track from the top (a minigame's venue). The
+            // `mix` channel of `scripts/ci/audio-pcm.py` sets it.
+            #[cfg(feature = "oracles")]
+            if let Some(path) = std::env::var_os("LEGAIA_SEAT_W87C_SCORE_STATE") {
+                let seated = legaia_parity::audio_sweep::seat_sounding_score_from_state(
+                    &self.session,
+                    std::path::Path::new(&path),
+                );
+                eprintln!("audio wav: score seated on the state's position: {seated}");
+            }
             if let Some(seed) = std::env::var("LEGAIA_SEAT_GATE_RAND")
                 .ok()
                 .and_then(|v| v.parse::<u32>().ok())

@@ -529,6 +529,15 @@ impl StreamResampler {
     /// into the SPU output at SPU rate, then the whole sum is resampled.
     /// The `master_fade` multiplier is applied to the SPU contribution only
     /// (not XA) so BGM cross-fades don't interrupt ambient / dialogue audio.
+    /// Where the attached score stands: the event its read cursor waits on
+    /// and the tenths of a tick left ([`Sequencer::next_event`],
+    /// [`Sequencer::pump_wait`]), retail's libsnd record `+0x00` / `+0x90`.
+    pub fn sequencer_position(&self) -> Option<(usize, Option<i64>)> {
+        self.sequencer
+            .as_ref()
+            .map(|s| (s.next_event(), s.pump_wait()))
+    }
+
     pub fn next_frame(&mut self) -> (i16, i16) {
         if self.held {
             return (0, 0);

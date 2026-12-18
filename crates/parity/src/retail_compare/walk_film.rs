@@ -677,6 +677,40 @@ impl WalkFilm {
                 super::score_seat::score_timeline(&session.host, ram, self.ticks as usize + 8)
             })
             .flatten();
+        // `LEGAIA_RC_WALK_WAV=<path>`: the film is heard. Its mix goes to a
+        // 44.1 kHz stereo WAV, one video frame of samples a tick, and the
+        // sounding score is stood where the state's stands first
+        // (`audio_sweep::seat_sounding_score`), so the recording opens on
+        // the state's bar. The PCM oracle's `mix` channel reads it
+        // (`scripts/ci/audio-pcm.py`). A harness seat.
+        let mut wav_tick: Vec<i16> = Vec::new();
+        let mut wav = match std::env::var_os("LEGAIA_RC_WALK_WAV") {
+            Some(path) if Self::listens() => {
+                let seated = retail
+                    .score_ram
+                    .as_deref()
+                    .is_some_and(|ram| crate::audio_sweep::seat_sounding_score(session, ram));
+                eprintln!("walk wav: score seated on the state's position: {seated}");
+                let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
+                let bytes = self.ticks as u32 * (44_100 / 60) * 4;
+                f.write_all(b"RIFF")?;
+                f.write_all(&(36 + bytes).to_le_bytes())?;
+                f.write_all(b"WAVEfmt ")?;
+                f.write_all(&16u32.to_le_bytes())?;
+                for v in [1u16, 2] {
+                    f.write_all(&v.to_le_bytes())?;
+                }
+                f.write_all(&44_100u32.to_le_bytes())?;
+                f.write_all(&(44_100u32 * 4).to_le_bytes())?;
+                for v in [4u16, 16] {
+                    f.write_all(&v.to_le_bytes())?;
+                }
+                f.write_all(b"data")?;
+                f.write_all(&bytes.to_le_bytes())?;
+                Some(f)
+            }
+            _ => None,
+        };
         // Tick `t` opens on the `t`-th vblank past the state's: the first
         // count is the calc that runs once the film's first vsync ends.
         // `korout_field_door_hop`'s nine-note vblank lands in the frame
@@ -852,7 +886,14 @@ impl WalkFilm {
                 session,
                 run_overlay && overlay.suspends_field(),
                 &mut film_keys,
+                wav.as_ref().map(|_| &mut wav_tick),
             );
+            // `LEGAIA_RC_WALK_WAV`: the tick's samples, behind the header.
+            if let Some(f) = wav.as_mut() {
+                for s in wav_tick.drain(..) {
+                    f.write_all(&s.to_le_bytes())?;
+                }
+            }
             // `cv` is the column retail's film reads: the voice record's
             // `+0x06`, the envelope the driver's flush read last
             // (`FUN_80065BAC`), which a key-on raises as it is staged and a
