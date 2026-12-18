@@ -108,6 +108,10 @@ impl World {
     pub(crate) fn play_object_prop_clip(&mut self, key: u16, clip: u8, flags: u16, rate: i16) {
         let meta = self.props.bank.clip_meta(clip);
         let late = self.slice_after_prop_tick();
+        // The move write a re-stage's hold waits on.
+        if let Some(anchor) = self.object_key_anchor(usize::from(key)) {
+            self.props.bank.restaged.remove(&anchor);
+        }
         if let Some(p) = self.object_prop_mut(key) {
             if p.anim.anim_id != clip {
                 let Some((frames, scaled, div)) = meta else {
@@ -140,6 +144,47 @@ impl World {
     pub(crate) fn unbind_object_prop_clip(&mut self, key: u16) {
         if let Some(p) = self.object_prop_mut(key) {
             p.anim.anim_id = 0;
+        }
+    }
+
+    /// Whether the placed prop on anchor tile `anchor` draws unposed: its
+    /// spawn pass re-staged it and nothing has bound a clip since
+    /// ([`Self::unbind_object_prop_clip`]). The one question both hosts ask
+    /// before they pose a placement that carries a header clip.
+    pub fn placed_prop_unposed(&self, anchor: (u8, u8)) -> bool {
+        self.props
+            .bank
+            .props
+            .get(&anchor)
+            .is_some_and(|p| p.anim.anim_id == 0)
+    }
+
+    /// The scene-bank model a posed prop on `anchor` draws in place of its
+    /// placed mesh: a re-stage of its record's object
+    /// ([`Self::object_live_models`]), below the player bank.
+    pub fn placed_prop_live_model(&self, anchor: (u8, u8)) -> Option<usize> {
+        let record = self.props.bank.props.get(&anchor)?.record;
+        self.npcs
+            .object_models
+            .get(&record)
+            .filter(|&&id| (0..0xF0).contains(&id))
+            .map(|&id| id as usize)
+    }
+
+    /// A model re-stage on a prop whose clip the consumer has bound
+    /// (`FUN_80024E08` past the spawn pass): `+0x5C = 0` stops the consumer
+    /// (`blez a0` at `0x8002052C`) while the clip pointer `+0x4C`, the
+    /// cursor `+0x68` and the posed draw kind `+0x56 = 1` stay (the
+    /// re-stage `FUN_80020F88` rewrites the kind only under `+0x10 &
+    /// 0x100000`), so the new model draws posed off the old clip at the
+    /// frozen cursor until a script writes the next move.
+    ///
+    /// REF: FUN_80024E08, FUN_80020F88 (0x80021040..0x800210AC), FUN_800204F8
+    pub(crate) fn hold_object_prop_clip(&mut self, key: u16) {
+        if let Some(anchor) = self.object_key_anchor(usize::from(key))
+            && self.props.bank.props.contains_key(&anchor)
+        {
+            self.props.bank.restaged.insert(anchor);
         }
     }
 
@@ -2180,6 +2225,34 @@ mod tests {
             },
         );
         (w, anchor)
+    }
+
+    /// A model re-stage past the spawn pass stops the prop's clip where it
+    /// stands and leaves it posed; in the spawn pass it leaves no clip.
+    #[test]
+    fn a_restage_holds_a_bound_clip_and_drops_an_unbound_one() {
+        let (mut w, anchor) = world_with_switch();
+        let before = w.props.bank.props[&anchor].anim.cursor;
+        w.props.bank.tick_anims();
+        let moved = w.props.bank.props[&anchor].anim.cursor;
+        assert_ne!(moved, before);
+        w.hold_object_prop_clip(33);
+        for _ in 0..5 {
+            w.props.bank.tick_anims();
+        }
+        let held = w.props.bank.props[&anchor].anim;
+        assert_eq!(
+            (held.cursor, held.anim_id),
+            (moved, 1),
+            "frozen, still posed"
+        );
+        assert!(!w.placed_prop_unposed(anchor));
+        w.unbind_object_prop_clip(33);
+        assert!(w.placed_prop_unposed(anchor), "the spawn pass's re-stage");
+        w.npcs.object_models.insert(33, 56);
+        assert_eq!(w.placed_prop_live_model(anchor), Some(56));
+        w.npcs.object_models.insert(33, 0xF1);
+        assert_eq!(w.placed_prop_live_model(anchor), None, "a player-bank id");
     }
 
     /// A script that moves a placed object's actor from another context

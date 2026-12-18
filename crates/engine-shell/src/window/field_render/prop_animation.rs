@@ -296,12 +296,9 @@ impl PlayWindowApp {
             // A prop whose actor a model re-stage left without a clip
             // (`FUN_80024E08`, `+0x5C = 0`) is not posed: it draws the
             // model the re-stage named as a clip-less placed object does.
-            let bank_prop = self.session.host.world.props.bank.props.get(&p.anchor);
-            if bank_prop.is_some_and(|s| s.anim.anim_id == 0) {
-                let live = bank_prop
-                    .and_then(|s| self.session.host.world.object_live_models().get(&s.record))
-                    .filter(|&&id| (0..0xF0).contains(&id))
-                    .map(|&id| id as usize);
+            let world = &self.session.host.world;
+            let live = world.placed_prop_live_model(p.anchor);
+            if world.placed_prop_unposed(p.anchor) {
                 let frame = |mesh: usize| PosedPropFrame {
                     mesh,
                     model,
@@ -329,7 +326,12 @@ impl PlayWindowApp {
                 .pose_key(p.anchor)
                 .unwrap_or_default();
             let mut placed = false;
-            if key.is_rest() && place.is_none() {
+            // A prop re-staged with its clip bound poses the model the
+            // re-stage named off that clip (`FUN_8001B964` reads the actor's
+            // `+0x64` mesh and `+0x4C` clip), never the baked rest mesh of
+            // the one it was placed with.
+            let live_tmd = live.and_then(|id| self.field_pack_tmds.get(id)?.as_ref());
+            if key.is_rest() && place.is_none() && live_tmd.is_none() {
                 if let Some(i) = p.baked.vram {
                     // The copy shaded at this prop's rotation, when its mesh
                     // carries light-source rows.
@@ -364,7 +366,10 @@ impl PlayWindowApp {
             // exactly the `R*v + T` builder the battle / player pose path
             // already uses. The transforms come from the engine's shared
             // kernel, the one the page's prop re-pose calls too.
-            let Some((tmd, raw)) = p.baked.tmd.and_then(|i| self.field_posed_tmds.get(i)) else {
+            let Some((tmd, raw)) = live_tmd
+                .map(|t| &**t)
+                .or_else(|| p.baked.tmd.and_then(|i| self.field_posed_tmds.get(i)))
+            else {
                 continue;
             };
             let Some(offsets) = legaia_engine_scene::field_env::prop_bone_offsets(
@@ -373,6 +378,23 @@ impl PlayWindowApp {
                 key,
                 tmd.objects.len(),
             ) else {
+                // A re-staged model the clip cannot pose still draws.
+                if let Some(id) = live.filter(|_| live_tmd.is_some()) {
+                    let frame = |mesh: usize| PosedPropFrame {
+                        mesh,
+                        model,
+                        record,
+                        key: p.key,
+                        placed: false,
+                        lift: p.lift,
+                    };
+                    if let Some(&Some(i)) = self.field_pack_meshes.get(id) {
+                        baked_v.push(frame(i));
+                    }
+                    if let Some(&Some(i)) = self.field_pack_color_meshes.get(id) {
+                        baked_c.push(frame(i));
+                    }
+                }
                 continue;
             };
             placed = place

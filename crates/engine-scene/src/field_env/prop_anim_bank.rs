@@ -82,6 +82,11 @@ pub struct PropAnimBank {
     /// anchor is created on first use because retail's player actor is always
     /// running its locomotion clip.
     pub actor_clips: std::collections::BTreeMap<u8, PropAnim>,
+    /// Props a model re-stage stopped with their clip bound
+    /// (`FUN_80024E08`'s `+0x5C = 0` past the spawn pass): the consumer
+    /// steps nothing on them until a script writes the next move, and the
+    /// pose stays on the cursor the re-stage found.
+    pub restaged: std::collections::BTreeSet<(u8, u8)>,
     /// Scene ANM clip metadata by anim id (`(frame_count, scaled_step,
     /// step_div)` for record `id - 1`), captured at scene build so a clip poke
     /// mid-conversation can size its cursor without re-opening the bundle.
@@ -215,8 +220,10 @@ impl PropAnimBank {
     /// [`Self::tick_anims`] for a game frame `scale` vsyncs long
     /// ([`PropAnim::tick_scaled`]).
     pub fn tick_anims_scaled(&mut self, scale: u16) {
-        for p in self.props.values_mut() {
-            p.anim.tick_scaled(scale);
+        for (anchor, p) in self.props.iter_mut() {
+            if !self.restaged.contains(anchor) {
+                p.anim.tick_scaled(scale);
+            }
         }
         for a in self.actor_clips.values_mut() {
             a.tick_scaled(scale);

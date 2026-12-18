@@ -92,9 +92,25 @@ impl LegaiaRuntime {
     /// slot's mesh through [`Self::field_mesh_posed`] with this id, or the
     /// prop's multi-object parts heap on the origin.
     pub fn field_placement_anim_ids(&self) -> Vec<u32> {
+        // A prop its spawn pass re-staged holds no clip and draws its live
+        // model unposed (`World::placed_prop_unposed`, the rule the native
+        // window's posed pass asks): `korb3`'s gate panels once their gates
+        // are open.
+        let world = self.scene_host.host().map(|h| &h.world);
         self.field
             .as_ref()
-            .map(|f| f.placements.iter().map(|d| d.anim_id as u32).collect())
+            .map(|f| {
+                f.placements
+                    .iter()
+                    .map(|d| {
+                        if world.is_some_and(|w| w.placed_prop_unposed(d.anchor)) {
+                            0
+                        } else {
+                            d.anim_id as u32
+                        }
+                    })
+                    .collect()
+            })
             .unwrap_or_default()
     }
 

@@ -281,6 +281,19 @@ impl PlayWindowApp {
                 .map(|&r| src.iter().position(|&s| s == r))
                 .collect()
         };
+        // Only where a prop is posed at all: the posed pass alone reads it.
+        self.field_pack_tmds = if posed_props.is_empty() {
+            Vec::new()
+        } else {
+            env_tmds
+                .iter()
+                .map(|&r| {
+                    res.tmds
+                        .get(r)
+                        .map(|t| std::sync::Arc::new((t.tmd.clone(), t.raw.clone())))
+                })
+                .collect()
+        };
         self.field_pack_meshes = bridge(&tmd_src_index);
         self.field_pack_color_meshes = bridge(&color_tmd_src_index);
         // The ladder those four lists were baked against, plus their per-draw

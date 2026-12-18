@@ -187,6 +187,9 @@ export const SCENES = {
    * the follow knobs held at orbit 2.7, tilt -0.5, the view past the plateau ramp toward the
    * sea (the field ground's dropped-floor rule, docs/subsystems/renderer.md). */
   town_slope: { scene: 'town01', ticks: 120, every: 10, seat: [30 * 128 + 0x40, 22 * 128 + 0x40], knobs: [2.7, -0.5, 1.0] },
+  /* `korb3`'s gate panels with both gates open (flags 0x41B / 0x41C): their spawn pass re-stages
+   * them (`4C 50 38` / `37`) and binds no clip, so both hosts draw the swapped model unposed. */
+  korb3_panels: { scene: 'korb3', flags: [0x41B, 0x41C], seat: [4736, 3072], ticks: 120, every: 10 },
   town_seat: { scene: 'town01', ticks: 120, every: 10, seat: [30 * 128 + 0x40, 22 * 128 + 0x40] },
   /* Dungeons: Snowdrift Cave and Drake Castle's mist entrance. */
   cave_walk: { scene: 'cave01', ticks: 300, every: 30, hold: walk },

@@ -1205,9 +1205,22 @@ header clip `2`; with their gates open (`0x41B` / `0x41C`) their prologues run
 `+0x4C = 0`, `+0x56 = 5`, models `56` / `55`. With the gates shut the other arm
 re-stages and binds clip `2` again (`4C 50 30`, `22 02`, `4C 35`). The port
 drops the prop's clip on a re-stage in the spawn pass
-(`World::unbind_object_prop_clip`) and the window draws such a prop with its
-live model; the play page still poses it on the header clip's rest frame.
-Grade `disassembly` + `capture`.
+(`World::unbind_object_prop_clip`), and both hosts ask one rule before they pose
+a placement (`World::placed_prop_unposed`) and draw such a prop with its live
+model. Grade `disassembly` + `capture`.
+
+Past the spawn pass the consumer has bound the clip and stored the posed draw
+kind (`sh v0,0x56(s0)` with `v0 = 1` at `0x800205A0`). The re-stage rewrites
+`+0x56` only for an actor with `+0x10 & 0x100000` (`0x80021040..0x800210AC`), so
+a placed prop re-staged there keeps kind `1` and its clip pointer and draws the
+new model off the old clip at the frozen cursor, as a placement does. Across
+the disc's placed-object records two sites do it, both in `korb3`: the gate
+records `P0[21]` and `P0[18]` re-stage the panels (`CC 11 50 38`, `CC 13 50
+37`) and bind clip `2` again in the same slice (`A2 11 02`, `CC 11 35`). The
+port stops the prop's clip on such a re-stage until the next move
+(`World::hold_object_prop_clip`), and the window poses the swapped-in model
+off the prop's clip (`World::placed_prop_live_model`); the play page keeps the
+placed mesh there. Grade `disassembly`.
 
 The census counts hundreds of
 clean sites across most field scenes. Aimed at the player (`CC F8 50 ..`, four

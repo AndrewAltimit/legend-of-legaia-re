@@ -48,9 +48,12 @@ impl FieldHostImpl<'_> {
             // panels (P0[17] / P0[19]) re-stage themselves there once their
             // gate has opened (`4C 50 38`, no move after it); left bound,
             // the header clip looped on them. A re-stage later in the
-            // object's life keeps its clip pointer and is not taken here.
+            // object's life keeps its clip pointer and its posed draw, and
+            // stops the consumer ([`World::hold_object_prop_clip`]).
             if self.world.field_vm.object_prerun {
                 self.world.unbind_object_prop_clip(record);
+            } else {
+                self.world.hold_object_prop_clip(record);
             }
         } else if let Some(slot) = self.world.field_vm.executing_channel {
             self.world.set_field_npc_live_model(slot, value);
