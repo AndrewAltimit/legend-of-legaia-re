@@ -24,6 +24,12 @@ impl FieldHostImpl<'_> {
     /// swap) goes to [`World::field_player_set_model`] instead, through
     /// `FieldPlayerHost::player_set_model`.
     ///
+    /// The same store reaches a posed prop: a placed object with a header
+    /// clip is drawn posed (`+0x56 = 1`) until the re-stage clears `+0x5C`,
+    /// after which it draws its new model as a clip-less object does.
+    /// The parked pool of `gaza2_card_first_menu` holds both `korb3` panels
+    /// at `+0x5C = 0`, `+0x5E = 0xFFFF`, `+0x4C = 0`, `+0x56 = 5`.
+    ///
     /// PORT: FUN_80024E08 (the model re-stage, through the live-model seat)
     pub(super) fn set_actor_model(&mut self, ctx: &mut FieldCtx, value: i16, _high: bool) {
         ctx.model_id = value as u16;
@@ -35,6 +41,13 @@ impl FieldHostImpl<'_> {
                 .object_models
                 .insert(usize::from(record), value);
             self.world.object_model_swapped(record);
+            // `+0x5C = 0` on the object's actor too: its clip consumer steps
+            // nothing and its draw leaves the posed kind until a script
+            // writes the next move ([`World::play_object_prop_clip`]).
+            // `korb3`'s gate panels (P0[17] / P0[19]) re-stage themselves in
+            // their spawn pass once their gate has opened (`4C 50 38`, no
+            // move after it); left bound, the header clip looped on them.
+            self.world.unbind_object_prop_clip(record);
         } else if let Some(slot) = self.world.field_vm.executing_channel {
             self.world.set_field_npc_live_model(slot, value);
             // `+0x5C = 0`: the clip consumer steps nothing until a script

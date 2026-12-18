@@ -293,6 +293,33 @@ impl PlayWindowApp {
             ) {
                 continue;
             }
+            // A prop whose actor a model re-stage left without a clip
+            // (`FUN_80024E08`, `+0x5C = 0`) is not posed: it draws the
+            // model the re-stage named as a clip-less placed object does.
+            let bank_prop = self.session.host.world.props.bank.props.get(&p.anchor);
+            if bank_prop.is_some_and(|s| s.anim.anim_id == 0) {
+                let live = bank_prop
+                    .and_then(|s| self.session.host.world.object_live_models().get(&s.record))
+                    .filter(|&&id| (0..0xF0).contains(&id))
+                    .map(|&id| id as usize);
+                let frame = |mesh: usize| PosedPropFrame {
+                    mesh,
+                    model,
+                    record,
+                    key: p.key,
+                    placed: false,
+                    lift: p.lift,
+                };
+                if let Some(id) = live {
+                    if let Some(&Some(i)) = self.field_pack_meshes.get(id) {
+                        baked_v.push(frame(i));
+                    }
+                    if let Some(&Some(i)) = self.field_pack_color_meshes.get(id) {
+                        baked_c.push(frame(i));
+                    }
+                }
+                continue;
+            }
             let key = self
                 .session
                 .host

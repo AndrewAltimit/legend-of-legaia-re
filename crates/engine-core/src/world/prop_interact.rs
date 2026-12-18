@@ -129,6 +129,19 @@ impl World {
         }
     }
 
+    /// A model re-stage on a placed prop's actor (`FUN_80024E08`,
+    /// `+0x5C = 0`): the prop object `key` loses its clip. Its cursor and
+    /// control word stay, as the re-stage leaves `+0x68` and `+0x62`; the
+    /// anim tick steps nothing while no clip is bound, and both hosts draw
+    /// an unbound prop with its live model, unposed.
+    ///
+    /// REF: FUN_80024E08, FUN_800204F8 (`blez a0` at `0x8002052C`)
+    pub(crate) fn unbind_object_prop_clip(&mut self, key: u16) {
+        if let Some(p) = self.object_prop_mut(key) {
+            p.anim.anim_id = 0;
+        }
+    }
+
     /// Whether a record slice runs after this game frame's placed-object
     /// clip tick. Retail's walk `FUN_8002519C` reaches the record contexts
     /// (list `0x8007C34C`) ahead of the placed objects, which the scene init

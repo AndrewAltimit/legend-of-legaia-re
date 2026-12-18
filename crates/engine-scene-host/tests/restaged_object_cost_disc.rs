@@ -64,3 +64,68 @@ fn korb3_restaged_panels_price_the_mesh_retail_draws() {
         );
     }
 }
+
+/// The panels' clip words by the gates' flags. With `0x41B` / `0x41C` clear
+/// each spawn pass re-stages its panel and binds clip `2` again (`4C 50 30`,
+/// `22 02`, `4C 35`); with them up it re-stages alone (`4C 50 38` / `4C 50
+/// 37`), and `FUN_80024E08`'s `+0x5C = 0` leaves the panel without a clip.
+/// The parked pool of `gaza2_card_first_menu` holds both at `+0x5C = 0`,
+/// `+0x4C = 0`, draw kind `5`, models `56` / `55`; the header clip left bound
+/// looped on them through the scene after the fight.
+#[test]
+fn korb3_open_gate_panels_hold_no_clip() {
+    let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
+        .ok()
+        .filter(|p| std::path::Path::new(p).exists())
+    else {
+        eprintln!("skip: LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let clips = |host: &SceneHost| -> Vec<(usize, u8)> {
+        let mut v: Vec<_> = host
+            .world
+            .props
+            .bank
+            .props
+            .values()
+            .filter(|p| matches!(p.record, 0x11 | 0x13))
+            .map(|p| (p.record, p.anim.anim_id))
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    let mut host = SceneHost::open_disc(&disc).expect("open disc");
+    host.enter_field_scene("korb3", 0).expect("enter korb3");
+    assert_eq!(clips(&host), vec![(0x11, 2), (0x13, 2)], "gates shut");
+
+    let mut host = SceneHost::open_disc(&disc).expect("open disc");
+    host.world.system_flag_set(0x41B);
+    host.world.system_flag_set(0x41C);
+    host.enter_field_scene("korb3", 0).expect("enter korb3");
+    assert_eq!(clips(&host), vec![(0x11, 0), (0x13, 0)], "gates open");
+    let models = host.world.object_live_models();
+    assert_eq!(models.get(&0x11), Some(&56));
+    assert_eq!(models.get(&0x13), Some(&55));
+    let before: Vec<_> = host
+        .world
+        .props
+        .bank
+        .props
+        .values()
+        .filter(|p| matches!(p.record, 0x11 | 0x13))
+        .map(|p| p.anim.cursor)
+        .collect();
+    for _ in 0..30 {
+        let _ = host.world.tick();
+    }
+    let after: Vec<_> = host
+        .world
+        .props
+        .bank
+        .props
+        .values()
+        .filter(|p| matches!(p.record, 0x11 | 0x13))
+        .map(|p| p.anim.cursor)
+        .collect();
+    assert_eq!(before, after, "an unbound clip steps nothing");
+}
