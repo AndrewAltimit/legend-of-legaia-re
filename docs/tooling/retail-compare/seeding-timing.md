@@ -48,6 +48,7 @@ Three rules apply to all of them:
 | Credit lines | `retail_sprite_seats` | `LEGAIA_SEAT_SPRITES`, `LEGAIA_SEAT_SPRITE_WAIT` | on the capture frame |
 | [Scene grade](#grades-attached-lights-and-rolled-parts) | `retail_scene_grade` | `LEGAIA_SEAT_GRADE` | `World::seat_held_scene_grade` |
 | Attached lights | `retail_attached_lights` | `LEGAIA_SEAT_LIGHTS` | `World::seat_attached_light` |
+| [Placement tints](#placement-tints) | `retail_actor_tints` | `LEGAIA_SEAT_TINTS` | `World::seed_npc_tint` |
 | Rolled mesh parts | `retail_mesh_parts` | `LEGAIA_SEAT_MESH_PARTS` | `World::install_mesh_part_snapshot` |
 | [Clear colour](#clear-colour-curvature-and-the-screens-timers) | `retail_clear_rgb` | `LEGAIA_SEAT_CLEAR` | on the capture frame |
 | Overworld curvature offset | `retail_curve_bias` | `LEGAIA_SEAT_CURVE_BIAS` | on the capture frame |
@@ -507,6 +508,21 @@ back twice by that one tick's move (`walker_displayed_seat`); a still walker kee
 `rikuroa_pre_caruban`'s Caruban walks `+32` Z a tick: at the RAM's `9792` it was drawn about eight
 pixels right of retail's frame, which shows `9728`.
 
+A walker on a facing ramp (op `0x04`) turns a step every tick, so its heading is taken back too
+(`displayed_ramp_heading`). The ramp's step `arc / remaining` truncates, and two headings a unit
+apart can step onto the same one, so the seat does not undo `+0x26`: it replays the leg from its
+start. The op before the leg is a ramp whose terminal tick stores its compass entry verbatim, and
+the cursor `+0x8B` counts the steps since. A displayed pass older than the leg is that many steps
+short of the end of the leg before it. The replay of the live leg has to land on the RAM's
+`+0x26`, or the seat keeps the RAM's word. The seat reaches a placed object's stream too, whose
+heading the case-5 draw composes ([motion
+VM](../../subsystems/motion-vm.md#placed-objects-turn-on-their-streams)).
+
+Example: `conc3`'s Mist ring (record `18`) runs `04 04 0C` / `04 00 0C`, and
+`conc3_ceremony_mist_monsters_displayed` holds it four steps from `0x800` toward `0` on `2728`.
+The displayed pass drew `2388`; seated on the RAM's word, the ring's eight faces stood one face
+over and its mist texture moved with them.
+
 The headless half places the same walkers, including ones with the player engaged, at the resume
 tick before a talk starts, because the talk turns a placement to the bearing from its own
 position. `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off its `4C 51` tile before
@@ -642,6 +658,22 @@ its from-values, because that frame captured them and drew the light unchanged.
 `9` at step `3`, so the RAM's `0x43` is two passes past the displayed frame, which
 still draws `0x49`. With the seat `dream_noa_lights`, `dream_noa_name_dialog` and
 `dream_noa_desperate_dialog` read `1.000`.
+
+### Placement tints
+
+Field-VM `4C 81` fades a placement's draw tint, the far colour `+0x74` and its `IR0` `+0x78`,
+on a ramp-pool slot (`FUN_8003C5F0`, kind `3` for the colour and `2` for the blend). The fade's
+phase is the time since the op, which the replay re-times. The tick subtracts the frame step from
+the slot's `remaining` and stores the lerp of its endpoints, so the displayed pass's word is the
+same lerp `lag * step` further from the end, the install's `start` at most, the law
+`retail_object_tilts` uses. Every placement a live slot tints is passed with both words
+(`retail_actor_tints`, `LEGAIA_SEAT_TINTS`) and set on the capture frame
+(`World::seed_npc_tint`), the tween dropped.
+
+Example: `conc3_ceremony_mist_pillar_displayed`'s figure in the basin (flat `64`) fades out of a
+white cue, `0x400 -> 0` over `60` with `8` left. The RAM holds `136`; the displayed pass drew
+`273` on the state's step-`4` passes. Without the seat the figure drew a 5-bit step darker than
+retail's on most of its pixels.
 
 ### Mesh parts placed by a roll
 

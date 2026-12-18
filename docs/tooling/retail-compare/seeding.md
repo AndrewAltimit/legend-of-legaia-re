@@ -256,9 +256,23 @@ Sol Tower mist goes from `.9618` to `.9999` and the Conkram pillar's steam from 
 `.9422`: the RAM's rollback takes a part back a vsync at a time where it moves a pass at a time.
 The fog pool needed no correction: on `conc3_ceremony_mist_monsters_displayed` the displayed
 pass's walk set out from the very records the rollback rebuilds from the RAM, and the still reads
-`.8815` either way. What it loses is in the engine's sheets drawn over a camera the sidecar
-records: dropping the sheets leaves `.7467`, and the shot on the player tick's build (the pair
-before the mover's draw) leaves `.2608`, so the frame's own camera is the one seated.
+`.8815` either way. The camera is the frame's own too: the shot on the player tick's build (the
+pair before the mover's draw) leaves `.2608`.
+
+What the two `conc3` stills lost beyond that was three placements the sidecar does not record:
+
+- The Mist rings over the plaza basin are placed objects whose motion streams turn them with
+  op `0x04`. The engine left a placed object's heading at its bind angle, and the walker seat
+  took the RAM's newest heading. With the ring turning ([motion
+  VM](../../subsystems/motion-vm.md#placed-objects-turn-on-their-streams)) and its seat replayed
+  back to the displayed pass ([ambient walkers](seeding-timing.md#ambient-walkers)), the
+  monsters still goes from `.8815` to `.9054` and the pillar from `.9422` to `.9617`.
+- The soldier in front of the monsters camera (flat `61`) lands a face-at leg of the gate's own
+  record inside the display lag. Its landed heading is newer than the frame, and the replay draws
+  the turn itself ([mid-script states](mid-script.md#walks-and-turns)): `.9054` to `.9263`.
+- The figure in the pillar's basin (flat `64`) fades out of a white cue on a `4C 81` tween. Seated
+  on the tween's displayed level ([placement tints](seeding-timing.md#placement-tints)), the pillar
+  goes from `.9617` to `.9860`.
 
 ## Camera block
 
@@ -382,6 +396,9 @@ A beat's last turn is copied where the card load already puts the placement on r
   two standing actors (`retail_compare::face_at_heading`; the walk kernel calls `FUN_80019B28` at
   `0x80037EB4`). `koin3` `P2[5]` turns the Disco King toward Noa and her toward him, `0x12E` and
   `0x92E`.
+
+A face-at leg of the record a script gate replays is the replay's, and on a gate taken the display
+lag back the child does not seat it ([mid-script states](mid-script.md#walks-and-turns)).
 
 ### Placements under changed flags
 
