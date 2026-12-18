@@ -345,15 +345,15 @@ pub struct WindowSetup {
 }
 
 /// The smallest monitor, in physical pixels, that
-/// [`WindowSetup::double_on_large_unscaled`] doubles a window on.
-pub const LARGE_MONITOR: (u32, u32) = (2560, 1440);
+/// [`WindowSetup::double_on_large_unscaled`] doubles a window on (the rule
+/// Explorer's first-start zoom shares, `legaia_app_theme::placement`).
+pub const LARGE_MONITOR: (u32, u32) = legaia_app_theme::placement::LARGE_MONITOR;
 
 /// Whether a monitor of `physical` pixels at desktop scale `scale_factor` is
 /// large and unscaled: at least [`LARGE_MONITOR`] both ways (either
 /// orientation) with the desktop reporting no scaling (`1.0`).
 pub fn large_unscaled_monitor(physical: (u32, u32), scale_factor: f64) -> bool {
-    let (long, short) = (physical.0.max(physical.1), physical.0.min(physical.1));
-    (scale_factor - 1.0).abs() < 1e-6 && long >= LARGE_MONITOR.0 && short >= LARGE_MONITOR.1
+    legaia_app_theme::placement::large_unscaled(physical, scale_factor)
 }
 
 /// `size` shrunk, keeping its shape, to fit within [`MONITOR_SHARE`] of a

@@ -4036,6 +4036,19 @@ impl App {
         self.pad = rx;
         self
     }
+
+    /// The zoom a first start on a large unscaled monitor opens at
+    /// (`settings::first_start_view`): taken into the settings as if the
+    /// player had chosen it, so later starts keep it and the View menu
+    /// changes it as any other zoom.
+    pub fn with_first_start_zoom(mut self, zoom: Option<f32>) -> Self {
+        if let Some(z) = zoom
+            && self.explorer.settings.zoom.is_none()
+        {
+            self.explorer.settings.zoom = Some(z);
+        }
+        self
+    }
 }
 
 impl eframe::App for App {
@@ -4591,8 +4604,12 @@ impl App {
                             (disc, name)
                         });
                         let mut open_offer = false;
-                        ui.horizontal(|ui| {
-                            let big = egui::vec2(230.0, 38.0);
+                        // Three buttons share the column: each takes a third
+                        // of it at most (230 points on a wide window), and a
+                        // label longer than that wraps the row rather than
+                        // running the last button off the window.
+                        ui.horizontal_wrapped(|ui| {
+                            let big = egui::vec2(start_button_width(ui.available_width(), ui.spacing().item_spacing.x), 38.0);
                             let why = match self.game_disc_from {
                                 DiscOffer::Found => {
                                     "a disc image named for the game, found on this computer"
@@ -4776,6 +4793,13 @@ fn start_gaps(height: f32) -> (f32, f32) {
     } else {
         (28.0, 20.0)
     }
+}
+
+/// The width of each of the start page's three open buttons in a column
+/// `column` points wide with `gap` between buttons: 230 points, or a third
+/// of the column where that is less, so the row fits the minimum window.
+fn start_button_width(column: f32, gap: f32) -> f32 {
+    ((column - 2.0 * gap) / 3.0).clamp(120.0, 230.0)
 }
 
 /// The page height from which the start page takes its roomy gaps.
@@ -5387,6 +5411,16 @@ mod layout_tests {
         let (side, column) = start_column(1280.0, 700.0);
         assert_eq!(column, 700.0);
         assert_eq!(side, 290.0);
+    }
+
+    #[test]
+    fn start_buttons_fit_the_column_at_the_minimum_width() {
+        let gap = 8.0;
+        let (_, column) = start_column(crate::settings::MIN_WINDOW[0], 700.0);
+        let w = start_button_width(column, gap);
+        assert!(3.0 * w + 2.0 * gap <= column + 0.01);
+        // A wide window keeps the full-size buttons.
+        assert_eq!(start_button_width(760.0, gap), 230.0);
     }
 
     #[test]

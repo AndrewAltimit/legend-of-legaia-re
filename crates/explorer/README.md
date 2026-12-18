@@ -30,6 +30,12 @@ runtime, and writes only into folders the user chooses.
 | About | Version, license, where `THIRD-PARTY-LICENSES.txt` sits (beside the program, or beside the macOS `.app`). The box scrolls when the window is shorter than it (`about_max_height`), so its title bar stays on screen. |
 | Extract | The full `legaia-extract` pipeline (`legaia_extract::run`) on a worker thread into a chosen folder, with the CLI's skip options, a progress bar, a log, Cancel and *Open output folder* (progress and outcome: [below](#extraction-progress)); the folder defaults to one beside the disc image; *Every texture as PNG*, on unless cleared, is the every-TIM sweep (`--all-textures`: `tim_scan/`), without which a run writes almost no images. |
 
+A first start (no window size remembered) on a 1440p or 4K monitor the desktop
+leaves at 100% opens at 150% or 200% zoom in a window that much larger
+(`settings::first_start_view`, over the large-monitor rule the launcher's
+doubled window uses, `legaia_app_theme::placement::large_unscaled`); the zoom
+is then remembered as if chosen in *View*.
+
 Every view that needs a disc shows the start page until one is open. The page closes
 its gaps on a short window (`start_gaps`), so all of it shows at the minimum
 size. The *Music & movies* list opens scrolled to the song or file open last.
