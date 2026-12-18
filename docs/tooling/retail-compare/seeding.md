@@ -387,6 +387,11 @@ Notes:
 - A load past `garmel`'s beat hides the two members facing their spawn's `0`
   (`chapter2_garmel_pre_songi`'s flats `27` / `28`). Every later un-park in `garmel` is a `4C 51`
   seat, which writes its own heading.
+- A parked placement whose own record seats it nowhere has no position in the port, and the seat
+  takes its heading alone and retires the turn its record armed on the load. `urudre1`'s elder
+  (flat `35`) leaves `P2[0]` on `C7 23 61 0A 33` facing `1024` and is parked there; a load past
+  the beat lands his record's `38 84 05` on `2048`. With the seat `urudre1_p2_1`'s cast is off
+  retail's heading on `2` rows where it was on `6`.
 - The dance lesson runs over the suspended hall, which is why Noa stays on the leg's landing. Only
   a placement whose record head spawns it parked takes a landing. One that the entry puts on the
   map walks there on its own (`bylon` `P2[14]`, `geremi` `P2[1]`), and a seat would cut that walk

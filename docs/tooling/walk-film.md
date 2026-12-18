@@ -16,6 +16,10 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 | Retail | [`autorun_field_walk_film.lua`](../../scripts/pcsx-redux/autorun_field_walk_film.lua) under PCSX-Redux | `walk_film.csv` (player, camera, staging descriptor, `_DAT_8007BCAC`, one row a vsync), `walk_film_actors.csv` |
 | Engine | `LEGAIA_RC_WALK_FILM` on `legaia-engine retail-compare` ([`walk_film.rs`](../../crates/parity/src/retail_compare/walk_film.rs)) | `engine.csv`, `engine.actors.csv` (one row a tick) |
 
+The engine side also writes `engine.records.csv` (`tick,flat,pc`): every script context it steps,
+and the touched record the talk runner holds, under the placement's flat index. A row pairs with
+the `record` column of retail's actor row for that flat, the context's cursor `+0x9E`.
+
 Output goes under `captures/`: it reads retail RAM and stays out of the repository.
 
 Both sides write headings in retail's space: retail's `+0x26` raw, and the engine's player and

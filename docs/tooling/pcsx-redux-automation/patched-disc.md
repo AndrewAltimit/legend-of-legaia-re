@@ -163,6 +163,11 @@ Notes on the drivers:
   Holding DOWN from the S3 spawn walks onto the front-door tile. The S4 walk uses the D-pad only
   in both versions.
 
+A run of `patch_taint_audit.py states` over the library agrees with the manifest both ways: every
+labelled state that carries a patcher site in its resident SCUS is tagged `resident_patch`, and no
+tagged state reads clean. The library also holds a few files that no manifest entry names, from
+the shiny + charm and the rename builds; no film or still can load them by label.
+
 These states could not be captured again from a card or a cold boot without a person playing: the
 `rikuroa_*` beats (a boss fight and its cutscenes), `dolk2_market_noa` (a story scene), the
 `cort_evolved_*` states (the final dungeon's cutscene and boss), the `minigame_*_pcsx` load

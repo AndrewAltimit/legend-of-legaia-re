@@ -42,6 +42,7 @@
     </tbody>
   </table>
   </div>
+  <p>The engine side also writes <code>engine.records.csv</code> (<code>tick,flat,pc</code>): every script context it steps, and the touched record the talk runner holds, under the placement's flat index. A row pairs with the <code>record</code> column of retail's actor row for that flat, the context's cursor <code>+0x9E</code>.</p>
   <p>Both sides write headings in retail&rsquo;s space: retail&rsquo;s <code>+0x26</code> raw, and the engine&rsquo;s player and placements half a turn (<code>2048</code>) round from the engine&rsquo;s own <code>0</code> = <code>+Z</code> word. Compare headings modulo <code>4096</code>, because retail keeps an unwrapped word (<code>5958</code>, <code>-1024</code>).</p>
   <p>The film is a report: it prints what differs and fails nothing. Four gates run on its recordings: <a href="#the-cutscene-ratchet">the cutscene ratchet</a>, <a href="#the-field-sound-ratchet">the field sound ratchet</a>, <a href="#the-rand-ratchet">the rand ratchet</a> and <a href="#the-frame-cost-gates">the frame-cost gates</a>.</p>
 
