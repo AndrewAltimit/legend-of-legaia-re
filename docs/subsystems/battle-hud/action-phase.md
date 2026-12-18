@@ -29,6 +29,10 @@ A counterattack keeps the elements of the action it interrupts. The strike loop'
 
 **Spell names.** A monster spell's name opens on the cast-begin pass `0x28` (`FUN_801D8DE8(0x4C, 0)` at `0x801E4458`), not on the seed that stores `0x28`. The films of Bloody Horns and Scythe Wind hold no name on the frame the seed's framing shows, and the name on the next. The port shows it from the pass after `0x28` (`battle_move_name`).
 
+A Heal or Hyper Heal rides the item band, whose `0x3C` pass opens the label (`FUN_801D8DE8(0x4C, 0)` at `0x801E3DC8`). The pass that seeds `0x3C` shows none, and the label stands past `0x40`'s category clear through `0x50` and `0x51` until the teardown's wipe, as an item's does: `0x3E`'s `FUN_801D8DE8(0x4C, 1)` re-spawns it in place. Port: `BattleState::spirit_cast_label`. The heal films (`taiku_topaz_pre_hyper_heal__2F`, `ropeway_orb_pre_heal__2E`) hold the label on every `0x50` and `0x51` frame.
+
+Every monster clip commit works on the same window, in a cast as in a swing: leaving a clip whose entry `+0x77` names a move destroys the label, and entering one opens it on that name ([monster-animation](../../formats/monster-animation.md#a-monster-clip-names-its-move)). Gaza leaves a named slash clip mid-way through Astral Slash's arm 4, and the spell's label goes with it for the rest of the cast. Port: `BattleState::cast_label_commit`. Grade `disassembly` + `capture`.
+
 A monster's physical attack opens the same label from its clip: the anim commit
 `FUN_8004AD80` reads the incoming clip entry's `+0x77` as a spell id and opens element
 `0x4C` on that name, and the next commit takes it down

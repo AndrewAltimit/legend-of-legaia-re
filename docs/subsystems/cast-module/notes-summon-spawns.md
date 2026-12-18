@@ -230,6 +230,8 @@ Arm 1 waits on the side-band applier stage `ctx[+0x276]` and arm 2 on the band t
 
 **Underwater backdrop.** The backdrop pans as the shots turn. Mule's per-pass tail (`0x801F8B08..0x801F8BF8`) points the scanline backdrop's sample origin at the live camera once arm 9's pass has set the word `0x801F9A84`: `ctx[+0x285] = -((yaw & 0xFFF) / 8 + TR x / 24)` and `ctx[+0x286] = pitch / 16 - (TR y - 0x400) / 48`, clamped to `0..=0x20` (`cast_module_camera::mule_backdrop_origin`). Four retail RAM reads in arms 15 and 16 hold exactly those values.
 
+The tail runs behind the arm, so a pass that hands over stores the origin off the globals the arm's whole drift left, with the shot it armed still to land in the walker. The port's handing-over tick stores it ahead of its own drift, so the pass re-stores it from the camera that tick opened on, walked by the tick's drift for the pass's ticks (`World::store_mule_handover_origin`). Arm 15 turns two yaw units a vsync into arm 16; stored a pass short, the origin stood a texel off on arm 16's first frame (`s9B` `exact` `.637` on that frame, `1.000` with the re-store). Grade `disassembly` + `capture`.
+
 ### Parts
 
 **Kills.** They are carried by the parked handles (`cast_module_camera::mule_arm_kills`): arm 12 halts arm 3's bubble volley, arm 14 arm 12's three creature-borne parts, arm 16 arm 15's far parts and arm 14's glows, and arm 19 arm 17's spray. Arm 16 also zeroes the loop counters of arm 14's two CLUT-cell cyclers, so each runs out its loop and halts (`0x801F82A8..0x801F82C0`).
