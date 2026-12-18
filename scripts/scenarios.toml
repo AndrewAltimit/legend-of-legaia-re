@@ -5244,12 +5244,22 @@ topics = ["field", "koin3", "dance", "how-to", "dialogue", "route walk"]
 
 [[scenarios]]
 label = "koin3_disco_king_points_box"
+superseded_by = "koin3_disco_king_points_box_displayed"
 backup_fingerprint = "acc669d21249947b64cf0fae35fd94a231c2476f3bebe9c27a3a07198a7a9fa0"
 description = "koin3 dance hall after the how-to lesson: the Disco King's box reads 'Disco King: 0 points!', the score through the line renderer's numeric 0xCE escape (0x0B, the numeral face, 8 px a digit). RETAIL disc, pad only, no pokes: koin3_disco_king_talk_open run on under autorun_field_walk_film.lua with Cross every 20 vsyncs (the lesson's Yes, its pages and songs, the return to the field), saved 5870 vsyncs in with the line on screen."
 phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "koin3"
 topics = ["field", "koin3", "dance", "dialogue", "numeric escape"]
+
+[[scenarios]]
+label = "koin3_disco_king_points_box_displayed"
+backup_fingerprint = "4aa55dc29b6a0e9161660020c0d5df25aed7601fe0b1c230b93a92d054ef206d"
+description = "koin3 dance hall after the how-to lesson, the Disco King's points line, recaptured with its displayed-frame sidecar. RETAIL disc, pad only, no pokes: koin3_disco_king_talk_open run on under autorun_field_walk_film.lua with Cross every 20 vsyncs (LEGAIA_PAD_SCRIPT spans 20-23, 40-43, ...), saved 5751 vsyncs in (LEGAIA_SAVE_AT) on koin3_disco_king_points_box's frame counter (37) and camera words. The interpreter paces the lesson otherwise than that state's run, so the hall's lights stand at another phase. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, each CLUT-cell upload among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "koin3"
+topics = ["field", "koin3", "dance", "dialogue", "numeric escape", "displayed sidecar"]
 
 [[scenarios]]
 label = "koin1b_field_route_walk"
@@ -8655,6 +8665,16 @@ expected_active_scene = "map01"
 ram_poked = ["monster HP written to 1 at round 2's prompt of the tree fight (formation 74 + 74), before this state"]
 topics = ["field", "story beat", "map01", "Genesis Tree", "cutscene", "sub-op 6", "BGM keep"]
 kept_bgm = 2035
+
+[[scenarios]]
+label = "map01_tree_revival_cutscene_displayed"
+backup_fingerprint = "fe64a89a679740a41d6a3988ff4f83a699c5fb18aac03681c949d35734d85e79"
+description = "map01 P2[31], the Genesis Tree's revival seen from the overworld, recaptured with its displayed-frame sidecar. RETAIL disc, pad only but for the tree fight's HP poke (inherited): vozz_tree_grown (the recipe of map01_tree_revival_cutscene, 1700 vsyncs after the touch) played on by autorun_story_forward.lua (Cross every 20 vsyncs) while vozz P1[7] runs to its sub-op 6 and scene change into map01; saved 2386 vsyncs after map01 entered (LEGAIA_CKPT_SCENES=map01), on map01_tree_revival_cutscene's frame counter (648) and camera words. Its actor nodes and screen are not that state's (the rings stand elsewhere). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the parts' shape words and poses among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "map01"
+ram_poked = ["monster HP written to 1 at round 2's prompt of the tree fight (formation 74 + 74), before this state"]
+topics = ["field", "story beat", "map01", "Genesis Tree", "cutscene", "sub-op 6", "BGM keep", "displayed sidecar"]
 
 [[scenarios]]
 label = "vozz_tree_revival_return"

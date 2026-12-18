@@ -132,6 +132,7 @@ it sets breakpoints). It taps six addresses in `SCUS_942.54`:
 |---|---|---|
 | `build` | `FUN_800172C0` entry, the view build | the words it is about to read, and its caller (`0x801D185C` the player tick's build, `0x80016678` the frame driver's) |
 | `build` (battle) | `FUN_80026F50` entry, the battle's view build (mode `0x15`, called from `FUN_80026CE4`, caller `0x80026DE8`) | the camera words its view matrix is built from (`0x80026F60..0x8002707C`) |
+| `cell` | `LoadImage` `FUN_800583C8` called from `FUN_80019D50` (caller `0x8001A038`) | a cycled CLUT cell's upload: its rect and texels (`0x8001A004..0x8001A030`) |
 | `pool` | `FUN_8003F348` entry, the pool walk | then one `fogrec` row per live record of the pool `*(0x8007B7E0)`: the records from `+0xA4` at a stride of `0x18`, of the first `+2` slots, whose alive byte `+5` is up (the walk's own test, `0x8003F3A4..0x8003F3D4`) |
 | `fog` | `FUN_8003F3FC` entry, the sheet step (the first record of a pass) | the offset it subtracts (`lw v0,0x994(gp)` at `0x8003F448`) |
 | `flip` | `0x80017254`, the pacer's `PutDispEnv` | the display moving onto the page the previous pass drew |
@@ -143,7 +144,10 @@ and the player node's position, heading `+0x26` (stored by `FUN_801D01B0` at
 `0x801D04C4..0x801D0548`) and clip words (`+0x5C`, `+0x62`, `+0x68`, `+0x6A`). At the frame
 driver's view build the recorder also writes a `part` row for each draw-kind-4 part on the actor
 lists (tick `FUN_80021DF4`, `+0x56 == 4`, not halted): its node, record `+0x48`, position, banks
-`+0x24..+0x28`, scale `+0x72`, colour word `+0x74` and level `+0x78`. The ring keeps the last six
+`+0x24..+0x28`, scale `+0x72`, colour word `+0x74`, level `+0x78`, the shape words
+`+0xB4 / +0xB6 / +0xB8 / +0xBA / +0xC8` (a ring's radii, heights and length; a sheet's size)
+and mode word `+0x9E`, and for a mode-`6` part (`+0x5A == 6`) a `ppose` row with its packed
+pose (the block `*(+0x4C)`, entries from `+8`). The ring keeps the last six
 passes and a `save` row closes the file.
 
 The displayed pass is the one before the pass that holds the last `flip`. The frame driver
@@ -162,10 +166,21 @@ From the displayed pass (`RetailObs::seat_displayed_sidecar`, `retail_compare::d
 | `LEGAIA_SEAT_HEADING` | the RAM's heading |
 | `LEGAIA_SEAT_FOG_OFFSET` | the RAM's offset |
 | `LEGAIA_SEAT_FOG`, the pool the displayed pass's walk set out from (empty when it found no live record) | the RAM's records rolled back ([the fog pool](seeding-timing.md#the-fog-pool)) |
-| `LEGAIA_SEAT_SPRITE_ARMS`, the parts the displayed pass drew, on its position, banks, scale, colour and level (pose entries and shape still from the RAM's node) | the RAM's parts taken back the lag a vsync at a time |
+| `LEGAIA_SEAT_SPRITE_ARMS`, the parts the displayed pass drew, on its position, banks, scale, colour and level (in an older sidecar, pose entries and shape from the RAM's node) | the RAM's parts taken back the lag a vsync at a time |
+| The parts' shape words and packed poses, where recorded | the RAM's words taken back along their rates, and its pose cursor rewound |
+| `LEGAIA_SEAT_VRAM_RECTS`: each CLUT cell's last upload at or before the displayed pass (`LoadImage` queues behind the table drawn before it) | the RAM's reconstruction of the same rect |
 | `LEGAIA_SEAT_SHOT_EYE=X,Y` (a field state with the shake live on the displayed pass) | nothing: a scripted shot draws from this eye X / Y, its jitter pair in it |
 
 The headless half keeps the RAM's values, so its channels still score the state as before.
+
+Two field recaptures carry the part and cell rows. `koin3_disco_king_points_box_displayed`
+replays its recipe to the original's frame counter and camera, with the hall's lights at
+another phase, and reads `.9491` against the original's `.9111`; it reads the same with its
+`cell` rows dropped, so the cycled cells it seats from them are the ones the RAM's
+reconstruction already gives, and two thirds of what is left is the box, caught mid-scroll.
+`map01_tree_revival_cutscene_displayed` (`.9645`, the original `.9664`) stands on the
+original's frame counter and camera with its rings at another phase, most of them at level
+`0`, and reads the same with its shape and pose rows dropped.
 
 A battle state takes one seat from its sidecar: the camera the displayed pass's battle view
 build read (`DisplayedFrame::battle_pose`), handed to the image child as
