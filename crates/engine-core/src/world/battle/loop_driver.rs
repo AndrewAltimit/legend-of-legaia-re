@@ -401,6 +401,16 @@ impl World {
             if let Some(g) = self.battle.result_windows_glide.as_mut() {
                 g.step(step);
             }
+            // The last action's closing launches are rows of the same
+            // table: the Done band's teardown starts them under twelve
+            // units from its end with sixteen to run, so the sequencer's
+            // first passes carry them off the screen.
+            if let Some(g) = self.battle.target_plaque_glide.as_mut() {
+                g.step(step);
+            }
+            if let Some(c) = self.battle.action_hud_close.as_mut() {
+                c.glide.step(step);
+            }
             self.tick_battle_end_sequence();
             // The sequencer's passes are frames the pacer measures like any
             // other: `FUN_80016B6C` stores each one's cost in the history

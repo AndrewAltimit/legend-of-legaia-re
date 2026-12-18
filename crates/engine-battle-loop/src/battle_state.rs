@@ -830,6 +830,11 @@ pub struct BattleState {
     /// there, so a module rewriting `+0x1DD` to a row code mid-cast (PROT
     /// 0909's arm 9) leaves it up.
     pub target_plaque_seat: Option<u8>,
+    /// The seat the teardown's closing launch of the target plaque names
+    /// (`FUN_801D8DE8(0x51, 1)`, `0x801E6344`): the record glides out on
+    /// that name whatever the action state does under it, through the end
+    /// gate and the first passes of the round or the battle's end behind it.
+    pub target_plaque_close_seat: Option<u8>,
     /// The active-actor bar's raise glide (placement record 7, `(16, 234)`
     /// -> `(16, 192)`), started where retail opens the record with mode `0`:
     /// the action seed for a party target (`0x801E2F24..0x801E2F44`) and
@@ -2373,6 +2378,7 @@ impl BattleState {
             commit_log_launch: None,
             action_plaque_glide: None,
             target_plaque_glide: None,
+            target_plaque_close_seat: None,
             target_plaque_seat: None,
             readout_bar_glide: None,
             message_bar_glide: None,
@@ -2720,6 +2726,7 @@ impl BattleState {
         self.command_pad_buffer = None;
         self.action_plaque_glide = None;
         self.target_plaque_glide = None;
+        self.target_plaque_close_seat = None;
         self.target_plaque_seat = None;
         self.action_panels_glide = None;
         self.round_prompt_glide = None;

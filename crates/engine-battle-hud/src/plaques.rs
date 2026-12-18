@@ -1073,7 +1073,31 @@ pub fn battle_target_plaque(
     world: &legaia_engine_core::world::World,
 ) -> Option<(String, Option<u8>)> {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
-    if battle_hud_phase(world) != BattleHudPhase::Action || world.battle.target_plate_cleared {
+    if world.battle.target_plate_cleared {
+        return None;
+    }
+    // The closing glide outlives the band: the teardown starts it under
+    // twelve units from the band's end with sixteen to run, and the record
+    // is a row of the glide table, which only the next action's seed wipes
+    // (`FUN_801D99BC` at `0x801E2CF4`). The end gate `0x5A` and the passes
+    // behind it (the next round's `0x0A`, or a battle's stream hold) draw
+    // the last of it on the name the launch closed on.
+    if battle_hud_phase(world) == BattleHudPhase::Idle
+        && world.mode == legaia_engine_mode::mode::SceneMode::Battle
+        && world.battle.action_hud_wiped
+        && world
+            .battle
+            .target_plaque_glide
+            .as_ref()
+            .is_some_and(|g| g.inbound && !g.settled())
+    {
+        let t = world.battle.target_plaque_close_seat?;
+        if t < party_count(world) as u8 || world.actors.get(usize::from(t))?.battle.max_hp == 0 {
+            return None;
+        }
+        return Some((monster_name(world, t), monster_element_badge(world, t)));
+    }
+    if battle_hud_phase(world) != BattleHudPhase::Action {
         return None;
     }
     // Past the Done band's teardown the plaque is its closing glide or

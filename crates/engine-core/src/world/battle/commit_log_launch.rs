@@ -51,8 +51,19 @@ impl World {
             if element == HUD_CASTER_BANNER {
                 self.battle.action_hud_wiped = true;
                 self.battle.target_plaque_glide = None;
+                self.battle.target_plaque_close_seat = None;
             } else if element == HUD_TARGET_BANNER && self.battle.action_hud_wiped {
                 self.battle.target_plaque_glide = Some(LogLaunch::new(true));
+                // The record keeps the name it closes on: the actor's
+                // target, or the seat it opened on under a row code.
+                let opened = self.battle.target_plaque_seat;
+                self.battle.target_plaque_close_seat = self
+                    .actors
+                    .get(usize::from(self.battle_ctx.active_actor))
+                    .map(|a| match a.battle.active_target {
+                        t if t >= 8 => opened.unwrap_or(t),
+                        t => t,
+                    });
             }
             self.note_action_hud_close(element);
             return;
@@ -61,6 +72,7 @@ impl World {
             // A new action's seed: its `FUN_801D99BC` (`0x801E2CF4`) wiped
             // the last action's closing glides.
             self.battle.action_hud_close = None;
+            self.battle.target_plaque_close_seat = None;
             // A new action's seed: whatever cleared the last target plate's
             // content is behind it.
             self.battle.action_plaque_glide = Some(LogLaunch::new(false));
