@@ -191,7 +191,11 @@ the game is in mode `3` two vsyncs after the second with the screen still
 black. Filmed with Circle, `shop_items_root_retock_retail` issues them at
 vsyncs `29` and `73` and draws its first field frame at `93`, and
 `shop_arms_root_retock_retail` (the `shop_leave` film) at `59`, `103` and
-`123`. Once `SHOP_LOAD_HOLD_CLOSE` runs out the port's field ticks under the
+`123`. That first frame is a whole step behind the pass that stores mode `3`
+(the mode word reads `3` on `121`, the frame driver's `rand()` word first
+moves on `123`), on the two-vsync cadence the pacer has held since the
+windows went, so the hold counts to it and restarts the field's game-frame
+phase. Once `SHOP_LOAD_HOLD_CLOSE` runs out the port's field ticks under the
 black through the menu's `Closing` / `Deactivate` beats
 (`MenuRuntime::field_resumed_under_close`, `covers_field` still up), and
 `shop_leave`'s wanderers draw from vsync `123` on both sides. The slides are stepped on the tick after the fade ends, so the
