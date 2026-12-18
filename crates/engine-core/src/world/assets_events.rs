@@ -593,6 +593,7 @@ impl World {
                     amount: dmg,
                     is_heal: false,
                     is_crit: false,
+                    numeral_only: false,
                 });
                 let ctx = &mut self.battle_ctx;
                 ctx.cast_readout_cursor = (ctx.cast_readout_cursor + 1) & 7;

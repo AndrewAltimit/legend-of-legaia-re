@@ -445,6 +445,7 @@ impl World {
                     amount,
                     is_heal: restores,
                     is_crit: false,
+                    numeral_only: false,
                 });
         }
         step.reaction

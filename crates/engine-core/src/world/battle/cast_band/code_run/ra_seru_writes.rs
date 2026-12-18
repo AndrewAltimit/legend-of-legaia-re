@@ -1102,6 +1102,7 @@ impl World {
                     amount: hit.min(u32::from(u16::MAX)) as u16,
                     is_heal: false,
                     is_crit: false,
+                    numeral_only: false,
                 });
             let mut v = self.cast_view(s);
             legaia_engine_cast::seru_magic_ticks::summon_pre_hit(&mut v, hit);

@@ -1091,6 +1091,7 @@ impl World {
                 amount,
                 is_heal: true,
                 is_crit: false,
+                numeral_only: false,
             });
         }
     }
@@ -1139,6 +1140,7 @@ impl World {
             amount,
             is_heal,
             is_crit: false,
+            numeral_only: false,
         });
     }
 }

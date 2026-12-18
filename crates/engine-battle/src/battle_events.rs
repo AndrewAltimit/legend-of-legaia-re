@@ -118,6 +118,10 @@ pub struct BattleHitFx {
     pub is_heal: bool,
     /// `true` for a critical / all-stars hit (rendered with emphasis).
     pub is_crit: bool,
+    /// `true` when the push is the numeral alone: a cast body's own
+    /// `FUN_801F44A0` call with no damage finisher behind it, which raises
+    /// no readout flag (`DAT_8007B64C`) and so opens no `DAMAGE` cluster.
+    pub numeral_only: bool,
 }
 
 /// One battle sound-effect cue surfaced for the host to play through its SFX

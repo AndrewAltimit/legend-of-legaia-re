@@ -1858,6 +1858,7 @@ impl World {
                         amount: dmg,
                         is_heal: false,
                         is_crit: false,
+                        numeral_only: false,
                     });
                 }
                 // A connecting art strike arms the impact-tint triple on

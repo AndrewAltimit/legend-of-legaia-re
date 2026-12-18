@@ -462,6 +462,19 @@ impl BattleHud {
     ///
     /// REF: FUN_801F44A0
     pub fn push_popup(&mut self, popup: DamagePopup) {
+        self.push_numeral(popup);
+        self.count_combo_hit(popup);
+    }
+
+    /// [`Self::push_popup`]'s ring push alone: the numeral of a cast body's
+    /// own `FUN_801F44A0` call with no damage finisher behind it. Such a
+    /// push raises no readout flag (`DAT_8007B64C`), so the cluster neither
+    /// counts it nor opens: Kiss of Death's hit leg throws its `1`
+    /// (`jal 0x801F44A0` at `0x801F8D6C`) and adds to `+0x10` with no store
+    /// to the flag, and no `DAMAGE` line stands on its recordings.
+    ///
+    /// REF: FUN_801F44A0
+    pub fn push_numeral(&mut self, popup: DamagePopup) {
         // `popups` is a public field; if something mutated it out-of-band,
         // re-pair the slot record defensively. `0xFF` never matches a
         // cursor (`& 7`), so unpaired entries are simply never overwritten.
@@ -477,6 +490,10 @@ impl BattleHud {
                 self.popup_ring_slots.push(slot);
             }
         }
+    }
+
+    /// [`Self::push_popup`]'s cluster half.
+    fn count_combo_hit(&mut self, popup: DamagePopup) {
         // The combo cluster counts every landed damage hit of the action in
         // flight: one more `HIT`, its amount into `TOTAL` / `DAMAGE`. Heals
         // and status tags carry no numeral on the cluster.
