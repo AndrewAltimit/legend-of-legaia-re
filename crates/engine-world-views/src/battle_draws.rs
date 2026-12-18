@@ -1066,60 +1066,17 @@ pub fn battle_weapon_trail_sweep_walks(world: &World) -> Vec<(u32, Vec<i16>)> {
 
 #[allow(clippy::type_complexity)]
 fn battle_weapon_trail_sweeps(world: &World) -> (Vec<BattleWeaponTrailDraw>, Vec<(u32, Vec<i16>)>) {
-    use legaia_render_kernels::battle_trail as wt;
     let mut out = Vec::new();
     let mut walks = Vec::new();
-    for (i, actor) in world.actors.iter().enumerate() {
-        // Party-only: retail's trigger gates on seat < 3; the engine
-        // keys party-ness on identity, not slot (monsters may sit
-        // anywhere - the slot-gate trap).
-        if actor.battle_monster_id.is_some() {
-            continue;
-        }
-        // The draw tick reaches the trigger (`jal 0x8005112c` at
-        // `0x80048244`) on the branch its colour-word test takes
-        // (`bne v0,zero,0x80048244` at `0x800481CC`), the one the after-image
-        // walk shares: a hidden body leaves no trail.
-        if battle_body_word_zero(actor) {
-            continue;
-        }
-        let Some(player) = &actor.battle_animation else {
-            continue;
-        };
-        let key = player.attach_key();
-        // Retail char id space: `DAT_8007BD10[seat]` = roster ordinal
-        // + 1 (1 = Vahn, 2 = Noa, 3 = Gala).
-        let char_id = world.party_roster_slot(i) as u8 + 1;
-        let Some(trig) = wt::trail_trigger(char_id, key) else {
-            continue;
-        };
-        // A one-shot that ran out shows the queued clip's first frame;
-        // retail has committed that clip, whose cursor of zero captures
-        // nothing.
-        if player.finished() {
-            continue;
-        }
-        // The driver's capture walk: the playing clip decoded again at each
-        // rewound cursor, the live pose first.
-        let mut steps = Vec::new();
-        let cursors = wt::sweep_cursors(player.cursor_sixteenths() as i16, player.clip_rate());
-        walks.push((player.part_count() as u32, cursors.clone()));
-        'sweep: for c in cursors {
-            let pose = player.pose_at_sixteenths(c as u16);
-            let mut pts = [[0i16; 3]; wt::TRAIL_POINTS];
-            for (p, pt) in pts.iter_mut().enumerate() {
-                match pose.bone_outputs.get(trig.base_part + p) {
-                    Some((t, _rot)) => *pt = *t,
-                    None => break 'sweep,
-                }
-            }
-            steps.push(pts);
-        }
-        if steps.len() >= 2 {
+    for c in world.battle_weapon_trail_captures() {
+        walks.push((c.parts, c.cursors));
+        if c.steps.len() >= 2 {
+            let stale = (c.steps.len() == 2).then(|| world.battle.trail_scratch[2]);
             out.push(BattleWeaponTrailDraw {
-                actor_slot: i as u8,
-                steps,
-                rgb: trig.rgb,
+                actor_slot: c.actor_slot,
+                steps: c.steps,
+                rgb: c.rgb,
+                stale,
             });
         }
     }

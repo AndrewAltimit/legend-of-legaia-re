@@ -450,19 +450,15 @@ fn trail_prims(world: &World, link_vp: Option<&[f32; 16]>, drawn: bool) -> Vec<S
         let Some((base, yaw)) = root else {
             continue;
         };
-        let steps: Vec<[bt::TrailVertex; bt::TRAIL_POINTS]> = d
-            .steps
-            .iter()
-            .map(|s| {
-                s.map(|t| {
-                    bt::project_trail_point(
-                        &view,
-                        BATTLE_OT_SHIFT,
-                        bt::trail_world_point(base, yaw, t),
-                    )
-                })
+        let project = |s: &[[i16; 3]; bt::TRAIL_POINTS]| {
+            s.map(|t| {
+                bt::project_trail_point(&view, BATTLE_OT_SHIFT, bt::trail_world_point(base, yaw, t))
             })
-            .collect();
+        };
+        let steps: Vec<[bt::TrailVertex; bt::TRAIL_POINTS]> = d.steps.iter().map(project).collect();
+        // The scratch's stale step is turned and projected with this body,
+        // as the emitter does every step it reads.
+        let stale = d.stale.as_ref().map(project);
         match link_vp {
             Some(vp) => {
                 let depth = |entry: i32| {
@@ -473,12 +469,18 @@ fn trail_prims(world: &World, link_vp: Option<&[f32; 16]>, drawn: bool) -> Vec<S
                 };
                 out.extend(bt::weapon_trail_prims_linked(
                     &steps,
+                    stale.as_ref(),
                     d.rgb,
                     bt::WEAPON_TRAIL_OT,
                     &depth,
                 ));
             }
-            None => out.extend(bt::weapon_trail_prims(&steps, d.rgb, bt::WEAPON_TRAIL_OT)),
+            None => out.extend(bt::weapon_trail_prims(
+                &steps,
+                stale.as_ref(),
+                d.rgb,
+                bt::WEAPON_TRAIL_OT,
+            )),
         }
     }
     out

@@ -136,11 +136,10 @@ pub struct TrailBand {
 ///    sweep: `rgb * (n-k)/n -> rgb * (n-k-1)/n` (per channel, truncating
 ///    division - the exact `mult`/`divu` ladder at `0x8004847C..0x80048534`).
 ///
-/// One divergence, disclosed: retail emits the segment-1 band even for a
-/// two-step sweep, where step 2 was never captured this call - it reads
-/// whatever a previous sweep left in the scratch buffer. The port skips a
-/// band whose far edge was not captured instead of reproducing a stale
-/// read.
+/// The segment-1 band is emitted for a two-step sweep too, where step 2 was
+/// not captured by this call: the emitter reads what an earlier sweep left
+/// in the scratch at `0x801C8DA0`, which no sweep clears. A caller hands that
+/// step in ([`super::weapon_trail_prims`]'s `stale`).
 pub fn band_schedule(steps: usize, rgb: [u8; 3]) -> Vec<TrailBand> {
     if steps < 2 {
         return Vec::new();
@@ -152,13 +151,11 @@ pub fn band_schedule(steps: usize, rgb: [u8; 3]) -> Vec<TrailBand> {
         lead: [0xFF; 3],
         tail: [0x80; 3],
     });
-    if steps > 2 {
-        out.push(TrailBand {
-            seg: 1,
-            lead: [0x7F; 3],
-            tail: [0x00; 3],
-        });
-    }
+    out.push(TrailBand {
+        seg: 1,
+        lead: [0x7F; 3],
+        tail: [0x00; 3],
+    });
     let scale = |m: usize| rgb.map(|c| ((c as usize * m) / n) as u8);
     for k in 0..n {
         out.push(TrailBand {
@@ -201,7 +198,7 @@ mod tests {
     }
 
     #[test]
-    fn a_two_step_sweep_is_lead_band_plus_one_tint_band() {
+    fn a_two_step_sweep_is_both_lead_bands_plus_one_tint_band() {
         let bands = band_schedule(2, [0x80, 0x20, 0x40]);
         assert_eq!(
             bands,
@@ -210,6 +207,12 @@ mod tests {
                     seg: 0,
                     lead: [0xFF; 3],
                     tail: [0x80; 3]
+                },
+                // The second lead band, onto the scratch's stale step 2.
+                TrailBand {
+                    seg: 1,
+                    lead: [0x7F; 3],
+                    tail: [0; 3]
                 },
                 // n = 1: the tint band runs full tint -> zero.
                 TrailBand {

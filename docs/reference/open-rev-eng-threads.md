@@ -634,7 +634,7 @@ On this frame retail shows a screen-wide wedge ([its notes](../subsystems/cast-m
 
 The recording's pixels carry the packet's Gouraud: the core colour `(8, 8, 24)` in 5-bit over the ground at the apex and the left, falling to `(7, 7, 20)` at the right edge, toward the wrapped corner's black. PCSX-Redux draws the quad because its `checkCoord4` tests the last corner's span only where the first corner is negative too; a console's span limit skips it, so the wedge is the recording emulator's picture of a packet the game does emit.
 
-The port wraps the packet's vertices and keeps the quad under the emulator's rule, and the frame reads `exact` `.991` (`.866` before). The earlier reading, that the paired frames belonged to different passes, is withdrawn: with the wedge drawn on the exit pass's tick the pairing holds. Grade `disassembly` + `capture`.
+The port wraps every screen packet's vertices and keeps the quad under the emulator's rule (`screen_prim::gpu_wrap_packets`), and the frame reads `exact` `.993` (`.866` before). Where the folded quad's two halves overlap, each adds its own colour, and the overlay shader shades each fragment as the half it was rasterised for. The earlier reading, that the paired frames belonged to different passes, is withdrawn: with the wedge drawn on the exit pass's tick the pairing holds. Grade `disassembly` + `capture`.
 
 #### The Done band's close-up
 

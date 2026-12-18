@@ -283,12 +283,17 @@ fn gpu_draws(xy: &[(i16, i16); 4]) -> bool {
 /// quad per consecutive control-point pair ([`band_quads`]).
 ///
 /// PORT: FUN_800485BC (per-band gouraud quad-strip emitter)
+///
+/// `stale` is the scratch's step 2 as an earlier sweep left it, projected
+/// like the rest: the far edge of the second lead band of a two-step sweep
+/// (`band_schedule`). Without it that band is not drawn.
 pub fn weapon_trail_prims(
     steps: &[[TrailVertex; TRAIL_POINTS]],
+    stale: Option<&[TrailVertex; TRAIL_POINTS]>,
     rgb: [u8; 3],
     ot_index: u32,
 ) -> Vec<ScreenPrim> {
-    trail_prims(steps, rgb, ot_index, None)
+    trail_prims(steps, stale, rgb, ot_index, None)
 }
 
 /// The battle view depth (`SZ`, the battle draws' clip `w`) an OT entry of
@@ -311,15 +316,17 @@ pub fn ot_entry_view_depth(entry: i32) -> f32 {
 /// PORT: FUN_800485BC (the band's link entry)
 pub fn weapon_trail_prims_linked(
     steps: &[[TrailVertex; TRAIL_POINTS]],
+    stale: Option<&[TrailVertex; TRAIL_POINTS]>,
     rgb: [u8; 3],
     ot_index: u32,
     link_depth: &dyn Fn(i32) -> f32,
 ) -> Vec<ScreenPrim> {
-    trail_prims(steps, rgb, ot_index, Some(link_depth))
+    trail_prims(steps, stale, rgb, ot_index, Some(link_depth))
 }
 
 fn trail_prims(
     steps: &[[TrailVertex; TRAIL_POINTS]],
+    stale: Option<&[TrailVertex; TRAIL_POINTS]>,
     rgb: [u8; 3],
     ot_index: u32,
     link_depth: Option<&dyn Fn(i32) -> f32>,
@@ -327,7 +334,11 @@ fn trail_prims(
     let bands = band_schedule(steps.len(), rgb);
     let mut out = Vec::with_capacity(bands.len() * (TRAIL_POINTS - 1));
     for band in bands {
-        let (Some(a), Some(b)) = (steps.get(band.seg), steps.get(band.seg + 1)) else {
+        // A two-step sweep's second band ends on the scratch's stale step.
+        let far = steps
+            .get(band.seg + 1)
+            .or(stale.filter(|_| band.seg + 1 == steps.len()));
+        let (Some(a), Some(b)) = (steps.get(band.seg), far) else {
             continue;
         };
         for q in band_quads(a, b, band.lead, band.tail) {
@@ -381,8 +392,8 @@ mod tests {
             }
         }
         let depth = |e: i32| e as f32;
-        let plain = weapon_trail_prims(&s, [0x80, 0x20, 0x40], 8);
-        let linked = weapon_trail_prims_linked(&s, [0x80, 0x20, 0x40], 8, &depth);
+        let plain = weapon_trail_prims(&s, None, [0x80, 0x20, 0x40], 8);
+        let linked = weapon_trail_prims_linked(&s, None, [0x80, 0x20, 0x40], 8, &depth);
         assert_eq!(plain.len(), linked.len());
         assert!(!linked.is_empty());
         // Band 0 (steps 0, 1), first pair (points 0, 1): (256 + 264 + 260 + 268) / 4.
@@ -400,13 +411,13 @@ mod tests {
 
     #[test]
     fn short_sweeps_draw_nothing() {
-        assert!(weapon_trail_prims(&steps(0), [0x80, 0x20, 0x40], 8).is_empty());
-        assert!(weapon_trail_prims(&steps(1), [0x80, 0x20, 0x40], 8).is_empty());
+        assert!(weapon_trail_prims(&steps(0), None, [0x80, 0x20, 0x40], 8).is_empty());
+        assert!(weapon_trail_prims(&steps(1), None, [0x80, 0x20, 0x40], 8).is_empty());
     }
 
     #[test]
     fn each_band_is_one_gouraud_quad_per_point_pair() {
-        let prims = weapon_trail_prims(&steps(5), [0x80, 0x20, 0x40], 8);
+        let prims = weapon_trail_prims(&steps(5), None, [0x80, 0x20, 0x40], 8);
         // 2 lead bands + 4 tint bands, times (TRAIL_POINTS - 1) quads.
         assert_eq!(prims.len(), 6 * (TRAIL_POINTS - 1));
         for p in &prims {
@@ -435,7 +446,7 @@ mod tests {
 
     #[test]
     fn the_oldest_tint_band_fades_to_black() {
-        let prims = weapon_trail_prims(&steps(4), [0x40, 0x80, 0x20], 8);
+        let prims = weapon_trail_prims(&steps(4), None, [0x40, 0x80, 0x20], 8);
         let ScreenPrim::Flat(last) = prims.last().unwrap() else {
             unreachable!()
         };

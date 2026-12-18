@@ -556,8 +556,10 @@ The swept `POLY_G4` streak an ordinary arts swing leaves behind a party characte
 The walk is in clip time, not in frames, so the trail covers the same sixteen half-steps of the clip however slowly it plays, and holds its shape through a freeze. The anim tick moves the cursor `(step * actor[+0x21D] * record[+0x78]) >> 1` a battle frame, so a sweep step is half a vsync of the swing at the normal rate `8`, one vsync at an art's `4` and two at a Super Art's `2`. The sweep never reaches into the clip before: each strike of a chained art commits into the same dynamic slot under the same `+0x77` byte, and each starts its trail from nothing. With at least two captured steps it emits gouraud bands, all semi-transparent and stacking additively:
 
 - segment 0: white → `0x808080`;
-- segment 1: `0x7F7F7F` → black;
+- segment 1: `0x7F7F7F` → black, for a two-step sweep too;
 - then every segment `k` of `n` with the trigger tint faded linearly, `rgb * (n-k)/n → rgb * (n-k-1)/n` (truncating division).
+
+The capture scratch is static (`0x801C8DA0`, eight bytes a step, `0x80` a control point) and no sweep clears it. A two-step sweep has not written step `2`, so its segment 1 ends on the step an earlier sweep left there, turned and placed with the current body. On the first trailing pass of each strike of a chained art that is the previous strike's blade, and the band is a grey sheet from the new blade toward the old one for that pass.
 
 **Band emitter** (`FUN_800485BC`, 275 instructions). Per band:
 
@@ -566,7 +568,7 @@ The walk is in clip time, not in frames, so the trail covers the same sixteen ha
 3. Projects each vertex through `FUN_800195A8`.
 4. Drops `0x3B808080` packets into the OT - a `POLY_G4`: four-point gouraud, semi-transparent, untextured. `0x808080` is a placeholder the per-vertex fill overwrites; `v0/v2` are the leading step's pair carrying the band's lead colour, `v1/v3` trailing. The OT slot is the average of the four corner depths with the same rounding fixup.
 
-**Port.** Trigger table and sweep / band schedule: `render-kernels::battle_trail`. Projected band packets: `render-kernels::battle_trail` (a gouraud `FlatQuad` through the shared screen-prim pass, ABR 1). `engine-world-views::battle_draws::battle_weapon_trail_draws` runs the same walk: `battle_trail::sweep_cursors` gives the rewound cursors and `MonsterAnimPlayer::pose_at_sixteenths` decodes the playing clip at each, the live loop counter and tween target included.
+**Port.** Trigger table and sweep / band schedule: `render-kernels::battle_trail`. Projected band packets: `render-kernels::battle_trail` (a gouraud `FlatQuad` through the shared screen-prim pass, ABR 1). `engine-world-views::battle_draws::battle_weapon_trail_draws` runs the same walk: `battle_trail::sweep_cursors` gives the rewound cursors and `MonsterAnimPlayer::pose_at_sixteenths` decodes the playing clip at each, the live loop counter and tween target included. The walk is `World::battle_weapon_trail_captures`; the world tick stores each frame's steps into `BattleState::trail_scratch`, and a two-step sweep's draw carries the scratch's step `2` as its stale far edge.
 
 **Placement.** Each control point is turned by the body's facing and set on its slot's ground base with retail's integer arithmetic (`battle_trail::trail_world_point`: products rounding toward zero, no base height). It is then projected as the emitter projects it: `FUN_800195A8(point, 1, 1, 0, out x4)` with all four out-pointers on one slot, so the point kept is the last corner, a view unit right and down, through the integer matrix the battle frame loads (`battle_trail::project_trail_point` over `FieldGteView::from_battle_pose`). `battle_trail::band_quads` / `trail_packet` give each quad's `POLY_G4` and OT entry, compared with the emitter by the retail-exec differential. A band whose corner is at or behind the eye keeps the GTE's saturated `SXY`, and the GPU's polygon-size limit drops it.
 

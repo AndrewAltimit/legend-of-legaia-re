@@ -1073,6 +1073,12 @@ pub struct BattleState {
     /// `World::apply_battle_vram_moves`; cleared at battle
     /// entry.
     pub vram_scrolls: Vec<legaia_engine_field::vram_scroll::VramScrollFx>,
+    /// The weapon-trail sweep's capture scratch (`0x801C8DA0`, three control
+    /// points by sixteen steps): `FUN_80048310` writes the steps it captures
+    /// and clears none, and its second lead band reads step `2` whether or
+    /// not this sweep reached it, so a two-step sweep draws onto the step an
+    /// earlier sweep left (`World::record_weapon_trail_scratch`).
+    pub trail_scratch: [[[i16; 3]; 3]; 16],
     /// The CLUT-cell recolours the live effect parts' mode-3 render tail
     /// wrote this frame - `FUN_80019D50` on a `0x4000` part that captured a
     /// VRAM rect with op `0x2C` (Mule's backdrop CLUT `0x7A00` hue cycle).
@@ -2423,6 +2429,7 @@ impl BattleState {
             drift_frame: None,
             vram_moves: Vec::new(),
             vram_scrolls: Vec::new(),
+            trail_scratch: [[[0; 3]; 3]; 16],
             cell_fx: Vec::new(),
             cell_captures: Default::default(),
             cell_restores: Vec::new(),

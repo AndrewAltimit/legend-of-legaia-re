@@ -417,6 +417,10 @@ pub struct BattleWeaponTrailDraw {
     pub steps: Vec<[[i16; 3]; legaia_render_kernels::battle_trail::TRAIL_POINTS]>,
     /// Trail tint (the trigger row's RGB).
     pub rgb: [u8; 3],
+    /// The scratch's step 2 as an earlier sweep left it
+    /// (`BattleState::trail_scratch`), for a two-step sweep: the far edge of
+    /// its second lead band.
+    pub stale: Option<[[i16; 3]; legaia_render_kernels::battle_trail::TRAIL_POINTS]>,
 }
 
 /// One planned after-image ghost draw, resolved by
