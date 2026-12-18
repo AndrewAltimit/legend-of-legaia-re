@@ -399,6 +399,11 @@ const MODES = {
   smaa: { native: ['--spatial-aa', 'smaa'], boxes: [], selects: { 'play-spatial-aa': 'smaa' } },
   fxaa: { native: ['--spatial-aa', 'fxaa'], boxes: [], selects: { 'play-spatial-aa': 'fxaa' } },
   taa: { native: ['--temporal-aa', 'taa'], boxes: [], selects: { 'play-temporal-aa': 'taa' } },
+  /* The temporal pass upscaling: the 3D half drawn at 1 / 1.5 and 1 / 2 of the shown size. */
+  taa_quality: { native: ['--temporal-aa', 'taa', '--temporal-aa-quality', 'quality'], boxes: [],
+    selects: { 'play-temporal-aa': 'taa', 'play-temporal-aa-quality': 'quality' } },
+  taa_performance: { native: ['--temporal-aa', 'taa', '--temporal-aa-quality', 'performance'], boxes: [],
+    selects: { 'play-temporal-aa': 'taa', 'play-temporal-aa-quality': 'performance' } },
   sharpen_vivid: { native: ['--sharpen', '50', '--color-grade', 'vivid'], boxes: [], selects: { 'play-sharpen': '50', 'play-color-grade': 'vivid' } },
   bilinear: { native: ['--texture-filter', 'bilinear'], boxes: [], selects: { 'play-texture-filter': 'bilinear' } },
   xbr: { native: ['--texture-filter', 'xbr'], boxes: [], selects: { 'play-texture-filter': 'xbr' } },

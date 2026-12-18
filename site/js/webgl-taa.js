@@ -18,8 +18,12 @@
  *    box, blended by motion; into the next history (RGBA16F);
  * 4. present - the history copied onto the frame.
  *
- * The page draws at its canvas size: no upscale (`in_rect` = `out_rect`),
- * and DLSS is native-only. GL's rows run bottom-up; the helpers below take
+ * Below *Native* upscale quality the 3D half draws at the internal size the
+ * engine names (packet [42..45], the native renderer's `internal_size` law)
+ * into a target of its own (`TaaTarget`, below), and the resolve upsamples it
+ * to the canvas (`in_rect` smaller than `out_rect`), as the native window's
+ * TAAU does. At Native the frame draws on the canvas as it always did. DLSS
+ * is native-only. GL's rows run bottom-up; the helpers below take
  * top-down pixels, as the native ones do, and `ld_color` / `ld_aux` /
  * `hist_at` flip the row. Every number arrives from the engine, and the GLSL
  * transcribes the native WGSL function for function - the `taa_parity` test
@@ -314,14 +318,15 @@ void main() {
       this.targets = null;
     }
 
-    _ensure(w, h) {
-      if (this.targets && this.targets.w === w && this.targets.h === h) return false;
+    _ensure(iw, ih, w, h) {
+      const t0 = this.targets;
+      if (t0 && t0.iw === iw && t0.ih === ih && t0.w === w && t0.h === h) return false;
       this._free();
       const gl = this.gl;
       this.targets = {
-        w, h,
-        scene: this._scene(w, h, this.sceneRgb === null ? this.preferRgb : this.sceneRgb),
-        motion: this._tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false),
+        iw, ih, w, h,
+        scene: this._scene(iw, ih, this.sceneRgb === null ? this.preferRgb : this.sceneRgb),
+        motion: this._tex(iw, ih, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false),
         hist: [
           this._tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true),
           this._tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true),
@@ -354,15 +359,17 @@ void main() {
       return this._blit(w, h);
     }
 
-    _frame(prog, packet, w, h, motionOk, historyOk) {
+    _frame(prog, packet, iw, ih, w, h, motionOk, historyOk) {
       const gl = this.gl;
       const L = prog.loc;
       gl.useProgram(prog.p);
-      gl.uniform4f(L.u_in_rect, 0, 0, w, h);
+      gl.uniform4f(L.u_in_rect, 0, 0, iw, ih);
       gl.uniform4f(L.u_out_rect, 0, 0, w, h);
       gl.uniform4f(L.u_jitter, packet[2], packet[3], historyOk ? 1 : 0, motionOk ? 1 : 0);
       gl.uniform4f(L.u_params, packet[6], packet[7], packet[8], packet[9]);
-      gl.uniform4f(L.u_hist, 1 / w, 1 / h, 1, 0);
+      /* `z`: the internal width over the shown, the resolve's upsample switch
+       * (the native `TaaUniforms::hist`). */
+      gl.uniform4f(L.u_hist, 1 / w, 1 / h, packet.length >= 45 ? packet[42] : 1, 0);
       gl.uniformMatrix4fv(L.u_cur_inv, false, packet.subarray(10, 26));
       gl.uniformMatrix4fv(L.u_prev_vp, false, packet.subarray(26, 42));
     }
@@ -376,13 +383,21 @@ void main() {
 
     /* Resolve the frame in the default framebuffer. `packet` is the
      * engine's (`play_taa_frame`); `gbuf` the SSAO pre-pass G-buffer when it
-     * ran this frame (its `w` feeds the motion), else null. */
-    draw(packet, gbuf) {
+     * ran this frame (its `w` feeds the motion), else null. `target`: the
+     * `TaaTarget` the 3D half drew into below Native quality, live until the
+     * scene is copied out of it, and the canvas bound again after. */
+    draw(packet, gbuf, target) {
       const gl = this.gl;
-      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-      if (!(w > 0 && h > 0)) return false;
       if (!(packet instanceof Float32Array)) packet = Float32Array.from(packet);
-      const fresh = this._ensure(w, h);
+      const up = !!(target && target.live);
+      const w = up ? target.canvasW() : gl.drawingBufferWidth;
+      const h = up ? target.canvasH() : gl.drawingBufferHeight;
+      const iw = up ? target.w : w, ih = up ? target.h : h;
+      if (!(w > 0 && h > 0)) {
+        if (up) target.end();
+        return false;
+      }
+      const fresh = this._ensure(iw, ih, w, h);
       const t = this.targets;
       const viewport = gl.getParameter(gl.VIEWPORT);
       const scissor = gl.isEnabled(gl.SCISSOR_TEST);
@@ -397,21 +412,25 @@ void main() {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.enable(gl.DEPTH_TEST);
         gl.depthMask(true);
-        gl.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        /* After an upscale the passes that follow draw on the whole canvas. */
+        if (up) gl.viewport(0, 0, w, h);
+        else gl.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         if (scissor) gl.enable(gl.SCISSOR_TEST);
       };
-      if (!this._copyScene(w, h)) {
+      const copied = this._copyScene(iw, ih);
+      if (up) target.end();
+      if (!copied) {
         restore();
         throw new Error('taa: the frame cannot be copied on this driver');
       }
       gl.bindVertexArray(this.vao);
-      gl.viewport(0, 0, w, h);
       const motionOk = !!gbuf && packet[5] > 0.5;
       const historyOk = !fresh && packet[4] > 0.5;
 
+      gl.viewport(0, 0, iw, ih);
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.motion.fbo);
       if (motionOk) {
-        this._frame(this.prep, packet, w, h, true, historyOk);
+        this._frame(this.prep, packet, iw, ih, w, h, true, historyOk);
         this._bind(1, this.prep.loc.u_aux, gbuf);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       } else {
@@ -419,9 +438,10 @@ void main() {
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
 
+      gl.viewport(0, 0, w, h);
       const write = 1 - this.read;
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.hist[write].fbo);
-      this._frame(this.resolve, packet, w, h, motionOk, historyOk);
+      this._frame(this.resolve, packet, iw, ih, w, h, motionOk, historyOk);
       this._bind(0, this.resolve.loc.u_color, t.scene.tex);
       this._bind(1, this.resolve.loc.u_aux, t.motion.tex);
       this._bind(2, this.resolve.loc.u_hist_tex, t.hist[this.read].tex);
@@ -455,5 +475,128 @@ void main() {
     return out;
   };
 
+  /* The internal-size target of an upscaled temporal frame: the native
+   * renderer's internal rect (`renderer/temporal_aa.rs` `internal_rect`, the
+   * shown rect scaled about the origin; the page's shown rect is the whole
+   * canvas). Every 3D pass of the frame - the scene, its SSAO pre-pass, the
+   * glow sprites, the fog and the bloom - keeps binding `null` for "the
+   * screen" and sizing itself from `drawingBufferWidth` / `Height`; while
+   * the target is live, `null` resolves to this framebuffer (and reads back
+   * as `null`) and the drawing buffer reads as the internal size, the way
+   * the PSX target (webgl-psx-target.js) redirects a PSX frame. The resolve
+   * (`TaaPass.draw`) copies the scene out and ends it, and from there the
+   * screen primitives, the post chain and the HUD draw on the canvas at its
+   * own size, as the native window draws them after its resolve. */
+  class TaaTarget {
+    constructor(gl) {
+      this.gl = gl;
+      this.live = false;
+      this.fbo = null;
+      this.w = 0;
+      this.h = 0;
+      this.broken = false;
+      const proto = Object.getPrototypeOf(gl);
+      const find = (name) => {
+        for (let o = proto; o; o = Object.getPrototypeOf(o)) {
+          const d = Object.getOwnPropertyDescriptor(o, name);
+          if (d && d.get) return d.get;
+        }
+        return null;
+      };
+      const getW = find('drawingBufferWidth'), getH = find('drawingBufferHeight');
+      this.canvasW = () => getW.call(gl);
+      this.canvasH = () => getH.call(gl);
+      /* Chained over whatever the context holds now (the page's write-state
+       * copy, the PSX target's hook), so each keeps working. */
+      const bind = gl.bindFramebuffer;
+      this.bindReal = (target, fb) => bind.call(gl, target, fb);
+      gl.bindFramebuffer = (target, fb) => bind.call(gl, target, fb === null && this.live ? this.fbo : fb);
+      const get = gl.getParameter;
+      gl.getParameter = (p) => {
+        const v = get.call(gl, p);
+        return this.live && v === this.fbo ? null : v;
+      };
+      Object.defineProperty(gl, 'drawingBufferWidth', {
+        configurable: true, get: () => (this.live ? this.w : getW.call(gl)),
+      });
+      Object.defineProperty(gl, 'drawingBufferHeight', {
+        configurable: true, get: () => (this.live ? this.h : getH.call(gl)),
+      });
+    }
+
+    /* Point `null` at an `iw x ih` target and clear it; `false` when it
+     * cannot be built (the frame then draws on the canvas at its own size). */
+    begin(iw, ih) {
+      if (this.broken || !(iw > 0 && ih > 0)) return false;
+      this._ensure(iw, ih);
+      if (this.broken) return false;
+      this.live = true;
+      this.bindReal(this.gl.FRAMEBUFFER, this.fbo);
+      return true;
+    }
+
+    /* The canvas back as `null` and as the drawing buffer. */
+    end() {
+      if (!this.live) return;
+      this.live = false;
+      this.bindReal(this.gl.FRAMEBUFFER, null);
+    }
+
+    /* A frame that never reached the resolve: its picture stretched onto the
+     * canvas, so it is not lost. */
+    endStretched() {
+      if (!this.live) return;
+      const gl = this.gl;
+      this.live = false;
+      const scissor = gl.isEnabled(gl.SCISSOR_TEST);
+      if (scissor) gl.disable(gl.SCISSOR_TEST);
+      this.bindReal(gl.READ_FRAMEBUFFER, this.fbo);
+      this.bindReal(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.canvasW(), this.canvasH(),
+        gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      this.bindReal(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvasW(), this.canvasH());
+      if (scissor) gl.enable(gl.SCISSOR_TEST);
+    }
+
+    _ensure(w, h) {
+      if (this.fbo && this.w === w && this.h === h) return;
+      const gl = this.gl;
+      if (this.fbo) {
+        gl.deleteFramebuffer(this.fbo);
+        gl.deleteTexture(this.tex);
+        gl.deleteRenderbuffer(this.depth);
+      }
+      this.w = w;
+      this.h = h;
+      const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
+      gl.activeTexture(gl.TEXTURE0);
+      const was = gl.getParameter(gl.TEXTURE_BINDING_2D);
+      this.tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      /* RGB, as the canvas is (`alpha: false`). */
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindTexture(gl.TEXTURE_2D, was);
+      gl.activeTexture(unit);
+      this.depth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
+      /* The canvas's own depth format: the fog pass copies it. */
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      this.fbo = gl.createFramebuffer();
+      this.bindReal(gl.FRAMEBUFFER, this.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, this.depth);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        console.warn('taa target: incomplete framebuffer; drawing at the canvas size');
+        this.broken = true;
+      }
+      this.bindReal(gl.FRAMEBUFFER, null);
+    }
+  }
+
   window.LegaiaTaaPass = TaaPass;
+  window.LegaiaTaaTarget = TaaTarget;
 })();

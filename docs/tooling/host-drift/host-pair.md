@@ -78,6 +78,7 @@ rule a pixel difference comes from.
 | `fog_bloom` | the two passes that are off by default, turned on |
 | `dusk`, `night` | enhanced lighting at a fixed time of day, which lights the lamps, windows and halos that `auto` leaves off in daylight |
 | `smaa`, `fxaa`, `taa`, `sharpen_vivid`, `bilinear`, `xbr` | one post pass or texture filter that is off by default |
+| `taa_quality`, `taa_performance` | temporal AA upscaling the 3D half from `1 / 1.5` and `1 / 2` of the shown size |
 | `wide169`, `wide219` | the enhanced defaults in a wide view, with the Original UI layout |
 | `wide169_large`, `wide219_large` | the same with the Wide Large UI layout, so the battle HUD, dialogue windows, pause menu and shops pair under its rules |
 | `wide169_pillar` | adds *Pillarbox cutscenes*, for a scene that a script frames (`door_beat`, the endings) |

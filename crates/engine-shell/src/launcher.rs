@@ -4966,9 +4966,7 @@ mod tests {
             // shown by the pointer the browser reports.
             TouchControls | TouchReturn | TouchHideOnPad | TouchOpacity | TouchSize
             | TouchVibration => return None,
-            // The page draws at its canvas size: temporal AA never upscales
-            // there.
-            TemporalAaQuality => return None,
+            TemporalAaQuality => "play-temporal-aa-quality",
             SmoothMotion => "play-smooth-motion",
             SkipLoadPauses => "play-skip-load-pauses",
             InstantControls => "play-instant-controls",

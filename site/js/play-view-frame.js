@@ -876,6 +876,9 @@
       } else if (typeof rt.play_taa_idle === 'function') {
         rt.play_taa_idle();
       }
+      /* An upscaled frame the resolve did not take (a pass that failed, a
+       * frame that stopped short) still reaches the canvas, stretched. */
+      if (this.renderer.taaTarget && this.renderer.taaTarget.live) this.renderer.taaTarget.endStretched();
       /* Spatial post-processing (anti-aliasing, sharpening, the colour grade
        * - an enhancement, off by default, the native renderer's post chain
        * twin): over the bloomed, temporally resolved 3D frame, under the
@@ -1682,7 +1685,7 @@
       if (r._taaBroken || typeof window.LegaiaTaaPass !== 'function') return;
       try {
         if (!this._taaPass) this._taaPass = new window.LegaiaTaaPass(r.gl);
-        this._taaPass.draw(r.lastTaa, r.lastGbuf || null);
+        this._taaPass.draw(r.lastTaa, r.lastGbuf || null, r.taaTarget || null);
       } catch (e) {
         r._taaBroken = true;
         try { console.warn('temporal aa pass disabled:', e); } catch (_) { /* no console */ }

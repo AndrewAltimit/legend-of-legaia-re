@@ -6,33 +6,46 @@
 //!
 //! Not retail. The persisted `OptionsState::temporal_aa` (`Insert` on both
 //! hosts, the page's "Temporal AA" selector) turns it on; the retail pin
-//! turns it off. The page draws at its canvas size - no upscale - and DLSS
-//! is a native-window backend: a stored `dlss` resolves with TAA here. The
-//! resolve is `site/js/webgl-taa.js`; this module hands it the numbers.
+//! turns it off. The persisted `OptionsState::temporal_aa_quality` (the
+//! *Upscale quality* row on both hosts) sets the internal size the 3D half
+//! is drawn at, by the native renderer's law (`temporal_aa::internal_size`
+//! over the shown canvas), and the resolve upsamples to the canvas. DLSS is a
+//! native-window backend: a stored `dlss` resolves with TAA here. The resolve
+//! is `site/js/webgl-taa.js`; this module hands it the numbers.
 
 use crate::runtime::LegaiaRuntime;
 use glam::Mat4;
-use legaia_engine_camera::temporal_aa::{self as ltaa, TemporalAa};
+use legaia_engine_camera::temporal_aa::{self as ltaa, TemporalAa, UpscaleQuality};
 use legaia_render_kernels::temporal_aa as ktaa;
 use wasm_bindgen::prelude::*;
 
 /// Floats in [`LegaiaRuntime::play_taa_frame`]'s packet.
-pub const TAA_FRAME_FLOATS: usize = 42;
+pub const TAA_FRAME_FLOATS: usize = 45;
 
 /// One frame's packet for a `w x h` canvas drawn through `view_proj`
-/// (column-major, unjittered), out of `tracked`:
+/// (column-major, unjittered) at `quality`, out of `tracked`:
 ///
-/// * `[0..2]` - the jitter as an NDC translation (premultiply the scene's
-///   view-projection by it);
-/// * `[2..4]` - the jitter in pixels, `+y` down;
+/// * `[0..2]` - the jitter as an NDC translation of the internal viewport
+///   (premultiply the scene's view-projection by it);
+/// * `[2..4]` - the jitter in internal pixels, `+y` down;
 /// * `[4]` - `1` while the history holds; `[5]` - `1` when a previous camera
 ///   feeds the motion;
 /// * `[6..10]` - [`ktaa::resolve_params`];
 /// * `[10..26]` - the current camera's [`ktaa::reproject_basis`];
-/// * `[26..42]` - the previous camera.
-pub fn taa_frame_packet(view_proj: Mat4, w: u32, h: u32, tracked: ktaa::TrackedFrame) -> Vec<f32> {
-    let j = ltaa::jitter(tracked.index, 1.0);
-    let n = ltaa::jitter_ndc(j, (w, h));
+/// * `[26..42]` - the previous camera;
+/// * `[42]` - the internal width over the shown (the resolve's `u_hist.z`);
+///   `[43..45]` - the internal size the 3D half is drawn at.
+pub fn taa_frame_packet(
+    view_proj: Mat4,
+    w: u32,
+    h: u32,
+    quality: UpscaleQuality,
+    tracked: ktaa::TrackedFrame,
+) -> Vec<f32> {
+    let (iw, ih) = ltaa::internal_size((w, h), quality.ratio());
+    let ratio = iw as f32 / w.max(1) as f32;
+    let j = ltaa::jitter(tracked.index, ratio);
+    let n = ltaa::jitter_ndc(j, (iw, ih));
     let basis = ktaa::reproject_basis(view_proj);
     let prev = tracked.prev_cam.filter(|_| basis.is_some());
     let mut out = Vec::with_capacity(TAA_FRAME_FLOATS);
@@ -43,6 +56,7 @@ pub fn taa_frame_packet(view_proj: Mat4, w: u32, h: u32, tracked: ktaa::TrackedF
     out.extend_from_slice(&ktaa::resolve_params());
     out.extend_from_slice(&basis.unwrap_or(Mat4::IDENTITY).to_cols_array());
     out.extend_from_slice(&prev.unwrap_or(Mat4::IDENTITY).to_cols_array());
+    out.extend_from_slice(&[ratio, iw as f32, ih as f32]);
     out
 }
 
@@ -92,8 +106,33 @@ impl LegaiaRuntime {
             hasher.finish()
         };
         self.taa_tracker.set_scene(scene_key);
-        let tracked = self.taa_tracker.begin(&[w, h], Some(vp));
-        taa_frame_packet(vp, w, h, tracked)
+        let quality = self.options_state.temporal_aa_quality;
+        let (iw, ih) = ltaa::internal_size((w, h), quality.ratio());
+        // The native renderer's history key: the shown and internal sizes, so
+        // a quality change drops the history as a resize does.
+        let tracked = self.taa_tracker.begin(&[w, h, iw, ih], Some(vp));
+        taa_frame_packet(vp, w, h, quality, tracked)
+    }
+
+    /// Set the upscale quality - the page's *Upscale quality* selector, the
+    /// native window's row and `--temporal-aa-quality` - persisted with the
+    /// other options (`OptionsState::temporal_aa_quality`): `native`,
+    /// `quality`, `balanced`, `performance`, `ultra-performance`. Answers the
+    /// label in force.
+    pub fn set_temporal_aa_quality(&mut self, label: &str) -> String {
+        if let Some(q) = UpscaleQuality::from_label(label)
+            && self.options_state.temporal_aa_quality != q
+        {
+            self.options_state.temporal_aa_quality = q;
+            self.taa_tracker.reset();
+            self.persist_and_apply_options();
+        }
+        self.temporal_aa_quality()
+    }
+
+    /// The persisted upscale quality's label.
+    pub fn temporal_aa_quality(&self) -> String {
+        self.options_state.temporal_aa_quality.label().to_string()
     }
 
     /// A frame drawn without the temporal pass (a menu, the title, the
@@ -113,11 +152,12 @@ mod tests {
             1.0, 0.0, 0.0, 0.0, 0.0, 1.3, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, -50.0, 300.0, 400.0,
         ]);
         let mut t = ktaa::TemporalTracker::default();
-        let first = taa_frame_packet(vp, 640, 480, t.begin(&[640, 480], Some(vp)));
+        let q = UpscaleQuality::Native;
+        let first = taa_frame_packet(vp, 640, 480, q, t.begin(&[640, 480], Some(vp)));
         assert_eq!(first.len(), TAA_FRAME_FLOATS);
         assert_eq!((first[4], first[5]), (0.0, 0.0));
         let tracked = t.begin(&[640, 480], Some(vp));
-        let p = taa_frame_packet(vp, 640, 480, tracked);
+        let p = taa_frame_packet(vp, 640, 480, q, tracked);
         assert_eq!((p[4], p[5]), (1.0, 1.0));
         let j = ltaa::jitter(tracked.index, 1.0);
         assert_eq!(&p[2..4], &j);
@@ -128,5 +168,20 @@ mod tests {
             &ktaa::reproject_basis(vp).unwrap().to_cols_array()
         );
         assert_eq!(&p[26..42], &vp.to_cols_array());
+        assert_eq!(&p[42..45], &[1.0, 640.0, 480.0]);
+    }
+
+    #[test]
+    fn an_upscale_draws_at_the_native_renderers_internal_size() {
+        let vp = Mat4::IDENTITY;
+        let mut t = ktaa::TemporalTracker::default();
+        let q = UpscaleQuality::Performance;
+        let _ = taa_frame_packet(vp, 960, 720, q, t.begin(&[960, 720, 480, 360], Some(vp)));
+        let tracked = t.begin(&[960, 720, 480, 360], Some(vp));
+        let p = taa_frame_packet(vp, 960, 720, q, tracked);
+        assert_eq!(&p[42..45], &[0.5, 480.0, 360.0]);
+        let j = ltaa::jitter(tracked.index, 0.5);
+        assert_eq!(&p[2..4], &j);
+        assert_eq!(&p[0..2], &ltaa::jitter_ndc(j, (480, 360)));
     }
 }

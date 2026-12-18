@@ -1019,19 +1019,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * No-ops when no scene meshes are registered. */
   renderAssembled(placements, worldExtent, cam) {
     const gl = this.gl;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    gl.viewport(0, 0, w, h);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.disable(gl.CULL_FACE);
-    gl.clearColor(this.clearColor[0], this.clearColor[1], this.clearColor[2], this.clearColor[3]);
-    /* A frame that builds on an earlier one (a cast's armed wash, under PSX
-     * rasterisation: webgl-psx-target.js) has its picture loaded by the hook
-     * and clears the depth alone. */
-    gl.clear(this.loadFrameHook && this.loadFrameHook()
-      ? gl.DEPTH_BUFFER_BIT
-      : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    let w = this.canvas.width;
+    let h = this.canvas.height;
 
     /* Orbit-3D vs legacy ortho top-down: a cam carrying a `yaw` field
      * opts into the perspective orbit path (the world-overview page and
@@ -1044,7 +1033,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * the page's hook into the engine's packet (`play_taa_frame`); it opens
      * the frame against the unjittered camera, and the scene draws through
      * the camera nudged by the frame's sub-pixel jitter. Empty = off. The
-     * SSAO G-buffer this frame fills (`lastGbuf`) feeds its motion. */
+     * SSAO G-buffer this frame fills (`lastGbuf`) feeds its motion. Below
+     * Native upscale quality the packet names a smaller internal size: the
+     * frame's 3D passes draw into a target of that size (`taaTarget`,
+     * webgl-taa.js `TaaTarget`), whose `w x h` every pixel-space term below
+     * takes, as the native renderer's `temporal_pixel_scale` scales them;
+     * the projection keeps the shown canvas's. */
     this.lastTaa = null;
     this.lastGbuf = null;
     if (this.taaFrame && window.LegaiaTaaPass && !this._taaBroken) {
@@ -1053,8 +1047,29 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (packet && packet.length >= 42) {
         this.lastTaa = packet instanceof Float32Array ? packet : Float32Array.from(packet);
         vp = window.LegaiaTaaPass.jitterVp(vp, this.lastTaa[0], this.lastTaa[1]);
+        const t = this.lastTaa;
+        /* Only over the canvas: a VR layer's framebuffer keeps its own size. */
+        if (t.length >= 45 && (t[43] !== w || t[44] !== h) && window.LegaiaTaaTarget
+            && gl.getParameter(gl.FRAMEBUFFER_BINDING) === null) {
+          if (!this.taaTarget) this.taaTarget = new window.LegaiaTaaTarget(gl);
+          if (this.taaTarget.begin(t[43], t[44])) {
+            w = t[43];
+            h = t[44];
+          }
+        }
       }
     }
+    gl.viewport(0, 0, w, h);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.clearColor(this.clearColor[0], this.clearColor[1], this.clearColor[2], this.clearColor[3]);
+    /* A frame that builds on an earlier one (a cast's armed wash, under PSX
+     * rasterisation: webgl-psx-target.js) has its picture loaded by the hook
+     * and clears the depth alone. */
+    gl.clear(this.loadFrameHook && this.loadFrameHook()
+      ? gl.DEPTH_BUFFER_BIT
+      : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     /* Log-depth write (webgl-shaders.js LOG_DEPTH_GLSL): opt-in by the play
      * page, and only under a perspective camera - an ortho frame's w is
      * constant. The screen-prim pass reads the flag back. */
