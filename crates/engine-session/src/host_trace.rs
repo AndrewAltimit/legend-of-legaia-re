@@ -427,7 +427,7 @@ pub fn sample_text<S: AudioSink>(
         .map(|d| d.commands().recent().collect::<Vec<_>>());
     let world = &session.host.world;
     format!(
-        "{:#?}\nbindings_parts: {:?}\naudio_recent: {:?}\nfog_parts: {:?}\ncost_parts: {:?}\n",
+        "{:#?}\nbindings_parts: {:?}\naudio_recent: {:?}\nfog_parts: {:?}\ncost_parts: {:?}\nclip_parts: {:?}\n",
         sample_with_overlay(session, menu),
         bindings_parts(world),
         log,
@@ -437,6 +437,13 @@ pub fn sample_text<S: AudioSink>(
             .then(|| world.field_frame_features())
             .flatten()
             .map(|f| (f, world.field_cost_hud_drawn, world.field_drawn_table_cost)),
+        // The field NPCs' clip players (slot, clip, cursor): the poses the
+        // frame-cost model's object paths read.
+        world
+            .npc_clip_players()
+            .iter()
+            .map(|(s, p)| (*s, p.clip_id(), p.cursor()))
+            .collect::<Vec<_>>(),
     )
 }
 

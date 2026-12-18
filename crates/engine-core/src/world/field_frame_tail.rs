@@ -917,6 +917,15 @@ impl World {
         players: impl IntoIterator<Item = (u8, &'a mut FieldClipPlayer)>,
     ) -> bool {
         if !self.field_npc_clips_advance() {
+            // A slot the world drives still reads its cursor: it is a re-read,
+            // not a step. The tick that hands the frame to the pause menu runs
+            // the world (whose `tick_npc_clips` moved the cursor) and then
+            // flips the mode, and a player left a step behind there was read
+            // back up only by the native window's redraw, so the two hosts
+            // priced the frame the menu closes on with different poses.
+            for (slot, player) in players {
+                self.sync_npc_clip(slot, player);
+            }
             return false;
         }
         for (slot, player) in players {
@@ -1067,6 +1076,23 @@ mod tests {
         let mut vram = psx_tim::Vram::new();
         assert!(!w.step_field_vram_effects(&mut vram, false));
         assert_eq!(w.ambient.clut_pending_game_ticks, 9);
+    }
+
+    /// A slot the world drives reads its cursor off the field too: the tick
+    /// that hands the frame to the pause menu leaves no player a step behind
+    /// the cursor it moved, for a redraw to read back up on one host only.
+    #[test]
+    fn a_world_driven_player_follows_its_cursor_under_the_menu() {
+        let scene = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 2), (10, 2), (10, 7)]);
+        let player = FieldClipPlayer::from_record(&scene, 2).unwrap();
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.bind_npc_clip_cursor(3, 3, &player);
+        w.npcs.clip_players.insert(3, player);
+        w.npcs.clip_cursors.get_mut(&3).unwrap().cursor = 0x30;
+        w.mode = SceneMode::Menu;
+        assert!(!w.step_npc_clip_players(), "nothing steps under the menu");
+        assert_eq!(w.npcs.clip_players[&3].cursor(), 0x30);
     }
 
     /// Op `4C C0` after a `4C 51` re-target: the draw is taken at the op and
