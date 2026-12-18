@@ -142,6 +142,22 @@ the word that many steps back (`ram_read::displayed_draw_rand`, `LEGAIA_SEAT_W87
 and the still reads `.9997`. Grade `disassembly` + `capture`. A module arm that draws from the
 stream in its own tick adds words the RAM does not count, and the seat does not cover it.
 
+Three paths of the resident executable draw from the stream on every pass of a battle frame:
+
+| Path | Calls | When |
+|---|---|---|
+| frame driver `FUN_80046A20` | `0x80046D2C`, one word | every pass, in the update |
+| default-arm builder `FUN_80028158` | `0x800289F4`, then `0x80028A78` / `0x80028AA4` or `0x80028B08` / `0x80028B34`: three a column | the render pass, for each shape `4` / `5` part |
+| burning-body emitter, tail of `FUN_8004998C` | `0x8004A62C..0x8004A87C`, six sites | the per-actor draw, while a body burns |
+
+The seat counts the first two. The third leaves its words in the effect pool's children, which
+the image child copies whole from the state ([effect pool billboards](#effect-pool-billboards)).
+A cast module's own arms draw in the tick: the rolled stagers, whose parts are seated from the
+RAM's words ([parts seated on every pass](#parts-seated-on-every-pass)), and the streak ribbons
+of `FUN_801E1D98`. Big Wave's is the only jittered ring live in the corpus (a scan of every
+state's part nodes for a live draw-kind-4 part on shape `4` / `5`), so the seat's count is not
+tested against a module arm that also draws.
+
 ### Rates changed inside the lag
 
 A channel is taken back on its current rate only while the lag stays inside the part's current
