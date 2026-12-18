@@ -1336,10 +1336,11 @@ pub(super) fn pad_walk(
             };
             if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
                 eprintln!(
-                    "    [walk-script] tile {fired_at:?} (after: {:?}): {site} [{}] -> {r:?}; game_over {}",
+                    "    [walk-script] tile {fired_at:?} (after: {:?}): {site} [{}] -> {r:?}; game_over {}; pad {pad:#x}, tapped {:?} step(s) before",
                     here(session),
                     rec_label,
-                    session.host.world.game_over
+                    session.host.world.game_over,
+                    tapped_at.map(|t| step.saturating_sub(t))
                 );
             }
             match r {
