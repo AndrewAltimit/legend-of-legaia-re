@@ -37,7 +37,7 @@ Three rules apply to all of them:
 | [Turning parts](#turning-ambient-parts-text-balloons-and-notices) | `retail_turning_parts` | `LEGAIA_SEAT_TURNING_PARTS` | `World::seat_ambient_part_banks` |
 | Text balloon | `retail_balloon` | `LEGAIA_SEAT_BALLOON` | on the capture frame |
 | Incense notice | entry context `_DAT_8007B450` | `LEGAIA_SEAT_INCENSE_NOTICE` | at seeding |
-| [Scrollers, flipbooks](#vram-scrollers-and-flipbooks) | `retail_scroll_rects`, `retail_flipbook_rects` | `LEGAIA_SEAT_VRAM_RECTS` | `AmbientFxState::vram_rect_seed` |
+| [Scrollers, flipbooks, CLUT walk](#vram-scrollers-and-flipbooks) | `retail_scroll_rects`, `retail_flipbook_rects`, `retail_clut_walk_rects` | `LEGAIA_SEAT_VRAM_RECTS` | `AmbientFxState::vram_rect_seed` |
 | [Vertex morphs](#vertex-morph-envelopes) | `retail_morphs`, `retail_morph_weights` | `LEGAIA_SEAT_MORPHS`, `LEGAIA_SEAT_MORPH_WEIGHTS` | `World::seed_field_morph` |
 | [Walkers](#walkers-the-player-and-placed-objects-clips) | `retail_walkers` | `LEGAIA_SEAT_WALKERS` | `World::seed_ambient_walker` |
 | Other moving placements | `retail_displayed_movers` | `LEGAIA_SEAT_PLACEMENTS` | with the scripted seats |
@@ -440,6 +440,18 @@ A flipbook is a part that idles in a loop of `MoveImage` copies (op `0x40`) and 
 rect is passed in the same file (`retail_flipbook_rects`). The displayed frame sampled the last
 copy that its own pass made, two ticks before the RAM's, and that copy's source is still in VRAM.
 `koin3` turns six frames onto `(704, 256)`, one a pass.
+
+### The CLUT walk
+
+The water and shimmer palettes are copied 16x1 by the CLUT-walk actors (`FUN_8001ADA4` case
+`0xB`, [world-map ground texturing](../../subsystems/world-map/ground-texturing.md#water-and-clut-animation)),
+and which strip frame a cell holds is time since the scene's entry. The same file passes each
+cell as the displayed frame sampled it (`retail_clut_walk_rects`): the actor's accumulator
+`+0x68` and next frame `+0x6E` are run back two ticks by the walker's own rule (a tick that left
+the accumulator at zero fired and stepped the frame; any other took one frame step off it), and
+the frame that state had copied last is read from its source strip. `map02_field_door_hop`'s
+ocean head `(0, 506)` holds frame `3` in the RAM and frame `2` on screen; seated, the still reads
+`.9950` against `.9480`.
 
 ## Vertex-morph envelopes
 

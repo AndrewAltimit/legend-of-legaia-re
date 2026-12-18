@@ -516,6 +516,120 @@ pub fn retail_flipbook_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
     out
 }
 
+/// The actor walker's draw kind for a CLUT-walk shimmer actor
+/// (`FUN_8001ADA4` case `0xB`, `+0x56`).
+const CLUT_WALK_KIND: u16 = 0xB;
+
+/// Every CLUT-walk cell as the displayed frame sampled it: the water and
+/// shimmer palettes the walker actors copy 16x1 onto their destinations
+/// (`FUN_8001ADA4` case `0xB`; port `ClutWalkAnim`).
+///
+/// An actor's record `+0x4C` is the table entry (`+1` frame count, `+4` /
+/// `+6` the destination, then per frame `+1` the hold and `+4` / `+6` the
+/// source strip); `+0x68` is its accumulator and `+0x6E` the frame it copies
+/// next. Each game tick the accumulator banks the frame step, and once it
+/// reaches the frame's hold the walker copies that frame, resets the
+/// accumulator to zero and steps the index. Which frame a destination holds
+/// is therefore time since the scene's entry, which the replay does not
+/// share; the displayed frame holds the copy of its own pass,
+/// [`DISPLAY_LAG_FRAMES`] ticks before the RAM's, and its source strip still
+/// stands in VRAM. `map02_field_door_hop`'s ocean head `(0, 506)` holds frame
+/// `3` in the RAM's pass and frame `2` on screen.
+pub fn retail_clut_walk_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
+    if vram.len() != 1024 * 512 * 2 {
+        return Vec::new();
+    }
+    let step = crate::retail_compare_battle::frame_step(ram);
+    let end = 0x8000_0000u32 + ram.len() as u32;
+    let mut out: Vec<SeededVramRect> = Vec::new();
+    for n in crate::retail_compare_script::actor_nodes(ram) {
+        if game_anchors::u16_at(ram, n + 0x56) != CLUT_WALK_KIND {
+            continue;
+        }
+        let rec = game_anchors::u32_at(ram, n + 0x4C);
+        if !(0x8000_0000..end.saturating_sub(8)).contains(&rec)
+            || game_anchors::u8_at(ram, rec) != 1
+        {
+            continue;
+        }
+        let frames = u32::from(game_anchors::u8_at(ram, rec + 1));
+        if frames == 0 || rec + 8 + frames * 8 > end {
+            continue;
+        }
+        let holds: Vec<u8> = (0..frames)
+            .map(|i| game_anchors::u8_at(ram, rec + 8 + i * 8 + 1))
+            .collect();
+        let Some(f) = clut_walk_displayed(
+            &holds,
+            game_anchors::u16_at(ram, n + 0x68),
+            game_anchors::u16_at(ram, n + 0x6E),
+            step,
+            DISPLAY_LAG_FRAMES,
+        ) else {
+            continue;
+        };
+        let at = rec + 8 + f as u32 * 8;
+        let (sx, sy) = (
+            usize::from(game_anchors::u16_at(ram, at + 4)),
+            usize::from(game_anchors::u16_at(ram, at + 6)),
+        );
+        let (dx, dy) = (
+            game_anchors::u16_at(ram, rec + 4),
+            game_anchors::u16_at(ram, rec + 6),
+        );
+        let rect = (dx, dy, 16, 1);
+        if sx + 16 > 1024 || sy >= 512 || usize::from(dx) + 16 > 1024 || dy >= 512 {
+            continue;
+        }
+        if out.iter().any(|(r, _)| *r == rect) {
+            continue;
+        }
+        let texels = (0..16)
+            .map(|col| {
+                let o = (sy * 1024 + sx + col) * 2;
+                u16::from_le_bytes([vram[o], vram[o + 1]])
+            })
+            .collect();
+        out.push((rect, texels));
+    }
+    out
+}
+
+/// The frame a CLUT-walk actor's destination held `lag` game ticks before
+/// the state whose accumulator is `acc` and next frame `idx`, at a frame step
+/// of `step` vsyncs: the walker's tick run backwards. A tick that left the
+/// accumulator at zero fired and stepped the index; any other took one step
+/// off it. Before a fire the accumulator stood at the last multiple of the
+/// step short of the fired frame's hold. `None` for a word the walker cannot
+/// have left (an index past the strip, an accumulator off the step).
+pub(super) fn clut_walk_displayed(
+    holds: &[u8],
+    acc: u16,
+    idx: u16,
+    step: u8,
+    lag: i32,
+) -> Option<usize> {
+    let n = holds.len();
+    let step = u32::from(step.max(1));
+    let mut idx = usize::from(idx);
+    if n == 0 || idx >= n {
+        return None;
+    }
+    let mut acc = u32::from(acc);
+    for _ in 0..lag {
+        if acc == 0 {
+            idx = (idx + n - 1) % n;
+            let hold = u32::from(holds[idx]);
+            acc = hold.div_ceil(step).saturating_sub(1) * step;
+        } else if acc >= step && acc % step == 0 {
+            acc -= step;
+        } else {
+            return None;
+        }
+    }
+    Some((idx + n - 1) % n)
+}
+
 /// The copies (`[sx, sy, w, h, dx, dy]`) of the row a flipbook had run `lag`
 /// ticks before the RAM's, its program `words` standing `k` ticks past its last
 /// run at word `pc`. `None` for a program that is not a never-retiring loop of

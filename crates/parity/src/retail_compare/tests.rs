@@ -1116,6 +1116,59 @@ fn a_flipbook_stands_on_the_row_the_display_sampled() {
     assert_eq!(flipbook_displayed(&other, ends[1], 0, 3, 2), None);
 }
 
+/// A CLUT-walk actor's displayed frame is the copy its walker had made `lag`
+/// ticks back: the walker run forward from the seeded accumulator on its own
+/// rule (bank the step, copy and reset on reaching the hold) and read back
+/// from every later state, the ocean head's `map02_field_door_hop` words
+/// among them.
+#[test]
+fn a_clut_walk_cell_stands_on_the_copy_the_display_sampled() {
+    // `map02_field_door_hop`: hold 8, step 3, accumulator 0, next frame 4.
+    assert_eq!(clut_walk_displayed(&[8; 18], 0, 4, 3, 2), Some(2));
+    assert_eq!(clut_walk_displayed(&[8; 18], 0, 4, 3, 0), Some(3));
+    for (holds, step) in [
+        (vec![8u8; 18], 3u8),
+        (vec![48, 12, 12, 12, 12, 12, 12], 2),
+        (vec![6, 6, 6, 6], 3),
+        (vec![20, 0, 5, 9], 4),
+    ] {
+        let (mut acc, mut idx) = (100u32, 0usize);
+        let mut shown = Vec::new();
+        let mut states = Vec::new();
+        let mut cur = None;
+        for _ in 0..200 {
+            acc += u32::from(step);
+            if acc >= u32::from(holds[idx]) {
+                cur = Some(idx);
+                acc = 0;
+                idx = (idx + 1) % holds.len();
+            }
+            shown.push(cur);
+            states.push((acc as u16, idx as u16));
+        }
+        for t in 10..200 {
+            for lag in 0..3 {
+                let (a, i) = states[t];
+                assert_eq!(
+                    clut_walk_displayed(&holds, a, i, step, lag as i32),
+                    shown[t - lag],
+                    "holds {holds:?} step {step} tick {t} lag {lag}"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        clut_walk_displayed(&[8; 4], 4, 1, 3, 2),
+        None,
+        "off the step"
+    );
+    assert_eq!(
+        clut_walk_displayed(&[8; 4], 0, 4, 3, 2),
+        None,
+        "past the strip"
+    );
+}
+
 /// A keyframe-pose node's packed entries taken back the display lag: at no
 /// lag the re-blend reproduces the block's own entries, and a lag re-blends
 /// at the cursor `+0xD0 * lag` back; a cursor that would rewind past zero
