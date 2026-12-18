@@ -96,7 +96,7 @@ Measured on PCSX-Redux, lengths in vsyncs:
 | escape exit | `195` | `195` | `.919` |
 | return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `0` or `1` on all but `gaza2` (`2`) and `rugi` (`3`) | black |
 | title | - | - | `1.000` |
-| field | - | - | `.905` to `.999`, lower where the child's scene is not the state's |
+| field | - | - | `.994` to `.999` |
 
 These lengths led to three rules in the port ([round
 loop](../../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)): the
@@ -123,8 +123,13 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
 ### Limits
 
 - **Field rows** compare the engine child's scene with the state's. The child loads the scene
-  fresh, so a scene variant that a story flag picks (`rugi`'s floor), the player's facing and a
-  cutscene's camera can differ.
+  fresh, so a scene variant that a story flag picks (`rugi`'s floor) and a cutscene's camera can
+  differ. What retail's parked actor pool keeps is seated on the first field frame after the
+  return, beside the ambient parts and streams: the placed objects' and placements' clip words,
+  the armed morph lanes (`jou`'s sea), and the player's heading and clip
+  (`retail_stashed_field`, `LEGAIA_DIAG_RETURN_FIELD_*`).
+- **Field camera columns.** `cam.csv` holds the battle camera on both sides, so the yaw and `TR`
+  gaps of a return-load or field row compare stale words and mean nothing.
 - **The wipe film.** Its first strike is blocked on retail (`blocks.csv` of a `--hit-trace`
   recording: `173` against `208`), so the gate must set the state's [approach
   terms](enemy-set.md#the-approach-terms-on-a-physical-film). Its results hold is one vsync longer

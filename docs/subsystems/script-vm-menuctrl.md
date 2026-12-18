@@ -1194,6 +1194,21 @@ actor's consumer, so the frame's step is already lost; the port's anim tick runs
 ahead of the field VM and takes that step back (`World::hold_npc_clip`,
 `FieldNpcState::clip_held`), on both hosts.
 
+A placed object that re-stages itself in its spawn pass has no clip to freeze.
+`FUN_8003A55C` copies the header's anim byte into `+0x5C` and runs the prologue
+before the consumer's first tick, so the clip pointer `+0x4C` is still `0` when
+the re-stage clears `+0x5C`, and the object draws its new model unposed (draw
+kind `5`, as a clip-less object). `korb3`'s gate panels `P0[17]` / `P0[19]` carry
+header clip `2`; with their gates open (`0x41B` / `0x41C`) their prologues run
+`4C 50 38` / `4C 50 37` and no move, and the pool a battle state parked
+(`gaza2_card_first_menu`) holds both at `+0x5C = 0`, `+0x5E = 0xFFFF`,
+`+0x4C = 0`, `+0x56 = 5`, models `56` / `55`. With the gates shut the other arm
+re-stages and binds clip `2` again (`4C 50 30`, `22 02`, `4C 35`). The port
+drops the prop's clip on a re-stage in the spawn pass
+(`World::unbind_object_prop_clip`) and the window draws such a prop with its
+live model; the play page still poses it on the header clip's rest frame.
+Grade `disassembly` + `capture`.
+
 The census counts hundreds of
 clean sites across most field scenes. Aimed at the player (`CC F8 50 ..`, four
 sites: `jagaroom` twice with `0x26`, `urudre1` with `0x5D` and then `0xF0`) it

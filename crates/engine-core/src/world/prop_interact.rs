@@ -129,11 +129,12 @@ impl World {
         }
     }
 
-    /// A model re-stage on a placed prop's actor (`FUN_80024E08`,
-    /// `+0x5C = 0`): the prop object `key` loses its clip. Its cursor and
-    /// control word stay, as the re-stage leaves `+0x68` and `+0x62`; the
-    /// anim tick steps nothing while no clip is bound, and both hosts draw
-    /// an unbound prop with its live model, unposed.
+    /// A model re-stage in a placed prop's spawn pass (`FUN_80024E08`,
+    /// `+0x5C = 0`, ahead of the consumer's first bind): the prop object
+    /// `key` holds no clip. Its cursor and control word stay, as the
+    /// re-stage leaves `+0x68` and `+0x62`; the anim tick steps nothing
+    /// while no clip is bound, and the window draws an unbound prop with
+    /// its live model, unposed.
     ///
     /// REF: FUN_80024E08, FUN_800204F8 (`blez a0` at `0x8002052C`)
     pub(crate) fn unbind_object_prop_clip(&mut self, key: u16) {
