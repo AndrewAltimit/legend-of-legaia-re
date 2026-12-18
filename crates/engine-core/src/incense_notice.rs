@@ -208,13 +208,21 @@ impl World {
     }
 
     /// The painter's marker while the notice is up: its stage position and
-    /// the strip frame to draw (`ATLAS_RECT_ADVANCE_ICON[frame]`).
+    /// the strip frame to draw (`ATLAS_RECT_ADVANCE_ICON[frame]`). A seated
+    /// frame ([`Self::seat_page_mark_frame`]) replaces the stepped one: the
+    /// marker is the pager's kind-1 strip, whose phase is vsyncs since the
+    /// primitive's last move, which a seed does not replay.
     pub fn incense_notice_mark(&self) -> Option<((i32, i32), u8)> {
         self.locomotion
             .incense_notice
             .as_ref()
             .filter(|n| n.shown)
-            .map(|n| (notice_mark_pos(), n.mark_frame))
+            .map(|n| {
+                (
+                    notice_mark_pos(),
+                    self.dialog.page_mark_seat.unwrap_or(n.mark_frame),
+                )
+            })
     }
 
     /// One frame of the notice: run the ported `FUN_801F1E48` body, fold its

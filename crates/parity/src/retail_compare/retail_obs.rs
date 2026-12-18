@@ -1003,8 +1003,17 @@ impl RetailObs {
             curve_bias: matches!(class, StateClass::WorldMap)
                 .then(|| retail_curve_bias(ram))
                 .flatten(),
+            // The Incense notice's painter draws the pager's mark from the
+            // same primitive state, with no page waiting.
             page_mark: matches!(class, StateClass::Field | StateClass::WorldMap)
-                .then(|| retail_page_mark(ram))
+                .then(|| {
+                    retail_page_mark(ram).or_else(|| {
+                        (class == StateClass::Field
+                            && game_anchors::u32_at(ram, ARMED_RECORD) == INCENSE_NOTICE_RECORD)
+                            .then(|| retail_mark_strip_frame(ram))
+                            .flatten()
+                    })
+                })
                 .flatten(),
             // The battle item / magic window's hand rides the same timers.
             // So does the name entry's hand, on a field state.

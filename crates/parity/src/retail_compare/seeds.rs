@@ -167,6 +167,17 @@ pub fn retail_page_mark(ram: &[u8]) -> Option<u8> {
     {
         return None;
     }
+    retail_mark_strip_frame(ram)
+}
+
+/// The kind-1 strip frame the displayed frame drew, whichever painter called
+/// the primitive: the RAM's frame word, flipped when its timer is younger
+/// than the display lag. The kind's state is global (`0x801C6004` /
+/// `0x801C6014`), so the Incense wear-off notice's painter `FUN_801F1B64`,
+/// whose marker call is `FUN_8002B994(1, 1, x + w - 0x10, y - 2)`, steps the
+/// same strip the dialogue pager does. `None` when the words are not a
+/// two-frame strip's.
+pub fn retail_mark_strip_frame(ram: &[u8]) -> Option<u8> {
     let frame = game_anchors::u32_at(ram, PAGE_MARK_FRAME);
     let timer = game_anchors::u32_at(ram, PAGE_MARK_TIMER) as i32;
     if frame > 1 || !(0..16).contains(&timer) {

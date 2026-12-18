@@ -437,6 +437,10 @@ fn the_page_mark_frame_is_taken_back_by_the_display_lag() {
     assert_eq!(retail_page_mark(&ram), Some(0));
     ram[at(0x8007_3F00)] = 5;
     assert_eq!(retail_page_mark(&ram), None, "an automatic press hides it");
+    // The strip itself is global: a notice painter's mark reads it with no
+    // page waiting.
+    ram[at(0x801F_2734)] = 0;
+    assert_eq!(retail_mark_strip_frame(&ram), Some(0));
 }
 
 /// The cursor timers a menu state's displayed frame drew: the RAM's words

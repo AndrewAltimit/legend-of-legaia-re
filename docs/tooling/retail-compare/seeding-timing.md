@@ -665,6 +665,11 @@ engine's offset on the capture frame (`LEGAIA_SEAT_CURVE_BIAS`, `retail_curve_bi
 changes every sixteen vsyncs from when the box first waited. The state's frame index and timer
 (`0x801C6004` / `0x801C6014`), taken back by the lag, are set on the capture frame
 (`LEGAIA_SEAT_PAGE_MARK`, `retail_page_mark`, `World::seat_page_mark_frame`).
+The kind's state is global, so the Incense wear-off notice's painter (`FUN_801F1B64`, whose
+marker call is `FUN_8002B994(1, 1, x + w - 0x10, y - 2)`) steps the same strip with no page
+waiting: a state with that notice armed takes the same seat (`retail_mark_strip_frame`), and the
+notice's mark draws it (`World::incense_notice_mark`). Like every call of the primitive, the mark
+shows 15 texels over 16 pixels (`cursor_prim_texel_span`).
 
 **Hand and triangle bob.** The hands and the pager triangles are drawn by the same primitive, with
 timers at `0x801C6010 + kind*4` that count vsyncs since the cursor arrived where it is. A menu or
