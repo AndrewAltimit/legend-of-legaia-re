@@ -1203,7 +1203,28 @@ impl PlayWindowApp {
             }
         }
         self.seat_drawn_capture_camera();
+        self.seat_drawn_capture_rand();
         self.nudge_capture_camera();
+    }
+
+    /// `LEGAIA_SEAT_W87B_DRAW_RAND=<word>`: the BIOS `rand()` stream word a
+    /// battle capture's frame deals its draw-time words from (the jittered
+    /// default-arm rings, `FUN_80028158` shapes `4` / `5`). The retail-compare
+    /// image channel sets it from the state's seed word `0x80009010`, taken
+    /// back over the draws of the passes since the displayed one. HARNESS.
+    fn seat_drawn_capture_rand(&mut self) {
+        static SEED: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+        let Some(seed) = *SEED.get_or_init(|| {
+            std::env::var("LEGAIA_SEAT_W87B_DRAW_RAND")
+                .ok()
+                .and_then(|v| v.trim().parse().ok())
+        }) else {
+            return;
+        };
+        if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
+            return;
+        }
+        self.session.host.world.seat_battle_draw_rand_seed(seed);
     }
 
     /// `LEGAIA_SEAT_BATTLE_DRAWN_CAM=pitch,yaw,tx,ty,tz,fx,fy,fz,roll`: the

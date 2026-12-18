@@ -1681,6 +1681,43 @@ fn a_cast_part_level_ramp_is_seeded_off_its_clamp() {
     assert_eq!(level(&seeds[2]), None);
 }
 
+/// A jittered default-arm ring (shape `4`, three words a column) is dealt
+/// from the seed word taken back over the driver's word of each pass of the
+/// lag and the ring's own words of those passes and the displayed one; a
+/// frame with no such ring seats nothing.
+#[test]
+fn the_displayed_draw_rand_is_the_seed_word_taken_back_over_the_lags_draws() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put32(&mut ram, frame_step::FORCED_STEP, 4);
+    let seed = 0xBC55_84BB_u32;
+    put32(
+        &mut ram,
+        legaia_engine_system::rand::BIOS_RAND_SEED_ADDR,
+        seed,
+    );
+    let node = 0x8008_2864_u32;
+    put32(&mut ram, 0x8007_C34C + 4, node);
+    put32(&mut ram, node + 0x0C, 0x8002_1DF4);
+    put32(&mut ram, node + 0x48, 0x801F_7D34);
+    put16(&mut ram, node + 0x56, 4);
+    put16(&mut ram, node + 0x9C, 0x20);
+    // Shape 0, a plain ring: no words.
+    put16(&mut ram, node + 0x9E, 0x00);
+    assert_eq!(ram_read::displayed_draw_rand(&ram), None);
+    put16(&mut ram, node + 0x9E, 0x20);
+    let passes = u32::from(displayed_passes_back(&ram));
+    assert_eq!(
+        ram_read::displayed_draw_rand(&ram),
+        Some(legaia_engine_system::rand::world_lcg_step_back(
+            seed,
+            passes + (passes + 1) * 96
+        ))
+    );
+    // A killed part draws nothing.
+    put32(&mut ram, node + 0x10, 0x8);
+    assert_eq!(ram_read::displayed_draw_rand(&ram), None);
+}
+
 /// A capture saved after the flip with the current table empty and the
 /// fade linked under the other record shows the pass before the newest
 /// table, so a cast part's seed is taken back one pass: Horn's capture.

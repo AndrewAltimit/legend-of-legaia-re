@@ -126,6 +126,22 @@ The rest of that still's difference, a cream body near the camera at `x >= 256` 
 and the walk back has to read it as the table it is ([a shot that moves the eye
 alone](battle-drive-capture.md#a-shot-that-moves-the-eye-alone)): `.988`.
 
+What was left of it was the green star behind the caster, record `0x801F7D34` of arm 5's nine.
+Its mode word `+0x9E` is `0x20`: shape `4` of the default draw-kind-4 builder `FUN_80028158`, a
+ring whose radius jitters per column on three `rand()` words (`0x800289F4`, `0x80028A78`,
+`0x80028AA4`), 32 columns here. The star is redrawn on new words every pass, so the replay's
+stream drew other spikes than the frame on screen (`.9523`).
+
+The stream word of the displayed pass's draw follows from the state's seed word `0x80009010`.
+A PCSX-Redux run on from the state, counting the generator's callers, shows every pass draw one
+word in the frame driver's update (`FUN_80046A20`, `0x80046D2C`) and then the star's `96`, and
+the first word after the load is the driver's: the state stands behind its newest pass's draw.
+The displayed pass, two back, dealt its star `2 + 3 * 96` words before the seed word. The
+generator is a bijection on its word, so the image child deals the capture frame's rings from
+the word that many steps back (`ram_read::displayed_draw_rand`, `LEGAIA_SEAT_W87B_DRAW_RAND`),
+and the still reads `.9997`. Grade `disassembly` + `capture`. A module arm that draws from the
+stream in its own tick adds words the RAM does not count, and the seat does not cover it.
+
 ### Rates changed inside the lag
 
 A channel is taken back on its current rate only while the lag stays inside the part's current

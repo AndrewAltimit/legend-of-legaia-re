@@ -370,6 +370,16 @@ impl World {
         self.rng_state = state;
     }
 
+    /// Deal the frame's draw-time `rand()` words again from stream word
+    /// `seed`: a capture's displayed frame built its jittered rings on the
+    /// words the stream held at that pass's draw, which a replay's own stream
+    /// does not stand on. HARNESS (the retail-compare image channel).
+    pub fn seat_battle_draw_rand_seed(&mut self, seed: u32) {
+        self.rng_state = seed;
+        self.deal_summon_draw_rands();
+        self.deal_battle_draw_rands();
+    }
+
     /// Deal the draw's `rand()` words to the summon's parts, behind the part
     /// tick as retail's render passes are (`FUN_80016444` runs the five tick
     /// passes, then the five render ones). Both ends of a part's life read the

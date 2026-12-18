@@ -428,6 +428,10 @@ pub struct RetailBattle {
     /// image child seats over the replay's part of the same record on the
     /// capture frame (`LEGAIA_SEAT_CAST_PARTS`).
     pub cast_parts: Vec<legaia_engine_effects::summon::CastPartSeed>,
+    /// The BIOS `rand()` stream word the displayed frame's draw dealt its
+    /// jittered rings from (`ram_read::displayed_draw_rand`), seated as
+    /// `LEGAIA_SEAT_W87B_DRAW_RAND`; `None` where the frame draws none.
+    pub draw_rand: Option<u32>,
     /// Every live part of the cast module's records as `(record, +0x54)`,
     /// in actor-list order: the part list's age on the RAM's pass, which a
     /// capture-band retake counts its display lag back from

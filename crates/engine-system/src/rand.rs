@@ -106,9 +106,33 @@ pub fn world_rand(state: &mut u32) -> u32 {
     bios_rand_shape(*state)
 }
 
+/// The multiplier's inverse modulo `2^32`: [`world_lcg_step`] run backwards.
+pub const BIOS_RAND_MUL_INV: u32 = 0xEEB9_EB65;
+
+/// The stream word `draws` calls before `state`: [`world_lcg_step`] undone
+/// that many times. The multiplier is odd, so the step is a bijection on
+/// the word and a state names every word before it.
+pub fn world_lcg_step_back(state: u32, draws: u32) -> u32 {
+    (0..draws).fold(state, |s, _| {
+        s.wrapping_sub(BIOS_RAND_ADD)
+            .wrapping_mul(BIOS_RAND_MUL_INV)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lcg_step_back_undoes_the_step() {
+        assert_eq!(BIOS_RAND_MUL.wrapping_mul(BIOS_RAND_MUL_INV), 1);
+        let mut s = 0xBC55_84BB_u32;
+        for _ in 0..290 {
+            s = world_lcg_step(s);
+        }
+        assert_eq!(world_lcg_step_back(s, 290), 0xBC55_84BB);
+        assert_eq!(world_lcg_step_back(s, 0), s);
+    }
 
     #[test]
     fn psyq_rand_is_deterministic_from_seed() {

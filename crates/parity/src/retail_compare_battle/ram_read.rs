@@ -208,6 +208,59 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
         .collect()
 }
 
+/// The BIOS `rand()` stream word the displayed frame's draw dealt its
+/// jittered rings from, or `None` when no live part draws one.
+///
+/// The default draw-kind-4 builder `FUN_80028158` draws three words a column
+/// for shapes `4` / `5` (`jal 0x80056798` at `0x800289F4`, `0x80028A78`,
+/// `0x80028AA4`), so such a ring's spikes are the stream's words at its draw
+/// and change every pass. The frame driver `FUN_80046A20` draws one more
+/// word a pass in its update, ahead of the render passes (`jal 0x80056798`
+/// at `0x80046D2C`, its result overwritten at `0x80046D34`). A state is
+/// saved behind its newest pass's draw, so its seed word `0x80009010`
+/// stands past every draw of that pass, and the displayed pass's rings
+/// began `passes` driver words and `passes + 1` passes of ring words before
+/// it.
+///
+/// `battle_noaru_slippery_v2_big_wave_mid_cast` holds one such ring, Big
+/// Wave's `0x801F7D34` (mode `0x20`, 32 columns). A PCSX-Redux run on from
+/// the state with the generator's callers counted draws `1` word at
+/// `0x80046D34` and `96` at the builder's three sites every pass, the
+/// driver's word first, and the first word after the load is the driver's.
+/// Dealt from the word `2 + 3 * 96` back, the still draws retail's ring
+/// (`.9997`, `.9523` on the replay's own stream).
+///
+/// A cast whose module arm draws from the stream in its tick moves the
+/// word by draws the RAM does not count; the seat is then one more stream
+/// the replay does not stand on, as it is unseated.
+pub(super) fn displayed_draw_rand(ram: &[u8]) -> Option<u32> {
+    let ring_words: u32 = crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && game_anchors::u16_at(ram, n + 0x56) == 4
+        })
+        .map(|n| {
+            let mode = game_anchors::u16_at(ram, n + 0x9E);
+            if mode & 0x6000 != 0 || !matches!((mode >> 3) & 0xF, 4 | 5) {
+                return 0;
+            }
+            // The builder's count word: `+0x9C + ((+0xC8 >> 3) << 8)`, its
+            // low byte the columns (`0x8001B128..0x8001B15C`).
+            3 * (u32::from(game_anchors::u16_at(ram, n + 0x9C)) & 0xFF)
+        })
+        .sum();
+    if ring_words == 0 {
+        return None;
+    }
+    let passes = u32::from(displayed_passes_back(ram));
+    Some(legaia_engine_system::rand::world_lcg_step_back(
+        game_anchors::u32_at(ram, legaia_engine_system::rand::BIOS_RAND_SEED_ADDR),
+        passes + (passes + 1) * ring_words,
+    ))
+}
+
 /// Vsyncs between a part killed on the pass before the RAM's and the RAM:
 /// the newest pass's step ([`pass_steps`]).
 fn killed_pass_step(ram: &[u8]) -> i32 {
@@ -2070,6 +2123,7 @@ impl RetailBattle {
             keep_backdrop_object_1: game_anchors::u8_at(ram, KEEP_BACKDROP_OBJECT_1) != 0,
             mystic_shield: game_anchors::u32_at(ram, MYSTIC_SHIELD_HANDLE) != 0,
             cast_parts: retail_cast_parts(ram),
+            draw_rand: displayed_draw_rand(ram),
             part_ages: retail_part_ages(ram),
             action_fx_parts: retail_action_fx_parts(ram),
             effect_children: retail_effect_children(ram),

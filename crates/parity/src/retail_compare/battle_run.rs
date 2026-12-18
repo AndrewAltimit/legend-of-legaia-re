@@ -925,6 +925,11 @@ pub(super) fn battle_image(
             legaia_engine_capture::cast_parts::cast_parts_env(&battle.cast_parts),
         ));
     }
+    // The stream word the displayed frame's jittered rings were dealt from
+    // (`displayed_draw_rand`).
+    if let Some(word) = battle.draw_rand {
+        env.push(("LEGAIA_SEAT_W87B_DRAW_RAND", word.to_string()));
+    }
     // ... and the effect-script table parts' rotation clocks, which carry
     // the frame step of the pass that seated them.
     if !battle.action_fx_parts.is_empty() {
