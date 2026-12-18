@@ -296,6 +296,12 @@ impl World {
     /// Turn battle slot `victim` to face `caster` along the two live pairs
     /// `+0x34` / `+0x38` - the homing hit arm's turn
     /// (`FUN_801E09F8`, `0x801E1A20..0x801E1A54`).
+    ///
+    /// The arm runs in the draw tick (`jal 0x801E09F8` at `0x80048130`),
+    /// behind every seat's node tick and ahead of the body draws
+    /// (`jal 0x80048A08` at `0x800482E0`). The victim's node has copied its
+    /// heading by then, so the landing pass draws the body on the old one
+    /// ([`BattleState::node_yaw_hold`]).
     pub(in crate::world) fn turn_victim_to_caster(&mut self, victim: u8, caster: u8) {
         let (Some(v), Some(c)) = (
             self.actors.get(usize::from(victim)),
@@ -309,7 +315,14 @@ impl World {
             c.move_state.world_z,
             c.move_state.world_x,
         ) & 0xFFF;
+        let old = v.battle.facing_angle;
         self.actors[usize::from(victim)].battle.facing_angle = facing;
+        if self.battle.in_draw_cast_tick && facing != old {
+            let mut headings: Vec<u16> =
+                self.actors.iter().map(|a| a.battle.facing_angle).collect();
+            headings[usize::from(victim)] = old;
+            self.hold_turned_node_yaws(&headings);
+        }
     }
 
     /// Turn party seat `seat` with its back to the caster's bearing:
