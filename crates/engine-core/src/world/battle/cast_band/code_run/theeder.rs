@@ -212,6 +212,12 @@ impl World {
         if self.mode != SceneMode::Battle || self.casting.summon_stager.is_none() {
             return None;
         }
+        // Arm 14 calls no packet routine (`0x801F7FFC` on: the settle word
+        // and the row poll). The director holds the body off its countdown
+        // passes, so the retract's last packet would stand through them.
+        if self.casting.module_phase > legaia_engine_cast::seru_magic_ticks::THEEDER_RETRACT_ARM {
+            return None;
+        }
         self.casting.module_theeder.packet
     }
 
