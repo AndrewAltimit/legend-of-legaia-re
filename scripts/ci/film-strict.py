@@ -38,7 +38,8 @@ writes the films as a candidate beside it.
 films some of the gate's films the same way; `--engine-env` films them with a cause
 corrected, the run `pixel-reasons.py --corrected-films` measures a claim on. Such a film
 is strict but for the setting it names, which `load(root, corrected=True)` lets through,
-and it is checked against no baseline. See `docs/tooling/cast-sequence-oracle.md` ("The strict film score").
+and it is checked against no baseline. `--sets strike,item` films other sets of
+`film-sets/` the same way; a film without a baseline row is scored and not held. See `docs/tooling/cast-sequence-oracle.md` ("The strict film score").
 """
 
 from __future__ import annotations
@@ -229,11 +230,11 @@ def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str
 
 
 def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
-              engine_env: tuple[str, ...] = ()) -> tuple[list[Path], list[str]] | None:
-    """Film the gate's sets, or the films `only` names. `None` when no recording of them is
-    on this machine."""
+              engine_env: tuple[str, ...] = (), sets: tuple[str, ...] = GATE_SETS) -> tuple[list[Path], list[str]] | None:
+    """Film the gate's sets (or `sets`), or the films `only` names. `None` when no recording
+    of them is on this machine."""
     todo, bad = [], []
-    for name in GATE_SETS:
+    for name in sets:
         for line in (REPO / "scripts" / "ci" / "film-sets" / f"{name}.txt").read_text().splitlines():
             if (words := shlex.split(line.split("#", 1)[0])) and (not only or words[0] in only):
                 rec = recording(words[0], words[1:])
@@ -241,7 +242,7 @@ def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
                 if rec is None:
                     bad.append(f"{words[0]}: no recording on this machine")
     if unknown := only - {t[0] for t in todo}:
-        sys.exit(f"--only: not a film of {', '.join(GATE_SETS)}: {', '.join(sorted(unknown))}")
+        sys.exit(f"--only: not a film of {', '.join(sets)}: {', '.join(sorted(unknown))}")
     if len(bad) == len(todo):
         return None
     # Built once here: the films run at once on `--no-build`, and each reads its state through `pcsxr-state`.
@@ -251,7 +252,7 @@ def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
                     *engine], cwd=REPO, check=True)
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         bad += [b for b in pool.map(lambda t: film(*t, engine_env), [t for t in todo if t[2]]) if b]
-    return [out / name for name in GATE_SETS if (out / name).is_dir()], bad
+    return [out / name for name in sets if (out / name).is_dir()], bad
 
 
 def self_test() -> int:
@@ -294,6 +295,8 @@ def main() -> int:
     ap.add_argument("--gate", action="store_true", help="film the gate's sets into --out, then check them")
     ap.add_argument("--jobs", type=int, default=8, help="with --gate: films at once")
     ap.add_argument("--only", default="", metavar="FILM,..", help="with --gate: film these films only")
+    ap.add_argument("--sets", default="", metavar="SET,..",
+                    help="with --gate: film these film-sets/*.txt sets instead of the gate's; a film with no baseline row is only scored")
     ap.add_argument("--engine-env", action="append", default=[], metavar="K=V",
                     help="with --gate: film with this setting, a correction run (checked against no baseline)")
     ap.add_argument("--propose", type=Path, metavar="JSON", help="with --gate: write a candidate baseline")
@@ -308,7 +311,8 @@ def main() -> int:
         if not a.out:
             sys.exit("--gate needs --out")
         only = {f for f in a.only.split(",") if f}
-        if (filmed := film_gate(a.out, a.jobs, only, tuple(a.engine_env))) is None:
+        sets = tuple(s for s in a.sets.split(",") if s) or GATE_SETS
+        if (filmed := film_gate(a.out, a.jobs, only, tuple(a.engine_env), sets)) is None:
             print("[skip] none of the gate's recordings is on this machine")
             return 0
         a.dirs, unfilmed = filmed
@@ -362,8 +366,8 @@ def main() -> int:
         print(f"[write] {a.bless}: {len(main_run)} films")
     if a.check:
         held = json.loads(a.check.read_text())
-        if a.gate and only:
-            held = {f: b for f, b in held.items() if f in only}
+        if a.gate and (only or a.sets):
+            held = {f: b for f, b in held.items() if f in (only or main_run)}
         bad = unfilmed + check(held, main_run)
         print("\n".join(f"  [fall] {b}" for b in bad) or "[film-strict] no film fell")
         return 1 if bad else 0
