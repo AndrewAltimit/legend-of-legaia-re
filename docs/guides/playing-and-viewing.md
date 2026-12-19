@@ -283,8 +283,8 @@ The browser version differs from the desktop version in these ways:
   file to keep it, or to load it in the desktop version.
 - It can join an online room but cannot host one, and it cannot reload an
   expansion pack from a folder as you edit it.
-- It has no DLSS, and its temporal AA does not upscale, so there is no
-  *Upscale quality* setting. Use *Resolution* if your graphics chip is slow.
+- It has no DLSS: its *Temporal AA* offers off and TAA. On a slow graphics
+  chip, lower *Upscale quality* (with TAA on) or *Resolution*.
 
 <a id="1-boot-the-engine"></a>
 
@@ -688,7 +688,7 @@ and [menu colours](#menu-colours) have more detail below.
 | PlayStation pixel look | The PlayStation's own 240-line picture (320x240, wider in widescreen), magnified, with its wobbling vertices and dithering. Off draws clean edges. | off | - | `--psx-render` |
 | Texture filter | Smooth the 3D scene’s textures: Bilinear blends them softly, xBR keeps them crisp and smooths their staircase edges. Text stays sharp. | Nearest | - | `--texture-filter` |
 | Temporal AA | Smooths edges, fences and foliage by blending slightly shifted frames: TAA, or NVIDIA DLSS on a build made with it and an RTX card. | off | `Insert` | `--temporal-aa` `off`, `taa` or `dlss` |
-| Upscale quality | How many pixels temporal AA draws the 3D with before it upsamples: Native down to a third per axis. Desktop only. | Native | - | `--temporal-aa-quality` |
+| Upscale quality | How many pixels temporal AA draws the 3D with before it upsamples: Native down to a third per axis. | Native | - | `--temporal-aa-quality` |
 | Anti-aliasing | Smooths the 3D picture's jagged edges: FXAA is light, SMAA keeps more detail. | off | - | `--spatial-aa` |
 | Sharpening | Crisper 3D detail, strongest at 100%. Most useful at a lower Resolution or with anti-aliasing on. | off | - | `--sharpen` |
 | Colour grade | Changes the colours of the 3D picture: Vivid, Warm, Cool, or CRT gamma (the darker midtones of an old television). | off | - | `--color-grade` |
