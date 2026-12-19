@@ -296,6 +296,11 @@ rejoining rows across `0x7C` while keeping the name and item substitutions,
 the ink codes and the typewriter's per-row cap, which the layer does not
 do.
 
+A title card is left as drawn too. It is the dialog pager's box on a seat and in
+a frame style its script names (op `0x4F`, `DialogBoxRegister::is_caption`), text
+composed on the picture: placed as a message window, the opening's card went from
+mid-screen to the frame's top edge.
+
 **Layout files.** A `LayoutFile` (`ui_layout.toml`) gives a modder the
 rules: under `[wide]` and `[wide_large]`, any group it names
 (`battle`, `field_hud`, `dialogue`, `menu`, `shop`, `save`, each with `join`,

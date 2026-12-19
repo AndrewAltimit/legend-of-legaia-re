@@ -179,6 +179,15 @@ impl DialogBoxRegister {
         }
     }
 
+    /// Whether the box is a caption a script composed on the screen rather
+    /// than a message window: any style but the reading box's own and its
+    /// one-shot sibling. The disc's are the title cards (`4F 01 38 5A`,
+    /// `4F 01 58 58`, `4F 01 24 98`) and the ending's closing card
+    /// (`4F 0B 26 50`).
+    pub fn is_caption(&self) -> bool {
+        !matches!(self.style, 0 | 2)
+    }
+
     /// The pager drew its frame: style `2` is spent and reads `0` from the
     /// next frame on (`sh zero,0x10(v1)` at `0x801D9A00`).
     ///
