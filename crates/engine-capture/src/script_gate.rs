@@ -752,8 +752,23 @@ impl ScriptGate {
         } else {
             0
         };
+        // A wait names its game frame by itself, and the glide's frames left
+        // on that frame are retail's own history: a glide armed ahead of a
+        // box runs through however long the recorded player took to press,
+        // which the replay does not share, so the two clocks stand a constant
+        // apart and no frame holds both. Waited out on the glide, the record
+        // left the wait and ran the ops behind it (`vozz_tree_revival_return`
+        // holds `60` left on wait `64` of `70` behind a paged line; the
+        // engine's glide stood further back, and by the time it had `61`
+        // left the `A2 09 23` past the wait had bound flat `9`'s clip `35`
+        // over the `34` on screen). The capture frame stands the glide on
+        // retail's frames left either way
+        // (`Camera::align_glide_frames_left`).
+        let wait_names_frame = self.wait > 0 && self.glide_left.is_some();
         let glide_landed = (match self.glide_left {
-            Some(g) => world.camera.state.glide_frames <= g + glide_slack || mid_page,
+            Some(g) => {
+                world.camera.state.glide_frames <= g + glide_slack || mid_page || wait_names_frame
+            }
             None => world.camera.state.glide_frames <= 0,
         }) && clip_reached;
         // A box chains its `0x24` pages in one panel and holds the context's

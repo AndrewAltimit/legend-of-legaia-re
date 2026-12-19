@@ -730,14 +730,31 @@ impl PlayWindowApp {
         // rate its draw poses from, against a retail node's `+0x5C`, `+0x68`,
         // `+0x62` and `+0x6A`.
         for (slot, c) in &w.npcs.clip_cursors {
+            let flat = w
+                .field_vm
+                .channels
+                .iter()
+                .find(|ch| !ch.object_bind && ch.placement_index == usize::from(*slot))
+                .map(|ch| ch.ctx.script_id);
             eprintln!(
-                "capture npc clip slot {slot}: clip {} cursor {} flags {:#x} rate {} at {:?} heading {:?}",
+                "capture npc clip slot {slot} flat {flat:?}: clip {} cursor {} flags {:#x} rate {} at {:?} heading {:?}",
                 c.anim_id,
                 c.cursor,
                 c.flags,
                 c.rate,
                 w.npcs.positions.get(slot),
                 w.npcs.headings.get(slot),
+            );
+        }
+        if let Some(a) = w.player_actor_slot.and_then(|s| w.actors.get(s as usize)) {
+            eprintln!(
+                "capture player: at ({}, {}, {}) heading {} flags {:#x} pose {:?}",
+                a.move_state.world_x,
+                a.move_state.world_y,
+                a.move_state.world_z,
+                a.move_state.render_26,
+                a.move_state.local_flags,
+                a.pose_frame,
             );
         }
         eprintln!(
