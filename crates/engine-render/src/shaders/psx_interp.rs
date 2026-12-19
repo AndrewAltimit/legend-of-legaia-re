@@ -618,8 +618,12 @@ fn quad_walk_span(qx: vec4<f32>, qy: vec4<f32>, y: i32) -> vec2<i32> {
     return vec2<i32>(l.x >> 16u, r.x >> 16u);
 }
 
-// Whether the walk fills pixel `p` of its row.
+// Whether the walk fills pixel `p` of its row: the rows from the top corner's
+// (`m_yMin`) to the one above the bottom corner's, where the chains meet.
 fn quad_walk_covers(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>) -> bool {
+    if (p.y < min(min(qy.x, qy.y), min(qy.z, qy.w))) {
+        return false;
+    }
     let s = quad_walk_span(qx, qy, i32(p.y));
     return i32(p.x) >= s.x && i32(p.x) < s.y;
 }

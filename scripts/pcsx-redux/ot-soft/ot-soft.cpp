@@ -18,7 +18,9 @@
 //
 // SOFT_DITHER=0|1|2 is the emulator's Dither setting (default 1, the capture
 // configuration's); SOFT_REVERSE=1 draws each bucket's packets in the opposite
-// order; SOFT_STOP=N draws only the packets before index N.
+// order; SOFT_STOP=N draws only the packets before index N. SOFT_TOUCH=FILE
+// lists every pixel each packet changes: packet, x, y, the halfword before and
+// after.
 //
 // The output is a picture of retail's frame: keep it out of the repository.
 #include <cstdio>
@@ -85,7 +87,8 @@ int main(int argc, char **argv) {
     std::vector<int32_t> own(W * H, -1), cnt(W * H, 0), prev(W * H, -1);
     std::vector<uint16_t> snap(W * H);
     auto take = [&]() { for (int y = 0; y < H; y++) memcpy(&snap[y * W], &vram[(ay + y) * 1024 + ax], W * 2); };
-    auto mark = [&](int idx) { for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (vram[(ay + y) * 1024 + ax + x] != snap[y * W + x]) { prev[y * W + x] = own[y * W + x]; own[y * W + x] = idx; cnt[y * W + x]++; } };
+    FILE *touch = getenv("SOFT_TOUCH") ? fopen(getenv("SOFT_TOUCH"), "w") : nullptr;
+    auto mark = [&](int idx) { for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (vram[(ay + y) * 1024 + ax + x] != snap[y * W + x]) { prev[y * W + x] = own[y * W + x]; own[y * W + x] = idx; cnt[y * W + x]++; if (touch) fprintf(touch, "%d %d %d %04x %04x\n", idx, x, y, snap[y * W + x], vram[(ay + y) * 1024 + ax + x]); } };
     uint32_t a1 = u32(base + 0x70), a2 = u32(DB + (1 - record) * STRIDE + 0x70);
     int buckets = (abs(int(a1 - a2)) >= 0x4000) ? 4096 : 2048;
     uint32_t ot = a1;

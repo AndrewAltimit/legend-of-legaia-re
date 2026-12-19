@@ -425,6 +425,35 @@ fn vs_main(
             );
         }
     }
+    // The same emulator's outline-walked quad. Edge-on or folded, its walk fills
+    // pixels neither of its triangles holds, so its four vertices cover the
+    // packet's box, each pixel once, and the fragment keeps the walk's.
+    if pcsx_quad_boxed(cba_tsb_in.y) && prim_c0.w > 3.5 && prim_c0.w < 4.5 && normal_in.x >= 0.0
+        && clip.w > 0.0 && !ground {
+        let a = quad_corner_stage(prim_c0.xyz, false);
+        let b = quad_corner_stage(prim_c1, false);
+        let c = quad_corner_stage(prim_c2, false);
+        let d = quad_corner_stage(prim_c3, false);
+        let k = quad_corner_slot(position, prim_c0.xyz, prim_c1, prim_c2, prim_c3);
+        if k >= 0 && corners_distinct(prim_c0.xyz, prim_c1, prim_c2, prim_c3)
+            && min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
+            let lo = min(min(a.xy, b.xy), min(c.xy, d.xy)) - vec2<f32>(1.0);
+            let hi = max(max(a.xy, b.xy), max(c.xy, d.xy)) + vec2<f32>(2.0);
+            // Wound as the packet's first half with an area is.
+            var turn = quad_turn(a.xy, b.xy, c.xy);
+            if turn == 0.0 {
+                turn = quad_turn(b.xy, d.xy, c.xy);
+            }
+            var at = vec2<bool>((k & 1) != 0, (k & 2) != 0);
+            if turn < 0.0 {
+                at = at.yx;
+            }
+            let p = select(lo, hi, at);
+            clip = vec4<f32>(
+                p.x / psx_stage_w() * 2.0 - 1.0, 1.0 - p.y / PSX_STAGE_H * 2.0, clip.z / clip.w, 1.0,
+            );
+        }
+    }
     if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
         clip = PRIM_REJECTED_CLIP;
     }
@@ -544,6 +573,19 @@ fn vs_main(
 fn pcsx_exact_spans() -> bool {
     let p = gte_sat_params();
     return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
+}
+
+// Whether a quad's vertices cover its packet's box under the PCSX-Redux walk
+// (`vs_main`): a `POLY_FT4` (`TSB_FLAT_QUAD_BIT`) of a battle frame. A field
+// frame's culled passes keep the triangles.
+fn pcsx_quad_boxed(tsb: u32) -> bool {
+    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && (tsb & 0x0400u) != 0u;
+}
+
+// Whether no two of a quad's corners are one point: a vertex knows its corner
+// by its position (`quad_corner_slot`).
+fn corners_distinct(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> bool {
+    return any(a != b) && any(a != c) && any(a != d) && any(b != c) && any(b != d) && any(c != d);
 }
 
 // A battle primitive's corner a hair past its outline (`pcsx_edge_margin`).
@@ -1108,6 +1150,11 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         );
     }
     if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        // A quad with a half of no area is linked whichever way the other
+        // faces (`bgez` on either half's `NCLIP`).
+        if quad_walked(in) && pcsx_quad_boxed(in.cba_tsb.y) && quad_half_edge_on(in.quad_x, in.quad_y) {
+            return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+        }
         // The spans the packet's walk fills, of the pixels `pcsx_widened` offers.
         if back || !pcsx_exact_spans() || in.prim_n < 3u || in.prim_n > 4u {
             return back;
@@ -1161,6 +1208,15 @@ fn taa_dejittered(
     ).xy;
     out.prim_bary = taa_unjittered(in.prim_bary, bary_dx, bary_dy, j);
     return out;
+}
+
+// Whether either half of a quad has no area on screen.
+fn quad_half_edge_on(qx: vec4<f32>, qy: vec4<f32>) -> bool {
+    let a = vec2<f32>(qx.x, qy.x);
+    let b = vec2<f32>(qx.y, qy.y);
+    let c = vec2<f32>(qx.z, qy.z);
+    let d = vec2<f32>(qx.w, qy.w);
+    return quad_turn(a, b, c) == 0.0 || quad_turn(b, d, c) == 0.0;
 }
 
 // Whether the fragment's packet is a `POLY_FT4` the PCSX-Redux instrument
