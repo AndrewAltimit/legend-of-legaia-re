@@ -544,23 +544,7 @@ impl World {
                         pose.bone_outputs.extend_from_slice(rest);
                     }
                 }
-                // The channel a module's table store moved an object onto
-                // places that object, and the object's own channel stands past
-                // the stream. The object may sit past every stream's part
-                // count, so no pose entry reaches it yet: Jedo's scythe is
-                // object 22 over clips of 22 parts (channel 6 draws it from
-                // clip 4 on), and left without an entry it stood unposed at
-                // the body's origin natively and collapsed on the browser
-                // page, which poses an object only from its own entry.
-                if let Some((channel, object)) = creature_channel
-                    && let Some(&placed) = pose.bone_outputs.get(usize::from(channel))
-                {
-                    let object = usize::from(object);
-                    if pose.bone_outputs.len() <= object {
-                        pose.bone_outputs.resize(object + 1, placed);
-                    }
-                    pose.bone_outputs[object] = placed;
-                }
+                place_channel_object(&mut pose, creature_channel);
                 let after = player.current_frame();
                 // The window arm's counter store (`actor+0x21B = +0x176 >> 4`,
                 // `0x800477E8` / `0x8004783C`) - mirrored for the summon
@@ -2731,6 +2715,30 @@ fn step_model_table(
         }
         _ => None,
     };
+}
+
+/// Place the object a cast module's table store moved onto a channel
+/// (`CastFxState::creature_channel_object`) at that channel's pose: the draw
+/// reads the channel's entry, and the object's own stands past the stream. The
+/// object may sit past every stream's part count, so no pose entry reaches it
+/// yet: Jedo's scythe is object 22 over clips of 22 parts (channel 6 draws it
+/// from clip 4 on), and left without an entry it stood unposed at the body's
+/// origin natively and collapsed on the browser page, which poses an object
+/// only from its own entry. Every pose a creature shows takes it, a commit's
+/// first keyframe too: Ozma's sword kept the clip before's channel for a pass.
+pub(in crate::world) fn place_channel_object(
+    pose: &mut legaia_anm::PoseFrame,
+    moved: Option<(u8, u8)>,
+) {
+    if let Some((channel, object)) = moved
+        && let Some(&placed) = pose.bone_outputs.get(usize::from(channel))
+    {
+        let object = usize::from(object);
+        if pose.bone_outputs.len() <= object {
+            pose.bone_outputs.resize(object + 1, placed);
+        }
+        pose.bone_outputs[object] = placed;
+    }
 }
 
 /// A playing entry's clip-morph lanes with their weights at node cursor
