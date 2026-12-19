@@ -2276,7 +2276,29 @@ impl PlayWindowApp {
         }
         // The live camera pose each tick (`cam.csv`), the series the retail
         // probe writes beside it: a module shot's tween reads off it.
-        {
+        // Outside a battle the same globals are the field camera's
+        // (`0x8007B790/92`, `0x800840B8..C0`), which the probe goes on
+        // reading through an end film's return load and field.
+        if w.mode != SceneMode::Battle {
+            let g = &self.session.camera.globals;
+            // The focus is stored negated in X and Z; the probe writes it
+            // back the right way round.
+            let (a, tr, f) = (g.angles(), g.tr_eye(), g.focus_stored());
+            let _ = writeln!(
+                rec.cam,
+                "{tick},{st},{},{},{},{},{},{},{},{},{},-1,{}",
+                w.casting.module_phase,
+                a[0].rem_euclid(4096),
+                a[1].rem_euclid(4096),
+                tr[0],
+                tr[1],
+                tr[2],
+                -f[0],
+                f[1],
+                -f[2],
+                w.clock.frame_step,
+            );
+        } else {
             let p = w.battle_cam_pose();
             let _ = writeln!(
                 rec.cam,

@@ -132,8 +132,12 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
   another clip is bound to the parked one first and takes its cursor once the host has the bind:
   `korb3`'s sword (placement `0x22`) holds clip `43` from the cutscene ahead of the fight
   (`P2[2]`'s `A2 22 2B`), where a fresh scene leaves it on `42`, a hand's breadth off.
-- **Field camera columns.** `cam.csv` holds the battle camera on both sides, so the yaw and `TR`
-  gaps of a return-load or field row compare stale words and mean nothing.
+- **Camera columns past the battle.** Both sides write the same globals (pitch / yaw
+  `0x8007B790/92`, the eye trio `0x800840B8..C0`), which hold the field camera once the battle is
+  left; the engine's `cam.csv` takes them off the session's camera there. A field row's gap is
+  the two field cameras': `0 / 0` on every film but `gaza2` (`1 / 42`, the cutscene's shot) and
+  `rikuroa` (`0 / 1`). A return-load row is not held: the screen is black while retail's field
+  init walks the globals through its reset values.
 - **The wipe film.** Its first strike is blocked on retail (`blocks.csv` of a `--hit-trace`
   recording: `173` against `208`), so the gate must set the state's [approach
   terms](enemy-set.md#the-approach-terms-on-a-physical-film). Its results hold is one vsync longer
@@ -179,7 +183,7 @@ scripts/ci/battle-end-films.py --self-test
 | Row | What it stores | Fails when |
 |---|---|---|
 | film | cue score, matched cues, image mean | a cue value falls, or the image mean falls by more than `0.002` |
-| battle-end state | whether the engine reached it, the gap `\|engine ticks - retail vsyncs\|`, whether the two `rand()` words agree where it opens, image mean | the reach, length or word gets worse at all, or the image mean falls by more than `0.002` |
+| battle-end state | whether the engine reached it, the gap `\|engine ticks - retail vsyncs\|`, whether the two `rand()` words agree where it opens, image mean, the paired cameras' mean yaw and `TR` distance | the reach, length, word or a camera distance the baseline holds gets worse at all, or the image mean falls by more than `0.002` |
 
 All values are the same from run to run, but the image means move a little with any engine change,
 hence their margin.
