@@ -232,15 +232,16 @@ pub struct CutsceneTimeline {
     /// The pager running a title card's page (`CC F8 89 lo hi` and its
     /// `0x1F` lines): the op is `4C 89`, the pager's automatic press, and the
     /// lines are an ordinary text segment, so retail parks the record on the
-    /// box while it opens, types and turns its page by itself. The card
-    /// overlay presents the lines; this panel is not drawn and keeps the
-    /// record's time. `.1` is the press countdown (`_DAT_80073F00`), `.2` the
+    /// box while it opens, types and turns its page by itself. Hosts draw
+    /// this panel as they draw any reading box (`World::card_pager_panel`).
+    /// `.1` is the press countdown (`_DAT_80073F00`), `.2` the
     /// PC the record resumes at.
     // REF: FUN_801D84D0, FUN_80039B7C
     pub card_pager: Option<(legaia_engine_dialog::dialog::OwnedDialogPanel, i16, usize)>,
     /// The rows a card's press leaves in the pager (a `0x24` continuation
-    /// holds state `4`): the next card's line loads into them and scrolls
-    /// them out first. Not drawn, as the card's panel is not.
+    /// holds state `4`): the next line, a card's or an ordinary one, loads
+    /// into them and scrolls them out first. Drawn until it does
+    /// (`World::card_held_panel`).
     pub card_held_box: Option<crate::inline_dialogue::HeldBox>,
     /// Per-byte "an instruction was executed here" map over
     /// [`Self::bytecode`], kept for the timeline's whole life. A backward

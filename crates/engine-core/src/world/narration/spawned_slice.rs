@@ -624,9 +624,13 @@ impl World {
                         // is that same box, so its pages give way to the
                         // line; left up, the card would keep the field's pad
                         // neutral under a box that waits for the player.
+                        // Both slots are taken: a held card left behind would
+                        // be drawn again once this box closed.
+                        let card_rows = tl.card_held_box.take();
+                        let held = card_rows.or(tl.held_box.take());
                         let mut panel =
                             legaia_engine_field::inline_dialogue::HeldBox::next_line_panel(
-                                tl.held_box.take(),
+                                held,
                                 &tl.bytecode,
                                 pc,
                             );
