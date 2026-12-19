@@ -264,16 +264,32 @@ impl RetailBattle {
     /// (`theeder_summon_mid_cast`: the third Gilium's replayed sway stood its
     /// body some `45` units nearer Vahn than retail's, under the `224`
     /// threshold, and both were pushed `16` units apart).
+    ///
+    /// A capture past the cast's hits holds its victims on their reactions,
+    /// with no idle cursor left to wind back. Where it names an earlier
+    /// state of the same cast ([`Self::cast_idle`]) every loop is wound back
+    /// from that state's cursors instead, by the advance the replay made as
+    /// far as that state's phase (`source_advance`): the push that carries
+    /// PROT 0904's latched victim before its hit is the caster's and the
+    /// victim's bodies parting, and the heading the hit stores is the
+    /// bearing from where that push left it
+    /// (`theeder_summon_value_rows_rising`).
     pub fn with_inflight_idle(
         &self,
         advance: &[Option<u32>; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS],
+        source_advance: &[Option<u32>;
+             legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS],
     ) -> Option<Self> {
         self.inflight_cast()?;
         let pc = usize::from(self.party_count.clamp(1, 3));
         let caster = usize::from(engine_seat(self.active_actor, self.party_count));
         let mut out = self.clone();
         let mut any = false;
-        for &(pool, clip, cursor) in &self.clip_cursors {
+        let (cursors, advance) = match self.cast_idle.as_ref() {
+            Some((_, c)) if source_advance.iter().any(Option::is_some) => (c, source_advance),
+            _ => (&self.clip_cursors, advance),
+        };
+        for &(pool, clip, cursor) in cursors {
             let pool = usize::from(pool);
             let slot = if pool < 3 {
                 if pool >= pc {

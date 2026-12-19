@@ -364,6 +364,13 @@ pub struct ApproachStart {
     pub target_idle: Option<(u8, i32)>,
 }
 
+/// A cast ground source's displayed phase gate and its clip cursors
+/// (`(pool slot, clip, cursor)`), as [`RetailBattle::cast_idle`] keeps them.
+pub type CastIdleSource = (
+    legaia_engine_capture::phase_gate::PhaseGate,
+    Vec<(u8, u8, i32)>,
+);
+
 /// Everything the battle channels read off a retail battle state.
 #[derive(Debug, Clone)]
 pub struct RetailBattle {
@@ -657,6 +664,11 @@ pub struct RetailBattle {
     /// (`RetailObs::seat_cast_ground`): the same cast ahead of its
     /// knockback, keyed as [`Self::ground`]. `None` without one.
     pub cast_ground: Option<Vec<Option<[i16; 2]>>>,
+    /// The cast ground source's displayed phase gate and clip cursors,
+    /// beside [`Self::cast_ground`]: where every idle loop stood at an
+    /// earlier phase of the same cast, ahead of its hits
+    /// ([`Self::with_inflight_idle`]). `None` without a source.
+    pub cast_idle: Option<CastIdleSource>,
     /// The turn cursor `ctx[+0x1A]`: order entries this round has consumed.
     pub turn_cursor: u8,
     /// The round counter `ctx[+0x28A]`: `0` in the first round, bumped by

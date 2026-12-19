@@ -257,12 +257,24 @@ where the seat stands on the hit pass. The other two Gilium are struck where the
 and the replay stores retail's headings (`1420`, `1268`). The latched victim in seat 5 is already
 sliding by then: the replay strikes it at `(61, 69)`, sixteen units from its seed, and stores
 `1624`, where the capture holds `1632`, the bearing from about ten units further along the same
-slide. The passes that carry the victim before its hit ran on other steps in the capture, and the
-replay does not repeat them. The ground seat therefore carries a struck monster's heading `+0x46`
+slide. The ground seat therefore carries a struck monster's heading `+0x46`
 beside its pair (`RetailBattle::module_band_struck_facing`): nothing turns the seat again inside
 the display lag, so the RAM's word is the frame's. `theeder_summon_value_rows_parked` `.9879` to
-`1.0000`, `_rising` `.9890` to `.9974`; no other module-band still moves. The replay's short slide
-ahead of the hit is an open difference of the engine's cast, which a film of the cast would time.
+`1.0000`, `_rising` `.9890` to `.9974`; no other module-band still moves.
+
+What carries the victim before its hit is the separation pass. The caster and the latched victim
+stand inside each other's reach (`FUN_80050BB8`, `(r_a + r_b) / 6` between body pairs), and each
+pass parts them equally and oppositely: between the cast's `0x33` state and the rows the caster
+has moved `(-22, -23)` in the capture, which puts the victim at `(73, 76)` on its hit, and the
+bearing from there is `1632`. The replay parted the pair `(10, 16)`. A body pair is the live pair
+plus the pose's centroid, so how far a pair is pushed follows where the idle sway stands, and a
+capture past the hits holds no idle cursor to wind back. The idle seeds are therefore taken from
+the cast ground source where a capture names one (`RetailBattle::cast_idle`): that state's
+cursors, less the advance the replay makes as far as that state's phase. With the heading left to
+the replay the two stills read `.9956` and `.9960` on those seeds (`.9890` and `.9879` on the
+capture's own), so the sway is most of the difference and not all of it, and the heading seat
+stays. What is left of `_rising`, three patches of about sixty pixels each on that body, is not
+its cursor: the ring's `552` is the peak of a sweep.
 
 **Value rows.** A row-aimed cast's value window opens each row's name plate (records `0x60..`) and
 its value record (`0x5C..`) on one frame (`0x801E8128..`). The seed lists the plates' glides still

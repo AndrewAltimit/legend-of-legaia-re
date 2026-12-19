@@ -2387,6 +2387,10 @@ impl RetailObs {
             "grounds {:?} from the source's 0x{:02X}",
             src.ground, src.action_state
         );
+        // ... and where its idle loops stood there, for the replay's sway.
+        battle.cast_idle = src
+            .display_phase_gate()
+            .map(|g| (g, src.clip_cursors.clone()));
         battle.cast_ground = Some(src.ground);
         Some(note)
     }

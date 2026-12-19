@@ -95,6 +95,11 @@ pub struct EngineBattle {
     /// `None` for a slot that left its idle loop on the way
     /// ([`RetailBattle::with_inflight_idle`]).
     pub idle_advance: [Option<u32>; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS],
+    /// [`Self::idle_advance`] as far as the phase of the capture's cast
+    /// ground source (`RetailBattle::cast_idle`), where the replay passed
+    /// it; all `None` otherwise.
+    pub idle_advance_source:
+        [Option<u32>; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS],
     /// The camera's phase, glide target and origin-alignment mask set
     /// against the capture's tween endpoints - a diagnostic the `camera`
     /// detail carries under `LEGAIA_RC_CAM_TRACE`.
@@ -850,6 +855,9 @@ pub fn run_engine_battle(
     }
     let mut phase_tick = None;
     let mut idle_advance = [None; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS];
+    let mut idle_advance_source =
+        [None; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS];
+    let mut source_passed = false;
     let mut driven = None;
     let mut party_combo_ticks = None;
     // A driven capture plays rounds the retail history did not (a Spirit
@@ -914,6 +922,14 @@ pub fn run_engine_battle(
                             .as_ref()
                             .map(|c| (c.phase(), w.battle_cam_pose())),
                     );
+                }
+                // The cast ground source's phase, on the way to the gate's.
+                if !source_passed
+                    && let Some((src, _)) = battle.cast_idle.as_ref()
+                    && src.met(&session.host.world)
+                {
+                    source_passed = true;
+                    idle_advance_source = idle.advance();
                 }
                 if gate.met(&session.host.world) {
                     gate.align_camera(&mut session.host.world);
@@ -1350,6 +1366,7 @@ pub fn run_engine_battle(
         save: snap.save,
         ground_drift,
         idle_advance,
+        idle_advance_source,
         cam_trace,
         backdrop_cue: (
             world.battle.backdrop_cue,

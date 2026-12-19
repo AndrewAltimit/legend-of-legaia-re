@@ -656,7 +656,8 @@ pub(super) fn run_battle(
     let idled;
     let (battle, reached) = match reached {
         Some(first_run) if first_run.inflight.is_some_and(|t| t.is_some()) => {
-            match battle.with_inflight_idle(&first_run.idle_advance) {
+            match battle.with_inflight_idle(&first_run.idle_advance, &first_run.idle_advance_source)
+            {
                 Some(b) => match crate::retail_compare_battle::run_engine_battle(
                     opts.extracted,
                     retail,
