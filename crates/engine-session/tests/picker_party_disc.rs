@@ -78,7 +78,14 @@ fn picker_entry_seeds_three_equipped_members_that_fight() {
         for (slot, rec) in w.party.roster.members.iter().enumerate().take(3) {
             let eq = rec.equipment().slots;
             let weapon = eq[legaia_game_tables::ra_seru::weapon_byte(slot as u8)];
-            assert_ne!(weapon, 0, "member {slot} holds a starter weapon");
+            // Vahn Fist, Noa Feral, Gala Mace: the weapons retail starts them
+            // with. The weakest weapon-class rows on the disc are the Ra-Seru
+            // stages (Meta at ATK 10, Ozma at 24), and those are no weapons.
+            assert_eq!(weapon, [0x1A, 0x1C, 0x20][slot], "member {slot}'s weapon");
+            assert!(
+                eq.iter()
+                    .all(|&id| !legaia_game_tables::ra_seru::is_stage(id))
+            );
             assert_ne!(eq[0], 0, "member {slot} wears starter armour");
             eprintln!("[ran] member {slot} loadout {eq:?}");
         }
@@ -163,4 +170,8 @@ fn level_cheat_applies_retail_growth() {
     )
     .expect("Healing Leaf resolves by name");
     assert_eq!(id, 0x77, "Healing Leaf is item 0x77");
+    // The item lists of both hosts' cheats name no Ra-Seru stage.
+    assert!(pairs.iter().any(|(i, _)| *i == 0x1A), "Vahn Fist is listed");
+    assert!(!pairs.iter().any(|(i, _)| *i == 0x01));
+    assert_eq!(w.cheat_give_item(0x01, 1), None);
 }

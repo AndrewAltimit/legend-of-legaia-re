@@ -44,14 +44,14 @@ fn save_full_round_trips_globals() {
     world.load_party(legaia_save::Party::zeroed(2));
     world.flags.story_flags = 0xCAFE_F00D;
     world.party.money = 54321;
-    world.party.inventory.insert(3, 9);
+    world.party.inventory.insert(0x23, 9);
     world.party.inventory.insert(77, 1);
 
     let sf = world.save_full();
     assert_eq!(sf.ext.story_flags, 0xCAFE_F00D);
     assert_eq!(sf.ext.money, 54321);
     // inventory is sorted by item_id
-    assert_eq!(sf.ext.inventory, vec![(3, 9), (77, 1)]);
+    assert_eq!(sf.ext.inventory, vec![(0x23, 9), (77, 1)]);
 
     let bytes = sf.write();
     let parsed = legaia_save::SaveFile::parse(&bytes).unwrap();
@@ -60,7 +60,7 @@ fn save_full_round_trips_globals() {
     world2.load_full(parsed);
     assert_eq!(world2.flags.story_flags, 0xCAFE_F00D);
     assert_eq!(world2.party.money, 54321);
-    assert_eq!(world2.party.inventory.get(&3), Some(&9));
+    assert_eq!(world2.party.inventory.get(&0x23), Some(&9));
     assert_eq!(world2.party.inventory.get(&77), Some(&1));
     assert_eq!(world2.party.party_count, 2);
 }
@@ -159,7 +159,7 @@ fn load_full_clears_old_inventory() {
             story_flags: 1,
             story_flag_bits: Vec::new(),
             money: 0,
-            inventory: vec![(5, 3)],
+            inventory: vec![(0x25, 3)],
             ..Default::default()
         },
         ext_v2: legaia_save::SaveExtV2::default(),
@@ -167,7 +167,7 @@ fn load_full_clears_old_inventory() {
     world.load_full(sf);
     assert!(!world.party.inventory.contains_key(&1));
     assert!(!world.party.inventory.contains_key(&2));
-    assert_eq!(world.party.inventory.get(&5), Some(&3));
+    assert_eq!(world.party.inventory.get(&0x25), Some(&3));
 }
 
 // --- Retail card-load fidelity ---------------------------------------
