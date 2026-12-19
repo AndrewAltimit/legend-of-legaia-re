@@ -1483,7 +1483,7 @@ reason = "SCUS: state 2 waits for the pager to stand in 0/3/6/9 before it walks 
 entry = "80039B7C"
 range = "0x80039CB0..0x80039CB0"
 verdict = "unported"
-reason = "SCUS: a context whose +0x5C clip id is -1 raises its retire bit (+0x10 |= 8) at the talk end; no port sets the retire bit there - the engine's helper records end on their own done flag"
+reason = "SCUS: a context whose +0x5C is -1 raises its retire bit (+0x10 |= 8) at the talk end; -1 is the record spawn's store alone (0x8003C078 in FUN_8003BDE0), so this ends a spawned record and the engine's helper records end on their own done flag (CutsceneTimeline::done)"
 
 [[arm]]
 entry = "80039B7C"
@@ -1495,7 +1495,7 @@ reason = "SCUS: state 0 stores the idle clip base 2 to _DAT_8007BDD8 only while 
 entry = "80039B7C"
 range = "0x80039E84..0x80039E84"
 verdict = "unported"
-reason = "SCUS: the 0x21 teardown's retire-bit raise for a context whose +0x5C clip id is -1 (+0x10 |= 8); no port sets the retire bit at the talk end"
+reason = "SCUS: the 0x21 teardown's retire-bit raise for a context whose +0x5C is -1 (+0x10 |= 8). The one store of -1 there is the record spawn's (`li v1,-0x1` / `sh v1,0x5c(v0)` at 0x8003C078 in FUN_8003BDE0; the placement installers FUN_8003A55C and FUN_8003A1E4 store the header's anim byte), so the arm ends a spawned record at its 0x21 and leaves a placed one standing; the engine ends a spawned record on its own done flag (CutsceneTimeline::done) and keeps no retire bit for it"
 
 [[arm]]
 entry = "80039B7C"
