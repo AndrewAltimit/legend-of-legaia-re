@@ -1065,6 +1065,27 @@ lifetime (`0x199` is about ten vsyncs) and `+0x74` is the modulation colour the
 sprite / widget family reads as packed RGB (`FUN_801F7A9C` draws from it,
 `FUN_801F8004` writes it; see [`move-vm.md`](move-vm.md)).
 
+<a id="when-a-clone-ticks"></a>
+
+#### When a clone ticks
+
+The helper appends the clone to list `0` (`lw a1,-0x3cb4(v0)` at `0x801D838C`, the
+head `0x8007C34C`), so it follows the rule of every node appended during the walk
+([op `0x44`](script-vm/opcodes-spawn-state.md#0x44-spawn_record)): it takes its first
+tick in the frame that spawned it unless its spawner stands last. `kor5` `P2[3]` in
+retail RAM: the first after-image of the leap, spawned in the slice that also starts the
+arc and the camera glide, reads `+0x78 = 0` for a frame; the next one, with those nodes
+behind the record, reads `356` (two steps of its rate `178`) on the vsync it appears. The
+five retire on vsyncs `1468`, `1471`, `1474`, `1477` and `1480`, and a clone is not drawn
+on the frame that retires it. Port: `World::appended_actor_ticks_this_walk`.
+
+The node runs `FUN_801D820C` and no other handler, so the rate in `+0x54` stands still.
+
+The draw takes the source's body at the pose and heading it had, through the depth-cued
+leaves, with `+0x74` as the far colour and `+0x78` as the blend: an opaque copy that
+turns toward the colour. Neither host draws it
+([open thread](../reference/open-rev-eng-threads.md#field-after-images)).
+
 #### What the disc asks for
 
 Ninety-four clean sites in six scenes - `vozz`, `retona`, `urudre3`, `kor5`,

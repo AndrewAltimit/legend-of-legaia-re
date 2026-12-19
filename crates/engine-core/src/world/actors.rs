@@ -163,6 +163,15 @@ impl World {
             if !actor.active {
                 continue;
             }
+            // A node runs one handler, and an after-image's is
+            // `FUN_801D820C`: the part tick would drain its `+0x54`, the
+            // fade rate, as the timer it is to a part, and a clone's fade
+            // then slowed by the frame (`352`, `348`, `344` a step where
+            // retail's stays at `356`).
+            if actor.handler.kernel() == legaia_engine_field::actor_handler::HandlerKernel::ClipFade
+            {
+                continue;
+            }
             let res = vm::actor_tick::tick_actor(&mut actor.physics, scalars, listener);
             if !res.events.is_empty() {
                 // Drive the move-buffer cursor on any MoveVmKick event.
@@ -1226,7 +1235,11 @@ impl World {
         actor.modulation_rgb = Some(legaia_engine_field::field_actor_clone::modulation_rgb(
             plan.modulation,
         ));
+        // A node of list `0`, behind the records when one of them links it.
+        actor.spawned_after_records = self.field_vm.in_spawned_record_slice;
+        actor.spawn_tick = self.frame;
         actor.clone_of = Some(clone_of);
+        actor.clone_pose = self.clone_source_pose(clone_of);
         self.actors[slot_idx] = actor;
         Some(slot_idx)
     }
@@ -1321,6 +1334,39 @@ impl World {
     /// The source-actor fields the clone helper reads, resolved from a
     /// cross-context target byte.
     // REF: FUN_8003C83C
+    /// The pose and heading `clone_of` is drawn at now
+    /// ([`Actor::clone_pose`]).
+    fn clone_source_pose(
+        &self,
+        clone_of: crate::world::EasedMoveTarget,
+    ) -> crate::world::types::ClonePose {
+        let facing = |h: i32| (h - 0x800) as u16 & 0xFFF;
+        match clone_of {
+            crate::world::EasedMoveTarget::Placement(slot) => {
+                let mut bones = Vec::new();
+                if let Some(c) = self.npcs.clip_players.get(&slot) {
+                    c.drawn_pose_into(None, &mut bones);
+                }
+                crate::world::types::ClonePose {
+                    bones,
+                    yaw: facing(i32::from(self.npcs.heading(slot))),
+                }
+            }
+            _ => self
+                .player_actor_slot
+                .and_then(|s| self.actors.get(usize::from(s)))
+                .map(|a| crate::world::types::ClonePose {
+                    bones: a
+                        .pose_frame
+                        .as_ref()
+                        .map(|p| p.bone_outputs.clone())
+                        .unwrap_or_default(),
+                    yaw: facing(i32::from(a.move_state.render_26)),
+                })
+                .unwrap_or_default(),
+        }
+    }
+
     fn clone_source(
         &self,
         src_id: u8,

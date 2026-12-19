@@ -130,7 +130,8 @@ register.
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed beats `62` end within `4` vsyncs of retail and the camera differs on `0.9%` of the set's vsyncs ([cutscene films](../tooling/walk-film.md#cutscene-films)). The remaining differences are in frames whose cost is close to a threshold of the frame step. On its own anchor `korb3` `P2[2]` parts where its frames price within `3` hblanks of a rung that retail's clear. `uru` `P2[32]` / `P2[34]` hold another camera through their emitter beat. Grade `capture`. | Retail's work on `korb3`'s rung frames (vsyncs `747..774` and `3763..3790`) read on the film's own core, then `uru`'s emitter beat ([write-up](#the-cutscene-films-that-end-off-retail)). |
+| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed beats `62` end within `4` vsyncs of retail and the camera differs on `1.0%` of the set's vsyncs ([cutscene films](../tooling/walk-film.md#cutscene-films)). The remaining differences are in frames whose cost is close to a threshold of the frame step. On its own anchor `korb3` `P2[2]` parts where its frames price within `3` hblanks of a rung that retail's clear. `uru` `P2[32]` / `P2[34]` hold another camera through their emitter beat. Grade `capture`. | Retail's work on `korb3`'s rung frames (vsyncs `747..774` and `3763..3790`) read on the film's own core, then `uru`'s emitter beat ([write-up](#the-cutscene-films-that-end-off-retail)). |
+| How are the field VM's after-images (`4C 14`) drawn? | partial (they live on retail's frames and neither host draws them) | Retail draws an opaque copy of the source's body through the depth-cued leaves, its colour word as the far colour and its fraction as the blend. Grade `disassembly` + `capture`. | Draw each live clone at its frozen pose and compare with a retail frame of the leap ([write-up](#field-after-images)). |
 
 ### The cutscene films that end off retail
 
@@ -140,17 +141,17 @@ register.
 
 **How it is measured.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays the same scene in the port and in retail, and measures the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag means the engine is ahead. Costs are in hblanks. The *anchor* is the starting cost the model takes from the save state's ring of recent frame costs.
 
-**Established.** Over the set the summed last-op lag is `13` vsyncs, the summed widest lag `35`, and the camera is off on `1718` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
+**Established.** Over the set the summed last-op lag is `13` vsyncs, the summed widest lag `35`, and the camera is off on `1868` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
 
 | Film | Last op | Widest | Camera off | Where it differs |
 |---|---|---|---|---|
 | `korb3` `P2[2]` | `+8` | `10` | `481` of `5500` | `+4` at `+0x1CD` (vsync `495`), then by ones to `+10` at `+0xC46`; yaw and pitch from vsync `545` |
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
-| `uru` `P2[34]` | `-1` | `2` | `549` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
+| `uru` `P2[34]` | `-1` | `2` | `547` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
 | `deroa` `P2[9]` | `0` | `2` | `0` of `7999` | widest `2` at `+0x10E5` / `+0x13C8` |
 | `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` threshold on the anchor's level |
-| `kor5` `P2[3]` | `+1` | `1` | `52` of `6685` | `+1` at `+0x5A3`, the jumper's landing |
-| `uru` `P2[30]` | `0` | `1` | `27` of `2199` | eye `y` from vsync `822` |
+| `kor5` `P2[3]` | `+1` | `1` | `52` of `6685` | `+1` at `+0x5A3`: step `3` held one sample too long |
+| `uru` `P2[30]` | `0` | `1` | `183` of `2199` | eye `y` from vsync `822`, then every other pair from `1888` |
 
 Grade `capture`.
 
@@ -198,6 +199,7 @@ Three frames on the default anchor decide the three `uru` films. Grade `capture`
 | `P2[34]` | vsync `716` | `514` | `528` | One hblank short of its second vblank. |
 | `P2[32]` | vsync `470` | `511` | `506` | Crosses the `0x1FE` threshold a frame early. The ops from vsync `512` to `761`, the spike frame at `699` included, follow from it. |
 | `P2[30]` | the emitter beat's lighter frames | `715`, step `3` | over the `0x2D0` threshold on every frame | Runs them a step short. |
+| `P2[30]` | vsyncs `1509..1600`, the spawned record's opening | `721..728`, step `4` throughout | `717..719` on half the frames, over `0x2D0` on the rest | Runs them a vsync long, and from `1888` the two sides sit on opposite halves of a step-`4` frame. |
 
 The `P2[34]` frame at vsync `716` is a difference between two emulator cores. The film was recorded on PCSX-Redux's recompiler, which charges the heavier frames `8..14` hblanks more than the interpreter does. The port stays within `5` hblanks of the interpreter through the beat. The interpreter figures come from `retail-exec frame-cost --interrupts` on the film's own states (`captures/film-retail/_w81-s3/uru_p2_34_states`). Costs of the beat's frames from vsync `701`:
 
@@ -218,7 +220,8 @@ On that level, with the parts' ticks and spawns priced, the film keeps retail's 
 
 #### Smaller differences
 
-- `kor5` `P2[3]`: the `+1` is the wait on the jumper behind `C3 17 0A`. Both sides land on the arc's eleventh frame, but retail's frame from vsync `1452` takes three vsyncs at step `2`, so it lands a vsync later than the port's count of the same frames. Grade `capture`.
+- `kor5` `P2[3]`: the jumper leaves five after-images (`4C 14`) over the leap, and the price of each frame is the count still alive. The port spawns and retires them on retail's frames ([the clone's life](../subsystems/script-vm-menuctrl.md#when-a-clone-ticks)), and prices the frames on the way out within `1..8` hblanks of the ring (`575`, `546`, `510`, `480` against `574`, `538`, `504`, `478`). The `510` sits on the `0x1FE` rung where retail's `504` is under it, so the port leaves step `3` one sample later (`1525` against `1520`), and the `+1` follows. Grade `capture`.
+- `dolk` `P2[9]`, vsync `846`: not a difference in the game. Retail's vblank falls inside one long tick, whose fade op has run and whose camera op has not, and the recorder samples the words half-written; the next vsync agrees. At `2365` the port's fade-restore frame prices `516` against retail's `504`, across the `0x1FE` rung. Grade `capture`.
 - `garmel_songi` (states `_w80-s1/songi_box`), the box frames before Songi: the interpreter reads `250..254` hblanks of work and the port `250`. The interpreter's ring, `252..261`, is `3.1..3.9` over its work, which is the pacer's own measure. The port's passes are `1.8` hblanks under (decoration `-1.7`, actor pass `-1.1`, fog walk `-1.0`, tick pass `+2.1`) and its work outside the passes is `2` under. The fog walk links the same `34` quads on both sides. Grade `capture`.
   The field-sound film's recorder runs PCSX-Redux's recompiler, and its ring reads `263..274` over the box from vsync `117`, where the port prices `249..251`: under the vblank, the port's pad sample lands a vsync earlier, the Cross at vsync `124` is read a frame later, and the box closes one press period late, so both of the record's `0x20B` / `0x209` cues key `8` vsyncs late. Grade `capture`.
 - `film_117`, first frame: `retail-exec field-units` itemises the decoration pass at `274048` cycles against the port's `272408`. Box cells with a record that the gate does not draw take a `139`-cycle path which the model prices at `99` (`16` of `17` such cells can be counted from the table). The fog walk keeps `48` half-sheets where the model counts the `34` it links; the `14` below row `0xF0` are kept but not drawn. Pricing the record cells adds `0.2` hblanks and moves neither cue.
@@ -235,6 +238,18 @@ Questions the films have answered are in the settled register ([scripts](re-sett
 2. `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
+
+<a id="field-after-images"></a>
+
+### Field after-images are not drawn
+
+**Question.** What do the field VM's after-images (`4C 14`) need to be drawn on both hosts as retail draws them?
+
+**Why it matters.** Ninety-four sites in six scenes (`vozz`, `retona`, `urudre3`, `kor5`, `nilboa`, `noaru`) leave a trail behind a leaping or dashing figure, and the port shows none.
+
+**Established.** The port spawns, ticks and retires each clone on retail's frames, and keeps the pose and heading it froze (`Actor::clone_pose`) and its source (`Actor::clone_of`); only the frame-cost model reads them. Retail draws an opaque copy of the source's body through the depth-cued leaves, `+0x74` as the far colour and `+0x78` as the blend ([the clone](../subsystems/script-vm-menuctrl.md#when-a-clone-ticks)), which is how a placement under the draw tint (op `4C 81`) is drawn. The film of `kor5` `P2[3]` shows them at vsyncs `1449..1480`: a second figure behind the jumper, turning olive as it fades. Grade `disassembly` + `capture`.
+
+**Next step.** Draw each live clone through the hosts' tinted placement path at `clone_pose`, linked as a list-`0` node. For a retail frame, run the film's recipe ([cutscene films](../tooling/walk-film.md#cutscene-films)) with `LEGAIA_SAVE_AT=1458` or `1474`; from `1467` the camera is at rest. The image child of `retail-compare` stops a beat too late on those frames, so compare through the film.
 
 ## Battle / rendering
 

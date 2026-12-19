@@ -472,6 +472,10 @@ pub struct CutsceneTimeline {
     /// straight to the record, and the crossing is spent under the lock.
     /// REF: FUN_8003BDE0, FUN_80039B7C
     pub held_from_install: bool,
+    /// The record was spawned past the end of the actor-list walk (its
+    /// spawner stood last, `FUN_8002519C`): its first slice is the next
+    /// game frame's.
+    pub waits_next_walk: bool,
     /// The record was spawned by the per-frame tile dispatch: the walk-on
     /// compare in the player's node (`FUN_801D1EC4` -> `FUN_8003BDE0`), at
     /// the head of the frame's actor-list walk. Retail's system node follows
@@ -663,6 +667,7 @@ impl CutsceneTimeline {
             npc_clip_spin_frames: 0,
             stepped: false,
             held_from_install: false,
+            waits_next_walk: false,
             tile_dispatch_spawn: false,
             interaction_slot: None,
         }

@@ -164,6 +164,7 @@ impl SceneHost {
         // came from the previous scene's MAN.
         self.world.field_vm.helper_contexts.clear();
         self.world.field_vm.pending_record_spawns.clear();
+        self.world.field_vm.late_record_spawns.clear();
         // So is a conversation or prop record run: the talker or the touched
         // object is an actor of the departing scene's list, which the load
         // retires with the dialog SM context stepping its record. Carried

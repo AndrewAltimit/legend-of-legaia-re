@@ -932,3 +932,29 @@ fn a_walk_on_record_holds_the_system_pass_from_its_second_frame() {
         "the record now holds the pass"
     );
 }
+
+/// The system node stands ahead of the records in the walk, so the pass a
+/// closing record frees opens on the next frame: `town0b` `P2[19]` parks on
+/// its `21` and the scene script's zone snap lands a game frame later.
+#[test]
+fn a_record_that_closes_frees_the_system_pass_on_the_next_frame() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.clock.display_frame_step = 1;
+    world.load_field_script(vec![0x50, 0x10, 0x21]);
+    world.field_vm.system_install_pass = false;
+    world.field_vm.system_pass_open = false;
+    let mut tl = legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(vec![0x21], 0);
+    tl.stepped = true;
+    world.cutscene.timeline = Some(tl);
+    world.step_spawned_record_contexts();
+    assert!(!world.cutscene_timeline_active(), "the record closed");
+    world.step_field_frame_slice();
+    assert!(
+        !world.system_flag_test(0x010),
+        "the system node read the bit before the record cleared it"
+    );
+    world.step_spawned_record_contexts();
+    world.step_field_frame_slice();
+    assert!(world.system_flag_test(0x010), "the next frame's pass opens");
+}

@@ -454,6 +454,16 @@ pub struct BattleGhostDraw {
     pub shatter: Option<legaia_render_kernels::shatter::ShatterInput>,
 }
 
+/// What a field clone is drawn at ([`Actor::clone_pose`]).
+#[derive(Debug, Clone, Default)]
+pub struct ClonePose {
+    /// Each bone's `(T, R)`, as `FieldClipPlayer::drawn_pose_into` gives it;
+    /// empty for a source that plays no clip.
+    pub bones: Vec<([i16; 3], [i16; 3])>,
+    /// Retail's `+0x26` (the engine's heading less `0x800`).
+    pub yaw: u16,
+}
+
 /// Per-actor record held by the world. Composes the per-VM state structs.
 ///
 /// Each VM's `Host` trait reads/writes only the slice it owns, so the per-VM
@@ -848,6 +858,10 @@ pub struct Actor {
     ///
     /// [`ActorHandler::ClipFade`]: legaia_engine_field::actor_handler::ActorHandler::ClipFade
     pub clone_of: Option<EasedMoveTarget>,
+    /// The pose and `+0x26` heading a field clone froze off its source
+    /// (`FUN_801D835C` copies the record pointer `+0x4C` and the cursor
+    /// `+0x68`, and its handler advances neither).
+    pub clone_pose: ClonePose,
 
     /// Index into `SceneResources::tmds` for this actor's bound mesh.
     /// `None` means no TMD is bound - the actor has no visible 3D model.

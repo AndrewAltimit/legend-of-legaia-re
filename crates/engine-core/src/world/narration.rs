@@ -1223,6 +1223,7 @@ impl World {
             self.field_vm.glide_landed_on_frame = true;
             self.field_vm.dead_mover_slices = 2;
         }
+        self.field_vm.engaged_ahead_of_records = self.engaged_bit_holds_system_pass();
         self.step_cutscene_timeline();
         self.step_helper_contexts();
         // The records have had this frame's slice: the mover's last step is
@@ -1500,6 +1501,7 @@ impl World {
             .iter()
             .flat_map(|h| h.halted_targets())
             .collect();
+        self.field_vm.record_behind_stepping = !self.field_vm.helper_contexts.is_empty();
         if self.run_spawned_record_slice(&mut tl, true) {
             self.finish_cutscene_timeline_frame(tl);
         } else {
@@ -2078,8 +2080,9 @@ impl World {
     /// flat `23`) and a record's (`conc2` `P2[11]`, `nilboa` `P2[7]`). Left to
     /// the next tick, off the game-frame grid, every wait the record opened
     /// with ran two vsyncs long, and the slice's one-off work was dropped
-    /// from the frame's price. `uru` `P2[30]` / `[32]` / `[34]` do stand last,
-    /// and their spawn runs a frame on; the port keeps no list order to tell.
+    /// from the frame's price. A spawner that stands last
+    /// ([`Self::record_spawn_waits_a_walk`]: `uru` `P2[30]` and `P2[34]`)
+    /// leaves its record for the next frame, and this is not called.
     ///
     /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0
     pub fn step_last_helper_in_spawn_pass(&mut self) {
@@ -2154,7 +2157,14 @@ impl World {
                     .flat_map(|(_, h)| h.halted_targets()),
             );
             self.field_vm.halted_elsewhere = halted;
+            self.field_vm.record_behind_stepping = i + 1 < contexts.len();
             let tl = &mut contexts[i];
+            if tl.waits_next_walk {
+                if !self.clock.script_slice_due() {
+                    continue;
+                }
+                tl.waits_next_walk = false;
+            }
             drop_one_frame_held_box(&mut tl.held_box);
             // Parked on a card's page: the pager types it and presses for
             // itself, as on the modal timeline.

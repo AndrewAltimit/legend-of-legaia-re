@@ -363,7 +363,8 @@ fn every_shipped_burst_stacks_the_depth_its_cadence_buys_or_skip() {
     // Peak simultaneous clones per scene, measured by replaying each burst
     // against the port's own pool at the cadence the script asks for. The
     // depth is not a constant of the opcode: it is `ceil(lifetime / cadence)`,
-    // and the disc spans 2..=6 because the cadence operand does.
+    // and the disc spans 2..=5 because the cadence operand does. A clone spawned
+    // behind a live one has spent its first step on the frame it appears.
     let mut peak_per_scene: BTreeMap<&str, usize> = BTreeMap::new();
     let mut seated_total = 0usize;
     let mut dropped_total = 0usize;
@@ -386,6 +387,10 @@ fn every_shipped_burst_stacks_the_depth_its_cadence_buys_or_skip() {
                     .collect();
                 w.field_bytecode = s.bytes.clone();
                 w.field_pc = 0;
+                // Every shipped site is a record's, whose later clones find
+                // the earlier ones linked behind it.
+                w.field_vm.in_spawned_record_slice = true;
+                w.frame += 1;
                 w.step_field().expect("the clone instruction stepped");
                 assert_eq!(w.field_pc, 8, "{scene} P{partition}[{record}] advanced 8");
 
@@ -438,7 +443,7 @@ fn every_shipped_burst_stacks_the_depth_its_cadence_buys_or_skip() {
             ("kor5", 5),
             ("nilboa", 5),
             ("noaru", 5),
-            ("retona", 6),
+            ("retona", 5),
             ("urudre3", 5),
             ("vozz", 2),
         ]

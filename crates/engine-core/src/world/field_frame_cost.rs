@@ -2615,6 +2615,60 @@ impl World {
                 for (k, n) in bank.iter_mut().zip(m.kinds) {
                     *k += u32::from(n);
                 }
+                // Its primitives by their leaf outcome at the pose it froze,
+                // as its source's are above.
+                let live;
+                let geom = match a.clone_of {
+                    Some(crate::world::EasedMoveTarget::Placement(slot)) => {
+                        live = self.field_live_model_cost(slot);
+                        match live.as_deref() {
+                            Some(l) => Some(&l.posed),
+                            None => table
+                                .npc_posed
+                                .get(usize::from(slot))
+                                .and_then(|&pi| table.posed_geoms.get(pi as usize)),
+                        }
+                    }
+                    _ => table
+                        .player_posed
+                        .and_then(|pi| table.posed_geoms.get(pi as usize)),
+                };
+                if self.toggles.field_cost_actor_outcomes
+                    && let Some(g) = outcome_gte.as_ref()
+                    && let Some(geom) = geom
+                {
+                    let pose = &a.clone_pose;
+                    let t = super::field_deco_outcomes::DecoTransform::new(
+                        g,
+                        at.map(i32::from),
+                        [0, pose.yaw, 0],
+                    );
+                    let (c, k) = geom.price(
+                        cued,
+                        false,
+                        None,
+                        match a.clone_of {
+                            Some(crate::world::EasedMoveTarget::Placement(slot)) => {
+                                self.npcs.clip_bones.get(&slot).copied()
+                            }
+                            _ => None,
+                        },
+                        &pose.bones,
+                        |_, _| None,
+                        &t,
+                        &mut posed_verts,
+                        &mut scratch,
+                    );
+                    f.npc_outcome_cycles_x10 += c as u64;
+                    let priced = if cued {
+                        &mut f.npc_cued_outcome_kinds
+                    } else {
+                        &mut f.npc_plain_outcome_kinds
+                    };
+                    for (a, b) in priced.iter_mut().zip(k) {
+                        *a += b;
+                    }
+                }
             }
         }
         f.list_actors = self.actors.iter().filter(|a| a.active).count() as u32;

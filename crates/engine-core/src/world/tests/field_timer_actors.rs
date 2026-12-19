@@ -431,3 +431,21 @@ fn a_field_clone_names_the_body_it_copied() {
         legaia_engine_field::actor_handler::ActorHandler::ClipFade
     );
 }
+
+/// A clone's one handler is its fade (`FUN_801D820C`): the part tick, which
+/// drains `+0x54` as a timer, does not run on it, and the fade rate holds.
+#[test]
+fn a_field_clone_fades_at_a_constant_rate() {
+    let mut world = field_world();
+    world.player_actor_slot = Some(1);
+    world.spawn_actor(1);
+    let slot = world
+        .spawn_actor_clone(0xF8, 0x0028_3C3C, 178)
+        .expect("the pool seats the clone");
+    for n in 1..=3 {
+        world.clock.frame_step = 2;
+        world.tick_actor_physics();
+        world.tick_handler_actors(2);
+        assert_eq!(world.actors[slot].physics.focal_envelope, n * 356);
+    }
+}

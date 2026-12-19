@@ -150,6 +150,11 @@ too. `FUN_8003AB2C` binds it to an actor whose tick is the SYSTEM entity SM
 - a pass already open (`0x100` up) continues (`0x801DA78C`);
 - a new pass starts only while the player's `+0x10 & 0x80000` is down
   (`0x801DA794..0x801DA7AC`), i.e. while no other context holds the player.
+  The system node stands ahead of every record in the walk, so it reads the bit
+  as the records left it a frame ago: a record that closes frees the pass on the
+  frame after (`town0b` `P2[19]` and `P2[28]` park on their `21`, and the scene
+  script's zone shot lands a game frame later). Port:
+  `FieldVmState::engaged_ahead_of_records`.
 
 A scene's system loop therefore sits out an NPC beat, a spawned record or a
 cutscene. In `town0c`, `P1[0]`'s loop tests `0x5C0` and spawns the bee

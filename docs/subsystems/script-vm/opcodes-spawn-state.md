@@ -37,10 +37,17 @@ The new record takes its first slice in the game frame that spawned it.
 `FUN_8002519C` reads each node's link before it ticks the node (`lw s1,(s1)` at
 `0x800251D8`), so the walk reaches the record behind its spawner. The one
 exception is a spawner that stands last on the list: its link reads zero, and
-the record waits for the next frame (`uru` `P2[30]`, `[32]` and `[34]`,
-against `conc2` `P2[11]` and the credits' `edkorout`). The port keeps no list
-order and always takes the first case
-(`World::step_last_helper_in_spawn_pass`).
+the record waits for the next frame.
+
+What stands behind a record is whatever was appended since it was: the camera
+mover `FUN_801DC0BC` of a live glide, an arc's helper and watcher, a colour
+tween, a later record. A node that marked itself dead stays linked for two more
+walks. Four films show both cases: `uru` `P2[30]` and `P2[34]` spawn with their
+glide dead, and the new record reads its opening PC for a frame; `uru` `P2[32]`
+spawns with `85` frames of its glide to run and `conc2` `P2[11]` behind other
+nodes, and theirs is past its first slice on the vsync it appears. The system
+script never stands last. Port: `World::record_spawn_waits_a_walk`, then
+`World::step_last_helper_in_spawn_pass` or `CutsceneTimeline::waits_next_walk`.
 
 ### `0x49` STATE_RESUME
 

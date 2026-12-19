@@ -119,8 +119,58 @@ impl World {
         // at the next pass in the retail films, where a mover armed with
         // none behind the record reads `0` (`nilboa` `P2[85]`'s third).
         // REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
+        !self.node_linked_behind_records()
+    }
+
+    /// Whether a record op `44` spawns from the executing context waits for
+    /// the next frame's walk: its spawner stands last on list `0`, so the
+    /// walk `FUN_8002519C` has already read a zero link. A live camera mover
+    /// behind it, a later record, or any node
+    /// [`Self::node_linked_behind_records`] counts leaves the spawner a link
+    /// to follow, and the walk goes on to the new record in the same frame.
+    ///
+    /// `uru` `P2[30]` and `P2[34]` spawn with their glide dead and read the
+    /// new record on its opening PC for a frame; `P2[32]` spawns with `85`
+    /// frames of its glide to run and `conc2` `P2[11]` behind other nodes,
+    /// and theirs is past its first slice on the vsync it appears.
+    // REF: FUN_8002519C, FUN_80020DE0, FUN_8003BDE0
+    pub(crate) fn record_spawn_waits_a_walk(&self) -> bool {
+        // A mover this very slice linked is past the walk's end with the
+        // node asked about, as the pool actors of one slice are below.
+        let live_mover = (self.camera.state.glide_frames > 0
+            || self.field_vm.glide_lands_next_walk)
+            && self.field_vm.mover_linked_tick != self.frame;
+        self.field_vm.in_spawned_record_slice
+            && !self.field_vm.record_behind_stepping
+            && !live_mover
+            && !self.node_linked_behind_records()
+    }
+
+    /// Whether a pool actor the executing script appends to list `0` takes
+    /// its first tick in the same frame's walk. One a talk or a touched
+    /// object spawns does not (its context runs on list `2`, walked after
+    /// the whole of list `0`); one the system script spawns does (nodes stand
+    /// behind it for the whole scene); a record's does unless the record
+    /// stands last ([`Self::record_spawn_waits_a_walk`]).
+    ///
+    /// `kor5` `P2[3]` leaves an after-image of its jumper (`4C 14`) every
+    /// few frames of the arc: in retail RAM the first one, linked in the
+    /// slice that starts the arc and its glide, holds fraction `0` for a
+    /// frame, and each later one reads a step (`356`) on the vsync it
+    /// appears.
+    // REF: FUN_8002519C, FUN_80020DE0, FUN_801D835C
+    pub(crate) fn appended_actor_ticks_this_walk(&self) -> bool {
+        if self.field_vm.in_spawned_record_slice {
+            return !self.record_spawn_waits_a_walk();
+        }
+        self.dialog.inline.is_none() && !self.dialog.stepping_inline
+    }
+
+    /// Whether a node other than a live camera mover or another record is
+    /// linked on list `0` behind the record contexts.
+    fn node_linked_behind_records(&self) -> bool {
         if self.field_vm.dead_mover_slices > 0 {
-            return false;
+            return true;
         }
         // So does an arc pair (`FUN_801D25EC` links its helper and watcher at
         // the tail of list `0`) the walk has reached, live or dead and still
@@ -134,7 +184,7 @@ impl World {
         // (`7028`).
         // REF: FUN_801D25EC, FUN_8002519C
         if self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh) {
-            return false;
+            return true;
         }
         // So does a pool actor a record spawned that retired on one of the
         // last two walks: dead (`+0x10 & 8`), it stays linked until the walk
@@ -146,7 +196,7 @@ impl World {
         // moves on at `1888`, where waiting a frame put it at `1890`.
         // REF: FUN_8002519C, FUN_801DDC20
         if self.field_vm.dead_pool_slices > 0 {
-            return false;
+            return true;
         }
         // So does a floor-ladder oscillator (`4C 90`, `FUN_801DDE34`) a
         // record seated on an earlier frame: the pool links it at the tail
@@ -164,7 +214,7 @@ impl World {
                 .floor_tier_bob_behind_records
                 .is_some_and(|f| f != self.frame)
         {
-            return false;
+            return true;
         }
         // A pool actor a record spawned (an op-`0x34` colour tween, say)
         // links at the tail of list `0` behind the records, so while one
@@ -182,8 +232,7 @@ impl World {
         // `34 00`) and glides (`45 0B .. 90 01`) in one slice, and retail's
         // camera first moves a game frame after the op
         // (`uru_p2_34` vsync `1918` / `1922`).
-        !self
-            .actors
+        self.actors
             .iter()
             .any(|a| a.active && a.spawned_after_records && a.spawn_tick != self.frame)
     }
@@ -787,6 +836,32 @@ mod tests {
             60,
             "a list-2 record walks after the mover"
         );
+    }
+
+    /// A record's spawn is reached in the spawning walk only with a node
+    /// behind the record to follow: a mover an earlier frame linked, or a
+    /// later record. A mover the same slice linked is past the walk's end.
+    #[test]
+    fn a_spawn_from_the_last_record_waits_for_the_next_walk() {
+        let mut w = World::default();
+        assert!(
+            !w.record_spawn_waits_a_walk(),
+            "the system script never stands last"
+        );
+        w.field_vm.in_spawned_record_slice = true;
+        assert!(w.record_spawn_waits_a_walk(), "nothing behind the record");
+        assert!(!w.appended_actor_ticks_this_walk());
+        w.frame = 10;
+        w.camera.state.glide_frames = 85;
+        w.field_vm.mover_linked_tick = 10;
+        assert!(w.record_spawn_waits_a_walk(), "linked by this very slice");
+        w.frame = 12;
+        assert!(!w.record_spawn_waits_a_walk(), "a live mover stands behind");
+        assert!(w.appended_actor_ticks_this_walk());
+        w.camera.state.glide_frames = 0;
+        assert!(w.record_spawn_waits_a_walk(), "the mover is gone");
+        w.field_vm.record_behind_stepping = true;
+        assert!(!w.record_spawn_waits_a_walk(), "another record behind");
     }
 
     /// A snap kills the live mover but leaves its node linked behind the

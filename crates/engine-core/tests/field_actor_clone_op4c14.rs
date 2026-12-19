@@ -58,6 +58,9 @@ fn clones(w: &World) -> Vec<usize> {
 #[test]
 fn the_instruction_is_eight_bytes_and_seats_a_clone() {
     let mut w = world_with_source();
+    // A record that stands last on the list: its clone waits for the next
+    // walk and holds fraction `0`.
+    w.field_vm.in_spawned_record_slice = true;
     w.field_bytecode = CLONE_INSN.to_vec();
     w.field_pc = 0;
     w.step_field().expect("the script stepped");
@@ -126,6 +129,7 @@ fn an_unresolvable_source_seats_nothing_but_still_advances_eight() {
 #[test]
 fn the_world_handler_pass_ticks_the_clone_out_and_retires_it() {
     let mut w = world_with_source();
+    w.field_vm.in_spawned_record_slice = true;
     w.field_bytecode = CLONE_INSN.to_vec();
     w.field_pc = 0;
     w.step_field().expect("the script stepped");
@@ -166,4 +170,25 @@ fn a_burst_seats_one_clone_per_instruction() {
     }
     assert_eq!(w.field_pc, 24);
     assert_eq!(clones(&w).len(), 3);
+}
+
+/// With a node behind the record the walk that spawned a clone goes on to it:
+/// `kor5` `P2[3]`'s first after-image reads `+0x78 = 0` for a frame and the
+/// next one `356`, a step of its rate, on the vsync it appears.
+#[test]
+fn a_clone_behind_a_live_one_takes_its_first_step_at_once() {
+    let mut w = world_with_source();
+    w.field_vm.in_spawned_record_slice = true;
+    w.clock.frame_step = 2;
+    let mut fractions = Vec::new();
+    for _ in 0..2 {
+        let before = clones(&w);
+        w.field_bytecode = CLONE_INSN.to_vec();
+        w.field_pc = 0;
+        w.step_field().expect("the script stepped");
+        let new = clones(&w).into_iter().find(|s| !before.contains(s));
+        fractions.push(w.actors[new.expect("seated")].physics.focal_envelope);
+        w.frame += 2;
+    }
+    assert_eq!(fractions, [0, 2 * 0x199]);
 }
