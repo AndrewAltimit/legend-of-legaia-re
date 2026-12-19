@@ -797,6 +797,26 @@ pub(super) fn apply_debug_seat_env(session: &mut NativeSession) {
     }
 }
 
+/// `LEGAIA_SEAT_W87H_PLAYER_RIG=<model>:<party bank>:<override>` (the
+/// retail-compare image channel): a state's script-swapped player body
+/// (`World::seed_player_rig`).
+pub(super) fn apply_capture_player_rig(session: &mut NativeSession) {
+    let Ok(v) = std::env::var("LEGAIA_SEAT_W87H_PLAYER_RIG") else {
+        return;
+    };
+    let mut f = v.split(':');
+    let rig = (|| {
+        Some((
+            f.next()?.parse().ok()?,
+            f.next()? == "1",
+            f.next()?.parse().ok()?,
+        ))
+    })();
+    if let Some((model, party, over)) = rig {
+        session.host.world.seed_player_rig(model, party, over);
+    }
+}
+
 /// The retail-compare image channel's palette seeds: a retail state's live
 /// CLUT-cell cycler snapshots (`LEGAIA_SEAT_CLUT_FX`) and its scroller rects
 /// with their captured texels (`LEGAIA_SEAT_VRAM_RECTS=<file>`).

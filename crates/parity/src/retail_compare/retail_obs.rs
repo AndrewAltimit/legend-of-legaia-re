@@ -428,6 +428,9 @@ pub struct RetailObs {
     /// ([`retail_object_exempt_bits`]): the walk film's seat of a door the
     /// state holds open.
     pub object_exempt: Vec<(u16, u32)>,
+    /// The player's script-swapped body ([`retail_player_rig`]), handed to
+    /// the image child as `LEGAIA_SEAT_W87H_PLAYER_RIG`.
+    pub player_rig: Option<(i16, bool, u8)>,
     /// The player's clip words ([`retail_player_clip`]), handed to the image
     /// child as `LEGAIA_SEAT_PLAYER_CLIP`.
     pub player_clip: Option<ObjectClipSeed>,
@@ -979,6 +982,9 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            player_rig: (class == StateClass::Field)
+                .then(|| retail_player_rig(ram))
+                .flatten(),
             player_clip: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_player_clip(ram)
             } else {
@@ -1544,6 +1550,12 @@ impl RetailObs {
             if !rebound.is_empty() {
                 env.push(("LEGAIA_SEAT_W87H_DISPLAYED_CLIPS", rebound.join(",")));
             }
+        }
+        if let Some((model, party, over)) = self.player_rig {
+            env.push((
+                "LEGAIA_SEAT_W87H_PLAYER_RIG",
+                format!("{model}:{}:{over}", u8::from(party)),
+            ));
         }
         if let Some(c) = self.player_clip {
             env.push(("LEGAIA_SEAT_PLAYER_CLIP", object_clips_env(&[c])));

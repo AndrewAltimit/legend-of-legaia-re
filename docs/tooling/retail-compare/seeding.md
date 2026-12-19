@@ -199,6 +199,13 @@ is). `concnow_noa_calls_displayed` (the `concnow` party's still paged one line o
 (flat `50`) on clip `21` cursor `120` on its displayed pass and on clip `20` a pass later: `.8677`
 on the newer clip, `.9907` bound, `.8913` with the sidecar unread.
 
+A player a script has re-staged onto a scene model (op `4C 50`) is seated with that body
+(`retail_player_rig`, `LEGAIA_SEAT_W87H_PLAYER_RIG`): the model off its node's `+0x64`, the
+party-bank bit and the clip override `_DAT_8007B6AC` (op `4C CE`), under which a party-flagged clip
+is a scene record. `urudre1` makes Vahn a child that way (model `0x5D`, override `0x12`), and
+`urudre1_house_free` stands in free roam past the record that ran the ops. It drew the grown body
+before the seat, at `.9941`, and reads `.9996`.
+
 ### Run-on recaptures
 
 A state run on with no input at all and saved with its sidecar

@@ -1016,6 +1016,16 @@ impl World {
         Some(was)
     }
 
+    /// Stand the player on a state's swapped body: the scene model a script
+    /// re-staged it onto (op `4C 50`), its party-bank bit and the clip
+    /// override (op `4C CE`). A state resumed into free roam has left the
+    /// record that ran those ops (`urudre1`'s child Vahn).
+    pub fn seed_player_rig(&mut self, model: i16, party_bank: bool, clip_override: u8) {
+        self.field_player_set_model(model);
+        self.locomotion.player_party_bank = party_bank;
+        self.locomotion.clip_override = u32::from(clip_override);
+    }
+
     /// Stand the player on a state's party-bank clip words, on the frame the
     /// retail comparison's image child captures: which frame of the run a
     /// pad-driven capture stands on is walk history the seat never replayed.

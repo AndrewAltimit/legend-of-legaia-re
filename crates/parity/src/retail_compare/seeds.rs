@@ -1563,11 +1563,32 @@ pub fn retail_player_clip_ram(ram: &[u8]) -> Option<ObjectClipSeed> {
     player_clip_seed(ram, false)
 }
 
+/// The clip override `_DAT_8007B6AC` (field-VM op `4C CE`).
+const PLAYER_CLIP_OVERRIDE: u32 = 0x8007_B6AC;
+
+/// The scene model a script has re-staged the player onto (op `4C 50`: the
+/// node's `+0x64` less the scene bank's base), its party-bank bit and the
+/// clip override, as `(model, party bank, override)`. `None` for a player on
+/// its own party body, whose `+0x64` is a party slot below the base.
+pub fn retail_player_rig(ram: &[u8]) -> Option<(i16, bool, u8)> {
+    let p = game_anchors::player_ptr(ram)?;
+    let base = game_anchors::u16_at(ram, MODEL_BANK_BASE) as i16;
+    let model = game_anchors::i16_at(ram, p + 0x64) - base;
+    let party = game_anchors::u32_at(ram, p + 0x10)
+        & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG
+        != 0;
+    (base > 0 && (0..0xF0).contains(&model))
+        .then(|| (model, party, game_anchors::u8_at(ram, PLAYER_CLIP_OVERRIDE)))
+}
+
 fn player_clip_seed(ram: &[u8], displayed: bool) -> Option<ObjectClipSeed> {
     let p = game_anchors::player_ptr(ram)?;
+    // A party-flagged pick under the override binds a scene record too, the
+    // bit cleared around the bind (`legaia_engine_field::field_player_clip`).
     let scene = game_anchors::u32_at(ram, p + 0x10)
         & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG
-        == 0;
+        == 0
+        || game_anchors::u32_at(ram, PLAYER_CLIP_OVERRIDE) != 0;
     // A scene clip is seated only on a player standing still (`+0x14` /
     // `+0x18` where the tick began, `+0x1C` / `+0x20`): a script walking the
     // player (`credits_rimelm_walkaway_pcsx`) draws its pose beside a

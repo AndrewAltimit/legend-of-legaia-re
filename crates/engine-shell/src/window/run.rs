@@ -700,6 +700,7 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     seed_debug_story_flags(&mut session, &debug_seeds);
     apply_debug_seat_env(&mut session);
     apply_capture_palette_seeds(&mut session);
+    apply_capture_player_rig(&mut session);
     teach_debug_spells(&mut session, &debug_seeds);
     apply_rng_seed_env(&mut session);
     apply_start_tile_env(&mut session);
