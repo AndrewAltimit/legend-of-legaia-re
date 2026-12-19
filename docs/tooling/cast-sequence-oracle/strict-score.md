@@ -105,8 +105,11 @@ as a candidate baseline. `--only FILM,..` films some of the gate's films the sam
 to their own rows; `--engine-env K=V` films them with a setting, the correction run a
 [film claim](../pixel-reasons.md#adding-a-reason) is measured on, held to no baseline.
 
-`--sets SET,..` films other batch files of `scripts/ci/film-sets/` the same way. A film with a
-baseline row is held to it, and one without is scored.
+Of the strike set the gate films `50` of `170` (`GATE_FILMS`): one fight for each battle stage,
+and every fight that a rule shared by many was read from. `--sets SET,..` films whole batch files of
+`scripts/ci/film-sets/` the same way, so `--gate --sets strike` is the run to make after a change
+to a battle body, a reaction or a spark. A film with a baseline row is held to it, and one without
+is scored.
 
 ## The step agreement table
 

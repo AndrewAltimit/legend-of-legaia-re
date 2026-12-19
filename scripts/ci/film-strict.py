@@ -61,6 +61,19 @@ REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "film-strict-baseline.json"
 DRIVER = REPO / "scripts" / "ci" / "cast-sequence.py"
 GATE_SETS = ("seru", "enemy", "arts", "strike", "item")
+# Of the strike set the gate films one fight a battle stage, and every fight a shared rule was read
+# from (a double hit, a floor ring, a death, a spun backdrop); `--sets strike` films all 170.
+GATE_FILMS = {"strike": frozenset(f"{n}_strike" for n in """
+    balden_swordie_v2 bubu2_wailing_bird bylon_theeder_v2 cave01_red_piura chitei2_gilium deene_garnet
+    deroa_iota_v2 dohaty_dohati dolk_drake_ghost doman_killer_wolf garmel_zeto geremi_kabuki_rat
+    jagaroom_van_saryu jou_spoon_v3 jou_cort_181 jouind_gilium_lv3 kor_shade kor_gaza_166 korb2_ghost_knight
+    map01_ostrich map01_gobu_gobu map02_wolf map02_hell_s_trigger map02_killer_bison map03_speed_wolf
+    map03_death_trigger map03_scale_lizard map03_heavy_grude map03_acid_slime nilboa_che_delilas
+    nilboa_lucifer noaru_songi retockin_skull_knight retona_lip_king rikuroa_caruban rikuroa2_pump_bat
+    ropeway_curry_devil rugi_slippery rugi_puera_v2 stone_zenoir_v2 taiku_topaz teien_berserker
+    tower_guardian town01_tetsu tunnela_mad_bird tunnelb_stone_lizard tunnelc_freed uru2_nurga vell_lippian
+    vozz_viguro
+""".split())}
 # Where a film whose line names no recording (`--retail-from`) keeps its own.
 RECORDINGS = ("captures/w48-A2/rec/enemy", "captures/w48-A2/rec/enemy2", "captures/w48-A2/rec/seru", "captures/film-retail")
 # The shell's settings a film may see; any other would reach the engine and void the score.
@@ -234,9 +247,10 @@ def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
     """Film the gate's sets (or `sets`), or the films `only` names. `None` when no recording
     of them is on this machine."""
     todo, bad = [], []
+    kept = GATE_FILMS if sets == GATE_SETS else {}
     for name in sets:
         for line in (REPO / "scripts" / "ci" / "film-sets" / f"{name}.txt").read_text().splitlines():
-            if (words := shlex.split(line.split("#", 1)[0])) and (not only or words[0] in only):
+            if (words := shlex.split(line.split("#", 1)[0])) and words[0] in (only or kept.get(name, {words[0]})):
                 rec = recording(words[0], words[1:])
                 todo.append((words[0], words[1:], rec, out / name))
                 if rec is None:
