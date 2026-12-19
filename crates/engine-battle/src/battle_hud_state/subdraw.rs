@@ -371,3 +371,55 @@ pub fn record_motion(step: usize, record: u8) -> Option<RecordMotion> {
     let (a, b) = placement_seats(record)?;
     Some(RecordMotion::of(a, b, mode))
 }
+
+/// The two list keys of every placement record (`+0x00`, `+0x01` of
+/// `0x80076C10 + id * 0x18`), by record id: the first for a record raised on
+/// seat A, the second on seat B.
+///
+/// `FUN_801D8DE8` hands `FUN_8003541C` the one for the mode it raises the
+/// record in (`lbu a0,0x0(s0)` at `0x801D92E8`, `lbu a0,0x1(s0)` at
+/// `0x801D935C`), and the actor list is sorted on it. `FUN_80031D00` walks
+/// the list from its head and links every actor into one ordering-table slot,
+/// which draws its last link first: where two records cross, the **lower key
+/// is on top**. So a step that brings a window in raises it over the pieces it
+/// sends off, and one that sends it away puts it under the pieces coming in.
+#[rustfmt::skip]
+pub const PLACEMENT_KEYS: [(u8, u8); 0x65] = [
+    (3, 3), (3, 3), (3, 3), (4, 4), (4, 4), (28, 4), (39, 43), (39, 43),
+    (15, 21), (16, 22), (17, 23), (18, 24), (36, 36), (36, 36), (36, 36), (42, 42),
+    (26, 26), (26, 26), (26, 26), (27, 27), (27, 27), (27, 27), (20, 20), (16, 42),
+    (20, 20), (16, 42), (35, 35), (15, 21), (16, 22), (17, 23), (18, 24), (37, 37),
+    (5, 5), (6, 6), (7, 7), (8, 8), (9, 9), (10, 10), (11, 11), (12, 12),
+    (13, 13), (15, 21), (21, 15), (29, 29), (30, 30), (31, 31), (32, 32), (33, 33),
+    (34, 34), (35, 35), (36, 36), (37, 37), (39, 43), (29, 29), (30, 30), (31, 31),
+    (32, 32), (33, 33), (34, 34), (38, 38), (38, 38), (15, 21), (15, 21), (3, 3),
+    (4, 4), (39, 43), (39, 43), (39, 43), (35, 35), (35, 35), (35, 35), (35, 35),
+    (35, 35), (35, 35), (35, 35), (35, 35), (33, 46), (33, 46), (40, 44), (41, 45),
+    (5, 5), (6, 6), (19, 25), (19, 25), (15, 21), (16, 22), (15, 21), (16, 22),
+    (17, 23), (7, 7), (39, 43), (3, 3), (5, 5), (6, 6), (7, 7), (8, 8),
+    (12, 12), (11, 11), (10, 10), (9, 9), (13, 13),
+];
+
+/// Every record's list key this frame: the step that last raised the HUD
+/// names the mode, and a record it leaves out was raised on seat A.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RecordKeys {
+    /// The sub-draw step in flight, if one is.
+    pub step: Option<u8>,
+}
+
+impl RecordKeys {
+    /// `record`'s key on the actor list; a record past the table sorts last.
+    ///
+    /// PORT: FUN_801D8DE8 (the key pick, `0x801D92E0..0x801D9390`)
+    pub fn key(&self, record: u8) -> u8 {
+        let Some(&(a, b)) = PLACEMENT_KEYS.get(usize::from(record)) else {
+            return u8::MAX;
+        };
+        let mode = self
+            .step
+            .and_then(|s| table_mode(usize::from(s), record))
+            .unwrap_or(0);
+        if mode & 1 == 0 { a } else { b }
+    }
+}

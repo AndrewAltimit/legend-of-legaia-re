@@ -37,11 +37,10 @@ SHARED_COMPOSERS: dict[Path, tuple[str, ...]] = {
     REPO / "crates" / "engine-screens" / "src": (
         "shop_overlay_frame",
         "battle_hud_frame_draws",
-        "battle_chrome_sprite_draws",
-        "battle_chrome_sprite_draws_and_glides",
+        "battle_sprite_layer",
         "field_menu_root_draws",
         "field_menu_sub_draws",
-        "battle_text_draws",
+        "battle_text_layer",
         "dialog_box_chrome_draws",
         "dialog_box_text_draws",
         "field_party_hud_draws",

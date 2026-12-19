@@ -67,6 +67,7 @@ mod dialog_reading_box;
 pub mod expansion_modes;
 pub mod field_party_hud;
 pub mod fishing;
+pub mod hud_stack;
 mod incense_notice_box;
 pub mod menu;
 pub mod minigame_fx;

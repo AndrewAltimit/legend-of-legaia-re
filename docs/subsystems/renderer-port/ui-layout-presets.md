@@ -240,7 +240,7 @@ ring or the item window onto the trail - would be placed by one rule and then
 the other, jumping sideways where it crossed. The battle HUD builder names
 each such glide (`BattleHudDraws::glides`, a `ui_layout::Glide`: where the
 tab is drawn, where the glide raised it, where it lands;
-`battle_screens::battle_layout_glides` hands them to both hosts), and
+`battle_screens::battle_sprite_layer` hands them to both hosts), and
 `apply_glides` places its draws by the starting rule shifted toward the
 landing rule's place by how far along the glide it is: it leaves where the
 ring's rule draws it, lands where the trail's does, and moves one way

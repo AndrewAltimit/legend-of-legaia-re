@@ -870,12 +870,43 @@ fn clip_glyph_under(
     Some((cell, src_x))
 }
 
+/// Each chip's plate in the cluster's sprite list ([`battle_command_chip_sprites`],
+/// built at index `at` of its own list) as a [`crate::hud_stack::StackRun`]
+/// of the chip's `keys` entry. The glyph and the marks drawn after the plates
+/// go with the last.
+pub fn chip_plate_runs(
+    out: &mut Vec<crate::hud_stack::StackRun>,
+    frame: &BattleCommandMenuFrame<'_>,
+    keys: [u8; 4],
+    at: usize,
+) {
+    let tiles = (frame.phase.cluster().interior_w + PLATE_BODY_W - 1) / PLATE_BODY_W;
+    let n = 2 + tiles as usize;
+    let mut from = at;
+    for i in (0..frame.chips.len().min(frame.phase.seats().len())).rev() {
+        if frame.chip_hidden(i) {
+            continue;
+        }
+        out.push(crate::hud_stack::StackRun::new(
+            keys.get(i).copied().unwrap_or(u8::MAX),
+            true,
+            from..from + n,
+        ));
+        from += n;
+    }
+}
+
 /// The command cluster's text half: each chip's label left-aligned in its
 /// interior, or a single `-` when the command cannot be chosen, cut where
-/// an earlier chip's plate lies over it ([`chip_plate_rect`]).
+/// an earlier chip's plate lies over it ([`chip_plate_rect`]). Each label is
+/// pushed onto `runs` as one of its `keys` entry, the list starting at index
+/// `at` of its own.
 pub fn battle_command_chip_text(
     font: &legaia_font::Font,
     frame: &BattleCommandMenuFrame<'_>,
+    keys: [u8; 4],
+    runs: &mut Vec<crate::hud_stack::StackRun>,
+    at: usize,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<TextDraw> {
@@ -891,6 +922,7 @@ pub fn battle_command_chip_text(
         let layout = font.layout_ascii(text);
         let (lx, ly) = seat.label_seat();
         let (dx, dy) = frame.offsets.get(i).copied().unwrap_or((0, 0));
+        let from = out.len();
         let over: Vec<_> = (0..i).filter_map(|j| chip_plate_rect(frame, j)).collect();
         for g in &layout.glyphs {
             let cell = (
@@ -913,6 +945,11 @@ pub fn battle_command_chip_text(
                 color: ink,
             });
         }
+        runs.push(crate::hud_stack::StackRun::new(
+            keys.get(i).copied().unwrap_or(u8::MAX),
+            false,
+            at + from..at + out.len(),
+        ));
     }
     out
 }
@@ -920,6 +957,15 @@ pub fn battle_command_chip_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn chip_text(
+        font: &legaia_font::Font,
+        frame: &BattleCommandMenuFrame<'_>,
+        origin: (i32, i32),
+        scale: u32,
+    ) -> Vec<TextDraw> {
+        battle_command_chip_text(font, frame, [0; 4], &mut Vec::new(), 0, origin, scale)
+    }
 
     fn chips(n: usize) -> Vec<CommandChipView<'static>> {
         const LABELS: [&str; 4] = ["Item", "Attack", "Meta", "Spirit"];
@@ -1271,9 +1317,9 @@ mod tests {
         // ... and its label is one glyph wide.
         let dash = font.layout_ascii("-").glyphs.len();
         let word = font.layout_ascii("Spirit").glyphs.len();
-        let with = battle_command_chip_text(&font, &frame, (0, 0), 1).len();
+        let with = chip_text(&font, &frame, (0, 0), 1).len();
         all[3].enabled = true;
-        let without = battle_command_chip_text(&font, &ring(&all, 0), (0, 0), 1).len();
+        let without = chip_text(&font, &ring(&all, 0), (0, 0), 1).len();
         assert_eq!(without - with, word - dash);
     }
 
@@ -1344,8 +1390,8 @@ mod tests {
         for (r, o) in a.iter().zip(&b).skip(5).take(5) {
             assert_eq!(o.dst.0, r.dst.0 + 38 * 2);
         }
-        let ta = battle_command_chip_text(&font, &rest, (0, 0), 2);
-        let tb = battle_command_chip_text(&font, &open, (0, 0), 2);
+        let ta = chip_text(&font, &rest, (0, 0), 2);
+        let tb = chip_text(&font, &open, (0, 0), 2);
         // Folded onto one seat, the second chip's label lies under the
         // first chip's plate but where it runs past the plate's right edge;
         // the first's label moves with its plate.
@@ -1373,7 +1419,7 @@ mod tests {
         };
         let (_, _, edge, _) = chip_plate_rect(&frame, 0).unwrap();
         let first = font.layout_ascii(all[0].label).glyphs.len();
-        let text = battle_command_chip_text(&font, &frame, (0, 0), 1);
+        let text = chip_text(&font, &frame, (0, 0), 1);
         assert!(text.len() > first, "part of the second label shows");
         for t in &text[first..] {
             assert!(t.dst.0 >= edge, "a glyph left of the covering plate's edge");

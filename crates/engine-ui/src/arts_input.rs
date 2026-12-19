@@ -686,6 +686,48 @@ impl ArtsInputFrame<'_> {
             .collect()
     }
 
+    /// The screen's `draws` (as [`arts_input_chrome_draws`] built them, the
+    /// first at index `at` of its list) as runs for
+    /// [`crate::hud_stack::stack`]: each direction chip on its own key
+    /// (`chip_keys`, in [`ChipDirection::seat_slot`] order: records `0x1B`,
+    /// `0x1C`, `0x1D`, `0x1E`), the bar and its pennants on `bar_key`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn push_runs(
+        &self,
+        out: &mut Vec<crate::hud_stack::StackRun>,
+        rects: &ArtsInputAtlasRects,
+        draws: &[SpriteDraw],
+        at: usize,
+        (chip_keys, bar_key): ([u8; 4], u8),
+        stage_origin: (i32, i32),
+        stage_scale: u32,
+    ) {
+        let s = stage_scale.max(1) as i32;
+        let chips = [
+            ChipDirection::High,
+            ChipDirection::Left,
+            ChipDirection::Right,
+            ChipDirection::Low,
+        ]
+        .map(|dir| {
+            let [_, y, w, h] = self.chip_rest_rect(rects, dir);
+            let x = self.chip_anchor(dir).0 - rects.chip_cap_l.2 as i32;
+            (
+                chip_keys[dir.seat_slot()],
+                [x, y, x + w, y + h].map(|v| v * s),
+            )
+        });
+        let shown = self.chips_visible();
+        crate::hud_stack::push_runs(out, draws, at, |d| {
+            let cx = d.dst.0 + (d.dst.2 / 2) as i32 - stage_origin.0;
+            let cy = d.dst.1 + (d.dst.3 / 2) as i32 - stage_origin.1;
+            let chip = chips.iter().find(|(_, [x0, y0, x1, y1])| {
+                shown && (*x0..*x1).contains(&cx) && (*y0..*y1).contains(&cy)
+            });
+            (chip.map_or(bar_key, |c| c.0), true)
+        });
+    }
+
     /// The all-30 cost row - a favored-weapon caster, and the shape every
     /// captured screen was read at.
     pub const FAVORED_CHIP_COSTS: [u16; 4] = [30; 4];

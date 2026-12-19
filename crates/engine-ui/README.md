@@ -139,6 +139,8 @@ navigation logic depends on the GPU backend.
   the Boss Rush intermission and result) as one composition,
   `RulesMenuView`, in the pause menu's own style.
   `legaia-engine-screens::run_rules` projects the session into it.
+- `hud_stack` - which battle-HUD piece stands over which where two cross:
+  plates ordered by retail's list key, words cut under a lower key's plate.
 - `shop_screen` - the gold shop's screen composition: window frames, the
   Buy / Sell / Quit picker, the paged lists and the party-compare column.
   `legaia-engine-screens` projects the live shop state into it.

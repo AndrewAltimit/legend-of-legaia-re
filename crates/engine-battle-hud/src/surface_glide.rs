@@ -18,7 +18,7 @@
 //! the port seats itself (a chip widened by its cost, a breadcrumb after the
 //! plaque's name) passes its own rest ([`surface_record_offset_from`]).
 
-use legaia_engine_battle::battle_hud_state::{RecordMotion, record_motion};
+use legaia_engine_battle::battle_hud_state::{RecordKeys, RecordMotion, record_motion};
 
 /// The record's motion on the surface glide in flight, with the glide's
 /// `(elapsed, total)`, or `None` when no surface glide runs, the step does
@@ -74,6 +74,24 @@ pub fn surface_record_offset(
     let (m, _, _) = surface_record_motion(world, record)?;
     let rest = if seat_off_screen(m.to) { m.from } else { m.to };
     surface_record_offset_from(world, record, rest)
+}
+
+/// The list keys the HUD's records were last raised on
+/// ([`RecordKeys`]: the lower key stands on top where two cross): the mode
+/// each has in the sub-draw step in flight, the round prompt's, the ring's,
+/// the flee confirm's and the commit's exit among them.
+pub fn battle_record_keys(world: &legaia_engine_core::world::World) -> RecordKeys {
+    if world.mode != legaia_engine_mode::mode::SceneMode::Battle {
+        return RecordKeys::default();
+    }
+    let step = world
+        .battle
+        .surface_glide()
+        .map(|(step, _, _)| step)
+        .or_else(|| crate::plaques::ring_open_glide(world).map(|_| 1))
+        .or_else(|| crate::plaques::run_confirm_glide(world).map(|_| 3))
+        .or_else(|| crate::plaques::commit_exit(world).map(|_| 0x24));
+    RecordKeys { step }
 }
 
 /// How far the record's off-screen seat stands from its on-screen one,

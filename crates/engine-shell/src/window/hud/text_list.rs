@@ -905,17 +905,19 @@ impl PlayWindowApp {
         }
         // Battle and Muscle Dome text: the HUD frame's text half, the
         // diagnostic encounter banner and whichever player-driven submenu
-        // owns the frame (`battle_screens::battle_text_draws`, the browser
+        // owns the frame (`battle_screens::battle_text_layer`, the browser
         // page's call too), in surface pixels; then the sparring tutorial's
         // rows and Koru's timed-fight strip, which sit in the 320x240 stage
         // and go through the stage transform the window chrome uses.
         let battle_start = out.len();
-        out.extend(legaia_engine_screens::battle_screens::battle_text_draws(
+        let layer = legaia_engine_screens::battle_screens::battle_text_layer(
             &self.battle_screen_inputs(),
             self.encounter_banner.as_ref().map(|(_, l)| l.as_str()),
             w,
             h,
-        ));
+        );
+        out.extend(layer.texts);
+        ranges.battle_runs = layer.runs;
         if self.session.host.world.mode == SceneMode::Battle {
             let (stage_origin, stage_scale) = self.save_select_stage(w, h);
             let mut draws = legaia_engine_screens::battle_screens::battle_tutorial_stage_draws(
@@ -1004,6 +1006,8 @@ impl PlayWindowApp {
 pub(in crate::window) struct HudGroupRanges {
     /// The battle HUD's texts.
     pub battle: std::ops::Range<usize>,
+    /// Which of them are which HUD piece's, from the range's start.
+    pub battle_runs: Vec<legaia_engine_ui::hud_stack::StackRun>,
     /// The field message layer's texts.
     pub dialogue: std::ops::Range<usize>,
     /// The pause menu's texts (the whole list while it owns the frame).

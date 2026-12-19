@@ -147,7 +147,15 @@ fn cluster(name: &str, phase: bcu::ChipPhase, offs: [i32; 4], keep: [bool; 4]) -
                 origin,
                 scale,
             );
-            draws.extend(bcu::battle_command_chip_text(&font, &frame, origin, scale));
+            draws.extend(bcu::battle_command_chip_text(
+                &font,
+                &frame,
+                [0; 4],
+                &mut Vec::new(),
+                0,
+                origin,
+                scale,
+            ));
             let glides = bcu::chip_side_glides(&frame, offs, &draws, origin, scale);
             (draws, glides)
         }),

@@ -12,15 +12,16 @@
 //! Skip-passes without `LEGAIA_DISC_BIN` or an extracted tree.
 
 use legaia_engine_battle::battle_hud_state::BattleHud;
+use legaia_engine_battle_menus::battle_input::CommandChipPhase;
 use legaia_engine_camera::widescreen::UiLayoutPreset;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_screens::battle_screens::{
-    BattleScreenInputs, arts_input_chrome_draws, battle_chrome_sprite_draws_and_glides,
-    battle_text_draws,
+    BattleScreenInputs, battle_sprite_layer, battle_text_layer,
 };
 use legaia_engine_session::native::NativeSession;
 use legaia_engine_session::session::{BootConfig, FieldLiveOpts};
 use legaia_engine_system::input::PadButton;
+use legaia_engine_ui::hud_stack::{StackRun, stack};
 use legaia_engine_ui::ui_layout::{LayoutFrame, UiGroup, apply_glides};
 use legaia_engine_ui::{BattleChromeRects, SaveMenuAtlasRects, TextDraw};
 use std::collections::BTreeSet;
@@ -165,9 +166,9 @@ fn look(
     for (sw, sh) in SURFACES {
         let frame = LayoutFrame::new(sw, sh, sw);
         let (origin, scale) = (frame.origin, frame.scale);
-        let (mut draws, glides) = battle_chrome_sprite_draws_and_glides(&inputs, sw, sh);
-        draws.extend(arts_input_chrome_draws(w, Some(&rects), origin, scale));
-        draws.extend(battle_text_draws(&inputs, None, sw, sh));
+        let layer = battle_sprite_layer(&inputs, sw, sh);
+        let (mut draws, glides) = (layer.sprites, layer.glides);
+        draws.extend(battle_text_layer(&inputs, None, sw, sh).texts);
         draws.retain(|d| d.dst.2 > 0 && d.dst.3 > 0);
         let of = pieces(&draws);
         let (left, right) = (origin.0, origin.0 + 320 * scale as i32);
@@ -198,6 +199,82 @@ fn look(
     (seen, inside)
 }
 
+/// Stack the frame as both hosts do, at 4:3 and wide, and name what is left
+/// out of retail's order: a plate drawn over one of a lower key it crosses,
+/// or a glyph showing through one. Also how many pairs of pieces crossed.
+fn stacked(
+    session: &NativeSession,
+    hud: &BattleHud,
+    font: &legaia_font::Font,
+) -> (usize, Vec<String>) {
+    let rects = rects();
+    let inputs = BattleScreenInputs {
+        world: &session.host.world,
+        hud,
+        font,
+        chrome: Some(&rects),
+        badges: None,
+        solid_src: None,
+    };
+    let cross = |a: &TextDraw, b: &TextDraw| {
+        let (p, q) = (a.dst, b.dst);
+        p.0 < q.0 + q.2 as i32
+            && q.0 < p.0 + p.2 as i32
+            && p.1 < q.1 + q.3 as i32
+            && q.1 < p.1 + p.3 as i32
+    };
+    let (mut crossed, mut bad) = (0, Vec::new());
+    for ((sw, sh), preset) in [
+        ((960, 720), UiLayoutPreset::Original),
+        ((1920, 1080), UiLayoutPreset::WideLarge),
+    ] {
+        let mut layer = battle_sprite_layer(&inputs, sw, sh);
+        let mut text = battle_text_layer(&inputs, None, sw, sh);
+        let frame = LayoutFrame::new(sw, sh, sw);
+        apply_glides(
+            preset,
+            UiGroup::Battle,
+            &frame,
+            &mut [&mut layer.sprites, &mut text.texts],
+            &layer.glides,
+        );
+        // The stack moves sprites: a tint of its run's key follows each.
+        let key_of = |runs: &[StackRun], i: usize| {
+            runs.iter()
+                .find(|r| (r.start as usize..r.end as usize).contains(&i))
+                .map(|r| r.key)
+        };
+        for i in 0..layer.sprites.len() {
+            layer.sprites[i].color[3] = key_of(&layer.runs, i).map_or(-1.0, f32::from);
+        }
+        stack(&mut layer.sprites, &layer.runs, &mut text.texts, &text.runs);
+        let plates: Vec<_> = layer
+            .sprites
+            .iter()
+            .filter(|s| s.color[3] >= 0.0 && s.dst.2 > 0 && s.dst.3 > 0)
+            .collect();
+        for (i, a) in plates.iter().enumerate() {
+            for b in plates[i + 1..].iter().filter(|b| cross(a, b)) {
+                crossed += usize::from(a.color[3] != b.color[3]);
+                if a.color[3] < b.color[3] {
+                    bad.push(format!("{sw}x{sh}: {:?} over {:?}", b.dst, a.dst));
+                }
+            }
+        }
+        for (i, t) in text.texts.iter().enumerate() {
+            let Some(key) = key_of(&text.runs, i).filter(|_| t.dst.2 > 0 && t.dst.3 > 0) else {
+                continue;
+            };
+            for p in plates.iter().filter(|p| p.color[3] < f32::from(key)) {
+                if cross(t, p) {
+                    bad.push(format!("{sw}x{sh}: a glyph {:?} over {:?}", t.dst, p.dst));
+                }
+            }
+        }
+    }
+    (crossed, bad)
+}
+
 #[test]
 fn a_command_round_draws_nothing_off_the_stage_inside_the_picture() {
     let Some(mut session) = boot() else { return };
@@ -209,6 +286,9 @@ fn a_command_round_draws_nothing_off_the_stage_inside_the_picture() {
     let mut was_off = false;
     let (mut runs, mut presses, mut quiet) = (0, 0, 0);
     let mut armed = false;
+    let mut crossings = 0;
+    // `Run` on its way off the right edge as the ring opens (record 5).
+    let mut run_chip = Vec::new();
     for tick in 0..4000u32 {
         let w = &mut session.host.world;
         if !armed && tick >= 30 {
@@ -246,6 +326,15 @@ fn a_command_round_draws_nothing_off_the_stage_inside_the_picture() {
         let (off, inside) = look(&session, &hud, &font);
         runs += usize::from(off > 0 && !was_off);
         was_off = off > 0;
+        let (n, under) = stacked(&session, &hud, &font);
+        crossings += n;
+        failures.extend(under.iter().map(|f| format!("tick {tick}: {f}")));
+        if let Some(l) = legaia_engine_battle_hud::battle_leaving_command_chips(w)
+            && l.chips.phase == CommandChipPhase::RoundPrompt
+        {
+            assert_eq!(l.hidden, [true, false, true, true], "only `Run` leaves");
+            run_chip.push(l.offsets[1].0);
+        }
         failures.extend(inside.iter().map(|f| format!("tick {tick}: {f}")));
         if presses == ROUND.len() && quiet == 0 && w.battle.command.is_none() && !was_off {
             break;
@@ -256,6 +345,9 @@ fn a_command_round_draws_nothing_off_the_stage_inside_the_picture() {
     for want in [5, 6, 0x0E, 0x10, 0x20, 0x23, 0x2A, 0x2C, 0x2D] {
         assert!(steps.contains(&want), "step {want:#x} ran: {steps:x?}");
     }
+    assert!(crossings > 0, "pieces cross in a round");
+    assert!(run_chip.len() > 8, "`Run` slides off: {run_chip:?}");
+    assert!(run_chip.windows(2).all(|p| p[0] <= p[1]), "{run_chip:?}");
     assert!(runs >= 8, "{runs} runs of off-stage draws");
     assert!(
         failures.is_empty(),

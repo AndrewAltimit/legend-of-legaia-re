@@ -4,8 +4,6 @@ use super::*;
 #[path = "hud/battle_chrome.rs"]
 mod battle_chrome;
 
-#[path = "hud/battle_input_chrome.rs"]
-mod battle_input_chrome;
 #[path = "hud/dialog.rs"]
 mod dialog;
 #[path = "hud/field_party.rs"]

@@ -515,6 +515,11 @@ pub struct LeavingCommandChips {
 /// them - its own record carries it onto the breadcrumb trail - nor is any
 /// arm the step leaves out, which the reset took.
 ///
+/// The round prompt's pair leaves by halves: `Run` off the right edge as the
+/// ring opens (record 5, step 1) and `Begin` off the left as the flee confirm
+/// does (record 2, step 3), each on its blue plate while the other walks up
+/// to the tab seat.
+///
 /// REF: FUN_801D388C, FUN_801D8DE8
 pub fn battle_leaving_command_chips(
     world: &legaia_engine_core::world::World,
@@ -526,6 +531,9 @@ pub fn battle_leaving_command_chips(
         || world.dialog.inline.is_some()
     {
         return None;
+    }
+    if let Some(chips) = round_prompt_leaving(world) {
+        return Some(chips);
     }
     let (step, _, _) = world.battle.surface_glide()?;
     // Each chip's records, the gold-plate twin second: the step re-raises
@@ -626,6 +634,41 @@ pub fn battle_leaving_command_chips(
         });
     }
     None
+}
+
+/// The round prompt's chip the ring (step 1) or the flee confirm (step 3)
+/// sends off the screen as it opens.
+fn round_prompt_leaving(world: &legaia_engine_core::world::World) -> Option<LeavingCommandChips> {
+    use legaia_engine_battle_menus::battle_input::RoundChoice;
+    use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
+    let (chip, record, glide) = match crate::plaques::ring_open_glide(world) {
+        Some(g) => (1, 0x05, g),
+        None => (0, 0x02, crate::plaques::run_confirm_glide(world)?),
+    };
+    let (a, b) = legaia_engine_battle::battle_hud_state::placement_seats(record)?;
+    let mut out = LeavingCommandChips {
+        chips: BattleCommandChips {
+            chips: RoundChoice::PROMPT
+                .iter()
+                .map(|c| {
+                    let disc = match c {
+                        RoundChoice::Begin => BattleUiLabel::Begin,
+                        RoundChoice::Run => BattleUiLabel::Run,
+                    };
+                    (battle_word(world, disc, c.label()), true)
+                })
+                .collect(),
+            cursor: usize::MAX,
+            phase: CommandChipPhase::RoundPrompt,
+        },
+        offsets: [(0, 0); 4],
+        off: [0; 4],
+        hidden: [true; 4],
+    };
+    out.offsets[chip].0 = crate::plaques::exit_offset(glide, a.0, b.0);
+    out.off[chip] = b.0 - a.0;
+    out.hidden[chip] = false;
+    Some(out)
 }
 
 /// The disc's word for a battle label, or `fallback` (the port's English
