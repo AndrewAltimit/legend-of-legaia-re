@@ -661,7 +661,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "pixel-reasons",
             "retail",
             f"python3 scripts/ci/pixel-reasons.py --check --run \"{drop('retail-compare')}\" "
-            + " ".join(f"--films \"{drop('film-strict')}/{s}\"" for s in ("seru", "enemy", "arts")),
+            + " ".join(f"--films \"{drop('film-strict')}/{s}\"" for s in ("seru", "enemy", "arts", "strike", "item")),
             # Reads the two runs' reports and pictures: nothing is drawn again.
             needs=("retail-compare", "film-strict"),
             read_log=tail_detail(r"^(?:\[reasons\]|\[skip\]|  \[(?:fall|resolved)\]).*$"),

@@ -60,7 +60,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "film-strict-baseline.json"
 DRIVER = REPO / "scripts" / "ci" / "cast-sequence.py"
-GATE_SETS = ("seru", "enemy", "arts")
+GATE_SETS = ("seru", "enemy", "arts", "strike", "item")
 # Where a film whose line names no recording (`--retail-from`) keeps its own.
 RECORDINGS = ("captures/w48-A2/rec/enemy", "captures/w48-A2/rec/enemy2", "captures/w48-A2/rec/seru", "captures/film-retail")
 # The shell's settings a film may see; any other would reach the engine and void the score.
