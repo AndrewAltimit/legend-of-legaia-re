@@ -491,6 +491,12 @@ impl World {
     /// beside other live slots.
     ///
     /// REF: FUN_801DEA50, FUN_801DFDF0
+    ///
+    /// The seat and its bursts are two steps of the pass: the legs are the
+    /// anim tick's, the bursts the part list's walk behind every node of
+    /// list `0` ([`Self::run_bursts_behind_seats`]), and the clip-tag arms of
+    /// `FUN_8004CE2C` (from the list's template tick, `jal` at `0x8004DC4C`)
+    /// draw between the two.
     pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) -> bool {
         self.casting.bursts_seated_in_pass = 0..0;
         let bursts = self.toggles.battle_burst_spawn_order;
@@ -501,7 +507,6 @@ impl World {
             return false;
         }
         let queued = std::mem::take(&mut self.battle.effect_spawns);
-        let scenes = self.casting.active_action_fx.len();
         let pool = &self.effect_pool;
         let mut busy = pool.master_slots.iter().any(|m| m.child_count != 0)
             || pool.children.iter().any(|c| c.frame_count != 0);
@@ -528,10 +533,18 @@ impl World {
                 self.battle.effect_spawns.push(s);
             }
         }
-        // The bursts behind every spawn of the pass, not inside their own.
+        burst && busy
+    }
+
+    /// Run the bursts [`Self::seat_queued_pool_spawns_ahead_of_walker`] left
+    /// queued: behind every spawn of the pass, not inside their own.
+    pub(in crate::world) fn run_bursts_behind_seats(&mut self) {
+        if self.casting.pending_burst_triggers.is_empty() {
+            return;
+        }
+        let scenes = self.casting.active_action_fx.len();
         self.seat_run_hit_bursts();
         self.casting.bursts_seated_in_pass = scenes..self.casting.active_action_fx.len();
-        burst && busy
     }
 
     /// The landing flash's fade actor.

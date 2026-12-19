@@ -2919,6 +2919,14 @@ impl World {
             cam.observe_active_commits(commits);
             cam.observe_active_installs(installs);
         }
+        // The pool masters the pass's anim tick queued take their children's
+        // legs here, inside that tick (below): ahead of the clip-tag arms,
+        // whose status roll on Noa's Love You clip would otherwise take the
+        // landing puffs' first word and stand every puff on another's legs
+        // (`jou_noa_love_you_open`).
+        let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
+        self.battle.walker_pass_sweeps = walker_sweeps;
+        let burst = walker_sweeps > 0 && self.seat_queued_pool_spawns_ahead_of_walker();
         // The clip-tag arms read the cursor the advance left, ahead of the
         // draw that poses the bodies there (`World::tick_battle_clip_arms`),
         // and the tag-`0x67` arm's ribbon call deals its words with them.
@@ -2947,9 +2955,9 @@ impl World {
         // landing (`balden_orb_v2_pre_jewel_beam`) spawns effect `1` one draw
         // into its frame, its legs take the next `32`, and the walker and
         // the puffs follow.
-        let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
-        self.battle.walker_pass_sweeps = walker_sweeps;
-        let burst = walker_sweeps > 0 && self.seat_queued_pool_spawns_ahead_of_walker();
+        if walker_sweeps > 0 {
+            self.run_bursts_behind_seats();
+        }
         self.effect_pool.mirror_deals.clear();
         let ahead = self.rng_state;
         for _ in 0..walker_sweeps {
