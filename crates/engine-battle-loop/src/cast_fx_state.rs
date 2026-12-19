@@ -676,7 +676,10 @@ pub struct CastFxState {
     /// VA (`0x801F5D90` / `0x801F5CF8`), the spawn position and the angle it
     /// hands `FUN_80050ED4` as `rot[1]`. Queued by the effect host and seated
     /// by `World::flush_battle_bursts`.
-    pub pending_burst_triggers: Vec<(u32, [i16; 3], u16)>,
+    ///
+    /// The last field is whether the same pass seats another part node behind
+    /// the trigger ([`PendingBurst::reached`]).
+    pub pending_burst_triggers: Vec<(u32, [i16; 3], u16, bool)>,
     /// The scenes of `active_action_fx` a hit's burst seated inside this
     /// tick's anim pass (`WorldToggles::battle_burst_spawn_order`). Their seat
     /// gave them the frame's part tick, so the tick's own tail passes them by.

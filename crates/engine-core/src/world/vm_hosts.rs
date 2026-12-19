@@ -700,7 +700,7 @@ impl<'a> EffectHost for EffectHostImpl<'a> {
             self.world
                 .casting
                 .pending_burst_triggers
-                .push((trigger, world_pos, angle));
+                .push((trigger, world_pos, angle, false));
         }
     }
 }

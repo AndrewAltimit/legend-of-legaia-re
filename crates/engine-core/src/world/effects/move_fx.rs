@@ -590,7 +590,7 @@ impl World {
                 .into_iter()
                 .find(|p| p.record_off == off)
         };
-        for (va, pos, angle) in triggers {
+        for (va, pos, angle, followed) in triggers {
             let Some(part) = record_at(&mut offs, va) else {
                 continue;
             };
@@ -609,6 +609,13 @@ impl World {
                 pos,
                 [0, angle as i16, 0],
             );
+            // The trigger's `0x17` runs on the list walk's tick of it, which
+            // has read the node's `next` already: one seated behind it this
+            // pass keeps the walk going, and it reaches the children the
+            // burst appends.
+            for p in &mut scene.parts {
+                p.state.walk_successor = followed;
+            }
             self.casting.active_action_fx.push(scene);
         }
         struct Host<'w> {
@@ -690,7 +697,12 @@ impl World {
             // (`battle_ropeway_party_gala_flying_knee_mid`'s probe: twelve
             // children at frame `0` on the seat's pass, frame `1` on the
             // next). Run here, the seat run leaves nothing for
-            // `Self::seat_run_battle_fx` to tick on this frame.
+            // `Self::seat_run_battle_fx` to tick on this frame. A trigger with
+            // another node seated behind it in the pass is not the last: the
+            // walk goes on and gives the children their first tick on the
+            // seat's frame (`battle_jou_party_noa_vulture_blade_open`'s second
+            // hit, whose record seats its ring behind the trigger: the film's
+            // sparks stand one step along from their first frame).
             if !b.reached {
                 let mut host = MoveVmHostImpl {
                     world: self,

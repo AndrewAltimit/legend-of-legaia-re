@@ -506,12 +506,20 @@ impl World {
         let mut busy = pool.master_slots.iter().any(|m| m.child_count != 0)
             || pool.children.iter().any(|c| c.frame_count != 0);
         let mut burst = false;
-        for s in queued {
+        // A trigger with a part node seated behind it in the pass: a table
+        // spawn, or another trigger.
+        let last_node = queued
+            .iter()
+            .rposition(|s| !s.direct || vm::battle_burst::trigger_for_effect(s.effect).is_some());
+        for (i, s) in queued.into_iter().enumerate() {
             if early(&s) {
                 let at = [s.at.0, s.at.1, s.at.2]
                     .map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
                 self.seat_effect_master(s.effect, at, s.facing);
                 if vm::battle_burst::trigger_for_effect(s.effect).is_some() {
+                    if let Some(t) = self.casting.pending_burst_triggers.last_mut() {
+                        t.3 = last_node.is_some_and(|l| l > i);
+                    }
                     burst = true;
                 } else {
                     busy = true;
