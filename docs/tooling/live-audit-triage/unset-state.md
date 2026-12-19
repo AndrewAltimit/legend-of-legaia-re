@@ -50,6 +50,7 @@ A row settles the way any audit row does, from the disassembly:
 | `BattleSidebandInputs::pad_edge` | `_DAT_8007B938`, `0x8005638C` | a button held through the sparring fight's opening caption waited it out |
 | `DevMenuSession::equip_slot_bits` | equip record `+7` through the item table, `0x801E5A58..0x801E5A8C`; weapon bytes `0x8007B42C` | the developer menu's `EQUIP` confirm put every item on the body byte, and Noa's weapon on Vahn's weapon byte |
 | `VictorySequence::pose_actor`, `BattleActionHost::first_monster_id` | `ctx[+0x13]`, stored by the victory arm (`0x801E66EC..0x801E6760`); `DAT_8007BD0C[0]` | the leader struck every win pose, whoever finished the fight, and Songi's two fights posed the wrong seat |
+| `TransitionGlobals::phase5_selector` | the build halfword `DAT_8007B8C2`, non-zero on the retail disc | nothing on screen: the intro's recorded effects named the dev build's by-path lookup at phase 5 |
 | `BattleTintInputs::prev_colour`, `prev_weight` | node `+0x74` / `+0x78`, kept by the no-lanes arm of `FUN_8004A908` | a lone scripted monster greyed out at the end of its defeat fade drew with its baked shading instead of the stamp's grey |
 | `DialogState::box_register` (the dropped `FieldEvent::SceneRegisterWrite`) | scene block `+0x10` / `+0x12` / `+0x14`, written by op `0x4F` (`0x801E0C0C`) and read by the pager (`0x801D9958`, `0x801D96B0`) | every caption a script moved or unframed drew framed at the top, and every title card frameless mid-screen |
 
@@ -160,6 +161,8 @@ of `FUN_801DC0A0` stores `0xFD`, and nothing increments it.
 | `BattleState::forced_monster_ground` | a cast-sequence capture seat, written by the native host's debug seeding through a tuple assignment the tool does not read as a write |
 | `AmbientScene::camera_y` | written beside `camera_x` by an array pattern (`[scene.camera_x, scene.camera_y] = centre` in `World::tick_cutscene_elements`), which the tool does not read as a write |
 | `BattleVoiceCtx::suppress` | `ctx[+0x26B]` is up for the win-pose stream alone, and the pass already declines on the battle-end byte (`World`'s `voice_seek`) |
+| `TransitionGlobals::bundle_handle`, `TransitionResponses::load_busy` | `DAT_8007BAAC` is the pointer the battle bundle's read left and `FUN_8003DE7C(1)` the drive's busy poll; the engine resolves the bundle by index as the fight is entered and reads it whole, so the handle has no value and the poll answers idle |
+| `SceneTransitionInput::pending_index`, `staged_index` | the scene-change actor's block indices (`_DAT_8007B9A0`, `DAT_8007B768`); no host builds the input - a scene change is `World::pending_named_scene_transition`, keyed by label - and the tool reads the kernel live through a `.tick()` name collision |
 | `Sequencer::set_exact_tempo` | an engine option for the score's written tempo; the default is retail's rounded vsync budget (`FUN_80061954`) |
 | `MenuRuntime::open_scene_inn`, `open_inn` | deleted with the whole prompt (`InnSession`, the two menu states, `SceneHost::scene_inn_cost`): retail has no inn screen, a stay is the innkeeper's field-VM record ([`inn.md`](../../subsystems/inn.md)), and only tests opened it |
 | `World::set_hub_equip_mode` | `_DAT_8007BB9C` feeds the equip sub-panel under the entry-list painter (record `7`), which no descriptor on the disc installs ([painter selection](clusters-world-battle-menu.md#what-still-chooses-which-painter-runs)) |
@@ -169,16 +172,35 @@ of `FUN_801DC0A0` stores `0xFD`, and nothing increments it.
 | `PlayWindowApp::persist_cards` | the headless window's opt-in; the play window writes cards whenever persistence is not disabled |
 | `StaticQuestWorld::pack_bosses`, `pack_formations` | a quest-test double; `World` answers the same trait from the loaded pack |
 | `SeqChannel::alt_start`, `loop_marker`, `repeat_target`, `chain_channel` | the libsnd channel mirror `decode_event` / `track_end` read in `note-trace` only; BGM plays through `Sequencer`, which holds a `SeqChannel` for its volume slide alone |
-## Open rows
+## The standard actor tick on `World::actors`
 
-- `set_move_buffer_alt_root` and `MoveBufferState::cursor_requested` are the
-  physics tick's own clip cursor. Which field clips run through it rather than
-  the host's actor layer is unsettled. Its third bank needs no wire:
+`World::tick_actor_physics_with` runs the port of the part tick `FUN_80021DF4`
+(`vm::actor_tick::tick_actor`) over the actor pool, and the tool lists about
+twenty of its inputs as read and never written: the spline, range, SFX, zoom
+and visibility words of `ActorPhysics`, `ListenerState::force_mono`, and
+behind its `MoveVmKick` event `MoveBufferState::cursor_requested`,
+`phase_rate` and the three buffer roots (`set_move_buffer_alt_root`,
+`set_move2_buffer_root`). None is owed a wire, for one reason:
+
+- Retail runs `FUN_80021DF4` on the nodes whose handler it is, the move-VM
+  parts. The port's parts are `World::ambient`'s and the summon scenes', and
+  they tick through `tick_ambient_part`, which is that routine's live port.
+- The pool this pass walks holds battle seats, field slot actors and clones.
+  No session gives one a dispatch byte (`Actor::set_physics_dispatch` has no
+  caller outside tests), so each takes the default arm on zero inputs, and no
+  session writes `+0x56`, so no pass raises `MoveVmKick` and the clip cursor
+  behind it never steps. The pass's events (`MoveVmGlobals::last_tick_events`)
+  have no reader.
+- The third bank needs no wire on its own account either:
   `set_move2_buffer_root` mirrors `_DAT_8007B840`, the type-`0x0B` bank
   `FUN_800204F8` picks for clip ids `>= 0x400`, and no scene asset table on the
   disc carries a type-`0x0B` descriptor (the tuple census in
   `scene-formats::scene_asset_table`), while every observed state reads the
   base as zero ([`mdt.md`](../../formats/mdt.md)).
+
+What the pass still does to a pool actor is drain `+0x54` and clamp the two
+envelopes, which a field clone's fade reads. Field clips bind through the
+field animation layer, not through this cursor.
 
 ## State a scene change carries
 
