@@ -1405,7 +1405,9 @@ impl World {
     /// A seat whose word the last pass's tint tween left at `0`
     /// ([`Self::latch_battle_tint_words`]) stays out though its hide has
     /// been released since: retail's gate reads the word, which the tween
-    /// raises only after this pass.
+    /// raises only after this pass. A monster the party has fled from is the
+    /// other way round: its node is halted and draws nothing, its word stays
+    /// lit (`BattleState::flee_halted`), and the party is pushed round it.
     ///
     /// REF: FUN_80051078, FUN_80050BB8, FUN_80046A20
     pub fn tick_battle_separation(&mut self) {
@@ -1425,7 +1427,9 @@ impl World {
                 continue;
             };
             slot_of[r] = Some(e);
-            alive[r] = self.battle_body_drawn(e) && !self.battle.separation_tint_zero[r];
+            let halted = e < 8 && self.battle.flee_halted & (1 << e) != 0;
+            alive[r] =
+                halted || (self.battle_body_drawn(e) && !self.battle.separation_tint_zero[r]);
             let radius = self.battle_separation_radius(e);
             let seat = self.battle_seat_of(e);
             seps[r] = SepActor {

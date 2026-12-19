@@ -1040,6 +1040,11 @@ pub struct BattleState {
     /// past the party is off the stage (`FUN_80047430`, `0x80047484..
     /// 0x800474C0`).
     pub flee_frame: Option<u64>,
+    /// The monster seats the flee halted (`World::clear_fled_stage`), a bit a
+    /// slot, whose colour word was lit: the halt sets `+0x10` bit `3` on the
+    /// node and leaves the seat's `+0x04`, so the separation pass still reads
+    /// the body and the runners are pushed round it.
+    pub flee_halted: u8,
     /// The battle frame the separation pass last ran on
     /// (`World::tick_battle_separation`): retail runs it once a battle
     /// frame, so a per-vsync replay runs it on the frame's first tick.
@@ -2428,6 +2433,7 @@ impl BattleState {
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
             flee_frame: None,
+            flee_halted: 0,
             separation_frame: None,
             separation_tint_zero: [false; 7],
             separation_nudges: Vec::new(),

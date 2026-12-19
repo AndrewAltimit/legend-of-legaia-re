@@ -264,7 +264,8 @@ impl World {
     /// party halts its own node (`+0x10 |= 8`) on the first pass after the
     /// escape raised `0x8007BD60 & 0x80`, so the party runs off alone. A
     /// fight whose first formation cell is Cort's `0xB5` keeps them. The port
-    /// stands a halted seat on the summon band's hidden words.
+    /// stands a halted seat on the summon band's hidden words, and keeps the
+    /// lit ones for the separation pass (`BattleState::flee_halted`).
     ///
     /// PORT: FUN_80047430 (`0x80047484..0x800474C8`)
     pub(in crate::world) fn clear_fled_stage(&mut self) {
@@ -278,6 +279,9 @@ impl World {
             return;
         }
         for slot in usize::from(self.party.party_count)..self.actors.len() {
+            if slot < 8 && self.battle_body_drawn(slot) {
+                self.battle.flee_halted |= 1 << slot;
+            }
             self.hide_battle_seat(slot);
         }
     }
