@@ -1052,6 +1052,7 @@
     "engine-mode",
     "engine-system",
     "font",
+    "game-tables",
     "ui-formats"
    ],
    "dev_deps": [
@@ -1676,12 +1677,12 @@
     "engine-mode",
     "engine-modes",
     "engine-system",
-    "expansion-format"
+    "expansion-format",
+    "game-tables"
    ],
    "dev_deps": [
     "engine-battle-vm",
-    "engine-run-rules",
-    "game-tables"
+    "engine-run-rules"
    ],
    "bins": [],
    "lib": true,
@@ -2606,6 +2607,7 @@
    "modules": [
     "battle_link_census",
     "disc_readers",
+    "draw_mode_walk",
     "expansion_preload",
     "fishing_venue",
     "place_name_banner",
@@ -2749,6 +2751,7 @@
     "engine-cheats",
     "engine-minigames",
     "engine-screens",
+    "engine-ui",
     "lzs",
     "mes",
     "minigame-formats"
@@ -3081,6 +3084,7 @@
     "expansion_modes",
     "field_party_hud",
     "fishing",
+    "hud_stack",
     "menu",
     "minigame_fx",
     "muscle_dome_hud",
@@ -3479,6 +3483,7 @@
     "mode_table",
     "move_power",
     "new_game",
+    "ra_seru",
     "seru_side_effect",
     "seru_trade",
     "sfx_table",
@@ -3504,12 +3509,14 @@
     "delilas-party",
     "disc-audit",
     "engine-battle",
+    "engine-battle-hud",
     "engine-battle-loop",
     "engine-battle-menus",
     "engine-battle-vm",
     "engine-cast",
     "engine-cheats",
     "engine-core",
+    "engine-expansion",
     "engine-export",
     "engine-fishing",
     "engine-menu-runtime",
