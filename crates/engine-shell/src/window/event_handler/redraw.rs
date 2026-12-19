@@ -1125,6 +1125,7 @@ impl PlayWindowApp {
                     &world.battle_draw_pose(),
                 )
             });
+        let side = legaia_engine_ui::ui_layout::side_room(self.ui_layout(), self.view_widen());
         // A retail frame two passes behind its RAM: the renderer's own law
         // under this frame's camera, from the trios and timers the capture
         // held (`LEGAIA_SEAT_POPUP_LAW`).
@@ -1176,6 +1177,7 @@ impl PlayWindowApp {
                     &cam.to_cols_array(),
                     self.battle_stage_scale(),
                     gte.as_ref(),
+                    side,
                 )
                 .unwrap_or((None, Vec::new()));
             // Retail's own cells, seated off a capture: always the sheet's
@@ -1190,6 +1192,7 @@ impl PlayWindowApp {
             &cam.to_cols_array(),
             self.battle_stage_scale(),
             gte.as_ref(),
+            side,
         )
     }
 }

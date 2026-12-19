@@ -83,6 +83,14 @@ pub const LIST_WINDOW: (i32, i32, i32, i32) = (166, 28, 147, 136);
 pub const ITEM_SCREEN: [i32; 4] = [8, 28, 305, 136];
 /// Description window stage rect - packet-pinned.
 pub const DESC_WINDOW: (i32, i32, i32, i32) = (8, 122, 159, 42);
+/// How far right of its seat the list window waits: records `0x16` / `0x18`
+/// (`x = 332` and `174`).
+pub const LIST_WINDOW_OFF_DX: i32 = 158;
+/// How far left of its seat the description window waits: records `0x17` /
+/// `0x19` (`x = -152` and `16`).
+pub const DESC_WINDOW_OFF_DX: i32 = -168;
+/// How far left of the list window's frame its hand reaches, bob included.
+const LIST_HAND_REACH: i32 = 16;
 /// The list kernel's content pen `WX`: placement record `0x16` (the item
 /// list, `FUN_801D8DE8`'s table at `0x80076C10`) rests its content box at
 /// `(174, 38)`, `131 x 120`.
@@ -255,6 +263,58 @@ pub struct WindowSlide {
     /// (item `0x5B` / `0x64`: steps `0x12` / `0x16` send `16/1 17/1`), so
     /// they draw with the browse rows until they are off.
     pub leaving: bool,
+}
+
+/// The item or magic window (`screen`, its whole composition at rest) for
+/// the widescreen UI layout: the list window with its rows and hand, the
+/// description window, and the magic window's tabs, each with its own of
+/// `draws`. The list comes and goes past the stage's right edge and the
+/// description past its left.
+pub fn window_glides(
+    screen: [i32; 4],
+    slide: &WindowSlide,
+    draws: &[TextDraw],
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<crate::ui_layout::Glide> {
+    use crate::ui_layout::{Glide, SideSlide, glide_members};
+    let (list_x, list_y, list_w, _) = LIST_WINDOW;
+    let (desc_x, _, desc_w, _) = DESC_WINDOW;
+    // The hand stands past the list's frame, a bob further out.
+    let list_left = list_x - LIST_HAND_REACH;
+    let sides = [
+        SideSlide::new(
+            [list_left, list_x + list_w],
+            slide.list.0,
+            LIST_WINDOW_OFF_DX,
+        ),
+        SideSlide::new([desc_x, desc_x + desc_w], slide.desc.0, DESC_WINDOW_OFF_DX),
+        None,
+    ];
+    if sides.iter().all(Option::is_none) {
+        return vec![Glide::held(screen, glide_members(draws))];
+    }
+    // The column between the two windows: they slide apart, so it parts
+    // their draws on every pass. The tabs stand above both.
+    let s = scale.max(1) as i32;
+    let between =
+        (desc_x + desc_w + slide.desc.0 + list_left + slide.list.0).div_euclid(2) * s + origin.0;
+    let top = origin.1 + list_y * s;
+    let part = |d: &TextDraw| {
+        if d.dst.1 + (d.dst.3 / 2) as i32 <= top {
+            2
+        } else {
+            usize::from(d.dst.0 + (d.dst.2 / 2) as i32 <= between)
+        }
+    };
+    sides
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, side)| {
+            let members = glide_members(draws.iter().filter(|d| part(d) == i));
+            (!members.is_empty()).then(|| Glide::sliding(screen, members, side))
+        })
+        .collect()
 }
 
 fn shifted(origin: (i32, i32), (dx, dy): (i32, i32), scale: i32) -> (i32, i32) {

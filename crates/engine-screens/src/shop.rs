@@ -631,6 +631,9 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
                 .find(|(i, _)| *i == id)
                 .map_or((0, 0), |(_, o)| *o);
             ui::ui_layout::WindowElement {
+                side: (dy == 0)
+                    .then(|| ui::ui_layout::SideSlide::parked([x, x + w], dx))
+                    .flatten(),
                 drawn: [x + dx, y + dy, w, h],
                 home: [x, y, w, h],
                 role: if id == WIN_POINT_CARD {

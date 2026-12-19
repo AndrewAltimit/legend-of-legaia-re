@@ -17,6 +17,7 @@ mod battle_item_use_presentation;
 mod battle_monster_bank_cue;
 mod battle_party_forms_headless;
 mod battle_return_audio_disc;
+mod battle_side_slides_disc;
 mod battle_xa_clip_bank;
 mod bgm_scene_resolution;
 mod bio_castle_entrance_disc;

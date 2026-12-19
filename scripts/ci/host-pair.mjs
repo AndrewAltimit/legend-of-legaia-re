@@ -162,6 +162,10 @@ export const SCENES = {
   /* The round prompt's Begin, then the command ring's Item window (Up), its cursor,
    * back out, the Magic direction, and an item picked: engine-screens' battle windows. */
   battle_menus: { scene: 'map01', ticks: 640, every: 10, battle: 30, taps: [[380, 'Cross'], [420, 'Up'], [450, 'Down'], [470, 'Down'], [500, 'Circle'], [530, 'Right'], [560, 'Circle'], [590, 'Up'], [620, 'Cross']] },
+  /* A whole command round, for the pieces that slide in from and out past the stage's sides
+   * (`ui_layout::SideSlide`; `--mode wide169_large,wide219_large`): Begin, an arts entry under
+   * Command, two automatic attacks, Reselect, the item window and back, Spirit, Begin. */
+  hud_slides: { scene: 'map01', ticks: 1230, every: 10, battle: 30, taps: [[380, 'Left'], [420, 'Left'], [460, 'Right'], [500, 'Left'], [520, 'Right'], [540, 'Cross'], [600, 'Cross'], [660, 'Left'], [700, 'Left'], [740, 'Cross'], [800, 'Left'], [840, 'Left'], [880, 'Cross'], [960, 'Right'], [1020, 'Up'], [1070, 'Circle'], [1120, 'Down'], [1180, 'Left']] },
   /* The Equip row down to a candidate list and back: the character picker (its party hand
    * bobbing), the slot browse with the worn item's panel beside each row, a slot's candidates. */
   equip: { scene: 'town01', ticks: 660, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], [310, 'Down'], [340, 'Down'], [370, 'Down'], [410, 'Cross'], [480, 'Down'], [530, 'Circle'], [580, 'Circle'], [620, 'Circle']] },

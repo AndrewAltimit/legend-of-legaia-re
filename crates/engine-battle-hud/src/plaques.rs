@@ -762,16 +762,39 @@ pub fn battle_round_prompt_panels_dy(world: &legaia_engine_core::world::World) -
 /// and the ring's four arms sliding in from the right. Zero on every other
 /// cluster and once the glide has landed.
 pub fn battle_chip_offsets(world: &legaia_engine_core::world::World) -> [(i32, i32); 4] {
-    let mut out = [(0, 0); 4];
+    battle_chip_slides(world).map(|s| s.at)
+}
+
+/// Where a command chip stands on its glide.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChipSlide {
+    /// The chip's offset from its rest seat this frame.
+    pub at: (i32, i32),
+    /// How far right of its rest seat (negative: left) the glide's other
+    /// seat stands where that seat is off the stage's side; `0` for a glide
+    /// that stays on the stage.
+    pub off: i32,
+}
+
+/// [`battle_chip_offsets`] with each chip's off-stage seat.
+pub fn battle_chip_slides(world: &legaia_engine_core::world::World) -> [ChipSlide; 4] {
+    let mut out = [ChipSlide::default(); 4];
     if let Some(x) = commit_exit(world) {
         for (o, (a, b)) in out.iter_mut().zip(COMMIT_EXIT_CHIP_SEATS_X) {
-            o.0 = exit_offset(&x.glide, a, b);
+            o.at.0 = exit_offset(&x.glide, a, b);
+            o.off = b - a;
         }
         return out;
     }
-    if let Some(g) = ring_open_glide(world) {
+    let ring_arms = |g: &LogLaunch| {
         let (a, b) = RING_ARM_SEATS_X;
-        return [(LogLaunch::seat_dy(Some(g), a, b), 0); 4];
+        [ChipSlide {
+            at: (LogLaunch::seat_dy(Some(g), a, b), 0),
+            off: a - b,
+        }; 4]
+    };
+    if let Some(g) = ring_open_glide(world) {
+        return ring_arms(g);
     }
     // Every other step's chips, off the step table: the ring re-opened for
     // the next member or over a window, the attack-mode prompt, the commit
@@ -780,20 +803,22 @@ pub fn battle_chip_offsets(world: &legaia_engine_core::world::World) -> [(i32, i
         for (o, recs) in out.iter_mut().zip(records) {
             if let Some(d) = recs
                 .iter()
-                .find_map(|&r| crate::surface_record_offset(world, r))
+                .find_map(|&r| Some((r, crate::surface_record_offset(world, r)?)))
             {
-                *o = d;
+                *o = ChipSlide {
+                    at: d.1,
+                    off: crate::surface_record_off_seat(world, d.0).map_or(0, |o| o.0),
+                };
             }
         }
         return out;
     }
     if let Some(g) = attack_mode_glide(world) {
-        let (a, b) = RING_ARM_SEATS_X;
-        return [(LogLaunch::seat_dy(Some(g), a, b), 0); 4];
+        return ring_arms(g);
     }
     let g = round_prompt_glide(world);
     for (o, (a, b)) in out.iter_mut().zip(ROUND_PROMPT_CHIP_SEATS_X) {
-        o.0 = LogLaunch::seat_dy(g, a, b);
+        o.at.0 = LogLaunch::seat_dy(g, a, b);
     }
     out
 }

@@ -76,6 +76,21 @@ pub fn surface_record_offset(
     surface_record_offset_from(world, record, rest)
 }
 
+/// How far the record's off-screen seat stands from its on-screen one,
+/// `(0, 0)` where both seats are on the screen. `None` while the record is
+/// not gliding.
+pub fn surface_record_off_seat(
+    world: &legaia_engine_core::world::World,
+    record: u8,
+) -> Option<(i32, i32)> {
+    let (m, _, _) = surface_record_motion(world, record)?;
+    Some(match (seat_off_screen(m.from), seat_off_screen(m.to)) {
+        (false, true) => (m.to.0 - m.from.0, m.to.1 - m.from.1),
+        (true, false) => (m.from.0 - m.to.0, m.from.1 - m.to.1),
+        _ => (0, 0),
+    })
+}
+
 /// Whether the record is on its way off the screen this frame: the step
 /// re-raised it where it stood and sends it to its off-screen seat, so it
 /// still draws until it lands there, though the surface that owned it is

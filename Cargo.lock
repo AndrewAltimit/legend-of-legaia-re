@@ -2661,6 +2661,7 @@ dependencies = [
  "legaia-engine-screens",
  "legaia-engine-system",
  "legaia-engine-title",
+ "legaia-engine-ui",
  "legaia-engine-vm",
  "legaia-engine-world-views",
  "legaia-expansion-format",

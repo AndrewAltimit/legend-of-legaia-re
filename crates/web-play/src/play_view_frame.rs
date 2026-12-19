@@ -265,6 +265,18 @@ impl LegaiaRuntime {
         }
     }
 
+    /// The session's UI layout preset.
+    pub(crate) fn ui_layout_preset(&self) -> UiLayoutPreset {
+        self.page_toggles.ui_layout_override.unwrap_or_else(|| {
+            if self.options_state.ui_layout_follows_touch() {
+                self.options_state
+                    .effective_ui_layout(self.touch_layout_shown())
+            } else {
+                self.options_state.ui_layout
+            }
+        })
+    }
+
     /// The session's preset and the frame it places in on the canvas, `None`
     /// under *Original*. The canvas is the view, except while *Pillarbox
     /// cutscenes* holds a scripted shot at 4:3: then the frame is the 4:3
@@ -276,14 +288,7 @@ impl LegaiaRuntime {
         surface_w: u32,
         surface_h: u32,
     ) -> Option<(UiLayoutPreset, legaia_engine_ui::ui_layout::LayoutFrame)> {
-        let preset = self.page_toggles.ui_layout_override.unwrap_or_else(|| {
-            if self.options_state.ui_layout_follows_touch() {
-                self.options_state
-                    .effective_ui_layout(self.touch_layout_shown())
-            } else {
-                self.options_state.ui_layout
-            }
-        });
+        let preset = self.ui_layout_preset();
         if preset == UiLayoutPreset::Original {
             return None;
         }

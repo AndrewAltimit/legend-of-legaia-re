@@ -32,6 +32,10 @@ pub struct DialogSnapshot {
     /// The picker box's rect this frame, from the engine's slide
     /// (`OwnedDialogPanel::picker_rect`); `None` before it starts.
     pub picker_rect: Option<StageRect>,
+    /// The picker box's slide along its row, `(where it stands, where it
+    /// starts)` off its rest seat: the Yes / No box comes in from past the
+    /// stage's right edge, the lists rise and have none.
+    pub picker_slide: Option<(i32, i32)>,
     /// The option hand is drawn (the slide rests).
     pub picker_hand: bool,
     /// The option hand's idle bob (X, stage pixels).
@@ -59,6 +63,7 @@ impl Default for DialogSnapshot {
             options: Vec::new(),
             cursor: 0,
             picker_rect: None,
+            picker_slide: None,
             picker_hand: false,
             hand_bob: 0,
             advance_icon: None,
@@ -119,6 +124,10 @@ pub fn dialog_snapshot_from_panel(
         options,
         cursor,
         picker_rect: panel.picker_rect(),
+        picker_slide: panel.picker_slide().and_then(|s| {
+            let rest = i32::from(s.target.0);
+            Some((s.rect()?.0 - rest, i32::from(s.start.0) - rest))
+        }),
         picker_hand: panel.picker_hand_drawn(),
         hand_bob: panel.picker_hand_bob(),
         advance_icon: world.page_mark_frame(panel),
@@ -230,6 +239,26 @@ pub fn dialog_stage_layout(snap: &DialogSnapshot) -> DialogStageLayout {
             snap.picker_rect
         },
     }
+}
+
+/// The picker box sliding in from past the stage's right edge, for the
+/// widescreen UI layout: its own of `sprites` and `texts` (both in surface
+/// pixels). `None` at rest and for a list, which rises from below.
+pub fn dialog_picker_glide(
+    snap: &DialogSnapshot,
+    sprites: &[SpriteDraw],
+    texts: &[TextDraw],
+    origin: (i32, i32),
+    scale: u32,
+) -> Option<legaia_engine_ui::ui_layout::Glide> {
+    use legaia_engine_ui::ui_layout::{Glide, SideSlide, draws_in};
+    let (x, y, w, h) = legaia_engine_ui::dialog_window_footprint(dialog_stage_layout(snap).picker?);
+    let (dx, off) = snap.picker_slide?;
+    let rest = [x - dx, y, w, h];
+    let side = SideSlide::new([rest[0], rest[0] + w], dx, off)?;
+    let mut members = draws_in(sprites, [x, y, w, h], origin, scale);
+    members.extend(draws_in(texts, [x, y, w, h], origin, scale));
+    Some(Glide::sliding(rest, members, Some(side)))
 }
 
 /// The reading box's sprite half: the window chrome around the reading box
@@ -483,6 +512,83 @@ mod tests {
                 ..Default::default()
             };
             assert_eq!(dialog_stage_layout(&snap).main.3, rows * 0xF - 3);
+        }
+    }
+
+    /// The Yes / No box starts past a widened picture's edge, not the
+    /// stage's, and is off the picture whenever it is off the stage; the
+    /// reading box beside it never moves, and the 4:3 lists are untouched.
+    #[test]
+    fn the_picker_slides_in_from_the_pictures_edge() {
+        use legaia_engine_camera::widescreen::UiLayoutPreset;
+        use legaia_engine_dialog::dialog_picker_slide::PickerSlide;
+        use legaia_engine_ui::ui_layout::{LayoutFrame, UiGroup, apply_glides};
+        let font = legaia_font::synthetic_for_tests();
+        for (w, h) in [
+            (960, 720),
+            (1920, 1080),
+            (1920, 1200),
+            (3440, 1440),
+            (3840, 1080),
+        ] {
+            let frame = LayoutFrame::new(w, h, w);
+            let (origin, scale) = (frame.origin, frame.scale);
+            for preset in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
+                let mut slide = PickerSlide::pressed(0x2A);
+                let mut last: Option<(i32, i32)> = None;
+                let mut main = None;
+                loop {
+                    slide.call(2);
+                    let rect = slide.rect().expect("a box");
+                    let rest = i32::from(slide.target.0);
+                    let snap = DialogSnapshot {
+                        page: "Stay the night?".into(),
+                        box_rows: Some(3),
+                        options: vec!["Yes".into(), "No".into()],
+                        picker_rect: Some(rect),
+                        picker_slide: Some((rect.0 - rest, i32::from(slide.start.0) - rest)),
+                        ..Default::default()
+                    };
+                    let mut sprites = dialog_box_chrome_draws(&test_rects(), &snap, origin, scale);
+                    let mut texts = dialog_box_text_draws(&font, &snap, true);
+                    legaia_engine_ui::scale_stage_text_draws(&mut texts, origin, scale);
+                    let glide = dialog_picker_glide(&snap, &sprites, &texts, origin, scale);
+                    assert_eq!(glide.is_some(), slide.count != 0);
+                    let (was, n) = (sprites.clone(), sprites.len());
+                    let glides: Vec<_> = glide.into_iter().collect();
+                    apply_glides(
+                        preset,
+                        UiGroup::Dialogue,
+                        &frame,
+                        &mut [&mut sprites, &mut texts],
+                        &glides,
+                    );
+                    if w == 960 {
+                        assert!(sprites.iter().zip(&was).all(|(a, b)| a.dst == b.dst));
+                    }
+                    // The picker's chrome is the second half of the list.
+                    let span = |d: &[SpriteDraw]| {
+                        let l = d.iter().map(|d| d.dst.0).min().expect("draws");
+                        let r = d.iter().map(|d| d.dst.0 + d.dst.2 as i32).max();
+                        (l, r.expect("draws"))
+                    };
+                    let split = (0..n)
+                        .find(|&i| was[i].dst.1 >= origin.1 + 66 * scale as i32)
+                        .expect("the picker's frame");
+                    let (box_at, now) = (span(&sprites[..split]), span(&sprites[split..]));
+                    assert_eq!(*main.get_or_insert(box_at), box_at, "the box stands still");
+                    if rect.0 - 8 >= 320 {
+                        assert!(now.0 >= w as i32, "{preset:?} {w}x{h}: {now:?}");
+                    }
+                    if let Some(l) = last {
+                        assert!(now.0 < l.0, "{preset:?} {w}x{h}: one way");
+                    }
+                    last = Some(now);
+                    if slide.count == 0 {
+                        break;
+                    }
+                }
+            }
         }
     }
 }

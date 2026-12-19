@@ -1011,6 +1011,7 @@ pub fn battle_hud_draws_for(
                     members: crate::ui_layout::glide_members(
                         text[text_from..].iter().chain(&sprites[sprites_from..]),
                     ),
+                    side: None,
                 });
             }
         }
@@ -1198,16 +1199,17 @@ pub fn battle_hud_draws_for(
     // left, slides from its own rest seat out to its disc seat `x = 328`.
     if let Some((name, badge_index)) = frame.target_select.filter(|(n, _)| !n.is_empty()) {
         use crate::battle_chrome as chrome;
+        use crate::ui_layout::{Glide, SideSlide, glide_members};
         let glide = frame.target_select_glide.filter(|(e, t)| e < t);
         let seat = |from: i32, to: i32| match glide {
             Some((e, t)) => from + (to - from) * i32::from(e) / i32::from(t.max(1)),
             None => to,
         };
-        let plaque = |text: &mut Vec<TextDraw>,
-                      sprites: &mut Vec<SpriteDraw>,
-                      name: &str,
-                      badge_index: Option<u8>,
-                      incoming: bool| {
+        let mut plaque = |text: &mut Vec<TextDraw>,
+                          sprites: &mut Vec<SpriteDraw>,
+                          name: &str,
+                          badge_index: Option<u8>,
+                          incoming: bool| {
             let name_w = font.layout_ascii(name).advance_x as i32;
             let badge = badge_index.and_then(|i| frame.badges.and_then(|b| b.element_badge(i)));
             let lead = if badge.is_some() {
@@ -1238,11 +1240,29 @@ pub fn battle_hud_draws_for(
                 seat(i32::from(rest), i32::from(chrome::TARGET_SELECT_OUT_X))
             };
             let y = i32::from(y);
+            let (text_from, sprites_from) = (text.len(), sprites.len());
             plate_run(text, sprites, x - PLATE_CAP_W, y - 6, interior, false);
             if let Some(src) = badge {
                 stage_sprite(sprites, src, x, y - 2);
             }
             stage_text(text, font, name, x + lead, y - 2, ink);
+            let (rest, off) = (
+                i32::from(rest),
+                i32::from(if incoming {
+                    start
+                } else {
+                    chrome::TARGET_SELECT_OUT_X
+                }) - i32::from(rest),
+            );
+            let left = rest - PLATE_CAP_W;
+            let width = interior + 2 * PLATE_CAP_W;
+            if let Some(side) = SideSlide::new([left, left + width], x - rest, off) {
+                glides.push(Glide::sliding(
+                    [left, y - 6, width, PLATE_H],
+                    glide_members(text[text_from..].iter().chain(&sprites[sprites_from..])),
+                    Some(side),
+                ));
+            }
         };
         if glide.is_some()
             && let Some((out_name, out_badge)) =
@@ -1261,6 +1281,7 @@ pub fn battle_hud_draws_for(
     // plate class (kind `2`): pen `(x, y - 2)`, plate `(x - 8, y - 6)`.
     // An element whose content is empty (Spirit's target) draws nothing.
     if !frame.commit_log.is_empty() {
+        use crate::ui_layout::{Glide, SideSlide, glide_members};
         use legaia_engine_battle_vm::battle_commit_log as log;
         let width = |t: &str| font.layout_ascii(t).advance_x as u16;
         let commits: Vec<log::LogCommit> =
@@ -1271,6 +1292,8 @@ pub fn battle_hud_draws_for(
             .zip(log::commit_log_layout(&commits))
         {
             let content = [row.name.as_str(), row.command.as_str(), row.target_text()];
+            // The row's plates slide as one.
+            let mut plates = Vec::new();
             for (k, (el, content)) in elements.iter().zip(content).enumerate() {
                 if content.is_empty() {
                     continue;
@@ -1279,6 +1302,7 @@ pub fn battle_hud_draws_for(
                     i32::from(el.x) + i32::from(row.slide_x),
                     i32::from(el.y) + i32::from(row.slide_y[k]),
                 );
+                let (text_from, sprites_from) = (text.len(), sprites.len());
                 plate_run(
                     &mut text,
                     &mut sprites,
@@ -1301,6 +1325,30 @@ pub fn battle_hud_draws_for(
                     None => 0,
                 };
                 stage_text(&mut text, font, content, x + lead, y - 2, READOUT_NORMAL);
+                let rest = [
+                    i32::from(el.x) - PLATE_CAP_W,
+                    y - 6,
+                    i32::from(el.width) + 2 * PLATE_CAP_W,
+                    PLATE_H,
+                ];
+                plates.push((
+                    rest,
+                    glide_members(text[text_from..].iter().chain(&sprites[sprites_from..])),
+                ));
+            }
+            let left = plates.iter().map(|(r, _)| r[0]).min().unwrap_or(0);
+            let right = plates.iter().map(|(r, _)| r[0] + r[2]).max().unwrap_or(0);
+            let side = SideSlide::new(
+                [left, right],
+                i32::from(row.slide_x),
+                i32::from(log::EXIT_DX),
+            );
+            if side.is_some() {
+                glides.extend(
+                    plates
+                        .into_iter()
+                        .map(|(rest, members)| Glide::sliding(rest, members, side)),
+                );
             }
         }
     }
@@ -1424,6 +1472,7 @@ pub fn battle_hud_draws_for(
     // own AP-gauge widget, so it samples the same atlas pieces the arts
     // input's copy does.
     if let (Some(value), Some(rects)) = (frame.ap_plate_value, frame.chrome) {
+        let from = sprites.len();
         sprites.extend(crate::arts_input::ap_plate_draws(
             &crate::arts_input::ApPlateRects {
                 cap: rects.gauge_cap,
@@ -1440,6 +1489,10 @@ pub fn battle_hud_draws_for(
             // moves the whole plate.
             (origin.0 + frame.ap_plate_dx * scale, origin.1),
             scale as u32,
+        ));
+        glides.extend(crate::arts_input::ap_plate_glide(
+            &sprites[from..],
+            frame.ap_plate_dx,
         ));
     }
 
@@ -1647,6 +1700,7 @@ fn begin_tab_glide(glides: &mut Vec<crate::ui_layout::Glide>, frame: &BattleHudF
         from: rect(fx, fy),
         to: rect(0, 0),
         members: Vec::new(),
+        side: None,
     });
 }
 

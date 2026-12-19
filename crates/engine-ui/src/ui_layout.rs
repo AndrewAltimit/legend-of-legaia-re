@@ -381,7 +381,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
             LayoutRule::named("banner", [-FAR, -FAR, 2 * FAR, FAR + 30], Centre, Top, k)
                 .min(BANNER_MIN_W, 24)
                 .keep([8, 4, 296, 28]),
-            // The magic window (`battle_item_ui::spell_window_glides`): the
+            // The magic window (`battle_item_ui::window_glides`): the
             // `Lv` / `MP` tabs, the list under them and the description
             // beside it, one composition down to the panels. Left to the
             // rules below, the list grew up from the middle row into the
@@ -565,6 +565,9 @@ pub struct LayoutFrame {
     pub extra: f32,
     /// Stage-pixel bounds the elements stay in: `[left, top, right, bottom]`.
     bounds: [f32; 4],
+    /// The surface runs on past the view's sides (an aspect narrower than
+    /// the window): what stands past the picture there would show in a bar.
+    bars: bool,
 }
 
 impl LayoutFrame {
@@ -592,7 +595,17 @@ impl LayoutFrame {
             scale: scale.max(1),
             extra,
             bounds: [left, top, right, bottom],
+            bars: surface_w > view_w,
         }
+    }
+
+    /// The picture's left and right edges in surface pixels, rounded out.
+    fn picture_columns(&self) -> (i32, i32) {
+        let s = self.scale as f32;
+        (
+            self.origin.0 + (self.bounds[0] * s).floor() as i32,
+            self.origin.0 + (self.bounds[2] * s).ceil() as i32,
+        )
     }
 
     /// [`Self::bounds`] taken [`SAFE_MARGIN`] in from each edge: where a
@@ -611,6 +624,15 @@ impl LayoutFrame {
     pub fn is_wide(&self) -> bool {
         self.extra >= MIN_EXTRA
     }
+}
+
+/// [`LayoutFrame::side_room`] for a surface the layout does not place, from
+/// the view's widening over 4:3; `0` under Original.
+pub fn side_room(preset: UiLayoutPreset, widen: f32) -> i32 {
+    if preset == UiLayoutPreset::Original {
+        return 0;
+    }
+    (STAGE_W / 2.0 * (widen - 1.0).max(0.0)).ceil() as i32
 }
 
 /// A modder's layout file: replacement rules for the revamped presets,
@@ -812,6 +834,94 @@ pub struct Glide {
     /// crosses its rect, and no other glide takes these. Empty: each draw
     /// whose centre is in `drawn`.
     pub members: Vec<GlideQuad>,
+    /// The piece's slide from or to a seat past the stage's side, if it is
+    /// on one.
+    pub side: Option<SideSlide>,
+}
+
+/// How far short of the stage's edge a seat may stand and still be its
+/// off-stage seat (a build whose words are wider than the disc's plates).
+const SIDE_SEAT_SLACK: i32 = 16;
+
+/// A piece on a slide between its rest seat and a seat past the stage's left
+/// or right edge, in stage pixels.
+///
+/// Retail's seats stand just past the 320-pixel stage, which in a widened
+/// picture is inside it: a command chip raised at `x = 328` popped up a
+/// hand's width from the edge and slid in from there, and one leaving
+/// vanished in the same place. Every such seat stands past the **picture's**
+/// edge instead. The way between the two seats is stretched evenly, so the
+/// slide runs the same passes, keeps one speed and lands where it did, and
+/// what is off the stage is off the picture on the same pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SideSlide {
+    /// The columns `[left, right]` at rest of everything sliding as one: a
+    /// commit-log row's plates share one, so the row stays whole.
+    rest: [i32; 2],
+    /// Where it stands this pass, off its rest seat.
+    dx: i32,
+    /// How far off rest it is wholly off the stage, at most its far seat's
+    /// distance; negative to the left.
+    reach: i32,
+}
+
+impl SideSlide {
+    /// The slide of a piece resting on columns `rest`, `dx` off its seat this
+    /// pass, its other seat `off` away. `None` where that seat is on the
+    /// stage, or the piece is at rest.
+    pub fn new(rest: [i32; 2], dx: i32, off: i32) -> Option<Self> {
+        let stage_w = STAGE_W as i32;
+        let (out, reach) = if off > 0 {
+            (
+                rest[0] + off >= stage_w - SIDE_SEAT_SLACK,
+                (stage_w - rest[0]).min(off),
+            )
+        } else {
+            (rest[1] + off <= SIDE_SEAT_SLACK, (-rest[1]).max(off))
+        };
+        (out && reach != 0 && dx.signum() == off.signum() && dx != 0).then_some(Self {
+            rest,
+            dx,
+            reach,
+        })
+    }
+
+    /// The slide of a piece that only ever leaves its rest seat for a park
+    /// past the side it is moving to (a menu window).
+    pub fn parked(rest: [i32; 2], dx: i32) -> Option<Self> {
+        let off = if dx > 0 {
+            STAGE_W as i32 - rest[0]
+        } else {
+            -rest[1]
+        };
+        Self::new(rest, dx, off)
+    }
+
+    /// The share of the stretch the piece carries this pass: `0` at rest,
+    /// `1` once it is off the stage.
+    fn share(&self) -> f32 {
+        (self.dx as f32 / self.reach as f32).clamp(0.0, 1.0)
+    }
+
+    /// How much further out than its stage place the piece stands this pass,
+    /// in pixels of a surface whose picture spans `picture` and that puts a
+    /// stage column at `map`.
+    fn push(&self, picture: (i32, i32), map: impl Fn(i32) -> i32) -> i32 {
+        let full = if self.reach > 0 {
+            (picture.1 - map(self.rest[0] + self.reach)).max(0)
+        } else {
+            (picture.0 - map(self.rest[1] + self.reach)).min(0)
+        };
+        // Outward, so a piece whose whole share is due is never a pixel in.
+        (full as f32 * self.share()).round() as i32
+    }
+
+    /// The slide's `dx` for a surface the layout does not place (the hit
+    /// counter, drawn with the battle's effects), whose picture shows `side`
+    /// stage pixels past each side of the stage.
+    pub fn widened_dx(&self, side: i32) -> i32 {
+        self.dx + self.push((-side, STAGE_W as i32 + side), |x| x)
+    }
 }
 
 /// A draw by its destination and source rects, as [`Glide::members`] holds
@@ -823,6 +933,26 @@ pub fn glide_members<'a>(draws: impl IntoIterator<Item = &'a TextDraw>) -> Vec<G
     draws.into_iter().map(|d| (d.dst, d.src)).collect()
 }
 
+/// The members of `draws` (surface pixels, the stage at `origin` by
+/// `scale`) whose centre lies in the stage rect `rect` `[x, y, w, h]`.
+pub fn draws_in(
+    draws: &[TextDraw],
+    rect: [i32; 4],
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<GlideQuad> {
+    // Doubled, so a centre stays whole.
+    let s = scale.max(1) as i32;
+    let [x, y, w, h] = rect;
+    let (x0, y0) = (2 * (origin.0 + x * s), 2 * (origin.1 + y * s));
+    let (x1, y1) = (x0 + 2 * w * s, y0 + 2 * h * s);
+    glide_members(draws.iter().filter(|d| {
+        let cx = 2 * d.dst.0 + d.dst.2 as i32;
+        let cy = 2 * d.dst.1 + d.dst.3 as i32;
+        (x0..x1).contains(&cx) && (y0..y1).contains(&cy)
+    }))
+}
+
 impl Glide {
     /// A piece that stays with the rule claiming `seat` while it slides: its
     /// own draws, placed apart from whatever they cross.
@@ -832,6 +962,16 @@ impl Glide {
             from: seat,
             to: seat,
             members,
+            side: None,
+        }
+    }
+
+    /// [`Self::held`] for a piece on a [`SideSlide`]; `seat` is where it
+    /// rests.
+    pub fn sliding(seat: [i32; 4], members: Vec<GlideQuad>, side: Option<SideSlide>) -> Self {
+        Self {
+            side,
+            ..Self::held(seat, members)
         }
     }
 
@@ -1034,6 +1174,10 @@ pub fn apply_glides_spec(
     let elem_of: Vec<Option<usize>> = (0..n)
         .map(|i| glide_of[i].is_none().then(|| root(&mut parent, i)))
         .collect();
+    let sides: Vec<Option<SideSlide>> = glide_of
+        .iter()
+        .map(|g| g.and_then(|g| glides[g].side))
+        .collect();
     // A composition group (the save screen) keeps its height inside the
     // frame as the window-placed groups do: placed by the joined path's
     // own nudge, a screen taller than the frame at the larger scale took it
@@ -1049,6 +1193,7 @@ pub fn apply_glides_spec(
         &bbox,
         &bbox,
         (glides, &glide_of),
+        &sides,
     );
 }
 
@@ -1070,6 +1215,8 @@ pub struct WindowElement {
     /// draws past its frame and bobs further out, such as the Status
     /// pager's triangles. `None` for most windows.
     pub reach: Option<[i32; 4]>,
+    /// The window's slide from or to a park past the stage's side.
+    pub side: Option<SideSlide>,
 }
 
 /// A [`WindowElement`]'s part in the frame.
@@ -1508,11 +1655,9 @@ fn place_windows(
         })
         .collect();
     let mut content: Vec<Option<[f32; 4]>> = vec![None; claim.len()];
-    for ((item, e), rides) in items.iter().zip(&elem_of).zip(&rides) {
+    let mut sides: Vec<Option<SideSlide>> = vec![None; items.len()];
+    for (((item, e), rides), side) in items.iter().zip(&elem_of).zip(&rides).zip(&mut sides) {
         let Some(e) = *e else { continue };
-        if *rides {
-            continue;
-        }
         let r = item.2;
         let (cx, cy) = centre(r);
         // The window the draw belongs to: the smallest holding its centre,
@@ -1528,6 +1673,10 @@ fn place_windows(
             })
             .min_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))
             .map(|(i, _, _)| i);
+        *side = w.and_then(|w| windows[w].side);
+        if *rides {
+            continue;
+        }
         // What of it lies in its window's frame: a hand pointing at a row
         // pokes past the window's edge and bobs there, and counted, a column
         // standing on the frame's margin moved with every bob.
@@ -1579,6 +1728,7 @@ fn place_windows(
         &claim,
         &content,
         (&[], &[]),
+        &sides,
     );
 }
 
@@ -1621,6 +1771,7 @@ fn place(
     claim: &[Option<[f32; 4]>],
     content: &[Option<[f32; 4]>],
     (glides, glide_of): (&[Glide], &[Option<usize>]),
+    sides: &[Option<SideSlide>],
 ) {
     let mut element_rule: Vec<Option<usize>> = vec![None; claim.len()];
     let mut rule_bounds: Vec<Option<[f32; 4]>> = vec![None; rules.len()];
@@ -1646,7 +1797,14 @@ fn place(
             let src = rules.iter().position(|r| r.claims(from))?;
             let dst = rules.iter().position(|r| r.claims(to))?;
             for (ri, b) in [(src, from), (dst, to)] {
-                rule_bounds[ri].get_or_insert(stage_part(b, clamp_columns));
+                let b = stage_part(b, clamp_columns);
+                if g.side.is_some() {
+                    // It counts where it rests, so the rule stands on the
+                    // slide where it does once the piece has landed.
+                    rule_bounds[ri] = Some(union(rule_bounds[ri], b));
+                } else {
+                    rule_bounds[ri].get_or_insert(b);
+                }
             }
             Some((src, dst))
         })
@@ -1711,6 +1869,7 @@ fn place(
             }
         }
     }
+    let picture = frame.picture_columns();
     for (i, (it, e)) in items.iter().zip(elem_of).enumerate() {
         // A glide's draw: where its starting rule puts it, blended toward
         // where its landing rule does as it goes.
@@ -1740,6 +1899,13 @@ fn place(
             },
             (None, None) => continue,
         };
+        let side = sides.get(i).copied().flatten();
+        let sx = sx
+            + side.map_or(0, |s| {
+                s.push(picture, |x| {
+                    p.map_x(frame.origin.0 + x * frame.scale as i32, frame)
+                })
+            });
         let (li, di, _) = *it;
         let d = &mut layers[li][di];
         let x0 = p.map_x(d.dst.0, frame) + sx;
@@ -1749,7 +1915,28 @@ fn place(
         let keep =
             |a: i32, b: i32, was: u32| -> u32 { if was == 0 { 0 } else { (b - a).max(1) as u32 } };
         d.dst = (x0, y0, keep(x0, x1, d.dst.2), keep(y0, y1, d.dst.3));
+        if side.is_some() && frame.bars {
+            trim_columns(d, picture);
+        }
     }
+}
+
+/// Cut `d` to the surface columns `x0..x1`, its texels in proportion; a draw
+/// wholly outside keeps its slot at zero size.
+fn trim_columns(d: &mut TextDraw, (x0, x1): (i32, i32)) {
+    let (dx, dw) = (d.dst.0, d.dst.2 as i32);
+    let (cx0, cx1) = (dx.max(x0), (dx + dw).min(x1));
+    if cx1 <= cx0 {
+        d.dst.2 = 0;
+        return;
+    }
+    if (cx0, cx1) == (dx, dx + dw) {
+        return;
+    }
+    let texel = |x: i32| (x - dx) as u32 * d.src.2 / dw as u32;
+    let (u0, u1) = (texel(cx0), texel(cx1));
+    d.src = (d.src.0 + u0, d.src.1, (u1 - u0).max(1), d.src.3);
+    d.dst = (cx0, d.dst.1, (cx1 - cx0) as u32, d.dst.3);
 }
 
 /// One rule's resolved placement.
@@ -2052,6 +2239,7 @@ pub fn windows_fit(
             home: r,
             role: WindowRole::Open,
             reach: None,
+            side: None,
         })
         .collect();
     apply_windows(preset, group, frame, &mut [&mut draws], &windows);
@@ -2430,6 +2618,7 @@ mod tests {
                 from: [from.0, from.1, 64, 20],
                 to: [to.0, to.1, 64, 20],
                 members: Vec::new(),
+                side: None,
             }];
             let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge);
             let glides: &[Glide] = if glide { &glides } else { &[] };
@@ -2471,6 +2660,7 @@ mod tests {
             home: r,
             role,
             reach: None,
+            side: None,
         };
         let (left, right, toast) = ([6, 38, 122, 174], [130, 38, 183, 119], [60, 100, 200, 30]);
         // Each window drawn as 32-pixel tiles; the toast's tiles over both.
@@ -2553,6 +2743,7 @@ mod tests {
             home: [16, 16, 120, 110],
             role: WindowRole::Open,
             reach: None,
+            side: None,
         };
         let draws = |ws: &[WindowElement], extra: &[[i32; 4]]| {
             let mut sprites = vec![stage_quad(o, 4, 16, 16, 120, 110)];
@@ -2578,6 +2769,7 @@ mod tests {
                 home: [136, 8, 176, 228],
                 role: WindowRole::Leaving,
                 reach: None,
+                side: None,
             };
             assert_eq!(draws(&[open, leaving], &[[136, y, 176, 228]]), alone);
         }
@@ -2588,6 +2780,7 @@ mod tests {
             home: [6, 8, 308, 228],
             role: WindowRole::Parked,
             reach: None,
+            side: None,
         };
         assert_eq!(draws(&[open, parked], &[]), alone);
         // A window mid-slide counts where it rests: the column holds still
@@ -2599,6 +2792,7 @@ mod tests {
                 home: [16, 130, 120, 60],
                 role: WindowRole::Open,
                 reach: None,
+                side: None,
             };
             let mut sprites = vec![
                 stage_quad(o, 4, 16, 16, 120, 110),
@@ -2630,12 +2824,14 @@ mod tests {
             home: [16, 124, 120, 100],
             role,
             reach: None,
+            side: None,
         };
         let top = WindowElement {
             drawn: [16, 4, 120, 100],
             home: [16, 4, 120, 100],
             role: WindowRole::Open,
             reach: None,
+            side: None,
         };
         let place = |y: i32, measured: bool| {
             let whole = vec![
@@ -2685,6 +2881,7 @@ mod tests {
             home: [6, 34, 96, 54],
             role: WindowRole::Open,
             reach: None,
+            side: None,
         }];
         let mut placed = std::collections::BTreeSet::new();
         for x in -2..=6 {
@@ -2892,12 +3089,14 @@ mod tests {
                 home: [16, 16, 120, 120],
                 role: WindowRole::Open,
                 reach: None,
+                side: None,
             },
             WindowElement {
                 drawn: [136, 8, 168, 226],
                 home: [136, 8, 168, 226],
                 role: WindowRole::Open,
                 reach: None,
+                side: None,
             },
         ];
         // Each window's fill as abutting 32-pixel tiles, as the menus draw.

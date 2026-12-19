@@ -13,4 +13,5 @@ mod numeral_host_parity;
 mod party_cursor_centring;
 mod pause_menu_compose;
 mod shop_quantity_compose;
+mod side_slides;
 mod ui_layout_fit;

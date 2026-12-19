@@ -495,6 +495,9 @@ pub fn battle_combo_style(world: &legaia_engine_core::world::World) -> Option<Co
 pub struct LeavingCommandChips {
     pub chips: BattleCommandChips,
     pub offsets: [(i32, i32); 4],
+    /// How far each chip's off-stage seat stands from its seat
+    /// ([`crate::ChipSlide::off`]).
+    pub off: [i32; 4],
     pub hidden: [bool; 4],
 }
 
@@ -527,9 +530,10 @@ pub fn battle_leaving_command_chips(
     let (step, _, _) = world.battle.surface_glide()?;
     // Each chip's records, the gold-plate twin second: the step re-raises
     // the arm the player pressed as its twin.
-    type Leaving = ([(i32, i32); 4], [bool; 4], Option<usize>);
+    type Leaving = ([(i32, i32); 4], [i32; 4], [bool; 4], Option<usize>);
     let leaving = |records: [&[u8]; 4]| -> Option<Leaving> {
         let mut offsets = [(0, 0); 4];
+        let mut off = [0; 4];
         let mut hidden = [true; 4];
         let mut gold = None;
         for (i, recs) in records.into_iter().enumerate() {
@@ -538,6 +542,7 @@ pub fn battle_leaving_command_chips(
                     && let Some(o) = crate::surface_record_offset(world, r)
                 {
                     offsets[i] = o;
+                    off[i] = crate::surface_record_off_seat(world, r).map_or(0, |o| o.0);
                     hidden[i] = false;
                     if k == 1 {
                         gold = Some(i);
@@ -545,7 +550,9 @@ pub fn battle_leaving_command_chips(
                 }
             }
         }
-        hidden.contains(&false).then_some((offsets, hidden, gold))
+        hidden
+            .contains(&false)
+            .then_some((offsets, off, hidden, gold))
     };
     let drawn = battle_command_chips(world).map(|c| c.phase);
     let label = |disc: BattleUiLabel, fallback: &'static str| {
@@ -555,7 +562,7 @@ pub fn battle_leaving_command_chips(
     // The ring's arms, Item / Attack / magic / Spirit (records 8 / 9 / `0xA`
     // / `0xB`).
     if drawn != Some(CommandChipPhase::CommandRing)
-        && let Some((offsets, hidden, _)) = leaving([&[0x08], &[0x09], &[0x0A], &[0x0B]])
+        && let Some((offsets, off, hidden, _)) = leaving([&[0x08], &[0x09], &[0x0A], &[0x0B]])
     {
         let no_escape = world.battle.no_escape;
         let slot = command_entry_actor(world)?;
@@ -572,13 +579,15 @@ pub fn battle_leaving_command_chips(
                 phase: CommandChipPhase::CommandRing,
             },
             offsets,
+            off,
             hidden,
         });
     }
     // `Auto` / `Command` (records `0x55` / `0x54`; the pressed one leaves
     // as its gold twin, `0x57` / `0x56`, frame style `2`).
     if drawn != Some(CommandChipPhase::AttackMode)
-        && let Some((offsets, hidden, gold)) = leaving([&[0x55, 0x57], &[0x54, 0x56], &[], &[]])
+        && let Some((offsets, off, hidden, gold)) =
+            leaving([&[0x55, 0x57], &[0x54, 0x56], &[], &[]])
     {
         return Some(LeavingCommandChips {
             chips: BattleCommandChips {
@@ -590,12 +599,13 @@ pub fn battle_leaving_command_chips(
                 phase: CommandChipPhase::AttackMode,
             },
             offsets,
+            off,
             hidden,
         });
     }
     // The confirm's exit twins (records `0x11` / `0x15`): `Escape` back from
     // the flee confirm (step 4), `Begin` back from the commit confirm.
-    if let Some((offsets, hidden, _)) = leaving([&[0x11], &[0x15], &[], &[]]) {
+    if let Some((offsets, off, hidden, _)) = leaving([&[0x11], &[0x15], &[], &[]]) {
         let left = if step == 4 {
             label(BattleUiLabel::CommitEscape, "Escape")
         } else {
@@ -611,6 +621,7 @@ pub fn battle_leaving_command_chips(
                 phase: CommandChipPhase::CommitConfirm,
             },
             offsets,
+            off,
             hidden,
         });
     }

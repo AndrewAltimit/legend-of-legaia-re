@@ -254,6 +254,30 @@ lists, which the command chips cross. Found by where they lie, the bar came
 apart into three and followed the panels to the sides, and a chip's halves
 and a list's rows traded places for the slide.
 
+**Slides past the stage's sides.** Retail parks what it slides in from the
+side just past the 320-pixel stage: the command chips, the attack-mode
+prompt, the arts entry's direction chips, the target name and the AP plate at
+`x = 328` and beyond, the exit twins of `Begin` and `Reselect`, the commit
+log, the item, magic and arts lists, the Yes / No box at `x = 336`, and the
+menu and shop windows on their left and right parks. In a widened picture
+those seats are inside the picture. A piece on such a slide carries a
+`ui_layout::SideSlide` (its columns at rest, where it stands off them, how
+far its other seat is), and `place` adds the same rule for all of them: from
+nothing at rest to, at the stage's edge, as much as puts the piece past the
+picture's. The stretch is even, so a slide runs the same passes at one speed
+and lands where it did, and a piece wholly off the stage is off the picture on
+the same pass. It is measured through the rule that places the piece, so it
+holds under every preset and a modder's layout file. Each chip has a slide of
+its own; a commit-log row's plates share one. Where the window runs on past
+the view (an aspect narrower than the window), the part of a piece past the
+picture is cut, so nothing shows in the bars.
+
+The hit counter draws with the battle's effects and no rule places it, so
+`battle_value_readout` widens its slide itself (`SideSlide::widened_dx`). The
+save screen's pieces start further out by the same room
+(`SaveSelectOverlayView::side`). Minigame title banners keep their retail
+path in the 4:3 column: they start centred on the stage's edge, half in view.
+
 The magic window is one composition with its `Lv` / `MP` tabs (the
 `spell-window` rule): it takes the larger scale where the rows above the stage
 have room for the tabs, and the stage's on a 720-line frame (`LayoutRule::fit`).
@@ -269,6 +293,10 @@ put the held edge a pixel either side of the line as the content moved, and
 on the half-pixel scales the whole rule shook by a pixel for as long as a
 slide ran.
 
+`tests/side_slides.rs` in `engine-ui` walks every slide past the stage's sides
+pass by pass, from 16:10 to 32:9, under both presets and a layout file;
+`battle_side_slides_disc` in `engine-session` plays a whole command round and
+asserts that no piece off the stage stands in the picture on any frame.
 `tests/ui_layout_fit.rs` in `engine-ui` lays
 the battle HUD, the field readout, the dialogue box, every pause screen and
 the gold shop out at 16:9, 21:9 and 16:10 from 720 to 2160 lines and asserts

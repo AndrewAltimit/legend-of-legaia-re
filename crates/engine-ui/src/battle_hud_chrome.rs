@@ -583,6 +583,7 @@ pub fn message_banner_glide(content: (i32, i32), dy: i32) -> crate::ui_layout::G
         from: [x, y, w, h],
         to: [x, y, w, h],
         members: Vec::new(),
+        side: None,
     }
 }
 

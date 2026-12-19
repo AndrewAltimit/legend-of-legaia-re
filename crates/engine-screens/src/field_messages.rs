@@ -58,6 +58,9 @@ pub struct FieldMessageFrame {
     /// **Stage**-pixel texts, back to front; the host scales them
     /// (`ui::scale_stage_text_draws`).
     pub stage_texts: Vec<TextDraw>,
+    /// The pieces on a slide past the stage's side, for the UI layout
+    /// (`ui::ui_layout::apply_glides`).
+    pub glides: Vec<ui::ui_layout::Glide>,
     /// A dialog reading box is up this frame.
     pub reading_box: bool,
 }
@@ -280,12 +283,16 @@ pub fn field_message_frame(
                 rects, &snap, origin, scale,
             ));
         }
-        out.stage_texts
-            .extend(dialog_screens::dialog_box_text_draws(
-                font,
-                &snap,
-                chrome.is_some(),
-            ));
+        let mut texts = dialog_screens::dialog_box_text_draws(font, &snap, chrome.is_some());
+        out.stage_texts.extend(texts.iter().copied());
+        ui::scale_stage_text_draws(&mut texts, origin, scale);
+        out.glides.extend(dialog_screens::dialog_picker_glide(
+            &snap,
+            &out.sprites,
+            &texts,
+            origin,
+            scale,
+        ));
     }
     out
 }

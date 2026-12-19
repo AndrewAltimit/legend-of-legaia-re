@@ -106,11 +106,12 @@ impl LegaiaRuntime {
         // The map display's labels are projected, not windows: left where
         // they are drawn (`field_messages::layout_leaves`).
         if !fm::layout_leaves(&host.world) {
-            self.apply_ui_layout(
+            self.apply_ui_layout_glides(
                 ui::ui_layout::UiGroup::Dialogue,
                 surface_w,
                 surface_h,
                 &mut [&mut sprites, &mut texts],
+                &frame.glides,
             );
         }
         let Some(rects) = assets.chrome_rects().filter(|_| psx) else {

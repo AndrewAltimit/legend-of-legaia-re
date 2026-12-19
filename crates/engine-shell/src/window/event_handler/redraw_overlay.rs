@@ -339,7 +339,7 @@ impl PlayWindowApp {
         // Dialog-window chrome (gradient fill + gold frame + hand
         // cursors) shares the system-UI atlas slot; a dialog box
         // and the boot/menu chrome are mutually exclusive states.
-        let mut dialog_chrome = self.dialog_chrome_sprite_draws(w, h);
+        let (mut dialog_chrome, dialog_glides) = self.dialog_chrome_sprite_draws(w, h);
         // The fishing venue's panels (the hub menu, the tackle list, the
         // no-lure line, the prize list and its two dialogs) in the class-0
         // frame of style 0x44, and their hand cursors, under the text layer
@@ -398,11 +398,12 @@ impl PlayWindowApp {
             // The map display's labels are projected, not windows: left
             // where they are drawn (`field_messages::layout_leaves`).
             if !legaia_engine_screens::field_messages::layout_leaves(&self.session.host.world) {
-                self.apply_ui_layout(
+                self.apply_ui_layout_glides(
                     UiGroup::Dialogue,
                     w,
                     h,
                     &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
+                    &dialog_glides,
                 );
             }
             // The pause menu by window: its open windows off the menu window

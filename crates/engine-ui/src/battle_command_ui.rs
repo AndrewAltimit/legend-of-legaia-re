@@ -508,6 +508,71 @@ fn plate_run_of(
     out
 }
 
+/// The cluster's chips on a slide from or to a seat past the stage's side,
+/// for the widescreen UI layout: each sliding chip's own of `draws` (the
+/// cluster's sprites and labels as built). `off` is how far each chip's
+/// off-stage seat stands from its seat, `0` for a chip with none.
+pub fn chip_side_glides(
+    frame: &BattleCommandMenuFrame<'_>,
+    off: [i32; 4],
+    draws: &[TextDraw],
+    stage_origin: (i32, i32),
+    stage_scale: u32,
+) -> Vec<crate::ui_layout::Glide> {
+    use crate::ui_layout::{Glide, SideSlide, glide_members};
+    let s = stage_scale.max(1) as i32;
+    let width = frame.phase.cluster().plate_width();
+    let chips: Vec<(i32, i32, (i32, i32), i32)> = frame
+        .phase
+        .seats()
+        .iter()
+        .take(frame.chips.len())
+        .enumerate()
+        .filter(|&(i, _)| !frame.chip_hidden(i))
+        .filter_map(|(i, seat)| {
+            let (x, y) = seat.plate_origin();
+            Some((x, y, *frame.offsets.get(i)?, *off.get(i)?))
+        })
+        .collect();
+    // Each draw rides with the chip it stands nearest on its row: a label
+    // wider than its plate runs on past it.
+    let owner = |d: &TextDraw| {
+        let cx = d.dst.0 + d.dst.2 as i32 / 2 - stage_origin.0;
+        let cy = d.dst.1 + d.dst.3 as i32 / 2 - stage_origin.1;
+        chips
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &(x, y, (dx, dy), _))| {
+                let (x0, y0) = ((x + dx) * s, (y + dy) * s);
+                let off = (x0 - cx).max(cx - x0 - width * s).max(0);
+                let on_row = (y0..y0 + PLATE_H * s).contains(&cy);
+                (on_row && off <= width * s / 2).then_some((off, i))
+            })
+            .min()
+            .map(|(_, i)| i)
+    };
+    chips
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &(x, y, (dx, _), off))| {
+            let own: Vec<&TextDraw> = draws.iter().filter(|d| owner(d) == Some(i)).collect();
+            // The columns the chip takes at rest.
+            let columns = own.iter().fold([x, x + width], |[l, r], d| {
+                let x0 = d.dst.0 - stage_origin.0;
+                [
+                    l.min(x0.div_euclid(s) - dx),
+                    r.max((x0 + d.dst.2 as i32 + s - 1).div_euclid(s) - dx),
+                ]
+            });
+            Some(Glide::sliding(
+                [x, y, width, PLATE_H],
+                glide_members(own),
+                Some(SideSlide::new(columns, dx, off)?),
+            ))
+        })
+        .collect()
+}
+
 /// The command cluster's sprite half: one plate run per chip, plus the
 /// D-pad glyph at the centre of each cluster that has a chip on it.
 ///

@@ -172,6 +172,11 @@ pub const CHIP_SEAT_A_X: [i32; 4] = [352, 392, 392, 424];
 
 /// Stage top-left of the AP plate.
 pub const AP_PLATE_SEAT: (i32, i32) = (208, 172);
+/// The plate's width, cap to right tip (`x 208..312`).
+pub const AP_PLATE_W: i32 = 104;
+/// How far right of its seat the plate waits: record `0x52`'s seats
+/// (`x = 328` and `208`).
+pub const AP_PLATE_OFF_DX: i32 = 120;
 /// Stage span of the AP plate's gouraud fill at a full gauge
 /// (`x 235..285`, `y 177..183`).
 pub const AP_FILL_X: i32 = 235;
@@ -622,6 +627,65 @@ impl ArtsInputFrame<'_> {
         }
     }
 
+    /// `dir`'s chip at rest, stage `[x, y, w, h]` with its caps.
+    fn chip_rest_rect(&self, rects: &ArtsInputAtlasRects, dir: ChipDirection) -> [i32; 4] {
+        let settled = Self {
+            chip_slide: None,
+            chip_exit: None,
+            ..*self
+        };
+        let (bx, by) = settled.chip_anchor(dir);
+        let (cap_l, cap_r) = (rects.chip_cap_l.2 as i32, rects.chip_cap_r.2 as i32);
+        [
+            bx - cap_l,
+            by,
+            self.chip_w(dir) + cap_l + cap_r,
+            rects.chip_body.3 as i32,
+        ]
+    }
+
+    /// The direction chips on their slide from or to seat A, off the right
+    /// edge, for the widescreen UI layout: each chip's own of `draws` (the
+    /// screen's, as [`arts_input_chrome_draws`] built them). Empty once they
+    /// stand on their seats.
+    pub fn chip_glides(
+        &self,
+        rects: &ArtsInputAtlasRects,
+        draws: &[SpriteDraw],
+        stage_origin: (i32, i32),
+        stage_scale: u32,
+    ) -> Vec<crate::ui_layout::Glide> {
+        use crate::ui_layout::{Glide, SideSlide, draws_in};
+        if !self.chips_visible() {
+            return Vec::new();
+        }
+        let chips = [
+            ChipDirection::High,
+            ChipDirection::Left,
+            ChipDirection::Right,
+            ChipDirection::Low,
+        ]
+        .map(|dir| (dir, self.chip_rest_rect(rects, dir)));
+        chips
+            .iter()
+            .filter_map(|&(dir, rest)| {
+                let rest_x = rest[0] + rects.chip_cap_l.2 as i32;
+                let dx = self.chip_anchor(dir).0 - rest_x;
+                let shift = (self.chip_cost(dir) - CHIP_COST_ZERO_POINT)
+                    * CHIP_WIDEN_K[dir.seat_slot()]
+                    / 2;
+                let off = CHIP_SEAT_A_X[dir.seat_slot()] - shift - rest_x;
+                let side = SideSlide::new([rest[0], rest[0] + rest[2]], dx, off)?;
+                let drawn = [rest[0] + dx, rest[1], rest[2], rest[3]];
+                Some(Glide::sliding(
+                    rest,
+                    draws_in(draws, drawn, stage_origin, stage_scale),
+                    Some(side),
+                ))
+            })
+            .collect()
+    }
+
     /// The all-30 cost row - a favored-weapon caster, and the shape every
     /// captured screen was read at.
     pub const FAVORED_CHIP_COSTS: [u16; 4] = [30; 4];
@@ -944,6 +1008,20 @@ pub fn arts_input_ap_plate_draws(
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
     ap_plate_draws(rects, frame.plate_value, stage_origin, stage_scale)
+}
+
+/// The AP plate's slide for the widescreen UI layout: `plate` (its draws,
+/// [`ap_plate_draws`]) standing `dx` right of its seat on the way from or to
+/// its off-stage one (record `0x52`, `x = 328 -> 208`). `None` at rest.
+pub fn ap_plate_glide(plate: &[SpriteDraw], dx: i32) -> Option<crate::ui_layout::Glide> {
+    use crate::ui_layout::{Glide, SideSlide, glide_members};
+    let (x, y) = AP_PLATE_SEAT;
+    let side = SideSlide::new([x, x + AP_PLATE_W], dx, AP_PLATE_OFF_DX)?;
+    Some(Glide::sliding(
+        [x, y, AP_PLATE_W, 16],
+        glide_members(plate),
+        Some(side),
+    ))
 }
 
 /// The AP plate at its pinned seat, showing `value` out of 100.
