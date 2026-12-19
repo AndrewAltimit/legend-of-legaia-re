@@ -1776,6 +1776,42 @@ pub fn retail_displayed_movers(ram: &[u8]) -> Vec<WalkerSeed> {
         .collect()
 }
 
+/// The overworld bodies a motion stream carries over the ground - Zora's
+/// Floating Castle, the Karisto cart - at their **displayed** seats
+/// ([`walker_displayed_seat`]). They are the nodes with a live stream
+/// (`+0x10 & 0x80`, `+0x80`) at a script-held height (`0x2000_0000`, `+0x8E`).
+///
+/// Where a stream has carried its body is time since the scene was entered,
+/// which the image child's load does not replay. A stream steps its body on
+/// some frames and rests it on others, so a node whose tick did not move it
+/// is listed all the same, on the seat it holds. Every other body keeps the
+/// engine's own seat, so the position channel still scores it.
+pub fn retail_overworld_movers(ram: &[u8]) -> Vec<WalkerSeed> {
+    let player = game_anchors::player_ptr(ram);
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 0x2000_0080 == 0x2000_0080)
+        .filter(|&n| (0x8000_0000..0x8020_0000).contains(&game_anchors::u32_at(ram, n + 0x80)))
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let at = |o: u32| game_anchors::i16_at(ram, n + o);
+            let (x, z) = walker_displayed_seat(
+                (at(0x14), at(0x18)),
+                (at(0x1C), at(0x20)),
+                DISPLAY_LAG_FRAMES,
+            );
+            seen.insert(flat).then(|| WalkerSeed {
+                flat,
+                x,
+                z,
+                heading: game_anchors::u16_at(ram, n + 0x26) & 0x0FFF,
+            })
+        })
+        .collect()
+}
+
 /// A player a script is carrying, at its **displayed** seat `(X, Y, Z)`.
 ///
 /// The player's node is engaged (`+0x10 & 0x80000`, a record holds it) and

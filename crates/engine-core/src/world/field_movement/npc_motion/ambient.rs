@@ -437,6 +437,14 @@ impl World {
         }
         self.npcs.positions.insert(slot, (x, z));
         self.npcs.motions.remove(&slot);
+        // A body at a script-held height stands at it wherever it is drawn:
+        // the height arm writes it only for a body inside the cull box, and
+        // the seat may bring one in from outside on the frame it is drawn
+        // (`map03`'s Floating Castle, `-900` over the plain).
+        let (flags, field_8e) = self.field_channel_flags_and_8e(slot);
+        if flags & 0x2000_0000 != 0 {
+            self.npcs.glide_y.insert(slot, field_8e.wrapping_neg());
+        }
         if parked {
             self.npcs
                 .headings

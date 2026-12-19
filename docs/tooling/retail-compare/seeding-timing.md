@@ -41,6 +41,7 @@ Three rules apply to all of them:
 | [Vertex morphs](#vertex-morph-envelopes) | `retail_morphs`, `retail_morph_weights` | `LEGAIA_SEAT_MORPHS`, `LEGAIA_SEAT_MORPH_WEIGHTS` | `World::seed_field_morph` |
 | [Walkers](#walkers-the-player-and-placed-objects-clips) | `retail_walkers` | `LEGAIA_SEAT_WALKERS` | `World::seed_ambient_walker` |
 | Other moving placements | `retail_displayed_movers` | `LEGAIA_SEAT_PLACEMENTS` | with the scripted seats |
+| Overworld bodies on a stream | `retail_overworld_movers` | `LEGAIA_SEAT_PLACEMENTS`, `LEGAIA_SEAT_OBJECT_CLIPS` | with the scripted seats |
 | A player moved by a script | `retail_carried_player_seat` | `LEGAIA_SEAT_CARRIED_PLAYER` | `World::seed_carried_player_seat` |
 | Player's clip | `retail_player_clip` | `LEGAIA_SEAT_PLAYER_CLIP` | `World::seed_player_clip` |
 | Placed objects' clips | `retail_object_clips` | `LEGAIA_SEAT_OBJECT_CLIPS` | `World::seed_object_prop_clip` |
@@ -552,6 +553,13 @@ the press.
   `+0x1C` / `+0x20`) takes the same step back in the image child, through `LEGAIA_SEAT_PLACEMENTS`
   after the scripted seats (`retail_displayed_movers`). `credits_edstati3_fullscreen_pcsx`'s
   departing train moves `-8` X a frame and was drawn a pixel left of the capture.
+- **Overworld bodies on a stream.** Zora's Floating Castle and the Karisto cart are carried by a
+  motion stream at a script-held height (`+0x10 & 0x20000080`), and how far is time since the scene
+  was entered, which a load does not replay. `retail_overworld_movers` names them on a kingdom map,
+  moving this frame or resting between steps, and the image child takes their seats and clip
+  cursors. The seat writes the held height with them (`World::seed_placement_seat`): the height arm
+  skips a body outside the cull box, and the seat can bring one in on the frame it is drawn. Every
+  other overworld body keeps the engine's own seat.
 - **A player moved by a script** takes the step too (`retail_carried_player_seat`,
   `LEGAIA_SEAT_CARRIED_PLAYER`, `World::seed_carried_player_seat`). Its node is engaged
   (`+0x10 & 0x80000`) and off its pre-tick pair; a player walked by the pad is free and has [its

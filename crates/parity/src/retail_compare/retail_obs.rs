@@ -458,7 +458,8 @@ pub struct RetailObs {
     /// child as `LEGAIA_SEAT_WALKERS`.
     pub walkers: Vec<WalkerSeed>,
     /// Every other placement the RAM catches mid-move, at its displayed
-    /// seat ([`retail_displayed_movers`]): the image child's only, ahead of
+    /// seat ([`retail_displayed_movers`], on an overworld
+    /// [`retail_overworld_movers`]): the image child's only, ahead of
     /// the scripted seats in `LEGAIA_SEAT_PLACEMENTS`.
     pub displayed_movers: Vec<WalkerSeed>,
     /// Every ambient stream's live state in actor-list order
@@ -906,10 +907,10 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            displayed_movers: if matches!(class, StateClass::Field) {
-                retail_displayed_movers(ram)
-            } else {
-                Vec::new()
+            displayed_movers: match class {
+                StateClass::Field => retail_displayed_movers(ram),
+                StateClass::WorldMap => retail_overworld_movers(ram),
+                _ => Vec::new(),
             },
             // A shop or inn screen (`Menu`, mode `0x17`) stands over a field
             // frame it freezes, not one it tears down: the wanderers hold
@@ -1000,10 +1001,17 @@ impl RetailObs {
             } else {
                 None
             },
-            object_clips: if matches!(class, StateClass::Field) {
-                retail_object_clips(ram)
-            } else {
-                Vec::new()
+            object_clips: match class {
+                StateClass::Field => retail_object_clips(ram),
+                // On an overworld the bodies a stream carries, seated with
+                // the rest of what their time since the entry left them.
+                StateClass::WorldMap => {
+                    let movers = retail_overworld_movers(ram);
+                    let mut clips = retail_object_clips(ram);
+                    clips.retain(|c| movers.iter().any(|m| m.flat == c.record));
+                    clips
+                }
+                _ => Vec::new(),
             },
             object_tilts: if matches!(class, StateClass::Field) {
                 retail_object_tilts(ram)
