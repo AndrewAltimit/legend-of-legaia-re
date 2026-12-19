@@ -238,3 +238,17 @@ fn the_draw_list_holds_each_copy_where_it_was_taken() {
     }
     assert_eq!(w.field_clones().count(), 0, "the trail is gone");
 }
+
+/// A scene entry re-allocates the pool with the field overlay: no copy taken
+/// in the last scene stands in the next one.
+#[test]
+fn a_scene_entry_drops_the_copies_still_alive() {
+    let mut w = world_with_source();
+    w.field_bytecode = CLONE_INSN.to_vec();
+    w.field_pc = 0;
+    w.step_field().expect("the script stepped");
+    assert_eq!(clones(&w).len(), 1);
+    w.reset_field_script_actors();
+    assert!(clones(&w).is_empty());
+    assert!(!w.field_vm.clones_seen);
+}

@@ -157,11 +157,16 @@ impl World {
         true
     }
 
-    /// Scene-entry reset: no arcs, no NPC heights, no lights. Retail's pool
-    /// Scene-entry reset: no arcs, no NPC heights, no lights. Retail's pool
-    /// is re-allocated with the field overlay on every entry.
+    /// Scene-entry reset: no arcs, no NPC heights, no lights, no
+    /// after-images. Retail's pool is re-allocated with the field overlay on
+    /// every entry.
     pub fn reset_field_script_actors(&mut self) {
         self.script_actors = FieldScriptActorState::default();
+        for a in self.actors.iter_mut().filter(|a| a.clone_of.is_some()) {
+            a.active = false;
+            a.clone_of = None;
+        }
+        self.field_vm.clones_seen = false;
     }
 
     /// Resolve the actor a field-VM op is running against, the way retail's
