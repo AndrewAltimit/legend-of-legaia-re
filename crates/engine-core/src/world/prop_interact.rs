@@ -174,10 +174,11 @@ impl World {
     /// A model re-stage on a prop whose clip the consumer has bound
     /// (`FUN_80024E08` past the spawn pass): `+0x5C = 0` stops the consumer
     /// (`blez a0` at `0x8002052C`) while the clip pointer `+0x4C`, the
-    /// cursor `+0x68` and the posed draw kind `+0x56 = 1` stay (the
-    /// re-stage `FUN_80020F88` rewrites the kind only under `+0x10 &
-    /// 0x100000`), so the new model draws posed off the old clip at the
-    /// frozen cursor until a script writes the next move.
+    /// cursor `+0x68` and the posed draw kind `+0x56 = 1` stay
+    /// (`FUN_80020F88` rewrites the kind only under `+0x10 & 0x100000`,
+    /// which `FUN_80024E08` masks out around the call), so the new model
+    /// draws posed off the old clip at the frozen cursor until a script
+    /// writes the next move.
     ///
     /// REF: FUN_80024E08, FUN_80020F88 (0x80021040..0x800210AC), FUN_800204F8
     pub(crate) fn hold_object_prop_clip(&mut self, key: u16) {
@@ -1851,12 +1852,19 @@ pub(in crate::world) fn step_npc_word_op(
 /// The actor-word ops a prop run routes onto another placed object
 /// ([`World::cross_context_object_prop`]): the clip-control word `+0x62`
 /// (`2B` / `2C` / `2D`, `4C 35` / `4C 36`), the flag word `+0x10` (`31` /
-/// `32` / `33`) and the rate `+0x6A` (`4C 41`). Any other op on an object
-/// keeps the stand-in context.
+/// `32` / `33`), the rate `+0x6A` (`4C 41`), the move `+0x5C` (`22`) and the
+/// model `+0x64` (`4C 50`). Any other op on an object keeps the stand-in
+/// context.
+///
+/// The last two arms run on the resolved actor like the rest (`s5`:
+/// `0x801DEA88..0x801DEAB8`, `0x801E1818`). `korb3`'s two big switches re-stage a
+/// gate panel and play its clip (`CC 13 50 37`, `A2 13 02`); kept on the
+/// switch's own context, the panel stayed as it stood until the scene was
+/// entered again.
 fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
     match bytecode.get(pc).map(|b| b & 0x7F) {
-        Some(0x2B..=0x2D | 0x31..=0x33) => true,
-        Some(0x4C) => matches!(bytecode.get(pc + 2), Some(0x35 | 0x36 | 0x41)),
+        Some(0x22 | 0x2B..=0x2D | 0x31..=0x33) => true,
+        Some(0x4C) => matches!(bytecode.get(pc + 2), Some(0x35 | 0x36 | 0x41 | 0x50)),
         _ => false,
     }
 }
@@ -2996,6 +3004,45 @@ mod tests {
             Some(4),
             "the ExecMove binds the player's clip cursor"
         );
+    }
+
+    /// A touched switch re-stages another placed object and plays its clip
+    /// on that object's actor (`korb3` `P0[18]`: `CC 13 50 37`, `A2 13 02`):
+    /// the panel takes the model and the clip, the switch keeps its own.
+    #[test]
+    fn a_switchs_restage_and_move_land_on_the_other_object() {
+        let (mut w, switch) = world_with_switch();
+        let record = vec![
+            0x00, 0x00, // header
+            0xCC, 0x13, 0x50, 0x37, 0x00, // model 55 on object 19
+            0x4A, 0x04, 0x00, // WaitFrames
+            0xA2, 0x13, 0x01, // ExecMove object 19 move 1
+            0x21,
+        ];
+        w.props.bank.props.get_mut(&switch).unwrap().record_body = std::sync::Arc::new(record);
+        let panel = (39, 27);
+        let mut p = w.props.bank.props[&switch].clone();
+        p.record = 19;
+        p.record_body = std::sync::Arc::new(vec![0x00, 0x00, 0x21]);
+        p.anim.cursor = 16;
+        p.cflags = 0;
+        w.props.bank.props.insert(panel, p);
+        assert!(w.start_prop_interaction(switch));
+        w.tick_prop_interactions();
+        assert_eq!(w.placed_prop_live_model(panel), Some(55));
+        assert_eq!(w.placed_prop_live_model(switch), None);
+        assert!(
+            w.props.bank.restaged.contains(&panel),
+            "held until the move"
+        );
+        assert!(!w.placed_prop_unposed(panel));
+        let mut ticks = 0;
+        while w.dialog.inline.is_some() && ticks < 60 {
+            w.tick_prop_interactions();
+            ticks += 1;
+        }
+        assert!(!w.props.bank.restaged.contains(&panel));
+        assert!(w.props.bank.props[&panel].anim.cursor < 16, "re-pointed");
     }
 
     /// A prop record's `CC <id> ..` sub-ops on a placement's actor land on

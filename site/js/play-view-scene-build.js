@@ -133,6 +133,8 @@
           rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
         return true;
       };
+      /* Kept for `_applyObjectModels`, which rebuilds a re-staged prop. */
+      this._uploadPosedInstance = uploadPosedInstance;
       /* Light-source rows (TMD group flags 0x10..0x17): retail shades each
        * corner through the GTE light against the draw's world normal, so a
        * slot carrying them gets one shaded copy per draw rotation - the
@@ -194,7 +196,7 @@
               if (!this._uploadLitEnvMesh(rt, litRec)) continue;
               this.litEnvMeshes.push(litRec);
             } else if (!uploadPosedInstance(meshId, slots[i], anim)) continue;
-            animRec = { meshId, i, slot: slots[i], anim, lastFrame: 0, lit: litRec };
+            animRec = { meshId, i, slot: slots[i], baseSlot: slots[i], anim, lastFrame: 0, lit: litRec };
           } else {
             meshId = ensureLit(slots[i], rots ? rots[i] : 0,
               rotsX ? rotsX[i] : 0, rotsZ ? rotsZ[i] : 0,

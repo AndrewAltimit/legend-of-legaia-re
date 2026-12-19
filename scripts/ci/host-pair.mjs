@@ -190,6 +190,9 @@ export const SCENES = {
   /* `korb3`'s gate panels with both gates open (flags 0x41B / 0x41C): their spawn pass re-stages
    * them (`4C 50 38` / `37`) and binds no clip, so both hosts draw the swapped model unposed. */
   korb3_panels: { scene: 'korb3', flags: [0x41B, 0x41C], seat: [4736, 3072], ticks: 120, every: 10 },
+  /* ... and the far switch pressed with its gate shut: `P0[18]` re-stages the panel mid-life and
+   * binds its clip again (`CC 13 50 37`, `A2 13 02`), so the swapped model draws posed. */
+  korb3_switch: { scene: 'korb3', seat: [4800, 4980], ticks: 540, every: 10, hold: [[30, 130, 'Down']], taps: [[150, 'Cross']] },
   town_seat: { scene: 'town01', ticks: 120, every: 10, seat: [30 * 128 + 0x40, 22 * 128 + 0x40] },
   /* Dungeons: Snowdrift Cave and Drake Castle's mist entrance. */
   cave_walk: { scene: 'cave01', ticks: 300, every: 30, hold: walk },

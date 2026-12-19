@@ -1210,17 +1210,25 @@ a placement (`World::placed_prop_unposed`) and draw such a prop with its live
 model. Grade `disassembly` + `capture`.
 
 Past the spawn pass the consumer has bound the clip and stored the posed draw
-kind (`sh v0,0x56(s0)` with `v0 = 1` at `0x800205A0`). The re-stage rewrites
-`+0x56` only for an actor with `+0x10 & 0x100000` (`0x80021040..0x800210AC`), so
-a placed prop re-staged there keeps kind `1` and its clip pointer and draws the
-new model off the old clip at the frozen cursor, as a placement does. Across
-the disc's placed-object records two sites do it, both in `korb3`: the gate
-records `P0[21]` and `P0[18]` re-stage the panels (`CC 11 50 38`, `CC 13 50
-37`) and bind clip `2` again in the same slice (`A2 11 02`, `CC 11 35`). The
-port stops the prop's clip on such a re-stage until the next move
-(`World::hold_object_prop_clip`), and the window poses the swapped-in model
-off the prop's clip (`World::placed_prop_live_model`); the play page keeps the
-placed mesh there. Grade `disassembly`.
+kind (`sh v0,0x56(s0)` with `v0 = 1` at `0x800205A0`). `FUN_80020F88` rewrites
+`+0x56` only under `+0x10 & 0x100000`, and `FUN_80024E08` masks that bit (and
+`0x8000`) out around the call and restores the word after it
+(`0x80024E48..0x80024E68`; game mode `15` skips the mask). So a placed prop
+re-staged there keeps kind `1` and its clip pointer and draws the new model off
+the old clip at the frozen cursor, as a placement does.
+
+Across the disc's placed-object records two sites do it, both in `korb3`: the
+big switches `P0[21]` and `P0[18]` play a seal panel's clip to its end, re-stage
+it on the sunken model (`CC 11 50 38`, `CC 13 50 37`) and bind clip `2` again in
+the same slice (`A2 11 02`, `CC 11 35`). A touched record's model set and move
+land on the object they name (`prop_interact::is_object_word_op`), as every arm
+runs on the actor the dispatcher resolved (`s5`: `0x801E1818`,
+`0x801DEA88..0x801DEAB8`). The port stops the prop's clip on such a re-stage
+until the next move (`World::hold_object_prop_clip`), and both hosts pose the
+swapped-in model off the prop's clip (`World::placed_prop_live_model`; the play
+page rebuilds the prop's mesh on the new slot). The host-pair scene
+`korb3_switch` presses one. Grade `disassembly`; no retail film of the switch
+exists.
 
 The census counts hundreds of
 clean sites across most field scenes. Aimed at the player (`CC F8 50 ..`, four
