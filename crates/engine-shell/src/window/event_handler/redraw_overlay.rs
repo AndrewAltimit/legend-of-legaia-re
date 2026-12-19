@@ -461,6 +461,7 @@ impl PlayWindowApp {
                         leaving: &leaving,
                         staying: &staying,
                         modals: &[&sprite_modals, &text_modals],
+                        owners: &[],
                     },
                     &windows,
                 );
@@ -517,12 +518,12 @@ impl PlayWindowApp {
         // of.
         // The shop family by window, as the pause menu (its windows abut).
         let mut shop_sprites = screens.sprites;
-        self.apply_ui_layout_windows(
-            legaia_engine_ui::ui_layout::UiGroup::Shop,
-            w,
-            h,
-            &mut [&mut shop_sprites, &mut hud[hud_groups.shop.clone()]],
+        self.apply_ui_layout_shop(
+            (w, h),
+            &mut shop_sprites,
+            &mut hud[hud_groups.shop.clone()],
             &screens.windows,
+            &screens.stacking,
         );
         save_chrome_draw_vec.extend(shop_sprites);
         save_chrome_draw_vec.extend(dialog_chrome);

@@ -1313,14 +1313,31 @@ pub struct Measure<'a> {
     /// under it. With no entry for a list, a draw wholly inside a modal
     /// window is that window's.
     pub modals: &'a [&'a [std::ops::Range<usize>]],
+    /// Per list, the window each draw is of, by its home (as
+    /// [`WindowElement::home`]), where the host knows it: the shops', whose
+    /// windows cross whole as one slides out under the next. `None`, or no
+    /// entry, goes by rect.
+    pub owners: &'a [&'a [Option<[i32; 4]>]],
+}
+
+/// What names a draw's window apart from where it lies
+/// ([`Measure::modals`], [`Measure::owners`]).
+#[derive(Clone, Copy)]
+struct Named<'a> {
+    modals: &'a [&'a [std::ops::Range<usize>]],
+    owners: &'a [&'a [Option<[i32; 4]>]],
 }
 
 /// The window (of `windows`) a draw belongs to.
 fn owner_of_draw(
     windows: &[WindowElement],
-    modals: &[&[std::ops::Range<usize>]],
+    Named { modals, owners }: Named<'_>,
     &(li, di, r): &StageItem,
 ) -> Option<usize> {
+    let home = owners.get(li).and_then(|o| o.get(di).copied().flatten());
+    if let Some(i) = home.and_then(|h| windows.iter().position(|w| w.home == h)) {
+        return Some(i);
+    }
     let named = modals.get(li);
     if named.is_some_and(|m| m.iter().any(|range| range.contains(&di))) {
         // The last: a notice stands over a confirm still sliding out.
@@ -1415,8 +1432,11 @@ pub fn apply_windows_spec(
     // one stage-sized composition that kept the stage's scale, so the first
     // window in slid from the wrong place and jumped.
     // The window a draw belongs to.
-    let modals = measure.modals;
-    let owner = |ws: &[WindowElement], it: &StageItem| owner_of_draw(ws, modals, it);
+    let named = Named {
+        modals: measure.modals,
+        owners: measure.owners,
+    };
+    let owner = |ws: &[WindowElement], it: &StageItem| owner_of_draw(ws, named, it);
     let mut holds = vec![false; windows.len()];
     for it in &shown {
         if let Some(i) = owner(windows, it) {
@@ -1473,7 +1493,7 @@ pub fn apply_windows_spec(
             layers,
             (&set_items, moved),
             &set,
-            modals,
+            named,
         );
     }
 }
@@ -1539,8 +1559,9 @@ fn place_windows(
     layers: &mut [&mut [TextDraw]],
     (items, moved): (&[StageItem], usize),
     windows: &[WindowElement],
-    modals: &[&[std::ops::Range<usize>]],
+    named: Named<'_>,
 ) {
+    let modals = named.modals;
     let rect = stage_rect;
     let drawn: Vec<[f32; 4]> = windows.iter().map(|w| rect(w.drawn)).collect();
     // Windows that overlap at home move as one (the Equip page's list under
@@ -1575,7 +1596,7 @@ fn place_windows(
     let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
     let owner_of: Vec<Option<usize>> = items
         .iter()
-        .map(|it| owner_of_draw(windows, modals, it))
+        .map(|it| owner_of_draw(windows, named, it))
         .collect();
     let mut elem_of: Vec<Option<usize>> =
         owner_of.iter().map(|o| o.map(|i| window_elem[i])).collect();
@@ -1660,19 +1681,25 @@ fn place_windows(
         let Some(e) = *e else { continue };
         let r = item.2;
         let (cx, cy) = centre(r);
-        // The window the draw belongs to: the smallest holding its centre,
-        // else the nearest in reach.
-        let w = drawn
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| window_elem[*i] == e)
-            .map(|(i, d)| {
-                let dx = (d[0] - cx).max(cx - d[2]).max(0.0);
-                let dy = (d[1] - cy).max(cy - d[3]).max(0.0);
-                (i, dx.max(dy), area(d))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))
-            .map(|(i, _, _)| i);
+        // The window the draw belongs to: the one the host names, else the
+        // smallest holding its centre, else the nearest in reach.
+        let by_name = (named.owners.get(item.0))
+            .and_then(|o| o.get(item.1).copied().flatten())
+            .and_then(|h| windows.iter().position(|w| w.home == h));
+        let by_rect = || {
+            drawn
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| window_elem[*i] == e)
+                .map(|(i, d)| {
+                    let dx = (d[0] - cx).max(cx - d[2]).max(0.0);
+                    let dy = (d[1] - cy).max(cy - d[3]).max(0.0);
+                    (i, dx.max(dy), area(d))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))
+                .map(|(i, _, _)| i)
+        };
+        let w = by_name.or_else(by_rect);
         *side = w.and_then(|w| windows[w].side);
         if *rides {
             continue;

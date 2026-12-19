@@ -501,12 +501,12 @@ impl LegaiaRuntime {
         ui::scale_stage_text_draws(&mut texts, origin, scale);
         // The shop family by window, as the native window places it.
         let mut shop_sprites = screens.sprites;
-        self.apply_ui_layout_windows(
-            ui::ui_layout::UiGroup::Shop,
-            surface_w,
-            surface_h,
-            &mut [&mut shop_sprites, &mut texts[..shop_texts]],
+        self.apply_ui_layout_shop(
+            (surface_w, surface_h),
+            &mut shop_sprites,
+            &mut texts[..shop_texts],
             &screens.windows,
+            &screens.stacking,
         );
         ui::scale_stage_text_draws(&mut tutorial, origin, scale);
         ui::scale_stage_text_draws(&mut pack_mode_texts, origin, scale);

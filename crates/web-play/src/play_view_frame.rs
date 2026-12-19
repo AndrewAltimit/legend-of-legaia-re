@@ -348,22 +348,22 @@ impl LegaiaRuntime {
             })
     }
 
-    /// [`Self::apply_ui_layout`] with the elements named: the window-placed
-    /// families (`ui_layout::apply_windows`: the pause menu, the shops).
-    pub(crate) fn apply_ui_layout_windows(
+    /// Place the shop family's lists by window and stack its windows there
+    /// (`shop_screen::ShopStacking::place`).
+    pub(crate) fn apply_ui_layout_shop(
         &self,
-        group: legaia_engine_ui::ui_layout::UiGroup,
-        surface_w: u32,
-        surface_h: u32,
-        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        (surface_w, surface_h): (u32, u32),
+        sprites: &mut [legaia_engine_ui::SpriteDraw],
+        texts: &mut [legaia_engine_ui::TextDraw],
         windows: &[legaia_engine_ui::ui_layout::WindowElement],
+        stacking: &legaia_engine_ui::shop_screen::ShopStacking,
     ) {
         if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
-            legaia_engine_ui::ui_layout::apply_windows(preset, group, &frame, layers, windows);
+            stacking.place(preset, &frame, sprites, texts, windows);
         }
     }
 
-    /// [`Self::apply_ui_layout_windows`] for lists clipped to the stage,
+    /// [`Self::apply_ui_layout`] with the elements named, for lists clipped to the stage,
     /// measured whole (`ui_layout::apply_windows_measured`: the pause
     /// menu).
     pub(crate) fn apply_ui_layout_windows_measured(

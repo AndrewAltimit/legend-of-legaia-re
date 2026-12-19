@@ -916,6 +916,7 @@ pub fn gold_shop_screen(
         ss::ShopScreenDraws {
             texts: std::mem::take(&mut win.texts),
             sprites: Vec::new(),
+            ..Default::default()
         },
     ));
     groups.push((None, marks));
@@ -925,6 +926,7 @@ pub fn gold_shop_screen(
         &ctx,
         &shop_slide_offsets(inputs.table, &menu.shop_slide_motion()),
         groups,
+        inputs.clip_by_window,
     );
     // The Point Card toast draws over everything: its frame after every
     // other window's sprites, its text after every other window's text, and

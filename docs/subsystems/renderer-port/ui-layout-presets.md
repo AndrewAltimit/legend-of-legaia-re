@@ -272,6 +272,12 @@ its own; a commit-log row's plates share one. Where the window runs on past
 the view (an aspect narrower than the window), the part of a piece past the
 picture is cut, so nothing shows in the bars.
 
+The shop's windows cross in one column as a screen changes, one sliding out
+and one in, each stretched by its own distance, so the shop leaves its
+overlap to after the layout as the pause menu does: every draw stays whole,
+names its window (`Measure::owners`), and `shop_screen::ShopStacking::place`
+puts the lower id on top where the windows were placed.
+
 The hit counter draws with the battle's effects and no rule places it, so
 `battle_value_readout` widens its slide itself (`SideSlide::widened_dx`). The
 save screen's pieces start further out by the same room
