@@ -116,7 +116,9 @@ So the retail `+0x196` array is
 **not** weapon-first - and the browse order is weapon, helmet, body, footwear,
 Goods x 3. The byte of the weapon pair a character does not use is the
 Ra-Seru byte; no row resolver names it, so the Equip screen neither shows nor
-changes a Ra-Seru. The hub's
+changes a Ra-Seru. A [Ra-Seru stage](../../formats/equipment-table.md#ra-seru-stages)
+found in the bag is listed as a weapon by retail's filter; the port's lists,
+Best Equipment and Remove refuse it. The hub's
 [equipment sub-panel](../world-map/panel-subpanels.md#the-per-entry-equipment-sub-panel)
 resolves `(+7 & 0x60) >> 5` to the same four destinations.
 

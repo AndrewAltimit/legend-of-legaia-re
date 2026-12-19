@@ -18,12 +18,14 @@ see [equipment-table.md](../../formats/equipment-table.md)):
 | `+0..+4` | the five-stat bonus `[INT, ATK, UDF, LDF, SPD]` | `--equip-bonus` |
 | `+5` | accessory passive | - |
 | `+6` | equip-character mask | `--equip-mask`, `--equip-owner` |
-| `+7` | slot type (body / head / weapon / footwear, plus a Ra-Seru bit) | - |
+| `+7` | slot type (body / head / weapon / footwear, plus the Genesis Tree set's bit) | - |
 
 The pass edits rows and not item ids, because several items can share one row and an edit per item
 would change a shared row twice (`equip_stats::items_for_rows` maps rows to the ids that reach
 them). Rows that no equippable item uses are left alone, so a meaningless row never reaches a real
-item. The edit is a same-size in-place SCUS patch. `legaia-patcher equip-bonuses` lists the table
+item. So are the rows of the [Ra-Seru stages](../../formats/equipment-table.md#ra-seru-stages):
+Meta, Terra and Ozma have weapon-type rows but are not gear, and their attack is their growth
+(`EquipStatTable::redealable_rows`). The edit is a same-size in-place SCUS patch. `legaia-patcher equip-bonuses` lists the table
 by slot category, with the items that use each row.
 
 ### Equip mask (who can equip what)
@@ -35,7 +37,8 @@ The masks move within a slot category (`+7 & 0x60`). `Shuffle` keeps each catego
 so every character can equip as many weapons, body pieces, head pieces and footwear as in retail.
 `Random` draws each row's mask from its category's pool. Like the stat pass, it edits rows and
 skips those that no equippable item uses; otherwise an unused row could give a real item a zero
-mask, which nobody could equip.
+mask, which nobody could equip. It skips the Ra-Seru stages' rows too. A stage holding a dealt mask
+would leave its character one weapon short, since nobody can equip a stage.
 
 The engine reads the same byte (`legaia_engine_menus::equipment::DiscEquipInfo::can_equip`), so a
 patched disc changes each character's equip picker there too. `legaia-patcher equip-bonuses` lists

@@ -832,9 +832,12 @@ A save can carry the misfiling: a record with **body armour on byte `2`** or
 **a weapon on byte `0`**, which no retail writer produces. The load puts such
 a piece back (`World::repair_misfiled_equipment`, run by the save load): to
 its own byte when that byte is empty, else to the bag, clearing the byte it
-left; on Noa, whose byte `2` is the Ra-Seru byte, the Ra-Seru stage found in
-the bag returns to it. A record lifted from a retail card matches neither
-pattern and loads untouched.
+left. The same load returns a misplaced
+[Ra-Seru stage](../formats/equipment-table.md#ra-seru-stages), from the bag or
+from any other equipment byte, to its owner's Ra-Seru byte when that byte is
+empty. If the byte already holds a stage, that one stays and the stray is dropped.
+A record lifted from a retail card matches none of these patterns and loads
+untouched.
 
 Both prices are the **item table's** halfword (`0x80074368 + id*0xC +
 2`) - the retail item shop carries no per-shop gold price, which is

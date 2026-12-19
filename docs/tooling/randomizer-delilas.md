@@ -349,10 +349,11 @@ set with the Delilas grant, and each half is idempotent on its own key (applier
 jump-table word / arena hook word), so either order of arrival completes.
 
 **The three items** claim the item table's free slots: `0xB9` (the cut Ra-Seru-egg
-item) and `0x12` / `0x1A` (the cut top-tier Ra-Seru weapon slots). `0xB9` and `0x12`
-are empty-name records; `0x1A` holds a party-named string that nothing in play uses
-([item table](../formats/item-table.md#name-strings)), which the mod's own name
-replaces. A dual census - the curated gamedata
+item), `0x12` (the blank slot after Terra's stages) and `0x1A`. `0xB9` and `0x12`
+are empty-name records. `0x1A` is **not** free: it is Vahn Fist, his first
+weapon ([item table](../formats/item-table.md#name-strings)). On a
+disc with the custom items, his weapon byte therefore reads Fury Bloom, gives no
+ATK, and Remove puts a Fury Bloom in the bag. A dual census - the curated gamedata
 cross-reference and the patcher's own drop / chest / steal / shop / casino /
 fishing / starting-item sweeps - shows every other named id is reachable in
 retail.

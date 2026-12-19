@@ -194,6 +194,16 @@ fn random_fills_hand_out_no_stage() {
     eprintln!("[ran] stages by name alone (drops, steals, chests): {before:?}");
     assert!(before.iter().all(|&n| n > 0), "{before:?}");
     assert_eq!(stages_after(&pool), [0, 0, 0]);
+
+    // The default keep-static list already held the stages back from chests,
+    // so a seed's chests do not move.
+    let keep = items::default_static_chest_items(&scus);
+    let chests = |pool: &[u8]| {
+        let mut p = DiscPatcher::open(disc.clone()).unwrap();
+        apply::randomize_chests(&mut p, pool, 7, DropMode::Random, &keep).unwrap();
+        p.into_image()
+    };
+    assert!(chests(&pool) == chests(&unfiltered));
 }
 
 /// The stat and owner shuffles leave every stage's row as retail has it, and
@@ -316,4 +326,21 @@ fn the_scripts_write_stages_only_on_the_ra_seru_byte() {
     }
     eprintln!("[ran] (PROT entry, stages) the three advance to: {advances:02x?}");
     assert!(advances.len() >= 6, "{advances:02x?}");
+}
+
+/// Fury Bloom takes id `0x1A`, which is Vahn Fist in retail: with the custom
+/// items in, that id is a consumable and no weapon.
+#[test]
+fn fury_bloom_replaces_vahn_fist() {
+    let Some(disc) = load_disc() else { return };
+    let mut p = DiscPatcher::open(disc).expect("open");
+    let row = |p: &DiscPatcher| EquipStatTable::from_scus(&scus(p)).unwrap().bonus(0x1A);
+    assert_eq!(row(&p).map(|b| b.attack()), Some(11));
+    assert!(apply::inject_custom_item_set(&mut p).unwrap());
+    assert_eq!(row(&p), None);
+    // The other two sit on blank ids, and neither is a stage.
+    let t = EquipStatTable::from_scus(&scus(&p)).unwrap();
+    for &id in legaia_delilas_challenge::custom_items::CUSTOM_ITEM_IDS {
+        assert!(!t.is_ra_seru_stage(id), "{id:#04x} is an item now");
+    }
 }

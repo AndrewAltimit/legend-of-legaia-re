@@ -46,7 +46,7 @@ The three accessory slots (`+0x19B..+0x19D`) are not summed here: a
 | `+4` | u8 | **speed** (`SPD`) bonus (only boots/shoes set it) |
 | `+5` | u8 | **passive-effect index** slot - `0x40` (the no-passive sentinel) on every retail row; the `kind == 1` arm of the passive aggregator `FUN_80042558` reads it (see [accessory-passive-table.md](accessory-passive-table.md)) |
 | `+6` | u8 | **equip character mask**: bit `1` Vahn/Meta, `2` Noa/Terra, `4` Gala/Ozma; `7` = any |
-| `+7` | u8 | **slot type** (`& 0x60`: `0x00` body, `0x20` head, `0x40` weapon, `0x60` footwear) + bit `0x01` = Ra-Seru |
+| `+7` | u8 | **slot type** (`& 0x60`: `0x00` body, `0x20` head, `0x40` weapon, `0x60` footwear) + bit `0x01` = the [Genesis Tree set](#ra-seru-stages) |
 
 <a id="which-stat-each-04-byte-targets"></a>
 
@@ -107,7 +107,7 @@ magnitudes (`int`, `atk`, `udf`, `ldf`, `spd` on armour; `attack` on weapons),
 its `+6` wearer mask and its `+7` slot, and
 `crates/gamedata/tests/equip_slots_vs_disc.rs` pins all of them byte-exact for
 every weapon and armour piece. The `+7` slot byte cleanly partitions weapons /
-body / head / footwear with the Ra-Seru upgrade flag.
+body / head / footwear, with the Genesis Tree set's flag in bit `0x01`.
 
 Boots and shoes spread bonuses across `+1` (`ATK`), `+3` (`LDF`) and `+4`
 (`SPD`), and helmets across `+0` (`INT`) and `+2` (`UDF`). The walkthroughs list
@@ -149,7 +149,7 @@ by item name pins it exactly:
 
 | `+7` category | gamedata slot | count (disc = gamedata) | example items |
 |---|---|---|---|
-| `0x40` Weapon | weapon | 50 (incl. Ra-Seru tiers) ≥ 27 curated | Survival Knife, Mace |
+| `0x40` Weapon | weapon | 50: 25 Ra-Seru stage rows and 25 weapon rows | Survival Knife, Mace |
 | `0x00` Body | armor | **20 = 20** | (every body armour) |
 | `0x20` Head | helmet | **15 = 15** | Warrior Seal, Royal Crown, Ra-Seru Helmet |
 | `0x60` Footwear | shoes | **16 = 16** | (every greave / shoe) |
@@ -157,15 +157,50 @@ by item name pins it exactly:
 The disc "Head" bucket is *exactly* the 15 gamedata helmets (Legaia's
 seals / clips / crowns / bands / earring / helmet / plume), not a helmet +
 accessory mix - so there is no "helmet vs. ring vs. accessory" collision to
-resolve. (Weapon is the only category that does not match one to one, because the disc lists the
-upgradeable Ra-Seru weapon as ~24 per-tier entries that the curated table
-collapses; every disc Weapon-slot item is still a weapon.) **None of the 77
+resolve. Weapon is the only category that does not match one to one, because half
+of its ids are [Ra-Seru stages](#ra-seru-stages), which are not weapons. **None of the 77
 accessories ("Goods") appear in this table at all** - they are a separate
 system, so the `+7` byte was never meant to classify them. The accessory
 system is resolved in [accessory-passive-table.md](accessory-passive-table.md):
 accessories are `kind == 2` items whose descriptor `+3` byte indexes the
 64-slot passive-effect space. Pinned by the disc-gated `legaia-gamedata`
 test `equip_slots_vs_disc`.
+
+## Ra-Seru stages
+
+Meta, Terra and Ozma are item ids, one per growth stage, and their rows here have
+the weapon slot type and their owner's mask. They are not weapons, and no bag ever
+holds one.
+
+| Character | Stages | Ids | Byte of the [record](save-record.md) |
+|---|---|---|---|
+| Vahn | Ra-Seru Meta `$1..$9` | `0x01..=0x09` | `+0x199` |
+| Noa | Ra-Seru Terra `$1..$8` | `0x0A..=0x11` (`0x12` is a blank row) | `+0x198` |
+| Gala | Ra-Seru Ozma `$1..$7` | `0x13..=0x19` | `+0x199` |
+
+A stage sits on the character's own Ra-Seru byte (`0x8007B424`), beside the weapon
+byte (`0x8007B42C`), and stays there for good. Only scripts write it, with field op
+`0x3B`, usually all three heroes at once: `[03, 0B, 13]` in `vozz`, `[04, 0C, 14]` in
+`teien`, `[05, 0D, 15]` in `retona`, `[06, 0E, 16]` in `korb3`, `[07, 0F, 17]` in
+`bubu1` and `[08, 10, 18]` in `noaru`. The menus have no row for the byte. The shop's
+buy list skips every id below `0x1A` (`0x80030E28` and `0x80030EA0` in
+`FUN_80030628`), and the Status screen prints a stage as a level
+(`0x801D3524..0x801D35C8`).
+
+Three things are easy to take for a stage and are ordinary equipment:
+
+- Id `0x1A` is Vahn Fist (ATK 11, 500 G), his first weapon.
+- Bit `0x01` of `+7` marks the Genesis Tree set: Ra-Seru Blade (`0x1B`), Fangs
+  (`0x1F`), Club (`0x21`) and the Ra-Seru armour, head gear and footwear. No stage
+  has it.
+- The weapon slot type alone says nothing: retail's candidate filter would list a
+  stage as a weapon if the bag held one.
+
+`legaia_game_tables::ra_seru` holds the rule: `is_stage`, `stage_owner`,
+`weapon_byte` and `ra_seru_byte`. Every pool, list and writer asks it. Disc-gated
+`ra_seru_stage_real` (`crates/patcher`) pins the ids, the script writes and the
+pools. `ra_seru_home_library` (`crates/parity`) checks every retail state and card
+save in the library: each stage on its owner's byte, none in a bag.
 
 <a id="the-5-byte-has-two-readers-and-both-find-the-sentinel"></a>
 

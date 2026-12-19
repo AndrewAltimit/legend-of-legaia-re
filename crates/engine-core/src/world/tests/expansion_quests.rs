@@ -23,7 +23,7 @@ fn pack() -> std::sync::Arc<ExpansionPack> {
 id = "visit"
 auto_start = true
 objectives = [{ kind = "enter_scene", scene = "town02" }]
-rewards = { gold = 250, items = [{ item = 0x10, count = 2 }] }
+rewards = { gold = 250, items = [{ item = 0x79, count = 2 }] }
 
 [[quests]]
 id = "fights"
@@ -126,7 +126,7 @@ fn scene_entry_completes_an_enter_scene_quest_and_grants_its_reward() {
         QuestStatus::Completed
     );
     assert_eq!(w.party.money, 350);
-    assert_eq!(w.party.inventory.get(&0x10).copied(), Some(2));
+    assert_eq!(w.party.inventory.get(&0x79).copied(), Some(2));
     let notices = w.take_expansion_notices();
     assert!(notices.contains(&QuestNotice::Completed {
         quest: "visit".into(),

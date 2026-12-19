@@ -24,7 +24,8 @@ pub(crate) fn parse_item_id(s: &str) -> Result<u8> {
 /// Parse a single `--start-with` entry: an item id, optionally `:count`
 /// (`0x89:10`, `0xd1`, `154:3`). Count defaults to `1` and is clamped to the
 /// game's per-slot stack cap. The id space is the full 256-id item table
-/// (consumables, equipment, AND accessories), so any item can be requested.
+/// (consumables, equipment, AND accessories), so any item can be requested; a
+/// Ra-Seru stage is none and is refused.
 pub(crate) fn parse_item_spec(s: &str) -> Result<(u8, u8)> {
     let s = s.trim();
     let (id_str, count) = match s.split_once(':') {
@@ -40,7 +41,11 @@ pub(crate) fn parse_item_spec(s: &str) -> Result<(u8, u8)> {
         }
         None => (s, 1u8),
     };
-    Ok((parse_item_id(id_str)?, count))
+    let id = parse_item_id(id_str)?;
+    if legaia_game_tables::ra_seru::is_stage(id) {
+        anyhow::bail!("item 0x{id:02X} is a Ra-Seru (Meta, Terra or Ozma), not a bag item");
+    }
+    Ok((id, count))
 }
 
 /// Parse a `--fishing-price` entry: `ITEM=POINTS` (`0x6F=500`, `111=1000`). The

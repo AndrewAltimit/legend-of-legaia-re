@@ -14,7 +14,7 @@
 //!
 //! A battle needs a `u8` for the few pack items that take part in it (a
 //! drop, a steal, a row in the Item command): [`BattleAliases`] lends each
-//! one of the five unnamed retail ids ([`ALIAS_POOL`]) for that fight only.
+//! one of five spare retail ids ([`ALIAS_POOL`]) for that fight only.
 
 use std::collections::BTreeMap;
 
@@ -403,10 +403,10 @@ impl CompiledItems {
     }
 }
 
-/// The five retail item ids no retail item uses (`0x12`, `0x1A`, `0x52`,
-/// `0xB9`, `0xFD`: four empty names and `0x1A`'s unused party-named string in the
-/// static item table), lent to pack items
-/// for one fight at a time.
+/// The retail item ids lent to pack items for one fight at a time: the four
+/// empty names of the static item table (`0x12`, `0x52`, `0xB9`, `0xFD`) and
+/// `0x1A`, Vahn's first weapon, which the lender passes over while the party
+/// wears or carries one.
 pub const ALIAS_POOL: [u8; 5] = [0x12, 0x1A, 0x52, 0xB9, 0xFD];
 
 /// The pack items one fight gave a `u8` to.

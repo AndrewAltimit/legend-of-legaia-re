@@ -12,7 +12,7 @@ the few pieces of equipment that also have price 0 because they are only found i
 Ra-Seru gear and the Astral Sword).
 
 This covers every door and dungeon key, the egg, talisman and book collectibles, the fishing rods,
-the casino cards and the internal Ra-Seru weapon-state entries. Items with a price, such as the
+the casino cards and the [Ra-Seru stages](../../formats/equipment-table.md#ra-seru-stages). Items with a price, such as the
 Silver Compass accessory, are randomized. A chest whose original item is in the set keeps it, and
 the item is left out of both the shuffle and the `random` pool, so it never appears in another
 chest. If the item table cannot be read, the curated `items::DEFAULT_STATIC_CHEST_ITEMS` subset is
@@ -25,7 +25,9 @@ manifest.
 ## Monster drops
 
 `--drops shuffle|random` reassigns the item that each monster drops. `random` reads the SCUS item
-table off the disc for its pool; the other modes need no external table. An edit changes bytes
+table off the disc for its pool (`items::valid_item_pool`: every named item except the
+[Ra-Seru stages](../../formats/equipment-table.md#ra-seru-stages), which are named but are not items;
+random steals and chests share it); the other modes need no external table. An edit changes bytes
 inside an LZS stream, so the whole stream is re-packed. Most of the changed bytes, and most of the
 PPF, come from the recompression. Every edit stays the same size.
 

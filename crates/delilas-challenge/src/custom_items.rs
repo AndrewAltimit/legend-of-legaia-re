@@ -13,7 +13,8 @@
 //!   usable by any character. Caster-matched is a probe-pinned mechanism
 //!   constraint: the summons stream the caster's own choreography, and a
 //!   mismatched pair parks the battle forever.
-//! - **Fury Bloom** (item id `0x1A`, the cut "Ra-Seru Ozma $8" slot):
+//! - **Fury Bloom** (item id `0x1A`, which is Vahn Fist in retail,
+//!   his first weapon: the item replaces it):
 //!   battle-only. One use sets the Fury Boost action-gauge flag
 //!   (`actor+0x1F9`, the retail class-5 write) on **every living party
 //!   member** at once, with the retail Fury cue on the user. (An earlier
