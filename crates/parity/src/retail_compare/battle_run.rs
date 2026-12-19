@@ -1232,7 +1232,7 @@ pub(super) fn battle_image(
                     slot: pc + seat - 3,
                     x,
                     z,
-                    facing: None,
+                    facing: battle.module_band_struck_facing(seat),
                     body: None,
                 },
             )

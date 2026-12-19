@@ -2245,6 +2245,29 @@ impl RetailBattle {
             .and(self.backdrop_cue)
     }
 
+    /// The heading `+0x46` a module band's struck monster holds, for the
+    /// image child's ground seat ([`Self::module_band_ground`]): `None` for
+    /// a seat on no reaction clip, and for the creature's seat.
+    ///
+    /// A module's sweep turns each seat it strikes to face the creature
+    /// once, on the hit (PROT 0904 arm 12, `0x801F7E58..0x801F7E7C`), and the
+    /// reaction's knockback then runs along that heading. The bearing is
+    /// taken from where the seat stands on the hit pass, and a seat already
+    /// sliding there (the latched victim, on the reaction an earlier arm
+    /// staged) has come as far as the passes before the hit carried it,
+    /// which a replay on other steps does not repeat:
+    /// `theeder_summon_value_rows_rising`'s Gilium in seat 5 holds `1632`
+    /// where the replay, striking it at `(61, 69)`, stores `1624`, and the
+    /// body draws eight units turned across both value-row stills. Nothing
+    /// turns a struck seat again inside the display lag, so the RAM's word
+    /// is the displayed frame's.
+    pub fn module_band_struck_facing(&self, seat: u8) -> Option<u16> {
+        let (_, _, clip, _) = (*self.captured.get(usize::from(seat))?)?;
+        ((3..7).contains(&seat) && matches!(clip, 2..=5 | 0x0B))
+            .then(|| self.facing.get(usize::from(seat)).copied().flatten())
+            .flatten()
+    }
+
     /// The backdrop pair's weight on the displayed frame of a summon
     /// close-up (`0x33` / `0x34` on the invoke clip): eight times the
     /// close-up accumulator the image child is aligned to, up to the ceiling.

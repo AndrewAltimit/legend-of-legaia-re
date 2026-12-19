@@ -251,6 +251,19 @@ victims there on the captured frame (`LEGAIA_BATTLE_MODULE_GROUND`). `palma_summ
 `.9733` to `.9922`, the Theeder rows `.9801` / `.9806` to `.9890` / `.9879`; no other summon still
 moves. `LEGAIA_DIAG_NO_MODULE_GROUND` turns it off.
 
+**The struck heading.** Arm 12 turns each seat it strikes to face the creature, once, on the hit
+(`0x801F7E58..0x801F7E7C`), and the knockback runs along that heading. The bearing is taken from
+where the seat stands on the hit pass. The other two Gilium are struck where the seed stands them
+and the replay stores retail's headings (`1420`, `1268`). The latched victim in seat 5 is already
+sliding by then: the replay strikes it at `(61, 69)`, sixteen units from its seed, and stores
+`1624`, where the capture holds `1632`, the bearing from about ten units further along the same
+slide. The passes that carry the victim before its hit ran on other steps in the capture, and the
+replay does not repeat them. The ground seat therefore carries a struck monster's heading `+0x46`
+beside its pair (`RetailBattle::module_band_struck_facing`): nothing turns the seat again inside
+the display lag, so the RAM's word is the frame's. `theeder_summon_value_rows_parked` `.9879` to
+`1.0000`, `_rising` `.9890` to `.9974`; no other module-band still moves. The replay's short slide
+ahead of the hit is an open difference of the engine's cast, which a film of the cast would time.
+
 **Value rows.** A row-aimed cast's value window opens each row's name plate (records `0x60..`) and
 its value record (`0x5C..`) on one frame (`0x801E8128..`). The seed lists the plates' glides still
 in flight, and the host uses their elapsed for the rows' glide too (`MultiReadout::age`). On the
