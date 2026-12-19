@@ -455,6 +455,44 @@ impl World {
         }
     }
 
+    /// Capture alignment: bind `clip` on the placement whose record is
+    /// `record` as a script's `A2 <id> <clip>` does - the request word, the
+    /// control word and the host's re-target cue - where the placement
+    /// stands on another clip. Returns whether it asked for a bind; the
+    /// cursor is seated once the host has taken it
+    /// ([`Self::seed_object_prop_clip`]). A battle-end film's return only:
+    /// the clip a cutscene ahead of the fight left bound is history the
+    /// replay's fresh scene does not hold (`korb3`'s sword, placement
+    /// `0x22`, on clip `43` from `P2[2]`'s `A2 22 2B`).
+    pub fn seed_placement_clip_bind(&mut self, record: usize, clip: u8, flags: u16) -> bool {
+        let Some(ch) = self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| !c.object_bind && usize::from(c.ctx.script_id) == record)
+        else {
+            return false;
+        };
+        let Ok(slot) = u8::try_from(ch.placement_index) else {
+            return false;
+        };
+        if self
+            .npcs
+            .clip_cursors
+            .get(&slot)
+            .is_some_and(|c| c.anim_id == clip)
+        {
+            return false;
+        }
+        ch.ctx.move_id = u16::from(clip);
+        ch.ctx.local_flags = flags;
+        self.npcs.anim_cues.insert(slot, (1, clip, Vec::new()));
+        self.npcs.poked_cues.insert(slot);
+        self.npcs.poke_flags.insert(slot, flags);
+        self.script_npc_move(slot, clip);
+        true
+    }
+
     /// Advance the placed-prop layer one field tick: step the clips, step an
     /// in-flight prop record run, and start a run for a movement touch posted
     /// by this tick's locomotion.

@@ -134,7 +134,14 @@ impl PlayWindowApp {
                 && let Some(seat) = sc.seat_return_field.take()
             {
                 let world = &mut self.session.host.world;
+                let mut rebound = Vec::new();
                 for c in &seat.clips {
+                    // A placement on another clip is bound to the parked
+                    // one first; its cursor lands once the host has taken
+                    // the bind.
+                    if world.seed_placement_clip_bind(usize::from(c.record), c.clip, c.flags) {
+                        rebound.push(*c);
+                    }
                     world.seed_object_prop_clip(
                         usize::from(c.record),
                         c.clip,
@@ -143,6 +150,7 @@ impl PlayWindowApp {
                         c.rate,
                     );
                 }
+                sc.seat_return_rebinds.set(rebound);
                 for m in &seat.morphs {
                     world.seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
                 }
@@ -158,6 +166,31 @@ impl PlayWindowApp {
                     seat.morphs.len(),
                     seat.heading
                 );
+            }
+            // ... and the cursors of the placements that seat re-bound, on
+            // the first tick each stands on its parked clip.
+            if mode == legaia_engine_mode::mode::SceneMode::Field {
+                let mut waiting = sc.seat_return_rebinds.take();
+                if !waiting.is_empty() {
+                    let world = &mut self.session.host.world;
+                    waiting.retain(|c| {
+                        let bound = u8::try_from(c.record)
+                            .ok()
+                            .and_then(|t| world.npc_clip_for_target(t))
+                            .is_some_and(|(clip, _)| clip == c.clip);
+                        if bound {
+                            world.seed_object_prop_clip(
+                                usize::from(c.record),
+                                c.clip,
+                                c.cursor,
+                                c.flags,
+                                c.rate,
+                            );
+                        }
+                        !bound
+                    });
+                    sc.seat_return_rebinds.set(waiting);
+                }
             }
             // ... and the dance's marker tiles on the steps the displayed frame
             // drew (`LEGAIA_SEAT_DANCE_MARKERS`).

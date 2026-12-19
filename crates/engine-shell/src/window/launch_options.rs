@@ -901,6 +901,10 @@ pub struct ScreenshotConfig {
     /// heading and player clip (`retail_stashed_field`), seated on the same
     /// frame; taken once.
     pub seat_return_field: std::cell::Cell<Option<ReturnFieldSeat>>,
+    /// The clips [`Self::seat_return_field`] re-bound on a placement, whose
+    /// cursors wait for the host to take the bind.
+    pub seat_return_rebinds:
+        std::cell::Cell<Vec<legaia_engine_capture::field_seeds::ObjectClipSeed>>,
     /// `LEGAIA_SEAT_W87G_FLEE_SEATS=seat:x:z,..`: a granted flee's runners
     /// as the retail recording's first run-band row holds them, stood on the
     /// replay's grant beside the party's bars.
@@ -2131,6 +2135,7 @@ impl ScreenshotConfig {
                     .map(|v| legaia_engine_capture::field_seeds::streams_from_env(&v)),
             ),
             seat_return_field: std::cell::Cell::new(ReturnFieldSeat::from_env()),
+            seat_return_rebinds: std::cell::Cell::new(Vec::new()),
             flee_seats: std::env::var("LEGAIA_SEAT_W87G_FLEE_SEATS")
                 .map(|v| {
                     v.split(',')

@@ -128,7 +128,10 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
   differ. What retail's parked actor pool keeps is seated on the first field frame after the
   return, beside the ambient parts and streams: the placed objects' and placements' clip words,
   the armed morph lanes (`jou`'s sea), and the player's heading and clip
-  (`retail_stashed_field`, `LEGAIA_DIAG_RETURN_FIELD_*`).
+  (`retail_stashed_field`, `LEGAIA_DIAG_RETURN_FIELD_*`). A placement the replay's scene stands on
+  another clip is bound to the parked one first and takes its cursor once the host has the bind:
+  `korb3`'s sword (placement `0x22`) holds clip `43` from the cutscene ahead of the fight
+  (`P2[2]`'s `A2 22 2B`), where a fresh scene leaves it on `42`, a hand's breadth off.
 - **Field camera columns.** `cam.csv` holds the battle camera on both sides, so the yaw and `TR`
   gaps of a return-load or field row compare stale words and mean nothing.
 - **The wipe film.** Its first strike is blocked on retail (`blocks.csv` of a `--hit-trace`
