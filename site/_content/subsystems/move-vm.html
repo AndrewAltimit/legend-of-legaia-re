@@ -81,7 +81,7 @@
     <p>Operands, sizes and the PC all count in <strong>16-bit units</strong>. The other Legaia VMs use byte streams, so a disassembler that assumes bytes here decodes garbage from the second instruction on.</p>
     <p>Handlers that look like no-ops in decompiled C still advance the PC - the increment hides in a branch-delay slot (on MIPS, the instruction after a branch runs before the branch lands).</p>
   </aside>
-  <h3 id="record-header">A record is a model selector, then bytecode</h3>
+  <h3 id="record-header">Record header</h3>
   <p>Every record starts <code>[i16 model_sel][u16 reserved]</code> before its bytecode. The selector says what kind of node the record becomes:</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -94,7 +94,7 @@
   </table>
   </div>
   <p>Bytecode ends at op <code>0x08</code>.</p>
-  <h3 id="past-the-table">An opcode past the table is stepped over, not fatal</h3>
+  <h3 id="past-the-table">Opcodes past the table</h3>
   <p>A word of <code>0x47</code> or more (read signed, so <code>0x8000</code> and up too) does not end the frame. It branches to the dispatcher's epilogue, which adds the width the previous instruction left in its size register and loops on while the flag stands. So the stray word is stepped over by that width, the same way <code>0x0B</code> is.</p>
   <p>Ahead of a pass's first instruction the width is whatever the caller left. The port's <code>move_vm::FrameStep</code> carries the width across the frame, and the <a href="../tooling/retail-kernel-differential.html">retail-kernel differential</a> (<a href="../reference/glossary.html#t-kernel-differential">glossary</a>) holds it to retail.</p>
   <h3 id="seated-mid-walk">A part spawned mid-walk may or may not run on the same frame</h3>
@@ -128,7 +128,7 @@
   </table>
   </div>
   <p>Per-opcode stores and sizes are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm.md" target="_blank" rel="noopener"><code>docs/subsystems/move-vm.md</code></a>; the format of a move record is on <a href="../formats/mdt.html">MDT</a>.</p>
-  <h3 id="rates-late">A stored rate takes effect one pass late</h3>
+  <h3 id="rates-late">Timing of a stored rate</h3>
   <p>Ops <code>0x22</code> / <code>0x30</code> capture a VRAM rect for the <a href="../reference/glossary.html#t-clut">CLUT</a>-cell cycler, and the cycler's integrate runs in the actor tick <em>ahead</em> of the VM call. A rate an op stores therefore takes effect on the next pass: a program of <code>+32</code> / <code>-32</code> rate stores turns at the top and bottom of its triangle one pass after the op.</p>
   <p>The port integrates battle parts' cyclers in the same order.</p>
   <h3 id="disasm-tool">Listing a program without running it</h3>

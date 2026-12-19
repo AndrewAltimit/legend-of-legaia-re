@@ -136,7 +136,7 @@
   </ul>
   <p><strong>The snap.</strong> A <code>0x47</code> leg reduces its step to axis signs and maps them through the eight-entry compass LUT (lookup table) at <code>0x80073F04</code>. Entry <code>i</code> is <code>i &times; 0x200</code> of the 12-bit heading (<code>0x1000</code> is one turn), so a walking actor's facing is always a compass point, one value per leg - there is no walk-turn interpolation anywhere in retail. A cold-boot town sample confirms it: every on-field heading is a multiple of <code>0x200</code>.</p>
   <p><strong>The ramp.</strong> Each tick, <code>heading += arc &times; speed / remaining</code>, measured from the <em>live</em> heading. The terminal frame snaps exactly onto the target, so rounding never leaves the actor short.</p>
-  <h3 id="talk-facing">Talk-time facing is not this VM</h3>
+  <h3 id="talk-facing">Facing during a talk</h3>
   <p>The NPC turning to face you on the action button is easy to mis-attribute to Face target (<code>0x4C</code>), and it is not that op. It is a save / snap / restore triple in the per-actor dialog state machine:</p>
   <ol class="seq">
     <li><strong>Save.</strong> The heading is saved aside.</li>

@@ -81,7 +81,7 @@
   <p>A packed position is <code>x = (w &gt;&gt; 7) &amp; 0x1FE</code>, <code>y = w &amp; 0xFF</code>, so <code>x</code> is always even.</p>
   <p id="where-the-programs-live">The programs are data resident in the overlay itself, not a scene file. The shop's picker, for example, runs its open program (slide in the vendor plate, picker, gold box and two panels) on entry and the slide-away program on the Sell transition.</p>
   <p>There is no branching and no cross-context targeting - a program is a flat command list. That contrast is the reason it is a separate VM from the <a href="script-vm.html">field VM</a>, a 43-opcode variable-length dispatcher with halt-acquire semantics and sub-dispatcher families: UI widgets at the presentation layer, scripts at the gameplay layer.</p>
-  <h3 id="park-edge">Every window is created off screen, past a park edge</h3>
+  <h3 id="park-edge">Window creation and park edges</h3>
   <p>The create helper keeps the window list sorted by id and re-initialises a window already on it. A new window is parked past an edge of the display, picked by the <strong>park class</strong> in its descriptor and offset by the window's size plus a small clearance:</p>
   <div class="table-wrap">
   <table class="data-table">

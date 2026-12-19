@@ -59,7 +59,7 @@
 </section>
 
 <section class="doc-section" id="xp-table">
-  <h2>The XP curve is a closed form</h2>
+  <h2>XP curve</h2>
   <p>The XP needed for each level comes from one table of per-level deltas. The delta for step <code>n</code> is:</p>
 <pre class="formula"><code>delta(n) = &lfloor;n&sup2;/4&rfloor; + 1          1, 2, 3, 5, 7, 10, &hellip;, 2402 over 98 levels</code></pre>
   <p>The base threshold for a level is the running sum of those deltas. The applier (the routine that grants a level, <code>FUN_801E9504</code>) then scales that sum and, for Noa and Gala, corrects it:</p>
@@ -125,7 +125,7 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
       <tr><td><code>+0x130</code></td><td>Displayed level</td><td>The byte the Status screen reads as LV and the "Level 99" cheat targets. Incremented once per level-up event, never re-derived from XP.</td></tr>
     </tbody>
   </table>
-  <h3 id="not-a-heal">A level-up is not a heal</h3>
+  <h3 id="not-a-heal">Current HP and MP on a level-up</h3>
   <p>The applier stores to eleven addresses and every one is a maximum, a stat or a level; current HP and MP appear nowhere in it, and its only call is the BIOS <code>rand</code>.</p>
   <p>The capture agrees: Noa enters her L2-to-L3 fight at 164/182 HP and settles at 164/221 - ceiling up, wound unchanged.</p>
   <p>The ceiling that grows is the <em>base</em> one. The stat aggregator then adds the equipment&rsquo;s percent boosts on top, so a Max HP +25% accessory is never folded into the base by a level-up.</p>
@@ -141,7 +141,7 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
     <li>the record&rsquo;s maxima grow while current HP and MP stay where they were.</li>
   </ul>
 
-  <h3 id="terra">Terra is credited and never levels</h3>
+  <h3 id="terra">Terra</h3>
   <p>Terra is credited her share and never levels: the applier returns at once for her record, which the tracker mirrors.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">A Terra-only win divides by zero in retail</p>
@@ -150,7 +150,7 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
     <p>The port floors the divisor at one and pays her the share.</p>
   </aside>
 
-  <h3 id="jitter-stream">The jitter draws from the game's one random stream</h3>
+  <h3 id="jitter-stream">Random stream for the jitter</h3>
   <p>The jitter runs on the world&rsquo;s <code>rand()</code> stream: <code>World::credit_character_xp</code> lends it to the tracker for the grant, since retail&rsquo;s <code>rand()</code> has one seed.</p>
   <p>A disc-gated <a href="../tooling/retail-kernel-differential.html">differential</a> runs <code>FUN_801E9504</code> off the disc on the same stream and holds the record and the draw count equal.</p>
   <p>A tracker with no stream lent applies only the deterministic core and draws nothing.</p>

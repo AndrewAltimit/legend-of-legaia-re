@@ -115,7 +115,7 @@
   <h2>Four rows that need more than a row</h2>
   <p>Four entries of the table cannot be read correctly from their cells: one is 64 dispatchers, one has no opcodes, one reads as two rows, and one is hosted by an overlay it does not serve.</p>
 
-  <h3 id="cast-band">The cast band is 64 dispatchers and one row</h3>
+  <h3 id="cast-band">Cast band</h3>
   <p>A <a href="../reference/glossary.html#t-cast-module">cast module</a> is one of the 64 small code images (PROT 0903..0966) that the battle pages into its second overlay window, <a href="../reference/glossary.html#t-slot-a-slot-b">slot B</a>, for the length of one summon or special attack. The band is the one entry whose "op space" column cannot name a single table, because there is no single dispatcher.</p>
   <ul class="bullets">
     <li><strong>64 bodies.</strong> Each image carries its own tick body, and each body switches on the same battle-context byte <code>+0x279</code> through whichever shape its module was compiled with: a word table at the image head for some, a <code>beq</code> / <code>slti</code> chain for others, with per-module bounds running from five arms to thirty-two.</li>
