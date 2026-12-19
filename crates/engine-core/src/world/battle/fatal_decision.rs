@@ -15,10 +15,6 @@ use super::*;
 use legaia_engine_battle_loop::cast_band::CastModuleCodeRun;
 use legaia_engine_cast::cast_fatal_decision as fd;
 
-/// The message-bar element the stop prompt and the steal / gold messages use
-/// (`FUN_801D8DE8(0x5B, ..)`).
-const MESSAGE_BAR_ELEMENT: u8 = 0x5B;
-
 /// Arm 7's flash (`FUN_80024E80(0x801D9070, 1)`): kind `1`, a `0x20`-frame
 /// ramp from white to black, no hold.
 fn landing_flash() -> legaia_engine_system::fade::FadeTemplate {
@@ -375,7 +371,7 @@ impl World {
                 self.party.money = fd::gold_tithe(self.party.money);
                 let text = self.casting.fatal_decision_text(fd::GOLD_TEXT);
                 self.raise_fatal_message(text);
-                self.battle_ctx.message_id = MESSAGE_BAR_ELEMENT;
+                self.store_message_bar_element();
                 return true;
             }
             _ => {}
@@ -503,7 +499,7 @@ impl World {
             |id| priced[usize::from(id)],
         )
         .and_then(|s| bag.get(usize::from(s)).map(|&(id, _)| id));
-        self.battle_ctx.message_id = MESSAGE_BAR_ELEMENT;
+        self.store_message_bar_element();
         match item {
             Some(id) => {
                 let name = self

@@ -893,7 +893,7 @@ impl World {
             patch_name_escape(&mut raw, self.party_roster_slot(usize::from(victim)) as u8);
         }
         let text = self.expand_name_escapes(&raw);
-        self.battle_ctx.message_id = legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT;
+        self.store_message_bar_element();
         self.battle.steal_caption = Some(legaia_engine_battle::battle_steal::StealCaption {
             text,
             owner: self.battle_ctx.active_actor,
@@ -902,6 +902,25 @@ impl World {
         self.battle.message_bar_glide = Some(
             legaia_engine_battle_vm::battle_commit_log::LogLaunch::new(false),
         );
+    }
+
+    /// The store every raise of the message bar makes behind its spawner
+    /// call: `ctx[+0x18] = 0x5B`. The byte is the element the Done band's
+    /// teardown unloads first with mode `1` (`lbu v0,0x7(s5)` /
+    /// `jal 0x801D8DE8` / `li a1,0x1` at `0x801E6178..0x801E618C`), so a bar
+    /// still up at the end of its action sinks there. The cast modules
+    /// store it at `0x801F7DF4` (PROT 0907), `0x801F87D0` (0916),
+    /// `0x801F719C` (0940), `0x801F7B08` (0941, through the saved
+    /// `ctx + 0x11`), `0x801F7E98` (0942, 0943), `0x801F6D20` (0945),
+    /// `0x801F6CEC` (0946), `0x801F6DF8` (0953), `0x801F8300` and
+    /// `0x801F838C` (0954's outcome lines), every raise of 0955 and
+    /// `0x801F7050` (0956); the melee steal's two raises at `0x8004B38C`
+    /// and `0x8004B638`. PROT 0954's stop prompt (`0x801F7598`) is the one
+    /// raise with no store: its own arm sends it back down.
+    pub(in crate::world) fn store_message_bar_element(&mut self) {
+        let element = legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT;
+        self.battle_ctx.message_id = element;
+        self.battle_ctx.action_ui_element = element;
     }
 
     pub(crate) fn raise_module_message_bar(&mut self, entry: u32, va: u32) {
