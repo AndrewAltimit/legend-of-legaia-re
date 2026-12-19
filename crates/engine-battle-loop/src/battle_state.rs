@@ -1900,6 +1900,11 @@ pub struct BattleState {
     /// All's arm 0), so the pass a stage is made on still reads the latch the
     /// clip before it left.
     pub ambient_latch_hold: Option<u8>,
+    /// Actor-table bits of the bystanders such a clip's sweep put in the dim
+    /// arm. Their first ease step is the next pass's, the tint pass
+    /// `FUN_80050120` having run ahead of the commit: Melt Spray's arm 2
+    /// leaves them at `+0x21C = 1` on a full colour word.
+    pub dim_sweep_hold: u64,
     /// The backdrop pair's depth-cue weight `+0x78` (`ctx + 0x106C` /
     /// `+0x1070`, driven in lockstep), `0x1000` = full: ramped by
     /// `World::tick_battle_ambient` through
@@ -2597,6 +2602,7 @@ impl BattleState {
             move_fx_streak_quads: None,
             burn_emit_accum: 0,
             ambient_latch_hold: None,
+            dim_sweep_hold: 0,
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,

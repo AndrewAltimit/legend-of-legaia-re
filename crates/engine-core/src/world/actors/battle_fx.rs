@@ -1528,6 +1528,11 @@ impl World {
             .as_ref()
             .and_then(|st| self.cast_module_for(st.spell_id))
             .is_some_and(|e| CREATURE_FADE_MODULES.contains(&e));
+        let dim_hold = if only.is_none() {
+            std::mem::take(&mut self.battle.dim_sweep_hold)
+        } else {
+            0
+        };
         let mut stood = [false; 8];
         for (i, (a, (on_knockdown, cached_knockdown))) in
             self.actors.iter_mut().zip(knockdown).enumerate()
@@ -1537,6 +1542,10 @@ impl World {
             }
             // `+0x22C == 0` (no battle record) skips the slot.
             if !a.active {
+                continue;
+            }
+            // Dimmed by a commit retail makes behind this pass.
+            if i < 64 && dim_hold >> i & 1 != 0 {
                 continue;
             }
             // Retail's party test is the seat index (`sltiu v0,s2,0x3` at

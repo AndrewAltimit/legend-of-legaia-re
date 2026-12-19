@@ -1175,6 +1175,34 @@ fn a_solo_commit_dims_the_live_bystanders() {
     assert_eq!(world.actors[1].battle.render_blend, 0x1000);
 }
 
+/// A bystander dimmed by a clip a module pass committed waits a pass for its
+/// first ease step: the tint pass runs ahead of retail's node ticks.
+#[test]
+fn a_module_commits_dim_steps_from_the_next_pass() {
+    use legaia_engine_battle_vm::battle_impact_fx as ifx;
+    let mut world = World::new();
+    world.enter_battle(3, 0);
+    world.battle_ctx.active_actor = 0;
+    world.actors[0].battle.active_target = 3;
+    for i in 0..4 {
+        world.actors[i].active = true;
+        world.actors[i].battle.hp = 10;
+    }
+    world.sweep_solo_bystanders();
+    world.battle.dim_sweep_hold = 1 << 1;
+    world.tick_battle_tint_sm(None);
+    assert_eq!(
+        world.actors[1].battle.render_color,
+        ifx::IMPACT_NEUTRAL_STATE
+    );
+    assert!(
+        world.actors[2].battle.render_color & 0x3FF < 0x200,
+        "not held"
+    );
+    world.tick_battle_tint_sm(None);
+    assert_eq!(world.actors[1].battle.render_color & 0x3FF, 0x200 - 0x20);
+}
+
 /// The ghost pass on a pose of the caller's: a bystander inside the near radius
 /// of that pose's view axis takes the `0x83` mode bits, and off it drops them.
 /// `FUN_8004DC68` reads the pose the walker left a pass earlier, so a capture

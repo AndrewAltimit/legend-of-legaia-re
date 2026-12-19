@@ -368,7 +368,9 @@ impl World {
     ///   the caster;
     /// - the ambient pass still reads the latch from before the commit
     ///   (`BattleState::ambient_latch_hold`): Astral Slash's floor draws for
-    ///   one more frame.
+    ///   one more frame;
+    /// - the bystanders the commit dims take their first ease step a pass
+    ///   later, for the same reason (`BattleState::dim_sweep_hold`).
     pub(super) fn run_module_pass_code(
         &mut self,
         spell_id: u8,
@@ -376,6 +378,7 @@ impl World {
     ) -> Option<crate::world::CastModuleCodeRun> {
         let party_hp = self.party_seat_hp();
         let latch = self.battle_ctx.gauge_rearm_latch;
+        let dimmed = self.dimmed_seats();
         self.casting.module_solo_commit = false;
         self.casting.module_pass_party = (self.battle_ctx.active_actor >= self.party.party_count)
             .then(|| self.standing_party_seats());
@@ -387,8 +390,20 @@ impl World {
         if std::mem::take(&mut self.casting.module_solo_commit) {
             self.sweep_solo_bystanders();
             self.battle.ambient_latch_hold = Some(latch);
+            self.battle.dim_sweep_hold = self.dimmed_seats() & !dimmed;
         }
         run
+    }
+
+    /// Actor-table bits of the seats in the bystander dim arm.
+    fn dimmed_seats(&self) -> u64 {
+        use legaia_engine_battle_vm::battle_formulas::STATE_DIM;
+        self.actors
+            .iter()
+            .take(64)
+            .enumerate()
+            .filter(|(_, a)| a.battle.render_flag == STATE_DIM)
+            .fold(0, |m, (i, _)| m | 1 << i)
     }
 
     /// Each party seat's live HP, for [`Self::turn_swept_seats`].
