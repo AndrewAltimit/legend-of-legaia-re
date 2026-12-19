@@ -2,10 +2,10 @@
 //! disc patcher writes into `SCUS_942.54` and the engine's run rules read in
 //! its place, so one seed gives both the same gear.
 //!
-//! Only the rows an equippable item resolves to take part
-//! (`EquipStatTable::items_for_rows` in `legaia-game-tables`): a row no item
-//! reaches is never handed to one, so it cannot give a real item a junk stat
-//! tuple or an empty owner mask. The stat pass ([`crate::equip_bonus`]) and the
+//! Only the rows `EquipStatTable::redealable_rows` (in `legaia-game-tables`)
+//! names take part. A row no item reaches is never handed to one, so it cannot
+//! give a real item a junk stat tuple or an empty owner mask; a Ra-Seru
+//! stage's row stays too, since Meta, Terra and Ozma are not gear. The stat pass ([`crate::equip_bonus`]) and the
 //! owner pass ([`crate::equip_mask`]) move disjoint bytes and group by the
 //! `+7` byte neither touches, so either order gives the same table.
 
@@ -28,7 +28,7 @@ impl EquipRedeal {
 }
 
 /// `rows` (the table's 8-byte records in row order) with `what` redealt from
-/// `seed`; `used[i]` says whether an equippable item resolves to row `i`.
+/// `seed`; `used[i]` says whether row `i` takes part.
 /// Rows past `used` take no part. Deterministic in its inputs.
 pub fn redeal_rows(
     rows: &[[u8; 8]],

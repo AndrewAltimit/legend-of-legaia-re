@@ -151,7 +151,7 @@ impl World {
     pub fn resolve_item_ref(&self, r: &ItemRef) -> Option<ItemKey> {
         let key = match self.expansion.pack.as_deref() {
             Some(p) => ItemKey::resolve(&p.manifest.id, r)?,
-            None => ItemKey::Retail(r.retail_id().filter(|&id| id != 0)?),
+            None => ItemKey::Retail(r.retail_id().and_then(xi::bag_item)?),
         };
         if let ItemKey::Pack(k) = &key
             && self.pack_items().is_none_or(|c| c.get(k).is_none())
@@ -500,7 +500,14 @@ impl World {
             }
             let catalog = &self.tables.item_catalog;
             let inv = &self.party.inventory;
-            let taken = |id: u8| catalog.get(id).is_some() || inv.get(&id).is_some();
+            // `0x1A` is Vahn Fist, his first weapon: worn or carried, it is
+            // not free.
+            let members = &self.party.roster.members;
+            let taken = |id: u8| {
+                catalog.get(id).is_some()
+                    || inv.get(&id).is_some()
+                    || members.iter().any(|m| m.wears(id))
+            };
             if self.expansion.items.aliases.lend(key, taken).is_none() {
                 log::info!("expansion: no item alias left for `{key}` this fight");
                 break;

@@ -104,7 +104,7 @@ pub fn export_equipment_item_glbs(
         let pack = legaia_actor_formats::battle_data_pack::parse(&raw)
             .map_err(|e| format!("player file {prot_index}: {e}"))?;
         let cats = loadout::section_catalog(&pack);
-        let labels = loadout::section_labels(&cats, stats.as_ref(), cslot);
+        let labels = loadout::section_labels(&cats, stats.as_ref());
         for (section, cat) in cats.iter().enumerate() {
             for &id in &cat.ids {
                 let Ok(id_u8) = u8::try_from(id) else {

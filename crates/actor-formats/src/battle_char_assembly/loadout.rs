@@ -313,24 +313,18 @@ pub fn section_catalog(pack: &BattleDataPack) -> [SectionCatalog; bca::SECTION_C
 /// weapons and section 3 his Ra-Seru; Noa's are the other way round).
 ///
 /// Two of the five sections take the table's `Weapon` slot, because a
-/// character's Ra-Seru *is* their weapon arm mechanically. The one that is
-/// the Ra-Seru is the one whose every id is equippable by this character
-/// alone (`equip_mask` = just this character's bit): the weapon section
-/// always mixes in ids other party members can also carry. `is_ra_seru()` is
-/// no help - it flags the story-upgrade tier, and it is set on the top
-/// armour, seal and boots too.
+/// Ra-Seru stage's row carries the weapon slot type. The Ra-Seru section is
+/// the one that holds the stages ([`legaia_game_tables::ra_seru::is_stage`]).
 pub fn section_labels(
     cats: &[SectionCatalog; bca::SECTION_COUNT],
     stats: Option<&legaia_game_tables::equip_stats::EquipStatTable>,
-    cslot: usize,
 ) -> [String; bca::SECTION_COUNT] {
     use legaia_game_tables::equip_stats::EquipSlot;
     let mut slot_of: [Option<EquipSlot>; bca::SECTION_COUNT] = [None; bca::SECTION_COUNT];
-    let mut exclusive = [false; bca::SECTION_COUNT];
+    let mut stages = [false; bca::SECTION_COUNT];
     if let Some(stats) = stats {
         for (i, cat) in cats.iter().enumerate() {
             let mut tally = [0usize; 4];
-            let mut mine = 0usize;
             let mut rated = 0usize;
             for &id in &cat.ids {
                 let Ok(id) = u8::try_from(id) else { continue };
@@ -342,14 +336,11 @@ pub fn section_labels(
                     EquipSlot::Weapon => 2,
                     EquipSlot::Footwear => 3,
                 }] += 1;
-                if b.equip_mask() == 1u8 << cslot {
-                    mine += 1;
-                }
+                stages[i] |= legaia_game_tables::ra_seru::is_stage(id);
             }
             if rated == 0 {
                 continue;
             }
-            exclusive[i] = mine == rated;
             let best = tally
                 .iter()
                 .enumerate()
@@ -366,15 +357,12 @@ pub fn section_labels(
             );
         }
     }
-    let weapon_sections = (0..bca::SECTION_COUNT)
-        .filter(|&i| slot_of[i] == Some(EquipSlot::Weapon))
-        .count();
     std::array::from_fn(|i| {
         let name = match slot_of[i] {
             Some(EquipSlot::Body) => "Body",
             Some(EquipSlot::Head) => "Head",
             Some(EquipSlot::Footwear) => "Feet",
-            Some(EquipSlot::Weapon) if weapon_sections > 1 && exclusive[i] => "Ra-Seru",
+            Some(EquipSlot::Weapon) if stages[i] => "Ra-Seru",
             Some(EquipSlot::Weapon) => "Weapon",
             None => return format!("Section {i}"),
         };

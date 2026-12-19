@@ -244,7 +244,8 @@ pub struct DiscEquipEntry {
     pub mask: u8,
     /// `+7 & 0x60` disc slot category.
     pub category: legaia_game_tables::equip_stats::EquipSlot,
-    /// `+7 & 0x01` Ra-Seru (story upgrade) flag.
+    /// `+7 & 0x01`: the Genesis Tree Ra-Seru set, not the Ra-Seru stages
+    /// ([`DiscEquipInfo::is_ra_seru_stage`]).
     pub is_ra_seru: bool,
     /// `+5` accessory-passive index, or `None` when the record carries the
     /// no-passive sentinel (`0x40`). This is the byte the shop's item-detail
@@ -396,6 +397,14 @@ impl DiscEquipInfo {
         self.entries.contains_key(&id)
     }
 
+    /// Whether `id` is a Ra-Seru stage: the same answer as
+    /// [`legaia_game_tables::equip_stats::EquipStatTable::is_ra_seru_stage`]
+    /// over the indexed entries.
+    pub fn is_ra_seru_stage(&self, id: u8) -> bool {
+        use legaia_game_tables::ra_seru::{BLANK_STAGE_SLOT, is_stage};
+        is_stage(id) || (id == BLANK_STAGE_SLOT && self.is_equipment(id))
+    }
+
     /// The disc restriction record for `id`, if it is equipment.
     pub fn entry(&self, id: u8) -> Option<DiscEquipEntry> {
         self.entries.get(&id).copied()
@@ -407,8 +416,12 @@ impl DiscEquipInfo {
     }
 
     /// `true` if the party member in `party_slot` (`0` Vahn, `1` Noa, `2` Gala)
-    /// may equip `id`. Returns `false` for non-equipment ids.
+    /// may equip `id`. Returns `false` for non-equipment ids and for a Ra-Seru
+    /// stage, which no screen equips ([`Self::is_ra_seru_stage`]).
     pub fn can_equip(&self, id: u8, party_slot: u8) -> bool {
+        if self.is_ra_seru_stage(id) {
+            return false;
+        }
         match self.entries.get(&id) {
             Some(e) => party_slot < 3 && (e.mask & (1 << party_slot)) != 0,
             None => false,

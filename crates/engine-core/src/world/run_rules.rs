@@ -721,6 +721,11 @@ impl World {
             Some(scus) => {
                 let names = legaia_game_tables::item_names::ItemNameTable::from_scus(scus);
                 ItemPools::from_items(|id| {
+                    // A Ra-Seru stage is no item to deal out, whatever a
+                    // patched disc prices it at.
+                    if legaia_game_tables::ra_seru::is_stage(id) {
+                        return Some((true, 0));
+                    }
                     let named = names.as_ref().is_some_and(|t| t.name(id).is_some());
                     let price = legaia_game_tables::item_names::item_price(scus, id)?;
                     (named || price > 0).then_some((named, u32::from(price)))
@@ -1093,7 +1098,8 @@ impl World {
             return;
         };
         let mut eq = rec.equipment();
-        for (cat, byte) in [(EquipSlot::Weapon, 2usize), (EquipSlot::Body, 0)] {
+        let weapon = legaia_game_tables::ra_seru::weapon_byte(0);
+        for (cat, byte) in [(EquipSlot::Weapon, weapon), (EquipSlot::Body, 0)] {
             if keeps_gear && eq.slots[byte] != 0 {
                 continue;
             }
@@ -1101,7 +1107,10 @@ impl World {
                 .filter(|&id| pools.sellable.contains(&id))
                 .filter(|&id| {
                     table.bonus(id).is_some_and(|b| {
-                        b.slot() == cat && b.equips_party_slot(0) && !b.is_ra_seru()
+                        b.slot() == cat
+                            && b.equips_party_slot(0)
+                            && !b.is_ra_seru()
+                            && !table.is_ra_seru_stage(id)
                     })
                 })
                 .collect();

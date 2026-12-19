@@ -535,11 +535,11 @@ mod tests {
         legaia_game_tables::equip_stats::EquipStatTable::from_entries(&[
             // Weapons: Vahn-only 10, Vahn-only 4 (weakest), Noa-only 6,
             // Gala-only 9, a Ra-Seru weapon with 1 that must never be picked.
-            (0x10, bonus(10, 0, 1, 0x40)),
-            (0x11, bonus(4, 0, 1, 0x40)),
-            (0x12, bonus(6, 0, 2, 0x40)),
-            (0x13, bonus(9, 0, 4, 0x40)),
-            (0x14, bonus(1, 0, 7, 0x41)),
+            (0x23, bonus(10, 0, 1, 0x40)),
+            (0x24, bonus(4, 0, 1, 0x40)),
+            (0x28, bonus(6, 0, 2, 0x40)),
+            (0x2E, bonus(9, 0, 4, 0x40)),
+            (0x1B, bonus(1, 0, 7, 0x41)),
             // Armour for everyone, head for everyone, boots Vahn-only.
             (0x20, bonus(0, 5, 7, 0x00)),
             (0x21, bonus(0, 3, 7, 0x00)),
@@ -578,7 +578,7 @@ mod tests {
         for r in &world.party.roster.members {
             assert_eq!(r.hp_mp_sp().hp_cur, r.hp_mp_sp().hp_max);
         }
-        assert_eq!(world.party.roster.members[1].equipment().slots[3], 0x12);
+        assert_eq!(world.party.roster.members[1].equipment().slots[3], 0x28);
         assert_eq!(world.party.money, crate::world::NEW_GAME_STARTING_GOLD);
         assert_eq!(world.party.inventory.get(&0x77).copied(), Some(5));
         // The battle mirrors cover all three ordinals.

@@ -49,6 +49,20 @@ impl Rng {
     }
 }
 
+/// `id`, or an ordinary weapon in place of a Ra-Seru stage: what a bag slot or
+/// any equipment byte but the Ra-Seru one can hold. Retail's lists have no
+/// rule for a stage because no save has one there; the port refuses one
+/// (`legaia_game_tables::ra_seru`), so an episode that put one there would
+/// compare two answers to a question retail never asks.
+pub fn bag_id(id: u8) -> u8 {
+    use legaia_game_tables::ra_seru::{BLANK_STAGE_SLOT, is_stage};
+    if is_stage(id) || id == BLANK_STAGE_SLOT {
+        0x22
+    } else {
+        id
+    }
+}
+
 /// First byte offsets where two buffers differ, for a failure message.
 pub fn diff_offsets(a: &[u8], b: &[u8]) -> Vec<String> {
     a.iter()

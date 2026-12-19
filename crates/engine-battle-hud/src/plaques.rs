@@ -1384,17 +1384,6 @@ pub(super) fn monster_element_badge(
         .filter(|b| usize::from(*b) < BATTLE_PLAQUE_BADGE_COUNT)
 }
 
-/// Character record byte the magic chip's gate reads, as an index into the
-/// eight equipment bytes at `+0x196..+0x19D`: `+0x199` for every character
-/// but Noa, whose arm reads `+0x198`.
-pub(super) const RASERU_EQUIP_SLOT: usize = 3;
-
-/// Noa's arm of the same gate (`char_id == 2`) reads `+0x198`.
-pub(super) const RASERU_EQUIP_SLOT_NOA: usize = 2;
-
-/// The character id `DAT_8007BD10` carries for Noa.
-pub(super) const CHAR_ID_NOA: u8 = 2;
-
 /// Does the member at battle ordinal `ordinal` carry a Ra-Seru?
 ///
 /// Retail's per-member gate `ctx[+0x25F + member]` is written once, by the
@@ -1411,12 +1400,7 @@ pub(super) const CHAR_ID_NOA: u8 = 2;
 /// `terra_party_battle` and for the zeroed `zora_glare` party.
 pub fn battle_member_has_raseru(world: &legaia_engine_core::world::World, ordinal: u8) -> bool {
     let roster = world.party_roster_slot(ordinal as usize);
-    let char_id = roster as u8 + 1;
-    let slot = if char_id == CHAR_ID_NOA {
-        RASERU_EQUIP_SLOT_NOA
-    } else {
-        RASERU_EQUIP_SLOT
-    };
+    let slot = legaia_game_tables::ra_seru::ra_seru_byte(roster as u8);
     world
         .party
         .roster

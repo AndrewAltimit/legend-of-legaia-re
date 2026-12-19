@@ -46,6 +46,13 @@ impl EquipSession {
     /// scan ranks on. `None` for anything that is not armament-class
     /// equipment this session can rank.
     fn equip_candidate(&self, id: u8) -> Option<EquipCandidate> {
+        if self
+            .restrictions
+            .as_ref()
+            .is_some_and(|r| r.is_ra_seru_stage(id))
+        {
+            return None;
+        }
         let m = self.equipment.get(id)?;
         let clamp = |v: i16| v.clamp(0, 255) as u8;
         let (char_mask, slot_bits) = match self.restrictions.as_ref().and_then(|r| r.entry(id)) {

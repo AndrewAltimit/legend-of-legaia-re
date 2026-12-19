@@ -4,19 +4,6 @@
 
 use super::*;
 
-/// The equipment-slot index the Ra-Seru gate reads: `+0x199` for every
-/// character but Noa, whose arm reads `+0x198`. Same pair
-/// `legaia_engine_battle_hud::battle_member_has_raseru` carries - kept here as
-/// its roster-slot twin, because a dome fighter has no battle ordinal until
-/// the leg hands off to the battle.
-///
-/// REF: FUN_80053CB8 (`0x800541EC..0x80054258`)
-pub(super) const RASERU_SLOT: usize = 3;
-/// Noa's arm of the same gate.
-pub(super) const RASERU_SLOT_NOA: usize = 2;
-/// The roster slot Noa occupies (`DAT_8007BD10` character id `2`).
-pub(super) const NOA_ROSTER_SLOT: usize = 1;
-
 /// Build a dome fighter's [`DomeMagic`] out of a live world's roster - the
 /// one door both native dome entry paths (the arena-door warp and the
 /// window's own dome entry) install through, so neither grows a rule of its
@@ -56,11 +43,10 @@ pub fn magic_loadout_of(
         .collect();
     let live = member.live_stats();
     let gauge = member.hp_mp_sp();
-    let slot = if roster_slot == NOA_ROSTER_SLOT {
-        RASERU_SLOT_NOA
-    } else {
-        RASERU_SLOT
-    };
+    // The battle's own gate (`FUN_80053CB8`, `0x800541EC..0x80054258`) by
+    // roster slot: a dome fighter has no battle ordinal until the leg hands
+    // off to the battle.
+    let slot = legaia_game_tables::ra_seru::ra_seru_byte(roster_slot as u8);
     let has_raseru = member.equipment().slots[slot] != 0;
     DomeMagic {
         ring: DomeRing {

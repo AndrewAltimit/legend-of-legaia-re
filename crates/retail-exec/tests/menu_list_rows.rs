@@ -8,7 +8,7 @@
 //! the highlighted-row description dispatcher `FUN_80034250` against
 //! `row_description_source`, the text drawer `FUN_800337B0` hooked.
 
-use crate::common::{Rng, scus_cpu};
+use crate::common::{Rng, bag_id, scus_cpu};
 use legaia_engine_menus::equipment::equip_stat_field;
 use legaia_engine_menus::menu_list_rows::{
     DescriptionSource, ListAlloc, ListSelection, RowNameSource, list_alloc, row_description_source,
@@ -1474,7 +1474,9 @@ fn the_equip_session_lists_the_armament_rows_retail_lists() {
         2 => 0,   // weapon
         _ => 4,   // footwear
     };
-    let equipment_ids: Vec<u8> = (1..=255u8).filter(|&id| info.is_equipment(id)).collect();
+    let equipment_ids: Vec<u8> = (1..=255u8)
+        .filter(|&id| info.is_equipment(id) && bag_id(id) == id)
+        .collect();
     let mut rng = Rng(0x4152_4D45);
     let (mut sorted, mut refused) = (0, 0);
     for case in 0..4000 {
@@ -1483,7 +1485,7 @@ fn the_equip_session_lists_the_armament_rows_retail_lists() {
         for _ in 0..rng.below(48) {
             let at = rng.below(256) as usize;
             let id = if rng.below(4) == 0 {
-                1 + rng.below(255) as u8
+                bag_id(1 + rng.below(255) as u8)
             } else {
                 equipment_ids[rng.below(equipment_ids.len() as u32) as usize]
             };

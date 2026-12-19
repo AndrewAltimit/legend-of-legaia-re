@@ -230,6 +230,16 @@ impl EquipSession {
         if removed == 0 {
             return None;
         }
+        // A Ra-Seru does not come off: neither its own byte, which no row
+        // opens, nor a stage found anywhere else.
+        if slot == ENGINE_ONLY_HAND_GUARD_SLOT
+            || self
+                .restrictions
+                .as_ref()
+                .is_some_and(|r| r.is_ra_seru_stage(removed))
+        {
+            return None;
+        }
         let _ = self.inventory.add(removed, 1);
         self.record.equip[slot as usize] = 0;
         self.preview_stats = compute_battle_stats(

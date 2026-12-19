@@ -424,7 +424,13 @@ pub(crate) fn item_tables_cmd(
                 continue;
             }
             let bonuses = b.stat_bonus();
-            let ra = if b.is_ra_seru() { " ra-seru" } else { "" };
+            let ra = if equips.is_ra_seru_stage(id) {
+                " ra-seru-stage (not a weapon)"
+            } else if b.is_ra_seru() {
+                " ra-seru-set"
+            } else {
+                ""
+            };
             println!(
                 "0x{id:02X}  {name:26} equip  atk={} udf={} ldf={} mask={:#05b} slot={:?}{ra} \
                  [+0={} +4={}]",

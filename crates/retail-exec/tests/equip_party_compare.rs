@@ -30,7 +30,6 @@ const RECORDS: u32 = 0x8008_4708;
 const STRIDE: u32 = 0x414;
 const STAGED: u32 = 0x801E_46B0;
 const ITEMS: u32 = 0x8007_4368;
-const EQUIPMENT: u32 = 0x8007_4F68;
 /// The overlay's "Equipped" / "Cannot Equip" notes and the ATK / UDF / LDF
 /// labels, as the routine addresses them.
 const EQUIPPED: u32 = 0x801C_EBAC;
@@ -39,23 +38,18 @@ const LABELS: [u32; 3] = [0x801C_E9A0, 0x801C_E9A4, 0x801C_E9A8];
 
 /// The equipment ids a record wears, sorted the way a game holds them.
 pub(crate) struct Gear {
-    /// Every sellable piece.
+    /// Every piece a bag can hold.
     pub gear: Vec<u8>,
-    /// The Ra-Seru forms: the item table's three runs (`0x01..=0x1A`) and
-    /// any row flagged Ra-Seru (`+7` bit 0). They sit in their own byte and
-    /// are never sold.
+    /// The Ra-Seru stages. They sit on their own byte and no bag holds one.
     pub raseru: Vec<u8>,
     /// [`Self::gear`] by `+7` class: body, head, weapon, footwear.
     pub by_class: [Vec<u8>; 4],
 }
 
-pub(crate) fn gear(m: &mut psx_retail_exec::Memory, info: &DiscEquipInfo) -> Gear {
+pub(crate) fn gear(info: &DiscEquipInfo) -> Gear {
     let all: Vec<u8> = (1..=255u8).filter(|id| info.entry(*id).is_some()).collect();
-    let mut is_raseru = |id: u8| {
-        let row = m.rd8(ITEMS + u32::from(id) * 12 + 1);
-        id <= 0x1A || m.rd8(EQUIPMENT + u32::from(row) * 8 + 7) & 1 != 0
-    };
-    let (raseru, gear): (Vec<u8>, Vec<u8>) = all.into_iter().partition(|&id| is_raseru(id));
+    let (raseru, gear): (Vec<u8>, Vec<u8>) =
+        all.into_iter().partition(|&id| info.is_ra_seru_stage(id));
     assert!(!raseru.is_empty());
     let mut by_class: [Vec<u8>; 4] = Default::default();
     for &id in &gear {
@@ -108,7 +102,7 @@ pub(crate) fn seed_record(
         s if s < 4 => 0,
         _ => match rng.below(3) {
             0 => 0,
-            _ => rng.below(256) as u8,
+            _ => crate::common::bag_id(rng.below(256) as u8),
         },
     });
     r[0x196..0x19E].copy_from_slice(&worn);
@@ -147,7 +141,7 @@ fn the_party_compare_column_matches() {
         gear,
         raseru,
         by_class,
-    } = gear(&mut rig.cpu.mem, &info);
+    } = gear(&info);
     let others: Vec<u8> = (1..=255u8)
         .filter(|&id| rig.cpu.mem.rd8(ITEMS + u32::from(id) * 12) != 1)
         .collect();

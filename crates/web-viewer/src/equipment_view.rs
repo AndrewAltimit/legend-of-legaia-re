@@ -183,7 +183,7 @@ impl LegaiaViewer {
                 continue;
             };
             let cat = section_catalog(&pack);
-            let labels = section_labels(&cat, stats, cslot);
+            let labels = section_labels(&cat, stats);
             let sections: Vec<serde_json::Value> = cat
                 .iter()
                 .enumerate()

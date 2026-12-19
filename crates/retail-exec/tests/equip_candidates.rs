@@ -111,7 +111,7 @@ fn the_candidate_step_previews_and_commits_as_retail_does() {
         gear: sellable,
         raseru,
         by_class,
-    } = gear(&mut cpu.mem, &info);
+    } = gear(&info);
     cpu.mem.wr8(PARTY_COUNT, 3);
     cpu.mem.load(ROSTER, &[0, 1, 2]);
 

@@ -70,6 +70,11 @@ impl DevMenuWorldExt for DevMenuSession {
         if self.current_row() != DevMenuRow::Equip || pad_edge & PACK_CROSS == 0 {
             return None;
         }
+        // Retail's applier would wear a Ra-Seru stage as a weapon; its bag
+        // never holds one, so the row answers as for an id it does not hold.
+        if legaia_game_tables::ra_seru::is_stage(self.equip_item) {
+            return Some(None);
+        }
         let character = self.chars.character as usize;
         // The destination is the staged item's equip class, not the row:
         // the applier reads equip record `+7` through the item table

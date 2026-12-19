@@ -32,6 +32,9 @@ const CHAR_STRIDE: u32 = 0x414;
 const S1: usize = 17;
 const S3: usize = 19;
 
+/// Monster ids the steal table has a row for.
+const STEAL_ROWS: u32 = legaia_game_tables::steal_table::ENTRY_COUNT as u32 - 1;
+
 #[test]
 fn a_death_pays_what_retail_pays() {
     differential!(scus(ARM));
@@ -86,7 +89,8 @@ fn a_death_pays_what_retail_pays() {
         // Row `0xBF` holds the neighbouring table's `[9, 0]`; no shipped monster
         // reaches it (see the test below), and the port's "no item, no steal" guard
         // answers it where retail would add item `0`.
-        let id = 1 + rng.below(0xBE) as u8;
+        // Past the last row retail reads the next table; no such monster is seated.
+        let id = 1 + rng.below(STEAL_ROWS) as u8;
         let seed = rng.next();
         let held_count = [0, 1, 98, 99, 0][rng.below(5) as usize];
 
@@ -204,7 +208,10 @@ fn no_shipped_monster_steals_item_zero() {
     let records = legaia_actor_formats::monster_archive::records(&entry).expect("archive");
     assert!(!records.is_empty());
     for r in &records {
-        let e = table.entry(r.id).expect("row");
+        let Some(e) = table.entry(r.id) else {
+            assert!((184..=186).contains(&r.id), "{:#x}: no row", r.id);
+            continue;
+        };
         assert!(e.chance_pct == 0 || e.item_id != 0, "{:#x}: {e:?}", r.id);
     }
 }
@@ -310,7 +317,8 @@ fn the_commit_runs_the_death_arm_from_its_entry() {
         let special = if rng.below(8) == 0 { 2 } else { 0 };
         let category = [3, 3, 3, 2, 0][rng.below(5) as usize] as u8;
         // Row `0xBF` is the neighbouring table's (see the arm's own test).
-        let id = 1 + rng.below(0xBE) as u8;
+        // Past the last row retail reads the next table; no such monster is seated.
+        let id = 1 + rng.below(STEAL_ROWS) as u8;
         // Jette leads a quarter of the formations, and the other monster
         // seats stand or not, so the Jette count clears or holds.
         let jette = rng.below(4) == 0;

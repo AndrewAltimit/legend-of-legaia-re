@@ -123,9 +123,10 @@ pub struct CompiledBattle {
     pub bosses: BTreeMap<String, CompiledBoss>,
 }
 
-/// The retail item id an [`ItemRef`] names; `None` for a pack item.
+/// The retail item id an [`ItemRef`] names; `None` for a pack item and for an
+/// id no bag holds ([`crate::items::bag_item`]).
 pub fn item_id(r: &ItemRef) -> Option<u8> {
-    r.retail_id()
+    r.retail_id().and_then(crate::items::bag_item)
 }
 
 impl CompiledBattle {

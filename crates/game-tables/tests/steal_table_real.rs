@@ -29,7 +29,17 @@ fn decodes_the_steal_table_or_skips() {
     let table = StealTable::from_scus(&bytes).expect("parse steal table");
     let names = ItemNameTable::from_scus(&bytes).expect("parse item names");
 
-    assert_eq!(table.len(), 256, "monster id space");
+    // The table ends where the Rot limb ranges begin (`0x80077998`).
+    assert_eq!(table.len(), 184, "rows up to the next table");
+    assert_eq!(table.entry(184), None);
+    for id in 1..table.len() as u16 {
+        if let Some(item) = table.steal_item(id) {
+            assert!(
+                !legaia_game_tables::ra_seru::is_stage(item),
+                "monster {id} gives up a Ra-Seru stage"
+            );
+        }
+    }
 
     // The live-capture anchor: Skeleton (monster id 13) yields Incense (0x8a) at
     // a 30% steal chance - exactly what the player_steal_skeleton_banner save

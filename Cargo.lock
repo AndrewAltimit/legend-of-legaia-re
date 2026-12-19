@@ -2003,6 +2003,7 @@ dependencies = [
  "legaia-engine-mode",
  "legaia-engine-system",
  "legaia-font",
+ "legaia-game-tables",
  "legaia-overlay-images",
  "legaia-save",
  "legaia-ui-formats",

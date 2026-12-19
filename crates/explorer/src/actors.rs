@@ -173,7 +173,7 @@ pub fn character_catalogs(lib: &Library) -> Result<Vec<CharacterCatalog>> {
         let raw = entry(lib, loadout::PLAYER_FILE_BASE + cslot as u32)?;
         let pack = legaia_actor_formats::battle_data_pack::parse(&raw)?;
         let cats = loadout::section_catalog(&pack);
-        let labels = loadout::section_labels(&cats, stats.as_ref(), cslot);
+        let labels = loadout::section_labels(&cats, stats.as_ref());
         let sections = cats
             .iter()
             .zip(labels)

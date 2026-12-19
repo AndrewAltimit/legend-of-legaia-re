@@ -538,7 +538,8 @@ pub fn read_equipment_table(patcher: &DiscPatcher) -> Result<Option<EquipmentTab
             id,
             name,
             slot: slot_name(slot),
-            ra_seru_arm: files.iter().any(|f| f.ra_seru_arms.contains(&id)),
+            ra_seru_arm: table.is_ra_seru_stage(id)
+                || files.iter().any(|f| f.ra_seru_arms.contains(&id)),
             row,
             shares_row_with: items_for_rows[row]
                 .iter()
@@ -674,6 +675,9 @@ pub struct EquipmentEditReport {
     pub owners_changed: usize,
     /// Owner edits whose item is not equipment on this disc.
     pub owners_not_equipment: Vec<u8>,
+    /// Owner edits naming a Ra-Seru stage, left alone: a stage belongs to its
+    /// character and no screen equips it.
+    pub owners_ra_seru: Vec<u8>,
     /// `(item, [other items on the same row])` for owner edits that moved siblings.
     pub owners_shared_rows: Vec<(u8, Vec<u8>)>,
     /// Owner edits that newly allow an item although that character's player
@@ -717,6 +721,10 @@ pub fn apply_equipment_edits(
                 report.owners_not_equipment.push(e.item_id);
                 continue;
             };
+            if table.is_ra_seru_stage(e.item_id) {
+                report.owners_ra_seru.push(e.item_id);
+                continue;
+            }
             let old = rows[row][6];
             let new = (old & !7) | (e.mask & 7);
             if new == old {

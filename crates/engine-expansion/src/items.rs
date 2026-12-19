@@ -32,13 +32,20 @@ pub enum ItemKey {
     Pack(String),
 }
 
+/// `id` when it names something a retail bag holds: not "no item", and not a
+/// Ra-Seru stage (Meta, Terra, Ozma), which only the story sets on its
+/// character.
+pub fn bag_item(id: u8) -> Option<u8> {
+    (id != 0 && !legaia_game_tables::ra_seru::is_stage(id)).then_some(id)
+}
+
 impl ItemKey {
-    /// Resolve a pack's [`ItemRef`]: a retail id, or a pack key local to
-    /// `pack_id` (`pack_id:x` or a bare `x`). A key qualified with another
+    /// Resolve a pack's [`ItemRef`]: a retail id ([`bag_item`]), or a pack key
+    /// local to `pack_id` (`pack_id:x` or a bare `x`). A key qualified with another
     /// pack's id resolves to nothing - only one pack is active at a time.
     pub fn resolve(pack_id: &str, r: &ItemRef) -> Option<Self> {
         if let Some(id) = r.retail_id() {
-            return (id != 0).then_some(Self::Retail(id));
+            return bag_item(id).map(Self::Retail);
         }
         let key = r.pack_key()?;
         match key.split_once(':') {
@@ -625,5 +632,19 @@ bonuses = [{ pieces = 2, attack = 10, passives = [0x24] }]
         let a = intern("Vigil Blade");
         let b = intern(&String::from("Vigil Blade"));
         assert!(std::ptr::eq(a, b));
+    }
+
+    #[test]
+    fn a_pack_names_no_ra_seru_stage_and_weapons_share_the_weapon_byte() {
+        use legaia_game_tables::ra_seru::weapon_byte;
+        assert_eq!(ItemKey::resolve("p", &ItemRef::Retail(0x05)), None);
+        assert_eq!(bag_item(0), None);
+        assert_eq!(bag_item(0x1A), Some(0x1A), "Vahn Fist is a weapon");
+        for ch in 0..3u8 {
+            let byte = weapon_byte(ch) as u8;
+            assert_eq!(equip_indices(ItemKind::Weapon, ch, 3), [byte]);
+            assert_eq!(slot_label(byte, ch), "Weapon");
+            assert_eq!(slot_label(5 - byte, ch), "Ra-Seru");
+        }
     }
 }

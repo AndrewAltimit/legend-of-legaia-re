@@ -317,6 +317,7 @@ fn a_save_with_savior_clothes_on_the_weapon_byte_loads_repaired() {
     let weapon = (1u8..=255)
         .find(|&id| t.info.category(id) == Some(Disc::Weapon) && t.info.can_equip(id, 0))
         .expect("a weapon for Vahn");
+    assert_eq!(weapon, 0x1A, "Vahn Fist, not a Ra-Seru stage");
 
     let mut bad = party_world();
     let mut slots = [0u8; 8];

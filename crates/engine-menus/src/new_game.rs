@@ -65,19 +65,19 @@ impl NewGameDefaults {
 /// (Terra is a guest, never a battle member).
 pub const PICKER_PARTY_SLOTS: [u8; 3] = [0, 1, 2];
 
-/// Which equipment-slot byte holds each character's weapon - the
-/// per-character table at `_DAT_8007B42C` (`2, 3, 2` for Vahn / Noa / Gala;
-/// see [`legaia_save::EquipmentSlots`]). Body armour is byte 0, head byte 1
-/// and footwear byte 4 for everyone.
-pub const WEAPON_SLOT_BYTE: [usize; 3] = [2, 3, 2];
-
 /// The starter loadout a scene-picker party member wears: for each of the
 /// four equip categories, the **weakest** item the disc's equipment table
 /// lets `char_slot` wear - lowest positive stat bonus for the category
 /// (attack for a weapon, defence + intelligence for the rest), ties broken by
 /// the lower id. A weapon exclusive to the character (equip mask = their bit
-/// alone) wins over a shared one. Ra-Seru story gear and items carrying an accessory passive
-/// are never picked, so the result is ordinary shop-tier gear.
+/// alone) wins over a shared one. The Genesis Tree set and items carrying an
+/// accessory passive are never picked, so the result is ordinary early gear.
+///
+/// A Ra-Seru stage (Meta, Terra, Ozma) is never picked either, though its
+/// row has the weapon slot type and the lowest attack of all: it is not a
+/// weapon, and the Ra-Seru byte beside the weapon stays empty here. Which
+/// stage a character holds is set by the story's scripts, and a scene picked
+/// on its own does not say how far the story is.
 ///
 /// This is an engine choice, not a retail table: retail's New Game clears the
 /// equipment bytes (the `0x1A18`-byte memset before `FUN_80034A6C`), and each
@@ -90,17 +90,20 @@ pub fn starter_loadout(
 ) -> legaia_save::EquipmentSlots {
     use legaia_game_tables::equip_stats::EquipSlot as Cat;
     let mut eq = legaia_save::EquipmentSlots::default();
-    let Some(&weapon_byte) = WEAPON_SLOT_BYTE.get(char_slot as usize) else {
+    if char_slot >= 3 {
         return eq;
-    };
+    }
     for (cat, byte) in [
         (Cat::Body, 0usize),
         (Cat::Head, 1),
-        (Cat::Weapon, weapon_byte),
+        (
+            Cat::Weapon,
+            legaia_game_tables::ra_seru::weapon_byte(char_slot),
+        ),
         (Cat::Footwear, 4),
     ] {
         let best = (1u8..=255)
-            .filter(|&id| table.is_equipment(id))
+            .filter(|&id| table.is_equipment(id) && !table.is_ra_seru_stage(id))
             .filter_map(|id| table.bonus(id).map(|b| (id, b)))
             .filter(|(_, b)| {
                 b.slot() == cat
@@ -361,11 +364,16 @@ mod tests {
         legaia_game_tables::equip_stats::EquipStatTable::from_entries(&[
             // Weapons: Vahn-only 10, Vahn-only 4 (weakest), Noa-only 6,
             // Gala-only 9, a Ra-Seru weapon with 1 that must never be picked.
-            (0x10, bonus(10, 0, 1, 0x40)),
-            (0x11, bonus(4, 0, 1, 0x40)),
-            (0x12, bonus(6, 0, 2, 0x40)),
-            (0x13, bonus(9, 0, 4, 0x40)),
-            (0x14, bonus(1, 0, 7, 0x41)),
+            (0x23, bonus(10, 0, 1, 0x40)),
+            (0x24, bonus(4, 0, 1, 0x40)),
+            (0x28, bonus(6, 0, 2, 0x40)),
+            (0x2E, bonus(9, 0, 4, 0x40)),
+            (0x1B, bonus(1, 0, 7, 0x41)),
+            // Retail's stage rows: the weapon class, the owner's mask and the
+            // lowest attack of all.
+            (0x01, bonus(1, 0, 1, 0x40)),
+            (0x0A, bonus(1, 0, 2, 0x40)),
+            (0x13, bonus(1, 0, 4, 0x40)),
             // Armour for everyone, head for everyone, boots Vahn-only.
             (0x20, bonus(0, 5, 7, 0x00)),
             (0x21, bonus(0, 3, 7, 0x00)),
@@ -379,20 +387,20 @@ mod tests {
     #[test]
     fn starter_loadout_picks_the_weakest_wearable_per_category() {
         let t = synthetic_equip_table();
-        // Vahn: body 0x21, head 0x30, weapon (byte 2) 0x11, boots 0x40.
+        // Vahn: body 0x21, head 0x30, weapon (byte 2) 0x24, boots 0x40.
         assert_eq!(
             starter_loadout(&t, 0).slots,
-            [0x21, 0x30, 0x11, 0, 0x40, 0, 0, 0]
+            [0x21, 0x30, 0x24, 0, 0x40, 0, 0, 0]
         );
         // Noa wears her weapon in byte 3 and has no wearable boots.
         assert_eq!(
             starter_loadout(&t, 1).slots,
-            [0x21, 0x30, 0, 0x12, 0, 0, 0, 0]
+            [0x21, 0x30, 0, 0x28, 0, 0, 0, 0]
         );
         // Gala: byte 2.
         assert_eq!(
             starter_loadout(&t, 2).slots,
-            [0x21, 0x30, 0x13, 0, 0, 0, 0, 0]
+            [0x21, 0x30, 0x2E, 0, 0, 0, 0, 0]
         );
         // Terra is not a picker member: nothing.
         assert_eq!(starter_loadout(&t, 3).slots, [0; 8]);

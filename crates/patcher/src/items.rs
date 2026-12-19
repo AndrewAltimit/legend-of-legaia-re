@@ -55,13 +55,15 @@ pub fn default_static_chest_items(scus: &[u8]) -> std::collections::BTreeSet<u8>
 /// The set of item ids that name a real (non-empty) item.
 ///
 /// `id == 0` is the game's "no item" sentinel and is always excluded, so every
-/// id in the pool is a valid, droppable item.
+/// id in the pool is a valid, droppable item. The Ra-Seru stages
+/// (`Ra-Seru Meta $1` ..) carry names of their own and are excluded too: a
+/// stage sits on its character's Ra-Seru byte and is never an item in the bag.
 pub fn valid_item_pool(scus: &[u8]) -> Result<Vec<u8>> {
     let table = ItemNameTable::from_scus(scus)
         .context("SCUS_942.54 is not a PSX-EXE / item table absent")?;
     let mut pool = Vec::new();
     for id in 1..=u8::MAX {
-        if table.pool_name(id).is_some() {
+        if table.pool_name(id).is_some() && !legaia_game_tables::ra_seru::is_stage(id) {
             pool.push(id);
         }
     }

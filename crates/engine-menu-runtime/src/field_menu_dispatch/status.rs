@@ -157,16 +157,15 @@ fn status_stat_block(
     )
 }
 
-/// The record's Ra-Seru byte's slot per character (`0x8007B424`).
-const RA_SERU_SLOT: [usize; 3] = [3, 2, 3];
 /// The first item id of each character's Ra-Seru run (`0x8007B434`).
 const RA_SERU_BASE: [u8; 3] = [0x01, 0x0A, 0x13];
 
 /// The worn Ra-Seru's level: the item id's place in its character's run
 /// (`0x801D3524..0x801D35C8`).
 fn status_seru_level(member: &legaia_save::CharacterRecord, char_slot: usize) -> Option<u8> {
-    let id = member.equipment().slots[*RA_SERU_SLOT.get(char_slot)?];
-    (id != 0).then(|| id.wrapping_sub(RA_SERU_BASE[char_slot]).wrapping_add(1))
+    let base = *RA_SERU_BASE.get(char_slot)?;
+    let id = member.equipment().slots[legaia_game_tables::ra_seru::ra_seru_byte(char_slot as u8)];
+    (id != 0).then(|| id.wrapping_sub(base).wrapping_add(1))
 }
 
 /// The Skills page's rows: the worn Goods (the record's three bytes, then the
