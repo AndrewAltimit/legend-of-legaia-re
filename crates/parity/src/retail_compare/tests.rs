@@ -893,6 +893,22 @@ fn the_cycler_walker_undoes_the_runs_inside_the_lag() {
     );
 }
 
+/// A set over a ramped channel: the value it overwrote is the previous set's
+/// plus the velocity's ticks since. The dance hall's lamp loop on the tick
+/// its V went back to `0`: the ramp stood at `+12` there, `-60` two ticks
+/// before.
+#[test]
+fn the_cycler_walker_undoes_a_set_over_a_ramp() {
+    let lamp = [
+        0x4000, 0, 0x1A, 0x4000, 0x2B, 0, 0, -96, 0x09, 0, 0x2E, 0, 0, 12, 0x09, 7, 0x2B, 0, 0, 0,
+        0x2E, 0, 0, -8, 0x09, 11, 0x2E, 0, 0, 0, 0x2B, 0, 0, -96, 0x09, 7, 0x1B, 0x4000,
+    ];
+    let back = |k, v, lag| cycler_displayed_adds(&lamp, 26, k, [0, 0, v], [0, 0, -64], 3, lag);
+    assert_eq!(back(0, 0, 0), Some([0, 0, 12]), "what the set overwrote");
+    assert_eq!(back(0, 0, 2), Some([0, 0, -60]), "two ticks down the ramp");
+    assert_eq!(back(1, -24, 2), Some([0, 0, -24]), "one tick past the set");
+}
+
 /// `koin3`'s laser strobe steps its own hue with `2F 1E` and blacks the cell
 /// between: parked dark on the RAM's tick, the frame on screen two ticks back
 /// is lit at the hue one bump below the record's. The flag branch it parks

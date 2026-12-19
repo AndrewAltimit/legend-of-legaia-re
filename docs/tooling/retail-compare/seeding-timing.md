@@ -136,8 +136,11 @@ the move VM while the wait is below zero. The state therefore holds enough to wa
 - **Runs inside the lag.** A loop body made only of the cycler ops (`0x2B` absolute adds, `0x2D`
   add, `0x2E` velocities, `0x09` waits, inside a never-ending `0x18` / `0x1A` loop) is undone run
   by run (`cycler_displayed_adds`). An add is subtracted; a velocity or an absolute set is
-  restored from the program's previous op of the kind (a set only on a channel that no velocity
-  moves); and each tick's integration is undone with the velocity in force on it.
+  restored from the program's previous op of the kind; and each tick's integration is undone with
+  the velocity in force on it. What a set overwrote is the previous set's value with the adds and
+  the velocities' ticks since replayed onto it. Example: the dance hall's lamp cell
+  `(96, 506, 64, 1)` ramps its V from `-96` by `36` a tick and then sets it to `0`. On the tick of
+  that set the ramp stood at `+12`, which is what VRAM holds, and the frame on screen is at `-60`.
 - **Extension ops** (`cycler_displayed_adds_flagged`). `0x2F 0x1E`, which adds to one of the
   program's own later operands, is undone on a copy of the program words, so a set restores the
   operand that its last run read. `0x2F 0x13` / `0x14`, the system-flag branches, do nothing when

@@ -3780,15 +3780,20 @@ fn cycler_loop(
 /// The program sits `k` ticks past its last run ([`cell_fx_idle_ticks`]) at
 /// word `pc`, and a run ending on `WAIT_SET v` is followed by the next one
 /// `(v << 3) / (step * 8) + 1` ticks later. An undone velocity or absolute
-/// add takes the value the program's previous op of that kind wrote; an
-/// absolute add is undone only on a channel no velocity moves. `None` when
-/// the program is not one [`cycler_loop`] reads, `pc` is outside its loop,
+/// add takes the value the program's previous op of that kind wrote, the
+/// latter with the adds and the velocities' ticks since replayed onto it.
+/// `None` when the program is not one [`cycler_loop`] reads, `pc` is outside its loop,
 /// or an undo needs history the program does not carry.
 ///
 /// `koin1`'s spotlight cone (`2E 0 0 -2, 09 5, 2E 0 0 2, 09 5`) one tick
 /// after its `+2` run, at `v = -12`: tick `N` undoes `+6`, the run undoes
 /// the velocity to `-16`, tick `N - 1` undoes `-6`, and the frame on screen
 /// is back at `-12`.
+///
+/// The dance hall's stage lamps (`(96, 506, 64, 1)`: `2B 0 0 -96, 09 0,
+/// 2E 0 0 12, 09 7, 2B 0 0 0, 2E 0 0 -8, 09 11, ..`) on the tick that set
+/// V to `0`: the ramp had reached `+12`, which the newest upload holds, and
+/// the frame on screen is two ticks down it, at `-60`.
 pub fn cycler_displayed_adds(
     words: &[i16],
     pc: usize,
@@ -3844,12 +3849,6 @@ pub fn cycler_displayed_adds_flagged(
     }
     let dt = i32::from(step.max(1)) * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
     let held = |v: i16| i32::from(v).max(0) * 8 / dt + 1;
-    let channel_moves = |ch: usize, v: &[i32; 3]| {
-        v[ch] != 0
-            || body
-                .iter()
-                .any(|(_, op)| matches!(op, CyclerOp::Vel(a) if a[ch] != 0))
-    };
     let mut a = adds.map(i32::from);
     let mut v = vel.map(i32::from);
     let mut cur = cursor;
@@ -3895,30 +3894,49 @@ pub fn cycler_displayed_adds_flagged(
                     }
                     CyclerOp::Set(_) => {
                         // Each channel before the set: the previous set's
-                        // value plus the adds between, on a channel no
-                        // velocity moves.
+                        // value, plus the adds and the velocities' ticks
+                        // between, replayed forward from it.
                         let mut p = prev(c);
-                        let mut between = [0i32; 3];
                         // Bumps run since that set, on its own operands.
                         let mut bumped: Vec<(usize, i16)> = Vec::new();
                         loop {
                             match body[p].1 {
                                 CyclerOp::Set(_) => break,
-                                CyclerOp::Add(d) => {
-                                    for ch in 0..3 {
-                                        between[ch] += i32::from(d[ch]);
-                                    }
-                                }
                                 CyclerOp::Bump { target, d } => bumped.push((target, d)),
                                 _ => {}
                             }
                             p = prev(p);
                         }
+                        // The velocity in force at that set: the last one
+                        // set before it round the loop.
+                        let mut rate = (1..=len)
+                            .map(|back| body[(p + 2 * len - back) % len].1)
+                            .find_map(|op| match op {
+                                CyclerOp::Vel(r) => Some(r.map(|x| i32::from(x) << 3)),
+                                _ => None,
+                            })
+                            .unwrap_or([0; 3]);
+                        let mut between = [0i32; 3];
+                        let mut q = (p + 1) % len;
+                        while q != c {
+                            match body[q].1 {
+                                CyclerOp::Add(d) => {
+                                    for ch in 0..3 {
+                                        between[ch] += i32::from(d[ch]);
+                                    }
+                                }
+                                CyclerOp::Vel(r) => rate = r.map(|x| i32::from(x) << 3),
+                                CyclerOp::Wait(w) => {
+                                    for ch in 0..3 {
+                                        between[ch] += held(w) * ((rate[ch] * dt) >> 6);
+                                    }
+                                }
+                                _ => {}
+                            }
+                            q = (q + 1) % len;
+                        }
                         let at = body[p].0;
                         for ch in 0..3 {
-                            if channel_moves(ch, &v) {
-                                return None;
-                            }
                             let mut old = *words.get(at + 1 + ch)?;
                             for &(t, d) in &bumped {
                                 if t == at + 1 + ch {
