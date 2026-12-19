@@ -400,6 +400,36 @@ over retail, where the [grounded table](frame-cost-grounded.md#the-grounded-tabl
 to `5` under. Maximum Blow falls although it runs fewer passes off retail's step (`6` against
 `9`): the line's early and late steps had cancelled.
 
+On the gates, the per-path term on against off, on one build (image moves of `.01` or more):
+
+| Gate | Up | Down |
+|---|---|---|
+| Battle ends (`12` films) | film image: Garmel's two `.986` to `.997`, ropeway `.994` to `.996`; ropeway's `rand()` word at the end gate and stream hold | Garmel's word at the end gate and stream hold, both films |
+| Party arts (`71`) | Flying Knee `+.032`, Black Rain `+.046`, Thunder Punch `+.013` | Fire Tackle `-.054`, Maximum Blow `-.043`, Noa's Chain `-.035` |
+| Enemy casts (`57` of `163`) | Fatal Decision `+.014`, Element Change `+.010` | Windhash `-.048`, Fire Breath `-.020`, Thunder Break `-.016`, Lava Breath `-.014` |
+| Seru casts (`29`) | none | none |
+| Film cues (`13`) | none | none |
+| Cast audio (`89` states) | Final Crisis's core at its offset, `.07` to `.13` | none past the gate's margin |
+| Battle stills | none | Evolved Cort's Ultra Charge, exact pixels `.781` to `.746` |
+| Ladder, default seed | reaches all `35` stages | none |
+
+The strict enemy and Seru gate films on retail's own steps, so no pricing term reaches it. The
+arts' step agreement with retail falls from `.965` to `.963` of the vsyncs, while the cost error
+against retail's ring narrows by half a hblank (mean `+6.5` to `+5.9`, rms `20.9` to `20.6`).
+
+No fall comes from one constant set against the old price. Each is the whole line's error, up to a
+dozen hblanks, put on the other side of a step edge by a term of two to ten:
+
+- Over retail already, and the term adds. Windhash's approach prices `719` and over where the line
+  prices `713` and retail's ring holds `705`. Fire Tackle's last strike pass crosses on one hblank,
+  where retail costs `707`.
+- Under retail already, and the term takes more off. Noa's Chain prices `486` where retail costs
+  `484` to `492`, and drops to step `2` for most of the return.
+
+So the term is a candidate default only beside a refit of the line's own units
+(`LEAF_UNIT_MILLI`, the shadow's first) over frames already priced by path, with
+`LEAF_PATH_HELD_MICRO` gone.
+
 Garmel's `rand()` word parts from retail's at the end gate under either form, and agrees with them
 off. Pass by pass that agreement is a coincidence of counts. With them off the engine draws
 retail's words for `59` passes from the film's start and parts where the line prices a frame
