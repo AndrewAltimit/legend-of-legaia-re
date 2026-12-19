@@ -8987,6 +8987,15 @@ expected_active_scene = "conc3"
 topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "sky"]
 
 [[scenarios]]
+label = "conc3_ceremony_plaza_displayed"
+backup_fingerprint = "5a26ff9b8cf03c303b24297bc4e6fa7b29c0cfffc667ecf181c95f71255b11b0"
+description = "conc3_ceremony_plaza recaptured with its displayed-frame sidecar, the same frame (both framebuffers bit-identical). RETAIL disc, pad only, no pokes: conc3_field_inn_night walked by autorun_walk_route.lua out of the inn onto conc3 P2[10]'s gate-1 tile (24, 21), boxes paged with Cross; saved 600 vsyncs into the run (LEGAIA_FILM_SHOT_EVERY=600). LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "conc3"
+topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "sky", "displayed sidecar"]
+
+[[scenarios]]
 label = "conc3_ceremony_nebular_box"
 backup_fingerprint = "6af6cce9d91f0ed947110c7601ff6f7feb5a770faec1e4c55dfdee058da016b0"
 description = "Conkram ceremony: King Nebular on the castle steps presenting the new weapon, his box open. RETAIL disc, pad only, no pokes: conc3_field_inn_night walked by autorun_walk_route.lua out of the inn (its door teleport lands the party on conc3 P2[0]'s gate-1 tile (22, 20)) toward P2[10]'s tiles (23..24, 20..22), boxes paged with Cross while the ceremony plays; saved 900 vsyncs into the run."

@@ -230,7 +230,7 @@ sidecar unread, the "without" column.
 | `map01_field_door_hop_displayed` | `.9854` | `.9852` | `.9852` |
 | `credits_rimelm_walkaway_pcsx_displayed` | `.9887` | `.9872` | `.9872` |
 | `conc3_mist_night_free_displayed` | `.9893` | `.9885` | `.9885` |
-| `garmel_zeto_appears_rising_displayed` | `.9804` | `.9034` | `.8753` |
+| `garmel_zeto_appears_rising_displayed` | `.9804` | `1.000` | `.8753` |
 
 The Sol Tower notice and the overworld mist close on their sidecars' part and fog rows, as the
 register's row for the notice expected, and the `vell` forest on its pool's. The taunt's still
@@ -239,14 +239,21 @@ waiting, has no such gap. The vortex frames take their mesh parts from the `mpar
 halted inside the lag among them. The dance, `map01`, credits and `conc3` frames keep their
 stills' residue, so that residue is the scene's and not the moment's.
 
-`garmel_zeto_appears_rising_displayed` is a frame the image child does not reach as retail does.
-The record clears system flag `0x0B` at `+0x547` and types its box four vsyncs later
-(`autorun` probe of the still it ran on from: the flag at vsync `11`, the pager typing from
-`15`), with the teleport column's rings and cylinder still winding down behind the text. The
-engine played on from that still does the same (a walk film's `default_arm_parts` column: `5`
-parts `48` vsyncs after the flag, `0` after `140`, retail's counts). The image child's replay of
-the record from its start clears the flag at tick `975` and opens the box at `1128`, by which
-time every ring has run out, so its frame has no column.
+<a id="a-voice-line-the-replay-outruns"></a>
+
+#### A voice line the replay outruns
+
+`garmel_zeto_appears_rising_displayed` needs one more seat. Its record starts a voice line
+(`36 16 02 39 00` at `+0x43F`), waits `270` frames, and then holds on `36 FF FF 00 00` (`+0x54D`)
+until the drive word `0x8007BC20` is down, before it types its box. Retail's line is over by
+then: the box types four vsyncs after the op before it, with the teleport column's rings still
+winding down behind the text. The image child replays the record with its frames unpriced
+(`LEGAIA_FIELD_FRAME_COST=0`), so it is at `+0x54D` `426` vsyncs after the line started, where
+retail's heavier frames took longer, and the line holds it there for some `150` more. The rings
+have run out by then.
+
+A scripted still whose state reads the drive word down passes that op
+(`LEGAIA_SEAT_W87H_XA_SPENT`, `AudioState::replay_xa_spent`). The seat is the state's own word.
 
 A battle state takes one seat from its sidecar: the camera the displayed pass's battle view
 build read (`DisplayedFrame::battle_pose`), handed to the image child as

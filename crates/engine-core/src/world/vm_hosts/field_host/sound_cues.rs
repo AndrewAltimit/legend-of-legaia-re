@@ -239,7 +239,7 @@ impl FieldHostImpl<'_> {
         // XA one-shot still inside its read span - and then advances with
         // no other effect.
         if op0_word == 0xFFFF {
-            if self.world.field_xa_busy() {
+            if self.world.field_xa_busy() && !self.world.audio.replay_xa_spent {
                 return SceneFadeResult::Busy;
             }
             self.world
