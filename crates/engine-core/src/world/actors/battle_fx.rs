@@ -48,6 +48,13 @@ impl World {
     /// position ahead of the pass's back-off and root motion (the walks at
     /// `0x80047BF0..0x80047C34` precede `0x80047C3C..0x80047E18`), which the
     /// engine's pass has already stepped by the time it re-walks a commit.
+    ///
+    /// Its heading is the one the seat's own slice left
+    /// ([`Self::battle_node_yaw`]): a later seat's hit walk may have turned
+    /// the body since. Speed Wolf's clip strikes twice a pass apart
+    /// (`battle_map03_speed_wolf_strike`): the pass the second hit turns Noa
+    /// is the one her first reaction commits on, and retail throws that
+    /// reaction's rays along the first hit's heading.
     // REF: FUN_80047430 (the post-commit walk ahead of the root motion)
     pub(in crate::world) fn step_actor_effect_script_from(
         &mut self,
@@ -57,9 +64,11 @@ impl World {
     ) {
         use legaia_engine_effects::action_effect_script as fx;
         self.reseat_effect_follow_handle(i, stand);
+        let held = stand.and_then(|_| self.battle_node_yaw(i));
         let Some(actor) = self.actors.get(i) else {
             return;
         };
+        let facing = held.unwrap_or(actor.battle.facing_angle);
         let Some(script) = actor.battle_effect_script.as_ref() else {
             return;
         };
@@ -74,7 +83,7 @@ impl World {
         ]);
         let script_actor = fx::EffectScriptActor {
             cursor: actor.battle_effect_cursor,
-            facing: actor.battle.facing_angle,
+            facing,
             world: (
                 i32::from(stand[0]),
                 i32::from(stand[1]),
@@ -225,6 +234,7 @@ impl World {
         if i != usize::from(self.battle_ctx.active_actor) {
             return;
         }
+        let held = stand.and_then(|_| self.battle_node_yaw(i));
         let Some(actor) = self.actors.get(i) else {
             return;
         };
@@ -238,7 +248,7 @@ impl World {
             i32::from(stand[1]),
             i32::from(stand[2]),
         );
-        let facing = actor.battle.facing_angle;
+        let facing = held.unwrap_or(actor.battle.facing_angle);
         let lut = legaia_engine_system::rotation_lut::retail_rotation_lut();
         for scene in &mut self.casting.active_action_fx {
             if let Some(legs) = scene.follow_legs {
