@@ -75,16 +75,35 @@ box's usual seat, and `jouine` `P2[16]` runs `4F 01 58 58`. A card whose record 
 (`dream`'s four, `urudre2`'s, `concend`'s, `noaru`'s first) is an ordinary framed box at the top of
 the stage that the script turns. Grade `disassembly` for the register's reader and its two writers;
 retail recordings of `map01`'s card on the NA and the Spanish disc put the ink of its three lines
-at `y = 92`, `107` and `122` from a left edge at `x = 56`, which is that register's seat. A
-headless recording of `dream` `P2[3]` shows its card as the framed box at the top of the stage
-over the white-out, with no page mark, and the `noaru_p2_31` film shows `P2[31]`'s first card the
-same way. The Spanish disc's records write the same `4F` triples as the NA disc's.
+at `y = 92`, `107` and `122` from a left edge at `x = 56`, which is that register's seat.
 
-On a PAL disc a pager row's glyph cells draw one row above their pen (`Font::pager_row_lift`):
-the PAL dialog face holds its capitals a row lower in the cell than the NA face, and Spanish
-recordings put the ink of an ordinary reading box (a Rim Elm talk, box at `y = 16`, ink from row
-`18`) and of `map01`'s card on the rows the NA disc's ink takes. Grade `capture`; the PAL
-renderer's own store has not been read.
+Every card on the NA disc has been seen in a retail frame, where this rule puts it and with no page
+mark:
+
+| Card | How it was recorded | Box |
+|---|---|---|
+| `map01` `P2[38]` | new game from a cold boot | frameless, `(0x38, 0x5A)` |
+| `dream` `P2[4]` | the dream played forward | framed, top |
+| `noaru` `P2[31]`, first | cutscene film `noaru_p2_31` | framed, top |
+| `dream` `P2[1]`, `P2[2]`, `P2[3]` | spawned | framed, top |
+| `urudre2` `P2[9]`, `concend` `P2[0]` | spawned | framed, top |
+| `noaru` `P2[31]`, second; `uru` `P2[36]`, all five | spawned | frameless, `(0x26, 0x10)` |
+| `jouine` `P2[16]` | spawned, after a door rewritten to `jouine` | frameless, `(0x58, 0x58)` |
+
+*Spawned* means the record was called up in a retail state standing in its scene, from just before
+the card (`scripts/pcsx-redux/autorun_record_card_film.lua`). Retail's field VM, pager and
+renderer draw it, but the story did not lead there: it shows how the card is drawn, not when.
+`dream` `P2[2]` and `P2[4]` type their first line under the rows the `0x24` box before them left
+and scroll those out, and the engine's frames do the same. The Spanish disc's records write the
+same 32 `4F` triples as the NA disc's, at the same records.
+
+On a PAL disc a pager row's glyph cells draw one row above their pen (`Font::pager_row_lift`): the
+PAL dialog face holds its capitals a row lower in the cell than the NA face. Cold-boot recordings of
+the French, German, Italian and Spanish discs all start the ink of `map01`'s card on rows `92`,
+`107` and `122`, as the NA disc does, and the engine's card has the same ink rows and columns as
+the first three. The Spanish recording puts an ordinary reading box's ink there too (a Rim Elm
+talk, box at `y = 16`, ink from row `18`). Grade `capture`; the PAL renderer's own store has not
+been read, and `map01`'s is the only card recorded on a PAL disc.
 
 Because the card is the pager's box, five rules follow:
 
@@ -105,9 +124,8 @@ Because the card is the pager's box, five rules follow:
   (`World::write_dialog_window_format`).
 - The press closes the card unless the page ends on a `0x24` continuation (`map01`'s card, whose
   rows the blank card scrolls out), and an ordinary line that loads into the box replaces it. The
-  engine draws a card as an overlay, and the play hosts give the field a neutral pad while one is
-  up (`BootSession::claim_tick`), so a card left drawn past its box would leave the next box
-  waiting for a press that no button delivers. Pinned by
+  play hosts give the field a neutral pad while a card is up (`BootSession::claim_tick`), so a
+  card left up past its box would leave the next box waiting for a press that no button delivers. Pinned by
   `engine-session/tests/uru_tieg_fire_droplet_disc.rs`, which drives the record through
   `claim_tick` as both hosts do, and for every other helper record with a card (`concend` P2[0],
   `dream` P2[1..4], `jouine` P2[16], `noaru` P2[31], `urudre2` P2[9]) by
