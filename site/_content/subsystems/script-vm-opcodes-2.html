@@ -598,7 +598,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <p>The shipped forms lean on the slot table (loader 7 with compare 1 is the commonest), on gold (loader 3) and on the random-chance branch (loader 4).</p>
 
   <h3 id="op-0x4f"><span id="op-0x4F"></span><code>0x4F</code> SCENE_REGISTER_WRITE</h3>
-  <p><code>4F b0 b1 b2</code> writes three <code>u16</code> values to <code>_DAT_801C6EA4 + 0x10/+0x12/+0x14</code>, the scene record. In the port each value is one operand byte, zero-extended, and the instruction is four bytes (<code>legaia_engine_vm::field</code>, host hook <code>scene_register_write</code>).</p>
+  <p><code>4F b0 b1 b2</code> writes three <code>u16</code> values to <code>_DAT_801C6EA4 + 0x10/+0x12/+0x14</code>, the scene record. In the port each value is one operand byte, zero-extended, and the instruction is four bytes (<code>legaia_engine_vm::field</code>, host hook <code>scene_register_write</code>). The three words are the dialog box&rsquo;s frame style and its origin, which the pager reads on every call: style <code>1</code> draws the text with no frame, and the reset values are <code>0</code>, <code>0x26</code> and <code>0x10</code>. The opening&rsquo;s title cards run <code>4F 01 38 5A</code>, and a record that moves a caption puts the box back with <code>4F 00 26 10</code>.</p>
 </section>
 
 <section class="doc-section" id="0x45-camera-arm-widths">

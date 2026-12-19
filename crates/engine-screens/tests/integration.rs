@@ -7,6 +7,7 @@
 
 mod balloon_fit;
 mod battle_readout_ink;
+mod dialog_box_register_disc;
 mod dialog_speaker_ink_disc;
 mod field_hud_menu_lock_disc;
 mod field_occlusion_fade;

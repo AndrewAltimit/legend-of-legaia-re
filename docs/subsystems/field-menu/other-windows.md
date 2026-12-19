@@ -229,9 +229,17 @@ pager context (`*DAT_801C6EA4`) in the `v0_1_tetsu_dialogue_accept` state:
 - **Frame** = `ctx+0x10`, read each frame the box has lines
   (`0x801D9958`): `1` draws no frame at all, only the text; `0` draws the
   skin with emitter mode `0x61`; `2` draws it once with mode `0` and clears
-  the word (`0x801D99F0..0x801D9A00`). Field-VM op `0x4F` writes `+0x10`,
-  `+0x12` and `+0x14` together; the opening's title cards run `4F 01 38 5A`,
-  frameless text at `(0x38, 0x5A)`.
+  the word (`0x801D99F0..0x801D9A00`); any other value is itself the widget
+  record the emitter draws in (`FUN_80034B6C` stages it). Field-VM op `0x4F`
+  writes `+0x10`, `+0x12` and `+0x14` together, and the scene reset
+  `FUN_8003A024` stores `0` / `0x26` / `0x10`. The opening's title cards run
+  `4F 01 38 5A`, frameless text at `(0x38, 0x5A)`; a caption a record moves
+  is put back with `4F 00 26 10`. The one other record a script names is
+  `0x0B` (`4F 0B 26 50` on the ending's closing card): the dark marble of
+  record `0x43` with bit `0x80` of its palette byte raised, which makes the
+  border sprites and the fill semi-transparent (`0x8002C874`, `0x8002BEF4`).
+  The page mark's X is a constant of the call (`0x10A`), so it does not
+  follow a box moved sideways.
 - **Interior** = two stacked semi-transparent gouraud `POLY_G4` quads (top
   `(0x18,0x18,0x28)`, bottom `(0x40,0x40,0xA0)`), composing to
   `0.25*back + 0.75*gradient`.
@@ -246,8 +254,11 @@ pager context (`*DAT_801C6EA4`) in the `v0_1_tetsu_dialogue_accept` state:
   `FUN_8002B994(0, 1, x-6, y + cursor*0xF)`.
 
 Port: `engine-ui::dialog_window_chrome_draws_for`,
-`dialog_advance_hand_sprite`, `dialog_option_hand_sprite`; each host's
-`dialog_stage_layout` carries the rects.
+`dialog_advance_hand_sprite`, `dialog_option_hand_sprite`;
+`engine-screens::dialog_screens::dialog_stage_layout` carries the rects for
+both hosts, off the register the world keeps
+(`DialogState::box_register`, `DialogBoxRegister`). A record the port has
+no skin for draws the reading box's.
 
 <a id="inn-stay-there-is-no-inn-screen"></a>
 

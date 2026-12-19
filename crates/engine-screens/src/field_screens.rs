@@ -380,9 +380,10 @@ pub fn field_window_stage_draws(
 
 /// The opening cutscene's narration in the retail 320x240 stage: the
 /// bottom-up subtitle crawl (`FUN_80037174` - every slot's line centred at
-/// its current window Y) and the static title card, through
-/// `engine-ui::cutscene_text_stage_draws`. Empty when neither is up. A host
-/// scales the result with its stage transform.
+/// its current window Y), through `engine-ui::cutscene_text_stage_draws`.
+/// Empty when no crawl is up. A host scales the result with its stage
+/// transform. A title card is the dialog pager's box and draws with the
+/// reading box ([`crate::dialog_screens::dialog_snapshot`]).
 ///
 /// The crawl is cropped to the roller's clip window row by row, as the
 /// `DR_AREA` pair the roller links after its lines does: a line entering at
@@ -405,27 +406,11 @@ pub fn cutscene_narration_stage_draws(
             legaia_engine_ui::cutscene_text_stage_draws(
                 font,
                 &crawl,
-                &[],
                 legaia_engine_ui::MENU_TEXT_WHITE,
             )
             .into_iter()
             .filter_map(|d| legaia_engine_ui::crop_rows(d, top, bottom + 1)),
         );
-    }
-    let card: Vec<&str> = world
-        .cutscene
-        .card
-        .iter()
-        .flatten()
-        .map(String::as_str)
-        .collect();
-    if !card.is_empty() {
-        out.extend(legaia_engine_ui::cutscene_text_stage_draws(
-            font,
-            &[],
-            &card,
-            [1.0, 1.0, 1.0, 1.0],
-        ));
     }
     out
 }

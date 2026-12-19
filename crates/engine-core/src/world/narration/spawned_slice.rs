@@ -560,10 +560,26 @@ impl World {
                                 // (`4C E0 00`, the instant-page latch) loads
                                 // whole and waits its `120` from the next
                                 // frame, pager states `2` then `0x19`.
+                                // An op `0x4F` there seats its frame
+                                // style and origin: `map01` `P2[38]` runs
+                                // `4F 01 38 5A` between its press and its
+                                // lines, `jouine` `P2[16]` a `4C E0 00` and
+                                // then `4F 01 58 58`.
                                 let mut at = pc + 5;
-                                while at + 3 <= line && tl.bytecode[at..at + 2] == [0x4C, 0xE0] {
-                                    host.world.write_dialog_window_format(tl.bytecode[at + 2]);
-                                    at += 3;
+                                loop {
+                                    if at + 3 <= line && tl.bytecode[at..at + 2] == [0x4C, 0xE0] {
+                                        host.world.write_dialog_window_format(tl.bytecode[at + 2]);
+                                        at += 3;
+                                    } else if at + 4 <= line && tl.bytecode[at] == 0x4F {
+                                        host.world.dialog.box_register.write(
+                                            tl.bytecode[at + 1],
+                                            tl.bytecode[at + 2],
+                                            tl.bytecode[at + 3],
+                                        );
+                                        at += 4;
+                                    } else {
+                                        break;
+                                    }
                                 }
                                 host.world.apply_dialog_window_format(&mut panel);
                                 tl.card_pager = Some((panel, auto, site_end));

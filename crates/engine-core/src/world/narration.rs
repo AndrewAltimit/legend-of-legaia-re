@@ -969,6 +969,74 @@ impl World {
                 .any(|tl| tl.dialog.is_some())
     }
 
+    /// The box of a context parked on a title card (`CC F8 89 lo hi` and its
+    /// lines): the pager's own box, typing the lines under its automatic
+    /// press. Hosts draw it as they draw any reading box, in the frame and at
+    /// the origin the scene block's register holds
+    /// ([`legaia_engine_field::dialog_state::DialogBoxRegister`]) - the
+    /// opening's cards are frameless at `(0x38, 0x5A)` because their records
+    /// run `4F 01 38 5A`, and `dream`'s, which run no `4F`, wear the frame at
+    /// the top of the stage. `None` while a battle runs, as for
+    /// [`Self::script_dialog_panel`].
+    // REF: FUN_801D84D0, FUN_80039B7C
+    pub fn card_pager_panel(&self) -> Option<&legaia_engine_dialog::dialog::OwnedDialogPanel> {
+        if self.mode == SceneMode::Battle {
+            return None;
+        }
+        self.cutscene
+            .timeline
+            .iter()
+            .chain(self.field_vm.helper_contexts.iter().filter(|tl| !tl.done))
+            .find_map(|tl| tl.card_pager.as_ref().map(|c| &c.0))
+    }
+
+    /// The rows a card's press left in the pager (a `0x24` continuation):
+    /// drawn until the next line loads into them and scrolls them out.
+    // REF: FUN_801D84D0
+    pub fn card_held_panel(&self) -> Option<&legaia_engine_dialog::dialog::OwnedDialogPanel> {
+        if self.mode == SceneMode::Battle {
+            return None;
+        }
+        self.cutscene
+            .timeline
+            .iter()
+            .chain(self.field_vm.helper_contexts.iter().filter(|tl| !tl.done))
+            .find_map(|tl| tl.card_held_box.as_ref().map(|h| &h.panel))
+    }
+
+    /// Whether the pager frames a reading box this frame: a card's, a script
+    /// context's or the inline talk's, with rows up or collapsing. It is the
+    /// box the hosts draw (`legaia_engine_screens::dialog_screens::dialog_snapshot`).
+    // REF: FUN_801D84D0
+    fn reading_box_up(&self) -> bool {
+        let up = |p: &legaia_engine_dialog::dialog::OwnedDialogPanel| {
+            !p.page_bytes().is_empty() || p.box_collapsing()
+        };
+        self.card_pager_panel().is_some_and(up)
+            || self.script_dialog_panel().is_some_and(up)
+            || self.card_held_panel().is_some_and(up)
+            || (self.mode != SceneMode::Battle
+                && self.dialog.inline.as_ref().is_some_and(|i| {
+                    i.panel
+                        .as_ref()
+                        .or(i.held_box.as_ref().map(|h| &h.panel))
+                        .is_some_and(up)
+                }))
+    }
+
+    /// The pager's store behind its frame draw: a one-shot frame style
+    /// (`2`) is spent once a box has been framed in it. Runs at the pager's
+    /// call ahead of the frame's scripts, so the frame a host drew after the
+    /// last tick is the one that spends it.
+    ///
+    /// PORT: FUN_801D84D0 (0x801D99E8..0x801D9A00, live wiring; kernel =
+    /// `DialogBoxRegister::frame_drawn`)
+    pub(crate) fn spend_one_shot_box_frame(&mut self) {
+        if self.dialog.box_register.style == 2 && self.reading_box_up() {
+            self.dialog.box_register.frame_drawn();
+        }
+    }
+
     /// The page mark `panel` draws this frame: its strip frame, or `None`
     /// when the pager draws none ([`legaia_engine_dialog::dialog::OwnedDialogPanel::advance_icon`]).
     /// A seated frame ([`Self::seat_page_mark_frame`]) replaces the panel's

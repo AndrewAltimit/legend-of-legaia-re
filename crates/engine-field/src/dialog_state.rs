@@ -113,6 +113,87 @@ pub struct DialogState {
     /// stream resumes first. The scene reset `FUN_8003A024` zeroes it
     /// (`0x8003A0B4`).
     pub touch_hold: u8,
+    /// The reading box's register, `*(DAT_801C6EA4) + 0x10 / +0x12 / +0x14`:
+    /// the frame style and the box origin the pager draws from. See
+    /// [`DialogBoxRegister`].
+    pub box_register: DialogBoxRegister,
+}
+
+/// The reading box's three halfwords in the scene control block: the frame
+/// style `+0x10` and the box origin `+0x12` / `+0x14`.
+///
+/// The scene reset `FUN_8003A024` stores `0` / `0x26` / `0x10`
+/// (`0x8003A070..0x8003A09C`), field-VM op `0x4F` stores its three operand
+/// bytes zero-extended (`0x801E0C0C..0x801E0C38`), and the pager
+/// `FUN_801D84D0` is the one reader: its rows draw from `(+0x12, +0x14)`
+/// (`0x801D96B0`, `0x801D9798`), its clip band and page mark hang off `+0x14`
+/// (`0x801D9894`, `0x801D984C`) and its frame is `FUN_8002C69C(+0x12, +0x14,
+/// 0xF4, ..)` in the skin the style picks (`0x801D9950..0x801D9A00`). A
+/// script moves the box for a caption and puts it back with `4F 00 26 10`:
+/// the opening's cards are `4F 01 38 5A`, frameless text mid-screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DialogBoxRegister {
+    /// `+0x10` - the frame style.
+    pub style: u16,
+    /// `+0x12` - the box origin's X.
+    pub x: u16,
+    /// `+0x14` - the box origin's Y.
+    pub y: u16,
+}
+
+/// The window skin `FUN_80034B6C` stages for the default reading box: widget
+/// record `0x61`, the translucent gradient (`li t1,0x61` at `0x801D99B8`).
+pub const DIALOG_BOX_SKIN: u16 = 0x61;
+
+impl DialogBoxRegister {
+    /// What the scene reset `FUN_8003A024` stores.
+    pub const SCENE_RESET: Self = Self {
+        style: 0,
+        x: 0x26,
+        y: 0x10,
+    };
+
+    /// Op `0x4F`'s store: three bytes, zero-extended.
+    ///
+    /// PORT: FUN_801DE840 (0x801E0C0C..0x801E0C38, op `0x4F`)
+    pub fn write(&mut self, style: u8, x: u8, y: u8) {
+        *self = Self {
+            style: u16::from(style),
+            x: u16::from(x),
+            y: u16::from(y),
+        };
+    }
+
+    /// The widget record the pager stages for its frame, `None` when it
+    /// draws no frame: style `1` skips the emitter, `0` stages the reading
+    /// box's own record `0x61`, `2` stages record `0`, and any other value
+    /// is itself the record.
+    ///
+    /// PORT: FUN_801D84D0 (0x801D9958..0x801D99C4, the frame's style word)
+    pub fn frame_skin(&self) -> Option<u16> {
+        match self.style {
+            1 => None,
+            0 => Some(DIALOG_BOX_SKIN),
+            2 => Some(0),
+            n => Some(n),
+        }
+    }
+
+    /// The pager drew its frame: style `2` is spent and reads `0` from the
+    /// next frame on (`sh zero,0x10(v1)` at `0x801D9A00`).
+    ///
+    /// PORT: FUN_801D84D0 (0x801D99E8..0x801D9A00)
+    pub fn frame_drawn(&mut self) {
+        if self.style == 2 {
+            self.style = 0;
+        }
+    }
+}
+
+impl Default for DialogBoxRegister {
+    fn default() -> Self {
+        Self::SCENE_RESET
+    }
 }
 
 /// The touch hold the dialog SM stores as it walks past shown text
@@ -144,6 +225,7 @@ impl DialogState {
             script_yield_latch: false,
             script_engaged_prev: false,
             touch_hold: 0,
+            box_register: DialogBoxRegister::SCENE_RESET,
         }
     }
 }

@@ -1577,12 +1577,6 @@ reason = "PROT 0897: `beqz` on the capacity _DAT_801F2740 skips the box frame; t
 
 [[arm]]
 entry = "801D84D0"
-range = "0x801D9960..0x801D99F8"
-verdict = "unported"
-reason = "PROT 0897: the box frame's style word *(_DAT_801C6EA4)+0x10 - 1 hides the frame, 2 draws it once with kind 0 and clears the word, 0 draws kind 0x61 (FUN_80034B6C); the panel and engine-ui's reading box draw one frame and keep no style word"
-
-[[arm]]
-entry = "801D84D0"
 range = "0x801D9A68..0x801D9AC8"
 verdict = "unreachable"
 reason = "PROT 0897: the compiler's `div` guards (`bnez divisor` to `break 7`, `bne divisor,-1` / `bne dividend,0x80000000` to `break 6`) on the picker slide's two divides by the span +0x50, which the entry arms store only as 0x18 (0x801D9318, 0x801D93A0), so the divisor is never 0 or -1"

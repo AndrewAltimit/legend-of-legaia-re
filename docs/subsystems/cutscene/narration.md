@@ -48,29 +48,34 @@ opens the roller the same way from it. Both installs parse the record's narratio
 ### Title cards
 
 A **title-card block** `[0xCC 0xF8 0x89 b1 b2]` carries the same page framing (after an optional
-short placement word), but its pages show **simultaneously**, as the rows of an unframed dialog
-box. A later card block whose pages are blank clears the card. `map01`'s fly-in uses it for the
-"twilight of humanity" card and its clear.
+short placement word), and its pages are the rows of a dialog box that turns itself. A later card
+block whose pages are blank scrolls the card out. `map01`'s fly-in uses it for the "twilight of
+humanity" card and its clear.
 
 The block is the dialog pager's automatic press, op `4C 89` on the cutscene context
 (`_DAT_80073F00 = b1 | b2 << 8`,
 [menuctrl](../script-vm-menuctrl.md#4c-89-the-dialog-auto-press)), followed by an ordinary text
 segment. The runner parks the record on that segment until the pager has opened the box, typed the
-lines and pressed for itself, as it does for any text. The engine keeps the card's presentation
-and runs the same pager over the lines without drawing it (`CutsceneTimeline::card_pager`, the
-held rows in `card_held_box`): the record waits as retail's does. Pinned by
+lines and pressed for itself, as it does for any text. The engine runs the same pager over the
+lines (`CutsceneTimeline::card_pager`, the held rows in `card_held_box`) and both hosts draw it as
+the reading box it is (`World::card_pager_panel`, `dialog_screens::dialog_snapshot`): the record
+waits as retail's does, and the box types, holds and scrolls as any box. Pinned by
 `engine-session/tests/opening_title_card_pager_disc.rs`. The other cards on the disc (`concend`,
 `dream`, `jouine`, `noaru`, `uru`, `urudre2`) set a press of `120` to `300` frames and hold their
 records for it.
 
 The pager states of `map01`'s card are in the [case notes](case-notes.md#title-card-timing).
 
-The card's rows are placed as a box's are: a 15-line row pitch from one shared left edge, measured
-with the pager's glyph padding of `1`. On a PAL disc that padding selects the dialog face
-([`pal-builds.md`](../../reference/pal-builds.md#two-glyph-pages)). Retail recordings of `map01`'s
-card on the NA and the Spanish disc put the ink of its three lines at `y = 92`, `107` and `122`
-(the pager's 15-line row pitch) from one shared left edge at `x = 56`. The engine's overlay draws
-them so (`cutscene_text_stage_draws`). Grade `capture`.
+Where a card sits, and whether it wears the box's frame, is the scene block's box register
+(`*0x801C6EA4 + 0x10 / +0x12 / +0x14`), which the pager reads on every call and field-VM op `0x4F`
+writes ([the reading box](../field-menu/other-windows.md#dialog-reading-box-fun_801d84d0)). The
+opening's cards run `4F 01 38 5A`: no frame, rows from `(0x38, 0x5A)` at the pager's 15-line
+pitch. `uru` `P2[36]` and `noaru` `P2[31]`'s second card run `4F 01 26 10`, frameless rows at the
+box's usual seat, and `jouine` `P2[16]` runs `4F 01 58 58`. A card whose record writes no `4F`
+(`dream`'s four, `urudre2`'s, `concend`'s, `noaru`'s first) is an ordinary framed box at the top of
+the stage that the script turns. Grade `disassembly` for the register's reader and its two writers;
+retail recordings of `map01`'s card on the NA and the Spanish disc put the ink of its three lines
+at `y = 92`, `107` and `122` from a left edge at `x = 56`, which is that register's seat.
 
 Because the card is the pager's box, five rules follow:
 

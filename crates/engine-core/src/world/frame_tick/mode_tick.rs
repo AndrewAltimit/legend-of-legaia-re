@@ -610,6 +610,7 @@ impl World {
         // (`PagerRest`).
         if self.clock.game_tick_fired || !self.clock.game_tick_live {
             self.dialog.pager_rest_blocks = self.dialog.pager_rest.call(self.clock.frame_step);
+            self.spend_one_shot_box_frame();
         }
         if actor_tick_fired {
             self.clock.actor_vsync_accum = 0;
