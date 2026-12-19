@@ -91,7 +91,7 @@ Write the row, then measure it. `RUN` is a `retail-compare.py --images` output.
 
 ```bash
 # what is left, and the stills that hold the most of it
-scripts/ci/pixel-reasons.py --run RUN --films FILMS/seru --films FILMS/enemy
+scripts/ci/pixel-reasons.py --run RUN --films FILMS/seru --films FILMS/enemy --films FILMS/arts
 
 # a correction: the same stills run with the cause corrected
 LEGAIA_RC_ENV_OVERRIDE="..." scripts/ci/retail-compare.py --images --filter =LABEL --out FIXED
