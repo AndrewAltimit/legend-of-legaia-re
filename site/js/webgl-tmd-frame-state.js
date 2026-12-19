@@ -586,7 +586,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * normal stream of one mesh record into its VAO - only while dynamic
    * lighting is on, so the default path never pays for it. `rec` is a scene
    * mesh, the ground, or the single-mesh record; it carries `vao`,
-   * `cpuPositions`, `cpuIndices` and `normalsDirty`. A record with no CPU
+   * `cpuPositions`, `cpuIndices`, `cpuFlat` and `normalsDirty`. A record with no CPU
    * copy (the ground: native leaves its normals at the zero sentinel too)
    * keeps the attribute unbound and lights off the facet normal. */
   _ensureNormals(rec) {
@@ -596,7 +596,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const pos = rec.cpuPositions;
     const idx = rec.cpuIndices;
     if (!pos || !idx || pos.length === 0) return;
-    const normals = rec.cpuNormals || computeSmoothNormals(pos, idx);
+    const normals = rec.cpuNormals || computeSmoothNormals(pos, idx, rec.cpuFlat);
     if (rec.normBuf && rec.normLen === normals.length) {
       /* A re-pose: same size, and the VAO's pointer still stands. */
       gl.bindBuffer(gl.ARRAY_BUFFER, rec.normBuf);

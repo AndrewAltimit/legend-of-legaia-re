@@ -324,6 +324,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * _ensureNormals); the semi tail repeats triangles, so the base list. */
     m.cpuPositions = positions;
     m.cpuIndices = indices;
+    m.cpuFlat = m.hasFlat ? flatRgba : null;
     /* A stream that carries the native pass's own normals (the baked FX
      * parts, `play_battle_fx_normals`) binds those instead of smoothing. */
     m.cpuNormals = (normals && normals.length === positions.length) ? normals : null;

@@ -1125,6 +1125,7 @@ class TmdRenderer {
     if (!this.single) this.single = { vao: this.vao, normBuf: null };
     this.single.cpuPositions = positions;
     this.single.cpuIndices = indices;
+    this.single.cpuFlat = (flatRgba && flatRgba.length) ? flatRgba : null;
     this.single.normalsDirty = true;
     this._singlePrimRefs();
   }

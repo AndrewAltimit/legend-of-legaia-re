@@ -386,8 +386,11 @@ function computeAabb(positions) {
  * of the TMD's vertex table share a normal; each vertex then takes its bin's
  * normalised sum, or zero for a degenerate bin (the shader's cue to fall
  * back to the facet normal). `positions` is f32 x3 per vertex, `indices` u32
- * triangles. Returns a Float32Array the length of `positions`. */
-function computeSmoothNormals(positions, indices) {
+ * triangles. `flatRgba` is the mesh's colour stream, whose flag byte tells its
+ * untextured prims (0): the native VRAM mesh holds none of them, so they add
+ * nothing to a normal here either, and shade by the facet. Returns a
+ * Float32Array the length of `positions`. */
+function computeSmoothNormals(positions, indices, flatRgba) {
   const n = (positions.length / 3) | 0;
   /* An open-addressed table over the three truncated coordinates: this runs
    * per posed mesh per frame, so no string keys and no per-bin objects. */
@@ -430,6 +433,7 @@ function computeSmoothNormals(positions, indices) {
   for (let t = 0; t < triCount; t++) {
     const a = indices[t * 3], b = indices[t * 3 + 1], c = indices[t * 3 + 2];
     if (a >= n || b >= n || c >= n) continue;
+    if (flatRgba && flatRgba[a * 4 + 3] === 0) continue;
     const ax = positions[a * 3], ay = positions[a * 3 + 1], az = positions[a * 3 + 2];
     const abx = positions[b * 3] - ax, aby = positions[b * 3 + 1] - ay;
     const abz = positions[b * 3 + 2] - az;
