@@ -2248,6 +2248,44 @@ fn a_flat_quad_takes_the_pcsx_redux_outline_walk() {
     assert!(near(at(100.0, 50.0), [50.5, 0.5]), "{:?}", at(100.0, 50.0));
 }
 
+/// On an 8-bit page the walk reads the pixel an odd span ends on from the `V`
+/// one step past its own (`drawPoly4TEx8`'s `if (j == xmax)` arm); every other
+/// pixel, and every pixel on a 4-bit page, takes its own.
+#[test]
+fn an_8_bit_quads_odd_last_pixel_reads_the_next_v() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut m = Machine::new(&native, no_fetch());
+    let f = m.function("quad_walk_page_uv");
+    // `V` climbs two texels a pixel along the row.
+    let mut v_at = |x: f32, width: f32, tsb: u32| -> f32 {
+        let v = m
+            .call(
+                f,
+                vec![
+                    Val::f(&[x, 5.0]),
+                    Val::f(&[0.0, width, 0.0, width]),
+                    Val::f(&[0.0, 0.0, 10.0, 10.0]),
+                    Val::f(&[0.0, width, 0.0, width]),
+                    Val::f(&[0.0, 2.0 * width, 0.0, 2.0 * width]),
+                    Val::U(vec![tsb]),
+                ],
+            )
+            .ok()
+            .flatten()
+            .expect("walk");
+        v.floats()[1]
+    };
+    const PAGE_8BIT: u32 = 0x0AC;
+    const PAGE_4BIT: u32 = 0x02C;
+    // Eleven pixels, `0..=10`: the last stands alone.
+    assert_eq!(v_at(9.0, 11.0, PAGE_8BIT), 18.5);
+    assert_eq!(v_at(10.0, 11.0, PAGE_8BIT), 22.5);
+    assert_eq!(v_at(10.0, 11.0, PAGE_4BIT), 20.5);
+    // Ten: the last is the second of a pair.
+    assert_eq!(v_at(9.0, 10.0, PAGE_8BIT), 18.5);
+}
+
 /// The walk fills the polygon its chains bound, so a quad whose outline the
 /// GTE's screen clamp twisted covers the corners' hull there, where the
 /// console's two triangles overlap. `balden_devil_pump_pre_multi_cutter`'s

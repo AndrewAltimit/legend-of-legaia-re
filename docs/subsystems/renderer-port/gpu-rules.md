@@ -119,10 +119,17 @@ retail's on the second half. No Mednafen still falls under the rule, and a PCSX-
 that emulator's own walk of the outline. The mesh pass's quads (`prim_tri_at`) still give a shared
 pixel to the first half.
 
-One quirk is the PCSX-Redux instrument's alone. That emulator writes an undithered
+Two quirks are the PCSX-Redux instrument's alone. That emulator writes an undithered
 opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
 pair's colours down in one `int16_t`, so the second pixel takes the first's colour
 (`prim_colour_rule`).
+
+Another is its 8-bit quad loop's. A flat textured quad on an 8-bit page draws two pixels at a
+time too, and where the drawn span is odd, the last pixel reads the `V` one step past its own
+(`posY + difY` in `drawPoly4TEx8` and `drawPoly4TEx8_S`; the 4-bit, direct-colour and triangle
+loops read the pixel's own). The sky panels of the outdoor battle stages are such quads, so their
+last column, often the screen's column `319`, takes the next texel row wherever `V` is about to
+turn (`quad_walk_page_uv`).
 
 <a id="a-far-arm-fan-is-two-triangles"></a>
 

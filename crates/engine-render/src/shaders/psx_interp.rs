@@ -571,6 +571,17 @@ fn quad_edges_cross(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>, d: vec2<f32>) -> b
 }
 
 fn quad_walk_uv(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: vec4<f32>) -> vec2<f32> {
+    return quad_walk_page_uv(p, qx, qy, qu, qv, 0u);
+}
+
+// `quad_walk_uv` of a packet on page `tsb`. The walk's 8-bit loops
+// (`drawPoly4TEx8`, `drawPoly4TEx8_S`) read the pixel an odd span ends on from
+// the `V` of the one after it (`posY + difY` beside the bare `posX`), so a sky
+// panel's last column takes the next texel row wherever `V` is about to turn.
+// The 4-bit and direct-colour loops have no such step.
+fn quad_walk_page_uv(
+    p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: vec4<f32>, tsb: u32,
+) -> vec2<f32> {
     let ch = quad_walk_chains(qx, qy);
     let left = ch.left;
     let right = ch.right;
@@ -589,7 +600,11 @@ fn quad_walk_uv(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: v
     let xa = l.x >> 16u;
     let num = max((r.x >> 16u) - xa, 1);
     let step = (r.yz - l.yz) / num;
-    let at = (l.yz + step * (i32(p.x) - xa)) >> vec2<u32>(16u);
+    var pos = l.yz + step * (i32(p.x) - xa);
+    if ((tsb >> 7u) & 3u) == 1u && pcsx_span_odd_pixel(vec2<i32>(xa, r.x >> 16u), i32(p.x)) {
+        pos.y = pos.y + step.y;
+    }
+    let at = pos >> vec2<u32>(16u);
     return vec2<f32>(at & vec2<i32>(255)) + vec2<f32>(0.5);
 }
 

@@ -148,7 +148,9 @@ fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     let second = all(t.x == vec3<i32>(in.pkt_x.yzw)) && all(t.y == vec3<i32>(in.pkt_y.yzw));
     if textured {
         if pcsx && !gouraud {
-            in.uv = quad_walk_uv(floor(in.clip_pos.xy), in.pkt_x, in.pkt_y, in.pkt_u, in.pkt_v);
+            in.uv = quad_walk_page_uv(
+                floor(in.clip_pos.xy), in.pkt_x, in.pkt_y, in.pkt_u, in.pkt_v, in.cba_tsb.y,
+            );
         } else {
             let cu = vec4<i32>(in.pkt_u);
             let cv = vec4<i32>(in.pkt_v);

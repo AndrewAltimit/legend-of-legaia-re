@@ -1335,7 +1335,9 @@ fn fragment_sample_uv(
         return vec2<f32>(tex & vec2<i32>(255)) + vec2<f32>(0.5);
     }
     if u.psx_params.z > 2.5 && quad_walked(in) {
-        return quad_walk_uv(floor(in.clip_pos.xy), in.quad_x, in.quad_y, in.quad_u, in.quad_v);
+        return quad_walk_page_uv(
+            floor(in.clip_pos.xy), in.quad_x, in.quad_y, in.quad_u, in.quad_v, in.cba_tsb.y,
+        );
     }
     if u.psx_params.z >= 1.5 && in.prim_n >= 3u {
         let z = u.psx_params.z;
@@ -1382,8 +1384,8 @@ fn fragment_sample_uv(
                 qu = vec4<i32>(cu.x + cu.y - cu.z, cu);
                 qv = vec4<i32>(cv.x + cv.y - cv.z, cv);
             }
-            return quad_walk_uv(
-                floor(in.clip_pos.xy), in.quad_x, in.quad_y, vec4<f32>(qu), vec4<f32>(qv),
+            return quad_walk_page_uv(
+                floor(in.clip_pos.xy), in.quad_x, in.quad_y, vec4<f32>(qu), vec4<f32>(qv), in.cba_tsb.y,
             );
         }
         let tex = vec2<i32>(prim_interp(t, cu, in.clip_pos.xy, z), prim_interp(t, cv, in.clip_pos.xy, z));
