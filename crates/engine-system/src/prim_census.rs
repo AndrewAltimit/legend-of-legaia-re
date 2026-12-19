@@ -34,6 +34,8 @@ use std::fmt::Write as _;
 
 /// The Gouraud tag of a TSB word (`legaia_tmd::mesh::TSB_GOURAUD_BIT`).
 const TSB_GOURAUD: u16 = 0x4000;
+/// The flat tag, which outranks it (`legaia_tmd::mesh::TSB_FLAT_QUAD_BIT`).
+const TSB_FLAT: u16 = 0x0400;
 /// The semi-transparency enable of a TSB / blend word.
 const WORD_SEMI: u16 = 0x8000;
 
@@ -240,7 +242,7 @@ pub fn prims_jsonl<'a>(
         let tris = s.indices.as_chunks::<3>().0;
         let colour = |i: u32| s.colors.get(i as usize).copied().unwrap_or([0x80; 3]);
         let gouraud_of = |word: [u16; 2], vs: &[u32]| {
-            (s.textured && word[1] & TSB_GOURAUD != 0)
+            (s.textured && word[1] & (TSB_GOURAUD | TSB_FLAT) == TSB_GOURAUD)
                 || vs.iter().any(|&v| colour(v) != colour(vs[0]))
         };
         let tri_corners = |t: [u32; 3]| -> Option<Vec<Corner>> {

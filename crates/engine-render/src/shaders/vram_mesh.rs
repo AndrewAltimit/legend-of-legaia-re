@@ -1150,10 +1150,19 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         );
     }
     if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
-        // A quad with a half of no area is linked whichever way the other
-        // faces (`bgez` on either half's `NCLIP`).
-        if quad_walked(in) && pcsx_quad_boxed(in.cba_tsb.y) && quad_half_edge_on(in.quad_x, in.quad_y) {
-            return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+        // Halves of no area. A Gouraud group's leaf links the quad on one,
+        // whichever way the other faces (`bltz` / `bgtz` at
+        // `0x80045A38..0x80045A6C`), and so its flat-bank `FT4`; a flat group's
+        // wants a half that faces the eye (`blez` / `bgez` at
+        // `0x80044E78..0x80044EAC`).
+        if quad_walked(in) && pcsx_quad_boxed(in.cba_tsb.y) {
+            let none = quad_halves_edge_on(in.quad_x, in.quad_y);
+            if any(none) && (in.cba_tsb.y & 0x4000u) != 0u {
+                return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+            }
+            if all(none) {
+                return true;
+            }
         }
         // The spans the packet's walk fills, of the pixels `pcsx_widened` offers.
         if back || !pcsx_exact_spans() || in.prim_n < 3u || in.prim_n > 4u {
@@ -1210,13 +1219,13 @@ fn taa_dejittered(
     return out;
 }
 
-// Whether either half of a quad has no area on screen.
-fn quad_half_edge_on(qx: vec4<f32>, qy: vec4<f32>) -> bool {
+// Which of a quad's halves have no area on screen.
+fn quad_halves_edge_on(qx: vec4<f32>, qy: vec4<f32>) -> vec2<bool> {
     let a = vec2<f32>(qx.x, qy.x);
     let b = vec2<f32>(qx.y, qy.y);
     let c = vec2<f32>(qx.z, qy.z);
     let d = vec2<f32>(qx.w, qy.w);
-    return quad_turn(a, b, c) == 0.0 || quad_turn(b, d, c) == 0.0;
+    return vec2<bool>(quad_turn(a, b, c) == 0.0, quad_turn(b, d, c) == 0.0);
 }
 
 // Whether the fragment's packet is a `POLY_FT4` the PCSX-Redux instrument
@@ -1680,7 +1689,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // polygon's four-pixel quad, and across a Gouraud one whose corners
     // happen to agree, which that emulator still dithers: a draw-time
     // Gouraud packet carries `TSB_GOURAUD_BIT` for that case.
-    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
+    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4400u) != 0x4000u;
     var dither = draw_dither(in.clip_pos.z);
     if dither >= 1.5 && flat {
         dither = 0.0;
@@ -1824,7 +1833,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // (`psx_blend_foreground`). Off PSX mode the blend state finishes the
     // equation with the mode's factor (`psx_blend::src_shader_scale`), as it
     // does on the browser play page.
-    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
+    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4400u) != 0x4000u;
     let pcsx_dithered = draw_dither(in.clip_pos.z) >= 1.5 && !flat;
     if u.psx_params.z < 0.5 {
         var fg = psx_blend_foreground(cued);
