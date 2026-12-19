@@ -96,6 +96,15 @@ On the pass a clip commits, the post-commit walk runs the prologue ahead of that
 
 Port: `World::reseat_effect_follow_handle` runs ahead of every stepper call, from the stand the walk is given, (`action_effect_script::follow_reseat` on the scene whose `follow_legs` the route set for a follow code, `FOLLOW_HANDLE_CODES`). The differential `the_effect_stepper_follow_handle_is_retails` drives retail's prologue and table arm against it.
 
+### The heading of a reaction's first records
+
+A commit's walk runs inside the committing seat's own node tick, so its records take the heading
+that tick had. The seats tick in order, the party first. A monster clip that strikes twice a pass
+apart turns its target on the second hit, in the pass the first hit's reaction commits, and that
+turn comes after the target's tick: the reaction's ray burst stands on the first hit's heading.
+Speed Wolf, Wolf, Killer Wolf and Spoon strike this way. Port: the walk takes
+`World::battle_node_yaw` whenever it is given a stand.
+
 ### Skipped records after a miss
 
 A second prologue test skips the whole call when `ctx[+0x263]` is non-zero: it clears the flag and advances the actor's `+0x1F5` and `+0x1F6` cursors without spawning. Its one writer is the melee kernel's limb-vs-height miss (`0x801EC554`, [battle-formulas.md](../battle-formulas.md#the-limb-vs-height-miss)), ported with it as `World::consume_effect_skip_strobe`.

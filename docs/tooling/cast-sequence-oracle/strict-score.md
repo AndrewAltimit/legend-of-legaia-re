@@ -105,6 +105,9 @@ as a candidate baseline. `--only FILM,..` films some of the gate's films the sam
 to their own rows; `--engine-env K=V` films them with a setting, the correction run a
 [film claim](../pixel-reasons.md#adding-a-reason) is measured on, held to no baseline.
 
+`--sets SET,..` films other batch files of `scripts/ci/film-sets/` the same way. A film with a
+baseline row is held to it, and one without is scored.
+
 ## The step agreement table
 
 [`film-step-agreement.py`](../../../scripts/ci/film-step-agreement.py) compares the frame steps
