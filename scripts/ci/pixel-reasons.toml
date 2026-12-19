@@ -36,28 +36,12 @@ how = "A computed region on the 640-wide display: the pixels the state's own ord
 evidence = "ot-soft reproduces the reels still to the pixel. Each of the 15 differing pixels of the three slot stills (the same 15 on each) is owned by packet 25 or 30 and lies on the pixel column left of the v1-v2 diagonal; each differs by one 5-bit step, retail's from the half the emulator's walk paints last. The console's split is not captured in the corpus."
 
 [[cause]]
-id = "summon-backdrop-weight-reached-ceiling-inside-lag"
-kind = "test-setup"
-method = "correct"
-what = "gizam_summon_mid_cast (Gizam's close-up, summon state 0x34) holds the backdrop pair's weight on its ceiling 0x800; the displayed frame drew it 29 vsyncs into the ramp (1856), the RAM's pass being the one that climbed onto the ceiling, while the replayed cast drew it a vsync further on (1920), so the backdrop under the close-up sat a 5-bit step darker than retail's at a sixth of its pixels. The weight and the close-up accumulator ctx[+0x87C] are one clock (weight = 8 x accumulator below the ceiling), so the seat now stands the weight beside the accumulator the gate aligns (RetailBattle::displayed_backdrop_cue), and the claim reads resolved."
-how = "The default seat. As an override: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=1856': the weight 64 a vsync for 29 vsyncs, eight times the displayed accumulator 232."
-evidence = "FUN_80050120 raises the weight 64 a vsync from the pass the latch ctx[+0x243] rose and stops on the ceiling (0x80050600..0x80050714); a weight on its stop does not date the rise, and the replay sets out from the seed rather than from retail's pass history. Every differing pixel is the engine's darker (3626 of 3630), red 1..7 drawn one below retail's at about one pixel in seven, with no 4 x 4 phase (not dither). A sweep of the seated weight reads exact .9282 / .9494 / .9999 / .9738 / .8541 at 1984 / 1920 / 1856 / 1792 / 1536: one peak at 29 vsyncs; 1920 draws the unseated frame to the pixel. The camera driver's prologue adds step * 8 to the accumulator (0x801DC120..0x801DC138) on the pass its case 0x12 raises the latch (0x801DCCFC), ahead of the depth-cue pass in the same frame; the three close-up states below their ceiling hold 72 / 576, 160 / 1280 and 240 / 1920."
-
-[[cause]]
 id = "opening-displayed-record-one-pass-back"
 kind = "test-setup"
 method = "correct"
 what = "s5_tetsu_battle (the sparring fight's opening, entry counter 0xAD) shows the frame built one pass before the RAM's, not two: Tetsu's idle on screen stands at cursor 304 (the history ring's slot 1), where the seat walks the ring two slots back to 288, so every face of the body sits a pose off retail's."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_BATTLE_CLIPS=0:0:104,1:0:304'."
 evidence = "The state's record 1 drawn by ot-soft reproduces retail's frame to the pixel; Tetsu's history ring +0x17A reads 320 / 304 / 288 with the node cursor on 320. Packets whose corners the engine places exactly render exact (7 of 302 pixels differ once the tint matches), so what is left is the pose. A sweep of the seated cursor reads exact .9948 / .9970 / .9978 / .9999 / .9992 at 272 / 280 / 288 / 304 / 296. gaza2_card_battle_init, also an opening, prefers the two-slot walk (.9933 against .9873 at slot 1), so the one-pass lag is not a rule of the opening."
-
-[[cause]]
-id = "bystander-dim-commit-inside-lag"
-kind = "test-setup"
-method = "correct"
-what = "battle_bubu2_spoon_heal_mid_cast and battle_jou_spoon_v3_hyper_heal_mid_cast hold their bystanders in the dim arm (+0x21C = 1) with lanes that walk back to the neutral 0x200 exactly over the display lag. The seat set nothing there, so the image child drew the RAM's eased lanes where the displayed frame drew the bodies undimmed. The seat now stands such a body in the decay arm with its lanes home (ram_read::displayed_dim_lanes), and the claims read resolved."
-how = "The default seat. As an override: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_DIM_LANES=0:65535:537395712,4:65535:537395712' (battle_bubu2_spoon_heal_mid_cast), '..=0:65535:537395712,1:65535:537395712,2:65535:537395712,5:65535:537395712' (battle_jou_spoon_v3_hyper_heal_mid_cast): blend 0xFFFF is DIM_PREDATES_BLEND."
-evidence = "FUN_80050120's arm 1 eases the lanes 32 units a vsync toward 0x80 under weight 0x1000; Spoon's Heal holds 0x180 four vsyncs after its displayed frame and Spoon Lv3's Hyper Heal 0x140 six after, each exactly the walk from neutral, so the lanes had not eased on the displayed pass. Spoon Lv3's reads .9998 undimmed, .8644 in the arm on neutral lanes at weight 0x1000 (a flat 0x80 on every packet) and .9302 on the RAM's lanes; Spoon's reads .9996 from .9675. No other battle still moves under the rule."
 
 [[cause]]
 id = "camera-word-landed-inside-lag-off-its-seat"
@@ -92,14 +76,6 @@ how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_TINT_SET=4:-:0' (seat 4's weight 0, i
 evidence = "PCSX-Redux replays with store watches on the seat's +0x0C and its node's +0x78: from deroa_spoon_v2_pre_hyper_heal the heal stamps 0x2000 at 0x801E24F0, the decay arm drains it once the lanes are home, and the node's weight reads 0x140 / 0xE0 / 0x80 / 0x20 on the last passes before the strike loop's second pass and 0x4F4 / 0x4C8 (near arm, 0x8004AA80) from there on; from battle_stone_zenoir_v2_fire_claw_mid_cast Gizam's reads 0xA0 / 0x40, then 0x4B0, the same way. The only other writer of the node's colour and weight is the after-image pass (0x800493D4 / 0x800493DC), which the tint pass overwrites the same pass. The Spoon's flat packets (CLUT 0x7901, baked 88) solved against the state's VRAM admit 86..91 on retail's frame (weight under 0x130) and 100..102 on the engine's. A sweep of weight 0 on every monster seat over the 170 latch-down strike stills raises only these two (.9794 -> .9994, .9649 -> .9894)."
 
 [[cause]]
-id = "summon-heal-targets-cursor-one-slot-old"
-kind = "test-setup"
-method = "correct"
-what = "horn_summon_mid_cast (Horn's heal, summon state 0x35): Noa and Gala stood a pass off retail's pose, every edge of both bodies a pixel off. The state is saved after the frame-end flip, its current table empty and the flash linked under the other record, so the screen shows the pass just before the newest; the seat read each body's displayed cursor two slots down its history ring (+0x17A) where the frame stands one down. The seat now reads one slot on such a state (ram_read::displayed_clip_cursor), and the claim reads resolved."
-how = "The default seat. As an override: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_BATTLE_CLIPS=1:0:60,2:0:112,3:0:400,4:0:464,5:0:0' (seats 1 and 2 on ring slot 1, 60 and 112, for slot 2's 48 and 100)."
-evidence = "The Mednafen state's ring for Noa reads 72, 60, 48 and Gala's 124, 112, 100 (rate 8, entry rate 1, step 3: 12 a pass), node cursor on the newest stamp. display_lag::fade_passes_back reads Some(1) on this state and on palma_summon_mid_cast, the two whose screen fade already dates the screen one pass back; one slot on every body of both reads .9999 (from .9361) and .9951 (from .9922), and no other battle still moves. One slot on every summon still regardless of the flip had lowered juggernaut_summon_mid_cast, a state saved before its flip."
-
-[[cause]]
 id = "ultra-charge-shot-arm0-step"
 kind = "unrecoverable"
 method = "correct"
@@ -114,14 +90,6 @@ method = "mask"
 what = "field_kor_incense_notice_retail's Sol Tower mist sheets, the draw-kind-4 sprite-arm parts over the stair well and the lower left, stand off retail's by a pixel or so at their quad edges, so the still differs in straight horizontal and vertical runs across the sheets' footprint. The state carries no displayed-frame sidecar, so the seat takes each part back from the RAM a vsync at a time (LEGAIA_SEAT_SPRITE_ARMS), where the parts move a pass at a time."
 how = "A computed region: the pixels the engine's frame changes when the sprite-arm seat is set to none (LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_SPRITE_ARMS=none'), 28208 pixels."
 evidence = "With the sheets removed the still's loss rises from 4092 to 28269 pixels, all inside the sheets' footprint; with them seated 3882 of the 4092 differing pixels lie in it, along sheet edges. The yaw is retail's (seated 1157 against 1155 or 1159, .8015 / .7885). The same parts on the kor walk read .9618 rolled back and .9999 seated on the displayed pass's part rows (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar), so a _displayed recapture of this still is the expected correction."
-
-[[cause]]
-id = "popup-numeral-drawn-ahead-of-chrome-draw-mode"
-kind = "engine-gap"
-method = "mask"
-what = "battle_gimard_tail_fire_a and _b (Mednafen captures) drew the damage popup's digits one 5-bit step darker than the engine at every pixel of the dither table's negative half (a checkerboard). The popup renderer FUN_801DF6B8 links each digit POLY_FT4 (colour 0x808080) at ot + 4, bucket 1, after the HUD, so the digits head bucket 1 and draw before the HUD's first E1 that lowers the dither bit; the console dithers them. The port now marks them as drawn with the dither up (screen_prim::TPAGE_DITHER_UP) and _a's claim reads resolved. Two pixels of _b's are left, (237, 41) and (256, 41): there retail's frame holds the texel one column on, (25, 16, 7) under the dither where the engine samples (25, 14, 6), on a digit the pop ramp has scaled, so what is left is a texel step of a scaled flat quad and not the dither. Both lie on their quad's v1-v2 diagonal where U and V stand on a half: the digits draw 24 texels over 18 pixels ((228, 32)-(246, 50) and (247, 32)-(265, 50)), and at 9 across and 9 down both read 11.5. It is the tie gouraud-quad-tie-row names, the quad's second triangle on its own truncated gradients, on a flat packet. The screen pass now gives a pixel on a quad's shared edge to the half the fill rule draws it in (the one to its right), and both pixels are retail's."
-how = "Mask the popup's digits: battle_gimard_tail_fire_a (231, 34) 41 x 22, battle_gimard_tail_fire_b (233, 34) 32 x 16."
-evidence = "battle_menu_rugi_barra_retail's ordering table (both records, PCSX-Redux state 7295d47c): bucket 1 opens with the three digit packets (cmd 0x2C, CLUT 0x7703, page 0x27), then E1 0xE100001E (dither bit 9 clear) ahead of the HUD's sprites; the DRAWENV's E1 0xE100061F has the bit up. The differing pixels sat on the console dither table's entries -4..-1 ((x + y) even within each 2 x 2) and each was +1 in all three channels on the engine's side (69 of 270 at (4,4,4) against (5,5,5) on _a). With the digits dithered every pixel of _a's box is retail's and 160 of _b's 162; the two left differ in green and blue alone, by the neighbouring texel's values, with the pixels either side of each equal to retail's."
 
 [[cause]]
 id = "strike-camera-word-off-its-displayed-seat"
