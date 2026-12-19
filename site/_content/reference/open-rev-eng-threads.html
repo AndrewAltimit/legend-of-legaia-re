@@ -10,6 +10,10 @@
 .ore-bar { display: block; height: 0.55rem; border-radius: 3px; background: var(--border); overflow: hidden; }
 .ore-bar > span { display: block; height: 100%; background: var(--accent); }
 .ore-empty { color: var(--text-dim); font-style: italic; }
+.ore-index td:first-child { width: 38%; }
+.ore-index td:nth-child(2) { width: 18%; }
+.ore-index .ore-index-area th { text-align: left; padding-top: 0.9rem; text-transform: none; letter-spacing: 0; }
+.ore-index .reg-note { display: block; color: var(--text-dim); font-size: 0.85em; margin-top: 0.2rem; }
 .reg-writeup { scroll-margin-top: 72px; }
 @media (max-width: 620px) {
   .ore-summary th:nth-child(5), .ore-summary td:nth-child(5) { display: none; }
@@ -17,6 +21,12 @@
 </style>
 
 <!--REGISTER-NAV:open-->
+
+<section class="doc-section" id="every-thread" data-doc="-">
+  <h2>Every open thread</h2>
+  <p>One line per thread: the question, its status, and the first sentence of the step that would close it. The question links to the thread's card below, which adds what is already known and the grade of the evidence behind it; the card's <em>write-up</em> link opens the full account with its measurements.</p>
+  <!--REGISTER-INDEX:open-->
+</section>
 
 <section class="doc-section" id="overview" data-doc="how-the-register-is-organised">
   <h2>How to use these three pages</h2>
