@@ -344,7 +344,9 @@ impl SceneHost {
             if self.world.tables.starting_party.is_none() {
                 self.world.tables.starting_party = Some(defaults.party.clone());
             }
-            self.world.seed_cold_boot_defaults(defaults);
+            if self.world.seed_cold_boot_defaults(defaults) {
+                self.world.fit_picker_ra_seru(name);
+            }
         }
         // Prescript-record-as-field-VM is a MAN-less fallback only: the
         // consumer census resolved every prescript record as a move-VM

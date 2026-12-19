@@ -21,6 +21,10 @@ pub struct PartyState {
     /// fights strip the party (`3D 00`, `3D 01`, `3D 02`) and add one
     /// member back, and the fallback fought Noa's duel with Gala beside her.
     pub field_list_emptied: bool,
+    /// The roster is the scene picker's (`World::seed_picker_party`): its
+    /// Ra-Seru follow the scene that is picked. A New Game and a loaded save
+    /// drop it.
+    pub picker_party: bool,
     /// Battle-action helper tables.
     ///
     /// There is deliberately **no** spell-cost or capture-spell table here.
@@ -174,6 +178,7 @@ impl PartyState {
         Self {
             party_actor_slots: Vec::new(),
             field_list_emptied: false,
+            picker_party: false,
             character_ability_bits: [0; 8],
             party_count: 3,
             active_party: Vec::new(),

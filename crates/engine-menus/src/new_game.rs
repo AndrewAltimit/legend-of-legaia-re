@@ -75,9 +75,8 @@ pub const PICKER_PARTY_SLOTS: [u8; 3] = [0, 1, 2];
 ///
 /// A Ra-Seru stage (Meta, Terra, Ozma) is never picked either, though its
 /// row has the weapon slot type and the lowest attack of all: it is not a
-/// weapon, and the Ra-Seru byte beside the weapon stays empty here. Which
-/// stage a character holds is set by the story's scripts, and a scene picked
-/// on its own does not say how far the story is.
+/// weapon, and the Ra-Seru byte beside the weapon stays empty here. The scene
+/// the party stands in fills it (`World::fit_picker_ra_seru`).
 ///
 /// This is an engine choice, not a retail table: retail's New Game clears the
 /// equipment bytes (the `0x1A18`-byte memset before `FUN_80034A6C`), and each

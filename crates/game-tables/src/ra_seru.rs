@@ -71,9 +71,114 @@ pub fn ra_seru_byte(ch: u8) -> usize {
     usize::from(*RA_SERU_EQUIP_BYTE.get(usize::from(ch)).unwrap_or(&3))
 }
 
+/// The Genesis Trees of the story, in the order it reaches them. Each one's
+/// scene writes the next stage of every Ra-Seru in the party (field op `0x3B`):
+/// Meta's first, then Terra's and Ozma's as they join.
+pub const TREE_SCENES: [&str; 8] = [
+    "town0b", "rikuroa", "vozz", "teien", "retona", "korb3", "bubu1", "noaru",
+];
+
+/// The scenes by how many of [`TREE_SCENES`] the party has behind it when the
+/// story first walks in. A tree's own scene counts the trees before it.
+///
+/// Read off retail playthrough saves: the stages the party holds in the scene,
+/// and the earliest save that carries a story flag only that scene writes.
+/// Eleven have neither and take the place the story reaches them from:
+/// `balden2`, `juui2`, `korout`, `nilboa2`, `other1`, `taiku2` and the five
+/// `jouin` scenes.
+const SCENES_BY_TREES: [&[&str]; 9] = [
+    &["town01", "town0b", "opdeene", "opstati", "opurud"],
+    &[
+        "town0c", "map01", "izumi", "dolk", "keikoku", "cave01", "rikuroa", "rikuroa2",
+    ],
+    &["dolk2", "bylon", "vell", "vozz", "suimon"],
+    &[
+        "garmel", "jiji", "map02", "geremi", "stone", "ropeway", "ropeway2", "balden", "balden2",
+        "retock", "dream", "tower", "teien", "other1",
+    ],
+    &[
+        "tunnela", "tunnelb", "tunnelc", "rayman", "rayman2", "retockin", "retona",
+    ],
+    &[
+        "jagaroom", "dohaty", "station", "station3", "map03", "kor", "kor3", "kor4", "kor5",
+        "korb2", "korb3", "korout", "koin1", "koin1b", "koin2", "koin3", "koin4", "koin6",
+    ],
+    &[
+        "doman", "son", "nilboa", "nilboa2", "uru", "uru2", "urudre1", "urudre2", "urudre3",
+        "bubu1", "bubu2",
+    ],
+    &[
+        "deene", "taiku", "taiku2", "concnow", "conc", "conc2", "conc3", "concend", "juui1",
+        "juui2", "rugi", "deroa", "chitei2", "town0d", "jou", "noaru",
+    ],
+    &["jouina", "jouinb", "jouinc", "jouind", "jouine"],
+];
+
+/// The scenes after the Ra-Seru have left the party: the epilogue and the
+/// endings.
+const AFTER_RA_SERU: [&str; 11] = [
+    "town0e", "edteien", "edbylon", "edbalden", "edlast", "edretoin", "edkorout", "edbubu",
+    "eddoman", "edson", "edstati3",
+];
+
+/// The stages Vahn, Noa and Gala hold with `trees` Genesis Trees behind them
+/// (`0` for a Ra-Seru that has not joined). Terra joins at the second tree and
+/// Ozma at the third. The last stage of each (`0x09` / `0x11` / `0x19`) is no
+/// step of the story: three optional late visits write them one by one, and
+/// each teaches its summon.
+pub fn stages_after_trees(trees: u8) -> [u8; 3] {
+    let t = trees.min(TREE_SCENES.len() as u8);
+    [
+        t,
+        if t >= 2 { 0x08 + t } else { 0 },
+        if t >= 3 { 0x10 + t } else { 0 },
+    ]
+}
+
+/// The stages the party holds when the story first enters `scene`, or `None`
+/// for a scene the story has no place for.
+pub fn first_visit_stages(scene: &str) -> Option<[u8; 3]> {
+    if AFTER_RA_SERU.contains(&scene) {
+        return Some([0; 3]);
+    }
+    let trees = SCENES_BY_TREES.iter().position(|l| l.contains(&scene))?;
+    let mut stages = stages_after_trees(trees as u8);
+    // Gala dreams himself back to the monastery, before Ozma.
+    if scene == "urudre3" {
+        stages[2] = 0;
+    }
+    Some(stages)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_first_visit_holds_each_characters_own_stage_and_never_the_last() {
+        let mut seen = std::collections::BTreeSet::new();
+        for (trees, scenes) in SCENES_BY_TREES.iter().enumerate() {
+            for scene in scenes.iter() {
+                assert!(seen.insert(*scene), "{scene} is listed twice");
+                for (ch, id) in first_visit_stages(scene).unwrap().into_iter().enumerate() {
+                    assert!(id == 0 || stage_owner(id) == Some(ch as u8), "{scene}");
+                    assert!(
+                        id != *STAGES[ch].end(),
+                        "{scene}: {id:#04x} is the final form"
+                    );
+                }
+            }
+            if let Some(tree) = TREE_SCENES.get(trees) {
+                assert!(scenes.contains(tree), "{tree} counts the {trees} before it");
+            }
+        }
+        assert_eq!(first_visit_stages("town01"), Some([0, 0, 0]));
+        assert_eq!(first_visit_stages("vozz"), Some([0x02, 0x0A, 0]));
+        assert_eq!(first_visit_stages("garmel"), Some([0x03, 0x0B, 0x13]));
+        assert_eq!(first_visit_stages("urudre3"), Some([0x06, 0x0E, 0]));
+        assert_eq!(first_visit_stages("edlast"), Some([0, 0, 0]));
+        assert_eq!(first_visit_stages("other7"), None);
+    }
 
     #[test]
     fn stages_are_the_three_runs_and_nothing_else() {

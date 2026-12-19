@@ -910,6 +910,11 @@ impl World {
     /// the overworld is past Rim Elm's departure, and its first door back
     /// into the village reads them.
     pub fn stage_picker_entry(&mut self, scene: &str, resuming_save: bool) -> bool {
+        // A second pick in one session keeps the party and moves its Ra-Seru
+        // to the new scene's point in the story.
+        if !resuming_save {
+            self.fit_picker_ra_seru(scene);
+        }
         let stage = self.picker_entry_stages_free_roam(scene, resuming_save);
         if stage {
             self.seed_free_roam_story_baseline(scene);
@@ -1007,6 +1012,7 @@ impl World {
         self.party.party_leader_slot = None;
         self.party.party_actor_slots.clear();
         self.party.field_list_emptied = false;
+        self.party.picker_party = false;
         self.minigames.point_card = 0;
         self.party.inventory.clear();
         self.pending_scene_transition = None;

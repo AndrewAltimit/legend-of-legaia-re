@@ -1828,7 +1828,8 @@ has the background.
   The launcher hides when the game's window shows its first frame, or after 20
   seconds.
 - File types are recognised by `psx_iso::sniff`.
-- A chosen scene's party comes from `World::seed_picker_party`, which reads
+- A chosen scene's party wears the Ra-Seru the story has reached there
+  (`World::fit_picker_ra_seru`). It comes from `World::seed_picker_party`, which reads
   the starting-party template in the executable. The cheats are in
   `legaia_engine_cheats::cheats`.
 - A panic on any of the game's threads, such as the audio mixer or the

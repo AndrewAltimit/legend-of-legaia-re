@@ -431,3 +431,50 @@ fn an_older_image_gets_vahn_fist_back() {
     assert!(scus(&p) == fresh);
     assert!(!apply::inject_custom_items(&mut p).unwrap(), "once");
 }
+
+/// `ra_seru::TREE_SCENES` against the disc: the script of the n-th Genesis Tree
+/// writes the stages `stages_after_trees(n)` names, and the three last stages
+/// are written only on the late visits outside that run.
+#[test]
+fn each_genesis_tree_writes_the_stages_of_its_place_in_the_story() {
+    use legaia_game_tables::ra_seru::{TREE_SCENES, ra_seru_byte, stages_after_trees};
+    use legaia_prot::cdname::{RAW_TOC_INDEX_OFFSET, block_range_for_name};
+    use legaia_scene_formats::scene_asset_table;
+    let Some(disc) = load_disc() else { return };
+    let p = DiscPatcher::open(disc).expect("open");
+    let map = p.cdname().expect("CDNAME");
+    // A scene's scripts: its bundle's MAN, and the entries themselves, since a
+    // streamed MAN (Mt. Rikuroa's) is stored as it is.
+    let scripts = |name: &str| -> Vec<Vec<u8>> {
+        let (lo, hi) = block_range_for_name(&map, name).expect("a scene block");
+        let mut out = Vec::new();
+        for idx in lo - RAW_TOC_INDEX_OFFSET..hi - RAW_TOC_INDEX_OFFSET {
+            let entry = p.read_entry(idx as usize).unwrap();
+            let man = scene_asset_table::detect(&entry)
+                .and_then(|t| t.descriptor_index(3).map(|i| t.used()[i]))
+                .filter(|m| m.size != 0 && m.data_offset != 0)
+                .and_then(|m| {
+                    let body = entry.get(m.data_offset as usize..)?;
+                    Some(psx_lzs::decompress_tracked(body, m.size as usize).ok()?.0)
+                });
+            out.extend(man);
+            out.push(entry);
+        }
+        out
+    };
+    let op = |ch: usize, id: u8| [0x3B, (ch << 4 | ra_seru_byte(ch as u8)) as u8, id];
+    let writes =
+        |s: &[Vec<u8>], ch: usize, id: u8| s.iter().any(|b| b.windows(3).any(|w| w == op(ch, id)));
+    for (i, name) in TREE_SCENES.iter().enumerate() {
+        let s = scripts(name);
+        for (ch, id) in stages_after_trees(i as u8 + 1).into_iter().enumerate() {
+            assert!(
+                id == 0 || writes(&s, ch, id),
+                "{name} does not write {id:#04x}"
+            );
+        }
+    }
+    for (name, ch, id) in [("korb3", 0, 0x09), ("rikuroa", 1, 0x11), ("vozz", 2, 0x19)] {
+        assert!(writes(&scripts(name), ch, id), "{name}: {id:#04x}");
+    }
+}

@@ -181,6 +181,20 @@ fn boss_rush_runs_its_first_stages() {
             continue;
         }
         if w.mode == SceneMode::Battle {
+            // Each fight at its scene's point in the story: no Ra-Seru for
+            // Gimard, Meta alone for Caruban, all three for Songi.
+            if run.phase == Phase::Fight {
+                use legaia_game_tables::ra_seru::{first_visit_stages, ra_seru_byte};
+                let worn: [u8; 3] = std::array::from_fn(|i| {
+                    w.party.roster.members[i].equipment().slots[ra_seru_byte(i as u8)]
+                });
+                assert_eq!(
+                    Some(worn),
+                    first_visit_stages(RETAIL_STAGES[run.stage].scene),
+                    "stage {}",
+                    run.stage
+                );
+            }
             let pc = usize::from(w.party.party_count);
             for a in w.actors.iter_mut().skip(pc).take(5) {
                 if a.battle_monster_id.is_some() && a.battle.hp > 1 {

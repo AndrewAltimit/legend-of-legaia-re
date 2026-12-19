@@ -152,7 +152,8 @@ impl World {
     ///
     /// The one helper both picker hosts reach, through
     /// [`Self::seed_cold_boot_defaults`] with
-    /// [`NewGameDefaults::picker_party`] set. It is **not** the New Game
+    /// [`NewGameDefaults::picker_party`] set; the host's scene entry then fits
+    /// their Ra-Seru to the scene ([`Self::fit_picker_ra_seru`]). It is **not** the New Game
     /// roster - [`Self::seed_starting_party`] keeps that Vahn-alone. Replaces
     /// whatever roster the world held, so callers gate it themselves (the
     /// cold-boot guard only fires on an empty roster). Returns how many
@@ -179,12 +180,36 @@ impl World {
             return 0;
         }
         self.load_party(Party { members });
+        self.party.picker_party = true;
         // Every template row's display name, as the New Game seed does, so
         // Terra's `0xC1 03` substitution still resolves.
         self.party.party_names = starting.members().iter().map(|m| m.name.clone()).collect();
         self.set_active_party((0..n as u8).collect());
         self.seed_party_battle_stats();
         n
+    }
+
+    /// Give the scene-picker party the Ra-Seru stages the story has reached
+    /// when it first enters `scene`
+    /// ([`legaia_game_tables::ra_seru::first_visit_stages`]), each on its
+    /// owner's Ra-Seru byte, and rebuild what worn gear grants. A party that
+    /// came from a New Game or a save is left alone, and so is a scene outside
+    /// the story. Levels and the rest of the loadout do not change.
+    pub fn fit_picker_ra_seru(&mut self, scene: &str) {
+        use legaia_game_tables::ra_seru;
+        if !self.party.picker_party {
+            return;
+        }
+        let Some(stages) = ra_seru::first_visit_stages(scene) else {
+            return;
+        };
+        for (slot, rec) in self.party.roster.members.iter_mut().take(3).enumerate() {
+            let mut eq = rec.equipment();
+            eq.slots[ra_seru::ra_seru_byte(slot as u8)] = stages[slot];
+            rec.set_equipment(eq);
+        }
+        self.refresh_party_ability_bits();
+        self.seed_party_battle_stats();
     }
 
     /// Seed the New Game starting inventory from the SCUS seed

@@ -925,7 +925,7 @@ python3 -m http.server -d site</code></div>
   <ul class="bullets">
     <li><em>Play</em> runs <code>play-window --disc &lt;bin&gt; --boot-ui</code> in a child process, with <code>--card</code> for a second memory card, <code>--expansion</code> for each pack, and an option such as <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code> or <code>--smart-monsters</code> for each setting that needs one. The launcher hides when the game's window shows its first frame, or after 20 seconds.</li>
     <li>File types are recognised by <code>psx_iso::sniff</code>.</li>
-    <li>A chosen scene's party comes from <code>World::seed_picker_party</code>, which reads the starting-party template in the executable. The cheats are in <code>legaia_engine_cheats::cheats</code>.</li>
+    <li>A chosen scene's party comes from <code>World::seed_picker_party</code>, which reads the starting-party template in the executable, and wears the Ra-Seru the story has reached there. The cheats are in <code>legaia_engine_cheats::cheats</code>.</li>
     <li>A panic on any of the game's threads, such as the audio mixer or the controller reader, ends the process, so that the launcher can report it.</li>
     <li>Settings files are written to a temporary file that then replaces the old one, so a crash during a write does not damage them.</li>
     <li>The port's own keys are read before the controller keys. That is why they cannot be assigned to a button.</li>

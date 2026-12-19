@@ -141,7 +141,21 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
       <tr><td>Gala</td><td>Ra-Seru Ozma <code>$1..$7</code></td><td><code>0x13..=0x19</code></td><td><code>+0x199</code></td></tr>
     </tbody>
   </table>
-  <p>A stage sits on the character's own Ra-Seru byte (<code>0x8007B424</code>), beside the weapon byte (<code>0x8007B42C</code>), and stays there for good. Only scripts write it, with field op <code>0x3B</code>, usually all three heroes at once: <code>[03, 0B, 13]</code> in <code>vozz</code>, <code>[04, 0C, 14]</code> in <code>teien</code>, <code>[05, 0D, 15]</code> in <code>retona</code>, <code>[06, 0E, 16]</code> in <code>korb3</code>, <code>[07, 0F, 17]</code> in <code>bubu1</code> and <code>[08, 10, 18]</code> in <code>noaru</code>.</p>
+  <p>A stage sits on the character's own Ra-Seru byte (<code>0x8007B424</code>), beside the weapon byte (<code>0x8007B42C</code>). Only scripts write it, with field op <code>0x3B</code>. Each Genesis Tree raises every Ra-Seru in the party by one:</p>
+  <table>
+    <thead><tr><th>Tree</th><th>Scene</th><th>Meta, Terra, Ozma</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>town0b</code></td><td><code>01</code></td></tr>
+      <tr><td>2</td><td><code>rikuroa</code></td><td><code>02</code>, <code>0A</code> (Terra joins)</td></tr>
+      <tr><td>3</td><td><code>vozz</code></td><td><code>03</code>, <code>0B</code>, <code>13</code> (Ozma joins)</td></tr>
+      <tr><td>4</td><td><code>teien</code></td><td><code>04</code>, <code>0C</code>, <code>14</code></td></tr>
+      <tr><td>5</td><td><code>retona</code></td><td><code>05</code>, <code>0D</code>, <code>15</code></td></tr>
+      <tr><td>6</td><td><code>korb3</code></td><td><code>06</code>, <code>0E</code>, <code>16</code></td></tr>
+      <tr><td>7</td><td><code>bubu1</code></td><td><code>07</code>, <code>0F</code>, <code>17</code></td></tr>
+      <tr><td>8</td><td><code>noaru</code></td><td><code>08</code>, <code>10</code>, <code>18</code></td></tr>
+    </tbody>
+  </table>
+  <p>The last stages <code>09</code>, <code>11</code> and <code>19</code> come from three optional late visits, to <code>korb3</code>, <code>rikuroa</code> and <code>vozz</code>, and each teaches its summon. Ozma is gone for the length of Gala's dream (<code>urudre3</code>), and all three are gone in the epilogue and the endings.</p>
   <p>The menus have no row for the byte. The shop's buy list skips every id below <code>0x1A</code> (<code>0x80030E28</code> and <code>0x80030EA0</code> in <code>FUN_80030628</code>), and the Status screen prints a stage as a level (<code>0x801D3524..0x801D35C8</code>).</p>
   <p>Three things are easy to take for a stage and are ordinary equipment:</p>
   <ul class="bullets">
@@ -149,6 +163,7 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
     <li>Bit <code>0x01</code> of <code>+7</code> marks the Genesis Tree set: Ra-Seru Blade (<code>0x1B</code>), Fangs (<code>0x1F</code>), Club (<code>0x21</code>) and the Ra-Seru armour, head gear and footwear. No stage has it.</li>
     <li>The weapon slot type alone says nothing: retail's candidate filter would list a stage as a weapon if the bag held one.</li>
   </ul>
+  <p id="scene-picker-party">A scene picked on its own gives Vahn, Noa and Gala the stages the story has reached when it first enters that scene, the tree in the scene itself not counted. Picking another scene moves them; doors, saves and a New Game do not. Each Boss Rush fight takes its scene's stages the same way.</p>
   <p><code>legaia_game_tables::ra_seru</code> holds the rule (<code>is_stage</code>, <code>stage_owner</code>, <code>weapon_byte</code>, <code>ra_seru_byte</code>); every pool, list and writer asks it. Every retail state and card save in the project's library holds each stage on its owner's byte and none in a bag.</p>
 </section>
 
