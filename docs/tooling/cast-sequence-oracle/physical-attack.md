@@ -84,6 +84,11 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   (`LEGAIA_SEAT_W87K_HUD_GLIDES_RAM`, seated in place of the still's displayed-frame
   `LEGAIA_SEAT_HUD_GLIDES`). `jou_noa_super_tempest_open` opens nine frames into both glides;
   unseated, its first four pairs showed the plates landed against retail's still rising.
+- **Trail scratch.** The weapon trail's capture scratch (`0x801C8DA0`) keeps the last sweep's
+  steps, and a strike's first trailing pass draws its second band onto one of them
+  ([weapon trail](../../subsystems/battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)).
+  The sweep that left it ran before the state, so the gate stands the engine's scratch on the
+  RAM's (`LEGAIA_SEAT_W87K_TRAIL_SCRATCH`).
 - **Ground.** The child places each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`)
   and not, as a still does, on the displayed frame's ground. The film continues from the
   gate on the RAM's clip cursors, so a walker placed two passes back would start that

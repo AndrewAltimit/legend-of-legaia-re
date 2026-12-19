@@ -639,6 +639,11 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_hud_glide`, the combo cluster's age). Set by the
     /// retail-compare image channel.
     pub seat_hud_glides: Vec<legaia_engine_capture::hud_glide::HudGlideSeat>,
+    /// `LEGAIA_SEAT_W87K_TRAIL_SCRATCH=x,y,z,...`: the retail capture's
+    /// weapon-trail scratch, three control points by sixteen steps; a film's
+    /// gate stands `BattleState::trail_scratch` on it. Set by the
+    /// retail-compare image channel.
+    pub seat_trail_scratch: Option<[[[i16; 3]; 3]; 16]>,
     /// A gate film has stood its plates on [`Self::seat_hud_glides`].
     pub film_hud_glides_seated: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_HUD_CLOSE=<actor>,<member>`: the engine seats the
@@ -1973,6 +1978,16 @@ impl ScreenshotConfig {
                 let (a, m) = v.split_once(',')?;
                 Some((a.trim().parse().ok()?, m.trim().parse().ok()?))
             }),
+            seat_trail_scratch: std::env::var("LEGAIA_SEAT_W87K_TRAIL_SCRATCH")
+                .ok()
+                .and_then(|v| {
+                    let v: Vec<i16> = v.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+                    (v.len() == 144).then(|| {
+                        std::array::from_fn(|s| {
+                            std::array::from_fn(|p| std::array::from_fn(|k| v[9 * s + 3 * p + k]))
+                        })
+                    })
+                }),
             film_hud_glides_seated: std::cell::Cell::new(false),
             seat_hud_glides: std::env::var("LEGAIA_SEAT_HUD_GLIDES")
                 .map(|v| legaia_engine_capture::hud_glide::HudGlideSeat::list_from_env(&v))

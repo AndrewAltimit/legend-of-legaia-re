@@ -1560,6 +1560,25 @@ const RING_LEN: u8 = 8;
 /// The string's running total `DAT_8007BD14` (`0x801EEA64..0x801EEA78`).
 const COMBO_TOTAL: u32 = 0x8007_BD14;
 
+/// The weapon-trail sweep's capture scratch: sixteen steps of three control
+/// points, eight bytes a step and `0x80` a point (`FUN_80048310`,
+/// `0x80048374..0x800483E0`), as `x, y, z` per point per step. A strike's
+/// first trailing pass draws onto a step an earlier sweep left here.
+const TRAIL_SCRATCH: u32 = 0x801C_8DA0;
+
+pub(super) fn trail_scratch(ram: &[u8]) -> Vec<i16> {
+    let out: Vec<i16> = (0..16u32)
+        .flat_map(|step| (0..3u32).map(move |point| TRAIL_SCRATCH + 8 * step + 0x80 * point))
+        .flat_map(|at| (0..3u32).map(move |k| at + 2 * k))
+        .map(|at| game_anchors::u16_at(ram, at) as i16)
+        .collect();
+    if out.iter().all(|&v| v == 0) {
+        Vec::new()
+    } else {
+        out
+    }
+}
+
 /// What the string in flight has run up on its victim `target` and not yet
 /// taken off its HP: the victim's own `+0x00` word.
 ///
@@ -2404,6 +2423,7 @@ impl RetailBattle {
             }),
             combo_close: combo_close_values(ram, ctx),
             hud_glides_ram: hud_glide_seats(ram, ctx, 0),
+            trail_scratch: trail_scratch(ram),
             hud_glides: {
                 // Taken back over the two passes' own steps, as the
                 // round-prompt and landed seats below are: a glide's

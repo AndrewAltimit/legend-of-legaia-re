@@ -1512,6 +1512,13 @@ pub(super) fn battle_image(
             legaia_engine_capture::hud_glide::HudGlideSeat::to_env(&battle.hud_glides_ram),
         ));
     }
+    // The weapon trail's scratch: a strike whose sweep reaches two steps
+    // draws onto the third an earlier sweep left, which the replay, starting
+    // on this action, never made.
+    if !battle.trail_scratch.is_empty() {
+        let v: Vec<String> = battle.trail_scratch.iter().map(i16::to_string).collect();
+        env.push(("LEGAIA_SEAT_W87K_TRAIL_SCRATCH", v.join(",")));
+    }
     // The combo cluster still leaving: the values it shows, which a replay
     // that starts on the next actor never counted.
     if let Some((hits, total)) = battle.combo_close.filter(|_| !displayed_menu) {

@@ -1542,6 +1542,10 @@ impl PlayWindowApp {
             // state saved inside the opening glides shows them still rising.
             // The combo cluster's records are the host's and stay as played.
             if on_gate && seat_now && !sc.film_hud_glides_seated.replace(true) {
+                // The trail scratch the film's first strike draws onto.
+                if let Some(s) = sc.seat_trail_scratch {
+                    world.battle.trail_scratch = s;
+                }
                 for g in &sc.seat_hud_glides {
                     if g.target[0] != 168 && g.target != [328, 168] {
                         world.seat_battle_hud_glide(g.target, g.elapsed);

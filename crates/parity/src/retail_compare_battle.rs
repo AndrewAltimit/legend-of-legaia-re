@@ -764,6 +764,10 @@ pub struct RetailBattle {
     /// taken off: what a film that runs on from the state's instant stands
     /// its plates on.
     pub hud_glides_ram: Vec<HudGlideSeat>,
+    /// The weapon-trail sweep's capture scratch (`0x801C8DA0`,
+    /// [`ram_read::trail_scratch`]), which no sweep clears. Empty when no
+    /// sweep has written it.
+    pub trail_scratch: Vec<i16>,
     /// The combo cluster's closing values `(hits, total)` while its anchor
     /// glides back out (`hud_glide::combo_close_values`).
     pub combo_close: Option<(u8, u32)>,
