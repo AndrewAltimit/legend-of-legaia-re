@@ -8,6 +8,7 @@
 //! The register file is the emulator's GTE, not the game's, so this checks the
 //! coprocessor rather than any routine. Skips when the library is absent.
 
+use legaia_render_kernels::overworld_curvature::{REBUILD_BIAS, curvature_at};
 use psx_retail_exec::gte::Gte;
 use std::path::PathBuf;
 
@@ -86,28 +87,30 @@ const AVSZ3: u32 = 0x0158_002D;
 const AVSZ4: u32 = 0x0168_002E;
 
 /// Register files whose screen word the registers alone cannot explain, each
-/// with its reading. The spread over the library picks them up when the
-/// library grows; a new entry needs the same kind of reading, never just the
-/// name.
-const UNEXPLAINED_SCREEN_WORD: &[(&str, &str)] = &[
-    (
-        // SX2 matches to the pixel and SY2 is exactly 20 rows off, with the
-        // transform, SZ3, H and the divide all agreeing: the shape of OFY moved
-        // between the RTPS and the save (a vertical screen offset), which no
-        // register in the file records. Open, not a settled reading.
-        "f6d09947d68848330fdb5ccbcd8091a7473265f7cc5809443a28606e5e79c28e.sstate",
-        "SY2 20 rows off with SX2 exact: OFY rewritten after the RTPS",
-    ),
-    (
-        // vell_fog_field. The fog-sheet emitter FUN_8003F86C RTPTs a sheet's
-        // two corners and then writes SXY2 = (x1, y0) back for its NCLIP
-        // (docs/subsystems/field-ambient-fx.md). The file holds exactly that:
-        // SXY0 (-120, 95), SXY1 (41, 135), SXY2 (41, 95), all SZ 0x3978,
-        // while the transform left in MAC / IR projects to (180, -686).
-        "bd407707f5aa6f437bc3c9a075416da1ac26fad3d7ea6a54cf1fd6450965775e.sstate",
-        "SXY2 = (SX1, SY0) written back after the RTPT by the fog-sheet emitter",
-    ),
-];
+/// with its reading. A new state can add one; its entry needs the same kind
+/// of reading, never just the name.
+const UNEXPLAINED_SCREEN_WORD: &[(&str, &str)] = &[(
+    // vell_fog_field. The fog-sheet emitter FUN_8003F86C RTPTs a sheet's
+    // two corners and then writes SXY2 = (x1, y0) back for its NCLIP
+    // (docs/subsystems/field-ambient-fx.md). The file holds exactly that:
+    // SXY0 (-120, 95), SXY1 (41, 135), SXY2 (41, 95), all SZ 0x3978,
+    // while the transform left in MAC / IR projects to (180, -686).
+    "bd407707f5aa6f437bc3c9a075416da1ac26fad3d7ea6a54cf1fd6450965775e.sstate",
+    "SXY2 = (SX1, SY0) written back after the RTPT by the fog-sheet emitter",
+)];
+
+/// Whether the file's `SXY2` is the projected corner with the overworld
+/// curvature added to its `SY`: the world-map leaves write each corner back
+/// bent by the entry its own `SZ` indexes (`0x801F7770..0x801F77E4`). The
+/// entry carries the builder's `OFY` or the running frame's.
+fn bent_by_the_overworld_table(projected: u32, cap: &Gte) -> bool {
+    let (want, sz) = (cap.read_data(14), cap.read_data(19) as i32);
+    let rows = i32::from((want >> 16) as i16) - i32::from((projected >> 16) as i16);
+    let entry = curvature_at(sz);
+    want & 0xFFFF == projected & 0xFFFF
+        && entry != 0
+        && (rows == entry || rows == entry + i32::from(REBUILD_BIAS))
+}
 
 #[test]
 fn gte_reproduces_the_captured_register_files() {
@@ -124,12 +127,9 @@ fn gte_reproduces_the_captured_register_files() {
         .filter(|p| p.extension().is_some_and(|x| x == "sstate"))
         .collect();
     paths.sort();
-    // Every state costs a gunzip of its whole RAM; a deterministic spread of
-    // the library keeps the run short.
-    let step = (paths.len() / 160).max(1);
-    let (mut seen, mut rtp, mut rtpt, mut nclip, mut avsz) = (0, 0, 0, 0, 0);
+    let (mut seen, mut rtp, mut rtpt, mut bent, mut nclip, mut avsz) = (0, 0, 0, 0, 0, 0);
     let mut bad = Vec::new();
-    for path in paths.iter().step_by(step) {
+    for path in &paths {
         let Some(cap) = gte_of(path) else { continue };
         seen += 1;
         let name = path.file_name().unwrap().to_string_lossy().to_string();
@@ -162,6 +162,8 @@ fn gte_reproduces_the_captured_register_files() {
                 {
                     rtpt += 1;
                 }
+            } else if bent_by_the_overworld_table(g.read_data(14), &cap) {
+                bent += 1;
             } else if !UNEXPLAINED_SCREEN_WORD.iter().any(|(n, _)| *n == name) {
                 bad.push(format!(
                     "{name} v{n}: sxy2 {:08x} vs {:08x}, sz3 {:x}, h {:x}, ir {:x?}",
@@ -188,7 +190,7 @@ fn gte_reproduces_the_captured_register_files() {
         }
     }
     eprintln!(
-        "{seen} states: {rtp} RTPS ({rtpt} as RTPT), {nclip} NCLIP, {avsz} AVSZ register files reproduced"
+        "{seen} states: {rtp} RTPS ({rtpt} as RTPT), {bent} bent, {nclip} NCLIP, {avsz} AVSZ register files reproduced"
     );
     assert!(bad.is_empty(), "projection differs:\n{}", bad.join("\n"));
     if seen > 20 {
