@@ -42,8 +42,10 @@ pub fn fishing_banner_frame(world: &World, banners: &mut FishingBanners) -> Vec<
 /// gauge block only while the fish is on), a landed catch's result plate
 /// (`FUN_801D5298`: rank, points in the large digits, label and the rising
 /// species name), then `banners`, this frame's live one-shots from
-/// [`fishing_banner_frame`]. Empty with no fishing session.
-pub fn fishing_hud_items(world: &World, banners: &[HudDraw]) -> Vec<HudDraw> {
+/// [`fishing_banner_frame`], each starting from and leaving past the edge of a
+/// picture that shows `side` stage pixels past each side of the stage
+/// (`legaia_engine_ui::ui_layout::side_room`). Empty with no fishing session.
+pub fn fishing_hud_items(world: &World, banners: &[HudDraw], side: i32) -> Vec<HudDraw> {
     let Some(s) = world.minigames.fishing.as_ref() else {
         return Vec::new();
     };
@@ -89,7 +91,24 @@ pub fn fishing_hud_items(world: &World, banners: &[HudDraw]) -> Vec<HudDraw> {
             name_len,
         ));
     }
-    items.extend(banners.iter().copied());
+    items.extend(banners.iter().map(|&b| match b {
+        // Every banner glyph lands on the centre; the splash pair never
+        // leaves it.
+        HudDraw::Glyph {
+            layer,
+            id,
+            x,
+            y,
+            brightness,
+        } => HudDraw::Glyph {
+            layer,
+            id,
+            x: legaia_engine_ui::ui_layout::banner_slide_x(BANNER_SEAT_X, x, side),
+            y,
+            brightness,
+        },
+        other => other,
+    }));
     // The HUD runs in the driver's tail, after the state's screens, so the
     // ordering table draws it under their panels (`FUN_801D13F0` after the
     // switch, `0x801D01A4..`): an item a panel covers does not show.
@@ -102,6 +121,9 @@ pub fn fishing_hud_items(world: &World, banners: &[HudDraw]) -> Vec<HudDraw> {
     });
     items
 }
+
+/// The column every banner slide lands on (`li v0,0xa0`, the ramp's hold).
+const BANNER_SEAT_X: i32 = 0xA0;
 
 /// Where a HUD item is pinned, for the cover test.
 fn hud_anchor(d: &HudDraw) -> (i32, i32) {

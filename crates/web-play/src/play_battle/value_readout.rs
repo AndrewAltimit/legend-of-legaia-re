@@ -41,10 +41,7 @@ impl LegaiaRuntime {
             &vp,
             BATTLE_WORLD_SCALE_LOCAL,
             gte.as_ref(),
-            legaia_engine_ui::ui_layout::side_room(
-                self.ui_layout_preset(),
-                self.page_toggles.view_widen,
-            ),
+            self.side_room(),
         )
     }
 

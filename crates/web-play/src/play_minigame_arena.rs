@@ -264,7 +264,11 @@ impl LegaiaRuntime {
         let Some(f) = self.baka_session() else {
             return Vec::new();
         };
-        legaia_engine_screens::minigame_hud::baka_screen_prims(&self.minigame_ui.baka_surface, f)
+        legaia_engine_screens::minigame_hud::baka_screen_prims(
+            &self.minigame_ui.baka_surface,
+            f,
+            self.side_room(),
+        )
     }
 
     /// The Baka Fighter frame's text: the retail number drawers and, while
@@ -300,7 +304,10 @@ impl LegaiaRuntime {
         if !self.baka_hud_art_drawn() {
             out.extend(legaia_engine_ui::baka_strips::baka_widget_label_draws_for(
                 font,
-                &bc::chrome_labels(&f.chrome_frame().draws),
+                &bc::chrome_labels(&legaia_engine_screens::minigame_hud::baka_chrome_draws(
+                    f,
+                    self.side_room(),
+                )),
                 WHITE,
             ));
             // The cabinet's own widgets: the attract prompt, the "PLAYER

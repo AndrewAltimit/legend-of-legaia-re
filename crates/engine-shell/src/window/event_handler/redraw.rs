@@ -1125,7 +1125,7 @@ impl PlayWindowApp {
                     &world.battle_draw_pose(),
                 )
             });
-        let side = legaia_engine_ui::ui_layout::side_room(self.ui_layout(), self.view_widen());
+        let side = self.side_room();
         // A retail frame two passes behind its RAM: the renderer's own law
         // under this frame's camera, from the trios and timers the capture
         // held (`LEGAIA_SEAT_POPUP_LAW`).

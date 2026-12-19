@@ -172,6 +172,7 @@ mod hud_strip_tests {
                 brightness: 0x80,
                 size: 0x1000,
                 glyph: Some(3),
+                slide: 0,
             },
             ChromeDraw::plain(40, 0, 0, 0x80, 0x1000),
         ];

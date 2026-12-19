@@ -784,6 +784,7 @@ impl PlayWindowApp {
             ),
             dance_countin: legaia_engine_screens::minigame_hud::dance_countin_prims(
                 &self.session.host.world.minigames,
+                self.side_room(),
             ),
             dance_hud: legaia_engine_screens::minigame_hud::dance_hud_prims(
                 &self.session.host.world.minigames,

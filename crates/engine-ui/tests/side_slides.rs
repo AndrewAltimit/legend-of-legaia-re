@@ -505,6 +505,41 @@ fn a_side_slide_lands_on_its_seat_and_leaves_the_stage_alone() {
     }
 }
 
+/// A minigame's title banner starts with its centre on the stage's edge, part
+/// of it in view: it stands so at the picture's edge, on the same frames, and
+/// lands on the same seat. The stage's own picture is untouched.
+#[test]
+fn a_title_banner_stands_at_the_pictures_edge_as_at_the_stages() {
+    use legaia_engine_ui::HudDraw;
+    use legaia_engine_ui::ui_layout::banner_slide_x;
+    let x_of = |d: Option<HudDraw>| match d {
+        Some(HudDraw::Glyph { x, .. }) => Some(x),
+        _ => None,
+    };
+    for draw in [
+        legaia_engine_ui::banner_from_left_draw,
+        legaia_engine_ui::banner_from_right_draw,
+        legaia_engine_ui::banner_miss_draw,
+    ] {
+        let xs: Vec<i32> = (0..).map_while(|t| x_of(draw(t))).collect();
+        assert!(xs[0] == 0 || xs[0] == 320, "starts on an edge: {}", xs[0]);
+        for side in [0, 54, 120, 267] {
+            let wide: Vec<i32> = xs.iter().map(|&x| banner_slide_x(160, x, side)).collect();
+            for (&x, &w) in xs.iter().zip(&wide) {
+                match x {
+                    160 => assert_eq!(w, 160),
+                    ..=0 => assert_eq!(w, x - side),
+                    320.. => assert_eq!(w, x + side),
+                    _ => assert!((w - 160).abs() >= (x - 160).abs()),
+                }
+                assert!(side != 0 || w == x);
+            }
+            let way = (xs[xs.len() - 1] - xs[0]).signum();
+            assert!(wide.windows(2).all(|p| (p[1] - p[0]) * way >= 0));
+        }
+    }
+}
+
 /// The pause menu's and the shops' windows park past the stage's sides too
 /// (`park_position` classes 2 and 6): each comes in from the picture's edge.
 #[test]

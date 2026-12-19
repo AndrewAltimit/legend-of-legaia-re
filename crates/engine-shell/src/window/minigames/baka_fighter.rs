@@ -113,7 +113,11 @@ impl PlayWindowApp {
         let Some(f) = self.session.host.world.minigames.baka_fighter.as_ref() else {
             return Vec::new();
         };
-        legaia_engine_screens::minigame_hud::baka_screen_prims(&self.baka_surface, f)
+        legaia_engine_screens::minigame_hud::baka_screen_prims(
+            &self.baka_surface,
+            f,
+            self.side_room(),
+        )
     }
 
     /// PROT 0976's HUD widget table in its loaded form, or `None` when the

@@ -609,22 +609,15 @@ impl PlayWindowApp {
         // this one banner, which is exactly what happened to the battle
         // numerals.
         if !self.session.host.world.minigames.dance_hud_art_staged
-            && let Some(env) = self
-                .session
-                .host
-                .world
-                .minigames
-                .dance_countin_banner
-                .as_ref()
+            && let Some(view) = legaia_engine_screens::minigame_hud::dance_countin_view(
+                &self.session.host.world.minigames,
+                self.side_room(),
+            )
         {
             let (stage_origin, stage_scale) = self.save_select_stage(w, h);
             out.extend(legaia_engine_ui::dance::dance_countin_draws_for(
                 &self.font,
-                legaia_engine_ui::dance::DanceCountInView {
-                    x_offset: env.x_offset,
-                    brightness: env.brightness,
-                    hold: env.hold,
-                },
+                view,
                 stage_origin,
                 stage_scale,
             ));
@@ -833,10 +826,11 @@ impl PlayWindowApp {
                 // retail quads in the prim pass (`baka_hud_prims`); these
                 // labels are the fallback without them.
                 let quads = self.baka_hud_art_drawn();
-                let draws: Vec<_> = self.baka_chrome_frame.iter().map(|(d, _)| *d).collect();
                 let mut cd = if quads {
                     Vec::new()
                 } else {
+                    let draws =
+                        legaia_engine_screens::minigame_hud::baka_chrome_draws(f, self.side_room());
                     legaia_engine_ui::baka_strips::baka_widget_label_draws_for(
                         &self.font,
                         &legaia_engine_minigames::baka_fighter_chrome::chrome_labels(&draws),

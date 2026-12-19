@@ -48,7 +48,11 @@ impl PlayWindowApp {
         if world.mode != SceneMode::Fishing {
             return Vec::new();
         }
-        legaia_engine_screens::fishing_hud_items(world, &self.fishing_banner_draws)
+        legaia_engine_screens::fishing_hud_items(
+            world,
+            &self.fishing_banner_draws,
+            self.side_room(),
+        )
     }
 
     /// The sprite half of the fishing HUD as screen primitives: every plate,

@@ -281,8 +281,19 @@ puts the lower id on top where the windows were placed.
 The hit counter draws with the battle's effects and no rule places it, so
 `battle_value_readout` widens its slide itself (`SideSlide::widened_dx`). The
 save screen's pieces start further out by the same room
-(`SaveSelectOverlayView::side`). Minigame title banners keep their retail
-path in the 4:3 column: they start centred on the stage's edge, half in view.
+(`SaveSelectOverlayView::side`).
+
+**Minigame title banners.** Fishing's `HIT!`, `CATCH!` and line-break banners,
+the dance's `READY...` pair and the Baka Fighter's round banner also slide in
+from the sides, but retail starts them with their centre on the stage's edge or
+just past it, so part of the art is in view on the first pass.
+`ui_layout::banner_slide_x` keeps that: the same part shows at the picture's
+edge, on the same pass, and the way to the landing seat is stretched evenly. It
+is a `SideSlide` over the banner's centre column, so past the edge the banner
+runs on at retail's rate. The minigames draw outside the layout's rules, so
+each builder takes the room past the stage's side (`side_room`), which is `0` at
+4:3 and under *Original*. The Muscle Dome's `ROUND` banner fades in place and
+does not slide.
 
 The magic window is one composition with its `Lv` / `MP` tabs (the
 `spell-window` rule): it takes the larger scale where the rows above the stage

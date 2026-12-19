@@ -86,7 +86,10 @@ impl LegaiaRuntime {
                 .scene_host
                 .host()
                 .map(|h| {
-                    legaia_engine_screens::minigame_hud::dance_countin_prims(&h.world.minigames)
+                    legaia_engine_screens::minigame_hud::dance_countin_prims(
+                        &h.world.minigames,
+                        self.side_room(),
+                    )
                 })
                 .unwrap_or_default(),
             dance_hud: self

@@ -924,6 +924,19 @@ impl SideSlide {
     }
 }
 
+/// Where a minigame's title banner stands on a picture that shows `side`
+/// stage pixels past each side of the stage, its retail place being `x` and
+/// its landing seat `rest` (stage pixels, the banner's centre).
+///
+/// Retail starts these with the banner's centre on the stage's edge or just
+/// past it, so part of the art is in view on the first pass. The same part
+/// shows at the picture's edge, and the way between is stretched evenly
+/// ([`SideSlide`] over the centre column): the passes and the landing seat
+/// are retail's, and a banner past the edge runs on at retail's own rate.
+pub fn banner_slide_x(rest: i32, x: i32, side: i32) -> i32 {
+    SideSlide::parked([rest, rest], x - rest).map_or(x, |s| rest + s.widened_dx(side))
+}
+
 /// A draw by its destination and source rects, as [`Glide::members`] holds
 /// it.
 pub type GlideQuad = ((i32, i32, u32, u32), (u32, u32, u32, u32));

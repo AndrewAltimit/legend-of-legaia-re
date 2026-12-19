@@ -69,6 +69,9 @@ pub struct ChromeDraw {
     /// When `Some(n)`, the emitter first pages the [`GLYPH_WIDGET`] strip to
     /// cell `n` by writing `u = n * GLYPH_CELL_WIDTH` (`DAT_801D71CC`).
     pub glyph: Option<i32>,
+    /// How far this half of the round banner stands from its landing seat
+    /// (negative to the left); `0` for every draw that does not slide.
+    pub slide: i16,
 }
 
 impl ChromeDraw {
@@ -80,6 +83,7 @@ impl ChromeDraw {
             brightness,
             size,
             glyph: None,
+            slide: 0,
         }
     }
 }

@@ -265,6 +265,15 @@ impl LegaiaRuntime {
         }
     }
 
+    /// The stage pixels the picture shows past each side of the stage, for a
+    /// surface the UI layout does not place; `0` at 4:3 and under Original.
+    pub(crate) fn side_room(&self) -> i32 {
+        legaia_engine_ui::ui_layout::side_room(
+            self.ui_layout_preset(),
+            self.page_toggles.view_widen,
+        )
+    }
+
     /// The session's UI layout preset.
     pub(crate) fn ui_layout_preset(&self) -> UiLayoutPreset {
         self.page_toggles.ui_layout_override.unwrap_or_else(|| {

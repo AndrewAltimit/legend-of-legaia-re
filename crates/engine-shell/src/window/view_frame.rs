@@ -23,6 +23,12 @@ impl PlayWindowApp {
         self.options_state.view_aspect
     }
 
+    /// The stage pixels the picture shows past each side of the stage, for a
+    /// surface the UI layout does not place; `0` at 4:3 and under Original.
+    pub(in crate::window) fn side_room(&self) -> i32 {
+        legaia_engine_ui::ui_layout::side_room(self.ui_layout(), self.view_widen())
+    }
+
     /// The session's UI layout preset: `--ui-layout`, else the persisted
     /// option (*Original* while `--retail` pins it). A scripted run draws
     /// *Original* unless the flag names one, like the 4:3 view above.
