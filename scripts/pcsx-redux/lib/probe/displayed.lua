@@ -2,7 +2,7 @@
 --
 -- A state's RAM is newer than the frame on its screen: the pacer FUN_80016B6C
 -- puts the display on the page the previous pass's DrawOTag drew
--- (PutDispEnv at 0x80017254) and then draws this pass's table into the other
+-- (PutDispEnv at 0x80017230) and then draws this pass's table into the other
 -- (DrawOTag at 0x80017288). Words the frame was drawn with that a later pass
 -- overwrote - the shake's jitter pair, the follow ease's camera words, the
 -- fog walk's eased offset, the pad controller's stored heading - are not in
@@ -22,8 +22,9 @@
 --               cycled CLUT cell's upload, its rect and texels (`cell` rows)
 --   0x8003F3FC  FUN_8003F3FC entry, the fog walk: the eased offset
 --               _DAT_8007BCAC it subtracts (lw v0,0x994(gp) at 0x8003F448)
---   0x80017254  the pacer's PutDispEnv call: the display flips onto the page
---               the previous pass drew
+--   0x80017254  the pacer's PutDrawEnv call, straight after its PutDispEnv
+--               (0x80017230) flipped the display onto the page the
+--               previous pass drew
 --   0x80017288  the pacer's DrawOTag call: this pass's table is complete
 --   0x8003F348  FUN_8003F348 entry, the pool walk: the live fog records
 -- (`fogrec` rows), and at the frame driver's view build the draw-kind-4

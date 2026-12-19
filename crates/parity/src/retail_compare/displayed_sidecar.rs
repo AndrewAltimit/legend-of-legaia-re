@@ -5,7 +5,7 @@
 //!
 //! A state's RAM is newer than its screen: the pacer `FUN_80016B6C` puts the
 //! display on the page the previous pass's `DrawOTag` drew (`PutDispEnv` at
-//! `0x80017254`) and then draws this pass's table into the other (`DrawOTag`
+//! `0x80017230`) and then draws this pass's table into the other (`DrawOTag`
 //! at `0x80017288`). A word a later pass overwrote - the shake's jitter pair,
 //! the follow ease's camera words, the fog walk's eased offset
 //! `_DAT_8007BCAC`, the pad controller's stored heading - is history the RAM
@@ -15,7 +15,7 @@
 //!
 //! Rows, one per event (`build`: the view build `FUN_800172C0`'s entry;
 //! `fog`: the fog walk `FUN_8003F3FC`'s first entry of a pass; `flip`: the
-//! `PutDispEnv` call; `draw`: the `DrawOTag` call, which closes the pass;
+//! `PutDrawEnv` call at `0x80017254`, straight after `PutDispEnv`; `draw`: the `DrawOTag` call, which closes the pass;
 //! `save`: the vsync the state was written on), each with the camera words,
 //! the shake, the eased offset and the player node. The frame driver
 //! `FUN_80016444` runs the update sweeps, then build C (`0x80016670`), then the
@@ -405,7 +405,7 @@ impl Sidecar {
     }
 
     /// The displayed pass: the pass before the one that holds the last flip
-    /// (its `PutDispEnv` showed the page the previous pass's `DrawOTag` drew).
+    /// (its pacer's `PutDispEnv` showed the page the previous pass's `DrawOTag` drew).
     pub fn displayed(&self) -> Option<DisplayedFrame> {
         let flip = self.rows.iter().rev().find(|r| r.event == Event::Flip)?;
         let pass = flip.pass.checked_sub(1)?;
