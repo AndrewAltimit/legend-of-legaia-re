@@ -85,6 +85,9 @@ pub(crate) struct DanceEnv {
     uvs: Vec<i32>,
     cba_tsb: Vec<u32>,
     flat: Vec<u8>,
+    /// Each vertex's own normal, object-local like [`Self::local`]
+    /// ([`push_normals`]; zeros on the walk ground).
+    normals: Vec<f32>,
     indices: Vec<u32>,
     /// The first vertex of the records that link at their farthest corner
     /// (`EnvDraw::far_corner_order`, record flag `0x800`), baked last: every
@@ -141,6 +144,15 @@ pub(crate) fn record_words(records: &[DanceRecord]) -> Vec<f32> {
     out
 }
 
+/// Append `mesh`'s normals, one a vertex: what the native window uploads
+/// with the same mesh and enhanced lighting reads. Zeros, the shader's word
+/// for the face's own normal, for a vertex that carries none.
+pub(crate) fn push_normals(out: &mut Vec<f32>, mesh: &VramMesh) {
+    for i in 0..mesh.positions.len() {
+        out.extend_from_slice(mesh.normals.get(i).unwrap_or(&[0.0; 3]));
+    }
+}
+
 impl DanceBodies {
     /// The dance hall's choreography bank, for
     /// [`DanceGame::attach_clip_bank`](legaia_engine_minigames::dance::DanceGame::attach_clip_bank).
@@ -176,6 +188,7 @@ impl DanceEnv {
                 .extend_from_slice(&[x - origin.0, y - origin.1, z - origin.2]);
             self.local.extend_from_slice(p);
         }
+        push_normals(&mut self.normals, mesh);
         for uv in &mesh.uvs {
             self.uvs.push(uv[0] as i32);
             self.uvs.push(uv[1] as i32);
@@ -330,6 +343,7 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
             out.positions.push(y - origin.1);
             out.positions.push(p[2] - origin.2);
             out.local.extend_from_slice(&[p[0], y, p[2]]);
+            out.normals.extend_from_slice(&[0.0; 3]);
         }
         for uv in &hf.uvs {
             out.uvs.push(uv[0] as i32);

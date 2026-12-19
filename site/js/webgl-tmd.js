@@ -675,6 +675,13 @@ class TmdRenderer {
      * and an engine view-projection each primitive takes its corners' mean
      * depth, so a beam linked nearer than the sign behind it draws over it. */
     this.singlePrimLink = false;
+    /* Enhanced lighting reads the single mesh's face normals: no smooth
+     * ones are built. The play page's minigame venues set it, whose meshes
+     * the native window uploads with zero normals (the shader's word for
+     * "take the face's"), and hands `singleNormals` where that mesh has its
+     * own (the dance hall): used while it fits the uploaded vertices. */
+    this.singleFaceNormals = false;
+    this.singleNormals = null;
     /* Under that link order, the run of the single mesh's original index
      * list `[start, count]` whose records link at their farthest corner
      * (record flag 0x800, the native window's second hall draw), or null. */
@@ -1264,6 +1271,17 @@ class TmdRenderer {
     this._singlePrimRefs(span);
   }
 
+  /* Replace just the ground cells of the last `uploadMesh` that carried
+   * them: a ground whose corners move by the frame (the pond's swell) links
+   * at the corners it is drawn at, as the native window's per-frame upload
+   * does. A length that does not fit the last upload is refused. */
+  updateGroundRefs(groundRefs) {
+    if (!groundRefs || !this.groundRefBuf || groundRefs.length * 3 !== this.posByteLength * 2) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.groundRefBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, groundRefs);
+  }
+
   /* Replace just the index buffer of the last `uploadMesh` (the vertex
    * streams stay). For a scene that draws a per-frame subset of its
    * triangles - the dance hall, cut to what the PSX GPU draws from the
@@ -1316,6 +1334,11 @@ class TmdRenderer {
      * through it instead of re-framing the mesh. */
     const mvp = this.mvpOverride
       || buildMvp(yaw, pitch, distance, panX, panY, center, radius, w, h, fovY);
+
+    /* Enhanced lighting's packet for this frame, as renderAssembled stages
+     * it: without it a minigame venue drew under the last field frame's, the
+     * walked-in town's lamps shining on the fishing pond. */
+    this._stageLighting(mvp);
 
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.locMvp, false, mvp);
@@ -1398,6 +1421,20 @@ class TmdRenderer {
     gl.uniform4f(this.locOcclFocus, 0, 0, 0, 0);
     /* PSX rasterisation + dynamic light (identity unless a page opted in). */
     this._applyRenderToggles(w, h);
+    if (this.single) {
+      const pos = this.single.cpuPositions;
+      const have = this.single.cpuNormals;
+      const own = this.singleNormals;
+      let want = null;
+      if (this.singleFaceNormals && pos) {
+        if (own && own.length === pos.length) want = own;
+        else want = have && have !== own && have.length === pos.length ? have : new Float32Array(pos.length);
+      }
+      if (want !== (have || null)) {
+        this.single.cpuNormals = want;
+        this.single.normalsDirty = true;
+      }
+    }
     this._ensureNormals(this.single);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);

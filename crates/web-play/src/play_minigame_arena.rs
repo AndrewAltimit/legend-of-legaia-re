@@ -1505,6 +1505,13 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// `LegaiaMinigames::dance_env_normals`.
+    pub fn play_mg_dance_env_normals(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_env_normals())
+            .unwrap_or_default()
+    }
+
     pub fn play_mg_dance_marker_tiles(&self) -> u32 {
         self.minigame_art()
             .map(|a| a.dance_marker_tiles())
@@ -1532,6 +1539,13 @@ impl LegaiaRuntime {
     pub fn play_mg_dance_marker_flat_rgba(&self) -> Vec<u8> {
         self.minigame_art()
             .map(|a| a.dance_marker_flat_rgba())
+            .unwrap_or_default()
+    }
+
+    /// `LegaiaMinigames::dance_marker_normals`.
+    pub fn play_mg_dance_marker_normals(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_marker_normals())
             .unwrap_or_default()
     }
 

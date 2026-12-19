@@ -138,6 +138,16 @@ impl LegaiaMinigames {
             .map(|b| b.env.flat.clone())
             .unwrap_or_default()
     }
+
+    /// Per-vertex normals for the baked hall, parallel to
+    /// [`Self::dance_env_local_positions`]: the meshes' own, which the native
+    /// window lights the hall by under enhanced lighting.
+    pub fn dance_env_normals(&self) -> Vec<f32> {
+        self.dance_bodies
+            .as_ref()
+            .map(|b| b.env.normals.clone())
+            .unwrap_or_default()
+    }
 }
 
 impl LegaiaMinigames {
