@@ -537,9 +537,14 @@ impl World {
         // The engine's resting colour word is `0` where retail's is the
         // neutral `0x20080200`; a genuine zero only exists under a
         // presentation arm (the capture / defeat fade ramps the lanes down
-        // with `+0x21C` raised).
+        // with `+0x21C` raised), and on the pass a revived member's fade ends:
+        // the reset clears `+0x21C` and stores the blend `0x800` over the
+        // spent lanes (`0x80050344..0x80050354`), and the draw skips the body
+        // on its zero word (`0x800481CC`) until the next pass lifts it.
         let lanes = match (b.render_color, b.render_flag) {
-            (0, 0) => legaia_engine_battle_vm::battle_impact_fx::IMPACT_NEUTRAL_STATE,
+            (0, 0) if b.render_blend == 0 => {
+                legaia_engine_battle_vm::battle_impact_fx::IMPACT_NEUTRAL_STATE
+            }
             (w, _) => w,
         };
         // The node's own `+0x74` / `+0x78` from the last pass, which the
