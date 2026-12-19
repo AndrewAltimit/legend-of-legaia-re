@@ -3895,6 +3895,15 @@ topics = ["field", "tower", "scene coverage", "harvest"]
 # starts from a retail memory-card boot; pad only, no pokes.
 # ----------------------------------------------------------------------
 [[scenarios]]
+label = "tower_field_walk_displayed"
+backup_fingerprint = "06e63b904f31e5b97b15f6ab338c0dc10219101eb073f40c50f696babfd5eadf"
+description = "tower_field_walk run on with its displayed-frame sidecar. RETAIL disc, no input at all: tower_field_walk (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 16 vsyncs in (LEGAIA_SAVE_AT=16). Not that still's frame: the scene 16 vsyncs later; sixty in, the screen is already fading out. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "tower"
+topics = ["field", "tower", "scene coverage", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "minigame_baka_fighter_retail_fight"
 backup_fingerprint = "d562859a71729d9cff481ebb9abe74d8d7c522b27fef8ebf354814f25fcd9cf7"
 description = "Baka Fighter, stage 1 round 1 under way (FIGHT!), mode 0x19. RETAIL disc, pad only, no pokes: cold boot + memory-card load of playthrough-ladder-pro00-14.mcr block 10 (kor5_field_card_boot), then autorun_walk_route.lua on a route planned by plan_walk_route.py over asset scene-nav: kor5 -> kor4 -> kor3 -> koin1, then from the koin1 arrival state a second walk to the P1[52] cabinet and an ACT (face Z+, Cross: the record seats the player, debits one coin and warps), START at the title, Cross every 20 vsyncs; saved 900 vsyncs after the game mode left the field (autorun_walk_route.lua LEGAIA_SHOTS)"
@@ -4064,6 +4073,14 @@ description = "Fishing at the Vidna venue, the idle shore: state word 0x801D926C
 phase = "minigame"
 expected_game_mode = 0x19
 topics = ["minigame", "fishing", "retail", "route walk", "map02"]
+
+[[scenarios]]
+label = "minigame_fishing_retail_shore_displayed"
+backup_fingerprint = "1edfef78f35cfc7eaea5a8857531fd2d18433d18b9d66122ba02ce3d9af6d33a"
+description = "minigame_fishing_retail_shore run on with its displayed-frame sidecar. RETAIL disc, no input at all: minigame_fishing_retail_shore (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60). Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "minigame"
+expected_game_mode = 0x19
+topics = ["minigame", "fishing", "retail", "route walk", "map02", "displayed sidecar"]
 
 [[scenarios]]
 label = "minigame_fishing_retail_exchange_list"
