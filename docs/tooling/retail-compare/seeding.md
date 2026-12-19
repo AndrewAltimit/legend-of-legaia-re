@@ -137,6 +137,7 @@ it sets breakpoints). It taps six addresses in `SCUS_942.54`:
 | `fog` | `FUN_8003F3FC` entry, the sheet step (the first record of a pass) | the offset it subtracts (`lw v0,0x994(gp)` at `0x8003F448`) |
 | `flip` | `0x80017254`, the pacer's `PutDispEnv` | the display moving onto the page the previous pass drew |
 | `draw` | `0x80017288`, the pacer's `DrawOTag` | the pass's table complete; this row closes the pass |
+| `tint` (battle) | at the same `DrawOTag`, in mode `0x14` / `0x15` | one row a seated actor: its lanes `+0x04`, mode word `+0x08`, blend `+0x0C` and arm `+0x21C`, and its render node's colour `+0x74` and weight `+0x78` |
 
 Every row carries pitch / yaw / roll, `H`, the eye and focus trios, the shake amplitude
 `_DAT_8007B630` and pair (`*(0x801C6EA4)` `+0x18` / `+0x1C`, `FUN_801D9D30`), the eased offset,
@@ -292,6 +293,19 @@ the seat draws it:
 | `battle_jou_mad_golem_forced_earthcrush_mid_cast_displayed` | `1.0000` | `1.0000` |
 | `battle_geremi_kabuki_rat_strike_displayed` | `.9997` | `.9314` |
 | `cort_evolved_ultra_charge_displayed` | `.9999` | `.9999` |
+
+A battle sidecar also holds each seat's tint words on every pass (`tint` rows). The tint pass
+`FUN_8004A908` hands a non-zero blend `+0x0C` to the node's weight in place of the distance fade
+(`0x8004AA04`), and the decay arm of `FUN_80050120` drains the blend `0x20` a vsync, so a flash
+that runs out inside the display lag leaves no trace in the RAM: the frame on screen drew the body
+at the last of the blend and the state holds `0`. For a seat in the decay arm the image child's
+blend seat takes the displayed pass's row in place of the RAM's reading (`LEGAIA_SEAT_TINT_BLENDS`,
+[where the combatants stand](battle-standing.md#where-the-combatants-stand)).
+`battle_stone_gizam_v2_strike_displayed` is the original's strike replayed from the state before
+it in the same harvest, to the same vsync: Gizam's blend reads `352`, `256`, `160`, `64` on its
+last passes and `0` from the RAM's pass on, and the displayed pass drew `64`. The recapture reads
+`.9999` on the rows and `.9272` with every blend seated spent; the original, with no rows, stays
+at `.9651`. Grade `disassembly` + `capture`.
 
 Three more strikes recaptured the same way read `.9999` on the seat:
 `battle_map02_death_wings_strike_displayed` (TR z `4889` on its displayed pass, mid-walk),

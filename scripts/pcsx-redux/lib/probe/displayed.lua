@@ -33,6 +33,8 @@
 -- see fog_records() and parts() below; and the field actors (`actor` rows,
 -- each placement's and placed object's position, angles and clip words; see
 -- actors()).
+-- At the pacer's DrawOTag of a battle pass, the seats' tint words (`tint`
+-- rows; see tints()).
 -- Every row also carries the shake (amplitude _DAT_8007B630, the pair at the
 -- scene control block *(0x801C6EA4) +0x18 / +0x1C, FUN_801D9D30) and the
 -- player node *(0x8007C364)'s +0x14 / +0x16 / +0x18 and heading +0x26 (the
@@ -224,6 +226,34 @@ local function actors()
     end
 end
 
+-- The battle seats' tint words as a battle pass drew them (mode 0x14 / 0x15
+-- at 0x8007B83C; seats off the actor table 0x801C9370): the tint pass
+-- FUN_8004A908 packs each seat's lanes +0x04 into its render node's colour
+-- word +0x74 and hands the blend +0x0C to the node's weight +0x78 while it
+-- is non-zero (0x8004AA24..0x8004AA70), inside the per-actor draw, so at the
+-- pacer's DrawOTag the words are the ones this pass drew with. The blend
+-- drains 0x20 a vsync in the decay arm of FUN_80050120 and a later pass
+-- holds it spent. One `tint` row a seated actor: seat, lanes +0x04, mode
+-- word +0x08, blend +0x0C, arm +0x21C, node colour +0x74, node weight +0x78.
+local function tints()
+    local mode = mem.read_u8(0x8007B83C) or 0
+    if mode ~= 0x14 and mode ~= 0x15 then return end
+    for seat = 0, 7 do
+        local a = mem.read_u32(0x801C9370 + 4 * seat)
+        if ok_ptr(a) then
+            local node = mem.read_u32(a + 0x22C)
+            local colour, weight = 0, 0
+            if ok_ptr(node) then
+                colour = mem.read_u32(node + 0x74) or 0
+                weight = mem.read_u16(node + 0x78) or 0
+            end
+            rows[#rows + 1] = string.format("tint,%d,%d,%d,%d,%d,%d,%d,%d",
+                pass, seat, mem.read_u32(a + 0x04) or 0, mem.read_u32(a + 0x08) or 0,
+                mem.read_u32(a + 0x0C) or 0, mem.read_u8(a + 0x21C) or 0, colour, weight)
+        end
+    end
+end
+
 -- Drop rows older than KEEP_PASSES passes.
 local function trim()
     local oldest = pass - KEEP_PASSES
@@ -289,6 +319,7 @@ function M.arm()
     end)
     bp.arm(0x80017288, "Exec", 4, "displayed_draw", function()
         row("draw", 0)
+        tints()
         pass = pass + 1
         trim()
     end)

@@ -227,6 +227,30 @@ pub struct CellUpload {
     pub texels: Vec<u16>,
 }
 
+/// One battle seat's tint words as a battle pass drew them, read at the
+/// pacer's `DrawOTag`: the tint pass `FUN_8004A908` has packed the lanes into
+/// the node's colour word and handed it the blend by then
+/// (`0x8004AA24..0x8004AA70`), and the decay arm of `FUN_80050120` drains the
+/// blend `0x20` a vsync, so a later pass holds it spent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TintRow {
+    pub pass: u32,
+    /// The pool seat (`0..8`, the actor table `0x801C9370`).
+    pub seat: u8,
+    /// The colour lanes `+0x04`.
+    pub lanes: u32,
+    /// The mode word `+0x08`.
+    pub mode: u32,
+    /// The tint blend `+0x0C`.
+    pub blend: u32,
+    /// The tint state machine's arm `+0x21C`.
+    pub arm: u8,
+    /// The render node's colour word `+0x74`.
+    pub colour: u32,
+    /// The render node's weight `+0x78`.
+    pub weight: u16,
+}
+
 /// A parsed sidecar.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sidecar {
@@ -239,6 +263,7 @@ pub struct Sidecar {
     pub mesh_parts: Vec<PartRow>,
     pub cells: Vec<CellUpload>,
     pub actors: Vec<ActorRow>,
+    pub tints: Vec<TintRow>,
 }
 
 /// The sidecar path of a state file.
@@ -277,6 +302,8 @@ impl Sidecar {
                 out.cells.push(parse_cell(rest)?);
             } else if let Some(rest) = line.strip_prefix("actor,") {
                 out.actors.push(parse_actor(rest)?);
+            } else if let Some(rest) = line.strip_prefix("tint,") {
+                out.tints.push(parse_tint(rest)?);
             } else if let Some(rest) = line.strip_prefix("ppose,") {
                 out.poses.push(parse_pose(rest)?);
             } else {
@@ -340,6 +367,16 @@ impl Sidecar {
             .copied()
             .collect();
         (!rows.is_empty()).then_some(rows)
+    }
+
+    /// The battle seats' tint words on the displayed pass, in a sidecar with
+    /// `tint` rows (empty otherwise).
+    pub fn displayed_tints(&self, d: &DisplayedFrame) -> Vec<TintRow> {
+        self.tints
+            .iter()
+            .filter(|t| t.pass == d.pass)
+            .copied()
+            .collect()
     }
 
     /// The CLUT cells as the displayed pass's table sampled them: for each
@@ -507,6 +544,24 @@ fn parse_actor(rest: &str) -> Option<ActorRow> {
         clip_flags: f[11].parse().ok()?,
         cursor: h(12)?,
         rate: h(13)?,
+    })
+}
+
+fn parse_tint(rest: &str) -> Option<TintRow> {
+    let f: Vec<&str> = rest.split(',').map(str::trim).collect();
+    if f.len() < 8 {
+        return None;
+    }
+    let w = |i: usize| f[i].parse::<i64>().ok().map(|v| v as u32);
+    Some(TintRow {
+        pass: f[0].parse().ok()?,
+        seat: f[1].parse().ok()?,
+        lanes: w(2)?,
+        mode: w(3)?,
+        blend: w(4)?,
+        arm: f[5].parse().ok()?,
+        colour: w(6)?,
+        weight: f[7].parse().ok()?,
     })
 }
 
@@ -729,6 +784,25 @@ save,438,0x00000000,0,1375,0,256,0,1283,4777,213,0,-500,0,0,0,0,0,0,0,0
         assert_eq!(cells[0].rect, (32, 507, 2, 1));
         assert_eq!(cells[0].texels, vec![3, 4]);
         assert_eq!(cells[1].texels, vec![0x7FFF]);
+    }
+
+    #[test]
+    fn tint_rows_belong_to_their_pass() {
+        let text = TEXT.replace(
+            "fog,212,",
+            "tint,211,4,537395712,0,224,0,8421504,224\n\
+             tint,212,4,537395712,0,160,0,8421504,160\n\
+             tint,212,7,0,2164260864,4096,255,0,0\n\
+             fog,212,",
+        ) + "tint,213,4,537395712,0,0,0,7632756,1200\n";
+        let s = Sidecar::parse(&text).unwrap();
+        let d = s.displayed().unwrap();
+        let t = s.displayed_tints(&d);
+        assert_eq!(t.len(), 2);
+        assert_eq!((t[0].seat, t[0].blend, t[0].weight), (4, 160, 160));
+        assert_eq!(t[0].lanes, 0x2008_0200);
+        assert_eq!((t[1].seat, t[1].arm, t[1].mode), (7, 255, 0x8100_0000));
+        assert!(Sidecar::parse(TEXT).unwrap().displayed_tints(&d).is_empty());
     }
 
     #[test]

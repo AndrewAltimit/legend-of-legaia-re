@@ -1445,12 +1445,26 @@ pub(super) fn battle_image(
     }
     // A flash's blend and lanes still draining on any seat:
     // time since the flash, which no replay keeps (`displayed_tint_blend`).
+    // A sidecar's `tint` rows name the displayed pass's own words for a seat
+    // in the decay arm, a blend the RAM's pass holds spent among them
+    // (`displayed_sidecar::TintRow`).
+    const NEUTRAL_LANES: u32 = 0x2008_0200;
     let blends: Vec<String> = battle
         .tint_blends
         .iter()
         .enumerate()
         .filter_map(|(s, b)| {
-            b.map(|(b, lanes)| match lanes {
+            let drawn = retail
+                .displayed_tints
+                .iter()
+                .find(|t| usize::from(t.seat) == s && t.arm == 0 && t.lanes & 0x3FFF_FFFF != 0)
+                .map(|t| {
+                    (
+                        t.blend.min(0xFFFF) as u16,
+                        (t.lanes != NEUTRAL_LANES).then_some(t.lanes),
+                    )
+                });
+            drawn.or(*b).map(|(b, lanes)| match lanes {
                 Some(l) => format!("{s}:{b}:{l}"),
                 None => format!("{s}:{b}"),
             })

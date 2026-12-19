@@ -570,6 +570,10 @@ pub struct RetailObs {
     /// objects' seats, headings and clip words in place of the rewinds from
     /// RAM ([`Self::displayed_walker`], [`Self::displayed_clip`]).
     pub displayed_actors: Vec<super::displayed_sidecar::ActorRow>,
+    /// The battle seats' tint words the displayed pass drew with, from a
+    /// sidecar with `tint` rows: a blend the RAM's pass holds spent, in place
+    /// of `ram_read::displayed_tint_blend`'s reading of the RAM.
+    pub displayed_tints: Vec<super::displayed_sidecar::TintRow>,
 }
 
 /// One field actor's heading as a retail state holds it.
@@ -1085,6 +1089,7 @@ impl RetailObs {
             }),
             displayed: None,
             displayed_actors: Vec::new(),
+            displayed_tints: Vec::new(),
         };
         // A walking capture's frame is two passes old ([`super::walk_rewind`]);
         // a focus off the player is a poked or script-carried seat, which
@@ -2053,6 +2058,7 @@ impl RetailObs {
         // (`DisplayedFrame::battle_pose`, `LEGAIA_SEAT_BATTLE_DRAWN_CAM`).
         if self.class == StateClass::Battle {
             self.displayed = Some(d);
+            self.displayed_tints = sidecar.displayed_tints(&d);
             return;
         }
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {

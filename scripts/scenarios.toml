@@ -5134,6 +5134,15 @@ expected_active_scene = "stone"
 topics = ["battle", "enemy attack", "Gizam $2", "stone", "harvest"]
 
 [[scenarios]]
+label = "battle_stone_gizam_v2_strike_displayed"
+backup_fingerprint = "827540d5a32e161f97c209766c0ac51211b4016a59bc4ff9cfde6e80eb91cb9d"
+description = "stone battle, formation [0x41, 0x38]: Gizam $2 (seat 4, monster id 56) mid physical attack: category 3, action state 0x1E, recaptured with its displayed-frame sidecar. RETAIL disc: battle_stone_zenoir_v2_fire_claw_mid_cast, the state before it in the same harvest, played forward by autorun_battle_harvest.lua with no further RAM writes (the round's prompt, where the harvest's pokes land, is past the capture): the Fire Claw ends and the AI's Gizam strikes, saved 372 vsyncs in, 8 vsyncs into the strike loop, the vsync count of battle_stone_gizam_v2_strike (1728 + 372 = 2100). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them. Gizam's tint blend +0x0C, the last of the flash a cue group stamped on it, reads 64 on the displayed pass and 0 in the RAM (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "stone"
+topics = ["battle", "enemy attack", "Gizam $2", "stone", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_stone_zenoir_v2_fire_claw_mid_cast"
 backup_fingerprint = "050f3ca6f5b7d9b6ddf548b1a9df666200d31e33a2ada4dadf40c8ca47c20333"
 description = "stone battle, formation [0x41, 0x38]: Zenoir $2 (seat 3, monster id 65) mid-cast Fire Claw (spell 0x2B): category 2, action state 0x2B. RETAIL disc: stone_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH, LEGAIA_WOUND); the action is the AI's own. Saved 1728 vsyncs in."
