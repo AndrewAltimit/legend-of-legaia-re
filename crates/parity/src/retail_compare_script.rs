@@ -322,6 +322,8 @@ const PAGER_TYPING: i32 = 0x0B;
 const PAGER_GONE: u32 = 0x801F_273C;
 /// The scroll word `_DAT_801F2738`.
 const PAGER_SCROLL: u32 = 0x801F_2738;
+/// The scroll speed and skip latch `_DAT_801F2750`.
+const PAGER_SPEED: u32 = 0x801F_2750;
 /// The row table `_DAT_801F3540[]`: a pointer to each row's `0x1F` lead.
 const PAGER_ROWS: u32 = 0x801F_3540;
 /// Slots of the row table read: the three-row window and the row a scroll
@@ -370,6 +372,7 @@ pub fn pager_phase(ram: &[u8], base: u32) -> Option<PagerPhase> {
         rows,
         scroll: game_anchors::u32_at(ram, PAGER_SCROLL) as i32,
         counter,
+        speed: game_anchors::u32_at(ram, PAGER_SPEED) as i32,
     })
 }
 
@@ -949,6 +952,7 @@ mod tests {
                 rows: vec![0x6A5, 0x6CA],
                 scroll: 0,
                 counter: 19,
+                speed: 0,
             })
         );
         // A page that waits is no mid-page phase.

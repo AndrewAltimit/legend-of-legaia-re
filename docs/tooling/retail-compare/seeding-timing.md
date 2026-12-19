@@ -437,7 +437,11 @@ Three cases need more care:
   ticks each (op `0x1E` then a `09 4` wait, `32` units at `24` a tick), and the scroll rolls on
   the tick its op runs. A state taken on the tick of the change (the wait `+0x54` still at its set
   value) has one lag tick at the new rates and one at the other pair (`scroll_ticks_before_set`,
-  `scroll_previous_rates`). With the current rates for both, the drum was a roll off on four of
+  `scroll_previous_rates`, which walks the program from the wait round to it again and keeps the
+  rates of the wait before). `koin3`'s drum runs the same loop with each change behind a branch on
+  flag `0x4F3` (`2F 14` / `2F 13`). With the flag down the loop only sets its wait again, at
+  `dy 2`, so both lag ticks rolled: the points-box still's marquee stood six rows off while the
+  dance hall's other rate was taken for it. With the current rates for both, the drum was a roll off on four of
   the five retail dance states; corrected, `minigame_dance_retail_ready` reads `.991` (from
   `.981`), `_judged` `.988` (from `.971`) and `_go_in` `.993` (from `.992`). No other state in the
   library holds such a program on such a tick.

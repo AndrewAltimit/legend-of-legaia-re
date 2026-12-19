@@ -814,43 +814,72 @@ pub(super) fn scroll_ticks_before_set(ram: &[u8], n: u32, step: u8, lag: i32) ->
     (idle + 1 < lag).then_some(lag - (idle + 1))
 }
 
-/// The rates a scroller's program set before its current ones: its scroll
-/// ops (`0x1E a dx dy x y w h`) on this rect, when they carry exactly two
-/// rate pairs and the current is one of them - the dance hall's drum
-/// alternates `dy 2` and `dy 0` two ticks each, so a state taken on the tick
-/// its program switched shows, two frames back, the other pair's roll.
-/// `None` for any other program.
+/// The rates a scroller rolled at before its program reached the wait it is
+/// parked on: the program walked forward from that wait, under the state's
+/// flags, until it comes round to the wait again, and the rates it held on
+/// the wait before. The dance hall's drum alternates `dy 2` and `dy 0` two
+/// ticks each, so a state taken on the tick its program switched shows, two
+/// frames back, the other pair's roll. `koin3`'s guards the switch with flag
+/// `0x4F3` (`2F 14`, branch when clear) and, with the flag down, comes back to
+/// the same wait at the same rates: a wait set on the state's tick is then
+/// no change of rate. `None` for a program with any other op on the way, one
+/// that does not come round, or one whose rates at the wait are not `current`.
 pub(super) fn scroll_previous_rates(
     ram: &[u8],
     n: u32,
     rect: (u16, u16, u16, u16),
     current: [i16; 2],
 ) -> Option<[i16; 2]> {
-    const SCROLL_OP: i16 = 0x1E;
-    const SCROLL_OP_WORDS: u32 = 8;
     let buf = game_anchors::u32_at(ram, n + 0x48);
     if (buf & 0xFFE0_0000) != 0x8000_0000 {
         return None;
     }
-    let word = |i: u32| game_anchors::i16_at(ram, buf + i * 2);
-    let mut pairs: Vec<[i16; 2]> = Vec::new();
-    for i in 0..CYCLER_PROGRAM_WORDS - SCROLL_OP_WORDS {
-        let on_rect = [4u32, 5, 6, 7]
-            .iter()
-            .zip([rect.0, rect.1, rect.2, rect.3])
-            .all(|(&o, v)| word(i + o) as u16 == v);
-        if word(i) == SCROLL_OP && on_rect {
-            let pair = [word(i + 2), word(i + 3)];
-            if !pairs.contains(&pair) {
-                pairs.push(pair);
+    let word = |i: i32| game_anchors::i16_at(ram, buf.wrapping_add_signed(i * 2));
+    let parked = i32::from(game_anchors::i16_at(ram, n + 0x70));
+    // The loop the wait stands in: the nearest head behind it.
+    let mut head = (0..parked - 1)
+        .rev()
+        .find(|&i| word(i) == 0x1A && word(i + 1) == 0x4000)
+        .map(|i| i + 2)?;
+    let (mut pc, mut rates, mut before) = (parked, current, current);
+    for _ in 0..CYCLER_PROGRAM_WORDS {
+        match word(pc) {
+            // Loop head and end (forever).
+            0x1A if word(pc + 1) == 0x4000 => {
+                head = pc + 2;
+                pc = head;
             }
+            0x1B => pc = head,
+            0x1E => {
+                let on_rect = [rect.0, rect.1, rect.2, rect.3]
+                    .iter()
+                    .zip(4..)
+                    .all(|(&v, o)| word(pc + o) as u16 == v);
+                if !on_rect {
+                    return None;
+                }
+                rates = [word(pc + 2), word(pc + 3)];
+                pc += 8;
+            }
+            // A branch on a system flag set (0x13) or clear (0x14).
+            0x2F if matches!(word(pc + 1), 0x13 | 0x14) => {
+                let taken = retail_system_flag(ram, word(pc + 2)) == (word(pc + 1) == 0x13);
+                pc += 4 + if taken { i32::from(word(pc + 3)) } else { 0 };
+            }
+            0x09 => {
+                pc += 2;
+                if pc == parked {
+                    return (rates == current).then_some(before);
+                }
+                before = rates;
+            }
+            _ => return None,
+        }
+        if !(0..CYCLER_PROGRAM_WORDS as i32).contains(&pc) {
+            return None;
         }
     }
-    match pairs.as_slice() {
-        [a, b] if *a == current => Some(*b),
-        [a, b] if *b == current => Some(*a),
-        _ => None,
-    }
+    None
 }
 
 /// Rotate a `w x h` rect **right** by `dx` and **down** by `dy` - the inverse

@@ -242,9 +242,34 @@ pub struct PagerPhase {
     /// pager actor's `+0x54`, and in a fresh box's load call (`2`) the gone
     /// countdown `_DAT_801F273C` a `0x48` collapse left.
     pub counter: i32,
+    /// The scroll speed `_DAT_801F2750`: `0x24` while a page types, `0x25`
+    /// once a press has skipped it.
+    pub speed: i32,
 }
 
 impl PagerPhase {
+    /// The units a vsync the scroll arm `state` takes off the scroll word at
+    /// `speed`: the speed itself (`0x801D8B8C..0x801D8BA8`,
+    /// `0x801D8D28..0x801D8D48`), less its quarter in the arm that scrolls a
+    /// last page away (`0x801D8E6C..0x801D8E90`).
+    fn scroll_rate(state: u8, speed: i32) -> i32 {
+        if state == 0x0F {
+            speed - (speed >> 2)
+        } else {
+            speed
+        }
+    }
+
+    /// Whether a window scrolled to `scroll` at `speed` has made as many of
+    /// the arm's calls as this phase has. The words alone do not say: a
+    /// capture whose player skipped the page scrolls `28` units a vsync in
+    /// the arm `0x0F` and the replay, which pressed nothing, `27`, so two
+    /// calls read `-168` and `-162` (`koin3_disco_king_points_box_displayed`).
+    fn scrolled_as_far(&self, scroll: i32, speed: i32) -> bool {
+        scroll * Self::scroll_rate(self.state, self.speed)
+            <= self.scroll * Self::scroll_rate(self.state, speed)
+    }
+
     /// The pager states this phase stands for: the mid-page arms other than
     /// the typing one, which [`ScriptGate::typing`] carries, and the picker
     /// arms ([`Self::is_picker`]).
@@ -320,10 +345,11 @@ impl ScriptGate {
             .map(|p| {
                 let rows: Vec<String> = p.rows.iter().map(usize::to_string).collect();
                 format!(
-                    ":p{}.{}.{}.{}",
+                    ":p{}.{}.{}.{}.{}",
                     p.state,
                     p.scroll,
                     p.counter,
+                    p.speed,
                     rows.join("-")
                 )
             })
@@ -376,10 +402,11 @@ impl ScriptGate {
                     f.next()?.parse().ok()?,
                 ));
             } else if let Some(p) = tail.strip_prefix('p') {
-                let mut f = p.splitn(4, '.');
+                let mut f = p.splitn(5, '.');
                 let state = f.next()?.parse().ok()?;
                 let scroll = f.next()?.parse().ok()?;
                 let counter = f.next()?.parse().ok()?;
+                let speed = f.next()?.parse().ok()?;
                 let rows = f
                     .next()?
                     .split('-')
@@ -391,6 +418,7 @@ impl ScriptGate {
                     rows,
                     scroll,
                     counter,
+                    speed,
                 });
             } else if let Some(f) = tail.strip_prefix('f') {
                 let (t, a) = f.split_once('.')?;
@@ -652,7 +680,7 @@ impl ScriptGate {
             s => {
                 w.phase.retail_state() == s
                     && d.window_row_leads() == p.rows
-                    && (s == 0x0D || w.scroll <= p.scroll)
+                    && (s == 0x0D || p.scrolled_as_far(w.scroll, w.speed))
             }
         }
     }
@@ -1716,6 +1744,7 @@ mod tests {
                 rows: vec![0xC33, 0xC3C, 0xC5A],
                 scroll: -144,
                 counter: 0,
+                speed: 0x24,
             }),
             ..g
         };
@@ -1726,6 +1755,7 @@ mod tests {
                 rows: Vec::new(),
                 scroll: 0,
                 counter: 7,
+                speed: 0x24,
             }),
             ..g
         };
@@ -1742,6 +1772,7 @@ mod tests {
                 rows: vec![0x4C8],
                 scroll: 0,
                 counter: 12,
+                speed: 0x24,
             }),
             ..g.clone()
         };
@@ -1759,6 +1790,17 @@ mod tests {
         assert!(PagerPhase::applies(0x11) && PagerPhase::applies(0x18));
         assert!(!PagerPhase::applies(0x19) && !PagerPhase::applies(0x10));
         assert_eq!(ScriptGate::from_env(&g.to_env()), Some(g));
+        // Two 3-vsync calls of the arm 0x0F: -168 on a skipped page, -162 on
+        // the replay's, and one call is not two.
+        let away = PagerPhase {
+            state: 0x0F,
+            rows: Vec::new(),
+            scroll: -168,
+            counter: 0,
+            speed: 0x25,
+        };
+        assert!(away.scrolled_as_far(-162, 0x24) && away.scrolled_as_far(-168, 0x25));
+        assert!(!away.scrolled_as_far(-81, 0x24) && !away.scrolled_as_far(-84, 0x25));
         assert_eq!(ScriptGate::from_env("13:0c8:1:2:74"), None);
         assert_eq!(ScriptGate::from_env("13:0c83:1:2"), None);
     }

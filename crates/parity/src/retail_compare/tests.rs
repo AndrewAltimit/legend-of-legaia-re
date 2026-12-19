@@ -628,15 +628,38 @@ fn a_scroller_that_switched_on_the_states_tick_takes_back_the_other_rate() {
         scroll_previous_rates(&ram, node, rect, [0, 2]),
         Some([0, 0])
     );
+    put16(&mut ram, node + 0x70, 24);
     assert_eq!(
         scroll_previous_rates(&ram, node, rect, [0, 0]),
         Some([0, 2])
     );
+    put16(&mut ram, node + 0x70, 14);
     // Set a tick ago: the whole lag rolled at the current rates.
     put16(&mut ram, node + 0x54, 8);
     assert_eq!(scroll_ticks_before_set(&ram, node, 3, 2), None);
     // A rate the program does not hold names no previous one.
     assert_eq!(scroll_previous_rates(&ram, node, rect, [0, 5]), None);
+    // `koin3`'s program guards each change with flag `0x4F3`: with it down the
+    // drum rolls on at `dy 2` and only its wait is set again; with it up the
+    // program alternates and holds `dy 0` while the flag stands.
+    let words: [i16; 43] = [
+        -1, 0, 0x1E, 0, 0, 2, 0x280, 0, 8, 0x100, 0x1A, 0x4000, 0x09, 4, 0x2F, 0x14, 0x4F3, 22,
+        0x1E, 0, 0, 0, 0x280, 0, 8, 0x100, 0x09, 4, 0x2F, 0x13, 0x4F3, -6, 0x1E, 0, 0, 2, 0x280, 0,
+        8, 0x100, 0x1B, 8, 0x4000,
+    ];
+    for (i, w) in words.iter().enumerate() {
+        put16(&mut ram, buf + 2 * i as u32, *w);
+    }
+    assert_eq!(
+        scroll_previous_rates(&ram, node, rect, [0, 2]),
+        Some([0, 2])
+    );
+    ram[(0x8008_5758 & 0x1F_FFFF) + (0x4F3 >> 3)] = 0x80 >> (0x4F3 & 7);
+    put16(&mut ram, node + 0x70, 28);
+    assert_eq!(
+        scroll_previous_rates(&ram, node, rect, [0, 0]),
+        Some([0, 0])
+    );
 }
 
 /// A clip cursor is taken back by the display lag the way the anim tick
