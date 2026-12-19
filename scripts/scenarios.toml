@@ -3309,6 +3309,15 @@ topics = ["battle", "boss", "Cort", "evolved Cort", "jouine", "PROT 0968", "card
 
 
 [[scenarios]]
+label = "cort_evolved_card_first_menu_displayed"
+backup_fingerprint = "0efbc68939cba51e7150c890ace77c90fee85f48eae52e75412b46e85700b4cb"
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jouine"
+description = "Evolved-Cort fight (scene jouine, formation [0xB5]) at the first command input (flow ctx[+6] = 0x1E), retail executable, recaptured with its displayed-frame sidecar: the frame of cort_evolved_card_first_menu again (the same camera words, loader-B tracker 0x49 and backdrop weight 3264 in RAM; the rand() seed differs). The prompt opens with the arrival's backdrop weight still falling 64 a vsync and the menu glide walking the camera; the sidecar holds the displayed pass's battle view build and the flesh cycler's cell uploads (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar). Kept beside the original, which stays the staging source of the evolved-Cort casts."
+topics = ["battle", "boss", "Cort", "evolved Cort", "jouine", "PROT 0968", "displayed sidecar"]
+
+[[scenarios]]
 slot = 255
 label = "gaza2_card_first_menu"
 superseded_by = "gaza2_card_first_menu_displayed"

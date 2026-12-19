@@ -2316,14 +2316,20 @@ impl RetailBattle {
     /// it `64` a vsync of the two lagging passes higher, up to the highest
     /// ceiling. `koru_pre_*` (Gala's Lightning Storm in its Done band, latch
     /// `0`, step `3`) holds `896`; its displayed frame drew `1280`, two step-`3`
-    /// passes back (`image` `.985` to `.991`).
+    /// passes back (`image` `.985` to `.991`). A round prompt is the same
+    /// pass with nothing in flight: the evolved Cort's first prompt opens
+    /// with the arrival's full weight still falling
+    /// (`cort_evolved_card_first_menu_displayed` holds `3264`; its displayed
+    /// frame drew `3648`, two step-`3` passes back, where the replay's gate
+    /// on the arrival column stood at `3456` and drew the backdrop's streaks
+    /// a red step bright: `.9765` to `1.0000`).
     pub fn displayed_backdrop_cue(&self) -> Option<u16> {
         if let Some(w) = self.close_up_backdrop_cue() {
             return Some(w);
         }
         if self.backdrop_latch == 0
             && self.capture_band_backdrop_cue().is_none()
-            && matches!(self.seed_plan(), SeedPlan::Action { .. })
+            && matches!(self.seed_plan(), SeedPlan::Action { .. } | SeedPlan::Prompt)
             && let Some(w) = self.backdrop_cue.filter(|&w| w > 0)
         {
             return Some(w.saturating_add(64 * self.display_pass_lag).min(0x1000));

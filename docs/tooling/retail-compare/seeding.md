@@ -268,6 +268,15 @@ Both recaptures replay the original's recipe to the same frame counter and camer
 diagnostic sweep had found, where the RAM's walk-back stood it a step short; the recapture
 scores `.8029` without the seat. The Doomsday recapture's screen is the original's to the pixel.
 
+The evolved Cort's first prompt lost a red step along the backdrop's streaks on both its original
+and its recapture, and the camera was not the cause. The prompt opens with the arrival's backdrop
+weight still falling: the depth-cue pass takes `step << 6` off the pair's `+0x78` on every pass
+the latch is down (`0x800506C4..0x80050714`), so the frame on screen drew the weight two passes
+higher than the RAM's `3264`, at `3648`. The replay's gate on the arrival column stood at `3456`.
+The falling weight is seated on a round prompt as it is on an action
+(`RetailBattle::displayed_backdrop_cue`), and both stills read `1.0000` (the original from
+`.9946`). Grade `disassembly` + `capture`.
+
 A harvest recipe does not replay to its original's frame: the run walks, fights and picks
 on the emulator's own timing, and the interpreter the recorder needs paces it otherwise than
 the recompiler the harvests ran on. Their recaptures are other fights' frames of the same
