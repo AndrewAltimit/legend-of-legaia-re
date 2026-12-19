@@ -639,6 +639,8 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_hud_glide`, the combo cluster's age). Set by the
     /// retail-compare image channel.
     pub seat_hud_glides: Vec<legaia_engine_capture::hud_glide::HudGlideSeat>,
+    /// A gate film has stood its plates on [`Self::seat_hud_glides`].
+    pub film_hud_glides_seated: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_HUD_CLOSE=<actor>,<member>`: the engine seats the
     /// capture's closing HUD glides name - the finished actor and the
     /// readout bar's member (`World::seat_battle_hud_close`). Set by the
@@ -1971,6 +1973,7 @@ impl ScreenshotConfig {
                 let (a, m) = v.split_once(',')?;
                 Some((a.trim().parse().ok()?, m.trim().parse().ok()?))
             }),
+            film_hud_glides_seated: std::cell::Cell::new(false),
             seat_hud_glides: std::env::var("LEGAIA_SEAT_HUD_GLIDES")
                 .map(|v| legaia_engine_capture::hud_glide::HudGlideSeat::list_from_env(&v))
                 .unwrap_or_default(),

@@ -78,6 +78,12 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   Seated on the stored colour alone, the first pass stepped the replay's own
   word: `nilboa_aluru_v2_aluru_cannon`'s ground stood a step bright for three
   passes.
+- **Plates.** A state saved inside the action's opening glides holds the actor plaque and the
+  target plaque part-way along (`ctx[+0x11B4]`'s records). The replay raised them on its own
+  timing, so at the gate the child stands each on the elapsed the RAM's record holds
+  (`LEGAIA_SEAT_W87K_HUD_GLIDES_RAM`, seated in place of the still's displayed-frame
+  `LEGAIA_SEAT_HUD_GLIDES`). `jou_noa_super_tempest_open` opens nine frames into both glides;
+  unseated, its first four pairs showed the plates landed against retail's still rising.
 - **Ground.** The child places each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`)
   and not, as a still does, on the displayed frame's ground. The film continues from the
   gate on the RAM's clip cursors, so a walker placed two passes back would start that

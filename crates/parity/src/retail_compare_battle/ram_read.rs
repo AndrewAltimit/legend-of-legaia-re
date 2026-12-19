@@ -2403,6 +2403,7 @@ impl RetailBattle {
                 game_anchors::u8_at(ram, ctx + HUD_GLIDE_TABLE + s * HUD_GLIDE_STRIDE) == 0
             }),
             combo_close: combo_close_values(ram, ctx),
+            hud_glides_ram: hud_glide_seats(ram, ctx, 0),
             hud_glides: {
                 // Taken back over the two passes' own steps, as the
                 // round-prompt and landed seats below are: a glide's

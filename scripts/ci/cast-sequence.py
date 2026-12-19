@@ -2119,6 +2119,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     ram_ground = env.pop("LEGAIA_BATTLE_GROUND_SNAP_RAM", None)
     if a.physical and ram_ground is not None:
         env["LEGAIA_BATTLE_GROUND_SNAP"] = ram_ground
+    # The HUD's glides the same way: the still seats each on the elapsed the
+    # displayed frame shows, and a film's gate stands on the RAM's, the
+    # records as the state holds them (`LEGAIA_SEAT_W87K_HUD_GLIDES_RAM`). The
+    # engine seats them at the film's gate. A harness seat.
+    ram_glides = env.pop("LEGAIA_SEAT_W87K_HUD_GLIDES_RAM", None)
+    if a.physical and ram_glides is not None:
+        env["LEGAIA_SEAT_HUD_GLIDES"] = ram_glides
     # The effect pool the same way: the still seats the displayed frame's
     # children, whose rewind drops every child born inside the display lag,
     # and a film's walker runs on from the RAM's pool

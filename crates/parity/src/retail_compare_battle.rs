@@ -760,6 +760,10 @@ pub struct RetailBattle {
     /// The HUD widget glides in flight, each as the displayed frame shows
     /// it ([`HudGlideSeat`]); empty when every record has landed.
     pub hud_glides: Vec<HudGlideSeat>,
+    /// The glide table's in-flight records as the RAM holds them, no lag
+    /// taken off: what a film that runs on from the state's instant stands
+    /// its plates on.
+    pub hud_glides_ram: Vec<HudGlideSeat>,
     /// The combo cluster's closing values `(hits, total)` while its anchor
     /// glides back out (`hud_glide::combo_close_values`).
     pub combo_close: Option<(u8, u32)>,

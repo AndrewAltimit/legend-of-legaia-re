@@ -1536,6 +1536,18 @@ impl PlayWindowApp {
                     cam.arm_module_shot(end, raw_z, u32::from(left));
                 }
             }
+            // A gate film stands the action's plates where the state's glide
+            // table holds them (`LEGAIA_SEAT_HUD_GLIDES`, the RAM's records
+            // on a film): the replay raised them on its own timing, and a
+            // state saved inside the opening glides shows them still rising.
+            // The combo cluster's records are the host's and stay as played.
+            if on_gate && seat_now && !sc.film_hud_glides_seated.replace(true) {
+                for g in &sc.seat_hud_glides {
+                    if g.target[0] != 168 && g.target != [328, 168] {
+                        world.seat_battle_hud_glide(g.target, g.elapsed);
+                    }
+                }
+            }
             // A gate film seats the acting body's clip cursor on the gate
             // with the pose: the capture's own clip seeds are the displayed
             // frame's, two passes behind the RAM the gate stands on.
