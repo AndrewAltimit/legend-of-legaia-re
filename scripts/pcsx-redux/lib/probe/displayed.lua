@@ -28,7 +28,8 @@
 --   0x8003F348  FUN_8003F348 entry, the pool walk: the live fog records
 -- (`fogrec` rows), and at the frame driver's view build the draw-kind-4
 -- parts (`part` rows, with the ring-shape words +0xB4/+0xB6/+0xB8/+0xBA/+0xC8
--- and the mode word +0x9E; a `ppose` row with a mode-6 part's packed pose);
+-- and the mode word +0x9E; a `ppose` row with a mode-6 part's packed pose)
+-- and the draw-kind-5 mesh parts (`mpart` rows);
 -- see fog_records() and parts() below; and the field actors (`actor` rows,
 -- each placement's and placed object's position, angles and clip words; see
 -- actors()).
@@ -174,6 +175,19 @@ local function parts()
                     rows[#rows + 1] = string.format("ppose,%d,0x%08X,%d,%s",
                         pass, p, count, table.concat(hex))
                 end
+            end
+            -- A mesh part (draw kind +0x56 == 5: a model the stager record
+            -- names, drawn through the object path): one `mpart` row, the
+            -- `part` row's first twelve columns. Its position, banks, scale,
+            -- colour word and level are the part VM's, a pass at a time.
+            if mem.read_u32(p + 0x0C) == 0x80021DF4 and mem.read_u16(p + 0x56) == 5
+                and bit.band(mem.read_u32(p + 0x10) or 0, 8) == 0 then
+                rows[#rows + 1] = string.format(
+                    "mpart,%d,0x%08X,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    pass, p, mem.read_u32(p + 0x48) or 0,
+                    s16(mem.read_u16(p + 0x14)), s16(mem.read_u16(p + 0x16)), s16(mem.read_u16(p + 0x18)),
+                    s16(mem.read_u16(p + 0x24)), s16(mem.read_u16(p + 0x26)), s16(mem.read_u16(p + 0x28)),
+                    mem.read_u16(p + 0x72) or 0, mem.read_u32(p + 0x74) or 0, mem.read_u16(p + 0x78) or 0)
             end
             p = mem.read_u32(p)
             n = n + 1

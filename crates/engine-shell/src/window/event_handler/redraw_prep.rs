@@ -557,6 +557,31 @@ impl PlayWindowApp {
                         );
                     }
                 }
+                // A placement whose clip the gate's record changed inside the
+                // display lag takes the clip the displayed pass drew, which a
+                // capture's sidecar names (`LEGAIA_SEAT_W87H_DISPLAYED_CLIPS`,
+                // the flats).
+                let displayed: Vec<u16> = std::env::var("LEGAIA_SEAT_W87H_DISPLAYED_CLIPS")
+                    .map(|v| v.split(',').filter_map(|f| f.trim().parse().ok()).collect())
+                    .unwrap_or_default();
+                for c in sc
+                    .seat_object_clips
+                    .iter()
+                    .filter(|c| displayed.contains(&c.record))
+                {
+                    let world = &mut self.session.host.world;
+                    let special = world
+                        .placement_slot_of_flat(c.record)
+                        .and_then(|slot| self.npc_bundle_special.get(&slot).copied())
+                        .unwrap_or(false);
+                    world.seed_displayed_placement_clip(
+                        c.record,
+                        c.clip,
+                        self.npc_anim_bundles.0.as_ref(),
+                        self.npc_anim_bundles.1.as_ref(),
+                        special,
+                    );
+                }
                 for c in &sc.seat_object_clips {
                     self.session.host.world.seed_object_prop_clip(
                         usize::from(c.record),

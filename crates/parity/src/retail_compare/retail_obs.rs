@@ -1526,6 +1526,19 @@ impl RetailObs {
                 .map(|c| self.displayed_clip(*c))
                 .collect();
             env.push(("LEGAIA_SEAT_OBJECT_CLIPS", object_clips_env(&clips)));
+            // The flats whose displayed clip is not the RAM's: a clip the
+            // gate's record bound inside the display lag. The child binds
+            // the displayed one for these (`World::seed_displayed_placement_clip`).
+            let rebound: Vec<String> = self
+                .object_clips
+                .iter()
+                .zip(&clips)
+                .filter(|(ram, shown)| ram.clip != shown.clip)
+                .map(|(ram, _)| ram.record.to_string())
+                .collect();
+            if !rebound.is_empty() {
+                env.push(("LEGAIA_SEAT_W87H_DISPLAYED_CLIPS", rebound.join(",")));
+            }
         }
         if let Some(c) = self.player_clip {
             env.push(("LEGAIA_SEAT_PLAYER_CLIP", object_clips_env(&[c])));
@@ -2085,6 +2098,14 @@ impl RetailObs {
                 &parts,
                 |node| sidecar.displayed_part_pose(&d, node),
             );
+        }
+        // The mesh parts the displayed pass drew, on its own words: a part's
+        // level and colour word are its VM's, which the RAM's rewind takes
+        // back along rates it can only read off the newest pass.
+        if self.class == StateClass::Field
+            && let Some(parts) = sidecar.displayed_mesh_parts(&d)
+        {
+            self.mesh_parts = super::seeds::retail_mesh_parts_displayed(ram, &parts);
         }
         if self.player.is_none() || self.seat_eye.is_none() {
             return;

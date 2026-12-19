@@ -234,6 +234,9 @@ pub struct Sidecar {
     pub fog: Vec<FogRecord>,
     pub parts: Vec<PartRow>,
     pub poses: Vec<PartPose>,
+    /// The draw-kind-5 mesh parts (`mpart` rows, a [`PartRow`] with no
+    /// shape words), in a sidecar that records them.
+    pub mesh_parts: Vec<PartRow>,
     pub cells: Vec<CellUpload>,
     pub actors: Vec<ActorRow>,
 }
@@ -247,7 +250,12 @@ pub fn path_for(state: &Path) -> PathBuf {
 
 impl Sidecar {
     /// The sidecar beside `state`, if there is one and it parses.
+    /// `LEGAIA_DIAG_W87H_NO_SIDECAR=1` reads none: the same state seated on
+    /// its RAM alone, the "without the sidecar" figure of a recapture.
     pub fn load(state: &Path) -> Option<Self> {
+        if std::env::var_os("LEGAIA_DIAG_W87H_NO_SIDECAR").is_some() {
+            return None;
+        }
         let text = std::fs::read_to_string(path_for(state)).ok()?;
         Self::parse(&text)
     }
@@ -263,6 +271,8 @@ impl Sidecar {
                 out.fog.push(parse_fog(rest)?);
             } else if let Some(rest) = line.strip_prefix("part,") {
                 out.parts.push(parse_part(rest)?);
+            } else if let Some(rest) = line.strip_prefix("mpart,") {
+                out.mesh_parts.push(parse_part(rest)?);
             } else if let Some(rest) = line.strip_prefix("cell,") {
                 out.cells.push(parse_cell(rest)?);
             } else if let Some(rest) = line.strip_prefix("actor,") {
@@ -305,6 +315,19 @@ impl Sidecar {
                     .copied()
                     .collect()
             })
+    }
+
+    /// The draw-kind-5 mesh parts of the displayed pass, in a sidecar that
+    /// records them (one with an `mpart` row on any pass: a recorder that
+    /// writes them writes every pass's, so a pass with none drew none).
+    pub fn displayed_mesh_parts(&self, d: &DisplayedFrame) -> Option<Vec<PartRow>> {
+        (!self.mesh_parts.is_empty()).then(|| {
+            self.mesh_parts
+                .iter()
+                .filter(|p| p.pass == d.pass)
+                .copied()
+                .collect()
+        })
     }
 
     /// The field actors of the displayed pass, when the sidecar recorded

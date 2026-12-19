@@ -2547,6 +2547,38 @@ pub fn retail_mesh_parts(
         .collect()
 }
 
+/// [`retail_mesh_parts`] as a capture's displayed-frame sidecar recorded the
+/// parts on the displayed pass (`mpart` rows,
+/// [`super::displayed_sidecar::PartRow`]): the mesh-bearing parts that pass
+/// drew, in its list order, each on the position, banks, scale, colour word
+/// and level its draw read. A part seated inside the lag is not among the
+/// pass's rows, so the rule [`spawned_inside_lag`] infers is not needed.
+pub fn retail_mesh_parts_displayed(
+    ram: &[u8],
+    parts: &[super::displayed_sidecar::PartRow],
+) -> Vec<legaia_engine_core::world::ambient::SpriteArmSeed> {
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    parts
+        .iter()
+        .filter_map(|p| {
+            let rec = p.record.checked_sub(base)?;
+            (rec < 0x10_0000).then_some(())?;
+            let model_sel = game_anchors::i16_at(ram, base + rec);
+            (5..0x4000).contains(&model_sel).then_some(())?;
+            Some(legaia_engine_core::world::ambient::SpriteArmSeed {
+                record_off: rec,
+                pos: p.pos,
+                rot: p.rot,
+                scale: p.scale,
+                colour: p.colour,
+                level: p.level,
+                pose: Vec::new(),
+                shape: None,
+            })
+        })
+        .collect()
+}
+
 /// Whether part `node` was seated inside the display lag, so the displayed
 /// frame did not draw it: its record's program is a straight run into one
 /// `WAIT` and its `HALT` (the wait the part's life), and its wait `+0x54`,

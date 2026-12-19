@@ -147,7 +147,8 @@ lists (tick `FUN_80021DF4`, `+0x56 == 4`, not halted): its node, record `+0x48`,
 `+0x24..+0x28`, scale `+0x72`, colour word `+0x74`, level `+0x78`, the shape words
 `+0xB4 / +0xB6 / +0xB8 / +0xBA / +0xC8` (a ring's radii, heights and length; a sheet's size)
 and mode word `+0x9E`, and for a mode-`6` part (`+0x5A == 6`) a `ppose` row with its packed
-pose (the block `*(+0x4C)`, entries from `+8`). At the same point it writes an `actor` row for
+pose (the block `*(+0x4C)`, entries from `+8`). A draw-kind-5 part (`+0x56 == 5`, a mesh the
+stager record names) takes an `mpart` row, the `part` row's first twelve columns. At the same point it writes an `actor` row for
 each field actor (tick `FUN_8003BC08`: the placements and the placed objects): its node, flat
 index `+0x50`, flag word `+0x10`, position, angles `+0x24` / `+0x26` / `+0x28` and clip words,
 as the update sweeps left them after the walk kernel's legs, the motion streams and the anim tick
@@ -171,6 +172,7 @@ From the displayed pass (`RetailObs::seat_displayed_sidecar`, `retail_compare::d
 | `LEGAIA_SEAT_FOG`, the pool the displayed pass's walk set out from (empty when it found no live record) | the RAM's records rolled back ([the fog pool](seeding-timing.md#the-fog-pool)) |
 | `LEGAIA_SEAT_SPRITE_ARMS`, the parts the displayed pass drew, on its position, banks, scale, colour and level (in an older sidecar, pose entries and shape from the RAM's node) | the RAM's parts taken back the lag a vsync at a time |
 | The parts' shape words and packed poses, where recorded | the RAM's words taken back along their rates, and its pose cursor rewound |
+| `LEGAIA_SEAT_MESH_PARTS`, the mesh parts the displayed pass drew (`mpart` rows), a part halted inside the lag among them | the RAM's live parts taken back along their rates |
 | `LEGAIA_SEAT_VRAM_RECTS`: each CLUT cell's last upload at or before the displayed pass (`LoadImage` queues behind the table drawn before it) | the RAM's reconstruction of the same rect |
 | `LEGAIA_SEAT_SHOT_EYE=X,Y` (a field state with the shake live on the displayed pass) | nothing: a scripted shot draws from this eye X / Y, its jitter pair in it |
 | `LEGAIA_SEAT_WALKERS`, `LEGAIA_SEAT_PLACEMENTS`, `LEGAIA_SEAT_HEADINGS` and `LEGAIA_SEAT_OBJECT_CLIPS` on the `actor` rows of the flats they name | the walker rewind ([ambient walkers](seeding-timing.md#ambient-walkers)), the movers' step back, a beat's landed heading, and the clip cursor taken back by the lag |
@@ -185,6 +187,58 @@ reconstruction already gives, and two thirds of what is left is the box, caught 
 `map01_tree_revival_cutscene_displayed` (`.9645`, the original `.9664`) stands on the
 original's frame counter and camera with its rings at another phase, most of them at level
 `0`, and reads the same with its shape and pose rows dropped.
+
+A clip the gate's record bound inside the display lag is the other thing an `actor` row settles.
+The RAM and a replay stood on the gate both hold the newer clip, and the clip seat leaves a clip
+the engine chose alone, so the cursor of the displayed pass's clip found nothing to land on. The
+flats whose displayed clip is not the RAM's go to the child as
+`LEGAIA_SEAT_W87H_DISPLAYED_CLIPS`, and it binds the displayed clip for them before the cursor is
+placed (`World::seed_displayed_placement_clip`, bound out of the slot's bank as a cue's re-target
+is). `concnow_noa_calls_displayed` (the `concnow` party's still paged one line on) holds Noa
+(flat `50`) on clip `21` cursor `120` on its displayed pass and on clip `20` a pass later: `.8677`
+on the newer clip, `.9907` bound, `.8913` with the sidecar unread.
+
+### Run-on recaptures
+
+A state run on with no input at all and saved with its sidecar
+(`autorun_field_walk_film.lua` under an empty pad schedule, `LEGAIA_SAVE_AT`) is a second frame
+of the same scene. It does not replace the still it was run on from, and it separates two
+causes: a residue that stays with the scene is the engine's or the seat's rule, and one that goes
+with the moment was that capture's. `LEGAIA_DIAG_W87H_NO_SIDECAR=1` scores a state with its
+sidecar unread, the "without" column.
+
+| Recapture (60 vsyncs on) | The still it ran on from | With the sidecar | Without |
+|---|---|---|---|
+| `field_kor_incense_notice_retail_displayed` | `.9429` | `.9999` | `.9239` |
+| `field_walled_collision_pin_displayed` | `.9725` | `.9963` | `.8771` |
+| `vell_fog_field_displayed` | `.9681` | `.9997` | `.9835` |
+| `koin1_field_route_walk_displayed` | `.9880` | `.9999` | `.9975` |
+| `garmel_zeto_appears_taunt_displayed` | `.9802` | `.9998` | `.9998` |
+| `juui1_vortex_entry_displayed` | `.9757` | `.9989` | `.9989` |
+| `juui1_vortex_party_flying_displayed` | `.9810` | `.9943` | `.9943` |
+| `juui1_vortex_noa_close_displayed` | `.9668` | `.9907` | `.9876` |
+| `concnow_field_door_hop_settled_displayed` | `.9982` | `.9915` | `.9915` |
+| `minigame_dance_retail_dancing_displayed` | `.9796` | `.9761` | `.9761` |
+| `map01_field_door_hop_displayed` | `.9854` | `.9852` | `.9852` |
+| `credits_rimelm_walkaway_pcsx_displayed` | `.9887` | `.9872` | `.9872` |
+| `conc3_mist_night_free_displayed` | `.9893` | `.9885` | `.9885` |
+| `garmel_zeto_appears_rising_displayed` | `.9804` | `.9034` | `.8753` |
+
+The Sol Tower notice and the overworld mist close on their sidecars' part and fog rows, as the
+register's row for the notice expected, and the `vell` forest on its pool's. The taunt's still
+shows its box a line short of the page the RAM holds, and the run-on frame, its page up and
+waiting, has no such gap. The vortex frames take their mesh parts from the `mpart` rows, a shard
+halted inside the lag among them. The dance, `map01`, credits and `conc3` frames keep their
+stills' residue, so that residue is the scene's and not the moment's.
+
+`garmel_zeto_appears_rising_displayed` is a frame the image child does not reach as retail does.
+The record clears system flag `0x0B` at `+0x547` and types its box four vsyncs later
+(`autorun` probe of the still it ran on from: the flag at vsync `11`, the pager typing from
+`15`), with the teleport column's rings and cylinder still winding down behind the text. The
+engine played on from that still does the same (a walk film's `default_arm_parts` column: `5`
+parts `48` vsyncs after the flag, `0` after `140`, retail's counts). The image child's replay of
+the record from its start clears the flag at tick `975` and opens the box at `1128`, by which
+time every ring has run out, so its frame has no column.
 
 A battle state takes one seat from its sidecar: the camera the displayed pass's battle view
 build read (`DisplayedFrame::battle_pose`), handed to the image child as

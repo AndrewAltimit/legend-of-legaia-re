@@ -73,6 +73,11 @@ impl World {
         }
     }
 
+    /// The placement slot of the placement whose flat MAN index is `flat`.
+    pub fn placement_slot_of_flat(&self, flat: u16) -> Option<u8> {
+        self.ambient_seat_slot(flat)
+    }
+
     /// The placement slot of the ambient walker whose flat MAN index is
     /// `flat`: a stream-bound placement whose stream carries a walk op.
     pub fn ambient_walker_slot(&self, flat: u16) -> Option<u8> {
@@ -105,6 +110,42 @@ impl World {
         let Some(slot) = self.ambient_walker_slot(flat) else {
             return false;
         };
+        self.bind_seated_clip(slot, clip, scene_bundle, locomotion_bundle, spawn_party)
+    }
+
+    /// Capture alignment for the retail comparison: put the placement whose
+    /// flat MAN index is `flat` on the clip the displayed pass drew it with,
+    /// where a capture's sidecar recorded that pass and the clip is not the
+    /// one the state's RAM holds. The gate's record bound the newer clip
+    /// inside the display lag (`concnow` `P2[13]` turns flat `50` from clip
+    /// `21` to `20` one pass before the save), and a replay stood on the
+    /// gate holds the newer one too. Bound as
+    /// [`Self::seed_ambient_walker_clip`] binds a walker's.
+    pub fn seed_displayed_placement_clip(
+        &mut self,
+        flat: u16,
+        clip: u8,
+        scene_bundle: Option<&legaia_actor_formats::player_anm::PlayerAnmBundle>,
+        locomotion_bundle: Option<&legaia_actor_formats::player_anm::PlayerAnmBundle>,
+        spawn_party: bool,
+    ) -> bool {
+        let Some(slot) = self.ambient_seat_slot(flat) else {
+            return false;
+        };
+        self.bind_seated_clip(slot, clip, scene_bundle, locomotion_bundle, spawn_party)
+    }
+
+    /// Bind `clip` on placement `slot` as the cue drain binds a re-target,
+    /// when the slot plays another: out of the slot's bank, refused on
+    /// another skeleton, the cursor at frame `0` for the clip seat to place.
+    fn bind_seated_clip(
+        &mut self,
+        slot: u8,
+        clip: u8,
+        scene_bundle: Option<&legaia_actor_formats::player_anm::PlayerAnmBundle>,
+        locomotion_bundle: Option<&legaia_actor_formats::player_anm::PlayerAnmBundle>,
+        spawn_party: bool,
+    ) -> bool {
         if self
             .npcs
             .clip_cursors

@@ -715,6 +715,13 @@ impl PlayWindowApp {
                 s.field_78,
             );
         }
+        // The ambient part tree by stager record: how many parts of each
+        // record are live, against a retail actor-list walk's `+0x48` census.
+        let mut live: std::collections::BTreeMap<usize, usize> = Default::default();
+        for p in w.ambient.fx.iter().filter(|p| !p.finished) {
+            *live.entry(p.record_off).or_insert(0) += 1;
+        }
+        eprintln!("capture ambient parts by record: {live:x?}");
         for c in w.field_vm.channels.iter().filter(|c| c.object_bind) {
             eprintln!(
                 "capture object channel {}: at ({}, {}, {}) scale {} flags {:#x}",
