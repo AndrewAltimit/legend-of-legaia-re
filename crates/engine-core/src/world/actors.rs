@@ -1566,8 +1566,36 @@ impl World {
             && let Some(slot) = self.player_actor_slot
             && let Some(a) = self.actors.get(usize::from(slot))
         {
+            // The player's settle samples the ladder a pass behind the
+            // rungs a frame draws: its tick `FUN_801D1344` leads list 0 and
+            // the oscillators `FUN_801DA930` (and the ramp pool
+            // `FUN_80036D80`) follow it there, so the floor it glides to is
+            // the one the pass before left, while a placement (list 2) reads
+            // this pass's. A position before a step is `pos - vel`
+            // (`0x801DA9B0..0x801DAA34`). `concnow`'s sidecar rows hold the
+            // player on `-232` beside Noa's `-233` on one pass, and on
+            // `-233` the pass after.
+            let mut behind = self.terrain.floor_height_lut;
+            let steps = self.clock.frame_step.max(1);
+            for &(slot, mut pos, mut vel, accel, target) in seeds {
+                // A pass steps an oscillator once a unit of the frame step;
+                // taken back, `vel` loses the accel the position before the
+                // step read.
+                for _ in 0..steps {
+                    pos = pos.wrapping_sub(vel);
+                    if pos < target {
+                        vel = vel.wrapping_sub(accel);
+                    }
+                    if target < pos {
+                        vel = vel.wrapping_add(accel);
+                    }
+                }
+                if let Some(rung) = behind.get_mut(usize::from(slot)) {
+                    *rung = (pos >> 16) as i16;
+                }
+            }
             let (x, z) = (a.move_state.world_x, a.move_state.world_z);
-            let y = self.sample_field_floor_height(i32::from(x), i32::from(z)) as i16;
+            let y = self.sample_field_floor_height_with(i32::from(x), i32::from(z), &behind) as i16;
             self.actors[usize::from(slot)].move_state.world_y = y;
         }
     }
