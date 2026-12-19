@@ -949,6 +949,12 @@ fn the_gauge_tier_reads_the_value_the_frame_opened_on() {
     h.latch_gauge_tiers(3);
     sync(&mut h, 166);
     assert_eq!(h.slots[0].gauge_fill_indices().0, 7);
+    // A status written during frame 4 recolours the digits on frame 5.
+    h.latch_gauge_tiers(4);
+    h.sync_status_word(0, 0x1000);
+    assert_eq!(h.slots[0].gauge_fill_indices(), (7, 7));
+    h.latch_gauge_tiers(5);
+    assert_eq!(h.slots[0].gauge_fill_indices(), (3, 3));
 }
 
 /// The glide stepper `FUN_801D9BBC` walks a record by the frame step once a

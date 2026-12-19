@@ -595,7 +595,7 @@ impl BattleHud {
     /// barrage's last pass, already counted. Releasing a held cluster opens
     /// it then.
     /// Latch each slot's tier input as a new battle frame opens: the
-    /// displayed HP / MP the last sync left, which the frame's ramp step
+    /// displayed HP / MP and the status word the last sync left, which the frame's ramp step
     /// has not moved yet ([`BattleSlotHud::gauge_fill_indices`]). Called
     /// once per tick ahead of the row syncs.
     pub fn latch_gauge_tiers(&mut self, frame: u64) {
@@ -606,6 +606,7 @@ impl BattleHud {
         self.gauge_frame = Some(frame);
         for s in &mut self.slots {
             s.tier_hp_mp = (!first).then_some((s.hp, s.mp));
+            s.tier_status = (!first).then(|| s.status_display_flags());
         }
     }
 
