@@ -324,7 +324,7 @@ fn no_window(why: &str) -> ! {
     if std::env::var_os(SCREENSHOT_ENV).is_none() {
         crate::desktop::error_box(TITLE, &text);
     }
-    std::process::exit(legaia_app_theme::game_exit::ALREADY_REPORTED_EXIT);
+    crate::window::exit_process(legaia_app_theme::game_exit::ALREADY_REPORTED_EXIT);
 }
 
 /// `legaia-engine launch --disc <disc>`: the `play-window` argument list a
@@ -438,6 +438,7 @@ mod console {
 /// `LEGAIA_LAUNCHER_WAYLAND=1` keeps the launcher native (no drop; the file
 /// dialog and the typed path still work).
 fn picker_event_loop() -> Result<EventLoop<()>> {
+    crate::platform::note_window_opened();
     let mut builder = EventLoop::builder();
     #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
     if legaia_app_theme::drop_backend::prefer_x11_for_drop_from_env(

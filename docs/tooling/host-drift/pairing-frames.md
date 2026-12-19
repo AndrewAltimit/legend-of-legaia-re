@@ -40,7 +40,7 @@ Each of these has caused a false report of a difference:
 | headless GPU | `--use-angle=swiftshader` runs a few frames a second; `--use-angle=vulkan` keeps a run to minutes. |
 | real-GPU page frames | `--gl egl` on an NVIDIA GB10 drops every textured draw from scattered page frames: the slot cabinet, a venue, a battle stage come back black for one frame while untextured lines, the 2D layers and the trace agree, and which frames moves with `--every`. The same pairs on SwiftShader agree to a few tenths of a percent. The pattern is tied to the page's antialiased drawing buffer: the same pairs under `--no-msaa` agree on `--gl egl` too, to a hundredth of a percent in the field and in a fight. A pair that fails on isolated frames with the trace agreeing is re-run with `--no-msaa` (or on SwiftShader) before it is read as drift. |
 | startup `SIGSEGV` | A native child killed by `SIGSEGV` with empty stdout and stderr died in libXi before its event loop opened; spawn it through `legaia_parity::window_child`, which retries exactly that death once ([below](#a-native-child-that-dies-before-its-event-loop-opens)). |
-| exit `SIGSEGV` | A native child killed by `SIGSEGV` after its frames were written ended under a pipeline compile; a cold driver shader cache makes it likely ([below](#a-native-child-that-dies-on-exit)). |
+| exit `SIGSEGV` / `SIGABRT` | A native child killed by `SIGSEGV`, or by `SIGABRT` with `double free or corruption (!prev)` on stderr, after its frames were written ended under a pipeline compile, the game's own or one of the driver's; a cold or full driver shader cache makes it likely ([below](#a-native-child-that-dies-on-exit)). |
 | startup hang | A native child at 0 CPU that never maps is waiting on a wedged input-method server; scripted windows opt out of XIM ([below](#a-native-child-that-hangs-before-its-window-maps)). |
 
 <a id="a-native-child-that-dies-before-its-event-loop-opens"></a>
@@ -134,12 +134,38 @@ that does not exist keeps the cache cold, and a two-second capture run without t
 on exit on most runs.
 
 The renderer's drop stops the warm-up and joins it, so the pipeline being compiled finishes
-and the rest are skipped. Every capture path that leaves the window through
-`std::process::exit` with a renderer alive goes through `window::exit_process`, which does the
-same first (`legaia_engine_render::stop_pipeline_warmup`); on the cold cache, the same loop exits
-cleanly. The launcher builds no pipelines ahead, and Legaia Explorer and the
-asset viewer draw through `eframe` with no engine renderer; Explorer's Play button runs the game
-window as a child process, which takes the fix above.
+and the rest are skipped, and `window::exit_process` does the same first
+(`legaia_engine_render::stop_pipeline_warmup`).
+
+### The driver's own compiler threads
+
+That join does not cover every compile. NVIDIA's Vulkan driver (`580.142` on the GB10) compiles on
+threads of its own as well: in the cores the main thread is inside `libnvidia-glcore` under
+`_dl_fini`, and a thread the driver started is inside `libnvidia-gpucomp`, under
+`libnvidia-glvkspirv`. The destructors free the compiler's state
+beneath that thread. What follows depends on timing:
+
+| Outcome | Where it shows |
+|---|---|
+| `SIGABRT`, `double free or corruption (!prev)` | the compiler thread's next `free` in `libnvidia-gpucomp` |
+| `SIGSEGV` in `malloc_consolidate` | the main thread, still in `_dl_fini` |
+
+The frame is already written by then, so a capture driver scores the child as a success and only
+the system's crash log shows the deaths. Four long fights replayed `200` times at eight at once
+ended in `24` such deaths. A single warm-up thread does not change the rate, and a field capture,
+which ends before the driver recompiles anything, does not show it.
+
+glibc's checking allocator (`libc_malloc_debug.so`, `glibc.malloc.check=3`) is no help here. libc's
+own arena stays in use beside the library's in this process, both grow one `brk`, and one's trim
+cuts off the other's top chunk, so a few percent of checked starts die in `malloc` with nothing
+wrong in the game.
+
+So on Linux a process that opened a window ends through `_exit`, which runs no library destructor:
+`window::exit_process` for the captures and the launcher's return, and the same call from the
+binary's `main` after a window closes (`platform::window_opened`). Standard output is flushed
+first. The same `200` replays then all end cleanly. A subcommand that opens no window still returns
+from `main`. Legaia Explorer and the asset viewer draw through `eframe` with no engine renderer;
+Explorer's Play button runs the game window as a child process, which takes the fix above.
 
 <a id="a-native-child-that-hangs-before-its-window-maps"></a>
 

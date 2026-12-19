@@ -167,6 +167,19 @@ pub fn provide_event_loop(l: EventLoop<()>) {
     LOOP.with(|s| *s.borrow_mut() = Some(l));
 }
 
+static WINDOW_OPENED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Note that this process is opening a window, so a GPU driver is loaded.
+pub(crate) fn note_window_opened() {
+    WINDOW_OPENED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether this process has opened a window ([`crate::window::exit_process`]
+/// is then the way out).
+pub fn window_opened() -> bool {
+    WINDOW_OPENED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The event loop a window runs on: a new one on a desktop, where the game is
 /// a process of its own, and otherwise the provided one, which goes back when
 /// this is dropped so the next window can have it.
@@ -174,6 +187,7 @@ pub(crate) struct LoopLease(Option<EventLoop<()>>);
 
 impl LoopLease {
     pub(crate) fn take() -> Result<Self> {
+        note_window_opened();
         let l = if get().is_some() {
             LOOP.with(|s| s.borrow_mut().take())
                 .context("the event loop is in use")?

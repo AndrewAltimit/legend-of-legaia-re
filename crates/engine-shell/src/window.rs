@@ -95,8 +95,25 @@ mod view_frame;
 /// The pipeline warm-up thread is stopped and joined first: an exit while it
 /// compiles a pipeline runs the GPU driver's destructors under that compile
 /// and dies of `SIGSEGV` (`legaia_engine_render::stop_pipeline_warmup`).
-pub(crate) fn exit_process(code: i32) -> ! {
+///
+/// The driver runs compiler threads of its own too (NVIDIA's Vulkan driver
+/// recompiles pipelines behind the game's back), which nothing here can join:
+/// an exit under one died in about one run in eight of the longest captured
+/// fights, the heap corrupted under the thread by the driver's destructors.
+/// So on Linux the process leaves without running them
+/// (`docs/tooling/host-drift/pairing-frames.md`).
+pub fn exit_process(code: i32) -> ! {
     legaia_engine_render::stop_pipeline_warmup();
+    #[cfg(target_os = "linux")]
+    {
+        use std::io::Write;
+        // `_exit` skips the standard library's own flush.
+        let _ = std::io::stdout().flush();
+        let _ = std::io::stderr().flush();
+        // SAFETY: ends the process; no destructor runs, which is the point.
+        unsafe { libc::_exit(code) }
+    }
+    #[cfg(not(target_os = "linux"))]
     std::process::exit(code)
 }
 
