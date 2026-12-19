@@ -92,7 +92,7 @@ pub fn battle_hud_draws_for(
     let mut text: Vec<TextDraw> = Vec::new();
     let mut sprites: Vec<SpriteDraw> = Vec::new();
     let mut glides: Vec<crate::ui_layout::Glide> = Vec::new();
-    let mut pieces: Vec<HudPiece> = Vec::with_capacity(16);
+    let mut pieces = crate::hud_stack::HudPieces::default();
     // Solid rect in stage pixels (scaled into the surface).
     let stage_rect = |out: &mut Vec<TextDraw>, x: i32, y: i32, w: i32, h: i32, c: [f32; 4]| {
         if let Some(src) = frame.solid_src

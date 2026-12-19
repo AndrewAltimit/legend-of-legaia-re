@@ -694,7 +694,7 @@ impl ArtsInputFrame<'_> {
     #[allow(clippy::too_many_arguments)]
     pub fn push_runs(
         &self,
-        out: &mut Vec<crate::hud_stack::StackRun>,
+        out: &mut crate::hud_stack::StackRuns,
         rects: &ArtsInputAtlasRects,
         draws: &[SpriteDraw],
         at: usize,

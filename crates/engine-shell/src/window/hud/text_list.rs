@@ -1001,7 +1001,7 @@ pub(in crate::window) struct HudGroupRanges {
     /// The battle HUD's texts.
     pub battle: std::ops::Range<usize>,
     /// Which of them are which HUD piece's, from the range's start.
-    pub battle_runs: Vec<legaia_engine_ui::hud_stack::StackRun>,
+    pub battle_runs: legaia_engine_ui::hud_stack::StackRuns,
     /// The field message layer's texts.
     pub dialogue: std::ops::Range<usize>,
     /// The pause menu's texts (the whole list while it owns the frame).

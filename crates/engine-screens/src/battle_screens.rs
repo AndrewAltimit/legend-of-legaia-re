@@ -16,7 +16,7 @@ use legaia_engine_battle_menus::battle_flow::ActiveTutorialBox;
 use legaia_engine_core::world::World;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_ui::battle_hud_chrome::BattleBadgeRects;
-use legaia_engine_ui::hud_stack::StackRun;
+use legaia_engine_ui::hud_stack::{StackRun, StackRuns};
 use legaia_engine_ui::{
     BattleHudDraws, HudPopupView, HudSlotMeta, HudSlotView, SaveMenuAtlasRects, SpriteDraw,
     TextDraw,
@@ -196,7 +196,7 @@ fn battle_tutorial_chrome_draws(
     font: &legaia_font::Font,
     rects: &SaveMenuAtlasRects,
     out: &mut Vec<SpriteDraw>,
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     origin: (i32, i32),
     scale: u32,
 ) {
@@ -448,7 +448,7 @@ pub fn battle_sprite_layer(
     let (arts, arts_runs, arts_glides) = arts_input_layer(w, inputs.chrome, origin, scale);
     let mut glides = with_battle_glides(inputs, (surface_w, surface_h), hud.glides);
     glides.extend(arts_glides);
-    let mut runs: Vec<StackRun> = hud
+    let mut runs: StackRuns = hud
         .pieces
         .iter()
         .map(|p| StackRun {
@@ -497,10 +497,10 @@ pub fn battle_sprite_layer(
     }
     let from = out.len() as u32;
     out.extend(arts);
-    runs.extend(arts_runs.into_iter().map(|r| StackRun {
+    runs.extend(arts_runs.iter().map(|r| StackRun {
         start: r.start + from,
         end: r.end + from,
-        ..r
+        ..*r
     }));
     BattleSpriteLayer {
         sprites: out,
@@ -514,11 +514,11 @@ pub fn battle_sprite_layer(
 #[derive(Debug, Clone, Default)]
 pub struct BattleTextLayer {
     pub texts: Vec<TextDraw>,
-    pub runs: Vec<StackRun>,
+    pub runs: StackRuns,
 }
 
 /// The HUD builder's text half and its pieces' runs.
-fn hud_text(hud: BattleHudDraws, keys: &RecordKeys) -> (Vec<TextDraw>, Vec<StackRun>) {
+fn hud_text(hud: BattleHudDraws, keys: &RecordKeys) -> (Vec<TextDraw>, StackRuns) {
     let runs = hud
         .pieces
         .iter()
@@ -543,7 +543,7 @@ pub struct BattleSpriteLayer {
     pub glides: Vec<legaia_engine_ui::ui_layout::Glide>,
     /// Which draws are which piece's, for `legaia_engine_ui::hud_stack::stack`
     /// once the layout has placed them.
-    pub runs: Vec<StackRun>,
+    pub runs: StackRuns,
 }
 
 /// The list key of the sparring tutorial's box (`FUN_801F75F0` registers it at
@@ -558,7 +558,7 @@ const SPELL_WINDOW_RECORDS: [u8; 4] = [0x18, 0x19, 0x64, 0x1F];
 /// An item or magic window's text onto `out`, its parts' runs onto `runs`.
 fn push_window_text(
     out: &mut Vec<TextDraw>,
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     drawn: Vec<TextDraw>,
     parts: (
         &legaia_engine_ui::battle_item_ui::WindowSlide,
@@ -574,7 +574,7 @@ fn push_window_text(
 
 /// The runs of an item or magic window's draws, each part on its record's key.
 fn window_runs(
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     draws: &[TextDraw],
     at: usize,
     (slide, records, keys): (
@@ -641,7 +641,7 @@ fn command_chip_sprites(
     inputs: &BattleScreenInputs<'_>,
     keys: &RecordKeys,
     out: &mut Vec<SpriteDraw>,
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     origin: (i32, i32),
     scale: u32,
 ) {
@@ -686,7 +686,7 @@ fn leaving_chip_sprites(
     inputs: &BattleScreenInputs<'_>,
     keys: &RecordKeys,
     out: &mut Vec<SpriteDraw>,
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     origin: (i32, i32),
     scale: u32,
 ) {
@@ -762,7 +762,7 @@ fn arts_input_layer(
     scale: u32,
 ) -> (
     Vec<SpriteDraw>,
-    Vec<StackRun>,
+    StackRuns,
     Vec<legaia_engine_ui::ui_layout::Glide>,
 ) {
     use legaia_engine_ui::arts_input as ai;
@@ -800,7 +800,9 @@ fn arts_input_layer(
         )
     };
     let Some(view) = entry.or_else(|| world.spirit_gauge_view()) else {
-        let runs = vec![StackRun::new(ARTS_LIST_KEY, true, 0..list_frame.len())];
+        let runs = [StackRun::new(ARTS_LIST_KEY, true, 0..list_frame.len())]
+            .into_iter()
+            .collect();
         return (list_frame, runs, Vec::new());
     };
     let s = scale.max(1) as i32;
@@ -857,7 +859,7 @@ fn arts_input_layer(
     let mut out =
         ai::arts_input_chrome_draws(&ai::ArtsInputAtlasRects::BAKED, &frame, origin, scale);
     let keys = bh::battle_record_keys(world);
-    let mut runs = Vec::new();
+    let mut runs = StackRuns::default();
     frame.push_runs(
         &mut runs,
         &ai::ArtsInputAtlasRects::BAKED,
@@ -1038,7 +1040,7 @@ fn command_chip_text(
     font: &legaia_font::Font,
     keys: &RecordKeys,
     out: &mut Vec<TextDraw>,
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     origin: (i32, i32),
     scale: u32,
 ) {
@@ -1091,7 +1093,7 @@ fn leaving_window_text(
     font: &legaia_font::Font,
     keys: &RecordKeys,
     out: &mut Vec<TextDraw>,
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     origin: (i32, i32),
     scale: u32,
 ) {
@@ -1159,7 +1161,7 @@ fn leaving_chip_text(
     font: &legaia_font::Font,
     keys: &RecordKeys,
     out: &mut Vec<TextDraw>,
-    runs: &mut Vec<StackRun>,
+    runs: &mut StackRuns,
     origin: (i32, i32),
     scale: u32,
 ) {
@@ -1261,13 +1263,20 @@ fn chip_glides(
         let views = bcu::command_chip_views(&chips);
         let mut draws = Vec::new();
         let keys = RecordKeys::default();
-        command_chip_sprites(inputs, &keys, &mut draws, &mut Vec::new(), origin, scale);
+        command_chip_sprites(
+            inputs,
+            &keys,
+            &mut draws,
+            &mut StackRuns::default(),
+            origin,
+            scale,
+        );
         command_chip_text(
             w,
             inputs.font,
             &keys,
             &mut draws,
-            &mut Vec::new(),
+            &mut StackRuns::default(),
             origin,
             scale,
         );
@@ -1303,13 +1312,20 @@ fn chip_glides(
         let views = bcu::command_chip_views(&chips);
         let mut draws = Vec::new();
         let keys = RecordKeys::default();
-        leaving_chip_sprites(inputs, &keys, &mut draws, &mut Vec::new(), origin, scale);
+        leaving_chip_sprites(
+            inputs,
+            &keys,
+            &mut draws,
+            &mut StackRuns::default(),
+            origin,
+            scale,
+        );
         leaving_chip_text(
             w,
             inputs.font,
             &keys,
             &mut draws,
-            &mut Vec::new(),
+            &mut StackRuns::default(),
             origin,
             scale,
         );

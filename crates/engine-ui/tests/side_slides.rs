@@ -151,7 +151,7 @@ fn cluster(name: &str, phase: bcu::ChipPhase, offs: [i32; 4], keep: [bool; 4]) -
                 &font,
                 &frame,
                 [0; 4],
-                &mut Vec::new(),
+                &mut Default::default(),
                 0,
                 origin,
                 scale,

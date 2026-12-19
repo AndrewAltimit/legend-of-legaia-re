@@ -15,7 +15,7 @@ use crate::pause_menu::clip_quad_outside;
 use crate::{SpriteDraw, TextDraw};
 
 /// A run of one list's draws that are one piece's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct StackRun {
     /// The piece's key on retail's list: lower is on top.
     pub key: u8,
@@ -45,7 +45,7 @@ impl StackRun {
 /// One of a builder's pieces: the placement record it is and its draws in the
 /// builder's two lists. The host side resolves the record to a key
 /// (`engine-battle::RecordKeys`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct HudPiece {
     pub record: u8,
     pub covers: bool,
@@ -65,10 +65,74 @@ impl HudPiece {
     }
 }
 
+/// A frame's pieces or runs, held in place: a frame builds them anew and
+/// allocates nothing for it. A list past its end keeps what it has, so the
+/// pieces over it stay where the builder drew them.
+#[derive(Debug, Clone)]
+pub struct InlineList<T, const N: usize> {
+    items: [T; N],
+    len: usize,
+}
+
+/// One list's runs: [`StackRun`]s in draw order.
+pub type StackRuns = InlineList<StackRun, 64>;
+/// The battle HUD builder's pieces; its fullest frame holds twenty-seven.
+pub type HudPieces = InlineList<HudPiece, 32>;
+
+impl<T: Copy + Default, const N: usize> Default for InlineList<T, N> {
+    fn default() -> Self {
+        Self {
+            items: [T::default(); N],
+            len: 0,
+        }
+    }
+}
+
+impl<T: Copy, const N: usize> InlineList<T, N> {
+    pub fn push(&mut self, item: T) {
+        debug_assert!(self.len < N, "more than {N} pieces in a frame");
+        if let Some(slot) = self.items.get_mut(self.len) {
+            *slot = item;
+            self.len += 1;
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.len = 0;
+    }
+}
+
+impl<T, const N: usize> std::ops::Deref for InlineList<T, N> {
+    type Target = [T];
+    fn deref(&self) -> &[T] {
+        &self.items[..self.len]
+    }
+}
+
+impl<T, const N: usize> std::ops::DerefMut for InlineList<T, N> {
+    fn deref_mut(&mut self) -> &mut [T] {
+        &mut self.items[..self.len]
+    }
+}
+
+impl<T: Copy, const N: usize> Extend<T> for InlineList<T, N> {
+    fn extend<I: IntoIterator<Item = T>>(&mut self, iter: I) {
+        iter.into_iter().for_each(|t| self.push(t));
+    }
+}
+
+impl<T: Copy + Default, const N: usize> FromIterator<T> for InlineList<T, N> {
+    fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
+        let mut out = Self::default();
+        out.extend(iter);
+        out
+    }
+}
+
 /// Runs of `draws` (starting at index `at` of its list) by `key_of`'s
 /// `(key, covers)`, pushed onto `out`.
 pub fn push_runs(
-    out: &mut Vec<StackRun>,
+    out: &mut StackRuns,
     draws: &[TextDraw],
     at: usize,
     key_of: impl Fn(&TextDraw) -> (u8, bool),
@@ -107,10 +171,6 @@ fn cross(a: Box4, b: Box4) -> bool {
     a.0 < b.2 && b.0 < a.2 && a.1 < b.3 && b.1 < a.3
 }
 
-/// The most sprite runs a frame's pieces make; a run past it keeps its
-/// place.
-const MAX_RUNS: usize = 64;
-
 /// Stack the battle screens' pieces by key: `sprites` reordered, the lowest
 /// key last, and `texts` cut where a lower key's plate covers them. A draw in
 /// no run goes with the run before it; a glyph in none is never cut. A glyph
@@ -121,11 +181,11 @@ pub fn stack(
     texts: &mut [TextDraw],
     text_runs: &[StackRun],
 ) {
-    let mut boxes = [(0u8, false, (0, 0, 0, 0)); MAX_RUNS];
+    let mut boxes = [(0u8, false, (0, 0, 0, 0)); 64];
     let mut n = 0;
     for r in sprite_runs {
         if let Some(b) = bounds(&sprites[r.range(sprites.len())])
-            && n < MAX_RUNS
+            && n < boxes.len()
         {
             boxes[n] = (r.key, r.covers, b);
             n += 1;

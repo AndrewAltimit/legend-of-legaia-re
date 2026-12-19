@@ -875,7 +875,7 @@ fn clip_glyph_under(
 /// of the chip's `keys` entry. The glyph and the marks drawn after the plates
 /// go with the last.
 pub fn chip_plate_runs(
-    out: &mut Vec<crate::hud_stack::StackRun>,
+    out: &mut crate::hud_stack::StackRuns,
     frame: &BattleCommandMenuFrame<'_>,
     keys: [u8; 4],
     at: usize,
@@ -905,7 +905,7 @@ pub fn battle_command_chip_text(
     font: &legaia_font::Font,
     frame: &BattleCommandMenuFrame<'_>,
     keys: [u8; 4],
-    runs: &mut Vec<crate::hud_stack::StackRun>,
+    runs: &mut crate::hud_stack::StackRuns,
     at: usize,
     stage_origin: (i32, i32),
     stage_scale: u32,
@@ -964,7 +964,15 @@ mod tests {
         origin: (i32, i32),
         scale: u32,
     ) -> Vec<TextDraw> {
-        battle_command_chip_text(font, frame, [0; 4], &mut Vec::new(), 0, origin, scale)
+        battle_command_chip_text(
+            font,
+            frame,
+            [0; 4],
+            &mut Default::default(),
+            0,
+            origin,
+            scale,
+        )
     }
 
     fn chips(n: usize) -> Vec<CommandChipView<'static>> {

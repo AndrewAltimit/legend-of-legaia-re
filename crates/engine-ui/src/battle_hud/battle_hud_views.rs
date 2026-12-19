@@ -671,7 +671,7 @@ pub struct BattleHudDraws {
     pub glides: Vec<crate::ui_layout::Glide>,
     /// Which draws are which placement record's, for
     /// [`crate::hud_stack::stack`].
-    pub pieces: Vec<crate::hud_stack::HudPiece>,
+    pub pieces: crate::hud_stack::HudPieces,
 }
 
 /// Shared host toggle for the diagnostic battle readout (and the engine's
