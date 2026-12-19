@@ -5731,6 +5731,16 @@ expected_active_scene = "map03"
 topics = ["field", "map03", "scene coverage", "door hop"]
 
 [[scenarios]]
+label = "map03_field_station_cart_castle"
+backup_fingerprint = "54689b3dc315ef07714156cd8b6f3ac1a0bedfb2ec0b17b80b07e2f46fa804f3"
+description = "map03, the station carts (actors 0x1C / 0x1D) at (8640, 2496) and the floating castle (actor 0x1A) at (8256, 2400), both in view, with the displayed-frame sidecar. RETAIL disc: korout_field_door_hop crossed korout:68:25 by autorun_door_hop.lua with LEGAIA_FLAGS_SET=38F,466 (the flags the carts' and the castle's records read), then the player's position held at (8300, 2900) for 20 vsyncs and the state saved 200 vsyncs from the load (LEGAIA_DISPLAYED_SIDECAR=1). The flags and the player's seat are the only pokes; the actors stand where their own records put them."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "map03"
+ram_poked = ["system flags 0x38F and 0x466 set before the door", "player position held at (8300, 2900) for 20 vsyncs"]
+topics = ["field", "map03", "overworld movers", "floating castle", "station cart", "retail-compare"]
+
+[[scenarios]]
 label = "dolk2_field_door_hop"
 backup_fingerprint = "5d99440b5d00d2ac49e87a529c52a9f4c0bfe2fac30bb4d06364e98d943c0803"
 description = "dolk2 free field run. RETAIL disc: vozz_field_card_boot crossed vozz:62:2;map01:54:71 by autorun_door_hop.lua: player position held on each door walk-on tile, door records run as the disc wrote them, saved 1061 vsyncs in. No flag or other RAM poke: story flags are the source state plus what the doors wrote."
