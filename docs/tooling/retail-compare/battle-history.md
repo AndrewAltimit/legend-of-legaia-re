@@ -166,6 +166,13 @@ as retail's did:
   (an amount reads `0` once its number has left the screen). The string's total `DAT_8007BD14`,
   the `TOTAL` that the combo cluster draws and the melee kernel's HP write stores, is completed by
   the hit that lands it (`BattleState::forced_melee_total`).
+  While the string is still open that global is not this string's: each hit adds to the victim's
+  own `+0x00` word, and the kernel's HP write is what takes the word off the HP, clears it and
+  publishes it (`0x801EEA60..0x801EEA78`). A state saved between two hits therefore reads the
+  sum of the hits landed so far on the victim, and one amount the ring has dropped is that sum
+  less the amounts it kept (`capture_drive::restore_dropped_amount`). `battle_jou_party_vahn_chain_late`
+  reads pushes `0` / `464` beside a sum of `810`: the first hit was `346`, and the replay's own
+  roll of `386` left the chain's `TOTAL` at `2267` against retail's `2227`.
 
 - **A party cast on a row** (Theeder's `0x82`, and `0x86` / `0x8D` / any every-enemy cast) pushes
   each struck seat on the ring with a `0` amount and adds the hit to its row's halfword in the

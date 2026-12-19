@@ -1560,6 +1560,23 @@ const RING_LEN: u8 = 8;
 /// The string's running total `DAT_8007BD14` (`0x801EEA64..0x801EEA78`).
 const COMBO_TOTAL: u32 = 0x8007_BD14;
 
+/// What the string in flight has run up on its victim `target` and not yet
+/// taken off its HP: the victim's own `+0x00` word.
+///
+/// Each hit adds to it, and the kernel's HP write is what moves it out -
+/// `lw a1,0x0(v0)` / `sw zero,0x0(v1)` / `sw a1,-0x42ec(v0)` at
+/// `0x801EEA60..0x801EEA78` takes the word off the HP, clears it and
+/// publishes it to `DAT_8007BD14`. A state saved between two hits of a
+/// string therefore reads `0` (or the last string's figure) at the global
+/// and the sum of the hits landed so far here.
+pub(super) fn open_string_sum(ram: &[u8], target: u8) -> u32 {
+    (3..8)
+        .contains(&target)
+        .then(|| game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(target) * 4))
+        .filter(|&p| p != 0)
+        .map_or(0, |p| game_anchors::u32_at(ram, p))
+}
+
 /// The hits the action in flight has landed on each pool slot's HP, off the
 /// damage-number ring `FUN_801F44A0` pushes (inlined at `0x801E1898..0x801E1918`
 /// in the monster cast tick, at `0x801EDDE4` in the melee kernel):
@@ -2517,6 +2534,10 @@ impl RetailBattle {
             action_hit_sequence: action_hit_sequence(ram, ctx),
             clip_pushes: clip_own_pushes(ram, ctx),
             combo_total: u32::from(game_anchors::u16_at(ram, COMBO_TOTAL)),
+            open_string_sum: open_string_sum(
+                ram,
+                active.map_or(0, |p| seed_target_code(ram, ctx, p)),
+            ),
             entry_latches: Vec::new(),
             entry_lowers: Vec::new(),
             entry_park: None,

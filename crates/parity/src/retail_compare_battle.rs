@@ -884,6 +884,9 @@ pub struct RetailBattle {
     /// cluster draws; the melee kernel's HP write stores it,
     /// `0x801EEA64..0x801EEA78`).
     pub combo_total: u32,
+    /// The sum of the hits an open string has landed on its victim and not
+    /// yet taken off its HP (the victim's `+0x00`, [`open_string_sum`]).
+    pub open_string_sum: u32,
     /// Each pool slot's live `+0x34` / `+0x38` pair (party `0..=2`,
     /// monsters `3..=7`), `None` for an empty slot.
     pub ground: Vec<Option<[i16; 2]>>,

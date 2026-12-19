@@ -15,6 +15,16 @@ const SEED_YAW_RUNG: u16 = 0x800;
 const PARTY_WALK_MIN_VSYNCS: u32 = 8;
 
 impl RetailBattle {
+    /// The ring's pushes, a dropped amount put back off the open string's
+    /// sum ([`restore_dropped_amount`]).
+    fn open_string_hits(&self) -> Vec<(u8, u16)> {
+        restore_dropped_amount(
+            self.action_hit_sequence.clone(),
+            self.target_code,
+            self.open_string_sum,
+        )
+    }
+
     /// The hits a party **melee** capture's action had landed, in push order
     /// ([`RetailBattle::action_hit_sequence`]), for the replay to deal again
     /// at retail's amounts (`legaia_engine_capture::melee_hits`), and the
@@ -31,7 +41,7 @@ impl RetailBattle {
                     && !self.action_hit_sequence.is_empty() =>
             {
                 legaia_engine_capture::melee_hits::MeleeHitSeed {
-                    hits: self.action_hit_sequence.clone(),
+                    hits: self.open_string_hits(),
                     total: (self.target_code >= 3 && self.combo_total > 0)
                         .then_some((self.target_code, self.combo_total)),
                     own_clip: (self.clip_pushes > 0)
@@ -3282,4 +3292,29 @@ const STRIKE_ARM_TURN_MAX: i32 = 0x80;
 /// vsync onto the floor `0x20`.
 fn dimmed_base(vsyncs: u16) -> u16 {
     0x80u16.saturating_sub(8 * vsyncs).max(0x20)
+}
+
+/// The ring's pushes with the one amount it has dropped put back.
+///
+/// An amount reads `0` once its number's record has retired, which is a
+/// pass or two ahead of the frame on screen. While the string is open the
+/// victim's `+0x00` still holds the sum of every hit landed
+/// ([`open_string_sum`]), so a single dropped amount among the victim's
+/// pushes is that sum less the amounts the ring kept. Two or more dropped
+/// amounts cannot be told apart and stay `0`.
+pub(super) fn restore_dropped_amount(
+    mut hits: Vec<(u8, u16)>,
+    victim: u8,
+    sum: u32,
+) -> Vec<(u8, u16)> {
+    let own = || hits.iter().filter(|h| h.0 == victim);
+    let known: u32 = own().map(|h| u32::from(h.1)).sum();
+    if own().filter(|h| h.1 == 0).count() == 1
+        && sum > known
+        && let Ok(amount) = u16::try_from(sum - known)
+        && let Some(h) = hits.iter_mut().find(|h| h.0 == victim && h.1 == 0)
+    {
+        h.1 = amount;
+    }
+    hits
 }

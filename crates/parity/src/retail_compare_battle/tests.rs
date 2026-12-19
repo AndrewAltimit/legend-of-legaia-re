@@ -4498,6 +4498,48 @@ fn a_colour_arm_is_read_back_the_display_lag() {
     }
 }
 
+/// An open string's sum stands on its victim's `+0x00`; the global holds
+/// a total only once the HP write has published it.
+#[test]
+fn an_open_strings_sum_is_read_off_its_victim() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let victim = 0x800E_D264;
+    put32(&mut ram, 0x801C_9370 + 3 * 4, victim);
+    assert_eq!(ram_read::open_string_sum(&ram, 3), 0);
+    put32(&mut ram, victim, 810);
+    assert_eq!(ram_read::open_string_sum(&ram, 3), 810);
+    // A party target or a row code has no string of its own.
+    assert_eq!(ram_read::open_string_sum(&ram, 0), 0);
+    assert_eq!(ram_read::open_string_sum(&ram, 8), 0);
+}
+
+/// One amount the ring dropped comes back off the open string's sum; two
+/// cannot be told apart.
+#[test]
+fn a_dropped_ring_amount_is_the_open_sum_less_the_kept_ones() {
+    use capture_drive::restore_dropped_amount as restore;
+    assert_eq!(
+        restore(vec![(3, 0), (3, 464)], 3, 810),
+        vec![(3, 346), (3, 464)]
+    );
+    assert_eq!(restore(vec![(3, 0), (3, 0)], 3, 810), vec![(3, 0), (3, 0)]);
+    // Another body's push is not the victim's.
+    assert_eq!(
+        restore(vec![(4, 0), (3, 0), (3, 464)], 3, 810),
+        vec![(4, 0), (3, 346), (3, 464)]
+    );
+    // A closed string (the sum taken off the HP) and a ring that kept every
+    // amount are left alone.
+    assert_eq!(
+        restore(vec![(3, 0), (3, 464)], 3, 0),
+        vec![(3, 0), (3, 464)]
+    );
+    assert_eq!(
+        restore(vec![(3, 346), (3, 464)], 3, 810),
+        vec![(3, 346), (3, 464)]
+    );
+}
+
 /// The combo cluster's values come out only while its anchor glides back
 /// out to seat A with the cluster still drawn (`ctx[+0x271]`).
 #[test]
