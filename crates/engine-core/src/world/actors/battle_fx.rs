@@ -1820,7 +1820,7 @@ impl World {
     /// entry (idle when `+0x1DC` bit 2 is up or nothing is staged), a byte
     /// staged behind a playing swing, the swing itself on a re-commit, and
     /// otherwise the idle a finished one-shot falls back to. A looping clip
-    /// re-queues itself.
+    /// with nothing queued behind it re-queues itself.
     ///
     /// The gate is retail's: HP `+0x14C` non-zero and the queued id below
     /// `0x10`, else the last frame blends toward itself with no Z term. A
@@ -1860,8 +1860,13 @@ impl World {
             } else {
                 0
             }
-        } else if player.is_looping() {
+        } else if player.is_looping() && a.battle.queued_anim == 0 {
             a.battle.current_anim
+        } else if player.is_looping() {
+            // A byte written to the queue under a running loop, its commit
+            // still to come: an item user's idle leans into the throw over
+            // the idle's last frame (`ropeway_orb_pre_heal`'s clip `10`).
+            a.battle.queued_anim
         } else {
             0
         };
