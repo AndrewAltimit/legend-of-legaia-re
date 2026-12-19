@@ -130,7 +130,9 @@ tables, of the `1385` untextured semi prims `65` carry an ABR the last `E1` does
 not name, and all of them sit among a battle body's own packets while its colour
 word forces semi-transparency (the near-camera pass `0x83000000`, the capture
 fade): the body's textured prims carry the monster's TMD ABR `1` ORed with the
-word's, and the body's untextured groups follow in that mode. Every other
+word's, and the body's untextured groups follow in that mode. A weapon trail's
+`0x3B` bands blend by the carried mode too, as films of the arts show
+([weapon trail](../battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)). Every other
 untextured semi prim follows an `E1` or a textured prim at ABR `0`: the
 overworld pointer (`world_map_display_map01_retail`), the screen washes and
 fades.

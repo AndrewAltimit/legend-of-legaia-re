@@ -143,7 +143,8 @@ battle units the port draws `SZ` is `w` itself.
 | After-image ghosts | per pixel, pushed past the body about the eye | corner mean twenty buckets deeper |
 | Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel, [over the stage by link](#a-clean-battle-draws-its-effects-over-the-stage-by-link) | corner mean; farthest corner on a `0x10000000` word |
 | Effect-pool billboards | per pixel, over the stage by link | corner mean (the quad's centre) |
-| Weapon-trail bands, move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
+| Weapon-trail bands | over the 3D frame in their own order, additive | sorted and depth-tested at their own link, each under the [draw mode it inherits](../battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc) |
+| Move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
 | Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
@@ -427,14 +428,17 @@ projector `FUN_800195A8` shifts by the table's shift byte `0x1F8003A4`, `srlv` a
 at the projector's return for their anchor: the launch point (lifted `+0x120` for
 the single afterimage) or the clip-tag ribbon's target seat. In PSX mode both hosts
 draw those packets depth-tested at that depth (`battle_fx_prims_by_link`, the
-screen-prim pass's per-corner depth): the band takes its entry's middle, the
+screen-prim pass's per-corner depth): the band takes its entry's near edge, the
 streak and ribbon the anchor's own depth, so a body linked nearer covers them and
-they cover what is linked behind. They still draw after the scene's semi-transparent
-primitives, so among those they keep the overlay's order. The clean frame
-composites them over the 3D frame.
+they cover what is linked behind. The bands also sort among the scene's
+semi-transparent primitives, as the last of their entry to draw
+(`battle_trail::ot_entry_scene_key`): a seat's trail links ahead of its after-images
+and body. The streak and the ribbon still draw after those primitives. The clean
+frame composites them all over the 3D frame.
 
-Not modelled: a screen
-packet's order among the scene's semi-transparent primitives. Clean rendering keeps
+Not modelled: the order of the streak and the ribbon among the scene's
+semi-transparent primitives, and of a band against an earlier seat's packets and the
+effect pool's on one entry, which draw after it on retail. Clean rendering keeps
 per-pixel depth between bodies and effects: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
 

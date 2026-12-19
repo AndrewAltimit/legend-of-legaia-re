@@ -296,6 +296,8 @@
     <li>It is projected through the battle view-projection.</li>
   </ol>
   <p>Both hosts call one kernel, <code>engine-world-views::screen_passes::weapon_trail_prims</code>, and pass it only their battle view-projection, so a trail lands in the same place on the page and in the window. Tests check the native composition against the page's matrix, and a trail point against the body's own drawn point under both.</p>
+  <h3 id="how-the-weapon-trail-blends">Weapon trail blending</h3>
+  <p>A trail band has no texture, so its packet names no blend rule. The GPU uses the rule left by the packet it drew just before: a band in front of its owner&rsquo;s body averages with the picture, one in front of a ground shadow subtracts from it, and one in front of an after-image adds to it. In PSX mode both hosts walk the frame&rsquo;s ordering table to find that packet for each band, and draw the band in its place among the scene&rsquo;s transparent primitives. The clean look adds every band over the finished frame.</p>
   <p>PROT 0904&rsquo;s Theeder beam projects through the same point kernel (<code>render-kernels::battle_trail::project_battle_point</code>).</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Not reproduced</p>

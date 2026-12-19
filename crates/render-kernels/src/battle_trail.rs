@@ -31,13 +31,14 @@
 //!   which the retail-exec differential holds to the bytes. A corner at or
 //!   behind the eye keeps the GTE's saturated `SXY` as retail's does, and
 //!   the GPU's polygon-size limit drops the band there.
-//! * **Blend**: the `POLY_G4` packet carries no texpage, so its ABR comes
-//!   from the GPU state the OT walk left active; the trail draws inside
-//!   the battle FX group whose draw wrapper arms ABR 1
-//!   (`FUN_80043390`'s mode byte `0x85` - the same additive mode the
-//!   after-image ghosts use), and the double-emission design of the band
-//!   ladder (white lead + tint restack on segment 0) only composes
-//!   sensibly under `B + F`. The port pins ABR mode 1.
+//! * **Blend**: the `POLY_G4` packet carries no texpage, so it blends by
+//!   the rule the packet drawn before it left in the GPU: a band in front
+//!   of its owner's body averages, one in front of a ground shadow
+//!   subtracts, one in front of an after-image adds. A linked draw takes
+//!   each quad's rule from the frame's ordering table
+//!   ([`weapon_trail_prims_linked`]'s `modes`). A clean frame composites
+//!   the bands over the scene, where no packet stands before them, and
+//!   adds them ([`TRAIL_ABR_MODE`]).
 //! * **Depth**: retail interleaves the bands with the scene through the
 //!   software OT, each at its averaged entry. In PSX mode the hosts draw
 //!   each band depth-tested at that entry ([`weapon_trail_prims_linked`]),
@@ -51,8 +52,8 @@ pub use schedule::*;
 use crate::screen_prim::{FlatQuad, ScreenPrim};
 use glam::{Mat4, Vec4};
 
-/// ABR blend mode of every trail band (additive `B + F` - see the module
-/// docs for why).
+/// The stand-in blend mode of a trail band whose frame names none (additive
+/// `B + F`, see the module docs).
 pub const TRAIL_ABR_MODE: u8 = 1;
 
 /// Overlay OT bucket every trail band links at. Retail interleaves the
@@ -293,16 +294,48 @@ pub fn weapon_trail_prims(
     rgb: [u8; 3],
     ot_index: u32,
 ) -> Vec<ScreenPrim> {
-    trail_prims(steps, stale, rgb, ot_index, None)
+    trail_prims(steps, stale, rgb, ot_index, None, &[])
 }
 
-/// The battle view depth (`SZ`, the battle draws' clip `w`) an OT entry of
-/// the projector's scale stands for: an entry is `(SZ >> 2) >> 2` under the
-/// battle table shift `2` ([`TrailVertex::otz`]), sixteen `SZ` wide, and the
-/// band takes the entry's middle, so a scene primitive whose mean falls in
-/// the same entry splits evenly over and under it.
+/// The quads [`weapon_trail_prims`] walks, in emission order and before the
+/// GPU's size limit.
+pub fn weapon_trail_quads(
+    steps: &[[TrailVertex; TRAIL_POINTS]],
+    stale: Option<&[TrailVertex; TRAIL_POINTS]>,
+    rgb: [u8; 3],
+) -> Vec<TrailQuad> {
+    let mut out = Vec::new();
+    for band in band_schedule(steps.len(), rgb) {
+        // A two-step sweep's second band ends on the scratch's stale step.
+        let far = steps
+            .get(band.seg + 1)
+            .or(stale.filter(|_| band.seg + 1 == steps.len()));
+        if let (Some(a), Some(b)) = (steps.get(band.seg), far) {
+            out.extend(band_quads(a, b, band.lead, band.tail));
+        }
+    }
+    out
+}
+
+/// The battle view depth (`SZ`, the battle draws' clip `w`) a band linked at
+/// an OT entry is tested at: an entry is `(SZ >> 2) >> 2` under the battle
+/// table shift `2` ([`TrailVertex::otz`]), sixteen `SZ` wide, and the band
+/// takes its near edge. A scene primitive keys inside its entry by its place
+/// in the frame's link order, the first linked nearest, and a band links
+/// ahead of its owner's after-images and body (`jal 0x8005112C` at
+/// `0x80048244`, ahead of `0x80048254` and `0x800482F8`), so it draws after
+/// them. An earlier seat's packets and the effect pool's on the same entry
+/// draw after the band on retail and before it here.
 pub fn ot_entry_view_depth(entry: i32) -> f32 {
-    (entry as f32 + 0.5) * 16.0
+    entry as f32 * 16.0
+}
+
+/// The key a linked band sorts at among the scene's blended primitives
+/// ([`crate::screen_prim::CornerDepth::with_scene_key`]): a scene-sorted
+/// primitive draws first of its key's entry, so the last of `entry` is the
+/// first of the next nearer one.
+pub fn ot_entry_scene_key(entry: i32) -> f32 {
+    entry as f32 * 16.0 - 1.0
 }
 
 /// [`weapon_trail_prims`] with each band quad depth-tested at its own
@@ -313,6 +346,12 @@ pub fn ot_entry_view_depth(entry: i32) -> f32 {
 /// nearer covers the band and the band covers what is linked behind it. The
 /// hosts take it in PSX mode, where the scene draws by link.
 ///
+/// `modes` is the draw mode each quad of [`weapon_trail_quads`] blends
+/// under, the rule the textured packet drawn before it left in the GPU;
+/// a quad past its end takes [`TRAIL_ABR_MODE`]. Each quad sorts into the
+/// scene's blended primitives at its entry ([`ot_entry_scene_key`]); the
+/// bands stay in link order, whose last draws first inside one entry.
+///
 /// PORT: FUN_800485BC (the band's link entry)
 pub fn weapon_trail_prims_linked(
     steps: &[[TrailVertex; TRAIL_POINTS]],
@@ -320,8 +359,9 @@ pub fn weapon_trail_prims_linked(
     rgb: [u8; 3],
     ot_index: u32,
     link_depth: &dyn Fn(i32) -> f32,
+    modes: &[u8],
 ) -> Vec<ScreenPrim> {
-    trail_prims(steps, stale, rgb, ot_index, Some(link_depth))
+    trail_prims(steps, stale, rgb, ot_index, Some(link_depth), modes)
 }
 
 fn trail_prims(
@@ -330,36 +370,30 @@ fn trail_prims(
     rgb: [u8; 3],
     ot_index: u32,
     link_depth: Option<&dyn Fn(i32) -> f32>,
+    modes: &[u8],
 ) -> Vec<ScreenPrim> {
-    let bands = band_schedule(steps.len(), rgb);
-    let mut out = Vec::with_capacity(bands.len() * (TRAIL_POINTS - 1));
-    for band in bands {
-        // A two-step sweep's second band ends on the scratch's stale step.
-        let far = steps
-            .get(band.seg + 1)
-            .or(stale.filter(|_| band.seg + 1 == steps.len()));
-        let (Some(a), Some(b)) = (steps.get(band.seg), far) else {
-            continue;
-        };
-        for q in band_quads(a, b, band.lead, band.tail) {
-            if !gpu_draws(&q.xy) {
-                continue;
-            }
+    weapon_trail_quads(steps, stale, rgb)
+        .into_iter()
+        .enumerate()
+        .filter(|(_, q)| gpu_draws(&q.xy))
+        .map(|(i, q)| {
             let lead = [q.lead[0], q.lead[1], q.lead[2], 0xFF];
             let tail = [q.tail[0], q.tail[1], q.tail[2], 0xFF];
-            out.push(ScreenPrim::Flat(FlatQuad {
+            ScreenPrim::Flat(FlatQuad {
                 xy: q.xy,
                 color: lead,
                 // colA on the leading (step `seg`) edge, colB trailing.
                 gouraud: Some([lead, tail, lead, tail]),
                 semi_transparent: true,
-                abr_mode: TRAIL_ABR_MODE,
+                abr_mode: modes.get(i).copied().unwrap_or(TRAIL_ABR_MODE),
                 ot_index,
-                depth: link_depth.map(|f| crate::screen_prim::CornerDepth::new([f(q.ot_entry); 4])),
-            }));
-        }
-    }
-    out
+                depth: link_depth.map(|f| {
+                    crate::screen_prim::CornerDepth::new([f(q.ot_entry); 4])
+                        .with_scene_key(ot_entry_scene_key(q.ot_entry))
+                }),
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -393,7 +427,7 @@ mod tests {
         }
         let depth = |e: i32| e as f32;
         let plain = weapon_trail_prims(&s, None, [0x80, 0x20, 0x40], 8);
-        let linked = weapon_trail_prims_linked(&s, None, [0x80, 0x20, 0x40], 8, &depth);
+        let linked = weapon_trail_prims_linked(&s, None, [0x80, 0x20, 0x40], 8, &depth, &[0]);
         assert_eq!(plain.len(), linked.len());
         assert!(!linked.is_empty());
         // Band 0 (steps 0, 1), first pair (points 0, 1): (256 + 264 + 260 + 268) / 4.
@@ -401,12 +435,24 @@ mod tests {
             panic!("trail bands are flat quads");
         };
         assert_eq!(q.depth.map(|d| d.get()), Some([262.0; 4]));
+        // The first quad under the mode the frame's walk left, the rest
+        // under the stand-in.
+        assert_eq!(q.abr_mode, 0);
+        assert!(
+            linked[1..]
+                .iter()
+                .all(|p| matches!(p, ScreenPrim::Flat(q) if q.abr_mode == TRAIL_ABR_MODE))
+        );
         assert!(
             plain
                 .iter()
                 .all(|p| matches!(p, ScreenPrim::Flat(q) if q.depth.is_none()))
         );
-        assert_eq!(ot_entry_view_depth(0x20), 520.0);
+        assert_eq!(
+            q.depth.and_then(|d| d.scene_key()),
+            Some(262.0 * 16.0 - 1.0)
+        );
+        assert_eq!(ot_entry_view_depth(0x20), 512.0);
     }
 
     #[test]

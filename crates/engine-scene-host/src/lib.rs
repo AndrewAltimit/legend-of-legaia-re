@@ -13,6 +13,7 @@
 
 pub mod battle_link_census;
 pub mod disc_readers;
+pub mod draw_mode_walk;
 pub mod expansion_preload;
 pub mod fishing_venue;
 pub mod place_name_banner;
