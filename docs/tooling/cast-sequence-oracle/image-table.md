@@ -139,7 +139,7 @@ has already drained the program's wait by `56`, and every rate flip after it fal
 early); with this, the row's adds, gate, PC and wait match retail's states pass for pass. The cast begin's pass itself
 uploads the row at the seed's adds, as retail's did, so its frame draws on the same palette. A recording
 without the image runs its lead at the seat instead, the part alone on passes of the recording's own
-step (`LEGAIA_SEAT_W87K_CYCLER_STEP`, its first row's `3`), and the cast begin takes what that leaves.
+step (`LEGAIA_SEAT_CYCLER_STEP`, its first row's `3`), and the cast begin takes what that leaves.
 Final Crisis (`cort_evolved_card_pre_doomsday__B4`), from the same state, has no image and scores `.9999`
 this way.
 

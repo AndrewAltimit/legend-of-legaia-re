@@ -43,7 +43,7 @@ const SNAPSHOT_PTR: u32 = 0x8007_B85C;
 const SNAPSHOT: u32 = 0x8015_0000;
 const COIN_CAP: u32 = 9_999_999;
 const HONEY: u8 = 0x65;
-const CUSTOM: [u8; 3] = [0xB9, 0x12, 0x1A];
+const CUSTOM: [u8; 3] = [0xB9, 0x12, 0x52];
 
 fn load_disc() -> Option<Vec<u8>> {
     let p = std::path::PathBuf::from(std::env::var_os("LEGAIA_DISC_BIN")?);

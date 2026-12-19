@@ -2143,9 +2143,9 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_BATTLE_GROUND_SNAP"] = ram_ground
     # The HUD's glides the same way: the still seats each on the elapsed the
     # displayed frame shows, and a film's gate stands on the RAM's, the
-    # records as the state holds them (`LEGAIA_SEAT_W87K_HUD_GLIDES_RAM`). The
+    # records as the state holds them (`LEGAIA_SEAT_HUD_GLIDES_RAM`). The
     # engine seats them at the film's gate. A harness seat.
-    ram_glides = env.pop("LEGAIA_SEAT_W87K_HUD_GLIDES_RAM", None)
+    ram_glides = env.pop("LEGAIA_SEAT_HUD_GLIDES_RAM", None)
     if a.physical and ram_glides is not None:
         env["LEGAIA_SEAT_HUD_GLIDES"] = ram_glides
     # The effect pool the same way: the still seats the displayed frame's
@@ -2345,7 +2345,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # recording's own pass step, its first row's
         # (`BattleState::stage_cycler_lead_step`). A harness seat.
         if (step := recording_first_step(out)) is not None:
-            env["LEGAIA_SEAT_W87K_CYCLER_STEP"] = str(step)
+            env["LEGAIA_SEAT_CYCLER_STEP"] = str(step)
     if a.physical:
         pass
     elif caster < 3:
@@ -2413,7 +2413,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # whatever it finds. A recording made with LEGAIA_PAIRS_TRACE holds
         # every seat's live pair; its first run-band row seats the party.
         if (seats := flee_seats(out / "retail" / "pairs.csv")):
-            env["LEGAIA_SEAT_W87G_FLEE_SEATS"] = seats
+            env["LEGAIA_SEAT_FLEE_SEATS"] = seats
     if a.battle_end:
         env["LEGAIA_DIAG_CAST_SEQ_END"] = str(a.battle_end)
         if a.end_presses:

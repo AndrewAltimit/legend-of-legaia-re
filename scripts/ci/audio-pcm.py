@@ -324,9 +324,9 @@ MIX_FILM_STATES = {
 }
 # Mix states of the still's child whose track the seed starts from its top
 # where the state stands mid-track: the child stands its sounding score on
-# the state's bar at the gate (`LEGAIA_SEAT_W87C_SCORE_STATE`), and cuts the
+# the state's bar at the gate (`LEGAIA_SEAT_SCORE_STATE`), and cuts the
 # cue voices its own departure scene left sounding when the state holds none
-# (`LEGAIA_SEAT_W87C_GATE_CUE_VOICES`).
+# (`LEGAIA_SEAT_GATE_CUE_VOICES`).
 MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner"}
 # Battle mix states whose recording returns to the command menu and stays
 # there, nobody on the pad: the child's drive lets go at the gate
@@ -960,11 +960,11 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         if label in MIX_IDLE_PROMPT_STATES:
             env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
         if label in MIX_SCORE_SEAT_STATES and (st := state_file(label, library, manifest)):
-            env["LEGAIA_SEAT_W87C_SCORE_STATE"] = str(st)
+            env["LEGAIA_SEAT_SCORE_STATE"] = str(st)
             # The seed departs from a scene whose emitter sounds; a state
             # with no cue voice was reached from where none did.
             if state_cue_voices(st) == 0:
-                env["LEGAIA_SEAT_W87C_GATE_CUE_VOICES"] = "0"
+                env["LEGAIA_SEAT_GATE_CUE_VOICES"] = "0"
         del env["LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL"]
     log = eng / f"{stem}.log"
     with log.open("w") as f:

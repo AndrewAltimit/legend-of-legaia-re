@@ -639,7 +639,7 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_hud_glide`, the combo cluster's age). Set by the
     /// retail-compare image channel.
     pub seat_hud_glides: Vec<legaia_engine_capture::hud_glide::HudGlideSeat>,
-    /// `LEGAIA_SEAT_W87K_TRAIL_SCRATCH=x,y,z,...`: the retail capture's
+    /// `LEGAIA_SEAT_TRAIL_SCRATCH=x,y,z,...`: the retail capture's
     /// weapon-trail scratch, three control points by sixteen steps; a film's
     /// gate stands `BattleState::trail_scratch` on it. Set by the
     /// retail-compare image channel.
@@ -905,7 +905,7 @@ pub struct ScreenshotConfig {
     /// cursors wait for the host to take the bind.
     pub seat_return_rebinds:
         std::cell::Cell<Vec<legaia_engine_capture::field_seeds::ObjectClipSeed>>,
-    /// `LEGAIA_SEAT_W87G_FLEE_SEATS=seat:x:z,..`: a granted flee's runners
+    /// `LEGAIA_SEAT_FLEE_SEATS=seat:x:z,..`: a granted flee's runners
     /// as the retail recording's first run-band row holds them, stood on the
     /// replay's grant beside the party's bars.
     pub flee_seats: Vec<(u8, i16, i16)>,
@@ -1986,7 +1986,7 @@ impl ScreenshotConfig {
                 let (a, m) = v.split_once(',')?;
                 Some((a.trim().parse().ok()?, m.trim().parse().ok()?))
             }),
-            seat_trail_scratch: std::env::var("LEGAIA_SEAT_W87K_TRAIL_SCRATCH")
+            seat_trail_scratch: std::env::var("LEGAIA_SEAT_TRAIL_SCRATCH")
                 .ok()
                 .and_then(|v| {
                     let v: Vec<i16> = v.split(',').filter_map(|v| v.trim().parse().ok()).collect();
@@ -2136,7 +2136,7 @@ impl ScreenshotConfig {
             ),
             seat_return_field: std::cell::Cell::new(ReturnFieldSeat::from_env()),
             seat_return_rebinds: std::cell::Cell::new(Vec::new()),
-            flee_seats: std::env::var("LEGAIA_SEAT_W87G_FLEE_SEATS")
+            flee_seats: std::env::var("LEGAIA_SEAT_FLEE_SEATS")
                 .map(|v| {
                     v.split(',')
                         .filter_map(|e| {

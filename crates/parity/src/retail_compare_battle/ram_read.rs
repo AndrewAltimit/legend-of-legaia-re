@@ -3121,7 +3121,7 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
     // `124, 112, 100`, twelve a pass) stand on `60` and `112` on screen,
     // `.9361` to `.9999`, and `palma_summon_mid_cast` reads `.9922` to
     // `.9951`.
-    let after_flip = std::env::var_os("LEGAIA_DIAG_W87B_NO_AFTER_FLIP_CLIPS").is_none()
+    let after_flip = std::env::var_os("LEGAIA_DIAG_NO_AFTER_FLIP_CLIPS").is_none()
         && fade_passes_back(ram) == Some(1);
     let back_slots = if after_flip
         || std::env::var_os("LEGAIA_DIAG_S4_NO_RING_STALE").is_none()

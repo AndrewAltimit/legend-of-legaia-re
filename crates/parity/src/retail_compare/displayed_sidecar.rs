@@ -275,10 +275,10 @@ pub fn path_for(state: &Path) -> PathBuf {
 
 impl Sidecar {
     /// The sidecar beside `state`, if there is one and it parses.
-    /// `LEGAIA_DIAG_W87H_NO_SIDECAR=1` reads none: the same state seated on
+    /// `LEGAIA_DIAG_NO_SIDECAR=1` reads none: the same state seated on
     /// its RAM alone, the "without the sidecar" figure of a recapture.
     pub fn load(state: &Path) -> Option<Self> {
-        if std::env::var_os("LEGAIA_DIAG_W87H_NO_SIDECAR").is_some() {
+        if std::env::var_os("LEGAIA_DIAG_NO_SIDECAR").is_some() {
             return None;
         }
         let text = std::fs::read_to_string(path_for(state)).ok()?;

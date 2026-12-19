@@ -1069,7 +1069,7 @@ pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &
 }
 
 /// [`seat_sounding_score`] off a Mednafen state file, for a play-window child
-/// that holds no retail RAM (`LEGAIA_SEAT_W87C_SCORE_STATE`).
+/// that holds no retail RAM (`LEGAIA_SEAT_SCORE_STATE`).
 pub fn seat_sounding_score_from_state<S: AudioSink>(
     session: &BootSession<S>,
     state: &std::path::Path,

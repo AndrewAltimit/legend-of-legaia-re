@@ -348,12 +348,12 @@ measured on a state the library holds; all are harness-only:
   `door_warp_rim_elm_to_mei_house` and `keikoku_chest_open` read `0.43`, `0.13` and `0.0` within
   on the still's child and `1.00` each through the film.
 - **A track the seed starts elsewhere.** A minigame's or a fight's child takes the same seat at its gate
-  (`LEGAIA_SEAT_W87C_SCORE_STATE`). `minigame_fishing` reads `0.075` without it and `0.40` with.
+  (`LEGAIA_SEAT_SCORE_STATE`). `minigame_fishing` reads `0.075` without it and `0.40` with.
 - **The departure scene's emitter.** The fishing state's seed launches from Rim Elm's shore, and
   the river's three voices loop on under the venue: `4` to `11` dB over the recording in the two
   top bands on every second. The state holds no sounding cue voice (its voices `18..20` carry the
   river's registers at volume `0`, released, the mark of an earlier field init), so the child cuts
-  its own at the gate (`LEGAIA_SEAT_W87C_GATE_CUE_VOICES`), and the row reads `1.00`.
+  its own at the gate (`LEGAIA_SEAT_GATE_CUE_VOICES`), and the row reads `1.00`.
 - **The capture drive.** `player_steal_skeleton_banner` stays on its battle theme for the whole
   recording. Frame-stepped, retail's action state runs `0x20`, `0x50` (`32` vsyncs on), `0x51`,
   `0x5A` (`116`) and then `0xFF`, the command menu, where it stays with nobody on the pad. The

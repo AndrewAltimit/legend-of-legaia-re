@@ -138,7 +138,7 @@ word in the frame driver's update (`FUN_80046A20`, `0x80046D2C`) and then the st
 the first word after the load is the driver's: the state stands behind its newest pass's draw.
 The displayed pass, two back, dealt its star `2 + 3 * 96` words before the seed word. The
 generator is a bijection on its word, so the image child deals the capture frame's rings from
-the word that many steps back (`ram_read::displayed_draw_rand`, `LEGAIA_SEAT_W87B_DRAW_RAND`),
+the word that many steps back (`ram_read::displayed_draw_rand`, `LEGAIA_SEAT_DRAW_RAND`),
 and the still reads `.9997`. Grade `disassembly` + `capture`. A module arm that draws from the
 stream in its own tick adds words the RAM does not count, and the seat does not cover it.
 

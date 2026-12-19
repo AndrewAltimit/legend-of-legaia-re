@@ -193,14 +193,14 @@ A clip the gate's record bound inside the display lag is the other thing an `act
 The RAM and a replay stood on the gate both hold the newer clip, and the clip seat leaves a clip
 the engine chose alone, so the cursor of the displayed pass's clip found nothing to land on. The
 flats whose displayed clip is not the RAM's go to the child as
-`LEGAIA_SEAT_W87H_DISPLAYED_CLIPS`, and it binds the displayed clip for them before the cursor is
+`LEGAIA_SEAT_SIDECAR_CLIPS`, and it binds the displayed clip for them before the cursor is
 placed (`World::seed_displayed_placement_clip`, bound out of the slot's bank as a cue's re-target
 is). `concnow_noa_calls_displayed` (the `concnow` party's still paged one line on) holds Noa
 (flat `50`) on clip `21` cursor `120` on its displayed pass and on clip `20` a pass later: `.8677`
 on the newer clip, `.9907` bound, `.8913` with the sidecar unread.
 
 A player a script has re-staged onto a scene model (op `4C 50`) is seated with that body
-(`retail_player_rig`, `LEGAIA_SEAT_W87H_PLAYER_RIG`): the model off its node's `+0x64`, the
+(`retail_player_rig`, `LEGAIA_SEAT_PLAYER_RIG`): the model off its node's `+0x64`, the
 party-bank bit and the clip override `_DAT_8007B6AC` (op `4C CE`), under which a party-flagged clip
 is a scene record. `urudre1` makes Vahn a child that way (model `0x5D`, override `0x12`), and
 `urudre1_house_free` stands in free roam past the record that ran the ops. It drew the grown body
@@ -212,7 +212,7 @@ A state run on with no input at all and saved with its sidecar
 (`autorun_field_walk_film.lua` under an empty pad schedule, `LEGAIA_SAVE_AT`) is a second frame
 of the same scene. It does not replace the still it was run on from, and it separates two
 causes: a residue that stays with the scene is the engine's or the seat's rule, and one that goes
-with the moment was that capture's. `LEGAIA_DIAG_W87H_NO_SIDECAR=1` scores a state with its
+with the moment was that capture's. `LEGAIA_DIAG_NO_SIDECAR=1` scores a state with its
 sidecar unread, the "without" column.
 
 | Recapture (60 vsyncs on) | The still it ran on from | With the sidecar | Without |
@@ -253,7 +253,7 @@ retail's heavier frames took longer, and the line holds it there for some `150` 
 have run out by then.
 
 A scripted still whose state reads the drive word down passes that op
-(`LEGAIA_SEAT_W87H_XA_SPENT`, `AudioState::replay_xa_spent`). The seat is the state's own word.
+(`LEGAIA_SEAT_XA_SPENT`, `AudioState::replay_xa_spent`). The seat is the state's own word.
 
 A battle state takes one seat from its sidecar: the camera the displayed pass's battle view
 build read (`DisplayedFrame::battle_pose`), handed to the image child as

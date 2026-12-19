@@ -1159,7 +1159,7 @@ impl PlayWindowApp {
                     &sc.battle_bars,
                 );
                 // ... and stands the runners where the recording's first
-                // run-band row holds them (`LEGAIA_SEAT_W87G_FLEE_SEATS`): the
+                // run-band row holds them (`LEGAIA_SEAT_FLEE_SEATS`): the
                 // staging halves and quarters the seats the round before
                 // left, and the replay's monsters struck on its own stream.
                 for &(seat, x, z) in &sc.flee_seats {

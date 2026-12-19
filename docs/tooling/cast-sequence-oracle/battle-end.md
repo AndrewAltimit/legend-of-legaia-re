@@ -154,7 +154,7 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
   its runners start up to a pass of their walk off retail's and pass the lens on other frames
   (the run band read `.908`, its worst pair `.325`). A recording made with `LEGAIA_PAIRS_TRACE`
   holds every seat's live pair, and the child stands the party on its first run-band row at the
-  grant (`LEGAIA_SEAT_W87G_FLEE_SEATS`): the band then reads `.991`. A recording without
+  grant (`LEGAIA_SEAT_FLEE_SEATS`): the band then reads `.991`. A recording without
   `pairs.csv` seats nothing.
 - **The field after a flee** runs the battle state's own ambient programs. The child puts the
   field parts that the battle parked in VRAM on the first field frame after the return ([Rogue's

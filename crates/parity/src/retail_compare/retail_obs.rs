@@ -429,7 +429,7 @@ pub struct RetailObs {
     /// state holds open.
     pub object_exempt: Vec<(u16, u32)>,
     /// The player's script-swapped body ([`retail_player_rig`]), handed to
-    /// the image child as `LEGAIA_SEAT_W87H_PLAYER_RIG`.
+    /// the image child as `LEGAIA_SEAT_PLAYER_RIG`.
     pub player_rig: Option<(i16, bool, u8)>,
     /// The player's clip words ([`retail_player_clip`]), handed to the image
     /// child as `LEGAIA_SEAT_PLAYER_CLIP`.
@@ -1556,12 +1556,12 @@ impl RetailObs {
                 .map(|(ram, _)| ram.record.to_string())
                 .collect();
             if !rebound.is_empty() {
-                env.push(("LEGAIA_SEAT_W87H_DISPLAYED_CLIPS", rebound.join(",")));
+                env.push(("LEGAIA_SEAT_SIDECAR_CLIPS", rebound.join(",")));
             }
         }
         if let Some((model, party, over)) = self.player_rig {
             env.push((
-                "LEGAIA_SEAT_W87H_PLAYER_RIG",
+                "LEGAIA_SEAT_PLAYER_RIG",
                 format!("{model}:{}:{over}", u8::from(party)),
             ));
         }

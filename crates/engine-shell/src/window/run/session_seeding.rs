@@ -538,10 +538,10 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
             })
             .collect();
     }
-    // `LEGAIA_SEAT_W87K_CYCLER_STEP=<vsyncs>`: the recording's own pass step,
+    // `LEGAIA_SEAT_CYCLER_STEP=<vsyncs>`: the recording's own pass step,
     // which a seeded cycler's lead runs at
     // (`BattleState::stage_cycler_lead_step`).
-    world.battle.stage_cycler_lead_step = std::env::var("LEGAIA_SEAT_W87K_CYCLER_STEP")
+    world.battle.stage_cycler_lead_step = std::env::var("LEGAIA_SEAT_CYCLER_STEP")
         .ok()
         .and_then(|v| v.parse::<u8>().ok())
         .filter(|&s| s > 0);
@@ -804,11 +804,11 @@ pub(super) fn apply_debug_seat_env(session: &mut NativeSession) {
     }
 }
 
-/// `LEGAIA_SEAT_W87H_PLAYER_RIG=<model>:<party bank>:<override>` (the
+/// `LEGAIA_SEAT_PLAYER_RIG=<model>:<party bank>:<override>` (the
 /// retail-compare image channel): a state's script-swapped player body
 /// (`World::seed_player_rig`).
 pub(super) fn apply_capture_player_rig(session: &mut NativeSession) {
-    let Ok(v) = std::env::var("LEGAIA_SEAT_W87H_PLAYER_RIG") else {
+    let Ok(v) = std::env::var("LEGAIA_SEAT_PLAYER_RIG") else {
         return;
     };
     let mut f = v.split(':');

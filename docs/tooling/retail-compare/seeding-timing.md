@@ -541,7 +541,7 @@ stride under a standing retail figure: `izumi_arrival_revisit`'s hunters (flats 
 hold the stand clip `1` in the RAM and drew the walk clip `2`. A stream-bound placement whose
 stream walks takes the state's clip before the cursor is placed
 (`World::seed_ambient_walker_clip`, bound out of the slot's bank as a cue's re-target is;
-`LEGAIA_DIAG_W87H_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` reads `.9994`
+`LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` reads `.9994`
 from `.9893`, `izumi_hunters_field` `.9944` from `.9891` and `doman_field_card_boot` `.9998`
 from `.9954`.
 

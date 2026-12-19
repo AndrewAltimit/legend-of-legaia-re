@@ -929,7 +929,7 @@ pub(super) fn battle_image(
     // The stream word the displayed frame's jittered rings were dealt from
     // (`displayed_draw_rand`).
     if let Some(word) = battle.draw_rand {
-        env.push(("LEGAIA_SEAT_W87B_DRAW_RAND", word.to_string()));
+        env.push(("LEGAIA_SEAT_DRAW_RAND", word.to_string()));
     }
     // ... and the effect-script table parts' rotation clocks, which carry
     // the frame step of the pass that seated them.
@@ -1508,7 +1508,7 @@ pub(super) fn battle_image(
     // reads it.
     if !battle.hud_glides_ram.is_empty() {
         env.push((
-            "LEGAIA_SEAT_W87K_HUD_GLIDES_RAM",
+            "LEGAIA_SEAT_HUD_GLIDES_RAM",
             legaia_engine_capture::hud_glide::HudGlideSeat::to_env(&battle.hud_glides_ram),
         ));
     }
@@ -1517,7 +1517,7 @@ pub(super) fn battle_image(
     // on this action, never made.
     if !battle.trail_scratch.is_empty() {
         let v: Vec<String> = battle.trail_scratch.iter().map(i16::to_string).collect();
-        env.push(("LEGAIA_SEAT_W87K_TRAIL_SCRATCH", v.join(",")));
+        env.push(("LEGAIA_SEAT_TRAIL_SCRATCH", v.join(",")));
     }
     // The combo cluster still leaving: the values it shows, which a replay
     // that starts on the next actor never counted.

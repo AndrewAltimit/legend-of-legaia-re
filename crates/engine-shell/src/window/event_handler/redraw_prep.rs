@@ -571,8 +571,8 @@ impl PlayWindowApp {
                 // A wanderer the engine's own stream has on its other move
                 // (walking where retail's stands, or the reverse) takes
                 // retail's clip first, so the cursor below lands on it.
-                // `LEGAIA_DIAG_W87H_NO_WALKER_CLIP=1` keeps the engine's.
-                if std::env::var_os("LEGAIA_DIAG_W87H_NO_WALKER_CLIP").is_none() {
+                // `LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's.
+                if std::env::var_os("LEGAIA_DIAG_NO_WALKER_CLIP").is_none() {
                     for c in &sc.seat_object_clips {
                         let world = &mut self.session.host.world;
                         let Some(special) = world
@@ -592,9 +592,9 @@ impl PlayWindowApp {
                 }
                 // A placement whose clip the gate's record changed inside the
                 // display lag takes the clip the displayed pass drew, which a
-                // capture's sidecar names (`LEGAIA_SEAT_W87H_DISPLAYED_CLIPS`,
+                // capture's sidecar names (`LEGAIA_SEAT_SIDECAR_CLIPS`,
                 // the flats).
-                let displayed: Vec<u16> = std::env::var("LEGAIA_SEAT_W87H_DISPLAYED_CLIPS")
+                let displayed: Vec<u16> = std::env::var("LEGAIA_SEAT_SIDECAR_CLIPS")
                     .map(|v| v.split(',').filter_map(|f| f.trim().parse().ok()).collect())
                     .unwrap_or_default();
                 for c in sc
@@ -1326,7 +1326,7 @@ impl PlayWindowApp {
         self.nudge_capture_camera();
     }
 
-    /// `LEGAIA_SEAT_W87B_DRAW_RAND=<word>`: the BIOS `rand()` stream word a
+    /// `LEGAIA_SEAT_DRAW_RAND=<word>`: the BIOS `rand()` stream word a
     /// battle capture's frame deals its draw-time words from (the jittered
     /// default-arm rings, `FUN_80028158` shapes `4` / `5`). The retail-compare
     /// image channel sets it from the state's seed word `0x80009010`, taken
@@ -1334,7 +1334,7 @@ impl PlayWindowApp {
     fn seat_drawn_capture_rand(&mut self) {
         static SEED: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
         let Some(seed) = *SEED.get_or_init(|| {
-            std::env::var("LEGAIA_SEAT_W87B_DRAW_RAND")
+            std::env::var("LEGAIA_SEAT_DRAW_RAND")
                 .ok()
                 .and_then(|v| v.trim().parse().ok())
         }) else {
