@@ -165,10 +165,12 @@ pub fn inject_delilas_dome(patcher: &mut DiscPatcher) -> Result<bool> {
 /// battle-overlay conversion + MP-skip hooks - no reward grant and no arena
 /// writes. This is the standalone shape (usable without the Delilas
 /// Challenge; the randomizer's random drop / chest / steal pools are how a
-/// player obtains the items). Idempotent on the applier jump-table word.
+/// player obtains the items). Idempotent on the applier jump-table word; an
+/// image an older patcher made, with Fury Bloom on Vahn Fist's id, has it moved
+/// ([`legaia_delilas_challenge::custom_items::plan_fury_move`]).
 pub fn inject_custom_item_set(patcher: &mut DiscPatcher) -> Result<bool> {
     use legaia_delilas_challenge::custom_items::{
-        APPLY_JT_VA, CustomItemsInjection, ELIXIR_ARM_VA, ELIXIR_CLASS,
+        APPLY_JT_VA, CustomItemsInjection, ELIXIR_ARM_VA, ELIXIR_CLASS, plan_fury_move,
     };
     let scus = patcher
         .read_named_file(SCUS_NAME)
@@ -182,7 +184,13 @@ pub fn inject_custom_item_set(patcher: &mut DiscPatcher) -> Result<bool> {
         .get(jt_off..jt_off + 4)
         .map(|w| u32::from_le_bytes(w.try_into().unwrap()));
     if cur == Some(ELIXIR_ARM_VA) {
-        return Ok(false);
+        let moves = plan_fury_move(&scus)?;
+        for w in &moves {
+            patcher
+                .patch_named_file(SCUS_NAME, w.off as u64, &w.bytes)
+                .with_context(|| format!("move Fury Bloom at {:#x}", w.off))?;
+        }
+        return Ok(!moves.is_empty());
     }
     let battle = patcher
         .read_entry(BATTLE_OVERLAY_PROT_INDEX)

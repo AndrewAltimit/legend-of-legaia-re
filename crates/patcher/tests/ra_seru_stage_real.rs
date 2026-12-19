@@ -328,19 +328,106 @@ fn the_scripts_write_stages_only_on_the_ra_seru_byte() {
     assert!(advances.len() >= 6, "{advances:02x?}");
 }
 
-/// Fury Bloom takes id `0x1A`, which is Vahn Fist in retail: with the custom
-/// items in, that id is a consumable and no weapon.
+/// Fury Bloom sits on the blank id `0x52`: with the custom items in, Vahn Fist
+/// is the retail weapon it was, byte for byte, and nothing retail hands out
+/// names the id the item took.
 #[test]
-fn fury_bloom_replaces_vahn_fist() {
+fn fury_bloom_leaves_vahn_fist_a_weapon() {
+    use legaia_delilas_challenge::custom_items::{CUSTOM_ITEM_IDS, FURY_ITEM_ID};
+    use legaia_game_tables::item_names::{file_offset_for_va, item_price};
     let Some(disc) = load_disc() else { return };
     let mut p = DiscPatcher::open(disc).expect("open");
-    let row = |p: &DiscPatcher| EquipStatTable::from_scus(&scus(p)).unwrap().bonus(0x1A);
-    assert_eq!(row(&p).map(|b| b.attack()), Some(11));
+    let record = |s: &[u8]| {
+        let at = file_offset_for_va(s, 0x8007_4368 + 0x1A * 12).unwrap();
+        s[at..at + 12].to_vec()
+    };
+    let retail = scus(&p);
+    assert_eq!(
+        ItemNameTable::from_scus(&retail)
+            .unwrap()
+            .name(FURY_ITEM_ID),
+        None
+    );
+    let drops = apply::current_drops(&p).unwrap();
+    let steals = apply::current_steals(&p).unwrap();
+    let chests = apply::current_chests(&p).unwrap();
+    let shops = apply::current_shops(&p).unwrap();
+    let casino = apply::current_casino(&p).unwrap().expect("casino table");
+    assert!(drops.iter().all(|d| d.item != FURY_ITEM_ID));
+    assert!(steals.iter().all(|d| d.item != FURY_ITEM_ID));
+    assert!(chests.iter().all(|d| d.item != FURY_ITEM_ID));
+    assert!(shops.iter().all(|s| !s.items.contains(&FURY_ITEM_ID)));
+    assert!(
+        casino
+            .blocks
+            .iter()
+            .flatten()
+            .all(|r| r.item_id as u8 != FURY_ITEM_ID)
+    );
+
     assert!(apply::inject_custom_item_set(&mut p).unwrap());
-    assert_eq!(row(&p), None);
-    // The other two sit on blank ids, and neither is a stage.
-    let t = EquipStatTable::from_scus(&scus(&p)).unwrap();
-    for &id in legaia_delilas_challenge::custom_items::CUSTOM_ITEM_IDS {
+    let patched = scus(&p);
+    assert_eq!(record(&patched), record(&retail));
+    let names = ItemNameTable::from_scus(&patched).unwrap();
+    assert_eq!(names.name(0x1A), Some("Vahn Fist"));
+    assert_eq!(names.name(FURY_ITEM_ID), Some("Fury Bloom"));
+    assert_eq!(item_price(&patched, 0x1A), Some(500));
+    let t = EquipStatTable::from_scus(&patched).unwrap();
+    let fist = t.bonus(0x1A).expect("still equipment");
+    assert_eq!(fist.slot(), EquipSlot::Weapon);
+    assert_eq!(fist.attack(), 11);
+    assert!(fist.equips_party_slot(0));
+    // The Astral Sword keeps the equipment row the blank slot shared with it.
+    assert_eq!(
+        t.bonus(0xBA),
+        EquipStatTable::from_scus(&retail).unwrap().bonus(0xBA)
+    );
+    for &id in CUSTOM_ITEM_IDS {
+        assert_eq!(t.bonus(id), None, "{id:#04x} is no equipment");
         assert!(!t.is_ra_seru_stage(id), "{id:#04x} is an item now");
     }
+}
+
+/// An image an older patcher made carries Fury Bloom on Vahn Fist's id and
+/// gives that id as the course reward. Patching it again gives exactly the
+/// image a fresh patch makes.
+#[test]
+fn an_older_image_gets_vahn_fist_back() {
+    use legaia_delilas_challenge::custom_items::{
+        FURY_ITEM_ID, GRANT_REGION_CAPACITY, GRANT_VA, LEGACY_FURY_ITEM_ID,
+    };
+    use legaia_game_tables::item_names::file_offset_for_va;
+    let Some(disc) = load_disc() else { return };
+    let retail = scus(&DiscPatcher::open(disc.clone()).expect("open"));
+    let mut p = DiscPatcher::open(disc).expect("open");
+    assert!(apply::inject_custom_items(&mut p).unwrap());
+    let fresh = scus(&p);
+    // Lay the old layout over it: the item's record on 0x1A, the blank slot
+    // retail's, and the grant's `addiu a0, zero, id` naming 0x1A.
+    let rec = |id: u8| file_offset_for_va(&fresh, 0x8007_4368 + u32::from(id) * 12).unwrap();
+    let (new, old) = (rec(FURY_ITEM_ID), rec(LEGACY_FURY_ITEM_ID));
+    let grant = file_offset_for_va(&fresh, GRANT_VA).unwrap();
+    let give = 0x2404_0000 | u32::from(FURY_ITEM_ID);
+    let at = (grant..grant + GRANT_REGION_CAPACITY)
+        .step_by(4)
+        .find(|&o| fresh[o..o + 4] == give.to_le_bytes())
+        .expect("the grant gives Fury Bloom");
+    for (off, bytes) in [
+        (old, fresh[new..new + 12].to_vec()),
+        (new, retail[new..new + 12].to_vec()),
+        (
+            at,
+            (0x2404_0000 | u32::from(LEGACY_FURY_ITEM_ID))
+                .to_le_bytes()
+                .to_vec(),
+        ),
+    ] {
+        p.patch_named_file("SCUS_942.54", off as u64, &bytes)
+            .unwrap();
+    }
+    let names = ItemNameTable::from_scus(&scus(&p)).unwrap();
+    assert_eq!(names.name(0x1A), Some("Fury Bloom"), "the old layout");
+    assert!(apply::inject_custom_items(&mut p).unwrap(), "it changes");
+    assert!(scus(&p) == fresh);
+    assert!(!apply::inject_custom_items(&mut p).unwrap(), "once");
 }

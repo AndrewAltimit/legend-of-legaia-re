@@ -6,7 +6,7 @@
 //! This gives it the name **"Seru Bell"** by a same-size `SCUS_942.54` patch:
 //! write the string into a reserved constant region of the executable and
 //! repoint **only** id `0xFD`'s name pointer at it - the other ids that share
-//! the empty-string slot (`0x12`/`0x1A`/`0x52`/`0xB9`) are left alone.
+//! the empty-string slot (`0x12`/`0x52`/`0xB9`) are left alone.
 //!
 //! ## Where the string goes (and where it must NOT)
 //!

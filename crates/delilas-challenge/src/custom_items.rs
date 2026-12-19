@@ -13,8 +13,8 @@
 //!   usable by any character. Caster-matched is a probe-pinned mechanism
 //!   constraint: the summons stream the caster's own choreography, and a
 //!   mismatched pair parks the battle forever.
-//! - **Fury Bloom** (item id `0x1A`, which is Vahn Fist in retail,
-//!   his first weapon: the item replaces it):
+//! - **Fury Bloom** (item id `0x52`, the blank weapon slot that shares the
+//!   Astral Sword's equipment row):
 //!   battle-only. One use sets the Fury Boost action-gauge flag
 //!   (`actor+0x1F9`, the retail class-5 write) on **every living party
 //!   member** at once, with the retail Fury cue on the user. (An earlier
@@ -83,8 +83,17 @@ pub const ELIXIR_ITEM_ID: u8 = 0xB9;
 pub const HONEY_ITEM_ID: u8 = 0x65;
 /// Seru Tear claims the empty-name cut "Terra $9" weapon slot.
 pub const SERU_TEAR_ITEM_ID: u8 = 0x12;
-/// Fury Bloom claims the empty-name cut "Ozma $8" weapon slot.
-pub const FURY_ITEM_ID: u8 = 0x1A;
+/// Fury Bloom claims the empty-name weapon slot `0x52`. Nothing on the disc
+/// names the id, and it only reaches a bag through an all-items cheat.
+pub const FURY_ITEM_ID: u8 = 0x52;
+/// Where Fury Bloom used to sit: Vahn Fist, his first weapon. An image that
+/// carries it there is moved ([`plan_fury_move`]).
+pub const LEGACY_FURY_ITEM_ID: u8 = 0x1A;
+/// Vahn Fist's retail item record: equipment row `0x19`, price 500, name
+/// `0x8007B500`, the shared blank description.
+const VAHN_FIST_RECORD: [u16; 6] = [0x1901, 0x01F4, 0xB500, 0x8007, 0xB508, 0x8007];
+/// The retail record of the blank slot [`FURY_ITEM_ID`]: equipment row `0x51`.
+const FURY_SLOT_RECORD: [u16; 6] = [0x5101, 0x0000, 0xB508, 0x8007, 0xB508, 0x8007];
 
 /// The three custom-item ids, in grant order. Also the ids the randomizer
 /// adds to the random drop / chest / steal fill pool when the custom items
@@ -737,7 +746,7 @@ impl CustomItemsInjection {
                 FURY_SUB,
                 FURY_NAME_VA,
                 FURY_DESC_VA,
-                [0x1901, 0x01F4, 0xB500, 0x8007, 0xB508, 0x8007],
+                FURY_SLOT_RECORD,
                 "Fury Bloom item record",
             ),
         ] {
@@ -933,6 +942,48 @@ pub fn plan_grant(scus: &[u8], overlay: &[u8], items: &[u8]) -> Result<CustomIte
     })
 }
 
+/// Move Fury Bloom off Vahn Fist on an image an older patcher made
+/// ([`LEGACY_FURY_ITEM_ID`]): Vahn Fist's record comes back, the item takes
+/// [`FURY_ITEM_ID`], and a reward grant already in the cave gives the new id.
+/// Empty when the image does not carry the old layout.
+///
+/// A save made on such a disc keeps the byte `0x1A`: the Fury Blooms in its
+/// bag are Vahn Fists afterwards, and the weapon Vahn wore is one again.
+pub fn plan_fury_move(scus: &[u8]) -> Result<Vec<Write>> {
+    let bytes = |r: [u16; 6]| -> Vec<u8> { r.iter().flat_map(|h| h.to_le_bytes()).collect() };
+    let bloom = item_record(FURY_SUB, FURY_NAME_VA, FURY_DESC_VA);
+    let old = scus_off(scus, ITEM_TABLE_VA + LEGACY_FURY_ITEM_ID as u32 * 12)?;
+    if scus.get(old..old + 12) != Some(&bloom[..]) {
+        return Ok(Vec::new());
+    }
+    let new = scus_off(scus, ITEM_TABLE_VA + FURY_ITEM_ID as u32 * 12)?;
+    if scus.get(new..new + 12) != Some(&bytes(FURY_SLOT_RECORD)[..]) {
+        bail!("Fury Bloom move: slot {FURY_ITEM_ID:#04x} is taken - refusing to patch");
+    }
+    let mut writes = vec![
+        Write {
+            off: old,
+            bytes: bytes(VAHN_FIST_RECORD),
+        },
+        Write {
+            off: new,
+            bytes: bloom,
+        },
+    ];
+    let grant = scus_off(scus, GRANT_VA)?;
+    for off in (grant..grant + GRANT_REGION_CAPACITY - 4).step_by(4) {
+        if read_word(scus, off)? == jal(GIVE_ITEM_VA)
+            && read_word(scus, off + 4)? == addiu(A0, ZERO, LEGACY_FURY_ITEM_ID as u16)
+        {
+            writes.push(Write {
+                off: off + 4,
+                bytes: addiu(A0, ZERO, FURY_ITEM_ID as u16).to_le_bytes().to_vec(),
+            });
+        }
+    }
+    Ok(writes)
+}
+
 /// The item ids a superseded grant at `off` hands out: each `jal` to the
 /// give routine is followed by its `addiu a0,zero,id` delay slot. Refuses
 /// anything that does not open on the legacy grant's first word.
@@ -945,7 +996,10 @@ fn legacy_grant_items(scus: &[u8], off: usize) -> Result<Vec<u8>> {
             if delay & 0xFFFF_0000 != addiu(A0, ZERO, 0) {
                 bail!("legacy grant cave: unexpected give delay slot {delay:#010x}");
             }
-            ids.push((delay & 0xFF) as u8);
+            ids.push(match (delay & 0xFF) as u8 {
+                LEGACY_FURY_ITEM_ID => FURY_ITEM_ID,
+                id => id,
+            });
         }
     }
     if ids.is_empty() {
@@ -1205,7 +1259,7 @@ mod tests {
     fn item_ids_and_subs_are_the_censused_frees() {
         assert_eq!(
             [ELIXIR_ITEM_ID, SERU_TEAR_ITEM_ID, FURY_ITEM_ID],
-            [0xB9, 0x12, 0x1A]
+            [0xB9, 0x12, 0x52]
         );
         assert_eq!([ELIXIR_SUB, SERU_TEAR_SUB, FURY_SUB], [0x34, 0x35, 0x36]);
     }

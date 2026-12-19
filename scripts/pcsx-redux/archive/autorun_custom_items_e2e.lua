@@ -11,7 +11,7 @@
 --      +0x1DE flips to 2, spell = the caster's own Ra-Seru summon), the
 --      MP-skip receipt (MPSKIP fires with the flag set, MP unchanged),
 --      and the summon completing (battle continues afterward).
---   3. Fury Bloom (0x1A): expect the fury receipt (FURY ARM fires) and
+--   3. Fury Bloom (0x52): expect the fury receipt (FURY ARM fires) and
 --      every living party member's +0x1F9 gauge flag set.
 --
 -- The SCUS half (records / descriptors / JT words / caves) is RAM-installed
@@ -45,7 +45,7 @@ local FLAG_VA     = 0x80026100 -- DISPLAY_TAIL_VA (flag moved to word 9)
 local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 45000)
 local POKES_RAW = probe.getenv("LEGAIA_POKES", "")
 
-local ITEMS = { 0xB9, 0x12, 0x1A }
+local ITEMS = { 0xB9, 0x12, 0x52 }
 
 local pokes = {}
 for pair in string.gmatch(POKES_RAW, "[^,%s]+") do
