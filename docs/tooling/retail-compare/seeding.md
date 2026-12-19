@@ -135,7 +135,7 @@ it sets breakpoints). It taps six addresses in `SCUS_942.54`:
 | `cell` | `LoadImage` `FUN_800583C8` called from `FUN_80019D50` (caller `0x8001A038`) | a cycled CLUT cell's upload: its rect and texels (`0x8001A004..0x8001A030`) |
 | `pool` | `FUN_8003F348` entry, the pool walk | then one `fogrec` row per live record of the pool `*(0x8007B7E0)`: the records from `+0xA4` at a stride of `0x18`, of the first `+2` slots, whose alive byte `+5` is up (the walk's own test, `0x8003F3A4..0x8003F3D4`) |
 | `fog` | `FUN_8003F3FC` entry, the sheet step (the first record of a pass) | the offset it subtracts (`lw v0,0x994(gp)` at `0x8003F448`) |
-| `flip` | `0x80017254`, the pacer's `PutDispEnv` | the display moving onto the page the previous pass drew |
+| `flip` | `0x80017254`, the pacer's `PutDrawEnv` call (`jal 0x80058778`), just after its `PutDispEnv` at `0x80017230` (`jal 0x800589D0`) | the display moving onto the page the previous pass drew |
 | `draw` | `0x80017288`, the pacer's `DrawOTag` | the pass's table complete; this row closes the pass |
 | `tint` (battle) | at the same `DrawOTag`, in mode `0x14` / `0x15` | one row a seated actor: its lanes `+0x04`, mode word `+0x08`, blend `+0x0C` and arm `+0x21C`, and its render node's colour `+0x74` and weight `+0x78` |
 

@@ -152,6 +152,69 @@
     <li>A program that ran inside the lag has to be undone step by step, not by its current rate.</li>
     <li>An object that was created inside the lag is left out, because the displayed frame had not drawn it.</li>
   </ul>
+  <a id="the-displayed-frames-sidecar"></a>
+  <h3 id="displayed-sidecar">Displayed-frame sidecar</h3>
+  <p>The display lag above infers the displayed frame from the RAM. Some of the words that frame was drawn with are not in the RAM at all: the shake&rsquo;s jitter pair, the follow ease&rsquo;s camera words, the fog walk&rsquo;s eased offset <code>_DAT_8007BCAC</code> and the pad controller&rsquo;s stored heading are each overwritten by the passes between the displayed table and the save. A capture can record them as the passes run and write them beside the state as <code>&lt;state&gt;.displayed.csv</code>. Where a state carries that file, the image child is seated on its words; a state without one is seated as before.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three game passes. Each runs update, view build, fog walk, flip and draw. The newest pass, n, has run its update and is waiting on VSync when the state is saved; the RAM holds its words. Pass n-1 flipped the display onto the page that pass n-2 drew, so the screen shows pass n-2. Below: the sidecar file records the passes as they run; the displayed pass is the one before the pass holding the last flip; its rows become LEGAIA_SEAT variables for the image child. A state without a sidecar rewinds each value from the RAM by the display lag.">
+      <defs><marker id="sc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="10" y="22" width="280" height="88" rx="6"/>
+      <text class="dg-label" x="150" y="44">pass n-2: on screen</text>
+      <rect class="dg-node" x="19" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="42.0" y="81">update</text>
+      <rect class="dg-node" x="73" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="96.0" y="81">build</text>
+      <rect class="dg-node" x="127" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="150.0" y="81">fog</text>
+      <rect class="dg-node" x="181" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="204.0" y="81">flip</text>
+      <rect class="dg-node-ok" x="235" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="258.0" y="81">draw</text>
+      <rect class="dg-group" x="300" y="22" width="280" height="88" rx="6"/>
+      <text class="dg-label" x="440" y="44">pass n-1</text>
+      <rect class="dg-node" x="309" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="332.0" y="81">update</text>
+      <rect class="dg-node" x="363" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="386.0" y="81">build</text>
+      <rect class="dg-node" x="417" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="440.0" y="81">fog</text>
+      <rect class="dg-node-accent" x="471" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="494.0" y="81">flip</text>
+      <rect class="dg-node" x="525" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="548.0" y="81">draw</text>
+      <rect class="dg-group" x="590" y="22" width="280" height="88" rx="6"/>
+      <text class="dg-label" x="730" y="44">pass n: newest, held in RAM</text>
+      <rect class="dg-node" x="599" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="622.0" y="81">update</text>
+      <rect class="dg-node" x="653" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="676.0" y="81">build</text>
+      <rect class="dg-node" x="707" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="730.0" y="81">fog</text>
+      <rect class="dg-group" x="761" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="784" y="81">flip</text>
+      <rect class="dg-group" x="815" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="838" y="81">draw</text>
+      <text class="dg-edge-label" x="770" y="128" text-anchor="middle">waits on VSync, then saved</text>
+      <rect class="dg-node-ok" x="330" y="150" width="220" height="46" rx="4"/><text class="dg-label" x="440" y="170">Screen</text><text class="dg-sub" x="440" y="187">the page pass n-2 drew</text>
+      <path class="dg-edge" d="M248 92 L248 173 L328 173" marker-end="url(#sc-arrow)"/>
+      <text class="dg-edge-label" x="128" y="140">its table fills the back page</text>
+      <path class="dg-edge" d="M484 92 L484 148" marker-end="url(#sc-arrow)"/>
+      <text class="dg-edge-label" x="492" y="126">PutDispEnv shows it</text>
+      <rect class="dg-node" x="10" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="104" y="252">Sidecar file</text><text class="dg-sub" x="104" y="269">&lt;state&gt;.displayed.csv</text>
+      <rect class="dg-node-accent" x="234" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="328" y="252">Displayed pass</text><text class="dg-sub" x="328" y="269">one before the last flip</text>
+      <rect class="dg-node-accent" x="458" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="552" y="252">Seats</text><text class="dg-sub" x="552" y="269">its rows as LEGAIA_SEAT_*</text>
+      <rect class="dg-node-ok" x="682" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="776" y="252">Image child</text><text class="dg-sub" x="776" y="269">drawn on retail's frame</text>
+      <path class="dg-edge" d="M198 256 L232 256" marker-end="url(#sc-arrow)"/>
+      <path class="dg-edge" d="M422 256 L456 256" marker-end="url(#sc-arrow)"/>
+      <path class="dg-edge" d="M646 256 L680 256" marker-end="url(#sc-arrow)"/>
+      <path class="dg-edge-dim" d="M104 280 L104 308 L776 308 L776 282" marker-end="url(#sc-arrow)"/>
+      <text class="dg-edge-label" x="440" y="302" text-anchor="middle">no sidecar: each value rewound from the RAM by the display lag</text>
+    </svg>
+    <figcaption>Which pass the screen shows. The pacer <code>FUN_80016B6C</code> flips the display (<code>PutDispEnv</code>, <code>jal</code> at <code>0x80017230</code>) onto the page the previous pass drew, then draws its own table into the other page (<code>DrawOTag</code>, <code>0x80017288</code>). A state saved while the newest pass waits on its vsync is therefore two passes ahead of its screen.</figcaption>
+  </figure>
+  <p>The recorder is <code>scripts/pcsx-redux/lib/probe/displayed.lua</code>, armed for any capture script by <code>LEGAIA_DISPLAYED_SIDECAR=1</code>. It sets breakpoints, so it needs PCSX-Redux&rsquo;s interpreter. It writes one row per event and keeps the last six passes:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Row</th><th>Where it is taken</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>build</code></td><td>entry of the view build <code>FUN_800172C0</code>; in battle, of <code>FUN_80026F50</code></td><td>the camera words the view is built from, and the caller</td></tr>
+      <tr><td><code>fog</code></td><td>first entry of the sheet step <code>FUN_8003F3FC</code> in a pass</td><td>the eased offset it subtracts</td></tr>
+      <tr><td><code>pool</code>, <code>fogrec</code></td><td>entry of the pool walk <code>FUN_8003F348</code></td><td>each live fog record</td></tr>
+      <tr><td><code>cell</code></td><td><code>LoadImage</code> called from the CLUT cycler <code>FUN_80019D50</code></td><td>a cycled cell&rsquo;s rect and texels</td></tr>
+      <tr><td><code>part</code>, <code>mpart</code>, <code>actor</code></td><td>the frame driver&rsquo;s view build</td><td>each effect part, mesh part and field actor as the update sweeps left it</td></tr>
+      <tr><td><code>flip</code></td><td>the pacer&rsquo;s <code>PutDrawEnv</code> call at <code>0x80017254</code>, just after its <code>PutDispEnv</code></td><td>the display moving onto the page the previous pass drew</td></tr>
+      <tr><td><code>draw</code></td><td>the pacer&rsquo;s <code>DrawOTag</code>; closes the pass</td><td>the words the pass drew with; in battle, a <code>tint</code> row per seated actor</td></tr>
+      <tr><td><code>save</code></td><td>the vsync the state was written on</td><td>closes the file</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The displayed pass is the one before the pass that holds the last <code>flip</code>. Its rows replace the rewinds: the player&rsquo;s position, clip and heading, the eye and angles, the fog offset and pool, the effect and mesh parts, the CLUT cells, the shot eye under a shake, and the walkers&rsquo;, placements&rsquo; and placed objects&rsquo; clips (<code>RetailObs::seat_displayed_sidecar</code>, <code>parity::retail_compare::displayed_sidecar</code>). The headless half keeps the RAM&rsquo;s values, so its state channels score the state as before.</p>
+  <p>A capture with a sidecar is added beside the still it was taken from, under a <code>_displayed</code> name, and never replaces it. A state run on from a still with no input and saved with its sidecar is a second frame of the same scene: a difference that stays with the scene is a rule of the engine or of the seat, and one that changes with the moment belonged to that capture. <code>LEGAIA_DIAG_W87H_NO_SIDECAR=1</code> scores a state with its sidecar unread. The field and battle tables of each run-on recapture, with and without the sidecar, are in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar">seeding notes</a>.</p>
   <h3 id="list-of-seats">List of seats</h3>
   <div class="table-wrap">
   <table class="compact">
