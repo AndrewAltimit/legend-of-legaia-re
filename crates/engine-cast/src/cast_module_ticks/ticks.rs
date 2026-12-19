@@ -388,6 +388,11 @@ pub const PLASMA_STRIKE_CLOSE_CLIP: u8 = 0x0F;
 /// (`0x801F8584` / `0x801F85C0`), so the band runs `0x11` arms before it
 /// reports done.
 pub const PLASMA_STRIKE_ARMS: u16 = 0x11;
+/// PROT 0960's closing arm (`0x801F84E4`).
+pub const PLASMA_STRIKE_CLOSE_ARM: u8 = 0x10;
+/// The terminal phase the closing arm stores (`0x801F8584`), whose own arm
+/// zeroes the busy register (`move fp,zero` at `0x801F85F4`).
+pub const PLASMA_STRIKE_TERMINAL_PHASE: u8 = 0xFF;
 
 /// PROT 0960 (Plasma Strike, Lu Delilas) tick body.
 ///
@@ -460,6 +465,20 @@ pub fn plasma_strike_tick(
             // (`s3`) - so Lu plays `0x0D` out to its end before the close.
             caster.staged_anim = PLASMA_STRIKE_CLOSE_CLIP;
             false
+        }
+        // The closing arm leaves on one of two phases. With the victim
+        // standing (`lhu v0,0x14c(s3)` / `bnez` at `0x801F8514..0x801F851C`)
+        // it stores the terminal `0xFF` (`j 0x801f85c0` / `li v0,0xff` at
+        // `0x801F8580..0x801F8584`); a downed victim takes the same way out
+        // when bit `0x80` of its character record's `+0xF8` word is set, the
+        // Lost Grail's Final Heal (`lw v0,0x6c0(v0)` / `andi v0,v0,0x80` on
+        // `0x80084140 + id*0x414`, `0x801F8524..0x801F8560`), which the cast
+        // view does not carry.
+        // Otherwise the arm arms the duel's lost ending and steps to `0x11`
+        // (`0x801F8588..0x801F85C0`).
+        PLASMA_STRIKE_CLOSE_ARM if victim.hp != 0 => {
+            c.phase = PLASMA_STRIKE_TERMINAL_PHASE;
+            true
         }
         _ => false,
     })

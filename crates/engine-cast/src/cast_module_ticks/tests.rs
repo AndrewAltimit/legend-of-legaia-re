@@ -117,6 +117,30 @@ fn astral_slash_drops_and_restores_the_animation_rate() {
     assert_eq!(victim.anim_rate, 1);
 }
 
+/// PROT 0960's closing arm stores the terminal `0xFF` over a standing
+/// victim (`0x801F8584`) and steps to `0x11` over a downed one
+/// (`0x801F85B4..0x801F85C0`); either way the next call reports done.
+#[test]
+fn plasma_strikes_closing_arm_stores_the_terminal_phase() {
+    for (hp, left_on) in [(500u16, PLASMA_STRIKE_TERMINAL_PHASE), (0, 0x11)] {
+        let mut ctx = CastModuleCtx {
+            phase: PLASMA_STRIKE_CLOSE_ARM,
+            ..Default::default()
+        };
+        let mut caster = actor(100);
+        let mut victim = actor(hp);
+        assert_eq!(
+            plasma_strike_tick(&mut ctx, &mut caster, &mut victim, None),
+            CastTickStep::Busy
+        );
+        assert_eq!(ctx.phase, left_on);
+        assert_eq!(
+            plasma_strike_tick(&mut ctx, &mut caster, &mut victim, None),
+            CastTickStep::Done
+        );
+    }
+}
+
 #[test]
 fn the_confirm_gate_holds_the_phase_until_the_clip_plays() {
     let mut ctx = CastModuleCtx {
