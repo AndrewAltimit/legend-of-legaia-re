@@ -2086,6 +2086,33 @@ fn a_granted_flee_silences_the_party_walk_clip() {
     assert!(live[0x54..0x74].iter().all(|&b| b == 0));
 }
 
+/// A struck seat's post-commit walk spawns under the heading it is handed, not
+/// the one a later seat's hit has turned it to since: a pass of Astral Slash
+/// spawns each ray burst at the turn the blow before it left.
+#[test]
+fn a_commits_effect_walk_takes_the_slice_heading() {
+    use legaia_engine_effects::action_effect_script as fx;
+    let spawn = |yaw: Option<u16>| {
+        let mut world = World::new();
+        world.enter_battle(3, 0);
+        // One record on frame 1: table code 1, legs (0, -250, 128).
+        let mut head = vec![0u8; fx::RECORD_BASE + 2 * fx::RECORD_STRIDE];
+        head[fx::RECORD_BASE..fx::RECORD_BASE + 8]
+            .copy_from_slice(&[1, 1, 0, 0, 0x06, 0xFF, 0x80, 0x00]);
+        let a = &mut world.actors[0];
+        a.active = true;
+        a.battle_effect_script = Some(head);
+        a.battle_effect_cursor = 0;
+        a.battle.facing_angle = 769;
+        world.step_actor_effect_script_from(0, 1, Some([-141, 0, -104]), yaw);
+        let s = world.battle.effect_spawns.first().expect("a spawn");
+        (s.at, s.facing)
+    };
+    let (held, turned) = (spawn(Some(763)), spawn(None));
+    assert_eq!((held.1, turned.1), (763, 769));
+    assert_ne!(held.0, turned.0, "the legs turn with the heading");
+}
+
 /// The rate restore's monster gate reads the `+0x87` of the clip its seat sits
 /// on (`FUN_801E93C8`, `0x801E9458..0x801E94A4`), so a solo clip holds the
 /// latch `ctx[+0x243]` through the strike loop, and the idle after it opens.

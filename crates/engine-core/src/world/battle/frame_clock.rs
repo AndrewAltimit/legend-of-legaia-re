@@ -2826,6 +2826,7 @@ impl World {
             .filter(|&(_, moved)| moved)
             .map(|(k, _)| k)
             .collect();
+        let own_commits = rewalk.clone();
         // Where each body stands ahead of the pass's back-off and root
         // motion, for the post-commit walk below.
         let stood: Vec<[i16; 3]> = self
@@ -2877,6 +2878,17 @@ impl World {
         // The hit walk of the new clip is not repeated here: the pass's hit
         // walk already reads the clips the advance committed.
         // PORT: FUN_80047430 (`0x80047BC4..0x80047C38`, the post-commit walk)
+        // That walk runs in the seat's own slice, so a commit made there reads
+        // the heading ahead of a later seat's hit in the same pass: Astral
+        // Slash's four ray bursts stand at the turn each earlier blow left.
+        let slice_yaw: Vec<Option<u16>> = (0..self.actors.len())
+            .map(|k| {
+                own_commits
+                    .contains(&k)
+                    .then(|| self.battle_node_yaw(k))
+                    .flatten()
+            })
+            .collect();
         rewalk.sort_unstable();
         for k in rewalk {
             let Some(frame) = self
@@ -2894,7 +2906,7 @@ impl World {
             // `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`,
             // each one knock-back step `(-15, -8)` short of the live pair
             // the pass leaves.
-            self.step_actor_effect_script_from(k, frame, stood.get(k).copied());
+            self.step_actor_effect_script_from(k, frame, stood.get(k).copied(), slice_yaw[k]);
             self.step_actor_anim_cues(k, frame);
         }
         // Retail makes that second walk inside the actor's own tick, so its

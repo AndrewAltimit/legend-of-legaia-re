@@ -40,16 +40,15 @@ impl World {
     /// projects from ([`legaia_engine_effects::action_effect_script::MoveFxStreak`]).
     // REF: FUN_80047430 (the retail caller this substitutes for)
     pub(in crate::world) fn step_actor_effect_script(&mut self, i: usize, frame: i16) {
-        self.step_actor_effect_script_from(i, frame, None);
+        self.step_actor_effect_script_from(i, frame, None, None);
     }
 
     /// [`Self::step_actor_effect_script`] with the actor standing on `stand`
     /// in place of its live position: the post-commit walk reads the
     /// position ahead of the pass's back-off and root motion (the walks at
     /// `0x80047BF0..0x80047C34` precede `0x80047C3C..0x80047E18`), which the
-    /// engine's pass has already stepped by the time it re-walks a commit.
-    ///
-    /// Its heading is the one the seat's own slice left
+    /// engine's pass has already stepped by the time it re-walks a commit -
+    /// and with heading `yaw`, the one the seat's own slice left
     /// ([`Self::battle_node_yaw`]): a later seat's hit walk may have turned
     /// the body since. Speed Wolf's clip strikes twice a pass apart
     /// (`battle_map03_speed_wolf_strike`): the pass the second hit turns Noa
@@ -61,14 +60,13 @@ impl World {
         i: usize,
         frame: i16,
         stand: Option<[i16; 3]>,
+        yaw: Option<u16>,
     ) {
         use legaia_engine_effects::action_effect_script as fx;
         self.reseat_effect_follow_handle(i, stand);
-        let held = stand.and_then(|_| self.battle_node_yaw(i));
         let Some(actor) = self.actors.get(i) else {
             return;
         };
-        let facing = held.unwrap_or(actor.battle.facing_angle);
         let Some(script) = actor.battle_effect_script.as_ref() else {
             return;
         };
@@ -83,7 +81,7 @@ impl World {
         ]);
         let script_actor = fx::EffectScriptActor {
             cursor: actor.battle_effect_cursor,
-            facing,
+            facing: yaw.unwrap_or(actor.battle.facing_angle),
             world: (
                 i32::from(stand[0]),
                 i32::from(stand[1]),

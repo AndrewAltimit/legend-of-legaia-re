@@ -506,6 +506,8 @@ The ray burst appears at the position the struck body had before the hit. The re
 
 The port walks a commit again after the pass's locomotion and gives that walk the position it saved ahead of it (`World::step_actor_effect_script_from`). Read off the stepped position, each burst would be one knock-back step `(-15, -8)` past retail's `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`. With both orderings correct, the film's hit band `0x1F` reads `.995` on the recording's steps, and `.949` without them. Grade `disassembly` for the order, `capture` for the points.
 
+The walk also uses the heading the body has in its own slice of the pass. A struck party seat ticks ahead of the monster that strikes it, so on a pass that commits one blow's reaction and lands the next blow, the burst reads the heading from before the new blow's turn. A `--retail-parts` recording of Astral Slash holds its four bursts at headings `2811`, `2817`, `2815` and `2808`, a half turn from the victim's `763`, `769`, `767` and `760` as each pass opened. The port hands the walk `World::battle_node_yaw` for a seat that committed in its own slice. Grade `capture`.
+
 ### Burning-body emitter in `FUN_8004998C`
 
 <a id="the-burning-body-emitter-at-the-tail-of-fun_8004998c"></a>
