@@ -311,6 +311,17 @@ Three more strikes recaptured the same way read `.9999` on the seat:
 `battle_map02_death_wings_strike_displayed` (TR z `4889` on its displayed pass, mid-walk),
 `battle_retona_songi_strike_displayed` and `battle_garmel_vera_v2_strike_displayed`.
 
+Two party strikes were recaptured from the party-arts harvest. The original runs' art lists are
+not in their scenarios, but each state holds them: a seat's queue `+0x1DF` keeps its arrows
+(`0x0C` Left, `0x0D` Right, `0x0E` Down, `0x0F` Up) until the art fires, when the last arrow gives
+way to the starter (`0x19`, or `0x1A` for a Hyper Art) and the art's id. Read back that way the
+lists are `124,221;434,221;341,221` for the Lizard Tail run and `124;232;221` for the Thunder
+Punch run, and each replay enters the same queues. `battle_garmel_party_noa_lizard_tail_mid_displayed`
+reads `.9996` (the original `.9795`) and `battle_garmel_party_gala_thunder_punch_open_displayed`
+`.9992` (the original `.9617`), with the camera seat or without: on these frames the displayed
+pass's camera is the one the walk-backs reach, and the originals' loss is the eye word their own
+captures do not hold.
+
 The Ultra Charge recapture's green backdrop band is `POLY_GT4`s (`0x3C`) on CLUT `0x77C2`, the
 cell `(32, 479, 16, 1)` the evolved Cort's cycler rewrites every pass (`FUN_80019D50`). Its
 sidecar's `cell` row for the displayed pass is, texel for texel, the row the image child's

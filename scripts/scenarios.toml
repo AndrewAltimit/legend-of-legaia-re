@@ -8455,6 +8455,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "party strike", "arts", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_party_noa_lizard_tail_mid_displayed"
+backup_fingerprint = "7f3f430ed9889a664e678023aba286cc914b275df8310f3d31408c2db2e75d8d"
+description = "garmel battle, formation [64, 11], party strike: Noa, Lizard Tail, thirty vsyncs into the strike loop, recaptured with its displayed-frame sidecar. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS=124,221;434,221;341,221 (the lists read back off the original run's states: each seat's queue +0x1DF holds its arrows, 0C Left, 0D Right, 0E Down, 0F Up, the last one replaced by the starter and the art id once the art fires), LEGAIA_PARTY_HOLDS=6,30, LEGAIA_PARTY_ONLY=1, LEGAIA_SPIRIT_ROUNDS=0, formation row picked by LEGAIA_WANT=64+11 (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 1093 vsyncs in: the recipe of battle_garmel_party_noa_lizard_tail_mid on the interpreter's own timing, another fight's frame of the same strike. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "arts", "garmel", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_garmel_party_gala_flying_knee_mid"
 backup_fingerprint = "ee6e282ce2cd6fa6c6a4ffd40e5cf18e68b829487ff66ac7cc2c45b21b3cbabd"
 description = "garmel battle, formation [64, 11], party strike: Gala, Flying Knee Attack, thirty vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS (the party's Arts entered on the pad), formation row picked by LEGAIA_WANT (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 3823 vsyncs in."
@@ -8723,6 +8733,16 @@ topics = ["battle", "party strike", "hyper art", "garmel", "harvest"]
 # judge by eye. Each state is one frame of a recording made with
 # autorun_walk_route.lua (MASH / ACT lines page the beat's boxes), saved every
 # 30 vsyncs while the scene was loaded.
+
+[[scenarios]]
+label = "battle_garmel_party_gala_thunder_punch_open_displayed"
+backup_fingerprint = "f973c6e3b600121aa05e0492067de0ce870d18446918f1c177e366c7bcea736f"
+description = "garmel battle, formation [64, 11], party strike: Gala, Thunder Punch (Hyper Art, 2 2 1), six vsyncs into the strike loop, recaptured with its displayed-frame sidecar. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS=124;232;221 (the lists read back off the original's state: Vahn's queue 0C 0D 0F, Noa's 0D 0E and Sonic Javelin's id, Gala's Hyper starter and Thunder Punch's id), LEGAIA_PARTY_HOLDS=6,30, LEGAIA_PARTY_ONLY=1, LEGAIA_SPIRIT_ROUNDS=0, formation row picked by LEGAIA_WANT=64+11, party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 2479 vsyncs in: the recipe of battle_garmel_party_gala_thunder_punch_open on the interpreter's own timing, another fight's frame of the same strike. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "garmel", "harvest", "displayed sidecar"]
 
 [[scenarios]]
 label = "garmel_zeto_appears_rising"
