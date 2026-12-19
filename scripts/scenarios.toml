@@ -9133,6 +9133,7 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "juui1"
 topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "particles", "displayed sidecar"]
+arrival = { from = "conc2", door = 20 }
 
 [[scenarios]]
 label = "juui1_vortex_party_flying"
@@ -9152,6 +9153,7 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "juui1"
 topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "party pose", "tilt", "displayed sidecar"]
+arrival = { from = "conc2", door = 20 }
 
 [[scenarios]]
 label = "juui1_vortex_gala_box"
@@ -9181,6 +9183,7 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "juui1"
 topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "party pose", "close-up", "displayed sidecar"]
+arrival = { from = "conc2", door = 20 }
 
 [[scenarios]]
 label = "juui1_vortex_tunnel"
@@ -9289,6 +9292,8 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "map01"
 topics = ["ending", "credits", "cutscene", "map01", "displayed sidecar"]
+arrival = { from = "town0e", door = 6 }
+ram_poked = ["Cort's HP written to 1 at round 1's prompt of the final fight (jouine), before this state"]
 
 [[scenarios]]
 label = "credits_edteien_panel_pcsx"
