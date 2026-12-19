@@ -3295,7 +3295,7 @@
   "worst": 0.0
  },
  "garmel_gala_thunder_punch_open": {
-  "exact": 0.9998,
+  "exact": 0.9999,
   "identical": 18,
   "identical_at": [
    37,
@@ -4632,8 +4632,8 @@
   "worst": 0.0
  },
  "jou_gala_back_punch_open": {
-  "exact": 0.9994,
-  "identical": 30,
+  "exact": 0.9998,
+  "identical": 31,
   "identical_at": [
    7,
    9,
@@ -4642,6 +4642,7 @@
    17,
    27,
    29,
+   61,
    127,
    129,
    131,
@@ -4668,13 +4669,13 @@
   ],
   "pairs": 198,
   "rand": "forced",
-  "step": 0.9995,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_back_punch_x3_open": {
-  "exact": 0.9993,
-  "identical": 51,
+  "exact": 0.9995,
+  "identical": 52,
   "identical_at": [
    21,
    23,
@@ -4723,6 +4724,7 @@
    339,
    501,
    503,
+   505,
    507,
    509,
    797,
@@ -4730,12 +4732,12 @@
   ],
   "pairs": 445,
   "rand": "forced",
-  "step": 0.9994,
+  "step": 0.9996,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_battering_ram_open": {
-  "exact": 0.9994,
+  "exact": 0.9996,
   "identical": 17,
   "identical_at": [
    33,
@@ -4758,13 +4760,13 @@
   ],
   "pairs": 202,
   "rand": "forced",
-  "step": 0.9995,
+  "step": 0.9996,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_biron_rage_open": {
-  "exact": 0.9997,
-  "identical": 72,
+  "exact": 0.9998,
+  "identical": 76,
   "identical_at": [
    19,
    27,
@@ -4775,6 +4777,10 @@
    37,
    45,
    47,
+   49,
+   51,
+   53,
+   67,
    73,
    75,
    77,
@@ -4841,13 +4847,13 @@
   ],
   "pairs": 822,
   "rand": "forced",
-  "step": 0.9997,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_black_rain_open": {
-  "exact": 0.9997,
-  "identical": 12,
+  "exact": 0.9999,
+  "identical": 13,
   "identical_at": [
    33,
    35,
@@ -4857,6 +4863,7 @@
    61,
    63,
    65,
+   85,
    97,
    315,
    375,
@@ -4864,12 +4871,12 @@
   ],
   "pairs": 229,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_bull_horns_open": {
-  "exact": 0.9996,
+  "exact": 0.9998,
   "identical": 28,
   "identical_at": [
    9,
@@ -4903,12 +4910,12 @@
   ],
   "pairs": 268,
   "rand": "forced",
-  "step": 0.9997,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_chain_mid": {
-  "exact": 0.9992,
+  "exact": 0.9997,
   "identical": 4,
   "identical_at": [
    165,
@@ -4918,12 +4925,12 @@
   ],
   "pairs": 183,
   "rand": "forced",
-  "step": 0.9994,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_chain_open": {
-  "exact": 0.9994,
+  "exact": 0.9998,
   "identical": 4,
   "identical_at": [
    189,
@@ -4933,14 +4940,19 @@
   ],
   "pairs": 195,
   "rand": "forced",
-  "step": 0.9995,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_electro_thrash_open": {
-  "exact": 0.9996,
-  "identical": 26,
+  "exact": 0.9998,
+  "identical": 31,
   "identical_at": [
+   87,
+   89,
+   91,
+   93,
+   95,
    99,
    101,
    105,
@@ -4970,7 +4982,7 @@
   ],
   "pairs": 244,
   "rand": "forced",
-  "step": 0.9996,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
@@ -5009,12 +5021,12 @@
   ],
   "pairs": 311,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_guillotine_open": {
-  "exact": 0.9996,
+  "exact": 0.9998,
   "identical": 16,
   "identical_at": [
    97,
@@ -5036,17 +5048,18 @@
   ],
   "pairs": 211,
   "rand": "forced",
-  "step": 0.9997,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_head_splitter_open": {
-  "exact": 0.9997,
-  "identical": 8,
+  "exact": 0.9999,
+  "identical": 9,
   "identical_at": [
    25,
    39,
    41,
+   67,
    303,
    371,
    373,
@@ -5055,13 +5068,13 @@
   ],
   "pairs": 217,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_heavens_drop_h6": {
-  "exact": 0.9992,
-  "identical": 28,
+  "exact": 0.9997,
+  "identical": 34,
   "identical_at": [
    339,
    347,
@@ -5071,6 +5084,12 @@
    361,
    365,
    367,
+   369,
+   377,
+   379,
+   387,
+   389,
+   391,
    395,
    397,
    405,
@@ -5094,7 +5113,7 @@
   ],
   "pairs": 506,
   "rand": "forced",
-  "step": 0.9993,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
@@ -5238,8 +5257,8 @@
   "worst": 0.0
  },
  "jou_gala_neo_raising_open": {
-  "exact": 0.9994,
-  "identical": 24,
+  "exact": 0.9996,
+  "identical": 26,
   "identical_at": [
    9,
    11,
@@ -5247,6 +5266,8 @@
    17,
    25,
    31,
+   129,
+   131,
    181,
    221,
    223,
@@ -5268,13 +5289,13 @@
   ],
   "pairs": 275,
   "rand": "forced",
-  "step": 0.9996,
+  "step": 0.9997,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_neo_static_raising_open": {
-  "exact": 0.9994,
-  "identical": 38,
+  "exact": 0.9995,
+  "identical": 41,
   "identical_at": [
    247,
    249,
@@ -5289,6 +5310,9 @@
    409,
    411,
    413,
+   445,
+   447,
+   449,
    497,
    499,
    501,
@@ -5317,13 +5341,13 @@
   ],
   "pairs": 594,
   "rand": "forced",
-  "step": 0.9995,
+  "step": 0.9996,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_gala_rushing_crush_open": {
   "exact": 0.9997,
-  "identical": 99,
+  "identical": 100,
   "identical_at": [
    7,
    9,
@@ -5339,6 +5363,7 @@
    41,
    43,
    45,
+   53,
    69,
    71,
    73,
@@ -5427,7 +5452,7 @@
   ],
   "pairs": 403,
   "rand": "forced",
-  "step": 0.9997,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
@@ -5472,7 +5497,7 @@
   "worst": 0.0
  },
  "jou_gala_super_ironhead_super_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 44,
   "identical_at": [
    9,
@@ -6650,7 +6675,7 @@
   "worst": 0.149
  },
  "jou_noa_acrobatic_blitz_open": {
-  "exact": 0.9996,
+  "exact": 0.9997,
   "identical": 0,
   "identical_at": [],
   "pairs": 160,
@@ -6660,7 +6685,7 @@
   "worst": 0.0
  },
  "jou_noa_ark_open": {
-  "exact": 0.9994,
+  "exact": 0.9995,
   "identical": 28,
   "identical_at": [
    49,
@@ -6711,7 +6736,7 @@
   "worst": 0.0
  },
  "jou_noa_blizzard_bash_open": {
-  "exact": 0.9995,
+  "exact": 0.9996,
   "identical": 6,
   "identical_at": [
    293,
@@ -6723,7 +6748,7 @@
   ],
   "pairs": 181,
   "rand": "forced",
-  "step": 0.9996,
+  "step": 0.9997,
   "steps": "retail",
   "worst": 0.0
  },
@@ -6743,7 +6768,7 @@
   "worst": 0.0
  },
  "jou_noa_dolphin_attack_open": {
-  "exact": 0.9996,
+  "exact": 0.9997,
   "identical": 3,
   "identical_at": [
    7,
@@ -6816,7 +6841,7 @@
   "worst": 0.0
  },
  "jou_noa_love_you_open": {
-  "exact": 0.999,
+  "exact": 0.9993,
   "identical": 23,
   "identical_at": [
    43,
@@ -6845,7 +6870,7 @@
   ],
   "pairs": 536,
   "rand": "forced",
-  "step": 0.9992,
+  "step": 0.9994,
   "steps": "retail",
   "worst": 0.0
  },
@@ -6865,7 +6890,7 @@
   "worst": 0.0
  },
  "jou_noa_rushing_gale_open": {
-  "exact": 0.9995,
+  "exact": 0.9996,
   "identical": 11,
   "identical_at": [
    19,
@@ -6882,7 +6907,7 @@
   ],
   "pairs": 210,
   "rand": "forced",
-  "step": 0.9996,
+  "step": 0.9997,
   "steps": "retail",
   "worst": 0.0
  },
@@ -6920,7 +6945,7 @@
   "worst": 0.0
  },
  "jou_noa_super_tempest_open": {
-  "exact": 0.9991,
+  "exact": 0.9992,
   "identical": 52,
   "identical_at": [
    9,
@@ -6983,7 +7008,7 @@
   "worst": 0.0
  },
  "jou_noa_swan_driver_open": {
-  "exact": 0.9995,
+  "exact": 0.9996,
   "identical": 4,
   "identical_at": [
    13,
@@ -6998,7 +7023,7 @@
   "worst": 0.0
  },
  "jou_noa_tempest_break_open": {
-  "exact": 0.9996,
+  "exact": 0.9997,
   "identical": 0,
   "identical_at": [],
   "pairs": 237,
@@ -7008,7 +7033,7 @@
   "worst": 0.0
  },
  "jou_noa_tough_love_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 13,
   "identical_at": [
    111,
@@ -7027,12 +7052,12 @@
   ],
   "pairs": 209,
   "rand": "forced",
-  "step": 0.9997,
+  "step": 0.9998,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_noa_triple_lizard_open": {
-  "exact": 0.9988,
+  "exact": 0.9993,
   "identical": 20,
   "identical_at": [
    7,
@@ -7058,14 +7083,17 @@
   ],
   "pairs": 503,
   "rand": "forced",
-  "step": 0.9989,
+  "step": 0.9994,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_noa_vulture_blade_open": {
-  "exact": 0.9986,
-  "identical": 4,
+  "exact": 0.9997,
+  "identical": 7,
   "identical_at": [
+   273,
+   275,
+   277,
    497,
    499,
    587,
@@ -7073,9 +7101,9 @@
   ],
   "pairs": 309,
   "rand": "forced",
-  "step": 0.9987,
+  "step": 0.9997,
   "steps": "retail",
-  "worst": 0.135
+  "worst": 0.0
  },
  "jou_nova_v3_pre_scythe_wind__5B": {
   "exact": 0.9999,
@@ -7594,7 +7622,7 @@
   "worst": 0.0
  },
  "jou_vahn_chain_late": {
-  "exact": 0.9993,
+  "exact": 0.9994,
   "identical": 24,
   "identical_at": [
    35,
@@ -7629,7 +7657,7 @@
   "worst": 0.0
  },
  "jou_vahn_chain_open": {
-  "exact": 0.9998,
+  "exact": 0.9999,
   "identical": 41,
   "identical_at": [
    25,
@@ -7676,12 +7704,12 @@
   ],
   "pairs": 195,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_vahn_charging_scorch_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 30,
   "identical_at": [
    7,
@@ -7717,7 +7745,7 @@
   ],
   "pairs": 175,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
@@ -7750,7 +7778,7 @@
   "worst": 0.0
  },
  "jou_vahn_cross_kick_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 11,
   "identical_at": [
    13,
@@ -7767,12 +7795,12 @@
   ],
   "pairs": 186,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_vahn_cyclone_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 20,
   "identical_at": [
    13,
@@ -7861,7 +7889,7 @@
   "worst": 0.0
  },
  "jou_vahn_hurricane_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 10,
   "identical_at": [
    31,
@@ -7877,12 +7905,12 @@
   ],
   "pairs": 190,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_vahn_hyper_elbow_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 31,
   "identical_at": [
    9,
@@ -7919,7 +7947,7 @@
   ],
   "pairs": 193,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
@@ -7971,7 +7999,7 @@
   "worst": 0.0
  },
  "jou_vahn_pk_combo_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 19,
   "identical_at": [
    9,
@@ -8001,7 +8029,7 @@
   "worst": 0.0
  },
  "jou_vahn_power_punch_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 36,
   "identical_at": [
    15,
@@ -8043,7 +8071,7 @@
   ],
   "pairs": 219,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
@@ -8122,7 +8150,7 @@
   "worst": 0.0
  },
  "jou_vahn_pyro_pummel_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 28,
   "identical_at": [
    9,
@@ -8156,7 +8184,7 @@
   ],
   "pairs": 199,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
@@ -8201,7 +8229,7 @@
   "worst": 0.0
  },
  "jou_vahn_somersault_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 12,
   "identical_at": [
    13,
@@ -8224,7 +8252,7 @@
   "worst": 0.0
  },
  "jou_vahn_spin_combo_open": {
-  "exact": 0.9997,
+  "exact": 0.9998,
   "identical": 17,
   "identical_at": [
    123,
@@ -8247,12 +8275,12 @@
   ],
   "pairs": 198,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "jou_vahn_tri_somersault_super_open": {
-  "exact": 0.9988,
+  "exact": 0.9995,
   "identical": 22,
   "identical_at": [
    13,
@@ -8280,7 +8308,7 @@
   ],
   "pairs": 539,
   "rand": "forced",
-  "step": 0.999,
+  "step": 0.9996,
   "steps": "retail",
   "worst": 0.0
  },
@@ -13569,7 +13597,7 @@
   "worst": 0.0
  },
  "ropeway_gala_flying_knee_late": {
-  "exact": 0.9997,
+  "exact": 0.9999,
   "identical": 14,
   "identical_at": [
    215,
@@ -13589,12 +13617,12 @@
   ],
   "pairs": 139,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
  "ropeway_gala_flying_knee_mid": {
-  "exact": 0.9997,
+  "exact": 0.9999,
   "identical": 14,
   "identical_at": [
    245,
@@ -13614,7 +13642,7 @@
   ],
   "pairs": 160,
   "rand": "forced",
-  "step": 0.9998,
+  "step": 0.9999,
   "steps": "retail",
   "worst": 0.0
  },
@@ -13707,7 +13735,7 @@
   "worst": 0.051
  },
  "ropeway_vahn_slash_kick_mid": {
-  "exact": 0.999,
+  "exact": 0.9994,
   "identical": 2,
   "identical_at": [
    355,
