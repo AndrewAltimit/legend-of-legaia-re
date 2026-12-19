@@ -261,8 +261,12 @@
         && typeof rt.play_mg_fishing_scene_ground_refs === 'function')
         ? rt.play_mg_fishing_scene_ground_refs() : null,
     };
-    /* The pond's water sheets are semi-transparent (ABE) prims. */
-    if (!takeRenderer(view, rt.play_mg_fishing_scene_vram(), buf, { semiTwoPass: true })) return null;
+    /* The pond's water sheets are semi-transparent (ABE) prims. Under PSX
+     * mode the venue draws by link, as the native window's prim_link_order
+     * does for SceneMode::Fishing: the water covers the lake bed's row whole,
+     * where per-pixel depth let the bed through. */
+    if (!takeRenderer(view, rt.play_mg_fishing_scene_vram(), buf,
+      { semiTwoPass: true, primLink: true })) return null;
     return { kind: 'fishing', gen, buf, ripples: 0, psx: !!view.renderer.psxMode };
   }
 

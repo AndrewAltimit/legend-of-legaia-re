@@ -350,14 +350,22 @@ pub fn world_map_object_nclip(mode: SceneMode) -> u32 {
 /// game mode `0x19`, its placed props through `FUN_80043390`), so its
 /// spotlight beams link over the stage sign behind them: a retail table of
 /// the hall links the beam quads nearer than the sign's letters and draws
-/// them over it, where per-pixel depth cut them at the sign. The other
-/// minigame venues keep their own rules.
+/// them over it, where per-pixel depth cut them at the sign. The fishing
+/// venue is drawn by that path too: a table of the shore
+/// (`minigame_fishing_retail_shore_displayed`) holds a row of the lake bed on
+/// entry `159` and the water quads over it on `149`, so the water covers the
+/// bed whole, where per-pixel depth let the bed through wherever it stands
+/// above the water's plane. The other minigame venues keep their own rules.
 ///
 /// REF: FUN_80043390, FUN_80048A08, FUN_8001ADA4
 pub fn prim_link_order(mode: SceneMode) -> bool {
     matches!(
         mode,
-        SceneMode::Field | SceneMode::WorldMap | SceneMode::Battle | SceneMode::Dance
+        SceneMode::Field
+            | SceneMode::WorldMap
+            | SceneMode::Battle
+            | SceneMode::Dance
+            | SceneMode::Fishing
     )
 }
 
@@ -865,6 +873,7 @@ mod tests {
         assert!(prim_link_order(SceneMode::WorldMap));
         assert!(prim_link_order(SceneMode::Battle));
         assert!(prim_link_order(SceneMode::Dance));
+        assert!(prim_link_order(SceneMode::Fishing));
         assert!(!prim_link_order(SceneMode::SlotMachine));
         assert!(!prim_link_order(SceneMode::BakaFighter));
         assert!(!prim_link_order(SceneMode::Title));

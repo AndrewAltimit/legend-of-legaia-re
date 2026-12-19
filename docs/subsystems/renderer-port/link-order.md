@@ -352,6 +352,16 @@ of the draw's model, and the link order settles the two surfaces as it does on t
 console. With the pull left in, the Genesis Tree's ray quad on entry `356` came out in
 front of the ground cell on `355` (`vozz_tree_revival_return`).
 
+<a id="the-fishing-venue-links-per-primitive"></a>
+The fishing venue draws through the same leaves, so PSX mode links it per primitive as it does the
+dance hall (`camera_frame::prim_link_order` takes `SceneMode::Fishing`; the page's `primLink`). The
+table of `minigame_fishing_retail_shore_displayed` holds a row of the lake bed on entry `159` and
+the water over it on `149`, so the water covers that row whole. With per-pixel depth the bed came
+through wherever it stands above the water's plane. The venue's cross-draw coplanar lift is left
+out of a PSX-look build as well (`fishing_scene`, on `coplanar_nudge`): it put the bed's corners a
+pixel high. The shore reads `.9936` from `.9815` and the exchange list `.9996` from `.9888`; all ten
+scored fishing stills rise. Grade `capture`.
+
 Nor are the primitives inside one mesh moved. The clean frame's build stands a
 primitive lying on another half a unit off it
 (`legaia_tmd::mesh::separate_coplanar_prims`), and in PSX mode that half unit puts
