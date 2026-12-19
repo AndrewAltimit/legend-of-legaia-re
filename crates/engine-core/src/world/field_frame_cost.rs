@@ -862,6 +862,9 @@ pub struct FieldFrameFeatures {
     pub box_glyphs: u32,
     pub box_typing: bool,
     pub box_mark: bool,
+    /// The box register's frame style is `1`: the pager draws the rows and
+    /// skips the frame's emitter (`beq a1,v0` at `0x801D9960`).
+    pub box_unframed: bool,
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
@@ -1232,11 +1235,12 @@ impl World {
     }
 
     /// The dialogue box the pager draws this frame, for
-    /// [`FieldFrameFeatures::box_drawn`]: the box both hosts draw (the
-    /// script panel first, then the inline talk's, a held box between two
-    /// pages included), its rows and the glyphs they link (a space and a
-    /// row break link nothing), whether a row is still being typed and
-    /// whether the page mark is up. `None` with no box, or with
+    /// [`FieldFrameFeatures::box_drawn`]: the box both hosts draw (a title
+    /// card's pager first, then the script panel, a card's held rows and the
+    /// inline talk's, a held box between two pages included), its rows and
+    /// the glyphs they link (a space and a row break link nothing), whether
+    /// a row is still being typed and whether the page mark is up - never on
+    /// a card, whose automatic press is counting. `None` with no box, or with
     /// [`WorldToggles::field_cost_box`](super::WorldToggles::field_cost_box)
     /// down.
     ///
@@ -1245,13 +1249,17 @@ impl World {
         if !self.toggles.field_cost_box {
             return None;
         }
-        let panel = self.script_dialog_panel().or_else(|| {
-            let inline = self.dialog.inline.as_ref()?;
-            inline
-                .panel
-                .as_ref()
-                .or(inline.held_box.as_ref().map(|h| &h.panel))
-        })?;
+        let card = self.card_pager_panel();
+        let panel = card
+            .or_else(|| self.script_dialog_panel())
+            .or_else(|| self.card_held_panel())
+            .or_else(|| {
+                let inline = self.dialog.inline.as_ref()?;
+                inline
+                    .panel
+                    .as_ref()
+                    .or(inline.held_box.as_ref().map(|h| &h.panel))
+            })?;
         let page = panel.page_bytes();
         let glyphs = page.iter().filter(|&&b| b != b' ' && b != b'|').count() as u32;
         let rows = if page.is_empty() {
@@ -1264,7 +1272,7 @@ impl World {
             rows,
             glyphs,
             typing,
-            panel.advance_icon().is_some(),
+            card.is_none() && panel.advance_icon().is_some(),
             panel.typing_row_hidden_glyphs(),
         ))
     }
@@ -2065,6 +2073,7 @@ impl World {
             box_glyphs: dialog_box.map_or(0, |b| b.1),
             box_typing: dialog_box.is_some_and(|b| b.2),
             box_mark: dialog_box.is_some_and(|b| b.3),
+            box_unframed: dialog_box.is_some() && self.dialog.box_register.frame_skin().is_none(),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
             crawl_live: crawl.is_some(),
             crawl_lines: crawl.map_or(0, |c| c.lines),
