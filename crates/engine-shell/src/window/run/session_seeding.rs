@@ -538,6 +538,13 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
             })
             .collect();
     }
+    // `LEGAIA_SEAT_W87K_CYCLER_STEP=<vsyncs>`: the recording's own pass step,
+    // which a seeded cycler's lead runs at
+    // (`BattleState::stage_cycler_lead_step`).
+    world.battle.stage_cycler_lead_step = std::env::var("LEGAIA_SEAT_W87K_CYCLER_STEP")
+        .ok()
+        .and_then(|v| v.parse::<u8>().ok())
+        .filter(|&s| s > 0);
     // `LEGAIA_SEAT_ELEMENT_ROLL=<n>`: the roll the state's Element Change
     // accepted (`BattleState::element_roll_seed`).
     if let Some(n) = std::env::var("LEGAIA_SEAT_ELEMENT_ROLL")

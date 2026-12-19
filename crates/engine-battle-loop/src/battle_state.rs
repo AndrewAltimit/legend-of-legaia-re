@@ -695,6 +695,11 @@ pub struct BattleState {
     /// adds, rates and gate on its first armed pass and is consumed.
     /// Empty on every ordinary fight.
     pub stage_cycler_seeds: Vec<StageCyclerSeed>,
+    /// Capture alignment (`LEGAIA_SEAT_W87K_CYCLER_STEP`): the vsyncs a retail
+    /// pass took between the state and the cast begin, the recording's own
+    /// step. A seed's lead then runs at the seat, on passes of this many, in
+    /// place of the replay's. `None` on every ordinary fight.
+    pub stage_cycler_lead_step: Option<u8>,
     /// The seated cyclers still running toward their cast-begin state
     /// ([`StageCyclerTrack`]). Empty on every ordinary fight.
     pub stage_cycler_tracks: Vec<StageCyclerTrack>,
@@ -2373,6 +2378,7 @@ impl BattleState {
             forced_monster_group: None,
             cue_clut_seed: None,
             stage_cycler_seeds: Vec::new(),
+            stage_cycler_lead_step: None,
             stage_cycler_tracks: Vec::new(),
             stage_cycler_restores: Vec::new(),
             element_roll_seed: None,

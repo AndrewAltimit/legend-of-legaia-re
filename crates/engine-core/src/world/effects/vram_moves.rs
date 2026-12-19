@@ -414,7 +414,15 @@ impl World {
                 // pass as retail's rows show it (`176`, wait `336` at
                 // vsyncs `93` and `95`): it goes back after this pass's part
                 // tick, which neither integrates it nor drains its wait.
+                // The pass still draws on the seed's row: the adds are the
+                // ones retail's cast-begin pass uploaded.
                 Some(kept) if at_cast => {
+                    let mut shown = kept.clone();
+                    if let Some(fx) =
+                        legaia_engine_field::clut_cell_fx::mode3_integrate(&mut shown, 0)
+                    {
+                        self.battle.cell_fx.push(fx);
+                    }
                     self.battle.stage_cycler_restores.push((rect, kept));
                     true
                 }

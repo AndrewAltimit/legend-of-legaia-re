@@ -1940,6 +1940,16 @@ def recording_first_vsync(out: Path) -> int | None:
         return None
 
 
+def recording_first_step(out: Path) -> int | None:
+    """The frame step `0x1F800393` on the recording's first row."""
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            row = next(csv.DictReader(f), None)
+        return int(row["step"]) if row and int(row["step"]) > 0 else None
+    except (OSError, KeyError, ValueError):
+        return None
+
+
 def recording_cast_backdrop_yaw(out: Path) -> int | None:
     """The backdrop's slot-1 angle in retail's RAM at the cast begin.
 
@@ -2331,6 +2341,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     cyclers = state_stage_cyclers(out)
     if cyclers:
         env["LEGAIA_SEAT_STAGE_CYCLERS"] = cyclers
+        # A lead left to run (no RAM kept at the cast begin) runs on the
+        # recording's own pass step, its first row's
+        # (`BattleState::stage_cycler_lead_step`). A harness seat.
+        if (step := recording_first_step(out)) is not None:
+            env["LEGAIA_SEAT_W87K_CYCLER_STEP"] = str(step)
     if a.physical:
         pass
     elif caster < 3:

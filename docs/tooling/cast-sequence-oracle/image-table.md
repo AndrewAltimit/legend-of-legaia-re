@@ -136,8 +136,12 @@ puts a lead-free seed back does not integrate it again, since retail's cast-begi
 `176` at vsyncs `93` and `95` and `164` from the next state's first pass. The seed is kept as
 seated and goes back after the cast begin's part tick (kept a pass later, the seat pass's own tick
 has already drained the program's wait by `56`, and every rate flip after it falls two passes
-early); with this, the row's adds, gate, PC and wait match retail's states pass for pass. A recording
-without the image keeps the lead seat.
+early); with this, the row's adds, gate, PC and wait match retail's states pass for pass. The cast begin's pass itself
+uploads the row at the seed's adds, as retail's did, so its frame draws on the same palette. A recording
+without the image runs its lead at the seat instead, the part alone on passes of the recording's own
+step (`LEGAIA_SEAT_W87K_CYCLER_STEP`, its first row's `3`), and the cast begin takes what that leaves.
+Final Crisis (`cort_evolved_card_pre_doomsday__B4`), from the same state, has no image and scores `.9999`
+this way.
 
 The shape of the streaks comes from the arena's scroller. A mode-4 stage part rolls the streak texture
 `(832, 0, 63, 191)` up a row a vsync (`+0xCE = 1` on a period `+0xC4` of `1`, which the
