@@ -110,7 +110,7 @@ the attached lights (`0xE100023E`), the credits' fade bands (`0xE1000255`).
 Under the console rule a pixel on a quad's shared edge `v1`-`v2` goes to the half the GPU's fill
 rule gives it. A triangle fills its left and top edges and leaves its right and bottom ones, so
 the shared pixel is drawn by the half lying to its right, or below it on a level edge
-(`overlay_tie_second` in the overlay shader). The halves step their own truncated gradients from
+(`overlay_tie_second` in the overlay shader, `gpuFragment` on the play page). The halves step their own truncated gradients from
 their own corners, and where the plane stands on a half texel on that edge they read neighbouring
 texels. A battle popup digit the pop ramp has scaled draws `24` texels over `18` pixels, so at
 nine across and nine down both `U` and `V` stand on `11.5`, on the diagonal.

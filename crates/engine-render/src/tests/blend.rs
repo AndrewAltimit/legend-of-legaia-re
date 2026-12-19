@@ -1032,13 +1032,40 @@ fn both_hosts_interpolate_a_screen_packet_alike() {
             b: [0, 31, 64, 128],
             n: 4,
         },
+        // A scaled popup digit, whose shared edge runs through pixels.
+        QuadPacket {
+            x: [40, 58, 40, 58],
+            y: [60, 60, 78, 78],
+            u: [0, 24, 0, 24],
+            v: [8, 8, 32, 32],
+            r: [128; 4],
+            g: [128, 90, 60, 30],
+            b: [0, 31, 64, 128],
+            n: 4,
+        },
+        // A folded one: `v0` and `v3` on one side of `v1`-`v2`.
+        QuadPacket {
+            x: [60, 200, 70, 90],
+            y: [50, 60, 180, 70],
+            u: [0, 200, 10, 90],
+            v: [0, 20, 220, 100],
+            r: [128, 64, 200, 0],
+            g: [128, 3, 9, 255],
+            b: [0, 31, 64, 128],
+            n: 4,
+        },
     ];
-    for q in quads {
+    // The whole stage sampled, and every pixel of the digit's diagonal.
+    let pixels = (0..240)
+        .map(|k| (k * 37 % 320, k * 53 % 240))
+        .chain((0..18).map(|k| (40 + k, 78 - k)))
+        .collect::<Vec<_>>();
+    for (q, first_corner) in quads.into_iter().flat_map(|q| [(q, 1.0), (q, 0.0)]) {
         for textured in [true, false] {
             let flags = FLAG_GOURAUD
                 | psx_rule_flags(PsxScreenRule::Gpu, true)
                 | if textured { FLAG_TEXTURED } else { 0 };
-            for (x, y) in (0..240).map(|k| (k * 37 % 320, k * 53 % 240)) {
+            for &(x, y) in &pixels {
                 let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
                 let mut m = Machine::new(&native, fetch());
                 let f = m.function("gpu_fragment");
@@ -1062,8 +1089,8 @@ fn both_hosts_interpolate_a_screen_packet_alike() {
                             "pkt_g" => by(q.g),
                             "pkt_b" => by(q.b),
                             "pkt_n" => Val::u(&[q.n]),
-                            // Read only on a folded quad, which these are not.
-                            "first_corner" => Val::f(&[1.0]),
+                            // Read on a folded quad alone.
+                            "first_corner" => Val::f(&[first_corner]),
                             other => panic!("unstaged overlay input {other}"),
                         })
                         .collect(),
@@ -1093,6 +1120,7 @@ fn both_hosts_interpolate_a_screen_packet_alike() {
                 m.set_global("v_uv", Val::f(&[0.0, 0.0]));
                 m.set_global("v_color", Val::f(&[0.0, 0.0, 0.0, 1.0]));
                 m.set_global("v_flags", Val::u(&[flags]));
+                m.set_global("v_first_corner", Val::f(&[first_corner]));
                 stage_page_packet(&mut m, &q);
                 let f = m.function("gpuFragment");
                 m.call(f, Vec::new()).expect("no discard");

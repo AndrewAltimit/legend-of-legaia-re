@@ -102,6 +102,9 @@ flat out uvec4 v_pkt_r;
 flat out uvec4 v_pkt_g;
 flat out uvec4 v_pkt_b;
 flat out uint v_pkt_n;
+/* The first corner's weight: zero across a quad's second half (v1, v2, v3),
+ * which is how a fragment knows the half it was rasterised for. */
+out float v_first_corner;
 out vec2 v_uv;
 flat out uvec2 v_cba_tsb;
 out vec4 v_color;
@@ -132,6 +135,8 @@ void main() {
   v_pkt_g = a_pkt_g;
   v_pkt_b = a_pkt_b;
   v_pkt_n = a_pkt_n;
+  /* Every screen primitive is a quad of four vertices in packet order. */
+  v_first_corner = gl_VertexID % 4 == 0 ? 1.0 : 0.0;
   /* A depth-tested quad (the overworld markers) carries the shared
    * view-projection's clip z / w - the value the 3D pass's gl_Position
    * produces for the same world point - so it hides behind nearer terrain.
@@ -172,6 +177,7 @@ flat in uvec4 v_pkt_r;
 flat in uvec4 v_pkt_g;
 flat in uvec4 v_pkt_b;
 flat in uint v_pkt_n;
+in float v_first_corner;
 flat in uint v_flags;
 in float v_log_depth;
 
@@ -224,6 +230,15 @@ void gpuFragment() {
   int apex = e.x * (v_pkt_y.x - v_pkt_y.y) - e.y * (v_pkt_x.x - v_pkt_x.y);
   int far = e.x * (v_pkt_y.w - v_pkt_y.y) - e.y * (v_pkt_x.w - v_pkt_x.y);
   bool second = (here != 0 && apex != 0 && (here < 0) != (apex < 0)) || (apex == 0 && far != 0);
+  if ((apex < 0 && far < 0) || (apex > 0 && far > 0)) {
+    /* A folded quad (quad_folded): both halves lie on one side of the shared
+     * edge and both are drawn, so each fragment keeps its own. */
+    second = v_first_corner == 0.0;
+  } else if (here == 0) {
+    /* A pixel on the shared edge goes to the half on its right, or below it
+     * on a level edge: the fill rule's (overlay_tie_second). */
+    second = second || far * (e.y == 0 ? e.x : -e.y) > 0;
+  }
   ivec3 x = second ? v_pkt_x.yzw : v_pkt_x.xyz;
   ivec3 y = second ? v_pkt_y.yzw : v_pkt_y.xyz;
   bool textured = (v_flags & 1u) != 0u;
