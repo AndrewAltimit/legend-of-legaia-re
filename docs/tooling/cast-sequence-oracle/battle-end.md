@@ -140,6 +140,15 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
   `rand()` stream, so the monsters' strikes there are the replay's. The child sets the party's
   bars to retail's at the grant (`bar_seeds::reseat_party_bars`), and the flee carries them to the
   field's HUD as retail's does (`rugi_flee`: `1380` / `1372` / `852` on both).
+- **The runners of a granted flee** stand where the round before the grant left them: the flee
+  staging halves and quarters each member's live seat and re-centres the group. In `rugi_flee`'s
+  recording two monsters strike first and shove their targets (Vahn to `(742, -1068)`, Noa to
+  `(2031, -672)`, Gala to `(-762, 36)`), and the replay's monsters strike on its own stream, so
+  its runners start up to a pass of their walk off retail's and pass the lens on other frames
+  (the run band read `.908`, its worst pair `.325`). A recording made with `LEGAIA_PAIRS_TRACE`
+  holds every seat's live pair, and the child stands the party on its first run-band row at the
+  grant (`LEGAIA_SEAT_W87G_FLEE_SEATS`): the band then reads `.991`. A recording without
+  `pairs.csv` seats nothing.
 - **The field after a flee** runs the battle state's own ambient programs. The child puts the
   field parts that the battle parked in VRAM on the first field frame after the return ([Rogue's
   Tower](../../subsystems/field-ambient-fx.md#rogues-tower-one-texture-two-looks)), so

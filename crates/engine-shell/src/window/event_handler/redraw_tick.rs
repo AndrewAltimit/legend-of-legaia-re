@@ -1158,6 +1158,16 @@ impl PlayWindowApp {
                     &mut self.session.host.world,
                     &sc.battle_bars,
                 );
+                // ... and stands the runners where the recording's first
+                // run-band row holds them (`LEGAIA_SEAT_W87G_FLEE_SEATS`): the
+                // staging halves and quarters the seats the round before
+                // left, and the replay's monsters struck on its own stream.
+                for &(seat, x, z) in &sc.flee_seats {
+                    if let Some(a) = self.session.host.world.actors.get_mut(usize::from(seat)) {
+                        a.move_state.world_x = x;
+                        a.move_state.world_z = z;
+                    }
+                }
             }
         }
         if let Some(sc) = self.screenshot.as_ref()

@@ -901,6 +901,10 @@ pub struct ScreenshotConfig {
     /// heading and player clip (`retail_stashed_field`), seated on the same
     /// frame; taken once.
     pub seat_return_field: std::cell::Cell<Option<ReturnFieldSeat>>,
+    /// `LEGAIA_SEAT_W87G_FLEE_SEATS=seat:x:z,..`: a granted flee's runners
+    /// as the retail recording's first run-band row holds them, stood on the
+    /// replay's grant beside the party's bars.
+    pub flee_seats: Vec<(u8, i16, i16)>,
     /// Whether the run has been in a battle since start, which arms
     /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
     /// the return.
@@ -2127,6 +2131,20 @@ impl ScreenshotConfig {
                     .map(|v| legaia_engine_capture::field_seeds::streams_from_env(&v)),
             ),
             seat_return_field: std::cell::Cell::new(ReturnFieldSeat::from_env()),
+            flee_seats: std::env::var("LEGAIA_SEAT_W87G_FLEE_SEATS")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let mut f = e.trim().split(':');
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             seat_return_part_vm_armed: std::cell::Cell::new(false),
             seat_clear: std::env::var("LEGAIA_SEAT_CLEAR").ok().and_then(|v| {
                 let c: Vec<u8> = v.split(',').filter_map(|e| e.trim().parse().ok()).collect();

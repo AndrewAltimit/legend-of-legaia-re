@@ -874,6 +874,18 @@ def state_body_cursors(out: Path) -> str | None:
     return ",".join(seeds) or None
 
 
+def flee_seats(pairs: Path) -> str | None:
+    """`seat:x:z,..` of the party seats' live pairs on the first run-band
+    (`0x65`) row of a recording's `pairs.csv`, or `None` without one."""
+    if not pairs.exists():
+        return None
+    with open(pairs, newline="") as f:
+        row = next((r for r in csv.DictReader(f) if int(r["st7"]) == 0x65), None)
+    if row is None:
+        return None
+    return ",".join(f"{s}:{row[f's{s}lx']}:{row[f's{s}lz']}" for s in range(3) if int(row[f"s{s}drawn"])) or None
+
+
 def state_body_pairs(out: Path) -> str | None:
     """Every body's pair `+0x3C` / `+0x40` in the state's own RAM, on engine
     slots, for a `--physical` film's `LEGAIA_SEAT_BODY_PAIRS`. The draw
@@ -2380,6 +2392,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     })
     if a.run_away:
         env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "run"
+        # Where the round before the grant left the party: the recording's
+        # monsters struck on retail's rand() stream and shoved their targets,
+        # the replay's on its own, and the flee staging halves and quarters
+        # whatever it finds. A recording made with LEGAIA_PAIRS_TRACE holds
+        # every seat's live pair; its first run-band row seats the party.
+        if (seats := flee_seats(out / "retail" / "pairs.csv")):
+            env["LEGAIA_SEAT_W87G_FLEE_SEATS"] = seats
     if a.battle_end:
         env["LEGAIA_DIAG_CAST_SEQ_END"] = str(a.battle_end)
         if a.end_presses:
