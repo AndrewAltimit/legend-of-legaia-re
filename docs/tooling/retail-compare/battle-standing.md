@@ -175,6 +175,7 @@ display lag:
 | `battle_menu_rugi_barra_retail` | Vahn glows yellow at `743 / 743 / 280` of a flash `1023 / 1023 / 0` | |
 | `koru_pre_*`, after Gala's Lightning Storm | Koru holds `0x1A8 / 0x1A8 / 0x357`; the screen, six vsyncs back, drew `0x178 / 0x178 / 0x387`; the replay was at `0x190` | `.9274`, `.9988`, `.9470` at a lag of `4`, `6`, `8` |
 | `battle_jou_zenoir_v3_strike`, `koru_*_mid_cast` | monster seats with a fading hit flash | `.9996`; up to `.987` |
+| `battle_bylon_gimard_v2_strike` | every seat's blend `0` on neutral lanes; the replay's own flash still held `0xA0` on three seats, which weights a body by the blend in place of the distance fade. A blend the RAM holds spent is seated spent | `.9841` to `1.0000` |
 | `taiku_topaz_pre_hyper_heal`, `rugi_berserker_3_pre_spore_gas` | `0x17C0` on all three seats on the first | `1.000` |
 | `battle_taiku_topaz_hyper_heal_mid_cast` | retail draws far Vahn with the near-camera ghost's mode bits, which the engine's frame does not raise; undimmed he is brighter than the dimmed body was | down `.011` |
 | `battle_nilboa_aluru_v2_aluru_cannon_mid_cast` | two ghost Alurus at `0x180`, four vsyncs of dim, behind a longer lag. The state's older ordering table (`ot-soft`, record 1) draws them in their own colours (`0x808080`, `0x4F794F`, `0x497949`: the green-lit ribbons); the RAM's record 0 draws the dim's flat `0x606060`, as the replay did | |

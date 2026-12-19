@@ -1061,8 +1061,19 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
     // A dim let go eases home with no blend left, its lanes feeding the
     // distance fade (`zora_glare_petrify_post`: three seats on `280`, the
     // displayed `248`). Lanes spent to zero are another body's word.
-    if blend == 0 && (word == NEUTRAL || word & 0x3FFF_FFFF == 0) {
+    if blend == 0 && word & 0x3FFF_FFFF == 0 {
         return None;
+    }
+    // A flash spent by the RAM's pass is seated spent. The replay's own
+    // flash fired on the replay's clock, and one still draining at its gate
+    // weights the body by the blend where retail's frame drew the distance
+    // fade (`battle_bylon_gimard_v2_strike`: `0xA0` left on three seats of
+    // the replay, every one `0` in the RAM, Noa a 5-bit step off across her
+    // body). The drain is `0x2000` long, so a flash that ran out inside the
+    // display lag is the rare case; that frame's blend is not in the RAM,
+    // and a capture with the sidecar's tint rows names it.
+    if blend == 0 && word == NEUTRAL {
+        return Some((0, None));
     }
     if word == NEUTRAL {
         return Some((
