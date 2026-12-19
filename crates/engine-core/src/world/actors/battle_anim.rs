@@ -517,6 +517,7 @@ impl World {
             // the cursor).
             let mut walk_frame = None;
             let mut slice_natural_end = false;
+            let mut end_step: Option<(i16, i16)> = None;
             let frame = if let Some(player) = &mut actor.battle_animation {
                 let before = player.current_frame();
                 // Retail rate law (`FUN_80047430`): the cursor advance
@@ -611,9 +612,7 @@ impl World {
                             legaia_engine_battle_vm::battle_action::motion::end_root_step(
                                 sin, cos, step,
                             );
-                        let ms = &mut actor.move_state;
-                        ms.world_x = ms.world_x.wrapping_add(dx as i16);
-                        ms.world_z = ms.world_z.wrapping_add(dz as i16);
+                        end_step = Some((dx as i16, dz as i16));
                     }
                 }
                 // History-ring push (retail `FUN_80047430`
@@ -762,6 +761,14 @@ impl World {
                 if walks.cues {
                     self.step_actor_anim_cues(i, f);
                 }
+            }
+            // The end's displacement lands behind the ending clip's walks and
+            // ahead of the commit (`0x80047A68..0x80047B2C`, past the walks at
+            // `0x800478A0..0x800478E8`): a flinch's landing puff, authored on
+            // its last frame, stands where the body was before the step
+            // (`map03_death_trigger_strike`'s effect `7` at `(-62, 0, -81)`).
+            if looped_recommit {
+                self.step_natural_end(i, end_step.take());
             }
             if looped_recommit {
                 // The commit's effect-cursor zero (`sb zero,0x1f5` at
@@ -915,6 +922,7 @@ impl World {
                     self.step_actor_anim_cues(i, walk_frame);
                 }
             }
+            self.step_natural_end(i, end_step.take());
             // A reaction a hit staged on this seat commits here, behind the
             // advance and the old clip's walks
             // (`World::commit_staged_battle_reaction`).
@@ -1206,6 +1214,16 @@ impl World {
                     *f += a.battle_clip_commits.wrapping_sub(b);
                 }
             }
+        }
+    }
+
+    /// Take the displacement a clip's natural end owes the body, once the
+    /// ending clip's walks have read where it stood.
+    // PORT: FUN_80047430 (`0x80047A68..0x80047B2C` behind the walks)
+    fn step_natural_end(&mut self, i: usize, step: Option<(i16, i16)>) {
+        if let (Some((dx, dz)), Some(a)) = (step, self.actors.get_mut(i)) {
+            a.move_state.world_x = a.move_state.world_x.wrapping_add(dx);
+            a.move_state.world_z = a.move_state.world_z.wrapping_add(dz);
         }
     }
 
