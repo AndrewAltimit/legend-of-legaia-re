@@ -415,8 +415,8 @@ impl PlayWindowApp {
             let places = &mut self.session.host.world.presentation.link_placement_places;
             places.clear();
             if field {
-                places.extend(npc_body_ranks.iter().filter_map(|&(slot, rank)| {
-                    r.link_first_rank_place(&draws, &color_draws, rank + 2)
+                places.extend((0u8..=255).zip(npc_body_ranks).filter_map(|(slot, rank)| {
+                    r.link_first_rank_place(&draws, &color_draws, rank? + 2)
                         .map(|place| (slot, place))
                 }));
             }

@@ -298,7 +298,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 &w.npcs.tail_relinks,
                 d.slot,
             );
-            npc_body_ranks.push((d.slot, rank));
+            npc_body_ranks[usize::from(d.slot)].get_or_insert(rank);
             if color_draws.len() > halves_at.1 {
                 color_link_rank_marks.push((halves_at.1, rank + 1));
             }

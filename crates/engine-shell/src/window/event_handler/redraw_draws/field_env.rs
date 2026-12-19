@@ -72,16 +72,18 @@ impl<'m> DrawCtx<'_, 'm> {
         // `push_field_placements` marked itself, behind them all
         // (`FieldListPlace`); a later mark of a draw is the one that counts.
         let object = legaia_engine_field::camera_frame::field_object_link_rank(false);
+        // The window's marks are in already, so the objects' go in behind and
+        // are turned ahead of them in place: no list is built a frame.
         let window = (
-            out.link_rank_marks.split_off(marks_from.0),
-            out.color_link_rank_marks.split_off(marks_from.1),
+            out.link_rank_marks.len() - marks_from.0,
+            out.color_link_rank_marks.len() - marks_from.1,
         );
         out.link_rank_marks
             .extend((actors_from.0..out.draws.len()).map(|i| (i, object)));
-        out.link_rank_marks.extend(window.0);
+        out.link_rank_marks[marks_from.0..].rotate_left(window.0);
         out.color_link_rank_marks
             .extend((actors_from.1..out.color_draws.len()).map(|i| (i, object)));
-        out.color_link_rank_marks.extend(window.1);
+        out.color_link_rank_marks[marks_from.1..].rotate_left(window.1);
         self.push_field_npcs(out, cues, &layer_on);
         note_layer("npcs", out.draws.len(), out.color_draws.len());
     }

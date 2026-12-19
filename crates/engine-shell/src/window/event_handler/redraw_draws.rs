@@ -145,10 +145,10 @@ pub(super) struct DrawLists<'m> {
     /// draw of the lead's rank (`OverworldLinkClass::Player`), so its two
     /// halves count from one base (`body_link_walks`).
     pub lead_draw: Option<usize>,
-    /// Each field placement body the actor pass drew, with the rank its
+    /// By placement slot, for each body the actor pass drew, the rank its
     /// textured half links at (`camera_frame::field_list_link_rank`): its
     /// drop-shadow cells link where its two halves end.
-    pub npc_body_ranks: Vec<(u8, u32)>,
+    pub npc_body_ranks: [Option<u32>; 256],
 }
 
 /// The per-draw cues every mode's pass shares: the player's op-`4C 81` tint
@@ -241,7 +241,7 @@ impl<'m> DrawCtx<'_, 'm> {
             link_rank_marks,
             color_link_rank_marks,
             lead_draw: None,
-            npc_body_ranks: Vec::new(),
+            npc_body_ranks: [None; 256],
         };
         // Object-effect clips (a raised `+0x42`, field-VM `4C C2`): the
         // draw indices that carry one, staged on the renderer below.
