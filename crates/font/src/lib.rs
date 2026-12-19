@@ -701,6 +701,19 @@ impl Font {
         u32::from(self.dialog_face.is_some())
     }
 
+    /// Rows a pager row's glyph cells draw above its pen on this build: `1`
+    /// with the PAL dialog face, `0` on the NA face.
+    ///
+    /// Measured, not read off the renderer: retail recordings of the Spanish
+    /// disc put the first ink row of a reading box at `box_y + 2` (a Rim Elm
+    /// talk, box at `y = 16`, ink from row `18`) and of `map01`'s title card
+    /// likewise (box at `y = 0x5A`, ink on rows `92`, `107`, `122`), the rows
+    /// the NA disc's ink takes, while the PAL face's capitals start one row
+    /// lower in their cells than the NA face's.
+    pub fn pager_row_lift(&self) -> i32 {
+        i32::from(self.dialog_face.is_some())
+    }
+
     /// What a crawl line's `0x1F` lead adds to the roller's measure of it:
     /// the measure walks every byte (`widths[b] + pad + 1`), the lead
     /// included, from the table the line's padding selects.

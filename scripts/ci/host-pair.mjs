@@ -204,6 +204,11 @@ export const SCENES = {
   dolk2_audience: { scene: 'dolk2', flags: [0x142], record: [2, 7], ticks: 4000, every: 60, taps: every(200, 3990, 25, 'Cross') },
   /* Noa's first dream (dream P2[1]): the light her mother's voice hangs on a scale-zero marker. */
   dream_light: { scene: 'dream', record: [2, 1], ticks: 1200, every: 30, taps: every(120, 1190, 24, 'Cross') },
+  /* Title cards, the pager's box under its automatic press: `map01` P2[38]'s is frameless at
+   * the seat its `4F 01 38 5A` names, and `dream` P2[3]'s, whose record writes no `4F`, is a
+   * framed box at the top over the white-out. */
+  card_map01: { scene: 'map01', record: [2, 38], ticks: 480, every: 40 },
+  card_dream: { scene: 'dream', record: [2, 3], ticks: 3700, every: 20, taps: every(200, 3690, 45, 'Cross') },
   /* West Voz Forest's Bridge Grass (issue #629): with the first-visit beat seen, the Fertilizer
    * swaps the sprout for the bridge model and grows it across the river; on the first visit the
    * cutscene turns Vahn toward the grass, then toward Noa. */

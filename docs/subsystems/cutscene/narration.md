@@ -75,7 +75,16 @@ box's usual seat, and `jouine` `P2[16]` runs `4F 01 58 58`. A card whose record 
 (`dream`'s four, `urudre2`'s, `concend`'s, `noaru`'s first) is an ordinary framed box at the top of
 the stage that the script turns. Grade `disassembly` for the register's reader and its two writers;
 retail recordings of `map01`'s card on the NA and the Spanish disc put the ink of its three lines
-at `y = 92`, `107` and `122` from a left edge at `x = 56`, which is that register's seat.
+at `y = 92`, `107` and `122` from a left edge at `x = 56`, which is that register's seat. A
+headless recording of `dream` `P2[3]` shows its card as the framed box at the top of the stage
+over the white-out, with no page mark, and the `noaru_p2_31` film shows `P2[31]`'s first card the
+same way. The Spanish disc's records write the same `4F` triples as the NA disc's.
+
+On a PAL disc a pager row's glyph cells draw one row above their pen (`Font::pager_row_lift`):
+the PAL dialog face holds its capitals a row lower in the cell than the NA face, and Spanish
+recordings put the ink of an ordinary reading box (a Rim Elm talk, box at `y = 16`, ink from row
+`18`) and of `map01`'s card on the rows the NA disc's ink takes. Grade `capture`; the PAL
+renderer's own store has not been read.
 
 Because the card is the pager's box, five rules follow:
 
