@@ -247,6 +247,7 @@ fn stacked(
         for i in 0..layer.sprites.len() {
             layer.sprites[i].color[3] = key_of(&layer.runs, i).map_or(-1.0, f32::from);
         }
+        let words = text.texts.clone();
         stack(&mut layer.sprites, &layer.runs, &mut text.texts, &text.runs);
         let plates: Vec<_> = layer
             .sprites
@@ -262,11 +263,18 @@ fn stacked(
             }
         }
         for (i, t) in text.texts.iter().enumerate() {
-            let Some(key) = key_of(&text.runs, i).filter(|_| t.dst.2 > 0 && t.dst.3 > 0) else {
+            let Some(key) = key_of(&text.runs, i) else {
                 continue;
             };
-            for p in plates.iter().filter(|p| p.color[3] < f32::from(key)) {
-                if cross(t, p) {
+            let nearer = || plates.iter().filter(|p| p.color[3] < f32::from(key));
+            if t.dst != words[i].dst && !nearer().any(|p| cross(&words[i], p)) {
+                bad.push(format!(
+                    "{sw}x{sh}: a glyph {:?} cut by nothing",
+                    words[i].dst
+                ));
+            }
+            for p in nearer() {
+                if t.dst.2 > 0 && t.dst.3 > 0 && cross(t, p) {
                     bad.push(format!("{sw}x{sh}: a glyph {:?} over {:?}", t.dst, p.dst));
                 }
             }

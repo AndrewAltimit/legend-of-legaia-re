@@ -189,16 +189,19 @@ pub fn battle_tutorial_stage_boxes<'a>(
 /// frame the dialog reading box wears, at the rect the retail emitter
 /// registers the prompt's text actor with, plus Koru's timed-fight strip
 /// (both are text actors registered with an explicit rect and style word
-/// `0x44`).
-pub fn battle_tutorial_chrome_draws(
+/// `0x44`). Each is a run of its own: the two boxes stand at the screen's top
+/// and foot with the chips between them.
+fn battle_tutorial_chrome_draws(
     world: &World,
     font: &legaia_font::Font,
     rects: &SaveMenuAtlasRects,
+    out: &mut Vec<SpriteDraw>,
+    runs: &mut Vec<StackRun>,
     origin: (i32, i32),
     scale: u32,
-) -> Vec<SpriteDraw> {
-    let mut out = Vec::new();
+) {
     for (rect, tbox) in battle_tutorial_stage_boxes(world, font) {
+        let from = out.len();
         out.extend(legaia_engine_ui::battle_tutorial_chrome_draws_for(
             rects,
             rect,
@@ -206,13 +209,16 @@ pub fn battle_tutorial_chrome_draws(
             origin,
             scale,
         ));
+        let key = TUTORIAL_KEY + u8::from(tbox.waits_for_input);
+        runs.push(StackRun::new(key, true, from..out.len()));
     }
     if legaia_engine_world_views::timed_fight::timed_fight_strip(world).is_some() {
+        let from = out.len();
         out.extend(legaia_engine_ui::timed_fight_strip_chrome_draws(
             rects, origin, scale,
         ));
+        runs.push(StackRun::new(TUTORIAL_KEY, true, from..out.len()));
     }
-    out
 }
 
 /// One battle-HUD frame from the shared builder: the party strip, the
@@ -487,17 +493,7 @@ pub fn battle_sprite_layer(
     // The sparring tutorial's boxes and Koru's strip, text actors at the head
     // of the list (keys `1` and `2`).
     if let Some(rects) = inputs.chrome {
-        let from = out.len();
-        out.extend(battle_tutorial_chrome_draws(
-            w,
-            inputs.font,
-            rects,
-            origin,
-            scale,
-        ));
-        if out.len() > from {
-            runs.push(StackRun::new(TUTORIAL_KEY, true, from..out.len()));
-        }
+        battle_tutorial_chrome_draws(w, inputs.font, rects, &mut out, &mut runs, origin, scale);
     }
     let from = out.len() as u32;
     out.extend(arts);

@@ -19,7 +19,8 @@ use crate::{SpriteDraw, TextDraw};
 pub struct StackRun {
     /// The piece's key on retail's list: lower is on top.
     pub key: u8,
-    /// The run is an opaque plate or window, so it hides the glyphs under it.
+    /// The run is an opaque plate or window, so its whole bounding box hides
+    /// the glyphs under it: two plates apart are two runs.
     pub covers: bool,
     pub start: u32,
     pub end: u32,
