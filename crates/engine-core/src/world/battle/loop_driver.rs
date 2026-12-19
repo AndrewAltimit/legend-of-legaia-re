@@ -411,6 +411,12 @@ impl World {
             if let Some(c) = self.battle.action_hud_close.as_mut() {
                 c.glide.step(step);
             }
+            // The message bar a steal or a cast module left up sinks on the
+            // same teardown (`0x801E6178..0x801E618C`).
+            if let Some(g) = self.battle.message_bar_glide.as_mut() {
+                g.step(step);
+            }
+            self.retire_landed_message_bar();
             self.tick_battle_end_sequence();
             // The sequencer's passes are frames the pacer measures like any
             // other: `FUN_80016B6C` stores each one's cost in the history

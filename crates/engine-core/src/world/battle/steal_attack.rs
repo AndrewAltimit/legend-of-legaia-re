@@ -252,9 +252,14 @@ impl World {
         {
             self.casting.fatal_banner = None;
         }
-        // A bar a mode-`1` launch has landed on seat A sits under the
-        // display's last row (the record's `y = 234`, the frame's top edge
-        // at `226`, against a 224-row battle display): retired here.
+        self.retire_landed_message_bar();
+    }
+
+    /// Drop the message bar once its closing glide has landed. A bar a
+    /// mode-`1` launch has landed on seat A sits under the display's last
+    /// row (the record's `y = 234`, the frame's top edge at `226`, against a
+    /// 224-row battle display).
+    pub(in crate::world) fn retire_landed_message_bar(&mut self) {
         if self
             .battle
             .message_bar_glide
