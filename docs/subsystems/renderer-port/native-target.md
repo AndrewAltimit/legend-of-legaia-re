@@ -260,6 +260,16 @@ in `concend_field_door_hop` and `vozz_field_card_boot` that the captures do not
 show, on passes that test the per-face winding; how the walk meets the field's
 winding test is not read yet.
 
+A walk-ground cell takes the stand-in on every frame. Its emitter judges the whole cell and not a
+face, so no winding test meets it. On the overworld a mountain's foot is a row of such cells seen
+near edge-on, and they fold (`(51, 7)`, `(76, 16)`, `(58, 11)`, `(78, -7)` in
+`map01_field_door_hop`'s table). On the packet's own corners the host never offered part of the
+pixels the walk fills. Its fragment reads the cell's UV plane at the corners the host had
+(`ground_cell_host_at`). `map01_field_door_hop` reads `.9985` with the rule and `.9854` without,
+and `map01_tree_revival_cutscene` `.9917` and `.9664`. This is PCSX-Redux's raster, which only the
+capture instrument follows; the console's two triangles are what the play hosts draw. Grade
+`capture`.
+
 Taking the row itself puts a fragment on its triangle's top edge exactly on
 that edge, whose `V` is the corner's own value. The host's interpolation lands
 a hair either side of it, and truncated, the outside value reads the texel row

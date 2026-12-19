@@ -2293,6 +2293,68 @@ fn a_twisted_flat_quad_covers_the_pcsx_redux_walks_outline() {
     );
 }
 
+/// A walk-ground cell that folds over itself on screen
+/// (`map01_field_door_hop`'s mountain foot, the corners its packet holds): the
+/// host's two triangles on the packet's corners leave part of the walk
+/// uncovered, and on the stand-in corners every pixel the walk fills lies in
+/// one of them.
+#[test]
+fn a_folded_ground_cells_stand_in_covers_the_walk() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut m = Machine::new(&native, no_fetch());
+    let corner = m.function("quad_walk_outline_corner");
+    let covers = m.function("quad_walk_covers");
+    let (qx, qy) = ([51.0f32, 76.0, 58.0, 78.0], [7.0f32, 16.0, 11.0, -7.0]);
+    let slots = [0, 1, 2, 3].map(|k| {
+        match m
+            .call(corner, vec![Val::I(vec![k]), Val::f(&qx), Val::f(&qy)])
+            .ok()
+            .flatten()
+            .expect("outline corner")
+        {
+            Val::I(v) => v[0] as usize,
+            other => panic!("{other:?}"),
+        }
+    });
+    assert_ne!(slots, [0, 1, 2, 3]);
+    // Within a pixel of the triangle: the walk's truncated edges fill that far.
+    let inside = |t: [usize; 3], px: f32, py: f32| {
+        let turn = |a: usize, b: usize| {
+            let (dx, dy) = (qx[b] - qx[a], qy[b] - qy[a]);
+            (dx * (py - qy[a]) - dy * (px - qx[a])) / dx.hypot(dy)
+        };
+        let e = [turn(t[0], t[1]), turn(t[1], t[2]), turn(t[2], t[0])];
+        e.iter().all(|&v| v >= -1.0) || e.iter().all(|&v| v <= 1.0)
+    };
+    let (mut filled, mut bare) = (0, 0);
+    for y in -7..17 {
+        for x in 51..79 {
+            let (px, py) = (x as f32, y as f32);
+            let hit = match m
+                .call(covers, vec![Val::f(&[px, py]), Val::f(&qx), Val::f(&qy)])
+                .ok()
+                .flatten()
+                .expect("covers")
+            {
+                Val::B(v) => v[0],
+                other => panic!("{other:?}"),
+            };
+            if !hit {
+                continue;
+            }
+            filled += 1;
+            let (cx, cy) = (px + 0.5, py + 0.5);
+            let by = |s: [usize; 4]| {
+                inside([s[0], s[1], s[2]], cx, cy) || inside([s[1], s[3], s[2]], cx, cy)
+            };
+            bare += usize::from(!by([0, 1, 2, 3]));
+            assert!(by(slots), "({x}, {y}) is out of the stand-in's reach");
+        }
+    }
+    assert!(filled > 100 && bare > 0, "filled {filled}, bare {bare}");
+}
+
 /// The console's interpolated byte at pixel `p`, written out from the rule: a
 /// q12 gradient per axis truncated toward zero, stepped from the corner the GPU
 /// starts at, off that corner's value plus one half. Drawing retail's own

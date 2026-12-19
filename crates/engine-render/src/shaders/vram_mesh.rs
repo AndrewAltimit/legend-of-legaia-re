@@ -375,6 +375,26 @@ fn vs_main(
     // A walk-ground cell is a primitive of its own (`PRIM_GROUND_CELL`), which
     // the span test does not trim.
     let ground = any(flat_a != vec4<f32>(0.0));
+    if ground && u.psx_params.z > 2.5 {
+        // The same stand-in for a cell the walk takes whole, on every frame: a
+        // cell is not judged per face (`winding_dropped`), so nothing opens.
+        // The fragment reads the cell's UVs at the corners the host had
+        // (`ground_cell_host_at`).
+        let v = ground_cell_corners(flat_a, flat_b);
+        let a = quad_corner_stage(v[0] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let b = quad_corner_stage(v[1] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let c = quad_corner_stage(v[2] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let d = quad_corner_stage(v[3] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let k = select(0, 1, position.x == v[1].x) + select(0, 2, position.z == v[2].z);
+        if min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
+            let j = quad_walk_outline_corner(
+                k, vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y),
+            );
+            if j != k {
+                clip = mesh_vertex_clip(v[j], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+            }
+        }
+    }
     if !ground {
         clip = pcsx_widened(clip, position, prim_c0, prim_c1, prim_c2, prim_c3);
     }
@@ -646,6 +666,32 @@ fn quad_corner_stage(c: vec3<f32>, ground: bool) -> vec3<f32> {
     );
 }
 
+// A walk-ground cell's four corners as its vertices carry them, in the
+// emitter's order. A far-bucket cell swaps one of its pairs as a mark.
+fn ground_cell_corners(fa: vec4<f32>, fb: vec4<f32>) -> array<vec3<f32>, 4> {
+    let lo = min(fa.xy, fa.zw);
+    let hi = max(fa.xy, fa.zw);
+    return array<vec3<f32>, 4>(
+        vec3<f32>(lo.x, fb.x, lo.y),
+        vec3<f32>(hi.x, fb.y, lo.y),
+        vec3<f32>(lo.x, fb.z, hi.y),
+        vec3<f32>(hi.x, fb.w, hi.y),
+    );
+}
+
+// Where the host had the corners of a walk-ground cell's half `t`, whose
+// vertices stand in for the walk's outline (`quad_walk_outline_corner`): the
+// cell's UV plane reads each corner's own UV there, not at the packet's corner.
+fn ground_cell_host_at(second: bool, qx: vec4<f32>, qy: vec4<f32>) -> PrimAt {
+    var at = PrimAt(vec3<f32>(0.0), vec3<f32>(0.0));
+    for (var i = 0; i < 3; i = i + 1) {
+        let j = quad_walk_outline_corner(i + select(0, 1, second), qx, qy);
+        at.x[i] = qx[j];
+        at.y[i] = qy[j];
+    }
+    return at;
+}
+
 // Hands the fragment stage its primitive's corners in whole stage pixels
 // (`PSX_INTERP_WGSL`): the record's, or a ground cell's four off its flat
 // reference, in the packet's order. None when a corner has no screen point.
@@ -662,13 +708,10 @@ fn prim_corner_stage(
     var n = u32(c0.w + 0.5);
     let ground = any(fa != vec4<f32>(0.0));
     if ground {
-        // A far-bucket cell swaps one of its pairs as a mark.
-        let lo = min(fa.xy, fa.zw);
-        let hi = max(fa.xy, fa.zw);
-        v[0] = vec3<f32>(lo.x, fb.x - GROUND_SINK, lo.y);
-        v[1] = vec3<f32>(hi.x, fb.y - GROUND_SINK, lo.y);
-        v[2] = vec3<f32>(lo.x, fb.z - GROUND_SINK, hi.y);
-        v[3] = vec3<f32>(hi.x, fb.w - GROUND_SINK, hi.y);
+        v = ground_cell_corners(fa, fb);
+        for (var i = 0; i < 4; i = i + 1) {
+            v[i].y = v[i].y - GROUND_SINK;
+        }
         n = 4u;
     }
     (*out).prim_n = 0u;
@@ -1299,7 +1342,11 @@ fn fragment_sample_uv(
         let host = prim_host_point(in.clip_pos.xy, z);
         let walked = pcsx_exact_spans();
         let t = fragment_tri(in, host, own);
-        let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
+        var at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
+        if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
+            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw));
+            at = ground_cell_host_at(second, in.quad_x, in.quad_y);
+        }
         var cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
         var cv = prim_corner_bytes(at, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
         if quad_split_known(in) {
