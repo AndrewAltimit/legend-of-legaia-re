@@ -498,6 +498,7 @@ impl World {
     /// `FUN_8004CE2C` (from the list's template tick, `jal` at `0x8004DC4C`)
     /// draw between the two.
     pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) -> bool {
+        use legaia_engine_effects::action_effect_script as fx;
         self.casting.bursts_seated_in_pass = 0..0;
         let bursts = self.toggles.battle_burst_spawn_order;
         let early = |s: &legaia_engine_battle::battle_events::BattleEffectSpawn| {
@@ -512,10 +513,13 @@ impl World {
             || pool.children.iter().any(|c| c.frame_count != 0);
         let mut burst = false;
         // A trigger with a part node seated behind it in the pass: a table
-        // spawn, or another trigger.
-        let last_node = queued
-            .iter()
-            .rposition(|s| !s.direct || vm::battle_burst::trigger_for_effect(s.effect).is_some());
+        // spawn, another trigger, or the floor ring codes `0x81..=0x83` seat
+        // beside their pool child (`0x801DEEC0..0x801DEF08`).
+        let last_node = queued.iter().rposition(|s| {
+            !s.direct
+                || vm::battle_burst::trigger_for_effect(s.effect).is_some()
+                || fx::seats_floor_part(s.effect | fx::EFFECT_DIRECT_BIT)
+        });
         for (i, s) in queued.into_iter().enumerate() {
             if early(&s) {
                 let at = [s.at.0, s.at.1, s.at.2]
