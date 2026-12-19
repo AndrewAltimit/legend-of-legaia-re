@@ -23,6 +23,9 @@ scene, tick it, drain what the tick queued.
     builds the player's rig mesh (`player_rig`);
   - adds the field-overlay strings to the submode screens' line lists
     (`submode_lines`: the code lock, the flag window, the coin counter).
+- **`draw_mode_walk`** - the GPU draw mode each textured packet of a battle
+  frame's ordering table leaves behind, read by the untextured packets that
+  bring none (the weapon trail's bands).
 - **`expansion_preload`** - expansion-pack maps prepared ahead of their
   entry: `PreparedMap` (everything the entry builds off the disc and the
   pack alone, the scene's resource build included), the bounded cache
