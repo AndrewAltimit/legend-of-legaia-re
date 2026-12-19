@@ -6872,6 +6872,15 @@ expected_active_scene = "deroa"
 topics = ["battle", "enemy attack", "Spoon $2", "deroa", "harvest"]
 
 [[scenarios]]
+label = "battle_deroa_spoon_v2_strike_displayed"
+backup_fingerprint = "ecf9a1a8cccfabb4c4b2cc3e8ad24c56578c42c4f97b408fcfd0b38a923c129e"
+description = "deroa battle: Spoon $2 (seat 4, monster id 148) mid physical attack: category 3, action state 0x1E, recaptured with its displayed-frame sidecar. RETAIL disc: deroa_spoon_v2_pre_hyper_heal, a state before it in the same harvest, played forward by autorun_battle_harvest.lua with no further RAM writes: seat 3's Hyper Heal runs and the AI's Spoon in seat 4 strikes, saved 569 vsyncs in, 8 vsyncs into the strike loop (the original stood 525 vsyncs past that state: the interpreter's own timing, another frame of the same strike). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them. The Spoon's tint blend +0x0C, the last of the flash the heal's cue group stamped on it, reads 32 on the displayed pass and 0 in the RAM (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+topics = ["battle", "enemy attack", "Spoon $2", "deroa", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "taiku_thermo_pre_void_accessories"
 backup_fingerprint = "ef86d7d338a3f7ad131fe1b525ec91241036b0be73c5422aed931901dfc37091"
 description = "taiku battle: Thermo (monster id 91) is about to cast Void Accessories (spell 0x73, module 0955) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: taiku_field_card_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH, LEGAIA_WOUND); no write to the action queue. Saved 1330 vsyncs in."

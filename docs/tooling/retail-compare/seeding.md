@@ -305,7 +305,10 @@ blend seat takes the displayed pass's row in place of the RAM's reading (`LEGAIA
 it in the same harvest, to the same vsync: Gizam's blend reads `352`, `256`, `160`, `64` on its
 last passes and `0` from the RAM's pass on, and the displayed pass drew `64`. The recapture reads
 `.9999` on the rows and `.9272` with every blend seated spent; the original, with no rows, stays
-at `.9651`. Grade `disassembly` + `capture`.
+at `.9651`. Grade `disassembly` + `capture`. `battle_deroa_spoon_v2_strike_displayed`, the Spoon's
+strike replayed from the Hyper Heal state before it, holds `320`, `224`, `128`, `32` and then
+`0`: it reads `.9998` on the rows and `.9797` with the blends seated spent, where its original
+reads.
 
 Three more strikes recaptured the same way read `.9999` on the seat:
 `battle_map02_death_wings_strike_displayed` (TR z `4889` on its displayed pass, mid-walk),
