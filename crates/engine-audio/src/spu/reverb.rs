@@ -489,7 +489,7 @@ impl Reverb {
         (self.cur + off_hw).rem_euclid(self.size_hw) as usize
     }
 
-    /// Register value (8-byte units) as a halfword offset relative to `cur`.
+    /// Note that the step stored buffer cell `i` ([`Self::last_writes`]).
     #[inline]
     fn note_write(&mut self, i: usize) {
         if self.wrote_len < self.wrote.len() {
@@ -518,6 +518,7 @@ impl Reverb {
         }
     }
 
+    /// Register value (8-byte units) as a halfword offset relative to `cur`.
     #[inline]
     fn off(&self, reg: usize) -> i32 {
         self.regs[reg] as i32 * 4

@@ -1759,9 +1759,6 @@ mod tests {
         assert_eq!(pool.live, 1);
     }
 
-    /// Widescreen: a sheet the 4:3 screen test frees carries on as a
-    /// draw-only margin sheet - its slot is freed and the live count drops
-    /// exactly as retail's, and the pool's own quads stay retail's.
     /// A seated sheet's margin share: one a side, a sampled rectangle on
     /// along the axis nearer the view's sides, inside the walk box only, and
     /// nothing the game reads moves.
@@ -1799,6 +1796,9 @@ mod tests {
         assert_eq!(tiles(&pool), [(40, 67)]);
     }
 
+    /// Widescreen: a sheet the 4:3 screen test frees carries on as a
+    /// draw-only margin sheet - its slot is freed and the live count drops
+    /// exactly as retail's, and the pool's own quads stay retail's.
     #[test]
     fn a_sheet_freed_past_the_4_3_edge_carries_on_in_the_margin() {
         let trig = lut();

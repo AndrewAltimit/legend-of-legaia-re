@@ -3216,14 +3216,6 @@ impl World {
         live
     }
 
-    /// Re-apply the handing-over tick's camera nudge for the `ticks` of its
-    /// pass the port does not run ([`Self::module_pass`]). A nudge is a
-    /// director's write into the camera globals ahead of its gate, so
-    /// retail's passing pass adds its whole `k * delta` before the arm
-    /// leaves: PROT 0905's arm 9 drifts pitch `p / 8`, TR y `-3p / 2` and TR
-    /// z `3p` (`0x801F7A70..`) on the pass that hands over to arm 10: the
-    /// `0x83` film's retail camera reads pitch `108` to `112` there, where
-    /// the port's one handing tick moved it to `109`.
     /// Mule's backdrop origin on a pass that hands over. The tail stores it
     /// off the globals the arm's whole drift left
     /// (`0x801F8B08..0x801F8BF8`, behind the arm), and the shot the arm armed
@@ -3256,6 +3248,14 @@ impl World {
         wash.v_base = v;
     }
 
+    /// Re-apply the handing-over tick's camera nudge for the `ticks` of its
+    /// pass the port does not run ([`Self::module_pass`]). A nudge is a
+    /// director's write into the camera globals ahead of its gate, so
+    /// retail's passing pass adds its whole `k * delta` before the arm
+    /// leaves: PROT 0905's arm 9 drifts pitch `p / 8`, TR y `-3p / 2` and TR
+    /// z `3p` (`0x801F7A70..`) on the pass that hands over to arm 10: the
+    /// `0x83` film's retail camera reads pitch `108` to `112` there, where
+    /// the port's one handing tick moved it to `109`.
     fn nudge_rest_of_pass(&mut self, ticks: u8) {
         let Some(n) = self.casting.module_tick_nudge else {
             return;
