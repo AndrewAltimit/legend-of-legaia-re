@@ -173,6 +173,9 @@ mod tests {
         use super::super::capture_arm_fades_behind;
         assert!(capture_arm_fades_behind(941, 2, 0xB9));
         assert!(!capture_arm_fades_behind(941, 2, 0x51));
+        // Mystic Circle's arm 3 is the same shape; Chaos Breath's is not.
+        assert!(capture_arm_fades_behind(938, 3, 0xB7));
+        assert!(!capture_arm_fades_behind(938, 2, 0xB7));
         assert!(!capture_arm_fades_behind(941, 3, 0xB9));
     }
 }
