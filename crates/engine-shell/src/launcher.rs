@@ -5037,6 +5037,36 @@ mod tests {
         })
     }
 
+    /// The page's *Upscale quality* options are the launcher's, in its order,
+    /// under the wording of a build without DLSS: a browser never has it, so
+    /// `Native` does not name DLAA there.
+    #[test]
+    fn the_pages_upscale_quality_names_no_dlss_mode() {
+        use legaia_engine_camera::temporal_aa::UpscaleQuality;
+        let page = include_str!("../../../site/_content/play.html");
+        let select = page
+            .split_once("id=\"play-temporal-aa-quality\"")
+            .and_then(|(_, rest)| rest.split_once("</select>"))
+            .map(|(options, _)| options)
+            .expect("the page's Upscale quality selector");
+        let shown: Vec<&str> = select
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.starts_with("<option"))
+            .collect();
+        let expected: Vec<String> = UpscaleQuality::ALL
+            .iter()
+            .map(|q| {
+                let name = match q {
+                    UpscaleQuality::Native => "Native",
+                    q => q.display(),
+                };
+                format!("<option value=\"{}\">{name}</option>", q.label())
+            })
+            .collect();
+        assert_eq!(shown, expected);
+    }
+
     /// Every card container the window mounts by extension is one the
     /// browser pages' import pickers offer and their format sniff names: a
     /// RetroArch `.srm` (a raw 128 KiB card) dropped on the launcher once
