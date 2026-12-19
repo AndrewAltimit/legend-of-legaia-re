@@ -136,6 +136,8 @@ word's, and the body's untextured groups follow in that mode. A weapon trail's
 untextured semi prim follows an `E1` or a textured prim at ABR `0`: the
 overworld pointer (`world_map_display_map01_retail`), the screen washes and
 fades.
+No effect part inherits a mode, because no effect model of PROT `0871` or
+`0898..=1100` holds an untextured face.
 
 A battle body's untextured half. The body draw `FUN_80048A08` hands every
 group of the body's TMD to the prim dispatcher, the `F*` / `G*` ones to its
