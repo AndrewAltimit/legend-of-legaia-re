@@ -294,7 +294,7 @@ The "current" stats are post-equipment; "unequipped" are the base values. Stat o
 
 ```
 Items (consumables, books, flutes):    0x65-0x9A, 0xA3
-Ra-Seru weapons (per char × levels):   0x01-0x19  (Meta=Vahn 1-9, Terra=Noa 1-8, Ozma=Gala 1-7, plus 0x12=empty Noa slot)
+Ra-Seru stages (per char × levels):    0x01-0x19  (Meta=Vahn 1-9, Terra=Noa 1-8, Ozma=Gala 1-7, plus 0x12=empty Noa slot)
 Normal weapons:                        0x1A-0x33, 0x52 (empty), 0xBA (Astral Sword)
 Helmets:                               0x34-0x42
 Armors:                                0x43-0x57

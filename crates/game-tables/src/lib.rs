@@ -36,6 +36,7 @@ pub mod menu_windows;
 pub mod mode_table;
 pub mod move_power;
 pub mod new_game;
+pub mod ra_seru;
 pub mod seru_side_effect;
 pub mod seru_trade;
 pub mod sfx_table;

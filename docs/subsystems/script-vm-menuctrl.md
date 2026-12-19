@@ -1065,6 +1065,65 @@ lifetime (`0x199` is about ten vsyncs) and `+0x74` is the modulation colour the
 sprite / widget family reads as packed RGB (`FUN_801F7A9C` draws from it,
 `FUN_801F8004` writes it; see [`move-vm.md`](move-vm.md)).
 
+<a id="when-a-clone-ticks"></a>
+
+#### When a clone ticks
+
+The helper appends the clone to list `0` (`lw a1,-0x3cb4(v0)` at `0x801D838C`, the
+head `0x8007C34C`), so it follows the rule of every node appended during the walk
+([op `0x44`](script-vm/opcodes-spawn-state.md#0x44-spawn_record)): it takes its first
+tick in the frame that spawned it unless its spawner stands last. `kor5` `P2[3]` in
+retail RAM: the first after-image of the leap, spawned in the slice that also starts the
+arc and the camera glide, reads `+0x78 = 0` for a frame; the next one, with those nodes
+behind the record, reads `356` (two steps of its rate `178`) on the vsync it appears. The
+five retire on vsyncs `1468`, `1471`, `1474`, `1477` and `1480`, and a clone is not drawn
+on the frame that retires it. Port: `World::appended_actor_ticks_this_walk`.
+
+The node runs `FUN_801D820C` and no other handler, so the rate in `+0x54` stands still.
+
+<a id="how-a-clone-is-drawn"></a>
+
+#### How a clone is drawn
+
+A clone is a kind-`1` node (`+0x56`), so the draw walk `FUN_8001ADA4` takes it through
+the animated renderer `FUN_8001B964` as it takes any body. Grade `disassembly`, with the
+node's words read in retail RAM (`kor5` `P2[3]`).
+
+| Question | Answer | Where |
+|---|---|---|
+| Is it semi-transparent? | No. The colour word's top byte carries the blend bits and is zero, so each primitive keeps its own | `FUN_80043390`, `a1 >> 24` |
+| How does it fade? | Toward the colour `+0x74`: the depth-cued leaves take it as the far colour and `+0x78` as `IR0`. At `0` the plain leaves draw an exact copy | `0x8001BC7C`, `0x8001BC80` |
+| How fast? | The rate in `+0x54` times the frame step, each game frame | `FUN_801D820C` |
+| When does it go? | On the frame `+0x78` reaches `0x1000`; that frame draws none | `andi v0,v0,0xa` at `0x8001AE54` |
+| Where does it link? | List `0` is the walk's first: behind the player, ahead of every placement. Its flag word `0x08000880` has no `0x80800000` bit, so it links at its own depth and not ten entries nearer | `0x8001B9B0..0x8001B9CC` |
+| Does it cast a shadow? | No. The blob needs `+0x10 & 0x01020000` | `0x8001BE24` |
+| Which light applies? | Its model's own rows, through the dispatcher every body takes | `FUN_80043390` |
+| Is it culled? | Only by the near reject. Nothing asks the visibility cull, and the allocator clears its bit | `0x8001AE9C`, `0x80021128` |
+
+It stands at the source's `+0x14` and `+0x24` at full scale (`+0x72 = 0x1000`), in the
+pose the source's clip had at `+0x68`. The record runs ahead of the placements in the
+walk, so it copies a source that has not had its own tick: `vozz` `P2[13]`'s first copy
+stands where the dash starts, and its clip, named by an `A2` in the same slice, is one
+step in (cursor `32`). A `4C 42` height of that slice is already in `+0x16`: `noaru`
+`P2[30]`'s second leap leaves its copies at `-1100`.
+
+Port: `World::field_clones` lists the copies and `World::field_clones_drawn` is what both
+hosts draw, the window in `push_placed_actors` and the page through `play_field_clones`.
+The pose is `Actor::clone_pose`, the rank `camera_frame::field_clone_link_rank`. With
+smooth motion on, which draws a body one game frame behind, a copy waits for its source
+to reach it.
+
+Grade `capture`: four films hold the port's copies to retail's nodes, every vsync
+([the clone log](../tooling/walk-film.md#the-clone-log)). The count and the colour match
+for all 51 copies.
+
+| Film | Copies | Same place, yaw and clip cursor |
+|---|---|---|
+| `kor5` `P2[3]` | 16 | 16 |
+| `noaru` `P2[30]` | 12 | 12, on retail's vsyncs |
+| `vozz` `P2[13]` | 16 | 12; four are 8 or 16 cursor units out, two of them by 8 units of place, where the film runs two or three vsyncs late |
+| `urudre3` `P2[0]` | 7 | 5; the last two copy an actor parked off the map |
+
 #### What the disc asks for
 
 Ninety-four clean sites in six scenes - `vozz`, `retona`, `urudre3`, `kor5`,
@@ -1193,6 +1252,42 @@ from a record context on list `0` or from the actor's own stream, both ahead of 
 actor's consumer, so the frame's step is already lost; the port's anim tick runs
 ahead of the field VM and takes that step back (`World::hold_npc_clip`,
 `FieldNpcState::clip_held`), on both hosts.
+
+A placed object that re-stages itself in its spawn pass has no clip to freeze.
+`FUN_8003A55C` copies the header's anim byte into `+0x5C` and runs the prologue
+before the consumer's first tick, so the clip pointer `+0x4C` is still `0` when
+the re-stage clears `+0x5C`, and the object draws its new model unposed (draw
+kind `5`, as a clip-less object). `korb3`'s gate panels `P0[17]` / `P0[19]` carry
+header clip `2`; with their gates open (`0x41B` / `0x41C`) their prologues run
+`4C 50 38` / `4C 50 37` and no move, and the pool a battle state parked
+(`gaza2_card_first_menu`) holds both at `+0x5C = 0`, `+0x5E = 0xFFFF`,
+`+0x4C = 0`, `+0x56 = 5`, models `56` / `55`. With the gates shut the other arm
+re-stages and binds clip `2` again (`4C 50 30`, `22 02`, `4C 35`). The port
+drops the prop's clip on a re-stage in the spawn pass
+(`World::unbind_object_prop_clip`), and both hosts ask one rule before they pose
+a placement (`World::placed_prop_unposed`) and draw such a prop with its live
+model. Grade `disassembly` + `capture`.
+
+Past the spawn pass the consumer has bound the clip and stored the posed draw
+kind (`sh v0,0x56(s0)` with `v0 = 1` at `0x800205A0`). `FUN_80020F88` rewrites
+`+0x56` only under `+0x10 & 0x100000`, and `FUN_80024E08` masks that bit (and
+`0x8000`) out around the call and restores the word after it
+(`0x80024E48..0x80024E68`; game mode `15` skips the mask). So a placed prop
+re-staged there keeps kind `1` and its clip pointer and draws the new model off
+the old clip at the frozen cursor, as a placement does.
+
+Across the disc's placed-object records two sites do it, both in `korb3`: the
+big switches `P0[21]` and `P0[18]` play a seal panel's clip to its end, re-stage
+it on the sunken model (`CC 11 50 38`, `CC 13 50 37`) and bind clip `2` again in
+the same slice (`A2 11 02`, `CC 11 35`). A touched record's model set and move
+land on the object they name (`prop_interact::is_object_word_op`), as every arm
+runs on the actor the dispatcher resolved (`s5`: `0x801E1818`,
+`0x801DEA88..0x801DEAB8`). The port stops the prop's clip on such a re-stage
+until the next move (`World::hold_object_prop_clip`), and both hosts pose the
+swapped-in model off the prop's clip (`World::placed_prop_live_model`; the play
+page rebuilds the prop's mesh on the new slot). The host-pair scene
+`korb3_switch` presses one. Grade `disassembly`; no retail film of the switch
+exists.
 
 The census counts hundreds of
 clean sites across most field scenes. Aimed at the player (`CC F8 50 ..`, four

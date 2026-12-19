@@ -152,7 +152,8 @@ impl World {
     ///
     /// The one helper both picker hosts reach, through
     /// [`Self::seed_cold_boot_defaults`] with
-    /// [`NewGameDefaults::picker_party`] set. It is **not** the New Game
+    /// [`NewGameDefaults::picker_party`] set; the host's scene entry then fits
+    /// their Ra-Seru to the scene ([`Self::fit_picker_ra_seru`]). It is **not** the New Game
     /// roster - [`Self::seed_starting_party`] keeps that Vahn-alone. Replaces
     /// whatever roster the world held, so callers gate it themselves (the
     /// cold-boot guard only fires on an empty roster). Returns how many
@@ -179,12 +180,36 @@ impl World {
             return 0;
         }
         self.load_party(Party { members });
+        self.party.picker_party = true;
         // Every template row's display name, as the New Game seed does, so
         // Terra's `0xC1 03` substitution still resolves.
         self.party.party_names = starting.members().iter().map(|m| m.name.clone()).collect();
         self.set_active_party((0..n as u8).collect());
         self.seed_party_battle_stats();
         n
+    }
+
+    /// Give the scene-picker party the Ra-Seru stages the story has reached
+    /// when it first enters `scene`
+    /// ([`legaia_game_tables::ra_seru::first_visit_stages`]), each on its
+    /// owner's Ra-Seru byte, and rebuild what worn gear grants. A party that
+    /// came from a New Game or a save is left alone, and so is a scene outside
+    /// the story. Levels and the rest of the loadout do not change.
+    pub fn fit_picker_ra_seru(&mut self, scene: &str) {
+        use legaia_game_tables::ra_seru;
+        if !self.party.picker_party {
+            return;
+        }
+        let Some(stages) = ra_seru::first_visit_stages(scene) else {
+            return;
+        };
+        for (slot, rec) in self.party.roster.members.iter_mut().take(3).enumerate() {
+            let mut eq = rec.equipment();
+            eq.slots[ra_seru::ra_seru_byte(slot as u8)] = stages[slot];
+            rec.set_equipment(eq);
+        }
+        self.refresh_party_ability_bits();
+        self.seed_party_battle_stats();
     }
 
     /// Seed the New Game starting inventory from the SCUS seed
@@ -418,6 +443,30 @@ mod tests {
         assert_eq!(world.party.roster.members[0].name(), "Noa");
     }
 
+    /// The stream a New Game starts on: the power-on word whatever a scene
+    /// ticked behind the title drew, the last game's word after a game, and a
+    /// harness's own seed when one was given.
+    #[test]
+    fn a_new_game_goes_on_from_the_word_the_title_held() {
+        use legaia_engine_system::rand::{BIOS_RAND_POWER_ON, world_lcg_step};
+        let mut w = World::new();
+        w.rng_state = world_lcg_step(w.rng_state);
+        w.leave_title_for_new_game();
+        assert_eq!(w.rng_state, BIOS_RAND_POWER_ON);
+        // The game draws, its party falls and the title comes up; what the
+        // host ticks behind that title draws on.
+        let left = world_lcg_step(w.rng_state);
+        w.rng_state = left;
+        w.hold_title_rand();
+        w.rng_state = world_lcg_step(left);
+        w.hold_title_rand();
+        w.leave_title_for_new_game();
+        assert_eq!(w.rng_state, left);
+        w.seed_rand(7);
+        w.leave_title_for_new_game();
+        assert_eq!(w.rng_state, 7);
+    }
+
     #[test]
     fn begin_new_game_seeded_resets_then_seeds_both() {
         let mut world = World::new();
@@ -535,11 +584,11 @@ mod tests {
         legaia_game_tables::equip_stats::EquipStatTable::from_entries(&[
             // Weapons: Vahn-only 10, Vahn-only 4 (weakest), Noa-only 6,
             // Gala-only 9, a Ra-Seru weapon with 1 that must never be picked.
-            (0x10, bonus(10, 0, 1, 0x40)),
-            (0x11, bonus(4, 0, 1, 0x40)),
-            (0x12, bonus(6, 0, 2, 0x40)),
-            (0x13, bonus(9, 0, 4, 0x40)),
-            (0x14, bonus(1, 0, 7, 0x41)),
+            (0x23, bonus(10, 0, 1, 0x40)),
+            (0x24, bonus(4, 0, 1, 0x40)),
+            (0x28, bonus(6, 0, 2, 0x40)),
+            (0x2E, bonus(9, 0, 4, 0x40)),
+            (0x1B, bonus(1, 0, 7, 0x41)),
             // Armour for everyone, head for everyone, boots Vahn-only.
             (0x20, bonus(0, 5, 7, 0x00)),
             (0x21, bonus(0, 3, 7, 0x00)),
@@ -578,7 +627,7 @@ mod tests {
         for r in &world.party.roster.members {
             assert_eq!(r.hp_mp_sp().hp_cur, r.hp_mp_sp().hp_max);
         }
-        assert_eq!(world.party.roster.members[1].equipment().slots[3], 0x12);
+        assert_eq!(world.party.roster.members[1].equipment().slots[3], 0x28);
         assert_eq!(world.party.money, crate::world::NEW_GAME_STARTING_GOLD);
         assert_eq!(world.party.inventory.get(&0x77).copied(), Some(5));
         // The battle mirrors cover all three ordinals.

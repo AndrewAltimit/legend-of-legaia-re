@@ -333,6 +333,7 @@ function setupEquipmentEditor(wasm, fileInput, discBytes) {
         cb.dataset.bit = String(1 << ci);
         cb.dataset.cur = (it.mask & (1 << ci)) ? '1' : '0';
         cb.checked = (mask & (1 << ci)) !== 0;
+        cb.disabled = !!it.ra_seru_arm;
         cb.addEventListener('change', () => {
           const cur = effMask(it);
           ownerEdits.set(it.id, cb.checked ? (cur | (1 << ci)) : (cur & ~(1 << ci)));
@@ -342,7 +343,7 @@ function setupEquipmentEditor(wasm, fileInput, discBytes) {
         });
         lab.appendChild(cb);
         lab.appendChild(document.createTextNode(c));
-        lab.title = `${c} can equip`;
+        lab.title = it.ra_seru_arm ? 'A Ra-Seru belongs to its character and is never equipped or removed' : `${c} can equip`;
         tdOwn.appendChild(lab);
       });
       tr.appendChild(tdOwn);
@@ -415,7 +416,7 @@ function setupEquipmentEditor(wasm, fileInput, discBytes) {
     'rom-equip-preset-all30': () => setCost(() => true, 30),
     'rom-equip-preset-anyone': () => {
       const slot = slotEl ? slotEl.value : 'weapon';
-      for (const it of items) if (slot === 'all' || it.slot === slot) ownerEdits.set(it.id, 7);
+      for (const it of items) if (!it.ra_seru_arm && (slot === 'all' || it.slot === slot)) ownerEdits.set(it.id, 7);
       render();
     },
     'rom-equip-preset-reset': () => clear(),

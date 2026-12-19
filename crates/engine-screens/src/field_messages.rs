@@ -58,6 +58,9 @@ pub struct FieldMessageFrame {
     /// **Stage**-pixel texts, back to front; the host scales them
     /// (`ui::scale_stage_text_draws`).
     pub stage_texts: Vec<TextDraw>,
+    /// The pieces on a slide past the stage's side, for the UI layout
+    /// (`ui::ui_layout::apply_glides`).
+    pub glides: Vec<ui::ui_layout::Glide>,
     /// A dialog reading box is up this frame.
     pub reading_box: bool,
 }
@@ -93,8 +96,14 @@ pub fn commit_text_balloon_measure(world: &mut World, font: &legaia_font::Font) 
 /// Placed as message windows, the labels were scaled and moved to the
 /// frame's top and bottom edges by the dialogue rules, away from the points
 /// they name, and each compass letter left its plate.
+///
+/// A caption box ([`DialogBoxRegister::is_caption`]) is left too: a title
+/// card is text a script seated on the picture, and the dialogue rules took
+/// it from mid-screen to the frame's top edge.
+///
+/// [`DialogBoxRegister::is_caption`]: legaia_engine_field::dialog_state::DialogBoxRegister::is_caption
 pub fn layout_leaves(world: &legaia_engine_core::world::World) -> bool {
-    crate::world_map_labels::map_display_up(world)
+    crate::world_map_labels::map_display_up(world) || world.dialog.box_register.is_caption()
 }
 
 /// The field message layer for one frame over a `surface_w x surface_h`
@@ -274,12 +283,16 @@ pub fn field_message_frame(
                 rects, &snap, origin, scale,
             ));
         }
-        out.stage_texts
-            .extend(dialog_screens::dialog_box_text_draws(
-                font,
-                &snap,
-                chrome.is_some(),
-            ));
+        let mut texts = dialog_screens::dialog_box_text_draws(font, &snap, chrome.is_some());
+        out.stage_texts.extend(texts.iter().copied());
+        ui::scale_stage_text_draws(&mut texts, origin, scale);
+        out.glides.extend(dialog_screens::dialog_picker_glide(
+            &snap,
+            &out.sprites,
+            &texts,
+            origin,
+            scale,
+        ));
     }
     out
 }
@@ -304,6 +317,24 @@ mod tests {
     use super::*;
     use legaia_engine_dialog::text_balloon::TextBalloon;
     use legaia_engine_scene::scene::ProtIndex;
+
+    /// The widescreen layout leaves a title card where its script seats it
+    /// and places every message window, a moved one included.
+    #[test]
+    fn the_layout_leaves_a_caption_where_its_script_seats_it() {
+        let mut world = legaia_engine_core::world::World::new();
+        for (register, leaves) in [
+            ((0, 0x26, 0x10), false),
+            ((2, 0x26, 0x10), false),
+            ((0, 0x26, 0x98), false),
+            ((1, 0x38, 0x5A), true),
+            ((0x0B, 0x26, 0x50), true),
+        ] {
+            let (style, x, y) = register;
+            world.dialog.box_register.write(style, x, y);
+            assert_eq!(layout_leaves(&world), leaves, "{register:x?}");
+        }
+    }
 
     /// A two-entry PROT.DAT with no scene in it: enough for a `SceneHost`,
     /// and nothing the Incense line or the tile-board strings resolve from.

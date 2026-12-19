@@ -82,7 +82,8 @@ pub(super) fn run_slot(
 /// `2`, Noa in byte `3`. The halfword after them is `0`, and an index past the
 /// pinned three resolves to `0` as well, so the two agree for every character.
 /// Only entry codes below `3` draw a panel at all.
-pub const RETAIL_WEAPON_SLOTS: [i16; 3] = [2, 3, 2];
+pub const RETAIL_WEAPON_SLOTS: [i16; 3] =
+    legaia_engine_menus::equip_session::RETAIL_WEAPON_EQUIP_BYTE;
 
 /// The five bytes the sub-panel walks: a character record's `+0x196..+0x19B`,
 /// verbatim.

@@ -58,14 +58,18 @@ pub fn round_banner_frame(t: i32, round: i32) -> ChromeFrame {
     let mirror = BANNER_CENTRE_X - x;
     if parted {
         let lv = half(level);
-        out.draws
-            .push(ChromeDraw::plain(3, x + BANNER_CENTRE_X, 0x77, lv, 0x1000));
-        out.draws
-            .push(glyph_draw(x + 0xE8, 0x78, round + 1, lv, 0x1000));
-        out.draws
-            .push(ChromeDraw::plain(3, mirror, 0x77, lv, 0x1000));
-        out.draws
-            .push(glyph_draw(mirror + 0x58, 0x77, round + 1, lv, 0x1000));
+        let caption = |cx, slide| ChromeDraw {
+            slide,
+            ..ChromeDraw::plain(3, cx, 0x77, lv, 0x1000)
+        };
+        let digit = |cx, y, slide| ChromeDraw {
+            slide,
+            ..glyph_draw(cx, y, round + 1, lv, 0x1000)
+        };
+        out.draws.push(caption(x + BANNER_CENTRE_X, x));
+        out.draws.push(digit(x + 0xE8, 0x78, x));
+        out.draws.push(caption(mirror, -x));
+        out.draws.push(digit(mirror + 0x58, 0x77, -x));
     } else {
         out.draws
             .push(glyph_draw(x + 0xE8, 0x78, round + 1, level, 0x1000));

@@ -23,6 +23,12 @@ impl PlayWindowApp {
         self.options_state.view_aspect
     }
 
+    /// The stage pixels the picture shows past each side of the stage, for a
+    /// surface the UI layout does not place; `0` at 4:3 and under Original.
+    pub(in crate::window) fn side_room(&self) -> i32 {
+        legaia_engine_ui::ui_layout::side_room(self.ui_layout(), self.view_widen())
+    }
+
     /// The session's UI layout preset: `--ui-layout`, else the persisted
     /// option (*Original* while `--retail` pins it). A scripted run draws
     /// *Original* unless the flag names one, like the 4:3 view above.
@@ -143,7 +149,7 @@ impl PlayWindowApp {
         legaia_engine_ui::ui_layout::apply_glides(preset, group, &frame, layers, glides);
     }
 
-    /// [`Self::apply_ui_layout_windows`] for lists clipped to the stage,
+    /// [`Self::apply_ui_layout`] with the elements named, for lists clipped to the stage,
     /// measured whole (`ui_layout::apply_windows_measured`: the pause
     /// menu).
     pub(super) fn apply_ui_layout_windows_measured(
@@ -166,15 +172,15 @@ impl PlayWindowApp {
         );
     }
 
-    /// [`Self::apply_ui_layout`] with the elements named: the window-placed
-    /// families (`ui_layout::apply_windows`).
-    pub(super) fn apply_ui_layout_windows(
+    /// Place the shop family's lists by window and stack its windows there
+    /// (`shop_screen::ShopStacking::place`).
+    pub(super) fn apply_ui_layout_shop(
         &self,
-        group: legaia_engine_ui::ui_layout::UiGroup,
-        w: u32,
-        h: u32,
-        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        (w, h): (u32, u32),
+        sprites: &mut [legaia_engine_ui::SpriteDraw],
+        texts: &mut [legaia_engine_ui::TextDraw],
         windows: &[legaia_engine_ui::ui_layout::WindowElement],
+        stacking: &legaia_engine_ui::shop_screen::ShopStacking,
     ) {
         let preset = self.ui_layout();
         if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
@@ -182,7 +188,7 @@ impl PlayWindowApp {
         }
         self.sync_pack_ui_layout();
         let frame = self.ui_layout_frame(w, h);
-        legaia_engine_ui::ui_layout::apply_windows(preset, group, &frame, layers, windows);
+        stacking.place(preset, &frame, sprites, texts, windows);
     }
 
     /// Keep the active expansion pack's `assets/ui_layout.toml` installed

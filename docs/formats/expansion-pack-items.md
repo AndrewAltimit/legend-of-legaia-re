@@ -17,7 +17,7 @@
 
 ## Item storage
 
-Retail's item id is a `u8`. The static item table ([item-table.md](item-table.md)) leaves `0x00` ("no item") and four cut slots blank (`0x12`, `0x52`, `0xB9`, `0xFD`), and `0x1A` holds a party-named string no pool or item in play uses. The spare ids are those five - `0x12`, `0x1A`, `0x52`, `0xB9` and `0xFD` (`items::ALIAS_POOL`) - and not `0x00`, which is blank because it is the value that says a slot is empty; every other id is a retail item the player can hold. A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set.
+Retail's item id is a `u8`. The static item table ([item-table.md](item-table.md)) leaves `0x00` ("no item") and four cut slots blank (`0x12`, `0x52`, `0xB9`, `0xFD`), and `0x1A` is Vahn Fist, his first weapon. The ids a fight can lend are those five - `0x12`, `0x1A`, `0x52`, `0xB9` and `0xFD` (`items::ALIAS_POOL`) - with `0x1A` skipped while the party wears or carries it. `0x00` is not among them, because it is the value that says a slot is empty. Every other id is a retail item, or a [Ra-Seru stage](equipment-table.md#ra-seru-stages), which a pack cannot name as an item. A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set.
 
 So a pack item is not a retail id. The engine keeps pack items in their own store, keyed by their local `items.toml` key, beside the retail structures rather than inside them:
 

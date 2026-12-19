@@ -1008,6 +1008,18 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Draws each frame shifted by a fraction of a pixel and blends it with the frames before it, following the camera's motion, so that edges settle into smooth lines. The HUD and text are drawn afterwards and stay sharp. The desktop version can also use NVIDIA DLSS on an RTX card; a browser cannot, so this page uses TAA in its place. It is off under PlayStation pixel look and No enhancements.</p></details>
             </li>
             <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-temporal-aa-quality">
+                <option value="native">Native</option>
+                <option value="quality">Quality</option>
+                <option value="balanced">Balanced</option>
+                <option value="performance">Performance</option>
+                <option value="ultra-performance">Ultra Performance</option>
+              </select> <span class="play-vis-name">Upscale quality</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">With Temporal AA on, draws the 3D picture with fewer pixels and builds the full picture from several frames, for a faster frame.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Native draws the 3D picture at the full size and only smooths it. Quality, Balanced, Performance and Ultra Performance draw it at 67%, 58%, 50% and 33% of the size on each side, and the temporal pass fills in the rest from the frames before. The HUD and text are drawn at the full size afterwards. It has no effect while Temporal AA is off. On the desktop the option is <code>--temporal-aa-quality</code>.</p></details>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-spatial-aa">
                 <option value="off">Off</option>
                 <option value="fxaa">FXAA</option>
@@ -4745,6 +4757,7 @@ div.play-vis-head { cursor: default; }
   const bloomEl = document.getElementById('play-bloom');
   const ssaoEl = document.getElementById('play-ssao');
   const temporalAaEl = document.getElementById('play-temporal-aa');
+  const temporalAaQualityEl = document.getElementById('play-temporal-aa-quality');
   const spatialAaEl = document.getElementById('play-spatial-aa');
   const sharpenEl = document.getElementById('play-sharpen');
   const sharpenValueEl = document.getElementById('play-sharpen-value');
@@ -4922,6 +4935,9 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.set_bloom === 'function') rt.set_bloom(!!bloomEl.checked);
         if (typeof rt.set_ssao === 'function') rt.set_ssao(!!ssaoEl.checked);
         if (typeof rt.set_temporal_aa === 'function') rt.set_temporal_aa(temporalAaEl.value);
+        if (typeof rt.set_temporal_aa_quality === 'function') {
+          temporalAaQualityEl.value = rt.set_temporal_aa_quality(temporalAaQualityEl.value);
+        }
         /* The spatial post-processing knobs: the runtime persists them and
          * hands the view its packet each frame (`play_post_fx_params`). */
         if (typeof rt.set_spatial_aa === 'function') {
@@ -5052,6 +5068,7 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.temporal_aa === 'function') {
           temporalAaEl.value = rt.temporal_aa() === 'off' ? 'off' : 'taa';
         }
+        if (typeof rt.temporal_aa_quality === 'function') temporalAaQualityEl.value = rt.temporal_aa_quality();
         if (typeof rt.spatial_aa === 'function') {
           spatialAaEl.value = rt.spatial_aa();
           sharpenEl.value = String(rt.sharpen());
@@ -5103,6 +5120,7 @@ div.play-vis-head { cursor: default; }
   });
   bloomEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   temporalAaEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  temporalAaQualityEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   spatialAaEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   sharpenEl.addEventListener('input', showSharpen);
   sharpenEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });

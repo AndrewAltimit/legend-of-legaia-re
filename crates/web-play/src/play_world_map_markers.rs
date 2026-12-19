@@ -74,7 +74,7 @@ impl LegaiaRuntime {
         let Some(host) = self.scene_host.host_mut() else {
             return false;
         };
-        host.world.rng_state = seed;
+        host.world.seed_rand(seed);
         true
     }
 }

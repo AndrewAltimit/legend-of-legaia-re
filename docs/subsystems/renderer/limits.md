@@ -163,6 +163,13 @@ eleven stills of 121, and holding it a whole 32nd under the unit moved it on
 `battle_deene_ironman_strike`. `cort_guilty_cross_mid_cast` reads `.9991` exact for `.9584`
 and `battle_melee_hit_spark` `.9928` for `.9212`.
 
+A draw the host takes back through the view, to stand it on a matrix of the GTE's own,
+goes back through that same held fold. The backdrop's turning slot 1
+(`gte::backdrop_spun_model`) went back through the plain one, so on a held pose it stood
+the pull-back short of the whole translation and the floor took the unit below: the mist
+ring of `battle_rikuroa2_pump_bat_strike` had a corner at column `285` for retail's `286` on
+one frame.
+
 The q3.12 matrix is not quite a rotation: its truncated entries shrink it by up to
 a thousandth. Code that takes a point back from eye space therefore uses its inverse
 (`camera_rotation_inverse`), not its transpose, which stood a camera-locked part

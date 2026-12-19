@@ -43,7 +43,7 @@ from:
   never uses it, so treat it as experimental.
 
 The name is written into a reserved region of `SCUS_942.54`, and only `0xFD`'s name pointer is
-changed to it; the other ids that share the empty string (`0x12`/`0x1A`/`0x52`/`0xB9`) stay blank.
+changed to it; the other ids that share the empty string (`0x12`/`0x52`/`0xB9`) stay blank.
 The string is at `item_name::SERU_BELL_STRING_VA` (`0x8007AB40`), in a 1024-byte zero gap at
 `0x8007AB38`. A region that is zero in the file is not safe by itself:
 

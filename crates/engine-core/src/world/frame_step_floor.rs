@@ -77,6 +77,36 @@ impl World {
         }
     }
 
+    /// Stand the frame pacer where a console's is when a New Game leaves the
+    /// title: no frame in flight, an empty frame-time ring and nothing
+    /// priced. A host may tick a scene behind its title, and that scene's
+    /// last frame must not time the opening's first. The counters that only
+    /// ever climb (`sim_ticks`, `display_frames`, `credited_frames`) stay,
+    /// since their readers take differences.
+    pub(in crate::world) fn reset_frame_pacing(&mut self) {
+        use legaia_engine_vm::frame_clock::FrameClock;
+        let c = &self.clock;
+        self.clock = FrameClock {
+            play_time_seconds: c.play_time_seconds,
+            records_play_seconds: c.records_play_seconds,
+            play_tick_phase: c.play_tick_phase,
+            sim_ticks: c.sim_ticks,
+            display_frames: c.display_frames,
+            credited_frames: c.credited_frames,
+            ..FrameClock::new()
+        };
+        self.field_cost_priced = false;
+        self.field_cost_xa_loaded = false;
+        self.field_cost_work = 0;
+        self.field_cost_open_cyclers = (0, 0, 0, 0);
+        self.field_cost_open_xa_left = 0;
+        self.field_cost_xa_left_open = None;
+        self.field_cost_open_delay = 0;
+        self.install_field_cost_table(None);
+        self.default_arm_scratch = Default::default();
+        self.field_vm.system_slice_ops = (0, 0);
+    }
+
     /// Run the game tick at `step` vsyncs a frame, a cadence retail
     /// **measured** rather than installed: `FUN_80016B6C` steps by the longest
     /// of its last sixteen frame times, raised to the floor, so a scene that

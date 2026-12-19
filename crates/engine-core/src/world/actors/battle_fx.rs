@@ -40,23 +40,30 @@ impl World {
     /// projects from ([`legaia_engine_effects::action_effect_script::MoveFxStreak`]).
     // REF: FUN_80047430 (the retail caller this substitutes for)
     pub(in crate::world) fn step_actor_effect_script(&mut self, i: usize, frame: i16) {
-        self.step_actor_effect_script_from(i, frame, None);
+        self.step_actor_effect_script_from(i, frame, None, None);
     }
 
     /// [`Self::step_actor_effect_script`] with the actor standing on `stand`
     /// in place of its live position: the post-commit walk reads the
     /// position ahead of the pass's back-off and root motion (the walks at
     /// `0x80047BF0..0x80047C34` precede `0x80047C3C..0x80047E18`), which the
-    /// engine's pass has already stepped by the time it re-walks a commit.
+    /// engine's pass has already stepped by the time it re-walks a commit -
+    /// and with heading `yaw`, the one the seat's own slice left
+    /// ([`Self::battle_node_yaw`]): a later seat's hit walk may have turned
+    /// the body since. Speed Wolf's clip strikes twice a pass apart
+    /// (`battle_map03_speed_wolf_strike`): the pass the second hit turns Noa
+    /// is the one her first reaction commits on, and retail throws that
+    /// reaction's rays along the first hit's heading.
     // REF: FUN_80047430 (the post-commit walk ahead of the root motion)
     pub(in crate::world) fn step_actor_effect_script_from(
         &mut self,
         i: usize,
         frame: i16,
         stand: Option<[i16; 3]>,
+        yaw: Option<u16>,
     ) {
         use legaia_engine_effects::action_effect_script as fx;
-        self.reseat_effect_follow_handle(i);
+        self.reseat_effect_follow_handle(i, stand);
         let Some(actor) = self.actors.get(i) else {
             return;
         };
@@ -74,7 +81,7 @@ impl World {
         ]);
         let script_actor = fx::EffectScriptActor {
             cursor: actor.battle_effect_cursor,
-            facing: actor.battle.facing_angle,
+            facing: yaw.unwrap_or(actor.battle.facing_angle),
             world: (
                 i32::from(stand[0]),
                 i32::from(stand[1]),
@@ -207,7 +214,15 @@ impl World {
     /// steps through its clip, as Songi's Hyper Wave does.
     ///
     /// PORT: FUN_801DEA50 (`0x801DEA88..0x801DEBE4`, the follow-handle prologue)
-    fn reseat_effect_follow_handle(&mut self, i: usize) {
+    ///
+    /// `stand` is where the actor stood when retail's walk ran, for the
+    /// post-commit walk ([`Self::step_actor_effect_script_from`]): the
+    /// prologue re-seats the handle ahead of the pass's back-off and root
+    /// motion, so on the pass a clip commits the part stays where the body
+    /// was and follows its first step a pass later. A `--retail-parts`
+    /// recording of Maximum Blow holds the burst at `(-231, 556)` on the
+    /// pass its clip commits and at `(-228, 549)` on the next.
+    fn reseat_effect_follow_handle(&mut self, i: usize, stand: Option<[i16; 3]>) {
         use legaia_engine_effects::action_effect_script as fx;
         for scene in &mut self.casting.active_action_fx {
             if scene.follow_legs.is_some() && scene.parts.first().is_none_or(|p| p.finished) {
@@ -217,15 +232,21 @@ impl World {
         if i != usize::from(self.battle_ctx.active_actor) {
             return;
         }
+        let held = stand.and_then(|_| self.battle_node_yaw(i));
         let Some(actor) = self.actors.get(i) else {
             return;
         };
+        let stand = stand.unwrap_or([
+            actor.move_state.world_x,
+            actor.move_state.world_y,
+            actor.move_state.world_z,
+        ]);
         let world = (
-            i32::from(actor.move_state.world_x),
-            i32::from(actor.move_state.world_y),
-            i32::from(actor.move_state.world_z),
+            i32::from(stand[0]),
+            i32::from(stand[1]),
+            i32::from(stand[2]),
         );
-        let facing = actor.battle.facing_angle;
+        let facing = held.unwrap_or(actor.battle.facing_angle);
         let lut = legaia_engine_system::rotation_lut::retail_rotation_lut();
         for scene in &mut self.casting.active_action_fx {
             if let Some(legs) = scene.follow_legs {
@@ -1507,6 +1528,11 @@ impl World {
             .as_ref()
             .and_then(|st| self.cast_module_for(st.spell_id))
             .is_some_and(|e| CREATURE_FADE_MODULES.contains(&e));
+        let dim_hold = if only.is_none() {
+            std::mem::take(&mut self.battle.dim_sweep_hold)
+        } else {
+            0
+        };
         let mut stood = [false; 8];
         for (i, (a, (on_knockdown, cached_knockdown))) in
             self.actors.iter_mut().zip(knockdown).enumerate()
@@ -1516,6 +1542,10 @@ impl World {
             }
             // `+0x22C == 0` (no battle record) skips the slot.
             if !a.active {
+                continue;
+            }
+            // Dimmed by a commit retail makes behind this pass.
+            if i < 64 && dim_hold >> i & 1 != 0 {
                 continue;
             }
             // Retail's party test is the seat index (`sltiu v0,s2,0x3` at
@@ -1807,7 +1837,7 @@ impl World {
     /// entry (idle when `+0x1DC` bit 2 is up or nothing is staged), a byte
     /// staged behind a playing swing, the swing itself on a re-commit, and
     /// otherwise the idle a finished one-shot falls back to. A looping clip
-    /// re-queues itself.
+    /// with nothing queued behind it re-queues itself.
     ///
     /// The gate is retail's: HP `+0x14C` non-zero and the queued id below
     /// `0x10`, else the last frame blends toward itself with no Z term. A
@@ -1847,8 +1877,13 @@ impl World {
             } else {
                 0
             }
-        } else if player.is_looping() {
+        } else if player.is_looping() && a.battle.queued_anim == 0 {
             a.battle.current_anim
+        } else if player.is_looping() {
+            // A byte written to the queue under a running loop, its commit
+            // still to come: an item user's idle leans into the throw over
+            // the idle's last frame (`ropeway_orb_pre_heal`'s clip `10`).
+            a.battle.queued_anim
         } else {
             0
         };

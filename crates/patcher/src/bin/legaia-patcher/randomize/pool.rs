@@ -60,7 +60,7 @@ pub(super) fn item_pool(run: &mut Run<'_>) -> Result<(Vec<u8>, &'static [u8])> {
         match apply::inject_custom_item_set(patcher) {
             Ok(true) => println!(
                 "custom-items: injected Nature's Elixir (0xB9), Ra-Seru Tear (0x12), \
-                 Fury Bloom (0x1A)"
+                 Fury Bloom (0x52)"
             ),
             Ok(false) => println!("custom-items: already injected"),
             Err(e) => {

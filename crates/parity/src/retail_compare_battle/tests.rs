@@ -1681,6 +1681,43 @@ fn a_cast_part_level_ramp_is_seeded_off_its_clamp() {
     assert_eq!(level(&seeds[2]), None);
 }
 
+/// A jittered default-arm ring (shape `4`, three words a column) is dealt
+/// from the seed word taken back over the driver's word of each pass of the
+/// lag and the ring's own words of those passes and the displayed one; a
+/// frame with no such ring seats nothing.
+#[test]
+fn the_displayed_draw_rand_is_the_seed_word_taken_back_over_the_lags_draws() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put32(&mut ram, frame_step::FORCED_STEP, 4);
+    let seed = 0xBC55_84BB_u32;
+    put32(
+        &mut ram,
+        legaia_engine_system::rand::BIOS_RAND_SEED_ADDR,
+        seed,
+    );
+    let node = 0x8008_2864_u32;
+    put32(&mut ram, 0x8007_C34C + 4, node);
+    put32(&mut ram, node + 0x0C, 0x8002_1DF4);
+    put32(&mut ram, node + 0x48, 0x801F_7D34);
+    put16(&mut ram, node + 0x56, 4);
+    put16(&mut ram, node + 0x9C, 0x20);
+    // Shape 0, a plain ring: no words.
+    put16(&mut ram, node + 0x9E, 0x00);
+    assert_eq!(ram_read::displayed_draw_rand(&ram), None);
+    put16(&mut ram, node + 0x9E, 0x20);
+    let passes = u32::from(displayed_passes_back(&ram));
+    assert_eq!(
+        ram_read::displayed_draw_rand(&ram),
+        Some(legaia_engine_system::rand::world_lcg_step_back(
+            seed,
+            passes + (passes + 1) * 96
+        ))
+    );
+    // A killed part draws nothing.
+    put32(&mut ram, node + 0x10, 0x8);
+    assert_eq!(ram_read::displayed_draw_rand(&ram), None);
+}
+
 /// A capture saved after the flip with the current table empty and the
 /// fade linked under the other record shows the pass before the newest
 /// table, so a cast part's seed is taken back one pass: Horn's capture.
@@ -4326,9 +4363,9 @@ fn a_draining_flash_is_read_back_the_display_lag() {
     assert_eq!(displayed_tint_blend(&ram, 0, 3), Some((0x1820, None)));
     // Never past the expander's stamp.
     assert_eq!(displayed_tint_blend(&ram, 0, 200), Some((0x2000, None)));
-    // A drained seat reads nothing to seat.
+    // A drained seat is seated drained: the replay's own flash may not be.
     put32(&mut ram, base + 0x0C, 0);
-    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), Some((0, None)));
     // Lanes still easing stand `8` a vsync further off home, inside ten bits.
     put32(&mut ram, base + 0x0C, 0x2000);
     put32(&mut ram, base + 0x04, 743 | 512 << 10 | 280 << 20);
@@ -4346,8 +4383,8 @@ fn a_draining_flash_is_read_back_the_display_lag() {
 
 /// A bystander dim comes out walked back toward neutral at `32` lane units
 /// a vsync (`battle_ropeway_orb_heal_mid_cast`'s `0xC0`, seven vsyncs back
-/// `0x1A0`), and not at all where the walk reaches neutral or the arm is
-/// another.
+/// `0x1A0`), as undimmed where the walk reaches neutral, and not at all
+/// where the arm is another.
 #[test]
 fn a_bystander_dim_is_read_back_the_display_lag() {
     let mut ram = vec![0u8; 0x20_0000];
@@ -4360,9 +4397,15 @@ fn a_bystander_dim_is_read_back_the_display_lag() {
         displayed_dim_lanes(&ram, 0, 7),
         Some((0x1000, 0x1A0 | 0x1A0 << 10 | 0x1A0 << 20))
     );
-    // `0x140` six vsyncs back is the neutral the dim set out from.
+    // `0x140` six vsyncs back is the neutral the dim set out from: the
+    // displayed frame predates the dim, as it does a vsync further back.
     put32(&mut ram, base + 0x04, 0x140 | 0x140 << 10 | 0x140 << 20);
-    assert_eq!(displayed_dim_lanes(&ram, 0, 6), None);
+    let predates = Some((
+        legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND as u16,
+        legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL,
+    ));
+    assert_eq!(displayed_dim_lanes(&ram, 0, 6), predates);
+    assert_eq!(displayed_dim_lanes(&ram, 0, 7), predates);
     put8(&mut ram, base + 0x21C, 0);
     assert_eq!(displayed_dim_lanes(&ram, 0, 1), None);
 }
@@ -4407,14 +4450,21 @@ fn a_landed_dim_is_dated_by_the_acting_clip_commit() {
         displayed_dim_lanes(&ram, 4, 6),
         Some((0x1000, 0x140 | 0x140 << 10 | 0x140 << 20))
     );
-    // Committed on the displayed pass: the walk back's answer stands.
+    // Committed on the displayed pass: the walk back's answer stands, the
+    // frame drawn ahead of the arm's first ease.
     ring(&mut ram, 2);
     put32(
         &mut ram,
         bystander + 0x04,
         0x140 | 0x140 << 10 | 0x140 << 20,
     );
-    assert_eq!(displayed_dim_lanes(&ram, 4, 6), None);
+    assert_eq!(
+        displayed_dim_lanes(&ram, 4, 6),
+        Some((
+            legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND as u16,
+            legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL,
+        ))
+    );
 }
 
 /// A fixed-colour arm's lanes come out walked back away from the arm's
@@ -4446,6 +4496,48 @@ fn a_colour_arm_is_read_back_the_display_lag() {
         put8(&mut ram, base + 0x21C, arm);
         assert_eq!(displayed_arm_lanes(&ram, 4, 8), None, "arm {arm}");
     }
+}
+
+/// An open string's sum stands on its victim's `+0x00`; the global holds
+/// a total only once the HP write has published it.
+#[test]
+fn an_open_strings_sum_is_read_off_its_victim() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let victim = 0x800E_D264;
+    put32(&mut ram, 0x801C_9370 + 3 * 4, victim);
+    assert_eq!(ram_read::open_string_sum(&ram, 3), 0);
+    put32(&mut ram, victim, 810);
+    assert_eq!(ram_read::open_string_sum(&ram, 3), 810);
+    // A party target or a row code has no string of its own.
+    assert_eq!(ram_read::open_string_sum(&ram, 0), 0);
+    assert_eq!(ram_read::open_string_sum(&ram, 8), 0);
+}
+
+/// One amount the ring dropped comes back off the open string's sum; two
+/// cannot be told apart.
+#[test]
+fn a_dropped_ring_amount_is_the_open_sum_less_the_kept_ones() {
+    use capture_drive::restore_dropped_amount as restore;
+    assert_eq!(
+        restore(vec![(3, 0), (3, 464)], 3, 810),
+        vec![(3, 346), (3, 464)]
+    );
+    assert_eq!(restore(vec![(3, 0), (3, 0)], 3, 810), vec![(3, 0), (3, 0)]);
+    // Another body's push is not the victim's.
+    assert_eq!(
+        restore(vec![(4, 0), (3, 0), (3, 464)], 3, 810),
+        vec![(4, 0), (3, 346), (3, 464)]
+    );
+    // A closed string (the sum taken off the HP) and a ring that kept every
+    // amount are left alone.
+    assert_eq!(
+        restore(vec![(3, 0), (3, 464)], 3, 0),
+        vec![(3, 0), (3, 464)]
+    );
+    assert_eq!(
+        restore(vec![(3, 346), (3, 464)], 3, 810),
+        vec![(3, 346), (3, 464)]
+    );
 }
 
 /// The combo cluster's values come out only while its anchor glides back

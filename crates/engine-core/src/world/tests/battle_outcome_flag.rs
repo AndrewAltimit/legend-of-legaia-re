@@ -198,3 +198,33 @@ fn a_battle_return_leaves_the_placements_where_the_fight_caught_them() {
     assert_eq!(chan.vm.home_tile, (41, 20));
     assert_eq!((chan.vm.default_move, chan.vm.wander_phase), ([4, 4], 3));
 }
+
+/// The Done band's teardown sinks the message bar with twelve units of the
+/// band left and sixteen to run, so on the killing blow the results
+/// sequencer's passes carry the rest: the bar is off the screen soon after,
+/// not held part way down through the win poses.
+#[test]
+fn a_message_bar_sinking_on_the_killing_blow_lands_under_the_results() {
+    use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
+    let mut world = battle_world();
+    world.toggles.live_gameplay_loop = true;
+    // Raised by a seat that is not the one the victory arm poses.
+    world.battle.steal_caption = Some(legaia_engine_battle::battle_steal::StealCaption {
+        text: "bar".into(),
+        owner: 2,
+        subject: None,
+    });
+    let mut glide = LogLaunch::new(true);
+    glide.elapsed = 12;
+    world.battle.message_bar_glide = Some(glide);
+    world.battle.end = Some(BattleEndCause::MonsterWipe);
+    world.begin_battle_end_sequence();
+    world.tick();
+    assert!(world.battle.steal_caption.is_some(), "still on its way out");
+    for _ in 0..40 {
+        world.tick();
+    }
+    assert!(world.battle.victory.is_some(), "the results still run");
+    assert!(world.battle.steal_caption.is_none());
+    assert!(world.battle.message_bar_glide.is_none());
+}

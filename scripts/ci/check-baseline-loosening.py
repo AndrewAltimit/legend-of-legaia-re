@@ -145,6 +145,14 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("states/*/mix_lag", "down"),
     ],
     "scripts/ci/audio-sweep-baseline.json": [("states/*", "up")],
+    # The cue and sequencer differentials: a state's rows that differ from
+    # retail's, and a track's vsyncs that do, may not rise. The row counts
+    # beside them describe the measurement.
+    "scripts/ci/cue-differential-baseline.json": [
+        ("*/*/alike", "skip"),
+        ("*/*/total", "skip"),
+        ("*/*/*", "down"),
+    ],
     "scripts/ghidra-analysis/dump-base-baseline.json": [("shifted", "set")],
     "scripts/ghidra-analysis/jal-target-baseline.json": [("unresolved", "set")],
     "scripts/replays/boot_logos_baseline.toml": [("*", "up")],

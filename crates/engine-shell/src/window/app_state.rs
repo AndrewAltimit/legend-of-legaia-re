@@ -37,6 +37,9 @@ pub(crate) struct PosedMesh {
 /// objects reference. See `PlayWindowApp::posed_placement_keys`.
 pub(crate) type PosedPlacementMeshes = std::collections::HashMap<(usize, u8), PosedMesh>;
 
+/// A scene-bank model's parsed TMD and its bytes, shared.
+pub(crate) type PackTmd = std::sync::Arc<(legaia_tmd::Tmd, Vec<u8>)>;
+
 /// One **posed placed prop** draw: a multi-object env mesh whose TMD objects are
 /// the bones of the clip its object bind names (Rim Elm's house doors, its
 /// cupboards, the windmill).
@@ -580,6 +583,10 @@ pub(super) struct PlayWindowApp {
     /// object whose motion stream swapped its model (op `0x0E`,
     /// `World::object_live_models`); textured and colour bridges.
     pub(super) field_pack_meshes: Vec<Option<usize>>,
+    /// Pack slot -> the raw TMD, for a posed prop a script re-stages onto
+    /// another scene-bank model with its clip bound: the posed pass poses
+    /// that model off the prop's clip.
+    pub(super) field_pack_tmds: Vec<Option<PackTmd>>,
     pub(super) field_pack_color_meshes: Vec<Option<usize>>,
     /// Field-scene **terrain / ground** draws: `(uploaded-mesh index, world
     /// model)` per visible cell of the field `.MAP` object grid
@@ -659,6 +666,10 @@ pub(super) struct PlayWindowApp {
     /// re-places their corners in place instead of walking the TMD again.
     pub(super) npc_exact_place:
         std::collections::HashMap<u8, super::event_handler::NpcExactPlacement>,
+    /// The live after-images' bodies (op `4C 14`, `World::field_clones`), by
+    /// pool slot: one upload per copy, or one placement per redraw under PSX
+    /// mode. Empty on a frame that has none.
+    pub(super) clone_bodies: std::collections::HashMap<u8, super::event_handler::CloneBody>,
     /// The pose and GTE-state buffers a redraw's body placement reuses
     /// (`ExactScratch`), so a re-placed body allocates nothing.
     pub(super) exact_scratch: std::cell::RefCell<super::event_handler::ExactScratch>,

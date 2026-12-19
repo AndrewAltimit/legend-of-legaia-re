@@ -417,6 +417,10 @@ pub struct BattleWeaponTrailDraw {
     pub steps: Vec<[[i16; 3]; legaia_render_kernels::battle_trail::TRAIL_POINTS]>,
     /// Trail tint (the trigger row's RGB).
     pub rgb: [u8; 3],
+    /// The scratch's step 2 as an earlier sweep left it
+    /// (`BattleState::trail_scratch`), for a two-step sweep: the far edge of
+    /// its second lead band.
+    pub stale: Option<[[i16; 3]; legaia_render_kernels::battle_trail::TRAIL_POINTS]>,
 }
 
 /// One planned after-image ghost draw, resolved by
@@ -448,6 +452,29 @@ pub struct BattleGhostDraw {
     /// `0x80029A84..0x80029AB0`), so the shards stay additive. `None` while
     /// the body is whole.
     pub shatter: Option<legaia_render_kernels::shatter::ShatterInput>,
+}
+
+/// What a field clone is drawn at ([`Actor::clone_pose`]).
+#[derive(Debug, Clone, Default)]
+pub struct ClonePose {
+    /// Each bone's `(T, R)`, as `FieldClipPlayer::pose_at_cursor_into` gives it;
+    /// empty for a source that plays no clip.
+    pub bones: Vec<([i16; 3], [i16; 3])>,
+    /// Where it stands: the source's own position and angles at the copy
+    /// (`+0x14..+0x1B`, `+0x24..+0x2B`), at render scale one (the allocator's
+    /// `+0x72 = 0x1000`, `0x80020F2C`). `None` for a clone of the player,
+    /// which no site on the disc takes.
+    pub at: Option<super::NpcDrawPose>,
+    /// The clip cursor the pose was read at (`+0x68`).
+    pub cursor: u32,
+    /// The source's clip was named in the spawning slice and binds at the
+    /// tick's cue drain (`World::pose_clones_awaiting`): whether the cursor
+    /// above is that clip's already.
+    pub cue: Option<bool>,
+    /// The display frame it was spawned on.
+    pub display_frame: u64,
+    /// The spawn's serial, the clones' order on their list.
+    pub serial: u32,
 }
 
 /// Per-actor record held by the world. Composes the per-VM state structs.
@@ -844,6 +871,10 @@ pub struct Actor {
     ///
     /// [`ActorHandler::ClipFade`]: legaia_engine_field::actor_handler::ActorHandler::ClipFade
     pub clone_of: Option<EasedMoveTarget>,
+    /// The pose and `+0x26` heading a field clone froze off its source
+    /// (`FUN_801D835C` copies the record pointer `+0x4C` and the cursor
+    /// `+0x68`, and its handler advances neither).
+    pub clone_pose: ClonePose,
 
     /// Index into `SceneResources::tmds` for this actor's bound mesh.
     /// `None` means no TMD is bound - the actor has no visible 3D model.

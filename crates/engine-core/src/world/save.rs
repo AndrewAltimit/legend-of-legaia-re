@@ -70,6 +70,7 @@ impl World {
     pub fn load_party(&mut self, party: legaia_save::Party) {
         // A loaded roster starts from no party-op history.
         self.party.field_list_emptied = false;
+        self.party.picker_party = false;
         let n = party.members.len().min(self.actors.len());
         for (slot, rec) in party.members.iter().take(n).enumerate() {
             let hms = rec.hp_mp_sp();
@@ -132,19 +133,112 @@ impl World {
         }
     }
 
-    /// Put back equipment a shop's buy-and-equip misfiled, using the disc's
-    /// equipment table. See [`Self::repair_misfiled_equipment_with`]; a world
-    /// without the table changes nothing.
+    /// Put back equipment an older build left on the wrong byte or in the bag,
+    /// and return how many pieces moved: what a shop's buy-and-equip misfiled,
+    /// by the disc's equipment table ([`Self::repair_misfiled_equipment_with`];
+    /// a world without the table skips this half), and the Ra-Seru stages.
+    ///
+    /// No retail record holds a stage off its owner's Ra-Seru byte and no
+    /// retail bag holds one at all, so a retail save loads untouched. Older
+    /// builds made such saves three ways: the scene picker's starter gear put
+    /// Meta on Vahn's weapon byte and Ozma on Gala's; Remove, a weapon change
+    /// or a misfiled buy on a stage's byte sent the stage to the bag; and a
+    /// disc patched with random drops, steals or chests handed stages out as
+    /// items.
+    ///
+    /// A stray stage goes to its owner's Ra-Seru byte when that byte is empty
+    /// (the highest one, if there are several). A byte that already holds a
+    /// stage keeps it, since the story put it there, and the stray leaves the
+    /// save: a stage is no item, so there is nowhere else for it to be. The
+    /// byte a stage leaves is cleared. An ordinary weapon is never touched.
     pub fn repair_misfiled_equipment(&mut self) -> usize {
-        let Some(table) = self.tables.equip_stats.clone() else {
-            return 0;
+        // Lift the stages first, so a misfiled weapon finds its byte free, and
+        // seat them last, so Noa's finds hers free of misfiled armour.
+        let (stray, lifted) = self.lift_stray_ra_seru();
+        let mut moved = lifted;
+        if let Some(table) = self.tables.equip_stats.clone() {
+            moved += self.repair_misfiled_equipment_with(|id| {
+                (id != 0 && table.is_equipment(id) && !table.is_ra_seru_stage(id))
+                    .then(|| table.bonus(id))
+                    .flatten()
+                    .map(|b| b.slot())
+            });
+        }
+        if lifted > 0 {
+            self.seat_ra_seru(stray);
+            self.refresh_party_ability_bits();
+            log::info!("save repair: {lifted} misplaced Ra-Seru stage(s) lifted");
+        }
+        moved
+    }
+
+    /// Take every Ra-Seru stage off the records' other equipment bytes and out
+    /// of the bag. Returns the highest one per character (`0` for none) and how
+    /// many were lifted.
+    fn lift_stray_ra_seru(&mut self) -> ([u8; 3], usize) {
+        use legaia_game_tables::ra_seru::{STAGES, ra_seru_byte, stage_owner};
+        let mut stray = [0u8; STAGES.len()];
+        let mut lifted = 0;
+        let mut lift = |id: u8| {
+            let Some(owner) = stage_owner(id) else {
+                return false;
+            };
+            let best = &mut stray[usize::from(owner)];
+            *best = id.max(*best);
+            lifted += 1;
+            true
         };
-        self.repair_misfiled_equipment_with(|id| {
-            (id != 0 && table.is_equipment(id))
-                .then(|| table.bonus(id))
-                .flatten()
-                .map(|b| b.slot())
-        })
+        let party = &mut self.party;
+        for (ch, member) in party.roster.members.iter_mut().take(3).enumerate() {
+            let own = ra_seru_byte(ch as u8);
+            let mut eq = member.equipment();
+            let mut changed = false;
+            for (byte, id) in eq.slots.iter_mut().enumerate() {
+                if byte != own && lift(*id) {
+                    *id = 0;
+                    changed = true;
+                }
+            }
+            if changed {
+                member.set_equipment(eq);
+            }
+        }
+        for id in STAGES.into_iter().flatten() {
+            if party.inventory.contains_key(&id) && lift(id) {
+                party.inventory.remove(&id);
+            }
+        }
+        (stray, lifted)
+    }
+
+    /// Put each character's lifted stage on an empty Ra-Seru byte. A record
+    /// nobody has joined with takes its stage from the story instead. A byte
+    /// holding something that is no stage (misfiled armour, on a world without
+    /// the table to place it by) sends the stage back to the bag, for a later
+    /// load to seat.
+    fn seat_ra_seru(&mut self, stray: [u8; 3]) {
+        use legaia_game_tables::ra_seru::{is_stage, ra_seru_byte};
+        let party = &mut self.party;
+        for (ch, id) in stray.into_iter().enumerate().filter(|&(_, id)| id != 0) {
+            let Some(member) = party.roster.members.get_mut(ch) else {
+                continue;
+            };
+            if member.hp_mp_sp().hp_max == 0 {
+                continue;
+            }
+            let mut eq = member.equipment();
+            let own = &mut eq.slots[ra_seru_byte(ch as u8)];
+            match *own {
+                0 => {
+                    *own = id;
+                    member.set_equipment(eq);
+                }
+                held if is_stage(held) => {}
+                _ => {
+                    let _ = party.inventory.add(id, 1);
+                }
+            }
+        }
     }
 
     /// Put back equipment a shop's buy-and-equip misfiled, and return how
@@ -164,23 +258,18 @@ impl World {
     /// to the bag; it stays where it is only when the bag has no room. The
     /// byte it leaves is cleared, which for a weapon byte leaves the
     /// character unarmed until the player re-equips - the weapon the bad buy
-    /// displaced is already in the bag. Noa's Ra-Seru byte takes back the
-    /// Ra-Seru stage the bad buy sent to the bag, where no stage ever
-    /// belongs.
+    /// displaced is already in the bag. Noa's Ra-Seru stage, which the bad buy
+    /// sent to the bag, is [`Self::repair_misfiled_equipment`]'s.
     pub fn repair_misfiled_equipment_with(
         &mut self,
         category: impl Fn(u8) -> Option<legaia_game_tables::equip_stats::EquipSlot>,
     ) -> usize {
-        use legaia_engine_menus::equip_session::{
-            RETAIL_RASERU_EQUIP_BYTE, record_byte_for_category,
-        };
+        use legaia_engine_menus::equip_session::record_byte_for_category;
         use legaia_game_tables::equip_stats::EquipSlot as Disc;
-        // Noa's Ra-Seru stage ids: the nine after Meta's (`0x01..=0x09`).
-        const TERRA_STAGES: std::ops::RangeInclusive<u8> = 0x0A..=0x12;
         let mut moved = 0;
         let party = &mut self.party;
         let members = party.roster.members.iter_mut().take(3);
-        for ((ch, member), &ra_seru) in members.enumerate().zip(&RETAIL_RASERU_EQUIP_BYTE) {
+        for (ch, member) in members.enumerate() {
             let mut eq = member.equipment();
             // Lift both misfiled pieces first, so a weapon and an armour
             // sitting on each other's bytes simply trade places.
@@ -192,7 +281,6 @@ impl World {
                     lifted.push((byte, wrong, id));
                 }
             }
-            let lifted_here = !lifted.is_empty();
             for (byte, wrong, id) in lifted {
                 let home = record_byte_for_category(wrong, ch as u8);
                 if eq.slots[home] == 0 {
@@ -203,16 +291,6 @@ impl World {
                     continue;
                 }
                 moved += 1;
-            }
-            let ra_seru = ra_seru as usize;
-            if lifted_here && ra_seru == 2 && eq.slots[ra_seru] == 0 {
-                let stage = TERRA_STAGES
-                    .rev()
-                    .find(|s| category(*s).is_none() && party.inventory.contains_key(s));
-                if let Some(stage) = stage {
-                    party.inventory.remove(&stage);
-                    eq.slots[ra_seru] = stage;
-                }
             }
             member.set_equipment(eq);
         }

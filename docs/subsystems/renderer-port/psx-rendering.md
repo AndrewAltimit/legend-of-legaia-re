@@ -130,10 +130,14 @@ tables, of the `1385` untextured semi prims `65` carry an ABR the last `E1` does
 not name, and all of them sit among a battle body's own packets while its colour
 word forces semi-transparency (the near-camera pass `0x83000000`, the capture
 fade): the body's textured prims carry the monster's TMD ABR `1` ORed with the
-word's, and the body's untextured groups follow in that mode. Every other
+word's, and the body's untextured groups follow in that mode. A weapon trail's
+`0x3B` bands blend by the carried mode too, as films of the arts show
+([weapon trail](../battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)). Every other
 untextured semi prim follows an `E1` or a textured prim at ABR `0`: the
 overworld pointer (`world_map_display_map01_retail`), the screen washes and
 fades.
+No effect part inherits a mode, because no effect model of PROT `0871` or
+`0898..=1100` holds an untextured face.
 
 A battle body's untextured half. The body draw `FUN_80048A08` hands every
 group of the body's TMD to the prim dispatcher, the `F*` / `G*` ones to its
@@ -171,10 +175,11 @@ The chrome's draw-mode packet heads the HUD's run, not bucket `1` itself: a pack
 bucket after the HUD lands ahead of it and draws with the dither still up. The battle damage
 popup is one (`FUN_801DF6B8` links its digits at `ot + 4` after the HUD, and
 `battle_menu_rugi_barra_retail`'s table opens bucket `1` with the three digit `POLY_FT4`s, then
-`0xE100001E`). The console dithers those digits; the port's bucket rule (`CHROME_OT_BUCKETS`)
-writes them undithered, which shows only on a Mednafen capture, since PCSX-Redux leaves a flat
-textured polygon undithered (`battle_gimard_tail_fire_a` / `_b`, register row
-`popup-numeral-drawn-ahead-of-chrome-draw-mode`). A field
+`0xE100001E`). The console dithers those digits, so the port marks them as drawn with the dither
+up (`screen_prim::TPAGE_DITHER_UP`, set by `battle_numerals` on a quad at `POPUP_OT`) and they
+take the blended-polygon dither that the bucket rule (`CHROME_OT_BUCKETS`) keeps off the rest of
+the chrome. It shows only on a Mednafen capture, since PCSX-Redux leaves a flat textured polygon
+undithered (`battle_gimard_tail_fire_a` / `_b`). A field
 table's `E3` / `E4` pair narrows the drawing area and puts it back before any
 packet draws.
 

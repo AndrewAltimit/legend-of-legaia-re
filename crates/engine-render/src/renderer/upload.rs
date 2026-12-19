@@ -83,9 +83,8 @@ fn pack_vram_vertices(
             // An opaque `FT3`, whose spans the instrument's vertex stage
             // covers whole.
             Some([c0, c1, c2, _, 3])
-                if cba_tsb[c0 as usize][1]
-                    & (psx_blend::TSB_SEMI_TRANSPARENT_BIT | psx_blend::TSB_GOURAUD_BIT)
-                    == 0
+                if cba_tsb[c0 as usize][1] & psx_blend::TSB_SEMI_TRANSPARENT_BIT == 0
+                    && !psx_blend::tsb_gouraud_packet(cba_tsb[c0 as usize][1])
                     && cba_tsb[c0 as usize][1] & 0x180 != 0x100
                     && colors[c0 as usize] == colors[c1 as usize]
                     && colors[c0 as usize] == colors[c2 as usize] =>

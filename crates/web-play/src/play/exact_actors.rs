@@ -191,6 +191,28 @@ impl LegaiaRuntime {
         self.actors.exact_positions(h, &place, i, base, object_ids)
     }
 
+    /// The corners of the after-image on pool slot `actor`, placed as
+    /// [`Self::play_npc_exact_positions`] places its source's.
+    pub fn play_field_clone_exact_positions(
+        &mut self,
+        actor: u32,
+        base: &[f32],
+        object_ids: &[u32],
+    ) -> Vec<f32> {
+        let Some((place, _)) = self.exact_actor_place(false) else {
+            return Vec::new();
+        };
+        let Some(h) = self.scene_host.host() else {
+            return Vec::new();
+        };
+        let Some(c) = h.world.field_clones().find(|c| c.actor == actor as usize) else {
+            return Vec::new();
+        };
+        let p = c.pose;
+        let gte = place.bones_at(p.pos, [p.pitch, p.yaw, p.roll], p.scale, c.bones);
+        place.place_vertices(&gte, base.as_chunks::<3>().0, object_ids)
+    }
+
     /// [`Self::play_npc_exact_positions`]' stamp for catalog entry `i`
     /// ([`ExactStamps`]): the same non-zero number on every frame whose
     /// placement inputs (camera, drawn root, angles, scale, bones) equal the

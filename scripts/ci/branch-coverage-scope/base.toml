@@ -1483,7 +1483,7 @@ reason = "SCUS: state 2 waits for the pager to stand in 0/3/6/9 before it walks 
 entry = "80039B7C"
 range = "0x80039CB0..0x80039CB0"
 verdict = "unported"
-reason = "SCUS: a context whose +0x5C clip id is -1 raises its retire bit (+0x10 |= 8) at the talk end; no port sets the retire bit there - the engine's helper records end on their own done flag"
+reason = "SCUS: a context whose +0x5C is -1 raises its retire bit (+0x10 |= 8) at the talk end; -1 is the record spawn's store (0x8003C078 in FUN_8003BDE0, the only literal -1 stored there in the dumped functions), so this ends a spawned record and the engine's helper records end on their own done flag (CutsceneTimeline::done)"
 
 [[arm]]
 entry = "80039B7C"
@@ -1495,7 +1495,7 @@ reason = "SCUS: state 0 stores the idle clip base 2 to _DAT_8007BDD8 only while 
 entry = "80039B7C"
 range = "0x80039E84..0x80039E84"
 verdict = "unported"
-reason = "SCUS: the 0x21 teardown's retire-bit raise for a context whose +0x5C clip id is -1 (+0x10 |= 8); no port sets the retire bit at the talk end"
+reason = "SCUS: the 0x21 teardown's retire-bit raise for a context whose +0x5C is -1 (+0x10 |= 8). The one literal -1 stored there in the dumped functions is the record spawn's (`li v1,-0x1` / `sh v1,0x5c(v0)` at 0x8003C078 in FUN_8003BDE0; the placement installers FUN_8003A55C and FUN_8003A1E4 store the header's anim byte), so the arm ends a spawned record at its 0x21 and leaves a placed one standing; the engine ends a spawned record on its own done flag (CutsceneTimeline::done) and keeps no retire bit for it"
 
 [[arm]]
 entry = "80039B7C"
@@ -1574,12 +1574,6 @@ entry = "801D84D0"
 range = "0x801D9948..0x801D9948"
 verdict = "unreachable"
 reason = "PROT 0897: `beqz` on the capacity _DAT_801F2740 skips the box frame; the capacity is never 0 (3 from the resets, 1..99 from op `4C E0`)"
-
-[[arm]]
-entry = "801D84D0"
-range = "0x801D9960..0x801D99F8"
-verdict = "unported"
-reason = "PROT 0897: the box frame's style word *(_DAT_801C6EA4)+0x10 - 1 hides the frame, 2 draws it once with kind 0 and clears the word, 0 draws kind 0x61 (FUN_80034B6C); the panel and engine-ui's reading box draw one frame and keep no style word"
 
 [[arm]]
 entry = "801D84D0"
@@ -2262,12 +2256,6 @@ entry = "0x8004998C"
 range = "0x8004A298..0x8004A298"
 verdict = "unported"
 reason = "the whole-frame decode's zero-part exit, the same zero part count as 0x80049BF8, which the port never plays"
-
-[[arm]]
-entry = "0x8004998C"
-range = "0x8004A534..0x8004A534"
-verdict = "unported"
-reason = "the body-pair store's `+0x44` pitch arm (0x8004A538..0x8004A5F8), which re-derives the pair's Y and Z under a pitch: the engine refreshes the pair without it (World::refresh_battle_body_pairs), since only PROT 0917's creature and victim carry a pitch and no framing reads their pair while they are turned"
 
 [[arm]]
 entry = "0x8004998C"

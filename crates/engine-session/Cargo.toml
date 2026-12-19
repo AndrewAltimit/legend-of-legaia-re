@@ -76,6 +76,8 @@ legaia-engine-battle-menus.workspace = true
 legaia-engine-cheats.workspace = true
 # `art_end_jitter_disc`: the value readout's layout, as both hosts run it.
 legaia-engine-screens.workspace = true
+# `battle_side_slides_disc`: the UI layout the hosts place those screens by.
+legaia-engine-ui.workspace = true
 psx-lzs.workspace = true
 legaia-mes.workspace = true
 legaia-engine-audio.workspace = true

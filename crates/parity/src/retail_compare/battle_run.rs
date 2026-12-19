@@ -656,7 +656,8 @@ pub(super) fn run_battle(
     let idled;
     let (battle, reached) = match reached {
         Some(first_run) if first_run.inflight.is_some_and(|t| t.is_some()) => {
-            match battle.with_inflight_idle(&first_run.idle_advance) {
+            match battle.with_inflight_idle(&first_run.idle_advance, &first_run.idle_advance_source)
+            {
                 Some(b) => match crate::retail_compare_battle::run_engine_battle(
                     opts.extracted,
                     retail,
@@ -925,6 +926,11 @@ pub(super) fn battle_image(
             legaia_engine_capture::cast_parts::cast_parts_env(&battle.cast_parts),
         ));
     }
+    // The stream word the displayed frame's jittered rings were dealt from
+    // (`displayed_draw_rand`).
+    if let Some(word) = battle.draw_rand {
+        env.push(("LEGAIA_SEAT_DRAW_RAND", word.to_string()));
+    }
     // ... and the effect-script table parts' rotation clocks, which carry
     // the frame step of the pass that seated them.
     if !battle.action_fx_parts.is_empty() {
@@ -1126,6 +1132,26 @@ pub(super) fn battle_image(
             legaia_engine_capture::field_seeds::streams_env(&rows),
         ));
     }
+    // ... and its clip words, morph lanes and player (`retail_stashed_field`).
+    let field = &retail.return_field;
+    if !field.object_clips.is_empty() {
+        env.push((
+            "LEGAIA_DIAG_RETURN_FIELD_CLIPS",
+            object_clips_env(&field.object_clips),
+        ));
+    }
+    if !field.morphs.is_empty() {
+        env.push(("LEGAIA_DIAG_RETURN_FIELD_MORPHS", morphs_env(&field.morphs)));
+    }
+    if let Some(h) = field.heading {
+        env.push(("LEGAIA_DIAG_RETURN_FIELD_HEADING", (h & 0x0FFF).to_string()));
+    }
+    if let Some(c) = field.player_clip {
+        env.push((
+            "LEGAIA_DIAG_RETURN_FIELD_PLAYER_CLIP",
+            object_clips_env(&[c]),
+        ));
+    }
     // A round prompt caught with its far framing still walking: the
     // engine's own case-9 arm, stood as far along as retail's displayed
     // frame had come (`RetailBattle::menu_glide_left`).
@@ -1207,7 +1233,7 @@ pub(super) fn battle_image(
                     slot: pc + seat - 3,
                     x,
                     z,
-                    facing: None,
+                    facing: battle.module_band_struck_facing(seat),
                     body: None,
                 },
             )
@@ -1420,12 +1446,26 @@ pub(super) fn battle_image(
     }
     // A flash's blend and lanes still draining on any seat:
     // time since the flash, which no replay keeps (`displayed_tint_blend`).
+    // A sidecar's `tint` rows name the displayed pass's own words for a seat
+    // in the decay arm, a blend the RAM's pass holds spent among them
+    // (`displayed_sidecar::TintRow`).
+    const NEUTRAL_LANES: u32 = 0x2008_0200;
     let blends: Vec<String> = battle
         .tint_blends
         .iter()
         .enumerate()
         .filter_map(|(s, b)| {
-            b.map(|(b, lanes)| match lanes {
+            let drawn = retail
+                .displayed_tints
+                .iter()
+                .find(|t| usize::from(t.seat) == s && t.arm == 0 && t.lanes & 0x3FFF_FFFF != 0)
+                .map(|t| {
+                    (
+                        t.blend.min(0xFFFF) as u16,
+                        (t.lanes != NEUTRAL_LANES).then_some(t.lanes),
+                    )
+                });
+            drawn.or(*b).map(|(b, lanes)| match lanes {
                 Some(l) => format!("{s}:{b}:{l}"),
                 None => format!("{s}:{b}"),
             })
@@ -1461,6 +1501,23 @@ pub(super) fn battle_image(
             "LEGAIA_SEAT_HUD_GLIDES",
             legaia_engine_capture::hud_glide::HudGlideSeat::to_env(&battle.hud_glides),
         ));
+    }
+    // The same records as the RAM holds them, for a film that runs on from
+    // the state's instant: `cast-sequence.py --physical` seats this in place
+    // of `LEGAIA_SEAT_HUD_GLIDES`, at the film's gate. The play window never
+    // reads it.
+    if !battle.hud_glides_ram.is_empty() {
+        env.push((
+            "LEGAIA_SEAT_HUD_GLIDES_RAM",
+            legaia_engine_capture::hud_glide::HudGlideSeat::to_env(&battle.hud_glides_ram),
+        ));
+    }
+    // The weapon trail's scratch: a strike whose sweep reaches two steps
+    // draws onto the third an earlier sweep left, which the replay, starting
+    // on this action, never made.
+    if !battle.trail_scratch.is_empty() {
+        let v: Vec<String> = battle.trail_scratch.iter().map(i16::to_string).collect();
+        env.push(("LEGAIA_SEAT_TRAIL_SCRATCH", v.join(",")));
     }
     // The combo cluster still leaving: the values it shows, which a replay
     // that starts on the next actor never counted.

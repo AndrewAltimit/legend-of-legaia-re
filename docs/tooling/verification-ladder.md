@@ -208,7 +208,7 @@ These values are exact, so each has a baseline:
 
 | What | Check | Compares |
 |---|---|---|
-| Identical pixels | `film-strict.py --gate` ([strict score](cast-sequence-oracle.md#the-strict-film-score)) | Films the Seru and enemy sets on retail's random values; holds identical pixels, identical frames and worst moments to `scripts/ci/film-strict-baseline.json` |
+| Identical pixels | `film-strict.py --gate` ([strict score](cast-sequence-oracle.md#the-strict-film-score)) | Films the Seru, enemy, arts, strike and item sets on retail's random values; holds identical pixels, identical frames and worst moments to `scripts/ci/film-strict-baseline.json` |
 | Sound cues | `film-cues.py --check` ([cue ratchet](cast-sequence-oracle.md#the-cue-ratchet)) | The cues of the committed film sets, on the same clock, with `scripts/ci/film-cue-baseline.json`. The full gate films a fixed set on every run |
 | Random draws | `walk-film-rand.py --check` ([rand ratchet](walk-film.md#the-rand-ratchet)) | How far each field state's idle film agrees with retail's `rand()` draws |
 | End of battle | `battle-end-films.py --gate` ([battle-end ratchet](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet)) | Cues; and for each battle-end state whether it is reached, its length and its `rand()` value, with `scripts/ci/battle-end-baseline.json`. The image mean has a small tolerance |

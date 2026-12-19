@@ -695,6 +695,10 @@ from where it began, along the actor's facing. It has two readers:
   moves it by the step pro-rated as `trig * step * frame / frames >> 12`
   (`0x80047950..0x80047A28`), with no HP test.
 
+The natural end's step also comes after the walks of the clip that ends. The cue group and
+effect records of its last frame spawn where the body stood through the clip: a flinch's landing
+puff stands ahead of the step, not behind it (`World::step_natural_end`).
+
 A lunge therefore ends one step forward without a visible jump: the interpolation carries the
 body to `frame0 + step`, and the commit puts the actor there and the pose back
 at `frame0`. The `+0x228` byte has three readers and no store in the dump

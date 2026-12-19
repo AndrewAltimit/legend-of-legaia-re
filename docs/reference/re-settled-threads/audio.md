@@ -28,6 +28,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [Key-on pitch](#key-on-pitch)
 - [`FUN_80018DB0`, the rumble cadence](#fun_80018db0-the-rumble-cadence)
 - [XA channel map / STR demux SM](#xa-channel-map--str-demux-sm)
+- [A slot-8 monster bank that runs into the reverb work area](#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area)
 - [SPU reverb live routing (C7-REVERB)](#spu-reverb-live-routing-c7-reverb)
 - [bse.dat record columns and the gp+0x678 consumers](#bsedat-record-columns-and-the-gp0x678-consumers)
 - [`bse.dat` record families](#bsedat-record-families)
@@ -719,3 +720,31 @@ ones. The polls' phase against the vblank is independent from one vsync to the n
 of a voiced span's vsyncs land in a poll), and even mednafen's own saved generator with a fitted
 service time misses the next frame's interrupt by a median `2`k cycles, so neither the port nor its
 oracle can say which vsyncs.
+
+### A slot-8 monster bank that runs into the reverb work area
+
+*Status:* resolved - grade `capture` (sound RAM of three states) + `disassembly` (the slot bases); the sound itself is not recorded
+
+**Answer.** Retail has one 512 KiB sound RAM. A `monster.snd` bank in VAB slot `8` starts at
+`0x6C810` (`FUN_800265E8`) and the reverb work area starts at `0x79020` (`mBASE` `0xF204`),
+`0xC810` bytes on. Sixteen banks hold more sample bytes than that: monster ids `0x49..=0x4C`,
+`0x86..=0x88`, `0x8B`, `0xA3`, `0xA5`, `0xA6`, `0xAA..=0xAC`, `0xB4` and `0xB5`, by `736` to
+`7968` bytes. Slot `8` holds the largest id of a mixed formation. In such a fight the transfer
+stores the bank's last bytes into the work area, the reverb network rewrites them, and a voice on
+the bank's last sample reads the area from `0x79020` on, its own end block gone.
+
+**Evidence.** Monster `0x86` is the larger id of three library states
+(`battle_retockin_evil_shadow_fatal_decision_mid_cast`, `battle_retona_viguro_lv2_strike`,
+`retona_viguro_v2_pre_thunder_break`). Its fourth sample starts at `0x750B0`, matches the disc
+for `0x3F70` bytes of its `0x4250`, up to `0x79020`, and holds other bytes past it, different in
+each state.
+
+**Port.** The port parks the bank behind the BGM, so it carries the overlap instead of the
+address: `Spu::overrun_into_work_area` stores the bytes past the reach into the reverb's work
+buffer and marks the bank (`spu::ram::TailAlias`), a voice keyed in it reads the work area's bytes
+once it passes the boundary, and the network's stores reach that view every step. The [cue
+differential](../../subsystems/audio/differentials.md#battles) closes a sample's digest where it
+enters the work area on both sides, and row `0x236` reads alike on the three states. No Mednafen
+state of such a fight exists, so no recording has scored what the voice sounds there. Past the
+area's end the port's read wraps inside the area, where the hardware's address wraps to the
+bottom of RAM.

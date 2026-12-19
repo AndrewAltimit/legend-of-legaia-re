@@ -111,7 +111,7 @@ impl World {
             return;
         };
         let _ = self.grant_item_id(spoils.item(), 1);
-        self.battle_ctx.message_id = bs::STEAL_CAPTION_ELEMENT;
+        self.store_message_bar_element();
         let text = bs::compose_caption(&self.battle.ui_strings, spoils).map(|bytes| {
             bs::caption_text(&bytes, |id| {
                 if self.pack_item_alias(id).is_some() {
@@ -199,7 +199,7 @@ impl World {
     }
 
     fn raise_cast_message_bar(&mut self, text: String) {
-        self.battle_ctx.message_id = legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT;
+        self.store_message_bar_element();
         self.battle.steal_caption = Some(legaia_engine_battle::battle_steal::StealCaption {
             text,
             owner: self.battle_ctx.active_actor,
@@ -252,9 +252,14 @@ impl World {
         {
             self.casting.fatal_banner = None;
         }
-        // A bar a mode-`1` launch has landed on seat A sits under the
-        // display's last row (the record's `y = 234`, the frame's top edge
-        // at `226`, against a 224-row battle display): retired here.
+        self.retire_landed_message_bar();
+    }
+
+    /// Drop the message bar once its closing glide has landed. A bar a
+    /// mode-`1` launch has landed on seat A sits under the display's last
+    /// row (the record's `y = 234`, the frame's top edge at `226`, against a
+    /// 224-row battle display).
+    pub(in crate::world) fn retire_landed_message_bar(&mut self) {
         if self
             .battle
             .message_bar_glide

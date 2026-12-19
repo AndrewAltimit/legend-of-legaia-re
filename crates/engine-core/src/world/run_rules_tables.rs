@@ -74,11 +74,7 @@ impl World {
             None => self.tables.equip_stats.as_ref()?,
         };
         let rows: Vec<[u8; 8]> = disc.rows().iter().map(|b| b.raw).collect();
-        let used: Vec<bool> = disc
-            .items_for_rows()
-            .iter()
-            .map(|i| !i.is_empty())
-            .collect();
+        let used = disc.redealable_rows();
         let dealt = legaia_randomizer::equipment::redeal_rows(
             &rows,
             &used,

@@ -263,7 +263,16 @@ impl FileBrowser {
         }
         let lead = rows.len();
         self.error = None;
-        match folder_list::list(&dir, self.purpose.extensions(), ENTRY_LIMIT) {
+        // A dump's `.cue` and `.bin` are one disc: one row, the `.bin`, as
+        // the launcher's finder lists them.
+        let listed = folder_list::list(&dir, self.purpose.extensions(), ENTRY_LIMIT).map(|e| {
+            if self.purpose.extensions().contains(&"cue") {
+                folder_list::fold_cue_pairs(e)
+            } else {
+                e
+            }
+        });
+        match listed {
             Ok(entries) => rows.extend(entries.into_iter().map(|e| match e.kind {
                 EntryKind::Folder => Row::Folder {
                     name: e.name,

@@ -628,15 +628,38 @@ fn a_scroller_that_switched_on_the_states_tick_takes_back_the_other_rate() {
         scroll_previous_rates(&ram, node, rect, [0, 2]),
         Some([0, 0])
     );
+    put16(&mut ram, node + 0x70, 24);
     assert_eq!(
         scroll_previous_rates(&ram, node, rect, [0, 0]),
         Some([0, 2])
     );
+    put16(&mut ram, node + 0x70, 14);
     // Set a tick ago: the whole lag rolled at the current rates.
     put16(&mut ram, node + 0x54, 8);
     assert_eq!(scroll_ticks_before_set(&ram, node, 3, 2), None);
     // A rate the program does not hold names no previous one.
     assert_eq!(scroll_previous_rates(&ram, node, rect, [0, 5]), None);
+    // `koin3`'s program guards each change with flag `0x4F3`: with it down the
+    // drum rolls on at `dy 2` and only its wait is set again; with it up the
+    // program alternates and holds `dy 0` while the flag stands.
+    let words: [i16; 43] = [
+        -1, 0, 0x1E, 0, 0, 2, 0x280, 0, 8, 0x100, 0x1A, 0x4000, 0x09, 4, 0x2F, 0x14, 0x4F3, 22,
+        0x1E, 0, 0, 0, 0x280, 0, 8, 0x100, 0x09, 4, 0x2F, 0x13, 0x4F3, -6, 0x1E, 0, 0, 2, 0x280, 0,
+        8, 0x100, 0x1B, 8, 0x4000,
+    ];
+    for (i, w) in words.iter().enumerate() {
+        put16(&mut ram, buf + 2 * i as u32, *w);
+    }
+    assert_eq!(
+        scroll_previous_rates(&ram, node, rect, [0, 2]),
+        Some([0, 2])
+    );
+    ram[(0x8008_5758 & 0x1F_FFFF) + (0x4F3 >> 3)] = 0x80 >> (0x4F3 & 7);
+    put16(&mut ram, node + 0x70, 28);
+    assert_eq!(
+        scroll_previous_rates(&ram, node, rect, [0, 0]),
+        Some([0, 0])
+    );
 }
 
 /// A clip cursor is taken back by the display lag the way the anim tick
@@ -868,6 +891,22 @@ fn the_cycler_walker_undoes_the_runs_inside_the_lag() {
         cycler_displayed_adds(&strobe, 3, 0, [0, 0, -20], [0; 3], 3, 2),
         None
     );
+}
+
+/// A set over a ramped channel: the value it overwrote is the previous set's
+/// plus the velocity's ticks since. The dance hall's lamp loop on the tick
+/// its V went back to `0`: the ramp stood at `+12` there, `-60` two ticks
+/// before.
+#[test]
+fn the_cycler_walker_undoes_a_set_over_a_ramp() {
+    let lamp = [
+        0x4000, 0, 0x1A, 0x4000, 0x2B, 0, 0, -96, 0x09, 0, 0x2E, 0, 0, 12, 0x09, 7, 0x2B, 0, 0, 0,
+        0x2E, 0, 0, -8, 0x09, 11, 0x2E, 0, 0, 0, 0x2B, 0, 0, -96, 0x09, 7, 0x1B, 0x4000,
+    ];
+    let back = |k, v, lag| cycler_displayed_adds(&lamp, 26, k, [0, 0, v], [0, 0, -64], 3, lag);
+    assert_eq!(back(0, 0, 0), Some([0, 0, 12]), "what the set overwrote");
+    assert_eq!(back(0, 0, 2), Some([0, 0, -60]), "two ticks down the ramp");
+    assert_eq!(back(1, -24, 2), Some([0, 0, -24]), "one tick past the set");
 }
 
 /// `koin3`'s laser strobe steps its own hue with `2F 1E` and blacks the cell

@@ -41,6 +41,7 @@ impl LegaiaRuntime {
             &vp,
             BATTLE_WORLD_SCALE_LOCAL,
             gte.as_ref(),
+            self.side_room(),
         )
     }
 

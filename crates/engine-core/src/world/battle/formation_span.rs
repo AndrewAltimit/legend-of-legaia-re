@@ -140,6 +140,9 @@ impl World {
             if a.battle.hp_display.is_some() {
                 a.battle.hp_display = Some(a.battle.hp);
             }
+            // A roll the replay's last round left draining would carry the
+            // re-seated figure off the capture's.
+            a.battle.hp_bar_pending = 0;
             a.battle.mp = bars.mp;
         }
         let stray: Vec<StatusKind> = self

@@ -208,6 +208,59 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
         .collect()
 }
 
+/// The BIOS `rand()` stream word the displayed frame's draw dealt its
+/// jittered rings from, or `None` when no live part draws one.
+///
+/// The default draw-kind-4 builder `FUN_80028158` draws three words a column
+/// for shapes `4` / `5` (`jal 0x80056798` at `0x800289F4`, `0x80028A78`,
+/// `0x80028AA4`), so such a ring's spikes are the stream's words at its draw
+/// and change every pass. The frame driver `FUN_80046A20` draws one more
+/// word a pass in its update, ahead of the render passes (`jal 0x80056798`
+/// at `0x80046D2C`, its result overwritten at `0x80046D34`). A state is
+/// saved behind its newest pass's draw, so its seed word `0x80009010`
+/// stands past every draw of that pass, and the displayed pass's rings
+/// began `passes` driver words and `passes + 1` passes of ring words before
+/// it.
+///
+/// `battle_noaru_slippery_v2_big_wave_mid_cast` holds one such ring, Big
+/// Wave's `0x801F7D34` (mode `0x20`, 32 columns). A PCSX-Redux run on from
+/// the state with the generator's callers counted draws `1` word at
+/// `0x80046D34` and `96` at the builder's three sites every pass, the
+/// driver's word first, and the first word after the load is the driver's.
+/// Dealt from the word `2 + 3 * 96` back, the still draws retail's ring
+/// (`.9997`, `.9523` on the replay's own stream).
+///
+/// A cast whose module arm draws from the stream in its tick moves the
+/// word by draws the RAM does not count; the seat is then one more stream
+/// the replay does not stand on, as it is unseated.
+pub(super) fn displayed_draw_rand(ram: &[u8]) -> Option<u32> {
+    let ring_words: u32 = crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && game_anchors::u16_at(ram, n + 0x56) == 4
+        })
+        .map(|n| {
+            let mode = game_anchors::u16_at(ram, n + 0x9E);
+            if mode & 0x6000 != 0 || !matches!((mode >> 3) & 0xF, 4 | 5) {
+                return 0;
+            }
+            // The builder's count word: `+0x9C + ((+0xC8 >> 3) << 8)`, its
+            // low byte the columns (`0x8001B128..0x8001B15C`).
+            3 * (u32::from(game_anchors::u16_at(ram, n + 0x9C)) & 0xFF)
+        })
+        .sum();
+    if ring_words == 0 {
+        return None;
+    }
+    let passes = u32::from(displayed_passes_back(ram));
+    Some(legaia_engine_system::rand::world_lcg_step_back(
+        game_anchors::u32_at(ram, legaia_engine_system::rand::BIOS_RAND_SEED_ADDR),
+        passes + (passes + 1) * ring_words,
+    ))
+}
+
 /// Vsyncs between a part killed on the pass before the RAM's and the RAM:
 /// the newest pass's step ([`pass_steps`]).
 fn killed_pass_step(ram: &[u8]) -> i32 {
@@ -1008,8 +1061,19 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
     // A dim let go eases home with no blend left, its lanes feeding the
     // distance fade (`zora_glare_petrify_post`: three seats on `280`, the
     // displayed `248`). Lanes spent to zero are another body's word.
-    if blend == 0 && (word == NEUTRAL || word & 0x3FFF_FFFF == 0) {
+    if blend == 0 && word & 0x3FFF_FFFF == 0 {
         return None;
+    }
+    // A flash spent by the RAM's pass is seated spent. The replay's own
+    // flash fired on the replay's clock, and one still draining at its gate
+    // weights the body by the blend where retail's frame drew the distance
+    // fade (`battle_bylon_gimard_v2_strike`: `0xA0` left on three seats of
+    // the replay, every one `0` in the RAM, Noa a 5-bit step off across her
+    // body). The drain is `0x2000` long, so a flash that ran out inside the
+    // display lag is the rare case; that frame's blend is not in the RAM,
+    // and a capture with the sidecar's tint rows names it.
+    if blend == 0 && word == NEUTRAL {
+        return Some((0, None));
     }
     if word == NEUTRAL {
         return Some((
@@ -1039,19 +1103,24 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
 /// the ten-bit lanes) at scale `4` under weight `0x1000`: `32` lane units a
 /// vsync (`FUN_80050F30`, `8 * scale`). The RAM's lanes are the newest pass's;
 /// the frame on screen stood `32 * lag` units nearer the neutral `0x200` the
-/// dim set out from. A walk back that reaches neutral puts the commit inside
-/// the lag, where the displayed frame may predate the dim, so it seats
-/// nothing (`battle_jou_spoon_v3_hyper_heal_mid_cast`: `0x140` six vsyncs
-/// back reads `.8634` seated on neutral against `.9291` left alone).
+/// dim set out from.
 /// `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party seats
 /// (colour `0x30`); its displayed table ghosts Vahn and Gala in a flat
 /// `0x4F`, and seated seven vsyncs back (`0x1A0`) the still reads `.9917`
 /// against `.8850`.
 ///
-/// A walk back that runs past neutral puts the commit after the displayed
-/// frame: that frame drew the body undimmed, in the decay arm with its lanes
-/// home, which the seat names by its blend
-/// ([`legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND`]).
+/// A walk back that reaches neutral or runs past it puts the commit after
+/// the displayed frame: that frame drew the body undimmed, in the decay arm
+/// with its lanes home, which the seat names by its blend
+/// ([`legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND`]). On
+/// neutral exactly, the lanes have eased for the lag's passes and no more,
+/// so the arm rose after the displayed pass's ease; had that pass drawn the
+/// arm, it would have drawn the lanes at full weight, a flat `0x80` on every
+/// packet, which is not on screen. `battle_jou_spoon_v3_hyper_heal_mid_cast`
+/// holds four seats at `0x140` six vsyncs on: seated undimmed it reads
+/// `.9998`, in the arm on neutral lanes `.8644`, left on the RAM's lanes
+/// `.9302`. `battle_bubu2_spoon_heal_mid_cast` (`0x180`, four vsyncs)
+/// reads `.9996` from `.9675`.
 /// `battle_nilboa_aluru_v2_aluru_cannon_mid_cast` holds the two ghost
 /// Alurus at `0x180` (four vsyncs of dim) behind a lag of six or more; the
 /// state's older ordering table draws their packets undimmed (record 1:
@@ -1084,14 +1153,11 @@ pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u1
             std::cmp::Ordering::Less => (lane - walk).max(0),
             _ => lane,
         };
-        if lane < NEUTRAL_LANE && back > NEUTRAL_LANE {
+        if lane < NEUTRAL_LANE && back >= NEUTRAL_LANE {
             return Some((
                 legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND as u16,
                 legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL,
             ));
-        }
-        if lane < NEUTRAL_LANE && back == NEUTRAL_LANE {
-            return None;
         }
         lanes |= (back as u32) << (10 * i);
     }
@@ -1493,6 +1559,42 @@ const RING_SEAT: u32 = 0x318;
 const RING_LEN: u8 = 8;
 /// The string's running total `DAT_8007BD14` (`0x801EEA64..0x801EEA78`).
 const COMBO_TOTAL: u32 = 0x8007_BD14;
+
+/// The weapon-trail sweep's capture scratch: sixteen steps of three control
+/// points, eight bytes a step and `0x80` a point (`FUN_80048310`,
+/// `0x80048374..0x800483E0`), as `x, y, z` per point per step. A strike's
+/// first trailing pass draws onto a step an earlier sweep left here.
+const TRAIL_SCRATCH: u32 = 0x801C_8DA0;
+
+pub(super) fn trail_scratch(ram: &[u8]) -> Vec<i16> {
+    let out: Vec<i16> = (0..16u32)
+        .flat_map(|step| (0..3u32).map(move |point| TRAIL_SCRATCH + 8 * step + 0x80 * point))
+        .flat_map(|at| (0..3u32).map(move |k| at + 2 * k))
+        .map(|at| game_anchors::u16_at(ram, at) as i16)
+        .collect();
+    if out.iter().all(|&v| v == 0) {
+        Vec::new()
+    } else {
+        out
+    }
+}
+
+/// What the string in flight has run up on its victim `target` and not yet
+/// taken off its HP: the victim's own `+0x00` word.
+///
+/// Each hit adds to it, and the kernel's HP write is what moves it out -
+/// `lw a1,0x0(v0)` / `sw zero,0x0(v1)` / `sw a1,-0x42ec(v0)` at
+/// `0x801EEA60..0x801EEA78` takes the word off the HP, clears it and
+/// publishes it to `DAT_8007BD14`. A state saved between two hits of a
+/// string therefore reads `0` (or the last string's figure) at the global
+/// and the sum of the hits landed so far here.
+pub(super) fn open_string_sum(ram: &[u8], target: u8) -> u32 {
+    (3..8)
+        .contains(&target)
+        .then(|| game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(target) * 4))
+        .filter(|&p| p != 0)
+        .map_or(0, |p| game_anchors::u32_at(ram, p))
+}
 
 /// The hits the action in flight has landed on each pool slot's HP, off the
 /// damage-number ring `FUN_801F44A0` pushes (inlined at `0x801E1898..0x801E1918`
@@ -2070,6 +2172,7 @@ impl RetailBattle {
             keep_backdrop_object_1: game_anchors::u8_at(ram, KEEP_BACKDROP_OBJECT_1) != 0,
             mystic_shield: game_anchors::u32_at(ram, MYSTIC_SHIELD_HANDLE) != 0,
             cast_parts: retail_cast_parts(ram),
+            draw_rand: displayed_draw_rand(ram),
             part_ages: retail_part_ages(ram),
             action_fx_parts: retail_action_fx_parts(ram),
             effect_children: retail_effect_children(ram),
@@ -2212,6 +2315,7 @@ impl RetailBattle {
             walk_yaw_base: game_anchors::u16_at(ram, ctx + 0x6DA),
             cast_start_cam: None,
             cast_ground: None,
+            cast_idle: None,
             swing_reseed_entry: active_actor < 3 && {
                 let table =
                     game_anchors::u32_at(ram, PARTY_ENTRY_TABLES + u32::from(active_actor) * 4);
@@ -2318,6 +2422,8 @@ impl RetailBattle {
                 game_anchors::u8_at(ram, ctx + HUD_GLIDE_TABLE + s * HUD_GLIDE_STRIDE) == 0
             }),
             combo_close: combo_close_values(ram, ctx),
+            hud_glides_ram: hud_glide_seats(ram, ctx, 0),
+            trail_scratch: trail_scratch(ram),
             hud_glides: {
                 // Taken back over the two passes' own steps, as the
                 // round-prompt and landed seats below are: a glide's
@@ -2449,6 +2555,10 @@ impl RetailBattle {
             action_hit_sequence: action_hit_sequence(ram, ctx),
             clip_pushes: clip_own_pushes(ram, ctx),
             combo_total: u32::from(game_anchors::u16_at(ram, COMBO_TOTAL)),
+            open_string_sum: open_string_sum(
+                ram,
+                active.map_or(0, |p| seed_target_code(ram, ctx, p)),
+            ),
             entry_latches: Vec::new(),
             entry_lowers: Vec::new(),
             entry_park: None,
@@ -3003,8 +3113,19 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
     // node `0` over ring `36, 24, 12`, the screen shows `24`, `image` `.8828`
     // to `.9992`, while Vahn and Noa, node on ring, show the displayed slot).
     // Grade capture: which of the two left the node word is not pinned.
-    let back_slots = if std::env::var_os("LEGAIA_DIAG_S4_NO_RING_STALE").is_none()
-        && cursor != i32::from(game_anchors::u16_at(ram, p + RING_CURSOR))
+    //
+    // A state saved after the flip, its current table still empty and a
+    // screen fade linked under the other record ([`fade_passes_back`]
+    // `Some(1)`), shows the pass just before the newest: every body one slot
+    // back. `horn_summon_mid_cast`'s Noa and Gala (rings `72, 60, 48` and
+    // `124, 112, 100`, twelve a pass) stand on `60` and `112` on screen,
+    // `.9361` to `.9999`, and `palma_summon_mid_cast` reads `.9922` to
+    // `.9951`.
+    let after_flip = std::env::var_os("LEGAIA_DIAG_NO_AFTER_FLIP_CLIPS").is_none()
+        && fade_passes_back(ram) == Some(1);
+    let back_slots = if after_flip
+        || std::env::var_os("LEGAIA_DIAG_S4_NO_RING_STALE").is_none()
+            && cursor != i32::from(game_anchors::u16_at(ram, p + RING_CURSOR))
     {
         DISPLAYED_FRAMES_BACK - 1
     } else {

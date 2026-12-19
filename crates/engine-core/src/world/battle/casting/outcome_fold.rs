@@ -53,6 +53,7 @@ impl World {
                     amount: applied,
                     is_heal: false,
                     is_crit: false,
+                    numeral_only: false,
                 });
                 if applied > 0 && !self.casting.module_fold_quiet {
                     let survives = self

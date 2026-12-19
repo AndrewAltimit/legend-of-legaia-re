@@ -82,6 +82,11 @@ pub(super) fn equipment_edits(run: &mut PatchRun<'_>) -> StepResult {
                 "  skipped: {c} {what} does not recompress into its slot\n"
             ));
         }
+        for id in &rep.owners_ra_seru {
+            run.summary.push_str(&format!(
+                "  item 0x{id:02X} is a Ra-Seru, not a weapon; owner not changed\n"
+            ));
+        }
         for (id, sib) in &rep.owners_shared_rows {
             let s: Vec<String> = sib.iter().map(|i| format!("0x{i:02X}")).collect();
             run.summary.push_str(&format!(

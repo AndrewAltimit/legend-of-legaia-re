@@ -149,6 +149,12 @@ PCSX-Redux film of `gaza2_card_first_menu` (Right, Cross, then Circle under
 `autorun_hud_glide_film.lua`) shows the record blue from its first frame at
 `(16, 12)` to its landing at `(180, 86)`, which is what the port draws.
 
+The round prompt's pair leaves by halves. Step 1 sends `Run` off the right edge
+(`05/0`, `(180, 88)` to `(328, 88)`) while `Begin` walks up to the tab seat, and
+step 3 sends `Begin` off the left (`02/0`, to `(-44, 88)`) while `Run` does. The
+same film shows both on the blue plate, and `battle_leaving_command_chips` draws
+them.
+
 Not drawn as retail yet: the logged members' launched rows steps `0x21` /
 `0x24` raise (`0x2E..`) are the commit log's own launch.
 
@@ -161,6 +167,47 @@ Every arm that leaves a command surface for the ring or the attack-mode prompt s
 The empty cancel's target depends on the option word. Under `Select` (`_DAT_800846C4 == 0`) it stores the attack-mode prompt `0x78` and runs step `0x2F`. Under `Automatic` / `Command` it stores the ring `0x28` and runs step `0xA` (`0x801D2178..0x801D21AC`).
 
 Port: `World::return_to_battle_command` reopens the surface and records the change where the arm runs. Left to the ring's next tick, the change after a commit would fall on the first pass after the commit's own glide landed and run a second step (`0x31`, the cursor's cancel), so the next member's ring would slide in twice and the pad stay held sixteen vsyncs more. Grade `disassembly`.
+
+<a id="which-record-stands-on-top"></a>
+
+## Which record stands on top
+
+Where two records cross, the one with the lower list key is on top, frame and
+words alike. A placement record carries two keys, at `+0x00` and `+0x01` of
+`0x80076C10 + id * 0x18`. `FUN_801D8DE8` hands `FUN_8003541C` the first when it
+raises the record on seat A (`0x801D92E8`) and the second on seat B
+(`0x801D935C`), and that routine links the text actor into a list sorted on the
+key. `FUN_80031D00` walks the list from its head and links each actor's glyphs
+and frame into one ordering-table slot. The slot draws its last link first, so
+the head of the list is drawn last.
+
+A step that brings a window in therefore raises it over what it sends off, and
+the cancel puts it under what comes back:
+
+| Step | On top | Below |
+|---|---|---|
+| 5, ring to item window | The description (`16`), then the list (`20`) | The ring arms (`21`-`24`), the commit log (`29` on) |
+| 6, item window to ring | The ring arms (`15`-`18`), the list (`20`), the log (`29` on) | The description (`42`) |
+| 1, round prompt to ring | The ring arms (`15`-`18`) | The leaving `Run` (`28`) |
+| 1, round prompt to ring | The bar (`39`) | The panels (`43`-`45`) |
+
+The sparring tutorial's box (key `1`) and the Triangle arts list (key `0`) lead
+the list and stand over everything.
+
+Grade: `disassembly`. The films of `gaza2_card_first_menu` under
+`autorun_hud_glide_film.lua` agree: the list covers the arms as the item and
+magic windows open, and the arms cross over the list on the cancel.
+
+**Port.** `battle_hud_state::PLACEMENT_KEYS` carries the keys
+(`battle_hud_subdraw_disc` pins them against the SCUS image), and
+`engine-battle-hud::battle_record_keys` picks each record's by the step in
+flight. Both hosts draw every sprite and then every glyph, so the battle
+builders name which draws are which record's
+(`battle_screens::BattleSpriteLayer::runs`, `BattleTextLayer::runs`), and
+`engine-ui::hud_stack::stack` orders the plates by key and cuts the words a
+lower key's plate covers. It runs on the lists as the UI layout placed them,
+under every layout, and changes nothing while no two pieces cross. A glyph a
+plate's edge splits into more than one part keeps its largest.
 
 <a id="a-film-against-retail"></a>
 
@@ -191,5 +238,7 @@ The first two read off `autorun_round_boundary_hold.lua` (one row per pass at `0
 **Plaque and bar between actions.** Between the teardown and the next action's seed the band holds no actor plaque. The teardown's list wipe (`FUN_801D99BC` at `0x801E6170`) leaves only the closing glides it spawns, and the next seed raises `0x44` from the top edge (`FUN_801E6D84`). The readout bar (record 7) follows the same wipe. On an item turn it names the member in `ctx[+0x20]`, the item's target, and a Fury Boost raises the AP bar and plate (`0x0F` / `0x52`) over that target in its place ([state `0x3E`](../battle-action/states-spirit-run.md#state-0x3e---spirit---fire)).
 
 A retail recording across a turn change (map01's Gobu Gobu strike into Evil Fly's turn, every vsync) agrees. The plaque slides out over twelve vsyncs, the band shows no plaque for twelve more (`0x0A`, the seed `0x0C`, `0x14`, `0x19`), and the next plaque slides in from above. The bar slides out, is absent for four vsyncs, and rises again.
+
+**Cluster and target plaque past the exit.** The combo cluster (record 80) and the target plaque (record `0x51`) close on the same launch, so their last frames draw outside the action too. The battle-end recordings show both through the end gate `0x5A` and the stream hold's first pass at two vsyncs a pass (`jou_gala_ironhead_kill`: the plaque at `y = 212`, `217`, `223` on the last `0x51` frame and the two behind it, gone on the fourth). The port keeps a closed cluster until its slide lands (`BattleHud::arm_combo`) and draws the plaque on the seat its launch closed on (`BattleState::target_plaque_close_seat`) while the phase is idle; at a battle's end the results arm steps both glides, as the menu SM's stepper runs ahead of the sequencer. Grade `capture`.
 
 **Port.** The wipe is `BattleState::action_hud_wiped`, kept until the next raise. Under it the plaque draws nothing once its closing glide has landed (`legaia_engine_battle_hud::battle_active_actor`), as the move label does, and the bar follows it (`battle_readout_bar_slot`). The stepper counts the closing launch in its return (`BattleState::step_action_plate_glides`). `BattleState::step_pass_glide_gate` reads the gate on the pass grid: a pass is gated when a glide was in flight as the last pass ended, and a staged battle uses the next ungated pass on the latch. The round boundary (`RoundFlow::boundary_hold`) holds its last pass, the `0x14` dispatch, while that gate is shut.

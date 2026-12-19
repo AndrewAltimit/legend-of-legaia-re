@@ -4,12 +4,12 @@
 use super::*;
 
 /// The summon modules whose last arm is in range and clears the busy word
-/// itself (PROT 0921's arm 11: `sw zero,0x38(sp)` at `0x801F7FD4`, straight
-/// into the epilogue) with no `0xFF` arm behind it: state `0x36` reads the
+/// itself (PROT 0921's arm 11: `sw zero,0x38(sp)` at `0x801F7FD4`, PROT
+/// 0924's arm 11: `clear s8` at `0x801F77D0`, each straight into the epilogue) with no `0xFF` arm behind it: state `0x36` reads the
 /// zero and leaves on that very pass. Given the `0xFF` pass of the others, the
 /// band made one frame-driver `rand()` draw and one step of the yaw ladder
 /// `ctx[+0x6DA]` more than retail, and the Done band framed off it.
-const TERMINAL_ARM_SUMMONS: [u32; 7] = [921, 922, 930, 931, 932, 933, 934];
+const TERMINAL_ARM_SUMMONS: [u32; 8] = [921, 922, 924, 930, 931, 932, 933, 934];
 
 impl World {
     /// Arm the stager for `caster`'s `spell_id` cast. Called from the cast

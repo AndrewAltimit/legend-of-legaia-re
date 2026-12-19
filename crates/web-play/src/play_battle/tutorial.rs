@@ -21,28 +21,6 @@ impl LegaiaRuntime {
             has_chrome,
         )
     }
-
-    /// Tutorial prompt-box chrome and Koru's timed-fight strip
-    /// (`legaia_engine_screens::battle_screens::battle_tutorial_chrome_draws`,
-    /// the native window's call too).
-    pub(crate) fn battle_tutorial_chrome_draws(
-        &self,
-        font: &legaia_font::Font,
-        rects: &ui::SaveMenuAtlasRects,
-        origin: (i32, i32),
-        scale: u32,
-    ) -> Vec<SpriteDraw> {
-        let Some(host) = self.scene_host.host() else {
-            return Vec::new();
-        };
-        legaia_engine_screens::battle_screens::battle_tutorial_chrome_draws(
-            &host.world,
-            font,
-            rects,
-            origin,
-            scale,
-        )
-    }
 }
 
 #[wasm_bindgen]

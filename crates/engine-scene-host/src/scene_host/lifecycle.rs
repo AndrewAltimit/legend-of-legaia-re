@@ -58,6 +58,7 @@ impl SceneHost {
             battle_stage_memo: Default::default(),
             battle_link: None,
             battle_link_scratch: Default::default(),
+            battle_link_pages: Default::default(),
             battle_link_second: None,
             battle_link_creature: None,
             battle_link_last: Default::default(),

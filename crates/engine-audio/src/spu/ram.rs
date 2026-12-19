@@ -34,10 +34,41 @@ pub enum TransferDirection {
     SpuToCpu,
 }
 
+/// A bank whose samples run past the end of sound RAM's sample space into
+/// the reverb work area, as retail's slot-8 `monster.snd` bank does when its
+/// bodies are longer than the `0xC810` bytes between its base `0x6C810` and
+/// the work area at `0x79020` (`mBASE`): the hardware has one 512 KiB RAM,
+/// the reverb network writes its area every step, and a voice that reads on
+/// past `0x79020` decodes what the network left there.
+///
+/// The port parks that bank behind the BGM, away from retail's address, so
+/// the overlap is carried here: voices keyed inside `bank` read their blocks
+/// from `mirror`, the work area's bytes, once they pass `boundary`.
+#[derive(Debug, Clone)]
+pub struct TailAlias {
+    /// The bank's sample span in this RAM.
+    pub bank: std::ops::Range<u32>,
+    /// The address in `bank` that stands on the work area's first byte.
+    pub boundary: u32,
+    /// The work area, byte for byte (little-endian halfwords).
+    mirror: Vec<u8>,
+}
+
+impl TailAlias {
+    /// Store work-area halfword `index`.
+    pub fn set_halfword(&mut self, index: usize, value: i16) {
+        if let Some(b) = self.mirror.get_mut(index * 2..index * 2 + 2) {
+            b.copy_from_slice(&value.to_le_bytes());
+        }
+    }
+}
+
 /// SPU RAM + transfer-engine state.
 #[derive(Debug, Clone)]
 pub struct SpuRam {
     bytes: Vec<u8>,
+    /// See [`TailAlias`]; `None` with no such bank resident.
+    tail_alias: Option<TailAlias>,
     /// Current write/read pointer, in BYTES (libspu-API addresses are 8-byte
     /// units; we convert at the boundary).
     transfer_addr: usize,
@@ -54,6 +85,7 @@ impl SpuRam {
     pub fn new() -> Self {
         Self {
             bytes: vec![0; SPU_RAM_BYTES],
+            tail_alias: None,
             transfer_addr: 0,
             direction: TransferDirection::CpuToSpu,
         }
@@ -124,6 +156,53 @@ impl SpuRam {
         let start = (addr as usize).min(SPU_RAM_BYTES);
         let end = (start + len as usize).min(SPU_RAM_BYTES);
         &self.bytes[start..end]
+    }
+
+    /// Install a [`TailAlias`] over `bank`, the work area holding `work`
+    /// (one `i16` a halfword).
+    pub fn set_tail_alias(&mut self, bank: std::ops::Range<u32>, boundary: u32, work: &[i16]) {
+        self.tail_alias = Some(TailAlias {
+            bank,
+            boundary,
+            mirror: work.iter().flat_map(|h| h.to_le_bytes()).collect(),
+        });
+    }
+
+    pub fn clear_tail_alias(&mut self) {
+        self.tail_alias = None;
+    }
+
+    pub fn tail_alias(&self) -> Option<&TailAlias> {
+        self.tail_alias.as_ref()
+    }
+
+    pub fn tail_alias_mut(&mut self) -> Option<&mut TailAlias> {
+        self.tail_alias.as_mut()
+    }
+
+    /// The boundary a voice keyed at `start` reads the work area from:
+    /// `Some` when `start` is inside an aliased bank.
+    pub fn tail_boundary_for(&self, start: u32) -> Option<u32> {
+        self.tail_alias
+            .as_ref()
+            .filter(|a| a.bank.contains(&start))
+            .map(|a| a.boundary)
+    }
+
+    /// The ADPCM block a voice reads at `addr`: the RAM's, or the work
+    /// area's once `addr` is at or past the voice's `boundary`
+    /// ([`Self::tail_boundary_for`]). Past the area's end the read wraps
+    /// inside it; the hardware's address wraps to the bottom of RAM, which
+    /// no retail capture has reached.
+    pub fn block(&self, addr: u32, boundary: Option<u32>, len: u32) -> &[u8] {
+        match (boundary, &self.tail_alias) {
+            (Some(b), Some(a)) if addr >= b && a.mirror.len() >= len as usize => {
+                let span = a.mirror.len() - len as usize + 1;
+                let at = (addr - b) as usize % span;
+                &a.mirror[at..at + len as usize]
+            }
+            _ => self.slice(addr, len),
+        }
     }
 
     /// Direct write by address - used by `SsSpuMalloc` / staging code that

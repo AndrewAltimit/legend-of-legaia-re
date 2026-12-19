@@ -23,6 +23,8 @@ pub(crate) struct DanceMarkers {
     uvs: Vec<i32>,
     cba_tsb: Vec<u32>,
     flat: Vec<u8>,
+    /// Each vertex's own normal (a prop's at its clip's first frame).
+    normals: Vec<f32>,
     indices: Vec<u32>,
     /// `(tile index, this span's mesh value, first vertex, vertex count)`.
     spans: Vec<(usize, i16, usize, usize)>,
@@ -211,6 +213,7 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
             vertex_count: rest.positions.len() as u32,
             place: vd.placement(),
         });
+        super::push_normals(&mut out.normals, &rest);
         for uv in &rest.uvs {
             out.uvs.push(uv[0] as i32);
             out.uvs.push(uv[1] as i32);
@@ -394,6 +397,7 @@ fn bake_dance_marker_tiles(
                 vertex_count: vm.positions.len() as u32,
                 place,
             });
+            super::push_normals(&mut out.normals, vm);
             for uv in &vm.uvs {
                 out.uvs.push(uv[0] as i32);
                 out.uvs.push(uv[1] as i32);
@@ -526,6 +530,15 @@ impl LegaiaMinigames {
         self.dance_bodies
             .as_ref()
             .map(|b| b.markers.flat.clone())
+            .unwrap_or_default()
+    }
+
+    /// Per-vertex normals for the marker block, parallel to
+    /// [`Self::dance_marker_local_positions`].
+    pub fn dance_marker_normals(&self) -> Vec<f32> {
+        self.dance_bodies
+            .as_ref()
+            .map(|b| b.markers.normals.clone())
             .unwrap_or_default()
     }
 

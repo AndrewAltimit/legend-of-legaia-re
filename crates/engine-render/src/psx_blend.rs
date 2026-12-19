@@ -82,6 +82,13 @@ pub const TSB_FLAT_QUAD_BIT: u16 = 0x0400;
 /// PCSX-Redux instrument where its colour derivative alone reads flat.
 pub const TSB_GOURAUD_BIT: u16 = 0x4000;
 
+/// Whether a TSB word's primitive goes out as a Gouraud packet. The flat tag
+/// outranks the Gouraud one: the two together are a Gouraud group's primitive
+/// on the bank that writes flat packets.
+pub fn tsb_gouraud_packet(tsb: u16) -> bool {
+    tsb & (TSB_GOURAUD_BIT | TSB_FLAT_QUAD_BIT) == TSB_GOURAUD_BIT
+}
+
 /// Blend constant bound while drawing ABR mode 0 (`0.5*B + 0.5*F`) off PSX
 /// mode: the background's factor (`BlendFactor::Constant`); the foreground's
 /// half is the shader's ([`src_shader_scale`]).

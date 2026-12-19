@@ -517,6 +517,7 @@ impl World {
             // the cursor).
             let mut walk_frame = None;
             let mut slice_natural_end = false;
+            let mut end_step: Option<(i16, i16)> = None;
             let frame = if let Some(player) = &mut actor.battle_animation {
                 let before = player.current_frame();
                 // Retail rate law (`FUN_80047430`): the cursor advance
@@ -543,23 +544,7 @@ impl World {
                         pose.bone_outputs.extend_from_slice(rest);
                     }
                 }
-                // The channel a module's table store moved an object onto
-                // places that object, and the object's own channel stands past
-                // the stream. The object may sit past every stream's part
-                // count, so no pose entry reaches it yet: Jedo's scythe is
-                // object 22 over clips of 22 parts (channel 6 draws it from
-                // clip 4 on), and left without an entry it stood unposed at
-                // the body's origin natively and collapsed on the browser
-                // page, which poses an object only from its own entry.
-                if let Some((channel, object)) = creature_channel
-                    && let Some(&placed) = pose.bone_outputs.get(usize::from(channel))
-                {
-                    let object = usize::from(object);
-                    if pose.bone_outputs.len() <= object {
-                        pose.bone_outputs.resize(object + 1, placed);
-                    }
-                    pose.bone_outputs[object] = placed;
-                }
+                place_channel_object(&mut pose, creature_channel);
                 let after = player.current_frame();
                 // The window arm's counter store (`actor+0x21B = +0x176 >> 4`,
                 // `0x800477E8` / `0x8004783C`) - mirrored for the summon
@@ -611,9 +596,7 @@ impl World {
                             legaia_engine_battle_vm::battle_action::motion::end_root_step(
                                 sin, cos, step,
                             );
-                        let ms = &mut actor.move_state;
-                        ms.world_x = ms.world_x.wrapping_add(dx as i16);
-                        ms.world_z = ms.world_z.wrapping_add(dz as i16);
+                        end_step = Some((dx as i16, dz as i16));
                     }
                 }
                 // History-ring push (retail `FUN_80047430`
@@ -762,6 +745,14 @@ impl World {
                 if walks.cues {
                     self.step_actor_anim_cues(i, f);
                 }
+            }
+            // The end's displacement lands behind the ending clip's walks and
+            // ahead of the commit (`0x80047A68..0x80047B2C`, past the walks at
+            // `0x800478A0..0x800478E8`): a flinch's landing puff, authored on
+            // its last frame, stands where the body was before the step
+            // (`map03_death_trigger_strike`'s effect `7` at `(-62, 0, -81)`).
+            if looped_recommit {
+                self.step_natural_end(i, end_step.take());
             }
             if looped_recommit {
                 // The commit's effect-cursor zero (`sb zero,0x1f5` at
@@ -915,6 +906,7 @@ impl World {
                     self.step_actor_anim_cues(i, walk_frame);
                 }
             }
+            self.step_natural_end(i, end_step.take());
             // A reaction a hit staged on this seat commits here, behind the
             // advance and the old clip's walks
             // (`World::commit_staged_battle_reaction`).
@@ -1206,6 +1198,16 @@ impl World {
                     *f += a.battle_clip_commits.wrapping_sub(b);
                 }
             }
+        }
+    }
+
+    /// Take the displacement a clip's natural end owes the body, once the
+    /// ending clip's walks have read where it stood.
+    // PORT: FUN_80047430 (`0x80047A68..0x80047B2C` behind the walks)
+    fn step_natural_end(&mut self, i: usize, step: Option<(i16, i16)>) {
+        if let (Some((dx, dz)), Some(a)) = (step, self.actors.get_mut(i)) {
+            a.move_state.world_x = a.move_state.world_x.wrapping_add(dx);
+            a.move_state.world_z = a.move_state.world_z.wrapping_add(dz);
         }
     }
 
@@ -1626,9 +1628,11 @@ impl World {
             let incoming = key(q);
             if outgoing != 0 {
                 self.battle.monster_move_label = None;
+                self.battle.cast_label_commit = Some(None);
             }
             if incoming != 0 {
                 self.battle.monster_move_label = Some(incoming);
+                self.battle.cast_label_commit = Some(Some(incoming));
             }
         }
         // The idle commit's fade re-raise (`0x8004B6A4..0x8004B6DC`), on the
@@ -2711,6 +2715,30 @@ fn step_model_table(
         }
         _ => None,
     };
+}
+
+/// Place the object a cast module's table store moved onto a channel
+/// (`CastFxState::creature_channel_object`) at that channel's pose: the draw
+/// reads the channel's entry, and the object's own stands past the stream. The
+/// object may sit past every stream's part count, so no pose entry reaches it
+/// yet: Jedo's scythe is object 22 over clips of 22 parts (channel 6 draws it
+/// from clip 4 on), and left without an entry it stood unposed at the body's
+/// origin natively and collapsed on the browser page, which poses an object
+/// only from its own entry. Every pose a creature shows takes it, a commit's
+/// first keyframe too: Ozma's sword kept the clip before's channel for a pass.
+pub(in crate::world) fn place_channel_object(
+    pose: &mut legaia_anm::PoseFrame,
+    moved: Option<(u8, u8)>,
+) {
+    if let Some((channel, object)) = moved
+        && let Some(&placed) = pose.bone_outputs.get(usize::from(channel))
+    {
+        let object = usize::from(object);
+        if pose.bone_outputs.len() <= object {
+            pose.bone_outputs.resize(object + 1, placed);
+        }
+        pose.bone_outputs[object] = placed;
+    }
 }
 
 /// A playing entry's clip-morph lanes with their weights at node cursor

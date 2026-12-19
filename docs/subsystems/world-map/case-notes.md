@@ -140,5 +140,14 @@ Zora's Floating Castle is `map03` `P1[1]`. Its script picks one of four position
 word `0x56D..0x570`, raises the fixed-height bit (`31 1D`) and sets `+0x8E = 900` (`4C 42 84 03`),
 and its motion stream drifts it across the kingdom. A retail `map03` capture holds the actor (pool
 model 49) at `(8256, -900, 6304)`. The Karisto cart (`map02` `P1[3..5]`, `map03` `P1[3]` /
-`P1[4]`) holds `228` the same way. Disc-gated:
+`P1[4]`) holds `228` the same way.
+
+In `map02` the cart only stands at its station, running its clip (flag `0x1D4` up and, for its first
+two bodies, `0x467`; the third while `0x3E9` is down). In `map03` (flags `0x38F` and `0x466`) it
+leaves: `P1[0]` counts slot `0` of the script counters past `240` vsyncs, then rolls
+`rand() & 0xFF` against `1` every frame and spawns the departure `P2[18]` on a hit, so the wait is
+at least four seconds and differs each time. `P2[18]` sets flag `0x5A3`, whose motion stream moves
+both bodies `4` units a frame for `32` frames and `8` a frame after. Grade: capture, the drive
+filmed from a retail `map03` entry with both flags written; the engine's drive steps the same units
+on the same three-vsync frames. Disc-gated:
 `crates/engine-scene-host/tests/map03_floating_castle_disc.rs`.

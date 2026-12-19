@@ -269,11 +269,11 @@ def music_events(rows, key, retail, until=None):
             for i in range(24):
                 if cur["cv"] >> i & 1:
                     recent[i] = v
-            if new:
-                ev.append(("cuekey", v, len(new)))
+            # One edge a voice on both sides, so a cue and an emitter keyed
+            # on one row pair with retail's two.
+            ev.extend(("cuekey", v, 1) for _ in new)
         else:
-            if r["ck"] > 0:
-                ev.append(("cuekey", v, r["ck"]))
+            ev.extend(("cuekey", v, 1) for _ in range(r["ck"]))
             if str(r["fired"]) not in ("-", ""):
                 ev.append(("fired", v, r["fired"]))
         prev = cur

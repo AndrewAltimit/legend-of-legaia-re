@@ -64,6 +64,17 @@ display lag (`LEGAIA_SEAT_FLOOR_BOBS`).
 Example: `concnow`'s four rungs swing `22` units in antiphase, so the party's floor reads anywhere
 from `-213` to `-235` for the same `(X, Z)` and its ground differs at every corner.
 
+The player stands a pass behind the rungs. His tick `FUN_801D1344` leads actor list `0`, and the
+oscillators `FUN_801DA930` and the ramp pool `FUN_80036D80` follow it on the same list, so the
+floor his settle glides to is the one the pass before left. A placement ticks on list `2`, after
+them, and reads the pass's own rungs. A `concnow` sidecar holds the two side by side: the player
+on `-232` and Noa (flat `50`) on `-233` on the displayed pass, the player on `-233` a pass later,
+and the same one-pass lag on each of its six passes. The seat stands the player on the rungs one
+pass (the frame step's units of the oscillator's step) further back than it writes them
+(`World::seed_floor_ladder`). At `concnow`'s close shots a unit of height is about a pixel of the
+whole figure: `concnow_field_door_hop_settled` reads `.9982` from `.9508` and
+`concnow_field_door_hop_displayed` `.9985` from `.9963`.
+
 <a id="a-glides-start-pose-is-history"></a>
 
 ## Glide start pose

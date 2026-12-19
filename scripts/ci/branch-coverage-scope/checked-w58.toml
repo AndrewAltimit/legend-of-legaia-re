@@ -19,20 +19,6 @@ verdict = "unported"
 reason = "The mode-entry init frees the previous scene heap block _DAT_8007BAF0 through FUN_8001763C when it is set, then clears the word; the engine allocates no PSX heap, so the port has no free to make"
 
 [[arm]]
-entry = "0x801DEA50"
-image = "0dcde6a277f4b4aa"
-range = "0x801DEA90..0x801DEAD4"
-verdict = "unported"
-reason = "The stepper's prologue over the tracked part handle ctx[+0x1028]: drop it once the part's +0x10 bit 3 retires it, and while the stepped actor is the active one re-seat the part at the actor with the stashed raw offset turned by the current facing. legaia_engine_effects::action_effect_script says the port has no carrier for it: its table spawns are seated once and never re-seated (port gap)"
-
-[[arm]]
-entry = "0x801DEA50"
-image = "0dcde6a277f4b4aa"
-range = "0x801DF1A0..0x801DF1B0"
-verdict = "unported"
-reason = "Codes 0xA / 0x2D / 0x2E install the tracked part handle at ctx[+0x1028] and the record's raw XYZ at ctx[+0x1184..+0x1188] for the prologue's re-seat; with no re-seat in the port (the prologue row above) the install has no reader (port gap)"
-
-[[arm]]
 entry = "0x80029DD8"
 range = "0x8002A33C..0x8002A364"
 verdict = "unported"

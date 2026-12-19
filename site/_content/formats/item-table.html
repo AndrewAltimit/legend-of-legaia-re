@@ -73,7 +73,7 @@
   <p>The parser offers two readings of these names:</p>
   <ul class="bullets">
     <li><code>ItemNameTable::name</code> returns the text retail shows: the template hero name before a save's own names apply (<code>PARTY_NAMED_ITEMS</code>, <code>DEFAULT_PARTY_NAMES</code>). A host with a save in hand puts the renamed hero in.</li>
-    <li><code>ItemNameTable::pool_name</code> is the reading the randomizer pools and the curated gamedata join key on: no hero in a party-named weapon (<code>Feral</code>, <code>Mace</code>), and nothing at all for <code>0x1A</code>, which no pool holds.</li>
+    <li><code>ItemNameTable::pool_name</code> is the reading the randomizer pools and the curated gamedata join key on: no hero in a party-named weapon (<code>Feral</code>, <code>Mace</code>), and nothing at all for <code>0x1A</code>. Vahn Fist is his first weapon and an ordinary item in play; the randomizer's random pools leave it out.</li>
   </ul>
   <p>A fixed seed's output therefore does not depend on what <code>name</code> prints, and a name that a patch writes into one of these slots is used by both.</p>
 </section>

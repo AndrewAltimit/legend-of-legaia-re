@@ -68,6 +68,7 @@ mod overworld_draw_order_retail_capture_disc;
 mod pcm_oracle;
 mod point_card_strike_real;
 mod prologue_sepia_retail_capture;
+mod ra_seru_home_library;
 mod real_saves;
 mod retail_frame_oracles;
 mod run_rules_patcher_parity;

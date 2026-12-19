@@ -517,6 +517,9 @@ pub struct LegaiaRuntime {
     /// The lead's place inside an ordering-table entry on the frame the page
     /// last drew by entry (`play_set_link_lead_place`).
     pub(crate) link_lead_place: std::cell::Cell<f32>,
+    /// Where each placement's primitives end on that frame, by slot
+    /// (`play_set_link_npc_places`).
+    pub(crate) link_npc_places: std::cell::RefCell<Vec<(u8, f32)>>,
     /// The launch switches last written to the page's store
     /// (`crate::play_toggles::SWITCHES_STORAGE_KEY`), so a scene entry that
     /// re-asserts unchanged switches writes nothing.
@@ -663,6 +666,7 @@ impl LegaiaRuntime {
             touch_layout: Default::default(),
             page_debug_camera: std::cell::Cell::new(false),
             link_lead_place: std::cell::Cell::new(0.0),
+            link_npc_places: std::cell::RefCell::new(Vec::new()),
             persisted_switches: Default::default(),
         };
         rt.restore_persisted_switches(crate::play_toggles::load_persisted_switches());

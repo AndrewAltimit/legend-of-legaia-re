@@ -297,7 +297,41 @@ MIX_STATES = {
     "new_game_cutscene_intro_a": (0, 44),
     "vahn_walks_out": (0, 44),
     "rim_elm_zoom_intro": (0, 44),
+    # The victory theme under the level-up banner, its close and the field's
+    # return.
+    "noa_levelup_banner": (0, 44),
+    # Field states heard through the walk film (MIX_FILM_STATES): two doors'
+    # scenes and a chest, each standing mid-track.
+    "door_warp_town01_to_map01": (0, 44),
+    "door_warp_rim_elm_to_mei_house": (0, 44),
+    "keikoku_chest_open": (0, 44),
+    # The fishing shore, idle, its venue track stood on the state's bar
+    # (MIX_SCORE_SEAT_STATES).
+    "minigame_fishing": (0, 44),
+    # A steal's banner, then the battle theme over an idle command menu
+    # (MIX_IDLE_PROMPT_STATES).
+    "player_steal_skeleton_banner": (0, 44),
 }
+# Field states of MIX_STATES whose engine side is the walk film instead of the
+# still's child: the film's session resumes the state as the walk films do
+# (frame phase, records, placements) and stands its sounding score on the
+# state's own bar (`LEGAIA_RC_WALK_WAV`), so a state that stands anywhere in
+# its track is heard from there.
+MIX_FILM_STATES = {
+    "door_warp_town01_to_map01",
+    "door_warp_rim_elm_to_mei_house",
+    "keikoku_chest_open",
+}
+# Mix states of the still's child whose track the seed starts from its top
+# where the state stands mid-track: the child stands its sounding score on
+# the state's bar at the gate (`LEGAIA_SEAT_SCORE_STATE`), and cuts the
+# cue voices its own departure scene left sounding when the state holds none
+# (`LEGAIA_SEAT_GATE_CUE_VOICES`).
+MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner"}
+# Battle mix states whose recording returns to the command menu and stays
+# there, nobody on the pad: the child's drive lets go at the gate
+# (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`) instead of committing the next round.
+MIX_IDLE_PROMPT_STATES = {"player_steal_skeleton_banner"}
 MIX_BANDS = ((40, 250), (250, 1000), (1000, 4000), (4000, 12000))
 MIX_WITHIN_DB = 2.5  # a second's mean envelope difference
 MIX_FLOOR_DB = 5.0  # both sides under this are silence
@@ -544,6 +578,19 @@ def state_rand_seed(state: Path) -> int:
 
 
 SFX_CURSOR_WORD = 0x7_B7D4  # gp+0x4BC, the cue drainer's one-shot cursor
+
+
+def state_cue_voices(state: Path) -> int:
+    """The cue voices sounding at the state: libsnd voice records the cue slot
+    owns (`+0x10 == 0x21`) whose last read envelope `+0x06` is not zero."""
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    base = main_ram_offset(b)
+    return sum(
+        1 for v in range(24)
+        if b[base + VOICE_RECORDS + v * 0x36 + 0x10] == CUE_OWNER
+        and struct.unpack_from("<H", b, base + VOICE_RECORDS + v * 0x36 + 6)[0]
+    )
 
 
 def state_sfx_cursor(state: Path) -> int:
@@ -908,6 +955,16 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     })
     if mix_seconds:
         env.update({"LEGAIA_DIAG_AUDIO_WAV_SECONDS": str(mix_seconds), "LEGAIA_DIAG_AUDIO_WAV_BUS": "all"})
+        # The capture drive answers every command prompt; a state whose
+        # recording sits on the prompt lets go of it at the gate.
+        if label in MIX_IDLE_PROMPT_STATES:
+            env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
+        if label in MIX_SCORE_SEAT_STATES and (st := state_file(label, library, manifest)):
+            env["LEGAIA_SEAT_SCORE_STATE"] = str(st)
+            # The seed departs from a scene whose emitter sounds; a state
+            # with no cue voice was reached from where none did.
+            if state_cue_voices(st) == 0:
+                env["LEGAIA_SEAT_GATE_CUE_VOICES"] = "0"
         del env["LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL"]
     log = eng / f"{stem}.log"
     with log.open("w") as f:
@@ -915,6 +972,30 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                        timeout=900)
     if not wav.exists():
         say(f"[cast] {label}: the child wrote no recording (see {log})")
+        return None
+    return wav
+
+
+def engine_film_wav(exe: Path, label: str, eng: Path, library: Path, seconds: int) -> Path | None:
+    """The engine's whole mix of a field state from the walk film's session, idle
+    for `seconds` (`LEGAIA_RC_WALK_WAV`, `<label>.mix.wav`): the hosts' audio
+    director behind a detached output, the score stood on the state's bar."""
+    eng.mkdir(parents=True, exist_ok=True)
+    wav = Path(os.path.abspath(eng / f"{label}.mix.wav"))
+    wav.unlink(missing_ok=True)
+    env = dict(os.environ, RUST_LOG="error", XMODIFIERS="@im=none",
+               LEGAIA_RC_WALK_FILM="900-901:L2", LEGAIA_RC_WALK_POKE="",
+               LEGAIA_RC_WALK_OUT=str(eng / f"{label}.film.csv"),
+               LEGAIA_RC_WALK_TICKS=str(seconds * 60), LEGAIA_RC_WALK_AUDIO="1",
+               LEGAIA_RC_WALK_WAV=str(wav))
+    with (eng / f"{label}.mix.log").open("w") as f:
+        subprocess.run([str(exe), "retail-compare", "--out", str(eng / f"{label}.rc"),
+                        "--library", str(library), "--extracted-root", str(REPO / "extracted"),
+                        "--manifest", str(REPO / "scripts" / "scenarios.toml"),
+                        "--filter", f"={label}"],
+                       cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=f, timeout=900)
+    if not wav.exists():
+        say(f"[mix] {label}: the film wrote no recording (see {eng / f'{label}.mix.log'})")
         return None
     return wav
 
@@ -1179,7 +1260,10 @@ def main() -> int:
         if state is None or not wav.exists():
             return {}
         opens, seconds = MIX_STATES[label]
-        mix = engine_cast_wav(exe, label, work / "mix", library, disc, mix_seconds=seconds)
+        if label in MIX_FILM_STATES:
+            mix = engine_film_wav(exe, label, work / "mix", library, seconds)
+        else:
+            mix = engine_cast_wav(exe, label, work / "mix", library, disc, mix_seconds=seconds)
         return mix_score(wav, mix, opens) if mix else {}
 
     def core_rows(label: str) -> dict:

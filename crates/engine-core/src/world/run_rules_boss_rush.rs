@@ -118,6 +118,11 @@ impl World {
         else {
             return false;
         };
+        // Each boss meets the Ra-Seru the story brings to its scene; a pack's
+        // own bosses keep the last one's.
+        if let Some(s) = stage.retail() {
+            self.fit_picker_ra_seru(s.scene);
+        }
         self.boss_rush_raise_party(stage.level());
         self.toggles.live_gameplay_loop = true;
         let started = match &stage {

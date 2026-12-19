@@ -1071,7 +1071,11 @@ list-0 actor and runs ahead of the script runners, so a script's ramp takes
 no step on its own frame: the word holds its live value until the next
 frame's visit, which subtracts the frame step and stores the first lerped
 value. `ropeway`'s ripple trace shows it word for word, and so do the
-cutscene films' player heights. A port whose scheduler ticks after the
+cutscene films' player heights. A cycle-stamped recording of `noaru`
+`P2[31]` shows the order itself: on each of its `C3 12 07 ..` face tweens the
+actor walk enters the ticker (`ra 0x800252BC`) and then, inside the same
+walk, the record's op enters the installer (`ra 0x801DF7A4`), and the ticker
+next runs on the following game frame. A port whose scheduler ticks after the
 scripts in one world tick installs through `RampScheduler::install_held`,
 which passes the slot over on the next tick (the player's tweens, the NPCs'
 `4C 48` heading, `43 07` face and slot tweens, the look angles). A tick between two game frames releases it instead

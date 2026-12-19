@@ -24,7 +24,6 @@ impl<'m> DrawCtx<'_, 'm> {
                 .is_none_or(|f| f.split(',').any(|s| s == name))
         };
         use super::super::redraw_gpu_cost::note_layer;
-        use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
         note_layer("start", out.draws.len(), out.color_draws.len());
         self.push_field_terrain(out, &layer_on);
         note_layer("terrain", out.draws.len(), out.color_draws.len());
@@ -33,6 +32,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // the decoration sweep's cells (`push_field_terrain` marks those and
         // the ground); the lead, pushed with the actors, links first.
         let actors_from = (out.draws.len(), out.color_draws.len());
+        let marks_from = (out.link_rank_marks.len(), out.color_link_rank_marks.len());
         self.push_field_placements(out, cues, &layer_on);
         note_layer("placements", out.draws.len(), out.color_draws.len());
         // Occlusion-fade draw watermark: every draw pushed so
@@ -64,15 +64,26 @@ impl<'m> DrawCtx<'_, 'm> {
                 mask(out.color_draws.len(), &out.color_occl_fade_marks),
             )));
         }
-        // The placed objects link with the actor lists, ahead of every NPC
-        // body; the NPCs and the lead's colour half mark their own draws
+        // The placed objects link with the actor lists; the NPCs and the lead's colour half mark their own draws
         // (`push_field_npcs`), and a draw that pass leaves unmarked links
         // with the effect nodes.
-        let actor = overworld_link_rank(Link::Actor, (0, 0));
+        // A bound object stands behind the placements the spawn loop linked
+        // and ahead of the relinked ones, and a window-owned one, which
+        // `push_field_placements` marked itself, behind them all
+        // (`FieldListPlace`); a later mark of a draw is the one that counts.
+        let object = legaia_engine_field::camera_frame::field_object_link_rank(false);
+        // The window's marks are in already, so the objects' go in behind and
+        // are turned ahead of them in place: no list is built a frame.
+        let window = (
+            out.link_rank_marks.len() - marks_from.0,
+            out.color_link_rank_marks.len() - marks_from.1,
+        );
         out.link_rank_marks
-            .extend((actors_from.0..out.draws.len()).map(|i| (i, actor)));
+            .extend((actors_from.0..out.draws.len()).map(|i| (i, object)));
+        out.link_rank_marks[marks_from.0..].rotate_left(window.0);
         out.color_link_rank_marks
-            .extend((actors_from.1..out.color_draws.len()).map(|i| (i, actor)));
+            .extend((actors_from.1..out.color_draws.len()).map(|i| (i, object)));
+        out.color_link_rank_marks[marks_from.1..].rotate_left(window.1);
         self.push_field_npcs(out, cues, &layer_on);
         note_layer("npcs", out.draws.len(), out.color_draws.len());
     }
@@ -308,8 +319,12 @@ impl<'m> DrawCtx<'_, 'm> {
             color_order_marks,
             occl_fade_marks,
             color_occl_fade_marks,
+            link_rank_marks,
+            color_link_rank_marks,
             ..
         } = out;
+        // The window sweep's objects are on a list of their own.
+        let window_rank = legaia_engine_field::camera_frame::field_object_link_rank(true);
         // The draws the occlusion fade may dissolve (`push_field_env`): a
         // placed draw by its object-grid cell, a posed prop by its object.
         let fade = app.occl_fade.borrow();
@@ -528,6 +543,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     if fades_cell(app.field_placement_cell_keys.get(di)) {
                         occl_fade_marks.push(draws.len());
                     }
+                    if matches!(app.field_placement_window_keys.get(di), Some(Some(_))) {
+                        link_rank_marks.push((draws.len(), window_rank));
+                    }
                     draws.push(SceneDraw {
                         mesh,
                         mvp,
@@ -662,6 +680,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     ));
                     if fades_cell(app.field_placement_color_cell_keys.get(di)) {
                         color_occl_fade_marks.push(color_draws.len());
+                    }
+                    if matches!(app.field_placement_color_window_keys.get(di), Some(Some(_))) {
+                        color_link_rank_marks.push((color_draws.len(), window_rank));
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh,

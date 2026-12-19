@@ -670,6 +670,30 @@ fn the_combo_cluster_counts_landed_damage_of_one_action_and_drops_with_it() {
     assert!(!skipped.combo.unwrap().closing, "no teardown, no close");
     skipped.close_combo_on_fade_down(0x5A, true);
     assert!(skipped.combo.unwrap().closing);
+    // A closed cluster outlives its action: the end gate arms no style,
+    // and the slide's last frames still draw until it lands or the next
+    // action's seed wipes it.
+    let mut leaving = h.clone();
+    leaving.close_combo_on_fade_down(0x51, true);
+    for _ in 0..12 {
+        leaving.tick();
+    }
+    leaving.arm_combo(None, 0);
+    assert_eq!(leaving.combo.unwrap().slide(), 120, "still on its way out");
+    leaving.arm_combo(None, 0);
+    for _ in 0..4 {
+        leaving.tick();
+    }
+    assert!(leaving.combo.is_none(), "dropped where the slide lands");
+    let mut wiped = h.clone();
+    wiped.close_combo_on_fade_down(0x51, true);
+    wiped.arm_combo(None, 0);
+    wiped.arm_combo(Some(ComboStyle::HitTotal), 1);
+    assert!(wiped.combo.is_none(), "the next action's seed wipes it");
+    // An open cluster with no action behind it is still torn down.
+    let mut open = h.clone();
+    open.arm_combo(None, 0);
+    assert!(open.combo.is_none());
     // Same actor, same style: the cluster keeps counting.
     h.arm_combo(Some(ComboStyle::HitTotal), 0);
     assert!(h.combo.is_some());
@@ -925,6 +949,12 @@ fn the_gauge_tier_reads_the_value_the_frame_opened_on() {
     h.latch_gauge_tiers(3);
     sync(&mut h, 166);
     assert_eq!(h.slots[0].gauge_fill_indices().0, 7);
+    // A status written during frame 4 recolours the digits on frame 5.
+    h.latch_gauge_tiers(4);
+    h.sync_status_word(0, 0x1000);
+    assert_eq!(h.slots[0].gauge_fill_indices(), (7, 7));
+    h.latch_gauge_tiers(5);
+    assert_eq!(h.slots[0].gauge_fill_indices(), (3, 3));
 }
 
 /// The glide stepper `FUN_801D9BBC` walks a record by the frame step once a

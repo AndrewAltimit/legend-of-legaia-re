@@ -118,6 +118,39 @@ pub fn fit_zoom(wanted: f32, width: f32, height: f32) -> f32 {
     wanted.min(room)
 }
 
+/// The window size (points at 100%) a first start opens at when the
+/// monitor is not large ([`first_start_view`]).
+pub const FIRST_WINDOW: [f32; 2] = [1280.0, 820.0];
+
+/// The share of a monitor a first start's window may take, leaving room
+/// for the title bar and a task bar.
+const FIRST_WINDOW_SHARE: f32 = 0.9;
+
+/// The UI zoom and window size (points at 100%) of a first start (no window
+/// size remembered) on `monitor`: on a large monitor the desktop leaves at
+/// 100% (`legaia_app_theme::placement::large_unscaled`) the 1080p layout
+/// would be a small block of small text, so the UI opens at 150% on 1440p
+/// and 200% on 4K, in a window that much larger, held to
+/// [`FIRST_WINDOW_SHARE`] of the monitor (where [`fit_zoom`] still keeps
+/// every view's minimum layout). `None` on any other monitor: 100% and
+/// [`FIRST_WINDOW`], as before.
+pub fn first_start_view(monitor: &legaia_app_theme::placement::Monitor) -> Option<(f32, [f32; 2])> {
+    let physical = (monitor.width, monitor.height);
+    if !legaia_app_theme::placement::large_unscaled(physical, monitor.scale) {
+        return None;
+    }
+    let short = monitor.width.min(monitor.height);
+    let zoom: f32 = if short >= 2160 { 2.0 } else { 1.5 };
+    let room = [
+        monitor.width as f32 * FIRST_WINDOW_SHARE,
+        monitor.height as f32 * FIRST_WINDOW_SHARE,
+    ];
+    let want = [FIRST_WINDOW[0] * zoom, FIRST_WINDOW[1] * zoom];
+    let k = (room[0] / want[0]).min(room[1] / want[1]).min(1.0);
+    let size = [(want[0] * k).floor(), (want[1] * k).floor()];
+    Some((fit_zoom(zoom, size[0], size[1]), size))
+}
+
 pub fn sane_zoom(z: Option<f32>) -> f32 {
     z.filter(|z| z.is_finite() && (0.5..=3.0).contains(z))
         .unwrap_or(1.0)
@@ -409,5 +442,34 @@ mod tests {
         assert_eq!(sane_zoom(Some(f32::NAN)), 1.0);
         assert_eq!(sane_zoom(Some(40.0)), 1.0);
         assert_eq!(sane_zoom(None), 1.0);
+    }
+
+    /// A first start zooms only on a large monitor left at 100%, and its
+    /// window always fits the monitor with every view's minimum layout.
+    #[test]
+    fn first_start_zooms_on_a_large_unscaled_monitor_only() {
+        let m = |width, height, scale| legaia_app_theme::placement::Monitor {
+            x: 0,
+            y: 0,
+            width,
+            height,
+            scale,
+        };
+        assert_eq!(first_start_view(&m(1920, 1080, 1.0)), None);
+        assert_eq!(first_start_view(&m(3840, 2160, 2.0)), None);
+        assert_eq!(first_start_view(&m(2560, 1440, 1.25)), None);
+        assert_eq!(
+            first_start_view(&m(3840, 2160, 1.0)),
+            Some((2.0, [2560.0, 1640.0]))
+        );
+        assert_eq!(
+            first_start_view(&m(2560, 1440, 1.0)),
+            Some((1.5, [1920.0, 1230.0]))
+        );
+        for mon in [m(1440, 2560, 1.0), m(2560, 1600, 1.0), m(5120, 2880, 1.0)] {
+            let (z, [w, h]) = first_start_view(&mon).unwrap();
+            assert!(w <= mon.width as f32 && h <= mon.height as f32);
+            assert!(w / z >= MIN_WINDOW[0] - 0.5 && h / z >= MIN_WINDOW[1] - 0.5);
+        }
     }
 }

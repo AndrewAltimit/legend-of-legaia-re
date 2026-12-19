@@ -70,6 +70,11 @@ impl DevMenuWorldExt for DevMenuSession {
         if self.current_row() != DevMenuRow::Equip || pad_edge & PACK_CROSS == 0 {
             return None;
         }
+        // Retail's applier would wear a Ra-Seru stage as a weapon; its bag
+        // never holds one, so the row answers as for an id it does not hold.
+        if legaia_game_tables::ra_seru::is_stage(self.equip_item) {
+            return Some(None);
+        }
         let character = self.chars.character as usize;
         // The destination is the staged item's equip class, not the row:
         // the applier reads equip record `+7` through the item table
@@ -188,10 +193,10 @@ mod tests {
         const EQUIP_BASE: usize = 0x196;
         let mut w = legaia_engine_core::world::World::new();
         w.set_equip_stats(EquipStatTable::from_entries(&[
-            (0x10, [0, 0, 0, 0, 0, 0, 0, 0x00]),
-            (0x11, [0, 0, 0, 0, 0, 0, 0, 0x20]),
-            (0x12, [0, 0, 0, 0, 0, 0, 0, 0x40]),
-            (0x13, [0, 0, 0, 0, 0, 0, 0, 0x60]),
+            (0x43, [0, 0, 0, 0, 0, 0, 0, 0x00]),
+            (0x34, [0, 0, 0, 0, 0, 0, 0, 0x20]),
+            (0x22, [0, 0, 0, 0, 0, 0, 0, 0x40]),
+            (0x58, [0, 0, 0, 0, 0, 0, 0, 0x60]),
         ]));
         while w.party.roster.members.len() < 3 {
             w.party
@@ -201,12 +206,12 @@ mod tests {
         }
         let mut cam = legaia_engine_field::camera::Camera::default();
         for (character, item, slot) in [
-            (0u8, 0x10u8, 0usize),
-            (0, 0x11, 1),
-            (0, 0x12, 2),
-            (1, 0x12, 3),
-            (2, 0x12, 2),
-            (0, 0x13, 4),
+            (0u8, 0x43u8, 0usize),
+            (0, 0x34, 1),
+            (0, 0x22, 2),
+            (1, 0x22, 3),
+            (2, 0x22, 2),
+            (0, 0x58, 4),
         ] {
             for m in &mut w.party.roster.members {
                 m.raw[EQUIP_BASE..EQUIP_BASE + 8].fill(0);
@@ -225,6 +230,12 @@ mod tests {
             let worn: Vec<usize> = (0..8).filter(|&i| raw[EQUIP_BASE + i] == item).collect();
             assert_eq!(worn, vec![slot], "item {item:#x} character {character}");
         }
+        // A Ra-Seru stage in the bag is no weapon: nothing commits.
+        w.party.inventory.insert(0x01, 1);
+        let mut s = DevMenuSession::new();
+        s.select(DevMenuRow::Equip);
+        s.equip_item = 0x01;
+        assert_eq!(s.tick_host(&mut w, &mut cam, PACK_CROSS, 0), Some(None));
     }
 
     /// `tick_host` loads the world's published region box into the readout.

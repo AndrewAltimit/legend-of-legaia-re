@@ -121,8 +121,39 @@ rules are confirmed this way:
   so a field row with more voices than the limit's two keeps only its last two passes. The port
   keeps the same last two, so `jouina`..`jouind`, `jiji`, `rugi`, `uru` and `kor5` read alike.
 
+- **Pan.** A pan byte is read unsigned and never clamped. Each of `FUN_80067550`'s three stages
+  tests `sltiu v0,v1,0x40` (`0x800676A8`, `0x80067720`, `0x80067790`), so a byte above `0x7F`
+  takes the left arm with a negative factor (`li v0,0x7f` / `subu`), the product keeps its low
+  32 bits and the divide by `63` is unsigned. The left side wraps and the shadow register takes
+  its low half (`sh` at `0x800678B4`). Three side-band banks carry such a tone (extraction
+  `1116`, `1117` and `1119`: program `1`, tone `3`, volume `110`, pan `0xD5`), and the rows
+  `0x206`, `0x216` and `0x21F` of `urudre1` and `urudre3` key it at `(0x0570, 0x2BA5)`, where a
+  clamped pan would silence the left. No other VAB on the disc holds a pan above `0x7F`. The
+  port carries the sides as retail does (`vab_bind::pan_stage`). Neither scene's MAN holds an
+  op `0x36` push of those three ids, so no producer of the row is known.
+
 A state saved in Monaural folds each cue voice to its larger side in retail's key-on chain and at
 the port's mix, so the probe folds the port's registers to compare.
+
+A keyed voice is compared on its levels, pitch and ADSR, on its reverb bit (the staged `EON`
+mask at `0x801CDB4C` / `0x801CDB4E` against the port's reverb send) and on the sample it plays:
+a digest of the SPU-ADPCM blocks from the voice's start address to the first end flag, read from
+the state's own sound RAM on retail's side and from the port's SPU on the other. The SPU core
+renders retail's samples exactly ([SPU core
+comparison](pcm-residuals.md#the-spu-core-is-mednafens-to-the-sample)), so equal registers over
+equal blocks are equal sound, for every cue a scene, a menu or a fight can raise, without a
+recording of each.
+
+`scripts/ci/cue-differential.py` runs three passes: the scenes, `--battle`, and the [sequencer
+differential](#the-keying-differential) over every track (`--track all`). It holds each state's
+count of differing rows, and each track's differing vsyncs on `key`, `voice`, `release` and
+`sound`, to `scripts/ci/cue-differential-baseline.json`: `--check` fails where a count rises or a
+baselined state is no longer measured, and `--propose` writes a candidate. The [full
+gate](../../tooling/build-and-test-speed.md#the-full-gate) runs it as `cue-differential`.
+
+`--staged` prints, under each differing row, the descriptor row retail read and the key-on
+chain's staged inputs as its last voice left them (`0x801CE340..0x801CE360`: the tone table's
+address, the velocity, the program and its tone page, the masters and the three pan bytes).
 
 ### Accepted differences
 
@@ -174,6 +205,17 @@ the minigames are known to raise.
 written. These read alike, with two exceptions: a state in the battle loader (slot `2` not open
 yet, as `v0_1_battle_loading_tetsu` shows beside `v0_1_battle_start_tetsu`), and the reward cue
 `0x50`, whose bank the port loads on demand.
+
+A state at a fight's end holds the pose's victory voice in slot `7`, streamed over the formation's
+bank ([victory voices](loading.md#victory-voices)). The probe names the bank each open slot holds
+by its VAB header and keys that one, so the voice row `0x23D` is compared as any other
+(`battle_jou_gala_finisher_hold_retail`: Gala's bank `0xBD`, alike).
+
+A sample can run into the reverb work area. Monster `0x86`'s bank is slot `8`'s in three library
+states, and its fourth sample (row `0x236`) reaches `0x79020` with `0x2E0` bytes to go, where the
+network's bytes take over ([settled](../../reference/re-settled-threads/audio.md#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area)).
+The digest closes on a mark where a sample enters the area, on both sides, since the bytes past
+it differ from one instant to the next; the row reads alike.
 
 The engine side takes the rows as retail's RAM holds them, so the run checks the port's `+4`
 writes separately: it prints each seat's category byte at node `+0x80` against

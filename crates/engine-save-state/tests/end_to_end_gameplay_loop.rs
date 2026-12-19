@@ -113,7 +113,7 @@ fn synthetic_save_file() -> SaveFile {
             story_flags: 0xCAFE_BABE,
             story_flag_bits,
             money: 1234,
-            inventory: vec![(0x0A, 5), (0x14, 1), (0x20, 99)],
+            inventory: vec![(0x2A, 5), (0x34, 1), (0x78, 99)],
             ..Default::default()
         },
         ext_v2: SaveExtV2 {

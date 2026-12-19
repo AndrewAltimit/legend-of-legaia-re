@@ -44,6 +44,10 @@ pub struct BattleSlotHud {
     /// step: what the frame driver's tier pass reads ([`Self::gauge_fill_indices`],
     /// [`BattleHud::latch_gauge_tiers`]). `None` until a frame has turned.
     pub tier_hp_mp: Option<(u16, u16)>,
+    /// The status word the battle frame opened on, the tier pass's other
+    /// input (`lhu v0,0x16e(a1)` at `0x80046AE0`, ahead of the state machine's
+    /// own dispatch at `0x80046D60`).
+    pub tier_status: Option<u16>,
     pub ap_filled: u8,
     pub ap_max: u8,
     /// Per-slot active status effects. Sorted by [`StatusKind`] enum
@@ -136,7 +140,10 @@ impl BattleSlotHud {
     /// stores it into the digit widgets (`0x80046C10..0x80046CB0`) before the
     /// actor walk's ramp step moves `+0x172`, so the digits a heal counts up
     /// keep the old tier for a frame (the `0x83` film's retail frame reads
-    /// `138 / 221` in the caution tier, the first step up from `110`).
+    /// `138 / 221` in the caution tier, the first step up from `110`). The
+    /// status word is the opening one too: a module writes its ailment later
+    /// in the same pass, so the badge shows it a frame ahead of the digits
+    /// (`kor_dead_bone_curse_all`'s Curse).
     pub fn gauge_fill_indices(&self) -> (u8, u8) {
         let (hp, mp) = self.tier_hp_mp.unwrap_or((self.hp, self.mp));
         legaia_engine_battle_vm::battle_gauge::gauge_colors(
@@ -144,7 +151,8 @@ impl BattleSlotHud {
             self.hp_max,
             mp,
             self.mp_max,
-            self.status_display_flags(),
+            self.tier_status
+                .unwrap_or_else(|| self.status_display_flags()),
         )
     }
 

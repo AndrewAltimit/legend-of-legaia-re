@@ -437,6 +437,10 @@ impl World {
     // REF: FUN_8004998C (the draw's decode at the zeroed cursor)
     pub(in crate::world) fn show_committed_first_keyframe(&mut self, i: usize) {
         let creature_seat = self.casting.summon_actor_slot == Some(i as u8);
+        let creature_channel = self
+            .casting
+            .creature_channel_object
+            .filter(|_| creature_seat);
         // The ring slot this pass's push wrote, if the seat's tick has pushed
         // on this frame yet. A cast module's bump commits ahead of the tick
         // (`World::commit_bumped_clip`), where retail's commit runs inside it
@@ -475,6 +479,7 @@ impl World {
                     pose.bone_outputs.extend_from_slice(rest);
                 }
             }
+            crate::world::actors::battle_anim::place_channel_object(&mut pose, creature_channel);
             let (key, variant) = (p.attach_key(), p.variant_track());
             // The ring's entry and cursor are the committed clip's, so a ghost
             // of this pass wears that clip's morph at cursor `0`: Kemaro's
@@ -948,5 +953,28 @@ mod tests {
         world.actors[1].battle.render_color = 0;
         world.finish_battle_reaction(1, 4);
         assert_eq!(world.actors[1].battle.render_color, 0);
+    }
+
+    /// An object a cast module moved onto a channel stands on that channel's
+    /// pose of the clip shown, never on the clip before's.
+    #[test]
+    fn a_moved_object_follows_its_channel() {
+        use crate::world::actors::battle_anim::place_channel_object;
+        let part = |x: i16| ([x, 0, 0], [0i16, x, 0]);
+        let mut pose = legaia_anm::PoseFrame {
+            // Two parts of the committed clip, then an object kept from the
+            // pose before it.
+            bone_outputs: vec![part(1), part(2), part(90)],
+            factor: 0,
+            finished: false,
+        };
+        place_channel_object(&mut pose, Some((1, 2)));
+        assert_eq!(pose.bone_outputs, vec![part(1), part(2), part(2)]);
+        // Past the pose's end it gets an entry.
+        place_channel_object(&mut pose, Some((0, 4)));
+        assert_eq!(pose.bone_outputs.len(), 5);
+        assert_eq!(pose.bone_outputs[4], part(1));
+        place_channel_object(&mut pose, None);
+        assert_eq!(pose.bone_outputs.len(), 5);
     }
 }

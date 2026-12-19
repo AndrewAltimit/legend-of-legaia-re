@@ -78,6 +78,21 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   Seated on the stored colour alone, the first pass stepped the replay's own
   word: `nilboa_aluru_v2_aluru_cannon`'s ground stood a step bright for three
   passes.
+- **Plates.** A state saved inside the action's opening glides holds the actor plaque and the
+  target plaque part-way along (`ctx[+0x11B4]`'s records). The replay raised them on its own
+  timing, so at the gate the child stands each on the elapsed the RAM's record holds
+  (`LEGAIA_SEAT_HUD_GLIDES_RAM`, seated in place of the still's displayed-frame
+  `LEGAIA_SEAT_HUD_GLIDES`). `jou_noa_super_tempest_open` opens nine frames into both glides;
+  unseated, its first four pairs showed the plates landed against retail's still rising.
+- **Trail scratch.** The weapon trail's capture scratch (`0x801C8DA0`) keeps the last sweep's
+  steps, and a strike's first trailing pass draws its second band onto one of them
+  ([weapon trail](../../subsystems/battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)).
+  The sweep that left it ran before the state, so the gate stands the engine's scratch on the
+  RAM's (`LEGAIA_SEAT_TRAIL_SCRATCH`).
+- **Turn keys.** Each seat's initiative key `+0x16C` goes back on the state's, the acting seat's on
+  zero (`bar_seeds::reseat_bar_keys`). The Done band's re-pick at state `0x50` takes the highest key
+  left, and a monster's pick draws some `25` `rand()` words there where a party member's draws none,
+  so a film on the replay's own keys parted from retail's stream on that pass.
 - **Ground.** The child places each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`)
   and not, as a still does, on the displayed frame's ground. The film continues from the
   gate on the RAM's clip cursors, so a walker placed two passes back would start that

@@ -320,6 +320,25 @@
          * drawn model already. */
         d.meshId = d.ownMorphId !== undefined ? d.ownMorphId : id;
       }
+      /* An animated prop re-staged with its clip bound poses the new model
+       * off that clip (`World::placed_prop_live_model`, the native posed
+       * pass's rule): its own instance is rebuilt on the swapped slot. */
+      for (const p of this.animProps) {
+        const want = p.i < m.length && m[p.i] >= 0 ? m[p.i] : p.baseSlot;
+        if (want === p.slot || want === p.badSlot) continue;
+        const from = p.slot;
+        p.slot = want;
+        if (p.lit) p.lit.slot = want;
+        const up = p.lit ? this._uploadLitEnvMesh(rt, p.lit)
+          : this._uploadPosedInstance(p.meshId, want, p.anim);
+        if (!up) {
+          p.slot = from;
+          p.badSlot = want; /* not retried every frame */
+          if (p.lit) p.lit.slot = from;
+          continue;
+        }
+        p.lastFrame = p.litFrame = -1;
+      }
       this._objectModelsLive = m.length > 0;
     }
 

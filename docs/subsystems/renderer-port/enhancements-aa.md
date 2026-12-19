@@ -118,8 +118,15 @@ keeps its own history; the renderer only blits its output onto the shown
 rect. Building, the SDK and the runtime library:
 [engine-shell README](../../../crates/engine-shell/README.md#dlss-builds).
 
-The browser play page draws the same law through `site/js/webgl-taa.js`, at
-its canvas size (no upscale; DLSS is native-only): the scene pass jitters
+The browser play page draws the same law through `site/js/webgl-taa.js`
+(DLSS is native-only). Below Native the engine's packet names the internal
+size (`temporal_aa::internal_size` over the canvas), and the 3D passes draw
+into a target of that size (`TaaTarget`): while it is live, the passes' `null`
+framebuffer resolves to it and the drawing buffer reads as its size, as the
+PSX target redirects a PSX frame, so the scene, the SSAO pre-pass, the fog and
+the bloom take the internal size without a change of their own. The resolve
+copies the scene out, ends the target and upsamples to the canvas; the screen
+primitives, the post chain and the HUD then draw at the canvas size. The scene pass jitters
 its view-projection by the engine's packet (`play_taa_frame`), the SSAO
 pre-pass fills the G-buffer (a G-buffer-only packet word when SSAO is off),
 and after the fog and bloom the pass blits the frame, builds the motion,

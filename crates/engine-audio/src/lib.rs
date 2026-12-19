@@ -524,6 +524,15 @@ impl StreamResampler {
         }
     }
 
+    /// Where the attached score stands: the event its read cursor waits on
+    /// and the tenths of a tick left ([`Sequencer::next_event`],
+    /// [`Sequencer::pump_wait`]), retail's libsnd record `+0x00` / `+0x90`.
+    pub fn sequencer_position(&self) -> Option<(usize, Option<i64>)> {
+        self.sequencer
+            .as_ref()
+            .map(|s| (s.next_event(), s.pump_wait()))
+    }
+
     /// Pull one output frame at the device sample rate, through
     /// [`host_resample`] from the SPU's 44.1 kHz. XA streams are summed
     /// into the SPU output at SPU rate, then the whole sum is resampled.

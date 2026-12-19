@@ -98,7 +98,10 @@ pub fn pack_tsb_semi(tsb: u16, abe: bool) -> u16 {
 /// notice. PCSX-Redux's software GPU does not: it walks that one primitive kind
 /// along its outline (`Renderer::set_psx_texel_rule`), a Gouraud quad of four
 /// equal colours included among the kinds it splits, so the colours cannot say
-/// which kind a quad is. Outside every field and tag [`TSB_RUNTIME_PACKET_BIT`]
+/// which kind a quad is. Beside [`TSB_GOURAUD_BIT`] it outranks it: the pair is
+/// a Gouraud group's primitive on the handler bank that writes flat packets,
+/// whose leaf keeps a quad on a half of no area where a flat group's does not.
+/// Outside every field and tag [`TSB_RUNTIME_PACKET_BIT`]
 /// lists.
 pub const TSB_FLAT_QUAD_BIT: u16 = 0x0400;
 

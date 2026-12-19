@@ -45,7 +45,7 @@ formations = [{ formation = "den" }]
 [bosses.alpha]
 formation = "den"
 music = { kind = "bgm", id = 30 }
-reward_items = [{ item = { kind = "item", id = 5 }, count = 2 }]
+reward_items = [{ item = { kind = "item", id = 0x79 }, count = 2 }]
 reward_gold = 1000
 once = true
 "#;
@@ -58,7 +58,7 @@ kind = "scaled"
 mul = 0.5
 [[level_rewards]]
 level = 3
-items = [{ item = { kind = "item", id = 7 } }]
+items = [{ item = { kind = "item", id = 0x77 } }]
 "#;
 
 fn pack(progression: bool) -> Arc<ExpansionPack> {
@@ -152,7 +152,7 @@ fn a_pack_formation_seats_the_derived_monster_and_pays_scaled_spoils() {
     assert_eq!(w.party.money, money + 150);
     // The halved curve levels the member past 3, which pays its reward.
     assert!(w.party.level_up_tracker.level[0] > 3);
-    assert_eq!(w.party.inventory.get(&7).copied(), Some(1));
+    assert_eq!(w.party.inventory.get(&0x77).copied(), Some(1));
     // The scene's Wolf is back.
     let wolf = w.tables.monster_catalog.get(9).unwrap();
     assert_eq!((wolf.name.as_str(), wolf.hp), ("Wolf", 35));
@@ -169,9 +169,9 @@ fn a_boss_pays_its_reward_once() {
     assert!(w.start_expansion_boss("alpha"));
     fight(&mut w);
     assert!(w.battle.last_rewards.is_some(), "the party wins");
-    assert_eq!(w.party.inventory.get(&5).copied(), Some(2));
+    assert_eq!(w.party.inventory.get(&0x79).copied(), Some(2));
     let rewards = w.battle.last_rewards.clone().unwrap();
-    assert!(rewards.drops.contains(&5));
+    assert!(rewards.drops.contains(&0x79));
     // No pack multipliers: (400 >> 1) halved, plus the boss's 1000.
     assert_eq!(rewards.gold, 100 + 1000);
     assert!(w.expansion_boss_cleared("alpha"));

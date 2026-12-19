@@ -38,7 +38,7 @@ fn the_retail_comparison_corpus_holds_its_baseline() {
         psx_ram_image::ScenarioManifest::from_path(&manifest_path).expect("scenario manifest");
     let images = std::env::var_os("LEGAIA_RETAIL_COMPARE_IMAGES").is_some();
     let exe = PathBuf::from(env!("CARGO_BIN_EXE_legaia-engine"));
-    let out = std::env::temp_dir().join("legaia-retail-compare-test");
+    let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("retail-compare");
     let reports = run_corpus(&RunOptions {
         extracted: &extracted,
         library: &library,

@@ -559,7 +559,14 @@ impl World {
             // boot, a loaded save's own word after a load;
             // `docs/subsystems/battle-action.md` § audio duck).
             audio_level: self.audio.levels.configured_level,
-            ..Default::default()
+            // `DAT_8007B8C2`, the build halfword: non-zero on the retail
+            // disc, where phase 5 takes the PROT-index lookup. The dev
+            // build's zero would name the by-path one in `intro_effects`.
+            phase5_selector: 1,
+            // `DAT_8007BAAC` is the pointer phase 2's read left; the engine
+            // resolves the bundle by index when the fight is entered
+            // (`World::intro_battle_bundle`) and has no handle to pass.
+            bundle_handle: 0,
         };
         let tick = tick_transition(&mut entity, &globals, &TransitionResponses::default());
         self.battle.intro = Some(entity);
@@ -650,11 +657,7 @@ impl World {
         self.audio.sfx_voice_stops.extend(0x10..=0x17);
         // A looping emitter's voices just went off under it: its latch drops,
         // so the first field tick after the fight keys it again.
-        for part in &mut self.ambient.fx {
-            if part.state.move_submode == legaia_engine_vm::sfx_emitter::EMITTER_RENDER_MODE {
-                part.state.flags |= legaia_engine_vm::sfx_emitter::EMITTER_STOP_FLAG;
-            }
-        }
+        self.rekey_sound_emitters();
         if self.audio.battle_sound_set == 0 && self.audio.battle_bgm.is_some() {
             self.audio.bgm_keyed_off_for_intro = true;
             self.pending_field_events.push(FieldEvent::Bgm {

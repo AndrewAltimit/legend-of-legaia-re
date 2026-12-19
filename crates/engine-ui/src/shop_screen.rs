@@ -194,6 +194,85 @@ pub struct ShopScreenCtx<'a> {
 pub struct ShopScreenDraws {
     pub texts: Vec<TextDraw>,
     pub sprites: Vec<SpriteDraw>,
+    /// The windows' overlap, left to after the UI layout
+    /// ([`apply_shop_slides`]'s `defer`); empty where it was cut already.
+    pub stacking: ShopStacking,
+}
+
+/// Which window each draw of a shop frame is of and where the windows stand,
+/// for [`ShopStacking::place`].
+#[derive(Debug, Clone, Default)]
+pub struct ShopStacking {
+    /// Each text's and each sprite's window, index for index from the head of
+    /// its list.
+    texts: Vec<Option<usize>>,
+    sprites: Vec<Option<usize>>,
+    /// Every window's frame where it stands this frame, surface pixels.
+    frames: Vec<crate::pause_menu::WindowFrame>,
+    /// Every window's home frame, stage `[x, y, w, h]`.
+    homes: Vec<(usize, [i32; 4])>,
+}
+
+impl ShopStacking {
+    /// Place the shop's lists (surface pixels) by the UI layout's shop rules
+    /// and stack the windows where that put them, the lower id on top.
+    ///
+    /// Two windows of one column cross as a screen changes, one sliding out
+    /// and one in, and the layout stretches each slide by its own distance to
+    /// the picture's edge: cut where they cross on the stage, a window showed
+    /// the cut as a gap beside the other.
+    pub fn place(
+        &self,
+        preset: legaia_engine_camera::widescreen::UiLayoutPreset,
+        frame: &crate::ui_layout::LayoutFrame,
+        sprites: &mut [SpriteDraw],
+        texts: &mut [TextDraw],
+        windows: &[crate::ui_layout::WindowElement],
+    ) {
+        use crate::pause_menu::{PlacedList, occlude_placed};
+        use crate::ui_layout::{Measure, UiGroup, apply_windows_measured};
+        let homes = |ids: &[Option<usize>]| -> Vec<Option<[i32; 4]>> {
+            ids.iter()
+                .map(|id| self.homes.iter().find(|h| Some(h.0) == *id).map(|h| h.1))
+                .collect()
+        };
+        let (sprite_homes, text_homes) = (homes(&self.sprites), homes(&self.texts));
+        let (sprites_before, texts_before) = if self.frames.is_empty() {
+            Default::default()
+        } else {
+            (sprites.to_vec(), texts.to_vec())
+        };
+        apply_windows_measured(
+            preset,
+            UiGroup::Shop,
+            frame,
+            &mut [&mut *sprites, &mut *texts],
+            Measure {
+                owners: &[&sprite_homes, &text_homes],
+                ..Default::default()
+            },
+            windows,
+        );
+        occlude_placed(
+            &mut [
+                PlacedList {
+                    placed: sprites,
+                    before: &sprites_before,
+                    at: 0,
+                    ids: &self.sprites,
+                    sprites: true,
+                },
+                PlacedList {
+                    placed: texts,
+                    before: &texts_before,
+                    at: 0,
+                    ids: &self.texts,
+                    sprites: false,
+                },
+            ],
+            &self.frames,
+        );
+    }
 }
 
 /// The 9-slice frame rect of a shop window, or of the widget box window 39
@@ -658,6 +737,7 @@ pub fn shop_screen_groups(
                 ShopScreenDraws {
                     texts: Vec::new(),
                     sprites: shop_window_frames(ctx, &[id]),
+                    ..Default::default()
                 },
             )
         })
@@ -680,6 +760,7 @@ pub fn shop_screen_groups(
             ShopScreenDraws {
                 texts: crate::compare_panel_draws_for(ctx.font, &fields),
                 sprites: Vec::new(),
+                ..Default::default()
             },
         ));
     }
@@ -707,6 +788,7 @@ pub fn prize_screen_draws(
     let mut out = ShopScreenDraws {
         texts,
         sprites: shop_window_frames(ctx, &windows),
+        ..Default::default()
     };
     let pics: Vec<PainterPictogram> = pictogram.into_iter().collect();
     let m = shop_marker_draws(ctx, marks, &pics);
@@ -733,11 +815,15 @@ pub fn prize_screen_draws(
 /// (`docs/subsystems/field-menu/windows.md`, "Overlap order").
 /// The hosts draw every text after every sprite, so each draw keeps only
 /// what no lower window's frame, where it stands this frame, covers: the
-/// party column (41) sliding in covers the picker (42) sliding out.
+/// party column (41) sliding in covers the picker (42) sliding out. With
+/// `defer` every draw stays whole and the overlap is left to
+/// [`ShopStacking::place`], which makes it where the UI layout puts the
+/// windows.
 pub fn apply_shop_slides(
     ctx: &ShopScreenCtx<'_>,
     slides: &[(usize, (i32, i32))],
     groups: Vec<(Option<usize>, ShopScreenDraws)>,
+    defer: bool,
 ) -> ShopScreenDraws {
     // (window, home frame rect, slide offset) per window region, in draw
     // order.
@@ -789,9 +875,29 @@ pub fn apply_shop_slides(
         out.extend(parts);
     };
     let mut out = ShopScreenDraws::default();
+    if defer {
+        let surface =
+            |(x, y, w, h): StageRect| (ctx.origin.0 + x * s, ctx.origin.1 + y * s, w * s, h * s);
+        out.stacking.frames = now.iter().map(|&(id, r)| (id, surface(r))).collect();
+        out.stacking.homes = slides
+            .iter()
+            .map(|&(id, _)| {
+                let (x, y, w, h) = ctx.rects.frame_rect(id);
+                (id, [x, y, w, h])
+            })
+            .collect();
+    }
     for (tag, g) in groups {
         for mut t in g.texts {
             let owner = tag.or_else(|| owner_at(t.dst.0, t.dst.1));
+            if defer {
+                let (dx, dy) = owner.map_or((0, 0), offset_of);
+                t.dst.0 += dx;
+                t.dst.1 += dy;
+                out.texts.push(t);
+                out.stacking.texts.push(owner);
+                continue;
+            }
             let Some(owner) = owner else {
                 out.texts.push(t);
                 continue;
@@ -808,6 +914,14 @@ pub fn apply_shop_slides(
                     (sp.dst.1 - ctx.origin.1).div_euclid(s),
                 )
             });
+            if defer {
+                let (dx, dy) = owner.map_or((0, 0), offset_of);
+                sp.dst.0 += dx * s;
+                sp.dst.1 += dy * s;
+                out.sprites.push(sp);
+                out.stacking.sprites.push(owner);
+                continue;
+            }
             let Some(owner) = owner else {
                 out.sprites.push(sp);
                 continue;
@@ -827,13 +941,16 @@ pub fn apply_shop_slides(
 
 /// Drop the stage texts a window's frame covers - for a window drawn over
 /// others (the Point Card toast), whose frame the host's sprite pass puts
-/// under every text.
-pub fn occlude_texts(texts: &mut Vec<TextDraw>, frame: (i32, i32, i32, i32)) {
+/// under every text. A dropped text keeps its slot at zero size, so a list's
+/// windows ([`ShopStacking`]) stay aligned.
+pub fn occlude_texts(texts: &mut [TextDraw], frame: (i32, i32, i32, i32)) {
     let (x, y, w, h) = frame;
-    texts.retain(|t| {
+    for t in texts {
         let (tx, ty) = (t.dst.0, t.dst.1);
-        !(tx >= x && tx < x + w && ty >= y && ty < y + h)
-    });
+        if tx >= x && tx < x + w && ty >= y && ty < y + h {
+            (t.dst.2, t.dst.3) = (0, 0);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -865,6 +982,7 @@ mod tests {
                 ShopScreenDraws {
                     texts: vec![t],
                     sprites: Vec::new(),
+                    ..Default::default()
                 },
             )
         };
@@ -877,10 +995,10 @@ mod tests {
                 group(WIN_SHOP_PARTY_COMPARE, q(40, 40)),
             ]
         };
-        let out = apply_shop_slides(&ctx, &[(42, (-100, 0)), (41, (-400, 0))], groups());
+        let out = apply_shop_slides(&ctx, &[(42, (-100, 0)), (41, (-400, 0))], groups(), false);
         let at: Vec<_> = out.texts.iter().map(|t| (t.dst.0, t.dst.1)).collect();
         assert_eq!(at, vec![(-70, 30), (-360, 40)]);
-        let out = apply_shop_slides(&ctx, &[(42, (-100, 0)), (41, (-150, 0))], groups());
+        let out = apply_shop_slides(&ctx, &[(42, (-100, 0)), (41, (-150, 0))], groups(), false);
         let at: Vec<_> = out.texts.iter().map(|t| (t.dst.0, t.dst.1)).collect();
         assert_eq!(at, vec![(-110, 40)], "41's frame covers 42's draw");
     }
@@ -913,7 +1031,8 @@ mod tests {
         };
         let mut v = vec![t(10, 10), t(100, 100)];
         occlude_texts(&mut v, (90, 90, 20, 20));
-        assert_eq!(v.len(), 1);
-        assert_eq!(v[0].dst.0, 10);
+        let left: Vec<_> = v.iter().filter(|t| t.dst.2 > 0).collect();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].dst.0, 10);
     }
 }

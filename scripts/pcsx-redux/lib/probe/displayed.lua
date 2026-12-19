@@ -2,7 +2,7 @@
 --
 -- A state's RAM is newer than the frame on its screen: the pacer FUN_80016B6C
 -- puts the display on the page the previous pass's DrawOTag drew
--- (PutDispEnv at 0x80017254) and then draws this pass's table into the other
+-- (PutDispEnv at 0x80017230) and then draws this pass's table into the other
 -- (DrawOTag at 0x80017288). Words the frame was drawn with that a later pass
 -- overwrote - the shake's jitter pair, the follow ease's camera words, the
 -- fog walk's eased offset, the pad controller's stored heading - are not in
@@ -22,16 +22,20 @@
 --               cycled CLUT cell's upload, its rect and texels (`cell` rows)
 --   0x8003F3FC  FUN_8003F3FC entry, the fog walk: the eased offset
 --               _DAT_8007BCAC it subtracts (lw v0,0x994(gp) at 0x8003F448)
---   0x80017254  the pacer's PutDispEnv call: the display flips onto the page
---               the previous pass drew
+--   0x80017254  the pacer's PutDrawEnv call, straight after its PutDispEnv
+--               (0x80017230) flipped the display onto the page the
+--               previous pass drew
 --   0x80017288  the pacer's DrawOTag call: this pass's table is complete
 --   0x8003F348  FUN_8003F348 entry, the pool walk: the live fog records
 -- (`fogrec` rows), and at the frame driver's view build the draw-kind-4
 -- parts (`part` rows, with the ring-shape words +0xB4/+0xB6/+0xB8/+0xBA/+0xC8
--- and the mode word +0x9E; a `ppose` row with a mode-6 part's packed pose);
+-- and the mode word +0x9E; a `ppose` row with a mode-6 part's packed pose)
+-- and the draw-kind-5 mesh parts (`mpart` rows);
 -- see fog_records() and parts() below; and the field actors (`actor` rows,
 -- each placement's and placed object's position, angles and clip words; see
 -- actors()).
+-- At the pacer's DrawOTag of a battle pass, the seats' tint words (`tint`
+-- rows; see tints()).
 -- Every row also carries the shake (amplitude _DAT_8007B630, the pair at the
 -- scene control block *(0x801C6EA4) +0x18 / +0x1C, FUN_801D9D30) and the
 -- player node *(0x8007C364)'s +0x14 / +0x16 / +0x18 and heading +0x26 (the
@@ -175,6 +179,19 @@ local function parts()
                         pass, p, count, table.concat(hex))
                 end
             end
+            -- A mesh part (draw kind +0x56 == 5: a model the stager record
+            -- names, drawn through the object path): one `mpart` row, the
+            -- `part` row's first twelve columns. Its position, banks, scale,
+            -- colour word and level are the part VM's, a pass at a time.
+            if mem.read_u32(p + 0x0C) == 0x80021DF4 and mem.read_u16(p + 0x56) == 5
+                and bit.band(mem.read_u32(p + 0x10) or 0, 8) == 0 then
+                rows[#rows + 1] = string.format(
+                    "mpart,%d,0x%08X,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    pass, p, mem.read_u32(p + 0x48) or 0,
+                    s16(mem.read_u16(p + 0x14)), s16(mem.read_u16(p + 0x16)), s16(mem.read_u16(p + 0x18)),
+                    s16(mem.read_u16(p + 0x24)), s16(mem.read_u16(p + 0x26)), s16(mem.read_u16(p + 0x28)),
+                    mem.read_u16(p + 0x72) or 0, mem.read_u32(p + 0x74) or 0, mem.read_u16(p + 0x78) or 0)
+            end
             p = mem.read_u32(p)
             n = n + 1
         end
@@ -206,6 +223,34 @@ local function actors()
             end
             p = mem.read_u32(p)
             n = n + 1
+        end
+    end
+end
+
+-- The battle seats' tint words as a battle pass drew them (mode 0x14 / 0x15
+-- at 0x8007B83C; seats off the actor table 0x801C9370): the tint pass
+-- FUN_8004A908 packs each seat's lanes +0x04 into its render node's colour
+-- word +0x74 and hands the blend +0x0C to the node's weight +0x78 while it
+-- is non-zero (0x8004AA24..0x8004AA70), inside the per-actor draw, so at the
+-- pacer's DrawOTag the words are the ones this pass drew with. The blend
+-- drains 0x20 a vsync in the decay arm of FUN_80050120 and a later pass
+-- holds it spent. One `tint` row a seated actor: seat, lanes +0x04, mode
+-- word +0x08, blend +0x0C, arm +0x21C, node colour +0x74, node weight +0x78.
+local function tints()
+    local mode = mem.read_u8(0x8007B83C) or 0
+    if mode ~= 0x14 and mode ~= 0x15 then return end
+    for seat = 0, 7 do
+        local a = mem.read_u32(0x801C9370 + 4 * seat)
+        if ok_ptr(a) then
+            local node = mem.read_u32(a + 0x22C)
+            local colour, weight = 0, 0
+            if ok_ptr(node) then
+                colour = mem.read_u32(node + 0x74) or 0
+                weight = mem.read_u16(node + 0x78) or 0
+            end
+            rows[#rows + 1] = string.format("tint,%d,%d,%d,%d,%d,%d,%d,%d",
+                pass, seat, mem.read_u32(a + 0x04) or 0, mem.read_u32(a + 0x08) or 0,
+                mem.read_u32(a + 0x0C) or 0, mem.read_u8(a + 0x21C) or 0, colour, weight)
         end
     end
 end
@@ -275,6 +320,7 @@ function M.arm()
     end)
     bp.arm(0x80017288, "Exec", 4, "displayed_draw", function()
         row("draw", 0)
+        tints()
         pass = pass + 1
         trim()
     end)

@@ -162,6 +162,10 @@ export const SCENES = {
   /* The round prompt's Begin, then the command ring's Item window (Up), its cursor,
    * back out, the Magic direction, and an item picked: engine-screens' battle windows. */
   battle_menus: { scene: 'map01', ticks: 640, every: 10, battle: 30, taps: [[380, 'Cross'], [420, 'Up'], [450, 'Down'], [470, 'Down'], [500, 'Circle'], [530, 'Right'], [560, 'Circle'], [590, 'Up'], [620, 'Cross']] },
+  /* A whole command round, for the pieces that slide in from and out past the stage's sides
+   * (`ui_layout::SideSlide`; `--mode wide169_large,wide219_large`): Begin, an arts entry under
+   * Command, two automatic attacks, Reselect, the item window and back, Spirit, Begin. */
+  hud_slides: { scene: 'map01', ticks: 1230, every: 10, battle: 30, taps: [[380, 'Left'], [420, 'Left'], [460, 'Right'], [500, 'Left'], [520, 'Right'], [540, 'Cross'], [600, 'Cross'], [660, 'Left'], [700, 'Left'], [740, 'Cross'], [800, 'Left'], [840, 'Left'], [880, 'Cross'], [960, 'Right'], [1020, 'Up'], [1070, 'Circle'], [1120, 'Down'], [1180, 'Left']] },
   /* The Equip row down to a candidate list and back: the character picker (its party hand
    * bobbing), the slot browse with the worn item's panel beside each row, a slot's candidates. */
   equip: { scene: 'town01', ticks: 660, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], [310, 'Down'], [340, 'Down'], [370, 'Down'], [410, 'Cross'], [480, 'Down'], [530, 'Circle'], [580, 'Circle'], [620, 'Circle']] },
@@ -175,12 +179,24 @@ export const SCENES = {
   /* The retock innkeeper (placement 26, the 240 G stay): the field-VM inn record's prompt,
    * picker and rest fade, stepped on Cross. */
   inn: { scene: 'retock', ticks: 900, every: 30, talk: { tick: 30, slot: 26 }, taps: every(90, 890, 30, 'Cross') },
+  /* Rim Elm's save point (placement 52): its `49 01` opens the pause menu straight on the save
+   * screen, with no tick of the root menu's windows on their parks; then out on Circle. */
+  /* A fight forced while the place-name banner is up (system flag 2 raised ahead of the entry):
+   * the encounter transition's capture holds the banner, so it shatters with the field. */
+  banner_fight: { scene: 'cave01', flags: [2], ticks: 240, every: 2, battle: 40 },
+  save_point: { scene: 'town01', ticks: 300, every: 2, reach: PAUSE_MENU, talk: { tick: 30, slot: 52 }, taps: [[200, 'Circle'], [240, 'Circle']] },
   /* Pause menu Save on the world map (saving works anywhere there): slot, block, Yes. */
   save: { scene: 'map01', ticks: 780, every: 30, hold: [PAUSE_PRESS], taps: savePause(), reach: PAUSE_MENU },
   /* Off retail's vantage over sloped ground: the player seated at town01 tile (30, 22) and
    * the follow knobs held at orbit 2.7, tilt -0.5, the view past the plateau ramp toward the
    * sea (the field ground's dropped-floor rule, docs/subsystems/renderer.md). */
   town_slope: { scene: 'town01', ticks: 120, every: 10, seat: [30 * 128 + 0x40, 22 * 128 + 0x40], knobs: [2.7, -0.5, 1.0] },
+  /* `korb3`'s gate panels with both gates open (flags 0x41B / 0x41C): their spawn pass re-stages
+   * them (`4C 50 38` / `37`) and binds no clip, so both hosts draw the swapped model unposed. */
+  korb3_panels: { scene: 'korb3', flags: [0x41B, 0x41C], seat: [4736, 3072], ticks: 120, every: 10 },
+  /* ... and the far switch pressed with its gate shut: `P0[18]` re-stages the panel mid-life and
+   * binds its clip again (`CC 13 50 37`, `A2 13 02`), so the swapped model draws posed. */
+  korb3_switch: { scene: 'korb3', seat: [4800, 4980], ticks: 540, every: 10, hold: [[30, 130, 'Down']], taps: [[150, 'Cross']] },
   town_seat: { scene: 'town01', ticks: 120, every: 10, seat: [30 * 128 + 0x40, 22 * 128 + 0x40] },
   /* Dungeons: Snowdrift Cave and Drake Castle's mist entrance. */
   cave_walk: { scene: 'cave01', ticks: 300, every: 30, hold: walk },
@@ -198,6 +214,11 @@ export const SCENES = {
   dolk2_audience: { scene: 'dolk2', flags: [0x142], record: [2, 7], ticks: 4000, every: 60, taps: every(200, 3990, 25, 'Cross') },
   /* Noa's first dream (dream P2[1]): the light her mother's voice hangs on a scale-zero marker. */
   dream_light: { scene: 'dream', record: [2, 1], ticks: 1200, every: 30, taps: every(120, 1190, 24, 'Cross') },
+  /* Title cards, the pager's box under its automatic press: `map01` P2[38]'s is frameless at
+   * the seat its `4F 01 38 5A` names, and `dream` P2[3]'s, whose record writes no `4F`, is a
+   * framed box at the top over the white-out. */
+  card_map01: { scene: 'map01', record: [2, 38], ticks: 480, every: 40 },
+  card_dream: { scene: 'dream', record: [2, 3], ticks: 3700, every: 20, taps: every(200, 3690, 45, 'Cross') },
   /* West Voz Forest's Bridge Grass (issue #629): with the first-visit beat seen, the Fertilizer
    * swaps the sprout for the bridge model and grows it across the river; on the first visit the
    * cutscene turns Vahn toward the grass, then toward Noa. */
@@ -235,6 +256,11 @@ SCENES.rules = { scene: 'town01', boot: true, ticks: 1080, every: 10, hold: [[43
   [360, 'R1'], [390, 'Down'], [410, 'Down'], [520, 'R1'], [540, 'Down'], [560, 'Right'],
   [590, 'R1'], [620, 'R1'], [640, 'Cross'], [670, 'Down'], [690, 'Cross'],
   ...every(710, 890, 12, 'Cross'), [900, 'Right'], [912, 'Cross'], [930, 'Start'], [980, 'Start'], [1040, 'Circle']] };
+/* A New Game from a cold boot: the title, the rules screen begun at once, then on through the
+ * opening (its movie, the hand-off to the first scene and the naming prompt) on a Cross a
+ * second. */
+SCENES.new_game = { scene: 'town01', boot: true, ticks: 3000, every: 30, taps: [
+  [20, 'Cross'], [140, 'Start'], [190, 'Cross'], [260, 'Start'], [300, 'Cross'], [330, 'Cross'], ...every(400, 2990, 60, 'Cross')] };
 /* The rules screen's Random tab from a cold boot: the randomizer on, then down its parts to the
  * last four (spell costs, gear stats, gear owners, weapon skill), each turned on. */
 SCENES.rules_random = { scene: 'town01', boot: true, ticks: 760, every: 20, taps: [
@@ -393,7 +419,22 @@ const MODES = {
   smaa: { native: ['--spatial-aa', 'smaa'], boxes: [], selects: { 'play-spatial-aa': 'smaa' } },
   fxaa: { native: ['--spatial-aa', 'fxaa'], boxes: [], selects: { 'play-spatial-aa': 'fxaa' } },
   taa: { native: ['--temporal-aa', 'taa'], boxes: [], selects: { 'play-temporal-aa': 'taa' } },
+  /* The temporal pass upscaling: the 3D half drawn at 1 / 1.5 and 1 / 2 of the shown size. */
+  taa_quality: { native: ['--temporal-aa', 'taa', '--temporal-aa-quality', 'quality'], boxes: [],
+    selects: { 'play-temporal-aa': 'taa', 'play-temporal-aa-quality': 'quality' } },
+  taa_performance: { native: ['--temporal-aa', 'taa', '--temporal-aa-quality', 'performance'], boxes: [],
+    selects: { 'play-temporal-aa': 'taa', 'play-temporal-aa-quality': 'performance' } },
   sharpen_vivid: { native: ['--sharpen', '50', '--color-grade', 'vivid'], boxes: [], selects: { 'play-sharpen': '50', 'play-color-grade': 'vivid' } },
+  /* Each enhancement on its own, for the sweep that pairs them one at a time. */
+  bloom: { native: [], options: 'bloom = true\n', boxes: ['play-bloom'] },
+  fog: { native: [], options: 'volumetric_fog = true\n', boxes: ['play-ground-fog'] },
+  sharpen: { native: ['--sharpen', '50'], boxes: [], selects: { 'play-sharpen': '50' } },
+  grade_vivid: { native: ['--color-grade', 'vivid'], boxes: [], selects: { 'play-color-grade': 'vivid' } },
+  sharp_bilinear: { native: ['--display-filter', 'sharp-bilinear'], boxes: [], selects: { 'play-display-filter': 'sharp-bilinear' } },
+  scanlines: { native: ['--display-filter', 'scanlines'], boxes: [], selects: { 'play-display-filter': 'scanlines' } },
+  crt: { native: ['--display-filter', 'crt'], boxes: [], selects: { 'play-display-filter': 'crt' } },
+  lcd: { native: ['--display-filter', 'lcd'], boxes: [], selects: { 'play-display-filter': 'lcd' } },
+  no_precise: { native: [], options: 'free_angle_movement = false\n', boxes: [], unboxes: ['play-precise-move'] },
   bilinear: { native: ['--texture-filter', 'bilinear'], boxes: [], selects: { 'play-texture-filter': 'bilinear' } },
   xbr: { native: ['--texture-filter', 'xbr'], boxes: [], selects: { 'play-texture-filter': 'xbr' } },
   /* Widescreen at a fixed shape: a scripted window and an automated page both draw 4:3 unless
@@ -512,6 +553,10 @@ async function pageRun(cfg) {
     view.enterExpansionMap(sc.pack.map, sc.pack.spawn || '');
   } else if (!pick) { seedRng(); view.enter(sc.scene); }
   if (sc.viaTown || sc.pack) seedRng();
+  /* ... and again once it has entered (`seed_debug_story_flags` after `--seed-party`), so a
+   * flag the scene's loader consumes - system flag 2, the place-name banner's gate - stays
+   * raised on both. */
+  for (const f of sc.flags || []) rt.set_system_flag(f, true);
   /* The window's `--play-record`, once the scene is entered. */
   if (sc.record && !rt.debug_play_record(sc.record[0], sc.record[1])) throw new Error('record refused');
   if (sc.seat && !rt.play_debug_seat(sc.seat[0], sc.seat[1])) throw new Error('seat refused');

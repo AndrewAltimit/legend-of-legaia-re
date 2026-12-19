@@ -219,6 +219,7 @@ impl World {
         self.battle_exit_party_reset();
         self.battle.escaped = false;
         self.battle.flee_frame = None;
+        self.battle.flee_halted = 0;
         self.battle.no_escape = false;
         self.battle.scripted_fight = false;
         self.battle.guarding = [false; 3];

@@ -94,12 +94,31 @@ fn main() -> eframe::Result {
     let monitors: Arc<Mutex<Vec<placement::Monitor>>> = Arc::default();
     let saved_pos = explorer.settings.window_pos;
     let zoom = legaia_explorer::settings::sane_zoom(explorer.settings.zoom);
+    // A first start (no window size remembered, no zoom chosen) on a large
+    // monitor the desktop leaves at 100% opens zoomed, in a window to match
+    // (`settings::first_start_view`); the app takes the zoom as if chosen.
+    let first_start = explorer.settings.window_size.is_none() && explorer.settings.zoom.is_none();
+    let first_zoom: Arc<Mutex<Option<f32>>> = Arc::default();
+    let first_zoom_out = first_zoom.clone();
     let seen = monitors.clone();
     let options = eframe::NativeOptions {
         viewport,
         centered: true,
         window_builder: Some(Box::new(move |b| {
             let monitors = seen.lock().map(|m| m.clone()).unwrap_or_default();
+            let b = match first_start
+                .then(|| placement::primary(&monitors))
+                .flatten()
+                .and_then(legaia_explorer::settings::first_start_view)
+            {
+                Some((z, size)) => {
+                    if let Ok(mut slot) = first_zoom_out.lock() {
+                        *slot = Some(z);
+                    }
+                    b.with_inner_size(size)
+                }
+                None => b,
+            };
             match placement::restore(saved_pos, zoom, &monitors) {
                 Some(pos) => b.with_position(pos),
                 None => b,
@@ -135,8 +154,11 @@ fn main() -> eframe::Result {
                 .is_none()
                 .then(|| legaia_explorer::gamepad::spawn(cc.egui_ctx.clone()))
                 .flatten();
+            let zoom = first_zoom.lock().ok().and_then(|z| *z);
             Ok(Box::new(
-                App::new(explorer, initial, auto).with_gamepad(pad),
+                App::new(explorer, initial, auto)
+                    .with_gamepad(pad)
+                    .with_first_start_zoom(zoom),
             ))
         }),
         &event_loop,

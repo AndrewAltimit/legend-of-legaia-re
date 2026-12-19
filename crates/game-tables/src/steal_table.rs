@@ -21,9 +21,9 @@
 //! anywhere is 7/185. A drop-order (`[item, chance]`) scan could not have faked
 //! the negative either; it tops out at 2/185.
 //!
-//! Independent of any scan: monster ids `187..190` are stealable here but have
-//! **no archive slot at all** (PROT 867 is 194 slots of `0x14000`, 186
-//! populated), so the record cannot be the source for those ids.
+//! The scan's 185 ids count `184..=186`, whose bytes are past the end of the
+//! table ([`ENTRY_COUNT`]); they are no steal rows, so the negative holds over
+//! the 182 that are.
 //! See `docs/reference/re-settled-threads.md`.
 //!
 //! ## Record layout (2 bytes, stride `0x02`)
@@ -53,10 +53,13 @@
 pub const TABLE_VA: u32 = 0x8007_7828;
 /// Per-id stride in bytes (one `[chance, item]` pair).
 pub const RECORD_STRIDE: usize = 0x02;
-/// Number of monster-id slots the table covers (`0..=255`; id 0 is the reserved
-/// sentinel, real monsters are 1-based). The retail archive populates ids up to
-/// ~190; covering the full byte id space keeps every reachable id in range.
-pub const ENTRY_COUNT: usize = 256;
+/// Number of monster-id rows in the table: ids `0..=183`, id 0 the reserved
+/// sentinel. The next table starts right behind it at `0x80077998`, the Rot
+/// limb ranges the battle draw `FUN_80048A08` reads (`docs/reference/
+/// memory-map/scus-data.md`). Its bytes read as steal rows would give the
+/// unseated Cort copies `184..=186` and the empty ids past them a Ra-Seru
+/// stage (`3%` of item `0x05`, ..), and a randomizer would write over them.
+pub const ENTRY_COUNT: usize = (0x8007_7998 - TABLE_VA as usize) / RECORD_STRIDE;
 
 /// PSX-EXE `t_addr` -> file-offset resolver. `SCUS_942.54` loads its data
 /// segment at `t_addr` from file offset `0x800` (same shape as the resolver in

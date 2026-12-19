@@ -377,6 +377,7 @@ impl<'a> MenuRects<'a> {
             let at_home = (lx, ly) == (home.0, home.1);
             let (ex, ey, w, h) = window_draw_extent(self, id);
             let drawn = frame((lx + ex, ly + ey, w, h));
+            let (dx, at_row) = (lx - home.0, ly == home.1);
             let home = frame(home);
             // The Status pager's triangles (`FUN_801D30A4`: kinds 2 / 3 at
             // WX-0x10 / WX+0x3A, WY-2, each 16x16) stand past the Condition
@@ -393,6 +394,16 @@ impl<'a> MenuRects<'a> {
             crate::ui_layout::WindowElement {
                 drawn,
                 home,
+                // A window slides along the axis of its park; a diagonal
+                // park leaves by a row as well, and keeps its stage path.
+                side: if at_row {
+                    crate::ui_layout::SideSlide::parked(
+                        [drawn[0] - dx, drawn[0] - dx + drawn[2]],
+                        dx,
+                    )
+                } else {
+                    None
+                },
                 // On a pending frame a window off its home stands on its
                 // park: not on the list, or not yet moved.
                 role: if pending && matches!(role, WindowRole::Open | WindowRole::Modal) && !at_home
@@ -2511,6 +2522,7 @@ mod clip_to_stage_tests {
             home: drawn,
             role: crate::ui_layout::WindowRole::Open,
             reach: None,
+            side: None,
         }
     }
 

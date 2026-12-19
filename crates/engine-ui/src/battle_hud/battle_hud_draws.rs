@@ -5,6 +5,7 @@ use crate::battle_hud_chrome::{
     STATUS_BADGE_PANEL_SEAT, STATUS_BADGE_SIZE, STATUS_BADGE_TAG_DY,
     message_banner_chrome_draws_for, message_banner_content, message_banner_text_draws_for,
 };
+use crate::hud_stack::HudPiece;
 
 /// Build the battle-HUD draw lists ([`BattleHudDraws`]).
 ///
@@ -91,6 +92,7 @@ pub fn battle_hud_draws_for(
     let mut text: Vec<TextDraw> = Vec::new();
     let mut sprites: Vec<SpriteDraw> = Vec::new();
     let mut glides: Vec<crate::ui_layout::Glide> = Vec::new();
+    let mut pieces = crate::hud_stack::HudPieces::default();
     // Solid rect in stage pixels (scaled into the surface).
     let stage_rect = |out: &mut Vec<TextDraw>, x: i32, y: i32, w: i32, h: i32, c: [f32; 4]| {
         if let Some(src) = frame.solid_src
@@ -518,6 +520,7 @@ pub fn battle_hud_draws_for(
             let py = PANEL_Y + frame.panels_dy;
             let (base, hp_tint, mp_tint, hp_figures, mp_figures) =
                 tints(slot, crate::battle_chrome::ReadoutSurface::Panel);
+            let panel_from = (text.len(), sprites.len());
             panel_plate(&mut text, &mut sprites, (px, py, PANEL_W, PANEL_H));
 
             // The name pen is retail's per-party-size anchor
@@ -697,6 +700,12 @@ pub fn battle_hud_draws_for(
                 }
             }
 
+            pieces.push(HudPiece::since(
+                PANEL_RECORDS[ordinal],
+                panel_from,
+                text.len(),
+                sprites.len(),
+            ));
             popup_anchor[*i] = (
                 origin.0 + (px + PANEL_W / 2) * scale,
                 origin.1 + (py - 16) * scale,
@@ -706,6 +715,8 @@ pub fn battle_hud_draws_for(
     if let Some(hole) = host_box_frame {
         cut_draws_under(&mut text, panel_text_from, hole, scale);
         cut_draws_under(&mut sprites, panel_sprites_from, hole, scale);
+        // Cut already, and by a box over every one of them.
+        pieces.clear();
     }
 
     // ---- Surface 2: the active-actor bar ----
@@ -827,6 +838,12 @@ pub fn battle_hud_draws_for(
             cut_draws_under(&mut text, text_from, hole, scale);
             cut_draws_under(&mut sprites, sprites_from, hole, scale);
         }
+        pieces.push(HudPiece::since(
+            0x07,
+            (text_from, sprites_from),
+            text.len(),
+            sprites.len(),
+        ));
         // The bar drops out under the roster panels rising in: joined with
         // them, it fell apart into three and followed each to its side.
         glides.push(crate::ui_layout::Glide::held(
@@ -887,6 +904,7 @@ pub fn battle_hud_draws_for(
             // opens (`frame.begin_tab_offset`).
             let (tab_dx, tab_dy) = frame.begin_tab_offset;
             begin_tab_glide(&mut glides, frame);
+            let from = (text.len(), sprites.len());
             plate_run(
                 &mut text,
                 &mut sprites,
@@ -903,6 +921,7 @@ pub fn battle_hud_draws_for(
                 BEGIN_TAB_Y + tab_dy + PLAQUE_CONTENT_DY,
                 ink,
             );
+            pieces.push(HudPiece::since(0x01, from, text.len(), sprites.len()));
             PLAQUE_BEHIND_TAB_X
         } else {
             PLAQUE_X
@@ -912,6 +931,7 @@ pub fn battle_hud_draws_for(
         // every later command-entry step snaps it, and the host's
         // `plaque_dy` is `0` there.
         let plaque_y = PLAQUE_Y + frame.plaque_dy;
+        let plaque_from = (text.len(), sprites.len());
         plate_run(
             &mut text,
             &mut sprites,
@@ -926,6 +946,12 @@ pub fn battle_hud_draws_for(
             stage_sprite(&mut sprites, src, content_x, content_y);
         }
         stage_text(&mut text, font, name, content_x + lead, content_y, ink);
+        pieces.push(HudPiece::since(
+            0x1A,
+            plaque_from,
+            text.len(),
+            sprites.len(),
+        ));
         // The chosen arm's chip rests at `width(name) + 0x54`: content
         // `0x54 - 0x44 = 16` px past the plaque's own content run, i.e. its
         // plate starts where the plaque's right cap ends.
@@ -963,6 +989,7 @@ pub fn battle_hud_draws_for(
             };
             if let Some((out, out_dy)) = frame.third_tab_outgoing.filter(|(l, _)| !l.is_empty()) {
                 let out_w = font.layout_ascii(out).advance_x as i32;
+                let from = (text.len(), sprites.len());
                 plate_run(
                     &mut text,
                     &mut sprites,
@@ -979,6 +1006,7 @@ pub fn battle_hud_draws_for(
                     PLAQUE_Y + out_dy + PLAQUE_CONTENT_DY,
                     ink,
                 );
+                pieces.push(HudPiece::since(0x3C, from, text.len(), sprites.len()));
             }
             let label_w = font.layout_ascii(label).advance_x as i32;
             let plate_w = interior(label_w, frame.third_tab_measured) + 2 * PLATE_CAP_W;
@@ -999,6 +1027,12 @@ pub fn battle_hud_draws_for(
                 PLAQUE_Y + dy + PLAQUE_CONTENT_DY,
                 ink,
             );
+            pieces.push(HudPiece::since(
+                if frame.third_tab_measured { 0x3B } else { 0x0C },
+                (text_from, sprites_from),
+                text.len(),
+                sprites.len(),
+            ));
             if let Some(((fx, fy), _, _)) = frame.third_tab_glide
                 && (dx, dy) != (0, 0)
             {
@@ -1011,11 +1045,13 @@ pub fn battle_hud_draws_for(
                     members: crate::ui_layout::glide_members(
                         text[text_from..].iter().chain(&sprites[sprites_from..]),
                     ),
+                    side: None,
                 });
             }
         }
     }
     if let Some(message) = banner {
+        let from = (text.len(), sprites.len());
         let banner_origin = (origin.0, origin.1 + frame.banner_dy * scale);
         // The class-0 nine-slice over its marbled fill, on the record's fixed
         // content box (`battle_hud_chrome::BANNER_BOX_W`).
@@ -1035,6 +1071,7 @@ pub fn battle_hud_draws_for(
         let mut rows = message_banner_text_draws_for(font, message);
         scale_stage_text_draws(&mut rows, banner_origin, scale as u32);
         text.extend(rows);
+        pieces.push(HudPiece::since(0x59, from, text.len(), sprites.len()));
     } else if frame.begin_tab && !frame.plaque_seat_taken {
         // The commit-confirm screen `0x6E`: the tab stays on its seat and
         // the plaque has gone back up behind the top edge, so the tab
@@ -1042,6 +1079,7 @@ pub fn battle_hud_draws_for(
         // `0x32` stands `Run` on the same seat at the same width (record 4).
         let (tab_dx, tab_dy) = frame.begin_tab_offset;
         begin_tab_glide(&mut glides, frame);
+        let from = (text.len(), sprites.len());
         plate_run(
             &mut text,
             &mut sprites,
@@ -1063,6 +1101,12 @@ pub fn battle_hud_draws_for(
             BEGIN_TAB_Y + tab_dy + PLAQUE_CONTENT_DY,
             ink,
         );
+        pieces.push(HudPiece::since(
+            if frame.run_tab { 0x04 } else { 0x01 },
+            from,
+            text.len(),
+            sprites.len(),
+        ));
     }
 
     // ---- The move-name label ----
@@ -1157,6 +1201,12 @@ pub fn battle_hud_draws_for(
             cut_draws_under(&mut text, plaque_text_from, hole, scale);
             cut_draws_under(&mut sprites, plaque_sprites_from, hole, scale);
         }
+        pieces.push(HudPiece::since(
+            0x51,
+            (plaque_text_from, plaque_sprites_from),
+            text.len(),
+            sprites.len(),
+        ));
     }
 
     // ---- The value window's name plates ----
@@ -1165,6 +1215,7 @@ pub fn battle_hud_draws_for(
     // fixed content width `0x3C` from the record, one per row of a cast
     // aimed at the whole monster row (`FUN_801E805C`'s flag pass).
     for (name, badge_index, x, dy) in frame.multi_plates {
+        let from = (text.len(), sprites.len());
         let badge = badge_index.and_then(|i| frame.badges.and_then(|b| b.element_badge(i)));
         let lead = if badge.is_some() {
             PLAQUE_BADGE_W + PLAQUE_BADGE_GAP
@@ -1185,6 +1236,8 @@ pub fn battle_hud_draws_for(
             stage_sprite(&mut sprites, src, *x, content_y);
         }
         stage_text(&mut text, font, name, *x + lead, content_y, ink);
+        // The four plates' keys run `9..=12`, apart from each other always.
+        pieces.push(HudPiece::since(0x60, from, text.len(), sprites.len()));
     }
 
     // ---- The target-select plaque ----
@@ -1198,16 +1251,17 @@ pub fn battle_hud_draws_for(
     // left, slides from its own rest seat out to its disc seat `x = 328`.
     if let Some((name, badge_index)) = frame.target_select.filter(|(n, _)| !n.is_empty()) {
         use crate::battle_chrome as chrome;
+        use crate::ui_layout::{Glide, SideSlide, glide_members};
         let glide = frame.target_select_glide.filter(|(e, t)| e < t);
         let seat = |from: i32, to: i32| match glide {
             Some((e, t)) => from + (to - from) * i32::from(e) / i32::from(t.max(1)),
             None => to,
         };
-        let plaque = |text: &mut Vec<TextDraw>,
-                      sprites: &mut Vec<SpriteDraw>,
-                      name: &str,
-                      badge_index: Option<u8>,
-                      incoming: bool| {
+        let mut plaque = |text: &mut Vec<TextDraw>,
+                          sprites: &mut Vec<SpriteDraw>,
+                          name: &str,
+                          badge_index: Option<u8>,
+                          incoming: bool| {
             let name_w = font.layout_ascii(name).advance_x as i32;
             let badge = badge_index.and_then(|i| frame.badges.and_then(|b| b.element_badge(i)));
             let lead = if badge.is_some() {
@@ -1238,11 +1292,35 @@ pub fn battle_hud_draws_for(
                 seat(i32::from(rest), i32::from(chrome::TARGET_SELECT_OUT_X))
             };
             let y = i32::from(y);
+            let (text_from, sprites_from) = (text.len(), sprites.len());
             plate_run(text, sprites, x - PLATE_CAP_W, y - 6, interior, false);
             if let Some(src) = badge {
                 stage_sprite(sprites, src, x, y - 2);
             }
             stage_text(text, font, name, x + lead, y - 2, ink);
+            pieces.push(HudPiece::since(
+                if incoming { 0x29 } else { 0x2A },
+                (text_from, sprites_from),
+                text.len(),
+                sprites.len(),
+            ));
+            let (rest, off) = (
+                i32::from(rest),
+                i32::from(if incoming {
+                    start
+                } else {
+                    chrome::TARGET_SELECT_OUT_X
+                }) - i32::from(rest),
+            );
+            let left = rest - PLATE_CAP_W;
+            let width = interior + 2 * PLATE_CAP_W;
+            if let Some(side) = SideSlide::new([left, left + width], x - rest, off) {
+                glides.push(Glide::sliding(
+                    [left, y - 6, width, PLATE_H],
+                    glide_members(text[text_from..].iter().chain(&sprites[sprites_from..])),
+                    Some(side),
+                ));
+            }
         };
         if glide.is_some()
             && let Some((out_name, out_badge)) =
@@ -1261,16 +1339,20 @@ pub fn battle_hud_draws_for(
     // plate class (kind `2`): pen `(x, y - 2)`, plate `(x - 8, y - 6)`.
     // An element whose content is empty (Spirit's target) draws nothing.
     if !frame.commit_log.is_empty() {
+        use crate::ui_layout::{Glide, SideSlide, glide_members};
         use legaia_engine_battle_vm::battle_commit_log as log;
         let width = |t: &str| font.layout_ascii(t).advance_x as u16;
         let commits: Vec<log::LogCommit> =
             frame.commit_log.iter().map(|r| r.commit(width)).collect();
-        for (row, elements) in frame
+        for (n, (row, elements)) in frame
             .commit_log
             .iter()
             .zip(log::commit_log_layout(&commits))
+            .enumerate()
         {
             let content = [row.name.as_str(), row.command.as_str(), row.target_text()];
+            // The row's plates slide as one.
+            let mut plates = Vec::new();
             for (k, (el, content)) in elements.iter().zip(content).enumerate() {
                 if content.is_empty() {
                     continue;
@@ -1279,6 +1361,7 @@ pub fn battle_hud_draws_for(
                     i32::from(el.x) + i32::from(row.slide_x),
                     i32::from(el.y) + i32::from(row.slide_y[k]),
                 );
+                let (text_from, sprites_from) = (text.len(), sprites.len());
                 plate_run(
                     &mut text,
                     &mut sprites,
@@ -1301,6 +1384,36 @@ pub fn battle_hud_draws_for(
                     None => 0,
                 };
                 stage_text(&mut text, font, content, x + lead, y - 2, READOUT_NORMAL);
+                pieces.push(HudPiece::since(
+                    0x2B + (3 * n + k) as u8,
+                    (text_from, sprites_from),
+                    text.len(),
+                    sprites.len(),
+                ));
+                let rest = [
+                    i32::from(el.x) - PLATE_CAP_W,
+                    y - 6,
+                    i32::from(el.width) + 2 * PLATE_CAP_W,
+                    PLATE_H,
+                ];
+                plates.push((
+                    rest,
+                    glide_members(text[text_from..].iter().chain(&sprites[sprites_from..])),
+                ));
+            }
+            let left = plates.iter().map(|(r, _)| r[0]).min().unwrap_or(0);
+            let right = plates.iter().map(|(r, _)| r[0] + r[2]).max().unwrap_or(0);
+            let side = SideSlide::new(
+                [left, right],
+                i32::from(row.slide_x),
+                i32::from(log::EXIT_DX),
+            );
+            if side.is_some() {
+                glides.extend(
+                    plates
+                        .into_iter()
+                        .map(|(rest, members)| Glide::sliding(rest, members, side)),
+                );
             }
         }
     }
@@ -1370,6 +1483,7 @@ pub fn battle_hud_draws_for(
     // (`frame.message_bar_dy`).
     if let Some(message) = message_bar.filter(|_| !bar_covered) {
         let dy = frame.message_bar_dy;
+        let from = (text.len(), sprites.len());
         let pen = (BAR_NAME.0, BAR_NAME.1 + dy);
         match frame.chrome {
             Some(rects) => sprites.extend(crate::battle_hud_chrome::class0_frame_draws_at(
@@ -1415,6 +1529,7 @@ pub fn battle_hud_draws_for(
         let mut draws = text_draws_for(&font.layout(&bytes), pen, ink);
         scale_stage_text_draws(&mut draws, origin, scale as u32);
         text.extend(draws);
+        pieces.push(HudPiece::since(0x5B, from, text.len(), sprites.len()));
     }
 
     // ---- The ring's AP plate ----
@@ -1424,6 +1539,7 @@ pub fn battle_hud_draws_for(
     // own AP-gauge widget, so it samples the same atlas pieces the arts
     // input's copy does.
     if let (Some(value), Some(rects)) = (frame.ap_plate_value, frame.chrome) {
+        let from = sprites.len();
         sprites.extend(crate::arts_input::ap_plate_draws(
             &crate::arts_input::ApPlateRects {
                 cap: rects.gauge_cap,
@@ -1440,6 +1556,16 @@ pub fn battle_hud_draws_for(
             // moves the whole plate.
             (origin.0 + frame.ap_plate_dx * scale, origin.1),
             scale as u32,
+        ));
+        pieces.push(HudPiece::since(
+            0x52,
+            (text.len(), from),
+            text.len(),
+            sprites.len(),
+        ));
+        glides.extend(crate::arts_input::ap_plate_glide(
+            &sprites[from..],
+            frame.ap_plate_dx,
         ));
     }
 
@@ -1622,8 +1748,12 @@ pub fn battle_hud_draws_for(
         text,
         sprites,
         glides,
+        pieces,
     }
 }
+
+/// The three roster panels' placement records.
+const PANEL_RECORDS: [u8; 3] = [0x06, 0x4E, 0x4F];
 
 /// The `Begin` / `Run` tab's walk from the round prompt up to its trail
 /// seat, for the UI layout: the prompt is the HUD's centre, the trail its
@@ -1647,6 +1777,7 @@ fn begin_tab_glide(glides: &mut Vec<crate::ui_layout::Glide>, frame: &BattleHudF
         from: rect(fx, fy),
         to: rect(0, 0),
         members: Vec::new(),
+        side: None,
     });
 }
 

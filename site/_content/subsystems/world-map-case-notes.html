@@ -73,6 +73,7 @@
   <p>The other landmarks bound to clips are on the Drake and Sebucus maps, and also select a branch on a flag. Sebucus&rsquo;s three hold their first frame once flag <code>0x1D5</code> is set and loop while it is clear. Every retail Sebucus state has them still. Both play hosts pose all of them, including the shell, from the clip.</p>
   <h3 id="hover-heights">Actors with a scripted height</h3>
   <p>Zora&rsquo;s Floating Castle uses the hover bit. Its <code>map03</code> placement selects one of four authored positions from the story word, sets the bit and a height of 900, and its motion stream moves it across the kingdom. The Karisto cart holds its height in the same way.</p>
+  <p>On the Sebucus map the cart stands at its station. On the Karisto map it leaves for the next station: the scene script waits 240 vsyncs, then draws a random number every frame with a 1 in 256 chance to start the trip, so the departure time differs on every visit. The cart moves 4 units a frame for the first 32 frames and 8 units a frame after that.</p>
   <h3 id="window-edge">Landmarks beyond the visible-tile window</h3>
   <p>The visible-tile window hides Sebucus&rsquo;s far wall and causeway. Drawn anyway, they would appear over the horizon as a bright line where retail shows the sky.</p>
 </section>

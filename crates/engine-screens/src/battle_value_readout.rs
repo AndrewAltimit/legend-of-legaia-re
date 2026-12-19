@@ -63,18 +63,23 @@ pub struct ValueRun {
 /// `gte` is the frame's battle matrix where the host projects as the console
 /// does (PSX mode; [`legaia_engine_ui::battle_numerals::popup_square_gte`]),
 /// `None` for the float projection.
+///
+/// `side` is how many stage pixels the picture shows past each side of the
+/// stage under a widened layout (`ui_layout::LayoutFrame::side_room`; `0` at
+/// 4:3): the cluster slides in from that far out ([`widened_slide`]).
 pub fn battle_value_readout_layout(
     world: &World,
     hud: &BattleHud,
     vp: &[f32; 16],
     world_scale: f32,
     gte: Option<&legaia_render_kernels::gte::FieldGteView>,
+    side: i32,
 ) -> Option<ValueReadoutLayout> {
     // The anchor rides its body on the drawn phase
     // (`World::battle_draw_readout_trio`, the smooth battle camera's frame;
     // the live trio off), so a numeral keeps the place over the drawn body
     // it holds over the live one.
-    battle_value_readout_layout_with(world, hud, vp, world_scale, gte, |slot| {
+    battle_value_readout_layout_with(world, hud, vp, world_scale, gte, side, |slot| {
         world.battle_draw_readout_trio(usize::from(slot))
     })
 }
@@ -87,6 +92,7 @@ pub fn battle_value_readout_layout_with(
     vp: &[f32; 16],
     world_scale: f32,
     gte: Option<&legaia_render_kernels::gte::FieldGteView>,
+    side: i32,
     trio_of: impl Fn(u8) -> Option<[f32; 3]>,
 ) -> Option<ValueReadoutLayout> {
     if world.mode != SceneMode::Battle {
@@ -98,12 +104,20 @@ pub fn battle_value_readout_layout_with(
     }
     let words = &world.toggles.region_rules.combo_labels;
     let cluster = match multi {
-        Some(m) => Some(vr::multi_row_cluster_in(words, &m.values(), m.slide())),
-        None => hud
-            .combo
-            .as_ref()
-            .filter(|c| !c.hidden)
-            .map(|c| vr::combo_cluster_in(words, c.style, c.hits, c.total, c.slide())),
+        Some(m) => Some(vr::multi_row_cluster_in(
+            words,
+            &m.values(),
+            widened_slide(m.slide(), side),
+        )),
+        None => hud.combo.as_ref().filter(|c| !c.hidden).map(|c| {
+            vr::combo_cluster_in(
+                words,
+                c.style,
+                c.hits,
+                c.total,
+                widened_slide(c.slide(), side),
+            )
+        }),
     };
     let heal_tint = world.toggles.heal_numerals;
     let mut runs = Vec::new();
@@ -153,6 +167,16 @@ pub fn battle_value_readout_layout_with(
         }
     }
     Some((cluster, runs))
+}
+
+/// The hit counter's slide on a picture showing `side` stage pixels past each
+/// side of the stage: its seat (`x = 328`, or the left rows' mirror) stands
+/// past the picture's edge, as every battle HUD piece's does
+/// (`legaia_engine_ui::ui_layout::SideSlide`).
+fn widened_slide(slide: i32, side: i32) -> i32 {
+    let rest = [vr::COMBO_ANCHOR_REST_X, vr::COMBO_VALUE_RIGHT_X];
+    legaia_engine_ui::ui_layout::SideSlide::new(rest, slide, vr::COMBO_SLIDE_IN_X)
+        .map_or(slide, |s| s.widened_dx(side))
 }
 
 /// The layout as retail's own 24x24 numeral cells off the resident battle
@@ -260,7 +284,7 @@ mod tests {
         hud.push_heal(0, 200);
         hud.push_damage(3, 326);
         hud.tick_frame(Some(2));
-        battle_value_readout_layout_with(&world, &hud, &far_vp(), 1.0, None, |_| Some([0.0; 3]))
+        battle_value_readout_layout_with(&world, &hud, &far_vp(), 1.0, None, 0, |_| Some([0.0; 3]))
             .expect("two live numerals")
     }
 

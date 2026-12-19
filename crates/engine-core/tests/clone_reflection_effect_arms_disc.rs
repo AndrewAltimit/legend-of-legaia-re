@@ -295,6 +295,9 @@ fn clone_reflection_effect_arms_run_on_real_scene_bytecode() {
 
         let mut w = world_at(site);
         seat_source(&mut w, src_id, (0x0140, 0x0280));
+        // From a record with nothing behind it: the clone waits for the next
+        // walk, so its whole life is the handler passes below.
+        w.field_vm.in_spawned_record_slice = true;
         w.step_field().expect("step the clone instruction");
         assert_eq!(
             w.field_pc,

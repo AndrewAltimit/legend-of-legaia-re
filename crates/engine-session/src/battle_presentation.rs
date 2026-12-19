@@ -127,7 +127,9 @@ impl<S: AudioSink> BootSession<S> {
         let world = &mut self.host.world;
         let hit_fx = world.drain_battle_hit_fx();
         for f in &hit_fx {
-            if f.is_heal {
+            if f.numeral_only {
+                hud.push_numeral(DamagePopup::damage(f.target_slot, f.amount));
+            } else if f.is_heal {
                 hud.push_heal(f.target_slot, f.amount);
             } else if f.is_crit {
                 hud.push_popup(DamagePopup::damage(f.target_slot, f.amount).crit());

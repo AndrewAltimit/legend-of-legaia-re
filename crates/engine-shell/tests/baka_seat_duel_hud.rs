@@ -105,7 +105,7 @@ fn a_seated_duel_draws_the_duel_hud() {
         "the HUD art decodes off the disc"
     );
 
-    let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight);
+    let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight, 0);
     let bars = prims
         .iter()
         .filter(|p| matches!(p, ScreenPrim::Flat(q) if q.gouraud.is_some()))
@@ -202,7 +202,7 @@ fn select_in_a_seated_duel_opens_the_pause_menu() {
     let mut surface = BakaDuelSurface::default();
     let read = |i: usize| index.entry_bytes(i as u32).ok().map(|b| b.to_vec());
     assert!(surface.frame(read, Some(fight)).is_some(), "duel surface");
-    let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight);
+    let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight, 0);
     assert!(
         prims
             .iter()
@@ -273,7 +273,7 @@ fn the_title_card_red_flash_is_drawn() {
     let read = |i: usize| index.entry_bytes(i as u32).ok().map(|b| b.to_vec());
     assert!(surface.frame(read, Some(fight)).is_some(), "duel surface");
     assert!(surface.hud_art_resident(), "the HUD art decodes");
-    let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight);
+    let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight, 0);
     assert!(
         prims.iter().any(|p| matches!(p, ScreenPrim::Flat(q)
             if q.semi_transparent && q.abr_mode == 1 && q.color[..3] == [0xFF, 0, 0]

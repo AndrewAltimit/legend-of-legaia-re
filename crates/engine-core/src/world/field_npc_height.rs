@@ -111,7 +111,13 @@ impl World {
                         .insert(slot, rotate_toward_clamped(prev, floor, rate));
                 }
                 // A dead actor (`+0x5C < 0`) keeps whatever Y it had.
-                FieldActorHeight::Hold => {}
+                // Nor does a culled one, whose last Y under a held height is
+                // the context's (a `4C 42` writes both, `0x801E1204` / `0x801E1210`).
+                FieldActorHeight::Hold => {
+                    if let Some(y) = self.held_placement_y(slot) {
+                        self.npcs.glide_y.insert(slot, y);
+                    }
+                }
                 // The script-held height: `-(+0x8E)`, not a floor sample.
                 // The arm's store is the actor's own `+0x16` (`0x8003BCF4`),
                 // so the placement's context carries the height too: a

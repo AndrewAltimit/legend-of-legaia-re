@@ -265,6 +265,27 @@ impl LegaiaRuntime {
         }
     }
 
+    /// The stage pixels the picture shows past each side of the stage, for a
+    /// surface the UI layout does not place; `0` at 4:3 and under Original.
+    pub(crate) fn side_room(&self) -> i32 {
+        legaia_engine_ui::ui_layout::side_room(
+            self.ui_layout_preset(),
+            self.page_toggles.view_widen,
+        )
+    }
+
+    /// The session's UI layout preset.
+    pub(crate) fn ui_layout_preset(&self) -> UiLayoutPreset {
+        self.page_toggles.ui_layout_override.unwrap_or_else(|| {
+            if self.options_state.ui_layout_follows_touch() {
+                self.options_state
+                    .effective_ui_layout(self.touch_layout_shown())
+            } else {
+                self.options_state.ui_layout
+            }
+        })
+    }
+
     /// The session's preset and the frame it places in on the canvas, `None`
     /// under *Original*. The canvas is the view, except while *Pillarbox
     /// cutscenes* holds a scripted shot at 4:3: then the frame is the 4:3
@@ -276,14 +297,7 @@ impl LegaiaRuntime {
         surface_w: u32,
         surface_h: u32,
     ) -> Option<(UiLayoutPreset, legaia_engine_ui::ui_layout::LayoutFrame)> {
-        let preset = self.page_toggles.ui_layout_override.unwrap_or_else(|| {
-            if self.options_state.ui_layout_follows_touch() {
-                self.options_state
-                    .effective_ui_layout(self.touch_layout_shown())
-            } else {
-                self.options_state.ui_layout
-            }
-        });
+        let preset = self.ui_layout_preset();
         if preset == UiLayoutPreset::Original {
             return None;
         }
@@ -343,22 +357,22 @@ impl LegaiaRuntime {
             })
     }
 
-    /// [`Self::apply_ui_layout`] with the elements named: the window-placed
-    /// families (`ui_layout::apply_windows`: the pause menu, the shops).
-    pub(crate) fn apply_ui_layout_windows(
+    /// Place the shop family's lists by window and stack its windows there
+    /// (`shop_screen::ShopStacking::place`).
+    pub(crate) fn apply_ui_layout_shop(
         &self,
-        group: legaia_engine_ui::ui_layout::UiGroup,
-        surface_w: u32,
-        surface_h: u32,
-        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        (surface_w, surface_h): (u32, u32),
+        sprites: &mut [legaia_engine_ui::SpriteDraw],
+        texts: &mut [legaia_engine_ui::TextDraw],
         windows: &[legaia_engine_ui::ui_layout::WindowElement],
+        stacking: &legaia_engine_ui::shop_screen::ShopStacking,
     ) {
         if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
-            legaia_engine_ui::ui_layout::apply_windows(preset, group, &frame, layers, windows);
+            stacking.place(preset, &frame, sprites, texts, windows);
         }
     }
 
-    /// [`Self::apply_ui_layout_windows`] for lists clipped to the stage,
+    /// [`Self::apply_ui_layout`] with the elements named, for lists clipped to the stage,
     /// measured whole (`ui_layout::apply_windows_measured`: the pause
     /// menu).
     pub(crate) fn apply_ui_layout_windows_measured(

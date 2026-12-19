@@ -121,6 +121,7 @@ impl World {
                     amount: roll.clamp(0, i32::from(u16::MAX)) as u16,
                     is_heal: false,
                     is_crit: false,
+                    numeral_only: false,
                 });
         }
     }

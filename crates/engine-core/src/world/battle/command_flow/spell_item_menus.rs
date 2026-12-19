@@ -1091,6 +1091,7 @@ impl World {
                 amount,
                 is_heal: true,
                 is_crit: false,
+                numeral_only: false,
             });
         }
     }
@@ -1101,7 +1102,7 @@ impl World {
         outcome: legaia_engine_menus::items::ItemOutcome,
     ) {
         use legaia_engine_menus::items::ItemOutcome;
-        let (amount, is_heal) = match outcome {
+        let (amount, is_heal, numeral_only) = match outcome {
             // Retail throws no numeral for a restore. The applier's HP / MP
             // / revive arms write the pool and the readout word `+0x10` and
             // push nothing onto the ring (`FUN_800402F4` has no `ctx[+0x83C]`
@@ -1120,12 +1121,14 @@ impl World {
                 self.push_heal_numeral(target_slot, hp_after);
                 return;
             }
-            ItemOutcome::DamageDealt { amount } => (amount, false),
+            ItemOutcome::DamageDealt { amount } => (amount, false, false),
             // The Point Card strike pops its spent amount as a damage number,
             // which is what retail's `FUN_801F44A0(amount, slot)` call in the
-            // selector-`0x0E` arm does.
+            // selector-`0x0E` arm does (`0x800420D4`). The call is bare: the
+            // applier calls no damage wrapper and stores no readout flag, so
+            // the number rises without a cluster.
             ItemOutcome::PointCardSpent { spent, .. } => {
-                (spent.min(u32::from(u16::MAX)) as u16, false)
+                (spent.min(u32::from(u16::MAX)) as u16, false, true)
             }
             // Cures / capture / escape / stat boosts / art learns / no-effect:
             // no number.
@@ -1139,6 +1142,7 @@ impl World {
             amount,
             is_heal,
             is_crit: false,
+            numeral_only,
         });
     }
 }

@@ -108,6 +108,10 @@ impl World {
     pub(crate) fn play_object_prop_clip(&mut self, key: u16, clip: u8, flags: u16, rate: i16) {
         let meta = self.props.bank.clip_meta(clip);
         let late = self.slice_after_prop_tick();
+        // The move write a re-stage's hold waits on.
+        if let Some(anchor) = self.object_key_anchor(usize::from(key)) {
+            self.props.bank.restaged.remove(&anchor);
+        }
         if let Some(p) = self.object_prop_mut(key) {
             if p.anim.anim_id != clip {
                 let Some((frames, scaled, div)) = meta else {
@@ -126,6 +130,62 @@ impl World {
             if late {
                 self.props.late_ticks.push(key);
             }
+        }
+    }
+
+    /// A model re-stage in a placed prop's spawn pass (`FUN_80024E08`,
+    /// `+0x5C = 0`, ahead of the consumer's first bind): the prop object
+    /// `key` holds no clip. Its cursor and control word stay, as the
+    /// re-stage leaves `+0x68` and `+0x62`; the anim tick steps nothing
+    /// while no clip is bound, and the window draws an unbound prop with
+    /// its live model, unposed.
+    ///
+    /// REF: FUN_80024E08, FUN_800204F8 (`blez a0` at `0x8002052C`)
+    pub(crate) fn unbind_object_prop_clip(&mut self, key: u16) {
+        if let Some(p) = self.object_prop_mut(key) {
+            p.anim.anim_id = 0;
+        }
+    }
+
+    /// Whether the placed prop on anchor tile `anchor` draws unposed: its
+    /// spawn pass re-staged it and nothing has bound a clip since
+    /// ([`Self::unbind_object_prop_clip`]). The one question both hosts ask
+    /// before they pose a placement that carries a header clip.
+    pub fn placed_prop_unposed(&self, anchor: (u8, u8)) -> bool {
+        self.props
+            .bank
+            .props
+            .get(&anchor)
+            .is_some_and(|p| p.anim.anim_id == 0)
+    }
+
+    /// The scene-bank model a posed prop on `anchor` draws in place of its
+    /// placed mesh: a re-stage of its record's object
+    /// ([`Self::object_live_models`]), below the player bank.
+    pub fn placed_prop_live_model(&self, anchor: (u8, u8)) -> Option<usize> {
+        let record = self.props.bank.props.get(&anchor)?.record;
+        self.npcs
+            .object_models
+            .get(&record)
+            .filter(|&&id| (0..0xF0).contains(&id))
+            .map(|&id| id as usize)
+    }
+
+    /// A model re-stage on a prop whose clip the consumer has bound
+    /// (`FUN_80024E08` past the spawn pass): `+0x5C = 0` stops the consumer
+    /// (`blez a0` at `0x8002052C`) while the clip pointer `+0x4C`, the
+    /// cursor `+0x68` and the posed draw kind `+0x56 = 1` stay
+    /// (`FUN_80020F88` rewrites the kind only under `+0x10 & 0x100000`,
+    /// which `FUN_80024E08` masks out around the call), so the new model
+    /// draws posed off the old clip at the frozen cursor until a script
+    /// writes the next move.
+    ///
+    /// REF: FUN_80024E08, FUN_80020F88 (0x80021040..0x800210AC), FUN_800204F8
+    pub(crate) fn hold_object_prop_clip(&mut self, key: u16) {
+        if let Some(anchor) = self.object_key_anchor(usize::from(key))
+            && self.props.bank.props.contains_key(&anchor)
+        {
+            self.props.bank.restaged.insert(anchor);
         }
     }
 
@@ -394,6 +454,44 @@ impl World {
                 ch.ctx.local_flags = flags;
             }
         }
+    }
+
+    /// Capture alignment: bind `clip` on the placement whose record is
+    /// `record` as a script's `A2 <id> <clip>` does - the request word, the
+    /// control word and the host's re-target cue - where the placement
+    /// stands on another clip. Returns whether it asked for a bind; the
+    /// cursor is seated once the host has taken it
+    /// ([`Self::seed_object_prop_clip`]). A battle-end film's return only:
+    /// the clip a cutscene ahead of the fight left bound is history the
+    /// replay's fresh scene does not hold (`korb3`'s sword, placement
+    /// `0x22`, on clip `43` from `P2[2]`'s `A2 22 2B`).
+    pub fn seed_placement_clip_bind(&mut self, record: usize, clip: u8, flags: u16) -> bool {
+        let Some(ch) = self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| !c.object_bind && usize::from(c.ctx.script_id) == record)
+        else {
+            return false;
+        };
+        let Ok(slot) = u8::try_from(ch.placement_index) else {
+            return false;
+        };
+        if self
+            .npcs
+            .clip_cursors
+            .get(&slot)
+            .is_some_and(|c| c.anim_id == clip)
+        {
+            return false;
+        }
+        ch.ctx.move_id = u16::from(clip);
+        ch.ctx.local_flags = flags;
+        self.npcs.anim_cues.insert(slot, (1, clip, Vec::new()));
+        self.npcs.poked_cues.insert(slot);
+        self.npcs.poke_flags.insert(slot, flags);
+        self.script_npc_move(slot, clip);
+        true
     }
 
     /// Advance the placed-prop layer one field tick: step the clips, step an
@@ -1754,12 +1852,19 @@ pub(in crate::world) fn step_npc_word_op(
 /// The actor-word ops a prop run routes onto another placed object
 /// ([`World::cross_context_object_prop`]): the clip-control word `+0x62`
 /// (`2B` / `2C` / `2D`, `4C 35` / `4C 36`), the flag word `+0x10` (`31` /
-/// `32` / `33`) and the rate `+0x6A` (`4C 41`). Any other op on an object
-/// keeps the stand-in context.
+/// `32` / `33`), the rate `+0x6A` (`4C 41`), the move `+0x5C` (`22`) and the
+/// model `+0x64` (`4C 50`). Any other op on an object keeps the stand-in
+/// context.
+///
+/// The last two arms run on the resolved actor like the rest (`s5`:
+/// `0x801DEA88..0x801DEAB8`, `0x801E1818`). `korb3`'s two big switches re-stage a
+/// gate panel and play its clip (`CC 13 50 37`, `A2 13 02`); kept on the
+/// switch's own context, the panel stayed as it stood until the scene was
+/// entered again.
 fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
     match bytecode.get(pc).map(|b| b & 0x7F) {
-        Some(0x2B..=0x2D | 0x31..=0x33) => true,
-        Some(0x4C) => matches!(bytecode.get(pc + 2), Some(0x35 | 0x36 | 0x41)),
+        Some(0x22 | 0x2B..=0x2D | 0x31..=0x33) => true,
+        Some(0x4C) => matches!(bytecode.get(pc + 2), Some(0x35 | 0x36 | 0x41 | 0x50)),
         _ => false,
     }
 }
@@ -2166,6 +2271,34 @@ mod tests {
             },
         );
         (w, anchor)
+    }
+
+    /// A model re-stage past the spawn pass stops the prop's clip where it
+    /// stands and leaves it posed; in the spawn pass it leaves no clip.
+    #[test]
+    fn a_restage_holds_a_bound_clip_and_drops_an_unbound_one() {
+        let (mut w, anchor) = world_with_switch();
+        let before = w.props.bank.props[&anchor].anim.cursor;
+        w.props.bank.tick_anims();
+        let moved = w.props.bank.props[&anchor].anim.cursor;
+        assert_ne!(moved, before);
+        w.hold_object_prop_clip(33);
+        for _ in 0..5 {
+            w.props.bank.tick_anims();
+        }
+        let held = w.props.bank.props[&anchor].anim;
+        assert_eq!(
+            (held.cursor, held.anim_id),
+            (moved, 1),
+            "frozen, still posed"
+        );
+        assert!(!w.placed_prop_unposed(anchor));
+        w.unbind_object_prop_clip(33);
+        assert!(w.placed_prop_unposed(anchor), "the spawn pass's re-stage");
+        w.npcs.object_models.insert(33, 56);
+        assert_eq!(w.placed_prop_live_model(anchor), Some(56));
+        w.npcs.object_models.insert(33, 0xF1);
+        assert_eq!(w.placed_prop_live_model(anchor), None, "a player-bank id");
     }
 
     /// A script that moves a placed object's actor from another context
@@ -2871,6 +3004,45 @@ mod tests {
             Some(4),
             "the ExecMove binds the player's clip cursor"
         );
+    }
+
+    /// A touched switch re-stages another placed object and plays its clip
+    /// on that object's actor (`korb3` `P0[18]`: `CC 13 50 37`, `A2 13 02`):
+    /// the panel takes the model and the clip, the switch keeps its own.
+    #[test]
+    fn a_switchs_restage_and_move_land_on_the_other_object() {
+        let (mut w, switch) = world_with_switch();
+        let record = vec![
+            0x00, 0x00, // header
+            0xCC, 0x13, 0x50, 0x37, 0x00, // model 55 on object 19
+            0x4A, 0x04, 0x00, // WaitFrames
+            0xA2, 0x13, 0x01, // ExecMove object 19 move 1
+            0x21,
+        ];
+        w.props.bank.props.get_mut(&switch).unwrap().record_body = std::sync::Arc::new(record);
+        let panel = (39, 27);
+        let mut p = w.props.bank.props[&switch].clone();
+        p.record = 19;
+        p.record_body = std::sync::Arc::new(vec![0x00, 0x00, 0x21]);
+        p.anim.cursor = 16;
+        p.cflags = 0;
+        w.props.bank.props.insert(panel, p);
+        assert!(w.start_prop_interaction(switch));
+        w.tick_prop_interactions();
+        assert_eq!(w.placed_prop_live_model(panel), Some(55));
+        assert_eq!(w.placed_prop_live_model(switch), None);
+        assert!(
+            w.props.bank.restaged.contains(&panel),
+            "held until the move"
+        );
+        assert!(!w.placed_prop_unposed(panel));
+        let mut ticks = 0;
+        while w.dialog.inline.is_some() && ticks < 60 {
+            w.tick_prop_interactions();
+            ticks += 1;
+        }
+        assert!(!w.props.bank.restaged.contains(&panel));
+        assert!(w.props.bank.props[&panel].anim.cursor < 16, "re-pointed");
     }
 
     /// A prop record's `CC <id> ..` sub-ops on a placement's actor land on

@@ -631,6 +631,9 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
                 .find(|(i, _)| *i == id)
                 .map_or((0, 0), |(_, o)| *o);
             ui::ui_layout::WindowElement {
+                side: (dy == 0)
+                    .then(|| ui::ui_layout::SideSlide::parked([x, x + w], dx))
+                    .flatten(),
                 drawn: [x + dx, y + dy, w, h],
                 home: [x, y, w, h],
                 role: if id == WIN_POINT_CARD {
@@ -913,6 +916,7 @@ pub fn gold_shop_screen(
         ss::ShopScreenDraws {
             texts: std::mem::take(&mut win.texts),
             sprites: Vec::new(),
+            ..Default::default()
         },
     ));
     groups.push((None, marks));
@@ -922,6 +926,7 @@ pub fn gold_shop_screen(
         &ctx,
         &shop_slide_offsets(inputs.table, &menu.shop_slide_motion()),
         groups,
+        inputs.clip_by_window,
     );
     // The Point Card toast draws over everything: its frame after every
     // other window's sprites, its text after every other window's text, and

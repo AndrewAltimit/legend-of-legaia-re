@@ -70,31 +70,6 @@ impl LegaiaRuntime {
         )
     }
 
-    /// The **arts command-input** chrome for the browser play page:
-    /// `(sprites, texts)`. The sprites are the shared composition
-    /// (`legaia_engine_screens::battle_screens::arts_input_chrome_draws`, the
-    /// native window's call too), placed by the stage `origin` / `scale`; the
-    /// screen is baked art, so the text half is always empty - the Begin |
-    /// Reselect pick is the party's commit confirm, drawn by the command-chip
-    /// cluster.
-    pub(crate) fn arts_input_stage_draws(
-        &self,
-        _font: &legaia_font::Font,
-        chrome: Option<&ui::SaveMenuAtlasRects>,
-        origin: (i32, i32),
-        scale: u32,
-    ) -> (Vec<ui::SpriteDraw>, Vec<TextDraw>) {
-        let Some(world) = self.scene_host.host().map(|h| &h.world) else {
-            return (Vec::new(), Vec::new());
-        };
-        (
-            legaia_engine_screens::battle_screens::arts_input_chrome_draws(
-                world, chrome, origin, scale,
-            ),
-            Vec::new(),
-        )
-    }
-
     /// The shared battle screens' inputs, borrowed from this page's holders;
     /// `None` while no scene is up.
     pub(crate) fn battle_screen_inputs<'a>(
@@ -112,40 +87,18 @@ impl LegaiaRuntime {
         })
     }
 
-    /// The battle HUD's chrome sprites, the item window's frames and the
-    /// command chips, or outside battle the field-side message banner's frame,
-    /// for the page's system-UI atlas array. The composition is
-    /// `legaia_engine_screens::battle_screens::battle_chrome_sprite_draws`,
-    /// the native window's call too.
-    pub(crate) fn battle_chrome_sprite_draws(
+    /// The battle screens' sprites, their glides for the UI layout and their
+    /// pieces' runs (`legaia_engine_screens::battle_screens::battle_sprite_layer`,
+    /// the native window's call too), for the page's system-UI atlas array.
+    pub(crate) fn battle_sprite_layer(
         &self,
         assets: &crate::play_menu::PlayMenuAssets,
         surface_w: u32,
         surface_h: u32,
-    ) -> Vec<ui::SpriteDraw> {
+    ) -> legaia_engine_screens::battle_screens::BattleSpriteLayer {
         self.battle_screen_inputs(assets)
             .map(|inputs| {
-                legaia_engine_screens::battle_screens::battle_chrome_sprite_draws(
-                    &inputs,
-                    surface_w.max(1),
-                    surface_h.max(1),
-                )
-            })
-            .unwrap_or_default()
-    }
-
-    /// The battle HUD's tabs on a glide, for the UI layout
-    /// (`legaia_engine_screens::battle_screens::battle_layout_glides`, the
-    /// native window's call too).
-    pub(crate) fn battle_layout_glides(
-        &self,
-        assets: &crate::play_menu::PlayMenuAssets,
-        surface_w: u32,
-        surface_h: u32,
-    ) -> Vec<ui::ui_layout::Glide> {
-        self.battle_screen_inputs(assets)
-            .map(|inputs| {
-                legaia_engine_screens::battle_screens::battle_layout_glides(
+                legaia_engine_screens::battle_screens::battle_sprite_layer(
                     &inputs,
                     surface_w.max(1),
                     surface_h.max(1),
@@ -158,7 +111,7 @@ impl LegaiaRuntime {
     /// the font fallback of the floating value readout, the diagnostic
     /// encounter banner and the player-driven submenus, or a Muscle Dome
     /// leg's HUD text and chip labels. The list is the shared
-    /// `legaia_engine_screens::battle_screens::battle_text_draws` (the native
+    /// `legaia_engine_screens::battle_screens::battle_text_layer` (the native
     /// window's call too) plus the page's value-readout fallback.
     ///
     /// The sparring-tutorial prompt box is not part of this list: its rect is
@@ -172,11 +125,14 @@ impl LegaiaRuntime {
         assets: &crate::play_menu::PlayMenuAssets,
         surface_w: u32,
         surface_h: u32,
-    ) -> (Vec<TextDraw>, Vec<TextDraw>) {
+    ) -> (
+        legaia_engine_screens::battle_screens::BattleTextLayer,
+        Vec<TextDraw>,
+    ) {
         let Some(inputs) = self.battle_screen_inputs(assets) else {
-            return (Vec::new(), Vec::new());
+            return Default::default();
         };
-        let out = legaia_engine_screens::battle_screens::battle_text_draws(
+        let out = legaia_engine_screens::battle_screens::battle_text_layer(
             &inputs,
             self.encounter_banner.as_ref().map(|(_, l)| l.as_str()),
             surface_w.max(1),

@@ -147,6 +147,12 @@ impl<'a> FieldSceneHost for FieldHostImpl<'a> {
     }
 
     fn scene_register_write(&mut self, slot_10: u8, slot_12: u8, slot_14: u8) {
+        // The three halfwords are the reading box's frame style and origin,
+        // which the pager reads every frame (`FUN_801D84D0`).
+        self.world
+            .dialog
+            .box_register
+            .write(slot_10, slot_12, slot_14);
         self.world
             .pending_field_events
             .push(FieldEvent::SceneRegisterWrite {

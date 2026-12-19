@@ -576,6 +576,7 @@ impl World {
                         amount,
                         is_heal: false,
                         is_crit: false,
+                        numeral_only: false,
                     });
             }
             // PROT 0933's stages nothing (`0x801F7D2C..0x801F7D3C`, HP and on
@@ -1211,6 +1212,7 @@ impl World {
                 amount: hit.min(u32::from(u16::MAX)) as u16,
                 is_heal: false,
                 is_crit: false,
+                numeral_only: false,
             });
         let mut v = self.cast_view(s);
         legaia_engine_cast::seru_magic_ticks::summon_pre_hit(&mut v, hit);

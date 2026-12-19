@@ -104,7 +104,12 @@ pub fn dialog_reading_box_text_draws_for(
     // and the line after it back in ink 7.
     let mut ink = DIALOG_DEFAULT_INK;
     for (i, line) in page.split('|').enumerate() {
-        let pen = (bx, by + scroll_px + i as i32 * DIALOG_ROW_PITCH);
+        // A PAL build's dialog face sits a row higher than its cell
+        // (`Font::pager_row_lift`); the clip band does not move with it.
+        let pen = (
+            bx,
+            by - font.pager_row_lift() + scroll_px + i as i32 * DIALOG_ROW_PITCH,
+        );
         // The pager stores `DAT_800740E8 = 1` before each row it draws
         // (`0x801D97D8`), so dialogue runs a pixel wider per glyph than the
         // same text in a menu.

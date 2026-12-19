@@ -92,7 +92,18 @@ Table codes `0xA` / `0x2D` / `0x2E` make their part follow the actor. The walker
 
 The handle carries a cast clip's ray burst. In a PCSX-Redux recording of `battle_garmel_songi_hyper_wave_mid_cast`, Songi's Hyper Wave places code `0xA` (record `0x801F55F8`) and steps forward through its clip, and the burst node moves with Songi's `+0x34` pair, `(-32, +160)` over the cast. A burst placed once and left there would stay behind the caster (the film reads `.985`).
 
-Port: `World::reseat_effect_follow_handle` runs ahead of every stepper call (`action_effect_script::follow_reseat` on the scene whose `follow_legs` the route set for a follow code, `FOLLOW_HANDLE_CODES`). The differential `the_effect_stepper_follow_handle_is_retails` drives retail's prologue and table arm against it.
+On the pass a clip commits, the post-commit walk runs the prologue ahead of that pass's back-off and root motion (`0x80047BF0..0x80047C34` before `0x80047C3C..0x80047E18`), so the part stays where the body stood and takes the clip's first step a pass later. A parts recording of Maximum Blow holds the burst at `(-231, 556)` on the commit pass and at `(-228, 549)` on the next.
+
+Port: `World::reseat_effect_follow_handle` runs ahead of every stepper call, from the stand the walk is given, (`action_effect_script::follow_reseat` on the scene whose `follow_legs` the route set for a follow code, `FOLLOW_HANDLE_CODES`). The differential `the_effect_stepper_follow_handle_is_retails` drives retail's prologue and table arm against it.
+
+### The heading of a reaction's first records
+
+A commit's walk runs inside the committing seat's own node tick, so its records take the heading
+that tick had. The seats tick in order, the party first. A monster clip that strikes twice a pass
+apart turns its target on the second hit, in the pass the first hit's reaction commits, and that
+turn comes after the target's tick: the reaction's ray burst stands on the first hit's heading.
+Speed Wolf, Wolf, Killer Wolf and Spoon strike this way. Port: the walk takes
+`World::battle_node_yaw` whenever it is given a stand.
 
 ### Skipped records after a miss
 

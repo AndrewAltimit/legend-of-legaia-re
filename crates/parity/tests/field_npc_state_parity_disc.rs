@@ -283,6 +283,18 @@ const KNOWN_DIVERGENCES: &[KnownDivergence] = &[
         note: "mid-arrival-record capture: P2[13] seats the pair with `CC 32 51 1E 1C` / `CC 33 51 1E 1C` and walks them to tiles (31, 29) / (29, 29); a cold entry parks them, as retail's own entry does",
     },
     KnownDivergence {
+        label: "concnow_noa_calls",
+        key: "vis:2",
+        class: "b",
+        note: "the same record a line on (`concnow_field_door_hop_settled` paged once): P2[13] seats the pair with `CC 32 51 1E 1C` / `CC 33 51 1E 1C` and walks them to tiles (31, 29) / (29, 29); a cold entry parks them, as retail's own entry does",
+    },
+    KnownDivergence {
+        label: "concnow_noa_calls",
+        key: "vis:3",
+        class: "b",
+        note: "the same record a line on (`concnow_field_door_hop_settled` paged once): P2[13] seats the pair with `CC 32 51 1E 1C` / `CC 33 51 1E 1C` and walks them to tiles (31, 29) / (29, 29); a cold entry parks them, as retail's own entry does",
+    },
+    KnownDivergence {
         label: "concend_field_door_hop",
         key: "vis:1",
         class: "b",

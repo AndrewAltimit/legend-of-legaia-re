@@ -293,6 +293,7 @@ impl LegaiaRuntime {
                     ],
                     staying: &staying,
                     modals: &[&sprite_modals, &text_modals],
+                    owners: &[],
                 },
                 &windows,
             );

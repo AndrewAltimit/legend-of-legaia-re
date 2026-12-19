@@ -409,6 +409,8 @@ pub struct MeshStreams<'a> {
 
 /// The Gouraud tag of a TSB word (`legaia_tmd::mesh::TSB_GOURAUD_BIT`).
 const TSB_GOURAUD: u16 = 0x4000;
+/// The flat tag, which outranks it (`legaia_tmd::mesh::TSB_FLAT_QUAD_BIT`).
+const TSB_FLAT: u16 = 0x0400;
 /// The semi-transparency enable of a TSB / blend word.
 const WORD_SEMI: u16 = 0x8000;
 
@@ -498,7 +500,7 @@ pub fn add_mesh_draw(cost: &mut TableCost, mesh: MeshStreams<'_>, m: &[f32; 16],
         let colour = |i: u32| mesh.colors.get(i as usize).copied();
         let kind = PolyKind {
             quad: false,
-            shaded: (mesh.textured && word[1] & TSB_GOURAUD != 0)
+            shaded: (mesh.textured && word[1] & (TSB_GOURAUD | TSB_FLAT) == TSB_GOURAUD)
                 || colour(t[0]) != colour(t[1])
                 || colour(t[0]) != colour(t[2]),
             textured: mesh.textured,

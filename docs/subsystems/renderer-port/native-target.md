@@ -248,17 +248,42 @@ which is the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
 of a flat quad stands in for the one whose slot it takes in the walk's outline,
 wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
 two triangles cover the walk's polygon and the fragment reads the walk's UV.
-The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk on the
-film's block score (`within`). Pixel for pixel it reads `.826`: the panel's top
-band, where the capture draws one dark texel a row (green `1` of `31`) and the
-port the panel's textured grass two to three steps brighter, the walk's UV or
-cue across the folded corners not carried yet. The
-console draws neither: its first triangle spans `2047` columns and the
+The console draws neither: its first triangle spans `2047` columns and the
 polygon-size limit skips it. The stand-in runs in battle frames only. On the
 field it lifts `map03_field_door_hop` (`1.000`) but opens black holes
 in `concend_field_door_hop` and `vozz_field_card_boot` that the captures do not
 show, on passes that test the per-face winding; how the walk meets the field's
 winding test is not read yet.
+
+A walk-ground cell takes the stand-in on every frame. Its emitter judges the whole cell and not a
+face, so no winding test meets it. On the overworld a mountain's foot is a row of such cells seen
+near edge-on, and they fold (`(51, 7)`, `(76, 16)`, `(58, 11)`, `(78, -7)` in
+`map01_field_door_hop`'s table). On the packet's own corners the host never offered part of the
+pixels the walk fills. Its fragment reads the cell's UV plane at the corners the host had
+(`ground_cell_host_at`). `map01_field_door_hop` reads `.9985` with the rule and `.9854` without,
+and `map01_tree_revival_cutscene` `.9917` and `.9664`. This is PCSX-Redux's raster, which only the
+capture instrument follows; the console's two triangles are what the play hosts draw. Grade
+`capture`.
+
+The same holds for a quad that stands nearly edge-on. A body's small faces often
+land with one half of no area, or with halves that face opposite ways, and the
+walk fills pixels there that neither triangle holds, however wide it is drawn. An
+opaque body hides it, since another face covers the pixel. An after-image does
+not: its faces add, so each lost pixel is a layer too dark. In a battle frame the
+quad's four vertices therefore cover the packet's box, as an opaque triangle's
+three do, so the host offers every pixel once and the fragment keeps the walk's
+(`pcsx_quad_boxed`, `quad_walk_covers`). The box is wound as the packet's first
+half with an area.
+
+The winding test on such a quad is its leaf's. A Gouraud group's leaf keeps a quad
+on a half of no area, whichever way the other half faces (`bltz` / `bgtz` at
+`0x80045A38..0x80045A6C`); a flat group's wants a half that faces the eye
+(`blez` / `bgez` at `0x80044E78..0x80044EAC`). Both reach the GPU as `POLY_FT4` under
+handler bank 2, which the after-image walk and the near-camera ghosts draw through,
+so a Gouraud group's quad keeps `TSB_GOURAUD_BIT` beside the flat tag there
+(`battle_body_blend::apply_flat_bank`). With the loose test on every flat quad,
+Hurricane Kick's close-up held a sliver of some `700` pixels that retail drops. Super Tempest's ghost frame at vsync `755` differed from retail's in
+`284` pixels without the box and in `7` with it, and Multi Cutter's panel matches.
 
 Taking the row itself puts a fragment on its triangle's top edge exactly on
 that edge, whose `V` is the corner's own value. The host's interpolation lands

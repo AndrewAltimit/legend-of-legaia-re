@@ -89,13 +89,17 @@ impl<'a> FieldActorSpawnHost for FieldHostImpl<'a> {
         // current scene MAN (the partition math needs the MAN header, which
         // the VM borrow precludes touching here). It is installed behind the
         // world's tick and takes its first slice there, in the game frame
-        // that spawned it (`World::step_last_helper_in_spawn_pass`).
+        // that spawned it (`World::step_last_helper_in_spawn_pass`), unless
+        // its spawner stands last on the actor list.
         // A bounded queue (not a single slot) so a second spawn issued while
         // another record executes is not dropped - retail's context table
         // holds several concurrent spawned records.
         // REF: FUN_8003BDE0
         if self.world.field_vm.pending_record_spawns.len() < crate::world::SPAWNED_CONTEXT_SLOTS {
             self.world.field_vm.pending_record_spawns.push(global_index);
+            if self.world.record_spawn_waits_a_walk() {
+                self.world.field_vm.late_record_spawns.push(global_index);
+            }
         }
         self.world
             .pending_field_events
@@ -108,7 +112,12 @@ impl<'a> FieldActorSpawnHost for FieldHostImpl<'a> {
     // `World::tick_handler_actors`.
     // REF: FUN_801D835C
     fn clone_actor(&mut self, src_id: u8, tint_rgb: u32, fade_rate: i16) {
-        self.world.spawn_actor_clone(src_id, tint_rgb, fade_rate);
+        if let Some(slot) = self.world.spawn_actor_clone(src_id, tint_rgb, fade_rate)
+            && self.world.appended_actor_ticks_this_walk()
+        {
+            let step = self.world.clock.frame_step.max(1);
+            vm::actor_tick::clip_fraction_step(&mut self.world.actors[slot].physics, step);
+        }
     }
 
     fn allocate_child_actors(&mut self, _ctx: &mut FieldCtx, count: u8, tail: &[u8]) {

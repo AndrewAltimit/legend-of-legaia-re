@@ -109,6 +109,43 @@ fn a_talks_poke_of_a_party_clip_times_the_cursor_off_the_party_bundle() {
     assert_eq!(cursor.frames, 7);
 }
 
+/// A talk's poke binds and steps in the op: the consumer call the op makes
+/// (`jal 0x800204F8` at `0x801DEAB4`) takes the frame's step, since the
+/// player's own tick ran ahead of the touched record. `retock`'s innkeeper
+/// (`P1[26]`) nods the player with `A2 F8 04` on a picker confirm; retail's
+/// cursor reads `16` on that frame and the `AD F8 08` spin behind it
+/// releases on the eighth frame's seventh step.
+#[test]
+fn a_talks_poke_takes_its_first_step_at_the_op() {
+    let mut w = world_with_anim();
+    w.locomotion.player_party_bank = true;
+    w.locomotion.clip_override = 0;
+    w.locomotion.party_clip_meta = vec![(8, false, 0); 64];
+    w.clock.game_tick_live = true;
+    w.clock.game_tick_fired = true;
+    w.clock.frame_step = 2;
+    // `A2 F8 04`, `AC F8 08`, `AD F8 08`, then a long wait to park on.
+    w.start_inline_dialogue(vec![
+        0xA2, 0xF8, 0x04, 0xAC, 0xF8, 0x08, 0xAD, 0xF8, 0x08, 0x4A, 0xFF, 0x7F,
+    ]);
+    let player = legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET;
+    w.step_inline_dialogue(false, false, false);
+    let bound = w.props.bank.actor_clip(player).expect("the poke binds");
+    assert_eq!(bound.anim_id, 4);
+    assert_eq!(
+        bound.cursor, 16,
+        "one step (rate 8 at frame step 2) on the op's own frame"
+    );
+    // Seven more frames reach the clip's last frame and release the spin.
+    let mut frames = 0;
+    while w.dialog.inline.as_ref().is_some_and(|i| i.pc < 9) {
+        w.step_inline_dialogue(false, false, false);
+        frames += 1;
+        assert!(frames < 20, "the spin never released");
+    }
+    assert_eq!(frames, 7);
+}
+
 /// [`world_with_anim`] with the leader's whole seven-record bank.
 fn world_with_bank() -> World {
     let mut w = world_with_anim();

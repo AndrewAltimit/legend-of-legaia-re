@@ -375,6 +375,26 @@ fn vs_main(
     // A walk-ground cell is a primitive of its own (`PRIM_GROUND_CELL`), which
     // the span test does not trim.
     let ground = any(flat_a != vec4<f32>(0.0));
+    if ground && u.psx_params.z > 2.5 {
+        // The same stand-in for a cell the walk takes whole, on every frame: a
+        // cell is not judged per face (`winding_dropped`), so nothing opens.
+        // The fragment reads the cell's UVs at the corners the host had
+        // (`ground_cell_host_at`).
+        let v = ground_cell_corners(flat_a, flat_b);
+        let a = quad_corner_stage(v[0] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let b = quad_corner_stage(v[1] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let c = quad_corner_stage(v[2] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let d = quad_corner_stage(v[3] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
+        let k = select(0, 1, position.x == v[1].x) + select(0, 2, position.z == v[2].z);
+        if min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
+            let j = quad_walk_outline_corner(
+                k, vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y),
+            );
+            if j != k {
+                clip = mesh_vertex_clip(v[j], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+            }
+        }
+    }
     if !ground {
         clip = pcsx_widened(clip, position, prim_c0, prim_c1, prim_c2, prim_c3);
     }
@@ -402,6 +422,35 @@ fn vs_main(
             }
             clip = vec4<f32>(
                 at.x / psx_stage_w() * 2.0 - 1.0, 1.0 - at.y / PSX_STAGE_H * 2.0, clip.z / clip.w, 1.0,
+            );
+        }
+    }
+    // The same emulator's outline-walked quad. Edge-on or folded, its walk fills
+    // pixels neither of its triangles holds, so its four vertices cover the
+    // packet's box, each pixel once, and the fragment keeps the walk's.
+    if pcsx_quad_boxed(cba_tsb_in.y) && prim_c0.w > 3.5 && prim_c0.w < 4.5 && normal_in.x >= 0.0
+        && clip.w > 0.0 && !ground {
+        let a = quad_corner_stage(prim_c0.xyz, false);
+        let b = quad_corner_stage(prim_c1, false);
+        let c = quad_corner_stage(prim_c2, false);
+        let d = quad_corner_stage(prim_c3, false);
+        let k = quad_corner_slot(position, prim_c0.xyz, prim_c1, prim_c2, prim_c3);
+        if k >= 0 && corners_distinct(prim_c0.xyz, prim_c1, prim_c2, prim_c3)
+            && min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
+            let lo = min(min(a.xy, b.xy), min(c.xy, d.xy)) - vec2<f32>(1.0);
+            let hi = max(max(a.xy, b.xy), max(c.xy, d.xy)) + vec2<f32>(2.0);
+            // Wound as the packet's first half with an area is.
+            var turn = quad_turn(a.xy, b.xy, c.xy);
+            if turn == 0.0 {
+                turn = quad_turn(b.xy, d.xy, c.xy);
+            }
+            var at = vec2<bool>((k & 1) != 0, (k & 2) != 0);
+            if turn < 0.0 {
+                at = at.yx;
+            }
+            let p = select(lo, hi, at);
+            clip = vec4<f32>(
+                p.x / psx_stage_w() * 2.0 - 1.0, 1.0 - p.y / PSX_STAGE_H * 2.0, clip.z / clip.w, 1.0,
             );
         }
     }
@@ -526,6 +575,19 @@ fn pcsx_exact_spans() -> bool {
     return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
 }
 
+// Whether a quad's vertices cover its packet's box under the PCSX-Redux walk
+// (`vs_main`): a `POLY_FT4` (`TSB_FLAT_QUAD_BIT`) of a battle frame. A field
+// frame's culled passes keep the triangles.
+fn pcsx_quad_boxed(tsb: u32) -> bool {
+    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && (tsb & 0x0400u) != 0u;
+}
+
+// Whether no two of a quad's corners are one point: a vertex knows its corner
+// by its position (`quad_corner_slot`).
+fn corners_distinct(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> bool {
+    return any(a != b) && any(a != c) && any(a != d) && any(b != c) && any(b != d) && any(c != d);
+}
+
 // A battle primitive's corner a hair past its outline (`pcsx_edge_margin`).
 fn pcsx_widened(
     clip: vec4<f32>,
@@ -646,6 +708,32 @@ fn quad_corner_stage(c: vec3<f32>, ground: bool) -> vec3<f32> {
     );
 }
 
+// A walk-ground cell's four corners as its vertices carry them, in the
+// emitter's order. A far-bucket cell swaps one of its pairs as a mark.
+fn ground_cell_corners(fa: vec4<f32>, fb: vec4<f32>) -> array<vec3<f32>, 4> {
+    let lo = min(fa.xy, fa.zw);
+    let hi = max(fa.xy, fa.zw);
+    return array<vec3<f32>, 4>(
+        vec3<f32>(lo.x, fb.x, lo.y),
+        vec3<f32>(hi.x, fb.y, lo.y),
+        vec3<f32>(lo.x, fb.z, hi.y),
+        vec3<f32>(hi.x, fb.w, hi.y),
+    );
+}
+
+// Where the host had the corners of a walk-ground cell's half `t`, whose
+// vertices stand in for the walk's outline (`quad_walk_outline_corner`): the
+// cell's UV plane reads each corner's own UV there, not at the packet's corner.
+fn ground_cell_host_at(second: bool, qx: vec4<f32>, qy: vec4<f32>) -> PrimAt {
+    var at = PrimAt(vec3<f32>(0.0), vec3<f32>(0.0));
+    for (var i = 0; i < 3; i = i + 1) {
+        let j = quad_walk_outline_corner(i + select(0, 1, second), qx, qy);
+        at.x[i] = qx[j];
+        at.y[i] = qy[j];
+    }
+    return at;
+}
+
 // Hands the fragment stage its primitive's corners in whole stage pixels
 // (`PSX_INTERP_WGSL`): the record's, or a ground cell's four off its flat
 // reference, in the packet's order. None when a corner has no screen point.
@@ -662,13 +750,10 @@ fn prim_corner_stage(
     var n = u32(c0.w + 0.5);
     let ground = any(fa != vec4<f32>(0.0));
     if ground {
-        // A far-bucket cell swaps one of its pairs as a mark.
-        let lo = min(fa.xy, fa.zw);
-        let hi = max(fa.xy, fa.zw);
-        v[0] = vec3<f32>(lo.x, fb.x - GROUND_SINK, lo.y);
-        v[1] = vec3<f32>(hi.x, fb.y - GROUND_SINK, lo.y);
-        v[2] = vec3<f32>(lo.x, fb.z - GROUND_SINK, hi.y);
-        v[3] = vec3<f32>(hi.x, fb.w - GROUND_SINK, hi.y);
+        v = ground_cell_corners(fa, fb);
+        for (var i = 0; i < 4; i = i + 1) {
+            v[i].y = v[i].y - GROUND_SINK;
+        }
         n = 4u;
     }
     (*out).prim_n = 0u;
@@ -1065,6 +1150,20 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         );
     }
     if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        // Halves of no area. A Gouraud group's leaf links the quad on one,
+        // whichever way the other faces (`bltz` / `bgtz` at
+        // `0x80045A38..0x80045A6C`), and so its flat-bank `FT4`; a flat group's
+        // wants a half that faces the eye (`blez` / `bgez` at
+        // `0x80044E78..0x80044EAC`).
+        if quad_walked(in) && pcsx_quad_boxed(in.cba_tsb.y) {
+            let none = quad_halves_edge_on(in.quad_x, in.quad_y);
+            if any(none) && (in.cba_tsb.y & 0x4000u) != 0u {
+                return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+            }
+            if all(none) {
+                return true;
+            }
+        }
         // The spans the packet's walk fills, of the pixels `pcsx_widened` offers.
         if back || !pcsx_exact_spans() || in.prim_n < 3u || in.prim_n > 4u {
             return back;
@@ -1118,6 +1217,15 @@ fn taa_dejittered(
     ).xy;
     out.prim_bary = taa_unjittered(in.prim_bary, bary_dx, bary_dy, j);
     return out;
+}
+
+// Which of a quad's halves have no area on screen.
+fn quad_halves_edge_on(qx: vec4<f32>, qy: vec4<f32>) -> vec2<bool> {
+    let a = vec2<f32>(qx.x, qy.x);
+    let b = vec2<f32>(qx.y, qy.y);
+    let c = vec2<f32>(qx.z, qy.z);
+    let d = vec2<f32>(qx.w, qy.w);
+    return vec2<bool>(quad_turn(a, b, c) == 0.0, quad_turn(b, d, c) == 0.0);
 }
 
 // Whether the fragment's packet is a `POLY_FT4` the PCSX-Redux instrument
@@ -1292,14 +1400,20 @@ fn fragment_sample_uv(
         return vec2<f32>(tex & vec2<i32>(255)) + vec2<f32>(0.5);
     }
     if u.psx_params.z > 2.5 && quad_walked(in) {
-        return quad_walk_uv(floor(in.clip_pos.xy), in.quad_x, in.quad_y, in.quad_u, in.quad_v);
+        return quad_walk_page_uv(
+            floor(in.clip_pos.xy), in.quad_x, in.quad_y, in.quad_u, in.quad_v, in.cba_tsb.y,
+        );
     }
     if u.psx_params.z >= 1.5 && in.prim_n >= 3u {
         let z = u.psx_params.z;
         let host = prim_host_point(in.clip_pos.xy, z);
         let walked = pcsx_exact_spans();
         let t = fragment_tri(in, host, own);
-        let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
+        var at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
+        if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
+            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw));
+            at = ground_cell_host_at(second, in.quad_x, in.quad_y);
+        }
         var cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
         var cv = prim_corner_bytes(at, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
         if quad_split_known(in) {
@@ -1335,8 +1449,8 @@ fn fragment_sample_uv(
                 qu = vec4<i32>(cu.x + cu.y - cu.z, cu);
                 qv = vec4<i32>(cv.x + cv.y - cv.z, cv);
             }
-            return quad_walk_uv(
-                floor(in.clip_pos.xy), in.quad_x, in.quad_y, vec4<f32>(qu), vec4<f32>(qv),
+            return quad_walk_page_uv(
+                floor(in.clip_pos.xy), in.quad_x, in.quad_y, vec4<f32>(qu), vec4<f32>(qv), in.cba_tsb.y,
             );
         }
         let tex = vec2<i32>(prim_interp(t, cu, in.clip_pos.xy, z), prim_interp(t, cv, in.clip_pos.xy, z));
@@ -1575,7 +1689,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // polygon's four-pixel quad, and across a Gouraud one whose corners
     // happen to agree, which that emulator still dithers: a draw-time
     // Gouraud packet carries `TSB_GOURAUD_BIT` for that case.
-    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
+    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4400u) != 0x4000u;
     var dither = draw_dither(in.clip_pos.z);
     if dither >= 1.5 && flat {
         dither = 0.0;
@@ -1719,7 +1833,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // (`psx_blend_foreground`). Off PSX mode the blend state finishes the
     // equation with the mode's factor (`psx_blend::src_shader_scale`), as it
     // does on the browser play page.
-    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
+    let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4400u) != 0x4000u;
     let pcsx_dithered = draw_dither(in.clip_pos.z) >= 1.5 && !flat;
     if u.psx_params.z < 0.5 {
         var fg = psx_blend_foreground(cued);

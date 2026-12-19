@@ -455,7 +455,7 @@ impl LegaiaRuntime {
         if screens.sprites.is_empty()
             && windows.is_empty()
             && banners.is_empty()
-            && battle.is_empty()
+            && battle.texts.is_empty()
             && battle_readout.is_empty()
             && post_battle.is_empty()
             && tutorial.is_empty()
@@ -477,23 +477,13 @@ impl LegaiaRuntime {
         // Battle HUD chrome (party-strip + plaque lozenges and the gold HP /
         // green MP label cells) samples the same system-UI atlas as the shop
         // frame, so it rides the same sprite array. Empty outside battle.
-        let mut battle_chrome = self.battle_chrome_sprite_draws(assets, surface_w, surface_h);
+        // The sparring tutorial's boxes and the arts entry's chrome ride the
+        // same list, the native window's.
+        let mut battle_layer = self.battle_sprite_layer(assets, surface_w, surface_h);
         // The post-battle report's two framed windows (level-up above,
         // spoils below) - same atlas, drawn outside battle mode.
         let mut spoils_chrome =
             self.battle_spoils_chrome_sprite_draws(assets, surface_w, surface_h);
-        let mut tutorial_chrome = match chrome {
-            Some(rects) => self.battle_tutorial_chrome_draws(font, rects, origin, scale),
-            None => Vec::new(),
-        };
-        // Arts command-input chrome (direction chips + D-pad, the pennant
-        // input bar, the AP plate). Emitted in stage space by the shared
-        // `arts_input` builders off the same baked atlas the menu chrome
-        // samples, so this page and the native window draw one geometry.
-        // Its own text (the Begin | Reselect pick) rides the stage-scaled
-        // text pass below.
-        let (mut arts_sprites, mut arts_texts) =
-            self.arts_input_stage_draws(font, chrome, origin, scale);
         // The stage-space groups to surface pixels (one pass per group is the
         // same per-draw scale the single pass made).
         let mut texts: Vec<TextDraw> = windows;
@@ -501,12 +491,12 @@ impl LegaiaRuntime {
         ui::scale_stage_text_draws(&mut texts, origin, scale);
         // The shop family by window, as the native window places it.
         let mut shop_sprites = screens.sprites;
-        self.apply_ui_layout_windows(
-            ui::ui_layout::UiGroup::Shop,
-            surface_w,
-            surface_h,
-            &mut [&mut shop_sprites, &mut texts[..shop_texts]],
+        self.apply_ui_layout_shop(
+            (surface_w, surface_h),
+            &mut shop_sprites,
+            &mut texts[..shop_texts],
             &screens.windows,
+            &screens.stacking,
         );
         ui::scale_stage_text_draws(&mut tutorial, origin, scale);
         ui::scale_stage_text_draws(&mut pack_mode_texts, origin, scale);
@@ -515,20 +505,20 @@ impl LegaiaRuntime {
         // (the native window's grouping). *Original* changes nothing.
         {
             use ui::ui_layout::UiGroup;
-            let glides = self.battle_layout_glides(assets, surface_w, surface_h);
             self.apply_ui_layout_glides(
                 UiGroup::Battle,
                 surface_w,
                 surface_h,
-                &mut [
-                    &mut battle_chrome,
-                    &mut tutorial_chrome,
-                    &mut arts_sprites,
-                    &mut battle,
-                    &mut tutorial,
-                    &mut arts_texts,
-                ],
-                &glides,
+                &mut [&mut battle_layer.sprites, &mut battle.texts, &mut tutorial],
+                &battle_layer.glides,
+            );
+            // Where two pieces cross, the lower key stands on top, words and
+            // plate (`legaia_engine_ui::hud_stack`).
+            ui::hud_stack::stack(
+                &mut battle_layer.sprites,
+                &battle_layer.runs,
+                &mut battle.texts,
+                &battle.runs,
             );
             // The post-battle report places like dialogue windows.
             self.apply_ui_layout(
@@ -538,6 +528,7 @@ impl LegaiaRuntime {
                 &mut [&mut spoils_chrome, &mut post_battle],
             );
         }
+        let mut battle = battle.texts;
         battle.extend(battle_readout);
         battle.extend(post_battle);
 
@@ -561,7 +552,7 @@ impl LegaiaRuntime {
         // own label / numeral cells: within one array the draw order is the
         // vec order, and the two never coexist with the chrome below.
         let mut sprites: Vec<SpriteDraw> = field_hud_sprites;
-        sprites.extend(battle_chrome);
+        sprites.extend(battle_layer.sprites);
         sprites.extend(spoils_chrome);
         // The shop-family frames and atlas sprites (the fallback panel's gold
         // frame first, under its own rows).
@@ -573,11 +564,8 @@ impl LegaiaRuntime {
                 &h.world, rects, origin, scale,
             ));
         }
-        sprites.extend(tutorial_chrome);
         texts.extend(tutorial);
-        sprites.extend(arts_sprites);
         texts.extend(pack_mode_texts);
-        texts.extend(arts_texts);
         // Battle draws stay in surface pixels: the shared HUD's measured
         // column offsets span wider than the 320-px menu stage, exactly as
         // drawn by the native window (surface-space HUD).

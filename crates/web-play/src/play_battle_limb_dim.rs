@@ -10,6 +10,10 @@
 //! and, when it changes, re-sends [`LegaiaRuntime::play_battle_actor_limb_rgba`]
 //! into the mesh's colour buffer. The native window applies the same plan
 //! to its per-frame posed mesh.
+//!
+//! A body's light-source rows (`battle_draws::shade_battle_lit_rows`, Gala's
+//! weapon `0x19`) ride the same stream and key: their shade moves with the
+//! draw's colour word.
 
 use crate::runtime::LegaiaRuntime;
 use wasm_bindgen::prelude::*;
@@ -56,6 +60,60 @@ impl LegaiaRuntime {
         host.world.battle_limb_dim_plan(actor_idx, objects)
     }
 
+    /// Shade body `i`'s light-source rows in its `[r, g, b, a]` colour stream
+    /// under the word `word`, and mark their corners as drawing on that colour
+    /// alone ([`mark_cue_skip`]). A body without one is left as it is.
+    pub(crate) fn shade_lit_rows(&self, i: u32, word: [u8; 3], out: &mut [u8]) {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return;
+        };
+        let Some((actor_idx, src)) = br.actor_color_src(i as usize) else {
+            return;
+        };
+        let mut rgb: Vec<[u8; 3]> = out
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| [p[0], p[1], p[2]])
+            .collect();
+        let Some(lit) = legaia_engine_world_views::battle_draws::shade_battle_lit_rows(
+            &host.world,
+            actor_idx,
+            &src.0,
+            &src.1,
+            word,
+            &mut rgb,
+        ) else {
+            return;
+        };
+        for (px, c) in out.as_chunks_mut::<4>().0.iter_mut().zip(&rgb) {
+            px[..3].copy_from_slice(c);
+        }
+        // A corner a dimmed limb marked already stays marked.
+        for (px, _) in out
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(&lit)
+            .filter(|(_, k)| **k)
+        {
+            px[3] = CUE_SKIP_ALPHA[usize::from(px[3] >= 0x80)];
+        }
+    }
+
+    /// The colour word body `i`'s light-source rows shade under, `None` for a
+    /// body without such a row or one the table renderer draws.
+    fn lit_row_word(&self, i: u32) -> Option<[u8; 3]> {
+        let (_, src) = self.battle_render.as_ref()?.actor_color_src(i as usize)?;
+        if self.body_blend_table(i) || !legaia_tmd::mesh::has_lit_rows(&src.0, &src.1) {
+            return None;
+        }
+        let plan = self.body_blend_plan(i)?;
+        Some(legaia_engine_battle_vm::battle_actor_draw::colour_rgb(
+            plan.draw_colour,
+        ))
+    }
+
     /// Battle mesh `i`'s object -> draw-channel map
     /// (`legaia_engine_world_views::battle_draws::battle_live_object_channels`); `None` = identity.
     fn object_channels(&self, i: u32) -> Option<Vec<u32>> {
@@ -77,8 +135,13 @@ impl LegaiaRuntime {
         // the table renderer draws it, which has no handler banks.
         let flat =
             self.body_blend_plan(i).is_some_and(|p| p.flat_bank()) && !self.body_blend_table(i);
+        // `0` for a body without a light-source row.
+        let lit = self.lit_row_word(i).map_or(0, |[r, g, b]| {
+            1 << 50 | u64::from(r) << 16 | u64::from(g) << 8 | u64::from(b)
+        });
         let Some(plan) = self.limb_dim_plan(i) else {
-            return if flat { FLAT_BANK_KEY } else { 0.0 };
+            let flat = if flat { FLAT_BANK_KEY as u64 } else { 0 };
+            return (flat | lit) as f64;
         };
         // The channel map rides the key: a variant swapped into a dimmed
         // channel changes the stream without changing the plan.
@@ -93,6 +156,7 @@ impl LegaiaRuntime {
         if flat {
             key = key.rotate_left(11) ^ FLAT_BANK_KEY as u64;
         }
+        key = key.rotate_left(5) ^ lit;
         (key & ((1u64 << 53) - 1)).max(1) as f64
     }
 
@@ -130,6 +194,9 @@ impl LegaiaRuntime {
                 .and_then(|b| b.actor_indices(i as usize))
         {
             blend.apply_flat_bank_colours(out.as_chunks_mut::<4>().0, indices);
+        }
+        if let Some(word) = self.lit_row_word(i) {
+            self.shade_lit_rows(i, word, &mut out);
         }
         out
     }

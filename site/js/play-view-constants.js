@@ -44,6 +44,8 @@
    * (`TmdRenderer.stageFxPartRun`), by the run's place in the frame. */
   const FIELD_FX_PART_RUN_BASE = 1290000;
   const DYN_ACTOR_MESH_BASE = 1300000;
+  /* An after-image's body (`play_field_clones`), by its pool slot. */
+  const CLONE_MESH_BASE = 1350000;
   /* Identity model matrix for draws whose transform the engine already folded
    * into the vertex stream (the FX billboard batch). */
   const IDENTITY_MODEL = new Float32Array([
@@ -135,7 +137,7 @@
     BATTLE_FX_BILLBOARD_MESH, BATTLE_BACKDROP_SPUN_MESH, BATTLE_FX_FAR_MESH,
     BATTLE_FX_SHADOW_MESH, BATTLE_FX_POOL_MESH,
     BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, FIELD_FX_PART_RUN_BASE,
-    DYN_ACTOR_MESH_BASE, IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
+    DYN_ACTOR_MESH_BASE, CLONE_MESH_BASE, IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
     VR_FP_FALLBACK_MESH_HEIGHT, adoptPadBindings, padMaskOf, padTable,
     azimuthUnits, poseInto, fxNormals, uploadFxStream,
   };

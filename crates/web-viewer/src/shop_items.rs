@@ -94,8 +94,11 @@ pub fn item_records_json(scus: &[u8]) -> Option<String> {
             .filter(|_| kind == Some(1))
             .and_then(|t| t.bonus(id))
             .map(|b| {
+                // A Ra-Seru stage's row has the weapon slot type; the Ra-Seru
+                // byte it sits on is its own.
+                let stage = equips.as_ref().is_some_and(|t| t.is_ra_seru_stage(id));
                 serde_json::json!({
-                    "slot": equip_slot_tag(b.slot()),
+                    "slot": if stage { "ra-seru" } else { equip_slot_tag(b.slot()) },
                     "int": b.int_up(),
                     "atk": b.attack(),
                     "udf": b.def_up(),

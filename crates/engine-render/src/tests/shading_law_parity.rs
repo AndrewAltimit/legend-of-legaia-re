@@ -2248,6 +2248,44 @@ fn a_flat_quad_takes_the_pcsx_redux_outline_walk() {
     assert!(near(at(100.0, 50.0), [50.5, 0.5]), "{:?}", at(100.0, 50.0));
 }
 
+/// On an 8-bit page the walk reads the pixel an odd span ends on from the `V`
+/// one step past its own (`drawPoly4TEx8`'s `if (j == xmax)` arm); every other
+/// pixel, and every pixel on a 4-bit page, takes its own.
+#[test]
+fn an_8_bit_quads_odd_last_pixel_reads_the_next_v() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut m = Machine::new(&native, no_fetch());
+    let f = m.function("quad_walk_page_uv");
+    // `V` climbs two texels a pixel along the row.
+    let mut v_at = |x: f32, width: f32, tsb: u32| -> f32 {
+        let v = m
+            .call(
+                f,
+                vec![
+                    Val::f(&[x, 5.0]),
+                    Val::f(&[0.0, width, 0.0, width]),
+                    Val::f(&[0.0, 0.0, 10.0, 10.0]),
+                    Val::f(&[0.0, width, 0.0, width]),
+                    Val::f(&[0.0, 2.0 * width, 0.0, 2.0 * width]),
+                    Val::U(vec![tsb]),
+                ],
+            )
+            .ok()
+            .flatten()
+            .expect("walk");
+        v.floats()[1]
+    };
+    const PAGE_8BIT: u32 = 0x0AC;
+    const PAGE_4BIT: u32 = 0x02C;
+    // Eleven pixels, `0..=10`: the last stands alone.
+    assert_eq!(v_at(9.0, 11.0, PAGE_8BIT), 18.5);
+    assert_eq!(v_at(10.0, 11.0, PAGE_8BIT), 22.5);
+    assert_eq!(v_at(10.0, 11.0, PAGE_4BIT), 20.5);
+    // Ten: the last is the second of a pair.
+    assert_eq!(v_at(9.0, 10.0, PAGE_8BIT), 18.5);
+}
+
 /// The walk fills the polygon its chains bound, so a quad whose outline the
 /// GTE's screen clamp twisted covers the corners' hull there, where the
 /// console's two triangles overlap. `balden_devil_pump_pre_multi_cutter`'s
@@ -2291,6 +2329,68 @@ fn a_twisted_flat_quad_covers_the_pcsx_redux_walks_outline() {
         slots([0.0, 100.0, 0.0, 30.0], [0.0, 0.0, 100.0, 30.0]),
         [0, 1, 2, 3]
     );
+}
+
+/// A walk-ground cell that folds over itself on screen
+/// (`map01_field_door_hop`'s mountain foot, the corners its packet holds): the
+/// host's two triangles on the packet's corners leave part of the walk
+/// uncovered, and on the stand-in corners every pixel the walk fills lies in
+/// one of them.
+#[test]
+fn a_folded_ground_cells_stand_in_covers_the_walk() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut m = Machine::new(&native, no_fetch());
+    let corner = m.function("quad_walk_outline_corner");
+    let covers = m.function("quad_walk_covers");
+    let (qx, qy) = ([51.0f32, 76.0, 58.0, 78.0], [7.0f32, 16.0, 11.0, -7.0]);
+    let slots = [0, 1, 2, 3].map(|k| {
+        match m
+            .call(corner, vec![Val::I(vec![k]), Val::f(&qx), Val::f(&qy)])
+            .ok()
+            .flatten()
+            .expect("outline corner")
+        {
+            Val::I(v) => v[0] as usize,
+            other => panic!("{other:?}"),
+        }
+    });
+    assert_ne!(slots, [0, 1, 2, 3]);
+    // Within a pixel of the triangle: the walk's truncated edges fill that far.
+    let inside = |t: [usize; 3], px: f32, py: f32| {
+        let turn = |a: usize, b: usize| {
+            let (dx, dy) = (qx[b] - qx[a], qy[b] - qy[a]);
+            (dx * (py - qy[a]) - dy * (px - qx[a])) / dx.hypot(dy)
+        };
+        let e = [turn(t[0], t[1]), turn(t[1], t[2]), turn(t[2], t[0])];
+        e.iter().all(|&v| v >= -1.0) || e.iter().all(|&v| v <= 1.0)
+    };
+    let (mut filled, mut bare) = (0, 0);
+    for y in -7..17 {
+        for x in 51..79 {
+            let (px, py) = (x as f32, y as f32);
+            let hit = match m
+                .call(covers, vec![Val::f(&[px, py]), Val::f(&qx), Val::f(&qy)])
+                .ok()
+                .flatten()
+                .expect("covers")
+            {
+                Val::B(v) => v[0],
+                other => panic!("{other:?}"),
+            };
+            if !hit {
+                continue;
+            }
+            filled += 1;
+            let (cx, cy) = (px + 0.5, py + 0.5);
+            let by = |s: [usize; 4]| {
+                inside([s[0], s[1], s[2]], cx, cy) || inside([s[1], s[3], s[2]], cx, cy)
+            };
+            bare += usize::from(!by([0, 1, 2, 3]));
+            assert!(by(slots), "({x}, {y}) is out of the stand-in's reach");
+        }
+    }
+    assert!(filled > 100 && bare > 0, "filled {filled}, bare {bare}");
 }
 
 /// The console's interpolated byte at pixel `p`, written out from the rule: a

@@ -46,5 +46,14 @@ impl crate::world::World {
         self.camera.scene_offset = 0;
         // `sb zero,0x62(v0)` at `0x8003A0B4`: the touch hold.
         self.dialog.touch_hold = 0;
+        // `sh zero,0x10(a0)`, `sh 0x26,0x12(a0)`, `sh 0x10,0x14(a0)`
+        // (`0x8003A070..0x8003A09C`): the reading box's frame style and
+        // origin, so a caption box a record moved with op `0x4F` and did not
+        // put back is not the next scene's.
+        self.dialog.box_register = legaia_engine_field::dialog_state::DialogBoxRegister {
+            style: 0,
+            x: SCENE_CONTROL_BLOCK_RESET.field_12,
+            y: SCENE_CONTROL_BLOCK_RESET.field_14,
+        };
     }
 }

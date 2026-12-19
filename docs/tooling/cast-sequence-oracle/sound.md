@@ -86,6 +86,22 @@ Power Up, Element Change, Terror Scream, Void Accessories, Bull Charge, and the 
 Tornado Flame arts openers. Each plays one clip, which the engine's `xa.csv` lists, and their cue
 score of `1.000` is `0` of `0`. Only a `--sfx-callers` recording scores the clip.
 
+[`film-sets/voice.txt`](../../../scripts/ci/film-sets/voice.txt) films those casts from
+`--sfx-callers` recordings, and one more of Divide (`map03`'s Acid Slime). Each report's `voice`
+row pairs the dispatcher's call (`0x100 + slot * 8 + channel`) with the engine's `xa.csv` row
+inside the tolerance, on all but one film. Grade `capture`.
+
+A mid-cast state can stand on the frame that dispatches its clip. The caller log's clock opens a
+vsync ahead of the frame rows, so that call is on vsync `0`, and a `--physical` film's window
+opens on its first frame row. The scorer places such a call on the first frame, where the
+engine's replay issues it (Lapis Wave `0x1C3`, Paralyzing Wave `0x15B`, Clone `0x1A9`, White
+Shield `0x196`, Curse All `0x142`, Power Charge `0x194`, Bull Charge `0x159`, Divide `0x141`).
+
+`map01_green_slime_divide` stands a frame past its dispatch (its caller log opens on vsync `2`),
+so the recording holds no call and its `voice` row reads `0` of `0` against the engine's `0x141`.
+The Acid Slime's film of the same spell pairs `0x141`. Scoring the Green Slime's own film needs a
+state of that fight saved a frame earlier, ahead of the `0x70` band's first pass.
+
 ### Other sound logs
 
 Both are retail only.

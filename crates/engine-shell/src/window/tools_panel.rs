@@ -181,7 +181,7 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 31] = [
     (
         ToolRow::ExpansionPack,
         "Expansion pack",
-        "Left/Right pick, Cross load: an installed pack, in place of the one playing.",
+        "Left/Right pick, Cross load: an installed pack in place of the one playing, or None to turn it off.",
     ),
     (
         ToolRow::ExportSession,
@@ -676,7 +676,9 @@ impl PlayWindowApp {
                     Some("No packs installed. Drop a pack on the window to load it.".into());
                 return;
             }
-            page.pack = (page.pack as i32 + i32::from(dir)).rem_euclid(n) as usize;
+            // One pick past the packs is `None`: the game as it shipped, the
+            // page's *Disable* button.
+            page.pack = (page.pack as i32 + i32::from(dir)).rem_euclid(n + 1) as usize;
             page.note = None;
             return;
         }
@@ -865,6 +867,18 @@ impl PlayWindowApp {
                         let notice = self.switch_expansion_pack(&path);
                         if notice.starts_with("Pack loaded") {
                             self.hotkey_help = false;
+                            self.show_notice(notice.clone());
+                        }
+                        notice
+                    }
+                    None if self
+                        .tools_page
+                        .packs
+                        .as_ref()
+                        .is_some_and(|p| !p.is_empty()) =>
+                    {
+                        let notice = self.disable_expansion_pack();
+                        if notice.starts_with("Pack off") {
                             self.show_notice(notice.clone());
                         }
                         notice
@@ -1079,9 +1093,12 @@ impl PlayWindowApp {
             }
         }
         let playing = self.pack_reload.as_ref().and_then(|r| r.pack_path());
-        self.tools_page.pack = playing
-            .and_then(|p| packs.iter().position(|(q, _)| *q == p))
-            .unwrap_or(0);
+        // With no pack playing the pick starts on `None`, one past the packs.
+        self.tools_page.pack = match playing {
+            Some(p) => packs.iter().position(|(q, _)| *q == p).unwrap_or(0),
+            None if self.session.host.world.expansion.pack.is_none() => packs.len(),
+            None => 0,
+        };
         self.tools_page.packs = Some(packs);
     }
 

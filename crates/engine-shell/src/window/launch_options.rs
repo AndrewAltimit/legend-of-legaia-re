@@ -639,6 +639,13 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_hud_glide`, the combo cluster's age). Set by the
     /// retail-compare image channel.
     pub seat_hud_glides: Vec<legaia_engine_capture::hud_glide::HudGlideSeat>,
+    /// `LEGAIA_SEAT_TRAIL_SCRATCH=x,y,z,...`: the retail capture's
+    /// weapon-trail scratch, three control points by sixteen steps; a film's
+    /// gate stands `BattleState::trail_scratch` on it. Set by the
+    /// retail-compare image channel.
+    pub seat_trail_scratch: Option<[[[i16; 3]; 3]; 16]>,
+    /// A gate film has stood its plates on [`Self::seat_hud_glides`].
+    pub film_hud_glides_seated: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_HUD_CLOSE=<actor>,<member>`: the engine seats the
     /// capture's closing HUD glides name - the finished actor and the
     /// readout bar's member (`World::seat_battle_hud_close`). Set by the
@@ -889,6 +896,19 @@ pub struct ScreenshotConfig {
     /// frame (`World::seed_ambient_stream`); taken once.
     pub seat_return_streams:
         std::cell::Cell<Option<Vec<legaia_engine_capture::field_seeds::StreamRow>>>,
+    /// `LEGAIA_DIAG_RETURN_FIELD_CLIPS` / `_MORPHS` / `_HEADING` /
+    /// `_PLAYER_CLIP`: the same field's clip words, morph lanes, player
+    /// heading and player clip (`retail_stashed_field`), seated on the same
+    /// frame; taken once.
+    pub seat_return_field: std::cell::Cell<Option<ReturnFieldSeat>>,
+    /// The clips [`Self::seat_return_field`] re-bound on a placement, whose
+    /// cursors wait for the host to take the bind.
+    pub seat_return_rebinds:
+        std::cell::Cell<Vec<legaia_engine_capture::field_seeds::ObjectClipSeed>>,
+    /// `LEGAIA_SEAT_FLEE_SEATS=seat:x:z,..`: a granted flee's runners
+    /// as the retail recording's first run-band row holds them, stood on the
+    /// replay's grant beside the party's bars.
+    pub flee_seats: Vec<(u8, i16, i16)>,
     /// Whether the run has been in a battle since start, which arms
     /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
     /// the return.
@@ -1966,6 +1986,17 @@ impl ScreenshotConfig {
                 let (a, m) = v.split_once(',')?;
                 Some((a.trim().parse().ok()?, m.trim().parse().ok()?))
             }),
+            seat_trail_scratch: std::env::var("LEGAIA_SEAT_TRAIL_SCRATCH")
+                .ok()
+                .and_then(|v| {
+                    let v: Vec<i16> = v.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+                    (v.len() == 144).then(|| {
+                        std::array::from_fn(|s| {
+                            std::array::from_fn(|p| std::array::from_fn(|k| v[9 * s + 3 * p + k]))
+                        })
+                    })
+                }),
+            film_hud_glides_seated: std::cell::Cell::new(false),
             seat_hud_glides: std::env::var("LEGAIA_SEAT_HUD_GLIDES")
                 .map(|v| legaia_engine_capture::hud_glide::HudGlideSeat::list_from_env(&v))
                 .unwrap_or_default(),
@@ -2103,6 +2134,22 @@ impl ScreenshotConfig {
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::streams_from_env(&v)),
             ),
+            seat_return_field: std::cell::Cell::new(ReturnFieldSeat::from_env()),
+            seat_return_rebinds: std::cell::Cell::new(Vec::new()),
+            flee_seats: std::env::var("LEGAIA_SEAT_FLEE_SEATS")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let mut f = e.trim().split(':');
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             seat_return_part_vm_armed: std::cell::Cell::new(false),
             seat_clear: std::env::var("LEGAIA_SEAT_CLEAR").ok().and_then(|v| {
                 let c: Vec<u8> = v.split(',').filter_map(|e| e.trim().parse().ok()).collect();
@@ -2903,3 +2950,38 @@ mod display_filter_launch_tests {
 /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR`'s value: the clip, its cursor, and on a
 /// gate film the body's effect-script and cue-track walk cursors.
 pub type SeatCursor = (u8, i32, Option<(u8, u8)>);
+
+/// A battle state's parked field beyond its ambient parts
+/// (`legaia_parity::retail_compare::retail_stashed_field`).
+#[derive(Debug, Clone, Default)]
+pub struct ReturnFieldSeat {
+    pub clips: Vec<legaia_engine_capture::field_seeds::ObjectClipSeed>,
+    pub morphs: Vec<legaia_engine_capture::field_seeds::MorphSeed>,
+    pub heading: Option<i16>,
+    pub player_clip: Option<legaia_engine_capture::field_seeds::ObjectClipSeed>,
+}
+
+impl ReturnFieldSeat {
+    /// The seat the `LEGAIA_DIAG_RETURN_FIELD_*` variables name, `None`
+    /// when none is set.
+    fn from_env() -> Option<Self> {
+        use legaia_engine_capture::field_seeds as fs;
+        let var = |k: &str| std::env::var(k).ok();
+        let seat = Self {
+            clips: var("LEGAIA_DIAG_RETURN_FIELD_CLIPS")
+                .map(|v| fs::object_clips_from_env(&v))
+                .unwrap_or_default(),
+            morphs: var("LEGAIA_DIAG_RETURN_FIELD_MORPHS")
+                .map(|v| fs::morphs_from_env(&v))
+                .unwrap_or_default(),
+            heading: var("LEGAIA_DIAG_RETURN_FIELD_HEADING").and_then(|v| v.trim().parse().ok()),
+            player_clip: var("LEGAIA_DIAG_RETURN_FIELD_PLAYER_CLIP")
+                .and_then(|v| fs::object_clips_from_env(&v).into_iter().next()),
+        };
+        (!seat.clips.is_empty()
+            || !seat.morphs.is_empty()
+            || seat.heading.is_some()
+            || seat.player_clip.is_some())
+        .then_some(seat)
+    }
+}

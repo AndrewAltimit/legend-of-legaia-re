@@ -599,6 +599,14 @@ topics = ["field", "collision grid", "locomotion", "FUN_801d01b0", "nibble-7 pai
 # ----------------------------------------------------------------------
 
 [[scenarios]]
+label = "field_walled_collision_pin_displayed"
+backup_fingerprint = "744b193790b92b9af7eea2f401a1f52e22a6b325014b50a29742cc42fa5b2fee"
+description = "field_walled_collision_pin run on with its displayed-frame sidecar. RETAIL disc, no input at all: field_walled_collision_pin (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in map03. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+topics = ["field", "collision grid", "locomotion", "FUN_801d01b0", "nibble-7 paint", "displayed sidecar"]
+
+[[scenarios]]
 slot = 255
 label = "drake_castle_to_worldmap"
 backup_fingerprint = "0f659b1f3186f549a2cbac7617b4e5597c5bf4ba91e4f9c8fefe38c4e65b58a5"
@@ -3109,6 +3117,15 @@ description = "Mist forest (vell) free field run at the map01 entrance, player a
 topics = ["field", "vell", "fog", "fog pool", "VRAM", "probe state"]
 
 [[scenarios]]
+label = "vell_fog_field_displayed"
+backup_fingerprint = "609d6e2a01edf41fe5a5890347b215a187b96f8eddb62a6551bc7e4d758b13c0"
+description = "Mist forest (vell) free field run at the map01 entrance, recaptured with its displayed-frame sidecar. RETAIL disc, no input at all, no pokes: vell_fog_field (which carries its own door-tile poke) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60), the player standing where that state has him. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the fog pool's records and eased offset among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "vell"
+topics = ["field", "vell", "fog", "fog pool", "VRAM", "probe state", "displayed sidecar"]
+
+[[scenarios]]
 slot = 255
 label = "kor5_post_436_organic"
 backup_fingerprint = "4f40281a85b01b4e8d6b9c84115228bd03aa0a94066e762f87a9899851335fcc"
@@ -3290,9 +3307,20 @@ expected_active_scene = "jouine"
 description = "Evolved-Cort fight (scene jouine, formation [0xB5]) at the first command input (flow ctx[+6] = 0x1E), retail executable: cort_evolved_card_battle_init run on with no input until PROT 0968's arrival hands the flow back (0x0C -> 0x14 -> 0x1E about 3200 vsyncs in; loader-B tracker 0x8007BC4C = 0x49), checkpointed 10 vsyncs into 0x1E. The retail twin of cort_evolved_battle_first_menu (a location-rename image)."
 topics = ["battle", "boss", "Cort", "evolved Cort", "jouine", "PROT 0968", "card boot", "probe state"]
 
+
+[[scenarios]]
+label = "cort_evolved_card_first_menu_displayed"
+backup_fingerprint = "0efbc68939cba51e7150c890ace77c90fee85f48eae52e75412b46e85700b4cb"
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jouine"
+description = "Evolved-Cort fight (scene jouine, formation [0xB5]) at the first command input (flow ctx[+6] = 0x1E), retail executable, recaptured with its displayed-frame sidecar: the frame of cort_evolved_card_first_menu again (the same camera words, loader-B tracker 0x49 and backdrop weight 3264 in RAM; the rand() seed differs). The prompt opens with the arrival's backdrop weight still falling 64 a vsync and the menu glide walking the camera; the sidecar holds the displayed pass's battle view build and the flesh cycler's cell uploads (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar). Kept beside the original, which stays the staging source of the evolved-Cort casts."
+topics = ["battle", "boss", "Cort", "evolved Cort", "jouine", "PROT 0968", "displayed sidecar"]
+
 [[scenarios]]
 slot = 255
 label = "gaza2_card_first_menu"
+superseded_by = "gaza2_card_first_menu_displayed"
 backup_fingerprint = "40d6a9ac5b396a8678009a2c7bca061ef3c6f8cd5a856d2ca155efc9026ff6d7"
 phase = "battle"
 expected_game_mode = 0x15
@@ -3300,6 +3328,15 @@ expected_active_scene = "korb3"
 description = "Gaza 2 fight (scene korb3, formation [0xA6]) at the first command input (flow ctx[+6] = 0x1E), retail executable: gaza2_card_battle_init run on with no input through the intro (0x0A -> 0x0B -> 0x14 -> 0x1E about 140 vsyncs in), checkpointed 10 vsyncs into 0x1E. The retail twin of battle_gaza2_prompt (an arts-AP-override image)."
 topics = ["battle", "boss", "Gaza", "korb3", "card boot", "probe state"]
 
+
+[[scenarios]]
+label = "gaza2_card_first_menu_displayed"
+backup_fingerprint = "69117dd36f43dad917d1260c24cfb3347885d5834f186d5762d57cdac7d98a7f"
+description = "Gaza 2 fight (scene korb3, formation [0xA6]) at the first command input (flow ctx[+6] = 0x1E), retail executable, recaptured with its displayed-frame sidecar: gaza2_card_battle_init run on with no input through the intro (0x0A at 44 vsyncs, 0x0B at 47, 0x14 at 139, 0x1E at 141), checkpointed 10 vsyncs into 0x1E by autorun_battle_flow_capture.lua. The recipe of gaza2_card_first_menu replayed on the interpreter. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb3"
+topics = ["battle", "boss", "Gaza", "korb3", "card boot", "probe state", "displayed sidecar"]
 [[scenarios]]
 label = "gaza2_card_pre_neo_star_slash"
 superseded_by = "gaza2_card_pre_neo_star_slash_displayed"
@@ -3858,6 +3895,15 @@ topics = ["field", "tower", "scene coverage", "harvest"]
 # starts from a retail memory-card boot; pad only, no pokes.
 # ----------------------------------------------------------------------
 [[scenarios]]
+label = "tower_field_walk_displayed"
+backup_fingerprint = "06e63b904f31e5b97b15f6ab338c0dc10219101eb073f40c50f696babfd5eadf"
+description = "tower_field_walk run on with its displayed-frame sidecar. RETAIL disc, no input at all: tower_field_walk (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 16 vsyncs in (LEGAIA_SAVE_AT=16). Not that still's frame: the scene 16 vsyncs later; sixty in, the screen is already fading out. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "tower"
+topics = ["field", "tower", "scene coverage", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "minigame_baka_fighter_retail_fight"
 backup_fingerprint = "d562859a71729d9cff481ebb9abe74d8d7c522b27fef8ebf354814f25fcd9cf7"
 description = "Baka Fighter, stage 1 round 1 under way (FIGHT!), mode 0x19. RETAIL disc, pad only, no pokes: cold boot + memory-card load of playthrough-ladder-pro00-14.mcr block 10 (kor5_field_card_boot), then autorun_walk_route.lua on a route planned by plan_walk_route.py over asset scene-nav: kor5 -> kor4 -> kor3 -> koin1, then from the koin1 arrival state a second walk to the P1[52] cabinet and an ACT (face Z+, Cross: the record seats the player, debits one coin and warps), START at the title, Cross every 20 vsyncs; saved 900 vsyncs after the game mode left the field (autorun_walk_route.lua LEGAIA_SHOTS)"
@@ -3973,6 +4019,14 @@ expected_game_mode = 0x19
 topics = ["minigame", "dance", "retail", "route walk"]
 
 [[scenarios]]
+label = "minigame_dance_retail_dancing_displayed"
+backup_fingerprint = "526352a40c1a9bbc5de02dc98ce27d2060456d582946b7ad9edb4319c5383775"
+description = "minigame_dance_retail_dancing run on with its displayed-frame sidecar. RETAIL disc, no input at all: minigame_dance_retail_dancing (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in koin3. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "minigame"
+expected_game_mode = 0x19
+topics = ["minigame", "dance", "retail", "route walk", "displayed sidecar"]
+
+[[scenarios]]
 label = "minigame_dance_retail_judged"
 backup_fingerprint = "55f1de4bc4e07fb619dc21355e015effc8ebe90de1ba903260f7fb18af756b76"
 description = "Noa's dance contest decided: the closing tally (295 / 0 / 280) with the judge's portrait, mode 0x19. Same run as minigame_dance_retail_ready, saved 2400 vsyncs after the game mode left the field (autorun_walk_route.lua LEGAIA_SHOTS)"
@@ -4019,6 +4073,14 @@ description = "Fishing at the Vidna venue, the idle shore: state word 0x801D926C
 phase = "minigame"
 expected_game_mode = 0x19
 topics = ["minigame", "fishing", "retail", "route walk", "map02"]
+
+[[scenarios]]
+label = "minigame_fishing_retail_shore_displayed"
+backup_fingerprint = "1edfef78f35cfc7eaea5a8857531fd2d18433d18b9d66122ba02ce3d9af6d33a"
+description = "minigame_fishing_retail_shore run on with its displayed-frame sidecar. RETAIL disc, no input at all: minigame_fishing_retail_shore (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60). Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "minigame"
+expected_game_mode = 0x19
+topics = ["minigame", "fishing", "retail", "route walk", "map02", "displayed sidecar"]
 
 [[scenarios]]
 label = "minigame_fishing_retail_exchange_list"
@@ -5089,6 +5151,15 @@ expected_active_scene = "stone"
 topics = ["battle", "enemy attack", "Gizam $2", "stone", "harvest"]
 
 [[scenarios]]
+label = "battle_stone_gizam_v2_strike_displayed"
+backup_fingerprint = "827540d5a32e161f97c209766c0ac51211b4016a59bc4ff9cfde6e80eb91cb9d"
+description = "stone battle, formation [0x41, 0x38]: Gizam $2 (seat 4, monster id 56) mid physical attack: category 3, action state 0x1E, recaptured with its displayed-frame sidecar. RETAIL disc: battle_stone_zenoir_v2_fire_claw_mid_cast, the state before it in the same harvest, played forward by autorun_battle_harvest.lua with no further RAM writes (the round's prompt, where the harvest's pokes land, is past the capture): the Fire Claw ends and the AI's Gizam strikes, saved 372 vsyncs in, 8 vsyncs into the strike loop, the vsync count of battle_stone_gizam_v2_strike (1728 + 372 = 2100). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them. Gizam's tint blend +0x0C, the last of the flash a cue group stamped on it, reads 64 on the displayed pass and 0 in the RAM (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "stone"
+topics = ["battle", "enemy attack", "Gizam $2", "stone", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_stone_zenoir_v2_fire_claw_mid_cast"
 backup_fingerprint = "050f3ca6f5b7d9b6ddf548b1a9df666200d31e33a2ada4dadf40c8ca47c20333"
 description = "stone battle, formation [0x41, 0x38]: Zenoir $2 (seat 3, monster id 65) mid-cast Fire Claw (spell 0x2B): category 2, action state 0x2B. RETAIL disc: stone_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH, LEGAIA_WOUND); the action is the AI's own. Saved 1728 vsyncs in."
@@ -5223,6 +5294,15 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "koin1"
 topics = ["field", "koin1", "scene coverage", "casino", "route walk"]
+
+[[scenarios]]
+label = "koin1_field_route_walk_displayed"
+backup_fingerprint = "66b0359d52bc9015beb605f8cab7c1111a153a6f9ff734e34dadbd2a9a66031f"
+description = "koin1_field_route_walk run on with its displayed-frame sidecar. RETAIL disc, no input at all: koin1_field_route_walk (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in koin1. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "koin1"
+topics = ["field", "koin1", "scene coverage", "casino", "route walk", "displayed sidecar"]
 
 [[scenarios]]
 label = "koin3_gold_card_guard_talk"
@@ -5651,6 +5731,16 @@ expected_active_scene = "map03"
 topics = ["field", "map03", "scene coverage", "door hop"]
 
 [[scenarios]]
+label = "map03_field_station_cart_castle"
+backup_fingerprint = "54689b3dc315ef07714156cd8b6f3ac1a0bedfb2ec0b17b80b07e2f46fa804f3"
+description = "map03, the station carts (actors 0x1C / 0x1D) at (8640, 2496) and the floating castle (actor 0x1A) at (8256, 2400), both in view, with the displayed-frame sidecar. RETAIL disc: korout_field_door_hop crossed korout:68:25 by autorun_door_hop.lua with LEGAIA_FLAGS_SET=38F,466 (the flags the carts' and the castle's records read), then the player's position held at (8300, 2900) for 20 vsyncs and the state saved 200 vsyncs from the load (LEGAIA_DISPLAYED_SIDECAR=1). The flags and the player's seat are the only pokes; the actors stand where their own records put them."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "map03"
+ram_poked = ["system flags 0x38F and 0x466 set before the door", "player position held at (8300, 2900) for 20 vsyncs"]
+topics = ["field", "map03", "overworld movers", "floating castle", "station cart", "retail-compare"]
+
+[[scenarios]]
 label = "dolk2_field_door_hop"
 backup_fingerprint = "5d99440b5d00d2ac49e87a529c52a9f4c0bfe2fac30bb4d06364e98d943c0803"
 description = "dolk2 free field run. RETAIL disc: vozz_field_card_boot crossed vozz:62:2;map01:54:71 by autorun_door_hop.lua: player position held on each door walk-on tile, door records run as the disc wrote them, saved 1061 vsyncs in. No flag or other RAM poke: story flags are the source state plus what the doors wrote."
@@ -5667,6 +5757,15 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "map01"
 topics = ["field", "map01", "scene coverage", "door hop"]
+
+[[scenarios]]
+label = "map01_field_door_hop_displayed"
+backup_fingerprint = "fe82bf1f501d6bdff90b45d1c2892409fc465fa50e599802fecc17c1234f52d8"
+description = "map01_field_door_hop run on with its displayed-frame sidecar. RETAIL disc, no input at all: map01_field_door_hop (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in map01. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "map01"
+topics = ["field", "map01", "scene coverage", "door hop", "displayed sidecar"]
 
 [[scenarios]]
 label = "town0b_field_door_hop"
@@ -5814,6 +5913,24 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "concnow"
 topics = ["field", "concnow", "scene coverage", "door hop"]
+
+[[scenarios]]
+label = "concnow_noa_calls_displayed"
+backup_fingerprint = "9eb0daaca3385dc8dfeb9cdf47905b6cdfabbfa15d4496214f77c1763c7dff17"
+description = "concnow P2[13] one line on, with its displayed-frame sidecar: Noa (flat 50) raising her hand as the box of 'Noa: Father... Mother... I'm here.' closes. RETAIL disc: concnow_field_door_hop_settled (and whatever its own recipe names) run on by autorun_story_forward.lua, whose one Cross press on the first vsync pages the box (LEGAIA_CROSS_EVERY=100000 keeps it to that one), saved 60 vsyncs in (LEGAIA_CKPT_AT=60). The record binds flat 50's clip 20 over clip 21 one pass before the save, inside the display lag. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "concnow"
+topics = ["field", "concnow", "scene coverage", "door hop", "displayed sidecar"]
+
+[[scenarios]]
+label = "concnow_field_door_hop_settled_displayed"
+backup_fingerprint = "af93ecf4e82adc6060b62d252c11c040c39623f9109c3642270672b6db51ebcb"
+description = "concnow_field_door_hop_settled run on with its displayed-frame sidecar. RETAIL disc, no input at all: concnow_field_door_hop_settled (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in concnow. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "concnow"
+topics = ["field", "concnow", "scene coverage", "door hop", "displayed sidecar"]
 
 [[scenarios]]
 label = "jouinc_field_door_hop_settled"
@@ -6782,6 +6899,15 @@ expected_active_scene = "deroa"
 topics = ["battle", "enemy attack", "Spoon $2", "deroa", "harvest"]
 
 [[scenarios]]
+label = "battle_deroa_spoon_v2_strike_displayed"
+backup_fingerprint = "ecf9a1a8cccfabb4c4b2cc3e8ad24c56578c42c4f97b408fcfd0b38a923c129e"
+description = "deroa battle: Spoon $2 (seat 4, monster id 148) mid physical attack: category 3, action state 0x1E, recaptured with its displayed-frame sidecar. RETAIL disc: deroa_spoon_v2_pre_hyper_heal, a state before it in the same harvest, played forward by autorun_battle_harvest.lua with no further RAM writes: seat 3's Hyper Heal runs and the AI's Spoon in seat 4 strikes, saved 569 vsyncs in, 8 vsyncs into the strike loop (the original stood 525 vsyncs past that state: the interpreter's own timing, another frame of the same strike). Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them. The Spoon's tint blend +0x0C, the last of the flash the heal's cue group stamped on it, reads 32 on the displayed pass and 0 in the RAM (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+topics = ["battle", "enemy attack", "Spoon $2", "deroa", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "taiku_thermo_pre_void_accessories"
 backup_fingerprint = "ef86d7d338a3f7ad131fe1b525ec91241036b0be73c5422aed931901dfc37091"
 description = "taiku battle: Thermo (monster id 91) is about to cast Void Accessories (spell 0x73, module 0955) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: taiku_field_card_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH, LEGAIA_WOUND); no write to the action queue. Saved 1330 vsyncs in."
@@ -7139,6 +7265,15 @@ expected_game_mode = 0x15
 expected_active_scene = "retona"
 topics = ["battle", "enemy attack", "retona", "harvest"]
 
+
+[[scenarios]]
+label = "battle_retona_songi_strike_displayed"
+backup_fingerprint = "245ca7f0d649da02246be63294e5f187e0c1321339bf60ad63e4b1c715463be7"
+description = "retona battle, formation [136]: monster id 136 (seat 3) mid physical attack: category 3, action state 0x1E (strike loop), recaptured with its displayed-frame sidecar. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua, formation row picked by LEGAIA_WANT=136 (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD): saved 961 vsyncs in, 8 vsyncs into the strike loop. The recipe of battle_retona_songi_strike replayed on the interpreter: another fight's frame of the same shot. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+topics = ["battle", "enemy attack", "retona", "harvest", "displayed sidecar"]
 [[scenarios]]
 label = "battle_jagaroom_van_saryu_earthquake_mid_cast"
 backup_fingerprint = "0f708feff784aba023e4567eef2b23404077a5b9a0afd61e86bd8d767d6bf0f2"
@@ -7661,6 +7796,15 @@ expected_active_scene = "kor"
 topics = ["field", "items", "incense", "notice", "retail-compare"]
 
 [[scenarios]]
+label = "field_kor_incense_notice_retail_displayed"
+backup_fingerprint = "3ff6e75b418d93f09ac75385066bcf64a673e583cd51f5d655fd132943dd107d"
+description = "field_kor_incense_notice_retail run on with its displayed-frame sidecar. RETAIL disc, no input at all: field_kor_incense_notice_retail (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in kor. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "kor"
+topics = ["field", "items", "incense", "notice", "retail-compare", "displayed sidecar"]
+
+[[scenarios]]
 label = "menu_door_wind_map03_retail"
 backup_fingerprint = "dfc686f835c2ec533bac8fbfdc54b0a2800ac1ddd64847b99c9e1a0cea6069c7"
 description = "Door of Wind destination list over map03, sub-screen 0x0C. RETAIL disc, pad only past the source: map03_field_door_hop (autorun_screen_walk.lua --turbo); inherits the door hop's tile pokes."
@@ -7815,6 +7959,15 @@ phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "map02"
 topics = ["battle", "enemy attack", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_death_wings_strike_displayed"
+backup_fingerprint = "041dbe4f57937616324166a1771e4d8868f3bbbd194dc4ea7b88cfb8a3995a46"
+description = "map02 battle, formation [2, 67]: monster id 2 (seat 4) mid physical attack: category 3, action state 0x1E (strike loop), recaptured with its displayed-frame sidecar. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua, formation row picked by LEGAIA_WANT=67+2 (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), LEGAIA_HOLD_EXTRA=1,2: saved 1689 vsyncs in, 2 vsyncs into the strike loop, which this monster leaves before the default hold. The recipe of battle_map02_death_wings_strike replayed on the interpreter: another fight's frame of the same shot. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+topics = ["battle", "enemy attack", "map02", "harvest", "displayed sidecar"]
 
 [[scenarios]]
 label = "battle_map02_lip_kid_strike"
@@ -8016,6 +8169,15 @@ expected_game_mode = 0x15
 expected_active_scene = "garmel"
 topics = ["battle", "enemy attack", "garmel", "harvest"]
 
+
+[[scenarios]]
+label = "battle_garmel_vera_v2_strike_displayed"
+backup_fingerprint = "203b949868eaac1033d8f2685d3a391afb739260435d31373a18409b3ef6e695"
+description = "garmel battle, formation [29, 64]: monster id 29 (seat 3) mid physical attack: category 3, action state 0x1E (strike loop), recaptured with its displayed-frame sidecar. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua, formation row picked by LEGAIA_WANT=64+29 (the MAN region rows point at it), monster HP cut to a third at round prompts from round 2 (LEGAIA_WOUND, LEGAIA_WOUND_EVERY), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD): saved 1344 vsyncs in, 8 vsyncs into the strike loop. The recipe of battle_garmel_vera_v2_strike replayed on the interpreter: the first round's strike, on the interpreter's own timing. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with, the battle's view build among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+topics = ["battle", "enemy attack", "garmel", "harvest", "displayed sidecar"]
 [[scenarios]]
 label = "battle_garmel_vera_v2_heal_mid_cast"
 backup_fingerprint = "4ed402f63bc0ecd4ea746933deec5a55338160770c093ae229c845145559c8f0"
@@ -8329,6 +8491,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "party strike", "arts", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_party_noa_lizard_tail_mid_displayed"
+backup_fingerprint = "7f3f430ed9889a664e678023aba286cc914b275df8310f3d31408c2db2e75d8d"
+description = "garmel battle, formation [64, 11], party strike: Noa, Lizard Tail, thirty vsyncs into the strike loop, recaptured with its displayed-frame sidecar. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS=124,221;434,221;341,221 (the lists read back off the original run's states: each seat's queue +0x1DF holds its arrows, 0C Left, 0D Right, 0E Down, 0F Up, the last one replaced by the starter and the art id once the art fires), LEGAIA_PARTY_HOLDS=6,30, LEGAIA_PARTY_ONLY=1, LEGAIA_SPIRIT_ROUNDS=0, formation row picked by LEGAIA_WANT=64+11 (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 1093 vsyncs in: the recipe of battle_garmel_party_noa_lizard_tail_mid on the interpreter's own timing, another fight's frame of the same strike. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "arts", "garmel", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_garmel_party_gala_flying_knee_mid"
 backup_fingerprint = "ee6e282ce2cd6fa6c6a4ffd40e5cf18e68b829487ff66ac7cc2c45b21b3cbabd"
 description = "garmel battle, formation [64, 11], party strike: Gala, Flying Knee Attack, thirty vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS (the party's Arts entered on the pad), formation row picked by LEGAIA_WANT (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 3823 vsyncs in."
@@ -8599,6 +8771,16 @@ topics = ["battle", "party strike", "hyper art", "garmel", "harvest"]
 # 30 vsyncs while the scene was loaded.
 
 [[scenarios]]
+label = "battle_garmel_party_gala_thunder_punch_open_displayed"
+backup_fingerprint = "f973c6e3b600121aa05e0492067de0ce870d18446918f1c177e366c7bcea736f"
+description = "garmel battle, formation [64, 11], party strike: Gala, Thunder Punch (Hyper Art, 2 2 1), six vsyncs into the strike loop, recaptured with its displayed-frame sidecar. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS=124;232;221 (the lists read back off the original's state: Vahn's queue 0C 0D 0F, Noa's 0D 0E and Sonic Javelin's id, Gala's Hyper starter and Thunder Punch's id), LEGAIA_PARTY_HOLDS=6,30, LEGAIA_PARTY_ONLY=1, LEGAIA_SPIRIT_ROUNDS=0, formation row picked by LEGAIA_WANT=64+11, party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 2479 vsyncs in: the recipe of battle_garmel_party_gala_thunder_punch_open on the interpreter's own timing, another fight's frame of the same strike. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with, the battle's view build and each seat's tint words among them (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "garmel", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "garmel_zeto_appears_rising"
 backup_fingerprint = "ba7f330af635036477e43264d5de9a41e1e8693fb78ab9d893faf0784690bb17"
 description = "garmel P2[12], Zeto's appearance: Zeto rising out of the teleport pad, record parked on its 270-frame wait (+0x544). RETAIL disc, pad only, no pokes: chapter2_garmel_pre_zeto played forward with Cross every 20 vsyncs, saved 990 vsyncs in."
@@ -8608,6 +8790,15 @@ expected_active_scene = "garmel"
 topics = ["field", "story beat", "garmel", "Zeto", "cutscene"]
 
 [[scenarios]]
+label = "garmel_zeto_appears_rising_displayed"
+backup_fingerprint = "1dba9b646a2e00b41ea4a0bd6a17158892ba7fc7a409cc9936f6444c4e4099c0"
+description = "garmel_zeto_appears_rising run on with its displayed-frame sidecar. RETAIL disc, no input at all: garmel_zeto_appears_rising (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in garmel. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "garmel"
+topics = ["field", "story beat", "garmel", "Zeto", "cutscene", "displayed sidecar"]
+
+[[scenarios]]
 label = "garmel_zeto_appears_taunt"
 backup_fingerprint = "2a7caf612ec432b62436acf5cbe709118d524e94bd7798725c3c82a506a238b8"
 description = "garmel P2[12], Zeto's appearance: his taunt box over the reverse shot from behind him. RETAIL disc, pad only, no pokes: chapter2_garmel_pre_zeto played forward with Cross every 20 vsyncs, saved 1110 vsyncs in."
@@ -8615,6 +8806,15 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "garmel"
 topics = ["field", "story beat", "garmel", "Zeto", "cutscene", "dialog"]
+
+[[scenarios]]
+label = "garmel_zeto_appears_taunt_displayed"
+backup_fingerprint = "972aec93adaaba9920653ef0e96b876e7f4f4553618ce828606fe8724ae35247"
+description = "garmel_zeto_appears_taunt run on with its displayed-frame sidecar. RETAIL disc, no input at all: garmel_zeto_appears_taunt (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in garmel. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "garmel"
+topics = ["field", "story beat", "garmel", "Zeto", "cutscene", "dialog", "displayed sidecar"]
 
 [[scenarios]]
 label = "vozz_genesis_tree_gala_at_tree"
@@ -8675,6 +8875,7 @@ expected_game_mode = 0x03
 expected_active_scene = "map01"
 ram_poked = ["monster HP written to 1 at round 2's prompt of the tree fight (formation 74 + 74), before this state"]
 topics = ["field", "story beat", "map01", "Genesis Tree", "cutscene", "sub-op 6", "BGM keep", "displayed sidecar"]
+kept_bgm = 2035
 
 [[scenarios]]
 label = "vozz_tree_revival_return"
@@ -8796,6 +8997,15 @@ expected_active_scene = "conc3"
 topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "sky"]
 
 [[scenarios]]
+label = "conc3_ceremony_plaza_displayed"
+backup_fingerprint = "5a26ff9b8cf03c303b24297bc4e6fa7b29c0cfffc667ecf181c95f71255b11b0"
+description = "conc3_ceremony_plaza recaptured with its displayed-frame sidecar, the same frame (both framebuffers bit-identical). RETAIL disc, pad only, no pokes: conc3_field_inn_night walked by autorun_walk_route.lua out of the inn onto conc3 P2[10]'s gate-1 tile (24, 21), boxes paged with Cross; saved 600 vsyncs into the run (LEGAIA_FILM_SHOT_EVERY=600). LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "conc3"
+topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "sky", "displayed sidecar"]
+
+[[scenarios]]
 label = "conc3_ceremony_nebular_box"
 backup_fingerprint = "6af6cce9d91f0ed947110c7601ff6f7feb5a770faec1e4c55dfdee058da016b0"
 description = "Conkram ceremony: King Nebular on the castle steps presenting the new weapon, his box open. RETAIL disc, pad only, no pokes: conc3_field_inn_night walked by autorun_walk_route.lua out of the inn (its door teleport lands the party on conc3 P2[0]'s gate-1 tile (22, 20)) toward P2[10]'s tiles (23..24, 20..22), boxes paged with Cross while the ceremony plays; saved 900 vsyncs into the run."
@@ -8897,6 +9107,15 @@ expected_active_scene = "conc3"
 topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "route walk"]
 
 [[scenarios]]
+label = "conc3_mist_night_free_displayed"
+backup_fingerprint = "2637d56986b04075d7429f38a3791ffc1e8f7b90493633e54d54dc0c43906742"
+description = "conc3_mist_night_free run on with its displayed-frame sidecar. RETAIL disc, no input at all: conc3_mist_night_free (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in conc3. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "conc3"
+topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "Mist", "route walk", "displayed sidecar"]
+
+[[scenarios]]
 label = "juui1_vortex_entry"
 arrival = { from = "conc2", door = 20 }
 backup_fingerprint = "dca8a74e43e0e955871463a743077e70631fbdb5946f7e8ecfc726a3af8e2446"
@@ -8907,6 +9126,16 @@ expected_active_scene = "juui1"
 topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "particles"]
 
 [[scenarios]]
+label = "juui1_vortex_entry_displayed"
+backup_fingerprint = "478c874f26322fcb1193da0daaa1172618e489271f7d15f3e61da1d0dcb44d49"
+description = "juui1_vortex_entry run on with its displayed-frame sidecar. RETAIL disc, no input at all: juui1_vortex_entry (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in juui1. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "juui1"
+topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "particles", "displayed sidecar"]
+arrival = { from = "conc2", door = 20 }
+
+[[scenarios]]
 label = "juui1_vortex_party_flying"
 arrival = { from = "conc2", door = 20 }
 backup_fingerprint = "0099627c6043335bfb3ccfc8908a2acc23d4abf1f0f78cbc06d10e5643629d4a"
@@ -8915,6 +9144,16 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "juui1"
 topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "party pose", "tilt"]
+
+[[scenarios]]
+label = "juui1_vortex_party_flying_displayed"
+backup_fingerprint = "cb6e48f946add5b254b3b0c4ef67163eeb1e32349d5fc9b6fdcac80a7eb93e54"
+description = "juui1_vortex_party_flying run on with its displayed-frame sidecar. RETAIL disc, no input at all: juui1_vortex_party_flying (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in juui1. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "juui1"
+topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "party pose", "tilt", "displayed sidecar"]
+arrival = { from = "conc2", door = 20 }
 
 [[scenarios]]
 label = "juui1_vortex_gala_box"
@@ -8935,6 +9174,16 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "juui1"
 topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "party pose", "close-up"]
+
+[[scenarios]]
+label = "juui1_vortex_noa_close_displayed"
+backup_fingerprint = "c1da3ede6305268cbeb23b9552c2f0629ec02730f6698c38d6e10084f572d454"
+description = "juui1_vortex_noa_close run on with its displayed-frame sidecar. RETAIL disc, no input at all: juui1_vortex_noa_close (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in juui1. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "juui1"
+topics = ["field", "story beat", "juui1", "Ra-Seru scene", "cutscene", "party pose", "close-up", "displayed sidecar"]
+arrival = { from = "conc2", door = 20 }
 
 [[scenarios]]
 label = "juui1_vortex_tunnel"
@@ -9034,6 +9283,17 @@ expected_active_scene = "map01"
 ram_poked = ["Cort's HP written to 1 at round 1's prompt of the final fight (jouine), before this state"]
 topics = ["ending", "credits", "cutscene", "map01"]
 arrival = { from = "town0e", door = 6 }
+
+[[scenarios]]
+label = "credits_rimelm_walkaway_pcsx_displayed"
+backup_fingerprint = "e8848d6b3583ae5927c5fe7e6b15309b629764744077db7e653bde7df53e8829"
+description = "credits_rimelm_walkaway_pcsx run on with its displayed-frame sidecar. RETAIL disc, no input at all: credits_rimelm_walkaway_pcsx (and whatever its own recipe names) run on by autorun_field_walk_film.lua with an empty pad schedule, saved 60 vsyncs in (LEGAIA_SAVE_AT=60) in map01. Not that still's frame: the scene 60 vsyncs later. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "map01"
+topics = ["ending", "credits", "cutscene", "map01", "displayed sidecar"]
+arrival = { from = "town0e", door = 6 }
+ram_poked = ["Cort's HP written to 1 at round 1's prompt of the final fight (jouine), before this state"]
 
 [[scenarios]]
 label = "credits_edteien_panel_pcsx"

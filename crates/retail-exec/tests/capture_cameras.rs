@@ -473,6 +473,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
     let mut steal_voices = 0usize;
     let mut cursor_floors = 0usize;
     let mut plasma_gates = 0usize;
+    let mut plasma_closes = [0usize; 2];
     let mut combo_lands = 0usize;
     let (mut shadow_passes, mut shadow_diverged) = (0usize, 0usize);
     let mut status_marks = 0usize;
@@ -2088,6 +2089,27 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                     }
                     combo_lands += usize::from(before[1].combo_total > u32::from(before[1].hp));
                 }
+                // The phase Plasma Strike's closing arm leaves on: `0xFF` over
+                // a standing victim, `0x11` over a downed one. A downed
+                // victim's Lost Grail exit (`0x801F8554..0x801F8560`) reads
+                // the character record, which the cast view does not carry.
+                if body.action == 0x7B
+                    && phase == t::PLASMA_STRIKE_CLOSE_ARM
+                    && after != phase
+                    && (before[1].hp != 0 || after == 0x11)
+                {
+                    let mut pctx = ctx_before;
+                    pctx.phase = phase;
+                    let (mut pc, mut pv) = (before[0], before[1]);
+                    t::plasma_strike_tick(&mut pctx, &mut pc, &mut pv, None);
+                    if pctx.phase != after {
+                        failures.push(format!(
+                            "{c}: closing phase retail {after:#x} port {:#x} (hp {})",
+                            pctx.phase, before[1].hp
+                        ));
+                    }
+                    plasma_closes[usize::from(before[1].hp != 0)] += 1;
+                }
                 // Blazing Slash's victim cursor stores (the floor and the
                 // resets), against the director's victim write.
                 if blazing {
@@ -2541,6 +2563,10 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
     assert!(
         plasma_gates >= 12,
         "Plasma Strike clip gates held {plasma_gates}"
+    );
+    assert!(
+        plasma_closes[1] > 0,
+        "Plasma Strike's closing arm over a downed / standing victim: {plasma_closes:?}"
     );
     assert!(
         combo_lands >= 1,

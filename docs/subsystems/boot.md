@@ -519,7 +519,10 @@ On a scene-picker host (`NewGameDefaults::picker_party`) the party half is
 `World::seed_picker_party`: Vahn, Noa and Gala as the present battle party, each
 from their own template row and in a starter loadout (`engine-menus::new_game::starter_loadout`
 - the weakest gear the `DAT_80074F68` equipment table lets the character wear
-per slot, exclusive weapon family first). The loadout is the port's choice;
+per slot, exclusive weapon family first: Vahn Fist, Noa Feral, Gala Mace). Each member's
+Ra-Seru is the stage the story has reached at the picked scene's
+[first visit](../formats/equipment-table.md#the-scene-pickers-party), none before it has
+joined. The loadout is the port's choice;
 retail's New Game leaves the equipment bytes zero. Headless sessions keep the
 retail roster, and a NEW GAME reseeds it.
 

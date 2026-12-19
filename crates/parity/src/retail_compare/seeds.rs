@@ -814,43 +814,72 @@ pub(super) fn scroll_ticks_before_set(ram: &[u8], n: u32, step: u8, lag: i32) ->
     (idle + 1 < lag).then_some(lag - (idle + 1))
 }
 
-/// The rates a scroller's program set before its current ones: its scroll
-/// ops (`0x1E a dx dy x y w h`) on this rect, when they carry exactly two
-/// rate pairs and the current is one of them - the dance hall's drum
-/// alternates `dy 2` and `dy 0` two ticks each, so a state taken on the tick
-/// its program switched shows, two frames back, the other pair's roll.
-/// `None` for any other program.
+/// The rates a scroller rolled at before its program reached the wait it is
+/// parked on: the program walked forward from that wait, under the state's
+/// flags, until it comes round to the wait again, and the rates it held on
+/// the wait before. The dance hall's drum alternates `dy 2` and `dy 0` two
+/// ticks each, so a state taken on the tick its program switched shows, two
+/// frames back, the other pair's roll. `koin3`'s guards the switch with flag
+/// `0x4F3` (`2F 14`, branch when clear) and, with the flag down, comes back to
+/// the same wait at the same rates: a wait set on the state's tick is then
+/// no change of rate. `None` for a program with any other op on the way, one
+/// that does not come round, or one whose rates at the wait are not `current`.
 pub(super) fn scroll_previous_rates(
     ram: &[u8],
     n: u32,
     rect: (u16, u16, u16, u16),
     current: [i16; 2],
 ) -> Option<[i16; 2]> {
-    const SCROLL_OP: i16 = 0x1E;
-    const SCROLL_OP_WORDS: u32 = 8;
     let buf = game_anchors::u32_at(ram, n + 0x48);
     if (buf & 0xFFE0_0000) != 0x8000_0000 {
         return None;
     }
-    let word = |i: u32| game_anchors::i16_at(ram, buf + i * 2);
-    let mut pairs: Vec<[i16; 2]> = Vec::new();
-    for i in 0..CYCLER_PROGRAM_WORDS - SCROLL_OP_WORDS {
-        let on_rect = [4u32, 5, 6, 7]
-            .iter()
-            .zip([rect.0, rect.1, rect.2, rect.3])
-            .all(|(&o, v)| word(i + o) as u16 == v);
-        if word(i) == SCROLL_OP && on_rect {
-            let pair = [word(i + 2), word(i + 3)];
-            if !pairs.contains(&pair) {
-                pairs.push(pair);
+    let word = |i: i32| game_anchors::i16_at(ram, buf.wrapping_add_signed(i * 2));
+    let parked = i32::from(game_anchors::i16_at(ram, n + 0x70));
+    // The loop the wait stands in: the nearest head behind it.
+    let mut head = (0..parked - 1)
+        .rev()
+        .find(|&i| word(i) == 0x1A && word(i + 1) == 0x4000)
+        .map(|i| i + 2)?;
+    let (mut pc, mut rates, mut before) = (parked, current, current);
+    for _ in 0..CYCLER_PROGRAM_WORDS {
+        match word(pc) {
+            // Loop head and end (forever).
+            0x1A if word(pc + 1) == 0x4000 => {
+                head = pc + 2;
+                pc = head;
             }
+            0x1B => pc = head,
+            0x1E => {
+                let on_rect = [rect.0, rect.1, rect.2, rect.3]
+                    .iter()
+                    .zip(4..)
+                    .all(|(&v, o)| word(pc + o) as u16 == v);
+                if !on_rect {
+                    return None;
+                }
+                rates = [word(pc + 2), word(pc + 3)];
+                pc += 8;
+            }
+            // A branch on a system flag set (0x13) or clear (0x14).
+            0x2F if matches!(word(pc + 1), 0x13 | 0x14) => {
+                let taken = retail_system_flag(ram, word(pc + 2)) == (word(pc + 1) == 0x13);
+                pc += 4 + if taken { i32::from(word(pc + 3)) } else { 0 };
+            }
+            0x09 => {
+                pc += 2;
+                if pc == parked {
+                    return (rates == current).then_some(before);
+                }
+                before = rates;
+            }
+            _ => return None,
+        }
+        if !(0..CYCLER_PROGRAM_WORDS as i32).contains(&pc) {
+            return None;
         }
     }
-    match pairs.as_slice() {
-        [a, b] if *a == current => Some(*b),
-        [a, b] if *b == current => Some(*a),
-        _ => None,
-    }
+    None
 }
 
 /// Rotate a `w x h` rect **right** by `dx` and **down** by `dy` - the inverse
@@ -1534,11 +1563,32 @@ pub fn retail_player_clip_ram(ram: &[u8]) -> Option<ObjectClipSeed> {
     player_clip_seed(ram, false)
 }
 
+/// The clip override `_DAT_8007B6AC` (field-VM op `4C CE`).
+const PLAYER_CLIP_OVERRIDE: u32 = 0x8007_B6AC;
+
+/// The scene model a script has re-staged the player onto (op `4C 50`: the
+/// node's `+0x64` less the scene bank's base), its party-bank bit and the
+/// clip override, as `(model, party bank, override)`. `None` for a player on
+/// its own party body, whose `+0x64` is a party slot below the base.
+pub fn retail_player_rig(ram: &[u8]) -> Option<(i16, bool, u8)> {
+    let p = game_anchors::player_ptr(ram)?;
+    let base = game_anchors::u16_at(ram, MODEL_BANK_BASE) as i16;
+    let model = game_anchors::i16_at(ram, p + 0x64) - base;
+    let party = game_anchors::u32_at(ram, p + 0x10)
+        & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG
+        != 0;
+    (base > 0 && (0..0xF0).contains(&model))
+        .then(|| (model, party, game_anchors::u8_at(ram, PLAYER_CLIP_OVERRIDE)))
+}
+
 fn player_clip_seed(ram: &[u8], displayed: bool) -> Option<ObjectClipSeed> {
     let p = game_anchors::player_ptr(ram)?;
+    // A party-flagged pick under the override binds a scene record too, the
+    // bit cleared around the bind (`legaia_engine_field::field_player_clip`).
     let scene = game_anchors::u32_at(ram, p + 0x10)
         & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG
-        == 0;
+        == 0
+        || game_anchors::u32_at(ram, PLAYER_CLIP_OVERRIDE) != 0;
     // A scene clip is seated only on a player standing still (`+0x14` /
     // `+0x18` where the tick began, `+0x1C` / `+0x20`): a script walking the
     // player (`credits_rimelm_walkaway_pcsx`) draws its pose beside a
@@ -1717,6 +1767,42 @@ pub fn retail_displayed_movers(ram: &[u8]) -> Vec<WalkerSeed> {
             }
             let (x, z) = walker_displayed_seat(pos, prev, DISPLAY_LAG_FRAMES);
             Some(WalkerSeed {
+                flat,
+                x,
+                z,
+                heading: game_anchors::u16_at(ram, n + 0x26) & 0x0FFF,
+            })
+        })
+        .collect()
+}
+
+/// The overworld bodies a motion stream carries over the ground - Zora's
+/// Floating Castle, the Karisto cart - at their **displayed** seats
+/// ([`walker_displayed_seat`]). They are the nodes with a live stream
+/// (`+0x10 & 0x80`, `+0x80`) at a script-held height (`0x2000_0000`, `+0x8E`).
+///
+/// Where a stream has carried its body is time since the scene was entered,
+/// which the image child's load does not replay. A stream steps its body on
+/// some frames and rests it on others, so a node whose tick did not move it
+/// is listed all the same, on the seat it holds. Every other body keeps the
+/// engine's own seat, so the position channel still scores it.
+pub fn retail_overworld_movers(ram: &[u8]) -> Vec<WalkerSeed> {
+    let player = game_anchors::player_ptr(ram);
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 0x2000_0080 == 0x2000_0080)
+        .filter(|&n| (0x8000_0000..0x8020_0000).contains(&game_anchors::u32_at(ram, n + 0x80)))
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let at = |o: u32| game_anchors::i16_at(ram, n + o);
+            let (x, z) = walker_displayed_seat(
+                (at(0x14), at(0x18)),
+                (at(0x1C), at(0x20)),
+                DISPLAY_LAG_FRAMES,
+            );
+            seen.insert(flat).then(|| WalkerSeed {
                 flat,
                 x,
                 z,
@@ -2547,6 +2633,38 @@ pub fn retail_mesh_parts(
         .collect()
 }
 
+/// [`retail_mesh_parts`] as a capture's displayed-frame sidecar recorded the
+/// parts on the displayed pass (`mpart` rows,
+/// [`super::displayed_sidecar::PartRow`]): the mesh-bearing parts that pass
+/// drew, in its list order, each on the position, banks, scale, colour word
+/// and level its draw read. A part seated inside the lag is not among the
+/// pass's rows, so the rule [`spawned_inside_lag`] infers is not needed.
+pub fn retail_mesh_parts_displayed(
+    ram: &[u8],
+    parts: &[super::displayed_sidecar::PartRow],
+) -> Vec<legaia_engine_core::world::ambient::SpriteArmSeed> {
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    parts
+        .iter()
+        .filter_map(|p| {
+            let rec = p.record.checked_sub(base)?;
+            (rec < 0x10_0000).then_some(())?;
+            let model_sel = game_anchors::i16_at(ram, base + rec);
+            (5..0x4000).contains(&model_sel).then_some(())?;
+            Some(legaia_engine_core::world::ambient::SpriteArmSeed {
+                record_off: rec,
+                pos: p.pos,
+                rot: p.rot,
+                scale: p.scale,
+                colour: p.colour,
+                level: p.level,
+                pose: Vec::new(),
+                shape: None,
+            })
+        })
+        .collect()
+}
+
 /// Whether part `node` was seated inside the display lag, so the displayed
 /// frame did not draw it: its record's program is a straight run into one
 /// `WAIT` and its `HALT` (the wait the part's life), and its wait `+0x54`,
@@ -2763,6 +2881,36 @@ pub fn retail_stashed_streams(ram: &[u8], vram: &[u8]) -> Vec<RetailAmbientStrea
     stashed_field_ram(ram, vram)
         .map(|ram| retail_ambient_streams(&ram))
         .unwrap_or_default()
+}
+
+/// What else of the field a battle state will return to stands in the
+/// parked pool, beside its ambient parts and streams: touch, walk and
+/// cutscene history a replay's fresh scene does not hold.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RetailStashedField {
+    /// The placed objects' and placements' clip words ([`retail_object_clips_ram`]).
+    pub object_clips: Vec<ObjectClipSeed>,
+    /// The armed morph lanes ([`retail_morphs_ram`]): `jou`'s sea.
+    pub morphs: Vec<MorphSeed>,
+    /// The player's heading `+0x26` (retail space, `0` = -Z).
+    pub heading: Option<i16>,
+    /// The player's clip words ([`retail_player_clip_ram`]).
+    pub player_clip: Option<ObjectClipSeed>,
+}
+
+/// [`RetailStashedField`] of a battle state, read as the RAM holds it: the
+/// return copies the block back whole and the field's first frame runs on
+/// from those words. Empty as [`retail_stashed_part_vm`] is.
+pub fn retail_stashed_field(ram: &[u8], vram: &[u8]) -> RetailStashedField {
+    let Some(ram) = &stashed_field_ram(ram, vram) else {
+        return RetailStashedField::default();
+    };
+    RetailStashedField {
+        object_clips: retail_object_clips_ram(ram),
+        morphs: retail_morphs_ram(ram),
+        heading: game_anchors::player_ptr(ram).map(|p| game_anchors::i16_at(ram, p + 0x26)),
+        player_clip: retail_player_clip_ram(ram),
+    }
 }
 
 /// A battle state's RAM with the field's parked actor-pool block copied back
@@ -3632,15 +3780,20 @@ fn cycler_loop(
 /// The program sits `k` ticks past its last run ([`cell_fx_idle_ticks`]) at
 /// word `pc`, and a run ending on `WAIT_SET v` is followed by the next one
 /// `(v << 3) / (step * 8) + 1` ticks later. An undone velocity or absolute
-/// add takes the value the program's previous op of that kind wrote; an
-/// absolute add is undone only on a channel no velocity moves. `None` when
-/// the program is not one [`cycler_loop`] reads, `pc` is outside its loop,
+/// add takes the value the program's previous op of that kind wrote, the
+/// latter with the adds and the velocities' ticks since replayed onto it.
+/// `None` when the program is not one [`cycler_loop`] reads, `pc` is outside its loop,
 /// or an undo needs history the program does not carry.
 ///
 /// `koin1`'s spotlight cone (`2E 0 0 -2, 09 5, 2E 0 0 2, 09 5`) one tick
 /// after its `+2` run, at `v = -12`: tick `N` undoes `+6`, the run undoes
 /// the velocity to `-16`, tick `N - 1` undoes `-6`, and the frame on screen
 /// is back at `-12`.
+///
+/// The dance hall's stage lamps (`(96, 506, 64, 1)`: `2B 0 0 -96, 09 0,
+/// 2E 0 0 12, 09 7, 2B 0 0 0, 2E 0 0 -8, 09 11, ..`) on the tick that set
+/// V to `0`: the ramp had reached `+12`, which the newest upload holds, and
+/// the frame on screen is two ticks down it, at `-60`.
 pub fn cycler_displayed_adds(
     words: &[i16],
     pc: usize,
@@ -3696,12 +3849,6 @@ pub fn cycler_displayed_adds_flagged(
     }
     let dt = i32::from(step.max(1)) * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
     let held = |v: i16| i32::from(v).max(0) * 8 / dt + 1;
-    let channel_moves = |ch: usize, v: &[i32; 3]| {
-        v[ch] != 0
-            || body
-                .iter()
-                .any(|(_, op)| matches!(op, CyclerOp::Vel(a) if a[ch] != 0))
-    };
     let mut a = adds.map(i32::from);
     let mut v = vel.map(i32::from);
     let mut cur = cursor;
@@ -3747,30 +3894,49 @@ pub fn cycler_displayed_adds_flagged(
                     }
                     CyclerOp::Set(_) => {
                         // Each channel before the set: the previous set's
-                        // value plus the adds between, on a channel no
-                        // velocity moves.
+                        // value, plus the adds and the velocities' ticks
+                        // between, replayed forward from it.
                         let mut p = prev(c);
-                        let mut between = [0i32; 3];
                         // Bumps run since that set, on its own operands.
                         let mut bumped: Vec<(usize, i16)> = Vec::new();
                         loop {
                             match body[p].1 {
                                 CyclerOp::Set(_) => break,
-                                CyclerOp::Add(d) => {
-                                    for ch in 0..3 {
-                                        between[ch] += i32::from(d[ch]);
-                                    }
-                                }
                                 CyclerOp::Bump { target, d } => bumped.push((target, d)),
                                 _ => {}
                             }
                             p = prev(p);
                         }
+                        // The velocity in force at that set: the last one
+                        // set before it round the loop.
+                        let mut rate = (1..=len)
+                            .map(|back| body[(p + 2 * len - back) % len].1)
+                            .find_map(|op| match op {
+                                CyclerOp::Vel(r) => Some(r.map(|x| i32::from(x) << 3)),
+                                _ => None,
+                            })
+                            .unwrap_or([0; 3]);
+                        let mut between = [0i32; 3];
+                        let mut q = (p + 1) % len;
+                        while q != c {
+                            match body[q].1 {
+                                CyclerOp::Add(d) => {
+                                    for ch in 0..3 {
+                                        between[ch] += i32::from(d[ch]);
+                                    }
+                                }
+                                CyclerOp::Vel(r) => rate = r.map(|x| i32::from(x) << 3),
+                                CyclerOp::Wait(w) => {
+                                    for ch in 0..3 {
+                                        between[ch] += held(w) * ((rate[ch] * dt) >> 6);
+                                    }
+                                }
+                                _ => {}
+                            }
+                            q = (q + 1) % len;
+                        }
                         let at = body[p].0;
                         for ch in 0..3 {
-                            if channel_moves(ch, &v) {
-                                return None;
-                            }
                             let mut old = *words.get(at + 1 + ch)?;
                             for &(t, d) in &bumped {
                                 if t == at + 1 + ch {

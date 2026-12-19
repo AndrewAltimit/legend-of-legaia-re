@@ -80,9 +80,9 @@ pub fn browse_row_for_slot(slot: u8) -> u8 {
 pub fn record_byte_for_engine_slot(slot: u8, party_slot: u8) -> usize {
     let p = usize::from(party_slot).min(2);
     match slot {
-        0 => RETAIL_WEAPON_EQUIP_BYTE[p] as usize,
+        0 => legaia_game_tables::ra_seru::weapon_byte(p as u8),
         2 => 0,
-        3 => RETAIL_RASERU_EQUIP_BYTE[p] as usize,
+        3 => legaia_game_tables::ra_seru::ra_seru_byte(p as u8),
         s => usize::from(s),
     }
 }
@@ -115,7 +115,13 @@ pub const ARMAMENT_ENGINE_SLOTS: [usize; 4] = [0, 1, 2, 4];
 /// Per-character weapon equip byte, retail's `DAT_8007B42C` halfwords
 /// (`2, 3, 2`): Vahn's and Gala's weapon lives in equip byte `2`, Noa's in
 /// byte `3`.
-pub const RETAIL_WEAPON_EQUIP_BYTE: [i16; 3] = [2, 3, 2];
+pub const RETAIL_WEAPON_EQUIP_BYTE: [i16; 3] =
+    halfwords(legaia_game_tables::ra_seru::WEAPON_EQUIP_BYTE);
+
+/// A byte row as the halfwords retail's table stores.
+const fn halfwords(b: [u8; 3]) -> [i16; 3] {
+    [b[0] as i16, b[1] as i16, b[2] as i16]
+}
 
 /// Per-character **Ra-Seru** equip byte, the halfword table at
 /// `0x8007B424` (`3, 2, 3`) - the complement of
@@ -126,7 +132,8 @@ pub const RETAIL_WEAPON_EQUIP_BYTE: [i16; 3] = [2, 3, 2];
 /// read `record[0x196 + table[char]]`, not a fixed slot: the record screen's
 /// spell list does it with a `lui 0x8008` / `addiu -0x4bdc` pair at
 /// `0x801DA5D0..0x801DA600` before it reads the learned-spell count.
-pub const RETAIL_RASERU_EQUIP_BYTE: [i16; 3] = [3, 2, 3];
+pub const RETAIL_RASERU_EQUIP_BYTE: [i16; 3] =
+    halfwords(legaia_game_tables::ra_seru::RA_SERU_EQUIP_BYTE);
 
 /// The record `+0x196` byte a piece of equipment of disc category `cat` is
 /// worn in by character `char_id` - the one rule every writer of a
@@ -156,9 +163,7 @@ pub fn record_byte_for_category(
 ) -> usize {
     use legaia_game_tables::equip_stats::EquipSlot as Disc;
     match cat {
-        Disc::Weapon => RETAIL_WEAPON_EQUIP_BYTE
-            .get(usize::from(char_id))
-            .map_or(2, |&b| b as usize),
+        Disc::Weapon => legaia_game_tables::ra_seru::weapon_byte(char_id),
         Disc::Head => 1,
         Disc::Body => 0,
         Disc::Footwear => 4,

@@ -94,8 +94,9 @@ On the first start the launcher looks for a disc image. It checks the discs
 you opened in Legaia Explorer, then its own folder, Downloads, the Desktop,
 Documents and your home folder, and the folders directly inside those, for a
 `.bin` or `.cue` that is named for the game or is in a folder named for it. If
-it finds one, the card reads *Found your disc: Legend of Legaia (USA)*. *Play*
-uses it and starts the game, and *Use this disc* selects it without starting.
+it finds one, the card reads *Found your disc: Legend of Legaia (USA)*. When it
+finds several releases, it offers the USA disc. *Play* uses it and starts the
+game, and *Use this disc* selects it without starting.
 
 To choose a file yourself, use any of these:
 
@@ -183,7 +184,8 @@ opens the launcher's own file finder. From the keyboard, open it with *Find a
 disc on this computer...* on the *Recent* page.
 
 It lists the folders and the `.bin` and `.cue` files, starting in the folder
-of your last disc, or in Downloads or your home folder. Below them are your
+of your last disc (a `.cue` with its `.bin` beside it is one row, the
+`.bin`), or in Downloads or your home folder. Below them are your
 home folder, Downloads, Desktop, Documents, the program's folder and each
 drive. Cross opens a folder or uses a disc, *Up one folder* or `Backspace`
 goes up, and Circle or `Esc` closes it. Disc images are checked as they are
@@ -281,8 +283,8 @@ The browser version differs from the desktop version in these ways:
   file to keep it, or to load it in the desktop version.
 - It can join an online room but cannot host one, and it cannot reload an
   expansion pack from a folder as you edit it.
-- It has no DLSS, and its temporal AA does not upscale, so there is no
-  *Upscale quality* setting. Use *Resolution* if your graphics chip is slow.
+- It has no DLSS: its *Temporal AA* offers off and TAA. On a slow graphics
+  chip, lower *Upscale quality* (with TAA on) or *Resolution*.
 
 <a id="1-boot-the-engine"></a>
 
@@ -686,7 +688,7 @@ and [menu colours](#menu-colours) have more detail below.
 | PlayStation pixel look | The PlayStation's own 240-line picture (320x240, wider in widescreen), magnified, with its wobbling vertices and dithering. Off draws clean edges. | off | - | `--psx-render` |
 | Texture filter | Smooth the 3D scene’s textures: Bilinear blends them softly, xBR keeps them crisp and smooths their staircase edges. Text stays sharp. | Nearest | - | `--texture-filter` |
 | Temporal AA | Smooths edges, fences and foliage by blending slightly shifted frames: TAA, or NVIDIA DLSS on a build made with it and an RTX card. | off | `Insert` | `--temporal-aa` `off`, `taa` or `dlss` |
-| Upscale quality | How many pixels temporal AA draws the 3D with before it upsamples: Native down to a third per axis. Desktop only. | Native | - | `--temporal-aa-quality` |
+| Upscale quality | How many pixels temporal AA draws the 3D with before it upsamples: Native down to a third per axis. | Native | - | `--temporal-aa-quality` |
 | Anti-aliasing | Smooths the 3D picture's jagged edges: FXAA is light, SMAA keeps more detail. | off | - | `--spatial-aa` |
 | Sharpening | Crisper 3D detail, strongest at 100%. Most useful at a lower Resolution or with anti-aliasing on. | off | - | `--sharpen` |
 | Colour grade | Changes the colours of the 3D picture: Vivid, Warm, Cool, or CRT gamma (the darker midtones of an old television). | off | - | `--color-grade` |
@@ -1826,7 +1828,8 @@ has the background.
   The launcher hides when the game's window shows its first frame, or after 20
   seconds.
 - File types are recognised by `psx_iso::sniff`.
-- A chosen scene's party comes from `World::seed_picker_party`, which reads
+- A chosen scene's party wears the Ra-Seru the story has reached there
+  (`World::fit_picker_ra_seru`). It comes from `World::seed_picker_party`, which reads
   the starting-party template in the executable. The cheats are in
   `legaia_engine_cheats::cheats`.
 - A panic on any of the game's threads, such as the audio mixer or the

@@ -247,7 +247,7 @@
   <table class="compact">
     <thead><tr><th>What</th><th>Check</th><th>Compares</th></tr></thead>
     <tbody>
-      <tr><td>Identical pixels</td><td><code>film-strict.py --gate</code> (<a href="cast-sequence-oracle.html#strict-score">strict score</a>)</td><td>Films the Seru and enemy sets on retail's random values; holds identical pixels, identical frames and worst moments to <code>scripts/ci/film-strict-baseline.json</code></td></tr>
+      <tr><td>Identical pixels</td><td><code>film-strict.py --gate</code> (<a href="cast-sequence-oracle.html#strict-score">strict score</a>)</td><td>Films the Seru, enemy, arts, strike and item sets on retail's random values; holds identical pixels, identical frames and worst moments to <code>scripts/ci/film-strict-baseline.json</code></td></tr>
       <tr><td>Sound cues</td><td><code>film-cues.py --check</code> (<a href="cast-sequence-oracle.html#cue-ratchet">cue ratchet</a>)</td><td>The cues of the committed film sets, on the same clock, with <code>scripts/ci/film-cue-baseline.json</code>. The full gate films a fixed set on every run</td></tr>
       <tr><td>Random draws</td><td><code>walk-film-rand.py --check</code> (<a href="walk-film.html#the-rand-ratchet">rand ratchet</a>)</td><td>How far each field state's idle film agrees with retail's <code>rand()</code> draws</td></tr>
       <tr><td>End of battle</td><td><code>battle-end-films.py --gate</code> (<a href="cast-sequence-oracle.html#battle-end-ratchet">battle-end ratchet</a>)</td><td>Cues; and for each battle-end state whether it is reached, its length and its <code>rand()</code> value, with <code>scripts/ci/battle-end-baseline.json</code>. The image mean has a small tolerance</td></tr>

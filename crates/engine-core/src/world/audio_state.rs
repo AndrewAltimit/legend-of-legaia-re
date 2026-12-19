@@ -207,6 +207,11 @@ pub struct AudioState {
     /// (`0x8003D5D8`) or a mode init (`0x8001DD9C`). It installs no
     /// callback, so no poll runs behind it.
     pub(crate) field_xa_seek_parked: bool,
+    /// The retail state a capture replays toward reads the drive word down
+    /// (`retail-compare`'s scripted stills): op `36 FF FF`, the wait on a
+    /// voice line's read, passes. The replay runs its frames unpriced, so it
+    /// reaches the op ahead of the line retail had long finished.
+    pub replay_xa_spent: bool,
     /// Vsyncs left before the seek the starter issued at stage `2` settles,
     /// under PCSX-Redux's CD timing
     /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]): stage `3`'s
@@ -578,6 +583,7 @@ impl AudioState {
             field_xa_busy_frames: 0,
             field_xa_seek_stage: 0,
             field_xa_seek_parked: false,
+            replay_xa_spent: false,
             field_xa_seek_settle: 0,
             field_xa_seek_left: 0,
             xa_cue_durations: None,

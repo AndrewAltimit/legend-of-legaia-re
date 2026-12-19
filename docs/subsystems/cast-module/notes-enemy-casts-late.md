@@ -71,6 +71,10 @@ Arms 1 and 3 aim off slot 3 (`lw v0,0xC(v1)` off `0x801C9370`): its `+0x34` trio
 
 Arms 2, 3 and 7 take the frame step off the wash's `v` base (twice on 2 and 7, `0x801F6D14`, `0x801F6F60`, `0x801F7224`). The stars therefore fall on arm 2, stand still through arm 3, and rise by the step a pass from arm 6 on, where nothing moves the base. A retail RAM image of arm 6 holds the scroller live and off the table. The port's flush spares both records (`GENOCIDAL_CANNON_FLUSH_SPARES`). Grade `disassembly` + `capture`.
 
+**Arming.** The wash is armed on arm 1's way out, with the frame step itself as its alpha: `lbu v1,0x7f(t2)` reads `*(0x1F800393)` and `sb v1,0x27a(t1)` stores it (`0x801F6CB8`, `0x801F6CC4`), beside mode `1`, rate `1`, amplitude `4` and band `0xC0`. The dispatcher's tail runs the emitter `FUN_801F2410` on that same pass, and the emitter is the scroll word's only writer: it adds `step * rate` to `ctx[+0x32A]` (`0x801F2454..0x801F2488`) and wraps it into the band (`0x801F2498`). A write watch over the cast reads `4`, `8`, `12` on the first three passes at step `4` and one store a pass from there.
+
+The presentation decode reads the frame step as one vsync, so the port names this store (`GENOCIDAL_CANNON_WASH_ARM_STORE`) and arms at the pass's step; armed at `1`, its stars stood three lines under retail's for the rest of the cast. On retail's steps and words both films read `1.000` where they read `.998`. Grade `disassembly` + `capture`.
+
 ### The white flashes
 
 The white over arms 8, `0x0A` and `0x0C` is the stager's arm 2 fade, spawned by a pulse record's op `0x20` inside the part tick. Retail's part walker runs after the pass has ticked its fade actors, so the fade first steps, and first draws, a pass after the call, already one step down the ramp. The port adds a stager fade to the fades on the next pass (`ScreenFxState::module_fades_next_pass`). The mid-cast film reads `.981` that way against `.974` on the call's pass, arms 8, `0x0A` and `0x0C` `.998` / `.994` / `.998` against `.926` / `.924` / `.962`. Grade `capture`.

@@ -37,14 +37,57 @@ const GP_DEBUG: u32 = 0x3B8;
 const GP_DEBUG_DRAW: u32 = 0x3B4;
 const GP_RUNTIME_BANK: u32 = 0x5B8;
 const KEY_ON_LO: u32 = 0x801C_DB48;
+const REVERB_ON_LO: u32 = 0x801C_DB4C;
+/// The reverb work area's first byte in sound RAM (`mBASE` `0xF204`).
+const REVERB_WORK_AREA: usize = 0x7_9020;
 const SHADOW_REGS: u32 = 0x801C_E080;
 const SEQ_LOCK: u32 = 0x801C_D2B4;
+/// The VAB slot records (`0x80091508 + slot * 12`): the header buffer at
+/// `+0`, the enable byte at `+0xB`.
+const VAB_SLOT_RECORDS: u32 = 0x8009_1508;
+/// A one-program VAB's header part less its VAG table: `VabHdr`, the program
+/// table and one page of tones.
+const VAB_HEAD_LEN: usize = 0x20 + 0x800 + 0x200;
 const STATIC_CUES: u16 = 0x64;
 const RUNTIME_BASE: u16 = 0x200;
 const RUNTIME_ROWS: u16 = 0x40;
 
-/// One voice a cue keyed: levels, pitch, ADSR.
-pub type CueVoice = ((i16, i16), u16, (u16, u16));
+/// One voice a cue keyed: levels, pitch, ADSR, then the sample it plays
+/// ([`sample_digest`]) and whether it feeds the reverb.
+pub type CueVoice = ((i16, i16), u16, (u16, u16), u32, bool);
+
+/// A digest of the SPU-ADPCM sample that starts at `start` in sound RAM: its
+/// 16-byte blocks up to and including the first whose flag byte carries the
+/// end bit. `0` for a start outside the RAM. The two sides place a bank at
+/// different addresses, so a block's bytes are what can be compared, and with
+/// the SPU core sample-exact ([`crate::pcm_retail`]'s `core` channel) equal
+/// registers over equal blocks are equal PCM.
+///
+/// A sample that reaches `work_area` before its end flag runs into the
+/// reverb work area, whose bytes are the network's and differ from one
+/// instant to the next: the digest closes there on a mark of its own, so two
+/// sides agree when their blocks below the area do and both read on into it.
+pub fn sample_digest(ram: &[u8], start: usize, work_area: Option<usize>) -> u32 {
+    // FNV-1a.
+    let mut h = 0x811C_9DC5u32;
+    let mut at = start;
+    let mut blocks = 0;
+    while let Some(block) = ram.get(at..at + 16) {
+        if work_area.is_some_and(|w| at >= w) {
+            return (h ^ 0xFF).wrapping_mul(0x0100_0193);
+        }
+        for b in block {
+            h = (h ^ u32::from(*b)).wrapping_mul(0x0100_0193);
+        }
+        blocks += 1;
+        // A sample past 64 KiB has no end block where one is expected.
+        if block[1] & 1 != 0 || blocks >= 4096 {
+            return h;
+        }
+        at += 16;
+    }
+    0
+}
 
 /// The engine side's ids to key, and what each did.
 #[derive(Debug, Clone, Default)]
@@ -82,7 +125,17 @@ pub fn probe<S: AudioSink>(session: &mut BootSession<S>, audio: &mut EngineAudio
                         } else {
                             (v.vol_left, v.vol_right)
                         };
-                        (vols, v.pitch, v.adsr_cfg.raw)
+                        (
+                            vols,
+                            v.pitch,
+                            v.adsr_cfg.raw,
+                            sample_digest(
+                                s.ram.slice(0, u32::MAX),
+                                v.start_addr as usize,
+                                v.tail_boundary.map(|b| b as usize),
+                            ),
+                            v.reverb_send,
+                        )
                     })
                     .collect();
                 out.sort();
@@ -98,10 +151,12 @@ pub fn probe<S: AudioSink>(session: &mut BootSession<S>, audio: &mut EngineAudio
 pub struct RetailDrainer {
     cpu: Cpu,
     snapshot: psx_retail_exec::Memory,
+    /// The state's sound RAM, where it carries one.
+    spu_ram: Vec<u8>,
 }
 
 impl RetailDrainer {
-    pub fn new(ram: &[u8]) -> Self {
+    pub fn new(ram: &[u8], spu_ram: Vec<u8>) -> Self {
         let mut cpu = Cpu::new();
         cpu.mem.load(0x8000_0000, ram);
         cpu.regs.r[GP] = GP_VALUE;
@@ -121,7 +176,11 @@ impl RetailDrainer {
             m.wr32(GP_VALUE + off, 0);
         }
         let snapshot = cpu.mem.clone();
-        Self { cpu, snapshot }
+        Self {
+            cpu,
+            snapshot,
+            spu_ram,
+        }
     }
 
     /// What ring id `id` stages from a clean slate.
@@ -141,6 +200,9 @@ impl RetailDrainer {
         }
         let m = &mut self.cpu.mem;
         let mask = m.rd32(KEY_ON_LO) & 0xFF_FFFF;
+        // The staged reverb-enable mask the key-on chain's tail sets or
+        // clears each keyed voice's bit in (`0x80067940..0x800679B4`).
+        let eon = u32::from(m.rd16(REVERB_ON_LO)) | u32::from(m.rd16(REVERB_ON_LO + 2)) << 16;
         let mut out: Vec<CueVoice> = (0..24u32)
             .filter(|v| mask & (1 << v) != 0)
             .map(|v| {
@@ -151,11 +213,43 @@ impl RetailDrainer {
                     // at the register.
                     m.rd16(r + 4).min(0x4000),
                     (m.rd16(r + 8), m.rd16(r + 0xA)),
+                    // The start address register, in 8-byte units.
+                    sample_digest(
+                        &self.spu_ram,
+                        usize::from(m.rd16(r + 6)) << 3,
+                        Some(REVERB_WORK_AREA),
+                    ),
+                    eon & (1 << v) != 0,
                 )
             })
             .collect();
         out.sort();
         Ok(out)
+    }
+
+    /// The key-on chain's staged inputs as the last voice of the last cue left
+    /// them (`0x801CE340..0x801CE360`): the velocity, the bank and program
+    /// masters, the tone's volume and the three pan bytes among them.
+    pub fn staged(&mut self) -> Vec<u8> {
+        (0..0x20)
+            .map(|i| self.cpu.mem.rd8(0x801C_E340 + i))
+            .collect()
+    }
+
+    /// The descriptor row retail's drainer reads for `id`: the static table's
+    /// (`DAT_8006F198`) below `0x200`, the current bundle's record 0 from there.
+    pub fn row(&mut self, id: u16) -> Vec<u8> {
+        let m = &mut self.cpu.mem;
+        let at = if id < RUNTIME_BASE {
+            0x8006_F198 + u32::from(id) * 8
+        } else {
+            let bundle = m.rd32(GP_VALUE + GP_RUNTIME_BANK);
+            let hdr = i32::from(m.rd16(bundle + 2) as i16);
+            bundle
+                .wrapping_add(((hdr / 2) * 2) as u32)
+                .wrapping_add(u32::from(id - RUNTIME_BASE) * 8)
+        };
+        (0..8).map(|i| m.rd8(at + i)).collect()
     }
 
     /// Whether the state has a runtime descriptor bank at all.
@@ -180,6 +274,11 @@ pub struct CueDifferentialArgs {
     /// `monster.snd` banks and `bse.dat` with the categories the state's RAM holds.
     #[arg(long)]
     pub battle: bool,
+    /// Beside each differing row, retail's descriptor row and the key-on
+    /// chain's staged inputs (`0x801CE340..0x801CE360`) as its last voice left
+    /// them.
+    #[arg(long)]
+    pub staged: bool,
 }
 
 pub fn run(args: CueDifferentialArgs) -> Result<()> {
@@ -222,14 +321,25 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
         {
             continue;
         }
-        let ram = if entry.emulator == "mednafen" {
-            psx_mednafen::SaveState::from_path(&entry.path)?
-                .main_ram()?
-                .to_vec()
+        let (ram, spu_ram) = if entry.emulator == "mednafen" {
+            let st = psx_mednafen::SaveState::from_path(&entry.path)?;
+            let spu = psx_mednafen::PsxSpu::new(&st)
+                .spu_ram_bytes()
+                .map(<[u8]>::to_vec);
+            (st.main_ram()?.to_vec(), spu)
         } else {
             let (st, _) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, &scus)?;
-            st.main_ram().to_vec()
+            let raw = std::fs::read(&entry.path)?;
+            let spu = psx_pcsx_redux::sstate_payload(&raw)
+                .ok()
+                .and_then(|p| psx_pcsx_redux::SpuView::from_payload(&p))
+                .map(|v| v.ram);
+            (st.main_ram().to_vec(), spu)
         };
+        // A state with no sound RAM compares registers alone: both digests
+        // are dropped below.
+        let has_spu = spu_ram.is_some();
+        let spu_ram = spu_ram.unwrap_or_default();
         // The front end (no track word yet) runs no field to key over.
         if obs.class == StateClass::Menu && ram[0x7B_AC8..0x7B_ACA] == [0, 0] {
             continue;
@@ -246,7 +356,7 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
         if battle {
             categories(&ram, &formation, &entry.label, &mut bad_categories);
         }
-        let mut retail = RetailDrainer::new(&ram);
+        let mut retail = RetailDrainer::new(&ram, spu_ram);
         let mut ids: Vec<u16> = (0..STATIC_CUES).collect();
         if retail.has_runtime_bank() {
             ids.extend(RUNTIME_BASE..RUNTIME_BASE + RUNTIME_ROWS);
@@ -281,10 +391,11 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
             let audible = |v: &Vec<CueVoice>| {
                 v.iter()
                     .filter(|c| c.0 != (0, 0))
-                    .copied()
+                    .map(|c| (c.0, c.1, c.2, if has_spu { c.3 } else { 0 }, c.4))
                     .collect::<Vec<_>>()
             };
             let r = audible(&retail.key(id)?);
+            let staged = args.staged.then(|| (retail.row(id), retail.staged()));
             let p = audible(&keyed.get(&id).cloned().unwrap_or_default());
             // Past the end of a runtime bank retail keys whatever follows.
             if id >= RUNTIME_BASE && p.is_empty() {
@@ -295,6 +406,9 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
                 row_same += 1;
             } else {
                 lines.push(format!("    {id:#05x}: retail {r:x?} port {p:x?}"));
+                if let Some((row, staged)) = staged {
+                    lines.push(format!("           row {row:02x?} staged {staged:02x?}"));
+                }
             }
         }
         total += row_total;
@@ -390,9 +504,54 @@ fn battle_probe(
     let rows = ram
         .get(at(bundle)..at(bundle) + 0x1000)
         .context("no runtime bank")?;
-    let want = legaia_engine_core::world::monster_sound_banks(
+    let mut want = legaia_engine_core::world::monster_sound_banks(
         formation.iter().map(|&b| u16::from(b)).filter(|&b| b != 0),
     );
+    // A state at the fight's end holds another `monster.snd` bank in slot 7
+    // than its formation's: the results sequencer streams the pose's victory
+    // voice over it (`FUN_8004E568`, `FUN_8003E104(clip, 7, ..)`). The slot's
+    // open VAB header names the bank, so the port keys that one and row
+    // `0x23D`, the voice, is compared like any other.
+    let archive = index
+        .entry_bytes(legaia_container_formats::vab_multi_bank::MONSTER_SND_PROT_INDEX as u32)
+        .ok();
+    for (slot, bank) in &mut want {
+        let rec = VAB_SLOT_RECORDS + u32::from(*slot) * 12;
+        let head = rd32(rec);
+        if ram[at(rec + 0xB)] == 0 || head < 0x8000_0000 {
+            continue;
+        }
+        let Some(held) = ram.get(at(head)..at(head) + VAB_HEAD_LEN) else {
+            continue;
+        };
+        // libsnd's open rewrites words of the copy (the program table's
+        // reserved halves, each tone's `prog` / `vag`), so the header proper
+        // and each tone's first eight bytes are what name the bank.
+        let same = |disc: &[u8]| {
+            disc[..0x20] == held[..0x20]
+                && (0..16).all(|t| {
+                    let o = 0x820 + t * 0x20;
+                    disc[o..o + 8] == held[o..o + 8]
+                })
+        };
+        // Monsters of one family ship the same bank under several indices,
+        // so the formation's own is tried first.
+        let named = archive.as_deref().and_then(|a| {
+            std::iter::once(usize::from(*bank))
+                .chain(0..256usize)
+                .find(|&i| {
+                    legaia_container_formats::vab_multi_bank::bank_bytes(a, i)
+                        .and_then(|b| b.get(4..4 + VAB_HEAD_LEN))
+                        .is_some_and(same)
+                })
+        });
+        if let Some(named) = named.filter(|&n| n != usize::from(*bank)) {
+            println!(
+                "  slot {slot} holds monster.snd bank {named:#x}, not the formation's {bank:#x}"
+            );
+            *bank = named as u16;
+        }
+    }
     let d = session.bgm.as_mut().context("no director")?;
     // The loader's own pick (`0x80052378..0x800523AC`): Terra on party seat 1.
     let class2 = if ram[at(0x8007_BD11)] == 4 {

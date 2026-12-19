@@ -41,6 +41,7 @@ Three rules apply to all of them:
 | [Vertex morphs](#vertex-morph-envelopes) | `retail_morphs`, `retail_morph_weights` | `LEGAIA_SEAT_MORPHS`, `LEGAIA_SEAT_MORPH_WEIGHTS` | `World::seed_field_morph` |
 | [Walkers](#walkers-the-player-and-placed-objects-clips) | `retail_walkers` | `LEGAIA_SEAT_WALKERS` | `World::seed_ambient_walker` |
 | Other moving placements | `retail_displayed_movers` | `LEGAIA_SEAT_PLACEMENTS` | with the scripted seats |
+| Overworld bodies on a stream | `retail_overworld_movers` | `LEGAIA_SEAT_PLACEMENTS`, `LEGAIA_SEAT_OBJECT_CLIPS` | with the scripted seats |
 | A player moved by a script | `retail_carried_player_seat` | `LEGAIA_SEAT_CARRIED_PLAYER` | `World::seed_carried_player_seat` |
 | Player's clip | `retail_player_clip` | `LEGAIA_SEAT_PLAYER_CLIP` | `World::seed_player_clip` |
 | Placed objects' clips | `retail_object_clips` | `LEGAIA_SEAT_OBJECT_CLIPS` | `World::seed_object_prop_clip` |
@@ -135,8 +136,11 @@ the move VM while the wait is below zero. The state therefore holds enough to wa
 - **Runs inside the lag.** A loop body made only of the cycler ops (`0x2B` absolute adds, `0x2D`
   add, `0x2E` velocities, `0x09` waits, inside a never-ending `0x18` / `0x1A` loop) is undone run
   by run (`cycler_displayed_adds`). An add is subtracted; a velocity or an absolute set is
-  restored from the program's previous op of the kind (a set only on a channel that no velocity
-  moves); and each tick's integration is undone with the velocity in force on it.
+  restored from the program's previous op of the kind; and each tick's integration is undone with
+  the velocity in force on it. What a set overwrote is the previous set's value with the adds and
+  the velocities' ticks since replayed onto it. Example: the dance hall's lamp cell
+  `(96, 506, 64, 1)` ramps its V from `-96` by `36` a tick and then sets it to `0`. On the tick of
+  that set the ramp stood at `+12`, which is what VRAM holds, and the frame on screen is at `-60`.
 - **Extension ops** (`cycler_displayed_adds_flagged`). `0x2F 0x1E`, which adds to one of the
   program's own later operands, is undone on a copy of the program words, so a set restores the
   operand that its last run read. `0x2F 0x13` / `0x14`, the system-flag branches, do nothing when
@@ -437,7 +441,11 @@ Three cases need more care:
   ticks each (op `0x1E` then a `09 4` wait, `32` units at `24` a tick), and the scroll rolls on
   the tick its op runs. A state taken on the tick of the change (the wait `+0x54` still at its set
   value) has one lag tick at the new rates and one at the other pair (`scroll_ticks_before_set`,
-  `scroll_previous_rates`). With the current rates for both, the drum was a roll off on four of
+  `scroll_previous_rates`, which walks the program from the wait round to it again and keeps the
+  rates of the wait before). `koin3`'s drum runs the same loop with each change behind a branch on
+  flag `0x4F3` (`2F 14` / `2F 13`). With the flag down the loop only sets its wait again, at
+  `dy 2`, so both lag ticks rolled: the points-box still's marquee stood six rows off while the
+  dance hall's other rate was taken for it. With the current rates for both, the drum was a roll off on four of
   the five retail dance states; corrected, `minigame_dance_retail_ready` reads `.991` (from
   `.981`), `_judged` `.988` (from `.971`) and `_go_in` `.993` (from `.992`). No other state in the
   library holds such a program on such a tick.
@@ -525,6 +533,18 @@ Example: `conc3`'s Mist ring (record `18`) runs `04 04 0C` / `04 00 0C`, and
 The displayed pass drew `2388`; seated on the RAM's word, the ring's eight faces stood one face
 over and its mist texture moved with them.
 
+A walker's clip is the same history. Its stream requests the walk move at the head of a leg and
+the stand move at its end (`FUN_80038158` writes `+0x5C`, the consumer `FUN_800204F8` binds it),
+so the image child's own stream can stand mid-leg where retail's waits. The [clip
+seat](#clips) leaves a clip the engine chose alone, and for a walker that kept the engine's
+stride under a standing retail figure: `izumi_arrival_revisit`'s hunters (flats `7` and `11`)
+hold the stand clip `1` in the RAM and drew the walk clip `2`. A stream-bound placement whose
+stream walks takes the state's clip before the cursor is placed
+(`World::seed_ambient_walker_clip`, bound out of the slot's bank as a cue's re-target is;
+`LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` reads `.9994`
+from `.9893`, `izumi_hunters_field` `.9944` from `.9891` and `doman_field_card_boot` `.9998`
+from `.9954`.
+
 The headless half places the same walkers, including ones with the player engaged, at the resume
 tick before a talk starts, because the talk turns a placement to the bearing from its own
 position. `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off its `4C 51` tile before
@@ -536,6 +556,13 @@ the press.
   `+0x1C` / `+0x20`) takes the same step back in the image child, through `LEGAIA_SEAT_PLACEMENTS`
   after the scripted seats (`retail_displayed_movers`). `credits_edstati3_fullscreen_pcsx`'s
   departing train moves `-8` X a frame and was drawn a pixel left of the capture.
+- **Overworld bodies on a stream.** Zora's Floating Castle and the Karisto cart are carried by a
+  motion stream at a script-held height (`+0x10 & 0x20000080`), and how far is time since the scene
+  was entered, which a load does not replay. `retail_overworld_movers` names them on a kingdom map,
+  moving this frame or resting between steps, and the image child takes their seats and clip
+  cursors. The seat writes the held height with them (`World::seed_placement_seat`): the height arm
+  skips a body outside the cull box, and the seat can bring one in on the frame it is drawn. Every
+  other overworld body keeps the engine's own seat.
 - **A player moved by a script** takes the step too (`retail_carried_player_seat`,
   `LEGAIA_SEAT_CARRIED_PLAYER`, `World::seed_carried_player_seat`). Its node is engaged
   (`+0x10 & 0x80000`) and off its pre-tick pair; a player walked by the pad is free and has [its

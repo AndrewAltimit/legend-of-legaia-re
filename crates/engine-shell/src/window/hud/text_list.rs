@@ -609,22 +609,15 @@ impl PlayWindowApp {
         // this one banner, which is exactly what happened to the battle
         // numerals.
         if !self.session.host.world.minigames.dance_hud_art_staged
-            && let Some(env) = self
-                .session
-                .host
-                .world
-                .minigames
-                .dance_countin_banner
-                .as_ref()
+            && let Some(view) = legaia_engine_screens::minigame_hud::dance_countin_view(
+                &self.session.host.world.minigames,
+                self.side_room(),
+            )
         {
             let (stage_origin, stage_scale) = self.save_select_stage(w, h);
             out.extend(legaia_engine_ui::dance::dance_countin_draws_for(
                 &self.font,
-                legaia_engine_ui::dance::DanceCountInView {
-                    x_offset: env.x_offset,
-                    brightness: env.brightness,
-                    hold: env.hold,
-                },
+                view,
                 stage_origin,
                 stage_scale,
             ));
@@ -833,10 +826,11 @@ impl PlayWindowApp {
                 // retail quads in the prim pass (`baka_hud_prims`); these
                 // labels are the fallback without them.
                 let quads = self.baka_hud_art_drawn();
-                let draws: Vec<_> = self.baka_chrome_frame.iter().map(|(d, _)| *d).collect();
                 let mut cd = if quads {
                     Vec::new()
                 } else {
+                    let draws =
+                        legaia_engine_screens::minigame_hud::baka_chrome_draws(f, self.side_room());
                     legaia_engine_ui::baka_strips::baka_widget_label_draws_for(
                         &self.font,
                         &legaia_engine_minigames::baka_fighter_chrome::chrome_labels(&draws),
@@ -905,17 +899,19 @@ impl PlayWindowApp {
         }
         // Battle and Muscle Dome text: the HUD frame's text half, the
         // diagnostic encounter banner and whichever player-driven submenu
-        // owns the frame (`battle_screens::battle_text_draws`, the browser
+        // owns the frame (`battle_screens::battle_text_layer`, the browser
         // page's call too), in surface pixels; then the sparring tutorial's
         // rows and Koru's timed-fight strip, which sit in the 320x240 stage
         // and go through the stage transform the window chrome uses.
         let battle_start = out.len();
-        out.extend(legaia_engine_screens::battle_screens::battle_text_draws(
+        let layer = legaia_engine_screens::battle_screens::battle_text_layer(
             &self.battle_screen_inputs(),
             self.encounter_banner.as_ref().map(|(_, l)| l.as_str()),
             w,
             h,
-        ));
+        );
+        out.extend(layer.texts);
+        ranges.battle_runs = layer.runs;
         if self.session.host.world.mode == SceneMode::Battle {
             let (stage_origin, stage_scale) = self.save_select_stage(w, h);
             let mut draws = legaia_engine_screens::battle_screens::battle_tutorial_stage_draws(
@@ -1004,6 +1000,8 @@ impl PlayWindowApp {
 pub(in crate::window) struct HudGroupRanges {
     /// The battle HUD's texts.
     pub battle: std::ops::Range<usize>,
+    /// Which of them are which HUD piece's, from the range's start.
+    pub battle_runs: legaia_engine_ui::hud_stack::StackRuns,
     /// The field message layer's texts.
     pub dialogue: std::ops::Range<usize>,
     /// The pause menu's texts (the whole list while it owns the frame).

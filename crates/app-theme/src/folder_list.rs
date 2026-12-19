@@ -73,6 +73,31 @@ pub fn list(dir: &Path, extensions: &[&str], limit: usize) -> std::io::Result<Ve
     Ok(out)
 }
 
+/// `entries` (a [`list`] of disc images) with each `.cue` dropped whose
+/// `.bin` of the same name (ignoring case) is listed beside it: a dump's
+/// `.cue` and `.bin` are one disc, so a finder shows one row for them, the
+/// `.bin` (the raw image the engine reads; a `.cue` only names it). A
+/// `.cue` with no `.bin` of its name beside it (a multi-track rip's
+/// `Track 1.bin`) keeps its row.
+pub fn fold_cue_pairs(entries: Vec<Entry>) -> Vec<Entry> {
+    let bins: Vec<std::string::String> = entries
+        .iter()
+        .filter(|e| e.kind == EntryKind::File && has_extension(&e.path, &["bin"]))
+        .filter_map(|e| e.path.file_stem()?.to_str().map(str::to_lowercase))
+        .collect();
+    entries
+        .into_iter()
+        .filter(|e| {
+            !(e.kind == EntryKind::File
+                && has_extension(&e.path, &["cue"])
+                && e.path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|s| bins.contains(&s.to_lowercase())))
+        })
+        .collect()
+}
+
 /// The tops of the computer's drives that exist, labelled for a player:
 /// `C:\` and on (*Drive C:*) on Windows; elsewhere the whole file system
 /// (*Whole computer*) and the removable drives mounted under `/media/<user>`
@@ -122,7 +147,9 @@ const FIND_SUBFOLDER_LIMIT: usize = 256;
 
 /// The files named like a Legend of Legaia dump ([`looks_like_legaia_dump`])
 /// in `dirs`, each folder and its direct subfolders, at most `cap` of them;
-/// a `.cue` sorts ahead of the `.bin` beside it. What the launcher and
+/// one named for the USA release sorts first (the disc the game is built
+/// on, which a folder of PAL dumps beside it would otherwise push past
+/// `cap`), and a `.cue` ahead of the `.bin` beside it. What the launcher and
 /// Explorer offer on a first run, so a player whose dump sits in Downloads
 /// is not sent hunting through a file dialog. Nothing is written.
 pub fn find_dumps(dirs: &[PathBuf], cap: usize) -> Vec<PathBuf> {
@@ -155,7 +182,12 @@ pub fn find_dumps(dirs: &[PathBuf], cap: usize) -> Vec<PathBuf> {
             break;
         }
     }
-    found.sort_by_key(|p| (has_extension(p, &["bin"]), p.clone()));
+    let usa = |p: &Path| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.to_ascii_lowercase().contains("usa"))
+    };
+    found.sort_by_key(|p| (!usa(p), has_extension(p, &["bin"]), p.clone()));
     found.truncate(cap);
     found
 }
@@ -235,6 +267,70 @@ mod tests {
         );
         assert_eq!(names(&["mcr"]).last().unwrap().0, "card.mcr");
         assert!(list(&root.join("missing"), &[], 16).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A `.cue` beside its `.bin` folds into the `.bin`'s row; a `.cue`
+    /// naming another file, and every folder, stay.
+    #[test]
+    fn a_cue_beside_its_bin_folds_into_one_row() {
+        let e = |name: &str, kind| Entry {
+            path: PathBuf::from(std::format!("/d/{name}")),
+            name: name.into(),
+            kind,
+        };
+        use EntryKind::*;
+        let rows = fold_cue_pairs(std::vec![
+            e("Legaia.cue", Folder),
+            e("Legend of Legaia (USA).bin", File),
+            e("Legend of Legaia (USA).CUE", File),
+            e("rip.cue", File),
+            e("Track 1.bin", File),
+        ]);
+        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Legaia.cue",
+                "Legend of Legaia (USA).bin",
+                "rip.cue",
+                "Track 1.bin"
+            ]
+        );
+    }
+
+    /// The USA dump sorts ahead of the PAL ones beside it, so a small cap
+    /// never cuts it; a `.cue` still leads its `.bin`.
+    #[test]
+    fn find_dumps_puts_the_usa_disc_first() {
+        let root = std::env::temp_dir().join(std::format!(
+            "legaia-app-theme-find-dumps-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        for n in ["France", "Germany", "Italy", "Spain", "USA"] {
+            for ext in ["bin", "cue"] {
+                std::fs::write(
+                    root.join(std::format!("Legend of Legaia ({n}).{ext}")),
+                    b"x",
+                )
+                .unwrap();
+            }
+        }
+        let found = find_dumps(core::slice::from_ref(&root), 3);
+        let names: Vec<_> = found
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Legend of Legaia (USA).cue",
+                "Legend of Legaia (USA).bin",
+                "Legend of Legaia (France).cue",
+            ]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

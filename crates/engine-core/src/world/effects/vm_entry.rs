@@ -391,6 +391,7 @@ impl World {
         let pre_state = ctx.action_state;
         let pre_banner = ctx.levelup_banner_element;
         let pre_cursor = ctx.turn_cursor;
+        let pre_element = (ctx.action_ui_element, ctx.message_id);
         let pre_commit = CommitCtxStores::of(&ctx);
         let mut host = BattleHostImpl { world: self };
         let out = legaia_engine_battle_vm::battle_action::step(&mut host, &mut ctx);
@@ -417,7 +418,22 @@ impl World {
         // lifts the backdrop pair's ceiling to `0x1000` and plays the strike
         // on a black stage.
         let host_commit = CommitCtxStores::of(&self.battle_ctx);
+        // The fourth: a cast module that raises the message bar stores the
+        // element into `ctx[+0x18]` behind the call (Glare's
+        // `sb v0,0x18(v1)` at `0x801F719C`), from inside the stager call.
+        // It is the byte the Done band's teardown unloads first
+        // (`0x801E6178`), so it has to outlive the step.
+        let host_element = (
+            self.battle_ctx.action_ui_element,
+            self.battle_ctx.message_id,
+        );
         self.battle_ctx = ctx;
+        if host_element.0 != pre_element.0 && self.battle_ctx.action_ui_element == pre_element.0 {
+            self.battle_ctx.action_ui_element = host_element.0;
+        }
+        if host_element.1 != pre_element.1 && self.battle_ctx.message_id == pre_element.1 {
+            self.battle_ctx.message_id = host_element.1;
+        }
         // The module band only, where the stager's bump is the commit and a
         // retail film holds the latch from it. A pose the SM stages in
         // another band also commits inside the step; no film reads either

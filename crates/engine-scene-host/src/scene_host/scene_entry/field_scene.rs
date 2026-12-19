@@ -164,6 +164,7 @@ impl SceneHost {
         // came from the previous scene's MAN.
         self.world.field_vm.helper_contexts.clear();
         self.world.field_vm.pending_record_spawns.clear();
+        self.world.field_vm.late_record_spawns.clear();
         // So is a conversation or prop record run: the talker or the touched
         // object is an actor of the departing scene's list, which the load
         // retires with the dialog SM context stepping its record. Carried
@@ -343,7 +344,9 @@ impl SceneHost {
             if self.world.tables.starting_party.is_none() {
                 self.world.tables.starting_party = Some(defaults.party.clone());
             }
-            self.world.seed_cold_boot_defaults(defaults);
+            if self.world.seed_cold_boot_defaults(defaults) {
+                self.world.fit_picker_ra_seru(name);
+            }
         }
         // Prescript-record-as-field-VM is a MAN-less fallback only: the
         // consumer census resolved every prescript record as a move-VM

@@ -345,6 +345,8 @@ impl PlayWindowApp {
         // The ailments the state held at the gate: the replay's own fight
         // may have struck one off on the way.
         legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);
+        // ... and the turns it had still to play.
+        legaia_engine_capture::bar_seeds::reseat_bar_keys(world, &sc.battle_bars);
         if let Some((left, angles)) = make_way {
             let ctx = &mut world.battle_ctx;
             eprintln!(
@@ -675,6 +677,9 @@ impl PlayWindowApp {
             w.presentation.fade.as_ref().map(|f| f.age_vsyncs()),
         );
         eprintln!("capture camera: {:?}", w.battle_cam_pose());
+        // The placements a seat relinked to the actor list's tail, oldest
+        // first (`camera_frame::FieldListPlace::Relinked`).
+        eprintln!("capture tail relinks {:?}", w.npcs.tail_relinks);
         eprintln!("capture object moves {:?}", w.object_draw_displacements());
         if let Some(view) = self.last_frame_field_view {
             for q in w.field_drop_shadows(
@@ -715,6 +720,13 @@ impl PlayWindowApp {
                 s.field_78,
             );
         }
+        // The ambient part tree by stager record: how many parts of each
+        // record are live, against a retail actor-list walk's `+0x48` census.
+        let mut live: std::collections::BTreeMap<usize, usize> = Default::default();
+        for p in w.ambient.fx.iter().filter(|p| !p.finished) {
+            *live.entry(p.record_off).or_insert(0) += 1;
+        }
+        eprintln!("capture ambient parts by record: {live:x?}");
         for c in w.field_vm.channels.iter().filter(|c| c.object_bind) {
             eprintln!(
                 "capture object channel {}: at ({}, {}, {}) scale {} flags {:#x}",
@@ -724,6 +736,37 @@ impl PlayWindowApp {
                 c.ctx.world_z as i16,
                 c.ctx.field_72,
                 c.ctx.flags,
+            );
+        }
+        // Every placement's clip cursor: the clip, cursor, control word and
+        // rate its draw poses from, against a retail node's `+0x5C`, `+0x68`,
+        // `+0x62` and `+0x6A`.
+        for (slot, c) in &w.npcs.clip_cursors {
+            let flat = w
+                .field_vm
+                .channels
+                .iter()
+                .find(|ch| !ch.object_bind && ch.placement_index == usize::from(*slot))
+                .map(|ch| ch.ctx.script_id);
+            eprintln!(
+                "capture npc clip slot {slot} flat {flat:?}: clip {} cursor {} flags {:#x} rate {} at {:?} heading {:?}",
+                c.anim_id,
+                c.cursor,
+                c.flags,
+                c.rate,
+                w.npcs.positions.get(slot),
+                w.npcs.headings.get(slot),
+            );
+        }
+        if let Some(a) = w.player_actor_slot.and_then(|s| w.actors.get(s as usize)) {
+            eprintln!(
+                "capture player: at ({}, {}, {}) heading {} flags {:#x} pose {:?}",
+                a.move_state.world_x,
+                a.move_state.world_y,
+                a.move_state.world_z,
+                a.move_state.render_26,
+                a.move_state.local_flags,
+                a.pose_frame,
             );
         }
         eprintln!(
@@ -1084,6 +1127,7 @@ impl PlayWindowApp {
                     &world.battle_draw_pose(),
                 )
             });
+        let side = self.side_room();
         // A retail frame two passes behind its RAM: the renderer's own law
         // under this frame's camera, from the trios and timers the capture
         // held (`LEGAIA_SEAT_POPUP_LAW`).
@@ -1135,6 +1179,7 @@ impl PlayWindowApp {
                     &cam.to_cols_array(),
                     self.battle_stage_scale(),
                     gte.as_ref(),
+                    side,
                 )
                 .unwrap_or((None, Vec::new()));
             // Retail's own cells, seated off a capture: always the sheet's
@@ -1149,6 +1194,7 @@ impl PlayWindowApp {
             &cam.to_cols_array(),
             self.battle_stage_scale(),
             gte.as_ref(),
+            side,
         )
     }
 }

@@ -28,6 +28,30 @@ impl Monitor {
     }
 }
 
+/// The smallest monitor, in physical pixels, a program treats as large:
+/// 1440p, either orientation.
+pub const LARGE_MONITOR: (u32, u32) = (2560, 1440);
+
+/// Whether a monitor of `physical` pixels at desktop scale `scale_factor` is
+/// large and unscaled: at least [`LARGE_MONITOR`] both ways (either
+/// orientation) with the desktop reporting no scaling (`1.0`). A window sized
+/// for a 1080p screen reads small there, so the launcher opens doubled and
+/// Explorer's first start zooms.
+pub fn large_unscaled(physical: (u32, u32), scale_factor: f64) -> bool {
+    let (long, short) = (physical.0.max(physical.1), physical.0.min(physical.1));
+    (scale_factor - 1.0).abs() < 1e-6 && long >= LARGE_MONITOR.0 && short >= LARGE_MONITOR.1
+}
+
+/// The monitor a new window opens on when nothing places it: the one at the
+/// desktop's origin (the primary on every desktop that has one), else the
+/// first listed.
+pub fn primary(monitors: &[Monitor]) -> Option<&Monitor> {
+    monitors
+        .iter()
+        .find(|m| m.x == 0 && m.y == 0)
+        .or_else(|| monitors.first())
+}
+
 /// How much of the window's top-left corner must sit on one monitor for
 /// the saved position to count as reachable: enough of the title bar to
 /// grab and drag.

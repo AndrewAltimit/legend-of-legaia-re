@@ -1606,7 +1606,8 @@ impl BakaDuelSurface {
                 .is_some_and(|a| !a.art.is_empty() && !a.hud_widgets.is_empty())
     }
 
-    /// This frame's cabinet and round-chrome widget quads for `fight`
+    /// This frame's cabinet widget quads for `fight` and those of the round
+    /// chrome's `draws`
     /// ([`legaia_engine_minigames::baka_fighter_chrome::hud_widget_quads`]), empty while the
     /// art is not resident ([`Self::hud_art_resident`]). Both play hosts
     /// turn them into screen primitives against the duel VRAM, which is
@@ -1614,6 +1615,7 @@ impl BakaDuelSurface {
     pub fn hud_quads(
         &self,
         fight: &BakaFight,
+        draws: &[legaia_engine_minigames::baka_fighter_chrome::ChromeDraw],
     ) -> Vec<legaia_engine_minigames::baka_fighter::HudWidgetQuad> {
         if !self.hud_art_resident() {
             return Vec::new();
@@ -1623,7 +1625,7 @@ impl BakaDuelSurface {
         };
         legaia_engine_minigames::baka_fighter_chrome::hud_widget_quads(
             &assets.hud_widgets,
-            &fight.chrome_frame().draws,
+            draws,
             &fight.cabinet_cells(),
         )
     }

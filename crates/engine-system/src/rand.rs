@@ -97,6 +97,21 @@ pub const BIOS_RAND_ADD: u32 = 0x3039;
 /// `0xBFC02204`, physical `0x9010`).
 pub const BIOS_RAND_SEED_ADDR: u32 = 0x8000_9010;
 
+/// The seed word a powered-on console holds, and the one a New Game starts on.
+///
+/// Nothing ever seeds the generator: the executable has no `srand` thunk, and
+/// the kernel does not write the word either. It is a piece of kernel **code**.
+/// The BIOS copies its kernel image to `0x80000500`, and the instruction
+/// `li a0,0x1` lands on [`BIOS_RAND_SEED_ADDR`] (ROM `0x18B10`, the same in
+/// SCPH-1001 and SCPH-5501).
+///
+/// The title, its attract movie and the menu draw nothing, so the time spent
+/// there does not move it: cold boots that press Start at once, after 2000
+/// vsyncs and after the attract movie all enter the opening on this word. The
+/// opening's own scene entry then makes twelve draws, to `0xD6A3F4F5`. Every
+/// state in the save library sits a few million draws past it at most.
+pub const BIOS_RAND_POWER_ON: u32 = 0x2404_0001;
+
 /// One retail-shaped `rand()` draw on a lent copy of the world stream:
 /// advance `state` by [`world_lcg_step`] and shape it through
 /// [`bios_rand_shape`] (`0..=0x7FFF`). The caller writes `state` back to the
@@ -106,9 +121,33 @@ pub fn world_rand(state: &mut u32) -> u32 {
     bios_rand_shape(*state)
 }
 
+/// The multiplier's inverse modulo `2^32`: [`world_lcg_step`] run backwards.
+pub const BIOS_RAND_MUL_INV: u32 = 0xEEB9_EB65;
+
+/// The stream word `draws` calls before `state`: [`world_lcg_step`] undone
+/// that many times. The multiplier is odd, so the step is a bijection on
+/// the word and a state names every word before it.
+pub fn world_lcg_step_back(state: u32, draws: u32) -> u32 {
+    (0..draws).fold(state, |s, _| {
+        s.wrapping_sub(BIOS_RAND_ADD)
+            .wrapping_mul(BIOS_RAND_MUL_INV)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lcg_step_back_undoes_the_step() {
+        assert_eq!(BIOS_RAND_MUL.wrapping_mul(BIOS_RAND_MUL_INV), 1);
+        let mut s = 0xBC55_84BB_u32;
+        for _ in 0..290 {
+            s = world_lcg_step(s);
+        }
+        assert_eq!(world_lcg_step_back(s, 290), 0xBC55_84BB);
+        assert_eq!(world_lcg_step_back(s, 0), s);
+    }
 
     #[test]
     fn psyq_rand_is_deterministic_from_seed() {

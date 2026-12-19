@@ -340,10 +340,18 @@ fn bake_env(
     let planes = legaia_engine_scene::coplanar_draws::draw_plane_summaries(&ranked, res);
     // Ranked in retail's emission order (placements ahead of terrain), the
     // order equal-area ties resolve by; `ranked` keeps its own draw order.
-    let lifts = legaia_engine_scene::coplanar_draws::coplanar_draw_offsets(
-        &legaia_engine_scene::coplanar_draws::emission_order(&terrain, &placements),
-        &planes,
-    );
+    // A PSX-look build takes none: its frame links each primitive at its
+    // ordering-table entry, which settles coplanar draws as the console does,
+    // and a lift puts the lake bed's corners on the next pixel
+    // (`legaia_tmd::mesh::set_coplanar_nudge`).
+    let lifts = if legaia_tmd::mesh::coplanar_nudge() {
+        legaia_engine_scene::coplanar_draws::coplanar_draw_offsets(
+            &legaia_engine_scene::coplanar_draws::emission_order(&terrain, &placements),
+            &planes,
+        )
+    } else {
+        HashMap::new()
+    };
 
     let mut out = empty_mesh();
     let mut flat_out = Vec::new();

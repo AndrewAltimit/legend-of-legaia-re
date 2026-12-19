@@ -5,6 +5,7 @@
 
 use legaia_engine_minigame_scenes::minigame_state::MinigameState;
 use legaia_engine_ui::dance as ud;
+use legaia_engine_ui::ui_layout::banner_slide_x;
 use legaia_render_kernels::screen_prim::ScreenPrim;
 use legaia_render_kernels::ui_tint::{diagonal_column, gouraud_row, gouraud_row_halves};
 
@@ -32,8 +33,8 @@ pub fn dance_hud_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
 /// Empty outside the count-in and while the hall's HUD page is not resident,
 /// in which case the hosts draw the placeholder letterforms instead. The art
 /// comes off the run's own widget table, so the cell, page and palette are
-/// the disc's.
-pub fn dance_countin_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
+/// the disc's. `side` is [`dance_countin_view`]'s.
+pub fn dance_countin_prims(mg: &MinigameState, side: i32) -> Vec<ScreenPrim> {
     if !mg.dance_hud_art_staged {
         return Vec::new();
     }
@@ -51,7 +52,7 @@ pub fn dance_countin_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
             })
             .unwrap_or_default();
     }
-    let Some(env) = mg.dance_countin_banner.as_ref() else {
+    let Some(view) = dance_countin_view(mg, side) else {
         return Vec::new();
     };
     let art = mg
@@ -60,15 +61,45 @@ pub fn dance_countin_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
         .and_then(|g| g.widget(0))
         .map(|(w, abr)| ud::DanceCountInArt::from_widget(&w, abr))
         .unwrap_or_default();
-    ud::dance_countin_prims(
-        ud::DanceCountInView {
-            x_offset: env.x_offset,
-            brightness: env.brightness,
-            hold: env.hold,
-        },
-        art,
-        ud::COUNTIN_OT,
-    )
+    ud::dance_countin_prims(view, art, ud::COUNTIN_OT)
+}
+
+/// This frame's READY banner for either of its builders, on a picture that
+/// shows `side` stage pixels past each side of the stage
+/// (`legaia_engine_ui::ui_layout::side_room`): its two copies start from the
+/// picture's edges as retail's start from the stage's.
+pub fn dance_countin_view(mg: &MinigameState, side: i32) -> Option<ud::DanceCountInView> {
+    let env = mg.dance_countin_banner.as_ref()?;
+    let centre = ud::COUNTIN_CENTRE_X;
+    Some(ud::DanceCountInView {
+        x_offset: banner_slide_x(centre, centre + env.x_offset, side) - centre,
+        brightness: env.brightness,
+        hold: env.hold,
+    })
+}
+
+/// The round chrome's draws this frame, the round banner's two halves placed
+/// for a picture that shows `side` stage pixels past each side of the stage
+/// (`legaia_engine_ui::ui_layout::side_room`). The halves slide as mirror
+/// images about the stage's middle, word and digit as one.
+pub fn baka_chrome_draws(
+    fight: &legaia_engine_minigames::baka_fighter::BakaFight,
+    side: i32,
+) -> Vec<legaia_engine_minigames::baka_fighter_chrome::ChromeDraw> {
+    let mut draws = fight.chrome_frame().draws.clone();
+    place_round_banner(&mut draws, side);
+    draws
+}
+
+fn place_round_banner(
+    draws: &mut [legaia_engine_minigames::baka_fighter_chrome::ChromeDraw],
+    side: i32,
+) {
+    const MIDDLE: i32 = 160;
+    for d in draws {
+        let slide = i32::from(d.slide);
+        d.x += (banner_slide_x(MIDDLE, MIDDLE + slide, side) - MIDDLE - slide) as i16;
+    }
 }
 
 /// The Baka Fighter screen layer for one frame, both play hosts' one call:
@@ -79,6 +110,8 @@ pub fn dance_countin_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
 /// `FUN_801d5ed0`). Empty while the duel VRAM does not carry the HUD art
 /// (`BakaDuelSurface::hud_art_resident`), when the hosts draw text labels.
 ///
+/// `side` is [`baka_chrome_draws`]'s.
+///
 /// The packets are submitted in retail's link order; the ordering-table walk
 /// (`screen_prim::order_primitives`) then draws the HUD renderer's own
 /// bucket under the widget emitter's.
@@ -87,6 +120,7 @@ pub fn dance_countin_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
 pub fn baka_screen_prims(
     surface: &legaia_engine_minigame_scenes::baka_duel_scene::BakaDuelSurface,
     fight: &legaia_engine_minigames::baka_fighter::BakaFight,
+    side: i32,
 ) -> Vec<ScreenPrim> {
     use legaia_engine_minigames::baka_cabinet::DuelHudPacket;
     let mut out = Vec::new();
@@ -115,7 +149,11 @@ pub fn baka_screen_prims(
             }
         }
     }
-    let views: Vec<ud::DanceHudQuadView> = surface.hud_quads(fight).iter().map(quad_view).collect();
+    let views: Vec<ud::DanceHudQuadView> = surface
+        .hud_quads(fight, &baka_chrome_draws(fight, side))
+        .iter()
+        .map(quad_view)
+        .collect();
     out.extend(legaia_engine_ui::baka_strips::baka_hud_prims(&views));
     if let Some(level) = fight.cabinet_frame().clear_fade {
         out.push(legaia_engine_ui::baka_strips::baka_clear_fade(level));
@@ -885,6 +923,50 @@ mod hub_sprite_tests {
         let draws = hub_quad_sprites(&whole, None, HubDither::Gouraud);
         let area: u32 = draws.iter().map(|d| d.dst.2 * d.dst.3).sum();
         assert_eq!(area, 128 * 128);
+    }
+
+    /// The dance's READY pair and the Baka round banner's halves: the same
+    /// frames, the same seat, and past the stage's edge as far from the
+    /// picture's as retail stands from the stage's.
+    #[test]
+    fn the_paired_banners_start_and_leave_at_the_pictures_edges() {
+        use legaia_engine_minigames::baka_fighter_chrome::round_banner_frame;
+        for side in [0, 54, 120, 267] {
+            let mut mg = MinigameState::default();
+            for t in 0..120 {
+                let env = legaia_engine_minigames::dance::dance_countin_banner_envelope(t);
+                mg.dance_countin_banner = Some(env);
+                let view = dance_countin_view(&mg, side).expect("a banner");
+                assert_eq!((view.hold, view.brightness), (env.hold, env.brightness));
+                let want = match env.x_offset {
+                    0 => 0,
+                    x if x >= 160 => x + side,
+                    x => x + (side as f32 * x as f32 / 160.0).round() as i32,
+                };
+                assert!(
+                    (view.x_offset - want).abs() <= i32::from((1..160).contains(&env.x_offset)),
+                    "frame {t}, side {side}: {} for {want}",
+                    view.x_offset
+                );
+
+                let retail = round_banner_frame(t, 1).draws;
+                let mut wide = retail.clone();
+                place_round_banner(&mut wide, side);
+                for (r, w) in retail.iter().zip(&wide) {
+                    let d = i32::from(w.x - r.x);
+                    let out = i32::from(r.slide.signum()) * side;
+                    match r.slide.abs() {
+                        0 => assert_eq!(d, 0),
+                        160.. => assert_eq!(d, out),
+                        _ => assert!(d.abs() <= side && d * out >= 0),
+                    }
+                }
+                // A half's word and digit stay together.
+                for i in (0..retail.len()).step_by(2) {
+                    assert_eq!(wide[i + 1].x - wide[i].x, retail[i + 1].x - retail[i].x);
+                }
+            }
+        }
     }
 
     #[test]

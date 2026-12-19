@@ -46,6 +46,10 @@
 --                         window, also log every entry of each, with its
 --                         `a0` / `a1` / `a2` (`value` is `a0`; the row ends
 --                         on `a1;a2`).
+--      LEGAIA_CLONES      1: log every live after-image (op `4C 14`, the
+--                         nodes of list 0x8007C34C ticked by 0x801D820C)
+--                         into walk_film_clones.csv, one row per clone per
+--                         vsync, in list order.
 --      LEGAIA_STORES      comma list of `ADDR:WIDTH` (hex address, 1/2/4):
 --                         in the same window, log every store to each.
 --
@@ -256,6 +260,29 @@ local afh = assert(io.open(probe.out_path("walk_film_actors.csv"), "w"))
 afh:write("vsync,flat,x,y,z,heading,flags,model,saved,record,clip,clip_cursor,rate,depth,k52,kind,radius," ..
     "morph_env,morph_done,morph_w0,morph_w1,morph_w2,morph_w3,morph_w4\n")
 
+local cfh = nil
+if probe.getenv_num("LEGAIA_CLONES", 0) ~= 0 then
+    cfh = assert(io.open(probe.out_path("walk_film_clones.csv"), "w"))
+    cfh:write("vsync,n,x,y,z,pitch,yaw,roll,cursor,fraction,colour,flags\n")
+end
+local function log_clones(el)
+    local n, count, at = probe.read_u32(0x8007C34C), 0, 0
+    while probe.in_ram(n) and count < 512 do
+        count = count + 1
+        local flags = probe.read_u32(n + 0x10)
+        if probe.read_u32(n + 0x0C) == 0x801D820C and flags % 16 < 8 then
+            cfh:write(string.format("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%06X,%08X\n", el, at,
+                s16(n + 0x14), s16(n + 0x16), s16(n + 0x18),
+                s16(n + 0x24), s16(n + 0x26), s16(n + 0x28),
+                probe.read_u16(n + 0x68), probe.read_u16(n + 0x78),
+                probe.read_u32(n + 0x74), flags))
+            at = at + 1
+        end
+        n = probe.read_u32(n)
+    end
+    cfh:flush()
+end
+
 -- Every placement the field actor tick runs (retail_actor_facings' walk).
 local function screenshot(stem)
     local ok, ss = pcall(PCSX.GPU.takeScreenShot)
@@ -407,5 +434,6 @@ probe.run({
         fh:flush()
         if wfh then wfh:flush() end
         log_actors(el, p)
+        if cfh then log_clones(el) end
     end,
 })

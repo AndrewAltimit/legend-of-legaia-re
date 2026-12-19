@@ -462,6 +462,19 @@ impl BattleHud {
     ///
     /// REF: FUN_801F44A0
     pub fn push_popup(&mut self, popup: DamagePopup) {
+        self.push_numeral(popup);
+        self.count_combo_hit(popup);
+    }
+
+    /// [`Self::push_popup`]'s ring push alone: the numeral of a cast body's
+    /// own `FUN_801F44A0` call with no damage finisher behind it. Such a
+    /// push raises no readout flag (`DAT_8007B64C`), so the cluster neither
+    /// counts it nor opens: Kiss of Death's hit leg throws its `1`
+    /// (`jal 0x801F44A0` at `0x801F8D6C`) and adds to `+0x10` with no store
+    /// to the flag, and no `DAMAGE` line stands on its recordings.
+    ///
+    /// REF: FUN_801F44A0
+    pub fn push_numeral(&mut self, popup: DamagePopup) {
         // `popups` is a public field; if something mutated it out-of-band,
         // re-pair the slot record defensively. `0xFF` never matches a
         // cursor (`& 7`), so unpaired entries are simply never overwritten.
@@ -477,6 +490,10 @@ impl BattleHud {
                 self.popup_ring_slots.push(slot);
             }
         }
+    }
+
+    /// [`Self::push_popup`]'s cluster half.
+    fn count_combo_hit(&mut self, popup: DamagePopup) {
         // The combo cluster counts every landed damage hit of the action in
         // flight: one more `HIT`, its amount into `TOTAL` / `DAMAGE`. Heals
         // and status tags carry no numeral on the cluster.
@@ -578,7 +595,7 @@ impl BattleHud {
     /// barrage's last pass, already counted. Releasing a held cluster opens
     /// it then.
     /// Latch each slot's tier input as a new battle frame opens: the
-    /// displayed HP / MP the last sync left, which the frame's ramp step
+    /// displayed HP / MP and the status word the last sync left, which the frame's ramp step
     /// has not moved yet ([`BattleSlotHud::gauge_fill_indices`]). Called
     /// once per tick ahead of the row syncs.
     pub fn latch_gauge_tiers(&mut self, frame: u64) {
@@ -589,6 +606,7 @@ impl BattleHud {
         self.gauge_frame = Some(frame);
         for s in &mut self.slots {
             s.tier_hp_mp = (!first).then_some((s.hp, s.mp));
+            s.tier_status = (!first).then(|| s.status_display_flags());
         }
     }
 
@@ -693,9 +711,18 @@ impl BattleHud {
     /// acting slot: `None` (no action in flight) or a change of actor drops
     /// the cluster, matching retail's per-action open / `0x51` close. Called
     /// once per simulation tick by [`sync_battle_hud_rows`].
+    ///
+    /// A cluster the `0x51` teardown has closed outlives its action: record
+    /// 80's mode-`1` launch is a row of the glide table, which nothing
+    /// wipes before the next action's seed (`FUN_801D99BC` at
+    /// `0x801E2CF4`), and the teardown starts it under twelve units from
+    /// the band's end with sixteen to run. The end gate `0x5A` and the
+    /// passes after it draw the last of the slide ([`Self::step_slides`]
+    /// drops it where it lands).
     pub fn arm_combo(&mut self, style: Option<ComboStyle>, actor: u8) {
         let owner = style.map(|_| actor);
-        if owner != self.combo_actor {
+        let leaving = owner.is_none() && self.combo.is_some_and(|c| c.closing);
+        if owner != self.combo_actor && !leaving {
             self.combo = None;
         }
         self.combo_style = style;

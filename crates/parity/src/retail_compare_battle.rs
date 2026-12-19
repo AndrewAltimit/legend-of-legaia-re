@@ -364,6 +364,13 @@ pub struct ApproachStart {
     pub target_idle: Option<(u8, i32)>,
 }
 
+/// A cast ground source's displayed phase gate and its clip cursors
+/// (`(pool slot, clip, cursor)`), as [`RetailBattle::cast_idle`] keeps them.
+pub type CastIdleSource = (
+    legaia_engine_capture::phase_gate::PhaseGate,
+    Vec<(u8, u8, i32)>,
+);
+
 /// Everything the battle channels read off a retail battle state.
 #[derive(Debug, Clone)]
 pub struct RetailBattle {
@@ -428,6 +435,10 @@ pub struct RetailBattle {
     /// image child seats over the replay's part of the same record on the
     /// capture frame (`LEGAIA_SEAT_CAST_PARTS`).
     pub cast_parts: Vec<legaia_engine_effects::summon::CastPartSeed>,
+    /// The BIOS `rand()` stream word the displayed frame's draw dealt its
+    /// jittered rings from (`ram_read::displayed_draw_rand`), seated as
+    /// `LEGAIA_SEAT_DRAW_RAND`; `None` where the frame draws none.
+    pub draw_rand: Option<u32>,
     /// Every live part of the cast module's records as `(record, +0x54)`,
     /// in actor-list order: the part list's age on the RAM's pass, which a
     /// capture-band retake counts its display lag back from
@@ -653,6 +664,11 @@ pub struct RetailBattle {
     /// (`RetailObs::seat_cast_ground`): the same cast ahead of its
     /// knockback, keyed as [`Self::ground`]. `None` without one.
     pub cast_ground: Option<Vec<Option<[i16; 2]>>>,
+    /// The cast ground source's displayed phase gate and clip cursors,
+    /// beside [`Self::cast_ground`]: where every idle loop stood at an
+    /// earlier phase of the same cast, ahead of its hits
+    /// ([`Self::with_inflight_idle`]). `None` without a source.
+    pub cast_idle: Option<CastIdleSource>,
     /// The turn cursor `ctx[+0x1A]`: order entries this round has consumed.
     pub turn_cursor: u8,
     /// The round counter `ctx[+0x28A]`: `0` in the first round, bumped by
@@ -744,6 +760,14 @@ pub struct RetailBattle {
     /// The HUD widget glides in flight, each as the displayed frame shows
     /// it ([`HudGlideSeat`]); empty when every record has landed.
     pub hud_glides: Vec<HudGlideSeat>,
+    /// The glide table's in-flight records as the RAM holds them, no lag
+    /// taken off: what a film that runs on from the state's instant stands
+    /// its plates on.
+    pub hud_glides_ram: Vec<HudGlideSeat>,
+    /// The weapon-trail sweep's capture scratch (`0x801C8DA0`,
+    /// [`ram_read::trail_scratch`]), which no sweep clears. Empty when no
+    /// sweep has written it.
+    pub trail_scratch: Vec<i16>,
     /// The combo cluster's closing values `(hits, total)` while its anchor
     /// glides back out (`hud_glide::combo_close_values`).
     pub combo_close: Option<(u8, u32)>,
@@ -868,6 +892,9 @@ pub struct RetailBattle {
     /// cluster draws; the melee kernel's HP write stores it,
     /// `0x801EEA64..0x801EEA78`).
     pub combo_total: u32,
+    /// The sum of the hits an open string has landed on its victim and not
+    /// yet taken off its HP (the victim's `+0x00`, [`open_string_sum`]).
+    pub open_string_sum: u32,
     /// Each pool slot's live `+0x34` / `+0x38` pair (party `0..=2`,
     /// monsters `3..=7`), `None` for an empty slot.
     pub ground: Vec<Option<[i16; 2]>>,

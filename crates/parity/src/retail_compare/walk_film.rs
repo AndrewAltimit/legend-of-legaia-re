@@ -516,6 +516,9 @@ impl WalkFilm {
         let run_overlay = std::env::var_os("LEGAIA_RC_NO_OVERLAY").is_none();
         let menu_cues = std::env::var_os("LEGAIA_RC_NO_MENU_CUES").is_none();
         let mut prev_pad = 0u16;
+        // Each voice's key-on count as the last film tick left it
+        // (`audio_sweep::film_frame`).
+        let mut film_keys: Vec<u32> = Vec::new();
         // The screen blip the overlay raised this tick: a play host keys it
         // on its own channel, so it reaches the film's `cues` column here.
         let mut overlay_cue: Option<u8> = None;
@@ -532,6 +535,18 @@ impl WalkFilm {
         morphs_path.set_extension("morphs.csv");
         let mut mo = std::io::BufWriter::new(std::fs::File::create(&morphs_path)?);
         writeln!(mo, "tick,record,w0,w1,w2,w3,w4")?;
+        // `LEGAIA_RC_WALK_CLONES=1`: each live after-image (`engine.clones.csv`),
+        // against the recorder's `walk_film_clones.csv` (`LEGAIA_CLONES=1`).
+        let mut clones = match std::env::var_os("LEGAIA_RC_WALK_CLONES") {
+            Some(_) => {
+                let mut p = self.out.clone();
+                p.set_extension("clones.csv");
+                let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
+                writeln!(w, "tick,n,x,y,z,pitch,yaw,roll,cursor,fraction,colour")?;
+                Some(w)
+            }
+            None => None,
+        };
         // Each ambient channel's `rand()` draws, per tick: what a split against
         // retail's `draws.csv` (a breakpoint on `0x80056798`) names.
         let mut draws_path = self.out.clone();
@@ -563,6 +578,20 @@ impl WalkFilm {
                 p.set_extension("fog.csv");
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(w, "tick,live,cap,recs,box,view")?;
+                Some(w)
+            }
+            None => None,
+        };
+        // `LEGAIA_RC_WALK_FADES=1`: what stands between the field and the
+        // screen a tick (`engine.fades.csv`): whether a menu-overlay screen
+        // holds it black, and each module fade's blend mode and colour, the
+        // rows a retail film's screenshots (`LEGAIA_SHOT_EVERY`) date.
+        let mut fades = match std::env::var_os("LEGAIA_RC_WALK_FADES") {
+            Some(_) => {
+                let mut p = self.out.clone();
+                p.set_extension("fades.csv");
+                let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
+                writeln!(w, "tick,covered,fades")?;
                 Some(w)
             }
             None => None,
@@ -674,6 +703,40 @@ impl WalkFilm {
                 super::score_seat::score_timeline(&session.host, ram, self.ticks as usize + 8)
             })
             .flatten();
+        // `LEGAIA_RC_WALK_WAV=<path>`: the film is heard. Its mix goes to a
+        // 44.1 kHz stereo WAV, one video frame of samples a tick, and the
+        // sounding score is stood where the state's stands first
+        // (`audio_sweep::seat_sounding_score`), so the recording opens on
+        // the state's bar. The PCM oracle's `mix` channel reads it
+        // (`scripts/ci/audio-pcm.py`). A harness seat.
+        let mut wav_tick: Vec<i16> = Vec::new();
+        let mut wav = match std::env::var_os("LEGAIA_RC_WALK_WAV") {
+            Some(path) if Self::listens() => {
+                let seated = retail
+                    .score_ram
+                    .as_deref()
+                    .is_some_and(|ram| crate::audio_sweep::seat_sounding_score(session, ram));
+                eprintln!("walk wav: score seated on the state's position: {seated}");
+                let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
+                let bytes = self.ticks as u32 * (44_100 / 60) * 4;
+                f.write_all(b"RIFF")?;
+                f.write_all(&(36 + bytes).to_le_bytes())?;
+                f.write_all(b"WAVEfmt ")?;
+                f.write_all(&16u32.to_le_bytes())?;
+                for v in [1u16, 2] {
+                    f.write_all(&v.to_le_bytes())?;
+                }
+                f.write_all(&44_100u32.to_le_bytes())?;
+                f.write_all(&(44_100u32 * 4).to_le_bytes())?;
+                for v in [4u16, 16] {
+                    f.write_all(&v.to_le_bytes())?;
+                }
+                f.write_all(b"data")?;
+                f.write_all(&bytes.to_le_bytes())?;
+                Some(f)
+            }
+            _ => None,
+        };
         // Tick `t` opens on the `t`-th vblank past the state's: the first
         // count is the calc that runs once the film's first vsync ends.
         // `korout_field_door_hop`'s nine-note vblank lands in the frame
@@ -837,10 +900,26 @@ impl WalkFilm {
                     overlay_cue = cue.or(overlay_cue);
                 }
             }
+            // A screen's blip sounds as the hosts sound it: on the delay
+            // scheduler at zero delay, keyed by this tick's scheduler step
+            // (`AudioDirector::queue_ui_cue`). The cue column takes it below.
+            if let (Some(cue), Some(d)) = (overlay_cue, session.bgm.as_mut()) {
+                d.queue_ui_cue(u16::from(cue));
+            }
             // The audio frame a play host runs once a sim tick, and one
             // video frame of samples through the mix (`listens`).
-            let mut film_audio =
-                crate::audio_sweep::film_frame(session, run_overlay && overlay.suspends_field());
+            let mut film_audio = crate::audio_sweep::film_frame(
+                session,
+                run_overlay && overlay.suspends_field(),
+                &mut film_keys,
+                wav.as_ref().map(|_| &mut wav_tick),
+            );
+            // `LEGAIA_RC_WALK_WAV`: the tick's samples, behind the header.
+            if let Some(f) = wav.as_mut() {
+                for s in wav_tick.drain(..) {
+                    f.write_all(&s.to_le_bytes())?;
+                }
+            }
             // `cv` is the column retail's film reads: the voice record's
             // `+0x06`, the envelope the driver's flush read last
             // (`FUN_80065BAC`), which a key-on raises as it is staged and a
@@ -871,6 +950,21 @@ impl WalkFilm {
             // The pool's render step a play host runs from its draw pass: it
             // writes the live count the next tick's fog spawns read.
             session.fog_render_tick();
+            if let Some(w) = fades.as_mut() {
+                let rows: Vec<String> = session
+                    .host
+                    .world
+                    .screen_fade_draws()
+                    .iter()
+                    .map(|(rgb, abr, _)| format!("{abr}:{rgb:06X}"))
+                    .collect();
+                writeln!(
+                    w,
+                    "{t},{},{}",
+                    u8::from(run_overlay && overlay.covers_field()),
+                    rows.join(";")
+                )?;
+            }
             if let Some(w) = fog.as_mut() {
                 let pool = &session.host.world.fog;
                 let mut recs: Vec<_> = pool.records.iter().filter(|r| r.alive).collect();
@@ -1117,6 +1211,18 @@ impl WalkFilm {
             else {
                 continue;
             };
+            if let Some(w) = clones.as_mut() {
+                let mut live: Vec<_> = world.field_clones().collect();
+                live.sort_by_key(|c| c.link_rank);
+                for (n, c) in live.into_iter().enumerate() {
+                    let ([x, y, z], p) = (c.pose.pos, c.pose);
+                    writeln!(
+                        w,
+                        "{t},{n},{x},{y},{z},{},{},{},{},{},{:06X}",
+                        p.pitch, p.yaw, p.roll, c.cursor, c.tint.1, c.tint.0
+                    )?;
+                }
+            }
             for (&slot, c) in &world.npcs.ambient {
                 let was = seen_draws.insert(slot, c.vm.rand_draws).unwrap_or(0);
                 if c.vm.rand_draws > was {
@@ -1135,6 +1241,14 @@ impl WalkFilm {
                     .find(|(_, b)| b == tl.bytecode.as_ref())
                     .map_or(-1, |&(f, _)| i32::from(f));
                 writeln!(rec, "{t},{flat},{}", tl.pc)?;
+            }
+            // The touched record the talk runner steps (retail's dialog SM
+            // `FUN_80039B7C` runs it on the touched actor's own context, so
+            // retail's row is that placement's `+0x9E`). A prop's record has
+            // no placement slot here and is written as flat `-2`.
+            if let Some(i) = world.dialog.inline.as_ref().filter(|i| !i.done) {
+                let flat = i.npc_slot.map_or(-2, |s| i32::from(n0 + u16::from(s)));
+                writeln!(rec, "{t},{flat},{}", i.pc)?;
             }
             for (&slot, &(x, z)) in &world.npcs.positions {
                 let h = world.npcs.heading(slot).wrapping_sub(0x800);

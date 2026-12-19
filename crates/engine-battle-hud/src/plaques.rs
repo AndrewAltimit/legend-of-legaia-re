@@ -168,6 +168,10 @@ pub fn battle_ring_ap_plate_value(world: &legaia_engine_core::world::World) -> O
 /// The cast-begin state whose pass opens a monster spell's name label
 /// (`FUN_801D8DE8(0x4C, 0)` at `0x801E4458`).
 const MONSTER_CAST_BEGIN_STATE: u8 = 0x28;
+/// The item band's opening state, whose pass opens the label a monster's
+/// Heal shows (`0x801E3DC8`), so the seeding pass shows none; from the open
+/// on the label is the latch's (`BattleState::spirit_cast_label`).
+const MONSTER_SPIRIT_BEGIN_STATE: u8 = 0x3C;
 
 /// The art byte whose name a party attacker's label shows, and the character
 /// whose name table it reads.
@@ -285,6 +289,22 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
     if let Some(id) = world.battle.item_move_label {
         return item_label_text(world, id);
     }
+    // So does a monster's spell that rides the item band
+    // (`BattleState::spirit_cast_label`), under the commit rule every
+    // monster label takes (`BattleState::cast_label_commit`).
+    if let Some(opened) = world.battle.spirit_cast_label.filter(|_| a >= pc) {
+        let id = match world.battle.cast_label_commit {
+            Some(None) => return None,
+            Some(Some(id)) => id,
+            None => opened,
+        };
+        return world
+            .menu
+            .text
+            .as_ref()
+            .and_then(|t| t.spell_name(id))
+            .map(str::to_string);
+    }
     if cat == ActionCategory::Attack.as_byte() || cat == ActionCategory::TacticalArts.as_byte() {
         if a >= pc {
             // A monster's swing names its move off the clip entry's `+0x77`
@@ -346,7 +366,7 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
         // the seed's case 6 frames, and the label on the next.
         if matches!(
             world.battle_ctx.action_state,
-            0x00..=0x0C | MONSTER_CAST_BEGIN_STATE
+            0x00..=0x0C | MONSTER_CAST_BEGIN_STATE | MONSTER_SPIRIT_BEGIN_STATE
         ) {
             return None;
         }
@@ -355,7 +375,15 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
         if world.casting.module_cam.move_label_closed {
             return None;
         }
-        let id = actor.battle.params[0];
+        // A monster's clip commit works on the same window: leaving a clip
+        // whose entry names a move destroys it, and entering one opens it on
+        // that move's name (`FUN_8004AD80` `0x8004AED8..0x8004AF88`,
+        // `BattleState::cast_label_commit`).
+        let id = match world.battle.cast_label_commit {
+            Some(None) => return None,
+            Some(Some(id)) => id,
+            None => actor.battle.params[0],
+        };
         world
             .menu
             .text
@@ -734,16 +762,39 @@ pub fn battle_round_prompt_panels_dy(world: &legaia_engine_core::world::World) -
 /// and the ring's four arms sliding in from the right. Zero on every other
 /// cluster and once the glide has landed.
 pub fn battle_chip_offsets(world: &legaia_engine_core::world::World) -> [(i32, i32); 4] {
-    let mut out = [(0, 0); 4];
+    battle_chip_slides(world).map(|s| s.at)
+}
+
+/// Where a command chip stands on its glide.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChipSlide {
+    /// The chip's offset from its rest seat this frame.
+    pub at: (i32, i32),
+    /// How far right of its rest seat (negative: left) the glide's other
+    /// seat stands where that seat is off the stage's side; `0` for a glide
+    /// that stays on the stage.
+    pub off: i32,
+}
+
+/// [`battle_chip_offsets`] with each chip's off-stage seat.
+pub fn battle_chip_slides(world: &legaia_engine_core::world::World) -> [ChipSlide; 4] {
+    let mut out = [ChipSlide::default(); 4];
     if let Some(x) = commit_exit(world) {
         for (o, (a, b)) in out.iter_mut().zip(COMMIT_EXIT_CHIP_SEATS_X) {
-            o.0 = exit_offset(&x.glide, a, b);
+            o.at.0 = exit_offset(&x.glide, a, b);
+            o.off = b - a;
         }
         return out;
     }
-    if let Some(g) = ring_open_glide(world) {
+    let ring_arms = |g: &LogLaunch| {
         let (a, b) = RING_ARM_SEATS_X;
-        return [(LogLaunch::seat_dy(Some(g), a, b), 0); 4];
+        [ChipSlide {
+            at: (LogLaunch::seat_dy(Some(g), a, b), 0),
+            off: a - b,
+        }; 4]
+    };
+    if let Some(g) = ring_open_glide(world) {
+        return ring_arms(g);
     }
     // Every other step's chips, off the step table: the ring re-opened for
     // the next member or over a window, the attack-mode prompt, the commit
@@ -752,20 +803,22 @@ pub fn battle_chip_offsets(world: &legaia_engine_core::world::World) -> [(i32, i
         for (o, recs) in out.iter_mut().zip(records) {
             if let Some(d) = recs
                 .iter()
-                .find_map(|&r| crate::surface_record_offset(world, r))
+                .find_map(|&r| Some((r, crate::surface_record_offset(world, r)?)))
             {
-                *o = d;
+                *o = ChipSlide {
+                    at: d.1,
+                    off: crate::surface_record_off_seat(world, d.0).map_or(0, |o| o.0),
+                };
             }
         }
         return out;
     }
     if let Some(g) = attack_mode_glide(world) {
-        let (a, b) = RING_ARM_SEATS_X;
-        return [(LogLaunch::seat_dy(Some(g), a, b), 0); 4];
+        return ring_arms(g);
     }
     let g = round_prompt_glide(world);
     for (o, (a, b)) in out.iter_mut().zip(ROUND_PROMPT_CHIP_SEATS_X) {
-        o.0 = LogLaunch::seat_dy(g, a, b);
+        o.at.0 = LogLaunch::seat_dy(g, a, b);
     }
     out
 }
@@ -1045,7 +1098,31 @@ pub fn battle_target_plaque(
     world: &legaia_engine_core::world::World,
 ) -> Option<(String, Option<u8>)> {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
-    if battle_hud_phase(world) != BattleHudPhase::Action || world.battle.target_plate_cleared {
+    if world.battle.target_plate_cleared {
+        return None;
+    }
+    // The closing glide outlives the band: the teardown starts it under
+    // twelve units from the band's end with sixteen to run, and the record
+    // is a row of the glide table, which only the next action's seed wipes
+    // (`FUN_801D99BC` at `0x801E2CF4`). The end gate `0x5A` and the passes
+    // behind it (the next round's `0x0A`, or a battle's stream hold) draw
+    // the last of it on the name the launch closed on.
+    if battle_hud_phase(world) == BattleHudPhase::Idle
+        && world.mode == legaia_engine_mode::mode::SceneMode::Battle
+        && world.battle.action_hud_wiped
+        && world
+            .battle
+            .target_plaque_glide
+            .as_ref()
+            .is_some_and(|g| g.inbound && !g.settled())
+    {
+        let t = world.battle.target_plaque_close_seat?;
+        if t < party_count(world) as u8 || world.actors.get(usize::from(t))?.battle.max_hp == 0 {
+            return None;
+        }
+        return Some((monster_name(world, t), monster_element_badge(world, t)));
+    }
+    if battle_hud_phase(world) != BattleHudPhase::Action {
         return None;
     }
     // Past the Done band's teardown the plaque is its closing glide or
@@ -1332,17 +1409,6 @@ pub(super) fn monster_element_badge(
         .filter(|b| usize::from(*b) < BATTLE_PLAQUE_BADGE_COUNT)
 }
 
-/// Character record byte the magic chip's gate reads, as an index into the
-/// eight equipment bytes at `+0x196..+0x19D`: `+0x199` for every character
-/// but Noa, whose arm reads `+0x198`.
-pub(super) const RASERU_EQUIP_SLOT: usize = 3;
-
-/// Noa's arm of the same gate (`char_id == 2`) reads `+0x198`.
-pub(super) const RASERU_EQUIP_SLOT_NOA: usize = 2;
-
-/// The character id `DAT_8007BD10` carries for Noa.
-pub(super) const CHAR_ID_NOA: u8 = 2;
-
 /// Does the member at battle ordinal `ordinal` carry a Ra-Seru?
 ///
 /// Retail's per-member gate `ctx[+0x25F + member]` is written once, by the
@@ -1359,12 +1425,7 @@ pub(super) const CHAR_ID_NOA: u8 = 2;
 /// `terra_party_battle` and for the zeroed `zora_glare` party.
 pub fn battle_member_has_raseru(world: &legaia_engine_core::world::World, ordinal: u8) -> bool {
     let roster = world.party_roster_slot(ordinal as usize);
-    let char_id = roster as u8 + 1;
-    let slot = if char_id == CHAR_ID_NOA {
-        RASERU_EQUIP_SLOT_NOA
-    } else {
-        RASERU_EQUIP_SLOT
-    };
+    let slot = legaia_game_tables::ra_seru::ra_seru_byte(roster as u8);
     world
         .party
         .roster

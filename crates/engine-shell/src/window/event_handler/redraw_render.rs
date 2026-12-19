@@ -140,6 +140,7 @@ impl PlayWindowApp {
                 npc_morph_static: &self.npc_morph_static,
                 npc_exact: &self.npc_exact,
                 npc_posed: &npc_posed,
+                clone_bodies: &self.clone_bodies,
                 posed: &posed,
             },
             r,
@@ -165,6 +166,7 @@ impl PlayWindowApp {
             ghost_start,
             link_rank_marks,
             color_link_rank_marks,
+            npc_body_ranks,
             ..
         } = draw_cx.build_scene_draws();
         let OverlayDraws {
@@ -405,8 +407,27 @@ impl PlayWindowApp {
                     )
                 })
                 .flatten();
+            // ... and where each placement's body ends, for its own cells:
+            // retail links a blob from its actor's draw, straight after the
+            // body (`urudre1_house_cutscene`'s table: a blob's cell and its
+            // caster's boot quad on entry `138`, the cell the later link).
+            let field = self.session.frame_draw_mode() == SceneMode::Field;
+            let places = &mut self.session.host.world.presentation.link_placement_places;
+            places.clear();
+            if field {
+                places.extend((0u8..=255).zip(npc_body_ranks).filter_map(|(slot, rank)| {
+                    r.link_first_rank_place(&draws, &color_draws, rank? + 2)
+                        .map(|place| (slot, place))
+                }));
+            }
         } else if r.link_entries_active() {
             self.session.host.world.presentation.link_lead_place = None;
+            self.session
+                .host
+                .world
+                .presentation
+                .link_placement_places
+                .clear();
             use legaia_engine_field::camera_frame::{
                 BattleLinkClass as Link, BodyLink, battle_body_link_rank,
             };

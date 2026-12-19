@@ -2826,6 +2826,7 @@ impl World {
             .filter(|&(_, moved)| moved)
             .map(|(k, _)| k)
             .collect();
+        let own_commits = rewalk.clone();
         // Where each body stands ahead of the pass's back-off and root
         // motion, for the post-commit walk below.
         let stood: Vec<[i16; 3]> = self
@@ -2877,6 +2878,17 @@ impl World {
         // The hit walk of the new clip is not repeated here: the pass's hit
         // walk already reads the clips the advance committed.
         // PORT: FUN_80047430 (`0x80047BC4..0x80047C38`, the post-commit walk)
+        // That walk runs in the seat's own slice, so a commit made there reads
+        // the heading ahead of a later seat's hit in the same pass: Astral
+        // Slash's four ray bursts stand at the turn each earlier blow left.
+        let slice_yaw: Vec<Option<u16>> = (0..self.actors.len())
+            .map(|k| {
+                own_commits
+                    .contains(&k)
+                    .then(|| self.battle_node_yaw(k))
+                    .flatten()
+            })
+            .collect();
         rewalk.sort_unstable();
         for k in rewalk {
             let Some(frame) = self
@@ -2894,7 +2906,7 @@ impl World {
             // `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`,
             // each one knock-back step `(-15, -8)` short of the live pair
             // the pass leaves.
-            self.step_actor_effect_script_from(k, frame, stood.get(k).copied());
+            self.step_actor_effect_script_from(k, frame, stood.get(k).copied(), slice_yaw[k]);
             self.step_actor_anim_cues(k, frame);
         }
         // Retail makes that second walk inside the actor's own tick, so its
@@ -2919,6 +2931,14 @@ impl World {
             cam.observe_active_commits(commits);
             cam.observe_active_installs(installs);
         }
+        // The pool masters the pass's anim tick queued take their children's
+        // legs here, inside that tick (below): ahead of the clip-tag arms,
+        // whose status roll on Noa's Love You clip would otherwise take the
+        // landing puffs' first word and stand every puff on another's legs
+        // (`jou_noa_love_you_open`).
+        let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
+        self.battle.walker_pass_sweeps = walker_sweeps;
+        let burst = walker_sweeps > 0 && self.seat_queued_pool_spawns_ahead_of_walker();
         // The clip-tag arms read the cursor the advance left, ahead of the
         // draw that poses the bodies there (`World::tick_battle_clip_arms`),
         // and the tag-`0x67` arm's ribbon call deals its words with them.
@@ -2947,9 +2967,9 @@ impl World {
         // landing (`balden_orb_v2_pre_jewel_beam`) spawns effect `1` one draw
         // into its frame, its legs take the next `32`, and the walker and
         // the puffs follow.
-        let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
-        self.battle.walker_pass_sweeps = walker_sweeps;
-        let burst = walker_sweeps > 0 && self.seat_queued_pool_spawns_ahead_of_walker();
+        if walker_sweeps > 0 {
+            self.run_bursts_behind_seats();
+        }
         self.effect_pool.mirror_deals.clear();
         let ahead = self.rng_state;
         for _ in 0..walker_sweeps {
@@ -3143,6 +3163,10 @@ impl World {
             // retail's clock (the whole pass's product in one `subu`), and
             // its re-arm adds to that residue.
             self.casting.module_cam.countdown.1 = delta - 1 - i;
+            let opened_on = self
+                .casting
+                .module_mule_backdrop_follow
+                .then(|| self.battle_cam_pose());
             live = tick(self);
             if !live || self.casting.module_phase != phase {
                 if !cadence && live && self.casting.module_phase != phase {
@@ -3158,6 +3182,9 @@ impl World {
                     let owed = u16::from(delta - 1 - i);
                     self.tip_summon_creature(self.casting.module_tick_creature_pitch * owed);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
+                    if let Some(pose) = opened_on {
+                        self.store_mule_handover_origin(&pose, i32::from(delta - i));
+                    }
                 } else if !live
                     && matches!(
                         self.battle_ctx.action_state,
@@ -3199,6 +3226,38 @@ impl World {
         // ([`Self::seat_run_module_placements`]).
         self.seat_run_module_placements();
         live
+    }
+
+    /// Mule's backdrop origin on a pass that hands over. The tail stores it
+    /// off the globals the arm's whole drift left
+    /// (`0x801F8B08..0x801F8BF8`, behind the arm), and the shot the arm armed
+    /// lands in the walker behind that. The handing-over tick stored it ahead
+    /// of its own drift: `pose` is the camera that tick opened on, `ticks`
+    /// the pass's ticks from it on, so the origin is `pose` walked by the
+    /// tick's drift and nudge that many times. Arm 15 turns `2` yaw units a
+    /// vsync into arm 16, and its last pass stood a texel short.
+    fn store_mule_handover_origin(
+        &mut self,
+        pose: &legaia_engine_camera::projection::BattleCamPose,
+        ticks: i32,
+    ) {
+        let d = self.casting.module_tick_drift;
+        let n = self.casting.module_tick_nudge;
+        if d.is_none() && n.is_none() {
+            return;
+        }
+        let sum = |a: Option<i16>, b: Option<i16>| {
+            (i32::from(a.unwrap_or(0)) + i32::from(b.unwrap_or(0))) * ticks
+        };
+        let (u, v) = legaia_engine_cast::cast_module_camera::mule_backdrop_origin(
+            pose.pitch as i32 + sum(d.map(|d| d.pitch), n.map(|n| n.pitch)),
+            pose.yaw as i32 + sum(d.map(|d| d.yaw), None),
+            pose.tr[0] as i32 + sum(d.map(|d| d.tr_x), n.map(|n| n.tr_x)),
+            pose.tr[1] as i32 + sum(d.map(|d| d.tr_y), n.map(|n| n.tr_y)),
+        );
+        let wash = &mut self.casting.module_pres.wash;
+        wash.u_base = u;
+        wash.v_base = v;
     }
 
     /// Re-apply the handing-over tick's camera nudge for the `ticks` of its

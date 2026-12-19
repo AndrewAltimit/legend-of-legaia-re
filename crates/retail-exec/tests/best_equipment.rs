@@ -4,7 +4,7 @@
 //! slot browse that dispatches it, `FUN_801D99F0` (sub-screen `0x13`), frame
 //! by frame against `EquipSession::input`.
 
-use crate::common::{Rng, disc, scus, scus_cpu};
+use crate::common::{Rng, bag_id, disc, scus, scus_cpu};
 use legaia_engine_menus::equip_session::{
     EquipEvent, EquipInput, EquipSession, EquipState, SLOT_BROWSE_BEST_ROW,
     engine_equip_from_record,
@@ -55,7 +55,9 @@ fn the_best_equipment_row_picks_and_applies_what_retail_does() {
     let table = equip_modifier_table_from_disc(&stats);
     let info = DiscEquipInfo::from_disc(&stats);
     let category = parse_category_table(&overlay).expect("category");
-    let gear: Vec<u8> = (1..=255u8).filter(|id| table.get(*id).is_some()).collect();
+    let gear: Vec<u8> = (1..=255u8)
+        .filter(|id| table.get(*id).is_some() && bag_id(*id) == *id)
+        .collect();
 
     let mut rng = Rng(0x4245_5354);
     let mut changed = 0;
@@ -73,7 +75,7 @@ fn the_best_equipment_row_picks_and_applies_what_retail_does() {
         for _ in 0..(1 + rng.below(30)) {
             let at = rng.below(64) as usize;
             let id = if rng.below(4) == 0 {
-                1 + rng.below(255) as u8
+                bag_id(1 + rng.below(255) as u8)
             } else {
                 gear[rng.below(gear.len() as u32) as usize]
             };
@@ -161,7 +163,7 @@ fn bag(rng: &mut Rng, gear: &[u8]) -> Vec<(u8, u8)> {
     for _ in 0..(1 + rng.below(30)) {
         let at = rng.below(64) as usize;
         let id = if rng.below(4) == 0 {
-            1 + rng.below(255) as u8
+            bag_id(1 + rng.below(255) as u8)
         } else {
             gear[rng.below(gear.len() as u32) as usize]
         };
@@ -195,7 +197,9 @@ fn the_slot_browse_steps_as_retail_steps() {
     let table = equip_modifier_table_from_disc(&stats);
     let info = DiscEquipInfo::from_disc(&stats);
     let category = parse_category_table(&overlay).expect("category");
-    let gear: Vec<u8> = (1..=255u8).filter(|id| table.get(*id).is_some()).collect();
+    let gear: Vec<u8> = (1..=255u8)
+        .filter(|id| table.get(*id).is_some() && bag_id(*id) == *id)
+        .collect();
     cpu.mem.wr8(0x8008_4594, 3);
     cpu.mem.load(0x8008_4598, &[0, 1, 2]);
     for (a, v) in [

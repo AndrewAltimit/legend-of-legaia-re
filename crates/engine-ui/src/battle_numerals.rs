@@ -35,7 +35,7 @@
 
 use legaia_engine_battle_vm::battle_value_readout as vr;
 
-use legaia_render_kernels::screen_prim::{ScreenPrim, ScreenQuad};
+use legaia_render_kernels::screen_prim::{ScreenPrim, ScreenQuad, TPAGE_DITHER_UP};
 
 use vr::{GLYPH_CLUT, GLYPH_TPAGE};
 
@@ -114,7 +114,14 @@ fn readout_quad_coloured(
         xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
         uv: [(uv.0, uv.1), (uv.2, uv.1), (uv.0, uv.3), (uv.2, uv.3)],
         clut: GLYPH_CLUT,
-        tpage: GLYPH_TPAGE,
+        // A popup's digits head bucket 1, ahead of the HUD's draw-mode packet
+        // that lowers the dither ([`POPUP_OT`]); the combo cluster links in
+        // bucket 0, behind it.
+        tpage: if ot_index == POPUP_OT {
+            GLYPH_TPAGE | TPAGE_DITHER_UP
+        } else {
+            GLYPH_TPAGE
+        },
         color,
         gouraud: None,
         semi_transparent: false,
@@ -711,7 +718,7 @@ mod tests {
         let cells = vr::value_cells(250, 160, 120, vr::POP_FRAMES);
         for p in digit_run_prims(&cells, POPUP_OT) {
             let q = quad(&p);
-            assert_eq!(q.tpage, GLYPH_TPAGE);
+            assert_eq!(q.tpage, GLYPH_TPAGE | TPAGE_DITHER_UP);
             assert_eq!(q.clut, GLYPH_CLUT);
             assert_eq!(q.color, READOUT_COLOUR);
             assert!(!q.semi_transparent);

@@ -16,6 +16,10 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 | Retail | [`autorun_field_walk_film.lua`](../../scripts/pcsx-redux/autorun_field_walk_film.lua) under PCSX-Redux | `walk_film.csv` (player, camera, staging descriptor, `_DAT_8007BCAC`, one row a vsync), `walk_film_actors.csv` |
 | Engine | `LEGAIA_RC_WALK_FILM` on `legaia-engine retail-compare` ([`walk_film.rs`](../../crates/parity/src/retail_compare/walk_film.rs)) | `engine.csv`, `engine.actors.csv` (one row a tick) |
 
+The engine side also writes `engine.records.csv` (`tick,flat,pc`): every script context it steps,
+and the touched record the talk runner holds, under the placement's flat index. A row pairs with
+the `record` column of retail's actor row for that flat, the context's cursor `+0x9E`.
+
 Output goes under `captures/`: it reads retail RAM and stays out of the repository.
 
 Both sides write headings in retail's space: retail's `+0x26` raw, and the engine's player and
@@ -308,6 +312,8 @@ scripts/ci/field-sound-films.py --iso <scratch disc> --out captures/films/field-
 
 The engine side opens its session with the hosts' audio director behind a detached output (`LEGAIA_RC_WALK_AUDIO`), settles it as the audio sweep settles one, and steps the audio frame once a tick (`audio_sweep::film_frame`), pulling one video frame of samples through the mix so the sequencer and the voices run on their own clock. Without the flag the film runs as before and the engine's music columns read `-1`.
 
+`LEGAIA_RC_WALK_WAV=<path>` also writes that mix to a 44.1 kHz stereo WAV, with the sounding score stood on the state's own bar first; the PCM oracle's [mix channel](../subsystems/audio/pcm-cast-core.md#seats-of-the-mix-channel) reads a field state through it.
+
 ### Edges that are paired
 
 The report pairs each retail edge with the engine's nearest edge of the same kind:
@@ -322,7 +328,7 @@ The report pairs each retail edge with the engine's nearest edge of the same kin
 | `stop` | the source stays open and its sequence stops | the attached track stops playing |
 | `side` / `ack` | the side-band pair parts and levels | the same pair |
 | `amb_on` / `amb_off` | any of cue voices `16..21` sounding for six vsyncs, a placed emitter's loop: the voice record's `+0x06`, the envelope the flush read last | the same voices on the cue bus, each held sounding two rows past its envelope's zero (the driver's view) |
-| `cuekey` | a cue-slot voice record newly sounding | key-ons on the cue bus |
+| `cuekey` | a cue-slot voice record newly sounding, one edge a voice | key-ons on the cue bus since the last row, one edge a voice: a ring cue's, a screen's blip and an emitter's alike |
 
 The two `key` columns describe the same flush and differ by one row. Retail's calc stages the
 note-on, raising the voice record's `+0x6`, and the next calc's head flush writes the KON
@@ -654,6 +660,15 @@ step and price in `engine.cost.csv`, whose last columns count the models drawn a
 primitives that a raised `+0x42` sends through the clip arm, and the state's own ring in
 `engine.ring.txt`. The model is fitted on those two files.
 
+<a id="the-clone-log"></a>
+
+### The clone log
+
+`LEGAIA_CLONES=1` makes the recorder write `walk_film_clones.csv`: every live after-image
+(op `4C 14`) on every vsync, in list order, with its position, angles, clip cursor, fade
+fraction and colour. `LEGAIA_RC_WALK_CLONES=1` writes the engine's `engine.clones.csv` in
+the same columns. Yaw is kept as the node has it, so compare it modulo `0x1000`.
+
 <a id="where-a-film-parts"></a>
 
 ## Finding the cause of a difference
@@ -777,6 +792,14 @@ game-frame phase.
 Camera and position rows off retail: the `conc` menu film opened on Select reads `0` (`556`
 without these steps), and the `retock` shop film `0` (`336`) with its seven cues paired.
 
+`LEGAIA_RC_WALK_FADES=1` writes `engine.fades.csv`, a row a tick: whether a menu-overlay screen
+holds the field black (`covered`), and each full-screen fade quad as `abr:RRGGBB`. Retail's side of
+the same question is the film's screenshots (`LEGAIA_SHOT_EVERY=1` with `LEGAIA_SHOT_FROM` /
+`LEGAIA_SHOT_TO`), whose mean level dates each step of a ramp. On `shop_leave` retail's screen is
+black through vsync `136` and all but black on `137` and `138`, takes a step every second vsync from
+`139` and stands clear on `151`; the engine's rows are uncovered from tick `138` and read `0` on
+`150`.
+
 <a id="what-the-menu-sound-set-reads"></a>
 
 ### Menu sound set
@@ -880,7 +903,7 @@ scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate
 scripts/ci/field-sound-films.py --self-test
 ```
 
-A film's row has the four groups below. Each group holds the edges that retail made, how many the
+A film's row has the five groups below. Each group holds the edges that retail made, how many the
 engine paired (`paired`, which may not fall), the widest offset of a pair in vsyncs, and the edges
 that only the engine makes (`widest` and `engine_only`, which may not rise).
 
@@ -890,6 +913,7 @@ that only the engine makes (`widest` and `engine_only`, which may not rise).
 | `heard` | `close`, `stop`, `attach`, `key` |
 | `word` | `word`, `swap`, `side`, `ack` |
 | `emitter` | `amb_on`, `amb_off` |
+| `cuekey` | the cue-slot voices keyed, one edge a voice |
 
 The films run headless, `--jobs` at once, and read the same from run to run.
 

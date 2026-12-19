@@ -28,8 +28,18 @@ fn chrome(w: &HeadlessPlayWindow, surface: (u32, u32)) -> Vec<Quad> {
 /// Pixels a trimmed quad lost that no other quad covers, inside the surface.
 /// A quad is trimmed when its source rect is no whole piece of `whole`; its
 /// whole piece is the smallest that holds its source rect.
-fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>, surface: (u32, u32)) -> i64 {
+fn holes(
+    frame: &[Quad],
+    whole: &HashSet<[u32; 4]>,
+    surface: (u32, u32),
+    aspect: (i64, i64),
+) -> i64 {
     let (w, h) = (surface.0 as i64, surface.1 as i64);
+    // The view's columns on the stage's whole-pixel rows: past them the
+    // surface shows bars, and a piece on its way there is cut.
+    let lines = h / 240 * 240;
+    let bar = (w - lines * aspect.0 / aspect.1).max(0) / 2;
+    let (view_l, view_r) = (bar, w - bar);
     let mut cover = vec![0u16; (w * h) as usize];
     for (d, _) in frame {
         let d = d.map(i64::from);
@@ -65,7 +75,7 @@ fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>, surface: (u32, u32)) -> i64 
             (f64::from(piece[3]) * ky).round() as i64,
         ];
         for y in full[1].max(0)..(full[1] + full[3]).min(h) {
-            for x in full[0].max(0)..(full[0] + full[2]).min(w) {
+            for x in full[0].max(view_l)..(full[0] + full[2]).min(view_r) {
                 let inside = x >= d[0] && x < d[0] + d[2] && y >= d[1] && y < d[1] + d[3];
                 if !inside && cover[(y * w + x) as usize] == 0 {
                     lost += 1;
@@ -86,10 +96,16 @@ fn native_wide_layout_shop_windows_slide_whole_or_skip() {
         return;
     };
     let mut failures = Vec::new();
-    for surface in [(1708, 960), (1280, 720), (2560, 1080)] {
+    use legaia_engine_camera::widescreen::ViewAspect::{Wide16x9, Wide21x9};
+    for (surface, aspect, ratio) in [
+        ((1708, 960), Wide16x9, (16, 9)),
+        ((1280, 720), Wide16x9, (16, 9)),
+        ((2560, 1080), Wide16x9, (16, 9)),
+        ((2560, 1080), Wide21x9, (21, 9)),
+    ] {
         let mut w = HeadlessPlayWindow::open(std::path::Path::new(&disc), "bylon").expect("open");
         w.set_widescreen(
-            legaia_engine_camera::widescreen::ViewAspect::Wide16x9,
+            aspect,
             legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
         );
         for _ in 0..30 {
@@ -124,7 +140,7 @@ fn native_wide_layout_shop_windows_slide_whole_or_skip() {
             let lost: Vec<(usize, i64)> = slide
                 .iter()
                 .enumerate()
-                .map(|(f, q)| (f, holes(q, &whole, surface)))
+                .map(|(f, q)| (f, holes(q, &whole, surface, ratio)))
                 .filter(|&(_, n)| n > 16)
                 .collect();
             if !lost.is_empty() {

@@ -79,17 +79,20 @@
     const uvs = new Uint8Array(n * 2);
     const ct = new Uint16Array(n * 2);
     const flat = new Uint8Array(n * 4);
+    /* Zeros where a part brings no normals: the face's own. */
+    const nrm = parts.some((p) => p.nrm && p.nrm.length) ? new Float32Array(n * 3) : null;
     const idx = [];
     parts.forEach((p, i) => {
       const b = bases[i];
       pos.set(p.pos, b * 3);
       uvs.set(p.uvs, b * 2);
       ct.set(p.ct, b * 2);
+      if (nrm && p.nrm && p.nrm.length === p.pos.length) nrm.set(p.nrm, b * 3);
       if (p.flat && p.flat.length) flat.set(p.flat, b * 4);
       else for (let k = 0; k < p.pos.length / 3; k++) flat.set([128, 128, 128, 255], (b + k) * 4);
       for (const ix of p.idx) idx.push(ix + b);
     });
-    return { pos, uvs, ct, flat, idx: new Uint32Array(idx), bases };
+    return { pos, uvs, ct, flat, nrm, idx: new Uint32Array(idx), bases };
   }
 
   /* Take over the page renderer for a 3D minigame: remember its flags,
@@ -101,12 +104,16 @@
       S.savedFlags = {
         cullBackfaces: r.cullBackfaces, cullFrontFace: r.cullFrontFace,
         semiTwoPass: r.semiTwoPass, singlePrimLink: r.singlePrimLink,
+        singleFaceNormals: r.singleFaceNormals,
       };
     }
     r.cullBackfaces = !!(flags && flags.cullBackfaces);
     if (flags && flags.cullFrontFace) r.cullFrontFace = flags.cullFrontFace;
     r.semiTwoPass = !!(flags && flags.semiTwoPass);
     r.singlePrimLink = !!(flags && flags.primLink);
+    /* Lit by the face, as the window's venue meshes (zero normals) are. */
+    r.singleFaceNormals = true;
+    r.singleNormals = buf.nrm || null;
     r.singleFarRange = null;
     r.singleDraws = null;
     r.singleOrderPositions = null;
@@ -122,6 +129,8 @@
       r.cullFrontFace = S.savedFlags.cullFrontFace;
       r.semiTwoPass = S.savedFlags.semiTwoPass;
       r.singlePrimLink = !!S.savedFlags.singlePrimLink;
+      r.singleFaceNormals = !!S.savedFlags.singleFaceNormals;
+      r.singleNormals = null;
       r.singleFarRange = null;
       r.singleDraws = null;
       r.singleOrderPositions = null;
@@ -141,8 +150,8 @@
   }
 
   /* The frame's GTE draw camera under PSX mode (`play_render_gte_camera`,
-   * the venue's camera in the GTE's words): the dance hall's and the Baka
-   * duel's one draw then takes the whole registers the native window's
+   * the venue's camera in the GTE's words): the dance hall's, the pond's and the
+   * Baka duel's one draw then takes the whole registers the native window's
    * `active_gte_camera` stages for them. `window.__psxGteCamera = false`
    * keeps the f32 matrix. The field branch clears it every frame. */
   function stageGteCamera(rt, view) {
@@ -261,8 +270,12 @@
         && typeof rt.play_mg_fishing_scene_ground_refs === 'function')
         ? rt.play_mg_fishing_scene_ground_refs() : null,
     };
-    /* The pond's water sheets are semi-transparent (ABE) prims. */
-    if (!takeRenderer(view, rt.play_mg_fishing_scene_vram(), buf, { semiTwoPass: true })) return null;
+    /* The pond's water sheets are semi-transparent (ABE) prims. Under PSX
+     * mode the venue draws by link, as the native window's prim_link_order
+     * does for SceneMode::Fishing: the water covers the lake bed's row whole,
+     * where per-pixel depth let the bed through. */
+    if (!takeRenderer(view, rt.play_mg_fishing_scene_vram(), buf,
+      { semiTwoPass: true, primLink: true })) return null;
     return { kind: 'fishing', gen, buf, ripples: 0, psx: !!view.renderer.psxMode };
   }
 
@@ -318,11 +331,19 @@
       return;
     }
     const pondPos = rt.play_mg_fishing_scene_positions();
+    /* The swell moves the ground's corners, and a cell links at the corners
+     * it is drawn at: the refs go up with the positions. */
+    const b = S.scene.buf;
+    if (b.ground) b.ground = rt.play_mg_fishing_scene_ground_refs();
     const pos = fishingRipples(rt, r, S.scene, pondPos);
-    if (pos === pondPos) r.updatePositions(pondPos);
+    if (pos === pondPos) {
+      r.updatePositions(pondPos);
+      if (b.ground && r.updateGroundRefs) r.updateGroundRefs(b.ground);
+    }
     const c = r.canvas;
     const vp = rt.play_mg_fishing_scene_vp(c.width / Math.max(c.height, 1));
     r.mvpOverride = vp.length === 16 ? Float32Array.from(vp) : null;
+    stageGteCamera(rt, view);
     /* The venue camera and the orbit framing share one parity (neither
      * mirrors the model), so one front-face winding serves both. */
     r.render(0, 0, 1, 0, 0, [0, 0, 0], 1);
@@ -476,14 +497,14 @@
     const ep = rt.play_mg_dance_env_positions();
     if (ep.length) {
       env = { pos: ep, uvs: rt.play_mg_dance_env_uvs(), ct: rt.play_mg_dance_env_cba_tsb(),
-        idx: rt.play_mg_dance_env_indices(), flat: rt.play_mg_dance_env_flat_rgba() };
+        idx: rt.play_mg_dance_env_indices(), flat: rt.play_mg_dance_env_flat_rgba(), nrm: danceNormals(rt, 'env') };
     }
     let markers = null;
     if (rt.play_mg_dance_marker_tiles() > 0) {
       const mp = rt.play_mg_dance_marker_positions();
       if (mp.length) {
         markers = { pos: mp, uvs: rt.play_mg_dance_marker_uvs(), ct: rt.play_mg_dance_marker_cba_tsb(),
-          idx: rt.play_mg_dance_marker_indices(), flat: rt.play_mg_dance_marker_flat_rgba() };
+          idx: rt.play_mg_dance_marker_indices(), flat: rt.play_mg_dance_marker_flat_rgba(), nrm: danceNormals(rt, 'marker') };
       }
     }
     const parts = [cast];
@@ -553,6 +574,13 @@
     return out;
   }
 
+  /* The hall's own normals (`which`: env or marker); none on a cached WASM
+   * without the export, and the faces light it. */
+  function danceNormals(rt, which) {
+    if (typeof rt.play_mg_dance_env_normals !== 'function') return null;
+    return which === 'env' ? rt.play_mg_dance_env_normals() : rt.play_mg_dance_marker_normals();
+  }
+
   function danceBuildRecords(rt, view, gen) {
     const origin = rt.play_mg_dance_origin();
     if (!origin || origin.length !== 3) return null;
@@ -566,7 +594,7 @@
     const ew = rt.play_mg_dance_env_positions();
     if (!ep.length || ep.length !== ew.length) return null;
     const env = { pos: ep, uvs: rt.play_mg_dance_env_uvs(), ct: rt.play_mg_dance_env_cba_tsb(),
-      idx: rt.play_mg_dance_env_indices(), flat: rt.play_mg_dance_env_flat_rgba() };
+      idx: rt.play_mg_dance_env_indices(), flat: rt.play_mg_dance_env_flat_rgba(), nrm: danceNormals(rt, 'env') };
     let markers = null;
     let markerWorld = null;
     if (rt.play_mg_dance_marker_tiles() > 0) {
@@ -574,7 +602,7 @@
       const mp = rt.play_mg_dance_marker_local_positions();
       if (mp.length && mp.length === markerWorld.length) {
         markers = { pos: mp, uvs: rt.play_mg_dance_marker_uvs(), ct: rt.play_mg_dance_marker_cba_tsb(),
-          idx: rt.play_mg_dance_marker_indices(), flat: rt.play_mg_dance_marker_flat_rgba() };
+          idx: rt.play_mg_dance_marker_indices(), flat: rt.play_mg_dance_marker_flat_rgba(), nrm: danceNormals(rt, 'marker') };
       }
     }
     const parts = [cast, env];

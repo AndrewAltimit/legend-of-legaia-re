@@ -163,6 +163,9 @@ impl World {
         // pass: `FUN_8004DC68` sits in the controller node, ahead of the
         // walker task (`World::tick_battle_camera_ghost`).
         self.tick_battle_camera_ghost();
+        // The weapon-trail sweeps of the frame this tick produced store their
+        // steps into the capture scratch.
+        self.record_weapon_trail_scratch();
         // The battle camera observes the frame this tick produced, in every
         // mode (outside battle it drops its state) - once, here, for every
         // host (`crate::battle_cam_inputs`).
@@ -610,6 +613,7 @@ impl World {
         // (`PagerRest`).
         if self.clock.game_tick_fired || !self.clock.game_tick_live {
             self.dialog.pager_rest_blocks = self.dialog.pager_rest.call(self.clock.frame_step);
+            self.spend_one_shot_box_frame();
         }
         if actor_tick_fired {
             self.clock.actor_vsync_accum = 0;

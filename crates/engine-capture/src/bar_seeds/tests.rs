@@ -182,3 +182,39 @@ fn a_raised_pool_seats_and_round_trips() {
     assert_eq!(env, "0:9973:79:k:m9999");
     assert_eq!(bar_seeds_from_env(&env), vec![seed]);
 }
+
+/// A film's gate stands the turns still to play on the state's, the acting
+/// seat's key spent whatever its seed put it first with.
+#[test]
+fn a_gates_keys_are_the_states_with_the_acting_seats_spent() {
+    let mut world = legaia_engine_core::world::World::new();
+    world.enter_battle(2, 1);
+    world.battle_ctx.active_actor = 2;
+    for a in &mut world.actors[..3] {
+        a.battle.init_key = 77;
+    }
+    let seed = |slot, init_key| BarSeed {
+        slot,
+        hp: 100,
+        mp: 0,
+        hp_max: None,
+        mp_max: None,
+        ground: None,
+        facing: None,
+        defeat_lanes: None,
+        status: 0,
+        init_key,
+        heal_latch: false,
+        gauge: None,
+        split_name: Default::default(),
+    };
+    reseat_bar_keys(
+        &mut world,
+        &[seed(0, Some(310)), seed(1, None), seed(2, Some(999))],
+    );
+    let keys: Vec<_> = world.actors[..3]
+        .iter()
+        .map(|a| a.battle.init_key)
+        .collect();
+    assert_eq!(keys, [310, 77, 0]);
+}

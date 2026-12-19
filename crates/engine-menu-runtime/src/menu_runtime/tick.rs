@@ -74,6 +74,14 @@ impl MenuRuntime {
         if self.shop_reload_left > 0 {
             self.shop_reload_left -= 1;
             self.shop_close_resumed = self.shop_reload_left == 0;
+            // The field's first frame opens a whole step behind the hold:
+            // retail's pacer has run the close on the field's two-vsync
+            // cadence since the windows went, and the frame after the one
+            // that stores mode `3` is the first to run the field.
+            if self.shop_close_resumed {
+                world.clock.actor_vsync_accum = 0;
+                world.ambient.clut_vsync_accum = 0;
+            }
             self.ui_cue = None;
             return MenuTickEvent::Stepped;
         }

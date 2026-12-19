@@ -373,6 +373,10 @@ pub struct RetailObs {
     /// ([`retail_stashed_streams`]), handed to the child as
     /// `LEGAIA_DIAG_RETURN_STREAMS` beside [`Self::return_part_vm`].
     pub return_streams: Vec<RetailAmbientStream>,
+    /// The same field's clip words, morph lanes and player
+    /// ([`retail_stashed_field`]), handed to the child as
+    /// `LEGAIA_DIAG_RETURN_FIELD_*` beside [`Self::return_part_vm`].
+    pub return_field: RetailStashedField,
     /// The live positional sound emitters ([`retail_emitters`]), which an
     /// audio seed spawns where the engine's history did not
     /// ([`seat_missing_emitters`]).
@@ -424,6 +428,9 @@ pub struct RetailObs {
     /// ([`retail_object_exempt_bits`]): the walk film's seat of a door the
     /// state holds open.
     pub object_exempt: Vec<(u16, u32)>,
+    /// The player's script-swapped body ([`retail_player_rig`]), handed to
+    /// the image child as `LEGAIA_SEAT_PLAYER_RIG`.
+    pub player_rig: Option<(i16, bool, u8)>,
     /// The player's clip words ([`retail_player_clip`]), handed to the image
     /// child as `LEGAIA_SEAT_PLAYER_CLIP`.
     pub player_clip: Option<ObjectClipSeed>,
@@ -451,7 +458,8 @@ pub struct RetailObs {
     /// child as `LEGAIA_SEAT_WALKERS`.
     pub walkers: Vec<WalkerSeed>,
     /// Every other placement the RAM catches mid-move, at its displayed
-    /// seat ([`retail_displayed_movers`]): the image child's only, ahead of
+    /// seat ([`retail_displayed_movers`], on an overworld
+    /// [`retail_overworld_movers`]): the image child's only, ahead of
     /// the scripted seats in `LEGAIA_SEAT_PLACEMENTS`.
     pub displayed_movers: Vec<WalkerSeed>,
     /// Every ambient stream's live state in actor-list order
@@ -566,6 +574,10 @@ pub struct RetailObs {
     /// objects' seats, headings and clip words in place of the rewinds from
     /// RAM ([`Self::displayed_walker`], [`Self::displayed_clip`]).
     pub displayed_actors: Vec<super::displayed_sidecar::ActorRow>,
+    /// The battle seats' tint words the displayed pass drew with, from a
+    /// sidecar with `tint` rows: a blend the RAM's pass holds spent, in place
+    /// of `ram_read::displayed_tint_blend`'s reading of the RAM.
+    pub displayed_tints: Vec<super::displayed_sidecar::TintRow>,
 }
 
 /// One field actor's heading as a retail state holds it.
@@ -860,6 +872,7 @@ impl RetailObs {
             },
             return_part_vm: Vec::new(),
             return_streams: Vec::new(),
+            return_field: RetailStashedField::default(),
             emitters: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_emitters(ram)
             } else {
@@ -894,10 +907,10 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            displayed_movers: if matches!(class, StateClass::Field) {
-                retail_displayed_movers(ram)
-            } else {
-                Vec::new()
+            displayed_movers: match class {
+                StateClass::Field => retail_displayed_movers(ram),
+                StateClass::WorldMap => retail_overworld_movers(ram),
+                _ => Vec::new(),
             },
             // A shop or inn screen (`Menu`, mode `0x17`) stands over a field
             // frame it freezes, not one it tears down: the wanderers hold
@@ -970,6 +983,9 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            player_rig: (class == StateClass::Field)
+                .then(|| retail_player_rig(ram))
+                .flatten(),
             player_clip: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_player_clip(ram)
             } else {
@@ -985,10 +1001,17 @@ impl RetailObs {
             } else {
                 None
             },
-            object_clips: if matches!(class, StateClass::Field) {
-                retail_object_clips(ram)
-            } else {
-                Vec::new()
+            object_clips: match class {
+                StateClass::Field => retail_object_clips(ram),
+                // On an overworld the bodies a stream carries, seated with
+                // the rest of what their time since the entry left them.
+                StateClass::WorldMap => {
+                    let movers = retail_overworld_movers(ram);
+                    let mut clips = retail_object_clips(ram);
+                    clips.retain(|c| movers.iter().any(|m| m.flat == c.record));
+                    clips
+                }
+                _ => Vec::new(),
             },
             object_tilts: if matches!(class, StateClass::Field) {
                 retail_object_tilts(ram)
@@ -1080,6 +1103,7 @@ impl RetailObs {
             }),
             displayed: None,
             displayed_actors: Vec::new(),
+            displayed_tints: Vec::new(),
         };
         // A walking capture's frame is two passes old ([`super::walk_rewind`]);
         // a focus off the player is a poked or script-carried seat, which
@@ -1342,6 +1366,7 @@ impl RetailObs {
         {
             self.return_part_vm = retail_stashed_part_vm(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);
+            self.return_field = retail_stashed_field(ram, v);
         }
         if let Some(v) = vram
             && self.class == StateClass::Battle
@@ -1520,6 +1545,25 @@ impl RetailObs {
                 .map(|c| self.displayed_clip(*c))
                 .collect();
             env.push(("LEGAIA_SEAT_OBJECT_CLIPS", object_clips_env(&clips)));
+            // The flats whose displayed clip is not the RAM's: a clip the
+            // gate's record bound inside the display lag. The child binds
+            // the displayed one for these (`World::seed_displayed_placement_clip`).
+            let rebound: Vec<String> = self
+                .object_clips
+                .iter()
+                .zip(&clips)
+                .filter(|(ram, shown)| ram.clip != shown.clip)
+                .map(|(ram, _)| ram.record.to_string())
+                .collect();
+            if !rebound.is_empty() {
+                env.push(("LEGAIA_SEAT_SIDECAR_CLIPS", rebound.join(",")));
+            }
+        }
+        if let Some((model, party, over)) = self.player_rig {
+            env.push((
+                "LEGAIA_SEAT_PLAYER_RIG",
+                format!("{model}:{}:{over}", u8::from(party)),
+            ));
         }
         if let Some(c) = self.player_clip {
             env.push(("LEGAIA_SEAT_PLAYER_CLIP", object_clips_env(&[c])));
@@ -2034,6 +2078,7 @@ impl RetailObs {
         // (`DisplayedFrame::battle_pose`, `LEGAIA_SEAT_BATTLE_DRAWN_CAM`).
         if self.class == StateClass::Battle {
             self.displayed = Some(d);
+            self.displayed_tints = sidecar.displayed_tints(&d);
             return;
         }
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
@@ -2079,6 +2124,14 @@ impl RetailObs {
                 &parts,
                 |node| sidecar.displayed_part_pose(&d, node),
             );
+        }
+        // The mesh parts the displayed pass drew, on its own words: a part's
+        // level and colour word are its VM's, which the RAM's rewind takes
+        // back along rates it can only read off the newest pass.
+        if self.class == StateClass::Field
+            && let Some(parts) = sidecar.displayed_mesh_parts(&d)
+        {
+            self.mesh_parts = super::seeds::retail_mesh_parts_displayed(ram, &parts);
         }
         if self.player.is_none() || self.seat_eye.is_none() {
             return;
@@ -2354,6 +2407,10 @@ impl RetailObs {
             "grounds {:?} from the source's 0x{:02X}",
             src.ground, src.action_state
         );
+        // ... and where its idle loops stood there, for the replay's sway.
+        battle.cast_idle = src
+            .display_phase_gate()
+            .map(|g| (g, src.clip_cursors.clone()));
         battle.cast_ground = Some(src.ground);
         Some(note)
     }

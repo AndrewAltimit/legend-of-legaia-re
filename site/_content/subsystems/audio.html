@@ -183,6 +183,8 @@
     </svg>
     <figcaption>States of a positional sound emitter. The arm has no case for a halted script. A part whose script halts is no longer updated and its voices stay keyed on until the part is freed.</figcaption>
   </figure>
+
+  <p>A door into another scene mutes the emitter's voices; a minigame does not. The minigame's init drops the actor lists without releasing anything, so a loop that sounds at the door plays on at its last level until the player returns, when the entry script seats the emitter again. Fishing stops voice <code>19</code> alone, because its shore releases the reel's sound on that voice.</p>
 </section>
 
 <section class="doc-section" id="banks">

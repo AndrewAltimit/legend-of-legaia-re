@@ -296,6 +296,12 @@ impl World {
     /// Turn battle slot `victim` to face `caster` along the two live pairs
     /// `+0x34` / `+0x38` - the homing hit arm's turn
     /// (`FUN_801E09F8`, `0x801E1A20..0x801E1A54`).
+    ///
+    /// The arm runs in the draw tick (`jal 0x801E09F8` at `0x80048130`),
+    /// behind every seat's node tick and ahead of the body draws
+    /// (`jal 0x80048A08` at `0x800482E0`). The victim's node has copied its
+    /// heading by then, so the landing pass draws the body on the old one
+    /// ([`BattleState::node_yaw_hold`]).
     pub(in crate::world) fn turn_victim_to_caster(&mut self, victim: u8, caster: u8) {
         let (Some(v), Some(c)) = (
             self.actors.get(usize::from(victim)),
@@ -309,7 +315,14 @@ impl World {
             c.move_state.world_z,
             c.move_state.world_x,
         ) & 0xFFF;
+        let old = v.battle.facing_angle;
         self.actors[usize::from(victim)].battle.facing_angle = facing;
+        if self.battle.in_draw_cast_tick && facing != old {
+            let mut headings: Vec<u16> =
+                self.actors.iter().map(|a| a.battle.facing_angle).collect();
+            headings[usize::from(victim)] = old;
+            self.hold_turned_node_yaws(&headings);
+        }
     }
 
     /// Turn party seat `seat` with its back to the caster's bearing:
@@ -355,7 +368,9 @@ impl World {
     ///   the caster;
     /// - the ambient pass still reads the latch from before the commit
     ///   (`BattleState::ambient_latch_hold`): Astral Slash's floor draws for
-    ///   one more frame.
+    ///   one more frame;
+    /// - the bystanders the commit dims take their first ease step a pass
+    ///   later, for the same reason (`BattleState::dim_sweep_hold`).
     pub(super) fn run_module_pass_code(
         &mut self,
         spell_id: u8,
@@ -363,6 +378,7 @@ impl World {
     ) -> Option<crate::world::CastModuleCodeRun> {
         let party_hp = self.party_seat_hp();
         let latch = self.battle_ctx.gauge_rearm_latch;
+        let dimmed = self.dimmed_seats();
         self.casting.module_solo_commit = false;
         self.casting.module_pass_party = (self.battle_ctx.active_actor >= self.party.party_count)
             .then(|| self.standing_party_seats());
@@ -374,8 +390,20 @@ impl World {
         if std::mem::take(&mut self.casting.module_solo_commit) {
             self.sweep_solo_bystanders();
             self.battle.ambient_latch_hold = Some(latch);
+            self.battle.dim_sweep_hold = self.dimmed_seats() & !dimmed;
         }
         run
+    }
+
+    /// Actor-table bits of the seats in the bystander dim arm.
+    fn dimmed_seats(&self) -> u64 {
+        use legaia_engine_battle_vm::battle_formulas::STATE_DIM;
+        self.actors
+            .iter()
+            .take(64)
+            .enumerate()
+            .filter(|(_, a)| a.battle.render_flag == STATE_DIM)
+            .fold(0, |m, (i, _)| m | 1 << i)
     }
 
     /// Each party seat's live HP, for [`Self::turn_swept_seats`].

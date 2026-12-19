@@ -33,7 +33,7 @@
 //! | `+4` | u8 | **speed** (`SPD`) bonus (only boots/shoes set it) |
 //! | `+5` | u8 | passive-effect index slot - `0x40` no-passive sentinel on every retail row (see [`crate::accessory_passive`]) |
 //! | `+6` | u8 | **equip character mask** (`1` Vahn/Meta, `2` Noa/Terra, `4` Gala/Ozma; `7` = anyone) |
-//! | `+7` | u8 | **slot type** (`0x00` body, `0x20` head, `0x40` weapon, `0x60` footwear) + bit `0x01` = Ra-Seru |
+//! | `+7` | u8 | **slot type** (`0x00` body, `0x20` head, `0x40` weapon, `0x60` footwear) + bit `0x01` = the Genesis Tree Ra-Seru set |
 //!
 //! ## What each `+0..+4` byte targets (Ghidra-traced)
 //!
@@ -212,7 +212,10 @@ impl EquipBonus {
         }
     }
 
-    /// `true` if this is a Ra-Seru (story upgrade) equip - bit `0x01` of `+7`.
+    /// Bit `0x01` of `+7`: the Genesis Tree set (Ra-Seru Blade, Fangs, Club,
+    /// armour, boots ..), which is ordinary equipment a character wears and
+    /// removes. It is **not** set on the Ra-Seru stages themselves (Meta,
+    /// Terra, Ozma): ask [`crate::ra_seru::is_stage`] for those.
     pub fn is_ra_seru(&self) -> bool {
         self.raw[7] & 0x01 != 0
     }
@@ -316,6 +319,27 @@ impl EquipStatTable {
     /// `true` if the item id is an equippable item (`kind == 1`).
     pub fn is_equipment(&self, id: u8) -> bool {
         self.kind[id as usize] == KIND_EQUIPMENT
+    }
+
+    /// Whether `id` is a Ra-Seru stage in this table: one of the named stages
+    /// ([`crate::ra_seru::is_stage`]), or the blank slot that closes Terra's
+    /// run while it still is the retail equipment row (a patch can put an item
+    /// of its own there).
+    pub fn is_ra_seru_stage(&self, id: u8) -> bool {
+        crate::ra_seru::is_stage(id)
+            || (id == crate::ra_seru::BLANK_STAGE_SLOT && self.is_equipment(id))
+    }
+
+    /// Which bonus rows a randomizer may redeal, in row order: the rows an
+    /// item of equipment resolves to, without a Ra-Seru stage's. A stage's
+    /// stats are its growth and its owner is fixed, so neither is gear to deal
+    /// out - and a weapon's owner mask dealt onto a stage would leave that
+    /// character one weapon short.
+    pub fn redealable_rows(&self) -> Vec<bool> {
+        self.items_for_rows()
+            .iter()
+            .map(|ids| !ids.is_empty() && !ids.iter().any(|&id| self.is_ra_seru_stage(id)))
+            .collect()
     }
 
     /// The bonus record for an equippable item id, or `None` if the id isn't

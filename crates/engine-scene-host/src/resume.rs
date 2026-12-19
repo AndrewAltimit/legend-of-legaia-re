@@ -214,6 +214,8 @@ pub fn resume_card_load(
     host.card_load_world().load_story_flags(&save);
     // A card load leaves the title: its scene load is the first since boot.
     host.card_load_world().man_load_boot_latch = true;
+    // A game runs from here, so the next title holds its stream.
+    host.card_load_world().title_rand = None;
     let current = host.card_load_running_scene();
     let landing = land_save(save_scene, current.as_deref(), |scene| {
         host.card_load_enter(scene, &save, save_scene)

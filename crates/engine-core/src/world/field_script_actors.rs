@@ -157,11 +157,16 @@ impl World {
         true
     }
 
-    /// Scene-entry reset: no arcs, no NPC heights, no lights. Retail's pool
-    /// Scene-entry reset: no arcs, no NPC heights, no lights. Retail's pool
-    /// is re-allocated with the field overlay on every entry.
+    /// Scene-entry reset: no arcs, no NPC heights, no lights, no
+    /// after-images. Retail's pool is re-allocated with the field overlay on
+    /// every entry.
     pub fn reset_field_script_actors(&mut self) {
         self.script_actors = FieldScriptActorState::default();
+        for a in self.actors.iter_mut().filter(|a| a.clone_of.is_some()) {
+            a.active = false;
+            a.clone_of = None;
+        }
+        self.field_vm.clones_seen = false;
     }
 
     /// Resolve the actor a field-VM op is running against, the way retail's
@@ -267,6 +272,11 @@ impl World {
     // REF: FUN_8001ADA4, FUN_80026988
     pub fn field_npc_draw_pose(&self, slot: u8, spawn: (i16, i16)) -> Option<NpcDrawPose> {
         let pos = self.field_npc_live_anchor(slot, spawn)?;
+        Some(self.npc_pose_at(slot, pos))
+    }
+
+    /// [`Self::field_npc_draw_pose`] of `slot` standing at `pos`.
+    pub(crate) fn npc_pose_at(&self, slot: u8, pos: [f32; 3]) -> NpcDrawPose {
         let u = |v: i32| v.rem_euclid(4096) as u16;
         // Engine headings compose with the half turn (`render_26`); an NPC
         // nothing has turned stands at the identity yaw, which is where the
@@ -283,13 +293,13 @@ impl World {
         };
         // An op-`43 07` deformation does not move the pose: it breaks the
         // mesh (`Self::field_npc_shatter`).
-        Some(NpcDrawPose {
+        NpcDrawPose {
             pos,
             yaw,
             pitch: u(i32::from(pitch)),
             roll: u(i32::from(roll)),
             scale,
-        })
+        }
     }
 
     /// Field NPC `slot`'s op-`43 07` deformation this frame, `None` while its
@@ -599,6 +609,7 @@ impl World {
                         .filter(|c| !c.object_bind && c.placement_index == usize::from(slot))
                     {
                         ch.ctx.field_8e = held;
+                        ch.ctx.world_y = y as u16;
                     }
                 }
             }

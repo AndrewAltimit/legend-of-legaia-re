@@ -44,7 +44,7 @@ as unused. Functions that are not builders are graph nodes only.
 Some builders have no call site in a host. The shop screens' only caller, for example, is
 [`crates/engine-screens`](../../../crates/engine-screens/README.md), which both hosts share. The
 gate's `SHARED_COMPOSERS` table names each such crate with its entry points: `shop_overlay_frame`,
-the battle screens' `battle_hud_frame_draws` / `battle_chrome_sprite_draws`, the pause menu's
+the battle screens' `battle_hud_frame_draws` / `battle_sprite_layer`, the pause menu's
 `field_menu_root_draws` / `field_menu_sub_draws`, and those of the battle text list, the dialog
 box, the field party HUD and the save-select screen. A builder named in the crate's source counts
 for each host that calls an entry point, so a host that stops calling one is reported as `DRIFT`

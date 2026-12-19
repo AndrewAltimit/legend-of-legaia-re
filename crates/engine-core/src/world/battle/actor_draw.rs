@@ -191,12 +191,14 @@ impl BattleActorDrawPlan {
     /// flag `0xC8` takes the pass's own arm 1 (`0x8004A948`), colour
     /// `0x010101` at weight `0x1000`: PROT 0918's arm 16 raises it on
     /// Kemaro's victim (`+0x04 = 0x401004`), and retail draws the body as a
-    /// dark silhouette through arms 16 to 19. The capture /
-    /// defeat fade (`render_flag == 2`) draws additive, so it takes the cue
-    /// only while its word raises ABE - un-cued it is never an opaque black
-    /// silhouette. The blend rides every stream the body draws
-    /// ([`Self::apply_body_blend`]), so the answer does not depend on
-    /// whether the body is posed.
+    /// dark silhouette through arms 16 to 19. The capture / defeat fade
+    /// (`render_flag == 2`) takes it too, its first pass included: the flag
+    /// goes up before arm 2 has run, so that pass still draws the neutral
+    /// word at the distance weight the pass before drew at (the draw
+    /// `FUN_80048A08` stages `+0x74` / `+0x78` for every body). Only a fade
+    /// whose lanes are spent has no word to cue by. The blend rides every
+    /// stream the body draws ([`Self::apply_body_blend`]), so the answer does
+    /// not depend on whether the body is posed.
     ///
     /// The lone-monster grey gate's stamp is the exception on the fade: it
     /// writes the opaque word `0x00808080` over the colour
@@ -204,7 +206,11 @@ impl BattleActorDrawPlan {
     /// pass re-tints, so the body takes the cue at the fade's kept weight
     /// `0x1000` - drawn whole in the stamp's grey.
     pub fn tint_cue_applies(&self, render_flag: u8) -> bool {
-        render_flag != 2 || self.semi_mode().is_some() || self.grey_stamped
+        use legaia_engine_battle_vm::battle_actor_tint::TintArm;
+        render_flag != 2
+            || self.tint.arm != TintArm::NoLanes
+            || self.semi_mode().is_some()
+            || self.grey_stamped
     }
 
     /// The GTE `IR0` as the hosts' `DrawCue.max_ir0` (`0x1000` = `1.0`).
@@ -531,9 +537,14 @@ impl World {
         // The engine's resting colour word is `0` where retail's is the
         // neutral `0x20080200`; a genuine zero only exists under a
         // presentation arm (the capture / defeat fade ramps the lanes down
-        // with `+0x21C` raised).
+        // with `+0x21C` raised), and on the pass a revived member's fade ends:
+        // the reset clears `+0x21C` and stores the blend `0x800` over the
+        // spent lanes (`0x80050344..0x80050354`), and the draw skips the body
+        // on its zero word (`0x800481CC`) until the next pass lifts it.
         let lanes = match (b.render_color, b.render_flag) {
-            (0, 0) => legaia_engine_battle_vm::battle_impact_fx::IMPACT_NEUTRAL_STATE,
+            (0, 0) if b.render_blend == 0 => {
+                legaia_engine_battle_vm::battle_impact_fx::IMPACT_NEUTRAL_STATE
+            }
             (w, _) => w,
         };
         // The node's own `+0x74` / `+0x78` from the last pass, which the
@@ -1367,7 +1378,12 @@ mod tests {
         );
         assert!(p.tint_cue_applies(200), "cursor dim: the pass's own arm");
         p.draw_colour &= 0x7FFF_FFFF;
-        assert!(!p.tint_cue_applies(2), "opaque fade: no cue");
+        assert!(
+            p.tint_cue_applies(2),
+            "the fade's first pass, arm 2 not yet run: the neutral word's own cue"
+        );
+        p.tint.arm = tint::TintArm::NoLanes;
+        assert!(!p.tint_cue_applies(2), "spent lanes: no word to cue by");
         p.draw_colour |= 0x8100_0000;
         assert!(p.tint_cue_applies(2), "additive fade: cued");
         let mut ct = [[0u16, 0u16]; 3];

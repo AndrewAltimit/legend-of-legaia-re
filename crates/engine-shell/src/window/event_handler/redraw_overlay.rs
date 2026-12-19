@@ -339,7 +339,7 @@ impl PlayWindowApp {
         // Dialog-window chrome (gradient fill + gold frame + hand
         // cursors) shares the system-UI atlas slot; a dialog box
         // and the boot/menu chrome are mutually exclusive states.
-        let mut dialog_chrome = self.dialog_chrome_sprite_draws(w, h);
+        let (mut dialog_chrome, dialog_glides) = self.dialog_chrome_sprite_draws(w, h);
         // The fishing venue's panels (the hub menu, the tackle list, the
         // no-lure line, the prize list and its two dialogs) in the class-0
         // frame of style 0x44, and their hand cursors, under the text layer
@@ -358,19 +358,9 @@ impl PlayWindowApp {
         // atlas; battle and the boot/menu chrome never coexist. Drawn
         // first of the three battle surfaces so the prompt box and the
         // command chips below layer over the readout, not under it.
-        // The HUD's glides come off the same build (`apply_ui_layout_glides`).
-        let (mut battle_chrome, glides) = self.battle_chrome_sprite_draws(w, h);
-        // Sparring-tutorial prompt box: the same window skin, framed at
-        // the rect the retail emitter registers the prompt with. In
-        // battle, so it cannot coexist with the boot/menu chrome above.
-        battle_chrome.extend(self.battle_tutorial_chrome_sprite_draws(w, h));
-        // Arts command-input chrome (direction chips + D-pad, the
-        // pennant input bar, the AP plate). Also system-UI-atlas
-        // sampled, and mutually exclusive with every state above -
-        // it only draws inside a battle. Coexists with the prompt box
-        // above: retail shows the drill's instruction window over the
-        // chips it is describing.
-        battle_chrome.extend(self.arts_input_chrome_sprite_draws(w, h));
+        // The tutorial's prompt box and the arts entry's chrome ride the same
+        // list, and the glides and the pieces' runs come off the same build.
+        let mut battle = self.battle_sprite_layer(w, h);
         // The widescreen UI layout (`legaia_engine_ui::ui_layout`): each
         // family's texts and chrome placed together, so a window's frame and
         // its glyphs move as one element. *Original* leaves every list as
@@ -384,8 +374,16 @@ impl PlayWindowApp {
                 UiGroup::Battle,
                 w,
                 h,
-                &mut [&mut battle_chrome, battle_text],
-                &glides,
+                &mut [&mut battle.sprites, battle_text],
+                &battle.glides,
+            );
+            // Where two pieces cross, the lower key stands on top, words and
+            // plate (`legaia_engine_ui::hud_stack`).
+            legaia_engine_ui::hud_stack::stack(
+                &mut battle.sprites,
+                &battle.runs,
+                battle_text,
+                &hud_groups.battle_runs,
             );
             // The post-battle report's framed windows place like dialogue
             // windows: centred, grown from the nearer edge.
@@ -398,11 +396,12 @@ impl PlayWindowApp {
             // The map display's labels are projected, not windows: left
             // where they are drawn (`field_messages::layout_leaves`).
             if !legaia_engine_screens::field_messages::layout_leaves(&self.session.host.world) {
-                self.apply_ui_layout(
+                self.apply_ui_layout_glides(
                     UiGroup::Dialogue,
                     w,
                     h,
                     &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
+                    &dialog_glides,
                 );
             }
             // The pause menu by window: its open windows off the menu window
@@ -460,6 +459,7 @@ impl PlayWindowApp {
                         leaving: &leaving,
                         staying: &staying,
                         modals: &[&sprite_modals, &text_modals],
+                        owners: &[],
                     },
                     &windows,
                 );
@@ -516,18 +516,18 @@ impl PlayWindowApp {
         // of.
         // The shop family by window, as the pause menu (its windows abut).
         let mut shop_sprites = screens.sprites;
-        self.apply_ui_layout_windows(
-            legaia_engine_ui::ui_layout::UiGroup::Shop,
-            w,
-            h,
-            &mut [&mut shop_sprites, &mut hud[hud_groups.shop.clone()]],
+        self.apply_ui_layout_shop(
+            (w, h),
+            &mut shop_sprites,
+            &mut hud[hud_groups.shop.clone()],
             &screens.windows,
+            &screens.stacking,
         );
         save_chrome_draw_vec.extend(shop_sprites);
         save_chrome_draw_vec.extend(dialog_chrome);
         save_chrome_draw_vec.extend(venue_chrome);
         save_chrome_draw_vec.extend(name_entry_chrome);
-        save_chrome_draw_vec.extend(battle_chrome);
+        save_chrome_draw_vec.extend(battle.sprites);
         // Opening-cutscene "It was the Seru." caption: the opdeene baked TIM
         // (`World::cutscene.caption`) blitted centered and faded
         // (`cutscene_caption_alpha`) over the gap between the two narration
@@ -784,6 +784,7 @@ impl PlayWindowApp {
             ),
             dance_countin: legaia_engine_screens::minigame_hud::dance_countin_prims(
                 &self.session.host.world.minigames,
+                self.side_room(),
             ),
             dance_hud: legaia_engine_screens::minigame_hud::dance_hud_prims(
                 &self.session.host.world.minigames,

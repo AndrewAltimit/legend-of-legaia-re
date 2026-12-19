@@ -524,6 +524,12 @@ impl App {
                 }
                 _ => {}
             }
+            // The slider takes what the row has spare after its value box,
+            // the time and the export button (egui's fixed 100 points ran
+            // *Export frame PNG...* off the minimum window), as the
+            // animation row's does.
+            let left = ui.max_rect().right() - ui.cursor().left();
+            ui.spacing_mut().slider_width = movie_slider_width(left);
             if ui
                 .add(egui::Slider::new(&mut st.frame, 0..=n - 1).text("frame"))
                 .changed()
@@ -671,4 +677,12 @@ fn media_groups(songs: &[Song], files: &[IsoFile], query: &str) -> Vec<(&'static
     .into_iter()
     .filter(|(_, rows): &(_, Vec<Row>)| !rows.is_empty())
     .collect()
+}
+
+/// The movie transport's frame slider width, given the `left` points of the
+/// row after the Play button: what is left once the value box and label
+/// (about 100 points), the time (about 50) and *Export frame PNG...* (about
+/// 140) with their gaps are set aside, between 40 and 480 points.
+fn movie_slider_width(left: f32) -> f32 {
+    (left - 310.0).clamp(40.0, 480.0)
 }

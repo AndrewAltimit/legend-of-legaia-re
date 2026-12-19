@@ -138,3 +138,99 @@ fn the_openings_cyclers_lengthen_their_frames_and_tint_the_scene() {
     let (before, after) = (strip_before.unwrap(), strip_after.unwrap());
     assert_ne!(before, after, "the cyclers recolour the scene's CLUT rows");
 }
+
+/// A New Game enters the opening where the original does: from the console's
+/// power-on word, the twelve draws the opening's scene entry makes land on
+/// `0xD6A3F4F5`, the word retail holds on its first field frame there
+/// (`scripts/pcsx-redux/autorun_free_run.lua`'s anchor). Nothing draws again
+/// for the next thousand vsyncs on either side. The scene the host ran behind
+/// the title does not count.
+#[test]
+fn a_new_game_enters_the_opening_on_retails_rand_word() {
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ missing");
+        return;
+    };
+    for scene in ["town01", "map01"] {
+        let cfg = BootConfig {
+            scene: scene.into(),
+            enable_audio: false,
+        };
+        let mut s = NativeSession::open(&extracted, &cfg).expect("open boot session");
+        s.host.world.rng_state = 0x0BAD_CAFE;
+        assert_eq!(s.start_new_game(&FieldLiveOpts::default()), Some("opdeene"));
+        assert_eq!(s.host.world.rng_state, 0xD6A3_F4F5, "behind {scene}");
+        for _ in 0..1000 {
+            s.tick().expect("tick");
+        }
+        assert_eq!(s.host.world.rng_state, 0xD6A3_F4F5);
+    }
+}
+
+/// The native window runs its launch scene behind the title and the browser
+/// page runs none, and the opening is the same either way, tick for tick:
+/// that scene leaves no frame in flight for the pacer, no VRAM for the
+/// opening's palette cyclers to read and no draw on the stream.
+#[test]
+fn what_ran_behind_the_title_does_not_reach_the_opening() {
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ missing");
+        return;
+    };
+    let run = |behind: Option<(&str, u32)>| -> Vec<String> {
+        let cfg = BootConfig {
+            scene: "town01".into(),
+            enable_audio: false,
+        };
+        let mut s = NativeSession::open(&extracted, &cfg).expect("open boot session");
+        let opts = FieldLiveOpts::default();
+        if let Some((scene, ticks)) = behind {
+            s.enter_field_live(scene, &opts).expect("enter");
+            // `play-window --seed-party`: the slate over the loaded scene,
+            // which keeps its VRAM and leaves the title's word alone.
+            let vram = s.host.resources.as_ref().unwrap().vram.clone();
+            s.begin_new_game();
+            let kept = &s.host.resources.as_ref().unwrap().vram;
+            assert!((0..512).all(|y| (0..1024).all(|x| kept.pixel(x, y) == vram.pixel(x, y))));
+            for _ in 0..ticks {
+                s.tick().expect("tick");
+            }
+        }
+        assert_eq!(s.start_new_game(&opts), Some("opdeene"));
+        (0..4000)
+            .map(|_| {
+                s.tick().expect("tick");
+                let w = &s.host.world;
+                let m = &w.actors[0].move_state;
+                format!(
+                    "{} {:08x} step {} cost {:?} wait {:?} at {},{} {:?}",
+                    w.active_scene_label,
+                    w.rng_state,
+                    w.clock.frame_step,
+                    w.clock.frame_cost,
+                    w.clock.pass_wait,
+                    m.world_x,
+                    m.world_z,
+                    w.field_frame_priced_mode()
+                        .then(|| w.field_frame_features())
+                        .flatten(),
+                )
+            })
+            .collect()
+    };
+    let alone = run(None);
+    for behind in [("town01", 0), ("town01", 191), ("map01", 190), ("rugi", 33)] {
+        let with = run(Some(behind));
+        if let Some(t) = (0..alone.len()).find(|&t| alone[t] != with[t]) {
+            panic!("{behind:?}: tick {t}\n{}\n{}", alone[t], with[t]);
+        }
+    }
+}

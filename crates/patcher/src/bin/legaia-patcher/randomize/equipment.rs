@@ -83,6 +83,9 @@ pub(super) fn equipment_edits(run: &mut Run<'_>) -> Result<u32> {
         for id in &rep.owners_not_equipment {
             println!("  note: item 0x{id:02X} is not equipment - owner not changed");
         }
+        for id in &rep.owners_ra_seru {
+            println!("  note: item 0x{id:02X} is a Ra-Seru, not a weapon - owner not changed");
+        }
         for (id, sib) in &rep.owners_shared_rows {
             let s: Vec<String> = sib.iter().map(|i| format!("0x{i:02X}")).collect();
             println!(

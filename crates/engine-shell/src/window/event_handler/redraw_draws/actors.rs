@@ -147,6 +147,7 @@ impl<'m> DrawCtx<'_, 'm> {
             color_order_marks,
             link_rank_marks,
             color_link_rank_marks,
+            npc_body_ranks,
             ..
         } = out;
         // Field NPCs + animated props at their live
@@ -165,11 +166,10 @@ impl<'m> DrawCtx<'_, 'm> {
         // in that one walk (`body_link_walks`), so the pair links as the
         // interleave, as the page's one hybrid mesh does. A static mesh
         // keeps the block order.
-        let actor_rank = legaia_engine_field::camera_frame::overworld_link_rank(
-            legaia_engine_field::camera_frame::OverworldLinkClass::Actor,
-            (0, 0),
-        );
-        let mut body = 0u32;
+        // The bodies link in the list's order (`FieldListPlace`): a
+        // placement still where the spawn loop linked it ahead of the placed
+        // objects, in slot order, and one a seat relinked behind them, in
+        // the order the relinks came (`FieldNpcState::tail_relinks`).
         for d in app.field_npc_draws.iter().filter(|_| layer_on("npc")) {
             // The NPC's whole draw pose is the engine's
             // (`World::field_npc_draw_pose`, which the browser play page
@@ -294,12 +294,48 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 (None, None) => {}
             }
-            body = (body + 1).min(0x7FFE);
+            let rank = legaia_engine_field::camera_frame::field_npc_link_rank(
+                &w.npcs.tail_relinks,
+                d.slot,
+            );
+            npc_body_ranks[usize::from(d.slot)].get_or_insert(rank);
             if color_draws.len() > halves_at.1 {
-                color_link_rank_marks.push((halves_at.1, actor_rank + 2 * body));
+                color_link_rank_marks.push((halves_at.1, rank + 1));
             }
             if draws.len() > halves_at.0 {
-                link_rank_marks.push((halves_at.0, actor_rank + 2 * body - 1));
+                link_rank_marks.push((halves_at.0, rank));
+            }
+        }
+        // The after-images a leap leaves (op `4C 14`,
+        // `World::field_clones_drawn`, which the page reads through
+        // `play_field_clones`): the source's body in the pose it was copied
+        // in, cued toward the copy's colour. They stand on list `0`, behind
+        // the player, at their plain depth (no near-bucket shift).
+        for c in w.field_clones_drawn(retail_vantage) {
+            let body = u8::try_from(c.actor)
+                .ok()
+                .and_then(|a| store.clone_bodies.get(&a));
+            let Some(body) = body.filter(|_| layer_on("npc")) else {
+                continue;
+            };
+            let mvp = if body.exact {
+                cam
+            } else {
+                cam * Mat4::from_translation(Vec3::from(c.pose.pos))
+                    * legaia_render_kernels::battle_intro::placement_rotation(
+                        c.pose.pitch,
+                        c.pose.yaw,
+                        c.pose.roll,
+                    )
+            };
+            let cue = (c.tint.1 != 0).then(|| tint_draw_cue(c.tint)).flatten();
+            if let Some(mesh) = body.halves.0.as_ref() {
+                link_rank_marks.push((draws.len(), c.link_rank));
+                draws.push(SceneDraw { mesh, mvp, cue });
+            }
+            if let Some(mesh) = body.halves.1.as_ref() {
+                color_link_rank_marks.push((color_draws.len(), c.link_rank + 1));
+                color_draws.push(ColorSceneDraw { mesh, mvp, cue });
             }
         }
     }

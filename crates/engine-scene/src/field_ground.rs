@@ -289,6 +289,54 @@ pub fn is_flat_far_bucket_ref(r: &[f32; 8]) -> bool {
     r[1] > r[3]
 }
 
+/// The ground map's side, in cells.
+const GROUND_SIDE: i32 = 0x80;
+
+/// Where ground cell `(col, row)` stands in a map-sized table, `None` off the
+/// map.
+fn cell_slot((col, row): (i32, i32)) -> Option<usize> {
+    ((0..GROUND_SIDE).contains(&col) && (0..GROUND_SIDE).contains(&row))
+        .then_some((row * GROUND_SIDE + col) as usize)
+}
+
+/// What [`crop_indices`] knows of a ground cell under a widescreen guard.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RunCell {
+    /// The map has no quad for it.
+    Bare,
+    /// Its quad does not draw.
+    Hidden,
+    /// Its quad draws; whether a run carries it is not answered yet.
+    Drawn,
+    /// Every cell from it to the 4:3 window draws, or one does not.
+    OnRun,
+    OffRun,
+}
+
+/// Whether every cell from drawn `cell` to the 4:3 window, on each axis it
+/// lies outside of, draws ([`crop_indices`]); `grid` keeps the answers found.
+fn on_a_run(
+    cells: &crate::field_view_window::ViewCells,
+    grid: &mut [RunCell],
+    cell: (i32, i32),
+) -> bool {
+    let Some(slot) = cell_slot(cell) else {
+        return true;
+    };
+    match grid[slot] {
+        RunCell::OnRun => return true,
+        RunCell::Hidden | RunCell::OffRun => return false,
+        RunCell::Bare | RunCell::Drawn => {}
+    }
+    let run = cells
+        .ground_toward_window(cell.0, cell.1)
+        .into_iter()
+        .flatten()
+        .all(|n| on_a_run(cells, grid, n));
+    grid[slot] = if run { RunCell::OnRun } else { RunCell::OffRun };
+    run
+}
+
 /// Crop an already-built ground index list to this frame's visible cells: keep
 /// each quad (six indices, as [`render_indices`] or the builder emits them)
 /// whose cell the ground emitters visit
@@ -308,7 +356,19 @@ pub fn crop_indices(
     let Some(cells) = cells else {
         return indices.to_vec();
     };
+    // Under a widescreen guard, each cell with a quad and whether it draws:
+    // a grown one draws only on an unbroken run of drawn cells from the 4:3
+    // window ([`crate::field_view_window::ViewCells::ground_toward_window`]).
+    // A cell the map has no quad for breaks no run. The list is cropped again
+    // on every frame the camera moves, so the cells stand in a flat table.
+    let guarded = cells.column.is_some();
+    let mut grid = if guarded {
+        vec![RunCell::Bare; (GROUND_SIDE * GROUND_SIDE) as usize]
+    } else {
+        Vec::new()
+    };
     let mut out = Vec::with_capacity(indices.len());
+    let mut kept: Vec<((i32, i32), &[u32])> = Vec::new();
     for quad in indices.chunks(6) {
         let Some(&base) = quad.iter().min() else {
             continue;
@@ -324,7 +384,26 @@ pub fn crop_indices(
             corners[n] = *p;
             n += 1;
         }
-        if cells.ground_quad_visible(col, row, &corners[..n]) {
+        let drawn = cells.ground_quad_visible(col, row, &corners[..n]);
+        if !guarded {
+            if drawn {
+                out.extend_from_slice(quad);
+            }
+            continue;
+        }
+        if let Some(slot) = cell_slot((col, row)) {
+            grid[slot] = if drawn {
+                RunCell::Drawn
+            } else {
+                RunCell::Hidden
+            };
+        }
+        if drawn {
+            kept.push(((col, row), quad));
+        }
+    }
+    for (cell, quad) in kept {
+        if on_a_run(cells, &mut grid, cell) {
             out.extend_from_slice(quad);
         }
     }

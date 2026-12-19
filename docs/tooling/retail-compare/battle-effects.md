@@ -126,6 +126,89 @@ The rest of that still's difference, a cream body near the camera at `x >= 256` 
 and the walk back has to read it as the table it is ([a shot that moves the eye
 alone](battle-drive-capture.md#a-shot-that-moves-the-eye-alone)): `.988`.
 
+What was left of it was the green star behind the caster, record `0x801F7D34` of arm 5's nine.
+Its mode word `+0x9E` is `0x20`: shape `4` of the default draw-kind-4 builder `FUN_80028158`, a
+ring whose radius jitters per column on three `rand()` words (`0x800289F4`, `0x80028A78`,
+`0x80028AA4`), 32 columns here. The star is redrawn on new words every pass, so the replay's
+stream drew other spikes than the frame on screen (`.9523`).
+
+The stream word of the displayed pass's draw follows from the state's seed word `0x80009010`.
+A PCSX-Redux run on from the state, counting the generator's callers, shows every pass draw one
+word in the frame driver's update (`FUN_80046A20`, `0x80046D2C`) and then the star's `96`, and
+the first word after the load is the driver's: the state stands behind its newest pass's draw.
+The displayed pass, two back, dealt its star `2 + 3 * 96` words before the seed word. The
+generator is a bijection on its word, so the image child deals the capture frame's rings from
+the word that many steps back (`ram_read::displayed_draw_rand`, `LEGAIA_SEAT_DRAW_RAND`),
+and the still reads `.9997`. Grade `disassembly` + `capture`. A module arm that draws from the
+stream in its own tick adds words the RAM does not count, and the seat does not cover it.
+
+Three paths of the resident executable draw from the stream on every pass of a battle frame:
+
+| Path | Calls | When |
+|---|---|---|
+| frame driver `FUN_80046A20` | `0x80046D2C`, one word | every pass, in the update |
+| default-arm builder `FUN_80028158` | `0x800289F4`, then `0x80028A78` / `0x80028AA4` or `0x80028B08` / `0x80028B34`: three a column | the render pass, for each shape `4` / `5` part |
+| burning-body emitter, tail of `FUN_8004998C` | `0x8004A62C..0x8004A87C`, six sites | the per-actor draw, while a body burns |
+
+The seat counts the first two. The third leaves its words in the effect pool's children, which
+the image child copies whole from the state ([effect pool billboards](#effect-pool-billboards)).
+A cast module's own arms draw in the tick: the rolled stagers, whose parts are seated from the
+RAM's words ([parts seated on every pass](#parts-seated-on-every-pass)), and the streak ribbons
+of `FUN_801E1D98`. Big Wave's is the only jittered ring live in the corpus (a scan of every
+state's part nodes for a live draw-kind-4 part on shape `4` / `5`), so the seat's count is not
+tested against a module arm that also draws.
+
+### Module draws by cadence
+
+A module-side draw is either *per-pass*, made on every pass its arm runs, so the words it takes
+depend on how many passes the arm lasts, or *event-driven*, made once per event whatever the
+passes do. Read off the disassembly of each site:
+
+| Site | `rand()` calls | Words | Cadence |
+|---|---|---|---|
+| Call Wave's rays, PROT 0946 `FUN_801F76C4` arm 0 | `0x801F7764..0x801F7808`, five a ray | `40` a call (eight rays) | event: one call a landing of its emitter's wait |
+| Final Crisis's shards, PROT 0961 `FUN_801F78A4` arm 2 | `0x801F7998..0x801F79DC`, five a shard | `20` a call (four shards) | event: one call an execution of the caller's op |
+| Rogue strikes' rays, PROT 0964 `FUN_801F8BF8` arm 1 | `0x801F8CE4..0x801F8DC4`, six a ray | `24` a call (four rays) | event: one call a landing of its emitter's wait |
+| Horn's sparkles, PROT 0930 `FUN_801F7EA4` first arm | `0x801F7EFC`, then `0x801F7F40` / `0x801F7F70` in a loop of four | `9` a call | event: one call a landing of the looping record's wait |
+| Ultra Charge's ray, PROT 0962 `FUN_801F69D8` phase 1 | `0x801F6C34` | `1` a pass | per-pass, ahead of the countdown test `0x801F6CB0` |
+| Streak ribbon `FUN_801E1D98` | seven for the bottom segment, four a chained one | `0`, or `7 + 4n`, `n >= 1` | by its caller, below |
+
+The three stagers and Horn's are reached only through the move VM's call op (`jalr` at
+`0x8002376C` in `FUN_80023070`). The part tick `FUN_80021DF4` takes the pass's step times the
+rate byte off the part's wait `+0x54` (`0x80021E2C..0x80021E4C`) and enters the VM only once the
+wait is below zero (`bgez` at `0x80022B9C`), and the wait op stores a fresh wait and ends the run,
+discarding any overrun. A stager call therefore fires once a landing of its emitter's wait, not
+once a pass. How many landings fit in a hold still follows the steps: a wait that spans `n`
+vsyncs on step `1` spans more on a longer step, since each landing rounds up to a whole pass.
+
+The ribbon draws nothing when its projected width fails the test at `0x801E1E5C`. Otherwise it
+draws its bottom segment and chains upward while the top stays on screen (the loop closes at
+`0x801E228C..0x801E2290`), so its count follows the anchor's projection and no roll changes it.
+Its callers:
+
+| Caller | Call site | Ribbons | Cadence |
+|---|---|---|---|
+| Move-FX driver `FUN_801E09F8`, slot phase 1 | `0x801E0CD4` | `4` a pass | per-pass while the slot's counter runs |
+| Move-FX driver, phase 2 (flight bolts) | `0x801E12C0` | one a `0xFF` byte of the record's `+0x12` list | per-pass |
+| Move-FX driver, phase 3 (bolts after landing) | `0x801E1814` | one a `0xFF` byte of the `+0x16` list | per-pass, the pass that drains the counter included |
+| Clip-tag ribbon `FUN_8004CE2C` | `0x8004D240` | `1` a matching actor | per-pass while tag `0x67`'s cursor is in `0xB0..=0xF0` |
+| Thunder Needle's ring, PROT 0962 `FUN_801F74A0` phase 4 | `0x801F7A18` | `16` a pass | per-pass while word `0x801F89B0` is at most `0x40` |
+| Hyper Crush, PROT 0936 `FUN_801F69D8` phases 5 and 6 | `0x801F74E4`, `0x801F7834` | `16` a pass | per-pass, ahead of the gate |
+| Thunder Storm, PROT 0957 `FUN_801F6A14` phase 5 | `0x801F748C` | `6` a pass | per-pass, ahead of the gate |
+| Thunder Storm, phase 6 | `0x801F7798` | `6` a pass | per-pass while its ring word is at most `0xC0` |
+| Ozma, PROT 0934 `FUN_801F6A40`, four arm heads | `0x801F6EE4`, `0x801F70D4`, `0x801F7354`, `0x801F7554` | `8` a pass | per-pass, ahead of the gate |
+| Ozma, fifth arm | `0x801F7804` | `8` a pass | per-pass while the countdown is positive |
+| Theeder's bolts, PROT 0904 `FUN_801F69D8` phases 4 and 5 | `0x801F70DC..0x801F7100` | `4` a pass | per-pass while the countdown holds, not on the landing pass |
+| Viguro, PROT 0909 `FUN_801F69F4` phase `0xB` | `0x801F71EC` | `1` | event: the pass the countdown goes negative |
+| Viguro, phase `0xC` | `0x801F7488` | `16` a pass | per-pass, ahead of the gate |
+
+A site drawn ahead of its arm's gate draws on the arm's leaving pass too, and one behind its hold
+test does not, so the two differ by a pass of words on the same hold. Beside the ribbons, Ozma's
+rings each draw two rumble words a pass and Thunder Storm's arms 4 to 6 eight scatter words a
+pass, and the move-FX driver's phase 3 draws from the stream itself (`0x801E1630`, `0x801E1660`,
+`0x801E16FC`, picked by the record's `+0xA`). Grade `disassembly`. The emitter records' own
+programs, which set how often a stager's wait lands, are data and are not read here.
+
 ### Rates changed inside the lag
 
 A channel is taken back on its current rate only while the lag stays inside the part's current
@@ -380,6 +463,17 @@ to the displayed pass (`retired_children`). `battle_gimard_tail_fire_a`'s slot 6
 that the older table draws at `x 148..238` with brightness `18` and the newer one not at all, is
 the faint haze left of the flame on the displayed frame.
 
+**A reseeded slot** is not recovered. The burning-body emitter seeds a flame puff every two
+sweeps (one a step-`2` pass), each on a pose object picked and jittered off `rand()`, into the
+first free slot. `battle_gimard_tail_fire_b` holds ten live puffs of ages `1, 3, .. 19` sweeps
+in slots `0, 9, 5, 8, 4, 7, 3, 6, 2, 1`: the youngest took slot `0`, which was still taken when
+the puff before it was seeded two sweeps earlier. Slot `0`'s last occupant therefore retired
+inside the pass before the RAM's, after that pass's seed: the older table, drawn at the end of
+that pass, holds the nine puffs of age `3` and up and no tenth, and the displayed frame, a pass
+further back, still drew it on its last frames, a red haze of one to four 5-bit steps over
+`2415` pixels by Gimard's tail, left of every puff either table holds. Its position went with
+the slot and no table drew it, so the state does not hold where it stood.
+
 **An empty pool** is copied too (`RetailBattle::effect_children` is `None` only when the state
 holds no pool), because a replay that reaches the capture behind retail's clock still carries
 children that retail's walker has retired. In `rim_elm_gimard_seru_capture_before` the replayed
@@ -422,3 +516,10 @@ two-pass rule made the replay's flash a pass too young. Moving the gate of those
 later moved their sparks off retail's (`horn` loses `.006`). The gate therefore keeps the rule,
 and the image child steps only the fades on, by `display_lag - display_fade_lag` vsyncs, after the
 gate's own flash alignment (`LEGAIA_SEAT_FADE_LEAD`, `World::lead_screen_fades`).
+
+The bodies of such a state stand one pass back as well. Each body's anim tick stamps its cursor
+into the history ring `+0x17A` a pass, and the seat reads the displayed cursor two slots down
+it; on a state saved after the flip the screen shows the pass just before the newest, one slot
+down (`ram_read::displayed_clip_cursor`). `horn_summon_mid_cast`'s Noa and Gala hold rings
+`72, 60, 48` and `124, 112, 100` (twelve a pass) and stand on `60` and `112` on screen: `.9361`
+to `.9999`. `palma_summon_mid_cast` reads `.9922` to `.9951`. Grade `capture`.

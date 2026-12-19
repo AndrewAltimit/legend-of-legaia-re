@@ -126,6 +126,72 @@ impl PlayWindowApp {
                     rows.len()
                 );
             }
+            // ... and its clip words, morph lanes and player
+            // (`LEGAIA_DIAG_RETURN_FIELD_*`): touch, walk and cutscene
+            // history the replay's fresh scene does not hold.
+            if mode == legaia_engine_mode::mode::SceneMode::Field
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(seat) = sc.seat_return_field.take()
+            {
+                let world = &mut self.session.host.world;
+                let mut rebound = Vec::new();
+                for c in &seat.clips {
+                    // A placement on another clip is bound to the parked
+                    // one first; its cursor lands once the host has taken
+                    // the bind.
+                    if world.seed_placement_clip_bind(usize::from(c.record), c.clip, c.flags) {
+                        rebound.push(*c);
+                    }
+                    world.seed_object_prop_clip(
+                        usize::from(c.record),
+                        c.clip,
+                        c.cursor,
+                        c.flags,
+                        c.rate,
+                    );
+                }
+                sc.seat_return_rebinds.set(rebound);
+                for m in &seat.morphs {
+                    world.seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+                }
+                if let Some(c) = seat.player_clip {
+                    world.seed_player_clip(c.clip, c.cursor, c.flags, c.rate, c.record == 1);
+                }
+                if let Some(h) = seat.heading {
+                    world.seed_player_heading(h);
+                }
+                log::info!(
+                    "capture: seated {} returned clips, {} morphs, heading {:?}",
+                    seat.clips.len(),
+                    seat.morphs.len(),
+                    seat.heading
+                );
+            }
+            // ... and the cursors of the placements that seat re-bound, on
+            // the first tick each stands on its parked clip.
+            if mode == legaia_engine_mode::mode::SceneMode::Field {
+                let mut waiting = sc.seat_return_rebinds.take();
+                if !waiting.is_empty() {
+                    let world = &mut self.session.host.world;
+                    waiting.retain(|c| {
+                        let bound = u8::try_from(c.record)
+                            .ok()
+                            .and_then(|t| world.npc_clip_for_target(t))
+                            .is_some_and(|(clip, _)| clip == c.clip);
+                        if bound {
+                            world.seed_object_prop_clip(
+                                usize::from(c.record),
+                                c.clip,
+                                c.cursor,
+                                c.flags,
+                                c.rate,
+                            );
+                        }
+                        !bound
+                    });
+                    sc.seat_return_rebinds.set(waiting);
+                }
+            }
             // ... and the dance's marker tiles on the steps the displayed frame
             // drew (`LEGAIA_SEAT_DANCE_MARKERS`).
             if due
@@ -257,6 +323,12 @@ impl PlayWindowApp {
                 cam.align_menu_glide_frames_left(left);
                 if let Some(shown) = sc.seat_menu_glide_pose {
                     cam.align_menu_glide_pose(shown, left);
+                }
+                // ... and on the pose the displayed pass's view build read,
+                // where the state's sidecar holds it: its pitch and yaw too,
+                // which the table's walk-back leaves to the engine's arm.
+                if let Some(drawn) = drawn_capture_pose() {
+                    cam.stand_on_pose(drawn);
                 }
             }
             if sc.seat_sideband_seek.is_some() {
@@ -496,6 +568,53 @@ impl PlayWindowApp {
                 world.presentation.fx = fx;
             }
             if due {
+                // A wanderer the engine's own stream has on its other move
+                // (walking where retail's stands, or the reverse) takes
+                // retail's clip first, so the cursor below lands on it.
+                // `LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's.
+                if std::env::var_os("LEGAIA_DIAG_NO_WALKER_CLIP").is_none() {
+                    for c in &sc.seat_object_clips {
+                        let world = &mut self.session.host.world;
+                        let Some(special) = world
+                            .ambient_walker_slot(c.record)
+                            .and_then(|slot| self.npc_bundle_special.get(&slot).copied())
+                        else {
+                            continue;
+                        };
+                        world.seed_ambient_walker_clip(
+                            c.record,
+                            c.clip,
+                            self.npc_anim_bundles.0.as_ref(),
+                            self.npc_anim_bundles.1.as_ref(),
+                            special,
+                        );
+                    }
+                }
+                // A placement whose clip the gate's record changed inside the
+                // display lag takes the clip the displayed pass drew, which a
+                // capture's sidecar names (`LEGAIA_SEAT_SIDECAR_CLIPS`,
+                // the flats).
+                let displayed: Vec<u16> = std::env::var("LEGAIA_SEAT_SIDECAR_CLIPS")
+                    .map(|v| v.split(',').filter_map(|f| f.trim().parse().ok()).collect())
+                    .unwrap_or_default();
+                for c in sc
+                    .seat_object_clips
+                    .iter()
+                    .filter(|c| displayed.contains(&c.record))
+                {
+                    let world = &mut self.session.host.world;
+                    let special = world
+                        .placement_slot_of_flat(c.record)
+                        .and_then(|slot| self.npc_bundle_special.get(&slot).copied())
+                        .unwrap_or(false);
+                    world.seed_displayed_placement_clip(
+                        c.record,
+                        c.clip,
+                        self.npc_anim_bundles.0.as_ref(),
+                        self.npc_anim_bundles.1.as_ref(),
+                        special,
+                    );
+                }
                 for c in &sc.seat_object_clips {
                     self.session.host.world.seed_object_prop_clip(
                         usize::from(c.record),
@@ -1203,7 +1322,28 @@ impl PlayWindowApp {
             }
         }
         self.seat_drawn_capture_camera();
+        self.seat_drawn_capture_rand();
         self.nudge_capture_camera();
+    }
+
+    /// `LEGAIA_SEAT_DRAW_RAND=<word>`: the BIOS `rand()` stream word a
+    /// battle capture's frame deals its draw-time words from (the jittered
+    /// default-arm rings, `FUN_80028158` shapes `4` / `5`). The retail-compare
+    /// image channel sets it from the state's seed word `0x80009010`, taken
+    /// back over the draws of the passes since the displayed one. HARNESS.
+    fn seat_drawn_capture_rand(&mut self) {
+        static SEED: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+        let Some(seed) = *SEED.get_or_init(|| {
+            std::env::var("LEGAIA_SEAT_DRAW_RAND")
+                .ok()
+                .and_then(|v| v.trim().parse().ok())
+        }) else {
+            return;
+        };
+        if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
+            return;
+        }
+        self.session.host.world.seat_battle_draw_rand_seed(seed);
     }
 
     /// `LEGAIA_SEAT_BATTLE_DRAWN_CAM=pitch,yaw,tx,ty,tz,fx,fy,fz,roll`: the
@@ -1213,13 +1353,7 @@ impl PlayWindowApp {
     /// (`FUN_80026F50`), which the RAM's walk-backs can leave a landed word
     /// off. HARNESS.
     fn seat_drawn_capture_camera(&mut self) {
-        static POSE: std::sync::OnceLock<Option<legaia_engine_camera::projection::BattleCamPose>> =
-            std::sync::OnceLock::new();
-        let Some(p) = *POSE.get_or_init(|| {
-            std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_CAM")
-                .ok()
-                .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v))
-        }) else {
+        let Some(p) = drawn_capture_pose() else {
             return;
         };
         if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
@@ -1433,6 +1567,22 @@ impl PlayWindowApp {
                 if let Some((end, left)) = sc.seat_module_shot.take() {
                     let raw_z = (end.tr[2] * 160.0 / 256.0).ceil() as i32;
                     cam.arm_module_shot(end, raw_z, u32::from(left));
+                }
+            }
+            // A gate film stands the action's plates where the state's glide
+            // table holds them (`LEGAIA_SEAT_HUD_GLIDES`, the RAM's records
+            // on a film): the replay raised them on its own timing, and a
+            // state saved inside the opening glides shows them still rising.
+            // The combo cluster's records are the host's and stay as played.
+            if on_gate && seat_now && !sc.film_hud_glides_seated.replace(true) {
+                // The trail scratch the film's first strike draws onto.
+                if let Some(s) = sc.seat_trail_scratch {
+                    world.battle.trail_scratch = s;
+                }
+                for g in &sc.seat_hud_glides {
+                    if g.target[0] != 168 && g.target != [328, 168] {
+                        world.seat_battle_hud_glide(g.target, g.elapsed);
+                    }
                 }
             }
             // A gate film seats the acting body's clip cursor on the gate
@@ -1698,4 +1848,16 @@ fn diag_cast_hide() -> Option<&'static Vec<u32>> {
         )
     })
     .as_ref()
+}
+
+/// `LEGAIA_SEAT_BATTLE_DRAWN_CAM`, read once: the pose a battle capture's
+/// displayed pass built its view from. HARNESS.
+fn drawn_capture_pose() -> Option<legaia_engine_camera::projection::BattleCamPose> {
+    static POSE: std::sync::OnceLock<Option<legaia_engine_camera::projection::BattleCamPose>> =
+        std::sync::OnceLock::new();
+    *POSE.get_or_init(|| {
+        std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_CAM")
+            .ok()
+            .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v))
+    })
 }

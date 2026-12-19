@@ -112,6 +112,11 @@ pub fn track_end(bank: Option<&VabBank>) -> u32 {
     bank.and_then(bank_used_end).unwrap_or(SPU_RESERVED_BYTES)
 }
 
+/// The bytes of a slot-`8` bank that fit below the reverb work area in
+/// retail's sound RAM: the slot's base `0x6C810` (`FUN_800265E8`) to the work
+/// area's `0x79020` (`mBASE` `0xF204`, Studio C).
+pub const SLOT8_WORK_AREA_REACH: u32 = 0x7_9020 - 0x6_C810;
+
 /// Upload a tail bank at `base` (from [`BgmTail::place`]), bounded by the SFX
 /// region.
 pub fn upload_at(spu: &mut Spu, base: u32, report: &VabReport, bank_buf: &[u8]) -> VabBank {

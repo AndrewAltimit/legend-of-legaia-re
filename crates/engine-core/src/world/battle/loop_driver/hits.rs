@@ -1096,6 +1096,7 @@ impl World {
             amount: dmg,
             is_heal: false,
             is_crit: false,
+            numeral_only: false,
         });
         // The impact-tint triple on the struck actor (`FUN_801EC3E4`
         // `0x801EE3D4..0x801EE43C`): the acting record's `+0x7A` class,

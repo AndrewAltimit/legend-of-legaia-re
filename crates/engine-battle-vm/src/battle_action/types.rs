@@ -542,7 +542,9 @@ pub struct BattleActor {
     /// angle: the draw's `Rx * Ry * Rz` puts it outermost, so a non-zero
     /// word tips the turned body nose-up or nose-down. Zero on every body
     /// but the ones a cast module turns: PROT 0917 (Barra) pitches its
-    /// creature through its circle and dive and the victim it carries.
+    /// creature through its circle and dive and the victim it carries,
+    /// PROT 0918 (Kemaro) its creature's drop and the victim's flinch, and
+    /// PROT 0928 (Palma) tips its creature up through arms `0xB` and `0xC`.
     pub render_pitch: u16,
     /// `+0x21B` - hit-count bound (script-defined; loop exits at
     /// `ctx.hit_counter >= hit_count_bound`).

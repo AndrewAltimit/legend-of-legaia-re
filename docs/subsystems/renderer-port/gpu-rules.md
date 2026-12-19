@@ -107,10 +107,29 @@ untextured Gouraud quad brings its own draw mode, which keeps the dither up in t
 chrome buckets as well:
 the attached lights (`0xE100023E`), the credits' fade bands (`0xE1000255`).
 
-One quirk is the PCSX-Redux instrument's alone. That emulator writes an undithered
+Under the console rule a pixel on a quad's shared edge `v1`-`v2` goes to the half the GPU's fill
+rule gives it. A triangle fills its left and top edges and leaves its right and bottom ones, so
+the shared pixel is drawn by the half lying to its right, or below it on a level edge
+(`overlay_tie_second` in the overlay shader, `gpuFragment` on the play page). The halves step their own truncated gradients from
+their own corners, and where the plane stands on a half texel on that edge they read neighbouring
+texels. A battle popup digit the pop ramp has scaled draws `24` texels over `18` pixels, so at
+nine across and nine down both `U` and `V` stand on `11.5`, on the diagonal.
+`battle_gimard_tail_fire_b`'s pixels `(237, 41)` and `(256, 41)` are those two, and they are
+retail's on the second half. No Mednafen still falls under the rule, and a PCSX-Redux still keeps
+that emulator's own walk of the outline. The mesh pass's quads (`prim_tri_at`) still give a shared
+pixel to the first half.
+
+Two quirks are the PCSX-Redux instrument's alone. That emulator writes an undithered
 opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
 pair's colours down in one `int16_t`, so the second pixel takes the first's colour
 (`prim_colour_rule`).
+
+Another is its 8-bit quad loop's. A flat textured quad on an 8-bit page draws two pixels at a
+time too, and where the drawn span is odd, the last pixel reads the `V` one step past its own
+(`posY + difY` in `drawPoly4TEx8` and `drawPoly4TEx8_S`; the 4-bit, direct-colour and triangle
+loops read the pixel's own). The sky panels of the outdoor battle stages are such quads, so their
+last column, often the screen's column `319`, takes the next texel row wherever `V` is about to
+turn (`quad_walk_page_uv`).
 
 <a id="a-far-arm-fan-is-two-triangles"></a>
 

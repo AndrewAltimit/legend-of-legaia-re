@@ -137,6 +137,7 @@ impl<S: AudioSink> BootSession<S> {
             return false;
         }
         self.host.world.resolve_game_over_hold();
+        self.host.world.hold_title_rand();
         let title = legaia_engine_system::music_labels::TITLE_THEME_BGM_ID;
         if let Some(bgm) = self.bgm.as_mut()
             && bgm.last_started != Some(title)

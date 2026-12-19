@@ -11,6 +11,7 @@ filter box and its script) and marks where the register goes:
     <!--REGISTER-NAV:settled-->     the "Jump to" area list
     <!--REGISTER:settled-->         every area, every row, every write-up
     <!--REGISTER-SUMMARY:open-->    live hunts counted per area (open page only)
+    <!--REGISTER-INDEX:open-->      every live thread on one line (open page only)
 
 `site/_gen.py` expands the markers at build time from the current `docs/`, so
 the published page cannot disagree with its source. Each expansion opens with a
@@ -737,8 +738,43 @@ class Counter:
         self.rendered = 0
 
 
-def _thread_table_hook(kind: str, ctx: Ctx, ids: Ids, counter: Counter):
-    """Turn a register table into a filterable reg-table; leave others alone."""
+def first_sentence(md: str) -> str:
+    """The first sentence of a markdown cell, cut where `split_paras` would cut.
+
+    The open page's thread index shows each thread's next step by its first
+    sentence. No word is changed; a cell of one sentence comes back whole.
+    """
+    md = md.strip()
+    masked = re.sub(r"`[^`]*`|\[[^\]]*\]\([^)]*\)", lambda m: "\x01" * len(m.group(0)), md)
+    for m in re.finditer(r"(?<=[.?!])\s+(?=[A-Z\x01\[\"'(*])", masked):
+        before = masked[:m.start()]
+        if _ABBR_RE.search(before):
+            continue
+        if before.count("(") != before.count(")") or before.count("[") != before.count("]"):
+            continue
+        if before.count("**") % 2 or before.replace("**", "").count("*") % 2 or before.count('"') % 2:
+            continue
+        return md[:m.start()]
+    return md
+
+
+def status_head(status_md: str, ctx: Ctx) -> str:
+    """A live status as its tag plus the parenthesised qualifier, as HTML."""
+    word = re.match(r"^(open|partial|mostly resolved)", plain(status_md), re.I)
+    tagcls = {"open": "tag-open", "partial": "tag-partial"}.get(
+        (word.group(1).lower() if word else ""), "tag-mostly")
+    rest = inline(status_md[len(word.group(1)):].lstrip(" -") if word else status_md, ctx)
+    head = f'<span class="tag {tagcls}">{word.group(1)}</span>' if word else ""
+    return head + (f' <span class="reg-note">{rest}</span>' if rest else "")
+
+
+def _thread_table_hook(kind: str, ctx: Ctx, ids: Ids, counter: Counter, index: list | None = None,
+                       area: tuple[str, str] = ("", "")):
+    """Turn a register table into a filterable reg-table; leave others alone.
+
+    On the open page each live row also lands in `index` as (area id, area
+    title, card id, question, status, first sentence of its next step).
+    """
 
     def hook(header: list[str], rows: list[list[str]]) -> str | None:
         h0 = plain(header[0]).lower() if header else ""
@@ -799,6 +835,10 @@ def _thread_table_hook(kind: str, ctx: Ctx, ids: Ids, counter: Counter):
                     close = reg_label("What would close it") + close
                 note = f' <span class="reg-note">{rest}</span>' if rest else ""
                 out.append(reg_row(ident, q, head + note, known, close, attr))
+                if index is not None and attr:
+                    nxt = next((c for c in tail if c.strip()), "")
+                    index.append((area[0], area[1], ident, q, status_head(status, ctx),
+                                  inline(first_sentence(nxt), ctx) if nxt else ""))
             else:
                 return None
             counter.rendered += 1
@@ -819,8 +859,12 @@ def _count_thread_rows(md: str) -> int:
     return n
 
 
-def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
-    """(nav html, body html) for one register page."""
+def render(kind: str, site_pages: set[str]) -> tuple[str, str, str]:
+    """(nav html, body html, thread index html) for one register page.
+
+    The thread index is the open page's one-line-per-thread list; the other
+    kinds return it empty.
+    """
     page, doc = PAGE[kind]
     anchors = build_anchors()
     ids = Ids()
@@ -830,6 +874,7 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
     counter = Counter()
     counter_src = 0
     nav, sections = [], []
+    index: list = []
 
     def area(area_slug: str, title_md: str, parts: list, intro: str, extra: str = "") -> None:
         """One area section; `parts` is [(ctx, body lines, ### write-ups, source doc)]."""
@@ -837,7 +882,8 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
         nonlocal counter_src
         body = ""
         for ctx, body_md, writeups, src_doc in parts:
-            hook = _thread_table_hook(kind, ctx, ids, counter)
+            hook = _thread_table_hook(kind, ctx, ids, counter, index if kind == "open" else None,
+                                      (aid, plain(title_md)))
             counter_src += _count_thread_rows("\n".join(body_md))
             body += render_blocks(parse_blocks(body_md), ctx, hook) + "\n" + _writeups(writeups, ctx, anchors, src_doc)
         cls = "doc-section reg-area" if kind != "open" else "doc-section"
@@ -864,6 +910,7 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
                 extra = ('\n  <div class="see-also"><span class="see-also-label">Reference</span> '
                          + links + "</div>")
             area(s, title, [(ctx, subs[0][1], subs[1:], doc)], BLURBS.get(kind, {}).get(s, ""), extra)
+            index.extend(_section_threads(s, title, subs, ctx, anchors))
     else:
         for area_slug, title, area_docs in area_pages(kind):
             parts, intro = [], BLURBS.get(kind, {}).get(area_slug, "")
@@ -903,7 +950,58 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
                 + "\n    ".join(nav)
                 + ('\n    <a href="#find">Filter threads</a>' if kind != "open" else "")
                 + "\n  </nav>")
-    return nav_html, stamp(kind) + "\n" + "\n\n".join(sections)
+    return nav_html, stamp(kind) + "\n" + "\n\n".join(sections), render_index(index)
+
+
+CLOSES_RE = re.compile(r"^\*?(?:closes it|next step)[:.]?\*?[:.]?\s*", re.IGNORECASE)
+
+
+def _section_threads(area_slug: str, title_md: str, subs: list, ctx: Ctx, anchors: dict) -> list:
+    """Index entries for the `###` write-ups that are threads of their own.
+
+    Same rule as `open_area_counts`: the write-up opens on a live status line
+    and no row of the area's table links to it. Its next step is the paragraph
+    that opens `*Closes it:*`.
+    """
+    if area_slug in HAND_SECTIONS["open"] or area_slug == "recently-corrected":
+        return []
+    aid = AREA_IDS["open"].get(area_slug, area_slug)
+    body = "\n".join(subs[0][1])
+    out = []
+    for t, sl in subs[1:]:
+        if "#" + slug(t) in body:
+            continue
+        first = next((l for l in sl if l.strip()), "")
+        bare = plain(first).strip().lstrip("*").strip()
+        if not SECTION_STATUS_RE.match(bare):
+            continue
+        status = re.sub(r"^\*?status:\*?\s*", "", first.strip(), flags=re.IGNORECASE)
+        status = re.split(r"\s+-\s+", status, maxsplit=1)[0]
+        nxt = ""
+        for b in parse_blocks(sl):
+            if b[0] == "p" and CLOSES_RE.match(b[1]):
+                nxt = CLOSES_RE.sub("", b[1], count=1)
+                break
+        ident = anchors.get((OPEN_DOC, slug(t)), (None, slug(t)))[1]
+        out.append((aid, plain(title_md), ident, inline(t, ctx), status_head(status, ctx),
+                    inline(first_sentence(nxt), ctx) if nxt else ""))
+    return out
+
+
+def render_index(index: list) -> str:
+    """Every live thread on one line: question, status, first step to close it."""
+    if not index:
+        return ""
+    rows, last = [], None
+    for aid, atitle, ident, q, status, nxt in index:
+        if aid != last:
+            rows.append(f'<tr class="ore-index-area"><th colspan="3" scope="colgroup">'
+                        f'<a href="#{aid}">{html.escape(atitle)}</a></th></tr>')
+            last = aid
+        rows.append(f'<tr><td><a href="#{ident}">{q}</a></td><td>{status}</td><td>{nxt}</td></tr>')
+    return ('<div class="table-wrap"><table class="ore-index">\n'
+            '    <thead><tr><th>Question</th><th>Status</th><th>What would close it</th></tr></thead>\n'
+            '    <tbody>\n      ' + "\n      ".join(rows) + "\n    </tbody>\n  </table></div>")
 
 
 # A `###` write-up on the open page is a thread of its own (not the long form
@@ -980,9 +1078,10 @@ def expand(body: str, site_pages: set[str]) -> str:
     """Replace every register marker in a fragment with its rendering."""
     for kind in PAGE:
         nav_m, body_m = f"<!--REGISTER-NAV:{kind}-->", f"<!--REGISTER:{kind}-->"
-        if nav_m in body or body_m in body:
-            nav, rendered = render(kind, site_pages)
-            body = body.replace(nav_m, nav).replace(body_m, rendered)
+        idx_m = f"<!--REGISTER-INDEX:{kind}-->"
+        if nav_m in body or body_m in body or idx_m in body:
+            nav, rendered, index = render(kind, site_pages)
+            body = body.replace(nav_m, nav).replace(body_m, rendered).replace(idx_m, index)
         sum_m = f"<!--REGISTER-SUMMARY:{kind}-->"
         if sum_m in body:
             body = body.replace(sum_m, render_summary(kind))

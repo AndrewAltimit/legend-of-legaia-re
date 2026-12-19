@@ -129,7 +129,7 @@
   <p>Every monster has one drop slot (item + chance); the pass deals those slots out again across the roster.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--drops</td><td>shuffle / random / none</td><td>Shuffle preserves the drop economy; random draws from real, named items.</td></tr></tbody>
+    <tbody><tr><td>--drops</td><td>shuffle / random / none</td><td>Shuffle preserves the drop economy; random draws from real, named items, never Meta, Terra or Ozma.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier B</a> (inside an LZS slot). The drop is the byte pair at <code>+0x48</code> (item) / <code>+0x49</code> (chance) of the decoded monster record; each edit is decompress &rarr; mutate &rarr; recompress &rarr; zero-pad of that monster's slot. A slot too tight to re-pack is skipped and reported. See <a href="../formats/battle-data-pack.html">battle data pack</a> and the <a href="../writeups/disc-patching/b-lzs-slots.html">tier B write-up</a>.</p>
@@ -507,7 +507,7 @@
   <p>Gear stat bonuses are dealt out again within each slot type - a weapon's numbers only land on another weapon - so the best sword might be an early one.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--equip-bonus</td><td>shuffle / random / none</td><td>Masks, passives and slot types stay with their row.</td></tr></tbody>
+    <tbody><tr><td>--equip-bonus</td><td>shuffle / random / none</td><td>Masks, passives and slot types stay with their row. Meta, Terra and Ozma are not gear and never move.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier A</a> (static table). The <code>[INT, ATK, UDF, LDF, SPD]</code> tuples of the static <a href="../formats/equipment-table.html">equipment table</a> in <code>SCUS_942.54</code>, permuted within slot category. Rows are edited, not item ids (several items can share a row), and unreferenced rows are left alone. Composes with <a href="#equip-mask">the mask pass</a>, which edits the disjoint <code>+6</code> byte.</p>
@@ -519,7 +519,7 @@
   <p>Who can wear what is reshuffled within each slot type; each character keeps exactly as many equippable weapons, body, head and footwear pieces as in retail, just different ones.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--equip-mask</td><td>shuffle / random / none</td><td>Nobody is ever left with zero gear in a slot under shuffle. Runs after the equipment editor. Browser: Who can equip what.</td></tr></tbody>
+    <tbody><tr><td>--equip-mask</td><td>shuffle / random / none</td><td>Nobody is ever left with zero gear in a slot under shuffle. Meta, Terra and Ozma keep their owners. Runs after the equipment editor. Browser: Who can equip what.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier A</a> (static table). The <code>+6</code> equip-character mask (<code>1</code> Vahn, <code>2</code> Noa, <code>4</code> Gala, <code>7</code> any) of the same table, permuted within slot category (<code>+7 &amp; 0x60</code>). The engine's equip picker reads the same byte, so a patched disc re-gates it there too.</p>
@@ -748,7 +748,7 @@
 
 <section class="doc-section" id="custom-items">
   <h3>Custom items</h3>
-  <p>Three items the game never had, built into the item table's only free slots: <strong>Nature's Elixir</strong> (full HP and MP, field or battle), the <strong>Ra-Seru Tear</strong> (a free cast of the user's own Ra-Seru summon, castable by anyone) and the <strong>Fury Bloom</strong> (a party-wide Fury Boost).</p>
+  <p>Three items the game never had, built into three blank slots of the item table: <strong>Nature's Elixir</strong> (full HP and MP, field or battle), the <strong>Ra-Seru Tear</strong> (a free cast of the user's own Ra-Seru summon, castable by anyone) and the <strong>Fury Bloom</strong> (a party-wide Fury Boost).</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--custom-items</td><td>toggle, seedless</td><td>Obtained through <code>random</code> drop / chest / steal fills or the Delilas Challenge reward; with neither, they exist but nothing hands them out.</td></tr></tbody>

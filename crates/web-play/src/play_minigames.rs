@@ -450,21 +450,11 @@ impl LegaiaRuntime {
         // retail's own sprite, emitted as screen-space primitives through
         // `play_dance_art` - the same either/or, off the same world flag, as
         // the native window's HUD builder.
-        if let Some(env) = mg
-            .dance_countin_banner
-            .as_ref()
-            .filter(|_| !mg.dance_hud_art_staged)
+        if let Some(view) =
+            legaia_engine_screens::minigame_hud::dance_countin_view(mg, self.side_room())
+                .filter(|_| !mg.dance_hud_art_staged)
         {
-            out.extend(ui_dance::dance_countin_draws_for(
-                font,
-                ui_dance::DanceCountInView {
-                    x_offset: env.x_offset,
-                    brightness: env.brightness,
-                    hold: env.hold,
-                },
-                (0, 0),
-                1,
-            ));
+            out.extend(ui_dance::dance_countin_draws_for(font, view, (0, 0), 1));
         }
         // `GO!` after READY (`FUN_801cf470` states 4 / 5), same either/or.
         if let Some(go) = mg.dance_countin_go.filter(|_| !mg.dance_hud_art_staged) {

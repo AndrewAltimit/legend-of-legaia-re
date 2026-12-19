@@ -561,10 +561,9 @@ impl World {
     /// frames the pose the last pass drew, as retail's does (the summon
     /// close-up's focus is the caster's pair, and read off the new pose it
     /// led retail's by a pass: `theeder_summon_mid_cast`). The render scale is the body's own `+0x72`. The `+0x44` pitch arm
-    /// (`0x8004A534..0x8004A5F8`), which only re-derives `z` when a battle
-    /// actor carries a pitch, is not taken: the only pitched bodies are
-    /// PROT 0917's creature and victim (`BattleActor::render_pitch`), whose
-    /// pair no framing reads while they are turned. An actor with no pose (no clip player) takes a zero centroid,
+    /// (`0x8004A534..0x8004A5F8`) stores the height and `z` again for a
+    /// pitched body (`BattleActor::render_pitch`, which PROT 0917, 0918 and
+    /// 0928 write): `motion::body_pitch_offset`. An actor with no pose (no clip player) takes a zero centroid,
     /// so its pair is its live pair.
     // PORT: FUN_8004998C (`0x8004A3DC..0x8004A5F8`, the body-pair store)
     /// [`Self::refresh_battle_body_pairs`] for a caller outside the world
@@ -673,9 +672,26 @@ impl World {
             a.battle.seat_height = Some(display_height(a));
             a.battle.seat_held = false;
             let centroid = stream_pose(a).map(pose_centroid_xz);
-            let (dx, dz) = centroid
+            let (dx, mut dz) = centroid
                 .map(|(cx, cz)| body_offset(a.battle.facing_angle, cx, cz, body_render_scale(a)))
                 .unwrap_or((0, 0));
+            // A pitched body (`+0x44`) stores its height and Z again through
+            // the pitch (`0x8004A534..0x8004A5F8`).
+            let pitch = a.battle.render_pitch;
+            if pitch != 0 {
+                let (cx, cz) = centroid.unwrap_or((0, 0));
+                let cy = stream_pose(a).map_or(0, pose_centroid_y);
+                let (dy, pz) = motion::body_pitch_offset(
+                    a.battle.facing_angle,
+                    pitch,
+                    cx,
+                    cy,
+                    cz,
+                    body_render_scale(a),
+                );
+                a.battle.seat_height = Some(a.move_state.world_y.wrapping_add(dy));
+                dz = pz;
+            }
             a.battle.seat = Some((
                 a.move_state.world_x.wrapping_add(dx),
                 a.move_state.world_z.wrapping_add(dz),
@@ -690,7 +706,7 @@ impl World {
     /// target. An actor holding the `+0x1DC` bit-3 latch does not move.
     // PORT: FUN_80047430 (`0x80047D20..0x80047E18`, the signed root-motion
     // term; the approach half is `drive_attack_approach`)
-    fn drive_playing_root_motion(&mut self, slot: usize, dt: u8) {
+    pub(in crate::world) fn drive_playing_root_motion(&mut self, slot: usize, dt: u8) {
         self.drive_playing_root_motion_with(slot, dt, None);
     }
 
@@ -1389,7 +1405,9 @@ impl World {
     /// A seat whose word the last pass's tint tween left at `0`
     /// ([`Self::latch_battle_tint_words`]) stays out though its hide has
     /// been released since: retail's gate reads the word, which the tween
-    /// raises only after this pass.
+    /// raises only after this pass. A monster the party has fled from is the
+    /// other way round: its node is halted and draws nothing, its word stays
+    /// lit (`BattleState::flee_halted`), and the party is pushed round it.
     ///
     /// REF: FUN_80051078, FUN_80050BB8, FUN_80046A20
     pub fn tick_battle_separation(&mut self) {
@@ -1409,7 +1427,9 @@ impl World {
                 continue;
             };
             slot_of[r] = Some(e);
-            alive[r] = self.battle_body_drawn(e) && !self.battle.separation_tint_zero[r];
+            let halted = e < 8 && self.battle.flee_halted & (1 << e) != 0;
+            alive[r] =
+                halted || (self.battle_body_drawn(e) && !self.battle.separation_tint_zero[r]);
             let radius = self.battle_separation_radius(e);
             let seat = self.battle_seat_of(e);
             seps[r] = SepActor {
@@ -2155,6 +2175,31 @@ mod tests {
             (213..213 + 8).contains(&gap),
             "party members part to the retail threshold, got {gap}"
         );
+    }
+
+    /// The separation pass reads a seat's colour word and no node flag: a
+    /// monster the flee halted draws nothing and still pushes the runners,
+    /// where a seat hidden on a zero word pushes nobody.
+    #[test]
+    fn a_halted_monster_still_parts_the_runners() {
+        let moved = |halted: u8| {
+            let mut w = World::new();
+            w.toggles.battle_sm_frame_cadence = false;
+            w.enter_battle(1, 1);
+            w.party.active_party = vec![0];
+            for i in 0..2 {
+                w.actors[i].battle.liveness = 1;
+                w.actors[i].move_state.world_x = 40 * i as i16;
+                w.actors[i].move_state.world_z = -800;
+            }
+            w.hide_battle_seat(1);
+            w.battle.flee_halted = halted;
+            w.tick_battle_locomotion();
+            w.tick_battle_separation();
+            w.actors[0].move_state.world_x != 0
+        };
+        assert!(moved(1 << 1));
+        assert!(!moved(0));
     }
 
     #[test]

@@ -652,6 +652,75 @@ fn dim_battle_colours(
     Some(plan.dimmed_vertices(&ids))
 }
 
+/// Shade a battle body's **light-source rows** (TMD group flags
+/// `0x10..=0x17`) in its packet-colour stream `colors`, and return their
+/// corners, which draw on that colour alone; `None` for a body without one.
+///
+/// The body draw `FUN_80048A08` loads no light matrix. The GTE holds the last
+/// one the switch into the battle loaded: the mode initialiser `FUN_8001DCF8`
+/// stores the trio (`0x8001E0A4..0x8001E0C4`), and `FUN_800172C0` builds the
+/// matrix over it while the fight loads (`jal 0x8005B648` at `0x800172F8`). A
+/// battle frame's own view build `FUN_80026F50` loads none. So the matrix is
+/// [`FieldLight::MODE_INIT`]'s in every fight, and no bone or facing turns it:
+/// a face keeps one shade through every pose, its own normal's. One effect
+/// model would replace it (`etmd.dat` entry 2, flags `0x12`, through
+/// `FUN_8001ADA4`); that is not modelled.
+///
+/// `RGBC` is the draw's colour word (`+0x74`, a Rot-dimmed object's quartered
+/// one) times the object's colour, and the leaf runs `NCCS` / `NCCT` with no
+/// `DPCS` behind it (`FUN_8004409C`), so the body's blend `+0x78` never
+/// reaches these corners: they leave the draw's cue out, as a dimmed limb's do.
+///
+/// [`FieldLight::MODE_INIT`]: legaia_render_kernels::field_light::FieldLight::MODE_INIT
+// PORT: FUN_80048A08 (the light-source objects' shade, through FUN_80043390's lit leaves)
+// REF: FUN_8001DCF8, FUN_800172C0, FUN_80026F50, FUN_8001ADA4, FUN_8004409C
+pub fn shade_battle_lit_rows(
+    world: &World,
+    actor_idx: usize,
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    draw_colour: [u8; 3],
+    colors: &mut [[u8; 3]],
+) -> Option<Vec<bool>> {
+    use legaia_render_kernels::field_light as fl;
+    let lit = legaia_tmd::mesh::tmd_lit_vertices(tmd, raw)?;
+    if lit.len() != colors.len() {
+        return None;
+    }
+    // A dimmed object's word (`0x80048D68..0x80048DA8`), by its draw channel.
+    let dim = world
+        .battle_limb_dim_plan(actor_idx, tmd.objects.len())
+        .map(|plan| {
+            let channels = battle_live_object_channels(world, actor_idx);
+            let ids = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1;
+            let dimmed: Vec<bool> = ids
+                .iter()
+                .map(|&o| {
+                    let c = channels.as_ref().and_then(|c| c.get(o as usize));
+                    plan.is_dimmed(c.copied().unwrap_or(o))
+                })
+                .collect();
+            (dimmed, plan.far)
+        });
+    let light = fl::FieldLight::MODE_INIT;
+    let matrix = light.light_matrix();
+    for (i, (c, v)) in colors.iter_mut().zip(&lit).enumerate() {
+        let Some(v) = v else { continue };
+        let word = match &dim {
+            Some((dimmed, far)) if dimmed.get(i) == Some(&true) => *far,
+            _ => draw_colour,
+        };
+        *c = fl::nccs(
+            &matrix,
+            &fl::LIGHT_COLOUR_MATRIX,
+            light.back,
+            fl::staged_rgbc(word, v.object_rgb),
+            v.normal,
+        );
+    }
+    Some(lit.iter().map(Option::is_some).collect())
+}
+
 /// The dimmed corners of body `actor_idx`'s untextured half (the stream
 /// [`battle_body_color_mesh`] walks), `None` when nothing dims: the corners
 /// [`battle_body_color_mesh_placed`] dims, which draw on the Rot cue in
@@ -1066,60 +1135,17 @@ pub fn battle_weapon_trail_sweep_walks(world: &World) -> Vec<(u32, Vec<i16>)> {
 
 #[allow(clippy::type_complexity)]
 fn battle_weapon_trail_sweeps(world: &World) -> (Vec<BattleWeaponTrailDraw>, Vec<(u32, Vec<i16>)>) {
-    use legaia_render_kernels::battle_trail as wt;
     let mut out = Vec::new();
     let mut walks = Vec::new();
-    for (i, actor) in world.actors.iter().enumerate() {
-        // Party-only: retail's trigger gates on seat < 3; the engine
-        // keys party-ness on identity, not slot (monsters may sit
-        // anywhere - the slot-gate trap).
-        if actor.battle_monster_id.is_some() {
-            continue;
-        }
-        // The draw tick reaches the trigger (`jal 0x8005112c` at
-        // `0x80048244`) on the branch its colour-word test takes
-        // (`bne v0,zero,0x80048244` at `0x800481CC`), the one the after-image
-        // walk shares: a hidden body leaves no trail.
-        if battle_body_word_zero(actor) {
-            continue;
-        }
-        let Some(player) = &actor.battle_animation else {
-            continue;
-        };
-        let key = player.attach_key();
-        // Retail char id space: `DAT_8007BD10[seat]` = roster ordinal
-        // + 1 (1 = Vahn, 2 = Noa, 3 = Gala).
-        let char_id = world.party_roster_slot(i) as u8 + 1;
-        let Some(trig) = wt::trail_trigger(char_id, key) else {
-            continue;
-        };
-        // A one-shot that ran out shows the queued clip's first frame;
-        // retail has committed that clip, whose cursor of zero captures
-        // nothing.
-        if player.finished() {
-            continue;
-        }
-        // The driver's capture walk: the playing clip decoded again at each
-        // rewound cursor, the live pose first.
-        let mut steps = Vec::new();
-        let cursors = wt::sweep_cursors(player.cursor_sixteenths() as i16, player.clip_rate());
-        walks.push((player.part_count() as u32, cursors.clone()));
-        'sweep: for c in cursors {
-            let pose = player.pose_at_sixteenths(c as u16);
-            let mut pts = [[0i16; 3]; wt::TRAIL_POINTS];
-            for (p, pt) in pts.iter_mut().enumerate() {
-                match pose.bone_outputs.get(trig.base_part + p) {
-                    Some((t, _rot)) => *pt = *t,
-                    None => break 'sweep,
-                }
-            }
-            steps.push(pts);
-        }
-        if steps.len() >= 2 {
+    for c in world.battle_weapon_trail_captures() {
+        walks.push((c.parts, c.cursors));
+        if c.steps.len() >= 2 {
+            let stale = (c.steps.len() == 2).then(|| world.battle.trail_scratch[2]);
             out.push(BattleWeaponTrailDraw {
-                actor_slot: i as u8,
-                steps,
-                rgb: trig.rgb,
+                actor_slot: c.actor_slot,
+                steps: c.steps,
+                rgb: c.rgb,
+                stale,
             });
         }
     }

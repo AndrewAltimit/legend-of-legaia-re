@@ -255,7 +255,8 @@ pub fn current_equip_bonuses(patcher: &DiscPatcher) -> Result<Option<Vec<EquipBo
 /// Operates on bonus rows (not item ids): several items can share one record,
 /// so a per-id rewrite would double-edit a shared record. Rows no equippable
 /// item reaches are left untouched, so an unused/garbage row can't hand a real
-/// item a junk stat tuple.
+/// item a junk stat tuple. The Ra-Seru stages' rows are left untouched too:
+/// Meta, Terra and Ozma are not gear.
 pub fn randomize_equip_bonuses(
     patcher: &mut DiscPatcher,
     seed: u64,
@@ -273,13 +274,10 @@ pub fn randomize_equip_bonuses(
     };
 
     let all_rows: Vec<[u8; 8]> = table.rows().iter().map(|b| b.raw).collect();
-    // Only rows an equippable item actually resolves to participate; the
+    // Only rows an item of equipment resolves to take part, and no Ra-Seru
+    // stage's (`EquipStatTable::redealable_rows`); the
     // plan is the one the engine's run rules read (`legaia_randomizer::equipment`).
-    let used: Vec<bool> = table
-        .items_for_rows()
-        .iter()
-        .map(|i| !i.is_empty())
-        .collect();
+    let used = table.redealable_rows();
     let what = legaia_randomizer::equipment::EquipRedeal {
         bonuses: true,
         owners: false,
@@ -314,7 +312,8 @@ pub fn randomize_equip_bonuses(
 ///
 /// Operates on bonus rows (not item ids): several items can share one record.
 /// Rows no equippable item reaches are left untouched, so a garbage row can't
-/// hand a real item an unequippable (zero) mask.
+/// hand a real item an unequippable (zero) mask, and so are the Ra-Seru
+/// stages' rows.
 pub fn randomize_equip_masks(
     patcher: &mut DiscPatcher,
     seed: u64,
@@ -332,13 +331,10 @@ pub fn randomize_equip_masks(
     };
 
     let all_rows: Vec<[u8; 8]> = table.rows().iter().map(|b| b.raw).collect();
-    // Only rows an equippable item actually resolves to participate; the
+    // Only rows an item of equipment resolves to take part, and no Ra-Seru
+    // stage's (`EquipStatTable::redealable_rows`); the
     // plan is the one the engine's run rules read (`legaia_randomizer::equipment`).
-    let used: Vec<bool> = table
-        .items_for_rows()
-        .iter()
-        .map(|i| !i.is_empty())
-        .collect();
+    let used = table.redealable_rows();
     let what = legaia_randomizer::equipment::EquipRedeal {
         bonuses: false,
         owners: true,

@@ -109,6 +109,28 @@ impl<S: AudioSink> AudioDirector<S> {
             .audio
             .with_spu(|spu| legaia_engine_audio::bgm_tail::upload_at(spu, base, &report, body));
         let end = legaia_engine_audio::spu_layout::bank_used_end(&bank).unwrap_or(base);
+        // Retail's slot `8` has `0xC810` bytes below the reverb work area
+        // (`0x6C810..0x79020`), and sixteen `monster.snd` banks are longer:
+        // the tail of such a bank's last sample is the work area's, which
+        // the network rewrites, and its voice reads that
+        // (`Spu::overrun_into_work_area`). Any bank staged over the span
+        // ends the overlap.
+        let first = bank.samples.iter().flatten().map(|s| s.addr).min();
+        self.audio.with_spu(|spu| {
+            if spu
+                .ram
+                .tail_alias()
+                .is_some_and(|a| slot == 8 || (a.bank.start < end && base < a.bank.end))
+            {
+                spu.ram.clear_tail_alias();
+            }
+            if let (8, Some(first)) = (slot, first) {
+                spu.overrun_into_work_area(
+                    first..end,
+                    legaia_engine_audio::bgm_tail::SLOT8_WORK_AREA_REACH,
+                );
+            }
+        });
         self.sfx_vabs.insert(slot, bank);
         self.rebase_evicted_voices(slot, base, end);
         Some(TailBorrow { slot, base, end })
@@ -384,6 +406,7 @@ impl<S: AudioSink> AudioDirector<S> {
         if !sfx_region_free(self.bank.as_ref()) {
             self.sfx_evicted = true;
             self.sfx_vabs.clear();
+            self.audio.with_spu(|spu| spu.ram.clear_tail_alias());
             self.tail.clear();
             self.shared_region = None;
             return;

@@ -97,10 +97,11 @@ The range law and the separation pass read that stale pair. After Doomsday's lin
 
 ### Separation order
 
-Two orderings inside a pass affect where the fighters walk:
+Two orderings inside a pass, and one missing test, affect where the fighters walk:
 
 - The separation gates on the colour word `+0x04`, and the tint tween `FUN_80050120` that raises a released word from `0` runs after it (`jal 0x80051078` at `0x80047050`, `jal 0x80050120` at `0x8004712C`). A body hidden by a cast is therefore separated one pass after the cast releases it. Cort's word, zeroed by the cast's hide, still reads `0` to the separation of the `0x71` pass that clears his `+0x21C` (`0x801E526C`), so his walk starts on the `0x50` pass after it (`BattleState::separation_tint_zero`).
 - The Done band's case 8 frames the pairs the SM read, one `jal` ahead of the separation, so the focus trails the walk by a pass (`World::battle_pre_separation_live`).
+- The separation reads no node flag, only that colour word. A granted flee halts each monster's node (`+0x10` bit `3`) and leaves its word lit, so the running party is pushed round the monsters it leaves (`BattleState::flee_halted`).
 
 On `--retail-steps` evolved Cort walks `(-167, 648)` to `(-117, 698)` on retail's passes, with the focus on retail's words.
 

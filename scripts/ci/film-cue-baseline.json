@@ -42,11 +42,71 @@
       "retail_cues": 3,
       "recording": "6ebc29b1acfe"
     },
+    "balden_verial_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "ee8af2a31891"
+    },
+    "bubu2_sorcerer_strike": {
+      "cue": 1.0,
+      "matched": 5,
+      "retail_cues": 5,
+      "recording": "a6530dbc2e6b"
+    },
+    "bubu2_wailing_bird_strike": {
+      "cue": 1.0,
+      "matched": 2,
+      "retail_cues": 2,
+      "recording": "7e7d66da3060"
+    },
+    "bylon_gimard_v2_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "755809e13d19"
+    },
     "bylon_gimard_v2_tail_fire": {
       "cue": 1.0,
       "matched": 5,
       "retail_cues": 5,
       "recording": "d7602867838a"
+    },
+    "bylon_theeder_v2_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "01dea427d2d1"
+    },
+    "cave01_black_piura_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "9a2ca8b85c4f"
+    },
+    "cave01_blue_piura_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "440ffab10f0a"
+    },
+    "cave01_mushroom_strike": {
+      "cue": 1.0,
+      "matched": 5,
+      "retail_cues": 5,
+      "recording": "76bd304674de"
+    },
+    "cave01_red_piura_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "9a2ca8b85c4f"
+    },
+    "cave01_theeder_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "2f731e5ca982"
     },
     "cave01_theeder_thunderbolt": {
       "cue": 1.0,
@@ -162,6 +222,12 @@
       "retail_cues": 0,
       "recording": "2ce9c4003261"
     },
+    "deroa_iota_v2_strike": {
+      "cue": 1.0,
+      "matched": 14,
+      "retail_cues": 14,
+      "recording": "5862e81f3681"
+    },
     "deroa_jette_clone": {
       "cue": 1.0,
       "matched": 0,
@@ -173,6 +239,12 @@
       "matched": 11,
       "retail_cues": 11,
       "recording": "3557649578af"
+    },
+    "deroa_jette_strike": {
+      "cue": 1.0,
+      "matched": 5,
+      "retail_cues": 5,
+      "recording": "6061ecaec2d9"
     },
     "deroa_spoon_v2_pre_hyper_heal__2F": {
       "cue": 1.0,
@@ -191,6 +263,12 @@
       "matched": 11,
       "retail_cues": 11,
       "recording": "c662b51e4bfb"
+    },
+    "dohaty_dohati_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "ed8900ac1a80"
     },
     "dohaty_gola_gola_strike": {
       "cue": 1.0,
@@ -215,6 +293,30 @@
       "matched": 12,
       "retail_cues": 12,
       "recording": "c8267559d0e3"
+    },
+    "dolk_drake_ghost_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "97a7238165cd"
+    },
+    "dolk_gimard_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "a7ca0be15fec"
+    },
+    "dolk_skeleton_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "61df8a6c9d1a"
+    },
+    "doman_boogie_pump_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "04fb307d515f"
     },
     "doman_boogie_pump_windcutter": {
       "cue": 1.0,
@@ -282,11 +384,23 @@
       "retail_cues": 0,
       "recording": "2ce9c4003261"
     },
+    "garmel_vera_v2_strike": {
+      "cue": 1.0,
+      "matched": 7,
+      "retail_cues": 7,
+      "recording": "275f7fe7b20d"
+    },
     "garmel_zenoir_fire_claw": {
       "cue": 1.0,
       "matched": 8,
       "retail_cues": 8,
       "recording": "e786b772e7c0"
+    },
+    "garmel_zenoir_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "befd2f795dd2"
     },
     "garmel_zeto_pre_big_wave__56": {
       "cue": 1.0,
@@ -312,11 +426,167 @@
       "retail_cues": 14,
       "recording": "67e9ddf8d863"
     },
+    "garmel_zeto_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "2b57190411df"
+    },
     "gaza2_card_pre_neo_star_slash__A6": {
       "cue": 1.0,
       "matched": 12,
       "retail_cues": 12,
       "recording": "67212f0e913b"
+    },
+    "geremi_kabuki_rat_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "722d88acc5bb"
+    },
+    "geremi_ogre_strike": {
+      "cue": 1.0,
+      "matched": 8,
+      "retail_cues": 8,
+      "recording": "1ac6b12989aa"
+    },
+    "geremi_spikefish_strike": {
+      "cue": 1.0,
+      "matched": 2,
+      "retail_cues": 2,
+      "recording": "da4feaf4abaf"
+    },
+    "item_antidote": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_fury_boost": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_healing_berry": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_healing_bloom": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_healing_flower": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_healing_fruit": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_healing_leaf": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_healing_shroom": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_lippian_flute": {
+      "cue": 1.0,
+      "matched": 47,
+      "retail_cues": 47,
+      "recording": "a5b26490b59c"
+    },
+    "item_lippian_flute_gobu": {
+      "cue": 1.0,
+      "matched": 47,
+      "retail_cues": 47,
+      "recording": "0cd7656954e5"
+    },
+    "item_magic_fruit": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_magic_leaf": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_medicine": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_phoenix": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_point_card": {
+      "cue": 1.0,
+      "matched": 2,
+      "retail_cues": 2,
+      "recording": "a9b362b46410"
+    },
+    "item_power_elixir": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_shield_elixir": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_soru_bread": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_speed_elixir": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "item_spikefish_flute": {
+      "cue": 1.0,
+      "matched": 1,
+      "retail_cues": 1,
+      "recording": "6841fd37afbb"
+    },
+    "item_spikefish_flute_gobu": {
+      "cue": 1.0,
+      "matched": 1,
+      "retail_cues": 1,
+      "recording": "93ac509a1d70"
+    },
+    "item_wonder_elixir": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
     },
     "jagaroom_van_saryu_earthquake": {
       "cue": 1.0,
@@ -324,11 +594,35 @@
       "retail_cues": 11,
       "recording": "ed03fb7fc072"
     },
+    "jagaroom_van_saryu_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "714211ca901a"
+    },
+    "jou_aluru_v3_strike": {
+      "cue": 1.0,
+      "matched": 10,
+      "retail_cues": 10,
+      "recording": "989dde68c00f"
+    },
+    "jou_barra_v3_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "f93778bb1baa"
+    },
     "jou_cort_181_strike": {
       "cue": 1.0,
       "matched": 12,
       "retail_cues": 12,
       "recording": "543f5b44fc22"
+    },
+    "jou_freed_v3_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "d0daba1923c0"
     },
     "jou_freed_v3_water_crystals": {
       "cue": 1.0,
@@ -354,11 +648,23 @@
       "retail_cues": 18,
       "recording": "a295c00caef7"
     },
+    "jou_gimard_v3_strike": {
+      "cue": 1.0,
+      "matched": 15,
+      "retail_cues": 15,
+      "recording": "1acc70ccb2f7"
+    },
     "jou_gimard_v3_tail_flare": {
       "cue": 1.0,
       "matched": 15,
       "retail_cues": 15,
       "recording": "fa23bd26b990"
+    },
+    "jou_gizam_v3_strike": {
+      "cue": 1.0,
+      "matched": 10,
+      "retail_cues": 10,
+      "recording": "965ff7114dbf"
     },
     "jou_gizam_v3_water_hazard": {
       "cue": 1.0,
@@ -366,17 +672,65 @@
       "retail_cues": 11,
       "recording": "372d99d5981c"
     },
+    "jou_gola_gola_v3_strike": {
+      "cue": 1.0,
+      "matched": 11,
+      "retail_cues": 11,
+      "recording": "1e1e8507ddfb"
+    },
+    "jou_iota_v3_strike": {
+      "cue": 1.0,
+      "matched": 15,
+      "retail_cues": 15,
+      "recording": "d263125f3fc3"
+    },
+    "jou_kemaro_v3_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "f4a7f841feae"
+    },
+    "jou_lamia_forced_strike": {
+      "cue": 1.0,
+      "matched": 15,
+      "retail_cues": 15,
+      "recording": "2bc63a211438"
+    },
     "jou_mad_golem_forced_earthcrush": {
       "cue": 1.0,
       "matched": 16,
       "retail_cues": 16,
       "recording": "837e7de4548f"
     },
+    "jou_mad_golem_forced_strike": {
+      "cue": 1.0,
+      "matched": 15,
+      "retail_cues": 15,
+      "recording": "c466cc07d9b9"
+    },
+    "jou_mushura_v3_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "1e457e8ba63c"
+    },
+    "jou_nightmare_forced_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "31f12135e978"
+    },
     "jou_nighto_v3_eye_beam": {
       "cue": 1.0,
       "matched": 5,
       "retail_cues": 5,
       "recording": "7c1bd28bfefa"
+    },
+    "jou_nighto_v3_strike": {
+      "cue": 1.0,
+      "matched": 5,
+      "retail_cues": 5,
+      "recording": "77d3f137d50c"
     },
     "jou_noa_chain_mid": {
       "cue": 1.0,
@@ -400,7 +754,7 @@
       "cue": 1.0,
       "matched": 15,
       "retail_cues": 15,
-      "recording": "f0706e531422"
+      "recording": "9df6c5a7b894"
     },
     "jou_orb_v3_pre_grand_beam__63": {
       "cue": 1.0,
@@ -420,17 +774,47 @@
       "retail_cues": 18,
       "recording": "4b392eb536ae"
     },
+    "jou_puera_v3_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "5cda2dd370cd"
+    },
     "jou_slippery_v3_moldy_breath": {
       "cue": 1.0,
       "matched": 15,
       "retail_cues": 15,
       "recording": "6f098edf3c67"
     },
+    "jou_slippery_v3_strike": {
+      "cue": 1.0,
+      "matched": 10,
+      "retail_cues": 10,
+      "recording": "ea1c64129c38"
+    },
+    "jou_spoon_v3_strike": {
+      "cue": 1.0,
+      "matched": 14,
+      "retail_cues": 14,
+      "recording": "d66d0daf75c9"
+    },
     "jou_spoon_v3_white_shield": {
       "cue": 1.0,
       "matched": 0,
       "retail_cues": 0,
       "recording": "2ce9c4003261"
+    },
+    "jou_swordie_v3_strike": {
+      "cue": 1.0,
+      "matched": 8,
+      "retail_cues": 8,
+      "recording": "68e6ce918b01"
+    },
+    "jou_theeder_v3_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "8763b8e98485"
     },
     "jou_theeder_v3_thunder_blast": {
       "cue": 1.0,
@@ -456,6 +840,18 @@
       "retail_cues": 28,
       "recording": "529b1400f356"
     },
+    "jou_vera_v3_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "afc36d82c132"
+    },
+    "jou_viguro_v3_strike": {
+      "cue": 1.0,
+      "matched": 17,
+      "retail_cues": 17,
+      "recording": "2faf629b4123"
+    },
     "jou_viguro_v3_thunder_burst": {
       "cue": 1.0,
       "matched": 15,
@@ -468,11 +864,17 @@
       "retail_cues": 15,
       "recording": "8b0a0f5b2e69"
     },
+    "jou_zenoir_v3_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "e5879d5ad694"
+    },
     "jouind_gilium_lv3_strike": {
       "cue": 1.0,
       "matched": 18,
       "retail_cues": 18,
-      "recording": "b7d4057bb31a"
+      "recording": "b15f341120d1"
     },
     "jouind_gilium_lv3_thunder_storm": {
       "cue": 1.0,
@@ -498,11 +900,23 @@
       "retail_cues": 8,
       "recording": "2df56c39e348"
     },
+    "kor_gaza_165_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "43fb23fb2487"
+    },
     "kor_gaza_166_astral_wave": {
       "cue": 1.0,
       "matched": 4,
       "retail_cues": 4,
       "recording": "6d72879a883c"
+    },
+    "kor_gaza_166_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "ad7c7c9b2938"
     },
     "kor_ghost_knight_pre_v_windhash__57": {
       "cue": 1.0,
@@ -594,6 +1008,12 @@
       "retail_cues": 7,
       "recording": "9e326b1b0e84"
     },
+    "map01_evil_fly_strike": {
+      "cue": 1.0,
+      "matched": 8,
+      "retail_cues": 8,
+      "recording": "53a0c07cae77"
+    },
     "map01_frog_strike": {
       "cue": 1.0,
       "matched": 9,
@@ -612,11 +1032,35 @@
       "retail_cues": 0,
       "recording": "2ce9c4003261"
     },
+    "map01_green_slime_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "17bc29be6108"
+    },
+    "map01_hornet_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "05ec3767d496"
+    },
     "map01_lippian_kiss_of_death": {
       "cue": 1.0,
       "matched": 5,
       "retail_cues": 5,
       "recording": "dc2ef30fe41a"
+    },
+    "map01_ostrich_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "d83bdaf9d027"
+    },
+    "map02_death_wings_strike": {
+      "cue": 0.9091,
+      "matched": 5,
+      "retail_cues": 6,
+      "recording": "dcb877a88b97"
     },
     "map02_demon_fly_strike": {
       "cue": 1.0,
@@ -624,17 +1068,53 @@
       "retail_cues": 4,
       "recording": "21054178a832"
     },
+    "map02_hell_s_trigger_strike": {
+      "cue": 1.0,
+      "matched": 13,
+      "retail_cues": 13,
+      "recording": "5d072404402d"
+    },
+    "map02_high_gomboo_strike": {
+      "cue": 1.0,
+      "matched": 23,
+      "retail_cues": 23,
+      "recording": "4f678f7f6d9b"
+    },
+    "map02_killer_bison_strike": {
+      "cue": 1.0,
+      "matched": 8,
+      "retail_cues": 8,
+      "recording": "a7d65e74c31f"
+    },
+    "map02_lip_kid_strike": {
+      "cue": 0.8571,
+      "matched": 3,
+      "retail_cues": 4,
+      "recording": "2de38c438659"
+    },
     "map02_mad_ogre_strike": {
       "cue": 1.0,
       "matched": 8,
       "retail_cues": 8,
       "recording": "7f96a5959b7c"
     },
+    "map02_oak_slime_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "35064570f711"
+    },
     "map02_ogre_power_charge": {
       "cue": 1.0,
       "matched": 0,
       "retail_cues": 0,
       "recording": "2ce9c4003261"
+    },
+    "map02_poisonous_worm_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "e4e525bfc385"
     },
     "map02_wolf_strike": {
       "cue": 1.0,
@@ -648,6 +1128,36 @@
       "retail_cues": 4,
       "recording": "eb5494ddb23a"
     },
+    "map03_acid_slime_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "85495aa1c55d"
+    },
+    "map03_dark_ogre_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "07cd9b0baf46"
+    },
+    "map03_death_trigger_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "e507a5542368"
+    },
+    "map03_giant_rat_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "c83d3f64306d"
+    },
+    "map03_gold_bison_strike": {
+      "cue": 1.0,
+      "matched": 8,
+      "retail_cues": 8,
+      "recording": "ce2c831bd316"
+    },
     "map03_grude_strike": {
       "cue": 1.0,
       "matched": 18,
@@ -659,6 +1169,48 @@
       "matched": 21,
       "retail_cues": 21,
       "recording": "5b1798f21d4e"
+    },
+    "map03_high_mantis_strike": {
+      "cue": 1.0,
+      "matched": 14,
+      "retail_cues": 14,
+      "recording": "edaadb368193"
+    },
+    "map03_moldy_worm_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "2a68a5ce6a61"
+    },
+    "map03_scale_lizard_strike": {
+      "cue": 0.8,
+      "matched": 2,
+      "retail_cues": 2,
+      "recording": "06cf02709883"
+    },
+    "map03_speed_wolf_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "c48b8339f080"
+    },
+    "nilboa_aluru_v2_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "ad2a4c1a6ef8"
+    },
+    "nilboa_amethyst_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "3f7b3da80607"
+    },
+    "nilboa_che_delilas_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "3575cc271867"
     },
     "nilboa_gi_delilas_strike": {
       "cue": 1.0,
@@ -702,11 +1254,23 @@
       "retail_cues": 7,
       "recording": "863f7f9e6912"
     },
+    "nilboa_lu_delilas_strike": {
+      "cue": 1.0,
+      "matched": 21,
+      "retail_cues": 21,
+      "recording": "109e2f0872c7"
+    },
     "nilboa_lucifer_pre_cross_beam__58": {
       "cue": 1.0,
       "matched": 3,
       "retail_cues": 3,
       "recording": "409c66f67653"
+    },
+    "nilboa_lucifer_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "056c8810d680"
     },
     "nilboa_neo_grude_pre_power_up__52": {
       "cue": 1.0,
@@ -725,6 +1289,18 @@
       "matched": 11,
       "retail_cues": 11,
       "recording": "9607db7c187d"
+    },
+    "nilboa_rock_lizard_strike": {
+      "cue": 1.0,
+      "matched": 2,
+      "retail_cues": 2,
+      "recording": "4add9581d4cb"
+    },
+    "nilboa_warfish_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "019adddabb2d"
     },
     "nivora_duel_mid_blazing_slash": {
       "cue": 1.0,
@@ -846,6 +1422,12 @@
       "retail_cues": 3,
       "recording": "d1c719092c4c"
     },
+    "retona_lip_king_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "fa74ccc5bdf7"
+    },
     "retona_mushura_strike": {
       "cue": 1.0,
       "matched": 4,
@@ -864,6 +1446,12 @@
       "retail_cues": 4,
       "recording": "17198b8176e1"
     },
+    "retona_songi_strike": {
+      "cue": 1.0,
+      "matched": 15,
+      "retail_cues": 15,
+      "recording": "918e282acb7f"
+    },
     "retona_viguro_lv2_strike": {
       "cue": 1.0,
       "matched": 12,
@@ -875,6 +1463,24 @@
       "matched": 8,
       "retail_cues": 8,
       "recording": "dba11f642830"
+    },
+    "rikuroa2_golem_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "f8fee71a99bb"
+    },
+    "rikuroa2_pump_bat_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "741b6535267e"
+    },
+    "rikuroa2_vera_strike": {
+      "cue": 1.0,
+      "matched": 8,
+      "retail_cues": 8,
+      "recording": "15b53dc31990"
     },
     "rikuroa_caruban_pre_fire_breath__25": {
       "cue": 1.0,
@@ -917,6 +1523,12 @@
       "matched": 3,
       "retail_cues": 3,
       "recording": "9588df02ad9c"
+    },
+    "ropeway_curry_devil_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "dc02f321459e"
     },
     "ropeway_gala_flying_knee_late": {
       "cue": 1.0,
@@ -978,11 +1590,23 @@
       "retail_cues": 8,
       "recording": "16741df9df13"
     },
+    "rugi_berserker_2_strike": {
+      "cue": 1.0,
+      "matched": 8,
+      "retail_cues": 8,
+      "recording": "c54a0dd1e418"
+    },
     "rugi_caruban_2_fire_breath": {
       "cue": 1.0,
       "matched": 15,
       "retail_cues": 15,
       "recording": "936722b47164"
+    },
+    "rugi_caruban_2_strike": {
+      "cue": 1.0,
+      "matched": 11,
+      "retail_cues": 11,
+      "recording": "6ee4ec63e71b"
     },
     "rugi_caruban_3_fire_breath": {
       "cue": 1.0,
@@ -990,11 +1614,35 @@
       "retail_cues": 15,
       "recording": "936722b47164"
     },
+    "rugi_caruban_3_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "bb88b603b298"
+    },
     "rugi_gola_gola_v2_rolling_flare": {
       "cue": 1.0,
       "matched": 6,
       "retail_cues": 6,
       "recording": "a74acdcc3867"
+    },
+    "rugi_gola_gola_v2_strike": {
+      "cue": 1.0,
+      "matched": 11,
+      "retail_cues": 11,
+      "recording": "8f26629dfe9b"
+    },
+    "rugi_iota_strike": {
+      "cue": 1.0,
+      "matched": 15,
+      "retail_cues": 15,
+      "recording": "bfb63780a1e3"
+    },
+    "rugi_puera_v2_strike": {
+      "cue": 1.0,
+      "matched": 11,
+      "retail_cues": 11,
+      "recording": "a2788665e980"
     },
     "rugi_rogue_pre_element_change__AF": {
       "cue": 1.0,
@@ -1200,6 +1848,54 @@
       "retail_cues": 8,
       "recording": "7033f457f507"
     },
+    "spirit_gala": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "spirit_noa": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "spirit_vahn": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261"
+    },
+    "stone_gizam_v2_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "b80ebb052c99"
+    },
+    "stone_gold_face_strike": {
+      "cue": 1.0,
+      "matched": 7,
+      "retail_cues": 7,
+      "recording": "3d3470a0914b"
+    },
+    "stone_zenoir_v2_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "16e62ec9e646"
+    },
+    "taiku_mushura_v2_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "29cfe6f5548e"
+    },
+    "taiku_puera_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "47daa2449db4"
+    },
     "taiku_terror_face_pre_fissure__32": {
       "cue": 1.0,
       "matched": 8,
@@ -1248,6 +1944,12 @@
       "retail_cues": 11,
       "recording": "009b5baecfd8"
     },
+    "taiku_zora_strike": {
+      "cue": 1.0,
+      "matched": 15,
+      "retail_cues": 15,
+      "recording": "1779a2c3378f"
+    },
     "teien_berserker_pre_spore_gas__4F": {
       "cue": 1.0,
       "matched": 6,
@@ -1272,11 +1974,41 @@
       "retail_cues": 7,
       "recording": "faa14b2aa06d"
     },
+    "tower_nighto_v2_strike": {
+      "cue": 1.0,
+      "matched": 5,
+      "retail_cues": 5,
+      "recording": "fa45336437fc"
+    },
     "tower_swordie_strike": {
       "cue": 1.0,
       "matched": 8,
       "retail_cues": 8,
       "recording": "df1e4b642456"
+    },
+    "town01_killer_bee_strike": {
+      "cue": 1.0,
+      "matched": 4,
+      "retail_cues": 4,
+      "recording": "6fe5ae91dc02"
+    },
+    "town01_queen_bee_strike": {
+      "cue": 1.0,
+      "matched": 2,
+      "retail_cues": 2,
+      "recording": "66f087c869ab"
+    },
+    "town01_tetsu_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "cbb5d283dc26"
+    },
+    "tunnela_mad_bird_strike": {
+      "cue": 1.0,
+      "matched": 2,
+      "retail_cues": 2,
+      "recording": "25f2cbe44efc"
     },
     "tunnelb_gel_frog_strike": {
       "cue": 1.0,
@@ -1302,11 +2034,23 @@
       "retail_cues": 9,
       "recording": "bd18d71bfbf7"
     },
+    "tunnelb_stone_lizard_strike": {
+      "cue": 0.8,
+      "matched": 2,
+      "retail_cues": 3,
+      "recording": "6e8957a61265"
+    },
     "tunnelb_warman_strike": {
       "cue": 1.0,
       "matched": 7,
       "retail_cues": 7,
       "recording": "362a0b0fd063"
+    },
+    "tunnelc_freed_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "ad8453ee6981"
     },
     "tunnelc_xain_bloody_horns": {
       "cue": 1.0,
@@ -1320,6 +2064,12 @@
       "retail_cues": 0,
       "recording": "2ce9c4003261"
     },
+    "tunnelc_xain_strike_2": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "0f45c1eee16c"
+    },
     "tunnelc_xain_strike__5C": {
       "cue": 1.0,
       "matched": 4,
@@ -1331,6 +2081,24 @@
       "matched": 11,
       "retail_cues": 11,
       "recording": "96fd8d3ef65b"
+    },
+    "uru2_nurga_strike": {
+      "cue": 1.0,
+      "matched": 12,
+      "retail_cues": 12,
+      "recording": "b1094b626d76"
+    },
+    "vell_lippian_strike": {
+      "cue": 1.0,
+      "matched": 3,
+      "retail_cues": 3,
+      "recording": "35d2d5706717"
+    },
+    "vell_nighto_49_strike": {
+      "cue": 1.0,
+      "matched": 5,
+      "retail_cues": 5,
+      "recording": "a181b5fae144"
     },
     "vozz_gizam_strike": {
       "cue": 1.0,
@@ -1344,11 +2112,203 @@
       "retail_cues": 3,
       "recording": "037abd9c2d20"
     },
+    "vozz_mushrin_strike": {
+      "cue": 1.0,
+      "matched": 6,
+      "retail_cues": 6,
+      "recording": "14f252173b53"
+    },
     "vozz_twin_tomb_strike": {
       "cue": 1.0,
       "matched": 11,
       "retail_cues": 11,
       "recording": "e974148c5ed0"
+    },
+    "vozz_viguro_strike": {
+      "cue": 1.0,
+      "matched": 9,
+      "retail_cues": 9,
+      "recording": "494a2bb3c463"
+    },
+    "chitei2_cort_pre_mystic_shield__AC_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "deene_lapis_lapis_wave_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "deroa_iota_v2_paralyzing_wave_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "deroa_jette_clone_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "deroa_spoon_v2_pre_hyper_heal__2F_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "garmel_noa_frost_breath_open_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "garmel_vahn_tornado_flame_open_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "garmel_zeto_pre_call_wave__55_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "garmel_zeto_pre_call_wave_all__55_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "jou_spoon_v3_white_shield_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "kor_dead_bone_curse_all_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "map01_green_slime_divide_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 0.0,
+      "voice_matched": 0,
+      "retail_voices": 0
+    },
+    "map02_ogre_power_charge_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "map03_acid_slime_divide_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "nilboa_koru_pre_ultra_charge__A5_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "nilboa_neo_grude_pre_power_up__52_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "rugi_rogue_pre_element_change__AF_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "taiku_terror_face_pre_terror_scream__70_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "taiku_thermo_pre_void_accessories__73_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
+    },
+    "tunnelc_xain_bull_charge_voice": {
+      "cue": 1.0,
+      "matched": 0,
+      "retail_cues": 0,
+      "recording": "2ce9c4003261",
+      "voice": 1.0,
+      "voice_matched": 1,
+      "retail_voices": 1
     }
   }
 }

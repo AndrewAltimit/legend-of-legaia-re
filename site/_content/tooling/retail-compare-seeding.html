@@ -152,6 +152,69 @@
     <li>A program that ran inside the lag has to be undone step by step, not by its current rate.</li>
     <li>An object that was created inside the lag is left out, because the displayed frame had not drawn it.</li>
   </ul>
+  <a id="the-displayed-frames-sidecar"></a>
+  <h3 id="displayed-sidecar">Displayed-frame sidecar</h3>
+  <p>The display lag above infers the displayed frame from the RAM. Some of the words that frame was drawn with are not in the RAM at all: the shake&rsquo;s jitter pair, the follow ease&rsquo;s camera words, the fog walk&rsquo;s eased offset <code>_DAT_8007BCAC</code> and the pad controller&rsquo;s stored heading are each overwritten by the passes between the displayed table and the save. A capture can record them as the passes run and write them beside the state as <code>&lt;state&gt;.displayed.csv</code>. Where a state carries that file, the image child is seated on its words; a state without one is seated as before.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three game passes. Each runs update, view build, fog walk, flip and draw. The newest pass, n, has run its update and is waiting on VSync when the state is saved; the RAM holds its words. Pass n-1 flipped the display onto the page that pass n-2 drew, so the screen shows pass n-2. Below: the sidecar file records the passes as they run; the displayed pass is the one before the pass holding the last flip; its rows become LEGAIA_SEAT variables for the image child. A state without a sidecar rewinds each value from the RAM by the display lag.">
+      <defs><marker id="sc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="10" y="22" width="280" height="88" rx="6"/>
+      <text class="dg-label" x="150" y="44">pass n-2: on screen</text>
+      <rect class="dg-node" x="19" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="42.0" y="81">update</text>
+      <rect class="dg-node" x="73" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="96.0" y="81">build</text>
+      <rect class="dg-node" x="127" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="150.0" y="81">fog</text>
+      <rect class="dg-node" x="181" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="204.0" y="81">flip</text>
+      <rect class="dg-node-ok" x="235" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="258.0" y="81">draw</text>
+      <rect class="dg-group" x="300" y="22" width="280" height="88" rx="6"/>
+      <text class="dg-label" x="440" y="44">pass n-1</text>
+      <rect class="dg-node" x="309" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="332.0" y="81">update</text>
+      <rect class="dg-node" x="363" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="386.0" y="81">build</text>
+      <rect class="dg-node" x="417" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="440.0" y="81">fog</text>
+      <rect class="dg-node-accent" x="471" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="494.0" y="81">flip</text>
+      <rect class="dg-node" x="525" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="548.0" y="81">draw</text>
+      <rect class="dg-group" x="590" y="22" width="280" height="88" rx="6"/>
+      <text class="dg-label" x="730" y="44">pass n: newest, held in RAM</text>
+      <rect class="dg-node" x="599" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="622.0" y="81">update</text>
+      <rect class="dg-node" x="653" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="676.0" y="81">build</text>
+      <rect class="dg-node" x="707" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="730.0" y="81">fog</text>
+      <rect class="dg-group" x="761" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="784" y="81">flip</text>
+      <rect class="dg-group" x="815" y="62" width="46" height="30" rx="3"/><text class="dg-sub" x="838" y="81">draw</text>
+      <text class="dg-edge-label" x="770" y="128" text-anchor="middle">waits on VSync, then saved</text>
+      <rect class="dg-node-ok" x="330" y="150" width="220" height="46" rx="4"/><text class="dg-label" x="440" y="170">Screen</text><text class="dg-sub" x="440" y="187">the page pass n-2 drew</text>
+      <path class="dg-edge" d="M248 92 L248 173 L328 173" marker-end="url(#sc-arrow)"/>
+      <text class="dg-edge-label" x="128" y="140">its table fills the back page</text>
+      <path class="dg-edge" d="M484 92 L484 148" marker-end="url(#sc-arrow)"/>
+      <text class="dg-edge-label" x="492" y="126">PutDispEnv shows it</text>
+      <rect class="dg-node" x="10" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="104" y="252">Sidecar file</text><text class="dg-sub" x="104" y="269">&lt;state&gt;.displayed.csv</text>
+      <rect class="dg-node-accent" x="234" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="328" y="252">Displayed pass</text><text class="dg-sub" x="328" y="269">one before the last flip</text>
+      <rect class="dg-node-accent" x="458" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="552" y="252">Seats</text><text class="dg-sub" x="552" y="269">its rows as LEGAIA_SEAT_*</text>
+      <rect class="dg-node-ok" x="682" y="232" width="188" height="48" rx="4"/><text class="dg-label" x="776" y="252">Image child</text><text class="dg-sub" x="776" y="269">drawn on retail's frame</text>
+      <path class="dg-edge" d="M198 256 L232 256" marker-end="url(#sc-arrow)"/>
+      <path class="dg-edge" d="M422 256 L456 256" marker-end="url(#sc-arrow)"/>
+      <path class="dg-edge" d="M646 256 L680 256" marker-end="url(#sc-arrow)"/>
+      <path class="dg-edge-dim" d="M104 280 L104 308 L776 308 L776 282" marker-end="url(#sc-arrow)"/>
+      <text class="dg-edge-label" x="440" y="302" text-anchor="middle">no sidecar: each value rewound from the RAM by the display lag</text>
+    </svg>
+    <figcaption>Which pass the screen shows. The pacer <code>FUN_80016B6C</code> flips the display (<code>PutDispEnv</code>, <code>jal</code> at <code>0x80017230</code>) onto the page the previous pass drew, then draws its own table into the other page (<code>DrawOTag</code>, <code>0x80017288</code>). A state saved while the newest pass waits on its vsync is therefore two passes ahead of its screen.</figcaption>
+  </figure>
+  <p>The recorder is <code>scripts/pcsx-redux/lib/probe/displayed.lua</code>, armed for any capture script by <code>LEGAIA_DISPLAYED_SIDECAR=1</code>. It sets breakpoints, so it needs PCSX-Redux&rsquo;s interpreter. It writes one row per event and keeps the last six passes:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Row</th><th>Where it is taken</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>build</code></td><td>entry of the view build <code>FUN_800172C0</code>; in battle, of <code>FUN_80026F50</code></td><td>the camera words the view is built from, and the caller</td></tr>
+      <tr><td><code>fog</code></td><td>first entry of the sheet step <code>FUN_8003F3FC</code> in a pass</td><td>the eased offset it subtracts</td></tr>
+      <tr><td><code>pool</code>, <code>fogrec</code></td><td>entry of the pool walk <code>FUN_8003F348</code></td><td>each live fog record</td></tr>
+      <tr><td><code>cell</code></td><td><code>LoadImage</code> called from the CLUT cycler <code>FUN_80019D50</code></td><td>a cycled cell&rsquo;s rect and texels</td></tr>
+      <tr><td><code>part</code>, <code>mpart</code>, <code>actor</code></td><td>the frame driver&rsquo;s view build</td><td>each effect part, mesh part and field actor as the update sweeps left it</td></tr>
+      <tr><td><code>flip</code></td><td>the pacer&rsquo;s <code>PutDrawEnv</code> call at <code>0x80017254</code>, just after its <code>PutDispEnv</code></td><td>the display moving onto the page the previous pass drew</td></tr>
+      <tr><td><code>draw</code></td><td>the pacer&rsquo;s <code>DrawOTag</code>; closes the pass</td><td>the words the pass drew with; in battle, a <code>tint</code> row per seated actor</td></tr>
+      <tr><td><code>save</code></td><td>the vsync the state was written on</td><td>closes the file</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The displayed pass is the one before the pass that holds the last <code>flip</code>. Its rows replace the rewinds: the player&rsquo;s position, clip and heading, the eye and angles, the fog offset and pool, the effect and mesh parts, the CLUT cells, the shot eye under a shake, and the walkers&rsquo;, placements&rsquo; and placed objects&rsquo; clips (<code>RetailObs::seat_displayed_sidecar</code>, <code>parity::retail_compare::displayed_sidecar</code>). The headless half keeps the RAM&rsquo;s values, so its state channels score the state as before.</p>
+  <p>A capture with a sidecar is added beside the still it was taken from, under a <code>_displayed</code> name, and never replaces it. A state run on from a still with no input and saved with its sidecar is a second frame of the same scene: a difference that stays with the scene is a rule of the engine or of the seat, and one that changes with the moment belonged to that capture. <code>LEGAIA_DIAG_NO_SIDECAR=1</code> scores a state with its sidecar unread. The field and battle tables of each run-on recapture, with and without the sidecar, are in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar">seeding notes</a>.</p>
   <h3 id="list-of-seats">List of seats</h3>
   <div class="table-wrap">
   <table class="compact">
@@ -308,6 +371,7 @@
   <h4 id="ambient-walkers">Ambient walkers</h4>
   <p>An ambient walker is a placement that the <a href="retail-compare-reference.html#the-facing-channel">facing channel</a> counts as <code>ambient</code>. Its position and heading come from its <code>rand()</code> picks since the entry, so the state's are copied (heading <code>+0x26</code>, <code>retail_walkers</code>, <code>LEGAIA_SEAT_WALKERS</code>, <code>World::seed_ambient_walker</code>), with the motion channel.</p>
   <p>The tick iterator <code>FUN_8002519C</code> copies <code>+0x14</code> to <code>+0x1C</code> and <code>+0x18</code> to <code>+0x20</code> before each node's tick (<code>0x800251D4..0x800251F0</code>), so that pair is the walker's position when the RAM's tick began. The displayed position is two game frames older than <code>+0x14</code> / <code>+0x18</code>, so the seat steps back twice by that one tick's move (<code>walker_displayed_seat</code>); a still walker keeps its place. <code>rikuroa_pre_caruban</code>'s Caruban walks <code>+32</code> Z a tick: at the RAM's <code>9792</code> it was drawn about eight pixels right of retail's frame, which shows <code>9728</code>.</p>
+  <p>A walker's clip is the same history. Its stream requests the walk move at the head of a leg and the stand move at its end (<code>FUN_80038158</code> writes <code>+0x5C</code>, the consumer <code>FUN_800204F8</code> binds it), so the image child's own stream can stand mid-leg where retail's waits. The clip seat leaves a clip the engine chose alone, and for a walker that kept the engine's stride under a standing retail figure: <code>izumi_arrival_revisit</code>'s hunters (flats <code>7</code> and <code>11</code>) hold the stand clip <code>1</code> in the RAM and drew the walk clip <code>2</code>. A stream-bound placement whose stream walks takes the state's clip before the cursor is placed (<code>World::seed_ambient_walker_clip</code>, bound out of the slot's bank as a cue's re-target is; <code>LEGAIA_DIAG_NO_WALKER_CLIP=1</code> keeps the engine's). <code>izumi_arrival_revisit</code> reads <code>.9994</code> from <code>.9893</code>, <code>izumi_hunters_field</code> <code>.9944</code> from <code>.9891</code> and <code>doman_field_card_boot</code> <code>.9998</code> from <code>.9954</code>.</p>
   <p>The headless half places the same walkers, including ones with the player engaged, at the resume tick before a talk starts, because the talk turns a placement to the bearing from its own position. <code>town01_npc16_dialogue_first_page</code>'s <code>P1[16]</code> had wandered off its <code>4C 51</code> tile before the press.</p>
   <h4 id="other-moving-actors">Other moving actors</h4>
   <ul class="bullets">
@@ -429,7 +493,8 @@
   <a id="ms-glide-within-step"></a><a id="ms-glide-arming-frame"></a><a id="ms-landed-shot"></a>
   <h4 id="glides">Glides</h4>
   <ul class="bullets">
-    <li><strong>Within the frame step.</strong> Retail's mover credits the whole frame step at once (<code>t += DAT_1F800393</code>, <code>FUN_801DC0BC</code>), so its frames left fall in steps on the same game frame as the record's wait, while the engine's count falls one vsync at a time. A gate that also waits on the record's wait is met with the glide within <code>step - 1</code> of retail's, and the capture aligns it exactly. <code>juui1_vortex_exit_flash</code> holds <code>87</code> left on wait <code>36</code> at step <code>3</code>; gated on the glide alone the engine ran to wait <code>39</code>, and the three flying placements were <code>48</code> units past retail's. A gate with no wait keeps the exact test, because there the glide is the only clock: met a vsync early, <code>son_field_door_hop</code>'s walkers had not finished the frame.</li>
+    <li><strong>Within the frame step.</strong> Retail's mover credits the whole frame step at once (<code>t += DAT_1F800393</code>, <code>FUN_801DC0BC</code>), so its frames left fall in steps on the same game frame as the record's wait, while the engine's count falls one vsync at a time. A gate with no wait keeps the exact test, because there the glide is the only clock: met a vsync early, <code>son_field_door_hop</code>'s walkers had not finished the frame.</li>
+    <li><strong>A wait names the frame.</strong> A gate parked inside a <code>4A</code> wait is met on the wait alone, and the capture aligns the glide to retail's frames left. The two clocks do not have to agree: a glide armed ahead of a box runs through however long the recorded player took to press, which the replay does not share, so the engine's glide stands a constant number of frames off retail's on every frame of the wait and no frame holds both. <code>juui1_vortex_exit_flash</code> holds <code>87</code> left on wait <code>36</code> at step <code>3</code>; gated on the glide the engine ran to wait <code>39</code>, and the three flying placements were <code>48</code> units past retail's. <code>vozz_tree_revival_return</code> holds <code>60</code> left on wait <code>64</code> of <code>P2[17]</code>'s <code>4A 46 00</code> behind a paged line; waited out on the glide, the record left the wait and its <code>A2 09 23</code> bound flat <code>9</code>'s clip <code>35</code> over the <code>34</code> on screen (<code>.9914</code>; on the wait <code>.9946</code>).</li>
     <li><strong>Ticking on the frame it is armed.</strong> The actor sweep <code>FUN_8002519C</code> reads a node's <code>next</code> before it calls the handler (<code>lw s1,0x0(s1)</code> at <code>0x800251D8</code>, the <code>jalr</code> at <code>0x800252B4</code>), and the spawn links the mover at the tail (<code>FUN_80020454</code>). A mover spawned by the tail record is therefore first ticked on the next frame, and one spawned with another node behind the record is ticked on the same frame. The engine's count starts on the next frame. The state shows which case it is:
       <ul class="bullets">
         <li>a live mover right behind an engaged record ticked late (<code>son_field_door_hop</code>, <code>vozz_genesis_tree_songi</code>);</li>

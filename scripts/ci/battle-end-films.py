@@ -112,18 +112,37 @@ def lead_in(segments: list[dict], rend: list[dict], eend: list[dict]) -> set[int
     return skip
 
 
-def camera_gap(cam: list[dict], name: str) -> str:
-    """Mean |yaw| and |TR| distance between the paired cameras of one state's rows."""
+def camera_gaps(cam: list[dict], name: tuple[str, ...]) -> tuple[int, int] | None:
+    """Mean |yaw| and |TR| distance between the paired cameras of one state's
+    rows, rounded: the battle camera in the fight, the field camera past it
+    (both sides write the same globals, pitch / yaw `0x8007B790/92` and the
+    eye trio `0x800840B8..C0`)."""
     rows = [r for r in cam if r["key"] in name]
     if not rows:
-        return "-"
+        return None
     def wrap(d: int) -> int:
         d %= 4096
         return min(d, 4096 - d)
     yaw = sum(wrap(int(r["r_yaw"]) - int(r["e_yaw"])) for r in rows) / len(rows)
     tr = sum(abs(int(r["r_trx"]) - int(r["e_trx"])) + abs(int(r["r_try"]) - int(r["e_try"]))
              + abs(int(r["r_trz"]) - int(r["e_trz"])) for r in rows) / len(rows)
-    return f"{yaw:.0f} / {tr:.0f}"
+    return round(yaw), round(tr)
+
+
+def camera_names(st: int) -> tuple[str, str]:
+    """The keys of `camera.csv` rows that belong to battle-end state `st`."""
+    return f"state_0x{st:02X}", f"end:_{STATES[st]}".replace(" ", "_")
+
+
+def camera_gap(cam: list[dict], name: tuple[str, ...]) -> str:
+    """[`camera_gaps`] as the table prints it."""
+    g = camera_gaps(cam, name)
+    return "-" if g is None else f"{g[0]} / {g[1]}"
+
+
+# The states whose camera rows are not held: the return load draws black
+# while retail's field init walks the globals through its reset values.
+UNHELD_CAMERA = {0xE8}
 
 
 def end_cues(d: Path, rend: list[dict], eend: list[dict]) -> str:
@@ -179,7 +198,7 @@ def film_rows(name: str, d: Path) -> list[list[str]]:
         rand = "-" if rr is None or er is None else ("same" if rr[1] == er[1] else "differs")
         mean = seg["mean_within"]
         out.append([name, STATES[st], str(seg["retail_len"] or 0), str(seg["engine_len"] or 0),
-                    "-" if mean is None else f"{mean:.3f}", camera_gap(cam, (f"state_0x{st:02X}", f"end:_{STATES[st]}".replace(" ", "_"))), rand,
+                    "-" if mean is None else f"{mean:.3f}", camera_gap(cam, camera_names(st)), rand,
                     (f"pose {pose_of(rend)}/{pose_of(eend)}; cues {end_cues(d, rend, eend) or 'none'}") if st == 0xE2 else ""])
     return out
 
@@ -221,6 +240,7 @@ def measure(d: Path, cued: bool = True) -> tuple[dict | None, str]:
     if not r.get("retail_frames") or not r.get("engine_frames"):
         return None, f"an empty side (retail {r.get('retail_frames')} frames, engine {r.get('engine_frames')})"
     rend, eend = read_csv(d / "retail" / "end.csv"), read_csv(d / "engine" / "end.csv")
+    cam = read_csv(d / "camera.csv")
     states: dict[str, dict] = {}
     skip = lead_in(r["segments"], rend, eend)
     for i, seg in enumerate(r["segments"]):
@@ -234,6 +254,8 @@ def measure(d: Path, cued: bool = True) -> tuple[dict | None, str]:
             row["rand"] = 1 if rr[1] == er[1] else 0
         if seg["mean_within"] is not None:
             row["image"] = round(float(seg["mean_within"]), 4)
+        if st not in UNHELD_CAMERA and (gaps := camera_gaps(cam, camera_names(st))) is not None:
+            row["cam_yaw"], row["cam_tr"] = gaps
         # A state a film enters twice (an end gate on each side of a wipe's
         # loss window) keeps a row an entry, in segment order.
         key, n = state_key(st), 2
@@ -292,6 +314,14 @@ def compare(base: dict[str, dict], films: dict[str, dict], errors: dict[str, str
                 rises.append(f"{name}/{st}: length gap {w['gap']} -> {g['gap']}")
             if "image" in w and g.get("image", -1.0) < w["image"] - IMAGE_TOLERANCE:
                 failures.append(f"{name}/{st}: image {w['image']:.4f} -> {g.get('image', float('nan')):.4f}")
+            # The paired cameras' distance, where the baseline holds it.
+            for key, what in (("cam_yaw", "camera yaw gap"), ("cam_tr", "camera TR gap")):
+                if key not in w:
+                    continue
+                if g.get(key, 1 << 30) > w[key]:
+                    failures.append(f"{name}/{st}: {what} {w[key]} -> {g.get(key, 'none')}")
+                elif g[key] < w[key]:
+                    rises.append(f"{name}/{st}: {what} {w[key]} -> {g[key]}")
     return failures, rises
 
 
@@ -320,6 +350,9 @@ def propose(base: dict[str, dict], films: dict[str, dict]) -> dict[str, dict]:
             for key in ("reached", "rand", "image"):
                 if key in g:
                     w[key] = max(w.get(key, g[key]), g[key])
+            for key in ("cam_yaw", "cam_tr"):
+                if key in g:
+                    w[key] = min(w.get(key, g[key]), g[key])
     return dict(sorted(out.items()))
 
 
@@ -376,13 +409,19 @@ def self_test() -> int:
         "e": {"recording": "r", "image": 0.97, "states": {"results_hold": st(256, 1, 0)}},
         "f": {"recording": "r", "image": 0.5, "states": {"results_hold": st(256, 0, 256)}},
     }
-    failures, rises = compare(base, films, {"d": "no report"}, ["a", "b", "c", "d", "e", "f"])
+    # g: the field camera parts; h: it closes; an unheld baseline row checks nothing.
+    cam = lambda yaw, tr: st(181, 1, 0) | {"cam_yaw": yaw, "cam_tr": tr}
+    base |= {"g": {"recording": "r", "image": 0.97, "states": {"field": cam(0, 4)}},
+             "h": {"recording": "r", "image": 0.97, "states": {"field": cam(3, 40), "exit_fade": st(66, 1, 0)}}}
+    films |= {"g": {"recording": "r", "image": 0.97, "states": {"field": cam(0, 9)}},
+              "h": {"recording": "r", "image": 0.97, "states": {"field": cam(3, 0), "exit_fade": cam(9, 9)}}}
+    failures, rises = compare(base, films, {"d": "no report"}, ["a", "b", "c", "d", "e", "f", "g", "h"])
     bad = 0
-    want = ["b/results_hold", "c", "d", "e/field", "f"]
+    want = ["b/results_hold", "c", "d", "e/field", "f", "g/field"]
     if [x.split(":")[0] for x in failures] != want:
         print(f"self-test: failures {failures}")
         bad += 1
-    if [x.split(":")[0] for x in rises] != ["a/field"]:
+    if [x.split(":")[0] for x in rises] != ["a/field", "h/field"]:
         print(f"self-test: rises {rises}")
         bad += 1
     films["a"]["image"] = 0.9

@@ -1338,6 +1338,7 @@ impl World {
                                 amount: roll.clamp(0, i32::from(u16::MAX)) as u16,
                                 is_heal: false,
                                 is_crit: false,
+                                numeral_only: false,
                             });
                     }
                     Some(ticks::plasma_strike_tick(
@@ -1480,6 +1481,10 @@ impl World {
                                 amount: 1,
                                 is_heal: false,
                                 is_crit: false,
+                                // The leg adds to `+0x10` and writes the HP
+                                // itself (`0x801F8D78..0x801F8D9C`): no
+                                // finisher, so no readout flag.
+                                numeral_only: true,
                             });
                         let c = &mut self.battle_ctx;
                         c.cast_readout_cursor = (c.cast_readout_cursor + 1) & 7;
@@ -1664,6 +1669,7 @@ impl World {
                                 amount: roll.clamp(0, i32::from(u16::MAX)) as u16,
                                 is_heal: false,
                                 is_crit: false,
+                                numeral_only: false,
                             });
                     }
                     Some(arms::guilty_cross_tick(
@@ -2058,6 +2064,7 @@ impl World {
                                         amount: amount.min(u32::from(u16::MAX)) as u16,
                                         is_heal: false,
                                         is_crit: false,
+                                        numeral_only: false,
                                     },
                                 );
                             }
@@ -2234,6 +2241,7 @@ impl World {
                                         amount: amount.min(u32::from(u16::MAX)) as u16,
                                         is_heal: false,
                                         is_crit: false,
+                                        numeral_only: false,
                                     },
                                 );
                             }
@@ -2289,14 +2297,9 @@ impl World {
                     // The body rolls no wrapper: its one write is the kill's
                     // `sh zero, 0x14c`, and off that path the cast hits nothing.
                     self.casting.module_skips_fold = true;
-                    Some(ticks::ultimate_rave_tick(
-                        &mut ctx,
-                        &mut caster,
-                        &mut victim,
-                        kill,
-                    ))
+                    Some(ticks::ultimate_rave_tick(&mut ctx, &mut victim, kill))
                 }
-                925 => Some(ticks::spikefish_tick(&mut ctx, &mut caster)),
+                925 => Some(ticks::spikefish_tick(&mut ctx)),
                 927 => Some(ticks::juggernaut_tick(&mut ctx, &mut victim, None)),
                 949 => Some(ticks::water_crystals_tick(&mut ctx, &mut victim, None)),
                 // --- player Seru 0909..0913 ---
@@ -3002,6 +3005,7 @@ impl World {
                         amount: roll.clamp(0, i32::from(u16::MAX)) as u16,
                         is_heal: false,
                         is_crit: false,
+                        numeral_only: false,
                     });
             }
             // PROT 0959's hits clear the readout flag and its arm `0x0F`
@@ -3505,6 +3509,7 @@ impl World {
                 amount: share.clamp(0, i32::from(u16::MAX)) as u16,
                 is_heal: false,
                 is_crit: false,
+                numeral_only: false,
             });
         let dead = self.actors[v].battle.hp == 0;
         let index = hits

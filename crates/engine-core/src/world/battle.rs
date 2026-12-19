@@ -56,6 +56,7 @@ mod tutorial;
 mod validator_host;
 mod victory;
 mod voice_seek;
+pub mod weapon_trail;
 
 pub use actor_draw::{
     BATTLE_BODY_NCLIP, BattleActorDrawPlan, PARTY_BODY_RADIUS, battle_shadow_offset,

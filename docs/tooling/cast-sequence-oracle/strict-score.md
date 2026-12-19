@@ -96,14 +96,20 @@ its worst moment may not rank `.05` higher, and it may not hold fewer frames ide
 retail's. One binary gives a film the same score on every run. The margin allows a change that moves one
 polygon's rounding. A film run on other words or steps than its baseline's fails.
 
-`film-strict.py --gate --out DIR` is the full gate's step. It films the Seru and enemy sets forced,
-on retail's steps, from the recordings on the machine, and holds them to
+`film-strict.py --gate --out DIR` is the full gate's step. It films the Seru, enemy, arts, strike
+and item sets (`GATE_SETS`) forced, on retail's steps, from the recordings on the machine, and holds them to
 `scripts/ci/film-strict-baseline.json`, whose falls need a
 [ledger entry](../ratchet-integrity.md#a-baseline-may-not-loosen-silently) as any baseline's do. It
 keeps each film's report and `moments.png` and deletes its frames. `--propose JSON` writes the run
 as a candidate baseline. `--only FILM,..` films some of the gate's films the same way and holds them
 to their own rows; `--engine-env K=V` films them with a setting, the correction run a
 [film claim](../pixel-reasons.md#adding-a-reason) is measured on, held to no baseline.
+
+Of the strike set the gate films `50` of `170` (`GATE_FILMS`): one fight for each battle stage,
+and every fight that a rule shared by many was read from. `--sets SET,..` films whole batch files of
+`scripts/ci/film-sets/` the same way, so `--gate --sets strike` is the run to make after a change
+to a battle body, a reaction or a spark. A film with a baseline row is held to it, and one without
+is scored.
 
 ## The step agreement table
 

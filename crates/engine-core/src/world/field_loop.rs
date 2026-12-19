@@ -933,6 +933,7 @@ impl World {
         self.battle.steal_caption = None;
         self.battle.move_label_closed = false;
         self.battle.monster_move_label = None;
+        self.battle.cast_label_commit = None;
         // The turn-order keys are not rolled here. Retail's seeder
         // `FUN_801DA780` runs from the flow's round start (state `0x14`,
         // `jal 0x801da780` at `0x801D0ED8`; the back-attack arm of `0x0B`,
@@ -1209,6 +1210,19 @@ impl World {
             .and_then(|slot| self.actors.get_mut(usize::from(slot)))
         {
             actor.move_state.render_26 = heading;
+        }
+    }
+
+    /// Capture alignment: stand the player in a retail heading (`+0x26`,
+    /// `0` = -Z) and leave the arrival facing alone, so an entry script's
+    /// `4C 3A` still hands over the scene's own. The battle-end film's
+    /// child only.
+    pub fn seed_player_heading(&mut self, heading: i16) {
+        if let Some(actor) = self
+            .player_actor_slot
+            .and_then(|slot| self.actors.get_mut(usize::from(slot)))
+        {
+            actor.move_state.render_26 = heading.wrapping_add(0x800) & 0x0FFF;
         }
     }
 
@@ -1734,9 +1748,15 @@ impl World {
         // `SET 0x5C0` precedes `3E FF 03` by an eight-frame wait, and the
         // system loop's `0x5C0` test spawns the fight's outcome record - it
         // must see the flag only on the post-battle pass.
+        // The bit is the one the records left last frame: the system node
+        // stands ahead of them in the walk. `town0b` `P2[19]` and `P2[28]`
+        // close on `4C CD` / `21`, and the scene script snaps its zone pose
+        // a game frame later.
         if self.field_scripts_held_for_battle()
             || (!self.field_vm.system_pass_open
-                && (self.engaged_bit_holds_system_pass() || self.dialogue_owns_input()))
+                && (std::mem::take(&mut self.field_vm.engaged_ahead_of_records)
+                    || self.engaged_bit_holds_system_pass()
+                    || self.dialogue_owns_input()))
         {
             return None;
         }

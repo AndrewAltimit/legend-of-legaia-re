@@ -356,38 +356,23 @@ pub const fn crawl_line_left_x(text_advance: i32) -> i32 {
 pub const fn crawl_line_left_x_led(text_advance: i32, lead: i32) -> i32 {
     (0x140 - (text_advance + lead)) >> 1
 }
-/// Stage-space top row of the title card's first page. A card is the dialog
-/// pager's box without its frame, and retail recordings of `map01`'s card on
-/// the NA and the Spanish disc put its three lines' ink at `y = 92`, `107`
-/// and `122`: the pager's 15-line row pitch, the glyph cells two rows above
-/// their ink on the NA face.
-pub const CUTSCENE_CARD_TOP_Y: i32 = 90;
-/// Row pitch between title-card pages, in stage pixels: the dialog box's.
-pub const CUTSCENE_CARD_PITCH: i32 = 15;
-/// Stage-space left edge of a title card's lines. The lines share one left
-/// edge, as a box's rows do; both recordings start their ink at `x = 56`.
-pub const CUTSCENE_CARD_LEFT_X: i32 = 56;
-/// Rows the PAL dialog face's cells sit above their ink beyond the NA
-/// face's two: the Spanish recording's ink is on the NA recording's rows,
-/// and the face's capitals start one row lower in their cells.
-pub const CUTSCENE_CARD_PAL_LIFT: i32 = 1;
-
-/// The narration crawl and the title card in retail's **320x240 stage**
-/// pixels, for both play hosts to scale through their stage transform
+/// The narration crawl in retail's **320x240 stage** pixels, for both play
+/// hosts to scale through their stage transform
 /// ([`crate::scale_stage_text_draws`]).
 ///
 /// `crawl` is each visible roller line as `(text, top_y)` with `top_y` in the
-/// PSX framebuffer's 240 lines (`NarrationLine::y`); `card` is the title
-/// card's pages in order. A crawl line sits where the roller draws it
-/// ([`crawl_line_left_x`]); a card page starts at
-/// [`CUTSCENE_CARD_LEFT_X`]. Both draw at the font's own 1x glyph size - the retail
-/// crawl (`FUN_80037174`) prints one 16-line-pitch row of stage-sized glyphs,
-/// so a host that scales only the row's Y into its surface draws the glyphs a
-/// fraction of retail's size and the rows further apart than 16 stage lines.
+/// PSX framebuffer's 240 lines (`NarrationLine::y`). A crawl line sits where
+/// the roller draws it ([`crawl_line_left_x`]), at the font's own 1x glyph
+/// size - the retail crawl (`FUN_80037174`) prints one 16-line-pitch row of
+/// stage-sized glyphs, so a host that scales only the row's Y into its
+/// surface draws the glyphs a fraction of retail's size and the rows further
+/// apart than 16 stage lines.
+///
+/// A title card is not drawn here: it is the dialog pager's box, and the
+/// hosts draw it as one (`World::card_pager_panel`).
 pub fn cutscene_text_stage_draws(
     font: &legaia_font::Font,
     crawl: &[(&str, i32)],
-    card: &[&str],
     color: [f32; 4],
 ) -> Vec<TextDraw> {
     let mut out = Vec::new();
@@ -399,17 +384,6 @@ pub fn cutscene_text_stage_draws(
         let left_x =
             crawl_line_left_x_led(layout.advance_x as i32, font.crawl_lead_advance() as i32);
         out.extend(text_draws_for(&layout, (left_x, y), color));
-    }
-    // A card's lines are the pager's: padded by its glyph pad (the dialog
-    // face on a PAL disc), left-aligned on the box's column.
-    let lift = CUTSCENE_CARD_PAL_LIFT * font.crawl_glyph_pad() as i32;
-    for (i, text) in card.iter().enumerate() {
-        if text.is_empty() {
-            continue;
-        }
-        let y = CUTSCENE_CARD_TOP_Y - lift + CUTSCENE_CARD_PITCH * i as i32;
-        let layout = font.layout_ascii_padded(text, legaia_font::measure::DIALOG_GLYPH_PAD);
-        out.extend(text_draws_for(&layout, (CUTSCENE_CARD_LEFT_X, y), color));
     }
     out
 }
@@ -423,7 +397,7 @@ mod cutscene_text_tests {
         let font = legaia_font::Font::placeholder();
         let text = "abc";
         let width = font.layout_ascii(text).advance_x as i32;
-        let draws = cutscene_text_stage_draws(&font, &[(text, 100), (text, 116)], &[], [1.0; 4]);
+        let draws = cutscene_text_stage_draws(&font, &[(text, 100), (text, 116)], [1.0; 4]);
         assert!(!draws.is_empty());
         let lefts: Vec<i32> = draws.iter().map(|d| d.dst.0).collect();
         assert_eq!(*lefts.iter().min().unwrap(), crawl_line_left_x(width));
@@ -455,22 +429,10 @@ mod cutscene_text_tests {
     }
 
     #[test]
-    fn rows_outside_the_stage_are_dropped_and_card_rows_follow_the_band() {
+    fn rows_outside_the_stage_are_dropped() {
         let font = legaia_font::Font::placeholder();
         assert!(
-            cutscene_text_stage_draws(&font, &[("abc", -1), ("abc", 233)], &[], [1.0; 4])
-                .is_empty()
-        );
-        let card = cutscene_text_stage_draws(&font, &[], &["abc", "abc"], [1.0; 4]);
-        let mut tops: Vec<i32> = card.iter().map(|d| d.dst.1).collect();
-        tops.sort_unstable();
-        tops.dedup();
-        assert_eq!(
-            tops,
-            vec![
-                CUTSCENE_CARD_TOP_Y,
-                CUTSCENE_CARD_TOP_Y + CUTSCENE_CARD_PITCH
-            ]
+            cutscene_text_stage_draws(&font, &[("abc", -1), ("abc", 233)], [1.0; 4]).is_empty()
         );
     }
 }

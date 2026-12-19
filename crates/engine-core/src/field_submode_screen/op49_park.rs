@@ -65,9 +65,11 @@ impl World {
         }
         if let Some(tl) = self.cutscene.timeline.as_mut() {
             rewind(&mut tl.held_box);
+            rewind(&mut tl.card_held_box);
         }
         for tl in &mut self.field_vm.helper_contexts {
             rewind(&mut tl.held_box);
+            rewind(&mut tl.card_held_box);
         }
     }
 

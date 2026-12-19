@@ -595,6 +595,36 @@ impl ViewCells {
                     .points_beside_column(corners.iter().map(|p| p.map(|c| c.round() as i32))))
     }
 
+    /// Under a widescreen guard, the cells next to ground cell `(col, row)`
+    /// on the way to the 4:3 window, one per axis it lies outside of; none
+    /// for a cell of that window, or with no guard.
+    ///
+    /// The guard leaves out a cell that straddles the column's edge, so one
+    /// behind it, wholly beside the column, stood on nothing: `retona`
+    /// `P2[10]`'s cliff hung in the sky as a slab with a strip of sky under
+    /// it. [`crate::field_ground::crop_indices`] draws a grown cell only
+    /// where the cells these name draw too.
+    pub fn ground_toward_window(&self, col: i32, row: i32) -> [Option<(i32, i32)>; 2] {
+        let Some(column) = self.column else {
+            return [None; 2];
+        };
+        let cols = (i32::from(column.window[2]) - i32::from(column.window[0])).max(1);
+        let rows = (i32::from(column.window[3]) - i32::from(column.window[1])).max(1);
+        let inward = |v: i32, lo: i32, n: i32| match v {
+            v if v < lo => v + 1,
+            v if v >= lo + n => v - 1,
+            v => v,
+        };
+        let (c, r) = (
+            inward(col, column.first[0], cols),
+            inward(row, column.first[1] - 1, rows),
+        );
+        [
+            (c != col).then_some((c, row)),
+            (r != row).then_some((col, r)),
+        ]
+    }
+
     /// [`Self::ground_visible`] on the window alone.
     fn ground_visible_in_window(&self, col: i32, row: i32) -> bool {
         let cols = (i32::from(self.window[2]) - i32::from(self.window[0])).max(1);
@@ -1191,5 +1221,92 @@ mod tests {
         // Grown, far to the side: the margin draws it.
         assert!(wide.decoration_visible(78, 64, 0));
         assert!(wide.ground_visible(78, 64));
+    }
+    /// A grown ground cell draws only on an unbroken run of drawn cells from
+    /// the 4:3 window: one behind a cell the column leaves out would hang
+    /// over the gap. A cell the map has no quad for breaks no run.
+    #[test]
+    fn a_grown_ground_cell_stands_on_a_run_from_the_window() {
+        use crate::field_ground::crop_indices;
+        use legaia_engine_camera::psx_camera::FieldCameraView;
+        use std::collections::HashSet;
+        let view = FieldCullView {
+            focus_stored: [-8256, -8256],
+            attr_box: [0, 0, 127, 127],
+            window: [-6, -4, 6, 6],
+        };
+        let yaw = 0.6;
+        let inner = view_cells(&view);
+        let eye = EyeProjection::of_view(&FieldCameraView {
+            focus: [8256.0, 0.0, 8256.0],
+            pitch: 0.2,
+            yaw,
+            roll: 0.0,
+            h: 256.0,
+            tr_eye: [0.0, 0.0, 1400.0],
+        });
+        let wide = ViewCells {
+            column: Some(WideColumn::new(&inner, eye)),
+            ..view_cells(&FieldCullView {
+                window: wide_ground_window(view.window, 2.0, yaw),
+                ..view
+            })
+        };
+        // One flat quad a cell, but for the hole `missing` names.
+        let drawn = |cells: &ViewCells, missing: Option<(i32, i32)>| {
+            let (mut positions, mut indices) = (Vec::new(), Vec::new());
+            for (c, r) in (40..90).flat_map(|c| (40..90).map(move |r| (c, r))) {
+                if missing == Some((c, r)) {
+                    continue;
+                }
+                let base = positions.len() as u32;
+                for (x, z) in [(c, r), (c + 1, r), (c, r + 1), (c + 1, r + 1)] {
+                    positions.push([x as f32 * 128.0, 0.0, z as f32 * 128.0]);
+                }
+                indices.extend([0, 1, 2, 2, 1, 3].map(|i| base + i));
+            }
+            let quad = |q: &[u32]| {
+                let p = positions[*q.iter().min().unwrap() as usize];
+                ((p[0] / 128.0) as i32, (p[2] / 128.0) as i32)
+            };
+            let corners = |q: &[u32]| q.iter().map(|&i| positions[i as usize]).collect::<Vec<_>>();
+            let alone: HashSet<_> = indices
+                .chunks(6)
+                .filter(|q| {
+                    let (c, r) = quad(q);
+                    cells.ground_quad_visible(c, r, &corners(q))
+                })
+                .map(quad)
+                .collect();
+            let kept: HashSet<_> = crop_indices(&positions, &indices, Some(cells))
+                .chunks(6)
+                .map(quad)
+                .collect();
+            (alone, kept)
+        };
+        let (alone, kept) = drawn(&wide, None);
+        assert!(kept.is_subset(&alone) && kept.len() < alone.len());
+        for &(c, r) in &kept {
+            for n in wide.ground_toward_window(c, r).into_iter().flatten() {
+                assert!(kept.contains(&n), "({c}, {r}) hangs past {n:?}");
+            }
+        }
+        let (retail, _) = drawn(&inner, None);
+        assert!(
+            retail.is_subset(&kept),
+            "the 4:3 window's own cells all draw"
+        );
+        assert!(kept.len() > retail.len(), "and the margins still fill");
+        // A hole in the map next to the window leaves the cells past it.
+        let past = *kept
+            .iter()
+            .find(|&&(c, r)| wide.ground_toward_window(c, r) != [None; 2])
+            .unwrap();
+        let hole = wide.ground_toward_window(past.0, past.1)[0]
+            .or(wide.ground_toward_window(past.0, past.1)[1]);
+        assert!(drawn(&wide, hole).1.contains(&past));
+        // No guard, no second look.
+        let (alone, kept) = drawn(&inner, None);
+        assert_eq!(alone, kept);
     }
 }

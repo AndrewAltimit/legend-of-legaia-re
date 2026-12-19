@@ -227,6 +227,25 @@ pub fn compose_screen_prims(
     pause_wipe: Option<u8>,
     host: HostScreenPrims,
 ) -> (Vec<ScreenPrim>, Vec<ScreenPrim>) {
+    let rule = host.line_walk;
+    let (mut under, mut over) = compose_screen_packets(world, menu, pause_wipe, host);
+    // In PSX mode the packets reach the GPU, which reads each coordinate as
+    // a signed 11-bit field (`screen_prim::gpu_wrap_packets`).
+    if let Some(rule) = rule {
+        let redux = rule == legaia_render_kernels::gpu_line::LineRule::PcsxRedux;
+        legaia_render_kernels::screen_prim::gpu_wrap_packets(&mut under, redux);
+        legaia_render_kernels::screen_prim::gpu_wrap_packets(&mut over, redux);
+    }
+    (under, over)
+}
+
+/// [`compose_screen_prims`]'s packets as the emitters wrote them.
+fn compose_screen_packets(
+    world: &World,
+    menu: &MenuRuntime,
+    pause_wipe: Option<u8>,
+    host: HostScreenPrims,
+) -> (Vec<ScreenPrim>, Vec<ScreenPrim>) {
     let HostScreenPrims {
         transition,
         battle_fx,

@@ -145,7 +145,7 @@ A `--physical` film of `battle_map01_lippian_kiss_of_death_mid_cast` reads `.815
 An odd word is a miss that marks Numb, and an even word is a hit (`andi v0,v0,0x1` / `beq` to the hit branch at `0x801F8CC8`). Both branches leave arm 4 for arm 5, so the generic presentation decode cannot tell them apart.
 
 - **Miss.** It raises the message bar (`0x800774AC = 0x801F9A9C`, `FUN_801D8DE8(0x5B, 0)` at `0x801F8CD4..0x801F8CE0`) and throws no numeral. The port raises the line by hand (`MESSAGE_BAR_BODIES_PORTED_BY_HAND`, `KISS_OF_DEATH_MISS_LINE`).
-- **Hit.** It writes one point of damage and throws a `1` over the victim: `FUN_801F44A0(1, seat)` at `0x801F8D6C`, behind the Stone guard at `0x801F8D60` that also gates the HP write (`World::run_cast_module_code`'s PROT 0955 arm). It is also the only branch that cues sound. Grade `disassembly`.
+- **Hit.** It writes one point of damage and throws a `1` over the victim: `FUN_801F44A0(1, seat)` at `0x801F8D6C`, behind the Stone guard at `0x801F8D60` that also gates the HP write (`World::run_cast_module_code`'s PROT 0955 arm). It is also the only branch that cues sound. The leg adds the point to `+0x10` and writes the HP itself (`0x801F8D78..0x801F8D9C`) with no damage finisher behind it, so nothing raises the readout flag `DAT_8007B64C` and no `DAMAGE` line opens: both recordings show the victim alone through arm 5 and the HP-bar settle. Port: `BattleHitFx::numeral_only`, which `BattleHud::push_numeral` takes without the cluster count. Grade `disassembly` + `capture`.
 
 With the victim hidden until arm 3's cut, the line on the miss only and one draw on the leaving pass, the film reads `.848` (arm 5 `.883` against `.770`, the HP-bar settle `0x51` `.793` against `.688`). Grade `disassembly` + `capture`.
 

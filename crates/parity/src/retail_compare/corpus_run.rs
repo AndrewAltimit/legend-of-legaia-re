@@ -527,6 +527,11 @@ pub(super) fn run_one(
                     // never read, and the gate's record never reaches its
                     // phase by the deadline. A harness seat.
                     env.push(("LEGAIA_DIAG_IMMEDIATE_PAD", "1".to_string()));
+                    // Retail's voice line is off the drive: the unpriced
+                    // replay does not wait for its own.
+                    if retail.xa_drive_left == Some(0) {
+                        env.push(("LEGAIA_SEAT_XA_SPENT", "1".to_string()));
+                    }
                     // A gate on a clip latch (the player's or another
                     // actor's) is met on the RAM's cursor, and a text gate mid-page on the RAM's pager
                     // phase, neither with a wait to take the lag off: the

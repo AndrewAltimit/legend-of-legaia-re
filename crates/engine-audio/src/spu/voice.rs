@@ -84,6 +84,10 @@ pub struct Voice {
     /// Base address (bytes) into SPU RAM where this voice's ADPCM stream
     /// starts. Set by libspu `SpuSetVoiceStartAddr`.
     pub start_addr: u32,
+    /// Where this voice's reads pass into the reverb work area, when it was
+    /// keyed inside a bank that overruns into it
+    /// ([`super::ram::TailAlias`]); latched at key-on.
+    pub tail_boundary: Option<u32>,
     /// Loop-back address. Latched on the first block with `loop_start`,
     /// or set explicitly. `None` means "no loop set" - when an end-flag
     /// block plays out the voice will go silent.
@@ -142,6 +146,7 @@ impl Default for Voice {
     fn default() -> Self {
         Self {
             start_addr: 0,
+            tail_boundary: None,
             loop_addr: None,
             pitch: PITCH_UNITY,
             vol_left: 0x3FFF,
@@ -214,6 +219,7 @@ impl Voice {
     /// envelope into the Attack phase.
     pub fn key_on(&mut self, ram: &SpuRam) {
         self.cur_block_addr = self.start_addr;
+        self.tail_boundary = ram.tail_boundary_for(self.start_addr);
         self.sample_idx = 3;
         self.sample_frac = 0;
         self.resume_next = None;
@@ -246,6 +252,7 @@ impl Voice {
         self.decoder.prev1 = at.prev.0;
         self.decoder.prev2 = at.prev.1;
         self.cur_block_addr = at.block_addr;
+        self.tail_boundary = None;
         match at.before_block {
             Some(tail) => {
                 let start = SAMPLES_PER_BLOCK - tail.len();
@@ -397,7 +404,7 @@ impl Voice {
     /// Decode the block at `cur_block_addr` into `block_pcm`. Sets
     /// `has_block = false` on bad-header (treats as EOS).
     fn fetch_block(&mut self, ram: &SpuRam) {
-        let bytes = ram.slice(self.cur_block_addr, BLOCK_BYTES as u32);
+        let bytes = ram.block(self.cur_block_addr, self.tail_boundary, BLOCK_BYTES as u32);
         if bytes.len() < BLOCK_BYTES {
             self.has_block = false;
             return;
@@ -424,7 +431,7 @@ impl Voice {
             self.fetch_block(ram);
             return;
         }
-        let bytes = ram.slice(self.cur_block_addr, BLOCK_BYTES as u32);
+        let bytes = ram.block(self.cur_block_addr, self.tail_boundary, BLOCK_BYTES as u32);
         let flag = if bytes.len() >= 2 { bytes[1] } else { 0 };
         let end = flag & 0x01 != 0;
         let repeat = flag & 0x02 != 0;

@@ -86,15 +86,20 @@ impl PlayWindowApp {
     /// The field message layer's chrome sprites (gradient fills, gold
     /// 9-slice frames, hand cursors), sampled from the resident system-UI
     /// atlas and composited in the menu-chrome sprite slot, under the text
-    /// layer. Empty without the atlas and under the boot UI.
+    /// layer, and the pieces of the layer on a slide past the stage's side.
+    /// Empty without the atlas and under the boot UI.
     pub(in crate::window) fn dialog_chrome_sprite_draws(
         &self,
         surface_w: u32,
         surface_h: u32,
-    ) -> Vec<legaia_engine_ui::SpriteDraw> {
+    ) -> (
+        Vec<legaia_engine_ui::SpriteDraw>,
+        Vec<legaia_engine_ui::ui_layout::Glide>,
+    ) {
         if self.save_menu.is_none() || self.boot_ui.is_active() {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         }
-        self.field_message_frame(surface_w, surface_h).sprites
+        let frame = self.field_message_frame(surface_w, surface_h);
+        (frame.sprites, frame.glides)
     }
 }

@@ -560,10 +560,26 @@ impl World {
                                 // (`4C E0 00`, the instant-page latch) loads
                                 // whole and waits its `120` from the next
                                 // frame, pager states `2` then `0x19`.
+                                // An op `0x4F` there seats its frame
+                                // style and origin: `map01` `P2[38]` runs
+                                // `4F 01 38 5A` between its press and its
+                                // lines, `jouine` `P2[16]` a `4C E0 00` and
+                                // then `4F 01 58 58`.
                                 let mut at = pc + 5;
-                                while at + 3 <= line && tl.bytecode[at..at + 2] == [0x4C, 0xE0] {
-                                    host.world.write_dialog_window_format(tl.bytecode[at + 2]);
-                                    at += 3;
+                                loop {
+                                    if at + 3 <= line && tl.bytecode[at..at + 2] == [0x4C, 0xE0] {
+                                        host.world.write_dialog_window_format(tl.bytecode[at + 2]);
+                                        at += 3;
+                                    } else if at + 4 <= line && tl.bytecode[at] == 0x4F {
+                                        host.world.dialog.box_register.write(
+                                            tl.bytecode[at + 1],
+                                            tl.bytecode[at + 2],
+                                            tl.bytecode[at + 3],
+                                        );
+                                        at += 4;
+                                    } else {
+                                        break;
+                                    }
                                 }
                                 host.world.apply_dialog_window_format(&mut panel);
                                 tl.card_pager = Some((panel, auto, site_end));
@@ -608,9 +624,13 @@ impl World {
                         // is that same box, so its pages give way to the
                         // line; left up, the card would keep the field's pad
                         // neutral under a box that waits for the player.
+                        // Both slots are taken: a held card left behind would
+                        // be drawn again once this box closed.
+                        let card_rows = tl.card_held_box.take();
+                        let held = card_rows.or(tl.held_box.take());
                         let mut panel =
                             legaia_engine_field::inline_dialogue::HeldBox::next_line_panel(
-                                tl.held_box.take(),
+                                held,
                                 &tl.bytecode,
                                 pc,
                             );
@@ -754,6 +774,31 @@ impl World {
                                 || tl.npc_faces.iter().any(|f| f.slot == slot)
                                 || tl.npc_facings.iter().any(|f| f.slot == Some(slot))
                         });
+                // A placed object's leg holds its halt bit the same way
+                // (`World::arm_object_glide_leg` raises `0x400` on the
+                // object's context and the kernel clears it as it lands), and
+                // the dispatcher's refusal reads whichever actor the id
+                // resolves to. `tunnelc` `P2[6]` walks the raft (object `3`)
+                // and the player in pairs, `C1 03 00 82` then `C1 F8 00 82`:
+                // retail's record stops on the next op aimed at `3`
+                // (`+0xA5`, `+0x8F6`, `+0x90C`), ahead of the player's.
+                // REF: FUN_801DE840 (0x801DE90C..0x801DE944)
+                let own_object_leg_target = opcode_byte & 0x80 != 0
+                    && !(opcode_byte & 0x7F == 0x32 && tl.bytecode.get(pc + 2) == Some(&0x0A))
+                    && vm::field::peek_extended(&tl.bytecode, pc)
+                        .filter(|&t| t != 0xF8 && t != 0xFB)
+                        .and_then(|t| {
+                            legaia_engine_field::field_channels::resolve_target(&channels, t)
+                        })
+                        .is_some_and(|ci| {
+                            channels[ci].object_bind
+                                && channels[ci].ctx.flags & 0x400 != 0
+                                && host
+                                    .world
+                                    .field_vm
+                                    .object_glide_legs
+                                    .contains_key(&channels[ci].ctx.script_id)
+                        });
                 // The engaged actor's own leg in flight: as in the talk runner
                 // (`InlineDialogue::own_turn`), plain ops run on, another
                 // acquire on it waits, and `33 0A` spins on the bit the leg
@@ -787,7 +832,11 @@ impl World {
                         }
                     }
                 }
-                if halted_target || own_glide_target || own_npc_glide_target {
+                if halted_target
+                    || own_glide_target
+                    || own_npc_glide_target
+                    || own_object_leg_target
+                {
                     tl.frames = tl.frames.saturating_sub(1);
                     break;
                 }
@@ -1695,6 +1744,7 @@ impl World {
                     }
                     let clip_words = (channels[ci].ctx.local_flags, channels[ci].ctx.field_6a);
                     let class_before = channels[ci].ctx.flags;
+                    let y_before = channels[ci].ctx.world_y;
                     let r = vm::field::step_with_caller(
                         &mut host,
                         &mut channels[ci].ctx,
@@ -1726,6 +1776,19 @@ impl World {
                             .field_vm
                             .pending_engagements
                             .push(channels[ci].placement_index);
+                    }
+                    // A held height (`CC <id> 42` under `+0x10 & 0x20000000`)
+                    // is the placement's `+0x16` at once: a clone this slice
+                    // takes stands at it, before the placement's own tick.
+                    if !channels[ci].object_bind
+                        && channels[ci].ctx.flags & 0x2000_0000 != 0
+                        && channels[ci].ctx.world_y != y_before
+                        && let Ok(slot) = u8::try_from(channels[ci].placement_index)
+                    {
+                        host.world
+                            .npcs
+                            .glide_y
+                            .insert(slot, channels[ci].ctx.world_y as i16);
                     }
                     // A poke at a placed object's clip words reaches the
                     // clip it already plays - no `A2` needs to follow.

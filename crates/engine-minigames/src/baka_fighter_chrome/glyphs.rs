@@ -49,6 +49,7 @@ pub fn glyph_draw(x: i16, y: i16, index: i32, brightness: i32, size: i32) -> Chr
         brightness,
         size,
         glyph: Some(index),
+        slide: 0,
     }
 }
 

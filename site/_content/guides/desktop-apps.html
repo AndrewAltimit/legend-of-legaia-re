@@ -109,14 +109,14 @@
   </figure>
   <h4 id="port-launcher-first-run">Choosing the disc</h4>
   <ol>
-    <li>On the first start, the launcher offers a disc you already opened in Legaia Explorer, or one it finds in Downloads, the Desktop, Documents or its own folder (<em>Found your disc: Legend of Legaia (USA)</em>). Press <em>Play</em> to start on it, or <em>Use this disc</em> to select it without starting.</li>
+    <li>On the first start, the launcher offers a disc you already opened in Legaia Explorer, or one it finds in Downloads, the Desktop, Documents or its own folder (<em>Found your disc: Legend of Legaia (USA)</em>; the USA disc when it finds several releases). Press <em>Play</em> to start on it, or <em>Use this disc</em> to select it without starting.</li>
     <li>Otherwise, pick your <code>.bin</code> or <code>.cue</code> with <em>Choose disc...</em> (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drag it onto the window, or paste its path (<kbd>Ctrl</kbd>+<kbd>V</kbd>).</li>
     <li>Press <em>Play</em>. The first start on a computer, or after a graphics driver update, can take half a minute while the game prepares its graphics, and a loading bar shows the progress. Later starts take a second or two.</li>
   </ol>
   <p>The launcher remembers the last few discs. To switch back to one, right-click <em>Choose disc...</em> or press <kbd>Shift</kbd>+<kbd>Enter</kbd> on it. If your disc has been moved or no longer opens, and a good copy is in one of the folders above, the launcher offers that copy and says what was wrong with the old one.</p>
   <p>With a controller, or on a desktop without a file window, <em>Choose disc...</em> opens the launcher's own file finder. Open folders with Cross until you reach the <code>.bin</code> or <code>.cue</code>, then press Cross on it. The finder marks other releases of the game as <em>Wrong disc</em>.</p>
   <h4 id="port-launcher-screen">Buttons</h4>
-  <p>The disc card at the top says whether the disc is ready, or what is wrong with it. The help box under the buttons explains the selected item. On a larger window it also lists the option sections and how many settings you changed in each; click one to go to it.</p>
+  <p>The disc card at the top says whether the disc is ready, or what is wrong with it. The help box under the buttons explains the selected item. On a window much taller than 4:3 (1280x1024, for example) it also lists the option sections and how many settings you changed in each; click one to go to it. A 4:3 or widescreen window, at any size, has no room for that list.</p>
   <dl class="kv terms">
     <dt><em>Continue...</em> / <em>Recent</em></dt><dd><p>Lists your saves, and the discs and memory cards you used before. Press <kbd>Enter</kbd> on a save to start the game on it without the title screen.</p><p><em>Find a disc on this computer...</em> opens the file finder; <kbd>Backspace</kbd> goes up a folder. With a controller, the finder also opens memory cards and expansion packs, and lists the memory-card folders of DuckStation, Mednafen, RetroArch and ePSXe.</p></dd>
     <dt><em>Update to x.y.z</em></dt><dd>Appears beside <em>Play online</em> when a newer release is out (as <em>Update x.y.z</em> where there is less room). It downloads the release, checks it, installs it over the release folder and opens the launcher again. Settings and saves are kept.</dd>
@@ -295,7 +295,7 @@
     <li><em>Export session</em> writes the current game to an <code>.lgsf</code> file in the saves folder. The browser play page can import it.</li>
     <li><em>Copy report</em> copies what a bug report needs: version, system, scene, settings and the end of the log. It contains no game data.</li>
     <li><em>Back to title</em> returns to the title screen when you press it twice.</li>
-    <li><em>Expansion pack</em> loads another installed pack.</li>
+    <li><em>Expansion pack</em> loads another installed pack, and its <em>None</em> turns the pack off. Neither works during a fight, a movie or an open menu, or on one of the pack&rsquo;s own maps.</li>
     <li>The party, battle music and teach-a-spell rows change those for the current game.</li>
     <li><em>Start a battle here</em> starts a battle with the scene's first encounter formation.</li>
     <li>Each minigame, the dance tutorial, the game-mode picker and the card menu has its own row.</li>
@@ -456,7 +456,7 @@
   </figure>
   <ul class="bullets">
     <li><em>Update to x.y.z</em> appears beside <em>Play</em> when a newer release is out. It downloads, checks and installs it, and opens Explorer again. Settings and saves are kept.</li>
-    <li><em>View</em> has the <em>Menu colours</em> (<em>System</em>, <em>Light</em> or <em>Dark</em>, shared with the game's launcher), the zoom (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>) and the <em>Export folder</em>, which <em>Change...</em> sets.</li>
+    <li><em>View</em> has the <em>Menu colours</em> (<em>System</em>, <em>Light</em> or <em>Dark</em>, shared with the game's launcher), the zoom (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>) and the <em>Export folder</em>, which <em>Change...</em> sets. On a 1440p or 4K screen that your desktop leaves at 100% scaling, the first start opens at 150% or 200% zoom in a window to match.</li>
     <li>An error appears as a red banner until you press <em>Dismiss</em>. <em>Copy</em> copies its text for a bug report, and <em>Show log</em> appears when the game stopped with an error.</li>
     <li><em>About</em> (<kbd>F1</kbd>) shows the version, the keyboard shortcuts and where the third-party licenses are.</li>
   </ul>

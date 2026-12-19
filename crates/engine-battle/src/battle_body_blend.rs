@@ -147,14 +147,15 @@ pub fn draw_colour_flat_bank(word: u32) -> bool {
     word & 0x0400_0000 != 0
 }
 
-/// Take a bank-2 body's packets for flat ones: drop the Gouraud packet-kind
-/// tag its TMD groups carry ([`legaia_tmd::mesh::TSB_GOURAUD_BIT`]), which
-/// the PCSX-Redux instrument dithers by, and tag the quads `FT4`
-/// ([`legaia_tmd::mesh::TSB_FLAT_QUAD_BIT`], read on a quad alone), which it
-/// walks whole where it splits a `GT4`.
+/// Take a bank-2 body's packets for flat ones: tag the quads `FT4`
+/// ([`legaia_tmd::mesh::TSB_FLAT_QUAD_BIT`]), which the PCSX-Redux instrument
+/// walks whole where it splits a `GT4`. A Gouraud group keeps its own tag
+/// ([`legaia_tmd::mesh::TSB_GOURAUD_BIT`]) beside it: the flat tag outranks it
+/// for the packet's kind, and the pair names the leaf, whose winding test
+/// differs.
 pub fn apply_flat_bank(cba_tsb: &mut [[u16; 2]]) {
     for ct in cba_tsb {
-        ct[1] = (ct[1] & !legaia_tmd::mesh::TSB_GOURAUD_BIT) | legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
+        ct[1] |= legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
     }
 }
 
@@ -223,7 +224,7 @@ mod tests {
         let mut ct = [[0x7980, 0x8035 | g], [0x7980, 0x0015]];
         apply_flat_bank(&mut ct);
         let q = legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
-        assert_eq!(ct, [[0x7980, 0x8035 | q], [0x7980, 0x0015 | q]]);
+        assert_eq!(ct, [[0x7980, 0x8035 | g | q], [0x7980, 0x0015 | q]]);
     }
 
     #[test]

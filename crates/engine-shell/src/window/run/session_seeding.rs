@@ -538,6 +538,13 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
             })
             .collect();
     }
+    // `LEGAIA_SEAT_CYCLER_STEP=<vsyncs>`: the recording's own pass step,
+    // which a seeded cycler's lead runs at
+    // (`BattleState::stage_cycler_lead_step`).
+    world.battle.stage_cycler_lead_step = std::env::var("LEGAIA_SEAT_CYCLER_STEP")
+        .ok()
+        .and_then(|v| v.parse::<u8>().ok())
+        .filter(|&s| s > 0);
     // `LEGAIA_SEAT_ELEMENT_ROLL=<n>`: the roll the state's Element Change
     // accepted (`BattleState::element_roll_seed`).
     if let Some(n) = std::env::var("LEGAIA_SEAT_ELEMENT_ROLL")
@@ -797,6 +804,26 @@ pub(super) fn apply_debug_seat_env(session: &mut NativeSession) {
     }
 }
 
+/// `LEGAIA_SEAT_PLAYER_RIG=<model>:<party bank>:<override>` (the
+/// retail-compare image channel): a state's script-swapped player body
+/// (`World::seed_player_rig`).
+pub(super) fn apply_capture_player_rig(session: &mut NativeSession) {
+    let Ok(v) = std::env::var("LEGAIA_SEAT_PLAYER_RIG") else {
+        return;
+    };
+    let mut f = v.split(':');
+    let rig = (|| {
+        Some((
+            f.next()?.parse().ok()?,
+            f.next()? == "1",
+            f.next()?.parse().ok()?,
+        ))
+    })();
+    if let Some((model, party, over)) = rig {
+        session.host.world.seed_player_rig(model, party, over);
+    }
+}
+
 /// The retail-compare image channel's palette seeds: a retail state's live
 /// CLUT-cell cycler snapshots (`LEGAIA_SEAT_CLUT_FX`) and its scroller rects
 /// with their captured texels (`LEGAIA_SEAT_VRAM_RECTS=<file>`).
@@ -913,7 +940,7 @@ pub(super) fn apply_rng_seed_env(session: &mut NativeSession) {
                 |h| u32::from_str_radix(h, 16).ok(),
             );
         if let Some(seed) = seed {
-            session.host.world.rng_state = seed;
+            session.host.world.seed_rand(seed);
             log::info!("play-window: LEGAIA_RNG_SEED reseeded the world RNG to {seed:#010x}");
         }
     }

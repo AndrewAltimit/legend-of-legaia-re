@@ -12,7 +12,7 @@
 
   const {
     padMaskOf, azimuthUnits, PLAYER_MESH_ID, A2R, TILE_MESH_BASE,
-    DYN_ACTOR_MESH_BASE, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
+    DYN_ACTOR_MESH_BASE, CLONE_MESH_BASE, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
     FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, FIELD_FX_PART_RUN_BASE, BATTLE_FX_MODEL_BASE,
     uploadFxStream,
   } = window.LegaiaPlayShared;
@@ -652,6 +652,15 @@
          * keeps the f32 pose, the native `LEGAIA_DIAG_FLOAT_ACTORS` probe. */
         exact: !!this.psxRender && !window.__psxFloatActors,
       });
+      if (typeof rt.play_field_clones_live === 'function' && rt.play_field_clones_live()) {
+        if (!this._cloneMeshes) this._cloneMeshes = new Map();
+        window.LegaiaFieldActors.clones(this.renderer, rt, this._actorApi, CLONE_MESH_BASE,
+          this._cloneMeshes, draws, {
+            debugCamera: !!this.debugCamera,
+            extra: { noOccl: true },
+            exact: !!this.psxRender && !window.__psxFloatActors,
+          });
+      }
 
       /* Tile board (field-VM op 0x49). A board is installed at RUNTIME by the
        * scene's script, not at scene load, so the upload is checked here per
@@ -876,6 +885,9 @@
       } else if (typeof rt.play_taa_idle === 'function') {
         rt.play_taa_idle();
       }
+      /* An upscaled frame the resolve did not take (a pass that failed, a
+       * frame that stopped short) still reaches the canvas, stretched. */
+      if (this.renderer.taaTarget && this.renderer.taaTarget.live) this.renderer.taaTarget.endStretched();
       /* Spatial post-processing (anti-aliasing, sharpening, the colour grade
        * - an enhancement, off by default, the native renderer's post chain
        * twin): over the bloomed, temporally resolved 3D frame, under the
@@ -1147,15 +1159,24 @@
       if (typeof rt.play_set_link_lead_place === 'function') {
         rt.play_set_link_lead_place(this.renderer.linkLeadPlace || 0);
       }
+      if (typeof rt.play_set_link_npc_places === 'function' && this.renderer.linkNpcSlots) {
+        rt.play_set_link_npc_places(this.renderer.linkNpcSlots, this.renderer.linkNpcPlaces);
+      }
       const ranks = rc.ranks;
       const terrainRanks = rc.terrain;
       const EFFECT_RANK = 1 << 16;
       const ACTOR_RANK = 2 << 16;
+      const npcRanked = typeof rt.play_npc_link_rank === 'function';
       for (const d of draws) {
-        if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;
+        if (d.linkRank !== undefined) d.linkClass = d.linkRank;
+        else if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;
         else if (d.terrainIdx !== undefined && terrainRanks) {
           d.linkClass = terrainRanks[d.terrainIdx] | 0;
-        } else if (d.npcSlot !== undefined) d.linkClass = ACTOR_RANK;
+        } else if (d.npcSlot !== undefined) {
+          /* A placement's place on the actor list: the spawn loop's order,
+           * or the tail after a seat relinked it (field_npc_link_rank). */
+          d.linkClass = npcRanked ? rt.play_npc_link_rank(d.npcSlot) : ACTOR_RANK;
+        }
         else if (d.effectPlayer) d.linkClass = 0;
         else d.linkClass = EFFECT_RANK;
       }
@@ -1682,7 +1703,7 @@
       if (r._taaBroken || typeof window.LegaiaTaaPass !== 'function') return;
       try {
         if (!this._taaPass) this._taaPass = new window.LegaiaTaaPass(r.gl);
-        this._taaPass.draw(r.lastTaa, r.lastGbuf || null);
+        this._taaPass.draw(r.lastTaa, r.lastGbuf || null, r.taaTarget || null);
       } catch (e) {
         r._taaBroken = true;
         try { console.warn('temporal aa pass disabled:', e); } catch (_) { /* no console */ }

@@ -312,6 +312,9 @@ pub struct SceneHost {
     pub(crate) battle_link: Option<crate::battle_link_census::BattleLinkGeometry>,
     /// The census's reusable projection buffer.
     pub(crate) battle_link_scratch: crate::battle_link_census::LinkScratch,
+    /// The frame's textured links, walked while a weapon trail draws
+    /// ([`crate::draw_mode_walk`]).
+    pub(crate) battle_link_pages: crate::draw_mode_walk::DrawModeWalk,
     /// The stage's second backdrop copy as the battle edge resolved it
     /// (`battle_stage::stage_battle_world` in `legaia-engine-session`), for
     /// the census's stage; the half turn when no edge named one.

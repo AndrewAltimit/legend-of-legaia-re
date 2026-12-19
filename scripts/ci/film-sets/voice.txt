@@ -1,0 +1,28 @@
+# The voice film set: casts whose only sound is a CD-XA clip (no ring cue on either side), each
+# recorded with --sfx-callers so the report's voice channel scores the clip id and the vsync the
+# dispatcher issues it on (scripts/ci/film-cues.py; docs/tooling/cast-sequence-oracle/sound.md,
+# "Casts with only a CD-XA clip"). The names carry _voice: the films of the same casts in the
+# other sets keep their own recordings, which hold no caller log.
+#
+#   scripts/ci/cast-sequence-batch.py scripts/ci/film-sets/voice.txt --out captures/films/voice
+#   scripts/ci/film-cues.py --check captures/films/voice --set scripts/ci/film-sets/voice.txt
+garmel_noa_frost_breath_open_voice --physical --state battle_garmel_party_noa_frost_breath_open --hit-trace --strike-deal --sfx-callers --retail-from captures/film-retail/_w87-voice/garmel_noa_frost_breath_open/retail
+garmel_vahn_tornado_flame_open_voice --physical --state battle_garmel_party_vahn_tornado_flame_open --hit-trace --strike-deal --sfx-callers --retail-from captures/film-retail/_w87-voice/garmel_vahn_tornado_flame_open/retail
+deene_lapis_lapis_wave_voice --physical --state battle_deene_lapis_lapis_wave_mid_cast --caster 3 --target 3 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/deene_lapis_lapis_wave/retail
+jou_spoon_v3_white_shield_voice --physical --state battle_jou_spoon_v3_white_shield_mid_cast --caster 4 --target 0 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/jou_spoon_v3_white_shield/retail
+map02_ogre_power_charge_voice --physical --state battle_map02_ogre_power_charge_mid_cast --caster 4 --target 0 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/map02_ogre_power_charge/retail
+tunnelc_xain_bull_charge_voice --physical --state battle_tunnelc_xain_bull_charge_mid_cast --caster 3 --target 0 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/tunnelc_xain_bull_charge/retail
+deroa_spoon_v2_pre_hyper_heal__2F_voice --spell 0x2F --state deroa_spoon_v2_pre_hyper_heal --caster 3 --target 4 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/deroa_spoon_v2_pre_hyper_heal__2F/retail
+nilboa_neo_grude_pre_power_up__52_voice --spell 0x52 --state nilboa_neo_grude_pre_power_up --caster 4 --target 4 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/nilboa_neo_grude_pre_power_up__52/retail
+rugi_rogue_pre_element_change__AF_voice --spell 0xAF --state rugi_rogue_pre_element_change --caster 3 --target 3 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/rugi_rogue_pre_element_change__AF/retail
+taiku_terror_face_pre_terror_scream__70_voice --spell 0x70 --state taiku_terror_face_pre_terror_scream --caster 4 --target 2 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/taiku_terror_face_pre_terror_scream__70/retail
+taiku_thermo_pre_void_accessories__73_voice --spell 0x73 --state taiku_thermo_pre_void_accessories --caster 4 --target 1 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/taiku_thermo_pre_void_accessories__73/retail
+garmel_zeto_pre_call_wave_all__55_voice --spell 0x55 --state garmel_zeto_pre_call_wave --caster 3 --target 8 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/garmel_zeto_pre_call_wave_all__55/retail
+nilboa_koru_pre_ultra_charge__A5_voice --spell 0xA5 --state nilboa_koru_pre_ultra_charge --caster 3 --target 3 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/nilboa_koru_pre_ultra_charge__A5/retail
+chitei2_cort_pre_mystic_shield__AC_voice --spell 0xAC --state chitei2_cort_pre_mystic_shield --caster 3 --target 3 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/chitei2_cort_pre_mystic_shield__AC/retail
+deroa_jette_clone_voice --physical --state battle_deroa_jette_clone_mid_cast --caster 3 --target 3 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/deroa_jette_clone/retail
+garmel_zeto_pre_call_wave__55_voice --spell 0x55 --state garmel_zeto_pre_call_wave --caster 3 --target 3 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/garmel_zeto_pre_call_wave__55/retail
+map01_green_slime_divide_voice --physical --state battle_map01_green_slime_divide_mid_cast --caster 4 --target 0 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/map01_green_slime_divide/retail
+kor_dead_bone_curse_all_voice --physical --state battle_kor_dead_bone_curse_all_mid_cast --caster 4 --target 0 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/kor_dead_bone_curse_all/retail
+deroa_iota_v2_paralyzing_wave_voice --physical --state battle_deroa_iota_v2_paralyzing_wave_mid_cast --caster 3 --target 0 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/deroa_iota_v2_paralyzing_wave/retail
+map03_acid_slime_divide_voice --physical --state battle_map03_acid_slime_divide_mid_cast --caster 3 --pin-seed 0x12345678 --sfx-callers --retail-from captures/film-retail/_w87-voice/acid_slime_divide/retail

@@ -361,21 +361,67 @@ impl World {
             return;
         };
         self.integrate_battle_part_cyclers(&mut scene.parts, pass);
-        {
-            let mut host = MoveVmHostImpl {
-                world: self,
-                current_slot: None,
-                deferred_writes: std::collections::BTreeMap::new(),
-                field_record_words: None,
-                child_spawns: Vec::new(),
-            };
-            scene.channel_delta = channel_delta;
-            scene.tick(&mut host, channel_delta);
-        }
+        self.run_stage_cycler_leads(&scene, channel_delta / u16::from(pass.max(1)));
+        self.tick_stage_scene(&mut scene, channel_delta);
         self.restore_stage_cyclers(&mut scene.parts);
         self.queue_battle_part_scrolls_over(&mut scene.parts, pass);
         if !scene.finished() {
             self.casting.stage_fx = Some(scene);
         }
+    }
+
+    /// The stage scene's part tick for one pass of `channel_delta`.
+    fn tick_stage_scene(
+        &mut self,
+        scene: &mut legaia_engine_effects::summon::SummonScene,
+        channel_delta: u16,
+    ) {
+        let mut host = MoveVmHostImpl {
+            world: self,
+            current_slot: None,
+            deferred_writes: std::collections::BTreeMap::new(),
+            field_record_words: None,
+            child_spawns: Vec::new(),
+        };
+        scene.channel_delta = channel_delta;
+        scene.tick(&mut host, channel_delta);
+    }
+
+    /// Run a cycler seated this pass from its capture's instant to the cast
+    /// begin on retail's own pass step (`BattleState::stage_cycler_lead_step`)
+    /// and keep what it stands on there, as a seed read at the cast begin
+    /// itself would (`StageCyclerTrack`, no lead). The part runs alone on a
+    /// copy of the scene: adds, then program, as the pass does. A harness
+    /// seat; without the step the replay's own passes run the lead.
+    fn run_stage_cycler_leads(
+        &mut self,
+        scene: &legaia_engine_effects::summon::SummonScene,
+        vsync_delta: u16,
+    ) {
+        let Some(step) = self.battle.stage_cycler_lead_step else {
+            return;
+        };
+        let mut tracks = std::mem::take(&mut self.battle.stage_cycler_tracks);
+        for t in tracks
+            .iter_mut()
+            .filter(|t| t.kept.is_none() && t.lead > 0 && t.elapsed == 0)
+        {
+            let mut alone = scene.clone();
+            alone
+                .parts
+                .retain(|p| !p.finished && p.state.keyframe_desc == t.rect);
+            let delta = self.move_vm.ramp_ratio.max(1) * step;
+            for _ in 0..t.lead / u32::from(step) {
+                for p in &mut alone.parts {
+                    let _ = legaia_engine_field::clut_cell_fx::mode3_integrate(&mut p.state, delta);
+                }
+                self.tick_stage_scene(&mut alone, vsync_delta * u16::from(step));
+            }
+            if let Some(p) = alone.parts.first() {
+                t.kept = Some(Box::new(p.state.clone()));
+                t.lead = 0;
+            }
+        }
+        self.battle.stage_cycler_tracks = tracks;
     }
 }

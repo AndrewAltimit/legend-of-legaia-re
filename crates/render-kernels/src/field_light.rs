@@ -212,6 +212,25 @@ mod tests {
         );
     }
 
+    /// The mode initialiser's trio builds the light matrix GTE control
+    /// registers `8..=12` hold in every battle save state of the library
+    /// (`0xF5E00B97`, `0xF958FBA4`, `0x08F0F485`, `0xFB57F736`, `0xFFFFF378`).
+    #[test]
+    fn mode_init_light_matrix_matches_the_battle_registers() {
+        let m = FieldLight::MODE_INIT.light_matrix();
+        assert_eq!(
+            m,
+            [
+                [2967, -2592, -1116],
+                [-1704, -2939, 2288],
+                [-2250, -1193, -3208],
+            ]
+        );
+        let word = |lo: i32, hi: i32| (lo as u32 & 0xFFFF) | (hi as u32) << 16;
+        assert_eq!(word(m[0][0], m[0][1]), 0xF5E0_0B97);
+        assert_eq!(word(m[1][1], m[1][2]), 0x08F0_F485);
+    }
+
     /// A face turned from the light keeps only the back colour: `0x20 << 4`
     /// is an eighth of unity, so a neutral primary comes out at `0x10`.
     #[test]

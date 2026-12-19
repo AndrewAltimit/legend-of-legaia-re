@@ -7,6 +7,37 @@
 <section class="doc-section" id="field-dialogue-has-no-opcode">
   <h2>Stages of a conversation</h2>
   <p>The field VM has no opcode that opens a dialogue. A conversation has three stages.</p>
+  <figure class="diagram">
+  <svg viewBox="0 0 880 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A field conversation. A touch or button press makes the entity state machine FUN_801DA51C resume the touched actor's parked record one instruction past its spawn terminator. The dialog state machine FUN_80039B7C walks the record's 0x1F text segment and feeds the pager FUN_801D84D0, which draws the box. When the box's lines are scanned, FUN_80038050 classifies the byte after them: 0x24, 0x25, 0x48, the option bytes and 0x4C FF / FE continue through the field VM's control ops to the next text segment; 0x21, a jump or any other opcode ends the talk, clearing the actor's flag 0x100 and the player lock.">
+    <defs><marker id="dl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    <rect class="dg-node" x="10" y="24" width="190" height="52" rx="4"/><text class="dg-label" x="105.0" y="46">Trigger</text><text class="dg-sub" x="105.0" y="64">touch or button press</text>
+    <rect class="dg-node-accent" x="234" y="24" width="190" height="52" rx="4"/><text class="dg-label" x="329.0" y="46">Parked record</text><text class="dg-sub" x="329.0" y="64">resumed at actor[+0x9E]</text>
+    <rect class="dg-node-accent" x="458" y="24" width="190" height="52" rx="4"/><text class="dg-label" x="553.0" y="46">Dialog SM</text><text class="dg-sub" x="553.0" y="64">FUN_80039B7C, per frame</text>
+    <rect class="dg-node-ok" x="682" y="24" width="188" height="52" rx="4"/><text class="dg-label" x="776.0" y="46">Pager</text><text class="dg-sub" x="776.0" y="64">FUN_801D84D0</text>
+    <path class="dg-edge" d="M200 50 L232 50" marker-end="url(#dl-arrow)"/>
+    <path class="dg-edge" d="M424 50 L456 50" marker-end="url(#dl-arrow)"/>
+    <path class="dg-edge" d="M648 50 L680 50" marker-end="url(#dl-arrow)"/>
+    <text class="dg-edge-label" x="105" y="96" text-anchor="middle">FUN_801DA51C; facing probe</text>
+    <text class="dg-edge-label" x="105" y="110" text-anchor="middle">FUN_801CF9F4 picks the actor</text>
+    <text class="dg-edge-label" x="329" y="96" text-anchor="middle">one op past the spawn 0x21</text>
+    <text class="dg-edge-label" x="596" y="96" text-anchor="middle">walks the 0x1F text</text>
+    <text class="dg-edge-label" x="776" y="96" text-anchor="middle">lines DAT_801F3540[n]</text>
+    <rect class="dg-node" x="458" y="150" width="190" height="52" rx="4"/><text class="dg-label" x="553.0" y="172">Byte after the box</text><text class="dg-sub" x="553.0" y="190">FUN_80038050 classifies it</text>
+    <path class="dg-edge" d="M553 76 L553 148" marker-end="url(#dl-arrow)"/>
+    <text class="dg-edge-label" x="561" y="128" text-anchor="start">box lines scanned</text>
+    <rect class="dg-node-warn" x="682" y="150" width="188" height="52" rx="4"/><text class="dg-label" x="776.0" y="172">Talk ends</text><text class="dg-sub" x="776.0" y="190">flag 0x100, lock off</text>
+    <path class="dg-edge" d="M648 176 L680 176" marker-end="url(#dl-arrow)"/>
+    <text class="dg-edge-label" x="664" y="168" text-anchor="middle">end</text>
+    <rect class="dg-node" x="180" y="150" width="190" height="52" rx="4"/><text class="dg-label" x="275.0" y="172">Field VM</text><text class="dg-sub" x="275.0" y="190">control ops between boxes</text>
+    <path class="dg-edge" d="M458 176 L372 176" marker-end="url(#dl-arrow)"/>
+    <text class="dg-edge-label" x="414" y="168" text-anchor="middle">continue</text>
+    <path class="dg-edge-dim" d="M275 150 L275 120 L476 120 L476 78" marker-end="url(#dl-arrow)"/>
+    <text class="dg-edge-label" x="370" y="114" text-anchor="middle">next 0x1F segment</text>
+    <text class="dg-edge-label" x="10" y="226" text-anchor="start">continue: 0x24, 0x25, 0x48, the option bytes, 0x4C FF / FE</text>
+    <text class="dg-edge-label" x="870" y="226" text-anchor="end">end: 0x21, a jump, any other opcode</text>
+  </svg>
+  <figcaption>One conversation. No field-VM opcode opens it: the entity state machine resumes the record, and the dialog state machine decides after each box whether the record continues or the talk ends (<a href="#the-end-rule-is-the-dialog-sms">end of a talk</a>).</figcaption>
+  </figure>
   <ol class="seq">
     <li><strong>Trigger.</strong> The touch or button-press interaction: the entity state machine <code>FUN_801DA51C</code> resumes the touched actor's parked script. The facing probe <code>FUN_801CF9F4</code> picks the actor (<a href="field-locomotion.html">field locomotion</a>). No field-VM opcode is involved.
       <p>Op <code>0x3E</code> in particular is not the trigger. With <code>op0 &lt; 100</code> it is the <a href="script-vm-opcodes.html#0x3e-scripted-battle-op0--100">scripted-battle install</a>: the pointer it writes into <code>sys_ctx[+0x94]</code> is a <strong>formation-table</strong> row, not an interaction script. With <code>op0 &gt;= 100</code> it is the door-warp. <code>0x3F</code> is the named scene-change.</p>

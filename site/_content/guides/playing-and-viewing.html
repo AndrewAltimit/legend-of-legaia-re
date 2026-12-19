@@ -66,7 +66,7 @@
     <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA), Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is focused and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right" loading="lazy">
     <figcaption>The first start with a disc image in Downloads. Press <kbd>Enter</kbd> on <em>Play</em> to use it and start.</figcaption>
   </figure>
-  <p>On the first start the launcher looks for a disc image. It checks the discs you opened in Legaia Explorer, then its own folder, Downloads, the Desktop, Documents and your home folder, and the folders directly inside those, for a <code>.bin</code> or <code>.cue</code> that is named for the game or is in a folder named for it. If it finds one, the card reads <em>Found your disc: Legend of Legaia (USA)</em>. <em>Play</em> uses it and starts the game, and <em>Use this disc</em> selects it without starting.</p>
+  <p>On the first start the launcher looks for a disc image. It checks the discs you opened in Legaia Explorer, then its own folder, Downloads, the Desktop, Documents and your home folder, and the folders directly inside those, for a <code>.bin</code> or <code>.cue</code> that is named for the game or is in a folder named for it. If it finds one, the card reads <em>Found your disc: Legend of Legaia (USA)</em>. When it finds several releases, it offers the USA disc. <em>Play</em> uses it and starts the game, and <em>Use this disc</em> selects it without starting.</p>
   <p>To choose a file yourself, use any of these:</p>
   <ul class="bullets">
     <li><em>Choose disc...</em> or <kbd>Ctrl</kbd>+<kbd>O</kbd> opens a file window.</li>
@@ -146,7 +146,7 @@
 
   <h3 id="disc-finder">The file finder</h3>
   <p>With a controller, or on a desktop without a file window, <em>Choose disc...</em> opens the launcher's own file finder. From the keyboard, open it with <em>Find a disc on this computer...</em> on the <em>Recent</em> page.</p>
-  <p>It lists the folders and the <code>.bin</code> and <code>.cue</code> files, starting in the folder of your last disc, or in Downloads or your home folder. Below them are your home folder, Downloads, Desktop, Documents, the program's folder and each drive. Cross opens a folder or uses a disc, <em>Up one folder</em> or <kbd>Backspace</kbd> goes up, and Circle or <kbd>Esc</kbd> closes it. Disc images are checked as they are listed: <em>In use</em> is the current disc, <em>Wrong disc</em> is another release, and <em>Unreadable</em> is not a PlayStation image.</p>
+  <p>It lists the folders and the <code>.bin</code> and <code>.cue</code> files, starting in the folder of your last disc (a <code>.cue</code> with its <code>.bin</code> beside it is one row, the <code>.bin</code>), or in Downloads or your home folder. Below them are your home folder, Downloads, Desktop, Documents, the program's folder and each drive. Cross opens a folder or uses a disc, <em>Up one folder</em> or <kbd>Backspace</kbd> goes up, and Circle or <kbd>Esc</kbd> closes it. Disc images are checked as they are listed: <em>In use</em> is the current disc, <em>Wrong disc</em> is another release, and <em>Unreadable</em> is not a PlayStation image.</p>
   <p>The finder also opens for memory cards (<code>.mcr</code> / <code>.mcd</code> / <code>.srm</code> / <code>.gme</code> / <code>.mcs</code>) and expansion packs (<code>.lxpack</code> / <code>pack.toml</code>) when you use a controller. For cards, it lists the card folders of the emulators you have: DuckStation's <code>memcards</code>, Mednafen's <code>sav</code>, RetroArch's <code>saves</code> and ePSXe's <code>memcards</code>.</p>
 
   <h3 id="recent">Recent discs, saves and cards</h3>
@@ -246,7 +246,7 @@
     <li>The engine, drawing and sound share one thread. On a slow computer the page lowers its quality to keep the frame rate, and a long pause can interrupt the sound.</li>
     <li>Saves are in the browser's storage. Export a save to keep it or to load it in the desktop version.</li>
     <li>It can join an online room but cannot host one, and it cannot reload an expansion pack from a folder as you edit it.</li>
-    <li>It has no DLSS, and its temporal AA does not upscale, so there is no <em>Upscale quality</em> setting. Use <em>Resolution</em> if your graphics chip is slow.</li>
+    <li>It has no DLSS: its <em>Temporal AA</em> offers off and TAA. On a slow graphics chip, lower <em>Upscale quality</em> (with TAA on) or <em>Resolution</em>.</li>
   </ul>
 </section>
 
@@ -925,7 +925,7 @@ python3 -m http.server -d site</code></div>
   <ul class="bullets">
     <li><em>Play</em> runs <code>play-window --disc &lt;bin&gt; --boot-ui</code> in a child process, with <code>--card</code> for a second memory card, <code>--expansion</code> for each pack, and an option such as <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code> or <code>--smart-monsters</code> for each setting that needs one. The launcher hides when the game's window shows its first frame, or after 20 seconds.</li>
     <li>File types are recognised by <code>psx_iso::sniff</code>.</li>
-    <li>A chosen scene's party comes from <code>World::seed_picker_party</code>, which reads the starting-party template in the executable. The cheats are in <code>legaia_engine_cheats::cheats</code>.</li>
+    <li>A chosen scene's party comes from <code>World::seed_picker_party</code>, which reads the starting-party template in the executable, and wears the Ra-Seru the story has reached there. The cheats are in <code>legaia_engine_cheats::cheats</code>.</li>
     <li>A panic on any of the game's threads, such as the audio mixer or the controller reader, ends the process, so that the launcher can report it.</li>
     <li>Settings files are written to a temporary file that then replaces the old one, so a crash during a write does not damage them.</li>
     <li>The port's own keys are read before the controller keys. That is why they cannot be assigned to a button.</li>

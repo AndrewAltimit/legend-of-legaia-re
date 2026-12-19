@@ -331,7 +331,20 @@ impl World {
         };
         let clamp =
             |p: [i32; 3]| p.map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
+        // The slot loop runs one slot to its end before the next
+        // (`0x801E0F7C..0x801E1A70`, on `s3`): a flying or landed slot's
+        // ribbons, or the hit of a slot whose counter has run out. So a
+        // later slot's bolts draw their words behind an earlier slot's
+        // damage roll, and its hit behind the earlier slots' bolts.
+        let caster = self.battle_ctx.active_actor;
+        let folds = self
+            .casting
+            .pending_cast
+            .as_ref()
+            .is_some_and(|pc| pc.on_flight && pc.caster == caster);
+        let spirit = !folds && self.spirit_band_flight(caster);
         for i in 0..homing.slots.len() {
+            let dealt = ring.count;
             let trail = homing.trails[i].map(|p| (clamp(p), trails));
             let shock = (homing.shocks[i] != 0).then(|| (clamp(homing.slots[i].pos), bolts));
             for (p, n) in trail.into_iter().chain(shock) {
@@ -342,38 +355,27 @@ impl World {
                     }
                 }
             }
-        }
-        if ring.count > 0 {
-            self.battle.flight_ribbons = Some(ring);
-            self.deal_flight_ribbon_rands(&ring);
-        }
-        // A landed slot's hit opens on the record's impact cue
-        // (`lbu a0,0xd(v0)` / `jal 0x8004FCC8` at `0x801E184C..0x801E1854`).
-        // Id `0` rings `-1`, which the drainer never plays.
-        for _ in homing.hits.iter().filter(|&&child| child != 0) {
+            if ring.count > dealt {
+                self.battle.flight_ribbons = Some(ring);
+                self.deal_flight_ribbon_rands_from(&ring, dealt);
+            }
+            let child = homing.hits[i];
+            if child == 0 {
+                continue;
+            }
+            // A landed slot's hit opens on the record's impact cue
+            // (`lbu a0,0xd(v0)` / `jal 0x8004FCC8` at `0x801E184C..0x801E1854`).
+            // Id `0` rings `-1`, which the drainer never plays.
             if raw[0x0D] != 0 {
                 self.dispatch_battle_cue(u16::from(raw[0x0D]));
             }
-        }
-        // A landed slot's hit (`0x801E1844..0x801E1A68`): the cast that rides
-        // this flight folds onto that slot's victim now.
-        let caster = self.battle_ctx.active_actor;
-        if self
-            .casting
-            .pending_cast
-            .as_ref()
-            .is_some_and(|pc| pc.on_flight && pc.caster == caster)
-        {
-            for child in homing.hits {
-                if let Some(victim) = child.checked_sub(1) {
-                    self.fold_pending_cast_target(victim);
-                }
-            }
-        } else if self.spirit_band_flight(caster) {
-            for child in homing.hits {
-                if let Some(victim) = child.checked_sub(1) {
-                    self.land_spirit_band_flight_hit(caster, victim);
-                }
+            // The hit (`0x801E1844..0x801E1A68`): the cast that rides this
+            // flight folds onto that slot's victim now.
+            let victim = child - 1;
+            if folds {
+                self.fold_pending_cast_target(victim);
+            } else if spirit {
+                self.land_spirit_band_flight_hit(caster, victim);
             }
         }
         if !homing.emits {
@@ -489,7 +491,14 @@ impl World {
     /// beside other live slots.
     ///
     /// REF: FUN_801DEA50, FUN_801DFDF0
+    ///
+    /// The seat and its bursts are two steps of the pass: the legs are the
+    /// anim tick's, the bursts the part list's walk behind every node of
+    /// list `0` ([`Self::run_bursts_behind_seats`]), and the clip-tag arms of
+    /// `FUN_8004CE2C` (from the list's template tick, `jal` at `0x8004DC4C`)
+    /// draw between the two.
     pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) -> bool {
+        use legaia_engine_effects::action_effect_script as fx;
         self.casting.bursts_seated_in_pass = 0..0;
         let bursts = self.toggles.battle_burst_spawn_order;
         let early = |s: &legaia_engine_battle::battle_events::BattleEffectSpawn| {
@@ -499,17 +508,27 @@ impl World {
             return false;
         }
         let queued = std::mem::take(&mut self.battle.effect_spawns);
-        let scenes = self.casting.active_action_fx.len();
         let pool = &self.effect_pool;
         let mut busy = pool.master_slots.iter().any(|m| m.child_count != 0)
             || pool.children.iter().any(|c| c.frame_count != 0);
         let mut burst = false;
-        for s in queued {
+        // A trigger with a part node seated behind it in the pass: a table
+        // spawn, another trigger, or the floor ring codes `0x81..=0x83` seat
+        // beside their pool child (`0x801DEEC0..0x801DEF08`).
+        let last_node = queued.iter().rposition(|s| {
+            !s.direct
+                || vm::battle_burst::trigger_for_effect(s.effect).is_some()
+                || fx::seats_floor_part(s.effect | fx::EFFECT_DIRECT_BIT)
+        });
+        for (i, s) in queued.into_iter().enumerate() {
             if early(&s) {
                 let at = [s.at.0, s.at.1, s.at.2]
                     .map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
                 self.seat_effect_master(s.effect, at, s.facing);
                 if vm::battle_burst::trigger_for_effect(s.effect).is_some() {
+                    if let Some(t) = self.casting.pending_burst_triggers.last_mut() {
+                        t.3 = last_node.is_some_and(|l| l > i);
+                    }
                     burst = true;
                 } else {
                     busy = true;
@@ -518,10 +537,18 @@ impl World {
                 self.battle.effect_spawns.push(s);
             }
         }
-        // The bursts behind every spawn of the pass, not inside their own.
+        burst && busy
+    }
+
+    /// Run the bursts [`Self::seat_queued_pool_spawns_ahead_of_walker`] left
+    /// queued: behind every spawn of the pass, not inside their own.
+    pub(in crate::world) fn run_bursts_behind_seats(&mut self) {
+        if self.casting.pending_burst_triggers.is_empty() {
+            return;
+        }
+        let scenes = self.casting.active_action_fx.len();
         self.seat_run_hit_bursts();
         self.casting.bursts_seated_in_pass = scenes..self.casting.active_action_fx.len();
-        burst && busy
     }
 
     /// The landing flash's fade actor.

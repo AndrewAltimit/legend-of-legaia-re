@@ -698,9 +698,23 @@ pub fn backdrop_spun_model(
         rad(pose.roll),
     );
     let scale = f64::from(super::BATTLE_BASE_Q12) / 4096.0;
-    let view = DMat4::from_translation(DVec3::from_array(pose.tr.map(f64::from)))
-        * DMat4::from_cols_array(&view.map(f64::from))
-        * DMat4::from_translation(-DVec3::from_array(pose.focus.map(f64::from)) * scale);
+    let view = DMat4::from_cols_array(&view.map(f64::from));
+    // The host's own fold, the fraction it pulled back with it.
+    let folded = legaia_engine_camera::psx_camera::gte_view_translation(
+        rad(pose.pitch),
+        rad(pose.yaw),
+        rad(pose.roll),
+        pose.tr,
+        pose.focus.map(|f| f * scale as f32),
+    );
+    let view = match folded {
+        Some(tr) => DMat4::from_translation(DVec3::from_array(tr.map(f64::from))) * view,
+        None => {
+            DMat4::from_translation(DVec3::from_array(pose.tr.map(f64::from)))
+                * view
+                * DMat4::from_translation(-DVec3::from_array(pose.focus.map(f64::from)) * scale)
+        }
+    };
     let flip = DMat4::from_cols_array(&legaia_engine_camera::psx_camera::WORLD_FLIP.map(f64::from));
     (flip * view.inverse() * eye).as_mat4().to_cols_array()
 }
@@ -812,6 +826,46 @@ mod tests {
             tr: [0.0, 972.0, 2867.0],
             focus: [59.0, 0.0, -641.0],
             roll: 0.0,
+        }
+    }
+
+    /// The vertex stage floors the frame's translation a 64th of a unit up, so
+    /// the host pulls a fold standing just under a unit back
+    /// (`gte_view_translation`). The spun slot goes back through that same
+    /// fold: undone through the plain one, it stood the pull-back short of the
+    /// GTE's whole translation, and the floor took the unit below. The first
+    /// pose is `battle_rikuroa2_pump_bat_strike`'s, where the mist's corner at
+    /// column `286` drew at `285`.
+    #[test]
+    fn a_spun_backdrops_translation_floors_to_the_gtes() {
+        // Process-wide, and within every other test's tolerance.
+        legaia_engine_camera::psx_camera::set_fixed_point(true);
+        for k in 0..400i16 {
+            let pose = legaia_engine_camera::projection::BattleCamPose {
+                pitch: 128.0,
+                yaw: f32::from(1521 + k * 7),
+                tr: [0.0, 1024.0, 4915.0],
+                focus: [103.0, 0.0, f32::from(275 - k)],
+                roll: 0.0,
+            };
+            let vp = legaia_engine_camera::projection::battle_vp(&pose, 4.0, 4.0 / 3.0);
+            let want = FieldGteView::from_battle_pose(&pose).tr;
+            for (copy, yaw) in [([1.0; 3], k), ([-1.0, 1.0, 1.0], -k)] {
+                let m = glam::Mat4::from_cols_array(&vp)
+                    * glam::Mat4::from_cols_array(&backdrop_spun_model(&pose, copy, yaw));
+                // The eye rows as `gte_eye_point` takes them back.
+                let s = 1.0 / legaia_engine_camera::projection::GTE_H;
+                let w = m.row(3)[3];
+                let got = [
+                    m.row(0)[3] * 160.0 * s,
+                    (w * 0.05 - m.row(1)[3]) * 120.0 * s,
+                    w,
+                ];
+                for r in 0..3 {
+                    let floored = (got[r] + 0.015625).floor();
+                    assert_eq!(floored as i32, want[r], "pose {k} row {r}: {got:?}");
+                }
+            }
         }
     }
 

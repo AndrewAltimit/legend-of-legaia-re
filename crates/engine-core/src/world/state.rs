@@ -217,6 +217,19 @@ pub struct World {
     /// a deterministic LCG so tests are reproducible.
     pub rng_state: u32,
 
+    /// The word the next New Game starts on: what retail's generator holds
+    /// while the title is up. Retail never reseeds it and the title draws
+    /// nothing, so it is the power-on word
+    /// ([`legaia_engine_system::rand::BIOS_RAND_POWER_ON`]) until a game has
+    /// run, and where that game left the stream after it
+    /// ([`Self::hold_title_rand`]). `None` while a game runs. Kept apart from
+    /// [`Self::rng_state`] because a host may tick a scene behind its title.
+    pub title_rand: Option<u32>,
+    /// A game ran before the title that is up ([`Self::hold_title_rand`]):
+    /// its VRAM is still in the console. Down at a cold title, where whatever
+    /// the host runs behind the menu was never on one.
+    pub game_behind_title: bool,
+
     /// The sine view of retail's one SCUS trig table, the table
     /// `_DAT_8007B81C` points at (`0x80070A2C`, installed at boot by
     /// `FUN_80026BE0`): `0x1000` entries of `trunc(sin(i * 2pi / 4096) *
@@ -665,6 +678,8 @@ impl World {
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),
             script_actors: FieldScriptActorState::default(),
             rng_state: 0x1234_5678,
+            title_rand: Some(legaia_engine_system::rand::BIOS_RAND_POWER_ON),
+            game_behind_title: false,
             casting: CastFxState::new(),
             parked_turn: Default::default(),
             sin_lut: legaia_engine_system::rotation_lut::retail_rotation_lut()
@@ -895,6 +910,11 @@ impl World {
     /// the overworld is past Rim Elm's departure, and its first door back
     /// into the village reads them.
     pub fn stage_picker_entry(&mut self, scene: &str, resuming_save: bool) -> bool {
+        // A second pick in one session keeps the party and moves its Ra-Seru
+        // to the new scene's point in the story.
+        if !resuming_save {
+            self.fit_picker_ra_seru(scene);
+        }
         let stage = self.picker_entry_stages_free_roam(scene, resuming_save);
         if stage {
             self.seed_free_roam_story_baseline(scene);
@@ -907,6 +927,36 @@ impl World {
             self.seed_picker_story_flags(scene);
         }
         stage
+    }
+
+    /// The title came up: hold the stream where the game behind it left it,
+    /// as the original's one kernel word stays there. A title put back up
+    /// with no game between (the attract movie's end, a cancelled rules
+    /// screen) keeps the word it already holds.
+    pub fn hold_title_rand(&mut self) {
+        if self.title_rand.is_none() {
+            self.title_rand = Some(self.rng_state);
+            self.game_behind_title = true;
+        }
+    }
+
+    /// A New Game leaves the title: the stream goes on from the word the title
+    /// held, and the pacer starts with no frame in flight. Not part of
+    /// [`Self::begin_new_game`], which a host also runs over a loaded scene
+    /// to seed its party (`play-window --seed-party`).
+    pub fn leave_title_for_new_game(&mut self) {
+        if let Some(word) = self.title_rand.take() {
+            self.rng_state = word;
+        }
+        self.game_behind_title = false;
+        self.reset_frame_pacing();
+    }
+
+    /// Start the stream on `seed`, a New Game included: a replay's or a
+    /// harness's own deal in place of the original's word.
+    pub fn seed_rand(&mut self, seed: u32) {
+        self.rng_state = seed;
+        self.title_rand = Some(seed);
     }
 
     // REF: FUN_80025B64
@@ -962,6 +1012,7 @@ impl World {
         self.party.party_leader_slot = None;
         self.party.party_actor_slots.clear();
         self.party.field_list_emptied = false;
+        self.party.picker_party = false;
         self.minigames.point_card = 0;
         self.party.inventory.clear();
         self.pending_scene_transition = None;
@@ -1022,6 +1073,7 @@ impl World {
         self.cutscene.naming_owner = None;
         self.cutscene.entering_town01_opening = false;
         self.field_vm.pending_record_spawns.clear();
+        self.field_vm.late_record_spawns.clear();
         self.cutscene.opening_chain_active = false;
         // The seed's entry operand (`0x80073EF4` / `0x80073EF8`): the prologue
         // scene's entry seats the player here, and its region selector reads

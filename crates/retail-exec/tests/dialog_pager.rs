@@ -166,11 +166,21 @@ fn the_pager_pages_as_retail_pages() {
             }
         });
     }
+    // The widget record `FUN_80034B6C` staged, and the one each frame of the
+    // reading box was drawn in.
+    let staged = std::rc::Rc::new(std::cell::Cell::new(0u16));
+    {
+        let st = staged.clone();
+        cpu.hook(SKIN, move |r, _| st.set(r.r[psx_retail_exec::A0] as u16));
+    }
+    let box_skins: std::rc::Rc<std::cell::RefCell<Vec<u16>>> = Default::default();
     // The reading box's frame (`FUN_8002C69C`) each call drew.
     let boxes: std::rc::Rc<std::cell::RefCell<Vec<StageBox>>> = Default::default();
     {
         let b = boxes.clone();
+        let (st, sk) = (staged.clone(), box_skins.clone());
         cpu.hook(BOX_DRAW, move |r, _| {
+            sk.borrow_mut().push(st.get());
             b.borrow_mut().push((
                 r.r[psx_retail_exec::A0] as i16 as i32,
                 r.r[psx_retail_exec::A1] as i16 as i32,
@@ -193,7 +203,9 @@ fn the_pager_pages_as_retail_pages() {
             ));
         });
     }
-    let world = legaia_engine_core::world::World::new();
+    let mut world = legaia_engine_core::world::World::new();
+    // Boxes by frame: `[framed in 0x61, unframed, another record, one-shot]`.
+    let mut styles = [0u32; 4];
     let mut framed = 0u32;
     let mut typed_rows = [0u32; 3];
     let mut rng = Rng(0x5041_4745);
@@ -229,12 +241,33 @@ fn the_pager_pages_as_retail_pages() {
         cpu.mem.wr32(PACE, 1);
         cpu.mem.wr32(STATE, 2);
         cpu.mem.wr32(FEED, TEXT);
-        // The scene record's box seat (`+0x12` / `+0x14`) and its frame
-        // style word `+0x10` (`0`: style `0x61`).
+        // The scene record's box register: the frame style word `+0x10`
+        // and the box seat `+0x12` / `+0x14`, as the scene reset leaves them
+        // (`0`, `0x26`, `0x10`) or as an op `0x4F` wrote them - the disc's
+        // own triples and generated ones.
+        let reg = match rng.below(12) {
+            0 => (1, 0x38, 0x5A),
+            1 => (1, 0x58, 0x58),
+            2 => (0, 0x26, 0x98),
+            3 => (0x0B, 0x26, 0x50),
+            4 => (2, 0x26, 0x10),
+            5 => (2, rng.below(0x60) as u8, rng.below(0xA0) as u8),
+            6 => (
+                rng.below(0x70) as u8,
+                rng.below(0x60) as u8,
+                rng.below(0xA0) as u8,
+            ),
+            _ => (0, 0x26, 0x10),
+        };
         cpu.mem.load(SCENE, &[0u8; 0x40]);
-        cpu.mem.wr16(SCENE + 0x12, 0x26);
-        cpu.mem.wr16(SCENE + 0x14, 0x10);
+        cpu.mem.wr16(SCENE + 0x10, u16::from(reg.0));
+        cpu.mem.wr16(SCENE + 0x12, u16::from(reg.1));
+        cpu.mem.wr16(SCENE + 0x14, u16::from(reg.2));
         cpu.mem.wr32(SCENE_PTR, SCENE);
+        world.dialog.box_register.write(reg.0, reg.1, reg.2);
+        // Whether the last frame the port drew had the box's frame in it:
+        // the next pager call spends a one-shot style behind it.
+        let mut port_framed = false;
 
         let mut port = OwnedDialogPanel::at_segment(Arc::new(text.clone()), 0);
         port.frame_step = dt;
@@ -253,6 +286,7 @@ fn the_pager_pages_as_retail_pages() {
             cpu.mem.wr32(0x1F80_03A0, 0x8018_0000);
             marks.set(0);
             boxes.borrow_mut().clear();
+            box_skins.borrow_mut().clear();
             texts.borrow_mut().clear();
             assert_eq!(
                 cpu.call(PAGER, &[ACTOR]),
@@ -284,6 +318,7 @@ fn the_pager_pages_as_retail_pages() {
                 cpu.mem.wr32(0x1F80_03A0, 0x8018_0000);
                 marks.set(0);
                 boxes.borrow_mut().clear();
+                box_skins.borrow_mut().clear();
                 texts.borrow_mut().clear();
                 assert_eq!(cpu.call(PAGER, &[ACTOR]), Stop::Returned);
                 drawn = boxes.borrow().clone();
@@ -309,6 +344,12 @@ fn the_pager_pages_as_retail_pages() {
             let mut port_frames = Vec::new();
             loop {
                 port_calls += 1;
+                // The pager's store behind the frame it drew
+                // (`0x801D99E8..0x801D9A00`), as `World` runs it at the
+                // pager's call.
+                if port_framed {
+                    world.dialog.box_register.frame_drawn();
+                }
                 for _ in 0..dt {
                     port.tick_at_auto_drawn(dt, &mut auto, &mut cursors);
                 }
@@ -330,6 +371,7 @@ fn the_pager_pages_as_retail_pages() {
                 }
                 ours = port_record(&port);
                 port_frames.push(port_frame(&world, &port));
+                port_framed = port_frames.last().is_some_and(|f| !f.0.is_empty());
                 if port_calls > 256 || ours.as_ref().is_some_and(|r| SEEN.contains(&r.0)) {
                     break;
                 }
@@ -374,12 +416,26 @@ fn the_pager_pages_as_retail_pages() {
                 )
                 .expect("a snapshot");
                 let main = legaia_engine_screens::dialog_screens::dialog_stage_layout(&snap).main;
+                // The frame: none under style `1`, else one in the record
+                // the style names, at the register's seat.
                 assert_eq!(
                     drawn,
-                    vec![main],
-                    "scenario {scenario} call {call} cap {capacity} state {:#x}: the box",
+                    snap.box_skin.map(|_| main).into_iter().collect::<Vec<_>>(),
+                    "scenario {scenario} call {call} cap {capacity} state {:#x} register {reg:?}: the box",
                     retail.0
                 );
+                assert_eq!(
+                    *box_skins.borrow(),
+                    snap.box_skin.into_iter().collect::<Vec<_>>(),
+                    "scenario {scenario} call {call} register {reg:?}: the frame's record"
+                );
+                assert_eq!(main.0, i32::from(reg.1), "scenario {scenario}: the seat");
+                styles[match (reg.0, snap.box_skin) {
+                    (_, None) => 1,
+                    (2, _) => 3,
+                    (_, Some(0x61)) => 0,
+                    _ => 2,
+                }] += 1;
                 framed += 1;
                 // The rows: retail's table rows at the scroll, or in `0x0B`
                 // the typed rows and the typing row cut at the reveal
@@ -497,6 +553,12 @@ fn the_pager_pages_as_retail_pages() {
     assert!(resumes > 100, "{resumes}");
     assert!(transitional > 10_000, "{transitional}");
     assert!(framed > 5000, "{framed}");
+    // Framed in the reading box's record, unframed, in another record, and
+    // a one-shot style on a frame it had not yet spent.
+    assert!(
+        styles[0] > 3000 && styles[1..].iter().all(|&n| n > 100),
+        "{styles:?}"
+    );
     // Typing with no row above, one, and two or more (`0x801D96B8`,
     // `0x801D9714`).
     assert!(typed_rows.iter().all(|&n| n > 100), "{typed_rows:?}");
@@ -552,7 +614,7 @@ fn port_frame(world: &legaia_engine_core::world::World, port: &OwnedDialogPanel)
         })
         .filter(|(row, _, _)| !row.is_empty())
         .collect();
-    (vec![main], rows)
+    (snap.box_skin.map(|_| main).into_iter().collect(), rows)
 }
 
 /// A pager call in a free state before the feed, as when the record runs
@@ -619,6 +681,7 @@ const SCENE: u32 = 0x8016_0000;
 const AUTO_PRESS: u32 = 0x8007_3F00;
 const CUE: u32 = 0x8003_5B50;
 const BOX_DRAW: u32 = 0x8002_C69C;
+const SKIN: u32 = 0x8003_4B6C;
 const SPRITE: u32 = 0x8002_B994;
 const TEXT_DRAW: u32 = 0x8003_6888;
 /// The pad word's Up and Down bits as the pager reads them (`andi 0x1000`,

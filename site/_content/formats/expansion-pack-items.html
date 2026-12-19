@@ -21,16 +21,16 @@
 <section class="doc-section" id="where-pack-items-live" data-doc="item-storage">
   <h2>Item storage</h2>
   <p>Pack items do not share the retail id space; they live in a store of their own. The reason is how few retail ids are free.</p>
-  <p>Retail's item id is a <code>u8</code>, and every id but six names an item the player can hold. The static <a href="item-table.html">item table</a> accounts for the six like this:</p>
+  <p>Retail's item id is a <code>u8</code>, and apart from six ids every one names an item the player can hold or a <a href="equipment-table.html#ra-seru-stages">Ra-Seru stage</a>, which a pack cannot name as an item. The static <a href="item-table.html">item table</a> accounts for the six like this:</p>
   <table>
     <thead><tr><th>Id</th><th>What the item table holds</th><th>Spare</th></tr></thead>
     <tbody>
       <tr><td><code>0x00</code></td><td>Blank: the id means "no item"</td><td>no</td></tr>
       <tr><td><code>0x12</code>, <code>0x52</code>, <code>0xB9</code>, <code>0xFD</code></td><td>Blank: four cut slots</td><td>yes</td></tr>
-      <tr><td><code>0x1A</code></td><td>A party-named string no pool or item in play uses</td><td>yes</td></tr>
+      <tr><td><code>0x1A</code></td><td>Vahn Fist, his first weapon</td><td>while the party has none</td></tr>
     </tbody>
   </table>
-  <p>So exactly five ids are spare - <code>0x12</code>, <code>0x1A</code>, <code>0x52</code>, <code>0xB9</code> and <code>0xFD</code> (<code>items::ALIAS_POOL</code>). <code>0x00</code> is blank as well but is not one of them, because it is the value that says a slot is empty.</p>
+  <p>So five ids can be lent - <code>0x12</code>, <code>0x1A</code>, <code>0x52</code>, <code>0xB9</code> and <code>0xFD</code> (<code>items::ALIAS_POOL</code>). <code>0x00</code> is blank as well but is not one of them, because it is the value that says a slot is empty.</p>
   <p>A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set. The engine keeps pack items in their own store, keyed by their local <code>items.toml</code> key, beside the retail structures rather than inside them.</p>
   <table>
     <thead><tr><th>What</th><th>Retail</th><th>Pack</th></tr></thead>

@@ -606,6 +606,12 @@ impl EquipSession {
     fn item_fits_slot(&self, id: u8, slot: u8) -> bool {
         match &self.restrictions {
             Some(info) => {
+                // Retail's filter would take a Ra-Seru stage (its row is the
+                // weapon class); it never sees one, because no bag holds one.
+                // A bag an older build or a patched disc put one in does.
+                if info.is_ra_seru_stage(id) {
+                    return false;
+                }
                 // The three Goods rows are a different list family, not a
                 // looser version of the armament one: retail reaches them
                 // through content ids `0x1C`..`0x1E`, whose filter takes

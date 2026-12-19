@@ -336,6 +336,7 @@ fn record(w: &World, hud: &BattleHud, tick: u32, smooth: bool, seen: &mut Seen) 
                 &vp,
                 BATTLE_WORLD_SCALE,
                 None,
+                0,
             )
         else {
             continue;

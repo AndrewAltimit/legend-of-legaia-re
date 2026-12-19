@@ -55,6 +55,26 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-end films in the window: seats the placements' motion streams and seats a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_CLIPS",
+        "additive": False,
+        "note": "battle-end films in the window: seats the placed objects' and placements' clip words a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_MORPHS",
+        "additive": False,
+        "note": "battle-end films in the window: seats the armed morph lanes a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_HEADING",
+        "additive": False,
+        "note": "battle-end films in the window: seats the player's heading a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_FIELD_PLAYER_CLIP",
+        "additive": False,
+        "note": "battle-end films in the window: seats the player's clip words a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_WALK_POKE",
         "additive": False,
         "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",
@@ -246,6 +266,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_NO_MODULE_GROUND", "additive": False, "note": "retail-compare parent: withholds a summon module's victims' displayed-frame ground from the image child (A/B attribution; draws nothing of its own)"},
     {"env": "LEGAIA_DIAG_NO_PARTY_DISPLAYED_CLIP", "additive": False, "note": "retail-compare parent: seats the party on the live clip instead of the displayed one from the clip table (A/B attribution; draws nothing of its own)"},
     {"env": "LEGAIA_DIAG_NO_DIM_COMMIT_DATE", "additive": False, "note": "retail-compare RAM read: dates the battle dim by the live state instead of the acting clip's commit (A/B attribution; draws nothing of its own)"},
+    {"env": "LEGAIA_DIAG_NO_AFTER_FLIP_CLIPS", "additive": False, "note": "retail-compare RAM read: reads an after-flip state's bodies two ring slots back instead of one (A/B attribution; draws nothing of its own)"},
     {"env": "LEGAIA_DIAG_NO_GHOSTS", "additive": False, "note": "suppress the battle after-image ghost pass (A/B attribution)"},
     {"env": "LEGAIA_DIAG_TABLE_CLIP_SHADER", "additive": False, "note": "clip a raised battle body by the fragment discard instead of the table renderer's CPU clip under PSX mode (A/B attribution)"},
     {"env": "LEGAIA_DIAG_NO_BODY_UNTEXTURED", "additive": False, "note": "draw battle bodies textured-only, without their untextured half (A/B attribution)"},
@@ -351,6 +372,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "env": "LEGAIA_DIAG_S2C_NO_FLOOR_PIN",
         "additive": False,
         "note": "retail-compare A/B: the camera words a pass landed keep the laws' guess instead of the older ordering table's floor; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_NO_SIDECAR",
+        "additive": False,
+        "note": "retail-compare A/B: a state is seated on its RAM alone, its displayed-frame sidecar unread; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_NO_WALKER_CLIP",
+        "additive": False,
+        "note": "retail-compare A/B: a capture's ambient walker keeps the clip the engine's own stream holds instead of the state's; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_S2C_NO_LOOP_HEADING",

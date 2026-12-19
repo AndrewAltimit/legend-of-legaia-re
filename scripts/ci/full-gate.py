@@ -607,6 +607,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "cue-differential",
+            "retail",
+            # Retail's own drainer and sequencer run beside the port's: every cue of
+            # every scene and formation, then every track's score.
+            "python3 scripts/ci/cue-differential.py --check --no-build",
+            env=engine_env,
+            scope=True,
+            needs=("engine-bin",),
+        )
+    )
+    p.add(
+        Gate(
             "audio-pcm",
             "retail",
             audio_pcm_cmd(p),
@@ -649,7 +661,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "pixel-reasons",
             "retail",
             f"python3 scripts/ci/pixel-reasons.py --check --run \"{drop('retail-compare')}\" "
-            f"--films \"{drop('film-strict')}/seru\" --films \"{drop('film-strict')}/enemy\"",
+            + " ".join(f"--films \"{drop('film-strict')}/{s}\"" for s in ("seru", "enemy", "arts", "strike", "item")),
             # Reads the two runs' reports and pictures: nothing is drawn again.
             needs=("retail-compare", "film-strict"),
             read_log=tail_detail(r"^(?:\[reasons\]|\[skip\]|  \[(?:fall|resolved)\]).*$"),

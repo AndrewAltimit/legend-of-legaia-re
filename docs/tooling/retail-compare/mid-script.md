@@ -135,12 +135,20 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
 
 - **Within the frame step.** Retail's mover credits the whole frame step at once
   (`t += DAT_1F800393`, `FUN_801DC0BC`), so its frames left fall in steps on the same game frame
-  as the record's wait, while the engine's count falls one vsync at a time. A gate that also waits
-  on the record's wait is met with the glide within `step - 1` of retail's, and the capture aligns
-  it exactly. `juui1_vortex_exit_flash` holds `87` left on wait `36` at step `3`; gated on the
-  glide alone the engine ran to wait `39`, and the three flying placements were `48` units past
-  retail's. A gate with no wait keeps the exact test, because there the glide is the only clock:
-  met a vsync early, `son_field_door_hop`'s walkers had not finished the frame.
+  as the record's wait, while the engine's count falls one vsync at a time. A gate with no wait
+  keeps the exact test, because there the glide is the only clock: met a vsync early,
+  `son_field_door_hop`'s walkers had not finished the frame.
+
+- **A wait names the frame.** A gate parked inside a `4A` wait is met on the wait alone, and the
+  capture aligns the glide to retail's frames left. The two clocks do not have to agree: a glide
+  armed ahead of a box runs through however long the recorded player took to press, which the
+  replay does not share, so the engine's glide stands a constant number of frames off retail's on
+  every frame of the wait and no frame holds both. `juui1_vortex_exit_flash` holds `87` left on
+  wait `36` at step `3`; gated on the glide the engine ran to wait `39`, and the three flying
+  placements were `48` units past retail's. `vozz_tree_revival_return` holds `60` left on wait
+  `64` of `P2[17]`'s `4A 46 00` behind a paged line; waited out on the glide, the record left the
+  wait and its `A2 09 23` bound flat `9`'s clip `35` over the `34` on screen (`.9914`; on the wait
+  `.9946`).
 
 - **Ticking on the frame it is armed.** The actor sweep `FUN_8002519C` reads a node's `next`
   before it calls the handler (`lw s1,0x0(s1)` at `0x800251D8`, the `jalr` at `0x800252B4`), and

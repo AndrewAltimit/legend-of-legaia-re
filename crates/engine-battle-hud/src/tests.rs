@@ -358,7 +358,7 @@ fn the_magic_chip_reads_dash_without_a_raseru_and_the_disc_name_with_one() {
     // the label leaves the `-` entry. Without the overlay strings the
     // port's own word stands in for the disc name.
     let mut eq = w.party.roster.members[0].equipment();
-    eq.slots[RASERU_EQUIP_SLOT] = 1;
+    eq.slots[legaia_game_tables::ra_seru::ra_seru_byte(0)] = 1;
     w.party.roster.members[0].set_equipment(eq);
     assert!(battle_member_has_raseru(&w, 0));
     let chips = battle_command_chips(&w).expect("ring chips");
@@ -373,7 +373,7 @@ fn the_raseru_forbidden_bit_greys_the_chip_and_marks_it() {
     let mut w = battle_world(1);
     w.battle.command = Some(BattleCommandSession::new(0, 0));
     let mut eq = w.party.roster.members[0].equipment();
-    eq.slots[RASERU_EQUIP_SLOT] = 1;
+    eq.slots[legaia_game_tables::ra_seru::ra_seru_byte(0)] = 1;
     w.party.roster.members[0].set_equipment(eq);
     assert!(battle_command_chips(&w).expect("ring chips").chips[2].1);
     assert_eq!(battle_magic_chip_mark(&w), None);
@@ -435,20 +435,20 @@ fn noa_gate_reads_the_byte_before_everyone_elses() {
     // every other id `+0x199`.
     let mut w = battle_world(2);
     let mut eq = w.party.roster.members[1].equipment();
-    eq.slots[RASERU_EQUIP_SLOT] = 1;
+    eq.slots[legaia_game_tables::ra_seru::ra_seru_byte(0)] = 1;
     w.party.roster.members[1].set_equipment(eq);
     assert!(
         !battle_member_has_raseru(&w, 1),
         "Noa's gate does not read +0x199"
     );
     let mut eq = w.party.roster.members[1].equipment();
-    eq.slots[RASERU_EQUIP_SLOT] = 0;
-    eq.slots[RASERU_EQUIP_SLOT_NOA] = 1;
+    eq.slots[legaia_game_tables::ra_seru::ra_seru_byte(0)] = 0;
+    eq.slots[legaia_game_tables::ra_seru::ra_seru_byte(1)] = 1;
     w.party.roster.members[1].set_equipment(eq);
     assert!(battle_member_has_raseru(&w, 1), "Noa's gate reads +0x198");
     // Vahn's arm is unaffected by the +0x198 byte.
     let mut eq = w.party.roster.members[0].equipment();
-    eq.slots[RASERU_EQUIP_SLOT_NOA] = 1;
+    eq.slots[legaia_game_tables::ra_seru::ra_seru_byte(1)] = 1;
     w.party.roster.members[0].set_equipment(eq);
     assert!(!battle_member_has_raseru(&w, 0));
 }

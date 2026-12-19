@@ -44,7 +44,7 @@ pub const BATTLE_NEAR_SZ: f32 = 64.0;
 
 /// One primitive of a census mesh: its corners into the object's vertices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct LinkPrim {
+pub(crate) struct LinkPrim {
     v: [u16; 4],
     quad: bool,
     /// The dispatcher's primitive kind (the group flags `>> 1`), which picks
@@ -57,7 +57,7 @@ struct LinkPrim {
 /// A census primitive's packet as the GPU prices it: the group's packet
 /// shape and ABE, the prim's page, palette and UVs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-struct PrimGpu {
+pub(crate) struct PrimGpu {
     textured: bool,
     gouraud: bool,
     abe: bool,
@@ -87,8 +87,8 @@ impl PrimGpu {
 /// One TMD object's vertices and primitives.
 #[derive(Debug, Clone, Default)]
 pub struct LinkObject {
-    verts: Vec<[f32; 3]>,
-    prims: Vec<LinkPrim>,
+    pub(crate) verts: Vec<[f32; 3]>,
+    pub(crate) prims: Vec<LinkPrim>,
     /// The object's primitive groups, each one a pass of the dispatcher's
     /// group head.
     groups: u32,
@@ -97,7 +97,7 @@ pub struct LinkObject {
 /// A TMD's primitives, object by object, as the census walks them.
 #[derive(Debug, Clone, Default)]
 pub struct LinkMesh {
-    objects: Vec<LinkObject>,
+    pub(crate) objects: Vec<LinkObject>,
 }
 
 impl LinkMesh {
@@ -416,7 +416,10 @@ fn tally_object(
             offscreen_reject,
             scratch.bank2,
             scratch.split,
-            collect,
+            LinkSinks {
+                packets: collect,
+                pages: None,
+            },
         );
     }
     let clip = &scratch.clip;
@@ -494,7 +497,7 @@ fn tally_object(
 /// quotient capped at `0x1FFFF` (whenever `SZ * 2 <= H`, a corner at or
 /// behind the eye among them), the screen pair truncated and clamped to
 /// `-0x400..=0x3FF`.
-fn gte_corner(c: [f32; 3]) -> (i32, i32, i32) {
+pub(crate) fn gte_corner(c: [f32; 3]) -> (i32, i32, i32) {
     use legaia_engine_camera::projection::{GTE_H, GTE_OFY_NDC_BIAS};
     let ex = (c[0] * 160.0 / GTE_H).floor().clamp(-32768.0, 32767.0);
     let ey = (-(c[1] - GTE_OFY_NDC_BIAS * c[2]) * 120.0 / GTE_H)
@@ -546,6 +549,14 @@ impl RetailLeaf {
     }
 }
 
+/// Where [`tally_retail`] records the primitives it links: their packets
+/// (with whether the draw word blends them) and their draw modes.
+#[derive(Default)]
+pub(crate) struct LinkSinks<'a> {
+    pub packets: Option<(&'a mut Vec<LinkedPacket>, bool)>,
+    pub pages: Option<&'a mut crate::draw_mode_walk::DrawModeWalk>,
+}
+
 /// [`tally_object`] by the leaves' own decisions on the GTE's integer
 /// corners: the winding test on `NCLIP` (with a double-sided word's
 /// `0x7FFFFFFF` mask, so a degenerate half still decides a strict quad),
@@ -555,14 +566,14 @@ impl RetailLeaf {
 /// in the leaf's order. `quad_off_screen` is the word's `0x40` bit, set on
 /// the backdrop's draws. A corner at or behind the eye is not dropped as
 /// such: it projects as the GTE saturates it.
-fn tally_retail(
+pub(crate) fn tally_retail(
     obj: &LinkObject,
     corners: &[(i32, i32, i32)],
     faces: Faces,
     quad_off_screen: bool,
     bank2: bool,
     split: bool,
-    mut collect: Option<(&mut Vec<LinkedPacket>, bool)>,
+    mut sinks: LinkSinks,
 ) -> PrimTally {
     use legaia_engine_battle_loop::grounded_cost::{LeafPath, leaf_pass_cycles, off_screen_test};
     let mut t = PrimTally {
@@ -678,8 +689,12 @@ fn tally_retail(
                 t.bank2_saved_cycles += leaf_pass_cycles(one, path, half).saturating_sub(pass);
             }
         }
-        if let (Fate::Linked, Some((out, semi))) = (fate, collect.as_mut()) {
+        if let (Fate::Linked, Some((out, semi))) = (fate, sinks.packets.as_mut()) {
             out.push(linked_packet(p, &c, bank2, *semi));
+        }
+        if let (Fate::Linked, true, Some(w)) = (fate, p.gpu.textured, sinks.pages.as_mut()) {
+            let far = c[..k].iter().map(|x| x.2).max().unwrap_or(0);
+            w.link(otz, far, p.gpu.tsb);
         }
         if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
             t.leaves[row][match fate {
@@ -913,7 +928,7 @@ fn draw_pose_units(pose: Option<(&[Bone], u8)>, objects: u32) -> (u32, [u32; 3],
 }
 
 /// The battle stage model: the 4x base matrix with the frame's Y flip.
-fn stage_model() -> Mat4 {
+pub(crate) fn stage_model() -> Mat4 {
     let s = legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
     Mat4::from_scale(Vec3::new(s, -s, s))
 }
@@ -1547,6 +1562,11 @@ impl crate::scene_host::SceneHost {
         };
         let count = battle_link_count(&self.world, geom, &mut self.battle_link_scratch);
         self.battle_link_last = count;
+        self.world.battle.trail_draw_modes = if self.world.toggles.battle_census_retail_culls {
+            crate::draw_mode_walk::trail_draw_modes(&self.world, geom, &mut self.battle_link_pages)
+        } else {
+            Vec::new()
+        };
         self.world.note_linked_polys(count.total());
         self.world
             .note_link_classes(legaia_engine_battle_loop::frame_clock::LinkClasses {

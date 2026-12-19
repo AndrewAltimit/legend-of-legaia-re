@@ -942,8 +942,19 @@ pub fn capture_arm_resets_pass_counter(prot_entry: u32, spell: u8, phase: u8) ->
 /// ray burst) are reached on that walk and a `--retail-parts` recording
 /// first shows them one level step along. The cell's Steal body (`0x51`)
 /// runs other arms under the same numbers.
+///
+/// PROT 0938's arm 3 (Mystic Circle) is a third: four records to the ring
+/// emitter `0x801F7F10` (`jal 0x80050ED4` at `0x801F7014`), then two fades
+/// (`0x801F7060`, `0x801F709C`). Its first ring stands a step ahead of the ones
+/// the emitter's loop seats after it. Other modules spawn a fade behind their
+/// records too; it shows only where the last record yields before its first
+/// stager call. These three do; so does PROT 0958's `0x801F9164`, whose arm
+/// seats a record of its own behind it.
 pub fn capture_arm_fades_behind(prot_entry: u32, phase: u8, action: u8) -> bool {
-    matches!((prot_entry, phase, action), (961, 3, _) | (941, 2, 0xB9))
+    matches!(
+        (prot_entry, phase, action),
+        (961, 3, _) | (941, 2, 0xB9) | (938, 3, 0xB7)
+    )
 }
 
 /// The action PROT 0940's counted body runs: Cort's Mystic Shield.

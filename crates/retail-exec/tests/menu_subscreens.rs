@@ -16,7 +16,7 @@
 //! cursor, the scripts run, both cue paths, the card ops, the card handle
 //! install and the staging cells the screens write.
 
-use crate::common::{Rng, disc, scus_cpu};
+use crate::common::{Rng, bag_id, disc, scus_cpu};
 use legaia_engine_menus::save_subscreen::{
     CardOp, SaveEntryContext, SaveScreenMachine, SaveSubScreen, SubScreenEffect, SubScreenInput,
 };
@@ -541,7 +541,7 @@ fn the_buy_recipient_picker_steps_as_retail_steps() {
     });
     cpu.stub(AGGREGATE, 0);
     let gear: Vec<u32> = (1..256u32)
-        .filter(|&id| cpu.mem.rd8(ITEM_TABLE + id * 12) == 1)
+        .filter(|&id| cpu.mem.rd8(ITEM_TABLE + id * 12) == 1 && bag_id(id as u8) == id as u8)
         .collect();
     let mut rng = Rng(0x5243_5054);
     let (mut bags, mut equips, mut buzzes, mut toasts, mut cancels) = (0, 0, 0, 0, 0);

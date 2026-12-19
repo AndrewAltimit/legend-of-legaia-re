@@ -34,6 +34,8 @@ use std::fmt::Write as _;
 
 /// The Gouraud tag of a TSB word (`legaia_tmd::mesh::TSB_GOURAUD_BIT`).
 const TSB_GOURAUD: u16 = 0x4000;
+/// The flat tag, which outranks it (`legaia_tmd::mesh::TSB_FLAT_QUAD_BIT`).
+const TSB_FLAT: u16 = 0x0400;
 /// The semi-transparency enable of a TSB / blend word.
 const WORD_SEMI: u16 = 0x8000;
 
@@ -94,6 +96,8 @@ pub fn battle_bucket(ws: &[f32]) -> u32 {
 struct Corner {
     xy: [f32; 2],
     w: f32,
+    /// The corner in its mesh's own space, as the draw's matrix takes it.
+    local: [f32; 3],
     /// The corner's texture coordinate, where the host kept them.
     uv: Option<[u8; 2]>,
     /// The corner's colour word, before any draw-time cue.
@@ -146,6 +150,15 @@ fn push_row(
     out.push_str(",\"w\":[");
     for (i, w) in ws.iter().enumerate() {
         let _ = write!(out, "{}{w:.2}", if i == 0 { "" } else { "," });
+    }
+    out.push(']');
+    // The corners in the mesh's own space: with the draw's registers
+    // (`LEGAIA_DIAG_GTE_DRAWS`) a reader runs the GTE's integer product over
+    // them and takes each corner's `SZ` and the primitive's field entry.
+    out.push_str(",\"local\":[");
+    for (i, c) in corners.iter().enumerate() {
+        let [x, y, z] = c.local;
+        let _ = write!(out, "{}[{x},{y},{z}]", if i == 0 { "" } else { "," });
     }
     out.push(']');
     // The corners as the PSX vertex snap draws them: each truncated onto the
@@ -207,6 +220,7 @@ pub fn prims_jsonl<'a>(
             Some(Corner {
                 xy: [(x / w * 0.5 + 0.5) * width, (0.5 - y / w * 0.5) * height],
                 w,
+                local: p,
                 uv: s.uvs.get(i as usize).copied(),
                 rgb: s.colors.get(i as usize).copied().unwrap_or([0x80; 3]),
             })
@@ -228,7 +242,7 @@ pub fn prims_jsonl<'a>(
         let tris = s.indices.as_chunks::<3>().0;
         let colour = |i: u32| s.colors.get(i as usize).copied().unwrap_or([0x80; 3]);
         let gouraud_of = |word: [u16; 2], vs: &[u32]| {
-            (s.textured && word[1] & TSB_GOURAUD != 0)
+            (s.textured && word[1] & (TSB_GOURAUD | TSB_FLAT) == TSB_GOURAUD)
                 || vs.iter().any(|&v| colour(v) != colour(vs[0]))
         };
         let tri_corners = |t: [u32; 3]| -> Option<Vec<Corner>> {

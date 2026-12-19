@@ -32,6 +32,16 @@ const ARM0_RECORDS: [u32; 2] = [0x801F_8490, 0x801F_84AC];
 /// step a pass from arm 6 to arm `0x0C` because of it.
 pub const GENOCIDAL_CANNON_FLUSH_SPARES: [u32; 2] = ARM0_RECORDS;
 
+/// Arm 1's arming store of the colour wash's alpha: `lbu v1,0x7f(t2)` reads
+/// the frame step `*(0x1F800393)` and `sb v1,0x27a(t1)` stores it
+/// (`0x801F6CB8`, `0x801F6CC4`), on the pass the arm's countdown runs out,
+/// with the mode, rate, amplitude and band behind it. The dispatcher's tail
+/// runs the emitter on that same pass, so the scroll `ctx[+0x32A]` opens on
+/// one whole step: a write watch reads `4`, `8`, `12` on the first three
+/// passes at step `4`. The presentation decode reads the step as one vsync,
+/// so this site names the store whose value is the step itself.
+pub const GENOCIDAL_CANNON_WASH_ARM_STORE: u32 = 0x801F_6CC4;
+
 /// Arm 1's record at the origin (`0x801F6C9C..0x801F6CF0`).
 const ARM1_RECORD: u32 = 0x801F_864C;
 

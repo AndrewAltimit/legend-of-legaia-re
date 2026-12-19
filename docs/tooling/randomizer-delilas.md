@@ -348,14 +348,19 @@ hands them out; both CLIs print a note. `inject_custom_items` composes the item
 set with the Delilas grant, and each half is idempotent on its own key (applier
 jump-table word / arena hook word), so either order of arrival completes.
 
-**The three items** claim the item table's free slots: `0xB9` (the cut Ra-Seru-egg
-item) and `0x12` / `0x1A` (the cut top-tier Ra-Seru weapon slots). `0xB9` and `0x12`
-are empty-name records; `0x1A` holds a party-named string that nothing in play uses
-([item table](../formats/item-table.md#name-strings)), which the mod's own name
-replaces. A dual census - the curated gamedata
-cross-reference and the patcher's own drop / chest / steal / shop / casino /
-fishing / starting-item sweeps - shows every other named id is reachable in
-retail.
+**The three items** claim empty-name records of the item table: `0xB9` (the cut
+Ra-Seru-egg item), `0x12` (the blank slot after Terra's stages) and `0x52` (a
+blank weapon slot whose equipment row is the Astral Sword's). A dual census - the
+curated gamedata cross-reference and the patcher's own drop / chest / steal /
+shop / casino / fishing / starting-item sweeps - shows every named id is
+reachable in retail and nothing hands out `0x52`.
+
+An older patcher put Fury Bloom on `0x1A`, which is Vahn Fist, his first weapon
+([item table](../formats/item-table.md#name-strings)). Patching such an image
+again moves the item, its reward grant included, and restores the weapon
+(`custom_items::plan_fury_move`). A save keeps its bytes: on a disc with the
+current layout, a Vahn Fist worn there is a weapon again, and any Fury Bloom in
+that save's bag is a Vahn Fist.
 
 | Item | Where usable | Effect | Mechanism |
 |---|---|---|---|

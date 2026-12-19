@@ -155,10 +155,24 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
     );
     let (rv, ev) = (retail.dir.join("sfxcall.csv"), engine.dir.join("xa.csv"));
     if rv.exists() && ev.exists() {
+        // The caller log's clock opens a vsync ahead of the frame rows: a
+        // `--physical` state that stands on the frame dispatching its clip
+        // logs the call on vsync `0`, and the first frame row is vsync `1`.
+        // That call belongs to the state's first frame, where the engine's
+        // replay issues it. An earlier one is the action's before: a Spirit
+        // film's state stands on an art, whose shout runs ahead of the film.
+        let mut calls = read_voice_calls(&rv)?;
+        if let (true, Some(open)) = (physical, retail.rows.first().map(|r| r.t)) {
+            for c in &mut calls {
+                if c.t + 1 == open {
+                    c.t = open;
+                }
+            }
+        }
         report.voice = Some(Box::new(compare(
             retail,
             engine,
-            &read_voice_calls(&rv)?,
+            &calls,
             &read_voice_clips(&ev)?,
             tolerance,
             physical,
@@ -196,7 +210,7 @@ fn voice_calls(text: &str) -> Vec<Cue> {
                     if ra == DISPATCHER_CLIP_RA {
                         return None;
                     }
-                    0x100 + a0 * 8 + f.get(3)?.parse::<i64>().ok()?
+                    voice_cue_id(a0, f.get(3)?.parse::<i64>().ok()?)
                 }
                 _ => return None,
             };
@@ -210,9 +224,23 @@ fn voice_calls(text: &str) -> Vec<Cue> {
         .collect()
 }
 
-/// The engine's clip requests (`tick,st7,phase,clip,channel,dur`), as the cue
-/// id the dispatcher makes each from (`0x8004FCC8..0x8004FD7C`: slots `0x1A`,
-/// `0x1B`, `0x1C` remap from `1`, `3`, `5`).
+/// The cue id the dispatcher makes a clip from (`0x8004FCC8..0x8004FD7C`:
+/// slots `0x1A`, `0x1B`, `0x1C` remap from `1`, `3`, `5`). Its twin
+/// `FUN_8004FE5C` starts the clip itself (`jal 0x8003D53C` at `0x8004FF18`,
+/// a party seat's cry) and names the remapped slot, so both logs
+/// go through it.
+fn voice_cue_id(clip: i64, channel: i64) -> i64 {
+    let slot = match clip {
+        0x1A => 1,
+        0x1B => 3,
+        0x1C => 5,
+        n => n,
+    };
+    0x100 + slot * 8 + channel
+}
+
+/// The engine's clip requests (`tick,st7,phase,clip,channel,dur`), each as its
+/// cue id ([`voice_cue_id`]).
 fn read_voice_clips(path: &Path) -> Result<Vec<Cue>> {
     let text = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
     Ok(text
@@ -223,15 +251,9 @@ fn read_voice_clips(path: &Path) -> Result<Vec<Cue>> {
             let [t, st7, phase, clip, channel, ..] = f[..] else {
                 return None;
             };
-            let slot = match clip {
-                0x1A => 1,
-                0x1B => 3,
-                0x1C => 5,
-                n => n,
-            };
             Some(Cue {
                 t: t as u64,
-                id: (0x100 + slot * 8 + channel) as i32,
+                id: voice_cue_id(clip, channel) as i32,
                 st7: st7 as u8,
                 phase: phase as u8,
             })
@@ -555,12 +577,13 @@ mod tests {
                    4,router,8,0,0x80050B44\n\
                    31,clip,1,3,0x8004C464\n\
                    141,dispatch,261,107540,0x8004BB3C\n\
-                   141,clip,0,5,0x8004FD7C\n";
+                   141,clip,0,5,0x8004FD7C\n\
+                   165,clip,26,6,0x8004FF20\n";
         let ids: Vec<(u64, i32)> = super::voice_calls(log)
             .iter()
             .map(|c| (c.t, c.id))
             .collect();
-        assert_eq!(ids, [(31, 0x10B), (141, 0x105)]);
+        assert_eq!(ids, [(31, 0x10B), (141, 0x105), (165, 0x10E)]);
     }
 
     use super::*;

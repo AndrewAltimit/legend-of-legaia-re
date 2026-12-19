@@ -144,7 +144,15 @@ The port's ramp is per tick and reaches `0x100` on the last tick of its pass, so
 
 **Prong width.** The prong routine reads that depth. Each end is `1 + w` pixels thick either way, `w = (0x100 - z) >> 5` for an entry at most `0x100` (`0x801F823C..0x801F8280`), and the packet links at the two ends' average (`0x801F8340..0x801F8384`). Arm 9's shot is at the creature's mouth, where both ends are inside that band, so the prongs are thick bolts crossing in front of the body.
 
-**Film.** On `--retail-steps` the `0x82` film reads `.998`: arm 9 `1.000`, arm 12 `.988`, arm 13 `.991`. Arm 12's first frame stays at `.85`. Its one pair projects through arm 11's close shot, which the rest tip stands behind, and retail's frame holds a screen-wide wedge the port's projection does not reproduce. Grade `disassembly` + `capture`.
+**The wedge on the sweep's first frame.** Arm 11's exit pass draws the core alone, through arm 11's close shot, which the rest tip stands behind: the projector clamps the tip to `(-1024, 1023)`. The core's left glow is the quad `[a - 2, a, b - 2, b]`, so its packet holds `x = -1026`, and the GPU reads a vertex coordinate as a signed 11-bit field: `1022`. The quad folds across the screen, its second half the triangle from the root to both bottom corners.
+
+The console skips a triangle wider than `1023`. PCSX-Redux draws it: its `checkCoord4` measures from the last corner only where the first is negative too. The recording shows the wedge, in the core's colour at the root and fading to the right as the packet's Gouraud does (`(8, 8, 24)` over the ground at the apex, `(7, 7, 20)` at the right edge). The right glow `[a, a + 2, b, b + 2]` has a negative third corner and is dropped there.
+
+Port: the screen composer wraps every packet whose coordinate leaves the 11-bit field and keeps or drops the quad by the rule the frame is drawn under, the console's span limit or the emulator's test (`screen_prim::gpu_wrap_packets`, from `compose_screen_prims` in PSX mode). The overlay shader shades each half of a folded quad as the half it was rasterised for (`screen_overlay`'s `gpu_fragment`). On a console the frame shows no core on that pass; the clean frame keeps the unwrapped line.
+
+**Arm 14.** Arm 14 calls no packet routine. The port's director holds the tick body off the arm's countdown passes, so `World::theeder_draw` answers nothing past the retract.
+
+**Film.** On retail's steps and words the `0x82` film reads `exact` `.9993`: the first sweep frame `.991`, arm 14 `.999`. Grade `disassembly` + `capture`.
 
 **Random words.** The prong cells come from the game's own stream. `FUN_801F815C` draws `rand() & 3` for the cell and a second word it discards (`jal 0x80056798` at `0x801F8304` and `0x801F8310`), once a prong, after arm 9's drain and test (`0x801F73E0..0x801F73F4`). Every prong pass therefore takes four words, and the pass that spends the countdown takes none (`TheederFx::deal_prong_cells`). The `0x82` recording draws five words a frame through arm 9, the frame driver's and those four. Dealt off a private counter, the stream would be `120` words short by arm 10 and change the sweep's rolls and sparks. With these words and the seat pass's sparks the plain `0x82` film holds retail's stream through arm 10.
 

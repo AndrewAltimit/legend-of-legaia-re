@@ -15,6 +15,16 @@ const SEED_YAW_RUNG: u16 = 0x800;
 const PARTY_WALK_MIN_VSYNCS: u32 = 8;
 
 impl RetailBattle {
+    /// The ring's pushes, a dropped amount put back off the open string's
+    /// sum ([`restore_dropped_amount`]).
+    fn open_string_hits(&self) -> Vec<(u8, u16)> {
+        restore_dropped_amount(
+            self.action_hit_sequence.clone(),
+            self.target_code,
+            self.open_string_sum,
+        )
+    }
+
     /// The hits a party **melee** capture's action had landed, in push order
     /// ([`RetailBattle::action_hit_sequence`]), for the replay to deal again
     /// at retail's amounts (`legaia_engine_capture::melee_hits`), and the
@@ -31,7 +41,7 @@ impl RetailBattle {
                     && !self.action_hit_sequence.is_empty() =>
             {
                 legaia_engine_capture::melee_hits::MeleeHitSeed {
-                    hits: self.action_hit_sequence.clone(),
+                    hits: self.open_string_hits(),
                     total: (self.target_code >= 3 && self.combo_total > 0)
                         .then_some((self.target_code, self.combo_total)),
                     own_clip: (self.clip_pushes > 0)
@@ -1772,6 +1782,16 @@ impl RetailBattle {
                 // the loop began - a clock the replay reaches on its own
                 // (`gimard_summon_start`'s Gobu Gobu).
                 let summon_band_idle = clip == 0 && (0x32..=0x34).contains(&self.action_state);
+                // ... and the victim still idling under the module (`0x35` /
+                // `0x36`), the same clock carried on: a module arm ahead of
+                // its hit stages nothing on the victim either, and its loop
+                // advances by the pass's step where the replay's passes ran
+                // on other steps (`mushura_summon_mid_cast`, PROT 0915's arm
+                // 3 with the victim alone on screen: its ring `+0x17A` reads
+                // `320` / `296` / `272` and the screen shows the `272`).
+                let module_band_idle = clip == 0
+                    && slot == self.target_code
+                    && (0x35..=0x36).contains(&self.action_state);
                 let target_reaction = slot == self.target_code
                     && cursor >= 0
                     && if slot < 3 {
@@ -1849,6 +1869,7 @@ impl RetailBattle {
                     || cast_target_idle
                     || spirit_target_idle
                     || summon_band_idle
+                    || module_band_idle
                     || target_reaction
                     || (slot != self.active_actor && slot != self.target_code)
             })
@@ -2234,6 +2255,64 @@ impl RetailBattle {
             .and(self.backdrop_cue)
     }
 
+    /// The heading `+0x46` a module band's struck monster holds, for the
+    /// image child's ground seat ([`Self::module_band_ground`]): `None` for
+    /// a seat on no reaction clip, and for the creature's seat.
+    ///
+    /// A module's sweep turns each seat it strikes to face the creature
+    /// once, on the hit (PROT 0904 arm 12, `0x801F7E58..0x801F7E7C`), and the
+    /// reaction's knockback then runs along that heading. The bearing is
+    /// taken from where the seat stands on the hit pass, and a seat already
+    /// sliding there (the latched victim, on the reaction an earlier arm
+    /// staged) has come as far as the passes before the hit carried it,
+    /// which a replay on other steps does not repeat:
+    /// `theeder_summon_value_rows_rising`'s Gilium in seat 5 holds `1632`
+    /// where the replay, striking it at `(61, 69)`, stores `1624`, and the
+    /// body draws eight units turned across both value-row stills. Nothing
+    /// turns a struck seat again inside the display lag, so the RAM's word
+    /// is the displayed frame's.
+    pub fn module_band_struck_facing(&self, seat: u8) -> Option<u16> {
+        let (_, _, clip, _) = (*self.captured.get(usize::from(seat))?)?;
+        ((3..7).contains(&seat) && matches!(clip, 2..=5 | 0x0B))
+            .then(|| self.facing.get(usize::from(seat)).copied().flatten())
+            .flatten()
+    }
+
+    /// The backdrop pair's weight on the displayed frame of a summon
+    /// close-up (`0x33` / `0x34` on the invoke clip): eight times the
+    /// close-up accumulator the image child is aligned to, up to the ceiling.
+    ///
+    /// The two are one clock. The band calls the camera driver `FUN_801DC0A0`
+    /// with case `0x12` on every pass of the close-up: its prologue adds
+    /// `step * 8` to `ctx[+0x87C]` (`0x801DC120..0x801DC138`) and the case
+    /// raises the latch `ctx[+0x243]` (`0x801DCCFC`), and the depth-cue pass
+    /// `FUN_80050120` then adds `step << 6` to the weight later in the same
+    /// frame-driver pass (`jal` at `0x8004712C`, behind the action SM's at
+    /// `0x80047048`). Every close-up state below its ceiling holds the weight
+    /// at eight times the accumulator (`gimard_summon_start` `160` / `1280`,
+    /// `theeder_summon_mid_cast` `72` / `576`, `juggernaut_summon_mid_cast`
+    /// `240` / `1920`).
+    ///
+    /// The gate aligns the engine's accumulator onto the displayed value
+    /// ([`PhaseGate::accum_align`](legaia_engine_capture::phase_gate::PhaseGate)),
+    /// and the weight follows it: a replay whose passes ran on other steps
+    /// stands a vsync or two aside, and a RAM weight on its ceiling does not
+    /// say where the displayed pass stood (`gizam_summon_mid_cast`: the RAM
+    /// at accumulator `280` on the `0x800` ceiling, the screen at `232`,
+    /// weight `1856`, where the replay drew `1920`). Seats nothing where the
+    /// RAM's own pair breaks the rule.
+    fn close_up_backdrop_cue(&self) -> Option<u16> {
+        let ram = self.backdrop_cue?;
+        let shown = self.display_phase_gate()?.accum_align?;
+        let ceiling = if matches!(ram, 0x800 | 0xC00 | 0x1000) {
+            u32::from(ram)
+        } else {
+            u32::MAX
+        };
+        (self.backdrop_latch != 0 && u32::from(ram) == (self.cam_accum * 8).min(ceiling))
+            .then(|| (shown * 8).min(ceiling) as u16)
+    }
+
     /// [`Self::capture_band_backdrop_cue`] on the **displayed** frame, for
     /// the image child: the weight climbed `64` a vsync of the display lag
     /// since that frame was drawn (`step << 6` a pass), so the frame on
@@ -2247,11 +2326,20 @@ impl RetailBattle {
     /// it `64` a vsync of the two lagging passes higher, up to the highest
     /// ceiling. `koru_pre_*` (Gala's Lightning Storm in its Done band, latch
     /// `0`, step `3`) holds `896`; its displayed frame drew `1280`, two step-`3`
-    /// passes back (`image` `.985` to `.991`).
+    /// passes back (`image` `.985` to `.991`). A round prompt is the same
+    /// pass with nothing in flight: the evolved Cort's first prompt opens
+    /// with the arrival's full weight still falling
+    /// (`cort_evolved_card_first_menu_displayed` holds `3264`; its displayed
+    /// frame drew `3648`, two step-`3` passes back, where the replay's gate
+    /// on the arrival column stood at `3456` and drew the backdrop's streaks
+    /// a red step bright: `.9765` to `1.0000`).
     pub fn displayed_backdrop_cue(&self) -> Option<u16> {
+        if let Some(w) = self.close_up_backdrop_cue() {
+            return Some(w);
+        }
         if self.backdrop_latch == 0
             && self.capture_band_backdrop_cue().is_none()
-            && matches!(self.seed_plan(), SeedPlan::Action { .. })
+            && matches!(self.seed_plan(), SeedPlan::Action { .. } | SeedPlan::Prompt)
             && let Some(w) = self.backdrop_cue.filter(|&w| w > 0)
         {
             return Some(w.saturating_add(64 * self.display_pass_lag).min(0x1000));
@@ -3204,4 +3292,29 @@ const STRIKE_ARM_TURN_MAX: i32 = 0x80;
 /// vsync onto the floor `0x20`.
 fn dimmed_base(vsyncs: u16) -> u16 {
     0x80u16.saturating_sub(8 * vsyncs).max(0x20)
+}
+
+/// The ring's pushes with the one amount it has dropped put back.
+///
+/// An amount reads `0` once its number's record has retired, which is a
+/// pass or two ahead of the frame on screen. While the string is open the
+/// victim's `+0x00` still holds the sum of every hit landed
+/// ([`open_string_sum`]), so a single dropped amount among the victim's
+/// pushes is that sum less the amounts the ring kept. Two or more dropped
+/// amounts cannot be told apart and stay `0`.
+pub(super) fn restore_dropped_amount(
+    mut hits: Vec<(u8, u16)>,
+    victim: u8,
+    sum: u32,
+) -> Vec<(u8, u16)> {
+    let own = || hits.iter().filter(|h| h.0 == victim);
+    let known: u32 = own().map(|h| u32::from(h.1)).sum();
+    if own().filter(|h| h.1 == 0).count() == 1
+        && sum > known
+        && let Ok(amount) = u16::try_from(sum - known)
+        && let Some(h) = hits.iter_mut().find(|h| h.0 == victim && h.1 == 0)
+    {
+        h.1 = amount;
+    }
+    hits
 }

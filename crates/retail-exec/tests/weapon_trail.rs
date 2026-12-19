@@ -299,19 +299,15 @@ fn the_sweep_schedule_matches_the_driver() {
             }
         }
 
-        // The bands: the port's schedule, plus the stale second band a
-        // two-step sweep calls for and the port skips (disclosed on
-        // `band_schedule`).
+        // The bands: the port's schedule, the stale second band of a
+        // two-step sweep included.
         let word = |c: [u8; 3]| u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]);
         let rgb = [(tint >> 16) as u8, (tint >> 8) as u8, tint as u8];
-        let mut port: Vec<(u32, u32, u32, u32)> = band_schedule(want.len(), rgb)
+        let port: Vec<(u32, u32, u32, u32)> = band_schedule(want.len(), rgb)
             .iter()
             .map(|b| (count, b.seg as u32, word(b.lead), word(b.tail)))
             .collect();
-        if want.len() == 2 {
-            port.insert(1, (count, 1, 0x7F_7F7F, 0));
-            two += 1;
-        }
+        two += usize::from(want.len() == 2);
         assert_eq!(s.bands, port, "bands, {ctx}");
         capped += usize::from(want.len() == MAX_SWEEP_STEPS);
         none += usize::from(want.len() < 2);

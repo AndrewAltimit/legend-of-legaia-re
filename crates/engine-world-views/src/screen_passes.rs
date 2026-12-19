@@ -419,7 +419,18 @@ pub fn weapon_trail_prims_linked_drawn(world: &World, vp: &[f32; 16]) -> Vec<Scr
 /// depth by (`srlv` at `0x80019694`): a band's corners carry `(SZ >> 2) >> 2`.
 const BATTLE_OT_SHIFT: u32 = legaia_render_kernels::prim_near_reject::BATTLE_SHIFT_DEFAULT;
 
-fn trail_prims(world: &World, link_vp: Option<&[f32; 16]>, drawn: bool) -> Vec<ScreenPrim> {
+/// One sweep projected for its emitter: the captured steps, then the
+/// scratch's stale step of a two-step sweep.
+struct ProjectedTrail {
+    slot: u8,
+    steps: Vec<[legaia_render_kernels::battle_trail::TrailVertex; TRAIL_POINTS]>,
+    stale: Option<[legaia_render_kernels::battle_trail::TrailVertex; TRAIL_POINTS]>,
+    rgb: [u8; 3],
+}
+
+const TRAIL_POINTS: usize = legaia_render_kernels::battle_trail::TRAIL_POINTS;
+
+fn projected_trails(world: &World, drawn: bool) -> Vec<ProjectedTrail> {
     use legaia_render_kernels::battle_trail as bt;
     let draws = crate::battle_draws::battle_weapon_trail_draws(world);
     if draws.is_empty() {
@@ -434,52 +445,88 @@ fn trail_prims(world: &World, link_vp: Option<&[f32; 16]>, drawn: bool) -> Vec<S
         world.battle_cam_pose()
     };
     let view = legaia_render_kernels::gte::FieldGteView::from_battle_pose(&pose);
-    let mut out = Vec::new();
-    for d in draws {
-        let slot = d.actor_slot as usize;
-        let root = if drawn {
-            world.battle_draw_root_i16(slot)
-        } else {
-            world.actors.get(slot).map(|a| {
-                (
-                    [a.move_state.world_x, a.move_state.world_z],
-                    a.battle.facing_angle,
-                )
-            })
-        };
-        let Some((base, yaw)) = root else {
-            continue;
-        };
-        let steps: Vec<[bt::TrailVertex; bt::TRAIL_POINTS]> = d
-            .steps
-            .iter()
-            .map(|s| {
-                s.map(|t| {
-                    bt::project_trail_point(
-                        &view,
-                        BATTLE_OT_SHIFT,
-                        bt::trail_world_point(base, yaw, t),
+    draws
+        .into_iter()
+        .filter_map(|d| {
+            let slot = d.actor_slot as usize;
+            let (base, yaw) = if drawn {
+                world.battle_draw_root_i16(slot)
+            } else {
+                world.actors.get(slot).map(|a| {
+                    (
+                        [a.move_state.world_x, a.move_state.world_z],
+                        a.battle.facing_angle,
                     )
                 })
+            }?;
+            let project = |s: &[[i16; 3]; TRAIL_POINTS]| {
+                s.map(|t| {
+                    let p = bt::trail_world_point(base, yaw, t);
+                    bt::project_trail_point(&view, BATTLE_OT_SHIFT, p)
+                })
+            };
+            Some(ProjectedTrail {
+                slot: d.actor_slot,
+                steps: d.steps.iter().map(project).collect(),
+                // The scratch's stale step is turned and projected with this
+                // body, as the emitter does every step it reads.
+                stale: d.stale.as_ref().map(project),
+                rgb: d.rgb,
             })
-            .collect();
-        match link_vp {
-            Some(vp) => {
-                let depth = |entry: i32| {
-                    legaia_engine_field::overworld_draw_order::ndc_at_w(
-                        vp,
-                        bt::ot_entry_view_depth(entry).max(1.0),
-                    )
-                };
-                out.extend(bt::weapon_trail_prims_linked(
-                    &steps,
-                    d.rgb,
-                    bt::WEAPON_TRAIL_OT,
-                    &depth,
-                ));
-            }
-            None => out.extend(bt::weapon_trail_prims(&steps, d.rgb, bt::WEAPON_TRAIL_OT)),
-        }
+        })
+        .collect()
+}
+
+/// Where this frame's weapon-trail quads link: each quad's actor slot and
+/// ordering-table entry, in emission order over every sweep, on the live
+/// frame. The link census reads the draw mode each blends under off them
+/// (`BattleState::trail_draw_modes`, index-parallel).
+pub fn weapon_trail_links(world: &World) -> Vec<(u8, i32)> {
+    projected_trails(world, false)
+        .iter()
+        .flat_map(|t| {
+            legaia_render_kernels::battle_trail::weapon_trail_quads(
+                &t.steps,
+                t.stale.as_ref(),
+                t.rgb,
+            )
+            .into_iter()
+            .map(|q| (t.slot, q.ot_entry))
+        })
+        .collect()
+}
+
+fn trail_prims(world: &World, link_vp: Option<&[f32; 16]>, drawn: bool) -> Vec<ScreenPrim> {
+    use legaia_render_kernels::battle_trail as bt;
+    let mut out = Vec::new();
+    let mut modes = world.battle.trail_draw_modes.as_slice();
+    for t in projected_trails(world, drawn) {
+        let stale = t.stale.as_ref();
+        let Some(vp) = link_vp else {
+            out.extend(bt::weapon_trail_prims(
+                &t.steps,
+                stale,
+                t.rgb,
+                bt::WEAPON_TRAIL_OT,
+            ));
+            continue;
+        };
+        let depth = |entry: i32| {
+            legaia_engine_field::overworld_draw_order::ndc_at_w(
+                vp,
+                bt::ot_entry_view_depth(entry).max(1.0),
+            )
+        };
+        out.extend(bt::weapon_trail_prims_linked(
+            &t.steps,
+            stale,
+            t.rgb,
+            bt::WEAPON_TRAIL_OT,
+            &depth,
+            modes,
+        ));
+        let n = bt::weapon_trail_quads(&t.steps, stale, t.rgb).len();
+        modes = modes.get(n..).unwrap_or(&[]);
     }
     out
 }
@@ -612,7 +659,7 @@ fn cast_ribbon_prims_at(
     // A landed move projectile's bolts (`BattleState::flight_ribbons`) are the
     // same call on the slot's position, numbered on after the arm's points.
     // Each ring replays the words its pass dealt it
-    // (`World::deal_cast_ribbon_rands`, `World::deal_flight_ribbon_rands`).
+    // (`World::deal_cast_ribbon_rands`, `World::deal_flight_ribbon_rands_from`).
     //
     // The packets the dealing pass built are what retail's frame shows
     // (`BattleState::cast_ribbon_quads`): built once, through the view and off

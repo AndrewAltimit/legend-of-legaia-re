@@ -1175,6 +1175,34 @@ fn a_solo_commit_dims_the_live_bystanders() {
     assert_eq!(world.actors[1].battle.render_blend, 0x1000);
 }
 
+/// A bystander dimmed by a clip a module pass committed waits a pass for its
+/// first ease step: the tint pass runs ahead of retail's node ticks.
+#[test]
+fn a_module_commits_dim_steps_from_the_next_pass() {
+    use legaia_engine_battle_vm::battle_impact_fx as ifx;
+    let mut world = World::new();
+    world.enter_battle(3, 0);
+    world.battle_ctx.active_actor = 0;
+    world.actors[0].battle.active_target = 3;
+    for i in 0..4 {
+        world.actors[i].active = true;
+        world.actors[i].battle.hp = 10;
+    }
+    world.sweep_solo_bystanders();
+    world.battle.dim_sweep_hold = 1 << 1;
+    world.tick_battle_tint_sm(None);
+    assert_eq!(
+        world.actors[1].battle.render_color,
+        ifx::IMPACT_NEUTRAL_STATE
+    );
+    assert!(
+        world.actors[2].battle.render_color & 0x3FF < 0x200,
+        "not held"
+    );
+    world.tick_battle_tint_sm(None);
+    assert_eq!(world.actors[1].battle.render_color & 0x3FF, 0x200 - 0x20);
+}
+
 /// The ghost pass on a pose of the caller's: a bystander inside the near radius
 /// of that pose's view axis takes the `0x83` mode bits, and off it drops them.
 /// `FUN_8004DC68` reads the pose the walker left a pass earlier, so a capture
@@ -2084,6 +2112,33 @@ fn a_granted_flee_silences_the_party_walk_clip() {
     assert!(bank.effect_script[0x54..0x74].iter().all(|&b| b == 0));
     let live = a.battle_effect_script.as_ref().unwrap();
     assert!(live[0x54..0x74].iter().all(|&b| b == 0));
+}
+
+/// A struck seat's post-commit walk spawns under the heading it is handed, not
+/// the one a later seat's hit has turned it to since: a pass of Astral Slash
+/// spawns each ray burst at the turn the blow before it left.
+#[test]
+fn a_commits_effect_walk_takes_the_slice_heading() {
+    use legaia_engine_effects::action_effect_script as fx;
+    let spawn = |yaw: Option<u16>| {
+        let mut world = World::new();
+        world.enter_battle(3, 0);
+        // One record on frame 1: table code 1, legs (0, -250, 128).
+        let mut head = vec![0u8; fx::RECORD_BASE + 2 * fx::RECORD_STRIDE];
+        head[fx::RECORD_BASE..fx::RECORD_BASE + 8]
+            .copy_from_slice(&[1, 1, 0, 0, 0x06, 0xFF, 0x80, 0x00]);
+        let a = &mut world.actors[0];
+        a.active = true;
+        a.battle_effect_script = Some(head);
+        a.battle_effect_cursor = 0;
+        a.battle.facing_angle = 769;
+        world.step_actor_effect_script_from(0, 1, Some([-141, 0, -104]), yaw);
+        let s = world.battle.effect_spawns.first().expect("a spawn");
+        (s.at, s.facing)
+    };
+    let (held, turned) = (spawn(Some(763)), spawn(None));
+    assert_eq!((held.1, turned.1), (763, 769));
+    assert_ne!(held.0, turned.0, "the legs turn with the heading");
 }
 
 /// The rate restore's monster gate reads the `+0x87` of the clip its seat sits

@@ -78,6 +78,9 @@ rule a pixel difference comes from.
 | `fog_bloom` | the two passes that are off by default, turned on |
 | `dusk`, `night` | enhanced lighting at a fixed time of day, which lights the lamps, windows and halos that `auto` leaves off in daylight |
 | `smaa`, `fxaa`, `taa`, `sharpen_vivid`, `bilinear`, `xbr` | one post pass or texture filter that is off by default |
+| `taa_quality`, `taa_performance` | temporal AA upscaling the 3D half from `1 / 1.5` and `1 / 2` of the shown size |
+| `bloom`, `fog`, `sharpen`, `grade_vivid`, `no_precise` | one enhancement on its own (`no_precise` is retail's 8-way movement decode, `free_angle_movement = false`) |
+| `sharp_bilinear`, `scanlines`, `crt`, `lcd` | a display filter. Neither capture holds it: the window's sweep reads its frame before the filter's present pass, and the page's filter canvas is not among the layers the pair stacks, so these modes pair the frame under the filter |
 | `wide169`, `wide219` | the enhanced defaults in a wide view, with the Original UI layout |
 | `wide169_large`, `wide219_large` | the same with the Wide Large UI layout, so the battle HUD, dialogue windows, pause menu and shops pair under its rules |
 | `wide169_pillar` | adds *Pillarbox cutscenes*, for a scene that a script frames (`door_beat`, the endings) |
@@ -120,6 +123,7 @@ Sony-derived and belongs in a scratch directory only.
 | Scenes | Reach |
 |---|---|
 | `town_walk`, `map_walk`, `menu`, `dialog`, `shop`, `inn`, `battle`, `results`, `cast` | a door entry: field, each pause row, a talk, a shop, the `retock` innkeeper's stay, a fight to its results and back, a seeded summon |
+| `banner_fight`, `save_point` | a fight forced in Snowdrift Cave under its place-name banner, which shatters with the field; Rim Elm's save point (placement `52`), whose `49 01` opens the save screen with no tick of the root menu |
 | `town_slope`, `town_seat` | town01 with the player seated at tile (30, 22) (`LEGAIA_SEAT` / `play_debug_seat`): the first with the follow knobs held at orbit 2.7, tilt -0.5 (`LEGAIA_DIAG_FOLLOW_KNOBS` / the page's knob setters), the view past the plateau ramp to the sea off retail's vantage; the second at retail's |
 | `cast_big_wave`, `cast_thunder` | a seeded Seru cast in a map01 fight: Big Wave's opaque Gouraud band wash, Thunder Storm's persisting arms. Under `--mode retail` with `--every 1` they pair the PSX target's ring frame for frame |
 | `cast_cannon` | Genocidal Cannon in its own fight: `noaru`'s formation row `4` (Songi's third form, monster `179`, `LEGAIA_CAPTURE_BATTLE=30@4` natively, `debug_force_battle(4)` on the page), cast by seat `3` from the first command prompt (`LEGAIA_BATTLE_MONSTER_CAST=3,0xB3,p`, `debug_seed_monster_cast(3, 0xB3, true)`) after a Begin press. Songi's latch streams the cannon's starfield page; a party seat's seeded cast streamed a dev placeholder |
@@ -145,6 +149,7 @@ Sony-derived and belongs in a scratch directory only.
 | `late_*`, `late4_*`, `ladder_*` | a retail card save: the page lands it and writes an LGSF, the window resumes that file, so each also carries a save from one host to the other |
 | `slot_save` | a save the window wrote, resumed on both |
 | `pack_village`, `pack_tower`, `pack_menu` | a map of the sample expansion pack (`packs/sample`): the window's `--expansion --map` against the page's library load of the `.lxpack` the `asset` binary bundles (beside the engine, else the first `target/` profile that built one; a scene with none prints `NOT RUN`), and its map entry. The page enters over town01, as its pack library always does, and both seed one `rand()` stream around the entry |
+| `new_game` | a New Game from a cold boot through the opening's movie, its hand-off to `opdeene` and the scene, on a Cross a second |
 | `rules` | the front end from a cold boot (`--boot-ui`, the page's own title loop): the logos skipped, the title, every tab of the New Game rules, a held value, the seed editor, the confirm. `--mode enhanced`; No enhancements has no rules screen |
 | `slots5_equip`, `slots5_status`, `steal5`, `steal5_after` | a run with five accessory slots through Equip and Status, and Void Accessories on a member who wears five |
 | `door_of_wind`, `badge`, `flute`, `prizes` | a Door of Wind's flight, the passive badge over the lead, a summon flute, the casino's prize counter (`LEGAIA_SEAT_PRIZE`, `debug_arm_prize_exchange`) |
@@ -163,6 +168,10 @@ key. Both also use the cast speed controls, as a player has them (`LEGAIA_DIAG_C
 doubled or skipped frame runs several ticks and pairs on the tick it ends on, and the summary
 counts native frames that fell inside one. The `rules` scene's trace differs by the scene that the
 window has loaded behind the title.
+
+A scene's story flags (`flags`) are raised before the entry and again after it on both hosts, as
+the window's `--set-flag` is. A flag that the scene's loader consumes, such as system flag `2`
+(the place-name banner's gate), stays raised on both.
 
 When the page loads a card, it enters from its running scene, so its audio record starts one
 command apart and the actor table is longer. Scenes of that kind (`monkey_fight`, `late_*` and the

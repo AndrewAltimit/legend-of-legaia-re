@@ -44,6 +44,7 @@ mod new_game_flow_parity;
 mod occlusion_fade_page;
 mod overworld_placed_actors_page;
 mod page_compose_ladder;
+mod page_smooth_normals;
 mod passive_badge_page;
 mod pause_blip_timing_page;
 mod pause_slide_wide_layout;

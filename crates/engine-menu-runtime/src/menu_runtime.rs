@@ -102,7 +102,14 @@ pub const SHOP_LOAD_HOLD_OPEN: u32 = 50;
 /// and `shop_items_root_retock_retail` at `29`, `73` and `93`: the field
 /// ticks under the black through the port's `Closing` / `Deactivate` beats
 /// ([`MenuRuntime::field_resumed_under_close`]).
-pub const SHOP_LOAD_HOLD_CLOSE: u32 = 66;
+///
+/// The count runs to the field's first frame, not to the mode word. Under
+/// the `shop_leave` film's Circle the pacer's step word turns `2` on vsync
+/// `56`, the mode word reads `3` on `121`, and the frame driver's `rand()`
+/// word first moves on `123` and every second vsync from there; the keeper's
+/// record resumes on `151`. One tick shorter, the port's field ran those
+/// frames on `122`, `124` and the record resumed on `150`.
+pub const SHOP_LOAD_HOLD_CLOSE: u32 = 67;
 
 pub struct MenuRuntime {
     pub ctx: MenuCtx,

@@ -627,6 +627,8 @@ pub struct FogPool {
     /// The half-sheets [`Self::margin`] drew on the last render step; a
     /// widened host draws them beside [`Self::quads`].
     pub margin_quads: Vec<FogQuad>,
+    /// The margin sheets' own random stream ([`Self::spawn_beside`]).
+    margin_seed: u32,
 }
 
 /// How far past each side of the 4:3 screen, in stage pixels, a margin
@@ -634,12 +636,56 @@ pub struct FogPool {
 /// up to three times the display's width.
 pub const FOG_MARGIN_EXTRA: i32 = 0x140;
 
-/// The most margin sheets kept at once - the pool's own size.
-pub const FOG_MARGIN_MAX: usize = FOG_POOL_SLOTS;
+/// The most margin sheets kept at once: a pool's worth for the sheets the
+/// 4:3 screen test frees and one for each side's own.
+pub const FOG_MARGIN_MAX: usize = 3 * FOG_POOL_SLOTS;
 
 impl Default for FogPool {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// A sheet's drift heading for the spawner's draw `r` (`0..=0xFFF`):
+/// `base * 16 + ((r * spread * 16) >> 12)`, masked to the LUT
+/// (`0x801D6404..0x801D6440`).
+fn heading(region: &FogRegion, r: i32) -> i32 {
+    let base = i32::from(region.angle_base) << 4;
+    let spread = i32::from(region.angle_spread) << 4;
+    (base + ((r * spread) >> 12)) & 0xFFF
+}
+
+/// A sheet as the spawner fills it (`0x801D649C..0x801D6540`): seated on
+/// `tile`, drifting along `angle` at the region's speed.
+#[allow(clippy::too_many_arguments)]
+fn new_sheet(
+    region: &FogRegion,
+    tile: [i32; 2],
+    angle: i32,
+    y: i16,
+    grey: u8,
+    rate: u16,
+    overworld: bool,
+    trig: &dyn RotationLut,
+) -> FogParticle {
+    let speed = i32::from(region.speed);
+    let (s, c) = (trig.b(angle), trig.a(angle));
+    FogParticle {
+        age: 0,
+        rate,
+        slot: 0,
+        alive: true,
+        vx: (-((s * speed) >> 14)) as i8,
+        vz: (-((c * speed) >> 14)) as i8,
+        x: (tile[0] << 7) << 4,
+        z: (tile[1] << 7) << 4,
+        // 0x801D651C..0x801D653C: the overworld lift.
+        y: if overworld {
+            y.wrapping_sub(FOG_OVERWORLD_LIFT)
+        } else {
+            y
+        },
+        grey,
     }
 }
 
@@ -668,6 +714,7 @@ impl FogPool {
             view_window: None,
             margin: Vec::new(),
             margin_quads: Vec::new(),
+            margin_seed: 1,
         };
         pool.reset();
         pool
@@ -798,9 +845,7 @@ impl FogPool {
         // 0x801D6404..0x801D6440: angle = base*16 + ((rand & 0xFFF) *
         // spread*16 >> 12), masked to the LUT.
         let r1 = rand() & 0xFFF;
-        let base = i32::from(region.angle_base) << 4;
-        let spread = i32::from(region.angle_spread) << 4;
-        let angle = ((base + ((r1 as i32 * spread) >> 12)) & 0xFFF) as usize;
+        let angle = heading(&region, r1 as i32);
         // 0x801D6444..0x801D6458: height, negative is up.
         let y = -((rand() & 0x7F) as i16);
         // 0x801D6448..0x801D6478: the overworld arm's depth test, through
@@ -836,27 +881,79 @@ impl FogPool {
         let rate = ((rand() & 7) + 8) as u16;
         // 0x801D6540: one more draw whose result nothing reads.
         let _ = rand();
-        let speed = i32::from(region.speed);
-        let s = trig.b(angle as i32);
-        let c = trig.a(angle as i32);
-        *rec = FogParticle {
-            age: 0,
-            rate,
-            slot: slot as u8,
-            alive: true,
-            vx: (-((s * speed) >> 14)) as i8,
-            vz: (-((c * speed) >> 14)) as i8,
-            x: (tile_x << 7) << 4,
-            z: (tile_z << 7) << 4,
-            // 0x801D651C..0x801D653C: the overworld lift.
-            y: if self.overworld {
-                y.wrapping_sub(FOG_OVERWORLD_LIFT)
-            } else {
-                y
-            },
+        *rec = new_sheet(
+            &region,
+            [tile_x, tile_z],
+            angle,
+            y,
             grey,
-        };
+            rate,
+            self.overworld,
+            trig,
+        );
+        rec.slot = slot as u8;
         true
+    }
+
+    /// The margins' share of a sheet the spawner just seated (widescreen,
+    /// draw-only, not retail): one more each side of the view, past the
+    /// ground the emitter samples.
+    ///
+    /// The emitter names tiles of the 4:3 view's window alone, so a widened
+    /// view held only what drifted or was turned out of it, and the fog
+    /// thinned from the old edge to a tenth at an ultrawide one. Each sheet
+    /// seated on `tile` seats a margin sheet ([`Self::margin`]) one sampled
+    /// rectangle on to either side, along the map axis nearer the view's
+    /// sides: the rectangles tile the ground, so the margins get the sheets a
+    /// tile the window gets, cap and all. They take the region and walk-box
+    /// tests of [`Self::spawn`] and draw on a stream of their own, so no
+    /// `rand()`, slot or count the game reads moves.
+    ///
+    /// `span` is the emitter's tile window, sampled one short of its extent
+    /// (`0x801D6158`).
+    pub fn spawn_beside(
+        &mut self,
+        tile: [i32; 2],
+        span: [i8; 4],
+        window: [u8; 4],
+        trig: &dyn RotationLut,
+    ) {
+        let [x0, z0, x1, z1] = span.map(i32::from);
+        let size = [(x1 - x0 - 1).max(1), (z1 - z0 - 1).max(1)];
+        let yaw = self.depth_view.map_or(0.0, |v| v.yaw);
+        let axis = usize::from(yaw.cos().abs() < yaw.sin().abs());
+        let [wx0, wz0, wx1, wz1] = window.map(i32::from);
+        for side in [-1, 1] {
+            let mut rand = |n: i32| {
+                self.margin_seed = self
+                    .margin_seed
+                    .wrapping_mul(0x41C6_4E6D)
+                    .wrapping_add(0x3039);
+                ((self.margin_seed >> 16) & 0x7FFF) as i32 % n
+            };
+            let mut tile = tile;
+            tile[axis] += side * size[axis];
+            let (r_angle, y) = (rand(0x1000), -(rand(0x80) as i16));
+            let (grey, rate) = (rand(0x80) as u8, (rand(8) + 8) as u16);
+            let [x, z] = tile;
+            if !(wx0..wx1).contains(&x)
+                || !(wz0..wz1).contains(&z)
+                || self.margin.len() >= FOG_MARGIN_MAX
+            {
+                continue;
+            }
+            let Some(region) = self
+                .regions
+                .iter()
+                .find(|r| r.contains(x, z))
+                .filter(|r| r.enabled)
+            else {
+                continue;
+            };
+            let angle = heading(region, r_angle);
+            let sheet = new_sheet(region, tile, angle, y, grey, rate, self.overworld, trig);
+            self.margin.push(sheet);
+        }
     }
 
     /// Return a record's slot to the free stack (`FUN_8001FA68` at
@@ -1660,6 +1757,43 @@ mod tests {
         let quads = pool.render_step(&plain_view(), &env()).to_vec();
         assert!(quads.is_empty());
         assert_eq!(pool.live, 1);
+    }
+
+    /// A seated sheet's margin share: one a side, a sampled rectangle on
+    /// along the axis nearer the view's sides, inside the walk box only, and
+    /// nothing the game reads moves.
+    #[test]
+    fn a_seated_sheet_seats_one_beside_the_window_on_each_side() {
+        let trig = lut();
+        let mut pool = FogPool::new();
+        pool.regions = vec![region()];
+        let (span, all) = ([-8, -6, 8, 12], [0, 0, 0x7F, 0x7F]);
+        let tiles = |p: &FogPool| {
+            p.margin
+                .iter()
+                .map(|r| (r.x >> 11, r.z >> 11))
+                .collect::<Vec<_>>()
+        };
+        pool.spawn_beside([40, 50], span, all, trig);
+        assert_eq!(tiles(&pool), [(25, 50), (55, 50)]);
+        assert!(pool.margin.iter().all(|r| r.alive && r.age == 0));
+        assert_eq!((pool.allocated(), pool.live), (0, 0));
+        // A camera turned a quarter looks along X: its sides are in Z.
+        pool.margin.clear();
+        pool.depth_view = Some(FieldCameraView {
+            focus: [0.0; 3],
+            pitch: 0.0,
+            yaw: std::f32::consts::FRAC_PI_2,
+            roll: 0.0,
+            h: 256.0,
+            tr_eye: [0.0; 3],
+        });
+        pool.spawn_beside([40, 50], span, all, trig);
+        assert_eq!(tiles(&pool), [(40, 33), (40, 67)]);
+        // The walk box holds them as it holds the pool's.
+        pool.margin.clear();
+        pool.spawn_beside([40, 50], span, [0, 40, 0x7F, 0x7F], trig);
+        assert_eq!(tiles(&pool), [(40, 67)]);
     }
 
     /// Widescreen: a sheet the 4:3 screen test frees carries on as a

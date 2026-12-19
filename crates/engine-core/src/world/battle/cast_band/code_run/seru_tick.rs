@@ -120,6 +120,7 @@ impl World {
                             amount: (roll >> 2) as u16,
                             is_heal: false,
                             is_crit: false,
+                            numeral_only: false,
                         });
                 }
                 // Arm 7's pass stores the solo byte `1` into the creature

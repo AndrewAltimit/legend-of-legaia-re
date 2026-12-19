@@ -54,12 +54,24 @@ impl World {
         // The backdrop words and the epilogue's sample origin, on every
         // pass whatever the arm ([`legaia_engine_cast::cast_module_camera::barra_backdrop_scroll`]).
         let wash_live = self.casting.module_pres.wash.alpha != 0;
+        // Each arm slides the words by the whole pass's product ahead of its
+        // gate (`0x801F7484..0x801F74A8` ahead of the `bgtz`), so the tick
+        // the gate opens on takes the pass's rest too
+        // ([`legaia_engine_cast::cast_module_camera::ModuleCountdown`]): arm
+        // 7 hands over `257` vsyncs of slide where its word counts `256`.
+        let rest = if passed {
+            self.casting.module_cam.countdown.1
+        } else {
+            0
+        };
+        let mut scroll = self.casting.module_barra_scroll;
+        for _ in 0..rest {
+            (scroll, _) = legaia_engine_cast::cast_module_camera::barra_backdrop_scroll(
+                phase, false, wash_live, scroll, p,
+            );
+        }
         let (words, (u, row)) = legaia_engine_cast::cast_module_camera::barra_backdrop_scroll(
-            phase,
-            passed,
-            wash_live,
-            self.casting.module_barra_scroll,
-            p,
+            phase, passed, wash_live, scroll, p,
         );
         self.casting.module_barra_scroll = words;
         self.casting.module_pres.wash.u_base = u;

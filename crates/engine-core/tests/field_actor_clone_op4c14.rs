@@ -58,6 +58,9 @@ fn clones(w: &World) -> Vec<usize> {
 #[test]
 fn the_instruction_is_eight_bytes_and_seats_a_clone() {
     let mut w = world_with_source();
+    // A record that stands last on the list: its clone waits for the next
+    // walk and holds fraction `0`.
+    w.field_vm.in_spawned_record_slice = true;
     w.field_bytecode = CLONE_INSN.to_vec();
     w.field_pc = 0;
     w.step_field().expect("the script stepped");
@@ -126,6 +129,7 @@ fn an_unresolvable_source_seats_nothing_but_still_advances_eight() {
 #[test]
 fn the_world_handler_pass_ticks_the_clone_out_and_retires_it() {
     let mut w = world_with_source();
+    w.field_vm.in_spawned_record_slice = true;
     w.field_bytecode = CLONE_INSN.to_vec();
     w.field_pc = 0;
     w.step_field().expect("the script stepped");
@@ -166,4 +170,85 @@ fn a_burst_seats_one_clone_per_instruction() {
     }
     assert_eq!(w.field_pc, 24);
     assert_eq!(clones(&w).len(), 3);
+}
+
+/// With a node behind the record the walk that spawned a clone goes on to it:
+/// `kor5` `P2[3]`'s first after-image reads `+0x78 = 0` for a frame and the
+/// next one `356`, a step of its rate, on the vsync it appears.
+#[test]
+fn a_clone_behind_a_live_one_takes_its_first_step_at_once() {
+    let mut w = world_with_source();
+    w.field_vm.in_spawned_record_slice = true;
+    w.clock.frame_step = 2;
+    let mut fractions = Vec::new();
+    for _ in 0..2 {
+        let before = clones(&w);
+        w.field_bytecode = CLONE_INSN.to_vec();
+        w.field_pc = 0;
+        w.step_field().expect("the script stepped");
+        let new = clones(&w).into_iter().find(|s| !before.contains(s));
+        fractions.push(w.actors[new.expect("seated")].physics.focal_envelope);
+        w.frame += 2;
+    }
+    assert_eq!(fractions, [0, 2 * 0x199]);
+}
+
+/// What a host draws of a burst (`World::field_clones`): each copy where the
+/// source stood when it was taken, in spawn order behind the player, toward
+/// the instruction's colour by its own fraction, and none once the trail is
+/// gone.
+#[test]
+fn the_draw_list_holds_each_copy_where_it_was_taken() {
+    use legaia_engine_field::camera_frame::{FieldListPlace, field_list_link_rank};
+    use legaia_engine_field::field_anim::{FieldClipPlayer, synth_anm_bundle};
+
+    let mut w = world_with_source();
+    assert_eq!(w.field_clones().count(), 0, "nothing alive, nothing listed");
+    let clip = FieldClipPlayer::from_record(&synth_anm_bundle(&[(2, 4)]), 0).expect("a clip");
+    w.set_npc_clip_players([(3, clip)].into());
+    w.npcs.positions.insert(3, (0x0140, 0x0280));
+
+    for (i, x) in [0x0140i16, 0x01C0].into_iter().enumerate() {
+        w.npcs.positions.insert(3, (x, 0x0280));
+        w.field_bytecode = CLONE_INSN.to_vec();
+        w.field_pc = 0;
+        w.step_field().expect("stepped");
+        assert_eq!(w.field_clones().count(), i + 1);
+    }
+    w.npcs.positions.insert(3, (0x0400, 0x0400));
+
+    let live: Vec<_> = w.field_clones().collect();
+    assert_eq!(
+        live.iter().map(|c| c.pose.pos[0]).collect::<Vec<_>>(),
+        [320.0, 448.0],
+        "a copy stays where the source stood"
+    );
+    for c in &live {
+        assert_eq!((c.source, c.bones.len(), c.tint.0), (3, 2, 0x001E_2832));
+        assert!(c.link_rank >= 2, "behind the player");
+        assert!(c.link_rank + 1 < field_list_link_rank(FieldListPlace::Spawned(1)));
+    }
+    assert!(
+        live[0].link_rank < live[1].link_rank,
+        "the older links first"
+    );
+
+    for _ in 0..20 {
+        w.tick_handler_actors(1);
+    }
+    assert_eq!(w.field_clones().count(), 0, "the trail is gone");
+}
+
+/// A scene entry re-allocates the pool with the field overlay: no copy taken
+/// in the last scene stands in the next one.
+#[test]
+fn a_scene_entry_drops_the_copies_still_alive() {
+    let mut w = world_with_source();
+    w.field_bytecode = CLONE_INSN.to_vec();
+    w.field_pc = 0;
+    w.step_field().expect("the script stepped");
+    assert_eq!(clones(&w).len(), 1);
+    w.reset_field_script_actors();
+    assert!(clones(&w).is_empty());
+    assert!(!w.field_vm.clones_seen);
 }

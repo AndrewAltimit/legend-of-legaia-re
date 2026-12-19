@@ -116,6 +116,16 @@ fn decode(world: &World, words: &[u16]) -> Vec<BagRow> {
         .collect()
 }
 
+/// Dim every Ra-Seru stage row. No retail bag holds a stage, so the builders
+/// have no rule for one; a bag a patched disc put one in neither sells it nor
+/// throws it away.
+fn hold_stages(mut rows: Vec<BagRow>) -> Vec<BagRow> {
+    for r in &mut rows {
+        r.dim |= legaia_game_tables::ra_seru::is_stage(r.id);
+    }
+    rows
+}
+
 /// The item-id byte of every slot in the bag's **active window**, plus the
 /// window's first slot index - the `(bag_ids, slot_base)` pair every
 /// [`legaia_engine_menus::menu_list_rows`] builder walks.
@@ -275,10 +285,10 @@ impl WorldBagRows for World {
         self.shops.item_shop_data.as_ref()?;
         let tables = row_tables(self)?;
         let (ids, slot_base) = bag_window_ids(self);
-        Some(decode(
+        Some(hold_stages(decode(
             self,
             &build_price_gated_rows(&ids, slot_base, &tables),
-        ))
+        )))
     }
 
     /// The Items screen's **Throw Out** list, in retail's row order.
@@ -298,10 +308,10 @@ impl WorldBagRows for World {
     fn bag_throw_out_rows(&self) -> Option<Vec<BagRow>> {
         let tables = row_tables(self)?;
         let (ids, slot_base) = bag_window_ids(self);
-        Some(decode(
+        Some(hold_stages(decode(
             self,
             &build_throw_out_rows(&ids, slot_base, &tables),
-        ))
+        )))
     }
 
     /// Whether the descriptor for `id` carries the battle-usability flag - the
@@ -333,13 +343,14 @@ impl WorldBagRows for World {
     /// context (`+0x454 == 2`, `+0x458 == 0x100`) - so holes really do reach
     /// the list.
     ///
-    /// Returns the id that was discarded, or `0` for an already-empty slot.
+    /// Returns the id that was discarded, or `0` for an already-empty slot and
+    /// for a Ra-Seru stage, which stays.
     ///
     /// REF: FUN_801D8734 (Throw Out confirm, the `bag[cursor*2]` zeroing),
     /// FUN_80043048 (the by-slot consume this spends the whole stack through)
     fn discard_bag_slot(&mut self, slot: u8) -> u8 {
         let (id, count) = self.party.inventory.slot(slot);
-        if id == 0 {
+        if id == 0 || legaia_game_tables::ra_seru::is_stage(id) {
             return 0;
         }
         // The whole stack: the helper zeroes the id byte in place once the

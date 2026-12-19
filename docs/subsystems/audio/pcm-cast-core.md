@@ -166,6 +166,13 @@ What the tenth percentile (p10) measures is timing:
 - **Guilty Cross**: its five cues keep retail's spacing, each `0.9` vsync ahead of its voice
   ([measured against the
   voice](pcm-cast.md#guilty-cross-runs-its-capture-arms-at-mednafens-cost)).
+- **Freed**: its `cast_core` level (`+0.11` dB) is seconds `21` and `22`, the cast's two reaction
+  batches. Retail's key-on accumulator, frame-stepped on the plain state, keys voices `20..23` on
+  vsyncs `1279` and `1353` (samples `942799`, `997347`), and the engine keys the same four at
+  `942060` and `995871`, one and two vsyncs early, under a voice that stands `1.4` vsyncs the
+  other way. One offset cannot fit both, so the windows read `0.5` and their energy lands on
+  either side of a boundary. Second `0` is the held cue voices sounding twice (`-4.65` dB, `-1.41`
+  with them left out), which the median does not see. Grade `capture`.
 - **Theeder**: the opening cue (`0` to `1.75` s) reads `0.998` half a vsync late, the voice (`4`
   to `13` s) `1.000`, and the struck seats' reactions (`14` to `15.5` s) `0.56` to `0.87` two and
   a half vsyncs early, on the arms Mednafen runs at `1` or `2` against the table's `3` and `4`
@@ -314,6 +321,11 @@ driver says so.
 |---|---|---|---|
 | `noa_levelup_fight_pre` | `0.84` | `0.10` s | the battle score's ramp, the close and the field track's head |
 | `rim_elm_gimard_seru_capture_after` | `0.91` | `0.10` s | the same from a scripted fight, with the river behind it |
+| `noa_levelup_banner` | `0.88` | `0.35` s | the victory theme under the level-up banner, its close and the field track's head; seconds `0`, `1` and `6..8` are outside the tolerance, and from second `2` each second's level is within `1` dB of the recording's |
+| `door_warp_town01_to_map01`, `door_warp_rim_elm_to_mei_house` | `1.00`, `1.00` | `0.15` s | a town's track from mid-score, through the heard walk film ([seats](#seats-of-the-mix-channel)) |
+| `keikoku_chest_open` | `1.00` | `0.10` s | the same, at a chest |
+| `minigame_fishing` | `1.00` | `0.15` s | the fishing shore, idle, on the venue's track |
+| `player_steal_skeleton_banner` | `1.00` | `0.15` s | a steal's banner, then the battle theme over an idle command menu |
 | `minigame_muscle_dome` | `1.00` | `0.10` s | the ROUND card's line, silence, the battle theme |
 | `minigame_baka_fighter` | `1.00` | `0.10` s | the duel's theme |
 | `new_game_cutscene_intro_a` | `1.00` | `0.10` s | the prologue |
@@ -322,6 +334,57 @@ driver says so.
 A battle end is read from its score's ramp on, because a replay can be anywhere in the fight's
 score. Both returns' fields open within `0.1` s of mednafen's, on the [seeking drive's
 reads](../cutscene/credits-hold.md#a-return-on-a-seeking-drive).
+
+### Seats of the mix channel
+
+A mix row is the engine's only where the child carries the state's own history. Four seats, each
+measured on a state the library holds; all are harness-only:
+
+- **Score position.** A field state stands somewhere in its track, and a seed starts the track
+  from its top. A field state's engine side is therefore the walk film's session, heard
+  (`LEGAIA_RC_WALK_WAV`): it pulls whole vsyncs of samples through the mix, discarded, until the
+  sounding sequencer waits on the event the state's libsnd record waits on with the same `+0x90`
+  left (`audio_sweep::seat_sounding_score`), and records from there. `door_warp_town01_to_map01`,
+  `door_warp_rim_elm_to_mei_house` and `keikoku_chest_open` read `0.43`, `0.13` and `0.0` within
+  on the still's child and `1.00` each through the film.
+- **A track the seed starts elsewhere.** A minigame's or a fight's child takes the same seat at its gate
+  (`LEGAIA_SEAT_SCORE_STATE`). `minigame_fishing` reads `0.075` without it and `0.40` with.
+- **The departure scene's emitter.** The fishing state's seed launches from Rim Elm's shore, and
+  the river's three voices loop on under the venue: `4` to `11` dB over the recording in the two
+  top bands on every second. The state holds no sounding cue voice (its voices `18..20` carry the
+  river's registers at volume `0`, released, the mark of an earlier field init), so the child cuts
+  its own at the gate (`LEGAIA_SEAT_GATE_CUE_VOICES`), and the row reads `1.00`.
+- **The capture drive.** `player_steal_skeleton_banner` stays on its battle theme for the whole
+  recording. Frame-stepped, retail's action state runs `0x20`, `0x50` (`32` vsyncs on), `0x51`,
+  `0x5A` (`116`) and then `0xFF`, the command menu, where it stays with nobody on the pad. The
+  child follows the same states to `0x5A`; its drive then answers the next round's prompt, the
+  skeleton acts (`0x0A` at tick `134`) and the fight ends `19` s in (`0.0` within). The row's
+  child lets go of the drive at the gate (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`) and takes the score
+  seat, and reads `1.00`.
+
+`title_screen_new_game` is not a row either. It stands `646` frames short of the attract movie
+(`_DAT_801EF16C`): the recording falls silent on seconds `11..14` and plays the movie from `15`.
+A child whose countdown is stood on that value times out with it, but the recorder takes its
+samples a tick at a time and the movie holds the ticks, so nothing of the movie is recorded.
+
+### Capture list
+
+Classes of sound the library holds no state of, and how each state is made. A state is saved on
+the frame named, from a retail disc, and catalogued in `scripts/scenarios.toml`; the recording
+follows from `scripts/ci/audio-pcm.py --capture`.
+
+| Class | Start from | Input | Save |
+|---|---|---|---|
+| Party melee string with its shouts | `party_battle_gobu_gobu` | scripted: Cross every `20` frames | the `_0a` state of each action |
+| Victory with three members' voices | `party_battle_gobu_gobu` | scripted: the same run | the `_5a` state two vsyncs ahead of the signal |
+| Party art, a named string | `party_battle_gobu_gobu` | by hand: Attack, the art's directions, confirm | the frame the action state turns `0x0A` |
+| Item used in a fight | `party_battle_gobu_gobu` | by hand: Item, a Healing Leaf, a member | the frame the action state turns `0x0A` |
+| Item used on the field | any field state with a healing item | by hand: menu, Items, use, a member | the frame before the confirm press |
+| Title time-out into the attract movie | `title_screen_new_game` | none | needs a recorder that samples through a movie, not a state |
+
+The scripted rows are
+[`drive-timeline.py --tap --states-out`](../../tooling/mednafen-automation.md#play-a-parked-fight-on-and-keep-its-states).
+The rows by hand need a turn in the menu, which the one-key tap cannot make.
 
 ### Gimard's field return
 

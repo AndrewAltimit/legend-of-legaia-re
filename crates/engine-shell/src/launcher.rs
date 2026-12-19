@@ -674,7 +674,7 @@ pub fn disc_search_dirs() -> Vec<PathBuf> {
 /// (`legaia_app_theme::folder_list::FIND_ENTRY_LIMIT`).
 const FIND_DISC_ENTRY_LIMIT: usize = legaia_app_theme::folder_list::FIND_ENTRY_LIMIT;
 /// How many candidates [`find_disc`] checks with `validate`.
-const FIND_DISC_CANDIDATE_LIMIT: usize = 8;
+const FIND_DISC_CANDIDATE_LIMIT: usize = 12;
 
 /// A disc image in `dirs` (each folder and its direct subfolders) that passes
 /// `validate` ([`validate_disc`] in the binary). Offered, never adopted, on a
@@ -682,14 +682,22 @@ const FIND_DISC_CANDIDATE_LIMIT: usize = 8;
 /// Enter instead of hunting through a file dialog. Only files named for the
 /// game are checked (`legaia_app_theme::folder_list::find_dumps`, the search
 /// Explorer's first run makes too). A `.cue` is preferred to the `.bin`
-/// beside it.
+/// beside it, and the USA disc ([`USA_EXECUTABLE`]) to any other release
+/// found beside it: a folder of dumps that sorts *Legend of Legaia
+/// (France)* first still offers the disc the game is built on.
 pub fn find_disc(
     dirs: &[PathBuf],
     validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
 ) -> Option<DiscInfo> {
-    legaia_app_theme::folder_list::find_dumps(dirs, FIND_DISC_CANDIDATE_LIMIT)
-        .iter()
-        .find_map(|p| validate(p).ok())
+    let mut first = None;
+    for p in legaia_app_theme::folder_list::find_dumps(dirs, FIND_DISC_CANDIDATE_LIMIT) {
+        let Ok(info) = validate(&p) else { continue };
+        if info.executable == USA_EXECUTABLE {
+            return Some(info);
+        }
+        first.get_or_insert(info);
+    }
+    first
 }
 
 /// The remembered disc `missing` under its own file name in `dirs` (each
@@ -728,7 +736,8 @@ pub struct FolderEntry {
 /// launcher's own disc finder: the list a controller can work, where the
 /// desktop's file dialog takes a mouse or a keyboard. Folders come first,
 /// then the images, each by name ignoring case; hidden entries (a leading
-/// `.`) and every other file are left out. Reads at most as many entries as
+/// `.`) and every other file are left out. A `.cue` beside its `.bin` is
+/// one row, the `.bin` (`folder_list::fold_cue_pairs`). Reads at most as many entries as
 /// [`find_disc`] does from one folder.
 pub fn list_disc_folder(dir: &Path) -> std::io::Result<Vec<FolderEntry>> {
     list_finder_folder(dir, &["bin", "cue"])
@@ -740,7 +749,11 @@ pub fn list_disc_folder(dir: &Path) -> std::io::Result<Vec<FolderEntry>> {
 /// Explorer's file browser shares).
 pub fn list_finder_folder(dir: &Path, extensions: &[&str]) -> std::io::Result<Vec<FolderEntry>> {
     use legaia_app_theme::folder_list;
-    Ok(folder_list::list(dir, extensions, FIND_DISC_ENTRY_LIMIT)?
+    let mut entries = folder_list::list(dir, extensions, FIND_DISC_ENTRY_LIMIT)?;
+    if extensions.contains(&"cue") {
+        entries = folder_list::fold_cue_pairs(entries);
+    }
+    Ok(entries
         .into_iter()
         .map(|e| FolderEntry {
             kind: match e.kind {
@@ -3704,6 +3717,36 @@ mod tests {
         assert_eq!(find_disc(&[Pb::from("/does/not/exist")], accept_all), None);
     }
 
+    /// A folder of dumps where a PAL release sorts first still offers the
+    /// USA disc, by its executable, not by its file name.
+    #[test]
+    fn find_disc_prefers_the_usa_disc_to_a_pal_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for n in ["France", "Germany", "Italy", "Spain"] {
+            for ext in ["bin", "cue"] {
+                std::fs::write(root.join(format!("Legend of Legaia ({n}).{ext}")), b"x").unwrap();
+            }
+        }
+        std::fs::write(root.join("Legend of Legaia.bin"), b"x").unwrap();
+        let by_name = |p: &Path| {
+            let pal = ["France", "Germany", "Italy", "Spain"]
+                .iter()
+                .any(|n| p.to_string_lossy().contains(n));
+            Ok(DiscInfo {
+                path: p.to_path_buf(),
+                bin: p.to_path_buf(),
+                executable: if pal {
+                    "SLES_000.00".into()
+                } else {
+                    USA_EXECUTABLE.into()
+                },
+            })
+        };
+        let found = find_disc(&[root.to_path_buf()], by_name).expect("found");
+        assert_eq!(found.path.file_name().unwrap(), "Legend of Legaia.bin");
+    }
+
     /// A remembered disc that moved turns up under its own name in a
     /// searched folder or one of its subfolders, whatever it is called.
     #[test]
@@ -3741,6 +3784,8 @@ mod tests {
         for f in [
             "zeta.CUE",
             "alpha.bin",
+            // Folds into alpha.bin's row: one disc, one row.
+            "alpha.cue",
             "notes.txt",
             ".hidden.bin",
             "save.mcr",
@@ -4921,9 +4966,7 @@ mod tests {
             // shown by the pointer the browser reports.
             TouchControls | TouchReturn | TouchHideOnPad | TouchOpacity | TouchSize
             | TouchVibration => return None,
-            // The page draws at its canvas size: temporal AA never upscales
-            // there.
-            TemporalAaQuality => return None,
+            TemporalAaQuality => "play-temporal-aa-quality",
             SmoothMotion => "play-smooth-motion",
             SkipLoadPauses => "play-skip-load-pauses",
             InstantControls => "play-instant-controls",
@@ -4992,6 +5035,36 @@ mod tests {
             PalClock => "play-pal-clock",
             Retail => "play-retail-mode",
         })
+    }
+
+    /// The page's *Upscale quality* options are the launcher's, in its order,
+    /// under the wording of a build without DLSS: a browser never has it, so
+    /// `Native` does not name DLAA there.
+    #[test]
+    fn the_pages_upscale_quality_names_no_dlss_mode() {
+        use legaia_engine_camera::temporal_aa::UpscaleQuality;
+        let page = include_str!("../../../site/_content/play.html");
+        let select = page
+            .split_once("id=\"play-temporal-aa-quality\"")
+            .and_then(|(_, rest)| rest.split_once("</select>"))
+            .map(|(options, _)| options)
+            .expect("the page's Upscale quality selector");
+        let shown: Vec<&str> = select
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.starts_with("<option"))
+            .collect();
+        let expected: Vec<String> = UpscaleQuality::ALL
+            .iter()
+            .map(|q| {
+                let name = match q {
+                    UpscaleQuality::Native => "Native",
+                    q => q.display(),
+                };
+                format!("<option value=\"{}\">{name}</option>", q.label())
+            })
+            .collect();
+        assert_eq!(shown, expected);
     }
 
     /// Every card container the window mounts by extension is one the

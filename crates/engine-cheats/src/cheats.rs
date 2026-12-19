@@ -169,7 +169,7 @@ pub trait WorldCheats {
     fn cheat_set_coins(&mut self, coins: u64) -> u32;
 
     /// Add `qty` of item `id` through the bag's retail add helper. `None` for
-    /// id `0`.
+    /// id `0` and for a Ra-Seru stage, which is not a bag item.
     fn cheat_give_item(&mut self, id: u8, qty: u8) -> Option<ItemGrant>;
 
     /// Restore every roster member's HP and MP to their maxima (reviving the
@@ -265,6 +265,7 @@ impl WorldCheats for World {
             return Vec::new();
         };
         (1u8..=255)
+            .filter(|&id| !legaia_game_tables::ra_seru::is_stage(id))
             .filter_map(|id| t.name(id).map(|n| (id, n.to_string())))
             .collect()
     }
@@ -346,7 +347,7 @@ impl WorldCheats for World {
     }
 
     fn cheat_give_item(&mut self, id: u8, qty: u8) -> Option<ItemGrant> {
-        if id == 0 {
+        if id == 0 || legaia_game_tables::ra_seru::is_stage(id) {
             return None;
         }
         let before = self.party.inventory.get(&id).copied().unwrap_or(0);

@@ -232,15 +232,16 @@ pub struct CutsceneTimeline {
     /// The pager running a title card's page (`CC F8 89 lo hi` and its
     /// `0x1F` lines): the op is `4C 89`, the pager's automatic press, and the
     /// lines are an ordinary text segment, so retail parks the record on the
-    /// box while it opens, types and turns its page by itself. The card
-    /// overlay presents the lines; this panel is not drawn and keeps the
-    /// record's time. `.1` is the press countdown (`_DAT_80073F00`), `.2` the
+    /// box while it opens, types and turns its page by itself. Hosts draw
+    /// this panel as they draw any reading box (`World::card_pager_panel`).
+    /// `.1` is the press countdown (`_DAT_80073F00`), `.2` the
     /// PC the record resumes at.
     // REF: FUN_801D84D0, FUN_80039B7C
     pub card_pager: Option<(legaia_engine_dialog::dialog::OwnedDialogPanel, i16, usize)>,
     /// The rows a card's press leaves in the pager (a `0x24` continuation
-    /// holds state `4`): the next card's line loads into them and scrolls
-    /// them out first. Not drawn, as the card's panel is not.
+    /// holds state `4`): the next line, a card's or an ordinary one, loads
+    /// into them and scrolls them out first. Drawn until it does
+    /// (`World::card_held_panel`).
     pub card_held_box: Option<crate::inline_dialogue::HeldBox>,
     /// Per-byte "an instruction was executed here" map over
     /// [`Self::bytecode`], kept for the timeline's whole life. A backward
@@ -471,6 +472,10 @@ pub struct CutsceneTimeline {
     /// straight to the record, and the crossing is spent under the lock.
     /// REF: FUN_8003BDE0, FUN_80039B7C
     pub held_from_install: bool,
+    /// The record was spawned past the end of the actor-list walk (its
+    /// spawner stood last, `FUN_8002519C`): its first slice is the next
+    /// game frame's.
+    pub waits_next_walk: bool,
     /// The record was spawned by the per-frame tile dispatch: the walk-on
     /// compare in the player's node (`FUN_801D1EC4` -> `FUN_8003BDE0`), at
     /// the head of the frame's actor-list walk. Retail's system node follows
@@ -662,6 +667,7 @@ impl CutsceneTimeline {
             npc_clip_spin_frames: 0,
             stepped: false,
             held_from_install: false,
+            waits_next_walk: false,
             tile_dispatch_spawn: false,
             interaction_slot: None,
         }

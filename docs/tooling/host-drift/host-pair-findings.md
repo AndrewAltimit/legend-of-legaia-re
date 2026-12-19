@@ -67,6 +67,9 @@ differed.
 | The page leaves a GL face-winding state changed | `TmdRenderer.render` restores `gl.frontFace` after the dance hall's cull: the scene pass reads `gl_FrontFacing` for retail's NCLIP and states no winding, so a left-behind `CW` drops the field's ground for the session |
 | The actor watermark is set too early | The env / actor watermark is set after the stage (`push_actors`), so the ground grid and the slot-1 ribbon take ambient occlusion |
 | Ambient occlusion runs on one host only | Ambient occlusion in the minigame venues: both ask `ssao_scope::ssao_applies` |
+| A draw path keeps the last frame's lights | `TmdRenderer.render` stages its own lighting packet, as `renderAssembled` does: without it a venue draws under the last field frame's lamps |
+| A venue is lit off normals the window does not have | A minigame venue is lit by its faces (the window uploads zero normals), and the dance hall by its meshes' own (`play_mg_dance_env_normals`, `play_mg_dance_marker_normals`) |
+| A ground reference outlives the ground it describes | The pond's ground refs go up every frame with its positions: a water cell links at the corners the swell draws it at |
 | A colour rule covers half of a buffer | The dance hall's span-rule cut covers the marker block (the animated props) as well as the hall's triangles |
 | A capture value is installed on an ordinary run | A sweep seats nothing; the trace's `battle_bodies` channel (each body's `+0x21C` arm, colour lanes, blend and mode word) names a body drawn a frame early |
 | A disabled vertex attribute reads a nonzero default | GL reads a disabled attribute as `(0, 0, 0, 1)`, not zeros: a mesh with no ground cells must not leave `a_ground_ref_xz` to the default, or the vertex stage's "not a ground cell" compare fails and PSX mode's per-primitive sort never runs |

@@ -83,6 +83,14 @@ pub const LIST_WINDOW: (i32, i32, i32, i32) = (166, 28, 147, 136);
 pub const ITEM_SCREEN: [i32; 4] = [8, 28, 305, 136];
 /// Description window stage rect - packet-pinned.
 pub const DESC_WINDOW: (i32, i32, i32, i32) = (8, 122, 159, 42);
+/// How far right of its seat the list window waits: records `0x16` / `0x18`
+/// (`x = 332` and `174`).
+pub const LIST_WINDOW_OFF_DX: i32 = 158;
+/// How far left of its seat the description window waits: records `0x17` /
+/// `0x19` (`x = -152` and `16`).
+pub const DESC_WINDOW_OFF_DX: i32 = -168;
+/// How far left of the list window's frame its hand reaches, bob included.
+const LIST_HAND_REACH: i32 = 16;
 /// The list kernel's content pen `WX`: placement record `0x16` (the item
 /// list, `FUN_801D8DE8`'s table at `0x80076C10`) rests its content box at
 /// `(174, 38)`, `131 x 120`.
@@ -255,6 +263,91 @@ pub struct WindowSlide {
     /// (item `0x5B` / `0x64`: steps `0x12` / `0x16` send `16/1 17/1`), so
     /// they draw with the browse rows until they are off.
     pub leaving: bool,
+}
+
+/// A part of the item or magic window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowPart {
+    List,
+    Desc,
+    LvTab,
+    MpTab,
+}
+
+/// Which part of the window on `slide` the draw `d` is of. The two windows'
+/// frames share a column at rest and slide apart, so a draw that ends inside
+/// the description's is the description's, and past that the column between
+/// them parts the rest; the tabs stand above both.
+pub fn window_part(
+    slide: &WindowSlide,
+    d: &TextDraw,
+    origin: (i32, i32),
+    scale: u32,
+) -> WindowPart {
+    let (list_x, list_y, _, _) = LIST_WINDOW;
+    let (desc_x, _, desc_w, _) = DESC_WINDOW;
+    let s = scale.max(1) as i32;
+    let cx = d.dst.0 + (d.dst.2 / 2) as i32 - origin.0;
+    let cy = d.dst.1 + (d.dst.3 / 2) as i32 - origin.1;
+    if cy <= list_y * s {
+        return if cx < (SPELL_MP_TAB.0.0 - 8 + slide.tabs[1].0) * s {
+            WindowPart::LvTab
+        } else {
+            WindowPart::MpTab
+        };
+    }
+    let list_left = list_x - LIST_HAND_REACH + slide.list.0;
+    let between = (desc_x + desc_w + slide.desc.0 + list_left).div_euclid(2) * s;
+    let right = d.dst.0 + d.dst.2 as i32 - origin.0;
+    if cx <= between || right <= (desc_x + desc_w + slide.desc.0) * s {
+        WindowPart::Desc
+    } else {
+        WindowPart::List
+    }
+}
+
+/// The item or magic window (`screen`, its whole composition at rest) for
+/// the widescreen UI layout: the list window with its rows and hand, the
+/// description window, and the magic window's tabs, each with its own of
+/// `draws`. The list comes and goes past the stage's right edge and the
+/// description past its left.
+pub fn window_glides(
+    screen: [i32; 4],
+    slide: &WindowSlide,
+    draws: &[TextDraw],
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<crate::ui_layout::Glide> {
+    use crate::ui_layout::{Glide, SideSlide, glide_members};
+    let (list_x, _, list_w, _) = LIST_WINDOW;
+    let (desc_x, _, desc_w, _) = DESC_WINDOW;
+    // The hand stands past the list's frame, a bob further out.
+    let list_left = list_x - LIST_HAND_REACH;
+    let sides = [
+        SideSlide::new(
+            [list_left, list_x + list_w],
+            slide.list.0,
+            LIST_WINDOW_OFF_DX,
+        ),
+        SideSlide::new([desc_x, desc_x + desc_w], slide.desc.0, DESC_WINDOW_OFF_DX),
+        None,
+    ];
+    if sides.iter().all(Option::is_none) {
+        return vec![Glide::held(screen, glide_members(draws))];
+    }
+    let part = |d: &TextDraw| match window_part(slide, d, origin, scale) {
+        WindowPart::List => 0,
+        WindowPart::Desc => 1,
+        WindowPart::LvTab | WindowPart::MpTab => 2,
+    };
+    sides
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, side)| {
+            let members = glide_members(draws.iter().filter(|d| part(d) == i));
+            (!members.is_empty()).then(|| Glide::sliding(screen, members, side))
+        })
+        .collect()
 }
 
 fn shifted(origin: (i32, i32), (dx, dy): (i32, i32), scale: i32) -> (i32, i32) {

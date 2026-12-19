@@ -91,7 +91,8 @@ Write the row, then measure it. `RUN` is a `retail-compare.py --images` output.
 
 ```bash
 # what is left, and the stills that hold the most of it
-scripts/ci/pixel-reasons.py --run RUN --films FILMS/seru --films FILMS/enemy
+scripts/ci/pixel-reasons.py --run RUN --films FILMS/seru --films FILMS/enemy --films FILMS/arts \
+    --films FILMS/strike --films FILMS/item
 
 # a correction: the same stills run with the cause corrected
 LEGAIA_RC_ENV_OVERRIDE="..." scripts/ci/retail-compare.py --images --filter =LABEL --out FIXED
@@ -171,6 +172,15 @@ that packet tells a rule gap from an input gap: if the rule gives retail's texel
 colour, the port fed the rasteriser something else.
 `SOFT_REVERSE=1` draws each bucket's packets in the opposite order and
 `SOFT_STOP=N` stops before packet `N`, for the background a blend read.
+`SOFT_TOUCH=FILE` lists every pixel each packet changes, with the halfword before
+and after.
+
+Some frames are not drawn on a cleared buffer. While an art's black backdrop is
+up, the table's first packet is a full-screen semi-transparent quad (`0x2B`) that
+fades what the buffer held, its frame before last. Put that frame in the VRAM
+image's draw area and pass `keep`; without it the older ghosts and numerals are
+missing. Put the port's older frame there instead and the result holds the errors
+carried over from it, which separates them from the pass's own.
 
 Where no state holds the packet, the port's own census does: `LEGAIA_DIAG_BATTLE_PRIMS`
 writes each primitive's screen corners and UVs. `build.sh` also builds

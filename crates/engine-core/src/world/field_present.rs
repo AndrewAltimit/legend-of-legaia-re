@@ -198,6 +198,12 @@ impl FieldPresent {
         (self.frame.is_some() && self.phase < 1.0).then_some(1.0 - self.phase)
     }
 
+    /// Whether what `tick` brought belongs to the game frame the draw is still
+    /// on its way to.
+    pub(super) fn holds_back(&self, tick: u64) -> bool {
+        self.lag().is_some() && tick >= self.open_tick
+    }
+
     fn delta(p: Option<Root>, c: Option<Root>) -> Option<Root> {
         let (p, c) = (p?, c?);
         let d = [

@@ -21,7 +21,7 @@ record therefore finds nothing.
 | Base address | `DAT_80077828` (file offset `0x68028` in `SCUS_942.54`) |
 | Index form | `DAT_80077828 + monster_id*2` (1-based monster id) |
 | Stride | `0x2` bytes |
-| Id range | monster ids `1..` (entry `0` is a reserved sentinel) |
+| Id range | monster ids `1..=183` (entry `0` is a reserved sentinel) |
 
 | Offset | Type | Field |
 |---|---|---|
@@ -32,6 +32,14 @@ The id space is the same one [`item-table.md`](item-table.md) names and a
 monster record's `drop_item` indexes, so a raw steal id becomes a readable name
 the same way (`0x8a` → `Incense`). A `steal_chance_pct` of `0` (or a `0` item)
 means the enemy can't be stolen from.
+
+The table is 184 rows long. The next table starts at `0x80077998`: the Rot limb
+ranges of the battle draw `FUN_80048A08`
+([memory map](../reference/memory-map/scus-data.md)). Its first bytes
+(`03 05 06 08 09 04 ..`) would read as steal rows for ids `184..=190` whose items
+are Ra-Seru stages, so a reader that walks the whole byte id space invents steals
+and a writer damages the limb ranges. The three of those ids that have a monster
+record are copies of Cort no formation seats.
 
 The order is chance, then item, the reverse of the drop fields in the
 monster record (`+0x48 item / +0x49 chance`). Reading the table with the

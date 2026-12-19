@@ -969,6 +969,74 @@ impl World {
                 .any(|tl| tl.dialog.is_some())
     }
 
+    /// The box of a context parked on a title card (`CC F8 89 lo hi` and its
+    /// lines): the pager's own box, typing the lines under its automatic
+    /// press. Hosts draw it as they draw any reading box, in the frame and at
+    /// the origin the scene block's register holds
+    /// ([`legaia_engine_field::dialog_state::DialogBoxRegister`]) - the
+    /// opening's cards are frameless at `(0x38, 0x5A)` because their records
+    /// run `4F 01 38 5A`, and `dream`'s, which run no `4F`, wear the frame at
+    /// the top of the stage. `None` while a battle runs, as for
+    /// [`Self::script_dialog_panel`].
+    // REF: FUN_801D84D0, FUN_80039B7C
+    pub fn card_pager_panel(&self) -> Option<&legaia_engine_dialog::dialog::OwnedDialogPanel> {
+        if self.mode == SceneMode::Battle {
+            return None;
+        }
+        self.cutscene
+            .timeline
+            .iter()
+            .chain(self.field_vm.helper_contexts.iter().filter(|tl| !tl.done))
+            .find_map(|tl| tl.card_pager.as_ref().map(|c| &c.0))
+    }
+
+    /// The rows a card's press left in the pager (a `0x24` continuation):
+    /// drawn until the next line loads into them and scrolls them out.
+    // REF: FUN_801D84D0
+    pub fn card_held_panel(&self) -> Option<&legaia_engine_dialog::dialog::OwnedDialogPanel> {
+        if self.mode == SceneMode::Battle {
+            return None;
+        }
+        self.cutscene
+            .timeline
+            .iter()
+            .chain(self.field_vm.helper_contexts.iter().filter(|tl| !tl.done))
+            .find_map(|tl| tl.card_held_box.as_ref().map(|h| &h.panel))
+    }
+
+    /// Whether the pager frames a reading box this frame: a card's, a script
+    /// context's or the inline talk's, with rows up or collapsing. It is the
+    /// box the hosts draw (`legaia_engine_screens::dialog_screens::dialog_snapshot`).
+    // REF: FUN_801D84D0
+    fn reading_box_up(&self) -> bool {
+        let up = |p: &legaia_engine_dialog::dialog::OwnedDialogPanel| {
+            !p.page_bytes().is_empty() || p.box_collapsing()
+        };
+        self.card_pager_panel().is_some_and(up)
+            || self.script_dialog_panel().is_some_and(up)
+            || self.card_held_panel().is_some_and(up)
+            || (self.mode != SceneMode::Battle
+                && self.dialog.inline.as_ref().is_some_and(|i| {
+                    i.panel
+                        .as_ref()
+                        .or(i.held_box.as_ref().map(|h| &h.panel))
+                        .is_some_and(up)
+                }))
+    }
+
+    /// The pager's store behind its frame draw: a one-shot frame style
+    /// (`2`) is spent once a box has been framed in it. Runs at the pager's
+    /// call ahead of the frame's scripts, so the frame a host drew after the
+    /// last tick is the one that spends it.
+    ///
+    /// PORT: FUN_801D84D0 (0x801D99E8..0x801D9A00, live wiring; kernel =
+    /// `DialogBoxRegister::frame_drawn`)
+    pub(crate) fn spend_one_shot_box_frame(&mut self) {
+        if self.dialog.box_register.style == 2 && self.reading_box_up() {
+            self.dialog.box_register.frame_drawn();
+        }
+    }
+
     /// The page mark `panel` draws this frame: its strip frame, or `None`
     /// when the pager draws none ([`legaia_engine_dialog::dialog::OwnedDialogPanel::advance_icon`]).
     /// A seated frame ([`Self::seat_page_mark_frame`]) replaces the panel's
@@ -1155,6 +1223,7 @@ impl World {
             self.field_vm.glide_landed_on_frame = true;
             self.field_vm.dead_mover_slices = 2;
         }
+        self.field_vm.engaged_ahead_of_records = self.engaged_bit_holds_system_pass();
         self.step_cutscene_timeline();
         self.step_helper_contexts();
         // The records have had this frame's slice: the mover's last step is
@@ -1432,6 +1501,7 @@ impl World {
             .iter()
             .flat_map(|h| h.halted_targets())
             .collect();
+        self.field_vm.record_behind_stepping = !self.field_vm.helper_contexts.is_empty();
         if self.run_spawned_record_slice(&mut tl, true) {
             self.finish_cutscene_timeline_frame(tl);
         } else {
@@ -1825,6 +1895,15 @@ impl World {
         };
         glide.state.world_x = x;
         glide.state.world_z = z;
+        let frame = self.clock.display_frames;
+        let from = self
+            .npcs
+            .glide_from
+            .entry(glide.slot)
+            .or_insert((frame, x, z));
+        if from.0 != frame {
+            *from = (frame, x, z);
+        }
         let done = legaia_engine_motion_vm::motion_vm::compass_walk(
             &mut glide.state,
             glide.body0,
@@ -2010,8 +2089,9 @@ impl World {
     /// flat `23`) and a record's (`conc2` `P2[11]`, `nilboa` `P2[7]`). Left to
     /// the next tick, off the game-frame grid, every wait the record opened
     /// with ran two vsyncs long, and the slice's one-off work was dropped
-    /// from the frame's price. `uru` `P2[30]` / `[32]` / `[34]` do stand last,
-    /// and their spawn runs a frame on; the port keeps no list order to tell.
+    /// from the frame's price. A spawner that stands last
+    /// ([`Self::record_spawn_waits_a_walk`]: `uru` `P2[30]` and `P2[34]`)
+    /// leaves its record for the next frame, and this is not called.
     ///
     /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0
     pub fn step_last_helper_in_spawn_pass(&mut self) {
@@ -2086,7 +2166,14 @@ impl World {
                     .flat_map(|(_, h)| h.halted_targets()),
             );
             self.field_vm.halted_elsewhere = halted;
+            self.field_vm.record_behind_stepping = i + 1 < contexts.len();
             let tl = &mut contexts[i];
+            if tl.waits_next_walk {
+                if !self.clock.script_slice_due() {
+                    continue;
+                }
+                tl.waits_next_walk = false;
+            }
             drop_one_frame_held_box(&mut tl.held_box);
             // Parked on a card's page: the pager types it and presses for
             // itself, as on the modal timeline.

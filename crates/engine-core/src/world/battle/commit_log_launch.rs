@@ -51,8 +51,31 @@ impl World {
             if element == HUD_CASTER_BANNER {
                 self.battle.action_hud_wiped = true;
                 self.battle.target_plaque_glide = None;
+                self.battle.target_plaque_close_seat = None;
             } else if element == HUD_TARGET_BANNER && self.battle.action_hud_wiped {
                 self.battle.target_plaque_glide = Some(LogLaunch::new(true));
+                // The record keeps the name it closes on: the actor's
+                // target, or the seat it opened on under a row code.
+                let opened = self.battle.target_plaque_seat;
+                self.battle.target_plaque_close_seat = self
+                    .actors
+                    .get(usize::from(self.battle_ctx.active_actor))
+                    .map(|a| match a.battle.active_target {
+                        t if t >= 8 => opened.unwrap_or(t),
+                        t => t,
+                    });
+            }
+            // The message bar a module or the steal left in `ctx[+0x18]`:
+            // the teardown's first unload (`lbu v0,0x7(s5)` /
+            // `jal 0x801D8DE8` / `li a1,0x1` at `0x801E6178..0x801E618C`)
+            // spawns it at seat B and glides it down to seat A with its line
+            // still on it, the pass the Done countdown first reads under
+            // `0xC`. `World::tick_steal_caption` retires it once landed.
+            if element == legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT
+                && self.battle.steal_caption.is_some()
+                && !self.battle.message_bar_glide.is_some_and(|g| g.inbound)
+            {
+                self.battle.message_bar_glide = Some(LogLaunch::new(true));
             }
             self.note_action_hud_close(element);
             return;
@@ -61,6 +84,7 @@ impl World {
             // A new action's seed: its `FUN_801D99BC` (`0x801E2CF4`) wiped
             // the last action's closing glides.
             self.battle.action_hud_close = None;
+            self.battle.target_plaque_close_seat = None;
             // A new action's seed: whatever cleared the last target plate's
             // content is behind it.
             self.battle.action_plaque_glide = Some(LogLaunch::new(false));
@@ -69,6 +93,7 @@ impl World {
             self.battle.action_hud_wiped = false;
             self.battle.counter_hud = None;
             self.battle.item_move_label = None;
+            self.battle.spirit_cast_label = None;
             // A module's panel raise belongs to the action that made it.
             self.battle.action_panels_glide = None;
             // The seed's own record-7 open (`0x801E2F24..0x801E2F44`): the
@@ -87,12 +112,29 @@ impl World {
             // on the same pass and ride the one glide.
             self.battle.action_panels_glide = Some(LogLaunch::new(false));
         } else if element == MOVE_NAME_ELEMENT {
+            // The label's own open: no commit has touched this one yet.
+            self.battle.cast_label_commit = None;
             self.battle.item_move_label = self
                 .actors
                 .get(usize::from(self.battle_ctx.active_actor))
                 .filter(|a| {
                     a.battle.action_category
                         == legaia_engine_battle_vm::battle_action::ActionCategory::Item.as_byte()
+                })
+                .map(|a| a.battle.params[0]);
+            // The same pass under a monster's Magic action (`0x801E3DC8`).
+            let caster = self.battle_ctx.active_actor;
+            self.battle.spirit_cast_label = self
+                .actors
+                .get(usize::from(caster))
+                .filter(|a| {
+                    caster >= self.party.party_count
+                        && self.battle_ctx.action_state
+                            == legaia_engine_battle_vm::battle_action::ActionState::SpiritPreArm
+                                .as_byte()
+                        && a.battle.action_category
+                            == legaia_engine_battle_vm::battle_action::ActionCategory::Magic
+                                .as_byte()
                 })
                 .map(|a| a.battle.params[0]);
         } else if element == READOUT_BAR_ELEMENT {

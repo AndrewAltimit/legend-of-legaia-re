@@ -916,18 +916,18 @@ fn armament_rows_rank_on_the_key_with_the_worn_row_among_them() {
     // [INT, ATK, UDF, LDF, SPD, passive, mask, +7 slot bits].
     let weapon = |atk: u8| [0, atk, 0, 0, 0, 0x40, 7, 0x40];
     let table = EquipStatTable::from_entries(&[
-        (0x10, weapon(5)),
-        (0x11, weapon(50)),
-        (0x12, weapon(20)),
-        (0x13, weapon(1)),
+        (0x30, weapon(5)),
+        (0x31, weapon(50)),
+        (0x32, weapon(20)),
+        (0x33, weapon(1)),
     ]);
     let info = DiscEquipInfo::from_disc(&table);
     let mut inv = crate::item_bag::ItemBag::new();
-    for id in [0x10, 0x11, 0x13] {
+    for id in [0x30, 0x31, 0x33] {
         inv.insert(id, 1);
     }
     let mut record = fresh_record();
-    record.equip[0] = 0x12;
+    record.equip[0] = 0x32;
     let s = EquipSession::new_with_restrictions(
         record,
         inv,
@@ -938,12 +938,57 @@ fn armament_rows_rank_on_the_key_with_the_worn_row_among_them() {
         0,
     )
     .with_weapon_category(vec![crate::menu_item_category::CategoryEntry {
-        item_id: 0x13,
+        item_id: 0x33,
         mask: 0x01,
     }]);
     let ids: Vec<u8> = s.items_for_slot(0).iter().map(|r| r.id).collect();
-    assert_eq!(ids, [REMOVE_ROW_ID, 0x13, 0x11, 0x12, 0x10]);
+    assert_eq!(ids, [REMOVE_ROW_ID, 0x33, 0x31, 0x32, 0x30]);
     assert!(s.items_for_slot(0)[3].equipped);
+}
+
+/// A Ra-Seru stage (Meta, Terra, Ozma) has a weapon-class row under its
+/// owner's mask, and is no weapon: a bag an older build left one in offers it
+/// in no list and to no Best Equipment pick, a weapon change never touches the
+/// Ra-Seru byte, and one found on the weapon byte does not come off.
+#[test]
+fn a_ra_seru_stage_is_never_listed_picked_or_removed() {
+    use crate::equipment::DiscEquipInfo;
+    use legaia_game_tables::equip_stats::EquipStatTable;
+    const SWORD: u8 = 0x24;
+    for (ch, stage) in [(0u8, 0x09u8), (1, 0x11), (2, 0x19)] {
+        let weapon = |atk: u8| [0, atk, 0, 0, 0, 0x40, 1 << ch, 0x40];
+        let table = EquipStatTable::from_entries(&[(stage, weapon(100)), (SWORD, weapon(12))]);
+        let info = DiscEquipInfo::from_disc(&table);
+        assert!(info.is_ra_seru_stage(stage) && !info.can_equip(stage, ch));
+        assert!(info.can_equip(SWORD, ch), "the row alone would pass");
+        let session = |worn: u8| {
+            let mut inv = crate::item_bag::ItemBag::new();
+            inv.insert(stage, 1);
+            inv.insert(SWORD, 1);
+            let mut record = fresh_record();
+            record.equip[0] = worn;
+            record.equip[ENGINE_ONLY_HAND_GUARD_SLOT as usize] = stage;
+            EquipSession::new_with_restrictions(
+                record,
+                inv,
+                crate::equipment::equip_modifier_table_from_disc(&table),
+                StatusModifiers::default(),
+                Vec::new(),
+                info.clone(),
+                ch,
+            )
+        };
+        let mut s = session(0);
+        let ids: Vec<u8> = s.items_for_slot(0).iter().map(|r| r.id).collect();
+        assert_eq!(ids, [REMOVE_ROW_ID, SWORD]);
+        assert_eq!(s.best_equipment_now()[0], SWORD);
+        s.commit(0, SWORD);
+        assert_eq!(s.record.equip[0], SWORD);
+        assert_eq!(s.record.equip[ENGINE_ONLY_HAND_GUARD_SLOT as usize], stage);
+        assert_eq!(s.unequip(ENGINE_ONLY_HAND_GUARD_SLOT), None);
+        assert_eq!(s.unequip(0), Some(SWORD), "an ordinary weapon comes off");
+        assert_eq!(session(stage).unequip(0), None);
+    }
 }
 
 /// The candidate step opens on the row under Remove, and on Remove when the

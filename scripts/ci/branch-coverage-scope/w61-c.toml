@@ -87,7 +87,7 @@ entry = "0x801DC6B4"
 image = "a1c58af6ef79ef56"
 range = "0x801DC6C8..0x801DC70C"
 verdict = "unported"
-reason = "PROT 0899 pause driver: the menu's own curtain ramp (_DAT_8007B440 += DAT_801E46A0 * frame step, clamped to 0..0xF2, the delta zeroed at either end) ahead of FUN_8003479C; the port draws the field-side pause wipe (engine-system pause_wipe, FUN_801ED308) and keeps no menu-side level."
+reason = "PROT 0899 pause driver: the menu's own curtain ramp (_DAT_8007B440 += DAT_801E46A0 * frame step, clamped to 0..0xF2, the delta zeroed at either end) ahead of FUN_8003479C. Every store of the delta in the overlay is a whole span (-0xF2 at 0x801DC854 on open, 0xF2 at 0x801D8B5C / 0x801D8D28 / 0x801DD18C on close), so the level crosses in one pass at any frame step and no partial curtain is drawn on the menu side; the port draws the field-side pause wipe (engine-system pause_wipe, FUN_801ED308) and keeps no menu-side level."
 
 [[arm]]
 entry = "0x801DC6B4"

@@ -374,8 +374,13 @@ impl World {
                 a.morph_weights = None;
                 a.scene_program = None;
                 a.tint_push = None;
+                a.clone_of = None;
                 n += 1;
             }
+        }
+        if self.field_vm.clones_seen {
+            self.field_vm.clones_seen =
+                self.actors.iter().any(|a| a.active && a.clone_of.is_some());
         }
         // A record's pool actor stays linked behind the records for the two
         // walks that free it (`FieldVmState::dead_pool_slices`).

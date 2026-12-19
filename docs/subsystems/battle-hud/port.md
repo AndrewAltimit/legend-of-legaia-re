@@ -27,6 +27,7 @@ The HUD is fed by `World` events:
   (`engine-screens::battle_value_readout::ValueRun`), so with it off every
   numeral keeps the sheet's colours. The fatal-decision full heal is
   retail's own push (`FUN_801F44A0` at `0x801F8084`) and shows its numeral either way.
+  The module's four damage pushes (`0x801F7DEC`, `0x801F7E48`, `0x801F7E94`, `0x801F813C`) and the Point Card's (`0x800420D4` in the item applier `FUN_800402F4`) are bare calls with no damage wrapper and no readout-flag store beside them, so their numerals rise without a combo cluster (`BattleHitFx::numeral_only`).
 - the round-open Venom / Toxic tick → its damage numeral over the poisoned
   body, as retail's ticker pushes it.
 - `StatusEvent::TickDamage` / `Cleared` → `sync_status` (replaces the slot's

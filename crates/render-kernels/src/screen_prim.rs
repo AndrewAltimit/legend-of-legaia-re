@@ -1043,6 +1043,15 @@ pub const FLAG_GOURAUD: u32 = 4;
 /// flat or Gouraud, so PSX mode's console rule reads it; the chrome's own
 /// draw-mode packets lower the bit ahead of buckets `0` and `1`.
 pub const FLAG_BLENDED_POLY: u32 = 8;
+/// A [`ScreenQuad::tpage`] bit a flat textured quad in a chrome bucket carries
+/// when its packet is drawn ahead of the chrome's first draw-mode packet, with
+/// the frame's dither still up: bit `9`, the draw-mode word's own dither bit,
+/// which a polygon's texture-page attribute leaves unused. The battle popup's
+/// digits are the case: `FUN_801DF6B8` links them at `ot + 4` after the HUD,
+/// so they head bucket `1` and draw before the HUD's `0xE100001E`. Such a
+/// quad takes [`FLAG_BLENDED_POLY`] as one behind the chrome does; the bit
+/// never reaches a vertex.
+pub const TPAGE_DITHER_UP: u16 = 1 << 9;
 /// The ordering-table buckets the 2D chrome links in, behind a draw-mode
 /// packet that lowers the dither bit: retail's `0` and `1`, and the one the
 /// port stands a window box in to keep it behind its own words.
@@ -1095,6 +1104,67 @@ pub fn stamp_rule_flags(flags: u32, rule: u32) -> u32 {
     } else {
         flags | rule
     }
+}
+
+/// A packet coordinate as the GPU reads it: a signed 11-bit field, so
+/// `-1026` draws at `1022`.
+pub fn gpu_vertex_field(v: i16) -> i16 {
+    ((i32::from(v) + 1024).rem_euclid(2048) - 1024) as i16
+}
+
+/// Whether the GPU draws a quad on these (wrapped) corners. The console
+/// skips a triangle wider than `1023` or taller than `511`; taken here for
+/// the quad whole. The PCSX-Redux software GPU (`redux`) measures a corner
+/// pair only from a negative corner, and for the first and last corner only
+/// where both are negative on `x` (`SoftRenderer::checkCoord4`, the rule
+/// `engine-render`'s `pcsx_quad_rejected` carries for the scene), so a quad
+/// the wrap stretched across the screen can be drawn there.
+pub fn gpu_draws_quad(q: [(i16, i16); 4], redux: bool) -> bool {
+    let axis = |k: usize| -> [i32; 4] { q.map(|p| i32::from(if k == 0 { p.0 } else { p.1 })) };
+    if redux {
+        let [x0, x1, x2, x3] = axis(0);
+        let past = |a: i32, b: i32, c: i32, lim: i32| a < 0 && (b - a > lim || c - a > lim);
+        if (past(x0, x1, x2, 1024) && past(x3, x1, x2, 1024))
+            || (x1 < 0 && (x0 - x1 > 1024 || x2 - x1 > 1024 || x3 - x1 > 1024))
+            || (x2 < 0 && (x0 - x2 > 1024 || x1 - x2 > 1024 || x3 - x2 > 1024))
+        {
+            return false;
+        }
+        let [y0, y1, y2, y3] = axis(1);
+        return !(past(y0, y1, y2, 512)
+            || (y1 < 0 && (y0 - y1 > 512 || y2 - y1 > 512 || y3 - y1 > 512))
+            || (y2 < 0 && (y0 - y2 > 512 || y1 - y2 > 512 || y3 - y2 > 512))
+            || past(y3, y1, y2, 512));
+    }
+    [(0, 1023), (1, 511)].into_iter().all(|(k, lim)| {
+        let p = axis(k);
+        [[p[0], p[1], p[2]], [p[1], p[2], p[3]]]
+            .iter()
+            .all(|t| t.iter().max().unwrap() - t.iter().min().unwrap() <= lim)
+    })
+}
+
+/// The frame's screen packets as the GPU takes them: a quad with a
+/// coordinate outside the signed 11-bit field is wrapped onto it
+/// ([`gpu_vertex_field`]) and then drawn or skipped by the rule the frame
+/// is drawn under ([`gpu_draws_quad`]). Retail's emitters store whole
+/// halfwords, so a point the projector clamped to `-1024` and a builder
+/// then offset (Theeder's beam core glow, `x - 2`) reaches the GPU on the
+/// far side of the screen. A quad inside the field is left as it is. PSX
+/// mode only: the clean frame keeps the geometry the emitter meant.
+pub fn gpu_wrap_packets(prims: &mut Vec<ScreenPrim>, redux: bool) {
+    prims.retain_mut(|p| {
+        let xy = match p {
+            ScreenPrim::Flat(q) => &mut q.xy,
+            ScreenPrim::Textured(q) => &mut q.xy,
+        };
+        let wrapped = xy.map(|(x, y)| (gpu_vertex_field(x), gpu_vertex_field(y)));
+        if wrapped == *xy {
+            return true;
+        }
+        *xy = wrapped;
+        gpu_draws_quad(wrapped, redux)
+    });
 }
 
 /// The semi-transparency rule PSX mode runs, as a host knows it.
@@ -1537,14 +1607,14 @@ fn push_prim(
             idx,
             q.xy,
             q.uv,
-            [q.clut as u32, q.tpage as u32],
+            [q.clut as u32, (q.tpage & !TPAGE_DITHER_UP) as u32],
             match q.gouraud {
                 Some(c) => std::array::from_fn(|i| tex_mod_factor(c[i])),
                 None => [tex_mod_factor(q.color); 4],
             },
             if q.gouraud.is_some() {
                 FLAG_TEXTURED | gouraud_flags(q.ot_index)
-            } else if q.ot_index >= CHROME_OT_BUCKETS {
+            } else if q.ot_index >= CHROME_OT_BUCKETS || q.tpage & TPAGE_DITHER_UP != 0 {
                 FLAG_TEXTURED | FLAG_BLENDED_POLY
             } else {
                 FLAG_TEXTURED
@@ -2023,6 +2093,45 @@ pub fn line_quad(
 }
 
 #[cfg(test)]
+mod gpu_wrap_tests {
+    use super::*;
+
+    /// The Theeder core's left glow on a tip clamped to `-1024`: the
+    /// packet's `-1026` is the GPU's `1022`, a quad `2046` wide. The console
+    /// skips it; PCSX-Redux asks the last corner only where the first is
+    /// negative too, and draws it.
+    #[test]
+    fn a_wrapped_quad_is_the_emulators_wedge_and_the_consoles_skip() {
+        let glow = |xy| {
+            ScreenPrim::Flat(FlatQuad {
+                xy,
+                color: [0; 4],
+                gouraud: None,
+                semi_transparent: true,
+                abr_mode: 1,
+                ot_index: 0,
+                depth: None,
+            })
+        };
+        let left = [(180, 132), (182, 132), (-1026, 1023), (-1024, 1023)];
+        let inside = [(10, 10), (20, 10), (10, 20), (20, 20)];
+        let mut console = vec![glow(left), glow(inside)];
+        gpu_wrap_packets(&mut console, false);
+        assert_eq!(console.len(), 1);
+        assert_eq!(console[0].corners(), inside);
+        let mut redux = vec![glow(left), glow(inside)];
+        gpu_wrap_packets(&mut redux, true);
+        assert_eq!(redux.len(), 2);
+        assert_eq!(redux[0].corners()[2], (1022, 1023));
+        // A negative second corner past the limit drops it there too.
+        assert!(!gpu_draws_quad(
+            [(1022, 0), (-10, 0), (1022, 9), (0, 9)],
+            true
+        ));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2393,6 +2502,39 @@ mod tests {
         let flat_v0 = geo.vertices[12];
         assert_eq!(flat_v0.flags, 0);
         assert_eq!(flat_v0.color, [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// A flat textured quad in a chrome bucket is undithered unless it is
+    /// marked as drawn ahead of the chrome's draw-mode packet
+    /// ([`TPAGE_DITHER_UP`]); the mark stays off the vertex's page word.
+    #[test]
+    fn chrome_quad_drawn_ahead_of_the_draw_mode_packet_is_dithered() {
+        let quad = |tpage| {
+            ScreenPrim::Textured(ScreenQuad {
+                xy: [(0, 0), (8, 0), (0, 8), (8, 8)],
+                uv: [(0, 0), (7, 0), (0, 7), (7, 7)],
+                clut: 0x7703,
+                tpage,
+                color: 0x0080_8080,
+                gouraud: None,
+                semi_transparent: false,
+                ot_index: 1,
+                depth: None,
+            })
+        };
+        let plain = build_geometry(&[quad(0x27)], 320, 240).vertices[0];
+        assert_eq!(plain.flags, FLAG_TEXTURED);
+        let ahead = build_geometry(&[quad(0x27 | TPAGE_DITHER_UP)], 320, 240).vertices[0];
+        assert_eq!(ahead.flags, FLAG_TEXTURED | FLAG_BLENDED_POLY);
+        assert_eq!(ahead.cba_tsb, plain.cba_tsb);
+        assert!(dithers_opaque_write(stamp_rule_flags(
+            ahead.flags,
+            psx_rule_flags(PsxScreenRule::Gpu, true)
+        )));
+        assert!(!dithers_opaque_write(stamp_rule_flags(
+            ahead.flags,
+            psx_rule_flags(PsxScreenRule::PcsxRedux, true)
+        )));
     }
 
     /// An untextured quad with per-corner colours is a `POLY_G4`: it carries

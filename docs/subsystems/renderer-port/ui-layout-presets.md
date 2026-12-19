@@ -240,7 +240,7 @@ ring or the item window onto the trail - would be placed by one rule and then
 the other, jumping sideways where it crossed. The battle HUD builder names
 each such glide (`BattleHudDraws::glides`, a `ui_layout::Glide`: where the
 tab is drawn, where the glide raised it, where it lands;
-`battle_screens::battle_layout_glides` hands them to both hosts), and
+`battle_screens::battle_sprite_layer` hands them to both hosts), and
 `apply_glides` places its draws by the starting rule shifted toward the
 landing rule's place by how far along the glide it is: it leaves where the
 ring's rule draws it, lands where the trail's does, and moves one way
@@ -253,6 +253,47 @@ out under the roster panels rising in, and so are the item, magic and arts
 lists, which the command chips cross. Found by where they lie, the bar came
 apart into three and followed the panels to the sides, and a chip's halves
 and a list's rows traded places for the slide.
+
+**Slides past the stage's sides.** Retail parks what it slides in from the
+side just past the 320-pixel stage: the command chips, the attack-mode
+prompt, the arts entry's direction chips, the target name and the AP plate at
+`x = 328` and beyond, the exit twins of `Begin` and `Reselect`, the commit
+log, the item, magic and arts lists, the Yes / No box at `x = 336`, and the
+menu and shop windows on their left and right parks. In a widened picture
+those seats are inside the picture. A piece on such a slide carries a
+`ui_layout::SideSlide` (its columns at rest, where it stands off them, how
+far its other seat is), and `place` adds the same rule for all of them: from
+nothing at rest to, at the stage's edge, as much as puts the piece past the
+picture's. The stretch is even, so a slide runs the same passes at one speed
+and lands where it did, and a piece wholly off the stage is off the picture on
+the same pass. It is measured through the rule that places the piece, so it
+holds under every preset and a modder's layout file. Each chip has a slide of
+its own; a commit-log row's plates share one. Where the window runs on past
+the view (an aspect narrower than the window), the part of a piece past the
+picture is cut, so nothing shows in the bars.
+
+The shop's windows cross in one column as a screen changes, one sliding out
+and one in, each stretched by its own distance, so the shop leaves its
+overlap to after the layout as the pause menu does: every draw stays whole,
+names its window (`Measure::owners`), and `shop_screen::ShopStacking::place`
+puts the lower id on top where the windows were placed.
+
+The hit counter draws with the battle's effects and no rule places it, so
+`battle_value_readout` widens its slide itself (`SideSlide::widened_dx`). The
+save screen's pieces start further out by the same room
+(`SaveSelectOverlayView::side`).
+
+**Minigame title banners.** Fishing's `HIT!`, `CATCH!` and line-break banners,
+the dance's `READY...` pair and the Baka Fighter's round banner also slide in
+from the sides, but retail starts them with their centre on the stage's edge or
+just past it, so part of the art is in view on the first pass.
+`ui_layout::banner_slide_x` keeps that: the same part shows at the picture's
+edge, on the same pass, and the way to the landing seat is stretched evenly. It
+is a `SideSlide` over the banner's centre column, so past the edge the banner
+runs on at retail's rate. The minigames draw outside the layout's rules, so
+each builder takes the room past the stage's side (`side_room`), which is `0` at
+4:3 and under *Original*. The Muscle Dome's `ROUND` banner fades in place and
+does not slide.
 
 The magic window is one composition with its `Lv` / `MP` tabs (the
 `spell-window` rule): it takes the larger scale where the rows above the stage
@@ -269,6 +310,10 @@ put the held edge a pixel either side of the line as the content moved, and
 on the half-pixel scales the whole rule shook by a pixel for as long as a
 slide ran.
 
+`tests/side_slides.rs` in `engine-ui` walks every slide past the stage's sides
+pass by pass, from 16:10 to 32:9, under both presets and a layout file;
+`battle_side_slides_disc` in `engine-session` plays a whole command round and
+asserts that no piece off the stage stands in the picture on any frame.
 `tests/ui_layout_fit.rs` in `engine-ui` lays
 the battle HUD, the field readout, the dialogue box, every pause screen and
 the gold shop out at 16:9, 21:9 and 16:10 from 720 to 2160 lines and asserts
@@ -295,6 +340,11 @@ beside empty space; using the width means re-breaking the authored text,
 rejoining rows across `0x7C` while keeping the name and item substitutions,
 the ink codes and the typewriter's per-row cap, which the layer does not
 do.
+
+A title card is left as drawn too. It is the dialog pager's box on a seat and in
+a frame style its script names (op `0x4F`, `DialogBoxRegister::is_caption`), text
+composed on the picture: placed as a message window, the opening's card went from
+mid-screen to the frame's top edge.
 
 **Layout files.** A `LayoutFile` (`ui_layout.toml`) gives a modder the
 rules: under `[wide]` and `[wide_large]`, any group it names

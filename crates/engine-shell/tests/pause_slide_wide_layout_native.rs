@@ -41,6 +41,11 @@ fn chrome(w: &HeadlessPlayWindow, surface: (u32, u32)) -> Vec<Quad> {
 /// whole piece is the smallest that holds its source rect.
 fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>, surface: (u32, u32)) -> i64 {
     let (w, h) = (surface.0 as i64, surface.1 as i64);
+    // The 16:9 view's columns on the stage's whole-pixel rows: past them the
+    // surface shows bars, and a piece on its way there is cut.
+    let lines = h / 240 * 240;
+    let bar = (w - lines * 16 / 9).max(0) / 2;
+    let (view_l, view_r) = (bar, w - bar);
     let mut cover = vec![0u16; (w * h) as usize];
     for (d, _) in frame {
         let d = d.map(i64::from);
@@ -76,7 +81,7 @@ fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>, surface: (u32, u32)) -> i64 
             (f64::from(piece[3]) * ky).round() as i64,
         ];
         for y in full[1].max(0)..(full[1] + full[3]).min(h) {
-            for x in full[0].max(0)..(full[0] + full[2]).min(w) {
+            for x in full[0].max(view_l)..(full[0] + full[2]).min(view_r) {
                 let inside = x >= d[0] && x < d[0] + d[2] && y >= d[1] && y < d[1] + d[3];
                 if !inside && cover[(y * w + x) as usize] == 0 {
                     lost += 1;

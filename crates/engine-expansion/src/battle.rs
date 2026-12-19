@@ -123,9 +123,10 @@ pub struct CompiledBattle {
     pub bosses: BTreeMap<String, CompiledBoss>,
 }
 
-/// The retail item id an [`ItemRef`] names; `None` for a pack item.
+/// The retail item id an [`ItemRef`] names; `None` for a pack item and for an
+/// id no bag holds ([`crate::items::bag_item`]).
 pub fn item_id(r: &ItemRef) -> Option<u8> {
-    r.retail_id()
+    r.retail_id().and_then(crate::items::bag_item)
 }
 
 impl CompiledBattle {
@@ -642,7 +643,7 @@ name = "Ashen Caruban"
 hp = 30000
 attack = { mul = 2.0 }
 exp = { mul = 10.0 }
-steal = { item = { kind = "item", id = 9 }, chance_pct = 25 }
+steal = { item = { kind = "item", id = 0x79 }, chance_pct = 25 }
 
 [formations.b_court]
 monsters = ["ashen", { kind = "monster", id = 12 }]
@@ -657,7 +658,7 @@ formations = [{ formation = "a_pair", weight = 1 }, { formation = "b_court", wei
 [bosses.king]
 formation = "b_court"
 music = { kind = "bgm", id = 30 }
-reward_items = [{ item = { kind = "item", id = 5 }, count = 2 }]
+reward_items = [{ item = { kind = "item", id = 0x7A }, count = 2 }]
 "#,
         )
         .unwrap()
@@ -712,7 +713,7 @@ reward_items = [{ item = { kind = "item", id = 5 }, count = 2 }]
         assert_eq!(king.bgm, Some(2030));
         assert_eq!(
             king.reward_items,
-            [(ItemRef::Disc(DiscRef::Item { id: 5 }), 2)]
+            [(ItemRef::Disc(DiscRef::Item { id: 0x7A }), 2)]
         );
         assert_eq!(c.base_monster_ids(), [12, 73]);
         assert!(c.formation(12).is_none());
@@ -792,7 +793,7 @@ max_standing = 2
         o.defence = Some(Stat::Set(200));
         o.exp = Some(Stat::Scale { mul: 10.0 });
         o.drop = Some(ItemChance {
-            item: ItemRef::Disc(DiscRef::Item { id: 7 }),
+            item: ItemRef::Disc(DiscRef::Item { id: 0x77 }),
             chance_pct: 40,
         });
         o.element = Some(3);
@@ -808,7 +809,7 @@ max_standing = 2
         assert_eq!(d.exp, 5000);
         assert_eq!(
             (d.drop_item, d.drop_chance_pct, d.element),
-            (Some(7), 40, 3)
+            (Some(0x77), 40, 3)
         );
     }
 
@@ -862,7 +863,7 @@ max_standing = 2
         assert_eq!(plan.defs.len(), 1, "only the pack monster is swapped");
         assert_eq!(plan.defs[0].id, 73);
         assert_eq!(plan.defs[0].name, "Ashen Caruban");
-        assert_eq!(plan.steals, [(73, 25, 9)]);
+        assert_eq!(plan.steals, [(73, 25, 0x79)]);
         // With scaling every distinct id is swapped once.
         let pair = c.formation(EXPANSION_FORMATION_BASE).unwrap().def.clone();
         let plan = plan_battle(&c, &pair, lookup, 1500, false);

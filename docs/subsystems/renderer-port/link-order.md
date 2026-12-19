@@ -143,7 +143,8 @@ battle units the port draws `SZ` is `w` itself.
 | After-image ghosts | per pixel, pushed past the body about the eye | corner mean twenty buckets deeper |
 | Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel, [over the stage by link](#a-clean-battle-draws-its-effects-over-the-stage-by-link) | corner mean; farthest corner on a `0x10000000` word |
 | Effect-pool billboards | per pixel, over the stage by link | corner mean (the quad's centre) |
-| Weapon-trail bands, move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
+| Weapon-trail bands | over the 3D frame in their own order, additive | sorted and depth-tested at their own link, each under the [draw mode it inherits](../battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc) |
+| Move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
 | Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
@@ -310,16 +311,56 @@ of a ground quad's top row from the wall above it. Three things follow the entry
   end (`World::field_drop_shadows`, the renderer's `link_first_rank_place`): under the
   lead's feet, over a floor primitive or a light shaft linked there after them
   (`rikuroa2_field_door_hop`: the cell and a shaft triangle both on entry `286`). A
-  placement's cells link inside the actor lists, after its own body, and keep their
-  exact depth: that place is not modelled;
+  placement's cells link the same way, where its own body's primitives end
+  (`ScreenFxState::link_placement_places`): in `urudre1_house_cutscene`'s table a
+  blob's cell and its caster's boot quad share entry `138` and the cell is the later
+  link, so the boot paints over it. Both hosts stage the places off the frame they last drew
+  (the page through `play_set_link_npc_places`);
 - a fog sheet stands at the far edge of its entry (`FogQuad::linked_at_entry`), under
   every mesh primitive of it.
+
+<a id="the-placements-list-links-in-node-order"></a>
+Inside the actor lists the order is each list's node order. A list is a tail-appended chain:
+`FUN_80020454` links a new node after the list's last (`tail->next = node`, then the head's
+`+0xC` moves on) and `FUN_800204A4` unlinks one, and the draw walk runs head to tail. On the
+placements' list `_DAT_8007C354` that puts the placements the spawn loop `FUN_8003AEB0` seated
+first, in partition order; the script-bound placed objects (the init sweep `FUN_8003A55C`, `lw
+a2,-0x3cac` at `0x8003A708`) behind them; and behind those every placement a
+seat op (`0x23`, `4C 51`: `FUN_801D81E0`) or a `4C D2` re-seat has linked back at the tail, oldest
+first. `vozz_tree_revival_return`'s list reads flats `5`, `8`, `11..27`, the object nodes, then
+flats `9`, `6`, `7`. The revived tree (flat `8`) and the light disc under it (bound objects
+`3` and `2`) meet there on entry `314`: a trunk triangle with corners at `SZ` `9932`, `10126`
+and `10285` and the disc's near quad at `10062`, `10522`, `9514` and `10213`. The tree is the
+earlier node, so its triangle paints over the disc. Both hosts' ranks follow the list
+(`camera_frame::field_npc_link_rank`, `FieldListPlace`, off
+`FieldNpcState::tail_relinks`; the page reads it through `play_npc_link_rank`). With every NPC ranked behind the placed objects the disc
+painted over `288` pixels of the trunk: the still reads `.9994` from `.9946`.
+
+A placed object no script binds is on another list. The window sweep `FUN_801D7B50` links it on
+`_DAT_8007C36C` (`lw a2,0x24(s7)` at `0x801D7D50`), and `FUN_80016444` draws that list after
+`_DAT_8007C354` (the calls at `0x80016718` and `0x80016738`), so such an object links behind every
+placement, relinked or not (`FieldListPlace::Window`, `field_object_link_rank`).
+`conc3_ceremony_zeto_box`'s packet addresses run the same way: the bound prop's, then five
+drawn bodies each with its four shadow cells, then the window-owned objects, then the
+decoration cells. A shadow cell and a window-owned floor quad share entry `104` there, and the
+cell paints over it. Grade `disassembly` (the chain, the two sweeps, the pass order) + `capture`
+(the lists, the packet addresses and the pixels).
 
 A frame drawn by entry also takes no coplanar depth lift
 (`FieldDrawLifts::depth_draw`, the page's `_stageDepthLift`): the lift still comes out
 of the draw's model, and the link order settles the two surfaces as it does on the
 console. With the pull left in, the Genesis Tree's ray quad on entry `356` came out in
 front of the ground cell on `355` (`vozz_tree_revival_return`).
+
+<a id="the-fishing-venue-links-per-primitive"></a>
+The fishing venue draws through the same leaves, so PSX mode links it per primitive as it does the
+dance hall (`camera_frame::prim_link_order` takes `SceneMode::Fishing`; the page's `primLink`). The
+table of `minigame_fishing_retail_shore_displayed` holds a row of the lake bed on entry `159` and
+the water over it on `149`, so the water covers that row whole. With per-pixel depth the bed came
+through wherever it stands above the water's plane. The venue's cross-draw coplanar lift is left
+out of a PSX-look build as well (`fishing_scene`, on `coplanar_nudge`): it put the bed's corners a
+pixel high. The shore reads `.9936` from `.9815` and the exchange list `.9996` from `.9888`; all ten
+scored fishing stills rise. Grade `capture`.
 
 Nor are the primitives inside one mesh moved. The clean frame's build stands a
 primitive lying on another half a unit off it
@@ -427,14 +468,17 @@ projector `FUN_800195A8` shifts by the table's shift byte `0x1F8003A4`, `srlv` a
 at the projector's return for their anchor: the launch point (lifted `+0x120` for
 the single afterimage) or the clip-tag ribbon's target seat. In PSX mode both hosts
 draw those packets depth-tested at that depth (`battle_fx_prims_by_link`, the
-screen-prim pass's per-corner depth): the band takes its entry's middle, the
+screen-prim pass's per-corner depth): the band takes its entry's near edge, the
 streak and ribbon the anchor's own depth, so a body linked nearer covers them and
-they cover what is linked behind. They still draw after the scene's semi-transparent
-primitives, so among those they keep the overlay's order. The clean frame
-composites them over the 3D frame.
+they cover what is linked behind. The bands also sort among the scene's
+semi-transparent primitives, as the last of their entry to draw
+(`battle_trail::ot_entry_scene_key`): a seat's trail links ahead of its after-images
+and body. The streak and the ribbon still draw after those primitives. The clean
+frame composites them all over the 3D frame.
 
-Not modelled: a screen
-packet's order among the scene's semi-transparent primitives. Clean rendering keeps
+Not modelled: the order of the streak and the ribbon among the scene's
+semi-transparent primitives, and of a band against an earlier seat's packets and the
+effect pool's on one entry, which draw after it on retail. Clean rendering keeps
 per-pixel depth between bodies and effects: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
 

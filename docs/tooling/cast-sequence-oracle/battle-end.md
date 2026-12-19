@@ -89,14 +89,15 @@ Measured on PCSX-Redux, lengths in vsyncs:
 
 | State | Retail | Engine | Image |
 |---|---|---|---|
-| stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
-| load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.83` to `1.000` |
-| results hold | `255` to `257` (`267` on the wipe) | the same on every win (`268` on the wipe) | `.975` to `1.000` |
-| exit fade | `65` / `66` | `66` | `.860` to `1.000` |
-| escape exit | `195` | `195` | `.919` |
+| end gate | `2`, `3` at three vsyncs a pass (`5` on the wipe) | the same | `.965` to `1.000` |
+| stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.968` to `1.000` |
+| load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.966` to `1.000` |
+| results hold | `255` to `257` (`267` on the wipe) | the same but on `gaza2` (`255` for `256`) and the wipe (`268`) | `.974` to `1.000` |
+| exit fade | `65` / `66` | `66` | `.986` to `1.000` |
+| escape exit | `195` | `194` | `.984` |
 | return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `0` or `1` on all but `gaza2` (`2`) and `rugi` (`3`) | black |
 | title | - | - | `1.000` |
-| field | - | - | `.905` to `.999`, lower where the child's scene is not the state's |
+| field | - | - | `.993` to `.999` |
 
 These lengths led to three rules in the port ([round
 loop](../../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)): the
@@ -123,8 +124,20 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
 ### Limits
 
 - **Field rows** compare the engine child's scene with the state's. The child loads the scene
-  fresh, so a scene variant that a story flag picks (`rugi`'s floor), the player's facing and a
-  cutscene's camera can differ.
+  fresh, so a scene variant that a story flag picks (`rugi`'s floor) and a cutscene's camera can
+  differ. What retail's parked actor pool keeps is seated on the first field frame after the
+  return, beside the ambient parts and streams: the placed objects' and placements' clip words,
+  the armed morph lanes (`jou`'s sea), and the player's heading and clip
+  (`retail_stashed_field`, `LEGAIA_DIAG_RETURN_FIELD_*`). A placement the replay's scene stands on
+  another clip is bound to the parked one first and takes its cursor once the host has the bind:
+  `korb3`'s sword (placement `0x22`) holds clip `43` from the cutscene ahead of the fight
+  (`P2[2]`'s `A2 22 2B`), where a fresh scene leaves it on `42`, a hand's breadth off.
+- **Camera columns past the battle.** Both sides write the same globals (pitch / yaw
+  `0x8007B790/92`, the eye trio `0x800840B8..C0`), which hold the field camera once the battle is
+  left; the engine's `cam.csv` takes them off the session's camera there. A field row's gap is
+  the two field cameras': `0 / 0` on every film but `gaza2` (`1 / 42`, the cutscene's shot) and
+  `rikuroa` (`0 / 1`). A return-load row is not held: the screen is black while retail's field
+  init walks the globals through its reset values.
 - **The wipe film.** Its first strike is blocked on retail (`blocks.csv` of a `--hit-trace`
   recording: `173` against `208`), so the gate must set the state's [approach
   terms](enemy-set.md#the-approach-terms-on-a-physical-film). Its results hold is one vsync longer
@@ -134,6 +147,15 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
   `rand()` stream, so the monsters' strikes there are the replay's. The child sets the party's
   bars to retail's at the grant (`bar_seeds::reseat_party_bars`), and the flee carries them to the
   field's HUD as retail's does (`rugi_flee`: `1380` / `1372` / `852` on both).
+- **The runners of a granted flee** stand where the round before the grant left them: the flee
+  staging halves and quarters each member's live seat and re-centres the group. In `rugi_flee`'s
+  recording two monsters strike first and shove their targets (Vahn to `(742, -1068)`, Noa to
+  `(2031, -672)`, Gala to `(-762, 36)`), and the replay's monsters strike on its own stream, so
+  its runners start up to a pass of their walk off retail's and pass the lens on other frames
+  (the run band read `.908`, its worst pair `.325`). A recording made with `LEGAIA_PAIRS_TRACE`
+  holds every seat's live pair, and the child stands the party on its first run-band row at the
+  grant (`LEGAIA_SEAT_FLEE_SEATS`): the band then reads `.991`. A recording without
+  `pairs.csv` seats nothing.
 - **The field after a flee** runs the battle state's own ambient programs. The child puts the
   field parts that the battle parked in VRAM on the first field frame after the return ([Rogue's
   Tower](../../subsystems/field-ambient-fx.md#rogues-tower-one-texture-two-looks)), so
@@ -161,7 +183,7 @@ scripts/ci/battle-end-films.py --self-test
 | Row | What it stores | Fails when |
 |---|---|---|
 | film | cue score, matched cues, image mean | a cue value falls, or the image mean falls by more than `0.002` |
-| battle-end state | whether the engine reached it, the gap `\|engine ticks - retail vsyncs\|`, whether the two `rand()` words agree where it opens, image mean | the reach, length or word gets worse at all, or the image mean falls by more than `0.002` |
+| battle-end state | whether the engine reached it, the gap `\|engine ticks - retail vsyncs\|`, whether the two `rand()` words agree where it opens, image mean, the paired cameras' mean yaw and `TR` distance | the reach, length, word or a camera distance the baseline holds gets worse at all, or the image mean falls by more than `0.002` |
 
 All values are the same from run to run, but the image means move a little with any engine change,
 hence their margin.

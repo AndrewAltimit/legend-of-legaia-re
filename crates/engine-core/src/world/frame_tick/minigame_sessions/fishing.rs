@@ -138,6 +138,7 @@ impl World {
     pub fn exit_fishing(&mut self) -> Option<legaia_engine_fishing::fishing::PondSession> {
         if self.mode == SceneMode::Fishing {
             self.mode = self.minigames.fishing_return_mode;
+            self.rekey_sound_emitters();
         }
         let session = self.minigames.fishing.take();
         self.minigames.fishing_exchange = None;
@@ -308,6 +309,12 @@ impl World {
             return;
         }
         self.minigames.fishing_shore_reached = true;
+        // The arm's key-off of the reel's voice (`FUN_800653C8(0x13)` at
+        // `0x801CF830`) runs on this arrival too. Opened over a looping
+        // emitter it is the one voice of the departure scene's that stops.
+        self.audio
+            .sfx_voice_stops
+            .push(legaia_engine_fishing::fishing_actors::REEL_WHIRR_VOICE);
         // The departure's track comes back on the return warp
         // ([`Self::restore_minigame_bgm`]); the restart word plays the
         // venue's from its head even where it already sounds.

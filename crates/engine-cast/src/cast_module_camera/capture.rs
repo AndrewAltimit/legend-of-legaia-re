@@ -1607,15 +1607,17 @@ pub fn slime_divide_camera(
 pub const SLIME_DIVIDE_SHAKE_ARM: u8 = 2;
 
 /// The split's side axis for a caster facing `facing`: the cosine view
-/// `_DAT_8007B7F8` at `0xFFF - facing` for x, the sine base `_DAT_8007B81C`
-/// at `0x1000 - facing` for z (`0x801F7B8C..0x801F7C14`) - a unit vector at
-/// right angles to the heading, `4096` long.
-pub fn slime_divide_side_axis(facing: u16) -> (i32, i32) {
+/// `_DAT_8007B7F8` at `0xFFF - facing` for x and the sine base `_DAT_8007B81C`
+/// for z - a unit vector at right angles to the heading, `4096` long. The two
+/// sides of the shake read z an entry apart: the `+` side at `0x1000 - facing`
+/// (`0x801F7BE0..0x801F7C20`, `0x801F7D3C..0x801F7D50`), the `-` side at
+/// `0xFFF - facing` as x does (`0x801F7C74`, `0x801F7DCC`).
+pub fn slime_divide_side_axis(facing: u16, plus: bool) -> (i32, i32) {
     use legaia_engine_system::trig::sin12;
     let f = facing & 0xFFF;
     (
         i32::from(sin12((0xFFF - f).wrapping_add(0x400))),
-        i32::from(sin12(0x1000 - f)),
+        i32::from(sin12(if plus { 0x1000 - f } else { 0xFFF - f })),
     )
 }
 
@@ -1666,11 +1668,12 @@ pub fn slime_divide_shake(
         }
         return arm;
     };
-    let (ax, az) = slime_divide_side_axis(caster.facing);
     if st.opens_pass {
+        let plus = st.split_passes & 1 == 1;
+        let (ax, az) = slime_divide_side_axis(caster.facing, plus);
         let reach = 0x200 - word;
         let (dx, dz) = ((ax * reach) / 4096, (az * reach) / 4096);
-        let (x, z) = if st.split_passes & 1 == 1 {
+        let (x, z) = if plus {
             (i32::from(p[0]) + dx, i32::from(p[1]) + dz)
         } else {
             (i32::from(p[0]) - dx, i32::from(p[1]) - dz)
@@ -1681,8 +1684,10 @@ pub fn slime_divide_shake(
     }
     if !held {
         gate.pass(&mut st.countdown);
+        let plus = st.split_passes & 1 == 1;
+        let (ax, az) = slime_divide_side_axis(caster.facing, plus);
         let (dx, dz) = ((ax / 8) as i16, (az / 8) as i16);
-        if st.split_passes & 1 == 1 {
+        if plus {
             p = [p[0].wrapping_add(dx), p[1].wrapping_add(dz)];
         } else {
             p = [p[0].wrapping_sub(dx), p[1].wrapping_sub(dz)];
@@ -2155,6 +2160,18 @@ mod slime_divide_tests {
         let mut st = ModuleCamState::default();
         let arm0 = slime_divide_camera(&mut st, 0, seats).shot.unwrap();
         assert_eq!(arm0.tr, [0, 0x400, 0x800]);
+    }
+
+    /// The two sides read the z sine an entry apart. Facing `1494` is
+    /// `battle_map03_acid_slime_divide_mid_cast`'s slime, whose split point the
+    /// `+` side takes from `(-163, -186)` to the `(-501, -570)` the recording's
+    /// RAM holds.
+    #[test]
+    fn slime_divide_sides_read_the_sine_an_entry_apart() {
+        assert_eq!(slime_divide_side_axis(1494, true), (-2708, -3076));
+        assert_eq!(slime_divide_side_axis(1494, false), (-2708, -3072));
+        let (ax, az) = slime_divide_side_axis(1494, true);
+        assert_eq!((-163 + ax / 8, -186 + az / 8), (-501, -570));
     }
 
     /// `battle_map01_green_slime_divide_mid_cast` played forward (PCSX-Redux,

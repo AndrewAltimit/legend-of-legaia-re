@@ -494,6 +494,11 @@
     .xw-tab { flex: none; }
     .wb-toolbar-pack { padding: 0.4rem 0.5rem; }
     .wb-toolbar-pack .wb-actions { position: relative; }
+    /* The pack's name, id and version wrap on a narrow screen rather than run
+       past its edge; the build tools wrap onto a second line rather than
+       scroll out of sight behind the edge with no sign they are there. */
+    body.xw-studio .wb-toolbar-pack .xw-packname, .xw-packname { flex: 1 1 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .xw-modebar { flex: 1 1 100%; flex-wrap: wrap; overflow-x: visible; }
     .xw-more-btn { display: inline-block; align-self: stretch; }
     .xw-more-items { display: none; }
     .xw-more-items.is-open { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; position: absolute; z-index: 30; right: 0; top: calc(100% + 0.3rem); min-width: 12rem; padding: 0.5rem; background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 7px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4); }

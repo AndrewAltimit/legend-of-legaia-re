@@ -460,5 +460,60 @@
     }
   }
 
-  window.LegaiaFieldActors = { poseInto, shardMesh, api, upload, rebind, frame };
+  /* The after-images a leap leaves (op `4C 14`; `play_field_clones`, the
+   * native window's pass): each the body of a catalogued actor in the pose it
+   * was copied in, cued toward the copy's colour. `cache` maps a pool slot to
+   * the mesh built for the copy on it. `opts` as `frame`'s `exact` / `extra`,
+   * plus `debugCamera`. */
+  const CLONE_STRIDE = 14;
+  function clones(renderer, rt, a, meshBase, cache, draws, opts) {
+    const list = rt.play_field_clones(!!opts.debugCamera);
+    if (!list.length) return;
+    for (let k = 0; k + CLONE_STRIDE <= list.length; k += CLONE_STRIDE) {
+      const actor = list[k], serial = list[k + 1], entry = list[k + 2];
+      const meshId = meshBase + actor;
+      let c = cache.get(actor);
+      if (!c || c.serial !== serial) {
+        try { a.mesh(entry); } catch (e) { continue; }
+        const base = a.mesh_positions();
+        const idx = a.mesh_indices();
+        if (!base.length || !idx.length) continue;
+        const flat = a.mesh_flat_rgba();
+        renderer.uploadSceneMesh(meshId, base, a.mesh_uvs(),
+          a.mesh_cba_tsb(), idx, flat.length ? flat : null);
+        c = { serial, base, objectIds: a.mesh_object_ids(), posed: false };
+        cache.set(actor, c);
+      }
+      const ex = opts.exact
+        ? rt.play_field_clone_exact_positions(actor, c.base, c.objectIds) : null;
+      const placed = !!(ex && ex.length && ex.length === c.base.length);
+      if (placed) {
+        renderer.updateSceneMeshPositions(meshId, ex);
+        c.posed = false;
+      } else if (!c.posed) {
+        const bones = rt.play_field_clone_bones(actor);
+        const out = new Float32Array(c.base.length);
+        poseInto(out, c.base, c.objectIds, bones, bones.length / 6, 0);
+        renderer.updateSceneMeshPositions(meshId, out);
+        c.posed = true;
+      }
+      const yaw = list[k + 6], pitch = list[k + 7], roll = list[k + 8];
+      const d = Object.assign({
+        meshId, x: list[k + 3], y: list[k + 4], z: list[k + 5],
+        rotY: -yaw * A2R, scale: 1, linkRank: list[k + 13],
+      }, opts.extra || {});
+      if (list[k + 12] > 0) {
+        d.cue = { far: [list[k + 9], list[k + 10], list[k + 11]], nearZ: -1, farZ: 0, maxIr0: list[k + 12] };
+      }
+      if (placed) d.model = placementModelEuler(0, 0, 0, 0, 0, 0, 1);
+      else if (pitch || roll) {
+        d.rotX = pitch * A2R;
+        d.rotZ = roll * A2R;
+        d.model = placementModelEuler(d.x, d.y, d.z, d.rotX, yaw * A2R, d.rotZ, 1);
+      }
+      draws.push(d);
+    }
+  }
+
+  window.LegaiaFieldActors = { poseInto, shardMesh, api, upload, rebind, frame, clones };
 })();

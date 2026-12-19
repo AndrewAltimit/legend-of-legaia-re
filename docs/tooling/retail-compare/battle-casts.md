@@ -158,6 +158,31 @@ from retail's also differs in the creature focus.
 Known image differences on a mid-cast frame: in retail the caster's name plate is drawn over the
 flash, where the engine's flash covers it, and the engine captions the spell name over the caster.
 
+### The backdrop weight in the close-up
+
+The close-up darkens the stage on the same clock as its camera. Case `0x12` of the camera driver
+runs on every pass of `0x33` / `0x34`: the driver's prologue adds `step * 8` to the accumulator
+`ctx[+0x87C]` (`0x801DC120..0x801DC138`) and the case raises the latch `ctx[+0x243]`
+(`0x801DCCFC`). The depth-cue pass `FUN_80050120` runs later in the same frame-driver pass (`jal`
+at `0x8004712C`, the action SM's at `0x80047048`) and adds `step << 6` to the backdrop pair's
+weight `+0x78`. The weight is therefore eight times the accumulator until it reaches its ceiling,
+and every close-up state below the ceiling holds the pair that way:
+
+| State | Accumulator | Weight |
+|---|---|---|
+| `theeder_summon_mid_cast` | `72` | `576` |
+| `gimard_summon_start` | `160` | `1280` |
+| `juggernaut_summon_mid_cast` | `240` | `1920` |
+
+The gate aligns the engine's accumulator to the displayed frame's, and the image child's weight is
+seated beside it at eight times that value, up to the RAM's ceiling
+(`RetailBattle::displayed_backdrop_cue`, `LEGAIA_BATTLE_BACKDROP_CUE`). A replay whose passes ran
+on other steps stops a vsync or two aside of the capture, and a weight that reached its ceiling
+inside the display lag does not say where the displayed pass stood. `gizam_summon_mid_cast` holds
+accumulator `280` on the `0x800` ceiling; its screen stood at `232`, weight `1856`, where the
+replay drew `1920` and a sixth of the backdrop a 5-bit step darker (`.9494` to `.9999`). Grade
+`disassembly` + `capture`.
+
 ### Yaw that runs on a clock
 
 **Idle orbit.** The orbit's yaw moves by `-2 * step` a pass from whatever azimuth the field left,
@@ -225,6 +250,31 @@ monster's pair two slots back (`RetailBattle::module_band_ground`) and the image
 victims there on the captured frame (`LEGAIA_BATTLE_MODULE_GROUND`). `palma_summon_mid_cast`
 `.9733` to `.9922`, the Theeder rows `.9801` / `.9806` to `.9890` / `.9879`; no other summon still
 moves. `LEGAIA_DIAG_NO_MODULE_GROUND` turns it off.
+
+**The struck heading.** Arm 12 turns each seat it strikes to face the creature, once, on the hit
+(`0x801F7E58..0x801F7E7C`), and the knockback runs along that heading. The bearing is taken from
+where the seat stands on the hit pass. The other two Gilium are struck where the seed stands them
+and the replay stores retail's headings (`1420`, `1268`). The latched victim in seat 5 is already
+sliding by then: the replay strikes it at `(61, 69)`, sixteen units from its seed, and stores
+`1624`, where the capture holds `1632`, the bearing from about ten units further along the same
+slide. The ground seat therefore carries a struck monster's heading `+0x46`
+beside its pair (`RetailBattle::module_band_struck_facing`): nothing turns the seat again inside
+the display lag, so the RAM's word is the frame's. `theeder_summon_value_rows_parked` `.9879` to
+`1.0000`, `_rising` `.9890` to `.9974`; no other module-band still moves.
+
+What carries the victim before its hit is the separation pass. The caster and the latched victim
+stand inside each other's reach (`FUN_80050BB8`, `(r_a + r_b) / 6` between body pairs), and each
+pass parts them equally and oppositely: between the cast's `0x33` state and the rows the caster
+has moved `(-22, -23)` in the capture, which puts the victim at `(73, 76)` on its hit, and the
+bearing from there is `1632`. The replay parted the pair `(10, 16)`. A body pair is the live pair
+plus the pose's centroid, so how far a pair is pushed follows where the idle sway stands, and a
+capture past the hits holds no idle cursor to wind back. The idle seeds are therefore taken from
+the cast ground source where a capture names one (`RetailBattle::cast_idle`): that state's
+cursors, less the advance the replay makes as far as that state's phase. With the heading left to
+the replay the two stills read `.9956` and `.9960` on those seeds (`.9890` and `.9879` on the
+capture's own), so the sway is most of the difference and not all of it, and the heading seat
+stays. What is left of `_rising`, three patches of about sixty pixels each on that body, is not
+its cursor: the ring's `552` is the peak of a sweep.
 
 **Value rows.** A row-aimed cast's value window opens each row's name plate (records `0x60..`) and
 its value record (`0x5C..`) on one frame (`0x801E8128..`). The seed lists the plates' glides still

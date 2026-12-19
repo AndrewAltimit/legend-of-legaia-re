@@ -508,6 +508,71 @@ fn plate_run_of(
     out
 }
 
+/// The cluster's chips on a slide from or to a seat past the stage's side,
+/// for the widescreen UI layout: each sliding chip's own of `draws` (the
+/// cluster's sprites and labels as built). `off` is how far each chip's
+/// off-stage seat stands from its seat, `0` for a chip with none.
+pub fn chip_side_glides(
+    frame: &BattleCommandMenuFrame<'_>,
+    off: [i32; 4],
+    draws: &[TextDraw],
+    stage_origin: (i32, i32),
+    stage_scale: u32,
+) -> Vec<crate::ui_layout::Glide> {
+    use crate::ui_layout::{Glide, SideSlide, glide_members};
+    let s = stage_scale.max(1) as i32;
+    let width = frame.phase.cluster().plate_width();
+    let chips: Vec<(i32, i32, (i32, i32), i32)> = frame
+        .phase
+        .seats()
+        .iter()
+        .take(frame.chips.len())
+        .enumerate()
+        .filter(|&(i, _)| !frame.chip_hidden(i))
+        .filter_map(|(i, seat)| {
+            let (x, y) = seat.plate_origin();
+            Some((x, y, *frame.offsets.get(i)?, *off.get(i)?))
+        })
+        .collect();
+    // Each draw rides with the chip it stands nearest on its row: a label
+    // wider than its plate runs on past it.
+    let owner = |d: &TextDraw| {
+        let cx = d.dst.0 + d.dst.2 as i32 / 2 - stage_origin.0;
+        let cy = d.dst.1 + d.dst.3 as i32 / 2 - stage_origin.1;
+        chips
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &(x, y, (dx, dy), _))| {
+                let (x0, y0) = ((x + dx) * s, (y + dy) * s);
+                let off = (x0 - cx).max(cx - x0 - width * s).max(0);
+                let on_row = (y0..y0 + PLATE_H * s).contains(&cy);
+                (on_row && off <= width * s / 2).then_some((off, i))
+            })
+            .min()
+            .map(|(_, i)| i)
+    };
+    chips
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &(x, y, (dx, _), off))| {
+            let own: Vec<&TextDraw> = draws.iter().filter(|d| owner(d) == Some(i)).collect();
+            // The columns the chip takes at rest.
+            let columns = own.iter().fold([x, x + width], |[l, r], d| {
+                let x0 = d.dst.0 - stage_origin.0;
+                [
+                    l.min(x0.div_euclid(s) - dx),
+                    r.max((x0 + d.dst.2 as i32 + s - 1).div_euclid(s) - dx),
+                ]
+            });
+            Some(Glide::sliding(
+                [x, y, width, PLATE_H],
+                glide_members(own),
+                Some(SideSlide::new(columns, dx, off)?),
+            ))
+        })
+        .collect()
+}
+
 /// The command cluster's sprite half: one plate run per chip, plus the
 /// D-pad glyph at the centre of each cluster that has a chip on it.
 ///
@@ -805,12 +870,43 @@ fn clip_glyph_under(
     Some((cell, src_x))
 }
 
+/// Each chip's plate in the cluster's sprite list ([`battle_command_chip_sprites`],
+/// built at index `at` of its own list) as a [`crate::hud_stack::StackRun`]
+/// of the chip's `keys` entry. The glyph and the marks drawn after the plates
+/// go with the last.
+pub fn chip_plate_runs(
+    out: &mut crate::hud_stack::StackRuns,
+    frame: &BattleCommandMenuFrame<'_>,
+    keys: [u8; 4],
+    at: usize,
+) {
+    let tiles = (frame.phase.cluster().interior_w + PLATE_BODY_W - 1) / PLATE_BODY_W;
+    let n = 2 + tiles as usize;
+    let mut from = at;
+    for i in (0..frame.chips.len().min(frame.phase.seats().len())).rev() {
+        if frame.chip_hidden(i) {
+            continue;
+        }
+        out.push(crate::hud_stack::StackRun::new(
+            keys.get(i).copied().unwrap_or(u8::MAX),
+            true,
+            from..from + n,
+        ));
+        from += n;
+    }
+}
+
 /// The command cluster's text half: each chip's label left-aligned in its
 /// interior, or a single `-` when the command cannot be chosen, cut where
-/// an earlier chip's plate lies over it ([`chip_plate_rect`]).
+/// an earlier chip's plate lies over it ([`chip_plate_rect`]). Each label is
+/// pushed onto `runs` as one of its `keys` entry, the list starting at index
+/// `at` of its own.
 pub fn battle_command_chip_text(
     font: &legaia_font::Font,
     frame: &BattleCommandMenuFrame<'_>,
+    keys: [u8; 4],
+    runs: &mut crate::hud_stack::StackRuns,
+    at: usize,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<TextDraw> {
@@ -826,6 +922,7 @@ pub fn battle_command_chip_text(
         let layout = font.layout_ascii(text);
         let (lx, ly) = seat.label_seat();
         let (dx, dy) = frame.offsets.get(i).copied().unwrap_or((0, 0));
+        let from = out.len();
         let over: Vec<_> = (0..i).filter_map(|j| chip_plate_rect(frame, j)).collect();
         for g in &layout.glyphs {
             let cell = (
@@ -848,6 +945,11 @@ pub fn battle_command_chip_text(
                 color: ink,
             });
         }
+        runs.push(crate::hud_stack::StackRun::new(
+            keys.get(i).copied().unwrap_or(u8::MAX),
+            false,
+            at + from..at + out.len(),
+        ));
     }
     out
 }
@@ -855,6 +957,23 @@ pub fn battle_command_chip_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn chip_text(
+        font: &legaia_font::Font,
+        frame: &BattleCommandMenuFrame<'_>,
+        origin: (i32, i32),
+        scale: u32,
+    ) -> Vec<TextDraw> {
+        battle_command_chip_text(
+            font,
+            frame,
+            [0; 4],
+            &mut Default::default(),
+            0,
+            origin,
+            scale,
+        )
+    }
 
     fn chips(n: usize) -> Vec<CommandChipView<'static>> {
         const LABELS: [&str; 4] = ["Item", "Attack", "Meta", "Spirit"];
@@ -1206,9 +1325,9 @@ mod tests {
         // ... and its label is one glyph wide.
         let dash = font.layout_ascii("-").glyphs.len();
         let word = font.layout_ascii("Spirit").glyphs.len();
-        let with = battle_command_chip_text(&font, &frame, (0, 0), 1).len();
+        let with = chip_text(&font, &frame, (0, 0), 1).len();
         all[3].enabled = true;
-        let without = battle_command_chip_text(&font, &ring(&all, 0), (0, 0), 1).len();
+        let without = chip_text(&font, &ring(&all, 0), (0, 0), 1).len();
         assert_eq!(without - with, word - dash);
     }
 
@@ -1279,8 +1398,8 @@ mod tests {
         for (r, o) in a.iter().zip(&b).skip(5).take(5) {
             assert_eq!(o.dst.0, r.dst.0 + 38 * 2);
         }
-        let ta = battle_command_chip_text(&font, &rest, (0, 0), 2);
-        let tb = battle_command_chip_text(&font, &open, (0, 0), 2);
+        let ta = chip_text(&font, &rest, (0, 0), 2);
+        let tb = chip_text(&font, &open, (0, 0), 2);
         // Folded onto one seat, the second chip's label lies under the
         // first chip's plate but where it runs past the plate's right edge;
         // the first's label moves with its plate.
@@ -1308,7 +1427,7 @@ mod tests {
         };
         let (_, _, edge, _) = chip_plate_rect(&frame, 0).unwrap();
         let first = font.layout_ascii(all[0].label).glyphs.len();
-        let text = battle_command_chip_text(&font, &frame, (0, 0), 1);
+        let text = chip_text(&font, &frame, (0, 0), 1);
         assert!(text.len() > first, "part of the second label shows");
         for t in &text[first..] {
             assert!(t.dst.0 >= edge, "a glyph left of the covering plate's edge");

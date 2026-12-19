@@ -363,12 +363,22 @@ impl FieldClipPlayer {
     /// [`Self::pose_at`]'s bone outputs into a caller's buffer, cleared and
     /// refilled.
     fn pose_at_into(&self, frame: usize, frac: u32, out: &mut Vec<([i16; 3], [i16; 3])>) {
+        self.blend_at_into(frame, frac, self.hold_at_end, out);
+    }
+
+    fn blend_at_into(
+        &self,
+        frame: usize,
+        frac: u32,
+        hold_at_end: bool,
+        out: &mut Vec<([i16; 3], [i16; 3])>,
+    ) {
         let frame = frame.min(self.frames.len() - 1);
         out.clear();
         if frac == 0 {
             out.extend_from_slice(&self.frames[frame]);
         } else {
-            let next = if self.hold_at_end && frame + 1 == self.frames.len() {
+            let next = if hold_at_end && frame + 1 == self.frames.len() {
                 &self.frames[frame]
             } else {
                 &self.frames[(frame + 1) % self.frames.len()]
@@ -396,6 +406,19 @@ impl FieldClipPlayer {
                 self.pose_at_into((c >> 4) as usize, c & 0xF, out);
             }
         }
+    }
+
+    /// The pose an actor on this clip shows at `cursor`, whatever the
+    /// playhead: the record's own blend gate, and the last frame blending on
+    /// into the first (an actor whose `+0x62` carries no clamp bit). What a
+    /// field clone holds.
+    ///
+    /// REF: FUN_8001BE80
+    pub fn pose_at_cursor_into(&self, cursor: u32, out: &mut Vec<([i16; 3], [i16; 3])>) {
+        let span = (self.frames.len() as u32 * 16).max(1);
+        let c = cursor.min(span - 1);
+        let (frame, frac) = ((c >> 4) as usize, if self.blend { c & 0xF } else { 0 });
+        self.blend_at_into(frame, frac, false, out);
     }
 
     /// [`Self::pose_key`] for a draw at `cursor` (1/16-frame units) rather

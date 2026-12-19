@@ -280,7 +280,7 @@ fn no_menu_step_opens_an_action_only_record() {
 /// `+0x0A/+0x0C`).
 #[test]
 fn the_ports_table_and_seats_are_the_discs() {
-    use legaia_engine_battle::battle_hud_state::{PLACEMENT_SEATS, table_step};
+    use legaia_engine_battle::battle_hud_state::{PLACEMENT_KEYS, PLACEMENT_SEATS, table_step};
     let Some(steps) = steps() else { return };
     for (i, s) in steps.iter().enumerate() {
         assert_eq!(table_step(i).as_ref(), Some(s), "step {i:#x}");
@@ -290,6 +290,10 @@ fn the_ports_table_and_seats_are_the_discs() {
     // PS-X EXE: text loads at `0x80010000` from file offset `0x800`.
     let at = |va: u32| (va - 0x8001_0000 + 0x800) as usize;
     let rd = |o: usize| i16::from_le_bytes([scus[o], scus[o + 1]]);
+    for (rec, &(a, b)) in PLACEMENT_KEYS.iter().enumerate() {
+        let o = at(0x8007_6C10 + rec as u32 * 0x18);
+        assert_eq!((a, b), (scus[o], scus[o + 1]), "record {rec:#x} keys");
+    }
     let mut named: Vec<u8> = steps
         .iter()
         .flat_map(|s| s.pairs.iter().map(|p| p.0))

@@ -588,8 +588,8 @@ const HUD_PANEL_CYCLES: i64 = 2_501;
 /// A whole three-row page is `26000..31000` cycles, twelve to fourteen
 /// hblanks, which a light scene's frame carries across the `263`-hblank
 /// rung. Frameless text (frame word `1`, the opening's title cards) draws no
-/// skin and is priced as a framed box all the same; the port carries no
-/// frame word on its panel.
+/// skin: the pager branches over the emitter's call, so the box is priced
+/// without [`BOX_SKIN_CYCLES`] ([`FieldFrameFeatures::box_unframed`]).
 const BOX_SKIN_CYCLES: i64 = 6_304;
 const BOX_PAGER_CYCLES: i64 = 708;
 const BOX_ROW_CYCLES: i64 = 1_077;
@@ -1323,7 +1323,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // The dialogue box, drawn by the pager's actor tick.
     let tick = tick
         + if f.box_drawn > 0 {
-            BOX_SKIN_CYCLES
+            (if f.box_unframed { 0 } else { BOX_SKIN_CYCLES })
                 + BOX_PAGER_CYCLES
                 + n(f.box_rows) * BOX_ROW_CYCLES
                 + n(f.box_glyphs) * BOX_GLYPH_CYCLES
@@ -1483,6 +1483,13 @@ mod tests {
         };
         let d = tick(&page) - tick(&none);
         assert!((8..=9).contains(&d), "{d}");
+        // Frame word `1`: the rows without the skin's `6304` cycles.
+        let unframed = FieldFrameFeatures {
+            box_unframed: true,
+            ..page
+        };
+        assert!(tick(&unframed) < tick(&page), "no skin is cheaper");
+        assert!(tick(&unframed) > tick(&none));
         assert!(tick(&typing) > tick(&page), "typing costs more");
     }
 

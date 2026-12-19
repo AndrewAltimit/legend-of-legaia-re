@@ -197,3 +197,38 @@ fn abandon_opening_chain_tears_down_and_reports() {
     assert!(!w.cutscene.entering_town01_opening);
     assert!(!w.abandon_opening_chain(), "nothing live the second time");
 }
+
+/// A card whose `0x24` byte keeps its rows up hands them to the next line
+/// whatever opens it: an ordinary text segment takes them too, so nothing is
+/// left to draw again once that line's box has closed.
+#[test]
+fn an_ordinary_line_takes_the_rows_a_card_left_up() {
+    let script = [
+        &[0xCC, 0xF8, 0x89, 0x01, 0x00, 0x1F, b'a', 0x00, 0x24][..],
+        &[0x4A, 0x03, 0x00, 0x1F, b'b', 0x00, 0x00],
+        &[0x4A, 0xFF, 0x7F],
+    ]
+    .concat();
+    let (mf, man) = man_with_p2_records(&[p2_record(&[], &script)], 0, 0);
+    let mut w = World::new();
+    assert!(w.install_helper_record(&mf, &man, 0));
+    let (mut held, mut boxed) = (false, false);
+    for t in 0..600u32 {
+        w.input.set_pad(if t % 8 == 0 {
+            legaia_engine_system::input::PadButton::Cross.mask()
+        } else {
+            0
+        });
+        w.step_helper_contexts();
+        let tl = &w.field_vm.helper_contexts[0];
+        held |= tl.card_held_box.is_some();
+        boxed |= tl.dialog.is_some();
+        if boxed {
+            assert!(w.card_held_panel().is_none(), "tick {t}: the card's rows");
+        }
+        if boxed && w.field_vm.helper_contexts[0].dialog.is_none() {
+            return assert!(held, "the card left its rows up first");
+        }
+    }
+    panic!("the line never opened and closed (held {held}, boxed {boxed})");
+}

@@ -461,12 +461,26 @@ pub struct BattleState {
     /// (`0x8004AF08..0x8004AF88`). A physical attack's clip names its move
     /// this way (Nighto's swing), with no spell queued.
     pub monster_move_label: Option<u8>,
+    /// What a monster's clip commit made of the label a cast's `0x28` arm
+    /// opened, the same widget `0x21`: `Some(None)` once an outgoing clip
+    /// whose `+0x77` is set destroyed it, `Some(Some(id))` where the incoming
+    /// clip opened it again on that spell id ([`Self::monster_move_label`]'s
+    /// two halves). `None` from the label's own open. Astral Slash's caster
+    /// leaves its named slash clip mid-cast and the spell's label goes with
+    /// it.
+    pub cast_label_commit: Option<Option<u8>>,
     /// The item id the name label was opened for: the Item band's `0x3C`
     /// pass opens it (`FUN_801D8DE8(0x4C, 0)` at `0x801E3DC8`), so the pass
     /// that seeds `0x3C` shows none, and it stands through the Done band's
     /// `0x50` after `0x40` has zeroed the actor's category, until the
     /// teardown wipes the list ([`Self::action_hud_wiped`]).
     pub item_move_label: Option<u8>,
+    /// The spell id the name label was opened for by the same `0x3C` pass
+    /// under a monster's Magic action (a Heal or Hyper Heal rides the item
+    /// band): as [`Self::item_move_label`], the seeding pass shows none and
+    /// the label stands past `0x40`'s category clear through `0x50` and
+    /// `0x51`, until the teardown's wipe.
+    pub spirit_cast_label: Option<u8>,
     /// The field-to-battle transition entity, live only while the encounter
     /// session sits in [`legaia_engine_battle::encounter::EncounterPhase::Transition`].
     /// `None` outside that window.
@@ -681,6 +695,11 @@ pub struct BattleState {
     /// adds, rates and gate on its first armed pass and is consumed.
     /// Empty on every ordinary fight.
     pub stage_cycler_seeds: Vec<StageCyclerSeed>,
+    /// Capture alignment (`LEGAIA_SEAT_CYCLER_STEP`): the vsyncs a retail
+    /// pass took between the state and the cast begin, the recording's own
+    /// step. A seed's lead then runs at the seat, on passes of this many, in
+    /// place of the replay's. `None` on every ordinary fight.
+    pub stage_cycler_lead_step: Option<u8>,
     /// The seated cyclers still running toward their cast-begin state
     /// ([`StageCyclerTrack`]). Empty on every ordinary fight.
     pub stage_cycler_tracks: Vec<StageCyclerTrack>,
@@ -816,6 +835,11 @@ pub struct BattleState {
     /// there, so a module rewriting `+0x1DD` to a row code mid-cast (PROT
     /// 0909's arm 9) leaves it up.
     pub target_plaque_seat: Option<u8>,
+    /// The seat the teardown's closing launch of the target plaque names
+    /// (`FUN_801D8DE8(0x51, 1)`, `0x801E6344`): the record glides out on
+    /// that name whatever the action state does under it, through the end
+    /// gate and the first passes of the round or the battle's end behind it.
+    pub target_plaque_close_seat: Option<u8>,
     /// The active-actor bar's raise glide (placement record 7, `(16, 234)`
     /// -> `(16, 192)`), started where retail opens the record with mode `0`:
     /// the action seed for a party target (`0x801E2F24..0x801E2F44`) and
@@ -1021,6 +1045,11 @@ pub struct BattleState {
     /// past the party is off the stage (`FUN_80047430`, `0x80047484..
     /// 0x800474C0`).
     pub flee_frame: Option<u64>,
+    /// The monster seats the flee halted (`World::clear_fled_stage`), a bit a
+    /// slot, whose colour word was lit: the halt sets `+0x10` bit `3` on the
+    /// node and leaves the seat's `+0x04`, so the separation pass still reads
+    /// the body and the runners are pushed round it.
+    pub flee_halted: u8,
     /// The battle frame the separation pass last ran on
     /// (`World::tick_battle_separation`): retail runs it once a battle
     /// frame, so a per-vsync replay runs it on the frame's first tick.
@@ -1054,6 +1083,18 @@ pub struct BattleState {
     /// `World::apply_battle_vram_moves`; cleared at battle
     /// entry.
     pub vram_scrolls: Vec<legaia_engine_field::vram_scroll::VramScrollFx>,
+    /// The weapon-trail sweep's capture scratch (`0x801C8DA0`, three control
+    /// points by sixteen steps): `FUN_80048310` writes the steps it captures
+    /// and clears none, and its second lead band reads step `2` whether or
+    /// not this sweep reached it, so a two-step sweep draws onto the step an
+    /// earlier sweep left (`World::record_weapon_trail_scratch`).
+    pub trail_scratch: [[[i16; 3]; 3]; 16],
+    /// The GPU draw mode each quad of this frame's weapon-trail bands blends
+    /// under, in emission order: the rule the textured packet drawn before
+    /// it in the ordering table left, since the bands bring none of their
+    /// own (`engine-scene-host::draw_mode_walk`). Empty when the census did
+    /// not run.
+    pub trail_draw_modes: Vec<u8>,
     /// The CLUT-cell recolours the live effect parts' mode-3 render tail
     /// wrote this frame - `FUN_80019D50` on a `0x4000` part that captured a
     /// VRAM rect with op `0x2C` (Mule's backdrop CLUT `0x7A00` hue cycle).
@@ -1822,7 +1863,7 @@ pub struct BattleState {
     /// (`World::tick_homing_slots`), drawn beside [`Self::cast_ribbons`].
     pub flight_ribbons: Option<legaia_engine_cast::cast_module_camera::CastRibbonRing>,
     /// The `rand()` word each of [`Self::flight_ribbons`] starts from, dealt
-    /// on the pass that made them (`World::deal_flight_ribbon_rands`), as
+    /// on the pass that made them (`World::deal_flight_ribbon_rands_from`), as
     /// [`Self::cast_ribbon_seeds`] is for a module arm's ring.
     pub flight_ribbon_seeds: Option<[u32; 16]>,
     /// The packets [`Self::flight_ribbons`]' calls built, as
@@ -1859,6 +1900,11 @@ pub struct BattleState {
     /// All's arm 0), so the pass a stage is made on still reads the latch the
     /// clip before it left.
     pub ambient_latch_hold: Option<u8>,
+    /// Actor-table bits of the bystanders such a clip's sweep put in the dim
+    /// arm. Their first ease step is the next pass's, the tint pass
+    /// `FUN_80050120` having run ahead of the commit: Melt Spray's arm 2
+    /// leaves them at `+0x21C = 1` on a full colour word.
+    pub dim_sweep_hold: u64,
     /// The backdrop pair's depth-cue weight `+0x78` (`ctx + 0x106C` /
     /// `+0x1070`, driven in lockstep), `0x1000` = full: ramped by
     /// `World::tick_battle_ambient` through
@@ -2304,7 +2350,9 @@ impl BattleState {
             art_turn_spirit: 0,
             move_label_closed: false,
             monster_move_label: None,
+            cast_label_commit: None,
             item_move_label: None,
+            spirit_cast_label: None,
             player_driven: false,
             command: None,
             item_menu: None,
@@ -2335,6 +2383,7 @@ impl BattleState {
             forced_monster_group: None,
             cue_clut_seed: None,
             stage_cycler_seeds: Vec::new(),
+            stage_cycler_lead_step: None,
             stage_cycler_tracks: Vec::new(),
             stage_cycler_restores: Vec::new(),
             element_roll_seed: None,
@@ -2357,6 +2406,7 @@ impl BattleState {
             commit_log_launch: None,
             action_plaque_glide: None,
             target_plaque_glide: None,
+            target_plaque_close_seat: None,
             target_plaque_seat: None,
             readout_bar_glide: None,
             message_bar_glide: None,
@@ -2394,6 +2444,7 @@ impl BattleState {
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
             flee_frame: None,
+            flee_halted: 0,
             separation_frame: None,
             separation_tint_zero: [false; 7],
             separation_nudges: Vec::new(),
@@ -2401,6 +2452,8 @@ impl BattleState {
             drift_frame: None,
             vram_moves: Vec::new(),
             vram_scrolls: Vec::new(),
+            trail_scratch: [[[0; 3]; 3]; 16],
+            trail_draw_modes: Vec::new(),
             cell_fx: Vec::new(),
             cell_captures: Default::default(),
             cell_restores: Vec::new(),
@@ -2549,6 +2602,7 @@ impl BattleState {
             move_fx_streak_quads: None,
             burn_emit_accum: 0,
             ambient_latch_hold: None,
+            dim_sweep_hold: 0,
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,
@@ -2704,6 +2758,7 @@ impl BattleState {
         self.command_pad_buffer = None;
         self.action_plaque_glide = None;
         self.target_plaque_glide = None;
+        self.target_plaque_close_seat = None;
         self.target_plaque_seat = None;
         self.action_panels_glide = None;
         self.round_prompt_glide = None;

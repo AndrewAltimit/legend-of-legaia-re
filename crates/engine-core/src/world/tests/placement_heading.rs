@@ -229,6 +229,23 @@ fn the_held_height_reaches_the_placement_context() {
     assert_eq!(w.field_vm.channels[0].ctx.world_y as i16, -480);
 }
 
+/// A placement seated for a capture stands at its held height on the frame
+/// it is seated: the height arm has not run for a body brought in from
+/// outside the cull box (`map03`'s Floating Castle, `+0x8E = 900`).
+#[test]
+fn a_seated_placement_takes_its_held_height() {
+    let mut w = world_with_placement();
+    let mut c = plank_channel(4);
+    c.ctx.flags = 0x2000_0000;
+    c.ctx.field_8e = 900;
+    let flat = c.ctx.script_id;
+    w.field_vm.channels.push(c);
+    w.npcs.positions.insert(4, (6 * 128 + 64, 2 * 128 + 64));
+    let (x, z) = (7 * 128 + 64, 3 * 128 + 64);
+    assert!(w.seed_placement_seat(flat, x, z, 0));
+    assert_eq!(w.field_npc_render_y(4, x, z), -900);
+}
+
 /// `4C 37` on a placement that carries the height law: the arm copies the
 /// player's position onto the context and, with `0x20000000` raised, stores
 /// `+0x8E = -player.y` (`0x801E103C..0x801E1044`), so the height arm then

@@ -145,9 +145,13 @@ display lag:
   `+0x87` is set raises the dim arm (`+0x21C = 1`) on every live body but the actor and its target
   (`FUN_8004E13C`), and `FUN_80050120`'s arm 1 eases the lanes toward `0x20` a channel at scale
   `4` under weight `0x1000`: `32` lane units a vsync. The lanes are walked back toward the neutral
-  `0x200`. If they reach neutral exactly, the commit is on the edge of the lag and nothing is set.
-  If they run past it, the commit came after the displayed frame, which drew the body undimmed,
-  and the seat puts it in the decay arm with its lanes home and no blend (`DIM_PREDATES_BLEND`).
+  `0x200`. If they reach neutral or run past it, the displayed frame drew the body undimmed, and
+  the seat puts it in the decay arm with its lanes home and no blend (`DIM_PREDATES_BLEND`). On
+  neutral exactly the lanes have eased for the lag's passes and no more, so the displayed pass
+  drew ahead of the arm's first ease; the arm on neutral lanes at full weight would be a flat
+  `0x80` on every packet, which the screen does not show
+  (`battle_jou_spoon_v3_hyper_heal_mid_cast`: `.9998` undimmed, `.8644` flat, `.9302` on the
+  RAM's lanes; `battle_bubu2_spoon_heal_mid_cast` `.9996` from `.9675`).
   `LEGAIA_DIAG_S4_NO_DIM_LANES` turns this off.
 - **A bystander dim that landed inside the lag** (`ram_read::dim_commit_dated_lanes`). Lanes on
   their home `0x80` do not say when they got there, but the acting seat's clip-record ring
@@ -171,6 +175,7 @@ display lag:
 | `battle_menu_rugi_barra_retail` | Vahn glows yellow at `743 / 743 / 280` of a flash `1023 / 1023 / 0` | |
 | `koru_pre_*`, after Gala's Lightning Storm | Koru holds `0x1A8 / 0x1A8 / 0x357`; the screen, six vsyncs back, drew `0x178 / 0x178 / 0x387`; the replay was at `0x190` | `.9274`, `.9988`, `.9470` at a lag of `4`, `6`, `8` |
 | `battle_jou_zenoir_v3_strike`, `koru_*_mid_cast` | monster seats with a fading hit flash | `.9996`; up to `.987` |
+| `battle_bylon_gimard_v2_strike` | every seat's blend `0` on neutral lanes; the replay's own flash still held `0xA0` on three seats, which weights a body by the blend in place of the distance fade. A blend the RAM holds spent is seated spent | `.9841` to `1.0000` |
 | `taiku_topaz_pre_hyper_heal`, `rugi_berserker_3_pre_spore_gas` | `0x17C0` on all three seats on the first | `1.000` |
 | `battle_taiku_topaz_hyper_heal_mid_cast` | retail draws far Vahn with the near-camera ghost's mode bits, which the engine's frame does not raise; undimmed he is brighter than the dimmed body was | down `.011` |
 | `battle_nilboa_aluru_v2_aluru_cannon_mid_cast` | two ghost Alurus at `0x180`, four vsyncs of dim, behind a longer lag. The state's older ordering table (`ot-soft`, record 1) draws them in their own colours (`0x808080`, `0x4F794F`, `0x497949`: the green-lit ribbons); the RAM's record 0 draws the dim's flat `0x606060`, as the replay did | |
