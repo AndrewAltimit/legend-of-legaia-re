@@ -678,7 +678,7 @@ impl World {
             // A pitched body (`+0x44`, PROT 0917's creature and victim)
             // stores its height and Z again through the pitch
             // (`0x8004A534..0x8004A5F8`).
-            let pitch = a.battle.render_pitch as u16;
+            let pitch = a.battle.render_pitch;
             if pitch != 0 {
                 let (cx, cz) = centroid.unwrap_or((0, 0));
                 let cy = stream_pose(a).map_or(0, pose_centroid_y);
