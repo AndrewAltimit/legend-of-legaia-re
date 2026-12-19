@@ -5,7 +5,9 @@
 
 use crate::common::{Rng, scus_cpu};
 use legaia_actor_formats::monster_archive::PartPose;
-use legaia_engine_battle_vm::battle_action::motion::{body_offset, pose_centroid_xz};
+use legaia_engine_battle_vm::battle_action::motion::{
+    body_offset, body_pitch_offset, pose_centroid_xz,
+};
 use legaia_engine_battle_vm::battle_pose_blend::blend_part_pose;
 use legaia_engine_system::trig::sin12;
 use psx_retail_exec::Stop;
@@ -93,6 +95,7 @@ fn the_pose_decoder_is_retails() {
     cpu.mem.wr16(NODE + 0x5A, 0);
     let mut rng = Rng(0x504F_5345);
     let (mut retries, mut failures) = (0, Vec::new());
+    let mut pitched = 0u32;
     for round in 0..80_000 {
         let parts = 1 + rng.below(8) as usize;
         let frames = 3 + rng.below(6) as usize;
@@ -125,7 +128,14 @@ fn the_pose_decoder_is_retails() {
         cpu.mem.wr16(ACTOR + 0x34, sx as u16);
         cpu.mem.wr16(ACTOR + 0x36, sy as u16);
         cpu.mem.wr16(ACTOR + 0x38, sz as u16);
-        cpu.mem.wr16(ACTOR + 0x44, 0);
+        // A pitched body one round in four (`+0x44`, the store's second arm).
+        let pitch = if rng.below(4) == 0 {
+            1 + rng.below(0xFFF) as u16
+        } else {
+            0
+        };
+        pitched += u32::from(pitch != 0);
+        cpu.mem.wr16(ACTOR + 0x44, pitch);
         cpu.mem.wr16(CTX + 0x328, 0);
         assert_eq!(cpu.call(DECODE, &[NODE]), Stop::Returned, "{round}");
         let cf = cur_frame as usize;
@@ -173,7 +183,28 @@ fn the_pose_decoder_is_retails() {
             cpu.mem.rd16(ACTOR + 0x3C) as i16,
             cpu.mem.rd16(ACTOR + 0x40) as i16,
         );
-        let want_body = (sx.wrapping_add(ox), sz.wrapping_add(oz));
+        let mut want_body = (sx.wrapping_add(ox), sz.wrapping_add(oz));
+        // The display height `+0x3E`, and under a pitch the second store of
+        // it and of `+0x40`.
+        let cy = {
+            let n = out_parts.len() as i32;
+            let sum = out_parts
+                .iter()
+                .fold(0i16, |s, (t, _)| s.wrapping_add(t[1]));
+            (i32::from(sum) / n) as i16
+        };
+        let mut want_y = sy.wrapping_add(((i32::from(cy) * i32::from(scale)) >> 12) as i16);
+        if pitch != 0 {
+            let (py, pz) = body_pitch_offset(facing, pitch, cx, cy, cz, i32::from(scale));
+            want_y = sy.wrapping_add(py);
+            want_body.1 = sz.wrapping_add(pz);
+        }
+        let got_y = cpu.mem.rd16(ACTOR + 0x3E) as i16;
+        if got_y != want_y && failures.len() < 12 {
+            failures.push(format!(
+                "round {round} pitch {pitch:#x}: retail height {got_y}, port {want_y}"
+            ));
+        }
         if ((rcx, rcz) != (cx, cz) || body != want_body) && failures.len() < 12 {
             failures.push(format!(
                 "round {round} parts {parts}: retail centroid ({rcx}, {rcz}) body {body:?}, \
@@ -183,6 +214,7 @@ fn the_pose_decoder_is_retails() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(retries > 500, "{retries}");
+    assert!(pitched > 200, "{pitched}");
 }
 
 /// The next-entry rule (`0x80049A28..0x80049BE4`) against

@@ -2259,12 +2259,6 @@ reason = "the whole-frame decode's zero-part exit, the same zero part count as 0
 
 [[arm]]
 entry = "0x8004998C"
-range = "0x8004A534..0x8004A534"
-verdict = "unported"
-reason = "the body-pair store's `+0x44` pitch arm (0x8004A538..0x8004A5F8), which re-derives the pair's Y and Z under a pitch: the engine refreshes the pair without it (World::refresh_battle_body_pairs), since only PROT 0917's creature and victim carry a pitch and no framing reads their pair while they are turned"
-
-[[arm]]
-entry = "0x8004998C"
 range = "0x8004A854..0x8004A854"
 verdict = "unreachable"
 reason = "the selector-2 rumble's signed `% 64` fixup `bgez v0` on a `rand()` draw, which is 0..0x7FFF and never negative"

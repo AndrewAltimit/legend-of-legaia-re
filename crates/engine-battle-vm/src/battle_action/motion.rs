@@ -317,6 +317,34 @@ pub fn body_offset(facing: u16, cx: i16, cz: i16, scale: i32) -> (i16, i16) {
     (x as i16, z as i16)
 }
 
+/// The body-pair store's arm for a pitched body (`+0x44` non-zero,
+/// `FUN_8004998C` `0x8004A53C..0x8004A5F8`): the `(y, z)` offsets that
+/// replace the unpitched ones, `x` staying [`body_offset`]'s. The display
+/// height takes the centroid's Y through the pitch's cosine, and the Z
+/// offset takes [`body_offset`]'s rotated term through the pitch's sine,
+/// each shifted before the render scale as retail's multiplies run.
+///
+/// PORT: FUN_8004998C (`0x8004A534..0x8004A5F8`, the pitch arm of the body-pair store)
+pub fn body_pitch_offset(
+    facing: u16,
+    pitch: u16,
+    cx: i16,
+    cy: i16,
+    cz: i16,
+    scale: i32,
+) -> (i16, i16) {
+    let f = facing & 0xFFF;
+    let m = 0xFFF - f;
+    let p = pitch & 0xFFF;
+    let (cx, cy, cz) = (i32::from(cx), i32::from(cy), i32::from(cz));
+    let sin = |a: u16| i32::from(legaia_engine_system::trig::sin12(a));
+    let cos = |a: u16| i32::from(legaia_engine_system::trig::trig12(a).1);
+    let y = (((cos(p) * cy) >> 12) * scale) >> 12;
+    let flat = ((sin(m) * cx) >> 12) + ((cos(f) * cz) >> 12);
+    let z = (((sin(p) * flat) >> 12) * scale) >> 12;
+    (y as i16, z as i16)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

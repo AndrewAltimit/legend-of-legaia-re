@@ -561,10 +561,9 @@ impl World {
     /// frames the pose the last pass drew, as retail's does (the summon
     /// close-up's focus is the caster's pair, and read off the new pose it
     /// led retail's by a pass: `theeder_summon_mid_cast`). The render scale is the body's own `+0x72`. The `+0x44` pitch arm
-    /// (`0x8004A534..0x8004A5F8`), which only re-derives `z` when a battle
-    /// actor carries a pitch, is not taken: the only pitched bodies are
-    /// PROT 0917's creature and victim (`BattleActor::render_pitch`), whose
-    /// pair no framing reads while they are turned. An actor with no pose (no clip player) takes a zero centroid,
+    /// (`0x8004A534..0x8004A5F8`) stores the height and `z` again for a
+    /// pitched body (`BattleActor::render_pitch`, PROT 0917's creature and
+    /// victim): `motion::body_pitch_offset`. An actor with no pose (no clip player) takes a zero centroid,
     /// so its pair is its live pair.
     // PORT: FUN_8004998C (`0x8004A3DC..0x8004A5F8`, the body-pair store)
     /// [`Self::refresh_battle_body_pairs`] for a caller outside the world
@@ -673,9 +672,22 @@ impl World {
             a.battle.seat_height = Some(display_height(a));
             a.battle.seat_held = false;
             let centroid = stream_pose(a).map(pose_centroid_xz);
-            let (dx, dz) = centroid
+            let (dx, mut dz) = centroid
                 .map(|(cx, cz)| body_offset(a.battle.facing_angle, cx, cz, body_render_scale(a)))
                 .unwrap_or((0, 0));
+            // A pitched body (`+0x44`, PROT 0917's creature and victim)
+            // stores its height and Z again through the pitch
+            // (`0x8004A534..0x8004A5F8`).
+            let pitch = a.battle.render_pitch as u16;
+            if pitch != 0 {
+                let (cx, cz) = centroid.unwrap_or((0, 0));
+                let cy = stream_pose(a).map_or(0, pose_centroid_y);
+                let scale = a.battle.render_scale.map_or(0x1000, i32::from);
+                let (dy, pz) =
+                    motion::body_pitch_offset(a.battle.facing_angle, pitch, cx, cy, cz, scale);
+                a.battle.seat_height = Some(a.move_state.world_y.wrapping_add(dy));
+                dz = pz;
+            }
             a.battle.seat = Some((
                 a.move_state.world_x.wrapping_add(dx),
                 a.move_state.world_z.wrapping_add(dz),
