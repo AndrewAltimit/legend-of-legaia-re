@@ -55,9 +55,20 @@ without advancing its frame number.
 | New Game | cold boot, START+CROSS through the title until the mode leaves the title's `0x16` / `0x17` for the field's `0x02` | `start_new_game` | the first vsync on which the opening's entry script places the player |
 | Continue | cold boot, the title's Continue and the card's first save, pressed as [`autorun_boot_continue.lua`](../../scripts/pcsx-redux/autorun_boot_continue.lua) calibrates it, with the card copied into the run's directory | the ladder seeds the session from the same card save (`LEGAIA_FGL_CONTINUOUS_FROM`) | retail's first field-run vsync in the save's scene; the engine's first tick |
 
-The `rand()` word at the anchor comes from retail and is the engine's seed. A cold boot under
-`-fastboot` reaches each anchor on the same vsync with the same word on every run, so the stretch
-table carries it. The engine's first digest line after a card load is sampled ahead of the
+The `rand()` word at the anchor comes from retail and is the engine's seed, so the stretch table
+carries it. A New Game has only one:
+
+- Nothing on the disc seeds the generator, and neither does the BIOS. The word `0x80009010` holds
+  kernel code from power-on, `0x24040001`
+  (`legaia_engine_system::rand::BIOS_RAND_POWER_ON`).
+- The title, its attract movie and the menu draw nothing. Cold boots that press Start at once, after
+  2000 vsyncs, and after the attract movie all leave the title on that word.
+- The opening's scene load makes twelve draws, which is the table's `0xD6A3F4F5`.
+
+The engine's New Game starts from the same word and makes the same twelve draws
+(`World::leave_title_for_new_game`), so a New Game stretch no longer needs the seed. A New Game after a party
+wipe goes on from where the last game left the word, since the original never resets it. A
+Continue's word depends on the card screen's pacing, so the `-fastboot` run's own word is used. The engine's first digest line after a card load is sampled ahead of the
 session's first draw, so its camera words read empty; its `rand()` word and the first frame's
 draws pair with retail's first two field-run vsyncs.
 

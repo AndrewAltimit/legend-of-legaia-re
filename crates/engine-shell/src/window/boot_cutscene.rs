@@ -305,11 +305,22 @@ impl PlayWindowApp {
         }
     }
 
+    /// A New Game from a cold title: the window's own VRAM copy forgets the
+    /// scene it ran behind the menu, as the session's does
+    /// (`BootSession::begin_new_game_launch`), so the opening's build does not
+    /// carry it (`WorldToggles::field_vram_carry`).
+    fn drop_vram_behind_cold_title(&mut self, cold: bool) {
+        if cold {
+            self.cpu_vram_base = None;
+        }
+    }
+
     /// Put the title card back up - a refused Options row, a backed-out
     /// Continue, a title-opened menu closing, the post-wipe title - through
     /// the session's one constructor with a fresh scan of both card ports,
     /// and score it.
     pub(super) fn reopen_title(&mut self) {
+        self.session.host.world.hold_title_rand();
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title());
         self.start_title_bgm();
     }
@@ -451,6 +462,7 @@ impl PlayWindowApp {
                         // `opdeene`, else `town01`). The page's twin is
                         // `play_new_game`. See docs/subsystems/boot.md
                         // "New Game boot chain".
+                        let cold = !self.session.host.world.game_behind_title;
                         match self.session.start_new_game(&self.field_live_opts) {
                             Some(scene) => {
                                 // The cutscene -> Rim Elm handoff is armed
@@ -464,6 +476,7 @@ impl PlayWindowApp {
                                 // The host swapped to the prologue scene:
                                 // rebuild the render-side scene state so its
                                 // geometry replaces the boot scene's.
+                                self.drop_vram_behind_cold_title(cold);
                                 self.rebuild_scene_render_state();
                             }
                             None => log::warn!(
@@ -507,6 +520,7 @@ impl PlayWindowApp {
                     RunRulesStep::Cancelled => self.reopen_title(),
                     RunRulesStep::Start { rules, source } => {
                         log::info!("new game: run rules {:?}", rules.summary());
+                        let cold = !self.session.host.world.game_behind_title;
                         match self.session.start_run(
                             rules,
                             source.map(|s| *s),
@@ -514,6 +528,7 @@ impl PlayWindowApp {
                         ) {
                             Some(scene) => {
                                 log::info!("new game: entered '{scene}'");
+                                self.drop_vram_behind_cold_title(cold);
                                 self.rebuild_scene_render_state();
                             }
                             None => log::warn!("new game: no opening scene would enter"),

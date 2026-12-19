@@ -149,7 +149,7 @@ Sony-derived and belongs in a scratch directory only.
 | `late_*`, `late4_*`, `ladder_*` | a retail card save: the page lands it and writes an LGSF, the window resumes that file, so each also carries a save from one host to the other |
 | `slot_save` | a save the window wrote, resumed on both |
 | `pack_village`, `pack_tower`, `pack_menu` | a map of the sample expansion pack (`packs/sample`): the window's `--expansion --map` against the page's library load of the `.lxpack` the `asset` binary bundles (beside the engine, else the first `target/` profile that built one; a scene with none prints `NOT RUN`), and its map entry. The page enters over town01, as its pack library always does, and both seed one `rand()` stream around the entry |
-| `new_game` | a New Game from a cold boot through the opening's movie, its hand-off to `opdeene` and the scene, on a Cross a second. The two worlds start the opening on different `rand()` words ([open differences](open-differences.md)) |
+| `new_game` | a New Game from a cold boot through the opening's movie, its hand-off to `opdeene` and the scene, on a Cross a second |
 | `rules` | the front end from a cold boot (`--boot-ui`, the page's own title loop): the logos skipped, the title, every tab of the New Game rules, a held value, the seed editor, the confirm. `--mode enhanced`; No enhancements has no rules screen |
 | `slots5_equip`, `slots5_status`, `steal5`, `steal5_after` | a run with five accessory slots through Equip and Status, and Void Accessories on a member who wears five |
 | `door_of_wind`, `badge`, `flute`, `prizes` | a Door of Wind's flight, the passive badge over the lead, a summon flute, the casino's prize counter (`LEGAIA_SEAT_PRIZE`, `debug_arm_prize_exchange`) |

@@ -97,6 +97,21 @@ pub const BIOS_RAND_ADD: u32 = 0x3039;
 /// `0xBFC02204`, physical `0x9010`).
 pub const BIOS_RAND_SEED_ADDR: u32 = 0x8000_9010;
 
+/// The seed word a powered-on console holds, and the one a New Game starts on.
+///
+/// Nothing ever seeds the generator: the executable has no `srand` thunk, and
+/// the kernel does not write the word either. It is a piece of kernel **code**.
+/// The BIOS copies its kernel image to `0x80000500`, and the instruction
+/// `li a0,0x1` lands on [`BIOS_RAND_SEED_ADDR`] (ROM `0x18B10`, the same in
+/// SCPH-1001 and SCPH-5501).
+///
+/// The title, its attract movie and the menu draw nothing, so the time spent
+/// there does not move it: cold boots that press Start at once, after 2000
+/// vsyncs and after the attract movie all enter the opening on this word. The
+/// opening's own scene entry then makes twelve draws, to `0xD6A3F4F5`. Every
+/// state in the save library sits a few million draws past it at most.
+pub const BIOS_RAND_POWER_ON: u32 = 0x2404_0001;
+
 /// One retail-shaped `rand()` draw on a lent copy of the world stream:
 /// advance `state` by [`world_lcg_step`] and shape it through
 /// [`bios_rand_shape`] (`0..=0x7FFF`). The caller writes `state` back to the

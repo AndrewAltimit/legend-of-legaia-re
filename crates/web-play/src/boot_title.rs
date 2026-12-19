@@ -218,6 +218,9 @@ impl LegaiaRuntime {
     /// through [`FrontEnd::title_after_wipe`]: the menu washing in from
     /// white, the native window's `reopen_title_after_wipe`.
     fn open_front_end_title(&mut self) {
+        if let Some(host) = self.scene_host.host_mut() {
+            host.world.hold_title_rand();
+        }
         let seat = self.scene_host.seat();
         self.boot_front_end = Some(if std::mem::take(&mut self.title_after_wipe) {
             FrontEnd::title_after_wipe(seat)

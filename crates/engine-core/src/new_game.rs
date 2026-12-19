@@ -418,6 +418,30 @@ mod tests {
         assert_eq!(world.party.roster.members[0].name(), "Noa");
     }
 
+    /// The stream a New Game starts on: the power-on word whatever a scene
+    /// ticked behind the title drew, the last game's word after a game, and a
+    /// harness's own seed when one was given.
+    #[test]
+    fn a_new_game_goes_on_from_the_word_the_title_held() {
+        use legaia_engine_system::rand::{BIOS_RAND_POWER_ON, world_lcg_step};
+        let mut w = World::new();
+        w.rng_state = world_lcg_step(w.rng_state);
+        w.leave_title_for_new_game();
+        assert_eq!(w.rng_state, BIOS_RAND_POWER_ON);
+        // The game draws, its party falls and the title comes up; what the
+        // host ticks behind that title draws on.
+        let left = world_lcg_step(w.rng_state);
+        w.rng_state = left;
+        w.hold_title_rand();
+        w.rng_state = world_lcg_step(left);
+        w.hold_title_rand();
+        w.leave_title_for_new_game();
+        assert_eq!(w.rng_state, left);
+        w.seed_rand(7);
+        w.leave_title_for_new_game();
+        assert_eq!(w.rng_state, 7);
+    }
+
     #[test]
     fn begin_new_game_seeded_resets_then_seeds_both() {
         let mut world = World::new();

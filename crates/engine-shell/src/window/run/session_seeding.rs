@@ -933,7 +933,7 @@ pub(super) fn apply_rng_seed_env(session: &mut NativeSession) {
                 |h| u32::from_str_radix(h, 16).ok(),
             );
         if let Some(seed) = seed {
-            session.host.world.rng_state = seed;
+            session.host.world.seed_rand(seed);
             log::info!("play-window: LEGAIA_RNG_SEED reseeded the world RNG to {seed:#010x}");
         }
     }

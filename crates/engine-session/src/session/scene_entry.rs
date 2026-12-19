@@ -69,11 +69,29 @@ impl<S: AudioSink> BootSession<S> {
         })
     }
 
+    /// Leave the title for a New Game: the random stream and the frame pacer
+    /// ([`legaia_engine_core::world::World::leave_title_for_new_game`]).
+    ///
+    /// At a cold title the VRAM of whatever the host ran behind the menu goes
+    /// too. A scene load keeps the words it does not upload, as the GPU does
+    /// (`WorldToggles::field_vram_carry`), and the opening's palette cyclers
+    /// read them back; but no console has loaded a scene before its title.
+    /// After a game, that game's words are still there.
+    fn leave_title(&mut self) {
+        if !self.host.world.game_behind_title
+            && let Some(res) = self.host.resources.as_mut()
+        {
+            res.vram = psx_tim::Vram::new();
+        }
+        self.host.world.leave_title_for_new_game();
+    }
+
     /// Begin the New Game slate and hand the score over: the seeded world
     /// ([`Self::begin_new_game`]) and the title theme stopped so the
     /// prologue's own BGM (or its scripted silence) owns the audio. The
     /// first half of [`start_new_game_on`].
     pub fn begin_new_game_slate(&mut self) {
+        self.leave_title();
         self.begin_new_game();
         if let Some(bgm) = self.bgm.as_mut() {
             bgm.stop();
@@ -88,6 +106,7 @@ impl<S: AudioSink> BootSession<S> {
     /// ([`Self::step_audio_frame`] ends the hold once `World::launch_fade`
     /// has handed over).
     pub fn begin_new_game_launch(&mut self) {
+        self.leave_title();
         self.begin_new_game();
         if let Some(bgm) = self.bgm.as_mut() {
             bgm.begin_launch_hold();

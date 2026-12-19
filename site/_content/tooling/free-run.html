@@ -37,7 +37,7 @@ scripts/ci/free-run.py rikuroa --run-engine --run-retail</code></pre>
       <tr><td>Continue</td><td>The title's Continue and the card's first save, from a copy of the card</td><td>Seeded from the same card save</td><td>Retail's first field-run vsync in the save's scene; the engine's first tick</td></tr>
     </tbody>
   </table></div>
-  <p>The engine's <code>rand()</code> seed is retail's word at the anchor. A cold boot under <code>-fastboot</code> reaches each anchor on the same vsync with the same word every time.</p>
+  <p>The engine's <code>rand()</code> seed is retail's word at the anchor. A New Game has only one: nothing seeds the generator, so it holds <code>0x24040001</code> from power-on, the title and its attract movie draw nothing, and the opening's scene load makes twelve draws to <code>0xD6A3F4F5</code>. The engine's New Game starts from the same word.</p>
 </section>
 
 <section class="doc-section" id="stretches" data-doc="the-stretches">
