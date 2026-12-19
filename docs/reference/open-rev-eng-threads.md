@@ -380,7 +380,10 @@ The calc reaches `22`..`32` hblanks on other beats of both films, and its mean o
 The frame also reaches a fourth vblank, `1037.4` hblanks in, which the port's edge count (`work / 263`) does not: retail's frame opens `12` hblanks past a vblank.
 Outside its decode the frame costs what its neighbours do (`525.9` against `525.5` and `527.7`), and the sequencer's pass reads `1.8`.
 
-So the port's price lacks the notes a vblank dispatches: `VBLANK_IRQ_CYCLES` is the quiet interrupt. A price per event the pump reads, on the vblank the port's own sequencer reads it, would close the pass; the cost per event is not measured. Grade `capture`.
+So the port's price lacks the notes a vblank dispatches: `VBLANK_IRQ_CYCLES` is the quiet interrupt.
+The grounded table already charges each blank its own calc ([score calc](../subsystems/battle-stage-camera/frame-cost-grounded.md#a-blanks-score-calc)); the default line's commit price (`frame_clock::with_uncounted_work`) does not.
+Charging it there leaves this film as it is, for two reasons that come first. The blank counts are read from the pass the battle SM opened last (`BattleState::pass_open_score_tick`), and no results pass opens one, so they answer nothing in the results hold.
+And on the film's seated score the port's beat falls on the fifth vblank past the commit (`11.4` hblanks over a quiet calc) where retail's falls on the first (`15.9`): the film's clock or the score's seat is off by three or four vblanks by then. Grade `capture`.
 
 #### CD reads at the end of a battle
 
