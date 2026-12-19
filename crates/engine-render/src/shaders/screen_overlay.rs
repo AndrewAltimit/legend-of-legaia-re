@@ -98,6 +98,23 @@ fn vs_main(
 // for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
 // emulator's walk of the whole outline. The fragment as it came when the quad
 // carries no packet.
+// Whether a pixel on a quad's shared edge `v1`-`v2` belongs to its second
+// half. The GPU fills a triangle's left and top edges and leaves its right
+// and bottom ones, so a pixel the two halves share is drawn by the half that
+// lies to its right, or below it on a level edge. That half steps its own
+// truncated gradients from its own corner, and where the plane stands on a
+// half texel there the two halves read neighbouring texels.
+fn overlay_tie_second(qx: vec4<f32>, qy: vec4<f32>, host: vec2<f32>) -> bool {
+    let e = vec2<f32>(qx.z - qx.y, qy.z - qy.y);
+    let here = e.x * (host.y - qy.y) - e.y * (host.x - qx.y);
+    if (here != 0.0) {
+        return false;
+    }
+    let far = e.x * (qy.w - qy.y) - e.y * (qx.w - qx.y);
+    let side = select(-e.y, e.x, e.y == 0.0);
+    return far * side > 0.0;
+}
+
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
     if in.pkt_n != 4u {
@@ -122,6 +139,11 @@ fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
         } else {
             t = PrimTri(vec3<i32>(in.pkt_x.xyz), vec3<i32>(in.pkt_y.xyz));
         }
+    } else if !pcsx && overlay_tie_second(in.pkt_x, in.pkt_y, host) {
+        // A flat quad's halves meet on the shared edge, and the side test
+        // gives a pixel on it to the first. The console's fill rule gives it
+        // to the half on its right.
+        t = PrimTri(vec3<i32>(in.pkt_x.yzw), vec3<i32>(in.pkt_y.yzw));
     }
     let second = all(t.x == vec3<i32>(in.pkt_x.yzw)) && all(t.y == vec3<i32>(in.pkt_y.yzw));
     if textured {
