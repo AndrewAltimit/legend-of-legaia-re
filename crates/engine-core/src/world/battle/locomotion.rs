@@ -706,7 +706,7 @@ impl World {
     /// target. An actor holding the `+0x1DC` bit-3 latch does not move.
     // PORT: FUN_80047430 (`0x80047D20..0x80047E18`, the signed root-motion
     // term; the approach half is `drive_attack_approach`)
-    fn drive_playing_root_motion(&mut self, slot: usize, dt: u8) {
+    pub(in crate::world) fn drive_playing_root_motion(&mut self, slot: usize, dt: u8) {
         self.drive_playing_root_motion_with(slot, dt, None);
     }
 

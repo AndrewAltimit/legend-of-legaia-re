@@ -343,6 +343,10 @@ impl World {
             self.step_actor_effect_script(slot, frame);
             self.step_actor_anim_cues(slot, frame);
         }
+        // The same tick's root motion (`0x80047D20..0x80047E18`): the Lippian
+        // Flute's creature is seated at `z = 0x2000` and its clip 0 walks, so
+        // its first recorded row reads `8160` behind a one-vsync pass.
+        self.drive_playing_root_motion(slot, self.battle.anim_pass_vsyncs);
         self.latch_battle_node_colours();
         // The pass's draw decode reaches the new body too, and sheds the
         // puffs of a selector its seat arm stored behind the installer.
