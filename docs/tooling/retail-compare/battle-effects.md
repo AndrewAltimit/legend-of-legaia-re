@@ -158,6 +158,57 @@ of `FUN_801E1D98`. Big Wave's is the only jittered ring live in the corpus (a sc
 state's part nodes for a live draw-kind-4 part on shape `4` / `5`), so the seat's count is not
 tested against a module arm that also draws.
 
+### Module draws by cadence
+
+A module-side draw is either *per-pass*, made on every pass its arm runs, so the words it takes
+depend on how many passes the arm lasts, or *event-driven*, made once per event whatever the
+passes do. Read off the disassembly of each site:
+
+| Site | `rand()` calls | Words | Cadence |
+|---|---|---|---|
+| Call Wave's rays, PROT 0946 `FUN_801F76C4` arm 0 | `0x801F7764..0x801F7808`, five a ray | `40` a call (eight rays) | event: one call a landing of its emitter's wait |
+| Final Crisis's shards, PROT 0961 `FUN_801F78A4` arm 2 | `0x801F7998..0x801F79DC`, five a shard | `20` a call (four shards) | event: one call an execution of the caller's op |
+| Rogue strikes' rays, PROT 0964 `FUN_801F8BF8` arm 1 | `0x801F8CE4..0x801F8DC4`, six a ray | `24` a call (four rays) | event: one call a landing of its emitter's wait |
+| Horn's sparkles, PROT 0930 `FUN_801F7EA4` first arm | `0x801F7EFC`, then `0x801F7F40` / `0x801F7F70` in a loop of four | `9` a call | event: one call a landing of the looping record's wait |
+| Ultra Charge's ray, PROT 0962 `FUN_801F69D8` phase 1 | `0x801F6C34` | `1` a pass | per-pass, ahead of the countdown test `0x801F6CB0` |
+| Streak ribbon `FUN_801E1D98` | seven for the bottom segment, four a chained one | `0`, or `7 + 4n`, `n >= 1` | by its caller, below |
+
+The three stagers and Horn's are reached only through the move VM's call op (`jalr` at
+`0x8002376C` in `FUN_80023070`). The part tick `FUN_80021DF4` takes the pass's step times the
+rate byte off the part's wait `+0x54` (`0x80021E2C..0x80021E4C`) and enters the VM only once the
+wait is below zero (`bgez` at `0x80022B9C`), and the wait op stores a fresh wait and ends the run,
+discarding any overrun. A stager call therefore fires once a landing of its emitter's wait, not
+once a pass. How many landings fit in a hold still follows the steps: a wait that spans `n`
+vsyncs on step `1` spans more on a longer step, since each landing rounds up to a whole pass.
+
+The ribbon draws nothing when its projected width fails the test at `0x801E1E5C`. Otherwise it
+draws its bottom segment and chains upward while the top stays on screen (the loop closes at
+`0x801E228C..0x801E2290`), so its count follows the anchor's projection and no roll changes it.
+Its callers:
+
+| Caller | Call site | Ribbons | Cadence |
+|---|---|---|---|
+| Move-FX driver `FUN_801E09F8`, slot phase 1 | `0x801E0CD4` | `4` a pass | per-pass while the slot's counter runs |
+| Move-FX driver, phase 2 (flight bolts) | `0x801E12C0` | one a `0xFF` byte of the record's `+0x12` list | per-pass |
+| Move-FX driver, phase 3 (bolts after landing) | `0x801E1814` | one a `0xFF` byte of the `+0x16` list | per-pass, the pass that drains the counter included |
+| Clip-tag ribbon `FUN_8004CE2C` | `0x8004D240` | `1` a matching actor | per-pass while tag `0x67`'s cursor is in `0xB0..=0xF0` |
+| Thunder Needle's ring, PROT 0962 `FUN_801F74A0` phase 4 | `0x801F7A18` | `16` a pass | per-pass while word `0x801F89B0` is at most `0x40` |
+| Hyper Crush, PROT 0936 `FUN_801F69D8` phases 5 and 6 | `0x801F74E4`, `0x801F7834` | `16` a pass | per-pass, ahead of the gate |
+| Thunder Storm, PROT 0957 `FUN_801F6A14` phase 5 | `0x801F748C` | `6` a pass | per-pass, ahead of the gate |
+| Thunder Storm, phase 6 | `0x801F7798` | `6` a pass | per-pass while its ring word is at most `0xC0` |
+| Ozma, PROT 0934 `FUN_801F6A40`, four arm heads | `0x801F6EE4`, `0x801F70D4`, `0x801F7354`, `0x801F7554` | `8` a pass | per-pass, ahead of the gate |
+| Ozma, fifth arm | `0x801F7804` | `8` a pass | per-pass while the countdown is positive |
+| Theeder's bolts, PROT 0904 `FUN_801F69D8` phases 4 and 5 | `0x801F70DC..0x801F7100` | `4` a pass | per-pass while the countdown holds, not on the landing pass |
+| Viguro, PROT 0909 `FUN_801F69F4` phase `0xB` | `0x801F71EC` | `1` | event: the pass the countdown goes negative |
+| Viguro, phase `0xC` | `0x801F7488` | `16` a pass | per-pass, ahead of the gate |
+
+A site drawn ahead of its arm's gate draws on the arm's leaving pass too, and one behind its hold
+test does not, so the two differ by a pass of words on the same hold. Beside the ribbons, Ozma's
+rings each draw two rumble words a pass and Thunder Storm's arms 4 to 6 eight scatter words a
+pass, and the move-FX driver's phase 3 draws from the stream itself (`0x801E1630`, `0x801E1660`,
+`0x801E16FC`, picked by the record's `+0xA`). Grade `disassembly`. The emitter records' own
+programs, which set how often a stager's wait lands, are data and are not read here.
+
 ### Rates changed inside the lag
 
 A channel is taken back on its current rate only while the lag stays inside the part's current
