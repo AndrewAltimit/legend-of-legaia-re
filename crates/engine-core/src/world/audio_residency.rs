@@ -214,6 +214,22 @@ impl World {
         releases
     }
 
+    /// Drop every positional emitter's key-on latch, so the next field tick
+    /// keys its voices again ([`legaia_engine_vm::sfx_emitter::EMITTER_STOP_FLAG`]).
+    ///
+    /// For a way back into the field that leaves the voices off or in other
+    /// hands. Retail's field init rebuilds the actor lists and the entry
+    /// script spawns the emitters afresh, latch clear; the engine keeps the
+    /// parts resident across a fight or a minigame.
+    pub(crate) fn rekey_sound_emitters(&mut self) {
+        use legaia_engine_vm::sfx_emitter::{EMITTER_RENDER_MODE, EMITTER_STOP_FLAG};
+        for part in &mut self.ambient.fx {
+            if part.state.move_submode == EMITTER_RENDER_MODE {
+                part.state.flags |= EMITTER_STOP_FLAG;
+            }
+        }
+    }
+
     /// Install the camera focus as retail stores it (`_DAT_80089118` /
     /// `_DAT_80089120`, negated) - what the sound emitters listen from and
     /// move-VM ext `0x24` seats a part on. The session writes the frame's

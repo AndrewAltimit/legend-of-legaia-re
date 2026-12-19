@@ -174,6 +174,10 @@ impl World {
         // overlay init took the score over (dance / Baka / dome). No-op for
         // the two slots that never displaced it.
         self.restore_minigame_bgm();
+        // A minigame's banks overwrite the emitters' samples (the Baka
+        // duel's and the dome's) and its own sounds take their voices, so
+        // a loop stayed silent for the rest of the visit after a duel.
+        self.rekey_sound_emitters();
         // The return warp makes no scene-kind test of its own: it latches
         // MAIN INIT (`sh v0,-0x47C4(at)` at `0x80026038`, mode `2` with the
         // field-entry word up) and the initializer brings back whatever the

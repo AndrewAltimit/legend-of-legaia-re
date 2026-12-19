@@ -657,11 +657,7 @@ impl World {
         self.audio.sfx_voice_stops.extend(0x10..=0x17);
         // A looping emitter's voices just went off under it: its latch drops,
         // so the first field tick after the fight keys it again.
-        for part in &mut self.ambient.fx {
-            if part.state.move_submode == legaia_engine_vm::sfx_emitter::EMITTER_RENDER_MODE {
-                part.state.flags |= legaia_engine_vm::sfx_emitter::EMITTER_STOP_FLAG;
-            }
-        }
+        self.rekey_sound_emitters();
         if self.audio.battle_sound_set == 0 && self.audio.battle_bgm.is_some() {
             self.audio.bgm_keyed_off_for_intro = true;
             self.pending_field_events.push(FieldEvent::Bgm {

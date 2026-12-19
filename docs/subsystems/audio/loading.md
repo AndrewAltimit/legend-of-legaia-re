@@ -121,6 +121,23 @@ scene](bgm-swap.md#a-scene-change-closes-the-old-scene-before-the-new-bank-loads
 `World::release_field_init_voices`, called from the field scene entry. The engine's field entry is
 always cold, so the warp-entry gate never applies there.
 
+### Emitters across a minigame
+
+Nothing on the way into a minigame silences an emitter. The mode-24 init drops the actor lists
+whole (`FUN_8001DCF8` → `FUN_8001E1B4`, the seven `FUN_80020424` calls at
+`0x8001E32C..0x8001E35C`) without the walk whose free arm releases an emitter's voices, and
+neither the init nor the overlay's own entry calls the mute above. With the fishing door's words
+written over Rim Elm while its river sounds (a capture, since no script does it there), voices
+`18` and `20` loop on at their last level for the whole session. Voice `19` stops when the shore
+arm releases the reel's voice, which it does on every arrival (`FUN_800653C8(0x13)`,
+`0x801CF830`). Of the scenes that hold a minigame door, `map03`, `balden` and `balden2` seat
+emitters.
+
+On the return the entry script spawns the emitters afresh and they key again. The engine keeps
+the parts resident, so its return drops their key-on latches (`World::rekey_sound_emitters`, also
+the battle intro's). Without it a loop whose samples a minigame's banks overwrote stayed silent
+(`engine-session/tests/minigame_emitter_disc.rs`).
+
 <a id="the-cues-volume-pair-is-a-velocity-and-a-pan"></a>
 
 ### Cue volume and pan
