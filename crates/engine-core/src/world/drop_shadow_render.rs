@@ -93,6 +93,14 @@ impl World {
             .presentation
             .link_lead_place
             .filter(|_| link_order && self.draw_mode() == SceneMode::Field);
+        let placement_place = |slot: u8| {
+            self.presentation
+                .link_placement_places
+                .iter()
+                .find(|&&(s, _)| s == slot)
+                .map(|&(_, place)| place)
+                .filter(|_| link_order && self.draw_mode() == SceneMode::Field)
+        };
         let proj = self.field_fx_view(view);
         // The cells' corners go through the GTE's own integer `RTPT`
         // (`FUN_8001C394`) under the matrix `FUN_800172C0` loads, rebuilt
@@ -116,7 +124,7 @@ impl World {
             })
         };
         let mut out = Vec::new();
-        let mut cast = |flags: u32, pos: [i32; 3], near: bool| {
+        let mut cast = |flags: u32, pos: [i32; 3], near: bool, place: Option<f32>| {
             if casts_shadow(flags)
                 && let Some(q) = drop_shadow(pos, curve_bias, DROP_SHADOW_OT_SHIFT, near, project)
             {
@@ -138,9 +146,13 @@ impl World {
                     // floor primitive of the same entry
                     // (`mei_house_door_pcsx`: the lead's cell and the porch
                     // quad under it, both entry `334`). A placement's cell
-                    // links somewhere inside the actor lists, a place the
-                    // cell does not carry, and keeps its exact depth.
-                    let sz = match lead_place.filter(|_| flags & PARTY_CLASS_BIT != 0) {
+                    // links the same way, where its own body's primitives
+                    // end (`ScreenFxState::link_placement_places`): in
+                    // `urudre1_house_cutscene`'s table a blob's cell and its
+                    // caster's boot quad share entry `138`, the cell the
+                    // later link, so the boot paints over it. A cell whose
+                    // host staged no place keeps its exact depth.
+                    let sz = match place {
                         Some(place) => (sz & !31) as f32 + 32.0 * place.clamp(0.0, 0.999),
                         None => sz as f32,
                     };
@@ -163,7 +175,7 @@ impl World {
         if self.mode == SceneMode::Dance {
             if let Some(g) = self.minigames.dance.as_ref() {
                 for a in g.dancer_actors() {
-                    cast(PLACEMENT_CLASS_BIT, a.pos.map(i32::from), false);
+                    cast(PLACEMENT_CLASS_BIT, a.pos.map(i32::from), false, None);
                 }
             }
             return out;
@@ -190,6 +202,7 @@ impl World {
                 ),
                 m.flags & SHADOW_NEAR_BIT != 0
                     || self.player_near_buckets(i32::from(m.world_x), i32::from(m.world_z)),
+                lead_place,
             );
         }
         if self.draw_mode() == SceneMode::Field {
@@ -218,6 +231,7 @@ impl World {
                         self.field_npc_draw_shift(slot),
                     ),
                     c.ctx.flags & SHADOW_NEAR_BIT != 0,
+                    placement_place(slot),
                 );
             }
         }

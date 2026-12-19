@@ -675,6 +675,9 @@ impl PlayWindowApp {
             w.presentation.fade.as_ref().map(|f| f.age_vsyncs()),
         );
         eprintln!("capture camera: {:?}", w.battle_cam_pose());
+        // The placements a seat relinked to the actor list's tail, oldest
+        // first (`camera_frame::FieldListPlace::Relinked`).
+        eprintln!("capture tail relinks {:?}", w.npcs.tail_relinks);
         eprintln!("capture object moves {:?}", w.object_draw_displacements());
         if let Some(view) = self.last_frame_field_view {
             for q in w.field_drop_shadows(

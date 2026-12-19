@@ -457,6 +457,83 @@ pub fn overworld_link_rank(class: OverworldLinkClass, cell: (u8, u8)) -> u32 {
     }
 }
 
+/// Where a field draw of the actor lists that hold placements and placed
+/// objects stands among them.
+///
+/// `_DAT_8007C354` holds the placements and the script-bound objects. It is a
+/// tail-appended chain: `FUN_80020454` links each new node after the last
+/// (`tail->next = node`, the head's `+0xC` moved on) and `FUN_800204A4` unlinks
+/// one, and the draw walk goes head to tail. The spawn loop `FUN_8003AEB0`
+/// seats the scene's placements in partition order at entry, the init sweep
+/// `FUN_8003A55C` links the bound objects behind them (`lw a2,-0x3cac` at
+/// `0x8003A708`), and a placement a seat op or a `4C D2` re-seat relinks goes
+/// to the tail, behind the objects. `vozz`'s list reads that way in
+/// `vozz_tree_revival_return`: flats `5`, `8`, `11..27` in slot order, the
+/// object nodes, then the relinked flats `9`, `6`, `7`.
+///
+/// The objects no script binds are the window sweep's. `FUN_801D7B50` links
+/// them on a list of their own, `_DAT_8007C36C` (`0x801D7D50`), which
+/// `FUN_80016444` draws after `_DAT_8007C354` (`0x80016718`, then
+/// `0x80016738`), so they link behind every placement, relinked or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldListPlace {
+    /// A placement still where the spawn loop linked it: its place in
+    /// partition order, from `1`.
+    Spawned(u32),
+    /// A script-bound placed object, its posed parts and its cells.
+    Object,
+    /// A placement relinked to the tail: its place among the relinked,
+    /// oldest first, from `1`.
+    Relinked(u32),
+    /// A placed object the window sweep owns
+    /// (`field_env::placed_window_key`).
+    Window,
+}
+
+/// The rank span each quarter of the two lists takes.
+const FIELD_LIST_SPAN: u32 = 0x4000;
+
+/// A field actor-list draw's link rank ([`overworld_link_rank`]'s
+/// [`OverworldLinkClass::Actor`] class, ordered inside it by
+/// [`FieldListPlace`]). A body's textured half links at the rank returned and
+/// its untextured half one on. Of two primitives on one entry the
+/// earlier-linked paints over, so a placement the spawn loop linked stands
+/// over a bound object that shares its entry, the object over a relinked
+/// placement, and that over a window-owned object.
+///
+/// REF: FUN_80020454, FUN_800204A4, FUN_8003AEB0, FUN_8003A55C, FUN_801D7B50,
+/// FUN_801D81E0, FUN_80016444
+pub fn field_list_link_rank(place: FieldListPlace) -> u32 {
+    let base = overworld_link_rank(OverworldLinkClass::Actor, (0, 0));
+    let body = |n: u32| 2 * n.clamp(1, FIELD_LIST_SPAN / 2 - 1) - 1;
+    base + match place {
+        FieldListPlace::Spawned(n) => body(n),
+        FieldListPlace::Object => FIELD_LIST_SPAN,
+        FieldListPlace::Relinked(n) => FIELD_LIST_SPAN + body(n),
+        FieldListPlace::Window => 2 * FIELD_LIST_SPAN,
+    }
+}
+
+/// A placed object's link rank: `window_owned` is whether the window sweep
+/// links it (its draw has a `field_env::placed_window_key`).
+pub fn field_object_link_rank(window_owned: bool) -> u32 {
+    field_list_link_rank(if window_owned {
+        FieldListPlace::Window
+    } else {
+        FieldListPlace::Object
+    })
+}
+
+/// A placement's link rank by its slot and the slots a seat relinked to the
+/// list's tail, oldest first (`FieldNpcState::tail_relinks`). The native
+/// window's `link_rank_marks` and the play page's `linkClass` both take it.
+pub fn field_npc_link_rank(tail_relinks: &[u8], slot: u8) -> u32 {
+    field_list_link_rank(match tail_relinks.iter().position(|&s| s == slot) {
+        Some(at) => FieldListPlace::Relinked(at as u32 + 1),
+        None => FieldListPlace::Spawned(u32::from(slot) + 1),
+    })
+}
+
 /// The classes of a battle frame's draws in the order retail links them,
 /// read off the captured tables: the effect pool's billboards, then each
 /// body and its ground shadow, then the backdrop shell, then the effect
@@ -736,6 +813,35 @@ pub fn frame_curve_scale(overworld: bool, frame: &FieldCameraFrame) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    /// The placements' list links its spawn-ordered bodies, then the placed
+    /// objects, then the relinked bodies, each body's two halves on
+    /// neighbouring ranks; the window sweep's list links after it.
+    #[test]
+    fn a_spawned_body_links_ahead_of_an_object_and_a_relinked_one_behind() {
+        use super::{FieldListPlace as P, field_list_link_rank as rank};
+        assert!(rank(P::Spawned(1)) < rank(P::Spawned(2)));
+        assert_eq!(rank(P::Spawned(2)), rank(P::Spawned(1)) + 2);
+        assert!(rank(P::Spawned(0x7FFF)) + 1 < rank(P::Object));
+        assert!(rank(P::Object) < rank(P::Relinked(1)));
+        assert!(rank(P::Relinked(0x7FFF)) + 1 < rank(P::Window));
+        assert!(
+            rank(P::Window)
+                < super::overworld_link_rank(super::OverworldLinkClass::Decoration, (0, 0))
+        );
+    }
+
+    /// `vozz_tree_revival_return`'s list: flats `9`, `6`, `7` relinked in
+    /// that order stand behind every other flat and behind the objects.
+    #[test]
+    fn a_relinked_slot_takes_its_place_in_relink_order() {
+        use super::{FieldListPlace, field_list_link_rank, field_npc_link_rank};
+        let tail = [9u8, 6, 7];
+        let rank = |s| field_npc_link_rank(&tail, s);
+        let object = field_list_link_rank(FieldListPlace::Object);
+        assert!(rank(5) < rank(8) && rank(8) < rank(27) && rank(27) < object);
+        assert!(object < rank(9) && rank(9) < rank(6) && rank(6) < rank(7));
+    }
+
     use super::*;
 
     #[test]

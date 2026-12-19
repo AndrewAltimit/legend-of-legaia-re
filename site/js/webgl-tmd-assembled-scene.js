@@ -643,12 +643,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     list.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
     let total = 0;
     let lead = 0;
+    const npcEnds = new Map();
     for (const [cls, , p] of list) {
       const m = this.sceneMeshes.get(p.meshId);
       p._linkBase = total + (p.linkOffset || 0);
       if (p.linkSpan !== undefined) total += p.linkSpan;
       else if (m && m.primLinks) total += m.primLinks.count;
       if (cls === 0) lead = total;
+      if (p.npcSlot !== undefined) npcEnds.set(p.npcSlot, total);
     }
     this._linkTotal = Math.max(total, 1);
     /* Where the first-ranked draws (a field's lead) end inside an entry:
@@ -656,6 +658,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * quarter of a link short of the count, as the native renderer's
      * link_first_rank_place. */
     this.linkLeadPlace = Math.max(lead - 0.25, 0) / this._linkTotal;
+    /* Where each placement's draws end, for its own cells
+     * (play_set_link_npc_places). */
+    this.linkNpcSlots = Uint32Array.from(npcEnds.keys());
+    this.linkNpcPlaces = Float32Array.from(npcEnds.values(),
+      (end) => Math.max(end - 0.25, 0) / this._linkTotal);
     return this._linkTotal;
   }
 

@@ -88,6 +88,13 @@ impl LegaiaRuntime {
         let lead_place = link_entries.then(|| self.link_lead_place.get());
         if let Some(h) = self.scene_host.host_mut() {
             h.world.presentation.link_lead_place = lead_place;
+            // ... and each placement's, for its own cells
+            // (`play_set_link_npc_places`).
+            let places = &mut h.world.presentation.link_placement_places;
+            places.clear();
+            if link_entries {
+                places.extend_from_slice(&self.link_npc_places.borrow());
+            }
         }
         let centre = self.field_camera_centre();
         let Some(session) = self.scene_host.session_mut() else {
@@ -136,6 +143,21 @@ impl LegaiaRuntime {
         } else {
             0.0
         });
+    }
+
+    /// Note where each placement's primitives end inside an entry on that
+    /// frame: `slots[i]`'s place is `places[i]` (the page renderer's
+    /// `linkNpcSlots` / `linkNpcPlaces`, the native renderer's
+    /// `link_first_rank_place`). A placement's drop-shadow cells link there.
+    pub fn play_set_link_npc_places(&self, slots: &[u32], places: &[f32]) {
+        let mut out = self.link_npc_places.borrow_mut();
+        out.clear();
+        out.extend(slots.iter().zip(places).filter_map(|(&s, &p)| {
+            Some((
+                u8::try_from(s).ok()?,
+                p.is_finite().then(|| p.clamp(0.0, 1.0))?,
+            ))
+        }));
     }
 
     /// `[a, b]` of `ndc = a + b / w` that this frame's depth-tested field

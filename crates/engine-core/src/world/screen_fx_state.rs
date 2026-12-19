@@ -92,6 +92,12 @@ pub struct ScreenFxState {
     /// `None` while the host does not draw the field by entry. A draw-side
     /// note: no simulation reads it.
     pub link_lead_place: Option<f32>,
+    /// Where each drawn placement's own primitives end inside an entry on
+    /// that frame, by placement slot: the place its drop-shadow cells link
+    /// at, straight after its body, as the lead's do. Empty while the host
+    /// does not draw the field by entry. A draw-side note: no simulation
+    /// reads it.
+    pub link_placement_places: Vec<(u8, f32)>,
     /// This frame's bar height in scanlines, republished every tick so a
     /// renderer reads a value rather than re-stepping the envelope.
     pub cinematic_bar: i16,
@@ -171,6 +177,7 @@ impl ScreenFxState {
             screen_frames: Vec::new(),
             cinematic_bar: 0,
             link_lead_place: None,
+            link_placement_places: Vec::new(),
             clear_rgb: [0; 3],
             field_light: legaia_render_kernels::field_light::FieldLight::SCENE_LOAD,
             clear_ramp: None,

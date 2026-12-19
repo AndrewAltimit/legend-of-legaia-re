@@ -1150,15 +1150,23 @@
       if (typeof rt.play_set_link_lead_place === 'function') {
         rt.play_set_link_lead_place(this.renderer.linkLeadPlace || 0);
       }
+      if (typeof rt.play_set_link_npc_places === 'function' && this.renderer.linkNpcSlots) {
+        rt.play_set_link_npc_places(this.renderer.linkNpcSlots, this.renderer.linkNpcPlaces);
+      }
       const ranks = rc.ranks;
       const terrainRanks = rc.terrain;
       const EFFECT_RANK = 1 << 16;
       const ACTOR_RANK = 2 << 16;
+      const npcRanked = typeof rt.play_npc_link_rank === 'function';
       for (const d of draws) {
         if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;
         else if (d.terrainIdx !== undefined && terrainRanks) {
           d.linkClass = terrainRanks[d.terrainIdx] | 0;
-        } else if (d.npcSlot !== undefined) d.linkClass = ACTOR_RANK;
+        } else if (d.npcSlot !== undefined) {
+          /* A placement's place on the actor list: the spawn loop's order,
+           * or the tail after a seat relinked it (field_npc_link_rank). */
+          d.linkClass = npcRanked ? rt.play_npc_link_rank(d.npcSlot) : ACTOR_RANK;
+        }
         else if (d.effectPlayer) d.linkClass = 0;
         else d.linkClass = EFFECT_RANK;
       }

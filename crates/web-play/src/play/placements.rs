@@ -229,13 +229,15 @@ impl LegaiaRuntime {
     }
 
     /// Per-placement place in the overworld's link order (parallel to
-    /// [`Self::field_placement_slots`], the page's `linkClass`): a landmark
-    /// links with the actors, a decoration after `decoration_start` in the
+    /// [`Self::field_placement_slots`], the page's `linkClass`): a landmark or
+    /// placed object links with the actors (`field_object_link_rank`), a decoration after `decoration_start` in the
     /// sweep's order by its cell (`camera_frame::overworld_link_rank`, the
     /// native world-map branch's `link_rank_marks`). Read only while the
     /// frame links by entry (`play_render_link_entries`).
     pub fn field_placement_link_ranks(&self) -> Vec<u32> {
-        use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
+        use legaia_engine_field::camera_frame::{
+            OverworldLinkClass as Link, field_object_link_rank, overworld_link_rank,
+        };
         let Some(f) = self.field.as_ref() else {
             return Vec::new();
         };
@@ -244,7 +246,7 @@ impl LegaiaRuntime {
             .enumerate()
             .map(|(i, d)| {
                 if i < f.decoration_start {
-                    overworld_link_rank(Link::Actor, (0, 0))
+                    field_object_link_rank(matches!(f.window_keys.get(i), Some(Some(_))))
                 } else {
                     overworld_link_rank(Link::Decoration, d.cell)
                 }
@@ -281,6 +283,21 @@ impl LegaiaRuntime {
                 u8::from(raised) + 2 * u8::from(flagged)
             })
             .collect()
+    }
+
+    /// The place a partition-1 placement's draws take in the actor list's
+    /// link order (the page's `linkClass`): `camera_frame::field_npc_link_rank`
+    /// over the slots a seat relinked to the list's tail, as the native
+    /// window's NPC pass ranks them.
+    pub fn play_npc_link_rank(&self, slot: u32) -> u32 {
+        let tail = self
+            .scene_host
+            .host()
+            .map_or(&[][..], |h| &h.world.npcs.tail_relinks);
+        legaia_engine_field::camera_frame::field_npc_link_rank(
+            tail,
+            u8::try_from(slot).unwrap_or(u8::MAX),
+        )
     }
 
     /// The partition-1 placements drawing ten buckets nearer

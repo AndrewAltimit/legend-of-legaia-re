@@ -311,10 +311,40 @@ of a ground quad's top row from the wall above it. Three things follow the entry
   end (`World::field_drop_shadows`, the renderer's `link_first_rank_place`): under the
   lead's feet, over a floor primitive or a light shaft linked there after them
   (`rikuroa2_field_door_hop`: the cell and a shaft triangle both on entry `286`). A
-  placement's cells link inside the actor lists, after its own body, and keep their
-  exact depth: that place is not modelled;
+  placement's cells link the same way, where its own body's primitives end
+  (`ScreenFxState::link_placement_places`): in `urudre1_house_cutscene`'s table a
+  blob's cell and its caster's boot quad share entry `138` and the cell is the later
+  link, so the boot paints over it. Both hosts stage the places off the frame they last drew
+  (the page through `play_set_link_npc_places`);
 - a fog sheet stands at the far edge of its entry (`FogQuad::linked_at_entry`), under
   every mesh primitive of it.
+
+<a id="the-placements-list-links-in-node-order"></a>
+Inside the actor lists the order is each list's node order. A list is a tail-appended chain:
+`FUN_80020454` links a new node after the list's last (`tail->next = node`, then the head's
+`+0xC` moves on) and `FUN_800204A4` unlinks one, and the draw walk runs head to tail. On the
+placements' list `_DAT_8007C354` that puts the placements the spawn loop `FUN_8003AEB0` seated
+first, in partition order; the script-bound placed objects (the init sweep `FUN_8003A55C`, `lw
+a2,-0x3cac` at `0x8003A708`) behind them; and behind those every placement a
+seat op (`0x23`, `4C 51`: `FUN_801D81E0`) or a `4C D2` re-seat has linked back at the tail, oldest
+first. `vozz_tree_revival_return`'s list reads flats `5`, `8`, `11..27`, the object nodes, then
+flats `9`, `6`, `7`. The revived tree (flat `8`) and the light disc under it (bound objects
+`3` and `2`) meet there on entry `314`: a trunk triangle with corners at `SZ` `9932`, `10126`
+and `10285` and the disc's near quad at `10062`, `10522`, `9514` and `10213`. The tree is the
+earlier node, so its triangle paints over the disc. Both hosts' ranks follow the list
+(`camera_frame::field_npc_link_rank`, `FieldListPlace`, off
+`FieldNpcState::tail_relinks`; the page reads it through `play_npc_link_rank`). With every NPC ranked behind the placed objects the disc
+painted over `288` pixels of the trunk: the still reads `.9994` from `.9946`.
+
+A placed object no script binds is on another list. The window sweep `FUN_801D7B50` links it on
+`_DAT_8007C36C` (`lw a2,0x24(s7)` at `0x801D7D50`), and `FUN_80016444` draws that list after
+`_DAT_8007C354` (the calls at `0x80016718` and `0x80016738`), so such an object links behind every
+placement, relinked or not (`FieldListPlace::Window`, `field_object_link_rank`).
+`conc3_ceremony_zeto_box`'s packet addresses run the same way: the bound prop's, then five
+drawn bodies each with its four shadow cells, then the window-owned objects, then the
+decoration cells. A shadow cell and a window-owned floor quad share entry `104` there, and the
+cell paints over it. Grade `disassembly` (the chain, the two sweeps, the pass order) + `capture`
+(the lists, the packet addresses and the pixels).
 
 A frame drawn by entry also takes no coplanar depth lift
 (`FieldDrawLifts::depth_draw`, the page's `_stageDepthLift`): the lift still comes out
