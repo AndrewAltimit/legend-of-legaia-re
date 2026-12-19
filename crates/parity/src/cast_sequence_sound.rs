@@ -159,11 +159,14 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
         // `--physical` state that stands on the frame dispatching its clip
         // logs the call on vsync `0`, and the first frame row is vsync `1`.
         // That call belongs to the state's first frame, where the engine's
-        // replay issues it.
+        // replay issues it. An earlier one is the action's before: a Spirit
+        // film's state stands on an art, whose shout runs ahead of the film.
         let mut calls = read_voice_calls(&rv)?;
         if let (true, Some(open)) = (physical, retail.rows.first().map(|r| r.t)) {
             for c in &mut calls {
-                c.t = c.t.max(open);
+                if c.t + 1 == open {
+                    c.t = open;
+                }
             }
         }
         report.voice = Some(Box::new(compare(
