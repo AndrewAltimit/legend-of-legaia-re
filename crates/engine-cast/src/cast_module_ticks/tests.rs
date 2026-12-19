@@ -552,14 +552,13 @@ fn ultimate_rave_kills_on_its_roll_alone_and_on_arm_10() {
         0x8000 / 128
     );
     for kill in [false, true] {
-        let mut caster = actor(100);
         let mut victim = actor(500);
         let mut ctx = CastModuleCtx::default();
         while ctx.phase < ULTIMATE_RAVE_FINALE_ARM {
-            ultimate_rave_tick(&mut ctx, &mut caster, &mut victim, kill);
+            ultimate_rave_tick(&mut ctx, &mut victim, kill);
             assert_eq!(victim.hp, 500, "no arm before 10 touches the HP");
         }
-        ultimate_rave_tick(&mut ctx, &mut caster, &mut victim, kill);
+        ultimate_rave_tick(&mut ctx, &mut victim, kill);
         assert_eq!(victim.hp == 0, kill);
     }
     assert_eq!(ultimate_rave_cue(true), 0x189);

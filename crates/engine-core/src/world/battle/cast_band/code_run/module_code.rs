@@ -2297,14 +2297,9 @@ impl World {
                     // The body rolls no wrapper: its one write is the kill's
                     // `sh zero, 0x14c`, and off that path the cast hits nothing.
                     self.casting.module_skips_fold = true;
-                    Some(ticks::ultimate_rave_tick(
-                        &mut ctx,
-                        &mut caster,
-                        &mut victim,
-                        kill,
-                    ))
+                    Some(ticks::ultimate_rave_tick(&mut ctx, &mut victim, kill))
                 }
-                925 => Some(ticks::spikefish_tick(&mut ctx, &mut caster)),
+                925 => Some(ticks::spikefish_tick(&mut ctx)),
                 927 => Some(ticks::juggernaut_tick(&mut ctx, &mut victim, None)),
                 949 => Some(ticks::water_crystals_tick(&mut ctx, &mut victim, None)),
                 // --- player Seru 0909..0913 ---

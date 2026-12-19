@@ -330,14 +330,14 @@ pub fn capture_body_for_action(action_id: u8) -> Option<(u32, u32)> {
 /// (`0x801F6AC4` seeds it, `0x801F7AB0` clears it in the terminal arm), and
 /// two animation-rate stores.
 ///
-/// Ported: the bound, the phase walk, the stage/restage pair and the
-/// `ctx+0x278` discipline. Not ported: the packet arms, which are most of the
-/// body.
+/// Ported: the bound, the phase walk and the `ctx+0x278` discipline (the flee
+/// staging is the outcome arm's, `World::run_cast_module_code`). Not ported:
+/// the packet arms, which are most of the body.
 ///
 /// Wired: `World::run_cast_module_code`.
 ///
 /// PORT: FUN_801F6A00 (phase machine + staging; packet arms unported)
-pub fn spikefish_tick(ctx: &mut CastModuleCtx, caster: &mut CastActorState) -> CastTickStep {
+pub fn spikefish_tick(ctx: &mut CastModuleCtx) -> CastTickStep {
     // Arm 9 is terminal: it clears `ctx+0x278` and the busy register
     // (`0x801F7AA0..0x801F7AB0`) without advancing.
     if ctx.phase == SPIKEFISH_TERMINAL_ARM {
@@ -348,9 +348,6 @@ pub fn spikefish_tick(ctx: &mut CastModuleCtx, caster: &mut CastActorState) -> C
         if c.phase == 0 {
             c.ctx_278 = 0;
         }
-        if c.phase == SPIKEFISH_STAGE_ARM {
-            stage_clip(caster, caster.staged_anim);
-        }
         false
     })
 }
@@ -358,10 +355,6 @@ pub fn spikefish_tick(ctx: &mut CastModuleCtx, caster: &mut CastActorState) -> C
 /// PROT 0925's terminal arm (`0x801F7AA0`), which ends the module on its
 /// first tick.
 pub const SPIKEFISH_TERMINAL_ARM: u8 = 9;
-
-/// The arm PROT 0925 stages its clip from (`sb t0, 0x1da(v0)` at
-/// `0x801F7448`, inside the arm the head table's word 5 reaches).
-pub const SPIKEFISH_STAGE_ARM: u8 = 5;
 
 /// The PROT 0925 arm whose exit carries the flute's outcome: the flee
 /// staging on an ordinary fight and, on every fight, the round tail
@@ -434,7 +427,8 @@ pub fn spikefish_round_tail(ctx: &mut CastModuleCtx, party: &mut [CastActorState
 /// Twelve phase arms behind `sltiu a1, 0xc` (`0x801F6AA8`) through the table
 /// at `0x801F69E8` - base `+0x10`, i.e. the head table starts four words in,
 /// which is why a reader that assumes file `+0` misses it. Five `+0x1DA`
-/// stages against four restage bumps (the unpaired one is `0x801F7350`,
+/// stages, all on the creature (`s2`, seat 7, loaded at `0x801F6AA4`) but the
+/// kill's on the victim, against four restage bumps (the unpaired one is `0x801F7350`,
 /// which writes the staged clip and the animation rate in the same pair of
 /// instructions), ten `+0x21D` animation-rate stores, three `ctx+0x278`
 /// writes and no damage wrapper.
@@ -451,17 +445,18 @@ pub fn spikefish_round_tail(ctx: &mut CastModuleCtx, party: &mut [CastActorState
 /// `0x801F6CFC..0x801F6D10`) and arm 9's banner (the module's own "Ultimate
 /// Rave" string at `0x801F69D8` only off the kill path).
 ///
-/// Ported: the bound, the phase walk, the stage/restage pairs and the finale
-/// HP zero on the kill path (`kill`, the host's arm-0 draw). Not ported: the
-/// packet and camera arms.
+/// Ported: the bound, the phase walk and the finale's HP zero and knockdown
+/// on the kill path (`kill`, the host's arm-0 draw). The creature's clips are
+/// the director's (`ultimate_rave_direct`). The caster's are nobody's: its
+/// idle runs on under the hide, and the Done band draws it there. Not
+/// ported: the packet and camera arms.
 ///
 /// Wired: `World::run_cast_module_code`.
 ///
-/// PORT: FUN_801F6A18 (phase machine + staging + the finale HP zero; packet
-/// arms unported)
+/// PORT: FUN_801F6A18 (phase machine + the finale HP zero; packet arms
+/// unported)
 pub fn ultimate_rave_tick(
     ctx: &mut CastModuleCtx,
-    caster: &mut CastActorState,
     victim: &mut CastActorState,
     kill: bool,
 ) -> CastTickStep {
@@ -478,8 +473,6 @@ pub fn ultimate_rave_tick(
             victim.anim_rate = 2;
             let knockdown = victim.knockdown_anim;
             stage_clip(victim, knockdown);
-        } else {
-            stage_clip(caster, caster.staged_anim);
         }
         false
     })
