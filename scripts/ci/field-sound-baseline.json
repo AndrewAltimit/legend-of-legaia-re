@@ -25,6 +25,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "garmel_songi": {
@@ -51,6 +57,12 @@
         "retail": 0,
         "paired": 0,
         "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 8,
         "engine_only": 0
       }
     },
@@ -79,6 +91,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "house_in": {
@@ -105,6 +123,12 @@
         "retail": 1,
         "paired": 1,
         "widest": 1,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
         "engine_only": 0
       }
     },
@@ -133,6 +157,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "inn_stay": {
@@ -160,6 +190,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "karisto_fight": {
@@ -183,6 +219,12 @@
         "engine_only": 0
       },
       "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
         "retail": 0,
         "paired": 0,
         "widest": 0,
@@ -214,6 +256,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
       }
     },
     "kor5_436": {
@@ -237,6 +285,12 @@
         "engine_only": 0
       },
       "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
         "retail": 0,
         "paired": 0,
         "widest": 0,
@@ -268,6 +322,12 @@
         "paired": 4,
         "widest": 2,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 3,
+        "engine_only": 0
       }
     },
     "korout_to_kor": {
@@ -291,6 +351,12 @@
         "engine_only": 0
       },
       "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
         "retail": 0,
         "paired": 0,
         "widest": 0,
@@ -322,6 +388,12 @@
         "paired": 1,
         "widest": 2,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
       }
     },
     "nivora_intro": {
@@ -349,6 +421,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 15,
+        "paired": 15,
+        "widest": 2,
+        "engine_only": 0
       }
     },
     "npc16_talk": {
@@ -372,6 +450,12 @@
         "engine_only": 0
       },
       "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
         "retail": 0,
         "paired": 0,
         "widest": 0,
@@ -403,6 +487,12 @@
         "paired": 1,
         "widest": 2,
         "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 4,
+        "engine_only": 0
       }
     },
     "shop_leave": {
@@ -428,6 +518,12 @@
       "emitter": {
         "retail": 0,
         "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 1,
+        "paired": 1,
         "widest": 0,
         "engine_only": 0
       }

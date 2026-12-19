@@ -274,9 +274,9 @@
       "recording": "824e5fabfdf3",
       "ops": 145,
       "made": 139,
-      "last": 1,
-      "widest": 1,
-      "camera": 52,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
       "vsyncs": 6685,
       "scenes": 1
     },
@@ -496,7 +496,7 @@
       "made": 25,
       "last": 0,
       "widest": 0,
-      "camera": 2,
+      "camera": 0,
       "vsyncs": 3469,
       "scenes": 1
     },
@@ -506,7 +506,7 @@
       "made": 22,
       "last": 0,
       "widest": 0,
-      "camera": 2,
+      "camera": 0,
       "vsyncs": 1404,
       "scenes": 1
     },
@@ -543,7 +543,7 @@
     "tunnelc_p2_6": {
       "recording": "fb2ca78e12e2",
       "ops": 31,
-      "made": 13,
+      "made": 30,
       "last": 0,
       "widest": 0,
       "camera": 0,
@@ -566,7 +566,7 @@
       "made": 35,
       "last": 0,
       "widest": 1,
-      "camera": 27,
+      "camera": 183,
       "vsyncs": 2199,
       "scenes": 1
     },
@@ -606,7 +606,7 @@
       "made": 38,
       "last": -1,
       "widest": 2,
-      "camera": 549,
+      "camera": 547,
       "vsyncs": 2336,
       "scenes": 1
     },

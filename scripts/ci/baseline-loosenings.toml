@@ -3465,3 +3465,28 @@ changes = [
   ["states/koin3_disco_king_points_box/view_window", 1.0, "absent"],
   ["states/shiny_refactor_gimard_precast/image", 0.952, 0.95],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Superseded by gaza2_card_first_menu_displayed, the original's own frame recaptured with its displayed-frame sidecar: the same 1906 pixels differ until the menu glide stands on the sidecar's camera (pitch 15 and yaw 4090 on the pass the screen shows), and then none do. The original state holds no record of that camera."
+changes = [
+  ["pixels/gaza2_card_first_menu", 0.9734, "absent"],
+  ["states/gaza2_card_first_menu/battle_party", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/bgm", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/camera", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/enemies", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/enemy_hp", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/flags", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/image", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/inventory", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/mode", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/phase", 1.0, "absent"],
+  ["states/gaza2_card_first_menu/scene", 1.0, "absent"],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "A record spawned by the last actor on the list now waits a frame, as retail's does, and its spawn lands on retail's vsync. The 27 was two errors cancelling: with the spawn exact, the frame price shows on its own, 721 to 728 hblanks from vsync 1509 where retail reads 717 to 719 under the 720 threshold."
+changes = [
+  ["films/uru_p2_30/camera", 27, 183],
+]
