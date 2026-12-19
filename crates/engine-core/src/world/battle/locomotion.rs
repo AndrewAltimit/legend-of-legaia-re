@@ -2177,6 +2177,31 @@ mod tests {
         );
     }
 
+    /// The separation pass reads a seat's colour word and no node flag: a
+    /// monster the flee halted draws nothing and still pushes the runners,
+    /// where a seat hidden on a zero word pushes nobody.
+    #[test]
+    fn a_halted_monster_still_parts_the_runners() {
+        let moved = |halted: u8| {
+            let mut w = World::new();
+            w.toggles.battle_sm_frame_cadence = false;
+            w.enter_battle(1, 1);
+            w.party.active_party = vec![0];
+            for i in 0..2 {
+                w.actors[i].battle.liveness = 1;
+                w.actors[i].move_state.world_x = 40 * i as i16;
+                w.actors[i].move_state.world_z = -800;
+            }
+            w.hide_battle_seat(1);
+            w.battle.flee_halted = halted;
+            w.tick_battle_locomotion();
+            w.tick_battle_separation();
+            w.actors[0].move_state.world_x != 0
+        };
+        assert!(moved(1 << 1));
+        assert!(!moved(0));
+    }
+
     #[test]
     fn separation_is_a_no_op_on_authored_seats_and_fires_on_overlap() {
         let mut w = battle_world();
