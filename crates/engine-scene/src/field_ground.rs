@@ -289,6 +289,26 @@ pub fn is_flat_far_bucket_ref(r: &[f32; 8]) -> bool {
     r[1] > r[3]
 }
 
+/// Whether every cell from `cell` to the 4:3 window, on each axis it lies
+/// outside of, draws ([`crop_indices`]); `runs` holds the answers found.
+fn on_a_run(
+    cells: &crate::field_view_window::ViewCells,
+    grid: &std::collections::HashMap<(i32, i32), bool>,
+    runs: &mut std::collections::HashMap<(i32, i32), bool>,
+    cell: (i32, i32),
+) -> bool {
+    if let Some(&known) = runs.get(&cell) {
+        return known;
+    }
+    let run = cells
+        .ground_toward_window(cell.0, cell.1)
+        .into_iter()
+        .flatten()
+        .all(|n| grid.get(&n).copied().unwrap_or(true) && on_a_run(cells, grid, runs, n));
+    runs.insert(cell, run);
+    run
+}
+
 /// Crop an already-built ground index list to this frame's visible cells: keep
 /// each quad (six indices, as [`render_indices`] or the builder emits them)
 /// whose cell the ground emitters visit
@@ -308,7 +328,13 @@ pub fn crop_indices(
     let Some(cells) = cells else {
         return indices.to_vec();
     };
+    // Under a widescreen guard, each cell with a quad and whether it draws:
+    // a grown one draws only on an unbroken run of drawn cells from the 4:3
+    // window ([`crate::field_view_window::ViewCells::ground_toward_window`]).
+    // A cell the map has no quad for breaks no run.
+    let mut grid: std::collections::HashMap<(i32, i32), bool> = Default::default();
     let mut out = Vec::with_capacity(indices.len());
+    let mut kept: Vec<((i32, i32), &[u32])> = Vec::new();
     for quad in indices.chunks(6) {
         let Some(&base) = quad.iter().min() else {
             continue;
@@ -324,7 +350,17 @@ pub fn crop_indices(
             corners[n] = *p;
             n += 1;
         }
-        if cells.ground_quad_visible(col, row, &corners[..n]) {
+        let drawn = cells.ground_quad_visible(col, row, &corners[..n]);
+        if cells.column.is_some() {
+            grid.insert((col, row), drawn);
+        }
+        if drawn {
+            kept.push(((col, row), quad));
+        }
+    }
+    let mut runs = std::collections::HashMap::new();
+    for (cell, quad) in kept {
+        if on_a_run(cells, &grid, &mut runs, cell) {
             out.extend_from_slice(quad);
         }
     }

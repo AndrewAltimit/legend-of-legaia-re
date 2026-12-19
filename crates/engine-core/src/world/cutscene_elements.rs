@@ -298,8 +298,17 @@ impl World {
                         };
                     }
                     [scene.camera_x, scene.camera_y] = centre;
+                    let legaia_engine_field::ambient_emitter::SceneSpan {
+                        x_min,
+                        y_min,
+                        x_max,
+                        y_max,
+                    } = scene.span;
+                    let span = [x_min, y_min, x_max, y_max];
                     emitter.step_with(scene, &mut rand, |p, rand| {
-                        fog.spawn(p.x, p.y, window, trig, rand);
+                        if fog.spawn(p.x, p.y, window, trig, rand) {
+                            fog.spawn_beside([p.x, p.y], span, window, trig);
+                        }
                         frame.particles.push(p);
                     });
                 }

@@ -158,6 +158,15 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   It holds no slot, draws no `rand()` and never reaches the quad count the
   frame-cost model prices; a widened host draws its sheets beside the
   pool's (`HostView::fog_prims_spanning`).
+- Fog on the ground the view gains. The emitter names tiles of the 4:3
+  view's window alone, so past the old edge the fog thinned to a tenth. Each
+  sheet the spawner seats therefore seats a margin sheet on either side, one
+  sampled rectangle on along the map axis nearer the view's sides
+  (`FogPool::spawn_beside`): the rectangles tile the ground, so the margins
+  get the sheets a tile that the window gets, its cap included. They draw
+  on a random stream of their own. The walk-region box holds them as it
+  holds the pool's, so fog still ends where the region does (`vell`'s left,
+  `vozz`'s and `map03`'s right, both sides of `chitei2`'s corridor).
 
 <a id="the-window-grows-across-the-line-of-sight"></a>
 
@@ -195,7 +204,12 @@ margins fill and the column is the 4:3 frame; a cell that straddles the
 column's edge stays out, as it does at 4:3.
 
 The floor runs on past an edge the window holds
-(`wide_ground_window`), under the same guard. The overworld keeps the even
+(`wide_ground_window`), under the same guard. A grown ground cell draws only
+where every cell from it to the 4:3 window draws
+(`field_ground::crop_indices`, `ViewCells::ground_toward_window`). The guard
+leaves out a cell that straddles the column's edge, and a cliff behind such a
+cell hung in `retona` `P2[10]`'s sky as a slab with a strip of sky under it.
+A cell the map has no quad for breaks no run. The overworld keeps the even
 growth with retail's far edge.
 
 ## Other passes
