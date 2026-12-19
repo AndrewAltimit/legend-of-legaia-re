@@ -342,6 +342,9 @@ Pass by pass, both sides run `71` passes of the `0x20` and differ on two.
 The term prices the eighteenth `722`, over the step-`4` edge, where retail's costs `714` and stays at step `3`.
 Retail's forty-eighth (vsync `511`, as `ctx[+0x87C]` wraps to `0`) stores the clamp between neighbours of `704` and `703` and runs four vsyncs, where the term prices `716`.
 Each flips the phase of an emitter that draws four words on every second pass at step `3` and on every pass at step `4`, and the two flips leave the surplus of four.
+
+Neither pass is the per-path term's own error. It reprices the primitives alone, and on these frames (four bodies, two ghosts, `96` shadow packets, `132` grid cells) the rest of the fitted line stands `12` hblanks over the grounded table, which reads retail's cost within `3`: the shadow unit holds `42` hblanks where the ring build costs `14.5`, the grid `112` where the walk costs `97`, and the bodies' draws and decodes `61` where they cost `77`.
+Retail's heavy pass is the one that binds the attacker's idle clip again (`+0x1D9` goes from the art's `17` to `0` on vsync `512`), a decode neither price carries more than `2.5` hblanks of.
 Grade `capture`.
 
 Gaza's short section has another cause, which the per-path term does not move.
@@ -363,11 +366,16 @@ Grade `capture`.
 #### Gaza's results commit pass
 
 `gaza2_s81_kill`'s results hold runs `255` ticks for retail's `256`, the one results hold of the set off retail's length on a win.
-The vsync is the pose's commit pass, the second of the hold: retail's frame `705` spans five vsyncs (`1889..1893`) and stores the clamp between entries of `569` and `567`, and the port prices that pass `1036` hblanks and runs it four.
-The pose is `0x13`, the only film of the set to deal it.
-The cue `573` rings on that pass on both sides (`+5` against `+3`, retail's drain two vsyncs into its longer frame).
-A per-frame hblank count of the pass (the ring clamps it) would say which term is short: the pose record's decode or the pass's own work.
-Grade `capture`.
+The vsync is the pose's commit pass, the second of the hold. A `--gpu-cost` recording reads that frame `1059` hblanks unclamped where the port prices `1036`, under the fifth vsync.
+
+The short term is the vblank interrupts the frame takes, not the decode or the sequencer.
+Marks on the reader's call and return (`0x8004BCC8`, `0x8004BCD0`) span `529.9` hblanks with two vblanks inside; Gala's `0x13` is `462711` reader steps, `489.0` at the reader's rate, so the two interrupts take `40.9`.
+The same marks on `jou_gala_ironhead_kill` (Gala's `0x11`, `446053` steps) span `493.8`, `22.4` for two, which is the port's `11.6` each (`derived_cost::VBLANK_IRQ_CYCLES`).
+On both, the sound driver's calc `FUN_80062F98` is entered `8.0` hblanks into the interrupt, so the difference is the calc and what follows it: about `12.5` hblanks a vblank under Gaza's score against `3.2`.
+The frame also reaches a fourth vblank, `1037.4` hblanks in, which the port's edge count (`work / 263`) does not: retail's frame opens `12` hblanks past a vblank.
+Outside its decode the frame costs what its neighbours do (`525.9` against `525.5` and `527.7`), and the sequencer's pass reads `1.8`.
+
+What the calc spends under that score is not measured; a mark on its return would give it. Grade `capture`.
 
 #### CD reads at the end of a battle
 
