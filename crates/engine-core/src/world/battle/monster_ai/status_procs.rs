@@ -385,6 +385,10 @@ impl World {
         // the frame covers it. `ctx[+0x18] = 0x5B` right behind the call
         // (`0x801F7198..0x801F719C`).
         self.battle_ctx.message_id = legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT;
+        // The same byte is the element the Done band's teardown unloads
+        // first (`0x801E6178`), so the bar sinks there.
+        self.battle_ctx.action_ui_element =
+            legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT;
         self.battle.message_bar_glide = Some(
             legaia_engine_battle_vm::battle_commit_log::LogLaunch::new(false),
         );

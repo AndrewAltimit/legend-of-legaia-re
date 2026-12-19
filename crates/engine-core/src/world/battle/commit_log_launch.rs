@@ -65,6 +65,18 @@ impl World {
                         t => t,
                     });
             }
+            // The message bar a module or the steal left in `ctx[+0x18]`:
+            // the teardown's first unload (`lbu v0,0x7(s5)` /
+            // `jal 0x801D8DE8` / `li a1,0x1` at `0x801E6178..0x801E618C`)
+            // spawns it at seat B and glides it down to seat A with its line
+            // still on it, the pass the Done countdown first reads under
+            // `0xC`. `World::tick_steal_caption` retires it once landed.
+            if element == legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT
+                && self.battle.steal_caption.is_some()
+                && !self.battle.message_bar_glide.is_some_and(|g| g.inbound)
+            {
+                self.battle.message_bar_glide = Some(LogLaunch::new(true));
+            }
             self.note_action_hud_close(element);
             return;
         }
