@@ -107,7 +107,7 @@ fn ladder_env() -> Option<(PathBuf, PathBuf)> {
         eprintln!("[skip] no DISPLAY / WAYLAND_DISPLAY - play-window needs a wgpu surface");
         return None;
     }
-    let out = std::env::temp_dir().join("legaia-w5-native-minigame");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-minigame");
     std::fs::create_dir_all(&out).expect("scratch dir");
     Some((disc, out))
 }
