@@ -368,14 +368,19 @@ Grade `capture`.
 `gaza2_s81_kill`'s results hold runs `255` ticks for retail's `256`, the one results hold of the set off retail's length on a win.
 The vsync is the pose's commit pass, the second of the hold. A `--gpu-cost` recording reads that frame `1059` hblanks unclamped where the port prices `1036`, under the fifth vsync.
 
-The short term is the vblank interrupts the frame takes, not the decode or the sequencer.
+The short term is the vblank interrupts the frame takes, not the decode.
 Marks on the reader's call and return (`0x8004BCC8`, `0x8004BCD0`) span `529.9` hblanks with two vblanks inside; Gala's `0x13` is `462711` reader steps, `489.0` at the reader's rate, so the two interrupts take `40.9`.
 The same marks on `jou_gala_ironhead_kill` (Gala's `0x11`, `446053` steps) span `493.8`, `22.4` for two, which is the port's `11.6` each (`derived_cost::VBLANK_IRQ_CYCLES`).
-On both, the sound driver's calc `FUN_80062F98` is entered `8.0` hblanks into the interrupt, so the difference is the calc and what follows it: about `12.5` hblanks a vblank under Gaza's score against `3.2`.
+On both, the sound driver's calc `FUN_80062F98` is entered `8.0` hblanks into the interrupt, so the difference is the calc.
+Marks on its entry, its end (`0x800631D0`) and each slot's calls price it at `3.4` hblanks on a vblank whose score reads no event, under both scores.
+Of the two vblanks inside Gaza's reader one is a beat: its calc runs `19.3` hblanks, `16.0` of them in one slot's sequencer pump (`0x80063068` to `0x80063070`, `FUN_80063974`), and the other runs `6.7`.
+With the two entries that makes `42.0`, against the `40.9` the span leaves.
+(The marks are a second recording of the film. Its stream dealt another pose, but its vblanks fall within `61` cycles of the first's and the score stands on the same event.)
+The calc reaches `22`..`32` hblanks on other beats of both films, and its mean over a state is `3.4`..`9.4`.
 The frame also reaches a fourth vblank, `1037.4` hblanks in, which the port's edge count (`work / 263`) does not: retail's frame opens `12` hblanks past a vblank.
 Outside its decode the frame costs what its neighbours do (`525.9` against `525.5` and `527.7`), and the sequencer's pass reads `1.8`.
 
-What the calc spends under that score is not measured; a mark on its return would give it. Grade `capture`.
+So the port's price lacks the notes a vblank dispatches: `VBLANK_IRQ_CYCLES` is the quiet interrupt. A price per event the pump reads, on the vblank the port's own sequencer reads it, would close the pass; the cost per event is not measured. Grade `capture`.
 
 #### CD reads at the end of a battle
 
