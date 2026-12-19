@@ -1513,7 +1513,7 @@ impl World {
     /// |---|---|---|
     /// | 0..=2 (`0x801F6B18`, `0x801F6D74`) | every pass | every party seat hidden, and seat `i` for each living monster `3 + i` (the row loop's index slip) |
     /// | 3, 5 | pass | the creature put where the director stood it |
-    /// | 7 (`0x801F7300`) | pass | the victim shown |
+    /// | 7 (`0x801F73E0`) | pass | the victim shown on the neutral word |
     /// | 11 (`0x801F77A4`) | every pass | the creature rising, `+0x36 += 4 * step`; under `0x81` its fade `+0x21C = 2` |
     pub(in crate::world::battle::cast_band) fn apply_rave_writes(
         &mut self,
@@ -1566,7 +1566,7 @@ impl World {
             && passed
             && let Some(a) = self.actors.get_mut(usize::from(victim))
         {
-            a.battle.render_color = 0;
+            a.battle.render_color = WORD_NEUTRAL;
             a.battle.render_flag = 0;
         }
         // The victim's rate beside the creature's: arm 8's pass freezes it
