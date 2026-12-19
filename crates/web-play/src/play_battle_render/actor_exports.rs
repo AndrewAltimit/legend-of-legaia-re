@@ -93,7 +93,8 @@ impl LegaiaRuntime {
     /// (`battle_body_blend::apply_flat_bank_colours`, the native window's
     /// `build_battle_ghost_uploads`).
     pub fn play_battle_actor_ghost_rgba(&self, i: u32) -> Vec<u8> {
-        self.battle_render
+        let mut out = self
+            .battle_render
             .as_ref()
             .and_then(|b| b.actors.get(i as usize))
             .map(|a| {
@@ -104,7 +105,15 @@ impl LegaiaRuntime {
                 );
                 out
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // The stream is uploaded once a fight, so a ghost's light-source rows
+        // take the word of a neutral body's ghost.
+        self.shade_lit_rows(
+            i,
+            [0x80 - legaia_engine_battle::battle_afterimage::GHOST_COLOR_DECAY; 3],
+            &mut out,
+        );
+        out
     }
 
     /// Per-vertex TMD object ids (the pose rig); empty = the upload is

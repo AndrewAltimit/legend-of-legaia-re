@@ -652,6 +652,75 @@ fn dim_battle_colours(
     Some(plan.dimmed_vertices(&ids))
 }
 
+/// Shade a battle body's **light-source rows** (TMD group flags
+/// `0x10..=0x17`) in its packet-colour stream `colors`, and return their
+/// corners, which draw on that colour alone; `None` for a body without one.
+///
+/// The body draw `FUN_80048A08` loads no light matrix. The GTE holds the last
+/// one the switch into the battle loaded: the mode initialiser `FUN_8001DCF8`
+/// stores the trio (`0x8001E0A4..0x8001E0C4`), and `FUN_800172C0` builds the
+/// matrix over it while the fight loads (`jal 0x8005B648` at `0x800172F8`). A
+/// battle frame's own view build `FUN_80026F50` loads none. So the matrix is
+/// [`FieldLight::MODE_INIT`]'s in every fight, and no bone or facing turns it:
+/// a face keeps one shade through every pose, its own normal's. One effect
+/// model would replace it (`etmd.dat` entry 2, flags `0x12`, through
+/// `FUN_8001ADA4`); that is not modelled.
+///
+/// `RGBC` is the draw's colour word (`+0x74`, a Rot-dimmed object's quartered
+/// one) times the object's colour, and the leaf runs `NCCS` / `NCCT` with no
+/// `DPCS` behind it (`FUN_8004409C`), so the body's blend `+0x78` never
+/// reaches these corners: they leave the draw's cue out, as a dimmed limb's do.
+///
+/// [`FieldLight::MODE_INIT`]: legaia_render_kernels::field_light::FieldLight::MODE_INIT
+// PORT: FUN_80048A08 (the light-source objects' shade, through FUN_80043390's lit leaves)
+// REF: FUN_8001DCF8, FUN_800172C0, FUN_80026F50, FUN_8001ADA4, FUN_8004409C
+pub fn shade_battle_lit_rows(
+    world: &World,
+    actor_idx: usize,
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    draw_colour: [u8; 3],
+    colors: &mut [[u8; 3]],
+) -> Option<Vec<bool>> {
+    use legaia_render_kernels::field_light as fl;
+    let lit = legaia_tmd::mesh::tmd_lit_vertices(tmd, raw)?;
+    if lit.len() != colors.len() {
+        return None;
+    }
+    // A dimmed object's word (`0x80048D68..0x80048DA8`), by its draw channel.
+    let dim = world
+        .battle_limb_dim_plan(actor_idx, tmd.objects.len())
+        .map(|plan| {
+            let channels = battle_live_object_channels(world, actor_idx);
+            let ids = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1;
+            let dimmed: Vec<bool> = ids
+                .iter()
+                .map(|&o| {
+                    let c = channels.as_ref().and_then(|c| c.get(o as usize));
+                    plan.is_dimmed(c.copied().unwrap_or(o))
+                })
+                .collect();
+            (dimmed, plan.far)
+        });
+    let light = fl::FieldLight::MODE_INIT;
+    let matrix = light.light_matrix();
+    for (i, (c, v)) in colors.iter_mut().zip(&lit).enumerate() {
+        let Some(v) = v else { continue };
+        let word = match &dim {
+            Some((dimmed, far)) if dimmed.get(i) == Some(&true) => *far,
+            _ => draw_colour,
+        };
+        *c = fl::nccs(
+            &matrix,
+            &fl::LIGHT_COLOUR_MATRIX,
+            light.back,
+            fl::staged_rgbc(word, v.object_rgb),
+            v.normal,
+        );
+    }
+    Some(lit.iter().map(Option::is_some).collect())
+}
+
 /// The dimmed corners of body `actor_idx`'s untextured half (the stream
 /// [`battle_body_color_mesh`] walks), `None` when nothing dims: the corners
 /// [`battle_body_color_mesh_placed`] dims, which draw on the Rot cue in

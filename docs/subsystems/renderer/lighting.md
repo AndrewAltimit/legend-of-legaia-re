@@ -135,6 +135,44 @@ kingdom overworld packs carry no light-source rows, so the world-overview
 page has nothing to shade. The prologue legs shade like any scene: their dim
 ambient is the scene-load back colour.
 
+### Light-source rows in battle
+
+One battle model carries light-source rows: Gala's weapon `0x19`, two objects
+of flags `0x11`. No other equipment record of the four player files has one,
+and no monster mesh does.
+
+The body draw `FUN_80048A08` sends those objects to `FUN_8004409C` and loads no
+light matrix. What the GTE holds is the last matrix the switch into the battle
+loaded:
+
+| Step | Routine | Light matrix |
+|---|---|---|
+| The mode switch | `FUN_8001DCF8` | stores the trio `(0x994, 0x8B4, -0x62C)` and back colour `0x202020`, and loads the trio's matrix (`0x8001E0F4`) |
+| While the fight loads | `FUN_800172C0` | rebuilds it with the half turn on X, as in the field (`0x800172F8`) |
+| Every battle frame | `FUN_80026F50` | loads none |
+
+So every fight shades under one fixed matrix, and no bone or facing is folded
+in: the light meets the object's own normal, and a face keeps its shade through
+every pose. `RGBC` is the body's colour word `+0x74` (a rotted limb's quartered
+word) times the object's colour. The leaf issues no `DPCS`, so the body's
+distance fade `+0x78` does not reach these faces.
+
+Evidence: `autorun_battle_light_matrix.lua` logs each load and each lit leaf
+entry in order, over a switch from `karisto_sol_pre_encounter` and over
+`battle_jou_party_gala_back_punch_x3_open`, whose leaves all read the same
+registers. Control registers `8..12` hold the same five words in all `429`
+battle save states of the PCSX-Redux library. Shaded this way the weapon's
+frames in that film match retail's to the pixel.
+
+Port: `engine-world-views::battle_draws::shade_battle_lit_rows`, on both hosts,
+for the live body and its after-images.
+
+Not modelled: entry 2 of the effect-model library (`etmd.dat`, flags `0x12`) is
+also a light-source model. `FUN_8001ADA4` loads a matrix folded with the part's
+rotation for it, which would then stay for Gala's weapon. Effect codes `0x25`
+to `0x28` draw it, and the one move-power record that names them is record 3
+(actions `0x06`, `0xCC`, `0xEC`).
+
 ## The baked colour word and the depth cue
 
 Every other primitive carries a colour word `[R][G][B][GP0 code]`. The code
@@ -212,9 +250,9 @@ and compares its `COLOR_0` accessors against the stream the canvas uploads.
 
 ## Lit handlers and the overworld
 
-The lit kinds 8..11 run for field light-source rows and, as far as capture
-shows, for nothing else. Battle, summon and `map01` samples never catch them,
-and the `map01`-class world map dispatches through its own jump table
+The lit kinds 8..11 run for field light-source rows and for the one
+[battle weapon](#light-source-rows-in-battle) that has them. Other battle,
+summon and `map01` samples never catch them, and the `map01`-class world map dispatches through its own jump table
 (`0x801F8968` to the 0901 overlay's emit leaves), so it never reaches the
 SCUS handlers. Not the kingdom slot-4 "landmark meshes": slot 4 is an ANM
 animation bank with no geometry

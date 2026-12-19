@@ -152,6 +152,27 @@ pub fn tmd_to_vram_mesh_posed_rot_lit(
     tmd_to_vram_mesh_posed_placed(tmd, buf, bone_offsets, None)
 }
 
+/// Each textured vertex's [`super::LitVertex`] with its normal as the TMD holds
+/// it, index-aligned with every textured builder's vertices; `None` for a model
+/// without a light-source row (group flags `0x10..=0x17`), which costs a walk
+/// of the group headers alone.
+pub fn tmd_lit_vertices(tmd: &Tmd, buf: &[u8]) -> Option<Vec<Option<super::LitVertex>>> {
+    has_lit_rows(tmd, buf).then(|| tmd_to_vram_mesh_posed_rot_lit(tmd, buf, &[]).1)
+}
+
+/// Whether any group of the model is a light-source row (flags
+/// `0x10..=0x17`), read off the group headers.
+pub fn has_lit_rows(tmd: &Tmd, buf: &[u8]) -> bool {
+    tmd.objects.iter().any(|o| {
+        legaia_prims::group_headers_lenient_iter(
+            buf,
+            o.primitives_byte_offset,
+            o.primitives_byte_size,
+        )
+        .any(|h| (0x10..=0x17).contains(&h.flags))
+    })
+}
+
 /// [`tmd_to_vram_mesh_posed_rot`] with each vertex's position taken from
 /// `place(object, vertex)` instead of the `f32` rigid transform: the hook a
 /// host uses to put a posed body's vertices where the GTE's integer pipeline

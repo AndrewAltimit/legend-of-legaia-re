@@ -6,6 +6,7 @@
 //! `cargo test -p legaia-engine-world-views --test integration <name>::`.
 
 mod battle_draws;
+mod battle_lit_weapon_disc;
 mod battle_party_clip_morph_disc;
 mod battle_variant_draw_disc;
 mod field_lit_rows_cave01_disc;

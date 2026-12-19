@@ -12,6 +12,17 @@ use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 /// [`PlayWindowApp::cutscene_view`].
 pub(in crate::window) type CutsceneCam = ([f32; 3], f32, f32, f32, f32, [f32; 3]);
 
+/// Add the corners `more` marks to a per-vertex cue-skip list (empty = none).
+fn merge_cue_skip(skip: &mut Vec<bool>, more: &[bool]) {
+    if skip.is_empty() {
+        skip.extend_from_slice(more);
+    } else {
+        for (k, m) in skip.iter_mut().zip(more) {
+            *k |= m;
+        }
+    }
+}
+
 /// The scripted shot as the resolver's view type.
 fn cutscene_view(cam: CutsceneCam) -> legaia_engine_camera::psx_camera::FieldCameraView {
     let (focus, pitch, yaw, roll, h, tr_eye) = cam;
@@ -1096,6 +1107,21 @@ impl PlayWindowApp {
                 plan.apply_body_blend_on(&mut vmesh.cba_tsb, fans);
                 if !fans {
                     plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
+                    // The browser page's twin is `web-play::play_battle_limb_dim`.
+                    if let Some(lit) =
+                        legaia_engine_world_views::battle_draws::shade_battle_lit_rows(
+                            &self.session.host.world,
+                            ai,
+                            tmd,
+                            raw,
+                            legaia_engine_battle_vm::battle_actor_draw::colour_rgb(
+                                plan.draw_colour,
+                            ),
+                            &mut vmesh.colors,
+                        )
+                    {
+                        merge_cue_skip(&mut cue_skip, &lit);
+                    }
                 }
             }
             let corners = corner_log.into_inner();
@@ -1855,13 +1881,30 @@ impl PlayWindowApp {
                 bb::apply_flat_bank(&mut vmesh.cba_tsb);
                 bb::apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
             }
-            match r.upload_vram_mesh(
+            // Its light-source rows shade under the ghost's own word, as the
+            // live body's do under its.
+            let lit = if g.shatter.is_none() {
+                legaia_engine_world_views::battle_draws::shade_battle_lit_rows(
+                    world,
+                    i,
+                    tmd,
+                    raw,
+                    g.color,
+                    &mut vmesh.colors,
+                )
+                .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            match r.upload_vram_mesh_linked(
                 &vmesh.positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
                 &vmesh.normals,
                 &vmesh.colors,
                 &vmesh.indices,
+                None,
+                &lit,
             ) {
                 Ok(mesh) => {
                     // Same placement law as the live battle body
