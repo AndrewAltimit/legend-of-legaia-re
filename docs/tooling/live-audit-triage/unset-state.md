@@ -51,6 +51,7 @@ A row settles the way any audit row does, from the disassembly:
 | `DevMenuSession::equip_slot_bits` | equip record `+7` through the item table, `0x801E5A58..0x801E5A8C`; weapon bytes `0x8007B42C` | the developer menu's `EQUIP` confirm put every item on the body byte, and Noa's weapon on Vahn's weapon byte |
 | `VictorySequence::pose_actor`, `BattleActionHost::first_monster_id` | `ctx[+0x13]`, stored by the victory arm (`0x801E66EC..0x801E6760`); `DAT_8007BD0C[0]` | the leader struck every win pose, whoever finished the fight, and Songi's two fights posed the wrong seat |
 | `BattleTintInputs::prev_colour`, `prev_weight` | node `+0x74` / `+0x78`, kept by the no-lanes arm of `FUN_8004A908` | a lone scripted monster greyed out at the end of its defeat fade drew with its baked shading instead of the stamp's grey |
+| `DialogState::box_register` (the dropped `FieldEvent::SceneRegisterWrite`) | scene block `+0x10` / `+0x12` / `+0x14`, written by op `0x4F` (`0x801E0C0C`) and read by the pager (`0x801D9958`, `0x801D96B0`) | every caption a script moved or unframed drew framed at the top, and every title card frameless mid-screen |
 
 The short-idle marker was not partial once its missing terms were read off
 the disassembly: the scene-entry arm's warp test is `_DAT_8007B6B0 != 0` (the
@@ -157,6 +158,8 @@ of `FUN_801DC0A0` stores `0xFD`, and nothing increments it.
 | `FieldActorInputs::path_target_present` | it gates `FieldMotionDispatch::run_spline` alone, which no caller reads: the arm it names is the dialogue state machine `FUN_80039B7C`, driven by `World::drive_inline_dialogue` |
 | `DevMenuSession::closed_gate` | `_DAT_8007B868`, the dual-mode word (`dual_mode_gate` above) |
 | `BattleState::forced_monster_ground` | a cast-sequence capture seat, written by the native host's debug seeding through a tuple assignment the tool does not read as a write |
+| `AmbientScene::camera_y` | written beside `camera_x` by an array pattern (`[scene.camera_x, scene.camera_y] = centre` in `World::tick_cutscene_elements`), which the tool does not read as a write |
+| `BattleVoiceCtx::suppress` | `ctx[+0x26B]` is up for the win-pose stream alone, and the pass already declines on the battle-end byte (`World`'s `voice_seek`) |
 | `Sequencer::set_exact_tempo` | an engine option for the score's written tempo; the default is retail's rounded vsync budget (`FUN_80061954`) |
 | `MenuRuntime::open_scene_inn`, `open_inn` | deleted with the whole prompt (`InnSession`, the two menu states, `SceneHost::scene_inn_cost`): retail has no inn screen, a stay is the innkeeper's field-VM record ([`inn.md`](../../subsystems/inn.md)), and only tests opened it |
 | `World::set_hub_equip_mode` | `_DAT_8007BB9C` feeds the equip sub-panel under the entry-list painter (record `7`), which no descriptor on the disc installs ([painter selection](clusters-world-battle-menu.md#what-still-chooses-which-painter-runs)) |
