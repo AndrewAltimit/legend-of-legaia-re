@@ -577,8 +577,8 @@
   /* The hall's own normals (`which`: env or marker); none on a cached WASM
    * without the export, and the faces light it. */
   function danceNormals(rt, which) {
-    const f = `play_mg_dance_${which}_normals`;
-    return typeof rt[f] === 'function' ? rt[f]() : null;
+    if (typeof rt.play_mg_dance_env_normals !== 'function') return null;
+    return which === 'env' ? rt.play_mg_dance_env_normals() : rt.play_mg_dance_marker_normals();
   }
 
   function danceBuildRecords(rt, view, gen) {
