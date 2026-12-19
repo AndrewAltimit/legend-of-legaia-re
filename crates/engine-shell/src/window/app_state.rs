@@ -666,6 +666,10 @@ pub(super) struct PlayWindowApp {
     /// re-places their corners in place instead of walking the TMD again.
     pub(super) npc_exact_place:
         std::collections::HashMap<u8, super::event_handler::NpcExactPlacement>,
+    /// The live after-images' bodies (op `4C 14`, `World::field_clones`), by
+    /// pool slot: one upload per copy, or one placement per redraw under PSX
+    /// mode. Empty on a frame that has none.
+    pub(super) clone_bodies: std::collections::HashMap<u8, super::event_handler::CloneBody>,
     /// The pose and GTE-state buffers a redraw's body placement reuses
     /// (`ExactScratch`), so a re-placed body allocates nothing.
     pub(super) exact_scratch: std::cell::RefCell<super::event_handler::ExactScratch>,

@@ -226,6 +226,12 @@ impl FieldActors {
         self.npcs.as_ref()?.pack.entries.get(i as usize)
     }
 
+    /// The catalog entry of placement `slot`.
+    pub(crate) fn entry_of_slot(&self, slot: u8) -> Option<usize> {
+        let entries = &self.npcs.as_ref()?.pack.entries;
+        entries.iter().position(|e| e.placement.index as u8 == slot)
+    }
+
     /// The scene's actor catalog as JSON:
     /// `{"anm_prot", "npcs": [{"i", "slot", "model", "anim", "nobj", "kind",
     /// "target_map", "dialog", "conditional", "special", "x", "z"}, ...]}`;

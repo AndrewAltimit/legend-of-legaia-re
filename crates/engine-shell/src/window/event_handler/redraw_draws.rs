@@ -96,6 +96,8 @@ pub(super) struct MeshStore<'m> {
     pub npc_exact: &'m std::collections::HashMap<u8, NpcPosedHalves>,
     /// `slot -> this frame's posed halves` out of `npc_pose_cache`.
     pub npc_posed: &'m std::collections::HashMap<u8, &'m NpcPosedHalves>,
+    /// The live after-images' bodies, by pool slot.
+    pub clone_bodies: &'m std::collections::HashMap<u8, super::CloneBody>,
     pub posed: &'m PosedFrame,
 }
 

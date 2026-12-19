@@ -1895,6 +1895,15 @@ impl World {
         };
         glide.state.world_x = x;
         glide.state.world_z = z;
+        let frame = self.clock.display_frames;
+        let from = self
+            .npcs
+            .glide_from
+            .entry(glide.slot)
+            .or_insert((frame, x, z));
+        if from.0 != frame {
+            *from = (frame, x, z);
+        }
         let done = legaia_engine_motion_vm::motion_vm::compass_walk(
             &mut glide.state,
             glide.body0,

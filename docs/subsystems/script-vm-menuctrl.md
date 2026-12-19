@@ -1081,10 +1081,48 @@ on the frame that retires it. Port: `World::appended_actor_ticks_this_walk`.
 
 The node runs `FUN_801D820C` and no other handler, so the rate in `+0x54` stands still.
 
-The draw takes the source's body at the pose and heading it had, through the depth-cued
-leaves, with `+0x74` as the far colour and `+0x78` as the blend: an opaque copy that
-turns toward the colour. Neither host draws it
-([open thread](../reference/open-rev-eng-threads.md#field-after-images)).
+<a id="how-a-clone-is-drawn"></a>
+
+#### How a clone is drawn
+
+A clone is a kind-`1` node (`+0x56`), so the draw walk `FUN_8001ADA4` takes it through
+the animated renderer `FUN_8001B964` as it takes any body. Grade `disassembly`, with the
+node's words read in retail RAM (`kor5` `P2[3]`).
+
+| Question | Answer | Where |
+|---|---|---|
+| Is it semi-transparent? | No. The colour word's top byte carries the blend bits and is zero, so each primitive keeps its own | `FUN_80043390`, `a1 >> 24` |
+| How does it fade? | Toward the colour `+0x74`: the depth-cued leaves take it as the far colour and `+0x78` as `IR0`. At `0` the plain leaves draw an exact copy | `0x8001BC7C`, `0x8001BC80` |
+| How fast? | The rate in `+0x54` times the frame step, each game frame | `FUN_801D820C` |
+| When does it go? | On the frame `+0x78` reaches `0x1000`; that frame draws none | `andi v0,v0,0xa` at `0x8001AE54` |
+| Where does it link? | List `0` is the walk's first: behind the player, ahead of every placement. Its flag word `0x08000880` has no `0x80800000` bit, so it links at its own depth and not ten entries nearer | `0x8001B9B0..0x8001B9CC` |
+| Does it cast a shadow? | No. The blob needs `+0x10 & 0x01020000` | `0x8001BE24` |
+| Which light applies? | Its model's own rows, through the dispatcher every body takes | `FUN_80043390` |
+| Is it culled? | Only by the near reject. Nothing asks the visibility cull, and the allocator clears its bit | `0x8001AE9C`, `0x80021128` |
+
+It stands at the source's `+0x14` and `+0x24` at full scale (`+0x72 = 0x1000`), in the
+pose the source's clip had at `+0x68`. The record runs ahead of the placements in the
+walk, so it copies a source that has not had its own tick: `vozz` `P2[13]`'s first copy
+stands where the dash starts, and its clip, named by an `A2` in the same slice, is one
+step in (cursor `32`). A `4C 42` height of that slice is already in `+0x16`: `noaru`
+`P2[30]`'s second leap leaves its copies at `-1100`.
+
+Port: `World::field_clones` lists the copies and `World::field_clones_drawn` is what both
+hosts draw, the window in `push_placed_actors` and the page through `play_field_clones`.
+The pose is `Actor::clone_pose`, the rank `camera_frame::field_clone_link_rank`. With
+smooth motion on, which draws a body one game frame behind, a copy waits for its source
+to reach it.
+
+Grade `capture`: four films hold the port's copies to retail's nodes, every vsync
+([the clone log](../tooling/walk-film.md#the-clone-log)). The count and the colour match
+for all 51 copies.
+
+| Film | Copies | Same place, yaw and clip cursor |
+|---|---|---|
+| `kor5` `P2[3]` | 16 | 16 |
+| `noaru` `P2[30]` | 12 | 12, on retail's vsyncs |
+| `vozz` `P2[13]` | 16 | 12; four are 8 or 16 cursor units out, two of them by 8 units of place, where the film runs two or three vsyncs late |
+| `urudre3` `P2[0]` | 7 | 5; the last two copy an actor parked off the map |
 
 #### What the disc asks for
 

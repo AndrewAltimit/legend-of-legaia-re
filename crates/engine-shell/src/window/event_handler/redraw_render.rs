@@ -140,6 +140,7 @@ impl PlayWindowApp {
                 npc_morph_static: &self.npc_morph_static,
                 npc_exact: &self.npc_exact,
                 npc_posed: &npc_posed,
+                clone_bodies: &self.clone_bodies,
                 posed: &posed,
             },
             r,

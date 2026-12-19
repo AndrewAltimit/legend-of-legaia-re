@@ -2587,11 +2587,14 @@ impl World {
                 let Some(m) = mesh.filter(|m| m.objects > 0) else {
                     continue;
                 };
-                let at = [
-                    a.move_state.world_x,
-                    a.move_state.world_y,
-                    a.move_state.world_z,
-                ];
+                let at = a.clone_pose.at.map_or(
+                    [
+                        a.move_state.world_x,
+                        a.move_state.world_y,
+                        a.move_state.world_z,
+                    ],
+                    |p| p.pos.map(|c| c as i16),
+                );
                 if gte
                     .as_ref()
                     .is_some_and(|g| walker_near_rejected(g.rtps(at).mac[2], true, false))
@@ -2641,7 +2644,7 @@ impl World {
                     let t = super::field_deco_outcomes::DecoTransform::new(
                         g,
                         at.map(i32::from),
-                        [0, pose.yaw, 0],
+                        pose.at.map_or([0; 3], |p| [p.pitch, p.yaw, p.roll]),
                     );
                     let (c, k) = geom.price(
                         cued,

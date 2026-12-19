@@ -12,7 +12,7 @@
 
   const {
     padMaskOf, azimuthUnits, PLAYER_MESH_ID, A2R, TILE_MESH_BASE,
-    DYN_ACTOR_MESH_BASE, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
+    DYN_ACTOR_MESH_BASE, CLONE_MESH_BASE, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
     FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, FIELD_FX_PART_RUN_BASE, BATTLE_FX_MODEL_BASE,
     uploadFxStream,
   } = window.LegaiaPlayShared;
@@ -652,6 +652,15 @@
          * keeps the f32 pose, the native `LEGAIA_DIAG_FLOAT_ACTORS` probe. */
         exact: !!this.psxRender && !window.__psxFloatActors,
       });
+      if (typeof rt.play_field_clones_live === 'function' && rt.play_field_clones_live()) {
+        if (!this._cloneMeshes) this._cloneMeshes = new Map();
+        window.LegaiaFieldActors.clones(this.renderer, rt, this._actorApi, CLONE_MESH_BASE,
+          this._cloneMeshes, draws, {
+            debugCamera: !!this.debugCamera,
+            extra: { noOccl: true },
+            exact: !!this.psxRender && !window.__psxFloatActors,
+          });
+      }
 
       /* Tile board (field-VM op 0x49). A board is installed at RUNTIME by the
        * scene's script, not at scene load, so the upload is checked here per
@@ -1159,7 +1168,8 @@
       const ACTOR_RANK = 2 << 16;
       const npcRanked = typeof rt.play_npc_link_rank === 'function';
       for (const d of draws) {
-        if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;
+        if (d.linkRank !== undefined) d.linkClass = d.linkRank;
+        else if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;
         else if (d.terrainIdx !== undefined && terrainRanks) {
           d.linkClass = terrainRanks[d.terrainIdx] | 0;
         } else if (d.npcSlot !== undefined) {

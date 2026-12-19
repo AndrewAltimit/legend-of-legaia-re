@@ -227,6 +227,78 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The live after-images (op `4C 14`, `World::field_clones_drawn`, the
+    /// native window's pass), 14 floats each: the pool slot, the copy's
+    /// serial (its mesh holds while this does), the catalog entry whose body
+    /// it draws, the position in the page's Y-up frame, yaw / pitch / roll in
+    /// 12-bit units, the cue as [`Self::play_npc_tints`] gives it (`ir0 == 0`
+    /// = uncued), and the link rank. **Empty** while none lives.
+    pub fn play_field_clones(&self, debug_camera: bool) -> Vec<f32> {
+        let mut out = Vec::new();
+        let Some(h) = self.scene_host.host() else {
+            return out;
+        };
+        if h.world.field_clones().next().is_none() {
+            return out;
+        }
+        let vantage = legaia_engine_world_views::field_view_window::retail_vantage(
+            &h.world,
+            self.scene_host.camera(),
+            debug_camera,
+        );
+        for c in h.world.field_clones_drawn(vantage) {
+            let Some(entry) = self.actors.entry_of_slot(c.source) else {
+                continue;
+            };
+            let (far, ir0) = legaia_engine_field::object_tint::tint_cue(c.tint.0, c.tint.1);
+            let p = c.pose;
+            out.extend_from_slice(&[
+                c.actor as f32,
+                c.serial as f32,
+                entry as f32,
+                p.pos[0],
+                -p.pos[1],
+                p.pos[2],
+                f32::from(p.yaw),
+                f32::from(p.pitch),
+                f32::from(p.roll),
+                far[0],
+                far[1],
+                far[2],
+                ir0,
+                c.link_rank as f32,
+            ]);
+        }
+        out
+    }
+
+    /// Whether any after-image lives: the page asks
+    /// [`Self::play_field_clones`] only while one does.
+    pub fn play_field_clones_live(&self) -> bool {
+        self.scene_host
+            .host()
+            .is_some_and(|h| h.world.field_clones().next().is_some())
+    }
+
+    /// The pose the after-image on pool slot `actor` holds, six `i32` a bone
+    /// as [`Self::play_npc_live_bones`]. Empty for none.
+    pub fn play_field_clone_bones(&self, actor: u32) -> Vec<i32> {
+        self.scene_host
+            .host()
+            .and_then(|h| {
+                h.world
+                    .field_clones()
+                    .find(|c| c.actor == actor as usize)
+                    .map(|c| {
+                        c.bones
+                            .iter()
+                            .flat_map(|(t, r)| t.iter().chain(r).map(|&v| i32::from(v)))
+                            .collect()
+                    })
+            })
+            .unwrap_or_default()
+    }
+
     /// Whether any field context has `+0x42` raised this frame (field-VM
     /// `4C C2`) - the page asks [`Self::play_effect_clip`] per draw only
     /// while this is `true`.

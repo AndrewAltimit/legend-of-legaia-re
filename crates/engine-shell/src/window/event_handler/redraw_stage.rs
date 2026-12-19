@@ -504,6 +504,7 @@ impl PlayWindowApp {
         }
 
         let npc_frames = self.pose_npc_clips();
+        self.pose_field_clones();
         let npc_shattered = self.shatter_npc_meshes();
         PosedFrame {
             posed_overrides,
@@ -1268,6 +1269,111 @@ impl PlayWindowApp {
             }
         }
         npc_frames
+    }
+}
+
+/// One after-image's body ([`PlayWindowApp::clone_bodies`]).
+pub(crate) struct CloneBody {
+    /// The copy it was built for (`FieldCloneDraw::serial`).
+    serial: u32,
+    /// Its vertices stand where the GTE puts them, in world space.
+    pub(super) exact: bool,
+    pub(super) halves: NpcPosedHalves,
+}
+
+impl PlayWindowApp {
+    /// Build the live after-images' bodies (`World::field_clones`) from the
+    /// pose each holds: once per copy, or placed through the GTE each redraw
+    /// under PSX mode, as [`Self::pose_npc_clips`] does its source.
+    fn pose_field_clones(&mut self) {
+        let world = &self.session.host.world;
+        if world.field_clones().next().is_none() {
+            if !self.clone_bodies.is_empty() {
+                self.clone_bodies.clear();
+            }
+            return;
+        }
+        let r = self
+            .win
+            .renderer
+            .as_ref()
+            .expect("render gate: renderer present");
+        let place = self.exact_actor_place(r, false);
+        let bodies = &mut self.clone_bodies;
+        bodies.retain(|&a, b| {
+            world
+                .field_clones()
+                .any(|c| c.actor == usize::from(a) && c.serial == b.serial)
+        });
+        let mut gte = Vec::new();
+        for c in world.field_clones() {
+            let Ok(actor) = u8::try_from(c.actor) else {
+                continue;
+            };
+            if place.is_none() && bodies.get(&actor).is_some_and(|b| !b.exact) {
+                continue;
+            }
+            let Some((tmd, raw)) = self.npc_anim_srcs.get(&c.source) else {
+                continue;
+            };
+            // An actor draws as many objects as its clip has bones.
+            let cut = (tmd.objects.len() > c.bones.len()).then(|| {
+                let mut t = tmd.clone();
+                t.objects.truncate(c.bones.len());
+                t
+            });
+            let tmd = cut.as_ref().unwrap_or(tmd);
+            let (mut v, mut k) = if let Some(p) = place.as_ref() {
+                p.bones_into(&c.pose, c.bones, &mut gte);
+                let at = |o: usize, v: [i16; 3]| p.world(gte.get(o), v);
+                (
+                    legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, c.bones, &at),
+                    legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, c.bones, &at),
+                )
+            } else {
+                (
+                    legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, c.bones),
+                    legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, c.bones),
+                )
+            };
+            if place.is_none()
+                && let Some(vram) = self.cpu_vram_base.as_ref()
+            {
+                legaia_render_kernels::scene_lighting::tag_emissive_meshes(
+                    raw, &mut v, &mut k, vram,
+                );
+            }
+            let (vwalk, cwalk) = body_link_walks(tmd, raw);
+            let vm = (!v.indices.is_empty())
+                .then(|| {
+                    r.upload_vram_mesh_linked(
+                        &v.positions,
+                        &v.uvs,
+                        &v.cba_tsb,
+                        &v.normals,
+                        &v.colors,
+                        &v.indices,
+                        vwalk,
+                        &[],
+                    )
+                    .ok()
+                })
+                .flatten();
+            let cm = (!k.is_empty())
+                .then(|| {
+                    r.upload_color_mesh_linked(&k.positions, &k.colors, &k.indices, &k.blend, cwalk)
+                        .ok()
+                })
+                .flatten();
+            bodies.insert(
+                actor,
+                CloneBody {
+                    serial: c.serial,
+                    exact: place.is_some(),
+                    halves: (vm, cm),
+                },
+            );
+        }
     }
 }
 

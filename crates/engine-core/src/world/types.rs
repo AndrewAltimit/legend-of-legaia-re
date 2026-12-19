@@ -457,11 +457,24 @@ pub struct BattleGhostDraw {
 /// What a field clone is drawn at ([`Actor::clone_pose`]).
 #[derive(Debug, Clone, Default)]
 pub struct ClonePose {
-    /// Each bone's `(T, R)`, as `FieldClipPlayer::drawn_pose_into` gives it;
+    /// Each bone's `(T, R)`, as `FieldClipPlayer::pose_at_cursor_into` gives it;
     /// empty for a source that plays no clip.
     pub bones: Vec<([i16; 3], [i16; 3])>,
-    /// Retail's `+0x26` (the engine's heading less `0x800`).
-    pub yaw: u16,
+    /// Where it stands: the source's own position and angles at the copy
+    /// (`+0x14..+0x1B`, `+0x24..+0x2B`), at render scale one (the allocator's
+    /// `+0x72 = 0x1000`, `0x80020F2C`). `None` for a clone of the player,
+    /// which no site on the disc takes.
+    pub at: Option<super::NpcDrawPose>,
+    /// The clip cursor the pose was read at (`+0x68`).
+    pub cursor: u32,
+    /// The source's clip was named in the spawning slice and binds at the
+    /// tick's cue drain (`World::pose_clones_awaiting`): whether the cursor
+    /// above is that clip's already.
+    pub cue: Option<bool>,
+    /// The display frame it was spawned on.
+    pub display_frame: u64,
+    /// The spawn's serial, the clones' order on their list.
+    pub serial: u32,
 }
 
 /// Per-actor record held by the world. Composes the per-VM state structs.

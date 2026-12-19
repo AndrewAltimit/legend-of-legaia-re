@@ -170,6 +170,8 @@ mod actors;
 pub mod ambient;
 mod camera_world;
 mod cutscene_elements;
+mod field_clones;
+pub use field_clones::FieldCloneDraw;
 mod field_script_actors;
 mod fishing_hub_exits;
 pub mod mode_world;

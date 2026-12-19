@@ -1744,6 +1744,7 @@ impl World {
                     }
                     let clip_words = (channels[ci].ctx.local_flags, channels[ci].ctx.field_6a);
                     let class_before = channels[ci].ctx.flags;
+                    let y_before = channels[ci].ctx.world_y;
                     let r = vm::field::step_with_caller(
                         &mut host,
                         &mut channels[ci].ctx,
@@ -1775,6 +1776,19 @@ impl World {
                             .field_vm
                             .pending_engagements
                             .push(channels[ci].placement_index);
+                    }
+                    // A held height (`CC <id> 42` under `+0x10 & 0x20000000`)
+                    // is the placement's `+0x16` at once: a clone this slice
+                    // takes stands at it, before the placement's own tick.
+                    if !channels[ci].object_bind
+                        && channels[ci].ctx.flags & 0x2000_0000 != 0
+                        && channels[ci].ctx.world_y != y_before
+                        && let Ok(slot) = u8::try_from(channels[ci].placement_index)
+                    {
+                        host.world
+                            .npcs
+                            .glide_y
+                            .insert(slot, channels[ci].ctx.world_y as i16);
                     }
                     // A poke at a placed object's clip words reaches the
                     // clip it already plays - no `A2` needs to follow.

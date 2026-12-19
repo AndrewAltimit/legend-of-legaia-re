@@ -660,6 +660,15 @@ step and price in `engine.cost.csv`, whose last columns count the models drawn a
 primitives that a raised `+0x42` sends through the clip arm, and the state's own ring in
 `engine.ring.txt`. The model is fitted on those two files.
 
+<a id="the-clone-log"></a>
+
+### The clone log
+
+`LEGAIA_CLONES=1` makes the recorder write `walk_film_clones.csv`: every live after-image
+(op `4C 14`) on every vsync, in list order, with its position, angles, clip cursor, fade
+fraction and colour. `LEGAIA_RC_WALK_CLONES=1` writes the engine's `engine.clones.csv` in
+the same columns. Yaw is kept as the node has it, so compare it modulo `0x1000`.
+
 <a id="where-a-film-parts"></a>
 
 ## Finding the cause of a difference

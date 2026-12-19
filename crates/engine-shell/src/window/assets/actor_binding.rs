@@ -254,6 +254,7 @@ impl PlayWindowApp {
         self.npc_morph_static.clear();
         // The placed halves are over the sources this upload replaces.
         self.npc_exact_place.clear();
+        self.clone_bodies.clear();
         // The posed-mesh memo (`field_anim::NpcPoseKey`) is over the
         // uploaded meshes, which this upload replaces.
         self.npc_pose_cache.clear();

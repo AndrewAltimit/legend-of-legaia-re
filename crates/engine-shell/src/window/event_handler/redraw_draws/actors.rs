@@ -306,6 +306,38 @@ impl<'m> DrawCtx<'_, 'm> {
                 link_rank_marks.push((halves_at.0, rank));
             }
         }
+        // The after-images a leap leaves (op `4C 14`,
+        // `World::field_clones_drawn`, which the page reads through
+        // `play_field_clones`): the source's body in the pose it was copied
+        // in, cued toward the copy's colour. They stand on list `0`, behind
+        // the player, at their plain depth (no near-bucket shift).
+        for c in w.field_clones_drawn(retail_vantage) {
+            let body = u8::try_from(c.actor)
+                .ok()
+                .and_then(|a| store.clone_bodies.get(&a));
+            let Some(body) = body.filter(|_| layer_on("npc")) else {
+                continue;
+            };
+            let mvp = if body.exact {
+                cam
+            } else {
+                cam * Mat4::from_translation(Vec3::from(c.pose.pos))
+                    * legaia_render_kernels::battle_intro::placement_rotation(
+                        c.pose.pitch,
+                        c.pose.yaw,
+                        c.pose.roll,
+                    )
+            };
+            let cue = (c.tint.1 != 0).then(|| tint_draw_cue(c.tint)).flatten();
+            if let Some(mesh) = body.halves.0.as_ref() {
+                link_rank_marks.push((draws.len(), c.link_rank));
+                draws.push(SceneDraw { mesh, mvp, cue });
+            }
+            if let Some(mesh) = body.halves.1.as_ref() {
+                color_link_rank_marks.push((color_draws.len(), c.link_rank + 1));
+                color_draws.push(ColorSceneDraw { mesh, mvp, cue });
+            }
+        }
     }
 
     /// The battle ground grid and every drawn actor (battle bodies with their

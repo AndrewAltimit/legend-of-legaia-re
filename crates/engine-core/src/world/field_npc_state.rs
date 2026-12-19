@@ -454,6 +454,9 @@ pub struct FieldNpcState {
     /// to a clip of another count is refused
     /// ([`crate::world::World::drain_field_anim_cues`]).
     pub clip_bones: std::collections::HashMap<u8, usize>,
+    /// Where a compass walk stood before its step, with the display frame it
+    /// stepped on: the position a record of that frame reads.
+    pub(crate) glide_from: std::collections::HashMap<u8, (u64, i16, i16)>,
     /// The Y of each field NPC on the **glide** height arm, keyed by
     /// placement slot: retail's `+0x16` while the actor's flag word carries
     /// `0x2000`, which `FUN_8003BC08` steps toward the floor by at most
@@ -560,6 +563,7 @@ impl FieldNpcState {
             ambient_owed: false,
             poke_flags: std::collections::BTreeMap::new(),
             clip_bones: std::collections::HashMap::new(),
+            glide_from: std::collections::HashMap::new(),
             glide_y: std::collections::HashMap::new(),
             cull_view: None,
             cull_camera: None,

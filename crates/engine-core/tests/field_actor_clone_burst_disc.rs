@@ -15,10 +15,10 @@
 //!    and no more;
 //!  - a burst's cadence and its clone's lifetime are set independently - the
 //!    cadence by the `WaitFrames` between the instructions, the lifetime by
-//!    the rate operand - and for every burst on the disc the two land so that
-//!    **at most two copies are ever alive at once**. A port whose lifetime
-//!    arithmetic is off by a factor shows up here as a third copy, which no
-//!    per-instruction test can see.
+//!    the rate operand - so the depth of a trail is their ratio, two copies
+//!    in `vozz` and up to five elsewhere at one vsync a frame. A port whose
+//!    lifetime arithmetic is off by a factor shows up here as a wrong depth,
+//!    which no per-instruction test can see.
 //!
 //! Skip-passes when `LEGAIA_DISC_BIN` / `extracted/` are missing.
 //!

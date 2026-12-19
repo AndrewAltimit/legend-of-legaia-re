@@ -522,6 +522,16 @@ pub fn field_list_link_rank(place: FieldListPlace) -> u32 {
     }
 }
 
+/// An after-image's link rank (op `4C 14`'s clone, a node at the tail of list
+/// `0`, `_DAT_8007C34C`): behind the player, who heads that list, and ahead of
+/// every placement, with `ahead` older clones before it. The untextured half
+/// links one on.
+///
+/// REF: FUN_801D835C, FUN_80016444
+pub fn field_clone_link_rank(ahead: u32) -> u32 {
+    overworld_link_rank(OverworldLinkClass::Player, (0, 0)) + 2 * ahead.min(0x7FFE) + 2
+}
+
 /// A placed object's link rank: `window_owned` is whether the window sweep
 /// links it (its draw has a `field_env::placed_window_key`).
 pub fn field_object_link_rank(window_owned: bool) -> u32 {

@@ -535,6 +535,18 @@ impl WalkFilm {
         morphs_path.set_extension("morphs.csv");
         let mut mo = std::io::BufWriter::new(std::fs::File::create(&morphs_path)?);
         writeln!(mo, "tick,record,w0,w1,w2,w3,w4")?;
+        // `LEGAIA_RC_WALK_CLONES=1`: each live after-image (`engine.clones.csv`),
+        // against the recorder's `walk_film_clones.csv` (`LEGAIA_CLONES=1`).
+        let mut clones = match std::env::var_os("LEGAIA_RC_WALK_CLONES") {
+            Some(_) => {
+                let mut p = self.out.clone();
+                p.set_extension("clones.csv");
+                let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
+                writeln!(w, "tick,n,x,y,z,pitch,yaw,roll,cursor,fraction,colour")?;
+                Some(w)
+            }
+            None => None,
+        };
         // Each ambient channel's `rand()` draws, per tick: what a split against
         // retail's `draws.csv` (a breakpoint on `0x80056798`) names.
         let mut draws_path = self.out.clone();
@@ -1199,6 +1211,18 @@ impl WalkFilm {
             else {
                 continue;
             };
+            if let Some(w) = clones.as_mut() {
+                let mut live: Vec<_> = world.field_clones().collect();
+                live.sort_by_key(|c| c.link_rank);
+                for (n, c) in live.into_iter().enumerate() {
+                    let ([x, y, z], p) = (c.pose.pos, c.pose);
+                    writeln!(
+                        w,
+                        "{t},{n},{x},{y},{z},{},{},{},{},{},{:06X}",
+                        p.pitch, p.yaw, p.roll, c.cursor, c.tint.1, c.tint.0
+                    )?;
+                }
+            }
             for (&slot, c) in &world.npcs.ambient {
                 let was = seen_draws.insert(slot, c.vm.rand_draws).unwrap_or(0);
                 if c.vm.rand_draws > was {

@@ -1239,7 +1239,9 @@ impl World {
         actor.spawned_after_records = self.field_vm.in_spawned_record_slice;
         actor.spawn_tick = self.frame;
         actor.clone_of = Some(clone_of);
-        actor.clone_pose = self.clone_source_pose(clone_of);
+        self.field_vm.clone_serial = self.field_vm.clone_serial.wrapping_add(1);
+        self.field_vm.clones_seen = true;
+        actor.clone_pose = self.clone_source_pose(clone_of, (plan.pos.0, plan.pos.2));
         self.actors[slot_idx] = actor;
         Some(slot_idx)
     }
@@ -1331,42 +1333,97 @@ impl World {
         }
     }
 
-    /// The source-actor fields the clone helper reads, resolved from a
-    /// cross-context target byte.
-    // REF: FUN_8003C83C
-    /// The pose and heading `clone_of` is drawn at now
-    /// ([`Actor::clone_pose`]).
+    /// The pose `clone_of` stands in now ([`Actor::clone_pose`]), before its
+    /// own tick: the record contexts tick on list `0`, ahead of the
+    /// placements. No look rotation, which the clone's `+0x44` block resets
+    /// (`+0x9A = -1`, `0x800211E8`). `seat` is the source context's tile, for
+    /// a placement no walk has moved.
     fn clone_source_pose(
         &self,
         clone_of: crate::world::EasedMoveTarget,
+        seat: (i16, i16),
     ) -> crate::world::types::ClonePose {
-        let facing = |h: i32| (h - 0x800) as u16 & 0xFFF;
-        match clone_of {
-            crate::world::EasedMoveTarget::Placement(slot) => {
-                let mut bones = Vec::new();
-                if let Some(c) = self.npcs.clip_players.get(&slot) {
-                    c.drawn_pose_into(None, &mut bones);
-                }
-                crate::world::types::ClonePose {
-                    bones,
-                    yaw: facing(i32::from(self.npcs.heading(slot))),
-                }
+        let mut out = crate::world::types::ClonePose {
+            serial: self.field_vm.clone_serial,
+            display_frame: self.clock.display_frames,
+            ..Default::default()
+        };
+        let crate::world::EasedMoveTarget::Placement(slot) = clone_of else {
+            return out;
+        };
+        let bound = self.npcs.clip_cursors.get(&slot);
+        if let Some(c) = bound {
+            out.cursor = c.cursor.max(0) as u32;
+        }
+        if let Some(p) = self.npcs.clip_players.get(&slot) {
+            if bound.is_none() {
+                out.cursor = p.cursor();
             }
-            _ => self
-                .player_actor_slot
-                .and_then(|s| self.actors.get(usize::from(s)))
-                .map(|a| crate::world::types::ClonePose {
-                    bones: a
-                        .pose_frame
-                        .as_ref()
-                        .map(|p| p.bone_outputs.clone())
-                        .unwrap_or_default(),
-                    yaw: facing(i32::from(a.move_state.render_26)),
-                })
-                .unwrap_or_default(),
+            p.pose_at_cursor_into(out.cursor, &mut out.bones);
+        }
+        // A clip this slice's `A2` named is not bound until the cues drain.
+        out.cue = self
+            .npcs
+            .anim_cues
+            .get(&slot)
+            .map(|&(_, id, _)| bound.is_some_and(|c| c.anim_id == id));
+        let (mut x, mut z) = self.npcs.positions.get(&slot).copied().unwrap_or(seat);
+        let y = self.field_npc_render_y(slot, x, z);
+        // A compass walk's step this frame is the placement's own tick, which
+        // the port runs ahead of the record.
+        if let Some(&(frame, fx, fz)) = self.npcs.glide_from.get(&slot)
+            && frame == self.clock.display_frames
+        {
+            (x, z) = (fx, fz);
+        }
+        // The allocator seats `+0x72 = 0x1000` (`0x80020F2C`), whatever the
+        // source's scale.
+        out.at = Some(crate::world::NpcDrawPose {
+            scale: 1.0,
+            ..self.npc_pose_at(slot, [f32::from(x), y as f32, f32::from(z)])
+        });
+        out
+    }
+
+    /// Placement `slot`'s `+0x16` while its flag word holds the height
+    /// (`0x20000000`) and no arc carries it.
+    pub(crate) fn held_placement_y(&self, slot: u8) -> Option<i16> {
+        if self.script_actors.npc_heights.contains_key(&slot) {
+            return None;
+        }
+        self.channel_view()
+            .iter()
+            .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+            .filter(|c| c.ctx.flags & 0x2000_0000 != 0)
+            .map(|c| c.ctx.world_y as i16)
+    }
+
+    /// Pose the clones `slot`'s freshly bound clip was waited on for
+    /// ([`ClonePose::cue`]): `poked` is the cursor the poke's own step left.
+    ///
+    /// [`ClonePose::cue`]: crate::world::ClonePose::cue
+    pub(crate) fn pose_clones_awaiting(
+        &mut self,
+        slot: u8,
+        poked: u32,
+        player: &legaia_engine_field::field_anim::FieldClipPlayer,
+    ) {
+        for a in self.actors.iter_mut().filter(|a| {
+            a.active && a.clone_of == Some(crate::world::EasedMoveTarget::Placement(slot))
+        }) {
+            let Some(bound) = a.clone_pose.cue.take() else {
+                continue;
+            };
+            if !bound {
+                a.clone_pose.cursor = poked;
+            }
+            player.pose_at_cursor_into(a.clone_pose.cursor, &mut a.clone_pose.bones);
         }
     }
 
+    /// The source-actor fields the clone helper reads, resolved from a
+    /// cross-context target byte.
+    // REF: FUN_8003C83C
     fn clone_source(
         &self,
         src_id: u8,

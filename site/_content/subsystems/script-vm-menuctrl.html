@@ -240,7 +240,13 @@
 <section class="doc-section" id="others" data-doc="-">
   <h2>Remaining nibbles</h2>
   <ul>
-    <li id="0x4c-nibble-1-sub-3---the-field-clear-colour"><strong>Nibble 1</strong> - global write, screen tint, the field clear colour, and an actor clone.</li>
+    <li id="0x4c-nibble-1-sub-3---the-field-clear-colour"><strong>Nibble 1</strong> - global write, screen tint, the field clear colour, and an actor clone.
+      <ul class="bullets">
+        <li id="how-a-clone-is-drawn"><strong>The clone, <code>4C 14</code>.</strong> Leaves an after-image of one actor. A script issues a burst of them behind a leap or a dash, in six scenes.</li>
+        <li>Each copy is opaque. It is drawn in the pose and at the place its source had, and it turns toward the instruction&rsquo;s colour until it goes, after 10 to 32 vsyncs.</li>
+        <li>It is drawn behind the player and ahead of every other actor that shares its depth. It casts no shadow.</li>
+      </ul>
+    </li>
     <li><strong>Nibble 2</strong> - one arm: the camera-octant setter that rotates what the D-pad means.</li>
     <li><strong>Nibble 5</strong> - besides the seat <a href="#nibble-45">above</a>: model select (which re-stages the actor and re-sizes its render node to the new mesh's part count, so the next clip poses the new parts), <strong>TAKE_ITEM</strong> (sub-2 removes an item from the bag; it is not a menu poll), and two dialog polls.</li>
     <li><strong>Nibble 6</strong> - VRAM image moves and a CLUT-cell write.</li>

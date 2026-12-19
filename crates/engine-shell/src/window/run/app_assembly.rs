@@ -221,6 +221,7 @@ impl PlayWindowApp {
             npc_morph_static: std::collections::HashMap::new(),
             npc_exact: std::collections::HashMap::new(),
             npc_exact_place: std::collections::HashMap::new(),
+            clone_bodies: Default::default(),
             exact_scratch: Default::default(),
             masked_tmds: Default::default(),
             morph_tmd_scratch: Default::default(),

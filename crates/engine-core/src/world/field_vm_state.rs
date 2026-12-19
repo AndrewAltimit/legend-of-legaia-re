@@ -322,6 +322,11 @@ pub struct FieldVmState {
     /// record that closes (`FUN_80039B7C`'s clear at `0x80039EE8`) opens the
     /// system script's next pass on the frame after, not on its own.
     pub engaged_ahead_of_records: bool,
+    /// The last field clone's serial ([`crate::world::ClonePose::serial`]).
+    pub clone_serial: u32,
+    /// A clone was spawned and the pool has not been found empty of them
+    /// since ([`crate::world::World::field_clones`]).
+    pub clones_seen: bool,
     /// The field-VM ops the system script's last game frame ran, and those
     /// of them addressed to another actor: what the frame-cost model prices
     /// its actor's tick by.
@@ -425,6 +430,8 @@ impl FieldVmState {
             late_record_spawns: Vec::new(),
             record_behind_stepping: false,
             engaged_ahead_of_records: false,
+            clone_serial: 0,
+            clones_seen: false,
             system_slice_ops: (0, 0),
             system_pass_open: true,
             system_install_pass: false,

@@ -56,6 +56,7 @@
       this._placementCullStamp = undefined;
       this.player = null;
       this.npcs = [];
+      this._cloneMeshes = null;
       this.tileMeshSlots = [];   /* board-owned actor slots with an uploaded mesh */
       this.tileActorSlots = new Set();   /* every board-owned slot, drawn or not */
       this.animProps = [];

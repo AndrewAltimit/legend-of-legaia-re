@@ -336,6 +336,7 @@ impl World {
                 // reads cursor `8` on the poke frame, the frame tick's step
                 // alone.
                 let grid = self.clock.script_frame_delta();
+                let mut at_op = 0;
                 if was != now && grid > 0 && self.field_npc_clips_advance() {
                     if poked.contains(&slot) {
                         match poke_flags.get(&slot) {
@@ -343,7 +344,15 @@ impl World {
                             None => self.tick_npc_clip_slot(slot, grid),
                         }
                     }
+                    at_op = self
+                        .npcs
+                        .clip_cursors
+                        .get(&slot)
+                        .map_or(0, |c| c.cursor.max(0) as u32);
                     self.tick_npc_clip_slot(slot, grid);
+                }
+                if self.field_vm.clones_seen {
+                    self.pose_clones_awaiting(slot, at_op, &r.player);
                 }
                 r
             })

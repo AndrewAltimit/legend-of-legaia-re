@@ -427,7 +427,7 @@ pub fn sample_text<S: AudioSink>(
         .map(|d| d.commands().recent().collect::<Vec<_>>());
     let world = &session.host.world;
     format!(
-        "{:#?}\nbindings_parts: {:?}\naudio_recent: {:?}\nfog_parts: {:?}\ncost_parts: {:?}\nclip_parts: {:?}\n",
+        "{:#?}\nbindings_parts: {:?}\naudio_recent: {:?}\nfog_parts: {:?}\ncost_parts: {:?}\nclip_parts: {:?}\n{}",
         sample_with_overlay(session, menu),
         bindings_parts(world),
         log,
@@ -444,6 +444,14 @@ pub fn sample_text<S: AudioSink>(
             .iter()
             .map(|(s, p)| (*s, p.clip_id(), p.cursor()))
             .collect::<Vec<_>>(),
+        // The live after-images, on a frame that has any.
+        world
+            .field_clones()
+            .map(|c| format!(
+                "clone: {} {:?} {} {:?}\n",
+                c.link_rank, c.pose, c.cursor, c.tint
+            ))
+            .collect::<String>(),
     )
 }
 
