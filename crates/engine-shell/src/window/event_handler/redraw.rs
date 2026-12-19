@@ -345,6 +345,8 @@ impl PlayWindowApp {
         // The ailments the state held at the gate: the replay's own fight
         // may have struck one off on the way.
         legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);
+        // ... and the turns it had still to play.
+        legaia_engine_capture::bar_seeds::reseat_bar_keys(world, &sc.battle_bars);
         if let Some((left, angles)) = make_way {
             let ctx = &mut world.battle_ctx;
             eprintln!(

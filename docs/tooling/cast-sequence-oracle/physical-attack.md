@@ -89,6 +89,10 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   ([weapon trail](../../subsystems/battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)).
   The sweep that left it ran before the state, so the gate stands the engine's scratch on the
   RAM's (`LEGAIA_SEAT_W87K_TRAIL_SCRATCH`).
+- **Turn keys.** Each seat's initiative key `+0x16C` goes back on the state's, the acting seat's on
+  zero (`bar_seeds::reseat_bar_keys`). The Done band's re-pick at state `0x50` takes the highest key
+  left, and a monster's pick draws some `25` `rand()` words there where a party member's draws none,
+  so a film on the replay's own keys parted from retail's stream on that pass.
 - **Ground.** The child places each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`)
   and not, as a still does, on the displayed frame's ground. The film continues from the
   gate on the RAM's clip cursors, so a walker placed two passes back would start that

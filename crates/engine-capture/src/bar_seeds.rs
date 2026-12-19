@@ -88,6 +88,22 @@ pub(crate) fn seed_status(world: &mut legaia_engine_core::world::World, slot: u8
     }
 }
 
+/// Stand every seeded combatant's initiative key `+0x16C` on the capture's,
+/// at a film's gate. The round the replay met its gate on spent and drew its
+/// own keys, and the Done band's re-pick at state `0x50` (`FUN_801DABA4`)
+/// takes the highest one left: on another key it hands the turn to another
+/// seat, and a monster's pick draws some `25` words where a member's draws
+/// none. The acting seat's key is spent: its seed only put it first in the
+/// replayed round.
+pub fn reseat_bar_keys(world: &mut legaia_engine_core::world::World, seeds: &[BarSeed]) {
+    let acting = world.battle_ctx.active_actor;
+    for s in seeds.iter().filter(|s| s.slot < EMPTY_SEAT_SLOT_BASE) {
+        if let (Some(k), Some(a)) = (s.init_key, world.actors.get_mut(usize::from(s.slot))) {
+            a.battle.init_key = if s.slot == acting { 0 } else { k };
+        }
+    }
+}
+
 /// Stand each seeded seat's ailments back on the capture's status word, with
 /// no cure announced: the replay reached its gate through a fight of its own,
 /// and a hit that landed on the way strips what the capture still holds (the
