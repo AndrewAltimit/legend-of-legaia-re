@@ -4363,9 +4363,9 @@ fn a_draining_flash_is_read_back_the_display_lag() {
     assert_eq!(displayed_tint_blend(&ram, 0, 3), Some((0x1820, None)));
     // Never past the expander's stamp.
     assert_eq!(displayed_tint_blend(&ram, 0, 200), Some((0x2000, None)));
-    // A drained seat reads nothing to seat.
+    // A drained seat is seated drained: the replay's own flash may not be.
     put32(&mut ram, base + 0x0C, 0);
-    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), Some((0, None)));
     // Lanes still easing stand `8` a vsync further off home, inside ten bits.
     put32(&mut ram, base + 0x0C, 0x2000);
     put32(&mut ram, base + 0x04, 743 | 512 << 10 | 280 << 20);
