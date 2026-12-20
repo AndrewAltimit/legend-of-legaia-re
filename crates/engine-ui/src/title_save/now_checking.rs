@@ -254,6 +254,9 @@ pub struct CardBannerView<'a> {
     /// A third result line. Non-empty only on the damaged-data box, which
     /// draws all three lines in one taller box.
     pub note: &'a str,
+    /// The `y` a one-line box stands on ([`CARD_RESULT_Y`] for the commit's
+    /// result, a card notice's own).
+    pub line_y: i32,
     /// The write / read panel (`true`) or the result line.
     pub work: bool,
     /// The write panel's slide timer, `0..=0x1000`.
@@ -472,12 +475,12 @@ pub fn card_banner_draws_for(
             font,
             banner.lines.0,
             x,
-            CARD_RESULT_Y,
+            banner.line_y,
             stage_origin,
             stage_scale,
         );
         if let Some(rects) = rects
-            && let Some(frame) = messagebox_rect(x, CARD_RESULT_Y, 13 * half, 0xD)
+            && let Some(frame) = messagebox_rect(x, banner.line_y, 13 * half, 0xD)
         {
             nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
         }
@@ -614,8 +617,8 @@ pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> Option<(i32, i32
         );
         messagebox_rect(DIALOG_TEXT_CENTER_X, CARD_DAMAGED_Y, 13 * half, 0x30)
     } else {
-        let (_, half) = centred_line(None, banner.lines.0, DIALOG_TEXT_CENTER_X, CARD_RESULT_Y);
-        messagebox_rect(DIALOG_TEXT_CENTER_X, CARD_RESULT_Y, 13 * half, 0xD)
+        let (_, half) = centred_line(None, banner.lines.0, DIALOG_TEXT_CENTER_X, banner.line_y);
+        messagebox_rect(DIALOG_TEXT_CENTER_X, banner.line_y, 13 * half, 0xD)
     }
 }
 

@@ -746,6 +746,7 @@ fn the_panel_darkening_is_the_port_level() {
         let banner = CardBannerView {
             lines: ("", ""),
             note: "",
+            line_y: 0,
             work: true,
             slide_t: seen,
             progress_t: 0,

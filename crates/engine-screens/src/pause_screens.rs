@@ -1517,6 +1517,7 @@ pub fn save_select_overlay_draws(
         }),
         caption: p.caption,
         caption_icon: p.caption_icon,
+        cell_lit: p.cell_lit,
         panel_y_offset: p.panel_y_offset,
         grid_t: p.grid_t,
     });
@@ -1536,6 +1537,7 @@ pub fn save_select_overlay_draws(
         banner: m.banner.map(|b| ui::CardBannerView {
             lines: b.lines,
             note: b.note,
+            line_y: b.line_y,
             work: b.work,
             slide_t: b.slide_t,
             progress_t: b.progress_t,

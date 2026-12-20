@@ -109,18 +109,23 @@ fn the_grid_slides_every_cell_where_retail_does() {
             let want = if open && slot == focus { 0 } else { 3 };
             assert_eq!(mode, want, "t {t:#x} slot {slot} focus {focus} open {open}");
         }
+        // The port lights the focused cell and draws the hand where the loop
+        // stamps it, and neither with its cursor off the grid.
+        let draws = legaia_engine_ui::slot_preview_grid_draws_at(
+            &rects,
+            &grid_cells,
+            if open { focus as u8 } else { u8::MAX },
+            t as u16,
+            (0, 0),
+            1,
+        );
+        let port_lit = draws
+            .iter()
+            .filter(|d| d.src == (0, 0, 32, 32) && d.color[0] == 1.0)
+            .count();
+        assert_eq!(port_lit, usize::from(open), "t {t:#x}: lit cells");
         if open {
             lit += 1;
-            // The port lights the focused cell and draws the hand where the
-            // loop stamps it.
-            let draws = legaia_engine_ui::slot_preview_grid_draws_at(
-                &rects,
-                &grid_cells,
-                focus as u8,
-                t as u16,
-                (0, 0),
-                1,
-            );
             let hand: Vec<(i32, i32)> = draws
                 .iter()
                 .filter(|d| d.src == rects.cursor)
@@ -132,6 +137,7 @@ fn the_grid_slides_every_cell_where_retail_does() {
         } else {
             gated += 1;
             assert!(hands.borrow().is_empty(), "t {t:#x}: no hand while gated");
+            assert!(draws.iter().all(|d| d.src != rects.cursor), "t {t:#x}");
         }
         for (i, &(slot, x, y, _)) in got.iter().enumerate() {
             let (c, r) = (i as u32 % 5, i as u32 / 5);

@@ -173,7 +173,36 @@ pub struct SaveScreenFlow {
     /// This frame's grid confirm was refused on its cell
     /// ([`Self::blip_edge`]).
     grid_refused: bool,
+    /// This frame's press put a [`CardNotice`] away ([`Self::blip_edge`]).
+    notice_dismissed: bool,
 }
+
+/// What a card with nothing to show for the screen's direction says over its
+/// grid, until a button puts the player back on the pills.
+///
+/// REF: FUN_801DD35C (sub-modes `0x0C` / `0x0D`, `0x801DE680..0x801DE794`)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CardNotice {
+    /// A Load off a card with no Legend of Legaia save (`0x0C`).
+    NoData,
+    /// A Save onto a card with neither a save of the game's nor a free block
+    /// (`0x0D`).
+    NoRoom,
+}
+
+impl CardNotice {
+    /// The line and the `y` it is centred on (`0x801CEFB0` / `0x801CEFE0`).
+    pub fn line(self) -> (&'static str, i32) {
+        match self {
+            Self::NoData => ("No Legend of Legaia data on this MEMORY CARD", 0x6A),
+            Self::NoRoom => ("Not enough free blocks on MEMORY CARD", 0x64),
+        }
+    }
+}
+
+/// The buttons that dismiss a [`CardNotice`] (`andi v0,v0,0xf5` on the packed
+/// edge word, `0x801DE6C8`): the face buttons, `L1` and `L2`.
+const NOTICE_BUTTONS: u16 = 0xF000 | 0x0400 | 0x0100;
 
 /// Why a finished save-screen commit did not happen.
 ///
@@ -456,6 +485,7 @@ impl SaveScreenFlow {
     /// stage to walk.
     pub fn before_tick(&mut self, session: &mut SaveSelectSession, edge: u16) -> u16 {
         self.grid_refused = false;
+        self.notice_dismissed = false;
         // Sub-mode `0x14`'s store of the pre-roll (`0x801DDF54`), from the
         // screen's second frame on: its first frame drew before any tick.
         if self.pause_preroll {
@@ -534,6 +564,16 @@ impl SaveScreenFlow {
             .machine
             .as_ref()
             .is_some_and(SaveScreenMachine::input_active);
+        if self.card_notice(session).is_some() {
+            // The grid is not walked under a notice, and any of its buttons
+            // leaves for the pills (sub-mode `0x14`).
+            self.notice_dismissed = edge & NOTICE_BUTTONS != 0;
+            return if self.notice_dismissed {
+                PadButton::Circle.mask()
+            } else {
+                0
+            };
+        }
         match session.phase() {
             SelectPhase::SlotPreview { .. } => {
                 self.grid_cursor = step_grid_cursor(self.grid_cursor, edge);
@@ -627,6 +667,28 @@ impl SaveScreenFlow {
         }
     }
 
+    /// The notice standing over the read card's grid, if any. Retail picks it
+    /// as the block scan ends with no save counted (`0x801DE934`).
+    pub fn card_notice(&self, session: &SaveSelectSession) -> Option<CardNotice> {
+        if !session.card_slots_mode()
+            || !matches!(session.phase(), SelectPhase::SlotPreview { .. })
+            || self.read_port() != Some(session.current_slot())
+        {
+            return None;
+        }
+        let blocks = self.blocks();
+        if blocks.iter().any(|b| b.present) {
+            return None;
+        }
+        match session.mode() {
+            SaveSelectMode::Load => Some(CardNotice::NoData),
+            SaveSelectMode::Save => blocks
+                .iter()
+                .all(|b| b.content != crate::save_select::SlotContent::Free)
+                .then_some(CardNotice::NoRoom),
+        }
+    }
+
     /// The edge the screen's blip reads, from the edge [`Self::before_tick`]
     /// handed back. Retail's grid confirm writes the confirm cue `0x20` into
     /// the ring (`0x801DEAC0..0x801DEAC8`) *before* it asks `FUN_801E3F74`
@@ -638,6 +700,10 @@ impl SaveScreenFlow {
     ///
     /// REF: FUN_801DD35C
     pub fn blip_edge(&self, filtered: u16) -> u16 {
+        if self.notice_dismissed {
+            // The notice's way out writes the confirm cue (`0x801DE6E0`).
+            return PadButton::Cross.mask();
+        }
         if self.grid_refused {
             filtered | PadButton::Cross.mask()
         } else {
@@ -764,12 +830,17 @@ pub fn commit_banner(
     (a, b, "")
 }
 
+/// The commit's result line stands on this `y` (`0x801DF934`).
+const SAVE_RESULT_Y: i32 = 0x60;
+
 /// The commit beat's messagebox, as the overlay draws it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SaveBanner {
     pub lines: (&'static str, &'static str),
     /// A third line - only the damaged-data box has one.
     pub note: &'static str,
+    /// The `y` a one-line box stands on.
+    pub line_y: i32,
     /// The write / read panel (`FUN_801E1C1C` mode 4) rather than the
     /// result line.
     pub work: bool,
@@ -862,6 +933,10 @@ pub struct SaveOverlayPreview<'a> {
     /// The block whose face and badge the caption carries ("Able to
     /// save." only).
     pub caption_icon: Option<u8>,
+    /// The focused cell draws lit, with the hand beside it. Under a
+    /// [`CardNotice`] every cell draws dim and no hand points
+    /// (`FUN_801E06C0`, `0x801E0798..0x801E07C4`).
+    pub cell_lit: bool,
     /// The info panel's slide delta from its parked y (`0` = landed).
     pub panel_y_offset: i32,
     /// The grid's slide timer: the card-text fade `0x801EF1A0` that
@@ -935,6 +1010,7 @@ impl SaveScreenFlow {
         // is the scan's to fill (`FUN_801E1208`), so retail's capture at the
         // check's 235th frame shows fifteen `USED` cells.
         let checking = matches!(phase, SelectPhase::NowChecking { .. });
+        let notice = self.card_notice(session);
         let preview = (layout.preview || (checking && session.card_answered())).then(|| {
             let (blocks, cell) = self.preview(session);
             // Cells the block walk has not flagged yet draw `USED`.
@@ -967,7 +1043,8 @@ impl SaveScreenFlow {
                 .collect();
             let focused = blocks.get(cell as usize).filter(|_| !checking);
             let info = focused.filter(|b| b.present);
-            let mode = match (info, focused) {
+            // No cell is focused under a notice, so the panel stands empty.
+            let mode = match (info, focused.filter(|_| notice.is_none())) {
                 (None, Some(b)) => Some(crate::save_select::SlotInfoMode::for_grid_cell(cell, b)),
                 _ => None,
             };
@@ -989,6 +1066,7 @@ impl SaveScreenFlow {
                 play_time: info.map(|b| b.play_time_string()).unwrap_or_default(),
                 caption,
                 caption_icon,
+                cell_lit: notice.is_none(),
                 panel_y_offset: y - crate::save_select::INFO_PANEL_PARKED_Y,
                 grid_t: session.info_panel_slide_anim_t(),
             }
@@ -1008,11 +1086,23 @@ impl SaveScreenFlow {
             SaveBanner {
                 lines: (a, b),
                 note,
+                line_y: SAVE_RESULT_Y,
                 work,
                 slide_t: crate::save_select::commit_slide_t(session.committing_elapsed()),
                 progress_t: crate::save_select::commit_progress_t(session.committing_elapsed()),
             }
         });
+        let banner = banner.or(notice.map(|n| {
+            let (line, line_y) = n.line();
+            SaveBanner {
+                lines: (line, ""),
+                note: "",
+                line_y,
+                work: false,
+                slide_t: 0,
+                progress_t: 0,
+            }
+        }));
         Some(SaveOverlayModel {
             title: match session.mode() {
                 SaveSelectMode::Load => "Load",
@@ -1407,6 +1497,37 @@ mod tests {
     /// first save commits into the cell under the cursor. Every other test
     /// here installs a card holding a save, which is how a blank card's
     /// first save stayed refused on both hosts.
+    /// A Load off a card with no save of the game's stands retail's line over
+    /// an unlit grid, takes no step or confirm, and any face button leaves
+    /// for the pills on the confirm cue.
+    #[test]
+    fn a_load_off_a_card_with_no_save_says_so() {
+        let mut flow = SaveScreenFlow::new();
+        let mut s = SaveSelectSession::for_rack(SaveSelectMode::Load, &card_rack(&[true]));
+        s.set_now_checking_frames(0);
+        let edge = flow.before_tick(&mut s, cross());
+        s.tick(SelectInput::from_pad_edge(edge));
+        flow.install_blocks(0, (0..15).map(|i| block(i, false)).collect());
+        run_beat(&mut flow, &mut s, 4);
+        assert_eq!(flow.card_notice(&s), Some(CardNotice::NoData));
+        let m = flow.overlay_model(&s).unwrap();
+        let banner = m.banner.expect("the notice");
+        assert_eq!(
+            (banner.lines.0, banner.line_y, banner.work),
+            ("No Legend of Legaia data on this MEMORY CARD", 0x6A, false)
+        );
+        let grid = m.preview.expect("the grid stays up");
+        assert!(!grid.cell_lit && grid.caption.is_none() && grid.info.is_none());
+
+        let down = flow.before_tick(&mut s, PadButton::Down.mask());
+        assert_eq!((down, flow.grid_cursor()), (0, 0), "no step under it");
+        let out = flow.before_tick(&mut s, PadButton::Square.mask());
+        assert_eq!(flow.blip_edge(out), PadButton::Cross.mask(), "cue 0x20");
+        s.tick(SelectInput::from_pad_edge(out));
+        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+        assert_eq!(flow.card_notice(&s), None);
+    }
+
     #[test]
     fn a_blank_mounted_card_takes_the_first_save() {
         let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &card_rack(&[true, false]));

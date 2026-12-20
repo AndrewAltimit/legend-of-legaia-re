@@ -95,7 +95,9 @@ pub fn slot_grid_quad_x(col: u32, row: u32, slot: u32, t: u16) -> i32 {
 /// gets a frame sprite (32×32 with 20×20 visible border): the "USED"
 /// frame on an unreadable block, the empty frame otherwise. A save's
 /// cell additionally gets its save-icon face centred in the frame. The
-/// cursor sprite sits to the left of the currently selected cell.
+/// cursor sprite sits to the left of the currently selected cell. A
+/// `cursor_slot` past the last cell leaves every cell dim and draws no hand,
+/// as retail's loop does under a card notice (`0x801E0798..0x801E07C4`).
 ///
 /// `t` is the frame of the grid's slide: every cell, and the hand beside
 /// the focused one, sits at [`slot_grid_quad_x`] for the card-text fade
@@ -205,6 +207,9 @@ pub fn slot_preview_grid_draws_at(
     // at (88, 32) against the focused cell quad at (98, 28) - i.e.
     // 10 px left of the cell quad and 4 px below its top, which in
     // visible-cell coords is `(cell_x - 16, cell_y - 2)`.
+    if usize::from(cursor_slot) >= max_slots {
+        return out;
+    }
     let cursor_col = (cursor_slot as usize) % SLOT_GRID_COLS;
     let cursor_row = (cursor_slot as usize) / SLOT_GRID_COLS;
     let cursor_x = slot_grid_quad_x(

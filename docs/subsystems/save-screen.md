@@ -1788,7 +1788,24 @@ The linear seed both are re-derived from on entry (`_DAT_8007B7CC`, divided by
 `0xB7CC` displacement has three references in every extracted image, all in
 this tick.
 
-Port: `save_select::{SlotContent, SlotInfoMode}` +
+#### The two card notices
+
+A block scan that counts no save ends on a notice instead of the grid's own
+input (`FUN_801DD35C`). Both stand over the grid, whose cells all draw dim and
+without the hand while one is up (`0x801E0798..0x801E07C4`), and the info panel under
+it is empty:
+
+| Sub-mode | When | Line | `y` |
+|---|---|---|---|
+| `0x0C` (`0x801DE680`) | a Load off a card with no Legend of Legaia save | "No Legend of Legaia data on this MEMORY CARD" | `0x6A` |
+| `0x0D` (`0x801DE728`) | a Save onto a card with no save of the game's and no free block | "Not enough free blocks on MEMORY CARD" | `0x64` |
+
+The line is centred at `x = 0xA0` in a box 13 pixels per two bytes wide, as the
+commit's result line is. A face button, `L1` or `L2` (mask `0xF5` on the packed
+edge word) queues the confirm cue `0x20` and goes to sub-mode `0x14`, the card
+ports. Port: `save_screen::CardNotice` and `SaveScreenFlow::card_notice`.
+
+Port of the caption selector: `save_select::{SlotContent, SlotInfoMode}` +
 `engine-ui::slot_info_caption_draws_for`; `SlotInfoMode::for_grid_cell` is the
 whole selector and both hosts caption through it. Mode `100` is a phase that
 skips the panel. `save_screen`'s `grid_cursor_never_reaches_the_return_cell`
