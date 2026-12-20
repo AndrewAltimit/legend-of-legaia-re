@@ -3030,6 +3030,7 @@ impl World {
         for _ in 0..walker_sweeps {
             self.tick_effects();
         }
+        self.effect_pool.close_walk();
         let slots = std::mem::take(&mut self.effect_pool.mirror_deals);
         self.battle.walker_mirror_deal =
             (!slots.is_empty()).then_some((ahead, self.rng_state, slots));

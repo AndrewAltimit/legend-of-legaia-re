@@ -120,6 +120,9 @@ impl World {
             // the one walk, behind the older masters'.
             self.effect_pool.hold_mirrors = false;
             let late = std::mem::take(&mut self.effect_pool.mirror_deals);
+            if std::mem::take(&mut self.effect_pool.rewalked) {
+                deals.clear();
+            }
             if self.rng_state == ahead && late.is_empty() {
                 self.rng_state = behind;
             } else {

@@ -724,10 +724,11 @@ impl World {
         angle: u16,
         sweeps: u8,
     ) {
-        self.effect_pool.late_spawn = sweeps > 0;
-        let seated = self.seat_effect_master(ui_id, world_pos, angle);
-        self.effect_pool.late_spawn = false;
-        let Some(mi) = seated else {
+        let again = sweeps > 0 && self.effect_pool.rewind_walk(sweeps);
+        let Some(mi) = self.seat_effect_master(ui_id, world_pos, angle) else {
+            if again {
+                self.with_effect_pool(|pool, host, catalog| pool.rewalk(host, catalog));
+            }
             return;
         };
         // The spawner seats an id-`4` / `0x13` trigger ahead of the pool
@@ -742,10 +743,11 @@ impl World {
             self.seat_run_hit_bursts();
         }
         self.with_effect_pool(|pool, host, catalog| {
-            if sweeps > 0 {
-                pool.relay_legs(ui_id);
+            if again {
+                pool.rewalk(host, catalog);
+            } else {
+                pool.catch_up_master(host, catalog, mi, sweeps);
             }
-            pool.catch_up_master(host, catalog, mi, sweeps);
         });
     }
 
