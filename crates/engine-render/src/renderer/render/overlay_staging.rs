@@ -320,7 +320,7 @@ impl Renderer {
                         .iter_mut()
                         .zip([[x0, y0], [x1, y0], [x0, y1], [x1, y1]])
                     {
-                        v.pos = [2.0 * x / w as f32 - 1.0, 1.0 - 2.0 * y / h as f32];
+                        v.pos = [2.0 * x / view_w as f32 - 1.0, 1.0 - 2.0 * y / h as f32];
                         v.flags |= legaia_render_kernels::screen_prim::FLAG_WALK_BOXED;
                     }
                 }
