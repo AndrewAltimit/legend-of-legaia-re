@@ -29,10 +29,14 @@ pub struct ModulePassMoves {
 
 /// Summon / cast-module / move-FX scene-graph state: the active summon scene, the cast stager and phase bytes, and the move-effect spawns and trails.
 pub struct CastFxState {
-    /// A capture body's store into a monster caster's size class (record
-    /// `+0x1F`, `World::store_caster_reach`), the seat and the class. It lasts
-    /// the fight, as the record's byte does.
-    pub caster_size_store: Option<(u8, u8)>,
+    /// A module's stores into the monster records' size class `+0x1F`, by
+    /// seat: a capture body's into its caster (`World::store_caster_reach`)
+    /// and Iota's arm 9 into the row. They last the fight, as the record's
+    /// byte does.
+    pub size_class_stores: [Option<u8>; 8],
+    /// [`Self::size_class_stores`] as Iota's arm 0 saved it, put back by arm
+    /// `0xB` (`0x801F6B6C..0x801F6B74`, `0x801F7F98`).
+    pub size_class_saved: [Option<u8>; 8],
     /// Active Seru-magic summon scene-graph, while one is playing. Spawned off
     /// the battle-action cast band (or `World::spawn_summon` for the debug
     /// path); ticked each frame through the move VM by `World::tick_summon`
@@ -885,7 +889,8 @@ impl CastFxState {
             module_bump_deferred: 0,
             module_held_moves: None,
             caster_stages: None,
-            caster_size_store: None,
+            size_class_stores: [None; 8],
+            size_class_saved: [None; 8],
             pending_move_fx_spawn: None,
             active_move_fx: None,
             active_action_fx: Vec::new(),

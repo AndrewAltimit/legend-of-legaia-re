@@ -148,6 +148,14 @@ pub fn puera_arm18_spawns() -> &'static [ModuleSpawn] {
     })
 }
 
+/// How far arm 19's pass takes ring part `i` out along its spoke, on x and y:
+/// `(sin h, cos h) / 64` toward zero, `h = i * 0xB2` (`sra v1,v1,0x6` at
+/// `0x801F8108`, `sra v0,v0,0x6` at `0x801F8178`).
+pub fn puera_ring_out(i: u16) -> [i16; 2] {
+    let (s, c) = trig12(i * 0xB2);
+    [tdiv(i32::from(s), 64), tdiv(i32::from(c), 64)]
+}
+
 /// One of arm 18's ring parts as arm 19's pass re-seats it: its position
 /// `+0x14..+0x18` and angle trio `+0x24..+0x28`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
