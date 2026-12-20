@@ -137,6 +137,50 @@ pub(super) fn displayed_ramp_heading(ram: &[u8], n: u32, passes: u32) -> Option<
     leg(prev, (frames + cursor).checked_sub(passes)?)
 }
 
+/// The heading node `n`'s op-`0x18` wander drew `passes` stream ticks before
+/// the RAM's, while the RAM catches it turning: the default-move record's
+/// phase byte (`0x801C6470[+0x50]`, byte 2) is `1`, the picked compass point is
+/// `+0x86` bits 12-13, and each tick turns `0x1000 >> (bits + 2)` along the
+/// shorter arc (`bits` the operands' high bits). A picked direction is a
+/// cardinal, so the turn started on one: a displayed pass that would stand
+/// past the last cardinal behind it is left to the RAM's word, since the turn
+/// may have started there or come through it.
+///
+/// `izumi_hunters_field`'s hunter (flat `11`) holds `3968`, `128` short of the
+/// `0` it picked, and the displayed pass drew `3712`.
+// REF: FUN_80038158 (case `0x18`, `0x80038B90`)
+pub(super) fn displayed_wander_heading(ram: &[u8], n: u32, passes: u32) -> Option<u16> {
+    use legaia_engine_motion_vm::ambient_motion::heading_lut_retail;
+    let (_, pc) = stream_variant_code(ram, n)?;
+    if game_anchors::u8_at(ram, pc) != 0x18 {
+        return None;
+    }
+    let flat = u32::from(game_anchors::u16_at(ram, n + 0x50));
+    if game_anchors::u8_at(ram, DEFAULT_MOVE_ARENA + flat * 4 + 2) != 1 {
+        return None;
+    }
+    let bits = (1..5).fold(0u32, |b, i| {
+        b << 1 | u32::from(game_anchors::u8_at(ram, pc + i) >> 7)
+    });
+    let step = 0x1000u16.checked_shr(bits + 2)?;
+    let target = heading_lut_retail(((game_anchors::u16_at(ram, n + 0x86) >> 11) & 6) as u8);
+    let h = game_anchors::u16_at(ram, n + 0x26) & 0x0FFF;
+    let ahead = target.wrapping_sub(h) & 0x0FFF;
+    let back = step.checked_mul(passes as u16)?;
+    // Travelled since the last cardinal behind it, along the arc it runs.
+    let behind = if ahead <= 0x800 { h } else { h.wrapping_neg() } & 0x3FF;
+    if ahead == 0 || behind < back {
+        return None;
+    }
+    Some(
+        if ahead <= 0x800 {
+            h.wrapping_sub(back)
+        } else {
+            h.wrapping_add(back)
+        } & 0x0FFF,
+    )
+}
+
 /// The first heading op of the variant node `n`'s ambient stream PC sits in
 /// (`None` when the node runs no ambient stream or the variant never turns
 /// it): which op makes `+0x26` stream history.
@@ -1774,6 +1818,7 @@ pub fn retail_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
                 // A facing ramp turns the walker a step every tick: the
                 // displayed pass drew it `DISPLAY_LAG_FRAMES` steps back.
                 heading: displayed_ramp_heading(ram, n, DISPLAY_LAG_FRAMES as u32)
+                    .or_else(|| displayed_wander_heading(ram, n, DISPLAY_LAG_FRAMES as u32))
                     .unwrap_or_else(|| game_anchors::u16_at(ram, n + 0x26))
                     & 0x0FFF,
             })
@@ -4743,7 +4788,7 @@ mod object_tilt_tests {
 
 #[cfg(test)]
 mod displayed_ramp_heading_tests {
-    use super::displayed_ramp_heading;
+    use super::{displayed_ramp_heading, displayed_wander_heading};
 
     const NODE: u32 = 0x8001_0000;
     const STREAM: u32 = 0x8002_0000;
@@ -4768,6 +4813,28 @@ mod displayed_ramp_heading_tests {
         r[n + 0x84..n + 0x86].copy_from_slice(&pc.to_le_bytes());
         r[n + 0x8B] = cursor;
         r
+    }
+
+    /// `izumi_hunters_field`'s hunter: a wander (`18 15 0E 97 91`, pace `3`)
+    /// turning on `0` from below stood two steps back on `3712`. Turning the
+    /// other way, past the last cardinal, or off the turn phase keeps the
+    /// rule or the RAM's word.
+    #[test]
+    fn the_displayed_pass_takes_a_wanders_turn_back() {
+        let wander = |heading: u16, dir: u8, phase: u8| {
+            let mut r = ram(4, 1, heading);
+            let s = (STREAM & 0x1F_FFFF) as usize;
+            r[s + 4..s + 10].copy_from_slice(&[0x18, 0x15, 0x0E, 0x97, 0x91, 0x01]);
+            let n = (NODE & 0x1F_FFFF) as usize;
+            r[n + 0x50] = 11;
+            r[n + 0x86..n + 0x88].copy_from_slice(&(u16::from(dir) << 11 | 0xFFF).to_le_bytes());
+            r[0x1C_6470 + 11 * 4 + 2] = phase;
+            displayed_wander_heading(&r, NODE, 2)
+        };
+        assert_eq!(wander(3968, 0, 1), Some(3712));
+        assert_eq!(wander(1408, 2, 1), Some(1664));
+        assert_eq!(wander(3200, 0, 1), None);
+        assert_eq!(wander(3968, 0, 3), None);
     }
 
     /// `conc3_ceremony_mist_monsters_displayed`'s ring: four steps from
