@@ -296,7 +296,7 @@ The gate measures time. `DAT_801d5150` is raised by the frame step in the hall's
 
 The opening prompt raises the song hold `DAT_801d5138`, which keeps the song timer `DAT_801d5820` still for the whole lesson. The pages at states `8`, `9` and `0xe` raise the load gate `DAT_801d5830`; with it up the award routine takes no press and the hall waits on state `2`. Four advances fade the song through `FUN_80062004` (to a half of the BGM volume from state `0xb`, a quarter from `7`, `0xe` and `0x10`).
 
-**Port.** `legaia_engine_minigames::dance_tutorial` (`crates/engine-minigames/src/dance_tutorial.rs`). `DanceTutorial::step` is the routine over the hall's words (`TutorialHall`), and the differential `dance_tutorial` runs it against `FUN_801d0750` whole: the state, every stored word, the printed lines by table address, the cursor, the cue, the probes and the music calls. `step_game` runs it over a live `DanceGame`, which holds the song hold, the load gate, the frames danced and both windows. The script's lines are Sony dialogue and stay unread: a frame names each by the address of its pointer word, and hosts draw placeholder captions at the retail positions.
+**Port.** `legaia_engine_minigames::dance_tutorial` (`crates/engine-minigames/src/dance_tutorial.rs`). `DanceTutorial::step` is the routine over the hall's words (`TutorialHall`), and the differential `dance_tutorial` runs it against `FUN_801d0750` whole: the state, every stored word, the printed lines by table address, the cursor, the cue, the probes and the music calls. `step_game` runs it over a live `DanceGame`, which holds the song hold, the load gate, the frames danced and both windows. A frame names each line by the address of its pointer word; `TutorialText::from_overlay` reads the strings out of the user's overlay and the hosts print them at the retail positions (`engine-screens::minigame_hud::dance_lesson_screen`), with the pointing hand beside the prompt's row.
 
 ## Dancers
 
@@ -515,7 +515,17 @@ The marker lookup is the read side of the step data in *floor space* ("is there 
 
 Modes past `4` draw nothing. The two shifting arms round with retail's `bgez / addiu 7 / sra 3`, so a part at `-1` lands on screen `0`, not `-1`.
 
-**Caller.** The routine has no `jal` caller. The hall init installs it at `gp+0x714` (`0x801CF07C`) as the move VM's sprite hook, and a part's move program reaches it through op `0x20 2`, i.e. mode `2` - see [the finish countdown](#the-count-in-state-by-state). The port draws every part in mode `2`. For the judge's banner and star parts it drives `+0x78` downward as the part's age, which is a port decision: the store that writes `+0x78` for those parts is not pinned.
+**Caller.** The routine has no `jal` caller. The hall init installs it at `gp+0x714` (`0x801CF07C`) as the move VM's sprite hook, and a part's move program reaches it through op `0x20 2`, i.e. mode `2` - see [the finish countdown](#the-count-in-state-by-state). Every dance program passes mode `2`.
+
+**Programs.** `FUN_801d3fd0`'s fourth argument is the part's move program, run by the shared part tick `FUN_80021DF4`. The program loads the rates of the brightness `+0x78` (op `0x0D`), the scale `+0x72` and the velocity, and the tick steps the three every frame and clamps the brightness to `0x1000`. The banners use four:
+
+| Program | Part | Motion |
+|---|---|---|
+| `0x801D4A30` | `Miss!` | sinks and shrinks |
+| `0x801D4A90` | every other banner | rises and grows |
+| `0x801D4AF4` / `0x801D4B58` | the left / right star | moves outward |
+
+Each fades in over two hall frames, holds, and fades out over fifteen. Port: `dance::MovePart` runs them on the port's move VM; the differential `dance_parts` steps all eight dance programs beside retail's tick and compares every emit.
 
 ### Hall geometry
 
@@ -872,7 +882,9 @@ The award routine's tier value selects the banner. Tiers 3..5 are the groovy mov
 
 The `Chicken!!` cell on the HUD page has no widget record and no spawner - see [closed negatives](#two-descriptor--atlas-questions-that-are-closed-as-negatives).
 
-Port: the human's scoring judge spawns the banner and stars (`good_banner_spawn` → `step_mark_effect_spawn`) into the run's own part pool inside `DanceGame::judge_press`, and every host draws them off `DanceGame::sprite_part_emits`. They are not in the shared `minigame_fx` pool, which carries the spawns of overlays that have no session to hold them.
+The HUD is drawn ahead of the dancers' turns, so a score moves one hall frame after its banner appears.
+
+Port: `dance::award_banner_parts` seats the parts for the human's award and `DanceGame::frame_quads` adds their widgets to the HUD's quads, which every host draws.
 
 ## Sound
 
@@ -988,7 +1000,7 @@ The dance is fully playable in the port on all three surfaces. The rules, the ca
 |---|---|---|
 | Parsers | `legaia_minigame_formats::dance_chart`, `dance_cast`, `dance_art` | chart + scoring tables, spawn + descriptor tables, art pack + widget table |
 | Rules engine | [`legaia_engine_minigames::dance`](../../crates/engine-minigames/src/dance.rs) | beat clock, per-dancer handler, judge, CPU feed, award, count-in, finish countdown, camera track, HUD layout |
-| Tutorial | `legaia_engine_minigames::dance_tutorial` | the Disco King script's shape |
+| Tutorial | `legaia_engine_minigames::dance_tutorial` | the Disco King script and its lines |
 | Marker kernel | `legaia_engine_field::dance_marker`, `minigame_floor::MarkerFloor` | marker flipbook + floor sweep |
 | World wiring | `engine-core`: `World::enter_dance` / `tick_dance` / `exit_dance`, `SceneMode::Dance` | suspending scene mode, flag writes, count-in, SFX |
 | Venue | `engine-minigame-scenes::dance_venue`, `dance_cast_scene`; `engine-minigame-scenes::dance_venue::sync_dance_venue` | hall build, staging, camera, face stamps, posed cast surface |
@@ -1016,7 +1028,7 @@ The RAM of two hands-off qualifier states reads it: Noa's 60-frame groove loop (
 
 - **Native `play-window`.** Reached by the door warp, or from the debug keys: `K` starts a qualifier (and aborts a running one), `U` starts the how-to floor with the tutorial runner. It judges the three retail pad bits, draws the hall and the cast surface under the venue camera, and draws the HUD.
 - **Browser play page.** The same world session; it poses the run through the same cast surface (`play_mg_dance_scene_*`) in raw world space, and draws the hall, the marker tiles and the props record by record under each record's placement (`play_mg_dance_env_records` / `play_mg_dance_marker_records`, the native window's `VenueDraw::placement`), so PSX mode takes each record's own GTE registers ([divergence](../tooling/retail-compare/divergence.md#the-dance-halls-record-registers)).
-- **Browser minigames page.** Runs its own qualifier-only session and poses it in its own script (`crates/web-minigames/src/dance_presentation.rs` `dance_body_*` / `dance_cast_json`; `site/js/minigame-dance.js`): the retail cast at the spawn-table offsets, the descriptor-named clips, the dance loop synced to the beat clock, Noa's judge-triggered moves, and the two competitors scoring their own runs. It bakes the hall once at disc load (`dance_env_*`: the same `field_env` placement / terrain resolution the play page runs, bound props posed at frame 0 of their clip), re-based on the human dancer's spawn, with the hall's semi-transparent prims (spotlight glows, smoke) on an additive second pass.
+- **Browser minigames page.** Runs its own session in any of the four modes (`crates/web-minigames/src/dance_session.rs`). It poses the same cast surface (`dance_scene_*`) in a hall baked once at disc load (`dance_env_*`), and draws the play hosts' screen layer over it: `dance_prims_stage` stages the HUD, the banners and the count-in, and `site/js/minigame-prims.js` draws the stream with the play page's pass.
 
 ## Negative findings
 
@@ -1033,7 +1045,6 @@ The `Chicken!!` cell has no spawner. The cell exists in the art: PROT 1230 entry
 <a id="open"></a>
 
 - The dancers' **yaw** on the retail floor: the spawn tables pin kind and world position but not the facing, and the actor records are not RAM-pinned live.
-- The writer of a banner / star part's `+0x78` fade word.
 
 ## See also
 

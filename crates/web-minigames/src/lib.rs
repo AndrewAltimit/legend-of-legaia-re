@@ -48,6 +48,7 @@ mod muscle_web;
 
 // The port's own game modes (site/modes.html): a World-free seat, no disc.
 mod modes_page;
+mod screen_prims;
 pub use modes_page::LegaiaModes;
 
 mod baka_session;
@@ -97,6 +98,10 @@ pub struct LegaiaMinigames {
     /// `dance::CountIn` both play hosts run - armed by [`Self::dance_start`],
     /// stepped by [`Self::dance_countin_step`].
     dance_countin: Option<legaia_engine_minigames::dance::CountIn>,
+    /// What the last count-in vsync draws, for [`Self::dance_prims_stage`].
+    dance_countin_drawn: Option<legaia_engine_minigames::dance::CountInStep>,
+    /// The screen primitives staged for the page's next draw.
+    screen_geom: Option<legaia_render_kernels::screen_prim::OverlayGeometry>,
     /// A how-to run's Disco King tutorial actor ([`Self::dance_start_mode`]).
     dance_tutorial: Option<legaia_engine_minigames::dance_tutorial::DanceTutorial>,
     /// The tutorial's last frame, for [`Self::dance_tutorial_rgba`].
@@ -436,6 +441,8 @@ impl LegaiaMinigames {
             sim_stepper: legaia_engine_field::frame_step::SimStepper::new(),
             dance: None,
             dance_countin: None,
+            dance_countin_drawn: None,
+            screen_geom: None,
             dance_tutorial: None,
             dance_tutorial_frame: None,
             dance_tutorial_text: Default::default(),

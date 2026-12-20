@@ -289,10 +289,10 @@ Remaining gaps, by prerequisite:
   draws. The line kind exists (`screen_prim::line_quad`, which the slot
   machine's paylines draw through on every host); what is missing is the line's
   rod-tip end, a projected point on an angler model the port does not spawn.
-- **Effect-part pool** - closed for the spawn wrappers. The dance's two feed
-  `MinigameActorPool` through `DanceGame::spawn_sprite_part`; the splash and
-  ripple wrappers feed `engine-minigames::minigame_fx::MinigameFxPool`. Every host
-  draws both.
+- **Effect-part pool** - closed. The dance's spawner feeds `dance::MovePart`,
+  which runs each part's own move program. Fishing's ripple parts are seated
+  in the venue (`ripple_fx`), and its splash burst is called from the line
+  actor alone.
 - **Actor records.** Closed for the dance (`minigame_actor::MinigameActor`).
   Open for fishing: `roll_wander_target`, `step_facing`, `fish_camera`,
   `float_actor_tick`.

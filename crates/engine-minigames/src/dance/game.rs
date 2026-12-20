@@ -1046,6 +1046,14 @@ impl DanceGame {
         out
     }
 
+    /// The hall's HUD page for this frame: the HUD, then the sprite parts,
+    /// as the hall's tick links them ahead of the part tick.
+    pub fn frame_quads(&self) -> Vec<DanceHudQuad> {
+        let mut quads = self.hud_draw_quads(self.rival_hud_visible());
+        quads.extend(self.sprite_part_quads());
+        quads
+    }
+
     /// The live parts as the widget emitter's quads, in emission order: the
     /// sprite hook's case 2 draws each cell twice, once additive with its own
     /// palette and once subtractive with the emitter's fixed one

@@ -53,10 +53,26 @@ impl LegaiaMinigames {
         if let Some(b) = self.dance_bodies.as_ref() {
             game.attach_clip_bank(b.clip_bank());
         }
+        // The how-to opens parked ahead of READY, with no triangles dealt,
+        // until the lesson drops the load gate (`World::enter_dance`).
+        let how_to = mode == M::HowTo;
+        if how_to {
+            let mut hall = game.tutorial_hall(Default::default());
+            hall.load_gate = 1;
+            hall.stock = 0;
+            game.apply_tutorial_hall(&hall);
+        }
         self.dance = Some(game);
-        self.dance_countin = Some(legaia_engine_minigames::dance::CountIn::new());
-        self.dance_tutorial =
-            (mode == M::HowTo).then(legaia_engine_minigames::dance_tutorial::DanceTutorial::new);
+        self.dance_countin = Some(if how_to {
+            legaia_engine_minigames::dance::CountIn::parked()
+        } else {
+            legaia_engine_minigames::dance::CountIn::new()
+        });
+        self.dance_tutorial = how_to.then(|| {
+            let mut t = legaia_engine_minigames::dance_tutorial::DanceTutorial::new();
+            t.hall.load_gate = 1;
+            t
+        });
         self.dance_tutorial_frame = None;
         self.dance_tutorial_text =
             legaia_engine_minigames::dance_tutorial::TutorialText::from_overlay(&img);
@@ -90,7 +106,7 @@ impl LegaiaMinigames {
         };
         let frame = tut.step_game(game, pad, 1);
         if frame.restart && self.dance_countin.is_none() {
-            self.dance_countin = Some(legaia_engine_minigames::dance::CountIn::new());
+            self.dance_countin = Some(legaia_engine_minigames::dance::CountIn::parked());
         }
         let cue = frame.cue.map_or(0, u32::from);
         if frame.done {
@@ -136,9 +152,29 @@ impl LegaiaMinigames {
     /// the beat clock until `done`.
     pub fn dance_countin_step(&mut self) -> Vec<i32> {
         let Some(ci) = self.dance_countin.as_mut() else {
+            self.dance_countin_drawn = None;
             return vec![0; 9];
         };
+        // The lesson's load gate holds the hall on its park, ahead of READY.
+        if self
+            .dance_tutorial
+            .as_ref()
+            .is_some_and(|t| t.hall.load_gate != 0)
+        {
+            self.dance_countin_drawn = None;
+            return vec![1, 0, 0, 0, 0, -1, 0, 0, 0];
+        }
         let s = ci.step();
+        self.dance_countin_drawn = Some(s);
+        if s.released
+            && let Some(g) = self.dance.as_mut()
+        {
+            let mut hall = g.tutorial_hall(Default::default());
+            hall.gauge = 0;
+            hall.track_flash = 0;
+            hall.stock = legaia_engine_minigames::dance_tutorial::PRACTICE_STOCK;
+            g.apply_tutorial_hall(&hall);
+        }
         if s.done {
             self.dance_countin = None;
         }

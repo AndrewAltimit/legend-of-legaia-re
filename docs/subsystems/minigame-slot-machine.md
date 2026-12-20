@@ -432,7 +432,9 @@ The Yes/No confirm opens record `11` (`FUN_801F1890`, the three-line panel) with
 
 The installer `FUN_801E9B3C` dispatches a descriptor entry's op through the table at `0x801CF25C`; op `5` is `FUN_80035A4C`, a walk of the live window list that starts the close of every window still opening or open. The confirm program has no op `5`, so the entry panel stays drawn **under** the Yes/No. When the player backs out, the state machine re-installs the idle program, whose leading op `5` closes the Yes/No and whose op `1` re-opens the entry panel. A painter's `a0` is the window's actor, which op `1` places at the record's geometry through `FUN_800357FC` (target x / y into the actor's `+0x0A` / `+0x0C`).
 
-Both hosts draw the counter through one builder. `engine-core::field_submode_screen::coin_counter_lines` resolves the entry panel and the confirm's hub-painter draws to positioned, pen-tagged lines with the labels read off the user's disc, and `engine-ui::text_lines::pen_line_draws_for` turns them into text draws on the native window and the play page. The window frames and the two system-UI sprites (the hand cursor, the caret cell) are text stand-ins. Disc-gated `casino_coin_counter_disc` pins the labels off PROT 0897.
+Both hosts draw the counter through one builder. `engine-core::field_submode_screen::coin_counter_lines` resolves both windows' painters to pieces - strings read off the user's disc, menu numerals, the caret widget `0x67` and the pointing hand - and `engine-screens::submode_panel_draws` draws each window's frame under them. The floor picker and the code lock go through the same builder.
+
+Both windows slide in from and out past the left edge over 12 frames (park x `-0xE4`). Backing out of the Yes/No closes and re-opens the entry panel in one program, so it does not move. A purchase shows the new balance and a zeroed entry for the state machine's wait, then both windows leave together and the attendant thanks the player; backing out of the entry panel gets her farewell instead *(capture)*. Disc-gated `casino_coin_counter_disc` pins the labels and both hand-backs.
 
 ## RAM state
 

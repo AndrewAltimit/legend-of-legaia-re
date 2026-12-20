@@ -399,13 +399,7 @@ impl MinigameState {
         }
         self.dance
             .as_ref()
-            .map(|g| {
-                // The hall's tick draws the HUD ahead of the part tick, so
-                // the banners' quads follow it into the bucket.
-                let mut quads = g.hud_draw_quads(g.rival_hud_visible());
-                quads.extend(g.sprite_part_quads());
-                quads
-            })
+            .map(|g| g.frame_quads())
             .unwrap_or_default()
     }
 

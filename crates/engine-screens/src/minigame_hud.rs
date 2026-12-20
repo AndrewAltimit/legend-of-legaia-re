@@ -13,8 +13,13 @@ use legaia_render_kernels::ui_tint::{diagonal_column, gouraud_row, gouraud_row_h
 /// (`MinigameState::dance_hud_quads`: HUD up and page resident). Empty
 /// otherwise, when the hosts draw the text rows.
 pub fn dance_hud_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
-    let views: Vec<ud::DanceHudQuadView> = mg
-        .dance_hud_quads()
+    dance_quad_prims(&mg.dance_hud_quads())
+}
+
+/// [`dance_hud_prims`] over a run's own quads (`DanceGame::frame_quads`), for
+/// a host that keeps its run off the world's minigame seat.
+pub fn dance_quad_prims(quads: &[legaia_engine_minigames::dance::DanceHudQuad]) -> Vec<ScreenPrim> {
+    let views: Vec<ud::DanceHudQuadView> = quads
         .iter()
         .map(|q| ud::DanceHudQuadView {
             poly_code: q.poly_code,
@@ -38,30 +43,42 @@ pub fn dance_countin_prims(mg: &MinigameState, side: i32) -> Vec<ScreenPrim> {
     if !mg.dance_hud_art_staged {
         return Vec::new();
     }
-    if let Some(go) = mg.dance_countin_go {
-        return mg
-            .dance
-            .as_ref()
-            .and_then(|g| g.widget(ud::COUNTIN_GO_WIDGET))
-            .map(|(w, abr)| {
-                ud::dance_go_prims(
-                    go,
-                    ud::DanceCountInArt::from_widget(&w, abr),
-                    ud::COUNTIN_OT,
-                )
-            })
+    let art = |id: usize| mg.dance.as_ref().and_then(|g| countin_art(g, id));
+    countin_prims(mg.dance_countin_go, dance_countin_view(mg, side), art)
+}
+
+/// [`dance_countin_prims`] for a run off the world's minigame seat: one
+/// `CountIn::step`'s banner and `GO!` over `game`'s widget table.
+pub fn dance_countin_run_prims(
+    game: &legaia_engine_minigames::dance::DanceGame,
+    step: &legaia_engine_minigames::dance::CountInStep,
+    side: i32,
+) -> Vec<ScreenPrim> {
+    let view = step.banner.as_ref().map(|b| countin_view(b, side));
+    countin_prims(step.go, view, |id| countin_art(game, id))
+}
+
+fn countin_art(
+    game: &legaia_engine_minigames::dance::DanceGame,
+    id: usize,
+) -> Option<ud::DanceCountInArt> {
+    game.widget(id)
+        .map(|(w, abr)| ud::DanceCountInArt::from_widget(&w, abr))
+}
+
+fn countin_prims(
+    go: Option<i32>,
+    banner: Option<ud::DanceCountInView>,
+    art: impl Fn(usize) -> Option<ud::DanceCountInArt>,
+) -> Vec<ScreenPrim> {
+    if let Some(go) = go {
+        return art(ud::COUNTIN_GO_WIDGET)
+            .map(|a| ud::dance_go_prims(go, a, ud::COUNTIN_OT))
             .unwrap_or_default();
     }
-    let Some(view) = dance_countin_view(mg, side) else {
-        return Vec::new();
-    };
-    let art = mg
-        .dance
-        .as_ref()
-        .and_then(|g| g.widget(0))
-        .map(|(w, abr)| ud::DanceCountInArt::from_widget(&w, abr))
-        .unwrap_or_default();
-    ud::dance_countin_prims(view, art, ud::COUNTIN_OT)
+    banner
+        .map(|v| ud::dance_countin_prims(v, art(0).unwrap_or_default(), ud::COUNTIN_OT))
+        .unwrap_or_default()
 }
 
 /// This frame's READY banner for either of its builders, on a picture that
@@ -69,13 +86,21 @@ pub fn dance_countin_prims(mg: &MinigameState, side: i32) -> Vec<ScreenPrim> {
 /// (`legaia_engine_ui::ui_layout::side_room`): its two copies start from the
 /// picture's edges as retail's start from the stage's.
 pub fn dance_countin_view(mg: &MinigameState, side: i32) -> Option<ud::DanceCountInView> {
-    let env = mg.dance_countin_banner.as_ref()?;
+    mg.dance_countin_banner
+        .as_ref()
+        .map(|env| countin_view(env, side))
+}
+
+fn countin_view(
+    env: &legaia_engine_minigames::dance::CountInBanner,
+    side: i32,
+) -> ud::DanceCountInView {
     let centre = ud::COUNTIN_CENTRE_X;
-    Some(ud::DanceCountInView {
+    ud::DanceCountInView {
         x_offset: banner_slide_x(centre, centre + env.x_offset, side) - centre,
         brightness: env.brightness,
         hold: env.hold,
-    })
+    }
 }
 
 /// The round chrome's draws this frame, the round banner's two halves placed

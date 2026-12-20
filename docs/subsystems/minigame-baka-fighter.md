@@ -990,8 +990,7 @@ Without the hold the closing line `0x0C` came `35` vsyncs early. Grade `capture`
 
 Port: `baka_fighter_chrome::clear_fighter_tick`, spawned by `BakaFight` off
 `CabinetFrame::spawn_clear_fighter`, posed by `BakaDuelScene::pose_clear_fighter`
-over the shared `BakaDuelSurface` on both play hosts and by `minigame-baka.js` on the
-minigames page, off `baka_cabinet_json`'s `clear_fighter`. The quad is
+over the shared `BakaDuelSurface` on every host. The quad is
 `CabinetFrame::clear_fade`. The port's duel draws no field drop shadow, so the bit
 has no reader there.
 
@@ -1076,10 +1075,9 @@ Port: `baka_cabinet::pause_panel` lays both menus out and `BakaFight::pause_pane
 
 | Host | Widgets | Fallback |
 |---|---|---|
-| native play window, browser play page | one builder, `engine-screens::minigame_hud::baka_screen_prims`: the duel HUD's packets (`BakaDuelSurface::duel_hud_packets`) at bucket 5 - the bars as untextured gouraud quads carrying the texel-modulated colours (`engine-ui::baka_strips::baka_bar_prim`), the cells as textured quads - then every cabinet cell and `ChromeDraw` through `hud_widget_quad` at bucket 3, all against the duel VRAM, which carries the PROT 1203 pages (`BakaDuelAssets::vram`) | font labels (`chrome_labels`, `choice_sheet_labels`, drawn by `baka_widget_label_draws_for`) on a frame whose HUD art is not resident (`hud_art_resident`) |
-| minigames page | the duel HUD drawn page-side off `baka_state_json`; widget corners and inclusive UV spans from `baka_hud_quad_json`, drawn with the sheet art; chrome from `baka_chrome_json`; bar frames from `baka_bar_frame_json` | page-drawn banners only for a run with no engine chrome |
+| native play window, browser play page, minigames page | one builder, `engine-screens::minigame_hud::baka_screen_prims`: the duel HUD's packets (`BakaDuelSurface::duel_hud_packets`) at bucket 5 - the bars as untextured gouraud quads carrying the texel-modulated colours (`engine-ui::baka_strips::baka_bar_prim`), the cells as textured quads - then every cabinet cell and `ChromeDraw` through `hud_widget_quad` at bucket 3, all against the duel VRAM, which carries the PROT 1203 pages (`BakaDuelAssets::vram`) | font labels (`chrome_labels`, `choice_sheet_labels`, drawn by `baka_widget_label_draws_for`) on a frame whose HUD art is not resident (`hud_art_resident`) |
 
-Both play hosts also share the font-digit placement (`minigame_hud::baka_digit_placements`), the stand-in for a frame without the HUD art. With the art resident the STAGE strip, the tally sheet and the pot all draw in retail's own digit cells. `check-ui-host-drift.py` pins both calls on both hosts.
+Both play hosts also share the font-digit placement (`minigame_hud::baka_digit_placements`), the stand-in for a frame without the HUD art. With the art resident the STAGE strip, the tally sheet and the pot all draw in retail's own digit cells. `check-ui-host-drift.py` pins both calls on both hosts. The minigames page stages the builder's list through `baka_prims_stage` (`crates/web-minigames/src/screen_prims.rs`) and draws it with `site/js/minigame-prims.js`; only the pause menu's text is the browser's own font.
 
 The chrome's announcer line plays through each play host's CD-XA clip path. The minigames page decodes every line the chrome can start (`baka_fighter_chrome::announcer_xa_prestage`, `XA32` / `XA33`) at disc load and plays them through the same XA output (`baka_xa_state_json` reports staged and fired lines).
 

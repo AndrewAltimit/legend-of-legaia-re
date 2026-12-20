@@ -1,34 +1,6 @@
-//! HUD kernels: the step-mark spawn, digit glyphs, beat track, hit stings and the GOOD banner.
+//! HUD kernels: digit glyphs, beat track and hit stings.
 
 use super::*;
-
-// Wired: [`good_banner_spawn`] composes three of these records, and the RUN's
-// own part pool hosts them - [`DanceGame::judge_press`] issues the spawns on
-// the human's scoring judge, and every host draws what
-// [`DanceGame::sprite_part_emits`] emits. Not the shared
-// [`crate::minigame_fx`] pool: these spawns come from the judge, which is
-// gameplay rather than host presentation. The overlay's own sprite page is
-// still not uploaded on two of the three surfaces, so those draw each part
-// through a placeholder cell rather than the `sprite_id` one.
-/// PORT: FUN_801d3fd0 - the dance overlay's cell-placed effect spawn (the
-/// step-mark flash): retail zero-fills a spawn record, spawns through the
-/// shared part-spawn API `FUN_80021B04` at scale `0x1000`, stamps
-/// `sprite_id` into the part's `+0x50` and places it at the dance-grid cell
-/// (`x << 3`, `y << 3` into `+0x14`/`+0x16`). The Baka Fighter's
-/// screen-centre twin is [`crate::baka_fighter::center_effect_spawn`]
-/// (`FUN_801d6e04`).
-pub fn step_mark_effect_spawn(
-    cell_x: i16,
-    cell_y: i16,
-    sprite_id: u16,
-) -> crate::baka_fighter::EffectSpawnSpec {
-    crate::baka_fighter::EffectSpawnSpec {
-        x: cell_x << 3,
-        y: cell_y << 3,
-        scale: 0x1000,
-        sprite_id,
-    }
-}
 
 // Wired: [`DanceGame::gauge_readout_quads`] patches this into widget `7`'s
 // texture-U before emitting the pair, on the live HUD path
@@ -50,8 +22,7 @@ pub fn score_thousands_glyph_u(score: i32) -> i8 {
 // those draws are parameterised by - the value a widget's texture-U / screen-x /
 // CLUT is patched to - which is disc-derived game logic, not rendering. Each is
 // the computational content of a HUD render routine; the quad emit stays a host
-// job, exactly as [`step_mark_effect_spawn`] / [`score_thousands_glyph_u`]
-// already split `FUN_801d3fd0` / `FUN_801d3e28`.
+// job, exactly as [`score_thousands_glyph_u`] already splits `FUN_801d3e28`.
 
 /// PORT: FUN_801d32f8 - the multi-digit number renderer's decimal split.
 ///
@@ -329,41 +300,5 @@ pub fn award_sounds(ev: DanceEvent, lane: u32) -> Vec<DanceAwardSound> {
             out
         }
         _ => Vec::new(),
-    }
-}
-
-/// The sequence-clear ("Good!") banner and its two flanking star sparkles
-/// (`FUN_801d40dc`). The two stars carry the press's accuracy weight - retail
-/// stores it into each star actor's `+0x72`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GoodBannerSpawns {
-    /// The "Good!" banner sprite (id `0xb`) at screen centre.
-    pub banner: crate::baka_fighter::EffectSpawnSpec,
-    /// The two star sparkles (sprite id `0x16`) flanking the banner.
-    pub stars: [crate::baka_fighter::EffectSpawnSpec; 2],
-    /// The accuracy weight stamped into each star's `+0x72`.
-    pub weight: u16,
-}
-
-// Wired: [`DanceGame::judge_press`] spawns this on the human's scoring judge
-// (`Judge::Sequence`) into the run's own part pool, which ages the three
-// parts; every host draws them off [`DanceGame::sprite_part_emits`]. The
-// dance overlay's sprite ids `0xb` / `0x16` are not resident on the native
-// window or the play page, so their placeholder cells stand in for the
-// banner art; the minigames page draws the widget cells themselves.
-/// PORT: FUN_801d40dc - spawn the sequence-clear banner + two stars. Retail
-/// issues three `FUN_801d3fd0` spawns - `(0xa0, 0x90, sprite 0xb)` for the banner
-/// and `(0x68, 0x90, sprite 0x16)` / `(0xd8, 0x90, sprite 0x16)` for the stars
-/// (the banner centred, the stars `0x38` to either side) - then stamps the
-/// accuracy `weight` into each star's `+0x72`. The spawn records go through the
-/// same primitive as [`step_mark_effect_spawn`].
-pub fn good_banner_spawn(weight: u16) -> GoodBannerSpawns {
-    GoodBannerSpawns {
-        banner: step_mark_effect_spawn(0xa0, 0x90, 0xb),
-        stars: [
-            step_mark_effect_spawn(0x68, 0x90, 0x16),
-            step_mark_effect_spawn(0xd8, 0x90, 0x16),
-        ],
-        weight,
     }
 }

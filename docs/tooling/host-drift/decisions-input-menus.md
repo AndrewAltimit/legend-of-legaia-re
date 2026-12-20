@@ -176,7 +176,7 @@ Continue runs.
 | dev menu | `DevMenuWorldExt::tick_host` (CAMERA row, EQUIP commit), `DevMenuWorldExt::route_sfx` |
 | records screen, floor window, code lock | `engine-screens::field_screens::field_window_stage_draws` |
 | opening narration crawl and title card | `engine-screens::field_screens::cutscene_narration_stage_draws` (`FUN_80037174`) |
-| coin counter (op `0x49` sub-op 6) | `field_submode_screen::coin_counter_lines` through `engine-ui::text_lines::pen_line_draws_for`: the field overlay's entry panel `FUN_801E6F70` (record 10) and confirm panel (record 11) |
+| submode panel windows (op `0x49` sub-ops 2, 4, 6) | `SceneHost::submode_panel_lines` through `engine-screens::submode_panel_draws`: the code lock (record 12), the floor picker (14), the coin counter's entry and confirm panels (10, 11) |
 | place-name banner | `engine-scene-host::place_name_banner` from `SceneHost::load_scene` (a text balloon, not the slot-`0x2E` actor whose script `0x801F32B4` only closes panels) |
 | minigame purses in a save | `World::save_full` / `load_full`, `LGSF` block `LGX7` ([`save-screen.md`](../../subsystems/save-screen.md#the-minigame-purses-are-live-state-words-too)) |
 | the port's own save words across hosts | the run rules (`LGXF`), a pack's `LXP1` block and dance free play's song counter (SC `+0x328`) ride the same `save_full` / `load_full` and card kernels on both hosts, so a card or `.lgsf` either host writes loads on the other with all three (`cards::tests::the_ports_own_save_words_cross_between_the_hosts`; the disc-gated `cross_host` test adds the scene entries) |

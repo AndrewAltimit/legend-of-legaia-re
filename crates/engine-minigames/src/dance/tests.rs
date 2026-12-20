@@ -423,13 +423,6 @@ fn legacy_judge_wrapper_folds_the_events() {
 }
 
 #[test]
-fn step_mark_spawns_at_the_grid_cell() {
-    let s = step_mark_effect_spawn(20, 15, 7);
-    assert_eq!((s.x, s.y), (160, 120));
-    assert_eq!((s.scale, s.sprite_id), (0x1000, 7));
-}
-
-#[test]
 fn score_glyph_u_steps_eight_texels_per_thousand() {
     assert_eq!(score_thousands_glyph_u(0), -0x30);
     assert_eq!(score_thousands_glyph_u(999), -0x30);
@@ -548,19 +541,6 @@ fn the_tier_sting_is_outside_the_random_space() {
     for r in 0..STING_RANDOM_VARIANTS {
         assert_ne!(dance_hit_sting_voices(r)[0].tone, a.tone);
     }
-}
-
-#[test]
-fn good_banner_places_banner_centre_and_stars_symmetric() {
-    let s = good_banner_spawn(0x0abc);
-    assert_eq!(s.weight, 0x0abc);
-    assert_eq!(s.banner.sprite_id, 0xb);
-    assert_eq!((s.stars[0].sprite_id, s.stars[1].sprite_id), (0x16, 0x16));
-    // The two stars flank the banner symmetrically (0x38 either side, then
-    // the shared <<3 spawn convention).
-    let (bx, lx, rx) = (s.banner.x, s.stars[0].x, s.stars[1].x);
-    assert_eq!(rx - bx, bx - lx);
-    assert_eq!(bx, 0xa0 << 3);
 }
 
 #[test]

@@ -20,4 +20,5 @@ mod muscle_page_battle_host;
 mod muscle_page_bgm_and_blend;
 mod muscle_page_cadence;
 mod muscle_web_real;
+mod screen_layer_disc;
 mod slot_bonus_marquee_ladder;

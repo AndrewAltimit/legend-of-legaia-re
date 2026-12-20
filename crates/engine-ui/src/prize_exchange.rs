@@ -254,12 +254,6 @@ pub fn prize_exchange_draws_for(
     (text, sprites, pictogram)
 }
 
-// The casino **coin counter** (op-`0x49` sub-op 6, handler slot `0x25`) is
-// not composed here: its windows are the field overlay's panel records `10`
-// and `11`, not menu-overlay descriptor windows, and the engine lays them out
-// (`legaia_engine_core::field_submode_screen::coin_counter_lines`). Both hosts
-// draw those lines through `crate::text_lines::pen_line_draws_for`.
-
 #[cfg(test)]
 mod tests {
     use super::*;

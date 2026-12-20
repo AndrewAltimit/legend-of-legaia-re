@@ -166,21 +166,6 @@ impl LegaiaMinigames {
         format!("[{rows}]")
     }
 
-    /// The pose each face rig's live window holds in the running dance, one
-    /// entry per rig of [`Self::dance_face_rgba`] (`-1` = nothing stamped, or
-    /// no run): the run's own stamps (`DanceGame::face_rig_poses`) - the
-    /// entry's, then what each dancer tick and miss re-stamps, Noa's pose `4`
-    /// face once her misses reach four included.
-    pub fn dance_face_poses(&self) -> Vec<i32> {
-        let poses = self
-            .dance
-            .as_ref()
-            .map_or(legaia_engine_minigames::dance::ENTRY_FACE_RIG_POSES, |g| {
-                g.face_rig_poses()
-            });
-        poses.iter().map(|p| p.map_or(-1, i32::from)).collect()
-    }
-
     /// Stamp the faces the run re-stamped since the last call into the
     /// cast's VRAM ([`Self::dance_body_vram`]) through the kernel both play
     /// hosts stamp with

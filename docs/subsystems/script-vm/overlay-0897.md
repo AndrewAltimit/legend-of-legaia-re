@@ -199,8 +199,8 @@ apart, `0x10` below and right of the window origin.
 
 Port: `legaia_engine_field::code_lock_actor` (the state machine),
 `legaia_engine_field::field_submode_code_lock` (the slot on the submode
-driver, the flag write, the window's lines), drawn on both play hosts through
-`SceneHost::code_lock_lines`; the disc-gated `code_lock_doman_disc` runs
+driver, the flag write, the window's pieces), drawn on both play hosts through
+`engine-screens::submode_panel_draws`; the disc-gated `code_lock_doman_disc` runs
 `doman`'s own bytes through the field VM with the right code and a wrong one.
 
 <a id="the-panel-window-records-and-the-descriptors-that-install-them"></a>

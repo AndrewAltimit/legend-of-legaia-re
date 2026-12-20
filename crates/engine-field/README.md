@@ -161,6 +161,8 @@ a dependent crate.
   (`FUN_801EF014`, slot `0x23`) and the code lock (`FUN_801EED58`, slot
   `0x21`), each the slot's arm on the driver actor plus its window's lines.
   The `World` seams that apply their flag writes stay in `legaia-engine-core`.
+- `submode_panel` - one piece of such a window (a string, a numeral, a
+  system-UI widget, the pointing hand) as its painter places it.
 - `field_overlay` - the field overlay image (PROT 0897) as data: its load
   base and `field_overlay_cstr`, the one reader for the NUL-terminated
   strings its data segment holds, which follows a string a language pack

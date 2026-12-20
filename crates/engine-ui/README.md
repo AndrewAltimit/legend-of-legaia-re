@@ -161,10 +161,6 @@ Several modules are not UI at all but live here for the same structural reason -
 they are wgpu-free draw kernels both hosts must share, and this crate is the
 shared leaf:
 
-- `minigame_fx` - the draw builder for `engine-minigames::minigame_fx`'s effect-part pool and
-  for the dance run's own sprite-part emits: one placeholder-cell
-  materialisation, so a part looks the same on the native HUD, the play
-  page's overlay and the minigames page's canvas.
 - `boot_logos` - the publisher-logo boot pass's stage-into-surface fit, so
   the native `--boot-ui` chain and the play page's own logo stage letterbox
   retail's 640x480 quads identically.

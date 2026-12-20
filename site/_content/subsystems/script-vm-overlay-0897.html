@@ -261,7 +261,7 @@
     <li>It waits <code>0x14</code> more and hands back to the draw tick.</li>
   </ol>
   <p>Phase 0 installs descriptor <code>0x801F32F4</code>, window record <code>12</code> at <code>(0x40, 0x90)</code>. Its painter <code>FUN_801F17D8</code> prints the prompt string <code>0x801CF09C</code> and one system-UI cell <code>0x37 + symbol</code> per entered symbol, <code>0x20</code> apart, <code>0x10</code> below and right of the window origin.</p>
-  <p>Port: <code>legaia_engine_field::code_lock_actor</code> (the state machine) and <code>legaia_engine_field::field_submode_code_lock</code> (the slot on the submode driver, the flag write, the window's lines), drawn on both play hosts through <code>SceneHost::code_lock_lines</code>. The disc-gated <code>code_lock_doman_disc</code> runs <code>doman</code>'s own bytes through the field VM with the right code and a wrong one.</p>
+  <p>Port: <code>legaia_engine_field::code_lock_actor</code> (the state machine) and <code>legaia_engine_field::field_submode_code_lock</code> (the slot on the submode driver, the flag write, the window's pieces), drawn on both play hosts through <code>engine-screens::submode_panel_draws</code>. The disc-gated <code>code_lock_doman_disc</code> runs <code>doman</code>'s own bytes through the field VM with the right code and a wrong one.</p>
 
   <h4 id="the-panel-window-records-and-the-descriptors-that-install-them">Panel-window records and descriptors</h4>
   <p>A state machine draws by installing a <strong>panel descriptor</strong> through <code>FUN_801E9B3C</code>. The descriptor is a list of 8-byte entries <code>[i16 op][i16 window][u32]</code> terminated by a zero op. The walk indexes the window-record array by the entry's window halfword and reads the record's geometry:</p>
