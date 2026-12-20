@@ -46,6 +46,9 @@ a ghost links twenty buckets deeper and the ground grid in the last word. The or
 Mednafen's GPU reloads its palette and texture caches. Ten of retail's own tables, off a Mednafen film
 of `party_battle_vahn_string_pre`, cost `2.3` to `3.8` hblanks more in table order than the same packets
 sorted by address, which is the order they were linked in, with about three times the palette loads.
+Priced so, the wait on `player_steal_skeleton_pre` stands `0.8` hblanks over Mednafen's at the median
+over `95` passes, where link order stood `2.6` under, and the passes that hold its step `3` clear the
+rung.
 DuckStation's model has no cache and does not read the order. The effects and the ground shadows are
 bucketed at their own corners, without the offsets some of them link at. Grade `capture`.
 

@@ -55,11 +55,11 @@ error (4096ths) on console timing. Grade `capture`, on an emulator and not on ha
 
 | Film | Class | Console | Mednafen | Cues | Yaw |
 |---|---|---:|---:|---:|---:|
-| `party_battle_noa_string_pre` | party strike | `.837` | `.899` | `+1` | `4` |
+| `party_battle_noa_string_pre` | party strike | `.837` | `.892` | `+1` | `4` |
 | `party_battle_vahn_string_pre` | party strike, battle end | `.753` | `.840` | `-6` | `38` |
 | `party_battle_vahn_hyper_elbow_pre` | art, voiced | `.569` | `.835` | `+1` | `256` |
 | `evil_medallion_rage_battle` | five-strike string | `.936` | `.936` | `-1` | `4` |
-| `player_steal_skeleton_pre` | string, voiced | `.719` | `.827` | `0` | `5` |
+| `player_steal_skeleton_pre` | string, voiced | `.719` | `1.000` | `0` | `5` |
 | `party_battle_vahn_healing_leaf_pre` | item, voiced | `.087` | `.990` | - | `25` |
 | `zora_glare_petrify_pre` | enemy cast, voiced | `.941` | `.936` | - | `0` |
 | `theeder_summon_mid_cast` | Seru summon | `.660` | `.637` | `0` | `0` |
@@ -69,6 +69,12 @@ Hyper Elbow's camera error is one `rand()` draw. Both sides enter `0x1E` on the 
 the port then runs `22` passes there where Mednafen runs `21`, because its ring reaches step `3` a pass
 late, and the strike shot at `0x1F` is rolled off the next word. The approach before it stands on the
 recording's pitch and yaw.
+
+Most of a film's score is the gate, not the price. With the gate seated as above, the prices this
+clock had before its [quiet-blank, pacer and sink
+corrections](../../subsystems/battle-stage-camera/frame-cost-console.md#level-of-a-quiet-blank) score
+within `.01` of the corrected ones on every film but two: Zora's Glare (`.345` and `.412` on its arm
+table) and Noa's string on console timing (`.903`).
 
 The strings' own-clock sound follows the pacing. `audio-pcm.py` reads Vahn's string at `.539` (cast)
 and `.728` (core), and the Rage string at `.796` and `.986`. Those rows price the notes on [the
