@@ -1475,9 +1475,21 @@ pub fn reaches_display_edge(p: &ScreenPrim, span: i32) -> [bool; 4] {
     }
     // The fill's whole side stands on the edge; one corner there is a shape
     // passing by.
-    let side = |edge: i32| xs.iter().filter(|&&x| x == edge).count() >= 2;
-    let (left, right) = (side(0), side(span));
-    xs.map(|x| (x == 0 && left) || (x == span && right))
+    let on = |edge: i32| {
+        let on = xs.map(|x| x == edge);
+        match on.iter().filter(|&&c| c).count() {
+            0 | 1 => [false; 4],
+            2 => on,
+            // The shape's rim stands on the edge column as well: only the
+            // fill's outer side, its last two corners (`FUN_801E3894` packs
+            // the rim first), goes out. With a rim corner carried along the
+            // fill shrank to a triangle, and `jiji`'s lit hole, its rim on
+            // column `320`, left the margin's scenery bare of the darkness.
+            _ => [false, false, on[2], on[3]],
+        }
+    };
+    let (left, right) = (on(0), on(span));
+    std::array::from_fn(|i| left[i] || right[i])
 }
 
 fn to_ndc(x: i16, y: i16, surf_w: f32, surf_h: f32) -> [f32; 2] {
@@ -3135,6 +3147,14 @@ mod tests {
             [false, false, true, true],
             "a side fill"
         );
+        let rim_on_edge = [(320, 40), (300, 60), (320, 40), (320, 60)];
+        assert_eq!(
+            place(rim_on_edge, false),
+            [false, false, true, true],
+            "the rim on the edge column holds it, and the fill goes out"
+        );
+        let rim_along_edge = [(0, 40), (0, 60), (0, 40), (0, 60)];
+        assert_eq!(place(rim_along_edge, false), [false, false, true, true]);
         let wash = [(-8, 40), (328, 40), (-8, 60), (328, 60)];
         assert_eq!(place(wash, true), [true; 4], "a wash past both edges");
     }
