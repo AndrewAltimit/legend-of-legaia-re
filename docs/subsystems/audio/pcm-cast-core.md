@@ -403,7 +403,7 @@ from the state what the replay cannot reproduce, all harness-only:
 | `party_battle_noa_string_pre` | `0.932` | `0.957` | `0.336` | `0.196` |
 | `party_battle_vahn_string_pre` | `0.994` | `0.990` | `0.468` | `0.115` |
 | `party_battle_noa_spirit_pre` | `0.999` | `1.000` | `0.663` | `1.000` |
-| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.981` | `0.472` | `0.255` |
+| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.981` | `0.611` | `0.929` |
 | `party_battle_vahn_healing_leaf_pre` | `0.994` | `1.000` | `0.782` | `1.000` |
 | `tetsu_spar_vahn_string_pre` | `0.971` | `0.973` | `0.971` | `0.973` |
 | `tetsu_spar_tetsu_attack_pre` | `0.977` | `0.982` | `0.977` | `0.982` |
