@@ -237,7 +237,26 @@ pub struct Pool {
     /// The child slots the walks seeded since the host last cleared the list,
     /// in draw order: one mirror `rand()` each. Bookkeeping only, for a host
     /// that has to deal a frame's words again ([`Pool::redeal_mirrors`]).
-    pub mirror_deals: Vec<u8>,
+    pub mirror_deals: Vec<MirrorDeal>,
+    /// The sweeps the frame's walk has run since [`Pool::open_walk`].
+    pub walk_sweeps: u8,
+    /// A child a master caught up ([`Pool::catch_up_master`]) seeds is listed
+    /// in [`Self::mirror_deals`] without drawing its word: the host deals the
+    /// frame's words again behind it, the new master's children among the
+    /// rest in slot order.
+    pub hold_mirrors: bool,
+    /// The master slots (bit per slot) and child slots the frame's walk has
+    /// freed since [`Pool::open_walk`]: still taken for a spawn retail makes
+    /// ahead of that walk.
+    pub walk_freed: (u32, u128),
+    /// The spawn being seated is one retail makes ahead of the frame's walk:
+    /// [`Self::allocate_master`] passes over [`Self::walk_freed`].
+    pub late_spawn: bool,
+    /// The children this frame's walk seeded off a scribbled record, for a
+    /// spawn the host seats behind the walk that retail makes ahead of it
+    /// ([`Pool::relay_legs`]). The host clears it with
+    /// [`Self::mirror_deals`].
+    pub leg_seeds: Vec<LegSeed>,
 }
 
 /// Running counts of the branches the effect walker `FUN_801E0080` takes,
@@ -332,6 +351,11 @@ impl Default for Pool {
             scribbled_legs: Default::default(),
             work: WalkWork::default(),
             mirror_deals: Vec::new(),
+            walk_sweeps: 0,
+            hold_mirrors: false,
+            walk_freed: (0, 0),
+            late_spawn: false,
+            leg_seeds: Vec::new(),
         }
     }
 }
@@ -363,6 +387,45 @@ pub fn pass2_brightness(frame_count: u8, frame_cursor: u8) -> u8 {
         (count.wrapping_sub(cursor).wrapping_mul(0x80)) / den
     };
     b.min(BRIGHTNESS_NEUTRAL as u32) as u8
+}
+
+/// One mirror word the walker dealt: the sweep and master that seeded the
+/// child, in the order the words come ([`Pool::mirror_deals`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MirrorDeal {
+    /// The frame's sweep that seeded it.
+    pub sweep: u8,
+    /// Its master's slot.
+    pub master: u8,
+    /// Its child slot.
+    pub child: u8,
+}
+
+/// A child seeded off a scribbled record, and the legs it stands on
+/// ([`Pool::leg_seeds`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LegSeed {
+    /// The child slot.
+    pub child: u8,
+    /// The spawn record it was seeded from.
+    pub record: u8,
+    /// Its master's effect id.
+    pub ui_id: u8,
+    /// Its master's angle.
+    pub angle: u16,
+    /// The planar legs (record `+2`, `+6`) it was seeded on.
+    pub legs: (i16, i16),
+}
+
+/// A record's planar legs `(width, depth)` turned by the master's angle, as
+/// the x and z they put on its origin (16.8).
+fn planar_legs(angle: u16, (width, depth): (i16, i16)) -> [i32; 2] {
+    let a = (angle & 0x0FFF) as i32;
+    let (w, d) = (i32::from(width), i32::from(depth));
+    [
+        ((sin_4096(a) * d) >> 4).wrapping_add((cos_4096(0xFFF - a) * w) >> 4),
+        ((sin_4096(0xFFF - a) * w) >> 4).wrapping_add((cos_4096(a) * d) >> 4),
+    ]
 }
 
 impl Pool {
@@ -419,10 +482,13 @@ impl Pool {
     /// first hit wins, give up after `0x20 = 32` tries. Returns `None` if
     /// the pool is full.
     pub fn allocate_master(&self) -> Option<usize> {
-        self.master_slots
-            .iter()
-            .position(|m| m.child_count == 0)
-            .filter(|&i| i < MAX_MASTER_SLOTS)
+        let held = if self.late_spawn {
+            self.walk_freed.0
+        } else {
+            0
+        };
+        (0..MAX_MASTER_SLOTS)
+            .find(|&i| self.master_slots[i].child_count == 0 && held & (1 << i) == 0)
     }
 
     /// Port of `FUN_801DFDF0` - spawn an effect at `world_pos` with `angle`
@@ -623,12 +689,49 @@ impl Pool {
         }
     }
 
-    /// Deal the mirror words of `slots` again, in the order the walk drew
-    /// them: the host found draws retail makes ahead of the walk.
-    pub fn redeal_mirrors(&mut self, slots: &[u8], mut rand: impl FnMut() -> i32) {
-        for &slot in slots {
+    /// Stand the children this frame's walk seeded off effect `ui_id`'s
+    /// records on the legs its script buffer holds now. Every master of an id
+    /// reads the one buffer, and the spawner scribbles it whole
+    /// (`0x801DFF64..0x801E0038`), so a master still running when the id is
+    /// spawned again seeds its next child on the new spawn's legs. A host that
+    /// seats that spawn behind the frame's walk has already seeded the child
+    /// on the old ones.
+    ///
+    /// REF: FUN_801DFDF0, FUN_801E0080
+    pub fn relay_legs(&mut self, ui_id: u8) {
+        let Some(legs) = self.scribbled_legs.get(&ui_id) else {
+            return;
+        };
+        for s in self.leg_seeds.iter_mut().filter(|s| s.ui_id == ui_id) {
+            let (Some(&new), Some(c)) = (
+                legs.get(usize::from(s.record)),
+                self.children.get_mut(usize::from(s.child)),
+            ) else {
+                continue;
+            };
+            let (old, at) = (planar_legs(s.angle, s.legs), planar_legs(s.angle, new));
+            c.pos[0] = c.pos[0].wrapping_add(at[0].wrapping_sub(old[0]));
+            c.pos[2] = c.pos[2].wrapping_add(at[1].wrapping_sub(old[1]));
+            s.legs = new;
+        }
+    }
+
+    /// Open the frame's walk for the host's bookkeeping: no word dealt and no
+    /// child seeded yet.
+    pub fn open_walk(&mut self) {
+        self.mirror_deals.clear();
+        self.leg_seeds.clear();
+        self.walk_sweeps = 0;
+        self.walk_freed = (0, 0);
+    }
+
+    /// Deal the mirror words of `deals` again, in the order one walk over all
+    /// of them draws: the host found draws retail makes ahead of the walk.
+    pub fn redeal_mirrors(&mut self, deals: &mut [MirrorDeal], mut rand: impl FnMut() -> i32) {
+        deals.sort_by_key(|d| (d.sweep, d.master));
+        for d in deals {
             let r = rand();
-            if let Some(c) = self.children.get_mut(usize::from(slot)) {
+            if let Some(c) = self.children.get_mut(usize::from(d.child)) {
                 c.mirror = (r % 4) as u8;
             }
         }
@@ -699,7 +802,12 @@ impl Pool {
                     if let Some(rec) = rec {
                         let (width, depth) = overridden.unwrap_or((rec.width, rec.depth));
                         // First-fit child slot from the persistent cursor.
-                        while alloc < MAX_CHILD_SLOTS && self.children[alloc].frame_count != 0 {
+                        // A caught-up master's walk is the one the frame
+                        // already ran, whose child half had freed nothing yet.
+                        let held = if only.is_some() { self.walk_freed.1 } else { 0 };
+                        while alloc < MAX_CHILD_SLOTS
+                            && (self.children[alloc].frame_count != 0 || held >> alloc & 1 != 0)
+                        {
                             alloc += 1;
                         }
                         // A batch missing from the catalog would be a wild
@@ -711,12 +819,32 @@ impl Pool {
                         if alloc < MAX_CHILD_SLOTS
                             && let Some(batch) = catalog.anim(rec.sprite_id)
                         {
-                            let mirror_rand = host.next_random();
+                            let held = only.is_some() && self.hold_mirrors;
+                            let mirror_rand = if held { 0 } else { host.next_random() };
                             // Bounded for a host that never clears it.
                             if self.mirror_deals.len() < MAX_CHILD_SLOTS {
-                                self.mirror_deals.push(alloc as u8);
+                                self.mirror_deals.push(MirrorDeal {
+                                    sweep: match only {
+                                        Some(_) => sweep as u8,
+                                        None => self.walk_sweeps,
+                                    },
+                                    master: mi as u8,
+                                    child: alloc as u8,
+                                });
                             }
                             let master = &self.master_slots[mi];
+                            if only.is_none()
+                                && overridden.is_some()
+                                && self.leg_seeds.len() < MAX_CHILD_SLOTS
+                            {
+                                self.leg_seeds.push(LegSeed {
+                                    child: alloc as u8,
+                                    record: idx as u8,
+                                    ui_id: master.ui_id,
+                                    angle: master.angle,
+                                    legs: (width, depth),
+                                });
+                            }
                             seeded_here[alloc] = true;
                             Self::seed_child(
                                 &mut self.children[alloc],
@@ -740,11 +868,16 @@ impl Pool {
                         // forces the loop exit.
                         m.child_count = 0;
                         m.state = 8;
+                        self.walk_freed.0 |= 1 << mi;
                     }
                     if m.state != 0 {
                         break;
                     }
                 }
+            }
+
+            if only.is_none() {
+                self.walk_sweeps = self.walk_sweeps.saturating_add(1);
             }
 
             // --- child walk: anim frame advance + motion integration -----
@@ -776,6 +909,7 @@ impl Pool {
                             // keeps scanning; see the divergence note above).
                             c.wait = 0;
                             c.frame_count = 0;
+                            self.walk_freed.1 |= 1 << ci;
                             break;
                         }
                         let delay = catalog
@@ -869,17 +1003,11 @@ impl Pool {
         let a = (master.angle & 0x0FFF) as i32;
         let (sin_a, cos_a) = (sin_4096(a), cos_4096(a));
         let (sin_na, cos_na) = (sin_4096(0xFFF - a), cos_4096(0xFFF - a));
-        let (w, d) = (width as i32, depth as i32);
+        let [x, z] = planar_legs(master.angle, (width, depth));
         child.pos = [
-            master
-                .pos_x
-                .wrapping_add((sin_a * d) >> 4)
-                .wrapping_add((cos_na * w) >> 4),
+            master.pos_x.wrapping_add(x),
             master.pos_y.wrapping_sub((rec.height as i32) << 8),
-            master
-                .pos_z
-                .wrapping_add((sin_na * w) >> 4)
-                .wrapping_add((cos_a * d) >> 4),
+            master.pos_z.wrapping_add(z),
         ];
 
         // Velocity: planar legs rotated by the same angle, >> 12; the

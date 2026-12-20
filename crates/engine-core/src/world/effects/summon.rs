@@ -64,6 +64,8 @@ impl World {
             .filter(|(_, behind, _)| *behind == self.rng_state);
         if let Some((ahead, _, _)) = walker {
             self.rng_state = ahead;
+            self.effect_pool.mirror_deals.clear();
+            self.effect_pool.hold_mirrors = true;
         }
         // A part a module arm seated earlier this frame is still unrun here:
         // the scene tick below gives it the seater's VM run and then this
@@ -113,12 +115,17 @@ impl World {
             self.casting.active_summon = Some(scene);
         }
         self.run_summon_part_stager_calls(channel_delta);
-        if let Some((ahead, behind, slots)) = walker {
-            if self.rng_state == ahead {
+        if let Some((ahead, behind, mut deals)) = walker {
+            // A master a stager spawned above: its children's words come in
+            // the one walk, behind the older masters'.
+            self.effect_pool.hold_mirrors = false;
+            let late = std::mem::take(&mut self.effect_pool.mirror_deals);
+            if self.rng_state == ahead && late.is_empty() {
                 self.rng_state = behind;
             } else {
                 let mut pool = std::mem::take(&mut self.effect_pool);
-                pool.redeal_mirrors(&slots, || self.next_rand() as i32);
+                deals.extend(late);
+                pool.redeal_mirrors(&mut deals, || self.next_rand() as i32);
                 self.effect_pool = pool;
             }
         }

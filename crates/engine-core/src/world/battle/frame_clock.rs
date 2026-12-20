@@ -3025,7 +3025,7 @@ impl World {
         if walker_sweeps > 0 {
             self.run_bursts_behind_seats();
         }
-        self.effect_pool.mirror_deals.clear();
+        self.effect_pool.open_walk();
         let ahead = self.rng_state;
         for _ in 0..walker_sweeps {
             self.tick_effects();

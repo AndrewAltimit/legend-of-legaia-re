@@ -885,12 +885,68 @@ fn mirror_words_can_be_dealt_again() {
     pool.spawn_by_ui_id(&mut host, 0, [0, 0, 0], 0, &catalog)
         .expect("spawn");
     pool.tick_retail(&mut host, &catalog, 1);
-    let slots = std::mem::take(&mut pool.mirror_deals);
-    assert_eq!(slots, vec![0, 1]);
+    let mut deals = std::mem::take(&mut pool.mirror_deals);
+    assert_eq!(deals.iter().map(|d| d.child).collect::<Vec<_>>(), [0, 1]);
     let mut words = [5, 2].into_iter();
-    pool.redeal_mirrors(&slots, || words.next().unwrap());
+    pool.redeal_mirrors(&mut deals, || words.next().unwrap());
     assert_eq!((pool.children[0].mirror, pool.children[1].mirror), (1, 2));
     assert_eq!(words.next(), None);
+}
+
+/// An id spawned again behind the frame's walk scribbles the buffer its older
+/// master read in it: the child that master seeded moves to the new legs, and
+/// the frame's mirror words go out in master order over both.
+#[test]
+fn a_late_spawn_lays_the_older_masters_child_on_the_new_legs() {
+    let records = [rec(0, 1), rec(0, 1), rec(0, 1)];
+    let catalog = walker_catalog(&[(1, &records)], &[&[(0, 9, 0)]], &[]);
+    let mut pool = Pool::new();
+    let mut host = RecHost::default();
+    let spawn = |pool: &mut Pool, host: &mut RecHost| {
+        pool.spawn_by_ui_id(host, 0, [0, 0, 0], 0, &catalog)
+            .expect("spawn")
+    };
+    spawn(&mut pool, &mut host);
+    pool.open_walk();
+    pool.tick_retail(&mut host, &catalog, 1);
+    let before = pool.children[0].pos[0];
+    let seed = pool.leg_seeds[0];
+    assert_eq!((seed.child, seed.record), (0, 0));
+    pool.scribbled_legs.get_mut(&0).unwrap()[0] = (seed.legs.0 + 16, seed.legs.1);
+    pool.relay_legs(0);
+    let moved = pool.children[0].pos[0] - before;
+    assert!((moved - (16 << 8)).abs() < 16, "{moved}");
+
+    let new = spawn(&mut pool, &mut host);
+    pool.hold_mirrors = true;
+    pool.catch_up_master(&mut host, &catalog, new, 1);
+    let mut deals = std::mem::take(&mut pool.mirror_deals);
+    assert_eq!(deals.iter().map(|d| d.master).collect::<Vec<_>>(), [0, 1]);
+    deals.reverse();
+    let mut words = [1, 2].into_iter();
+    pool.redeal_mirrors(&mut deals, || words.next().unwrap());
+    assert_eq!((pool.children[0].mirror, pool.children[1].mirror), (1, 2));
+}
+
+/// A spawn retail makes ahead of the frame's walk finds the slots the walk
+/// freed still taken, the master's and its child's.
+#[test]
+fn a_late_spawn_passes_over_the_slots_the_walk_freed() {
+    let records = [rec(0, 0)];
+    let catalog = walker_catalog(&[(0, &records)], &[&[(0, 0, 0)]], &[]);
+    let mut pool = Pool::new();
+    let mut host = RecHost::default();
+    pool.spawn_by_ui_id(&mut host, 0, [0, 0, 0], 0, &catalog)
+        .expect("spawn");
+    pool.open_walk();
+    pool.tick_retail(&mut host, &catalog, 1);
+    assert_eq!(pool.master_slots[0].child_count, 0);
+    assert_eq!(pool.allocate_master(), Some(0));
+    pool.late_spawn = true;
+    assert_eq!(pool.allocate_master(), Some(1));
+    pool.late_spawn = false;
+    pool.open_walk();
+    assert_eq!(pool.walk_freed, (0, 0));
 }
 
 /// A master seated after the frame's walker takes that frame's sweeps alone:
