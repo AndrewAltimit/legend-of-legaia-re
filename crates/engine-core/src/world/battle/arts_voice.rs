@@ -189,7 +189,9 @@ impl World {
                 // The grounded frame cost counts the clip's whole sectors
                 // (`fc::arts_shout_sector_window_hblanks`).
                 let h = if self.battle_grounded_in_force() {
-                    fc::arts_shout_sector_window_hblanks(wait, span)
+                    let read = wait
+                        + legaia_engine_battle_loop::grounded_cost::SHOUT_READ_BEHIND_SEEK_HBLANKS;
+                    fc::arts_shout_sector_window_hblanks(read, span)
                 } else {
                     fc::arts_shout_window_hblanks(wait, span)
                 };

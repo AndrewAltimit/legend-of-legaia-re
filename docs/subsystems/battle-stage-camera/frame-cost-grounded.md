@@ -25,16 +25,18 @@ its mean:
 | A body's or ghost's draw `FUN_80048A08` | its stream's objects, a party seat, each angle of the decoded pose that is not zero | the pose the draw poses |
 | Its pose decode `FUN_8004998C` | the objects, and whether the cursor stands on a keyframe | the pose's cursor |
 | Its clip morph `FUN_800495C8` / `FUN_80049858` | the entry's lanes, records and vertices | the playing clip's lanes, a monster's or a party member's |
-| A shadow's build, an effect node's ring build | the shape and the count | one a body drawn, each kind-4 node |
+| A shadow's build, an effect node's ring build | the shape and the count | one a body drawn, each ring node (a sprite-arm node's quad is inside the list walk) |
 | A streak ribbon `FUN_801E1D98` | a call and a packet it links, its `rand()` words inside | a cast ring's points, a flight's bolts, the clip-tag ribbon, the streak's ribbon arm |
 | The ground grid | its walk and a visible cell | the grid's gate and cells |
-| The tick pass, the frame driver | the action state's arm, an actor, a party seat | the world |
-| The list walks, the draw ticks, the part ticks | a part's node and its morph stage's calls and vertices, a body, a ghost, a part spawned | the world |
+| The tick pass | the action state's arm, a standing seat, a fallen one, a drawn one, a party seat | the world |
+| The frame driver | the action state's arm, a seat, an ordered pair of drawn bodies (the separation pass), the party's walk back | the world |
+| The list walks, the draw ticks, the part ticks | a part's node and its morph stage's calls and vertices, a body, a ghost, a part spawned, a tick for each part the frame opened on | the world |
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
 | A blank's score calc | the notes and events the score keys in that blank | the session's shadow sequencer, three vblanks ahead |
-| The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects | the census, the party seats |
+| The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects, behind the driver's own cycles | the census, the party seats |
+| A clip's polls | a fixed share of the time from the read's opening to the `Pause` | the clip's window |
 | A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
 | The seek-ahead selector's seek | the pass that sends it, behind a read or behind a seek | the selector's arm |
 
@@ -125,9 +127,12 @@ sector's data-ready interrupt runs the response dispatcher `FUN_8005DAB0` into t
 such interrupts of two `--cd-trace` recordings, `3771` with its return on the interpreter.
 
 The port prices the read where it lands: `WorldToggles::battle_sideband_sector_cost` (on;
-`LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0` keeps the mean) prices the issue on its own pass and each
-sector in the frame it lands in, lengthening the frame as it goes, off the pass the stage walk
-issued the read on (`grounded_cost::SideBandSlot`, `World::side_band_slot_in_frame`). A drive that
+`LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0` keeps the mean) prices the issue on the pass that sends it
+and each sector in the frame it lands in, lengthening the frame as it goes
+(`grounded_cost::SideBandSlot`, `World::side_band_slot_in_frame`). The sending pass is the one
+behind the pass the stage walk names (`SidebandTurnPasses::read_at`): the walk steps at a pass's
+head for the applier that closed the pass before it, and the Hyper Elbow and Side Kick `--cd-trace`
+recordings send `CdlSetloc` `28_000` cycles into the second frame that leaves `0x51`. A drive that
 takes time to seek keeps the mean. Grade `capture` for the levels, `disassembly` for the walk. The
 levels are in the [case notes](frame-cost-case-notes.md#side-band-sectors).
 
@@ -164,8 +169,10 @@ its acknowledge interrupt in `CdSync`. The commands cost about `16_900` cycles b
 data read and about `9_500` behind another seek.
 
 `WorldToggles::battle_selector_seek_cost` (on; `LEGAIA_BATTLE_SELECTOR_SEEK_COST=0`) charges the
-commands to the pass the selector arms on (`grounded_cost::SELECTOR_SEEK_CYCLES`). Grade
-`capture`. The recordings are in the [case notes](frame-cost-case-notes.md#selector-seek).
+commands to the first pass no poll loads (`World::charge_selector_seek_ahead`,
+`grounded_cost::SELECTOR_SEEK_CYCLES`): retail runs the selector once inside each frame's window,
+and the port's own arm, stepped a vsync at a time, falls behind that pass's push. Grade `capture`.
+The recordings are in the [case notes](frame-cost-case-notes.md#selector-seek).
 
 <a id="a-shouts-window-counts-sectors"></a>
 ### End of a shout's window
@@ -182,17 +189,26 @@ The recordings behind the count are in the [case
 notes](frame-cost-case-notes.md#shout-windows-in-sectors).
 
 <a id="a-shouts-polled-passes-keep-the-fitted-work"></a>
-### Polled passes of a shout
+<a id="the-polls-share-on-the-grounded-work"></a>
+### Polls' share of the time
 
-A shout's polled passes keep the fitted leaves' work under the grounded pricing
-(`push_frame_cost`'s `work_polled`), and every other census-priced pass takes the table. A polled
-frame's span is its work times the poll ratio, and the shout's ratios, its seek wait and its
-window were fitted over the fitted leaves' work ([the polls'
-share](#polls-share-on-the-grounded-work)), so on the grounded work a polled frame closes a vsync
-early about once a shout. Grade `capture`.
+A clip's stop watch answers every `CdlGetlocL` and `CdlGetStat` with the next from the interrupt
+path, so its polls take a fixed share of the time and not of the frame. The table stretches the
+frame's own cycles by that share (`grounded_cost::polled_hblanks`, `CLIP_POLL_SHARE_MILLI`), with
+the vertical blanks of the longer frame taking theirs, from where the clip's read opens to where
+its `Pause` lands. It needs no ratio over a frame's work.
 
-The measurements are in the [case
-notes](frame-cost-case-notes.md#polled-passes-on-the-grounded-work).
+| Measure | Value |
+|---|---|
+| Share of the time, `397` fully polled frames of sixteen arts recordings | `.655`, quartiles `.653` to `.657` |
+| The sixteen recordings' own medians | `.653` to `.657` |
+| Frames on retail's vsync count | `.86` (a ratio over the fitted leaves: `.81` at its best) |
+| The same share on `8529` polled frames of the enemy casts' own lines | `.72` (the line's ratio: `.50` at `3.0`) |
+
+A shout's read opens behind its commit's `"ME"` decode: the `CdlSetloc` goes out `17`, `20` or `27`
+hblanks into the pass by the party seat, plus the decode, and the clip's load opens `7` hblanks
+behind it on the parked bank and `849` behind it on any other file
+(`grounded_cost::shout_read_hblanks`). Grade `capture`.
 
 <a id="the-table-is-pcsx-reduxs-timings"></a>
 ### Timing of the table
@@ -224,15 +240,11 @@ of sixteen entries, and retail's own frames stand on the rungs. The films that f
 on therefore fall on single passes and not on a level
 ([examples](frame-cost-case-notes.md#frames-on-a-rung)).
 
-Three terms the recordings show and the table does not hold:
+Terms the recordings show and the table does not hold:
 
-- **Moves run at once.** A party seat's facial animator moves two VRAM rects a frame. A move
-  called while the table's transfer is in flight is queued for that transfer's interrupt to drain;
-  one called after it runs at once and raises an interrupt of its own, `1.27` hblanks.
-  `dma_irq_cycles` places the calls at fixed cycles and agrees with the interpreter's count on
-  `.57` of `249` frames of the strike and arts states (`retail-exec battle-cost --mode dma`); the
-  calls move by two to three thousand cycles with the acting seat's tick, and a rule that takes
-  each seat's pair together agrees on `.66`.
+- **An acting seat's own tick.** A seat that commits or lands a hit ticks for two to three
+  hblanks more than a standing one, and its animator's moves come that much later: the DMA count
+  holds on `.70` of the passes the interpreter runs where the exact call times hold `.93`.
 - **The results streamer's frames.** Through a battle end's results hold the streamer
   `FUN_801F6B24` starts a `16`-sector read every `24` vsyncs. The frame that starts one is `22`
   to `32` hblanks over its neighbours on the ropeway's recording and `8` to `13` on Gaza's, of
@@ -240,8 +252,9 @@ Three terms the recordings show and the table does not hold:
   which differs by scene. On the ropeway those frames (`526..533`) hold the ring on step `3`
   through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
   `257` vsyncs for retail's `255`.
-- **A shout's polled frames**, a vsync either way on one in ten
-  ([above](#a-shouts-polled-passes-keep-the-fitted-work)).
+- **A part's own bytecode.** A move-VM part's tick is priced at the mean of its ops. The three
+  parts of Cort's arena run `5900` cycles each against that `1074`, and his fight's frames stand
+  `8` hblanks over the table throughout.
 
 ## Film scores
 
@@ -275,18 +288,35 @@ hands the GPU the table as the window opens, and PCSX-Redux's transfer takes a c
 party seat's facial animator (`FUN_8004C7B4`) then moves two VRAM rects through libgpu's queue
 (`FUN_8005A120`), which holds a command behind a transfer in flight, for that transfer's one
 interrupt to drain, and runs it at once on an idle channel, where its own transfer raises an
-interrupt. A long table outlasts every seat's moves and takes two DMA interrupts (Songi), a short
-one takes eight (Aluru), and a lone member has one seat's moves to queue.
+interrupt. A long table outlasts every seat's moves (Songi), a short one ends ahead of them all
+(Aluru), and a lone member has one seat's moves to queue.
 
-The table counts the DMA interrupts from the words the last frame linked
-(`grounded_cost::table_words`, `dma_irq_cycles`), and no constant belongs to a fight. What is left
-over them is the pad exchange, `5.9` hblanks a blank on PCSX-Redux, flat, and a pass level of
-about `3.5` that, on Gobu Gobu's state, no routine's work holds ([the pad
-exchange](../../tooling/retail-frame-cost.md#the-pad-exchange)). Grade `disassembly` for the
-queue, `capture` (runner and recordings) for the levels.
+The table runs that timeline (`grounded_cost::dma_irq_cycles`): the transfer opens `6335` cycles
+into the window, the first seat ticks behind the frame driver's own cycles, the seats follow each
+other `6560` apart and each calls its moves `4131` and `5253` into its tick. Every interrupt is
+exact over `1928` passes of `battle-cost --mode dma`: `2550` cycles for a transfer with nothing
+queued, `3085` and `267` a move for one that drains a queue.
 
-What is left in the table is its fixed routines, priced by action state: the list walks and the
-tick pass read one to three hblanks under the runner's on these fights.
+Over the table's work, the blanks' handlers (`24_800` cycles each on a sound tick that runs no
+event) and the DMA's interrupts, the recordings' entries hold `3.6` hblanks at the median of `1528`
+passes, the same with one blank inside as with two and with one member as with three
+(`FRAME_IRQ_CYCLES`). Grade `disassembly` for the queue, `capture` (runner and recordings) for the
+levels.
+
+### The separation pass's pairs
+
+The frame driver `FUN_80046A20` ends in the separation driver `FUN_80051078`, which calls
+`FUN_80050BB8` for every ordered pair of the seven table seats whose colour word is not zero, `236`
+cycles a pair. Two bodies cost it `472` cycles and six `7080`, so a price a seat stood half a hblank
+over a short fight and `.7` under a full one. A seat that is down and undrawn ticks for `110` cycles
+where a standing one takes `3300`, and `490` more while it draws. Grade `disassembly` for the loop,
+`capture` (runner) for the cycles.
+
+### A part's last tick
+
+A part that dies in its own tick takes the tick and leaves the list walk. The table ticks the parts
+the frame opened on and walks the ones it ends on (`GroundedWorld::ticked`, `parts`), so the frame
+on which a burst's twelve sparks go out no longer stands `6` hblanks low.
 
 ### Spawn order of a spark burst
 
@@ -295,20 +325,6 @@ seats a hit's spark burst where the anim tick does, trigger and burst ahead of t
 sweeps it, so the burst's draws come ahead of the walker's for the older masters. A pass that does
 both draws as many words either way; what moves is who takes them. The fitted leaves count the
 burst's sweeps as they did behind the walk, so no frame step and no later word moves.
-
-<a id="the-polls-share-on-the-grounded-work"></a>
-## Polls' share on the grounded work
-
-On the grounded work one poll ratio holds for every class of arts frame. On the arts' `--cd-trace`
-recordings a fully polled frame costs `3.16` times the grounded price where the grid draws (`356`
-frames), `3.17` where neither the grid nor the pair does and `3.14` where the pair draws without
-the grid: one ratio across the three classes, where the leaves read `3.11`, `3.18` and `3.20`. The
-span it gives lands on retail's vsync count for `.80` of those frames at `3.2`, the leaves' for
-`.83` at `3.1`.
-
-Module lines do not follow it: one share seats neither line on either base, and the polled-leaf
-price stays off ([Gigaton Press and Call
-Wave](frame-cost-case-notes.md#gigaton-press-and-call-wave)). Grade `capture`.
 
 Port: `grounded_cost::frame_terms`, from the census's `PrimTally::path_cycles` and
 `GroundedCounts` (`battle_link_census`) and the world's `GroundedWorld`. The film recorder

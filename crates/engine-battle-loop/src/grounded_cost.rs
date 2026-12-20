@@ -612,10 +612,15 @@ pub const CLIP_POLL_SHARE_MILLI: u64 = 655;
 /// `18..20` and `25..28`, the same with a decode ahead of the voice site and
 /// without one (the SpecialStarter's).
 pub const SHOUT_SETLOC_HBLANKS: [u32; 3] = [17, 20, 27];
-/// Hblanks from that command to the clip's first poll behind its
-/// `CdlReadS`: the drive parked on the file, and PCSX-Redux's one seek time
-/// for any other (`855..856` to the read on every shout, and `2.4`).
-pub const SHOUT_READ_HBLANKS: (u32, u32) = (17, 858);
+/// Hblanks from that command to the first answer the clip's sequencer takes
+/// in the interrupt path, where its load opens: the drive parked on the file,
+/// and PCSX-Redux's one seek time for any other. The `CdlReadS` goes out
+/// `14` and `855..856` behind the command on every shout, seven behind the
+/// seek's own answer.
+pub const SHOUT_READ_HBLANKS: (u32, u32) = (7, 849);
+/// The `CdlReadS` behind that answer, the mode and filter commands between
+/// them: what the clip's window counts from.
+pub const SHOUT_READ_BEHIND_SEEK_HBLANKS: u32 = 7;
 
 /// Where a shout's polls open, in hblanks of the pass whose commit in party
 /// seat `slot` cues it behind `decode` cycles of `"ME"` reader.
@@ -1066,9 +1071,9 @@ mod tests {
     /// and Frost Breath's, from the parked bank with no decode ahead of it.
     #[test]
     fn a_shout_opens_its_polls_behind_its_commits_decode() {
-        assert_eq!(shout_read_hblanks(1, cycles_of(95), false), 973);
-        assert_eq!(shout_read_hblanks(2, cycles_of(105), false), 990);
-        assert_eq!(shout_read_hblanks(1, 0, true), 37);
+        assert_eq!(shout_read_hblanks(1, cycles_of(95), false), 964);
+        assert_eq!(shout_read_hblanks(2, cycles_of(105), false), 981);
+        assert_eq!(shout_read_hblanks(1, 0, true), 27);
     }
 
     /// The polls stretch what runs under them and nothing else: a window that
