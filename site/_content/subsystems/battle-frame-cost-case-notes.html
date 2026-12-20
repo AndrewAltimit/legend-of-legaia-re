@@ -228,6 +228,13 @@
   <p>The Evil Medallion's Rage string shows the effect. With five bodies and two ghosts in view the port prices its frames <code>767</code> to <code>775</code> hblanks, which is their cost on PCSX-Redux. Mednafen runs them in <code>714</code> to <code>726</code>, on both sides of the step-<code>4</code> boundary. With console timing the port runs <code>30</code> of the string's strike frames on step <code>4</code>, as the recording does, where it ran <code>60</code>. <code>LEGAIA_BATTLE_CONSOLE_FRAME_COST=0</code> restores the old price. PCSX-Redux's timing is not affected.</p>
   <p>With Mednafen's timing, the voice clips' CD commands, the GPU's wait and the moment a sound cue plays are placed as in that machine's recordings. A shout loads its own pass from the end of its disc seek, a pass waits on the table before its own, and a cue plays where the pass's work ends. The string's sound then scores <code>.990</code> against the recording, where it scored <code>.713</code>.</p>
 
+  <p>A play session, native or in the browser, uses this timing: a console&rsquo;s CPU clock, the fitted price scaled to it frame by frame, and a console&rsquo;s CD drive. It does not price the GPU&rsquo;s wait.</p>
+
+  <h3 id="blanks-on-the-consoles-clock">Vertical blanks on the console clock</h3>
+  <p>A frame&rsquo;s time is counted from where its wait for the vertical blank returns, which is after that blank&rsquo;s interrupt handler has run. The next blank is one field later, less the handler. The handler takes <code>18</code> hblanks on Mednafen and <code>11.5</code> on PCSX-Redux, so the second blank falls at <code>508</code> hblanks on one and <code>514</code> on the other. Each blank a frame reaches adds its handler, and more when the music starts notes in it.</p>
+  <p>The first pass of a party member&rsquo;s attack also runs the search that turns the entered arrows into arts. It compares every art the character has against the arrows at sixteen positions, about <code>40</code> hblanks, and that one slow frame holds the step up for the sixteen frames after it.</p>
+  <p>Against Mednafen recordings, on Mednafen&rsquo;s own timing, the port runs the recorded step on <code>.88</code> of Hyper Elbow&rsquo;s vsyncs and on all of the steal&rsquo;s.</p>
+
   <h3 id="the-console-twin">Console price table (opt-in)</h3>
   <p>Scaling the fitted price to the console also scales the fitted price's error. An opt-in mode uses the console table directly.</p>
   <p>Twenty frames of a Mednafen film of the Rage string, run in the retail interpreter on the console clock, match Mednafen's own frame times to about two hblanks. The port's fitted price for those frames is <code>6</code> to <code>22</code> hblanks too high. Scaled to the console, it prices the frames near the step-<code>4</code> boundary at <code>720</code> to <code>731</code> hblanks where Mednafen runs <code>709</code> to <code>719</code>. The fifth strike then runs one frame short (<code>62</code> vsyncs against <code>65</code>) and every later sound plays early.</p>
@@ -343,7 +350,7 @@
     <thead><tr><th>Machine</th><th>Share of the CPU the polls take</th></tr></thead>
     <tbody>
       <tr><td>PCSX-Redux</td><td>about two thirds; a voiced frame's work is about a third of its cost</td></tr>
-      <tr><td>A console</td><td>about a sixteenth</td></tr>
+      <tr><td>A console</td><td>about a ninth: the poll&rsquo;s own work on that CPU, over the drive&rsquo;s documented answer time. No hardware recording checks it</td></tr>
       <tr><td>Mednafen</td><td>about a fifth, measured by running the same frames with the poll callback cleared</td></tr>
     </tbody>
   </table>

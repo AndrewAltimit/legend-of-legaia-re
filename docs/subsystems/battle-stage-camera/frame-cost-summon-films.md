@@ -31,7 +31,7 @@ The engine has the counts, but its summon arm tables hold steps and not costs. T
 
 The opening states of a summon are `0x33` (the close-up), `0x34` (the flash) and `0x35` after it. Mednafen models the CPU's cache, load and GTE timing, so its openings test the port's price on a clock PCSX-Redux does not have. A wrong step here also moves everything after it in the cast.
 
-The retail interpreter accounts for Mednafen's frames, and the port's census counts what retail links. Priced on that census, the port runs retail's steps on Nighto and Swordie. On Theeder it prices the end of the close-up too low, so the flash falls to step `2` early.
+The retail interpreter accounts for Mednafen's frames, and the port's census counts what retail links. Priced on that census, the port runs retail's steps on Nighto and Swordie. On Theeder it prices the end of the close-up low, and the flash runs one pass short.
 
 ### Retail's frames
 
@@ -92,9 +92,13 @@ A sector term alone would not change the step. It lifts the port's passes to abo
 - The `CdlPause` behind the slot's last sector. At vsync `23842` the `530` word is already written and the CPU waits in `VSync`, with the drive still reading (`DriveStatus 5`, command `6`) and the cast still in `0x33`; the pause appears in the next row, with the next pass drawing. That pass reads `454` against the interpreter's `451`, and the second slot's last pass `8` over, so neither the command nor its first response costs a visible wait. Grade `capture`.
 - Mednafen as a source for the pause's completion time. `Command_Pause` (`src/psx/cdc.cpp`) writes the first response and returns the delay to the second as `1124584` cycles, plus `CurSector * 42596 / 4500` for the head's place on the disc, plus a random `0..100000` (`PSX_GetRandU32`), doubled at single speed. The source marks it as an approximation. The figure can move by up to `100000` cycles (`0.18` vsyncs) between two runs of one frame, and only a console can price it. Grade `docs`.
 
+### The blank that decides Theeder's step
+
+Theeder's step followed from where the port put the second vertical blank. It stood at PCSX-Redux's `514` hblanks, where a console's clock puts it at `508` ([blanks on the console clock](frame-cost-console.md#blanks-on-the-consoles-clock)). With the blank there, Theeder's flash runs `22` passes at a mean step of `2.90`, where retail runs `23` at `2.75`; on the old edge it ran `28` at `2.30`. Nighto's steps do not move. The shares in the table under [the port's steps](#the-ports-steps) were measured on the old edge. Grade `capture`.
+
 ### Next step for the opening
 
-Fix the port's price for the end of the close-up. First compare the census's ten hblanks with the interpreter's parts of one of these passes (`battle-cost --frame-image --mode parts`). Then add `1.9` hblanks a sector while a `summon.dat` slot streams, and the blank those sectors reach. Check it on Theeder's flash and on Orb, Nighto and Swordie, whose openings must not change.
+The `summon.dat` sectors' `1.9` hblanks each are not priced (`13` to `19` a pass while the slot streams). They do not decide a step on Theeder. A summon whose close-up stands within twenty hblanks under a threshold would show them.
 
 ## Frames that outlast their step
 
