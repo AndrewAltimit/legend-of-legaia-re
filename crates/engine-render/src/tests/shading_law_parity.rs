@@ -2393,6 +2393,49 @@ fn a_folded_ground_cells_stand_in_covers_the_walk() {
     assert!(filled > 100 && bare > 0, "filled {filled}, bare {bare}");
 }
 
+/// A bent ground cell (one corner inside the triangle of the other three) is
+/// walked as that triangle: the first half's slots take it, wound as the two
+/// halves are, and the second half collapses. A convex cell keeps its corners.
+#[test]
+fn a_bent_ground_cell_stands_in_as_its_hull() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut m = Machine::new(&native, no_fetch());
+    let f = m.function("ground_cell_walk_corners");
+    let bent = m.function("ground_cell_bent");
+    let mut at = |qx: [f32; 4], qy: [f32; 4]| -> (Vec<usize>, bool) {
+        let args = || vec![Val::f(&qx), Val::f(&qy)];
+        let slots = match m.call(f, args()).ok().flatten().expect("corners") {
+            Val::I(v) => v.iter().map(|&k| k as usize).collect(),
+            other => panic!("{other:?}"),
+        };
+        match m.call(bent, args()).ok().flatten().expect("bent") {
+            Val::B(v) => (slots, v[0]),
+            other => panic!("{other:?}"),
+        }
+    };
+    let turn = |q: &[usize], qx: [f32; 4], qy: [f32; 4]| {
+        let (a, b, c) = (q[0], q[1], q[2]);
+        (qx[b] - qx[a]) * (qy[c] - qy[a]) - (qy[b] - qy[a]) * (qx[c] - qx[a])
+    };
+    let square = ([0.0, 100.0, 0.0, 100.0], [0.0, 0.0, 100.0, 100.0]);
+    assert_eq!(at(square.0, square.1), (vec![0, 1, 2, 3], false));
+    // Corner 3 pulled in past the diagonal, listed either way round.
+    for (qx, qy) in [
+        ([0.0, 100.0, 0.0, 30.0], [0.0, 0.0, 100.0, 30.0]),
+        ([0.0, 0.0, 100.0, 30.0], [0.0, 100.0, 0.0, 30.0]),
+    ] {
+        let (slots, is_bent) = at(qx, qy);
+        assert!(is_bent);
+        let mut hull = slots[..3].to_vec();
+        hull.sort_unstable();
+        assert_eq!(hull, [0, 1, 2], "the bent corner is passed by");
+        assert!(slots[1..3].contains(&slots[3]), "the second half is empty");
+        let halves = turn(&[0, 1, 2], qx, qy) + turn(&[1, 3, 2], qx, qy);
+        assert!(turn(&slots[..3], qx, qy) * halves > 0.0, "{slots:?}");
+    }
+}
+
 /// The console's interpolated byte at pixel `p`, written out from the rule: a
 /// q12 gradient per axis truncated toward zero, stepped from the corner the GPU
 /// starts at, off that corner's value plus one half. Drawing retail's own

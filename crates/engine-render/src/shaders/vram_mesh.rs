@@ -389,9 +389,9 @@ fn vs_main(
         let d = quad_corner_stage(v[3] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
         let k = select(0, 1, position.x == v[1].x) + select(0, 2, position.z == v[2].z);
         if min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
-            let j = quad_walk_outline_corner(
-                k, vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y),
-            );
+            let j = ground_cell_walk_corners(
+                vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y),
+            )[k];
             if j != k {
                 clip = mesh_vertex_clip(v[j], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
             }
@@ -730,12 +730,13 @@ fn ground_cell_corners(fa: vec4<f32>, fb: vec4<f32>) -> array<vec3<f32>, 4> {
 }
 
 // Where the host had the corners of a walk-ground cell's half `t`, whose
-// vertices stand in for the walk's outline (`quad_walk_outline_corner`): the
+// vertices stand in for the walk's outline (`ground_cell_walk_corners`): the
 // cell's UV plane reads each corner's own UV there, not at the packet's corner.
 fn ground_cell_host_at(second: bool, qx: vec4<f32>, qy: vec4<f32>) -> PrimAt {
     var at = PrimAt(vec3<f32>(0.0), vec3<f32>(0.0));
+    let slots = ground_cell_walk_corners(qx, qy);
     for (var i = 0; i < 3; i = i + 1) {
-        let j = quad_walk_outline_corner(i + select(0, 1, second), qx, qy);
+        let j = slots[i + select(0, 1, second)];
         at.x[i] = qx[j];
         at.y[i] = qy[j];
     }
@@ -1422,7 +1423,8 @@ fn fragment_sample_uv(
         let t = fragment_tri(in, host, own);
         var at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
-            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw));
+            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
+                && !ground_cell_bent(in.quad_x, in.quad_y);
             at = ground_cell_host_at(second, in.quad_x, in.quad_y);
         }
         var cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
@@ -1453,7 +1455,8 @@ fn fragment_sample_uv(
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
             // The emitter's `FT4`, which the walk takes whole. A cell's UVs
             // are a rectangle's corners, so the three here give the fourth.
-            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw));
+            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
+                && !ground_cell_bent(in.quad_x, in.quad_y);
             var qu = vec4<i32>(cu, cu.y + cu.z - cu.x);
             var qv = vec4<i32>(cv, cv.y + cv.z - cv.x);
             if second {
