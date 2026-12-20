@@ -358,7 +358,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // the object (op `0x38`, `4C 48`) turns the drawn mesh
         // about its origin (`World::object_draw_turn_matrices`,
         // folded into the same `field_placement_live_models` on the page).
-        let object_turns = app.session.host.world.object_draw_turn_matrices();
+        let object_turns = app.object_turns();
         // A placed object standing at the hide box does not draw
         // that frame, and draws again the frame a script seats it:
         // retail's case-5 draw reads the actor (`rugi`'s entry

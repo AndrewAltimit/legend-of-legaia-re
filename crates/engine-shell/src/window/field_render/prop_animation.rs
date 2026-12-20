@@ -212,6 +212,18 @@ impl PlayWindowApp {
         out
     }
 
+    /// This frame's turned placed objects
+    /// (`World::object_draw_turn_matrices`), read afresh at each call.
+    pub(in crate::window) fn object_turns(
+        &self,
+    ) -> std::cell::Ref<'_, std::collections::HashMap<usize, [f32; 16]>> {
+        self.session
+            .host
+            .world
+            .object_draw_turn_matrices_into(&mut self.object_turns.borrow_mut());
+        self.object_turns.borrow()
+    }
+
     /// Build this frame's posed-prop draws. A prop resting on frame 0 replays
     /// its baked rest mesh (the cheap path - and where every prop sits until it
     /// is touched); one whose clip has moved is re-posed from the raw TMD at its
@@ -229,7 +241,7 @@ impl PlayWindowApp {
         // (`World::object_draw_displacements`). The object key also keys
         // the prop's draw tint for the caller: one actor per bound object.
         let moves = self.session.host.world.object_draw_displacements();
-        let turns = self.session.host.world.object_draw_turn_matrices();
+        let turns = self.object_turns();
         let parked = self.session.host.world.hidden_object_records();
         let place = self.exact_actor_place(r, true);
         let mut gte = Vec::new();

@@ -150,7 +150,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // `field_placement_live_models` / `field_placement_models`
         // exports.
         let wm_moves = app.session.host.world.object_draw_displacements();
-        let wm_turns = app.session.host.world.object_draw_turn_matrices();
+        let wm_turns = app.object_turns();
         let wm_models = app.session.host.world.object_live_models();
         let wm_swaps = legaia_engine_scene::field_env::placed_model_swaps(
             &app.world_map_terrain_records,

@@ -443,6 +443,10 @@ impl World {
     /// listed.
     // REF: FUN_8001ADA4 (case 5 composes the actor's angles), FUN_8003A55C
     pub fn object_draw_turns(&self) -> std::collections::HashMap<usize, [u16; 3]> {
+        self.turned_objects().collect()
+    }
+
+    fn turned_objects(&self) -> impl Iterator<Item = (usize, [u16; 3])> + '_ {
         let channels = self
             .field_vm
             .channels
@@ -479,7 +483,6 @@ impl World {
                 turned.then_some((record, live))
             })
             .flat_map(|(k, live)| self.object_draw_keys(k).map(move |k| (k, live)))
-            .collect()
     }
 
     /// [`Self::object_draw_turns`] as the rotation each turned record's draws
@@ -487,17 +490,27 @@ impl World {
     /// the one table both hosts fold into their placed draws
     /// ([`legaia_engine_scene::field_env::turn_placed_model`]).
     pub fn object_draw_turn_matrices(&self) -> std::collections::HashMap<usize, [f32; 16]> {
-        self.object_draw_turns()
-            .into_iter()
-            .filter_map(|(record, live)| {
-                let seed = self.object_bind_rot(record)?;
-                Some((
-                    record,
-                    legaia_engine_scene::field_env::object_turn_matrix(seed, live),
-                ))
-            })
-            .chain(self.expansion_prop_turns())
-            .collect()
+        let mut out = std::collections::HashMap::new();
+        self.object_draw_turn_matrices_into(&mut out);
+        out
+    }
+
+    /// [`Self::object_draw_turn_matrices`] into a table the caller keeps: a
+    /// host asks every frame, and the overworld's carts are turned in most.
+    pub fn object_draw_turn_matrices_into(
+        &self,
+        out: &mut std::collections::HashMap<usize, [f32; 16]>,
+    ) {
+        out.clear();
+        let turned = self.turned_objects().filter_map(|(record, live)| {
+            let seed = self.object_bind_rot(record)?;
+            Some((
+                record,
+                legaia_engine_scene::field_env::object_turn_matrix(seed, live),
+            ))
+        });
+        out.extend(turned);
+        out.extend(self.expansion_prop_turns());
     }
 
     /// The bind-time `.MAP` angles of object-bind record `record`.
