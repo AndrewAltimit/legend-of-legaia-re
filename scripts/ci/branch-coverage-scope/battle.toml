@@ -106,7 +106,7 @@ reason = "The skip byte gp+0x332: the one store to it the SCUS and battle-overla
 entry = "0x8004E568"
 range = "0x8004E5C8..0x8004E5C8"
 verdict = "unported"
-reason = "The gate into the stream-request hold (ctx[+0x26B]): the engine holds a constant VICTORY_STREAM_FRAMES and does not turn the partner, so the arm behind it (0x8004E5D0..0x8004E5E8) has no port."
+reason = "The gate into the stream-request hold (ctx[+0x26B]): the engine holds VICTORY_STREAM_FRAMES in its place; the partner turn behind it (0x8004E5D0..0x8004E628) is the camera's input alone, ported there (battle_cam_inputs, VictoryPhase::Loading)."
 
 [[arm]]
 entry = "0x8004E568"
@@ -130,7 +130,7 @@ reason = "The pose switch's bound: gp+0xA4C holds 0..3 from the HP tiers (0x8004
 entry = "0x8004E568"
 range = "0x8004EE2C..0x8004EE6C"
 verdict = "unported"
-reason = "The phase-dispatch tail that seats the acting seat's +0x1DD on the opposite side (3 for a party seat off a monster, 0 for a monster seat) and turns that seat +0x800 before FUN_801D5854(seat, 8); the engine frames the win from its own camera state and does not turn the partner, as for the stream-request hold."
+reason = "The phase-dispatch tail that seats the acting seat's +0x1DD on the opposite side (3 for a party seat off a monster, 0 for a monster seat) and turns that seat +0x800 before FUN_801D5854(seat, 8); the turn's one reader in the hold is FUN_801D5854 case 8's dead-target yaw (0x801D6A80), which the port feeds the same heading (battle_cam_inputs, VictoryPhase::Loading); the body turned is a fallen monster's, whose node is gone, so nothing draws it. The monster-seat arm runs on a party wipe, where the engine frames from its own camera state."
 
 [[arm]]
 entry = "0x8004E568"

@@ -2,22 +2,24 @@
 //! (`0x8004E78C..0x8004ED48`), against `World::begin_battle_end_sequence`:
 //! the pose tier off the pose seat's HP, status and the round count, the two
 //! `rand()` draws into the SCUS pose table, the held-button select, the
-//! Songi override, and the framing depth `ctx[+0x6D0]` the Close camera
+//! Songi override, Noa's face swap for pose `0x17`, and the framing depth `ctx[+0x6D0]` the Close camera
 //! halves (Terra's adding `0x100`), on one `rand()` stream.
 
 use crate::common::{Rng, disc, scus, scus_cpu, seat_status};
+use legaia_actor_formats::face_anim::{FaceFrameTables, NOA_WIN_FACE_POSE};
 use legaia_engine_battle::monster_catalog::{FormationDef, FormationSlot};
 use legaia_engine_battle_vm::battle_action::BattleEndCause;
 use legaia_engine_core::world::World;
 use legaia_engine_core::world::test_drivers::BattleTestDrivers;
 use legaia_engine_system::option_values::BattleCameraOpt;
 use legaia_save::Party;
-use psx_retail_exec::{GP, Stop, V0};
-use std::cell::Cell;
+use psx_retail_exec::{A0, A1, A2, GP, Stop, V0};
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const SEQUENCER: u32 = 0x8004_E568;
 const RAND: u32 = 0x8005_6798;
+const MOVE_IMAGE: u32 = 0x8005_8490;
 const OVERLAY_BASE: u32 = 0x801C_E818;
 const CTX_PTR: u32 = 0x8007_BD24;
 const CTX: u32 = 0x8012_0000;
@@ -46,7 +48,6 @@ fn the_win_pose_and_its_camera_are_retails() {
     });
     for stub in [
         0x8003_E104u32, // the voice stream
-        0x8005_8490,    // Noa's pose blit
         0x801D_5854,    // the camera
         0x801F_17F8,
         0x8004_FCC8,
@@ -54,11 +55,20 @@ fn the_win_pose_and_its_camera_are_retails() {
     ] {
         cpu.stub(stub, 0);
     }
+    // Noa's face swap: each `MoveImage(rect, x, y)` with its rect.
+    let blits = Rc::new(RefCell::new(Vec::new()));
+    let seen = blits.clone();
+    cpu.hook(MOVE_IMAGE, move |r, m| {
+        let rect = [0, 2, 4, 6].map(|o| m.rd16(r.r[A0] + o));
+        seen.borrow_mut()
+            .push((rect, r.r[A1] as u16, r.r[A2] as u16));
+    });
+    let faces = FaceFrameTables::from_scus(&scus).expect("the face tables");
     let gp = cpu.regs.r[GP];
     let mut world = World::default();
     world.install_retail_progression_tables(&scus);
     let mut rng = Rng(0x504F_5345);
-    let (mut halved, mut selected) = (0, 0);
+    let (mut halved, mut selected, mut swapped) = (0, 0, 0);
     for round in 0..4000 {
         let party = 1 + rng.below(3) as usize;
         let seat = rng.below(party as u32) as usize;
@@ -123,6 +133,9 @@ fn the_win_pose_and_its_camera_are_retails() {
         cpu.mem.wr16(actor + 0x14E, max_hp);
         cpu.mem.wr16(actor + 0x16E, status);
         state.set(seed);
+        blits.borrow_mut().clear();
+        // The packets go at the scratchpad's draw pointer.
+        cpu.mem.wr32(0x1F80_03A0, 0x8014_0000);
         assert_eq!(cpu.call(SEQUENCER, &[]), Stop::Returned, "round {round}");
         assert_eq!(cpu.mem.rd32(gp + 0xA14), 2, "round {round}: phase 0 -> 2");
         let retail = (
@@ -172,10 +185,23 @@ fn the_win_pose_and_its_camera_are_retails() {
             "round {round}: seat {seat} chars {chars:?} hp {hp}/{max_hp} status {status:#x} \
              mode {mode} first {first_monster:#x} held {held:#x} option {option} depth {depth:#x}"
         );
+        // Two of Noa's strip frames, when she takes pose 0x17.
+        let copies = (chars[seat] == 2 && seq.pose_id == Some(NOA_WIN_FACE_POSE))
+            .then(|| faces.noa_win_face(seat).expect("a party seat"));
+        let port_blits: Vec<_> = copies
+            .iter()
+            .flatten()
+            .map(|s| ([s.src_x, s.src_y, s.w, s.h], s.dst_x, s.dst_y))
+            .collect();
+        assert_eq!(*blits.borrow(), port_blits, "round {round}: the face swap");
+        swapped += u32::from(copies.is_some());
         halved += u32::from(retail.2 != depth);
         selected += u32::from(held & 0x0800 != 0);
     }
-    assert!(halved > 500 && selected > 1000, "{halved} {selected}");
+    assert!(
+        halved > 500 && selected > 1000 && swapped > 100,
+        "{halved} {selected} {swapped}"
+    );
 }
 
 /// The sequencer's escape arm (`ctx[+0x07] == 0x67`, `0x8004E63C..0x8004E724`)

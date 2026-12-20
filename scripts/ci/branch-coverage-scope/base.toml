@@ -941,17 +941,12 @@ reason = "Tail of case 0x23: spawns the log's rows in mode 0 ahead of FUN_801D58
 entry = "0x8004E568"
 range = "0x8004E5D0..0x8004E5E8"
 verdict = "unported"
-reason = "The stream-request hold (ctx[+0x26B]) seats the partner's +0x1DD in 3..6 and turns it +0x800 before FUN_801D5854(seat, 8); the engine holds a constant VICTORY_STREAM_FRAMES and does not turn the partner."
+reason = "The stream-request hold (ctx[+0x26B]) seats the partner's +0x1DD in 3..6 and turns it +0x800 before FUN_801D5854(seat, 8); the turn's one reader in the hold is FUN_801D5854 case 8's dead-target yaw (0x801D6A80), which the port feeds the same heading (battle_cam_inputs, VictoryPhase::Loading); the body turned is a fallen monster's, whose node is gone, so nothing draws it."
 [[arm]]
 entry = "0x8004E568"
 range = "0x8004E654..0x8004E6C4"
 verdict = "unported"
 reason = "The escape arm (ctx[+7] == 0x67) frees the monster records and *0x8007BD74 through FUN_80017B94 and preloads the field through FUN_80025358 by ctx[+0xC]; the engine loads synchronously and keeps no heap, porting only the ctx[+0x6CE] count."
-[[arm]]
-entry = "0x8004E568"
-range = "0x8004EBC4..0x8004EBD4"
-verdict = "unported"
-reason = "Noa (seat byte 2) on win pose 0x17 queues two DR_MOVE blits into the packet stream (0x1F8003A0) to swap her texture page; the engine's pose draw needs no VRAM copy."
 [[arm]]
 entry = "0x8004E568"
 range = "0x8004F810..0x8004F890"
@@ -1102,7 +1097,7 @@ reason = "A node with a width (+0xE) draws its frame through FUN_8002C69C in sty
 entry = "0x801DA2A0"
 range = "0x801DA2F4..0x801DA2FC"
 verdict = "unported"
-reason = "PROT 0899 sub-screen 0x15 step 0, the Status entry: runs window program 0x801E4DEC (FUN_801D6628), resets the list words and keeps the page word's low bits, so a reopened Status shows the page it last showed; the port opens StatusScreenSession fresh on the Condition page (port gap)"
+reason = "PROT 0899 sub-screen 0x15 step 0, the Status entry: runs window program 0x801E4DEC (FUN_801D6628), resets the list words and keeps the page word's low bits; the keep shows nothing, since the one way in is the root picker, whose own step 0 stores 0x1000 over the page word (0x801D6B6C), so Status always opens on the Condition page, as StatusScreenSession does"
 
 [[arm]]
 entry = "0x801DA2A0"
