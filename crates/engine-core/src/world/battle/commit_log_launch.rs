@@ -374,8 +374,9 @@ impl World {
     ///
     /// The parked word is consumed by [`Self::take_command_pad_buffer`].
     /// `s2` carries the pump's 32-vsync held window as well as the edge
-    /// ([`Self::battle_command_held_repeat`]). Not modelled: the same exit
-    /// under `ctx[+0x26A] != 0` (`0x801D0B4C..0x801D0B54`).
+    /// ([`Self::battle_command_held_repeat`]). The same exit under
+    /// `ctx[+0x26A] != 0` (`0x801D0B4C..0x801D0B54`) has no port: the byte is
+    /// up only for a kind-`0x11` widget node, and no window makes one.
     ///
     /// PORT: FUN_801D0748 (`0x801D0B2C..0x801D0BCC`)
     pub(in crate::world) fn battle_command_glide_gate(&mut self) -> bool {

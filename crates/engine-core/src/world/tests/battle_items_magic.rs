@@ -937,6 +937,28 @@ fn ally_item_cursor_opens_on_the_caster_and_left_steps_the_seat_up() {
         "Right: seat - 1, wrapping"
     );
     assert_eq!(press(&mut world, PadButton::Right), 1);
+
+    // The step's glides stand at flag 1, so the flow dispatches nothing until
+    // they land: on retail a Right tapped every six vsyncs steps the seat
+    // once in twenty or so.
+    assert!(world.battle.battle_command_pad_held());
+
+    // A press parked inside the hold is the next dispatched pass's word.
+    world.set_pad(0);
+    world.settle_battle_pad_hold();
+    world.battle.command_pad_buffer = Some(
+        legaia_engine_battle_menus::battle_input::BattleCommandInput {
+            left: true,
+            ..Default::default()
+        },
+    );
+    world.tick_battle_item_menu();
+    let m = world.battle.item_menu.as_ref().expect("menu still open");
+    assert!(
+        matches!(m.state, InventoryUseState::TargetSelect { cursor, .. } if m.targets[cursor].slot == 2),
+        "the parked Left steps the seat"
+    );
+    assert!(world.battle.command_pad_buffer.is_none());
 }
 
 /// The one-enemy spell cursor opens on the caster's current target when it

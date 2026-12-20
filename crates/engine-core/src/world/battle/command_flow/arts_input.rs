@@ -522,16 +522,18 @@ impl World {
         // The flow's `s2`: a direction held across the pump's 32-vsync
         // window records once a pass, as retail's entry does
         // (`Self::battle_command_held_repeat`).
+        // A press parked while the entry's glide held the pass is the word of
+        // the first dispatched one ([`World::take_command_pad_buffer`]).
         let s2 = self.battle_command_s2();
-        let on = |b: PadButton| s2 & b.mask() != 0;
+        let word = self.take_command_pad_buffer();
         let mut ev = ArtsCommandPad {
-            up: on(PadButton::Up),
-            down: on(PadButton::Down),
-            left: on(PadButton::Left),
-            right: on(PadButton::Right),
-            cross: on(PadButton::Cross),
-            circle: on(PadButton::Circle),
-            triangle: on(PadButton::Triangle),
+            up: word.up,
+            down: word.down,
+            left: word.left,
+            right: word.right,
+            cross: word.cross,
+            circle: word.circle,
+            triangle: s2 & PadButton::Triangle.mask() != 0,
             window_dirs: self.input.retail_pad().held_32 as u16
                 & (PadButton::Up.mask()
                     | PadButton::Down.mask()

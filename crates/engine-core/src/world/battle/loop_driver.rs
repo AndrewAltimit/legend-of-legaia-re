@@ -629,8 +629,14 @@ impl World {
             self.battle.round_armed = false;
             self.begin_round_execution();
         }
-        if self.battle.command.is_none() {
-            // Any other state's dispatch empties the park unread.
+        if self.battle.command.is_none()
+            && self.battle.arts_input.is_none()
+            && self.battle.spell_menu.is_none()
+            && self.battle.item_menu.is_none()
+        {
+            // The word goes to whichever state the pass dispatches
+            // (`0x801D0C1C..0x801D0C58`); with no surface to take it the park
+            // is emptied unread.
             self.battle.command_pad_buffer = None;
         }
 
