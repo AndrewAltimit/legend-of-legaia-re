@@ -1717,6 +1717,7 @@ mod sideband_hold_tests {
                     slots_left: 1,
                     request: 99,
                     issue: Some(100),
+                    read_at: None,
                     // The poll's pass stands `25` ticks past the issue, under
                     // the read's `25.6` vsyncs.
                     starts: [Some(127), Some(125)],

@@ -606,6 +606,28 @@ pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
 /// REF: FUN_8003D764, FUN_8005DAB0
 pub const CLIP_POLL_SHARE_MILLI: u64 = 655;
 
+/// Hblanks into its pass that a party seat's anim commit sends a shout's
+/// `CdlSetloc`, the commit's `"ME"` decode left out: the seats tick in turn.
+/// The thirty-one shouts of the arts' `--cd-trace` recordings read `13..18`,
+/// `18..20` and `25..28`, the same with a decode ahead of the voice site and
+/// without one (the SpecialStarter's).
+pub const SHOUT_SETLOC_HBLANKS: [u32; 3] = [17, 20, 27];
+/// Hblanks from that command to the clip's first poll behind its
+/// `CdlReadS`: the drive parked on the file, and PCSX-Redux's one seek time
+/// for any other (`855..856` to the read on every shout, and `2.4`).
+pub const SHOUT_READ_HBLANKS: (u32, u32) = (17, 858);
+
+/// Where a shout's polls open, in hblanks of the pass whose commit in party
+/// seat `slot` cues it behind `decode` cycles of `"ME"` reader.
+///
+/// REF: FUN_8003D53C, FUN_8002B28C
+pub fn shout_read_hblanks(slot: usize, decode: u64, parked: bool) -> u32 {
+    let (here, seek) = SHOUT_READ_HBLANKS;
+    SHOUT_SETLOC_HBLANKS[slot.min(2)]
+        + dc::hblanks(decode) as u32
+        + if parked { here } else { seek }
+}
+
 /// What a frame under a clip's polls costs, in hblanks of wall clock: `open`
 /// cycles of its own work and interrupts with no vertical blank in
 /// ([`open_cycles`]), the polls opening `wait` hblanks in and ending `left`
@@ -1040,6 +1062,15 @@ mod tests {
         assert_eq!(off_screen_test(late), (false, 30 + 2 * (4 + 1 + 1 + 1)));
     }
 
+    /// Three recorded shouts' first polls: Noa's Lizard Tail, Gala's Chain
+    /// and Frost Breath's, from the parked bank with no decode ahead of it.
+    #[test]
+    fn a_shout_opens_its_polls_behind_its_commits_decode() {
+        assert_eq!(shout_read_hblanks(1, cycles_of(95), false), 973);
+        assert_eq!(shout_read_hblanks(2, cycles_of(105), false), 990);
+        assert_eq!(shout_read_hblanks(1, 0, true), 37);
+    }
+
     /// The polls stretch what runs under them and nothing else: a window that
     /// ends before the frame opens leaves the blanks alone, one that outlasts
     /// it takes the share throughout, and one that ends inside falls between.
@@ -1050,11 +1081,12 @@ mod tests {
         let bare = at(0, 0);
         assert!((625..632).contains(&bare), "{bare}");
         let full = at(0, 10_000);
-        assert!((2000..2020).contains(&full), "{full}");
+        assert!((1980..1992).contains(&full), "{full}");
         let half = at(0, 1000);
         assert!(bare < half && half < full, "{half}");
-        // `1000` hblanks of polls leave `298` of work in them.
-        assert_eq!(half, 1000 + (u32::from(bare) * 302 / 600) as u16 + 1);
+        // `1000` hblanks of polls run `302` of work and leave `298`, which
+        // the blanks alone stretch.
+        assert!((1309..1313).contains(&half), "{half}");
         assert_eq!(at(700, 10_000), bare, "done ahead of the polls");
         let mut loud = [Some(0); 4];
         loud[0] = Some(21_463);
@@ -1091,18 +1123,37 @@ mod tests {
 
     /// Songi's table outlasts every seat's moves and Aluru's none, the two
     /// ends of the fights' interrupt level (`--mode dma`: two DMA interrupts
-    /// a frame, and six to eight).
+    /// a frame, and six to eight), to the tenth of a hblank the runner reads.
     #[test]
     fn a_short_table_takes_more_dma_interrupts() {
-        let hb = |words, party| dc::hblanks(dma_irq_cycles(words, party) * 10);
-        assert_eq!(hb(36_495, 3), 18);
-        assert_eq!(hb(33_191, 3), 43, "King Frog: one seat's pair at once");
-        assert_eq!(hb(25_130, 3), 69, "Aluru: two seats'");
-        assert_eq!(hb(24_311, 1), 18, "Frog's lone member");
+        let hb = |words, party, actors| {
+            let driver = driver_cycles(0x1E, false, actors, actors);
+            dc::hblanks(dma_irq_cycles(words, party, driver) * 10)
+        };
+        assert_eq!(hb(36_495, 3, 5), 34);
+        assert_eq!(hb(33_191, 3, 5), 55, "King Frog: one seat's pair at once");
+        assert_eq!(hb(25_130, 3, 5), 76, "Aluru: two seats'");
+        assert_eq!(hb(24_311, 1, 2), 29, "Frog's lone member");
         let mut u = DerivedUnits::default();
         u.prims.leaves[8][0] = 100;
         u.grid_cells = Some(120);
         assert_eq!(table_words(&u), 4526 + 1300 + 120 * 52);
+    }
+
+    /// The frame driver's cycles on the library's strike states, by its seats
+    /// (`--mode spans`, medians): the separation pass walks ordered pairs.
+    #[test]
+    fn the_driver_walks_every_pair_of_drawn_bodies() {
+        for (seats, read) in [
+            (2, 10_173),
+            (3, 11_510),
+            (4, 13_376),
+            (5, 15_673),
+            (6, 18_439),
+        ] {
+            let d = driver_cycles(0x1E, false, seats, seats);
+            assert!(d.abs_diff(read) < 120, "{seats}: {d} for {read}");
+        }
     }
 
     #[test]

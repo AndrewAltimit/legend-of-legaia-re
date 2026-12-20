@@ -733,6 +733,13 @@ pub const fn me_decode_cycles(parts: u32, frames: u32) -> u64 {
     parts as u64 * frames as u64 * ME_DECODE_CYCLES_PER_PART_FRAME as u64
 }
 
+/// The decode of a stream whose reader runs `steps` instructions
+/// (`legaia_actor_formats::me_archive::reader_steps`), at the retail
+/// interpreter's cycles over every archive entry.
+pub const fn me_decode_steps_cycles(steps: u32) -> u64 {
+    steps as u64 * crate::frame_clock::ME_DECODE_CYCLES_PER_STEP_MILLI / 1000
+}
+
 /// `work` cycles with the interrupts that land inside them: the frame's own
 /// ([`FRAME_IRQ_CYCLES`]), and each vblank the work (interrupts in) reaches
 /// past the `VSync` return the window opens on adds [`VBLANK_IRQ_CYCLES`].

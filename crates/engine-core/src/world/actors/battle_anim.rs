@@ -1916,13 +1916,15 @@ impl World {
                 // off the decode alone (`World::time_mednafen_shout`).
                 self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(own);
             }
-            // The derived pricing's own term, at the reader's measured
-            // cycles a part-frame.
-            self.battle.me_decode_cycles +=
-                legaia_engine_battle_loop::derived_cost::me_decode_cycles(
+            // The same in cycles for the tables that price whole frames: the
+            // reader's count on the entry, else the mean a part-frame.
+            self.battle.me_decode_cycles += match c.variant_track.stream_decode_steps {
+                0 => legaia_engine_battle_loop::derived_cost::me_decode_cycles(
                     parts,
                     c.frame_count as u32,
-                );
+                ),
+                steps => legaia_engine_battle_loop::derived_cost::me_decode_steps_cycles(steps),
+            };
         }
         // The entry's solo / freeze byte (`+0x87`): a non-zero value is
         // handed to `FUN_8004E13C` right after the loop-window seed
