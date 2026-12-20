@@ -101,11 +101,9 @@ impl World {
         if let Some(scene) = self.casting.active_summon.as_mut()
             && scene.parts.iter().any(is_ring)
         {
-            // Retail stores each yaw on the seated ring ahead of its first
-            // part tick, so the program's spin adds to it from the start.
-            // Here the ring is seated after the pass and its program has
-            // spun it once from `0` by the time the store lands: the store
-            // adds, so the first pass's turn is kept.
+            // Retail spawns each ring on its yaw, and the arm's seat does the
+            // same (`stage_module_arm_spawns`). Rings a host seated without
+            // it take it here, over the turns they have already made.
             if let Some(yaws) = self.casting.nova_ring_yaws.take() {
                 for (part, yaw) in scene.parts.iter_mut().filter(|p| is_ring(p)).zip(yaws) {
                     part.state.render_26 = part.state.render_26.wrapping_add(yaw);

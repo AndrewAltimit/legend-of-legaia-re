@@ -934,12 +934,26 @@ impl World {
                     .flatten();
                 let ray =
                     legaia_engine_cast::cast_module_camera::seated_ribbon_seed(prot_entry, va, n);
+                // PROT 0913 hands each whirlwind ring its yaw as the spawn's
+                // rotation (`sh v0,0x22(sp)` at `0x801F7BF4`, `a1 = sp+0x20`
+                // at `0x801F7C3C`), so the ring stands on it from its first
+                // step.
+                let yaw = (prot_entry == 913
+                    && va == legaia_engine_cast::cast_module_camera::NOVA_RING_RECORD)
+                    .then(|| self.casting.nova_ring_yaws.as_ref()?.get(n).copied())
+                    .flatten()
+                    .map(|y| (0x26, y as u16));
                 for part in &mut scene.parts[first..] {
                     part.tag.get_or_insert(va);
                     part.seat_pokes.extend_from_slice(pokes);
+                    part.seat_pokes.extend(yaw.iter());
                     part.seat_pokes.extend(ray.iter());
                     part.seat_pokes.extend(drift.iter().flatten());
                     part.seat_pokes.extend(ring.iter().flatten());
+                }
+                // The last ring has taken its yaw.
+                if yaw.is_some() && n + 1 == 16 {
+                    self.casting.nova_ring_yaws = None;
                 }
                 // A seated stager-calling record makes its own call, so the
                 // clock kept in its place stops.
