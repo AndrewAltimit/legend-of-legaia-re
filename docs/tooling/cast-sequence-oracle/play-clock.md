@@ -76,12 +76,12 @@ corrections](../../subsystems/battle-stage-camera/frame-cost-console.md#level-of
 within `.01` of the corrected ones on every film but two: Zora's Glare (`.345` and `.412` on its arm
 table) and Noa's string on console timing (`.903`).
 
-The strings' own-clock sound follows the pacing. `audio-pcm.py` reads Vahn's string at `.539` (cast)
-and `.728` (core), and the Rage string at `.796` and `.986`. Those rows price the notes on [the
+The strings' own-clock sound follows the pacing. `audio-pcm.py` reads Vahn's string at `.470` (cast)
+and `.223` (core), whose cues key about six vsyncs early, and the Rage string at `.796` and `.986`. Those rows price the notes on [the
 state's own bar](../../subsystems/battle-stage-camera/frame-cost-case-notes.md#the-scores-notes-on-the-rage-string),
 and a few frames near a rung decide them. A still pinned to its capture's step
 (`LEGAIA_BATTLE_PARTY_STEP=0`, Noa's string among them) runs that step in those rows whatever its
-frames cost; `--own-step` drops the pin, and Noa's string then reads `.749` and `.888`.
+frames cost; `--own-step` drops the pin, and Noa's string then reads `.827` and `.867`.
 
 Zora's Glare runs on [its own frames'
 cost](../../subsystems/battle-stage-camera/frame-cost-console.md#capture-casts-on-their-own-frames). Its
