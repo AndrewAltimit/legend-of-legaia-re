@@ -252,6 +252,11 @@ Terms the recordings show and the table does not hold:
   which differs by scene. On the ropeway those frames (`526..533`) hold the ring on step `3`
   through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
   `257` vsyncs for retail's `255`.
+- **A node's own path through the list walk.** `FUN_8001ADA4` branches on a node's kind, its scale,
+  its spin and its billboard bits, and the table prices every node at one mean (`2162` cycles). The
+  scaled parts of Biron Rage's art take `2470` to `2500` each, so with `14` to `26` of them up its
+  frames stand `2` to `7` hblanks short. The fix is a price a path. Grade `capture` for the cycles,
+  `disassembly` for the branches.
 - **A part's own bytecode.** A move-VM part's tick is priced at the mean of its ops. The three
   parts of Cort's arena run `5900` cycles each against that `1074`, and his fight's frames stand
   `8` hblanks over the table throughout.

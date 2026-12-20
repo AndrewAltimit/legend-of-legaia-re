@@ -387,7 +387,7 @@ comparison past the first step change.
 |---|---|---|
 | `console` | none | runs each pass from the frame end's `VSync(n)` return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window that the ring entry measures ([cost of a frame on a console](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)). Prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`, Mednafen's CPU model) |
 | `irq` | vblank (`FrameRunner::take_interrupts`) | lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls that it reached. The window then reads the interpreter's own stored ring entry to the hblank |
-| `dma` | vblank and the GPU's DMA channel | times the channel as PCSX-Redux does, a cycle a word, and takes its interrupt (`Memory::gpu_dma`). Lists each pass's transfers as `cycle:words` |
+| `dma` | vblank and the GPU's DMA channel | times the channel as PCSX-Redux does, a cycle a word, and takes its interrupt (`Memory::gpu_dma`). Lists each pass's transfers as `cycle:words`, and in `calls` the cycle of each call of the frame driver, the party anim tick and the VRAM move |
 
 **Vblank interrupt.** In the interpreter it costs `5.9` hblanks (`12700` cycles) on a sound tick
 that dispatches nothing, and `7` to `24` on one where libsnd's sequencer runs events (the note
