@@ -1237,6 +1237,9 @@
     "battle_town01_killer_bee_strike": {
       "battle_track": 1.0
     },
+    "battle_town01_long_monster_bank_under_slot8_forced": {
+      "battle_track": 1.0
+    },
     "battle_town01_queen_bee_strike": {
       "battle_track": 1.0
     },
@@ -2838,6 +2841,21 @@
     "party_battle_gobu_gobu": {
       "battle_track": 1.0
     },
+    "party_battle_noa_spirit_pre": {
+      "battle_track": 1.0
+    },
+    "party_battle_noa_string_pre": {
+      "battle_track": 1.0
+    },
+    "party_battle_vahn_healing_leaf_pre": {
+      "battle_track": 1.0
+    },
+    "party_battle_vahn_hyper_elbow_pre": {
+      "battle_track": 1.0
+    },
+    "party_battle_vahn_string_pre": {
+      "battle_track": 1.0
+    },
     "player_steal_skeleton_banner": {
       "battle_track": 1.0
     },
@@ -3211,6 +3229,12 @@
       "battle_track": 1.0
     },
     "terra_summon_mid_cast": {
+      "battle_track": 1.0
+    },
+    "tetsu_spar_tetsu_attack_pre": {
+      "battle_track": 1.0
+    },
+    "tetsu_spar_vahn_string_pre": {
       "battle_track": 1.0
     },
     "theeder_pre_cast_vs_gobu_gobu": {

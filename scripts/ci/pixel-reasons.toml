@@ -60,14 +60,6 @@ how = "Mask the box's text area, (20, 6) 284 x 56."
 evidence = "ot-soft over the state: record 1 draws the page at rest with its mark (the engine's frame) and record 0 the scroll's last step, two pixels short and unmarked; the capture matches neither (2901 and 3764 pixels) and stands a further ten pixels back. The page mark's timer (0x801C6014) reads 10 on its frame 0, a wait that began inside the display lag on this scene's frame step, so the displayed frame belongs to the scroll arm the RAM has left. A gate on the wait takes no displayed frame (ScriptGate::takes_displayed_frame is for a pager arm the RAM still stands in); a retake the lag less the mark's timer back would need the engine's scroll on retail's frame step."
 
 [[cause]]
-id = "backdrop-wind-across-inject-gap"
-kind = "unrecoverable"
-method = "correct"
-what = "nivora_duel_pre_plasma_strike's horizon mist ribbon (the kept object 1, slot-1 Y angle 0x800891D2) stands one unit short of retail's through the whole film. The probe injects the cast 37 vsyncs past the state, and the seat winds the 18 passes between at the first row's step (step 2, one unit each); retail's frames fit one more unit, a wind the state's RAM and the recording's rows do not hold."
-how = "film-strict.py --gate --only nivora_duel_pre_plasma_strike__7B --engine-env LEGAIA_BATTLE_BACKDROP_YAW=6888 (the seat's 6887 plus one)."
-evidence = "FUN_80046A20 winds the angle step >> 1 a pass (0x80046D34..0x80046D5C). A +-1 sweep of the seat over the 102 films whose stage keeps object 1 raises only this film at +1 (.9859 -> .9939) and map01_gomboo_steal at -1 (fixed in the seat's opening-pass rule); every other film falls at either side, so the seat's rule holds wherever the rows carry the passes."
-
-[[cause]]
 id = "strike-attacker-drawn-uncued"
 kind = "unrecoverable"
 method = "correct"
