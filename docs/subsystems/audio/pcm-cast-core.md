@@ -167,12 +167,12 @@ What the tenth percentile (p10) measures is timing:
   ([measured against the
   voice](pcm-cast.md#guilty-cross-runs-its-capture-arms-at-mednafens-cost)).
 - **Freed**: its `cast_core` level (`+0.11` dB) is seconds `21` and `22`, the cast's two reaction
-  batches. Retail's key-on accumulator, frame-stepped on the plain state, keys voices `20..23` on
-  vsyncs `1279` and `1353` (samples `942799`, `997347`), and the engine keys the same four at
-  `942060` and `995871`, one and two vsyncs early, under a voice that stands `1.4` vsyncs the
-  other way. One offset cannot fit both, so the windows read `0.5` and their energy lands on
-  either side of a boundary. Second `0` is the held cue voices sounding twice (`-4.65` dB, `-1.41`
-  with them left out), which the median does not see. Grade `capture`.
+  batches. Retail keys voices `20..23` on vsyncs `1279` and `1353`, and the engine's own clock keys
+  them one and two vsyncs early, under a voice that stands `1.4` vsyncs the other way. The frames'
+  cost is the whole difference: on the recording's own steps the engine keys both batches on
+  `1279` and `1353` ([settled](../../reference/re-settled-threads/audio.md#freeds-reaction-cues)).
+  Second `0` is the held cue voices sounding twice (`-4.65` dB, `-1.41` with them left out), which
+  the median does not see. Grade `capture`.
 - **Theeder**: the opening cue (`0` to `1.75` s) reads `0.998` half a vsync late, the voice (`4`
   to `13` s) `1.000`, and the struck seats' reactions (`14` to `15.5` s) `0.56` to `0.87` two and
   a half vsyncs early, on the arms Mednafen runs at `1` or `2` against the table's `3` and `4`
@@ -369,22 +369,50 @@ samples a tick at a time and the movie holds the ticks, so nothing of the movie 
 
 ### Capture list
 
-Classes of sound the library holds no state of, and how each state is made. A state is saved on
-the frame named, from a retail disc, and catalogued in `scripts/scenarios.toml`; the recording
-follows from `scripts/ci/audio-pcm.py --capture`.
+How the library's party sounds are made, each from a retail disc without a person on the pad. The
+state is the frame the action state turns `0x0A`, catalogued in `scripts/scenarios.toml` with its
+pad script; the recording follows from `scripts/ci/audio-pcm.py --capture`.
 
-| Class | Start from | Input | Save |
+| Class | Start from | Input | State |
 |---|---|---|---|
-| Party melee string with its shouts | `party_battle_gobu_gobu` | scripted: Cross every `20` frames | the `_0a` state of each action |
-| Victory with three members' voices | `party_battle_gobu_gobu` | scripted: the same run | the `_5a` state two vsyncs ahead of the signal |
-| Party art, a named string | `party_battle_gobu_gobu` | by hand: Attack, the art's directions, confirm | the frame the action state turns `0x0A` |
-| Item used in a fight | `party_battle_gobu_gobu` | by hand: Item, a Healing Leaf, a member | the frame the action state turns `0x0A` |
-| Item used on the field | any field state with a healing item | by hand: menu, Items, use, a member | the frame before the confirm press |
+| Party melee string with its shouts | `party_battle_gobu_gobu` | `--tap KP_2:20` | `party_battle_noa_string_pre`, `party_battle_vahn_string_pre` |
+| Victory with three members' voices | the same | the same run | the `mix` row of `party_battle_vahn_string_pre` |
+| Spirit | the same | `--pad` | `party_battle_noa_spirit_pre` |
+| Party art, a named string | the same | `--pad` | `party_battle_vahn_hyper_elbow_pre` |
+| Item used in a fight | the same | `--pad` | `party_battle_vahn_healing_leaf_pre` |
+| Item used on the field | any field state with a healing item | `--pad` | none yet; the menu films of the [field-sound set](../../tooling/walk-film.md#the-field-sound-ratchet) pair its cues |
 | Title time-out into the attract movie | `title_screen_new_game` | none | needs a recorder that samples through a movie, not a state |
 
-The scripted rows are
-[`drive-timeline.py --tap --states-out`](../../tooling/mednafen-automation.md#play-a-parked-fight-on-and-keep-its-states).
-The rows by hand need a turn in the menu, which the one-key tap cannot make.
+The inputs are [`drive-timeline.py`'s](../../tooling/mednafen-automation.md#play-a-parked-fight-on-and-keep-its-states).
+
+### Party actions
+
+Each state stands in the pre-action wait `0x0A`, ahead of the action's seed pass. The child takes
+from the state what the replay cannot reproduce, all harness-only:
+
+- where every seat stands, because the seed pass recentres the formation on it and the attacker's
+  walk starts there (`LEGAIA_SEAT_GATE_GROUND`);
+- each idle loop's live cursor, because an item's clip commits at the loop's end
+  (`LEGAIA_SEAT_GATE_CLIPS`);
+- the action's stream, where `Auto` drew it from `rand()` (`BattleDrive::hold_party_stream`);
+- an item's turn, seeded at the prompt (`LEGAIA_BATTLE_INFLIGHT`);
+- what is left of the battle selector's seek, with its latch `0x8007BDB0` up.
+
+| State | `cast_steps` | `cast_core_steps` | `cast` | `cast_core` |
+|---|---|---|---|---|
+| `party_battle_noa_string_pre` | `0.932` | `0.957` | `0.336` | `0.196` |
+| `party_battle_vahn_string_pre` | `0.994` | `0.999` | `0.539` | `0.700` |
+| `party_battle_noa_spirit_pre` | `0.999` | `1.000` | `0.663` | `1.000` |
+| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.878` | `0.606` | `0.715` |
+| `party_battle_vahn_healing_leaf_pre` | `0.994` | `1.000` | `0.782` | `1.000` |
+
+On the recording's steps every cue of all five keys on retail's voice, in retail's order, within a
+vsync. Levels agree to `0.05` dB. The `cast` and `cast_core` columns run on the engine's own
+clock, where a strike loop's frames cost up to a step more or less than Mednafen's, so a string of
+a dozen cues drifts several vsyncs and no one offset fits it.
+
+Over the `44` s from Vahn's string (the kill, the victory pose and its voice, the results and the
+field's return) the `mix` row reads `1.00` within, at `0.05` s.
 
 ### Gimard's field return
 

@@ -10327,3 +10327,43 @@ expected_game_mode = 0x15
 expected_active_scene = "town01"
 ram_poked = ["formation row (forced formation, ahead of the battle's load)"]
 topics = ["battle", "audio", "monster.snd", "sound RAM", "synthetic formation"]
+
+[[scenarios]]
+label = "party_battle_noa_string_pre"
+backup_fingerprint = "092f3801f1828fca7167f4b2526e2ff3dd4bdf19f001d9afe6a4690004b1d2e5"
+description = "party_battle_gobu_gobu's fight, the first frame of Noa's action (action state 0x0A, seat 2 still latched): her auto string 0C 0C 0C 0E on the Gobu Gobu at 76 HP, with Vahn's 0E 0C 0C and Gala's 0D 0C queued behind it. RETAIL disc: the menu state stepped on by drive-timeline.py --tap KP_2:20 --states-out, nothing written to RAM."
+topics = ["battle", "party strike", "audio"]
+phase = "battle"
+expected_game_mode = 0x15
+
+[[scenarios]]
+label = "party_battle_vahn_string_pre"
+backup_fingerprint = "dd3e2c6abac5e34c4bd37fa7e28945cbde9cbdaf0c3baf000671d8ef123251e6"
+description = "party_battle_gobu_gobu's fight, the first frame of Vahn's action (action state 0x0A, seat 1 still latched): his auto string 0E 0C 0C on the Gobu Gobu at 21 HP, the blow that ends the fight. RETAIL disc: the menu state stepped on by drive-timeline.py --tap KP_2:20 --states-out, nothing written to RAM."
+topics = ["battle", "party strike", "audio"]
+phase = "battle"
+expected_game_mode = 0x15
+
+[[scenarios]]
+label = "party_battle_noa_spirit_pre"
+backup_fingerprint = "d2906b753c9dd377c8c9197500c77ea77d1791d69237914e98a10dd432259c40"
+description = "party_battle_gobu_gobu's fight, the first frame of Noa's Spirit (action state 0x0A, seat 2 still latched), with Vahn's entered 0C 0D 0C (Hyper Elbow) behind it. RETAIL disc, pad only: drive-timeline.py from the menu state, --pad '60:j:4;110:j:4;150:l:4;200:j:4;222:l:4;244:j:4;285:KP_2:4;340:k:4;385:k:4;430:j:4' (Begin, Attack, Command, the three directions, the target, Spirit twice, Begin), --states-out."
+topics = ["battle", "spirit", "audio"]
+phase = "battle"
+expected_game_mode = 0x15
+
+[[scenarios]]
+label = "party_battle_vahn_hyper_elbow_pre"
+backup_fingerprint = "5b5c61db64c9f304aa1ac1a10e9389b3c307651b12051d96de7290f44e1a3fbc"
+description = "The fight of party_battle_noa_spirit_pre one action on: the first frame of Vahn's Hyper Elbow (action state 0x0A, seat 1 still latched), his entered 0C 0D 0C not tokenized yet, the art new to him. RETAIL disc, pad only: the same run stepped on with no input, --states-out."
+topics = ["battle", "party strike", "tactical art", "audio"]
+phase = "battle"
+expected_game_mode = 0x15
+
+[[scenarios]]
+label = "party_battle_vahn_healing_leaf_pre"
+backup_fingerprint = "8efc711023ce856c4e3e68f5aa98ad8bd0fa8743df0b88baca723b044e07f6f8"
+description = "party_battle_gobu_gobu's fight, the first frame of Vahn's Healing Leaf on himself (action state 0x0A, seat 1 still latched), behind Noa's Spirit. RETAIL disc, pad only: drive-timeline.py from the menu state, --pad '60:j:4;105:i:4;150:KP_2:4;185:KP_2:4;240:k:4;285:k:4;330:j:4' (Begin, Item, the first row, Vahn, Spirit twice, Begin), then no input, --states-out."
+topics = ["battle", "item", "audio"]
+phase = "battle"
+expected_game_mode = 0x15

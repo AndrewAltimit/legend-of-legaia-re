@@ -2448,8 +2448,11 @@ impl World {
             self.battle.capture_read_until = self.clock.display_frames + u64::from(left);
         }
         // The seat is the recording drive's own remainder of the selector's
-        // seek, in place of the modelled one.
+        // seek, in place of the modelled one. The seek is in flight, so its
+        // latch `0x8007BDB0` is up: left idle, the selector's next pass sent a
+        // second seek behind the seated one.
         if state == S::PreActionWait.as_byte() {
+            self.tick_voice_seek_selector();
             self.idle_voice_seek_drive();
         }
     }

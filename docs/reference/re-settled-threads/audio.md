@@ -30,6 +30,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [XA channel map / STR demux SM](#xa-channel-map--str-demux-sm)
 - [A slot-8 monster bank that runs into the reverb work area](#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area)
 - [A slot-7 monster bank under a slot-8 bank](#a-slot-7-monster-bank-under-a-slot-8-bank)
+- [Freed's reaction cues](#freeds-reaction-cues)
 - [SPU reverb live routing (C7-REVERB)](#spu-reverb-live-routing-c7-reverb)
 - [bse.dat record columns and the gp+0x678 consumers](#bsedat-record-columns-and-the-gp0x678-consumers)
 - [`bse.dat` record families](#bsedat-record-families)
@@ -779,3 +780,20 @@ keeps the shared bytes on both hosts. The [cue
 differential](../../subsystems/audio/differentials.md#battles) reads `140` of `140` cues alike on
 the forced state, and `137` with the banks placed apart.
 `engine-session/tests/monster_bank_overlap_disc.rs` pins both orders.
+
+### Freed's reaction cues
+
+**Question.** Retail keys the two reaction batches of Freed's cast (`0x8A`, voices `20..23`) on
+vsyncs `1279` and `1353` of `freed_summon_mid_cast`; the engine's own clock keys them on `1278`
+and `1351`. Is a cue rule missing?
+
+**Answer: no, the gap is frame cost** (`capture`). Frame-stepped on mednafen
+(`drive-timeline.py --vsync-steps-out`), the recording's own frame steps fed to the engine's
+replay land both batches on `1279` and `1353`. One frame of the track sat `21` vsyncs over its
+step in the module's own CD read. The engine's drive model already times that read, so the track
+leaves the overrun out: with it counted twice the keys fall on `1284` and `1358`, and with every
+overrun dropped on `1274` and `1348`.
+
+On those steps the row reads `cast_steps` `0.994` and `cast_core_steps` `1.000`, its level
+`+0.06` dB against `+0.11` on the engine's clock. What remains of the own-clock gap belongs to the
+[derived frame cost](../../subsystems/engine/derived-frame-cost.md), not to the cue ring.

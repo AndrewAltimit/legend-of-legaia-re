@@ -241,7 +241,8 @@ def step_track(rows: list[list], returns: list[int] | None = None) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("state", help="scenarios.toml label of a mednafen library state")
+    ap.add_argument("state", help="scenarios.toml label of a mednafen library state, or a .mcr file "
+                                  "(a state --states-out kept, to play on from)")
     ap.add_argument("--frames", type=int, default=120)
     ap.add_argument("--out", required=True)
     ap.add_argument("--steps-out", help="also write the recording's frame steps here")
@@ -270,14 +271,31 @@ def main() -> int:
     ap.add_argument("--tap", metavar="KEY:PERIOD",
                     help="hold this X key (mednafen's default pad map: KP_2 is Cross) over two frames every "
                          "PERIOD frames until the battle-end signal rises: plays a fight parked on a menu to its end")
+    ap.add_argument("--pad", metavar="VSYNC:KEY[:LEN];...",
+                    help="hold each X key for LEN (2) vsyncs from VSYNC on, counted from the state: a pad script for the "
+                         "menu paths --tap cannot make. i j k l are up, left, down, right (moved off mednafen's "
+                         "w a s d, because the frame-advance key is alt+a and presses a pad Left with every frame), "
+                         "the rest mednafen's defaults: KP_2 Cross, KP_6 Circle, KP_8 Triangle, KP_4 Square, "
+                         "Return Start")
+    ap.add_argument("--keep-at", metavar="VSYNC,...",
+                    help="with --states-out, also keep the stepped state at these vsyncs from the state, as "
+                         "`at<vsync>_<action state>.mcr`")
     a = ap.parse_args()
+    script = []
+    for item in filter(None, (a.pad or "").split(";")):
+        at, pad_key, *length = item.strip().split(":")
+        script.append((int(at), pad_key, int(length[0]) if length else 2))
+    keep_at = {int(f) for f in (a.keep_at or "").split(",") if f}
+    if keep_at and not a.states_out:
+        ap.error("--keep-at needs --states-out")
     tap = None
     if a.tap:
         k, _, per = a.tap.partition(":")
         tap = (k, int(per or 30))
     disc = Path(os.environ["LEGAIA_DISC_BIN"])
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
-    state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
+    state = Path(a.state) if a.state.endswith(".mcr") else \
+        audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
     if state is None:
         print(f"no mednafen library state {a.state}")
         return 1
@@ -308,10 +326,14 @@ def main() -> int:
         if partial:
             partial.unlink(missing_ok=True)
         record = ["-sound.rate", "44100", "-soundrecord", str(partial)] if partial else []
+        # The directions off `a`: SDL scancodes of i, j, k, l.
+        moved = [w for d, code in (("up", 12), ("left", 13), ("down", 14), ("right", 15))
+                 for w in (f"-psx.input.port1.gamepad.{d}", f"keyboard 0x0 {code}")] if script else []
         emu = subprocess.Popen(
-            ["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X", "-sound.driver",
+            ["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X",
+             "-filesys.state_comp_level", "1", "-sound.driver",
              "sdl", "-video.driver", "softfb", "-video.fs", "0", "-psx.input.port1", "gamepad",
-             *record, str(stage / disc.with_suffix(".cue").name)],
+             *moved, *record, str(stage / disc.with_suffix(".cue").name)],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(a.settle)
         key = lambda k: subprocess.run(["xdotool", "key", k], env=env, capture_output=True)
@@ -322,14 +344,18 @@ def main() -> int:
             for n in range(a.frames):
                 # `--tap`: hold the key over two frame advances every period,
                 # until the battle-end signal `DAT_8007BD71` reads `0xFE`.
-                held = tap is not None and n % tap[1] < 2 and not (_end_rows and _end_rows[-1][1] == 0xFE)
-                if held:
-                    subprocess.run(["xdotool", "keydown", tap[0]], env=env, capture_output=True)
+                now = rows[-1][0] - rows[1][0]
+                held = [k for at, k, length in script if at <= now < at + length]
+                if tap is not None and n % tap[1] < 2 and not (_end_rows and _end_rows[-1][1] == 0xFE):
+                    held.append(tap[0])
+                for k in held:
+                    subprocess.run(["xdotool", "keydown", k], env=env, capture_output=True)
                 key("alt+a")
                 time.sleep(0.03)
                 if held:
                     time.sleep(0.03)
-                    subprocess.run(["xdotool", "keyup", tap[0]], env=env, capture_output=True)
+                    for k in held:
+                        subprocess.run(["xdotool", "keyup", k], env=env, capture_output=True)
                 key("F5")
                 for _ in range(100):
                     time.sleep(0.03)
@@ -343,6 +369,11 @@ def main() -> int:
                                 keep = Path(a.states_out)
                                 keep.mkdir(parents=True, exist_ok=True)
                                 shutil.copy(saved, keep / f"{r[0]}_{int(r[4]):02x}.mcr")
+                            at = r[0] - rows[1][0]
+                            if at in keep_at:
+                                keep = Path(a.states_out)
+                                keep.mkdir(parents=True, exist_ok=True)
+                                shutil.copy(saved, keep / f"at{at}_{int(r[4]):02x}.mcr")
                             rows.append(r)
                             break
             if partial:

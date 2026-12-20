@@ -246,15 +246,12 @@ impl RetailBattle {
             && self.committed_queue.first().is_some_and(|&b| b != 0)
     }
 
-    /// Whether the capture's acting party seat stands ahead of its first
-    /// swing (`0x0A` to the approach's end) on a stream `Auto` built: `Auto`
-    /// drew the stream's bytes from `rand()` at the round's start, so the
-    /// replay's own draws fill another (`party_battle_noa_string_pre` holds
-    /// `0C 0C 0C 0E`), and everything the capture plays from here is that
-    /// stream.
+    /// Whether the capture's acting party seat waits in `0x0A` on a stream
+    /// `Auto` built: the pick drew its bytes from `rand()`, so the replay's
+    /// own draws fill another (`party_battle_noa_string_pre` holds
+    /// `0C 0C 0C 0E`).
     pub fn auto_stream_ahead(&self) -> bool {
-        matches!(self.seed_plan(), SeedPlan::Action { seat, state, .. }
-            if seat < 3 && (0x0A..0x1E).contains(&state))
+        matches!(self.seed_plan(), SeedPlan::Action { seat, state: 0x0A } if seat < 3)
             && self.queued_category == 3
             && !self.arts_queue
             && self.committed_queue.first().is_some_and(|&b| b != 0)

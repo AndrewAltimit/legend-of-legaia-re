@@ -382,9 +382,21 @@ scripts/mednafen/drive-timeline.py party_battle_gobu_gobu --frames 3000 --settle
 
 From `party_battle_gobu_gobu` this is Noa's string, Vahn's string, the Gobu Gobu's death and the
 three-member victory. The kept states are Sony-derived: they go to a scratch folder and into the
-library through `scripts/manage-states.py`, never into the tree. The tap is one key, so a menu
-path with a turn in it (an item, an art's directions) is not reachable this way; those are in the
-[capture list](../subsystems/audio/pcm-cast-core.md#capture-list).
+library through `scripts/manage-states.py`, never into the tree.
+
+A menu path with a turn in it (an item, an art's directions) takes `--pad
+"VSYNC:KEY[:LEN];..."`, presses counted in vsyncs from the state, so a run repeats whatever the
+host's speed. `--keep-at VSYNC,...` keeps the state of those vsyncs, and the state argument may be
+a `.mcr` file as well as a scenario label. Vahn's Hyper Elbow is:
+
+```bash
+scripts/mednafen/drive-timeline.py party_battle_gobu_gobu --frames 1200 --settle 0.15 \
+    --pad "60:j:4;110:j:4;150:l:4;200:j:4;222:l:4;244:j:4;285:KP_2:4;340:k:4;385:k:4;430:j:4" \
+    --out art.csv --states-out art-states
+```
+
+With `--pad` the d-pad is on `i` `j` `k` `l` (up, left, down, right). Mednafen's default Left
+is `a`, and the frame-advance key is `alt+a`, so on the default map every step also presses Left.
 
 ### Byte-match a player battle file (`battle_data` block) against VRAM
 

@@ -97,6 +97,7 @@ import itertools
 import shlex
 import json
 import os
+import re
 import shutil
 import signal
 import struct
@@ -249,6 +250,14 @@ CAST_STATES = [
     "battle_melee_hit_spark",
     "player_steal_skeleton_pre",
     "noa_levelup_fight_pre",
+    # A party's fight played on by the pad: Noa's auto string, Vahn's that ends
+    # it, Noa's Spirit, Vahn's Hyper Elbow entered by its arrows and his
+    # Healing Leaf, each from the first frame of the action.
+    "party_battle_noa_string_pre",
+    "party_battle_vahn_string_pre",
+    "party_battle_noa_spirit_pre",
+    "party_battle_vahn_hyper_elbow_pre",
+    "party_battle_vahn_healing_leaf_pre",
 ]
 # Cast states whose recording carries its own frame steps (`<label>.steps`) for
 # the `cast_steps` channel, and how many mednafen frames the stepping logs: a
@@ -285,7 +294,28 @@ CAST_STEP_STATES = {
     "theeder_summon_mid_cast": 1900,
     "evil_medallion_rage_battle": 800,
     "gi_delilas_blazing_slash_mid_cast": 1300,
+    "freed_summon_mid_cast": 2300,
+    "party_battle_noa_string_pre": 700,
+    "party_battle_vahn_string_pre": 700,
+    "party_battle_noa_spirit_pre": 900,
+    "party_battle_vahn_hyper_elbow_pre": 900,
+    "party_battle_vahn_healing_leaf_pre": 900,
 }
+# Of those, the states whose track is cut on `VSync`'s return word
+# (`--vsync-steps-out`), which keeps an overrunning frame whole. A frame that
+# sat in a summon module's own CD read loses its overrun: the engine's drive
+# model times that read, and a track that carries it as well counts it twice.
+VSYNC_CUT_STEP_STATES = {label for label in CAST_STEP_STATES if label.startswith("party_battle_")} | {
+    "freed_summon_mid_cast",
+}
+CD_READ_OVERRUN = 10  # vsyncs: no frame's own work runs this far past its step
+
+
+def without_cd_overruns(track: str) -> str:
+    """A step track with the `over=` of every frame blocked in a CD read dropped."""
+    return re.sub(r" over=(\d+)", lambda m: "" if int(m[1]) >= CD_READ_OVERRUN else m[0], track)
+
+
 # States for the `mix` channel: the second the comparison opens on (a fight's
 # replay stands anywhere in its score, so a battle end opens on the score's ramp)
 # and the engine's length in seconds.
@@ -311,6 +341,9 @@ MIX_STATES = {
     # A steal's banner, then the battle theme over an idle command menu
     # (MIX_IDLE_PROMPT_STATES).
     "player_steal_skeleton_banner": (0, 44),
+    # A party's last string: the kill, the victory, the pose's voice and the
+    # field's return.
+    "party_battle_vahn_string_pre": (0, 44),
 }
 # Field states of MIX_STATES whose engine side is the walk film instead of the
 # still's child: the film's session resumes the state as the walk films do
@@ -327,7 +360,7 @@ MIX_FILM_STATES = {
 # the state's bar at the gate (`LEGAIA_SEAT_SCORE_STATE`), and cuts the
 # cue voices its own departure scene left sounding when the state holds none
 # (`LEGAIA_SEAT_GATE_CUE_VOICES`).
-MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner"}
+MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner", "party_battle_vahn_string_pre"}
 # Battle mix states whose recording returns to the command menu and stays
 # there, nobody on the pad: the child's drive lets go at the gate
 # (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`) instead of committing the next round.
@@ -473,6 +506,57 @@ def mednafen_var(b: bytes, name: str, after: int = 0) -> int | None:
     size = struct.unpack_from("<I", b, at)[0]
     signed = size == 4 and name == "PSRCounter"
     return int.from_bytes(b[at + 4 : at + 4 + min(size, 4)], "little", signed=signed)
+
+
+PRE_ACTION = 0x0A  # the action SM's wait ahead of an action's seed pass
+
+
+def state_action(state: Path) -> int | None:
+    """The action state `ctx[+0x07]` a battle state stands in; `None` with no context."""
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    ctx = struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF
+    return ram[ctx + 0x07] if ctx else None
+
+
+def state_clip_cursors(state: Path, displayed: str) -> str:
+    """`displayed`'s `slot:clip:cursor` rows with each cursor read live off the anim node.
+
+    A still's seats (`LEGAIA_SEAT_BATTLE_CLIPS`) name the keyframe on screen, two
+    game frames behind the RAM. A recording starts at the RAM's instant: the
+    seat's node `+0x22C`, cursor `+0x68`.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    party = ram[struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF]
+    out = []
+    for row in filter(None, displayed.split(",")):
+        slot, clip, _ = row.split(":")[:3]
+        seat = int(slot) if int(slot) < party else 3 + int(slot) - party
+        actor = struct.unpack_from("<I", ram, BATTLE_ACTOR_TABLE + 4 * seat)[0] & 0x1F_FFFF
+        node = struct.unpack_from("<I", ram, actor + 0x22C)[0] & 0x1F_FFFF
+        out.append(f"{slot}:{clip}:{struct.unpack_from('<H', ram, node + 0x68)[0]}")
+    return ",".join(out)
+
+
+def pending_item(state: Path, drive: str) -> str | None:
+    """`seat,item,target` where the drive's party seat (`action,<seat>,..`) holds an Item.
+
+    The seat's category `+0x1DE` reads `1`, its queue's first byte `+0x1DF` the
+    item and `+0x1DD` the target.
+    """
+    f = drive.split(",")
+    if f[0] != "action" or int(f[1]) > 2:
+        return None
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    actor = struct.unpack_from("<I", ram, BATTLE_ACTOR_TABLE + 4 * int(f[1]))[0] & 0x1F_FFFF
+    if not actor or ram[actor + 0x1DE] != 1:
+        return None
+    return f"{f[1]},{ram[actor + 0x1DF]},{ram[actor + 0x1DD]}"
 
 
 def capture_read_left(state: Path) -> int | None:
@@ -777,7 +861,10 @@ def capture_missing(want, library: Path, manifest: dict, out: Path, disc: Path, 
                 subprocess.run([sys.executable, str(REPO / "scripts" / "mednafen" / "drive-timeline.py"),
                                 label, "--frames", str(frames), "--settle", "0.15",
                                 "--display", str(next(_server_num)), "--out", str(Path(t) / "t.csv"),
-                                "--steps-out", str(steps)], check=True)
+                                "--vsync-steps-out" if label in VSYNC_CUT_STEP_STATES else "--steps-out",
+                                str(Path(t) / "steps")], check=True)
+                track_text = (Path(t) / "steps").read_text()
+                steps.write_text(without_cd_overruns(track_text) if label in VSYNC_CUT_STEP_STATES else track_text)
 
 
 # The report lines of the task this thread runs, held so `side_by_side` can print
@@ -928,7 +1015,9 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     # A `0x70` capture gated on its module's arm word is met on the pass that
     # lands the state's word, so that gate names the state's pass too.
     arm_word = arm_word_gate(env.get("LEGAIA_BATTLE_DRIVE", ""))
-    if st and (at or lag is not None or arm_word):
+    # So does the wait ahead of an action's seed pass, which a replay whose last
+    # frames cost more leaves on a longer step.
+    if st and (at or lag is not None or arm_word or state_action(st) == PRE_ACTION):
         # Each clock names the state's pass, and the state stands this far
         # behind it, on this history of frame times.
         env["LEGAIA_DIAG_AUDIO_WAV_PHASE"] = str(frame_phase(ram))
@@ -941,6 +1030,15 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
         env["LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR"] = str(state_sfx_cursor(st))
         env["LEGAIA_SEAT_GATE_HP"] = state_seat_hp(st)
+        if state_action(st) == PRE_ACTION and "LEGAIA_BATTLE_GROUND_SNAP" in env:
+            # The seed pass ahead recentres the formation on where it stands.
+            env["LEGAIA_SEAT_GATE_GROUND"] = env["LEGAIA_BATTLE_GROUND_SNAP"]
+            env["LEGAIA_SEAT_GATE_CLIPS"] = state_clip_cursors(st, env.get("LEGAIA_SEAT_BATTLE_CLIPS", ""))
+            if item := pending_item(st, env.get("LEGAIA_BATTLE_DRIVE", "")):
+                # The drive's pad commits an Attack; the item's turn is seeded
+                # at the prompt instead, as the cast films seed theirs.
+                env["LEGAIA_BATTLE_INFLIGHT"] = item
+                env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = "1"
     if (st := state_file(label, library, manifest)) and (at := gate_xa_seconds(st)) is not None:
         env["LEGAIA_SEAT_GATE_XA_SECONDS"] = f"{at:.6f}"
     if fresh:

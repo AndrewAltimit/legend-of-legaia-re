@@ -2871,6 +2871,53 @@ impl PlayWindowApp {
             battle.forced_melee_hits.clear();
             battle.forced_melee_total = None;
             battle.forced_melee_own_clip = None;
+            // `LEGAIA_SEAT_GATE_GROUND` (`LEGAIA_BATTLE_GROUND_SNAP`'s form):
+            // where every seat of a state ahead of its action's seed pass
+            // stands. That pass recentres the formation on these pairs and
+            // the attacker walks from there, so a replay whose last action
+            // left them elsewhere walks another distance
+            // (`party_battle_vahn_string_pre`: `63` vsyncs of approach
+            // against `45`).
+            if let Ok(ground) = std::env::var("LEGAIA_SEAT_GATE_GROUND") {
+                let snaps = legaia_engine_capture::ground_snap::ground_snaps_from_env(&ground);
+                let world = &mut self.session.host.world;
+                for s in &snaps {
+                    let Some(a) = world.actors.get_mut(usize::from(s.slot)) else {
+                        continue;
+                    };
+                    eprintln!(
+                        "audio wav: gate ground seat {} ({}, {}) -> ({}, {})",
+                        s.slot, a.move_state.world_x, a.move_state.world_z, s.x, s.z
+                    );
+                    a.move_state.world_x = s.x;
+                    a.move_state.world_z = s.z;
+                    if let Some(f) = s.facing {
+                        a.battle.facing_angle = f & 0xFFF;
+                    }
+                }
+                world.refresh_battle_body_pairs_now();
+                // The seats' captured ground is the one ahead of the seed
+                // pass, so its recentre runs on it as retail's does, and the
+                // pass takes no ground worked back from a later instant.
+                world.battle.seed_recentre_held = false;
+                world.battle.capture_reseat = None;
+            }
+            if let Some(drive) = self.screenshot.as_ref().and_then(|sc| sc.battle_drive) {
+                drive.hold_party_stream(&mut self.session.host.world);
+            }
+            // `LEGAIA_SEAT_GATE_CLIPS` (`LEGAIA_SEAT_BATTLE_CLIPS`' form):
+            // where each idle loop of that state stands. The action's first
+            // clip commits at the loop's end
+            // (`party_battle_vahn_healing_leaf_pre` leaves `0x3D` eight
+            // vsyncs in, the replay's own loop twenty-one).
+            if let Ok(clips) = std::env::var("LEGAIA_SEAT_GATE_CLIPS") {
+                let seeds = legaia_engine_capture::clip_cursors::clip_cursors_from_env(&clips);
+                legaia_engine_capture::clip_cursors::apply_clip_cursors(
+                    &mut self.session.host.world,
+                    &seeds,
+                );
+                eprintln!("audio wav: gate clips {clips}");
+            }
             // `LEGAIA_DIAG_GATE_SEEK_LEFT=<vsyncs>`: what the state's CD
             // controller has left of the seek in flight under a summon whose
             // side-band stage is down (`audio-pcm.py`). The gate stands the
