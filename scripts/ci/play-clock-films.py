@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""The port's battles on the timing a player gets, against Mednafen recordings.
+
+    scripts/mednafen/frame-cost-film.py zora_glare_petrify_pre --frames 560 --out DIR/zora_glare_petrify_pre.csv
+    scripts/ci/play-clock-films.py --retail DIR --out WORK                 # every recording in DIR
+    scripts/ci/play-clock-films.py --retail DIR --out WORK --timing mednafen --filter zora_glare_petrify_pre
+    scripts/ci/play-clock-films.py --retail DIR --out WORK --score-only    # the table off the films WORK holds
+
+A play session, native and page, prices a battle on a console's timing
+(`WorldToggles::battle_cd_timing`, `Console`). The cast-sequence films pair
+PCSX-Redux recordings and the port on PCSX-Redux's timing, so they say nothing
+of it. This holds the port on `--timing` (default `console`) to the nearest
+recorded machine: a library state played on Mednafen a vsync at a time.
+
+The engine side is `audio-pcm.py`'s cast child (the state seeded by
+`retail-compare`, played on from its gate on its own steps) with the film
+recorder on (`LEGAIA_DIAG_CAST_SEQ`). Both sides are put on the vsync the state
+leaves the one it opens on. A row:
+
+    step     the share of vsyncs, paired by state, on the recording's frame step
+    passes   passes run, recording / port, over the states both run
+    length   vsyncs in those states, recording / port, and the summed gap a state
+    cues     ring cues matched by id in order, and their offsets' median and widest (vsyncs, port less recording)
+    camera   median and ninetieth percentile of |yaw| (4096ths) and |TR z|, state-paired
+
+Mednafen is a model of a console and not one: it takes `.22` of a polled frame
+where a console takes a sixteenth, and waits on its GPU, which the play hosts
+do not price. A gap under a voice line is therefore read beside `--timing
+mednafen`. Report only: nothing here is a gate. See
+docs/tooling/cast-sequence-oracle/play-clock.md.
+"""
+
+import argparse
+import collections
+import csv
+import importlib.util
+import os
+import statistics
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("audio_pcm", REPO / "scripts" / "ci" / "audio-pcm.py")
+audio_pcm = importlib.util.module_from_spec(spec)
+sys.modules["audio_pcm"] = audio_pcm
+spec.loader.exec_module(audio_pcm)
+
+
+def film(exe: Path, label: str, timing: str, out: Path, extra: dict, steps: Path | None = None) -> bool:
+    """The engine side of one state, `out/engine/*.csv`; on the step track `steps` when given."""
+    (out / "engine").mkdir(parents=True, exist_ok=True)
+    for f in (out / "engine").glob("*.csv"):
+        f.unlink()
+    keep = dict(os.environ)
+    os.environ.update(extra)
+    os.environ.update({
+        "LEGAIA_BATTLE_CD_TIMING": timing,
+        "LEGAIA_DIAG_CAST_SEQ": str((out / "engine").resolve()),
+        "LEGAIA_DIAG_CAST_SEQ_BEGIN": "gate",
+        # Counts, not pictures.
+        "LEGAIA_DIAG_CAST_SEQ_EVERY": "1000000",
+        "LEGAIA_DIAG_CAST_SEQ_TAIL": "400",
+    })
+    # The recording's length, not the cast's: the child plays on past the Done band.
+    audio_pcm.CAST_DONE_TAIL = audio_pcm.CAST_RECORD_SECONDS * 60
+    audio_pcm._task.lines = []
+    library = Path(os.environ.get("LEGAIA_SAVES_LIBRARY", REPO / "saves" / "library"))
+    try:
+        # The still's pins on the frame step off; a replay that then misses its gate takes them back.
+        for own_step in (True, False):
+            audio_pcm.engine_cast_wav(exe, label, (out / "child").resolve(), library,
+                                      Path(os.environ["LEGAIA_DISC_BIN"]), steps, own_step=own_step)
+            if filmed(out):
+                if not own_step:
+                    print(f"[pinned] {label}: the gate is met on the still's frame step alone")
+                break
+    finally:
+        os.environ.clear()
+        os.environ.update(keep)
+    # The child is ended by the film's own tail, so it writes no sound; anything else is worth a line.
+    for line in audio_pcm._task.lines:
+        if "wrote no recording" not in line:
+            print(line)
+    for f in (out / "child").glob("*.wav"):
+        f.unlink()
+    return filmed(out)
+
+
+def filmed(out: Path) -> bool:
+    meta = out / "engine" / "meta.csv"
+    return meta.exists() and len(meta.read_text().splitlines()) > 2
+
+
+def read(path: Path) -> list[dict]:
+    with open(path) as f:
+        return list(csv.DictReader(f))
+
+
+def retail_rows(path: Path) -> list[dict]:
+    """One row a vsync: state, pass, step, ring entry, camera, and the cues that came due."""
+    out, ready, prev = [], [False] * 4, [-1] * 4
+    last = None
+    for r in read(path):
+        v = int(r["vsync"])
+        if v == last:
+            continue
+        cues = []
+        if "cue0" in r:
+            for i in range(4):
+                cid = int(r[f"cue{i}"])
+                now = cid >= 0 and int(r[f"cue_left{i}"]) == 0
+                if now and (not ready[i] or prev[i] != cid):
+                    cues.append(cid)
+                ready[i], prev[i] = now, cid
+        row = dict(t=v, st=int(r["st7"]), phase=int(r["phase"]), run=int(r["frame"]), step=int(r["step"]),
+                   cost=int(r["newest"]), cpu=int(r["cpu"]), cues=cues)
+        if "yaw" in r:
+            row.update(yaw=int(r["yaw"]) % 4096, trz=int(r["trz"]))
+        # A vsync the stepping skipped holds the row before it.
+        while last is not None and v > last + 1:
+            last += 1
+            out.append(dict(out[-1], t=last, cues=[]))
+        out.append(row)
+        last = v
+    return out
+
+
+def step_track(rows: list[dict]) -> str:
+    """The recording's frames as a `LEGAIA_CAST_STEP_TRACK`: `state phase step cost`, one a game frame."""
+    frames: list[dict] = []
+    for r in rows:
+        if not frames or frames[-1]["run"] != r["run"]:
+            frames.append(r)
+    # The ring's newest entry on a frame is the one before's: the next frame shows its own.
+    return "".join(f"{f['st']} {f['phase']} {f['step']} {g['cost']}\n" for f, g in zip(frames, frames[1:]))
+
+
+def engine_rows(d: Path) -> list[dict]:
+    cam = {int(r["tick"]): r for r in read(d / "cam.csv")}
+    cues = collections.defaultdict(list)
+    for r in read(d / "sfx.csv"):
+        if r["kind"] == "ring":
+            cues[int(r["tick"])].append(int(r["id"]))
+    out = []
+    for r in read(d / "meta.csv"):
+        t = int(r["tick"])
+        c = cam.get(t)
+        row = dict(t=t, st=int(r["st7"]), phase=int(r["phase"]), run=int(r["pushes"]),
+                   step=int(c["step"]) if c else 0, cost=int(r["cost"]), cues=cues.get(t, []))
+        if c:
+            row.update(yaw=int(c["yaw"]) % 4096, trz=int(c["trz"]))
+        out.append(row)
+    return out
+
+
+MODULE_BANDS = (0x35, 0x36, 0x70)  # states a cast module runs its own arms in
+
+
+def runs(rows: list[dict]) -> list[tuple[tuple[int, int], list[dict]]]:
+    """The state runs, a module's band split by its arms: `((state, arm), rows)`."""
+    out: list[tuple[tuple[int, int], list[dict]]] = []
+    for r in rows:
+        key = (r["st"], r["phase"] if r["st"] in MODULE_BANDS else 0)
+        if not out or out[-1][0] != key:
+            out.append((key, []))
+        out[-1][1].append(r)
+    return out
+
+
+def pair_states(a, b):
+    """The two sides' state runs, in order: the longest common run of states."""
+    n, m = len(a), len(b)
+    best = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            best[i][j] = best[i + 1][j + 1] + 1 if a[i][0] == b[j][0] else max(best[i + 1][j], best[i][j + 1])
+    i = j = 0
+    out = []
+    while i < n and j < m:
+        if a[i][0] == b[j][0]:
+            out.append((a[i], b[j]))
+            i, j = i + 1, j + 1
+        elif best[i + 1][j] >= best[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def passes(rows: list[dict]) -> int:
+    return len({r["run"] for r in rows})
+
+
+def gap(a: int, b: int) -> int:
+    d = (a - b) % 4096
+    return min(d, 4096 - d)
+
+
+def score(retail: list[dict], engine: list[dict]) -> dict | None:
+    a, b = runs(retail), runs(engine)
+    while b and b[0][0] != a[0][0]:
+        b.pop(0)
+    if not b:
+        return None
+    pairs = pair_states(a, b)
+    # The opening state is entered part way on both sides, and a film ends inside its last:
+    # there the two are held over the shorter's length.
+    inner = []
+    for p, q in pairs:
+        if p is a[0]:
+            continue
+        if p is a[-1] or q is b[-1]:
+            n = min(len(p[1]), len(q[1]))
+            p, q = (p[0], p[1][:n]), (q[0], q[1][:n])
+        inner.append((p, q))
+    if not inner:
+        return None
+    r0, e0 = inner[0][0][1][0]["t"], inner[0][1][1][0]["t"]
+    step = same = 0
+    yaw, trz, states = [], [], []
+    for (st, p), (_, q) in inner:
+        states.append((st, p[0]["t"] - r0, len(p), len(q), passes(p), passes(q),
+                       statistics.median(r["cost"] for r in p), statistics.median(r["cost"] for r in q),
+                       round(sum(r["step"] for r in p) / len(p), 2), round(sum(r["step"] for r in q) / len(q), 2)))
+        step += max(len(p), len(q))
+        for x, y in zip(p, q):
+            same += x["step"] == y["step"]
+            if "yaw" in x and "yaw" in y:
+                yaw.append(gap(x["yaw"], y["yaw"]))
+                trz.append(abs(x["trz"] - y["trz"]))
+    end_r, end_e = inner[-1][0][1][-1]["t"], inner[-1][1][1][-1]["t"]
+    rc = [(r["t"] - r0, c) for r in retail if r0 <= r["t"] <= end_r for c in r["cues"]]
+    ec = [(r["t"] - e0, c) for r in engine if e0 <= r["t"] <= end_e for c in r["cues"]]
+    left, cues = list(ec), []
+    for t, c in rc:
+        near = [x for x in left if x[1] == c]
+        if near:
+            m = min(near, key=lambda x: abs(x[0] - t))
+            left.remove(m)
+            cues.append((t, c, m[0] - t))
+    return dict(step=same / step, states=states, passes=(sum(s[4] for s in states), sum(s[5] for s in states)),
+                length=(sum(s[2] for s in states), sum(s[3] for s in states)),
+                gap=sum(abs(s[2] - s[3]) for s in states), cues=cues, retail_cues=len(rc), extra_cues=len(left),
+                yaw=yaw, trz=trz)
+
+
+def pct(v: list, q: float):
+    return sorted(v)[int(q * (len(v) - 1))] if v else None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--retail", type=Path, required=True, help="directory of `frame-cost-film.py` rows, <label>.csv")
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--timing", default="console", choices=["console", "mednafen", "pcsx-redux"])
+    ap.add_argument("--filter", default="", help="comma-separated labels")
+    ap.add_argument("--exe", type=Path, default=REPO / "target" / "release-test" / "legaia-engine")
+    ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="for the engine child")
+    ap.add_argument("--on-steps", action="store_true",
+                    help="run the port on the recording's own steps: each pass then holds retail's pose, and "
+                         "its price stands against the recording's entry")
+    ap.add_argument("--score-only", action="store_true")
+    ap.add_argument("--states", action="store_true", help="also print each state's row")
+    a = ap.parse_args()
+    want = [f for f in a.filter.split(",") if f]
+    labels = [p.stem for p in sorted(a.retail.glob("*.csv")) if not want or p.stem in want]
+    if not a.score_only and not os.environ.get("LEGAIA_DISC_BIN"):
+        print("[skip] LEGAIA_DISC_BIN is unset")
+        return 0
+    if not labels:
+        print(f"[skip] no recordings under {a.retail}")
+        return 0
+    print(f"timing {a.timing}")
+    print("| Film | Step | Passes | Vsyncs | Summed gap | Cues | Offset median / widest | Yaw | TR z |")
+    print("|---|---:|---|---|---:|---|---|---|---|")
+    for label in labels:
+        out = a.out / label
+        retail = retail_rows(a.retail / f"{label}.csv")
+        track = None
+        if a.on_steps and not a.score_only:
+            track = out / "recording.steps"
+            track.parent.mkdir(parents=True, exist_ok=True)
+            track.write_text(step_track(retail))
+        if not a.score_only and not film(a.exe.resolve(), label, a.timing, out,
+                                         dict(e.split("=", 1) for e in a.env), track):
+            print(f"| {label} | no engine film (see {out / 'child'}) |")
+            continue
+        s = score(retail, engine_rows(out / "engine"))
+        if s is None:
+            print(f"| {label} | the two sides share no whole state |")
+            continue
+        dt = [d for _, _, d in s["cues"]]
+        print(f"| {label} | {s['step']:.3f} | {s['passes'][0]} / {s['passes'][1]} | {s['length'][0]} / {s['length'][1]}"
+              f" | {s['gap']} | {len(dt)} of {s['retail_cues']}, {s['extra_cues']} extra | "
+              + (f"{statistics.median(dt):+g} / {max(dt, key=abs):+d}" if dt else "-")
+              + f" | {pct(s['yaw'], .5)} / {pct(s['yaw'], .9)} | {pct(s['trz'], .5)} / {pct(s['trz'], .9)} |", flush=True)
+        if a.states:
+            for st in s["states"]:
+                print(f"    {st[0][0]:#04x}/{st[0][1]:<3} at {st[1]:4}: vsyncs {st[2]:3} / {st[3]:3}, passes {st[4]:3} / {st[5]:3}, "
+                      f"cost {st[6]:g} / {st[7]:g}, step {st[8]} / {st[9]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -927,8 +927,12 @@ def held_cue_voices(log: Path) -> int | None:
 
 def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                     steps: Path | None = None, fresh: bool = False,
-                    mix_seconds: int | None = None) -> Path | None:
+                    mix_seconds: int | None = None, own_step: bool = False) -> Path | None:
     """The engine's mix of a battle state's cast, the music bus silent.
+
+    With `own_step` the child drops the still's pins on the frame step
+    (`LEGAIA_BATTLE_PARTY_STEP=0`, `LEGAIA_BATTLE_FRAME_STEP`): under them it
+    runs the capture's step whatever its frames cost.
 
     With `mix_seconds` it is the whole mix instead, that long, whatever the state
     (`<label>.mix.wav`): a state with no gate opens on the tick its still is taken.
@@ -965,6 +969,9 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         k, v = rest[i].split("=", 1)
         env[k] = v
         i += 1
+    if own_step:
+        env.pop("LEGAIA_BATTLE_PARTY_STEP", None)
+        env.pop("LEGAIA_BATTLE_FRAME_STEP", None)
     args = [t for t in rest[i + 1:] if t != "--no-audio"]
     # The child exits when its frame tick passes with the frame untaken.
     if "--screenshot-tick" in args:

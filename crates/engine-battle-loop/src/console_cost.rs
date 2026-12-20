@@ -84,6 +84,47 @@ pub mod milli {
 pub const FRAME_IRQ_TENTHS: u64 = 12;
 /// See [`FRAME_IRQ_TENTHS`].
 pub const VBLANK_IRQ_TENTHS: u64 = 180;
+/// Tenths of a hblank into its window at which a frame meets its first
+/// vertical blank, the rest a field apart. The window opens where the frame
+/// end's `VSync(n)` returns, behind the handler of the blank that ended the
+/// wait, so the next is a field less that handler away: `263 - 18`. The same
+/// reading puts PCSX-Redux's at `263 - 11.5`
+/// ([`gc::VBLANK_HBLANKS`], `252`, off its recordings' gaps). On `235`
+/// unpolled passes of three Mednafen films seated in the interpreter, work
+/// of `489` hblanks and up takes the second blank, where PCSX-Redux's `514`
+/// left `489` to `495` a handler short.
+///
+/// REF: FUN_800173BC
+pub const FIRST_VBLANK_TENTHS: u64 = gc::VBLANK_PERIOD_HBLANKS * 10 - VBLANK_IRQ_TENTHS;
+
+/// `tenths` of a hblank of CPU time with the handler of every vertical blank
+/// it reaches, itself lengthened by them.
+pub fn with_blanks(mut tenths: u64) -> u64 {
+    let mut blank = FIRST_VBLANK_TENTHS;
+    while tenths >= blank {
+        tenths += VBLANK_IRQ_TENTHS;
+        blank += gc::VBLANK_PERIOD_HBLANKS * 10;
+    }
+    tenths
+}
+
+/// `price`, a frame's entry with its own blanks in, with `added` hblanks of
+/// work more and the handlers of the blanks that work carries it to.
+pub fn with_added_work(price: u16, added: u16) -> u16 {
+    let field = gc::VBLANK_PERIOD_HBLANKS * 10;
+    let mut tenths = u64::from(price) * 10;
+    // The first blank the price has not met.
+    let mut blank = FIRST_VBLANK_TENTHS;
+    while tenths >= blank {
+        blank += field;
+    }
+    tenths += u64::from(added) * 10;
+    while tenths >= blank {
+        tenths += VBLANK_IRQ_TENTHS;
+        blank += field;
+    }
+    (tenths / 10).min(u64::from(u16::MAX)) as u16
+}
 
 /// Ten times the CPU cycles of a line (`3412.5` GPU clocks).
 const CYCLES_PER_HBLANK_X10: u64 = 21_526;
@@ -126,16 +167,7 @@ pub fn work_cycles(u: &DerivedUnits, w: &GroundedWorld) -> u64 {
 /// The frame's window on a console's clock, interrupts in, in hblanks: what
 /// `FUN_800173BC`'s first `VSync(1)` reads.
 pub fn frame_hblanks(u: &DerivedUnits, w: &GroundedWorld) -> u16 {
-    let mut tenths = work_cycles(u, w) * 100 / CYCLES_PER_HBLANK_X10 + FRAME_IRQ_TENTHS;
-    let mut blank = gc::VBLANK_HBLANKS.0;
-    while tenths >= blank * 10 {
-        tenths += VBLANK_IRQ_TENTHS;
-        blank = if blank == gc::VBLANK_HBLANKS.0 {
-            gc::VBLANK_HBLANKS.1
-        } else {
-            blank + gc::VBLANK_PERIOD_HBLANKS
-        };
-    }
+    let tenths = with_blanks(work_cycles(u, w) * 100 / CYCLES_PER_HBLANK_X10 + FRAME_IRQ_TENTHS);
     ((tenths + 5) / 10).min(u64::from(u16::MAX)) as u16
 }
 
@@ -218,8 +250,18 @@ mod tests {
         };
         for hb in 0..700 {
             let e = at(hb);
-            assert!(!(253..269).contains(&e) && !(515..531).contains(&e), "{e}");
+            assert!(!(246..262).contains(&e) && !(509..525).contains(&e), "{e}");
         }
         assert_eq!(at(600) - at(590), 10);
+    }
+
+    /// Work added to a priced frame takes the handler of a blank it carries
+    /// the frame to, and none its price already holds.
+    #[test]
+    fn added_work_takes_the_blanks_it_reaches() {
+        assert_eq!(with_added_work(612, 93), 705);
+        assert_eq!(with_added_work(470, 62), 550);
+        assert_eq!(with_added_work(410, 62), 472);
+        assert_eq!(with_added_work(230, 0), 230);
     }
 }
