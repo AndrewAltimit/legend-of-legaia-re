@@ -718,6 +718,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     ));
                 }
                 let mut body_clip: Option<legaia_engine_render::DrawClip> = None;
+                let mut cpu_clipped = false;
                 // A body the defeat fade is sinking draws clipped at the
                 // stage floor (its node's `+0x42`, object-effect row 0 as
                 // battle setup seeds it) - `legaia_engine_world_views::battle_draws::battle_actor_floor_clip`,
@@ -747,7 +748,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     // Both halves of a placed body were clipped on the CPU as
                     // the table renderer clips them
                     // (`battle_draws::table_clip_vram_mesh`).
-                    let cpu_clipped = exact_body
+                    cpu_clipped = exact_body
                         && super::super::redraw_passes::table_clip_on_cpu(
                             &app.session.host.world,
                             i,
@@ -763,8 +764,11 @@ impl<'m> DrawCtx<'_, 'm> {
                 // (`BattleActorDrawPlan::nclip_mode`, the page's
                 // placement `nclip` too); the battle pass itself
                 // stays both-sided.
-                if let Some(p) = battle_plan {
-                    nclip_marks.push((draws.len(), p.nclip_mode()));
+                // The CPU clip has run the table renderer's own winding test,
+                // whose survivors draw both-sided.
+                let body_nclip = battle_plan.map(|p| if cpu_clipped { 0 } else { p.nclip_mode() });
+                if let Some(n) = body_nclip {
+                    nclip_marks.push((draws.len(), n));
                 }
                 // The body's untextured half (`build_battle_body_color_meshes`):
                 // one draw of the same body, under the same word, cue and clip.
@@ -774,8 +778,8 @@ impl<'m> DrawCtx<'_, 'm> {
                     .get(i)
                     .and_then(|c| c.as_ref())
                 {
-                    if let Some(p) = battle_plan {
-                        color_nclip_marks.push((color_draws.len(), p.nclip_mode()));
+                    if let Some(n) = body_nclip {
+                        color_nclip_marks.push((color_draws.len(), n));
                     }
                     if let Some(c) = body_clip {
                         color_clip_marks.push((color_draws.len(), c));

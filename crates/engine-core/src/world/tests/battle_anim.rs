@@ -1252,6 +1252,28 @@ fn a_module_commits_dim_steps_from_the_next_pass() {
     assert_eq!(world.actors[1].battle.render_color & 0x3FF, 0x200 - 0x20);
 }
 
+/// A hidden seat a module pass's commit shows again stays hidden through that
+/// pass's draw and takes its first ease step up from black on the next.
+#[test]
+fn a_module_commits_show_starts_from_the_next_pass() {
+    use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+    let mut world = World::new();
+    world.enter_battle(3, 0);
+    for i in 0..4 {
+        world.actors[i].active = true;
+        world.actors[i].battle.hp = 10;
+    }
+    world.actors[1].battle.render_flag = RENDER_FLAG_HIDDEN;
+    world.actors[1].battle.render_color = 0;
+    world.battle.unhide_sweep[0] = 1 << 1;
+    world.tick_battle_tint_sm(None);
+    assert!(world.battle_body_hidden(1), "the commit's own frame");
+    world.tick_battle_tint_sm(None);
+    assert!(!world.battle_body_hidden(1));
+    assert_eq!(world.actors[1].battle.render_color & 0x3FF, 8);
+    assert_eq!(world.battle.unhide_sweep, [0; 2]);
+}
+
 /// The ghost pass on a pose of the caller's: a bystander inside the near radius
 /// of that pose's view axis takes the `0x83` mode bits, and off it drops them.
 /// `FUN_8004DC68` reads the pose the walker left a pass earlier, so a capture

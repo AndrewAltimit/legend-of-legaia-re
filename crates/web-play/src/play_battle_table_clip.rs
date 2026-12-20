@@ -139,7 +139,13 @@ impl LegaiaRuntime {
         let effect: Vec<_> = bones.iter().map(|&k| clip.object(k)).collect();
         let place = legaia_render_kernels::gte::ActorGtePlace::battle(&pose);
         let gte = place.bones_at(pos, angles, scale, bones);
-        let at = |o: usize, v: [i16; 3]| place.world(gte.get(o), v);
+        let at = bd::TableClipPlace {
+            world: &|o, v| place.world(gte.get(o), v),
+            screen: &|o, v| {
+                gte.get(o)
+                    .map_or([0; 2], |b| place.battle_screen_point(b.eye_point(v)))
+            },
+        };
         let colors: Vec<[u8; 3]> = rgba
             .as_chunks::<4>()
             .0

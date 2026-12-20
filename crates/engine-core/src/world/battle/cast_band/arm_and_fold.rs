@@ -370,7 +370,9 @@ impl World {
     ///   (`BattleState::ambient_latch_hold`): Astral Slash's floor draws for
     ///   one more frame;
     /// - the bystanders the commit dims take their first ease step a pass
-    ///   later, for the same reason (`BattleState::dim_sweep_hold`).
+    ///   later, for the same reason (`BattleState::dim_sweep_hold`), and so
+    ///   do the hidden seats it shows (`BattleState::unhide_sweep`): the
+    ///   frame Curse All's arm 0 runs on draws no party member.
     pub(super) fn run_module_pass_code(
         &mut self,
         spell_id: u8,
@@ -388,9 +390,19 @@ impl World {
         self.seat_run_module_placements();
         self.turn_swept_seats(spell_id, party_hp);
         if std::mem::take(&mut self.casting.module_solo_commit) {
+            let hidden = self.hidden_seats();
             self.sweep_solo_bystanders();
             self.battle.ambient_latch_hold = Some(latch);
             self.battle.dim_sweep_hold = self.dimmed_seats() & !dimmed;
+            // A seat the sweep shows keeps its hide until the next tint pass.
+            let shown = hidden & !self.hidden_seats();
+            self.battle.unhide_sweep[0] = shown;
+            for (i, a) in self.actors.iter_mut().take(64).enumerate() {
+                if shown >> i & 1 != 0 {
+                    a.battle.render_flag =
+                        legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+                }
+            }
         }
         run
     }
@@ -403,6 +415,20 @@ impl World {
             .take(64)
             .enumerate()
             .filter(|(_, a)| a.battle.render_flag == STATE_DIM)
+            .fold(0, |m, (i, _)| m | 1 << i)
+    }
+
+    /// Actor-table bits of the seats under a hide
+    /// ([`World::battle_body_hidden`]).
+    fn hidden_seats(&self) -> u64 {
+        use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        self.actors
+            .iter()
+            .take(64)
+            .enumerate()
+            .filter(|(_, a)| {
+                a.battle.render_flag == RENDER_FLAG_HIDDEN && a.battle.render_color == 0
+            })
             .fold(0, |m, (i, _)| m | 1 << i)
     }
 

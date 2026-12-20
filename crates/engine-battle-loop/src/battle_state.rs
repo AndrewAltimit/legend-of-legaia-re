@@ -1923,6 +1923,13 @@ pub struct BattleState {
     /// `FUN_80050120` having run ahead of the commit: Melt Spray's arm 2
     /// leaves them at `+0x21C = 1` on a full colour word.
     pub dim_sweep_hold: u64,
+    /// Actor-table bits of the hidden seats such a clip's sweep shows again
+    /// (`+0x21C` from `0xFF` to `0` on the side the cast targets). The words
+    /// stand at zero until the next tint pass, so the frame the module hid
+    /// them on draws none of them and they rise from black the pass after.
+    /// The first mask waits out the tint pass of the commit's own frame, the
+    /// second is the one the next pass shows.
+    pub unhide_sweep: [u64; 2],
     /// The backdrop pair's depth-cue weight `+0x78` (`ctx + 0x106C` /
     /// `+0x1070`, driven in lockstep), `0x1000` = full: ramped by
     /// `World::tick_battle_ambient` through
@@ -2625,6 +2632,7 @@ impl BattleState {
             burn_emit_accum: 0,
             ambient_latch_hold: None,
             dim_sweep_hold: 0,
+            unhide_sweep: [0; 2],
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,

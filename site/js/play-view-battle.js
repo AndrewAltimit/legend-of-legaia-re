@@ -604,7 +604,9 @@
            * negated (see placementModelScaledY). */
           rotY: -tf[o + 3],
           scale: (c >= 0) ? S * cursor[c + 5] : S,
-          nclip: (nclip && i < nclip.length) ? nclip[i] : undefined,
+          /* The clipped halves went through the table renderer's own winding
+           * test, whose survivors draw both-sided. */
+          nclip: cut ? 0 : (nclip && i < nclip.length) ? nclip[i] : undefined,
           effectClip: cut ? undefined : clipOf((placed || shardPlaced) && placedClips ? placedClips : floorClips, i),
           cue: (c >= 0 && cursor[c] > 0.5)
             ? {

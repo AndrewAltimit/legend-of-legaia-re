@@ -584,12 +584,13 @@ vec2 gteScreenPoint(vec3 e, float h) {
   float d = max(sz, h * 0.5);
   vec2 centre = vec2(160.0, 120.0 - GTE_OFY_BIAS * 120.0);
   vec2 sc = clamp(centre + h * irc / d, vec2(-1024.0), vec2(1023.0));
-  /* Inside the limits the product fits 32 bits: (OF << 16 + IR * q) >> 16. */
-  if (all(greaterThan(sc, vec2(-1024.0))) && all(lessThan(sc, vec2(1023.0)))) {
-    int q = gteQuotient(int(h), int(sz));
-    sc = floor(centre + 0.5) + vec2((ivec2(irc) * q) >> 16);
-  }
-  return sc;
+  /* Inside a limit the product fits 32 bits: (OF << 16 + IR * q) >> 16, one
+   * register at a time (engine-render's gte_screen_point). */
+  int q = gteQuotient(int(h), int(sz));
+  vec2 whole = floor(centre + 0.5) + vec2((ivec2(irc) * q) >> 16);
+  if (sc.x > -1024.0 && sc.x < 1023.0) sc.x = whole.x;
+  if (sc.y > -1024.0 && sc.y < 1023.0) sc.y = whole.y;
+  return clamp(sc, vec2(-1024.0), vec2(1023.0));
 }
 
 /* The packet's whole corner in primSxy's frame, what PSX mode's size limit

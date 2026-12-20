@@ -5,6 +5,7 @@
 
 use super::super::*;
 use super::redraw_draws::SeatSet;
+use legaia_engine_world_views::battle_draws::TableClipPlace;
 use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
 /// Decoded cutscene camera inputs to the retail PSX GTE model:
@@ -595,7 +596,19 @@ impl PlayWindowApp {
                             pose.bone_outputs.iter().map(|&k| tc.object(k)).collect();
                         clip_sources = Some(
                             legaia_engine_world_views::battle_draws::table_clip_color_mesh(
-                                m, &corners, &effect, &tc, &placed,
+                                m,
+                                &corners,
+                                &effect,
+                                &tc,
+                                &TableClipPlace {
+                                    world: &placed,
+                                    screen: &|o, v| match (&place, &bones) {
+                                        (Some(p), Some(b)) => b.get(o).map_or([0; 2], |b| {
+                                            p.battle_screen_point(b.eye_point(v))
+                                        }),
+                                        _ => [0; 2],
+                                    },
+                                },
                             ),
                         );
                     }
@@ -1137,7 +1150,15 @@ impl PlayWindowApp {
                     &corners,
                     &effect,
                     &tc,
-                    &|o, v| at(o, v),
+                    &TableClipPlace {
+                        world: &|o, v| at(o, v),
+                        screen: &|o, v| match (&battle_place, battle_bones) {
+                            (Some(p), Some(b)) => b
+                                .get(o)
+                                .map_or([0; 2], |b| p.battle_screen_point(b.eye_point(v))),
+                            _ => [0; 2],
+                        },
+                    },
                 );
                 // A body the slab keeps none of draws nothing, not its rest
                 // mesh: one triangle of no area holds its place.

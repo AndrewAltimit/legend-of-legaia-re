@@ -508,14 +508,16 @@ fn gte_screen_point(e: vec3<f32>, h: f32) -> vec2<f32> {
     let sz = clamp(e.z, 0.0, 65535.0);
     let d = max(sz, h * 0.5);
     let centre = vec2<f32>(160.0, 120.0 - GTE_OFY_BIAS * 120.0);
-    var s = clamp(centre + h * irc / d, vec2<f32>(-1024.0), vec2<f32>(1023.0));
-    // On the stage's side of the limits the product fits 32 bits: take it as
-    // the GTE does, `(OF << 16 + IR * quotient) >> 16`.
-    if (all(s > vec2<f32>(-1024.0)) && all(s < vec2<f32>(1023.0))) {
-        let q = i32(gte_quotient(u32(h), u32(sz)));
-        s = round(centre) + vec2<f32>((vec2<i32>(irc) * q) >> vec2<u32>(16u));
-    }
-    return s;
+    let lo = vec2<f32>(-1024.0);
+    let hi = vec2<f32>(1023.0);
+    let s = clamp(centre + h * irc / d, lo, hi);
+    // On the stage's side of a limit the product fits 32 bits: take it as
+    // the GTE does, `(OF << 16 + IR * quotient) >> 16`, one register at a
+    // time. `SY` keeps its floor where `SX` stands on the limit: under the
+    // capped quotient `0x1FFFF` an `IR2` of `32` is `63` rows, not `64`.
+    let q = i32(gte_quotient(u32(h), u32(sz)));
+    let whole = round(centre) + vec2<f32>((vec2<i32>(irc) * q) >> vec2<u32>(16u));
+    return clamp(select(s, whole, (s > lo) & (s < hi)), lo, hi);
 }
 
 // The packet's whole corner, as an offset from the screen's centre with Y up

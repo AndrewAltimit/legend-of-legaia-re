@@ -142,6 +142,17 @@ The dance hall and the Baka duel go through the same stages on their own camera'
 `H` (`camera_frame::gte_saturation`, `MinigameState::stage_h`). The fishing venue does
 not: its sky stands at a depth past what `SZ` holds.
 
+The floor holds for each screen register alone. `RTPS` computes `SX` and `SY` in
+separate sums, so a corner whose `SX` stands on its limit still has a floored
+`SY`. Under the capped quotient `0x1FFFF` the product falls one sixteen-bit
+fraction short of twice `IR2`, so an `IR2` of `32` gives `63` rows and not `64`.
+Corner 1 of the grass panel in Devil Pump's far shot is that case: the packet
+holds `(1023, 177)`, where `2 * IR2` would give `178`. `gte_screen_point` and the
+page's `gteScreenPoint` therefore take the integer product one register at a
+time. The strict film `balden_devil_pump_pre_multi_cutter__65` reads `.9999` that
+way, and `.9982` with both registers left unfloored when either saturates. Grade
+`capture`.
+
 The view build folds the focus into the translation through `MVMVA`
 (`cop2 0x480012` in `FUN_8003D344`, called from `FUN_800172C0`) and stores the
 result back as the translation, so the fold is floored a component at a time: pitch

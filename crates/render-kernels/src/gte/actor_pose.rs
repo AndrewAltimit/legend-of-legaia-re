@@ -296,6 +296,19 @@ impl ActorGtePlace {
         self.world_of_eye(b.eye_point(v))
     }
 
+    /// The `SXY` word `RTPS` writes for the whole eye point `e` in a battle:
+    /// `IR1` / `IR2` and `SZ` saturated, the GTE's own divide, `SX` / `SY`
+    /// held to eleven bits.
+    pub fn battle_screen_point(&self, e: [i32; 3]) -> [i32; 2] {
+        /// `OFX` / `OFY` of a battle's drawing environment.
+        const CENTRE: [i64; 2] = [160, 114];
+        let q = super::gte_divide(self.gte.h, e[2].clamp(0, 0xFFFF) as u16).0;
+        std::array::from_fn(|k| {
+            let ir = i64::from(e[k].clamp(-0x8000, 0x7FFF));
+            (CENTRE[k] + ((ir * q) >> 16)).clamp(-1024, 1023) as i32
+        })
+    }
+
     /// The eye-space translation of a body at world position `pos` (raw, Y
     /// down): the node's `+0x2C..+0x34` ([`actor_eye_translation`]).
     pub fn eye_translation(&self, pos: [f32; 3]) -> [i32; 3] {

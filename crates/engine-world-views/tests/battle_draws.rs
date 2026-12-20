@@ -609,7 +609,9 @@ fn a_placed_clip_keeps_the_mesh_space_corners() {
 /// crossing named by the corner it replaced.
 #[test]
 fn the_table_clip_fans_what_the_slab_keeps() {
-    use legaia_engine_world_views::battle_draws::{BattleTableClip, table_clip_vram_mesh};
+    use legaia_engine_world_views::battle_draws::{
+        BattleTableClip, TableClipPlace, table_clip_vram_mesh,
+    };
     let quad = |ys: [i16; 4]| {
         legaia_tmd::mesh::VramMesh {
             positions: vec![[0.0; 3]; 4],
@@ -630,7 +632,10 @@ fn the_table_clip_fans_what_the_slab_keeps() {
         node: [0; 3],
     };
     let effect = vec![clip.object(([0; 3], [0; 3]))];
-    let place = |_: usize, v: [i16; 3]| v.map(f32::from);
+    let place = TableClipPlace {
+        world: &|_, v| v.map(f32::from),
+        screen: &|_, v| [i32::from(v[0]), -i32::from(v[1])],
+    };
     // Whole: two triangles of their own corners.
     let (mut m, corners) = quad([-10, -10, -50, -50]);
     let src = table_clip_vram_mesh(&mut m, &corners, &effect, &clip, &place);
@@ -643,6 +648,14 @@ fn the_table_clip_fans_what_the_slab_keeps() {
     // t = (90 << 12) / 180 = 2048: halfway up, texel V 50.
     assert_eq!(m.positions[2][1], -100.0);
     assert_eq!(m.uvs[2], [100, 50]);
+    // The first three corners judge the quad: turned away they take its
+    // front second half with them, facing they keep a second that turns away.
+    let (mut m, corners) = quad([-50, -50, -10, -10]);
+    table_clip_vram_mesh(&mut m, &corners, &effect, &clip, &place);
+    assert!(m.indices.is_empty(), "wound away");
+    let (mut m, corners) = quad([-10, -10, -50, -5]);
+    let kept = table_clip_vram_mesh(&mut m, &corners, &effect, &clip, &place);
+    assert_eq!(kept, vec![0, 1, 3, 0, 3, 2], "the second half rides along");
 }
 
 trait WithCorners {

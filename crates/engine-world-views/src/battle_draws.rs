@@ -425,8 +425,18 @@ pub fn battle_actor_table_clip(world: &World, actor_idx: usize) -> Option<Battle
     })
 }
 
+/// Where a raised body's object-local vertices stand for the table renderer's
+/// walk ([`table_clip_vram_mesh`]), by object index.
+pub struct TableClipPlace<'a> {
+    /// The host-space corner the mesh is uploaded with.
+    pub world: &'a dyn Fn(usize, [i16; 3]) -> [f32; 3],
+    /// The `SXY` the GTE writes for it.
+    pub screen: &'a dyn Fn(usize, [i16; 3]) -> [i32; 2],
+}
+
 /// A raised body's posed textured mesh clipped as the table renderer clips
-/// it, in place: each primitive's ring (`v0, v1, v3, v2` for a quad,
+/// it, in place: each primitive whose first three corners face away is
+/// dropped (below), each other's ring (`v0, v1, v3, v2` for a quad,
 /// `[a, a+1, a+2, a+1, a+3, a+2]` in the mesh) is walked against the slab
 /// on its corners' effect `Y` ([`legaia_render_kernels::gte::clip_ring`]),
 /// what is kept is fanned from its first corner, one triangle of its own
@@ -435,6 +445,14 @@ pub fn battle_actor_table_clip(world: &World, actor_idx: usize) -> Option<Battle
 /// (the build's placement calls, in order), `effect` each object's transform.
 /// Returns the source vertex of each new one (a crossing names the corner
 /// it replaced), for the caller's per-vertex streams.
+///
+/// The renderer runs `NCLIP` on a primitive's first three corners alone, ahead
+/// of the clip, and drops it on a negative area (`bltz` at `0x8002755C` /
+/// `0x8002792C`). It tests neither a quad's second half nor the triangles it
+/// fans, and reads no double-sided bit. So the caller draws what comes back
+/// both-sided: a half that turns away beside a front one stays, and a front
+/// half goes with a first one that turns away (Koru's jaw under Thunder
+/// Needle).
 // PORT: FUN_80027F00, FUN_80029724
 // REF: FUN_80027C6C
 pub fn table_clip_vram_mesh(
@@ -442,7 +460,7 @@ pub fn table_clip_vram_mesh(
     corners: &[(usize, [i16; 3])],
     effect: &[legaia_render_kernels::gte::EffectTransform],
     clip: &BattleTableClip,
-    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+    place: &TableClipPlace<'_>,
 ) -> Vec<u32> {
     let src = std::mem::replace(
         mesh,
@@ -461,13 +479,14 @@ pub fn table_clip_vram_mesh(
         corners,
         effect,
         clip,
+        place.screen,
         &|i| {
             let rgb = src.colors.get(i as usize).copied().unwrap_or([128; 3]);
             (Some(src.uvs[i as usize]), rgb)
         },
         &mut |o, s, c| {
             mesh.indices.push(mesh.positions.len() as u32);
-            mesh.positions.push(place(o, c.v));
+            mesh.positions.push((place.world)(o, c.v));
             mesh.uvs.push(c.uv);
             mesh.cba_tsb.push(src.cba_tsb[s as usize]);
             if let Some(&n) = src.normals.get(s as usize) {
@@ -489,7 +508,7 @@ pub fn table_clip_color_mesh(
     corners: &[(usize, [i16; 3])],
     effect: &[legaia_render_kernels::gte::EffectTransform],
     clip: &BattleTableClip,
-    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+    place: &TableClipPlace<'_>,
 ) -> Vec<u32> {
     let src = std::mem::take(mesh);
     let mut sources = Vec::new();
@@ -498,10 +517,11 @@ pub fn table_clip_color_mesh(
         corners,
         effect,
         clip,
+        place.screen,
         &|i| (None, src.colors[i as usize]),
         &mut |o, s, c| {
             mesh.indices.push(mesh.positions.len() as u32);
-            mesh.positions.push(place(o, c.v));
+            mesh.positions.push((place.world)(o, c.v));
             mesh.colors.push(c.rgb);
             if let Some(&b) = src.blend.get(s as usize) {
                 mesh.blend.push(b);
@@ -521,6 +541,7 @@ fn table_clip_walk(
     corners: &[(usize, [i16; 3])],
     effect: &[legaia_render_kernels::gte::EffectTransform],
     clip: &BattleTableClip,
+    screen: &dyn Fn(usize, [i16; 3]) -> [i32; 2],
     attr: &dyn Fn(u32) -> (Option<[u8; 2]>, [u8; 3]),
     emit: &mut dyn FnMut(usize, u32, &legaia_render_kernels::gte::ClipCorner),
 ) {
@@ -534,7 +555,15 @@ fn table_clip_walk(
         } else {
             indices[k..k + 3].to_vec()
         };
+        let sxy = |i: u32| {
+            let (o, v) = corners[i as usize];
+            screen(o, v)
+        };
+        let first = [indices[k], indices[k + 1], indices[k + 2]].map(sxy);
         k += if quad { 6 } else { 3 };
+        if legaia_render_kernels::prim_near_reject::nclip(first[0], first[1], first[2]) < 0 {
+            continue;
+        }
         let textured = attr(a).0.is_some();
         let ring_c: Vec<ClipCorner> = ring
             .iter()

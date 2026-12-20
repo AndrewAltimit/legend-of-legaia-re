@@ -1534,6 +1534,14 @@ impl World {
         } else {
             0
         };
+        // The hides a commit lifted a pass ago, ahead of this pass's ease.
+        let unhide = if only.is_none() {
+            let [pending, ready] = self.battle.unhide_sweep;
+            self.battle.unhide_sweep = [0, pending];
+            ready
+        } else {
+            0
+        };
         let mut stood = [false; 8];
         for (i, (a, (on_knockdown, cached_knockdown))) in
             self.actors.iter_mut().zip(knockdown).enumerate()
@@ -1544,6 +1552,13 @@ impl World {
             // `+0x22C == 0` (no battle record) skips the slot.
             if !a.active {
                 continue;
+            }
+            if i < 64
+                && unhide >> i & 1 != 0
+                && a.battle.render_flag
+                    == legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN
+            {
+                a.battle.render_flag = 0;
             }
             // Dimmed by a commit retail makes behind this pass.
             if i < 64 && dim_hold >> i & 1 != 0 {

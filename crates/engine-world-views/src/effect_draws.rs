@@ -226,19 +226,9 @@ impl FxPlacement {
     /// points: `IR1` / `IR2` and `SZ` saturated, the GTE's own divide, `SX` /
     /// `SY` held to eleven bits.
     pub fn screen_points(&self, positions: &[[f32; 3]]) -> Vec<[i32; 2]> {
-        /// `OFX` / `OFY` of a battle's drawing environment.
-        const CENTRE: [i64; 2] = [160, 114];
-        let h = self.place.gte_h();
         self.eye_points(positions)
             .into_iter()
-            .map(|e| {
-                let sz = e[2].clamp(0.0, 65535.0) as u16;
-                let q = legaia_render_kernels::gte::gte_divide(h, sz).0;
-                std::array::from_fn(|k| {
-                    let ir = e[k].clamp(-32768.0, 32767.0) as i64;
-                    (CENTRE[k] + ((ir * q) >> 16)).clamp(-1024, 1023) as i32
-                })
-            })
+            .map(|e| self.place.battle_screen_point(e.map(|c| c as i32)))
             .collect()
     }
 
