@@ -251,7 +251,8 @@ pub fn vera_tick(
                 if r.magic_level >= VERA_CURE_MIN_LEVEL
                     && let Some(&mask) = VERA_CURE_MASKS.get(r.cure_tier.wrapping_sub(1) as usize)
                 {
-                    out.palette_restored = r.cure_tier >= 2 && (t.flags & VERA_CURE_PALETTE_BITS) != 0;
+                    out.palette_restored =
+                        r.cure_tier >= 2 && (t.flags & VERA_CURE_PALETTE_BITS) != 0;
                     t.flags &= mask;
                     out.cured = true;
                     if r.cure_tier == 4 {

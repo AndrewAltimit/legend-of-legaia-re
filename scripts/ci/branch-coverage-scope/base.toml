@@ -369,7 +369,7 @@ reason = "PROT 0899 title tick 0x16 load route: FUN_8003CE64(0x1A) tests story f
 entry = "0x801DD35C"
 range = "0x801DFCD4..0x801DFD98"
 verdict = "unported"
-reason = "PROT 0899 title tick epilogue: picks which card panels FUN_801E1C1C / FUN_801E06C0 draw (sub-mode, state[+0x1CC], state[-0xeb0]); the port's title draws come from title_draw_list and the save-select builders"
+reason = "PROT 0899 title tick epilogue: picks which card panels FUN_801E1C1C / FUN_801E06C0 draw (sub-mode, state[+0x1CC], state[-0xeb0]); the port picks them from its session phase (save_select::phase_layout, SaveScreenFlow::overlay_model), the 0x0C / 0x0D notices included, and the title's from title_draw_list"
 
 [[arm]]
 entry = "0x801DD35C"
@@ -956,8 +956,8 @@ reason = "The win's exit preloads the field through FUN_80025358 and frees the m
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D0B54..0x801D0B54"
-verdict = "unported"
-reason = "The pre-dispatch exit under ctx[+0x26A] != 0 has no port: the byte is the per-frame actor pass FUN_8004CE2C's store of FUN_80031D00() (0x8004D9BC..0x8004D9CC), 1 while a kind-0x11 widget record waits for the confirm or cancel mask (0x80032318..0x80032358); World::battle_command_glide_gate gates on the stepper's return alone, and the engine keeps no widget-record list for the term to read."
+verdict = "unreachable"
+reason = "The pre-dispatch exit under ctx[+0x26A] != 0: FUN_8004CE2C stores FUN_80031D00()'s return there (0x8004D9BC..0x8004D9CC), 1 only while a kind-0x11 widget node waits for a press (0x80032318..0x80032358). Only the kind-1 typewriter's hand-off makes a kind-0x11 node, and no window of kind 1 is created (see 0x80031D00's kind-1 row), so the byte stays 0."
 
 # lane B
 
@@ -1109,7 +1109,7 @@ reason = "PROT 0899 sub-screen 0x15: a step of 8 or more returns at once, and th
 entry = "0x801DA2A0"
 range = "0x801DA37C..0x801DA37C"
 verdict = "unported"
-reason = "PROT 0899 sub-screen 0x15 step 1: the menu's slide lock _DAT_8007BB80 holds the pager for a frame; the engine's window slide lock is the host's (menu_slide_lock), not StatusScreenSession's"
+reason = "PROT 0899 sub-screen 0x15 step 1: the menu's slide latch _DAT_8007BB80 holds the pager. The port reads its latch (MenuState::pause_slide_lock, menu_slide_lock) in the pause menu's pad gate, ahead of StatusScreenSession"
 
 [[arm]]
 entry = "0x801DA2A0"
@@ -1484,7 +1484,7 @@ reason = "SCUS: a context whose +0x5C is -1 raises its retire bit (+0x10 |= 8) a
 entry = "80039B7C"
 range = "0x80039D88..0x80039D88"
 verdict = "unported"
-reason = "SCUS: state 0 stores the idle clip base 2 to _DAT_8007BDD8 only while the control block's +0xA count is below 2; the engine's store (World::tick_field_system_channel_clip_reset, REF) gates on its movement lock instead of the count"
+reason = "SCUS: state 0 stores the idle clip base 2 to _DAT_8007BDD8 on the first two slices of an interaction (the control block's +0xA counts slices and 0x21 takes them back). The port stores it on every tick ahead of the lock (World::tick_field_system_channel_clip_reset) and at a walk-on dispatch (compared by walk_on), so the base is idle as an interaction starts; it does not repeat the store on the second slice, over a move id the first slice set on the player."
 
 [[arm]]
 entry = "80039B7C"
@@ -1712,7 +1712,7 @@ reason = "op 0x4C's divide guards on the increasing arm, under the same positive
 entry = "8003774C"
 range = "0x80038014..0x80038014"
 verdict = "unported"
-reason = "a leg that ends on the player (target-select `0xF8`) also zeroes the script actor's own +0x54 and clears its +0x10 bit 0x400; the engine runs no cross-context motion-VM legs, so nothing ports the second clear"
+reason = "a leg that ends on the player (target-select 0xF8) also clears the script actor's own +0x54 and halt bit 0x400, the bit the op's acquire raised on target and caller alike. The engine runs the player's leg from the parked record's own op and releases the record when it lands (the narration slices and dialogue_drive), so no motion-VM leg has a second context to clear"
 
 [[arm]]
 entry = "80038158"
@@ -1962,7 +1962,7 @@ reason = "0x800228A0 is reached only by falling out of the mode-3 arm (every oth
 entry = "801E295C"
 range = "0x801E6254..0x801E6304"
 verdict = "unported"
-reason = "PROT 0898's Done band teardown inlines FUN_801E805C's multi-cast readout close: with the value window 0x801F6980 holding a value it unloads (id - 4, 1) then (id, 1) for each of the 0x801F6974 rows at 0x801F6834; the action context carries neither the window nor the count, and the engine closes the readout only through FUN_801E805C's own pass (battle_value_readout)."
+reason = "PROT 0898's Done band teardown inlines FUN_801E805C's multi-cast readout close: with the value window 0x801F6980 holding a value it unloads (id - 4, 1) then (id, 1) for each of the 0x801F6974 rows at 0x801F6834; the port keeps the rows on the HUD, not the action context, and slides them out with the combo cluster as the action's HUD teardown starts (BattleHudState's MultiReadout::closing)."
 
 # lane C (w52)
 
@@ -2934,14 +2934,14 @@ entry = "0x801CF388"
 image = "5a2d3981829b20ae"
 range = "0x801CF878..0x801CF878"
 verdict = "unported"
-reason = "PROT 0976: the null test on the fade actor handle `DAT_801DBF40` that `FUN_801D657C` returns; the live direction retires or keeps that actor (`+0x10 |= 8`, or no second spawn), a presentation the port leaves to the host (the cabinet surfaces no actor handles), and the harness stubs the spawn"
+reason = "PROT 0976: the null test on the fade actor handle DAT_801DBF40 ahead of its retire bit; the port retires its fades by clearing a list (CabinetFrame::fade_retired), and an empty one needs no test"
 
 [[arm]]
 entry = "0x801CF388"
 image = "5a2d3981829b20ae"
 range = "0x801CFEDC..0x801CFEDC"
 verdict = "unported"
-reason = "PROT 0976: the null test on the fade actor handle `DAT_801DBF40` that `FUN_801D657C` returns; the live direction retires or keeps that actor (`+0x10 |= 8`, or no second spawn), a presentation the port leaves to the host (the cabinet surfaces no actor handles), and the harness stubs the spawn"
+reason = "PROT 0976: the null test on the fade actor handle DAT_801DBF40 ahead of its retire bit; the port retires its fades by clearing a list (CabinetFrame::fade_retired), and an empty one needs no test"
 
 [[arm]]
 entry = "0x801CF388"
