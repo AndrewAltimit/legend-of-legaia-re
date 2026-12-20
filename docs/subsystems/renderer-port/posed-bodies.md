@@ -107,6 +107,11 @@ floored centre (`FUN_800195A8`, `0x800195C8..0x8001961C`). The backdrop's turn i
 three `MVMVA`s over the composed matrix (`FUN_8004629C`), so its floors are not
 those of a camera times a turn. Grade `disassembly` + `capture` (the packets).
 
+A draw-kind-4 node in the keyframe-mesh mode (`+0x5A == 6`) poses each of its objects on the
+node's scaled matrix (`FUN_8001B964`, `FUN_8001BE80`; `ActorGtePlace::posed_node`), so its
+corners are the object's own under that product. Posed in floats first, a sheet's edge stood a
+row off: the mist over `map01_tree_revival_cutscene`, eight sheets a node.
+
 The battle has no whole-register camera (`frame_gte_camera` is the field's), so a
 placed corner handed back in world space reaches the divide through the vertex
 stage's float read (`gte_eye_point`): the camera's `f32` rows floored to q3.12.

@@ -32,7 +32,7 @@ Three rules apply to all of them:
 | [Script counters](#script-counters-and-random-seed) | `hold_slot_table` | `LEGAIA_SEAT_SLOT_TABLE` | before every tick |
 | [HUD idle countdown](#hud-idle-countdown) | `_DAT_801F348C` | `LEGAIA_HUD_COUNTDOWN` | `world_map_panel_host::hud_phase_hold` |
 | [CLUT-cell cyclers](#clut-cell-cyclers) | `retail_cell_fx` | `LEGAIA_SEAT_CLUT_FX` | `AmbientFxState::cell_fx_seed` |
-| [Fog records](#the-fog-pool) and the eased offset | `retail_fog` | `LEGAIA_SEAT_FOG`, `LEGAIA_SEAT_FOG_OFFSET` | `BootSession::seat_field_fog` |
+| [Fog records](#the-fog-pool) and the eased offset | `retail_fog` | `LEGAIA_SEAT_FOG`, `LEGAIA_SEAT_FOG_DT`, `LEGAIA_SEAT_FOG_OFFSET` | `BootSession::seat_field_fog` |
 | [Sheets, rings and walls](#sprite-arm-sheets) | `retail_sprite_arms` | `LEGAIA_SEAT_SPRITE_ARMS` | `World::install_sprite_arm_snapshot` |
 | [Turning parts](#turning-ambient-parts-text-balloons-and-notices) | `retail_turning_parts` | `LEGAIA_SEAT_TURNING_PARTS` | `World::seat_ambient_part_banks` |
 | Text balloon | `retail_balloon` | `LEGAIA_SEAT_BALLOON` | on the capture frame |
@@ -41,6 +41,7 @@ Three rules apply to all of them:
 | [Vertex morphs](#vertex-morph-envelopes) | `retail_morphs`, `retail_morph_weights` | `LEGAIA_SEAT_MORPHS`, `LEGAIA_SEAT_MORPH_WEIGHTS` | `World::seed_field_morph` |
 | [Walkers](#walkers-the-player-and-placed-objects-clips) | `retail_walkers` | `LEGAIA_SEAT_WALKERS` | `World::seed_ambient_walker` |
 | Other moving placements | `retail_displayed_movers` | `LEGAIA_SEAT_PLACEMENTS` | with the scripted seats |
+| [Turned heads](#turned-heads-and-ended-tweens) | `retail_looks` | `LEGAIA_SEAT_LOOKS` | `World::seed_placement_look` |
 | Overworld bodies on a stream | `retail_overworld_movers` | `LEGAIA_SEAT_PLACEMENTS`, `LEGAIA_SEAT_OBJECT_CLIPS` | with the scripted seats |
 | A player moved by a script | `retail_carried_player_seat` | `LEGAIA_SEAT_CARRIED_PLAYER` | `World::seed_carried_player_seat` |
 | Player's clip | `retail_player_clip` | `LEGAIA_SEAT_PLAYER_CLIP` | `World::seed_player_clip` |
@@ -241,6 +242,20 @@ passes was one too many on a PCSX-Redux state saved before its walk.
   three back. It reads `.999` (from `.997`). A sheet that its newest table draws over a cliff
   triangle and the screen does not is this lag, not a draw-order rule.
 - `concnow_field_door_hop` reads `1.000`.
+
+**The step of each pass.** Every pass is taken back by the step it ran, not by the newest one
+(`fog_pass_steps`). The pacer `FUN_80016B6C` holds the pass's step at `0x1F800393` and the one it
+is waiting out at `0x1F800392`; two different bytes mark a state saved inside that wait, whose
+pass ran the older one. The displayed pass's own step also goes to the child
+(`LEGAIA_SEAT_FOG_DT`), because the walk sizes a sheet by the age it has just advanced
+(`0x8003F71C..0x8003F748`). `field_walled_collision_pin` ran its last passes at `4` while the next
+step was already `3`: `.9995` from `.9756`.
+
+**A state saved inside the walk.** `FUN_8003F348` zeroes the live count `0x8007BCA8` and adds each
+record as it passes it. A count short of the records that are up, over a table that already holds
+fog, is the walk's cursor: the records past it have not taken the frame's step, so they go back one
+pass fewer (`fog_walk_cursor`). `vell_fog_field` holds `24` records under a count of `14`: `.9997`
+from `.9681`.
 
 ### A raised gate over an empty pool
 
@@ -719,6 +734,30 @@ white cue, `0x400 -> 0` over `60` with `8` left. The RAM holds `136`; the displa
 `273` on the state's step-`4` passes. Without the seat the figure drew a 5-bit step darker than
 retail's on most of its pixels.
 
+### Turned heads and ended tweens
+
+Op `4C 45` turns one object of a posed actor, usually the head, by the angles `+0x94 / +0x96 /
++0x98` of its model list (`FUN_8001B964`, `0x8001BB40..0x8001BB88`), each through a slot of the ramp
+pool `0x801C66A0`. An angle still turning is taken back on its slot's own line
+(`displayed_ramp_word`). Two cases need more than the live slot:
+
+- **A ramp cut into another.** A slot installed inside the lag started from the value the older
+  ramp had reached, and the older slot's words are still in the pool. The screen shows the older
+  ramp (`replaced_ramp_word`; `koin3_disco_king_talk_open`, `0` to `300` over `14`, cut at `258`).
+- **A ramp that has run out.** A freed slot keeps its ends but not when it ended. A motion stream's
+  tween (ops `0x15` / `0x16`) is dated by the `0x05` wait behind it, whose count `+0x8B` started on
+  the install's pass (`ended_stream_tween`; `juui1_vortex_noa_close`'s rolls drew `66` and `132`,
+  the RAM holds `60` and `120`). A head's turn has no such count, so the actor is left on the
+  replay's own ramp (`vozz_tree_closeup_noa_vahn`).
+
+### Headings turned inside the lag
+
+A placement's heading has no history in the RAM. Where the gate is parked on an op that drives
+another actor (`ScriptGate::waits_on_another_actor`) and the replay ends on the same place and
+heading as the RAM, its own pose two passes earlier is the displayed one, and the child draws that
+(`conc3_mist_night_free`, whose Gala turns `0x133` a pass: `.9993` from `.9917`). The player has no
+such replay: `koin1_field_route_walk` stays on the RAM's heading, a pass after the turn.
+
 ### Mesh parts placed by a roll
 
 `juui1`'s vortex shards (stager record `0x3D0`, mesh `6`, two a spawn) each take a random roll
@@ -760,6 +799,9 @@ engine's offset on the capture frame (`LEGAIA_SEAT_CURVE_BIAS`, `retail_curve_bi
 changes every sixteen vsyncs from when the box first waited. The state's frame index and timer
 (`0x801C6004` / `0x801C6014`), taken back by the lag, are set on the capture frame
 (`LEGAIA_SEAT_PAGE_MARK`, `retail_page_mark`, `World::seat_page_mark_frame`).
+A state saved just after the press has left the waiting arm, while the screen still shows the page
+waiting. The strip stopped with the wait, so its words are read as they stand there, unless a
+change falls inside the lag (`juui1_vortex_gala_box`).
 The kind's state is global, so the Incense wear-off notice's painter (`FUN_801F1B64`, whose
 marker call is `FUN_8002B994(1, 1, x + w - 0x10, y - 2)`) steps the same strip with no page
 waiting: a state with that notice armed takes the same seat (`retail_mark_strip_frame`), and the

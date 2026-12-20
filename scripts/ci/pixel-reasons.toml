@@ -55,7 +55,7 @@ evidence = "The walker adds its increment a vsync and stores the endpoint past i
 id = "page-wait-began-inside-lag"
 kind = "test-setup"
 method = "mask"
-what = "conc3_ceremony_nebular_box holds its pager on the waiting page (state 0x19, scroll word 0) with the page mark up, so the seed meets the gate on the page at rest and takes that tick's frame. The frame on screen is older than both of the state's ordering tables: its rows stand most of a line short of their rest, mid-scroll, with the row above still in the box and no page mark."
+what = "garmel_zeto_appears_taunt shows the first line of its page alone: its older table draws the whole text without the page mark and its newer one with it, so the wait began inside the lag there too. conc3_ceremony_nebular_box holds its pager on the waiting page (state 0x19, scroll word 0) with the page mark up, so the seed meets the gate on the page at rest and takes that tick's frame. The frame on screen is older than both of the state's ordering tables: its rows stand most of a line short of their rest, mid-scroll, with the row above still in the box and no page mark."
 how = "Mask the box's text area, (20, 6) 284 x 56."
 evidence = "ot-soft over the state: record 1 draws the page at rest with its mark (the engine's frame) and record 0 the scroll's last step, two pixels short and unmarked; the capture matches neither (2901 and 3764 pixels) and stands a further ten pixels back. The page mark's timer (0x801C6014) reads 10 on its frame 0, a wait that began inside the display lag on this scene's frame step, so the displayed frame belongs to the scroll arm the RAM has left. A gate on the wait takes no displayed frame (ScriptGate::takes_displayed_frame is for a pager arm the RAM still stands in); a retake the lag less the mark's timer back would need the engine's scroll on retail's frame step."
 
@@ -106,3 +106,51 @@ method = "correct"
 what = "tower_field_walk holds three mist records (slots 51, 53 and 57) inside the player's box, where a pass ages a record five times its rate with a D-pad bit held and twice without. The still shows the pool three passes back and the RAM keeps the held word of the newest two passes only, so the seat takes the pad as held on all three; the records on screen are older than it puts them and their sheets draw on another brightness."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG=51,320,8,-4,7,65400,30958,-84,26;52,442,13,6,-6,65740,30516,-109,101;53,1408,8,0,8,65536,30992,-11,116;54,720,12,8,0,76256,28672,-111,103;55,780,13,4,7,63728,12708,-79,68;56,558,9,-2,8,61316,27120,-8,115;57,1760,10,-4,7,65400,30958,-9,77;58,0,15,-7,-3,67584,26624,-16,122;59,1488,12,4,-7,70128,21660,-71,109;60,1620,9,3,8,70004,23520,0,47;62,396,11,5,7,73908,16636,-100,29;63,0,15,-5,-6,67584,26624,-24,9;66,540,9,-1,8,63428,12768,-90,44;67,558,9,-6,6,61068,26996,-1,2;68,1536,12,8,3,72704,14720,-20,24;69,1664,13,-7,-1,70784,14208,-38,39;70,496,8,-2,-7,61316,26190,-81,9;72,468,13,-7,-3,73476,16276,-109,44;74,432,12,-5,6,73548,16600,-76,2;75,0,8,6,-6,73728,22528,-108,10;76,2184,12,-7,-3,80996,22132,-36,43;77,396,11,3,8,65644,35104,-32,45;78,0,12,8,4,73728,22528,-78,23;79,306,9,-7,0,69394,24576,-26,12' (the seat's own records, the three ages taken back with the pad held on two of the three passes: 272 / 1360 / 1700 become 320 / 1408 / 1760)."
 evidence = "FUN_8003F3FC's proximity test and its D-pad boost (0x8003F64C..0x8003F710, the held word read at 0x8003F6D0). The held word 0x8007B850 reads 0x9000 and the one before it 0x8007B7C0 reads 0x9000: two passes held, and no word for the third. Differing pixels with the pad held on three, two, one and no passes of the walk back: 1032, 93, 522, 1136. tower_field_walk_displayed, whose sidecar records the pool as it was drawn, differs on 13."
+
+[[cause]]
+id = "player-heading-turned-inside-lag"
+kind = "unrecoverable"
+method = "correct"
+what = "koin1_field_route_walk draws the walking player on the heading the RAM holds, where the screen shows the pass before a turn: the body and its shadow differ and nothing else on the frame does. The field actor keeps one heading word and no history of it, so the state does not say which way the player faced two passes back."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_HEADING=1536' (one of the eight headings the pad can give)."
+evidence = "The heading word is the only seat moved: 597 differing pixels as seated, 9 on heading 1536. koin1_field_route_walk_displayed, whose sidecar records the stored heading on each pass, reads .9999 with no override."
+
+[[cause]]
+id = "near-camera-ghost-read-an-earlier-framing"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_garmel_party_noa_frost_breath_open shows Gala (pool slot 2) as the translucent body FUN_8004DC68 makes of one standing near the camera, with no hard outline; the engine draws him solid, with his shadow. The pass reads the camera pose of the pass before the one it draws. Here that pose belongs to the approach's framing, which the first swing's re-arm has replaced in the tween table, so the state does not hold it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_GHOST_POSE=0,1750,0,1280,5756,-667,0,-235,0'. The pose only decides the bit: any one that puts Gala inside the radius gives the same picture."
+evidence = "Differing pixels 1030 seated, 0 with the bit set. The strike accumulator ctx[+0x87C] reads 48 against the 72 of a walk three passes back, so the pass before the displayed one precedes the re-arm (displayed_ghost_pose holds the displayed pose there). On that held pose Gala stands at reach 1468 against a radius of 1439, 29 units outside. The RAM's slot 2 has +0x08 = 0x83000000 again for the pass under construction, and its node colour word 0x04666666 is the solid one of the pass between."
+
+[[cause]]
+id = "fire-puff-slot-reseeded-inside-lag"
+kind = "unrecoverable"
+method = "mask"
+what = "battle_gimard_tail_fire_a and _b lack one flame puff, a faint red haze beside Gimard's tail, which the screen drew on its last frames. The burning-body emitter seeds a puff every two sweeps into the first free slot of the effect pool, at a pose object and jitter off rand(). The puff on screen retired inside the display lag and the next one took its slot, with its position."
+how = "Mask the differing pixels' box: (37, 83) 185 x 80 on _a, (71, 55) 138 x 99 on _b."
+evidence = "The pool's live puffs date themselves from frame and wait (three sweeps a frame, eight frames). On _a they are ages 2, 4, .. 22 in the RAM, so 0, .. 18 four sweeps back, and slot 6's retired puff makes 20; the one of age 22 is missing and slots 1 and 2 were seeded inside the last four sweeps. _b misses its oldest the same way. Every differing pixel but a handful is darker in the engine (.996 and .999 of them). Neither ordering table draws the puff (docs/tooling/retail-compare/battle-effects.md#retired-children)."
+
+[[cause]]
+id = "struck-target-turned-inside-lag"
+kind = "unrecoverable"
+method = "mask"
+what = "battle_jou_party_gala_chain_mid shows Gala's target before his hit landed: on its idle loop and on the heading it had then. The hit committed inside the display lag, staged the target's reaction and turned it to face the attacker, and the actor keeps no history of its heading."
+how = "Mask the target and its shadow: (84, 84) 92 x 102."
+evidence = "The target's record ring +0x234 reads the reaction's record on its two newest slots and the idle's on the displayed one, at cursor 0. Posed on that idle (LEGAIA_SEAT_DISPLAYED_CLIPS=4:0:0) the still goes from 1287 to 1181 differing pixels and shows the body from another side. Every other body, the floor and the HUD match."
+
+[[cause]]
+id = "hit-flash-blend-spent-inside-lag"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_stone_gizam_v2_strike and battle_deroa_spoon_v2_strike draw the struck bodies a 5-bit step or so off retail's, at every other place to the pixel. The tint pass FUN_80050120 drains a hit flash's blend (actor +0x0C) 0x20 a vsync, and the last of it ran out inside the display lag: the screen drew the bodies at that remainder and the RAM holds 0."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_TINT_BLENDS=0:0,1:64,2:0,3:0,4:64' (battle_stone_gizam_v2_strike), '0:0,1:0,2:0,3:0,4:32' (battle_deroa_spoon_v2_strike): the values their _displayed recaptures recorded on the displayed pass."
+evidence = "Differing pixels seated / corrected: 2505 / 1 and 1442 / 0. The recaptures' sidecars list the blend pass by pass: 352, 256, 160, 64, then 0 on Gizam and the attacker, and 320, 224, 128, 32, then 0 on the Spoon (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+
+[[cause]]
+id = "vortex-shard-freed-inside-lag"
+kind = "unrecoverable"
+method = "mask"
+what = "juui1_vortex_noa_close lacks one tunnel shard at the left edge. The shard's part (stager record 0x3D0) passed the camera and was freed inside the display lag, and the pool gave its node away, so no live part holds its roll, depth or colour."
+how = "Mask the shard's corner of the frame, (0, 192) 16 x 16."
+evidence = "With the party's rolls seated on the displayed pass 110 pixels differ, 88 of them in this box. juui1_vortex_noa_close_displayed, whose sidecar records the parts as they were drawn, differs on 33 pixels in all."

@@ -197,6 +197,15 @@ beside its winding verdict, the stage having no free location left, and a crosse
 fragment interpolates the walked half from them (`split_quad_colour`), under the same
 guard the UVs take: the two corners both halves share must read back the packet's.
 
+A walk-ground cell can also be bent: simple, but with one corner inside the triangle of
+the other three. PCSX-Redux walks a flat quad's left and right chains
+(`setupSectionsFlatTextured4`), which pass the inner corner by, so it fills the whole
+triangle where the two halves stop at that corner. The vertex stage stands the cell's first
+half on the triangle, wound as the two halves are together, and collapses the second
+(`ground_cell_walk_corners`, `ground_cell_bent`). `map01`'s near hill foots on such a cell in
+`map01_tree_revival_cutscene`. The rule is the emulator's, not the console's, and applies
+under its instrument alone.
+
 A folded quad, whose halves face opposite ways on screen, overlaps itself, and both
 halves lie on one side of the shared edge, so no side test says which half a pixel is
 of. A fragment there interpolates over the half its own host triangle is

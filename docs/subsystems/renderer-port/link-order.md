@@ -41,6 +41,9 @@ plus the `0xA0 / 4` bias and less the ten buckets of a near actor (`FUN_8001C394
 not the per-corner scene depth a clean frame tests it with: against a floor's flat
 primitive a per-corner depth loses to whichever row the primitive's mean stands in
 front of, and on `bubu2_field_door_hop` the player's blob did not show at all.
+The overworld's blobs take the same depth (`camera_frame::shadow_links_by_entry`):
+on `sebucus_overworld_resident` the near cells stand on entry `274` and the landmark's
+quad under the player on `273`, so the quad covers them.
 
 The three rules hold against a state's table: on `koin1_field_route_walk` every
 `0x7F84` quad of the floor sheet sits at the bucket of its farthest corner, and the
