@@ -633,7 +633,7 @@ texture page `0x001F` (`(960, 256)`, 4bpp) through CLUT `0x7F84`
 (`(64, 510)`), and the chain ends in twenty zero words.
 
 Port: `engine-effects::effect_ribbon`.
-`World::active_effect_ribbons` rebuilds each live ribbon node's mesh every
+`World::active_effect_kind4_draws` rebuilds each live ribbon node's mesh every
 frame. In play that is **Gilium**'s summon (spell `0x95`, PROT 0923) and
 **Ozma**'s (`0xA0`, PROT 0934: the ray fans of its arms `0xF` and `0x14`, whose
 seeds `+0xB8` the arm stores as it seats them). The two capture-class carriers

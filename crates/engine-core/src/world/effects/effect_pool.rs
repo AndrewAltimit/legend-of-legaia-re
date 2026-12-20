@@ -264,41 +264,12 @@ impl World {
         true
     }
 
-    /// Whether the scene keyed `key` draws its `0x2000` nodes as ribbons
-    /// ([`Self::active_effect_ribbons`]; battle only).
+    /// Whether the scene keyed `key` draws its `0x2000` nodes as ribbons, in
+    /// a battle: the emitter `FUN_801CFA48` is battle-overlay code reached by
+    /// a direct `jal` from the SCUS render dispatcher (`0x8001B120`), so it
+    /// exists only while PROT 0898 holds slot A.
     fn scene_draws_ribbons(key: u32) -> bool {
         key != crate::world::battle::FX_SCENE_MYSTIC && key != crate::world::battle::FX_SCENE_STAGE
-    }
-
-    /// This frame's effect ribbons - every draw-kind-4 ribbon node (move-VM op
-    /// `0x42`) in the live summon, move-FX and effect-script scenes, rebuilt
-    /// from its state ([`legaia_engine_effects::summon::SummonScene::ribbon_draws`]). Both
-    /// battle hosts draw these in their FX pass, composed like a mesh part.
-    ///
-    /// Battle only: the emitter `FUN_801CFA48` is battle-overlay code reached
-    /// by a direct `jal` from the SCUS render dispatcher (`0x8001B120`), so it
-    /// exists only while PROT 0898 holds slot A.
-    ///
-    /// PORT: FUN_8001ADA4 (case 4's `0x2000` arm, `0x8001B060..0x8001B124`:
-    /// the emitter call and the model-list repoint)
-    pub fn active_effect_ribbons(&self) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
-        if self.mode != legaia_engine_mode::mode::SceneMode::Battle {
-            return Vec::new();
-        }
-        let mut out = Vec::new();
-        for (key, scene) in self.battle_fx_scenes() {
-            if key == crate::world::battle::FX_SCENE_MYSTIC
-                || key == crate::world::battle::FX_SCENE_STAGE
-            {
-                continue;
-            }
-            let from = out.len();
-            out.extend(scene.ribbon_draws_with(&|id| self.shatter_row(id)));
-            for d in &mut out[from..] {
-                d.node = d.node.map(|n| crate::world::battle::fx_node(key, n));
-            }
-        }
-        out
     }
 
     /// Whether the field scene's actor-pool parts - its ambient tree and its
@@ -608,12 +579,16 @@ impl World {
 
     /// This frame's draw-kind-4 geometry - every live node whose model is
     /// its emitter's per-frame output, each composed like a mesh part: the
-    /// ribbons ([`Self::active_effect_ribbons`], battle only), the `0x4000`
+    /// ribbons ([`legaia_engine_effects::summon::SummonScene::ribbon_draws`],
+    /// move-VM op `0x42`, battle only), the `0x4000`
     /// sprite-arm quads ([`legaia_engine_effects::effect_sprite_arm`]) and the default arm's
     /// procedural rings / discs / crowns ([`legaia_engine_effects::effect_default_arm`]) of
     /// the summon, move-FX, effect-script and field ambient parts (the last
     /// not in a battle, [`Self::field_pool_drawn`]). This is the list both
     /// hosts' FX passes draw.
+    ///
+    /// PORT: FUN_8001ADA4 (case 4's `0x2000` arm, `0x8001B060..0x8001B124`:
+    /// the emitter call and the model-list repoint)
     pub fn active_effect_kind4_draws(
         &self,
     ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {

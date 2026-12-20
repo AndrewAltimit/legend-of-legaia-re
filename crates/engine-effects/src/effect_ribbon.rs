@@ -32,7 +32,7 @@
 //! dump `overlay_menu_801cfa48.txt` is only a citation pointer (its own header
 //! says so) - the enclosing function there is a different one.
 //!
-//! Wired on both battle hosts: `World::active_effect_ribbons` walks the live
+//! Wired on both battle hosts: `World::active_effect_kind4_draws` walks the live
 //! summon, move-FX and effect-script scenes
 //! ([`crate::summon::SummonScene::ribbon_draws`] -> [`ribbon_mesh_for_actor`]),
 //! and the native window's part pass (`redraw_passes.rs`,
