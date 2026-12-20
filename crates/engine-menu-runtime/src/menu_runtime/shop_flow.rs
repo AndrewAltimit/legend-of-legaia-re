@@ -203,6 +203,18 @@ impl MenuRuntime {
             self.shop_slides.tick(&[]);
             return;
         }
+        if let Some(prize) = self.prize_session.as_ref() {
+            // Windows 43 (tab), 44 (list), 45 (coins); 46, the Yes / No.
+            let mut set = vec![43, 44, 45];
+            if prize.confirming() {
+                set.push(46);
+            }
+            if self.prize_closing.is_some() {
+                set.clear();
+            }
+            self.shop_slides.tick(&set);
+            return;
+        }
         match self.shop_screen_phase() {
             Some(phase) => {
                 // The toast changes the set it rides over (the quantity
@@ -445,12 +457,40 @@ impl MenuRuntime {
                 }
             }
             legaia_engine_minigames::prize_exchange::PrizeEvent::Exit => {
-                self.prize_session = None;
-                world.spawn_menu_return_fade();
-                world.finish_prize_exchange();
+                self.prize_closing = Some(if world.toggles.skip_load_holds {
+                    0
+                } else {
+                    SHOP_LOAD_HOLD_CLOSE
+                });
             }
             _ => {}
         }
+    }
+
+    /// One tick of the prize counter's close: the windows slide out, the
+    /// screen stands black while the field overlay reloads, then the session
+    /// goes and the field lifts out of black, as a gold shop's close runs.
+    pub(super) fn tick_prize_close(&mut self, world: &mut World) {
+        if !self.shop_slides.draw_list().is_empty() {
+            return;
+        }
+        if let Some(left) = self.prize_closing.as_mut().filter(|n| **n > 0) {
+            *left -= 1;
+            return;
+        }
+        self.prize_closing = None;
+        self.prize_session = None;
+        world.spawn_menu_return_fade();
+        world.finish_prize_exchange();
+    }
+
+    /// The prize counter's windows on screen this frame: `(window id,
+    /// progress, leaving)`, the shape of [`Self::shop_slide_motion`].
+    pub fn prize_slide_motion(&self) -> Vec<(usize, u8, bool)> {
+        if self.prize_session.is_none() {
+            return Vec::new();
+        }
+        self.shop_slides.motion_list()
     }
 
     /// Row-0 commit of the recipient picker: one copy into the bag plus the

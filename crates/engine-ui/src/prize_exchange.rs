@@ -130,7 +130,10 @@ pub struct PrizeExchangeView {
     pub cursor: usize,
     /// Live coin bank.
     pub coins: u32,
-    /// `Some(row)` while the Yes/No confirm is up (`0` = Yes, `1` = No).
+    /// The list owns the pad, so its hand draws.
+    pub browsing: bool,
+    /// `Some(row)` while the Yes/No window is on screen, its slide out
+    /// included (`0` = Yes, `1` = No).
     pub confirm_cursor: Option<u8>,
 }
 
@@ -141,16 +144,29 @@ const PRIZE_PRICE_INSET: i32 = 0x70;
 /// Window 44's price field width in number cells (`li a1,0x6`).
 const PRIZE_PRICE_CELLS: i32 = 6;
 
-/// Compose the exchange screen's draws off the disc window table. Returns
-/// text draws, marker/cursor sprites and the coin pictogram request.
+/// One window of the exchange screen at its home: its id, its texts, its
+/// hand and its pictogram.
+#[derive(Debug, Clone)]
+pub struct PrizeWindow {
+    pub id: usize,
+    pub texts: Vec<TextDraw>,
+    pub marks: Vec<PainterSprite>,
+    pub pictogram: Option<PainterPictogram>,
+}
+
+/// Compose the exchange screen's windows off the disc window table.
 pub fn prize_exchange_draws_for(
     font: &legaia_font::Font,
     table: &MenuWindowTable,
     view: &PrizeExchangeView,
-) -> (Vec<TextDraw>, Vec<PainterSprite>, Option<PainterPictogram>) {
-    let mut text = Vec::new();
-    let mut sprites = Vec::new();
-    let mut pictogram = None;
+) -> Vec<PrizeWindow> {
+    let mut out = Vec::new();
+    let window = |id, texts, marks, pictogram| PrizeWindow {
+        id,
+        texts,
+        marks,
+        pictogram,
+    };
 
     // 43: the "Exchange" tab (`RENDERER_TAB_EXCHANGE` shares the TitleTab
     // painter family).
@@ -159,7 +175,8 @@ pub fn prize_exchange_draws_for(
             .labels
             .get(legaia_game_tables::menu_pool::MenuLabel::Exchange)
             .unwrap_or("Exchange");
-        text.extend(title_tab_draws_for(font, painter_rect(d), label));
+        let texts = title_tab_draws_for(font, painter_rect(d), label);
+        out.push(window(WIN_EXCHANGE_TAB, texts, Vec::new(), None));
     }
 
     // 45: the coin-bank counter.
@@ -177,8 +194,7 @@ pub fn prize_exchange_draws_for(
             COUNTER_PICTOGRAM_COINS,
             u64::from(view.coins),
         );
-        text.extend(digits);
-        pictogram = Some(pict);
+        out.push(window(WIN_COIN_COUNTER, digits, Vec::new(), Some(pict)));
     }
 
     // 44: the prize list. The descriptor names `FUN_801D5DE0`, which has no
@@ -186,6 +202,8 @@ pub fn prize_exchange_draws_for(
     // comes straight off the record.
     if let Some(d) = table.window(WIN_PRIZE_LIST) {
         let rect = painter_rect(d);
+        let mut text = Vec::new();
+        let mut sprites = Vec::new();
         for (i, row) in view.rows.iter().enumerate() {
             let y = rect.y + (i as i32) * PAINTER_ROW_PITCH;
             let ink = match row.ink {
@@ -200,7 +218,7 @@ pub fn prize_exchange_draws_for(
             // `FUN_801D5DE0`: the hand `FUN_8002B994` at the rect's pen, the
             // name at `+0x14` (`0x801D5E24`), the price in a six-cell number
             // field at `+0x70` (`addiu a2,s3,0x5c`, `li a1,0x6`, `0x801D5FC0`).
-            if view.confirm_cursor.is_none()
+            if view.browsing
                 && let Some(variant) = ChoiceFlags(view.cursor as u32).marker_variant(i as u32)
             {
                 sprites.push(PainterSprite {
@@ -231,9 +249,10 @@ pub fn prize_exchange_draws_for(
                 MENU_TEXT_WHITE,
             ));
         }
+        out.push(window(WIN_PRIZE_LIST, text, sprites, None));
     }
 
-    // 46: the Yes/No confirm, only while the session's confirm phase is up.
+    // 46: the Yes/No confirm.
     if let Some(confirm) = view.confirm_cursor
         && let Some((d, _)) = painter_at(table, WIN_CONFIRM, MenuWindowPainter::ChoicePanel)
     {
@@ -247,11 +266,10 @@ pub fn prize_exchange_draws_for(
             [label(MenuLabel::Yes, "Yes"), label(MenuLabel::No, "No")],
             ChoiceFlags(u32::from(confirm)),
         );
-        text.extend(t);
-        sprites.extend(s);
+        out.push(window(WIN_CONFIRM, t, s, None));
     }
 
-    (text, sprites, pictogram)
+    out
 }
 
 #[cfg(test)]

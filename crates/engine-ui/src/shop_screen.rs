@@ -770,31 +770,32 @@ pub fn shop_screen_groups(
 /// The casino prize counter's screen - the gold shop's sibling on the same
 /// window stack: the frames of windows 43 ("Exchange" plaque), 44 (the prize
 /// list), 45 (the coin counter) and, while the purchase confirm is up, 46,
-/// under the texts and sprite requests `prize_exchange::prize_exchange_draws_for`
-/// returns. Retail (the `casino_prize_shop` library state) draws it framed on
-/// black, like the shop.
+/// each with the texts and sprite requests
+/// `prize_exchange::prize_exchange_draws_for` gave it, moved by `slides`
+/// ([`apply_shop_slides`]). Retail (the `casino_prize_shop` library state)
+/// draws it framed on black, like the shop.
 pub fn prize_screen_draws(
     ctx: &ShopScreenCtx<'_>,
-    confirming: bool,
-    texts: Vec<TextDraw>,
-    marks: &[PainterSprite],
-    pictogram: Option<PainterPictogram>,
+    windows: Vec<crate::prize_exchange::PrizeWindow>,
+    slides: &[(usize, (i32, i32))],
 ) -> ShopScreenDraws {
-    use crate::prize_exchange::{WIN_COIN_COUNTER, WIN_CONFIRM, WIN_EXCHANGE_TAB, WIN_PRIZE_LIST};
-    let mut windows = vec![WIN_EXCHANGE_TAB, WIN_PRIZE_LIST, WIN_COIN_COUNTER];
-    if confirming {
-        windows.push(WIN_CONFIRM);
-    }
-    let mut out = ShopScreenDraws {
-        texts,
-        sprites: shop_window_frames(ctx, &windows),
-        ..Default::default()
-    };
-    let pics: Vec<PainterPictogram> = pictogram.into_iter().collect();
-    let m = shop_marker_draws(ctx, marks, &pics);
-    out.texts.extend(m.texts);
-    out.sprites.extend(m.sprites);
-    out
+    let groups = windows
+        .into_iter()
+        .filter(|w| slides.iter().any(|(id, _)| *id == w.id))
+        .map(|w| {
+            let pics: Vec<PainterPictogram> = w.pictogram.into_iter().collect();
+            let mut g = ShopScreenDraws {
+                texts: w.texts,
+                sprites: shop_window_frames(ctx, &[w.id]),
+                ..Default::default()
+            };
+            let m = shop_marker_draws(ctx, &w.marks, &pics);
+            g.texts.extend(m.texts);
+            g.sprites.extend(m.sprites);
+            (Some(w.id), g)
+        })
+        .collect();
+    apply_shop_slides(ctx, slides, groups, false)
 }
 
 /// Move every draw of a composed shop frame with the window it belongs to,

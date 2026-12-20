@@ -64,7 +64,7 @@ impl MenuRuntime {
         // overlay's reload after the close (the menu stands on `Closing`).
         self.shop_load_hold = !world.toggles.skip_load_holds;
         if self.shop_load_hold
-            && self.shop_session.is_some()
+            && (self.shop_session.is_some() || self.prize_session.is_some())
             && self.shop_age >= SHOP_FADE_FRAMES
             && self.shop_age < SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN
         {
@@ -88,7 +88,11 @@ impl MenuRuntime {
         self.tick_shop_slides();
         self.ui_cue = None;
         if self.prize_session.is_some() {
-            self.tick_prize(world, input);
+            if self.prize_closing.is_some() {
+                self.tick_prize_close(world);
+            } else {
+                self.tick_prize(world, input);
+            }
             return MenuTickEvent::Stepped;
         }
         if self.recipient_session.is_some() {

@@ -204,6 +204,10 @@ pub struct MenuRuntime {
     /// Ticks left of a shop close's field-reload hold
     /// ([`SHOP_LOAD_HOLD_CLOSE`]); the menu stands on `Closing` meanwhile.
     shop_reload_left: u32,
+    /// The prize counter's close, from its cancel on: its windows slide out
+    /// and the field overlay reloads for this many ticks more before the
+    /// session goes.
+    prize_closing: Option<u32>,
     /// A shop close's field-reload hold has run out: the field ticks again
     /// under the black while the menu finishes its `Closing` / `Deactivate`
     /// beats ([`Self::field_resumed_under_close`]).
@@ -361,6 +365,7 @@ impl MenuRuntime {
             ui_frames: 0,
             shop_age: 0,
             shop_reload_left: 0,
+            prize_closing: None,
             shop_close_resumed: false,
             shop_load_hold: false,
             shop_lift_owed: false,

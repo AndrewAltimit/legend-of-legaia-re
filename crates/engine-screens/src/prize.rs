@@ -25,6 +25,7 @@ pub fn prize_window_draws(
         return Default::default();
     }
     let world = inputs.world;
+    let slides = crate::shop::shop_slide_offsets(Some(table), &menu.prize_slide_motion());
     let view = px::PrizeExchangeView {
         rows: session
             .rows()
@@ -46,13 +47,18 @@ pub fn prize_window_draws(
             .collect(),
         cursor: session.cursor(),
         coins: world.minigames.casino_coins,
-        confirm_cursor: session.confirming().then(|| session.confirm_cursor()),
+        browsing: !session.confirming(),
+        confirm_cursor: slides
+            .iter()
+            .any(|(id, _)| *id == px::WIN_CONFIRM)
+            .then(|| session.confirm_cursor()),
     };
-    let (text, mut marks, pict) = px::prize_exchange_draws_for(inputs.font, table, &view);
+    let mut windows = px::prize_exchange_draws_for(inputs.font, table, &view);
     // The list's hand and the confirm's are kind `0` of `FUN_8002B994` in the
     // mode their call passes (`FUN_801D5DE0`, `0x801D5E74..0x801D5E94`: mode
     // `1` on the browsed row), so an animated one rides the kind's idle bob.
-    crate::pause_screens::bob_painter_hands(&mut [&mut marks], &[], world);
+    let mut hands: Vec<_> = windows.iter_mut().map(|w| &mut w.marks).collect();
+    crate::pause_screens::bob_painter_hands(&mut hands, &[], world);
     let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
     let ctx = ss::ShopScreenCtx {
         hand_bob: (0, 0),
@@ -62,7 +68,7 @@ pub fn prize_window_draws(
         origin,
         scale,
     };
-    ss::prize_screen_draws(&ctx, session.confirming(), text, &marks, pict)
+    ss::prize_screen_draws(&ctx, windows, &slides)
 }
 
 /// The submode panel windows - the casino's coin counter, the warp pads'

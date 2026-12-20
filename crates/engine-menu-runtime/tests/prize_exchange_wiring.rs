@@ -116,9 +116,26 @@ fn redeem_and_exit_through_the_menu_runtime() {
         "the redeemed one-shot prize left the list"
     );
 
-    // Cancel out: the session drops and the park flips Armed -> Done.
+    // Cancel out: the windows slide out, then the session drops and the park
+    // flips Armed -> Done.
     assert!(w.shops.prize_exchange_open);
+    while menu.prize_slide_motion().iter().all(|e| e.1 < 12) {
+        press(&mut menu, &mut w, |_| {});
+    }
     press(&mut menu, &mut w, |i| i.circle = true);
+    let travel = |m: &MenuRuntime| m.prize_slide_motion().iter().map(|e| e.1).max();
+    let from = travel(&menu).expect("the windows are up");
+    let mut ticks = 0;
+    while menu.prize_session.is_some() {
+        assert!(menu.is_open() && w.shops.prize_exchange_open);
+        press(&mut menu, &mut w, |_| {});
+        ticks += 1;
+        assert!(ticks < 100, "the close ends");
+    }
+    assert!(
+        ticks >= u32::from(from),
+        "the windows travel out first: {ticks} {from}"
+    );
     assert!(
         menu.prize_session.is_none(),
         "browse cancel ends the session"
@@ -169,6 +186,9 @@ fn the_counter_hands_the_hosts_its_cues() {
     cues.push(menu.step_field_session(&mut w, 0));
     assert_eq!(w.minigames.casino_coins, 500);
     cues.push(menu.step_field_session(&mut w, B::Circle as u16)); // leave
+    for _ in 0..100 {
+        assert_eq!(menu.step_field_session(&mut w, 0), None);
+    }
     assert!(!menu.is_open());
     assert_eq!(
         cues,

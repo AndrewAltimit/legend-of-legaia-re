@@ -325,6 +325,8 @@ impl MenuRuntime {
         session: legaia_engine_minigames::prize_exchange::PrizeExchangeSession,
     ) {
         self.prize_session = Some(session);
+        self.prize_closing = None;
+        self.shop_slides.reset();
         self.shop_age = 0;
         self.shop_close_resumed = false;
     }
