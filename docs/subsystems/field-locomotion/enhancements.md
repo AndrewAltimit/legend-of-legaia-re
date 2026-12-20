@@ -2,6 +2,12 @@
 
 Part of [field locomotion](../field-locomotion.md): the two port enhancements to field movement.
 
+Two draws never carry a body back. A body a script shows and seats in one
+frame draws at its seat (`Snap::player_hidden`, and an NPC at render scale `0`):
+it stood hidden before, and carried from there it appeared for a frame. And a
+clip cursor never draws past the live one: a clip played once rests a sixteenth
+short of its length, and rounded up to the length it wrapped to its first pose.
+
 ## Smooth field actors (enhancement)
 
 Not retail. Retail runs every field script context, every NPC walk leg and the actor pool's anim tick once a game frame, from the actor-list walk (`FUN_8002519C` -> `FUN_8003BC08`), and the frame then waits out its step of `2` to `4` vsyncs (`FUN_80016B6C`). A scripted walker therefore moves a whole step on the vsync a frame opens and stands on the vsyncs between, and its walk clip steps on the same clock.
