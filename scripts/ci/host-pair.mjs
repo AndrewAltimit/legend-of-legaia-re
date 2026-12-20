@@ -295,8 +295,8 @@ const wearFive = () => {
 SCENES.steal5 = { make: { ...FIVE_SLOTS, scene: 'map01', taps: wearFive() }, seed: 1000, ticks: 1500, every: 30, battle: 30, monsterCast: [1, 0x73], taps: [[450, 'Cross'], [1000, 'Cross']] };
 SCENES.steal5_after = { make: { ...FIVE_SLOTS, scene: 'map01', taps: wearFive() }, ticks: 420, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], [320, 'Down']] };
 /* The passive badge over the lead's head: a Good Luck Bell put on from the Equip screen. */
-SCENES.badge = { make: { scene: 'map01', rules: [], cheats: [['item', 1, 'Good Luck Bell']] }, ticks: 900, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS, [760, 840, 'Down']],
-  taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], ...every(300, 380, 20, 'Down'), [430, 'Cross'], [480, 'Cross'], [530, 'Circle'], [570, 'Circle'], [610, 'Circle']] };
+SCENES.badge = { make: { scene: 'map01', rules: [], cheats: [['item', 1, 'Good Luck Bell']] }, ticks: 1000, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS, [900, 960, 'Down']],
+  taps: [[230, 'Down'], [250, 'Down'], [280, 'Cross'], [340, 'Cross'], ...every(380, 460, 20, 'Down'), [510, 'Cross'], [560, 'Cross'], [610, 'Circle'], [650, 'Circle'], [690, 'Circle']] };
 /* A summon flute from the battle's Item window. */
 SCENES.flute = { make: { scene: 'map01', rules: [], cheats: [['level', 20], ['item', 2, 'Lippian Flute']] }, ticks: 1500, every: 30, battle: 30, taps: [[380, 'Cross'], [430, 'Up'], [470, 'Down'], [500, 'Cross'], [550, 'Cross'], [620, 'Cross']] };
 /* The casino's prize counter: the list, a pick, its confirm and the refusal past the purse. */
