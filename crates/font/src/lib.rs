@@ -167,7 +167,10 @@ pub mod sprite_cell_ids {
     /// right after the digits (`uv = (0x50 + g * 8, 208)`): `x + - ±`, the
     /// rise / fall arrows (`4` / `5`), `/ ( ) :`.
     pub const SEPARATOR: u16 = 0x110;
-    // `SEPARATOR + 13` is the last; `0x11E..` is free.
+    // `SEPARATOR + 13` is the last; `0x11E` and `0x11F` are free.
+    /// The field's passive-ability badge for UI-icon `0x47 + i` (`0..7`) is
+    /// `FIELD_BADGE + i`: the column `FUN_801D095C` floats over the player.
+    pub const FIELD_BADGE: u16 = 0x120;
     /// Base of the per-ink numeral and separator cells: the same 8x12
     /// cells as [`NUMERAL`] / [`SEPARATOR`], decoded under ink-staging id
     /// `s`'s own font CLUT (sub-palette `6 + s`) rather than tier 7's.

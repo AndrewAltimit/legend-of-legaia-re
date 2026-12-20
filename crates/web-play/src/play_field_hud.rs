@@ -157,9 +157,8 @@ impl LegaiaRuntime {
 
     /// The cached passive-ability badges as surface-pixel text draws.
     ///
-    /// The icon ids `0x47..=0x4D` name cells of the field pictogram bank
-    /// (`FUN_8002C488`), which this host has no atlas for, so each draws as
-    /// the same stand-in glyph the native window uses.
+    /// The icons are the menu font's sprite cells, the composition the native
+    /// window draws.
     pub(crate) fn passive_hud_draws(&self, surface_w: u32, surface_h: u32) -> Vec<TextDraw> {
         // Same reason as the readout above: the cached icon list is cleared
         // on the tick, and the page's frame loop skips the tick on the very

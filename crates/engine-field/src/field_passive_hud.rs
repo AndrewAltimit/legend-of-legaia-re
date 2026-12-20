@@ -140,10 +140,8 @@ pub fn hud_anchor_offsets(height: u16) -> [i32; 3] {
 // scaler reads for bits `0x3B` / `0x3C`. The projection between the lifts and
 // this call is each host's, because the camera is: the native window's
 // `passive_hud_draws` (redraw pass) and the browser play page's
-// `tick_passive_hud` (`play_field_hud`). Both draw the icon ids through a
-// stand-in glyph - the field pictogram bank `FUN_8002C488` indexes is a VRAM
-// resource neither host has an atlas for, which is a missing sprite sheet
-// rather than a missing call.
+// `tick_passive_hud` (`play_field_hud`). Both draw the icons through
+// `engine-screens::field_screens::passive_hud_text_draws`.
 pub fn passive_hud_icons<F: Fn(u8) -> bool>(anchor: (i32, i32), has_bit: F) -> Vec<HudIcon> {
     let (ax, ay) = anchor;
     let mut out = Vec::new();

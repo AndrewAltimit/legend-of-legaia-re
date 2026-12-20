@@ -405,7 +405,9 @@ pub const SEPARATOR_GLYPHS: u32 = 14;
 ///   8x8 page triangles (`0x27` / `0x28`, CLUT 7).
 /// * the item info panel's two 12x12 scope icons (codes `0x84` / `0x85`,
 ///   CLUT 1, `uv = (0xE8 / 0xF4, 0x80)`), which `FUN_801D0F1C` draws beside a
-///   passive-bearing consumable's name line.
+///   passive-bearing consumable's name line;
+/// * the seven badges the field overlay floats over the player's head
+///   (codes `0x47..=0x4D`, `FUN_801D095C`).
 ///
 /// `system_ui` is the sheet-rooted (or CLUT-extension-rooted) slice
 /// [`build_atlas`] takes. A source that does not decode contributes no cells
@@ -539,9 +541,10 @@ pub struct MenuPictogram {
     pub rect: (u32, u32, u32, u32),
 }
 
-/// The pictograms the menus bake, by widget code: the list kernel's pager
-/// pieces, the Status page's Seru tag, the list arrows, the item scope icons.
-pub const MENU_PICTOGRAMS: [(u16, u8); 19] = {
+/// The pictograms the font bakes, by widget code: the list kernel's pager
+/// pieces, the Status page's Seru tag, the list arrows, the item scope icons,
+/// and the field's passive-ability badges.
+pub const MENU_PICTOGRAMS: [(u16, u8); 26] = {
     use legaia_font::sprite_cell_ids as ids;
     [
         (ids::PAGE_TAG, 0x76),
@@ -563,6 +566,13 @@ pub const MENU_PICTOGRAMS: [(u16, u8); 19] = {
         (ids::LIST_DOWN, 0x68),
         (ids::ITEM_SCOPE_ONE, 0x84),
         (ids::ITEM_SCOPE_ALL, 0x85),
+        (ids::FIELD_BADGE, 0x47),
+        (ids::FIELD_BADGE + 1, 0x48),
+        (ids::FIELD_BADGE + 2, 0x49),
+        (ids::FIELD_BADGE + 3, 0x4A),
+        (ids::FIELD_BADGE + 4, 0x4B),
+        (ids::FIELD_BADGE + 5, 0x4C),
+        (ids::FIELD_BADGE + 6, 0x4D),
     ]
 };
 
@@ -586,6 +596,13 @@ pub fn menu_pictogram(code: u8) -> Option<MenuPictogram> {
         0x68 => (7, (0xA8, 0x48, 8, 8)),
         0x84 => (1, (0xE8, 0x80, 12, 12)),
         0x85 => (1, (0xF4, 0x80, 12, 12)),
+        0x47 => (1, (40, 128, 24, 10)),
+        0x48 => (1, (40, 138, 24, 10)),
+        0x49 => (4, (40, 148, 24, 10)),
+        0x4A => (7, (40, 158, 24, 10)),
+        0x4B => (7, (40, 168, 12, 8)),
+        0x4C => (7, (52, 168, 12, 8)),
+        0x4D => (8, (16, 128, 10, 10)),
         _ => return None,
     };
     Some(MenuPictogram {

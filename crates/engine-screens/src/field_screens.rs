@@ -232,22 +232,35 @@ pub fn passive_hud_icons(
 /// The badge column's icons as surface-pixel text draws, through the stage
 /// transform `(stage_origin, stage_scale)`.
 ///
-/// The icon ids `0x47..=0x4D` name cells of the field pictogram bank
-/// (`FUN_8002C488`), which neither host has a sprite atlas for, so each draws
-/// as the same gold ASCII stand-in the menu painters' pictograms use.
+/// Each icon is its record's cell off the system-UI sheet (`FUN_8002C488`,
+/// codes `0x47..=0x4D`), which the menu font carries as a sprite cell; a font
+/// with no cells attached draws a gold `*` in its place. No two icons of
+/// one column overlap.
 pub fn passive_hud_text_draws(
     font: &legaia_font::Font,
     icons: &[legaia_engine_field::field_passive_hud::HudIcon],
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<legaia_engine_ui::TextDraw> {
+    use legaia_engine_field::field_passive_hud::icon::STACK_A;
+    use legaia_font::sprite_cell_ids::FIELD_BADGE;
     let mut out = Vec::new();
     for i in icons {
-        let mut draws = legaia_engine_ui::text_draws_for(
-            &font.layout_ascii("*"),
-            (i.x, i.y),
-            legaia_engine_ui::MENU_TEXT_GOLD,
-        );
+        let cell =
+            i.id.checked_sub(STACK_A)
+                .and_then(|n| font.sprite_cell(FIELD_BADGE + u16::from(n)));
+        let mut draws = match cell {
+            Some(c) => vec![legaia_engine_ui::TextDraw {
+                dst: (i.x, i.y, c.w, c.h),
+                src: (c.atlas_x, c.atlas_y, c.w, c.h),
+                color: [1.0; 4],
+            }],
+            None => legaia_engine_ui::text_draws_for(
+                &font.layout_ascii("*"),
+                (i.x, i.y),
+                legaia_engine_ui::MENU_TEXT_GOLD,
+            ),
+        };
         legaia_engine_ui::scale_stage_text_draws(&mut draws, stage_origin, stage_scale);
         out.extend(draws);
     }

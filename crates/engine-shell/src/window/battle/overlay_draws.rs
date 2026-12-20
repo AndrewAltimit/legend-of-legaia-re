@@ -60,9 +60,8 @@ impl PlayWindowApp {
     /// takes the **X of the first** projected point and the **Y of the
     /// third** - a mixed pair, not one point's.
     ///
-    /// The icon ids `0x47..=0x4D` name cells of the field pictogram bank
-    /// (`FUN_8002C488`), which this host has no sprite atlas for, so each
-    /// draws as the same ASCII stand-in the menu painters' pictograms use.
+    /// The icons are the menu font's sprite cells (`FUN_8002C488` codes
+    /// `0x47..=0x4D`).
     /// The browser play page draws the same list off the same World seat.
     pub(in crate::window) fn passive_hud_draws(
         &self,
