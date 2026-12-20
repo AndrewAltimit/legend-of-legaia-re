@@ -277,6 +277,28 @@ pub fn tilts_from_env(v: &str) -> Vec<(u16, i16, i16)> {
         .collect()
 }
 
+/// `LEGAIA_SEAT_LOOKS`: `flat:object:x:y:z`, `,`-joined - each placement's look
+/// turn (op `4C 45`): the object it turns and the three angles.
+pub fn looks_env(looks: &[(u16, u8, [i16; 3])]) -> String {
+    looks
+        .iter()
+        .map(|(f, o, [x, y, z])| format!("{f}:{o}:{x}:{y}:{z}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Inverse of [`looks_env`]; a malformed entry is dropped.
+pub fn looks_from_env(v: &str) -> Vec<(u16, u8, [i16; 3])> {
+    v.split(',')
+        .filter_map(|e| {
+            let mut f = e.split(':').map(str::trim);
+            let (flat, object) = (f.next()?.parse().ok()?, f.next()?.parse().ok()?);
+            let mut angle = || f.next()?.parse().ok();
+            Some((flat, object, [angle()?, angle()?, angle()?]))
+        })
+        .collect()
+}
+
 /// `LEGAIA_SEAT_OBJECT_SCALES`: `flat:scale`, `,`-joined - each field
 /// actor's render scale (`+0x72`, `4096` = 1.0).
 pub fn scales_env(scales: &[(u16, u16)]) -> String {
@@ -922,6 +944,17 @@ mod tilt_env_tests {
         assert_eq!(tilts_env(&t), "9:0:0,11:1894:-20");
         assert_eq!(tilts_from_env(&tilts_env(&t)), t);
         assert_eq!(tilts_from_env("9:0,x:1:2,4:5:6"), vec![(4, 5, 6)]);
+    }
+
+    #[test]
+    fn looks_round_trip_through_the_env() {
+        let l = vec![(9, 2, [0, 0, 0]), (11, 0, [193, -20, 7])];
+        assert_eq!(super::looks_env(&l), "9:2:0:0:0,11:0:193:-20:7");
+        assert_eq!(super::looks_from_env(&super::looks_env(&l)), l);
+        assert_eq!(
+            super::looks_from_env("9:2:0:0,4:5:6:7:8"),
+            vec![(4, 5, [6, 7, 8])]
+        );
     }
 }
 

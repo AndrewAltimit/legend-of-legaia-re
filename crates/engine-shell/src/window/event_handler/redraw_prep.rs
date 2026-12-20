@@ -597,6 +597,56 @@ impl PlayWindowApp {
                     }
                 }
             }
+            // A placement the gate's record walks or turns inside the display
+            // lag stands on the RAM's pose here, the replay being at the
+            // RAM's pass: the screen still shows the one two passes back,
+            // which the replay drew on its way. `conc3_mist_night_free`'s
+            // Gala turns `0x133` a pass onto `0x800` and reaches it in the
+            // newest pass. Only where the replay's pose is the state's to the
+            // unit, on a gate parked on an op that drives another actor
+            // (`ScriptGate::waits_on_another_actor`), and not on one already
+            // taken the lag back (`ScriptGate::takes_displayed_frame`).
+            let mut turned_seats = Vec::new();
+            if sc
+                .script_gate
+                .as_ref()
+                .is_some_and(|g| g.waits_on_another_actor() && !g.takes_displayed_frame())
+            {
+                let world = &self.session.host.world;
+                let lag = 2 * u64::from(world.clock.frame_step.max(1));
+                let mut poses = sc.recent_poses.borrow_mut();
+                poses.retain(|(t, _)| t + lag >= self.tick_no);
+                let seated: std::collections::BTreeMap<u16, _> = sc
+                    .seat_placements
+                    .iter()
+                    .chain(&sc.seat_headings)
+                    .map(|w| (w.flat, *w))
+                    .collect();
+                for (&flat, w) in &seated {
+                    let Some((Some((x, z)), Some(h), _)) = world.placement_own_seat(flat) else {
+                        continue;
+                    };
+                    let own = legaia_engine_capture::field_seeds::WalkerSeed {
+                        flat,
+                        x,
+                        z,
+                        heading: h as u16 & 0xFFF,
+                    };
+                    let ram = (w.x, w.z, w.heading & 0xFFF);
+                    if due
+                        && (own.x, own.z, own.heading) == ram
+                        && let Some((_, then)) = poses
+                            .iter()
+                            .find(|(t, p)| t + lag == self.tick_no && p.flat == flat)
+                        && (then.x, then.z, then.heading) != ram
+                        && !parked((own.x, own.z))
+                        && !parked((then.x, then.z))
+                    {
+                        turned_seats.push(*then);
+                    }
+                    poses.push((self.tick_no, own));
+                }
+            }
             if due {
                 // What the seats below are about to move of the cast: an
                 // actor the engine stood, turned or posed elsewhere.
@@ -724,6 +774,21 @@ impl PlayWindowApp {
                         .host
                         .world
                         .seed_placement_heading(w.flat, w.x, w.z, w.heading);
+                }
+                for s in &turned_seats {
+                    eprintln!(
+                        "capture seat: placement {} moved inside the lag, at ({}, {}) {}",
+                        s.flat, s.x, s.z, s.heading
+                    );
+                    let world = &mut self.session.host.world;
+                    world.seed_placement_seat(s.flat, s.x, s.z, s.heading);
+                    world.seed_placement_heading(s.flat, s.x, s.z, s.heading);
+                }
+                for &(flat, object, angles) in &sc.seat_looks {
+                    self.session
+                        .host
+                        .world
+                        .seed_placement_look(flat, object, angles);
                 }
                 for &(flat, pitch, roll) in &sc.seat_tilts {
                     self.session

@@ -485,6 +485,19 @@ fn fan_fading_through_lag(ram: &[u8], node: u32, lag: i32) -> bool {
     fan_level_ramping(ram, node) && displayed_morph_halfword(ram, node, 0x78, lag) < 0x1000
 }
 
+/// Whether a killed floor ring (`+0x10 & 8`) still drew on the displayed
+/// frame: its program fades it on the level ramp `+0x78` / `+0x90` and halts
+/// it past black, so a ring killed inside the lag was short of black `lag`
+/// vsyncs back. `battle_jou_cort_181_strike`'s first stomp stands at level
+/// `0x1100` in the RAM, `256` a vsync; eight vsyncs back it drew at `0x900`,
+/// the wide faint ring outside the two live ones.
+fn ring_fading_through_lag(ram: &[u8], node: u32, lag: i32) -> bool {
+    is_floor_ring(ram, node)
+        && game_anchors::u16_at(ram, node + 0x78) != 0
+        && level_ramping(ram, node)
+        && displayed_morph_halfword(ram, node, 0x78, lag) < 0x1000
+}
+
 /// The walk's mark on a halted actor (`+0x10 |= 0x0200_0000`).
 const ACTOR_MARKED: u32 = 0x0200_0000;
 
@@ -611,7 +624,8 @@ pub(super) fn retail_action_fx_parts(
             let rec = game_anchors::u32_at(ram, n + 0x48);
             game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
                 && (game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
-                    || fan_fading_through_lag(ram, n, node_lag(ram, n, lag)))
+                    || fan_fading_through_lag(ram, n, node_lag(ram, n, lag))
+                    || ring_fading_through_lag(ram, n, node_lag(ram, n, lag)))
                 && overlay.contains(&rec)
                 && (is_burst_child(rec)
                     || HEAL_CUE_RECORDS.contains(&rec)

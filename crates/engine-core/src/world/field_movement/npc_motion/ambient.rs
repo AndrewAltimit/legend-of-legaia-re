@@ -505,6 +505,18 @@ impl World {
         true
     }
 
+    /// Capture alignment for the retail comparison (`LEGAIA_SEAT_LOOKS`):
+    /// the look turn of the placement whose flat MAN index is `flat` as the
+    /// displayed frame drew it. Returns whether the placement was found.
+    pub fn seed_placement_look(&mut self, flat: u16, object: u8, angles: [i16; 3]) -> bool {
+        let Some(slot) = self.ambient_seat_slot(flat) else {
+            return false;
+        };
+        let key = legaia_engine_field::actor_look::LookKey::Npc(slot);
+        self.npcs.looks.write(key, object, angles);
+        true
+    }
+
     /// Capture alignment for the retail comparison (`LEGAIA_SEAT_TILTS`):
     /// stand the placement whose flat MAN index is `flat` on retail's X / Z
     /// Euler angles (`+0x24` / `+0x28`) as the displayed frame drew them.

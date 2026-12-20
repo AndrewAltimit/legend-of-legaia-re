@@ -286,13 +286,30 @@ const PAGE_MARK_TIMER: u32 = 0x801C_6014;
 /// at the box's height - time the seed does not replay. The frame on screen
 /// is two game frames older than the RAM, so the timer is taken back by the
 /// lag and the frame with it when that crosses a flip.
+///
+/// A state saved just past the press holds a pager arm (`juui1_vortex_gala_box`
+/// the `0x0A` one) over a displayed frame whose page still waits, so the words
+/// the strip stopped on name that frame. A replay that draws no mark on the
+/// displayed pass reads nothing of them.
 pub fn retail_page_mark(ram: &[u8]) -> Option<u8> {
-    if game_anchors::u32_at(ram, PAGER_STATE) != 0x19
-        || game_anchors::i16_at(ram, PAGER_AUTO_PRESS) > 0
-    {
+    if game_anchors::i16_at(ram, PAGER_AUTO_PRESS) > 0 {
         return None;
     }
-    retail_mark_strip_frame(ram)
+    match game_anchors::u32_at(ram, PAGER_STATE) {
+        0x19 => retail_mark_strip_frame(ram),
+        // No page waits, and none has since the box opened or shut.
+        0 => None,
+        // The press that ended the wait landed ahead of the RAM's pass: the
+        // strip stopped on the last waiting one, which the displayed frame is
+        // at most two passes behind. Read where no flip falls inside that.
+        _ => {
+            let lag = crate::retail_compare_battle::display_lag_vsyncs(ram).max(2);
+            let timer = game_anchors::u32_at(ram, PAGE_MARK_TIMER);
+            (timer >= u32::from(lag))
+                .then(|| retail_mark_strip_frame(ram))
+                .flatten()
+        }
+    }
 }
 
 /// The kind-1 strip frame the displayed frame drew, whichever painter called
@@ -1496,11 +1513,120 @@ pub fn retail_object_tilts(ram: &[u8]) -> Vec<(u16, i16, i16)> {
         .filter_map(|n| {
             let flat = game_anchors::u16_at(ram, n + 0x50);
             seen.insert(flat).then(|| {
-                (
-                    flat,
-                    displayed_ramp_word(ram, n + 0x24),
-                    displayed_ramp_word(ram, n + 0x28),
-                )
+                let tilt = |dest: u32, op: u8| {
+                    ended_stream_tween(ram, n, n + dest, op)
+                        .unwrap_or_else(|| displayed_ramp_word(ram, n + dest))
+                };
+                (flat, tilt(0x24, 0x15), tilt(0x28, 0x16))
+            })
+        })
+        .collect()
+}
+
+/// A motion-stream tween that ended inside the display lag, as the displayed
+/// pass drew its word: `None` where the stream's newest op is no such tween, or
+/// where it was over by then.
+///
+/// A finished slot leaves the pool's list with its words in place
+/// (`FUN_80036D80` clears the busy word `+0x1E` alone), so its start, end and
+/// length stand; when it ended is the stream's to say. The tween arm
+/// installs without a yield (`0x800398F0` / `0x800399F4`), so the `0x05` wait
+/// behind it adds the frame step to `+0x8B` from the install's own pass on
+/// ([`displayed_stream_model`]), and the slot takes its first step a pass
+/// later: the wait's spent count less the install pass's step is the tween's
+/// age. `juui1_vortex_noa_close` holds Vahn's and Noa's rolls at `60` and
+/// `120`, the ends of two `30`-vsync tweens under waits `33` spent: the frame
+/// on screen drew `66` and `132`.
+// REF: FUN_80036D80, FUN_80038158 (cases 0x05, 0x15, 0x16)
+fn ended_stream_tween(ram: &[u8], node: u32, dest: u32, op: u8) -> Option<i16> {
+    let stream = game_anchors::u32_at(ram, node + 0x80);
+    let pc = u32::from(game_anchors::u16_at(ram, node + 0x84));
+    if !(0x8000_0000..0x801F_F000).contains(&stream)
+        || pc < 5
+        || game_anchors::u8_at(ram, stream + pc) != 0x05
+        || game_anchors::u8_at(ram, stream + pc - 5) != op
+    {
+        return None;
+    }
+    let word = |at: u32| {
+        u16::from_le_bytes([
+            game_anchors::u8_at(ram, stream + at),
+            game_anchors::u8_at(ram, stream + at + 1),
+        ])
+    };
+    let (end, total) = (word(pc - 4) as i16, i32::from(word(pc - 2)));
+    let slot = |busy: bool| {
+        (1..64u32).map(|i| RAMP_POOL + i * 0x20).find(|&s| {
+            (game_anchors::u16_at(ram, s + 0x1E) != 0) == busy
+                && game_anchors::u32_at(ram, s + 4) == dest
+                && (busy
+                    || (game_anchors::u32_at(ram, s + 0xC) as i32 == i32::from(end)
+                        && game_anchors::u32_at(ram, s + 0x10) as i32 == total))
+        })
+    };
+    // A live slot is taken back on its own count.
+    if total == 0 || slot(true).is_some() {
+        return None;
+    }
+    let start = game_anchors::u32_at(ram, slot(false)? + 8) as i32;
+    let steps = crate::retail_compare_battle::recent_pass_steps(ram);
+    let mut age = i32::from(game_anchors::u8_at(ram, node + 0x8B));
+    // Off with the install pass's step: the last one the count is made of.
+    let mut left = age;
+    for &step in &steps {
+        let step = i32::from(step.max(1));
+        if left <= step {
+            age -= left;
+            break;
+        }
+        left -= step;
+    }
+    let lag = usize::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
+    let back: i32 = steps[..lag].iter().map(|&s| i32::from(s.max(1))).sum();
+    let left = total - (age - back);
+    (1..=total)
+        .contains(&left)
+        .then(|| (i32::from(end) + (start - i32::from(end)) * left / total) as i16)
+}
+
+/// The look turns of a retail state's posed field actors (op `4C 45`), as the
+/// displayed frame drew them: `(flat, object, [x, y, z])`. The animated
+/// renderer turns the object the model list's `+0x9A` names by its `+0x94` /
+/// `+0x96` / `+0x98` (`0x8001BB40..0x8001BB88`), and the op ramps each angle
+/// through a slot of the ramp pool, so an angle still turning is taken back
+/// by that slot's own lerp ([`retail_object_tilts`]). `juui1`'s flying party
+/// turn their heads this way: on the replay's clock the body matched to the
+/// pixel and the head did not. A list with no look holds object `-1`.
+///
+/// A turn that has run out says nothing of when it did (its slot is freed at
+/// count `0`), so an actor with one is left on the replay's own ramp
+/// ([`ramp_ran_out`]): `vozz_tree_closeup_noa_vahn` holds Vahn's head on the end
+/// of two `40`-vsync turns that the screen shows a few vsyncs short of it.
+///
+/// REF: FUN_8001B964, FUN_80036D80
+pub fn retail_looks(ram: &[u8]) -> Vec<(u16, u8, [i16; 3])> {
+    let in_ram = |p: u32| (p & 0xFFE0_0000) == 0x8000_0000;
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let list = game_anchors::u32_at(ram, n + 0x44);
+            // Only a posed node is drawn by the routine that reads the look.
+            if !in_ram(list) || !in_ram(game_anchors::u32_at(ram, n + 0x4C)) {
+                return None;
+            }
+            let object = u8::try_from(game_anchors::i16_at(ram, list + 0x9A)).ok()?;
+            if (0x94..=0x98)
+                .step_by(2)
+                .any(|o| ramp_ran_out(ram, list + o))
+            {
+                return None;
+            }
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            (u32::from(object) < game_anchors::u32_at(ram, list) && seen.insert(flat)).then(|| {
+                let angle = |o: u32| displayed_ramp_word(ram, list + o);
+                (flat, object, [angle(0x94), angle(0x96), angle(0x98)])
             })
         })
         .collect()
@@ -1567,11 +1693,64 @@ fn displayed_ramp_word(ram: &[u8], dest: u32) -> i16 {
             let total = game_anchors::u32_at(ram, s + 0x10) as i32;
             let left = game_anchors::u32_at(ram, s + 0x14) as i32;
             (total > 0).then(|| {
+                // Installed inside the lag, over a slot still running: the
+                // displayed pass drew the older ramp.
+                if left + back > total
+                    && let Some(v) = replaced_ramp_word(ram, s, start, left + back - total)
+                {
+                    return v;
+                }
                 let left = (left + back).min(total);
                 (end + (start - end) * left / total) as i16
             })
         })
         .unwrap_or_else(|| game_anchors::i16_at(ram, dest))
+}
+
+/// Whether the word at `dest` rests on the end of a ramp that has run out:
+/// no live slot drives it, and a freed one on it counted down to that value.
+fn ramp_ran_out(ram: &[u8], dest: u32) -> bool {
+    let mut ended = false;
+    for s in (1..64u32).map(|i| RAMP_POOL + i * 0x20) {
+        if game_anchors::u32_at(ram, s + 4) != dest {
+            continue;
+        }
+        if game_anchors::u16_at(ram, s + 0x1E) != 0 {
+            return false;
+        }
+        ended |= game_anchors::u32_at(ram, s + 8) != game_anchors::u32_at(ram, s + 0xC)
+            && game_anchors::u32_at(ram, s + 0xC) as i32
+                == i32::from(game_anchors::i16_at(ram, dest));
+    }
+    ended
+}
+
+/// The word of slot `s` `before` vsyncs ahead of its install, where the install
+/// cut into another slot's ramp on the same destination: `start` is that
+/// ramp's live value, so the count it had left is the one whose lerp gives
+/// `start`, and the older word is the same lerp `before` higher. The older slot
+/// stands in the pool whether it has run out since or not.
+/// `koin3_disco_king_talk_open` ramps a head `0 -> 300` over `14` and, at
+/// `258`, back to `0` over `12`; its displayed pass drew `193`.
+fn replaced_ramp_word(ram: &[u8], s: u32, start: i32, before: i32) -> Option<i16> {
+    let dest = game_anchors::u32_at(ram, s + 4);
+    let mut older = (1..64u32).map(|i| RAMP_POOL + i * 0x20).filter_map(|p| {
+        let (from, to, total) = (
+            game_anchors::u32_at(ram, p + 8) as i32,
+            game_anchors::u32_at(ram, p + 0xC) as i32,
+            game_anchors::u32_at(ram, p + 0x10) as i32,
+        );
+        if p == s || total <= 0 || total > 0x1000 || game_anchors::u32_at(ram, p + 4) != dest {
+            return None;
+        }
+        let at = |left: i32| to + (from - to) * left / total;
+        (1..total)
+            .find(|&left| at(left) == start)
+            .map(|left| at((left + before).min(total)) as i16)
+    });
+    let one = older.next()?;
+    // Two ramps through the same value do not say which was cut.
+    older.next().is_none().then_some(one)
 }
 
 /// The field actors' draw tints (`+0x74` colour, `+0x78` blend: field-VM
@@ -2316,8 +2495,8 @@ pub(super) const FOG_POOL_PTR: u32 = 0x8007_B7E0;
 /// is the table before it - libgpu double-buffers its ordering tables.
 pub fn retail_fog(ram: &[u8]) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
     let passes = fog_table_passes(crate::retail_compare_image::capture_emulator()) + 1;
-    let back = passes * i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
-    retail_fog_stepped_back(ram, back)
+    let step = crate::retail_compare_battle::frame_step(ram).max(1);
+    retail_fog_stepped_back(ram, &vec![step; passes as usize])
 }
 
 /// [`retail_fog`] where the state says whether its own frame's walk has run.
@@ -2335,16 +2514,78 @@ pub fn retail_fog(ram: &[u8]) -> Vec<legaia_engine_field::fog_particles::FogPart
 /// two fog tables in RAM, the pool rolled back one and two passes, and its
 /// displayed page is the pool three passes back (the other page two).
 /// Without the building table the emulator's measured lag stands.
+///
+/// Each pass goes back by the step it ran ([`fog_pass_steps`]), and a state
+/// saved inside the walk takes its unwalked records back one pass fewer
+/// ([`fog_walk_cursor`]). The second value is the displayed pass's own step,
+/// which the child's walk over the records runs at: the walk sizes a sheet on
+/// the age it has just advanced (`0x8003F71C..0x8003F748`).
 pub fn retail_fog_displayed(
     ram: &[u8],
     frame_table: Option<(usize, usize)>,
-) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
+    step_bytes: Option<(u8, u8)>,
+) -> (
+    Vec<legaia_engine_field::fog_particles::FogParticle>,
+    Option<u8>,
+) {
     let Some((_, fog)) = frame_table else {
-        return retail_fog(ram);
+        return (retail_fog(ram), None);
     };
-    let passes = 2 + i32::from(fog > 0);
-    let back = passes * i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
-    retail_fog_stepped_back(ram, back)
+    let steps = fog_pass_steps(ram, step_bytes);
+    let walked = &steps[usize::from(fog == 0)..];
+    let mut records = retail_fog_stepped_back(ram, walked);
+    if let Some(behind) = fog_walk_cursor(ram, fog) {
+        let unwalked = retail_fog_stepped_back(ram, &steps[1..]);
+        for (r, u) in records.iter_mut().zip(unwalked).skip(behind) {
+            *r = u;
+        }
+    }
+    (records, Some(steps[2]))
+}
+
+/// The steps the state's newest three passes ran at, newest first: the pass
+/// the RAM is inside, the last drawn one and the one on screen.
+///
+/// The pacer `FUN_80016B6C` stores the next pass's step at `0x1F800393`
+/// (`0x80017120..0x80017198`), waits on the vsync by the byte at
+/// `0x1F800392` and copies the first onto it (`0x800171C8..0x800171D8`). Bytes
+/// that differ were saved inside that wait, so the pass the RAM holds ran the
+/// older one and the history's newest entry already names the next pass. The
+/// older passes read the history ([`crate::retail_compare_battle::recent_pass_steps`]).
+/// `field_walled_collision_pin` holds step byte `3` over a history of clamps:
+/// its last two passes' fog packets stand on the pool taken back `4` and `8`
+/// vsyncs, each walked at `4`.
+// REF: FUN_80016B6C
+pub(super) fn fog_pass_steps(ram: &[u8], step_bytes: Option<(u8, u8)>) -> [u8; 3] {
+    let recent = crate::retail_compare_battle::recent_pass_steps(ram);
+    match step_bytes {
+        Some((wait, next)) if wait != next && recent[1] == wait => {
+            [recent[1], recent[2], recent[3]]
+        }
+        Some((_, next)) if (1..=4).contains(&next) => [next, recent[1], recent[2]],
+        _ => [recent[0], recent[1], recent[2]],
+    }
+}
+
+/// How many of the pool's records, in slot order, the frame's walk had
+/// passed where the state was saved inside it; `None` where the walk had
+/// finished or not begun.
+///
+/// `FUN_8003F348` zeroes the live word before the walk (`0x8003F398`) and adds
+/// each survivor as it passes it (`0x8003F3C8`), so a table that already holds
+/// fog sheets under a word smaller than the records up was saved mid-walk. The
+/// records past the cursor have not taken the frame's step and stand one pass
+/// nearer the displayed frame than the ones behind it. `vell_fog_field` holds
+/// `24` up under the word `14`.
+// REF: FUN_8003F348, FUN_8003F3FC
+pub(super) fn fog_walk_cursor(ram: &[u8], table_sheets: usize) -> Option<usize> {
+    if table_sheets == 0 {
+        return None;
+    }
+    let up = retail_fog_live(ram).len();
+    let behind = usize::from(game_anchors::u16_at(ram, 0x8007_BCA8))
+        + usize::from(retail_fog_in_flight(ram).is_some());
+    (behind < up).then_some(behind)
 }
 
 /// The fog tint `_DAT_8007BCB8..BA` (op `4C 12`, `0x80` neutral) the frame on
@@ -2443,7 +2684,7 @@ pub fn retail_fog_in_flight(ram: &[u8]) -> Option<u8> {
 /// The pool's records exactly as the state holds them: what a run resuming
 /// from the state starts on.
 pub fn retail_fog_live(ram: &[u8]) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
-    retail_fog_stepped_back(ram, 0)
+    retail_fog_stepped_back(ram, &[])
 }
 
 /// The player actor pointer `FUN_8003F3FC` reads for its proximity box
@@ -2491,20 +2732,20 @@ fn fog_box_extra_steps(ram: &[u8], x: i32, z: i32, y: i16) -> i32 {
 #[cfg(test)]
 pub(super) fn retail_fog_stepped_back_for_test(
     ram: &[u8],
-    back: i32,
+    steps: &[u8],
 ) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
-    retail_fog_stepped_back(ram, back)
+    retail_fog_stepped_back(ram, steps)
 }
 
+/// The pool taken back one pass per entry of `steps` (newest first).
 fn retail_fog_stepped_back(
     ram: &[u8],
-    back: i32,
+    steps: &[u8],
 ) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
     let pool = game_anchors::u32_at(ram, FOG_POOL_PTR);
     if (pool & 0xFFE0_0000) != 0x8000_0000 {
         return Vec::new();
     }
-    let dt = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
     let in_flight = retail_fog_in_flight(ram);
     (0..legaia_engine_field::fog_particles::FOG_POOL_SLOTS as u32)
         .map(|i| pool + 0xA4 + i * 0x18)
@@ -2523,14 +2764,12 @@ fn retail_fog_stepped_back(
             // One pass at a time, newest first: the drift comes off first,
             // then the age, its proximity share read at the position the
             // pass started from.
-            let mut left = back;
-            while left > 0 {
-                let d = left.min(dt);
+            for &d in steps {
+                let d = i32::from(d);
                 x -= i32::from(vx) * d;
                 z -= i32::from(vz) * d;
                 let step = i32::from(rate) * d;
                 age -= step * (1 + fog_box_extra_steps(ram, x, z, y));
-                left -= d;
             }
             legaia_engine_field::fog_particles::FogParticle {
                 age: age as u16,
@@ -4792,6 +5031,97 @@ mod object_tilt_tests {
         assert_eq!(retail_object_tilts(&ram(-2, Some(6))), vec![(11, 0, -4)]);
         assert_eq!(retail_object_tilts(&ram(-19, Some(57))), vec![(11, 0, -20)]);
         assert_eq!(retail_object_tilts(&ram(-7, None)), vec![(11, 0, -7)]);
+    }
+
+    /// Slot `slot` of the ramp pool: `[dest, start, end, total, left, busy]`.
+    fn slot(r: &mut [u8], slot: u32, dest: u32, words: [i32; 4], busy: u16) {
+        let s = 0x801C_66A0 + slot * 0x20;
+        put(r, s + 4, &dest.to_le_bytes());
+        for (k, w) in words.iter().enumerate() {
+            put(r, s + 8 + 4 * k as u32, &w.to_le_bytes());
+        }
+        put(r, s + 0x18, &2u16.to_le_bytes());
+        put(r, s + 0x1E, &busy.to_le_bytes());
+    }
+
+    /// A stream's roll tween that ended inside the lag is dated by the wait
+    /// behind it (`juui1_vortex_noa_close`: `90 -> 60` over `30`, `33` vsyncs
+    /// of wait spent, the displayed pass on `66`); one over by the displayed
+    /// pass leaves the RAM's word.
+    #[test]
+    fn a_tween_that_ended_inside_the_lag_draws_its_last_steps() {
+        let stream = 0x8002_0000u32;
+        let at = |spent: u8| {
+            let mut r = ram(60, None);
+            put(&mut r, NODE + 0x80, &stream.to_le_bytes());
+            put(&mut r, NODE + 0x84, &5u16.to_le_bytes());
+            put(&mut r, NODE + 0x8B, &[spent]);
+            put(&mut r, stream, &[0x16, 60, 0, 30, 0, 0x05]);
+            slot(&mut r, 9, NODE + 0x28, [90, 60, 30, 0], 0);
+            retail_object_tilts(&r)
+        };
+        assert_eq!(at(33), vec![(11, 0, 66)]);
+        assert_eq!(at(39), vec![(11, 0, 60)]);
+    }
+
+    /// A look angle whose ramp was installed over a running one inside the lag
+    /// draws the older ramp (`koin3_disco_king_talk_open`: `0 -> 300` over
+    /// `14`, cut at `258` by `258 -> 0` over `12`).
+    #[test]
+    fn a_look_ramp_cut_into_another_draws_the_older_one() {
+        let list = 0x8003_0000u32;
+        let mut r = ram(0, None);
+        put(&mut r, NODE + 0x44, &list.to_le_bytes());
+        put(&mut r, NODE + 0x4C, &0x8004_0000u32.to_le_bytes());
+        put(&mut r, list, &4u32.to_le_bytes());
+        put(&mut r, list + 0x9A, &2i16.to_le_bytes());
+        put(&mut r, list + 0x94, &193i16.to_le_bytes());
+        assert_eq!(super::retail_looks(&r), vec![(11, 2, [193, 0, 0])]);
+        slot(&mut r, 9, list + 0x94, [258, 0, 12, 9], 1);
+        slot(&mut r, 10, list + 0x94, [0, 300, 14, 2], 0);
+        assert_eq!(super::retail_looks(&r), vec![(11, 2, [193, 0, 0])]);
+        // Without the older slot the install's start is as far back as it goes.
+        slot(&mut r, 10, 0, [0; 4], 0);
+        assert_eq!(super::retail_looks(&r), vec![(11, 2, [258, 0, 0])]);
+        // A turn that has run out does not date itself.
+        slot(&mut r, 9, list + 0x94, [0, 193, 40, 0], 0);
+        assert!(super::retail_looks(&r).is_empty());
+        // No object named: no look.
+        put(&mut r, list + 0x9A, &(-1i16).to_le_bytes());
+        assert!(super::retail_looks(&r).is_empty());
+    }
+
+    /// The pacer's two step bytes name the pass the RAM is inside: equal, the
+    /// next step's; apart, saved inside the wait, the older one's.
+    #[test]
+    fn the_fog_passes_run_on_the_pacers_bytes() {
+        let r = ram(0, None);
+        let steps = |b| super::fog_pass_steps(&r, b);
+        assert_eq!(steps(None), [3, 3, 3]);
+        assert_eq!(steps(Some((4, 4))), [4, 3, 3]);
+        assert_eq!(steps(Some((3, 2))), [3, 3, 3]);
+    }
+
+    /// A live word short of the records up is a walk under way, and only once
+    /// the table holds a sheet.
+    #[test]
+    fn a_fog_walk_under_way_names_its_cursor() {
+        let pool = 0x8010_0000u32;
+        let mut r = ram(0, None);
+        put(&mut r, super::FOG_POOL_PTR, &pool.to_le_bytes());
+        put(&mut r, pool, &0xFFFFu16.to_le_bytes());
+        for slot in 0..3u32 {
+            put(&mut r, pool + 0xA4 + slot * 0x18, &1000u16.to_le_bytes());
+            put(&mut r, pool + 0xA6 + slot * 0x18, &4u16.to_le_bytes());
+            put(&mut r, pool + 0xA8 + slot * 0x18, &[slot as u8, 1]);
+        }
+        let up = super::retail_fog_live(&r).len();
+        assert_eq!(up, 3);
+        put(&mut r, 0x8007_BCA8, &3u16.to_le_bytes());
+        assert_eq!(super::fog_walk_cursor(&r, 5), None);
+        put(&mut r, 0x8007_BCA8, &1u16.to_le_bytes());
+        assert_eq!(super::fog_walk_cursor(&r, 0), None);
+        assert!(super::fog_walk_cursor(&r, 5).is_some_and(|c| c < up));
     }
 }
 

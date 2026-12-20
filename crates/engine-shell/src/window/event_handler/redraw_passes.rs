@@ -1736,6 +1736,9 @@ impl PlayWindowApp {
                         0,
                     ));
             }
+            if let Some(dt) = sc.seat_fog_dt {
+                self.session.host.world.fog.last_dt = dt;
+            }
             self.session.seat_field_fog(&fog, centre);
         }
         let link_entries = self.field_frame_links_entries();
@@ -1784,7 +1787,7 @@ impl PlayWindowApp {
         // `set_field_prim_order`'s gate under the renderer's PSX-mode one.
         let draw_mode = self.session.frame_draw_mode();
         let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
-        let link_order = draw_mode == legaia_engine_mode::mode::SceneMode::Field
+        let link_order = legaia_engine_field::camera_frame::shadow_links_by_entry(draw_mode)
             && psx
             && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
                 &self.session.host.world,

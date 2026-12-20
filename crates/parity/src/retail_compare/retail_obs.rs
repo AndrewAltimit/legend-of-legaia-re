@@ -262,6 +262,11 @@ pub struct RetailObs {
     /// which the card load's replay runs to its end. Handed over as
     /// `LEGAIA_SEAT_FOG_TINT`.
     pub fog_tint: [u8; 3],
+    /// The step the displayed pass's fog walk ran at
+    /// ([`retail_fog_displayed`], or the sidecar's drift between two passes),
+    /// where it can be read: the child's walk over the seated records runs at
+    /// it (`LEGAIA_SEAT_FOG_DT`) and not at the next pass's.
+    pub fog_dt: Option<u8>,
     /// The region roll's step counter `_DAT_8007B5FC` (`FUN_801D9E1C`): the
     /// steps left before the next random fight, walk history the card load
     /// does not carry. The walk film seats it, so a walk rolls where retail's
@@ -420,6 +425,9 @@ pub struct RetailObs {
     /// drew them ([`retail_object_tilts`]), handed to the image child as
     /// `LEGAIA_SEAT_TILTS`.
     pub object_tilts: Vec<(u16, i16, i16)>,
+    /// The field placements' look turns as the displayed frame drew them
+    /// ([`retail_looks`]), handed to the image child as `LEGAIA_SEAT_LOOKS`.
+    pub looks: Vec<(u16, u8, [i16; 3])>,
     /// Field actors' render scales as the displayed frame drew them
     /// ([`retail_object_scales`]), handed to the image child as
     /// `LEGAIA_SEAT_OBJECT_SCALES`.
@@ -784,6 +792,7 @@ impl RetailObs {
             },
             fog_offset: game_anchors::u32_at(ram, 0x8007_BCAC) as i32,
             fog_tint: retail_fog_tint(ram),
+            fog_dt: None,
             encounter_step_counter: game_anchors::u32_at(ram, 0x8007_B5FC) as i32,
             vsync_phase: game_anchors::u32_at(ram, 0x8007_A894)
                 .wrapping_sub(game_anchors::u32_at(ram, 0x8007_97D4)),
@@ -1020,6 +1029,11 @@ impl RetailObs {
                     clips
                 }
                 _ => Vec::new(),
+            },
+            looks: if matches!(class, StateClass::Field) {
+                retail_looks(ram)
+            } else {
+                Vec::new()
             },
             object_tilts: if matches!(class, StateClass::Field) {
                 retail_object_tilts(ram)
@@ -1501,6 +1515,9 @@ impl RetailObs {
             env.push(("LEGAIA_SEAT_FOG_OFFSET", offset.to_string()));
             let [r, g, b] = self.fog_tint;
             env.push(("LEGAIA_SEAT_FOG_TINT", format!("{r},{g},{b}")));
+            if let Some(dt) = self.fog_dt {
+                env.push(("LEGAIA_SEAT_FOG_DT", dt.to_string()));
+            }
         } else if self.fog_gate && matches!(self.class, StateClass::Field | StateClass::WorldMap) {
             // A raised gate over an empty pool says so: the child's own pool
             // spawned on its own `rand()` stream, and its sheets are not
@@ -1591,6 +1608,12 @@ impl RetailObs {
             && self.walk.is_none()
         {
             env.push(("LEGAIA_SEAT_CARRIED_PLAYER", format!("{x},{y},{z}")));
+        }
+        if !self.looks.is_empty() {
+            env.push((
+                "LEGAIA_SEAT_LOOKS",
+                legaia_engine_capture::field_seeds::looks_env(&self.looks),
+            ));
         }
         if !self.object_tilts.is_empty() {
             env.push(("LEGAIA_SEAT_TILTS", tilts_env(&self.object_tilts)));
@@ -2131,6 +2154,9 @@ impl RetailObs {
         // RAM's records rolled back ([`retail_fog_displayed`]): the walk ages
         // and drifts each record on the capture frame as retail's did.
         if let Some(records) = sidecar.displayed_fog(&d) {
+            if let Some(dt) = sidecar.displayed_fog_dt(&d) {
+                self.fog_dt = Some(dt);
+            }
             self.fog = records
                 .iter()
                 .map(|r| legaia_engine_field::fog_particles::FogParticle {
@@ -2553,7 +2579,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .ok()
                 .and_then(|s| retail_frame_table(ram, s));
             if !obs.fog.is_empty() {
-                obs.fog = retail_fog_displayed(ram, obs.frame_table);
+                (obs.fog, obs.fog_dt) = retail_fog_displayed(ram, obs.frame_table, obs.step_bytes);
             }
             obs.seat_displayed_sidecar(&entry.path, ram);
             obs.kept_bgm = entry.kept_bgm;
@@ -2581,7 +2607,8 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));
             if !obs.fog.is_empty() {
-                obs.fog = retail_fog_displayed(st.main_ram(), obs.frame_table);
+                (obs.fog, obs.fog_dt) =
+                    retail_fog_displayed(st.main_ram(), obs.frame_table, obs.step_bytes);
             }
             obs.seat_displayed_sidecar(&entry.path, st.main_ram());
             obs.kept_bgm = entry.kept_bgm;

@@ -329,6 +329,26 @@ impl Sidecar {
             })
     }
 
+    /// The step the displayed pass's fog walk ran at, off the drift of a
+    /// record the next pass's walk still found (`x += vx * step`,
+    /// `0x8003F5E0..0x8003F604`); `None` where no record drifted across both.
+    pub fn displayed_fog_dt(&self, d: &DisplayedFrame) -> Option<u8> {
+        let next = |f: &FogRecord| {
+            self.fog.iter().find(|n| {
+                n.pass == d.pass + 1
+                    && (n.index, n.rate, n.vx, n.vz, n.y) == (f.index, f.rate, f.vx, f.vz, f.y)
+            })
+        };
+        self.fog
+            .iter()
+            .filter(|f| f.pass == d.pass && f.vx != 0)
+            .find_map(|f| {
+                let moved = next(f)?.x - f.x;
+                let dt = moved / i32::from(f.vx);
+                (dt * i32::from(f.vx) == moved && (1..=4).contains(&dt)).then_some(dt as u8)
+            })
+    }
+
     /// The draw-kind-4 parts of the displayed pass, when the sidecar
     /// recorded its frame-driver view build.
     pub fn displayed_parts(&self, d: &DisplayedFrame) -> Option<Vec<PartRow>> {

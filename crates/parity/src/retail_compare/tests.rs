@@ -1547,7 +1547,7 @@ fn the_fog_roll_back_undoes_the_players_box() {
         put32(&mut ram, r + 0xC, (2000 << 4) as u32);
     }
     let ages = |ram: &[u8]| -> Vec<u16> {
-        retail_fog_stepped_back_for_test(ram, 2)
+        retail_fog_stepped_back_for_test(ram, &[2])
             .iter()
             .map(|p| p.age)
             .collect()
