@@ -211,6 +211,7 @@ impl MenuRuntime {
         if let Some(cursor) = self.stay_cursor.take() {
             self.ctx.cursor = cursor;
         }
+        self.keep_shop_rows(list_state_before, list_cursor_before);
         // The quantity screen is a stepper, not a list: the VM's route into
         // `ShopQuantity` is the last thing it decides about that screen -
         // the picker takes the pad from the next frame on.

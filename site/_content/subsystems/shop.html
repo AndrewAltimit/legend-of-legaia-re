@@ -54,6 +54,7 @@
     </svg>
     <figcaption>Every commit returns to the list so the player keeps shopping; the only way out is Quit, or a cancel, on the mode panel. Cancel is Circle at every level - the mode panel, both lists, the quantity stepper and the who-is-it-for rows each back out one step; Triangle, which retail leaves unread here, is the port&rsquo;s second cancel. Sell and Quit grey out together when the bag is empty, and a confirm on Sell then buzzes and keeps the mode panel up: an empty bag never reaches the sell list.</figcaption>
   </figure>
+  <p>The lists and the panel remember their rows. Backing out of Buy leaves the stock list under the panel on the same page, and Buy opens again on the same item. Both lists share one page and row pair, so a visit to Sell sends the stock list back to its first page.</p>
   <ol class="steps">
     <li><b>Talk to the merchant</b><span>the script reaches op <code>0x49</code> sub-0; the field VM parks and hands the stock bytes to the menu</span></li>
     <li><b>Pick a list</b><span>buy = the stock, priced from the item table; sell = the bag. Rows grey when unaffordable or at 99</span></li>

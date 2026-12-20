@@ -793,7 +793,11 @@ pub fn gold_shop_screen(
                     })
                     .collect(),
                 ss::ShopListKind::Buy,
-                if parked { 0 } else { cursor },
+                if phase == P::Root {
+                    usize::from(menu.shop_buy_row())
+                } else {
+                    cursor
+                },
                 phase == P::BuyList && !list_parked,
             )
         }

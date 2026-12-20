@@ -354,7 +354,42 @@ impl MenuRuntime {
         } else {
             (self.quantity_list_row as usize).min(rows - 1) as u8
         };
+        if to_root {
+            self.shop_buy_row = 0;
+            self.ctx.cursor = self.shop_root_row;
+        }
         self.widget_state_seen = self.ctx.state;
+    }
+
+    /// The row of the buy list the root picker shows under it, and that the
+    /// list opens on: where the player left it. Opening the sell list sends
+    /// it home, since retail keeps one page and row pair for both lists.
+    pub fn shop_buy_row(&self) -> u8 {
+        self.shop_buy_row
+    }
+
+    /// Keep the shop's rows over a transition the menu VM has just made: it
+    /// drops the cursor to `0` on each, where retail's picker and lists
+    /// return to the row they were left on.
+    pub(super) fn keep_shop_rows(&mut self, from: Option<MenuState>, row: u8) {
+        use MenuState as M;
+        match (from, MenuState::from_byte(self.ctx.state)) {
+            (Some(M::ShopMenu), Some(to @ (M::ShopBuy | M::ShopSell | M::ShopTrade))) => {
+                self.shop_root_row = row;
+                match to {
+                    M::ShopBuy => self.ctx.cursor = self.shop_buy_row,
+                    M::ShopSell => self.shop_buy_row = 0,
+                    _ => {}
+                }
+            }
+            (Some(from @ (M::ShopBuy | M::ShopSell | M::ShopTrade)), Some(M::ShopMenu)) => {
+                if from == M::ShopBuy {
+                    self.shop_buy_row = row;
+                }
+                self.ctx.cursor = self.shop_root_row;
+            }
+            _ => {}
+        }
     }
 
     /// The quantity screen's **buy** commit: the bag add plus the purse

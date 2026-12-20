@@ -750,11 +750,17 @@ impl World {
             }
         }
         // Tick the live `4C E1` text balloon (FUN_801DA7F0 handler; see
-        // `legaia_engine_dialog::text_balloon`). The player-engaged flag (`_DAT_8007C364
-        // +0x10 & 0x80000`) is host-substituted by "a dialog engagement is
-        // live"; the cadence is the 60 fps sub-clock step, matching the
-        // narration roller above.
-        let balloon_engaged = self.dialogue_owns_input();
+        // `legaia_engine_dialog::text_balloon`). The handler tests the player's
+        // engaged bit (`_DAT_8007C364 +0x10 & 0x80000`, `0x801DA848..0x801DA860`),
+        // which a talk raises and so does every script record that holds the
+        // player: the place-name plate of a scene whose arrival record runs
+        // (`kor`) ends on its first frame, before it is ever drawn. The cadence
+        // is the 60 fps sub-clock step, matching the narration roller above.
+        //
+        // A pack's cutscene raises its banners while it holds the player, and
+        // they run their length.
+        let balloon_engaged = self.dialogue_owns_input()
+            || !self.expansion.cutscene.locks_player() && self.player_engaged_bit();
         if runs_master_driver && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
             let engaged = balloon_engaged;
             let cadence = self.clock.display_frame_step as i16;

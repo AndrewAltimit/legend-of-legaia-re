@@ -133,7 +133,11 @@ dismisses it, and so does opening the pause menu: the menu accept raises the
 same engaged bit ([`field-menu/pause-and-status.md`](../subsystems/field-menu/pause-and-status.md#the-party-readout-under-the-pause-wipe)),
 so the banner is gone under the wipe and does not come back when the menu
 closes (`World::end_unlinked_balloon_on_engage`, called from the session's
-`open_field_menu`). See [`cutscene.md`](../subsystems/cutscene.md) and
+`open_field_menu`). A scene whose arrival record holds the player never shows
+its plate at all: the record raises the bit on the first field frame and the
+balloon ends before it is drawn. Walking from `korout` into `kor`, retail sets
+flag `2`, clears it in the load, and shows no plate (filmed). Port:
+`World::player_engaged_bit`. See [`cutscene.md`](../subsystems/cutscene.md) and
 `engine-dialog::text_balloon` for the balloon itself.
 
 The gate is **system flag `2`** (`0x80085758` bit `0x20`), a one-shot the

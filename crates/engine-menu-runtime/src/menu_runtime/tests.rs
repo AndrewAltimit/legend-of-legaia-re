@@ -510,6 +510,50 @@ fn shop_buy_flow_drives_through_tick_and_grants_item() {
     assert!(runtime.shop_session.is_some(), "still shopping");
 }
 
+/// Retail keeps one page and row pair for both shop lists and a row of its
+/// own for the picker: the buy list is found where it was left, unless the
+/// sell list was opened in between (filmed at Retock's Items Shop).
+#[test]
+fn the_shop_lists_and_the_picker_keep_their_rows() {
+    use legaia_engine_menus::shop::{ShopInventory, ShopItem, ShopSession};
+    let mut world = world_with_party(1);
+    world.party.money = 500;
+    world.party.inventory.insert(10, 3);
+    let stock = (10..20)
+        .map(|item_id| ShopItem {
+            item_id,
+            price: 100,
+        })
+        .collect();
+    let mut runtime = MenuRuntime::new("/tmp/legaia-test");
+    runtime.open_shop_menu(ShopSession::new(ShopInventory::new(1, stock)));
+    runtime.shop_age = SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN;
+    let down = MenuInput {
+        down: true,
+        ..Default::default()
+    };
+    let circle = MenuInput {
+        circle: true,
+        ..Default::default()
+    };
+    let at = |r: &MenuRuntime| (MenuState::from_byte(r.ctx.state), r.ctx.cursor);
+    runtime.tick(&mut world, cross());
+    runtime.tick(&mut world, down);
+    runtime.tick(&mut world, down);
+    runtime.tick(&mut world, circle);
+    assert_eq!(at(&runtime), (Some(MenuState::ShopMenu), 0));
+    assert_eq!(runtime.shop_buy_row(), 2, "the list under the picker");
+    runtime.tick(&mut world, cross());
+    assert_eq!(at(&runtime), (Some(MenuState::ShopBuy), 2));
+    runtime.tick(&mut world, circle);
+    runtime.tick(&mut world, down);
+    runtime.tick(&mut world, cross());
+    assert_eq!(at(&runtime), (Some(MenuState::ShopSell), 0));
+    runtime.tick(&mut world, circle);
+    assert_eq!(at(&runtime), (Some(MenuState::ShopMenu), 1), "on Sell");
+    assert_eq!(runtime.shop_buy_row(), 0, "the sell list took the pair");
+}
+
 /// The buy commit's Point Card accrual (`FUN_801DB7F4` case 2) and the
 /// window-31 beat that follows it (cases 3 + 4): a party carrying item
 /// `0xFE` banks 5% of the gold spent and the runtime holds the toast

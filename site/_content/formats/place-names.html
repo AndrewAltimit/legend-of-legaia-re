@@ -127,6 +127,7 @@
   <ul class="bullets">
     <li>Talking dismisses it: with no link, the balloon's handshake reads a new engagement as its cue to end early, so talking to someone during the banner dismisses it.</li>
     <li>So does the pause menu. The menu accept raises the same engaged bit (<a href="../subsystems/field-menu.html">field menu</a>), so the banner is gone under the wipe and does not come back when the menu closes (<code>World::end_unlinked_balloon_on_engage</code>, called from the session's <code>open_field_menu</code>).</li>
+    <li>A scene whose arrival record holds the player never shows its plate: the record raises the bit on the first field frame. Walking from <code>korout</code> into <code>kor</code> is an example.</li>
   </ul>
   <p>The balloon itself is on the <a href="../subsystems/cutscene.html">cutscene</a> page and in <code>engine-dialog::text_balloon</code>.</p>
 
