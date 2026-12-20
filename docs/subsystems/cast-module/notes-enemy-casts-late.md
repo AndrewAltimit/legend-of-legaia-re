@@ -512,10 +512,5 @@ Each arm is held to the module image by the [differential](../../tooling/retail-
 
 ### Sky under the white fade
 
-One arm-28 frame of the film has a sky one 5-bit step brighter in the port. At vsync `4488` retail reads `30` over rows `0..22` and the port `31`. The cause is [not known](../../reference/open-rev-eng-threads.md#battle--rendering), and it is narrowed to one layer:
+On arm 28's first pass, shown at vsync `4488`, Cort's Mystic Shield sphere is still where his last draw put him. The arm moves him from his hidden seat to `(0, 0, 944)`, but the sphere copies his stored position trio ahead of the draw that updates it, so it stands at `(5, -1100, 1036)` for one pass and its additive faces (page `0x36`) miss the shot. The sky therefore reads `30` on that frame and `31` on the next. The port reads the same stored trio through `World::battle_display_trio` ([the shield](camera.md)). Grade `disassembly` + `capture`.
 
-- No opaque stage primitive reaches those rows under that shot.
-- The ordering tables of the RAM images (`captures/film-retail/_w84-s2f/esm_ram`) link the white fade quad (`0x2B`, level `241`, which gives `30` over a cleared buffer) and, from `4486`, one additive textured quad (`0x3E`, page `0x36`).
-- The buffer on display at `4488` holds `30` and reads `31` a frame later.
-
-The next thing to compare is the `0x3E` quad's first drawn frame: its packet in the tables at `4486` and `4489` and the buffer rows from `244` between them, against the pass the port first draws it on. Grade `capture`.

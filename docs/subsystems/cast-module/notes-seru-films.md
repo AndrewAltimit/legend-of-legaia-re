@@ -88,6 +88,23 @@ With the floor lifted the run reads `1.000` and the film rises on retail's steps
 
 `s84`'s Done band (`.66` a pair over `28` passes) was the [camera's](../battle-stage-camera/camera-film-notes.md) yaw, from the pass at the end of Gizam's release being priced on the wrong arm. Priced on the right one, the band reads `.99` and up and the film `.9989`. Grade `disassembly` + `capture`.
 
+## Arms settled by their packets
+
+Each of these was found by pairing the film's lowest frame with a RAM image of the same pass and comparing the two ordering tables. Grade `disassembly` + `capture`.
+
+| Film | What differed | Cause |
+|---|---|---|
+| `s85`, `s84` | Raised parts' texels | The table renderer's clip runs in integers |
+| `s87`, `sA0` | Bolt and ribbon segments | [The emulator walks a screen quad whole](../renderer-port/native-target.md) |
+| `s8B` | The whirlwind's texture on its first frame | Nova's rings are spawned on a random yaw (`0x801F7BBC..0x801F7C5C`), not given it a pass later |
+| `s8E` | The foe's shadow under Aluru's bands | The bands sort among blended primitives at their entry |
+| `s91` | Spoon's sparkles | [A spawn ahead of the pool's walk](../effect-vm.md#a-spawn-ahead-of-the-walk) |
+| `s92` | Rain over the creature | [A streak's entry](../renderer-port/link-order.md) |
+| `s93` | The dying foe | [Iota shrinks its size class](notes-seru.md#struck-seats-facing) |
+| `s94` | The crystal ring | [Puera's arm `0x13` widens it](notes-summon-holds.md#pueras-ring) |
+| `s9A` | Arm 5's curtain, the meteors' edges | [Shard corners](../renderer/shatter.md), and faces judged on the saturated screen words |
+| `s9D` | Sparks and rings | The spark's `z`, and one walk order across emitters |
+
 ## Changes that were tried and rejected
 
 - Landing Theeder's camera shots a pass later in the engine. Tried on every shot of `0x82`, it lowered the film from `.998` to `.988`, because every other frame of the film pairs on the cut as the engine lands it. Grade `disassembly` + `capture`.
@@ -95,4 +112,4 @@ With the floor lifted the run reads `1.000` and the film rises on retail's steps
 
 ## Next step
 
-The `s9D` film's arm 6 (`.990` a pair, lowest `.968` at retail vsync `897`) and the `s85` film's arm 6 (`.989`) are the lowest arms of the set. Pair each one's lowest frame with a RAM image of the same pass and compare the packets.
+Arms 4 and 7 of the `s9C` film lose about `90` pixels a frame, in one row. On arm 4 that row is the ground grid's far edge: a `POLY_GT4` two scanlines tall whose Gouraud runs `0x2A..0x2C`, one dither step brighter in the port on every fourth pixel. Read the colour the recording emulator's edge walk gives the second scanline of such a quad.
