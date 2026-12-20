@@ -18,6 +18,7 @@ the other way round. Hosts and tests name the modules directly
 | `dance_cast_scene` | `DanceCastSurface`: the run's dancers posed into one vertex buffer off the hall's TMD pool. |
 | `dance_hud_art` | `stage_dance_hud_vram`: the HUD art the run's widget table names, read through a `ProtIndex` into a VRAM. |
 | `fishing_venue` | The fishing venue's actors, party placements, camera and floor solver (`FishingVenue`, `tick_fishing_venue`) and the line frame. See [`minigame-fishing.md`](../../docs/subsystems/minigame-fishing.md). |
+| `venue_link` | Where each stretch of a venue mesh links under PSX mode (`VenueRunSpan`, `VenueLink`): the runs the duel and the pond draw in. See [`link-order.md`](../../docs/subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run). |
 | `fishing_scene` | `FishingSurface`: the `other1` venue scene, the party bodies and the sky strip every host draws. |
 | `fishing_rod` | `rod_mesh_from_scene`: the three rods and the bend lifted out of a loaded venue `Scene`. |
 | `fishing_catch` | The landed fish's body: the catch models posed for the session's frame and the venue camera (`CatchBodies`). |
