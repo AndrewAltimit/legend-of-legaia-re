@@ -31,6 +31,23 @@ This page covers what a module is, the list of modules, and how an action reache
 | [The port's spawn reports and stagers](cast-module/port-spawns.md) | Spawn reports and the module stagers the port runs. |
 | [Speed controls and measured arm timing](cast-module/timing.md) | The port's cast speed controls and the arm timing measured against retail. |
 
+### Notes by spell
+
+The notes are grouped by the module's PROT number. By name:
+
+- **Summons and Seru:** [Aluru](cast-module/notes-summon-holds.md#prot-0916-aluru), [Barra](cast-module/notes-summon-creatures.md#barras-victim), [Gilium](cast-module/notes-summon-spawns.md#gilium), [Gizam](cast-module/notes-seru.md#prot-0906-gizam),
+  [Gola Gola](cast-module/notes-summon-creatures.md#gola-gola), [Horn](cast-module/notes-summon-spawns.md#horn), [Iota](cast-module/notes-summon-creatures.md#slippery-and-iota), [Jedo](cast-module/notes-summon-creatures.md#jedo),
+  [Juggernaut](cast-module/notes-summon-spawns.md#juggernaut), [Kemaro](cast-module/notes-summon-creatures.md#kemaro), [Meta, Terra, Ozma](cast-module/notes-summon-creatures.md#meta-terra-and-ozma), [Mule](cast-module/notes-summon-spawns.md#mule),
+  [Mushura](cast-module/notes-summon-creatures.md#mushura), [Nighto](cast-module/notes-seru-late.md#prot-0907-nighto), [Palma](cast-module/notes-summon-spawns.md#palma), [Puera](cast-module/notes-summon-holds.md#puera),
+  [Slippery](cast-module/notes-summon-holds.md#prot-0920-slippery), [Spoon](cast-module/notes-summon-creatures.md#spoon), [Swordie](cast-module/notes-seru-late.md#prot-0910-swordie), [Theeder](cast-module/notes-seru.md#prot-0904-theeder),
+  [Vera](cast-module/notes-seru.md#prot-0905-vera), [Viguro](cast-module/notes-seru-late.md#prot-0909-viguro), [Zenoir](cast-module/notes-seru-late.md#prot-0908-zenoir).
+- **Monster attacks and items:** [Bloody Horns](cast-module/notes-enemy-casts.md#prot-0952-bloody-horns), [Chaos Flare](cast-module/notes-enemy-casts-late.md#prot-0951-chaos-flare), [Cross Beam](cast-module/notes-enemy-casts-late.md#prot-0948-cross-beam), [Curse](cast-module/notes-enemy-casts.md#prot-0943-curse),
+  [Death Game](cast-module/notes-enemy-casts-late.md#prot-0957-death-game), [Earthquake](cast-module/notes-enemy-casts.md#prot-0935-earthquake), [Element Change, Rogue Wind / Thunder / Flame](cast-module/notes-enemy-casts.md#prot-0964-element-change-rogue-wind--thunder--flame), [Evil Seru Magic](cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic),
+  [Fatal Decision](cast-module/notes-enemy-casts-late.md#prot-0954-fatal-decision), [Genocidal Cannon](cast-module/notes-enemy-casts-late.md#prot-0963-genocidal-cannon), [Kiss of Death](cast-module/notes-enemy-casts.md#prot-0955-kiss-of-death), [Paralyzing Wave, Water Hazard](cast-module/notes-enemy-casts.md#prot-0956-paralyzing-wave-and-water-hazard),
+  [Power Up](cast-module/notes-enemy-casts.md#prot-0942-power-up), [Scythe Wind](cast-module/notes-enemy-casts-late.md#prot-0951-scythe-wind), [Shadow Break, Rolling Flare](cast-module/notes-enemy-casts-late.md#prot-0950-shadow-break-and-rolling-flare), [Spikefish Flute](cast-module/notes-summon-holds.md#prot-0925-the-spikefish-flute),
+  [Stone Circle](cast-module/notes-enemy-casts.md#prot-0941-stone-circle-0xb9), [Terror Scream](cast-module/notes-enemy-casts-late.md#prot-0955-terror-scream), [Ultimate Rave](cast-module/notes-summon-holds.md#prot-0924-ultimate-rave), [Water Crystals](cast-module/notes-enemy-casts.md#prot-0949-water-crystals),
+  [White Shield, Power Charge, Melt Spray](cast-module/notes-enemy-casts-late.md#prot-0955-white-shield-power-charge-melt-spray), [Windhash](cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash).
+
 Related pages:
 
 - File layout and spawn records: [slot-b-module-layout.md](../formats/slot-b-module-layout.md).

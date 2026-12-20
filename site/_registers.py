@@ -98,7 +98,7 @@ HAND_SECTIONS = {
     "open": {"how-the-register-is-organised", "what-an-evidence-grade-means", "status-conventions",
              "how-a-thread-is-laid-out", "which-timing-a-measurement-is-on",
              "adding-a-thread", "related-pages"},
-    "settled": {"the-evidence-column", "how-a-thread-is-laid-out", "related-pages"},
+    "settled": {"index-by-subject", "the-evidence-column", "how-a-thread-is-laid-out", "related-pages"},
     "falsified": {"related-pages"},
 }
 

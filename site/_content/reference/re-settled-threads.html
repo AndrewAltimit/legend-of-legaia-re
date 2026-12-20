@@ -13,6 +13,12 @@
 .reg-filter .reg-count { color: var(--text-dim); font-family: var(--font-mono); font-size: 0.8rem; }
 .reg-kw { color: var(--text-dim); font-family: var(--font-mono); font-size: 0.8rem; }
 .reg-area.reg-empty, .reg-table tr.reg-hide { display: none; }
+.reg-subjects .reg-group { margin: 1rem 0 0.35rem; font-weight: 600; }
+.reg-subjects dl { display: grid; grid-template-columns: minmax(0, 17rem) 1fr; gap: 0.35rem 1rem; margin: 0; }
+.reg-subjects dt, .reg-subjects dd { margin: 0; }
+.reg-subjects button { background: var(--bg-card); color: var(--text); border: 1px solid var(--border-hi); border-radius: 3px; padding: 0.15rem 0.5rem; margin: 0 0.15rem 0.2rem 0; font: 0.8rem var(--font-mono); cursor: pointer; }
+.reg-subjects button:hover { border-color: var(--accent); }
+@media (max-width: 620px) { .reg-subjects dl { grid-template-columns: 1fr; } .reg-subjects dd { margin-bottom: 0.4rem; } }
 details.reg-writeup { margin: 0.35rem 0; }
 details.reg-writeup > summary { font-size: 0.9rem; }
 .reg-src { color: var(--text-dim); font-size: 0.8rem; }
@@ -45,6 +51,47 @@ details.reg-writeup > summary { font-size: 0.9rem; }
   </table>
   <p><code>decompiled-C</code> marks a claim that nobody has yet confirmed against the instructions; it does not mean the claim is wrong. Three kinds of claim carry most of the risk: evidence citing a call signature or a <code>funcs/&lt;addr&gt;.txt</code> dump rather than instructions, any claim about store <em>order</em> or <em>count</em>, and any claim about which boolean operator a predicate uses. The catalogue of C-rendering artifacts is on <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow</a>.</p>
   <p>A <code>disassembly</code> grade needs the instruction addresses in its cell. A row that names a function and a behaviour without an address should be treated as unchecked. Re-audits of such rows have found a "nothing increments it" beside an add-one, a "neither subtracts HP" beside two HP stores, and a pad test in a gap in a function dump. A checked row gives the addresses that prove it.</p>
+</section>
+
+<section class="doc-section" id="subjects" data-doc="index-by-subject">
+  <h2>Find a subject</h2>
+  <p>Press a word to show only the threads that mention it, or type your own in the box below. An address (<code>8001ADA4</code>), a scene name (<code>town01</code>) or a monster's name also works.</p>
+  <div class="reg-subjects">
+    <p class="reg-group">Battle</p>
+    <dl>
+      <dt>Damage, status effects, drops</dt><dd><button type="button" data-reg-q="damage">damage</button> <button type="button" data-reg-q="drop">drop</button> <button type="button" data-reg-q="immune">immune</button></dd>
+      <dt>Tactical Arts, AP, Spirit</dt><dd><button type="button" data-reg-q="super art">super art</button> <button type="button" data-reg-q="spirit">spirit</button></dd>
+      <dt>Summons and Seru magic</dt><dd><button type="button" data-reg-q="summon">summon</button> <button type="button" data-reg-q="ozma">ozma</button></dd>
+      <dt>Boss and monster special attacks</dt><dd><button type="button" data-reg-q="cort">cort</button> <button type="button" data-reg-q="fatal decision">fatal decision</button></dd>
+      <dt>Battle camera and stage</dt><dd><button type="button" data-reg-q="orbit">orbit</button> <button type="button" data-reg-q="ground grid">ground grid</button></dd>
+      <dt>Pace of a battle frame</dt><dd><button type="button" data-reg-q="frame step">frame step</button> <button type="button" data-reg-q="vsync">vsync</button></dd>
+      <dt>HUD, banners, Muscle Dome</dt><dd><button type="button" data-reg-q="banner">banner</button> <button type="button" data-reg-q="muscle dome">muscle dome</button></dd>
+      <dt>Encounters and scripted fights</dt><dd><button type="button" data-reg-q="formation">formation</button> <button type="button" data-reg-q="encounter">encounter</button></dd>
+    </dl>
+    <p class="reg-group">Field</p>
+    <dl>
+      <dt>Doors, warps, collision</dt><dd><button type="button" data-reg-q="door">door</button> <button type="button" data-reg-q="collision">collision</button></dd>
+      <dt>Story flags and locked areas</dt><dd><button type="button" data-reg-q="story flag">story flag</button> <button type="button" data-reg-q="region gate">region gate</button></dd>
+      <dt>Cutscenes and scene scripts</dt><dd><button type="button" data-reg-q="cutscene">cutscene</button> <button type="button" data-reg-q="narration">narration</button></dd>
+      <dt>Field camera, fog, lighting</dt><dd><button type="button" data-reg-q="fog">fog</button> <button type="button" data-reg-q="light matrix">light matrix</button></dd>
+      <dt>Overworld</dt><dd><button type="button" data-reg-q="overworld">overworld</button> <button type="button" data-reg-q="kingdom">kingdom</button></dd>
+      <dt>Pause menu, shops, inns, saves</dt><dd><button type="button" data-reg-q="shop">shop</button> <button type="button" data-reg-q="pause menu">pause menu</button> <button type="button" data-reg-q="equip">equip</button></dd>
+      <dt>Minigames</dt><dd><button type="button" data-reg-q="fishing">fishing</button> <button type="button" data-reg-q="baka">baka</button> <button type="button" data-reg-q="dance">dance</button> <button type="button" data-reg-q="slot machine">slot machine</button></dd>
+    </dl>
+    <p class="reg-group">Sound, text and loading</p>
+    <dl>
+      <dt>Music and sound effects</dt><dd><button type="button" data-reg-q="bgm">bgm</button> <button type="button" data-reg-q="sfx">sfx</button> <button type="button" data-reg-q="reverb">reverb</button></dd>
+      <dt>Voices and CD audio</dt><dd><button type="button" data-reg-q="xa clip">xa clip</button> <button type="button" data-reg-q="voice">voice</button></dd>
+      <dt>Dialogue, fonts, PAL text</dt><dd><button type="button" data-reg-q="dialog">dialog</button> <button type="button" data-reg-q="pal">pal</button></dd>
+      <dt>Character and monster animation</dt><dd><button type="button" data-reg-q="clip">clip</button> <button type="button" data-reg-q="anm">anm</button></dd>
+      <dt>Boot, title screen, overlays</dt><dd><button type="button" data-reg-q="title">title</button> <button type="button" data-reg-q="overlay">overlay</button></dd>
+      <dt>Layout of the disc archive</dt><dd><button type="button" data-reg-q="prot entry">prot entry</button> <button type="button" data-reg-q="toc">toc</button></dd>
+    </dl>
+    <p class="reg-group">This project</p>
+    <dl>
+      <dt>What a tool or a save state can show</dt><dd><button type="button" data-reg-q="save state">save state</button> <button type="button" data-reg-q="probe">probe</button></dd>
+    </dl>
+  </div>
 </section>
 
 <div class="reg-tools reg-filter" id="find">
@@ -91,6 +138,13 @@ details.reg-writeup > summary { font-size: 0.9rem; }
     count.textContent = terms.length ? shown + ' of ' + rows.length + ' threads' : rows.length + ' threads';
   }
   input.addEventListener('input', apply);
+  document.querySelectorAll('[data-reg-q]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      input.value = b.dataset.regQ;
+      apply();
+      document.getElementById('find').scrollIntoView({ block: 'start' });
+    });
+  });
   apply();
 })();
 </script>

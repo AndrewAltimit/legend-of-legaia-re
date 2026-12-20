@@ -6,6 +6,23 @@ census, leaves, derived pricing, rung, clamp, shout, line) are defined on the [c
 page](frame-cost-census.md#vocabulary). Scores such as `.93` measure agreement with retail from 0
 to 1. Unless a table says otherwise, hblank figures are the port's price less retail's.
 
+## Index
+
+The notes are grouped by the part of the cost model they support. Find the question here, then the
+case under its section.
+
+| Question | Cases |
+|---|---|
+| Does the port count what retail draws? | [when a pass is counted](#when-a-pass-is-counted), [sinking bodies](#sinking-bodies), [Medusa's strike](#census-count-on-medusas-strike), [zero-area packets](#zero-area-packets) |
+| What does a unit of work cost, and how was it fitted? | [unit prices on the film sets](#unit-prices-on-the-film-sets), [prices against cycle counts](#fitted-prices-against-per-leaf-cycles), [bank 2 and per-path terms](#bank-2-and-per-path-terms) |
+| Why is one fight priced high or low? | [King Frog and others against the runner](#three-strikes-against-the-runner), [Frog's strike](#frogs-strike), [Neo Grude's strike](#neo-grudes-strike), [Fire Claw](#zenoirs-fire-claw); also [the per-fight offset](frame-cost-fight-offset.md) |
+| What do the HUD, list walk and trails add? | [HUD and list walk terms](#hud-and-list-walk-terms), [Tri-Somersault's trail](#tri-somersaults-trail), [ring builds](#ring-builds-on-the-films) |
+| What happens on the first and the slow frames of a film? | [film lead-in](#film-lead-in), [first passes](#first-passes), [slow frames](#slow-frames) |
+| How long is a frame under a voice clip? | [stop watch traces](#stop-watch-traces), [module line lengths](#module-line-lengths), [shout read recordings](#shout-read-recordings), [polled passes](#polled-passes-on-the-grounded-work) |
+| How do a console and Mednafen differ from PCSX-Redux? | [console timing on the instruments](#console-timing-on-the-instruments), [Mednafen stills](#mednafen-stills-by-timing), [Evil Medallion's Rage](#evil-medallion-rage), [decode passes](#decode-passes-on-mednafen) |
+| What does the opt-in grounded table change? | [against recordings](#grounded-table-against-recordings), [on the film sets](#grounded-table-on-the-film-sets), [battle-end films](#battle-end-films), [frames on a rung](#frames-on-a-rung) |
+| Where do the steps of a summon's arms come from? | [full-party arms](#full-party-arms), [arms past their recording](#arms-past-their-recording), [arm costs on the Seru films](#arm-costs-on-the-seru-films), [Gimard's arms](#gimards-arms-in-two-fights) |
+
 ## Census
 
 ### When a pass is counted
