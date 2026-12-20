@@ -144,6 +144,9 @@ Sony-derived and belongs in a scratch directory only.
 | `dolk2_audience`, `dream_light` | a cutscene beat armed by its scene record on both hosts (`--play-record P:R` natively, `debug_play_record` on the page): King Drake seated on his throne in the near buckets (`dolk2` `P2[7]`, flag `0x142` raised), the light Noa follows in her first dream (`dream` `P2[1]`) |
 | `door_beat` | `town01` with flag `0x226` raised and the player seated at Vahn's front door: the door spawns the measuring beat, whose own shot walks Vahn in behind the wall while the see-through-walls fade stands down (`field_occlusion::host_fade_arming`) |
 | `ed_bylon`, `ed_korout` | ending vignettes under their scripted shots; the picker lists no cutscene scene, so the page enters them from town01's |
+| `ed_walkaway`, `ed_doman` | the credits' walk out of Rim Elm (`map01` `P2[40]`: the Gate Bridge and its golden second deck) and the Usha laboratory, whose tube turns to the camera |
+| `koin6_walk`, `vozz_tree`, `vozz_tree_grown` | Sol Tower's rooms E, and East Voz Forest's Genesis Tree before and after its revival (flags `0x2AC`, `0x193`): placed objects that turn to the camera |
+| `conc3_ceremony` | Conkram's ceremony (`conc3` `P2[10]`), whose placed objects a script re-stages on other models |
 | `arts`, `save` | a fight on a cycle of command-ring and direction presses (Arts entry, a kill and its defeat fade); the pause menu's Save on the world map, through its confirm |
 | `overworld_sign`, `overworld_castle` | Karisto's placed actors: the fishing sign, and Zora's Floating Castle drifting over the player |
 | `slots`, `baka`, `dance`, `muscle`, `fishing` | each minigame from its picker entry (native: its key), and out on Start |

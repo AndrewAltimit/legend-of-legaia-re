@@ -28,6 +28,17 @@ function memoGteDrawMatrix(drawMatrix) {
   };
 }
 
+/* The eye of a view-projection (column-major): the one point its x, y and w
+ * rows all send to zero. The origin where the rows do not settle one. */
+function eyeOfViewProj(m) {
+  const r = [0, 1, 3].map((k) => [m[k], m[4 + k], m[8 + k], -m[12 + k]]);
+  const det = (a, b, c) => r[0][a] * (r[1][b] * r[2][c] - r[1][c] * r[2][b])
+    - r[0][b] * (r[1][a] * r[2][c] - r[1][c] * r[2][a])
+    + r[0][c] * (r[1][a] * r[2][b] - r[1][b] * r[2][a]);
+  const d = det(0, 1, 2);
+  return Math.abs(d) > 1e-12 ? [det(3, 1, 2) / d, det(0, 3, 2) / d, det(0, 1, 3) / d] : [0, 0, 0];
+}
+
 window.LegaiaUtil.installMethods(TmdRenderer, class {
   /* World-overview distance haze: retail's overworld walk-view depth cue
    * stood in from a virtual walk camera (see the u_haze_* uniforms in
@@ -376,6 +387,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locLightCount, f.count);
         if (f.count > 0) {
           gl.uniform4fv(this.locLightPr, f.pr);
+          if (this.locLightEye) gl.uniform3fv(this.locLightEye, f.eye);
           gl.uniform4fv(this.locLightCol, f.col);
         }
         const sh = this.shadowCount > 0 && this.shadowDim > 0;
@@ -424,7 +436,24 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     o = MOOD_WORDS + 2 + n * 7;
     const glow = nv > 0 ? Float32Array.from(pkt.slice(o, o + nv * 9)) : null;
-    this.lightFrame = { mood, count: Math.min(n, 8), pr, col, glow, glowCount: nv };
+    this.lightFrame = { mood, count: Math.min(n, 8), pr, col, glow, glowCount: nv, eye: eyeOfViewProj(vp), vp };
+  }
+
+  /* A placement's model where the lamps see it, its drawn model first (the
+   * coplanar lift out of it): a lifted draw of a clean frame then stands off
+   * its surface (`u_light_eye` in the mesh shader). */
+  _lightModel(p, mm, f) {
+    if (!p.lift || p.psxPlaced) return mm;
+    const out = new Float32Array(this._liftedModel(p, mm));
+    const lift = this._linkTotal ? 0 : (p.liftDepth || 0);
+    const vp = f.vp;
+    const w = vp[3] * out[12] + vp[7] * out[13] + vp[11] * out[14] + vp[15];
+    const e = w > 0 ? lift / w : 0;
+    if (!(e > 0 && e < 0.5)) return out;
+    for (let k = 0; k < 3; k++) out[12 + k] += f.eye[k] * (e / (1 - e));
+    /* The shadow map divides by w, so the body stands nearer the eye there. */
+    out[15] += e / (1 - e);
+    return out;
   }
 
   /* Render one shadow-map layer per staged point light over this frame's
@@ -496,7 +525,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (const p of placements) {
       const mesh = this.sceneMeshes.get(p.meshId);
       if (!mesh || mesh.indexCount === 0) continue;
-      const mm = this._placementModel(p, mesh);
+      const mm = this._lightModel(p, this._placementModel(p, mesh), f);
       const b = mesh.aabb;
       const o = bodies * 6;
       if (b) {

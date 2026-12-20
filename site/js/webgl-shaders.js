@@ -358,6 +358,9 @@ in vec4 a_inst_m3;
  * stands. 0 (every other draw) leaves the depth alone. Twin of
  * engine-scene's coplanar_draws::depth_lifted_camera. */
 uniform float u_depth_lift;
+/* The frame's eye, page frame, for where the lamps see a lifted draw (below);
+ * staged with the lights. */
+uniform vec3 u_light_eye;
 
 /* World-overview distance haze: the kingdom overworld's walk-view depth cue
  * (PROT 0901, docs/subsystems/world-map/ground-texturing.md#ground-texturing) measured from a
@@ -1454,6 +1457,12 @@ void main() {
     float nearW = gl_Position.w * (1.0 - liftE);
     gl_Position.z += lab.y * (1.0 / nearW - 1.0 / gl_Position.w) * gl_Position.w;
     v_depth_w *= 1.0 - liftE;
+    /* The lamps and their shadows take the draw where its lift put it, as the
+     * native window does: it recovers a draw's world rows from the lifted
+     * product, so a decal on a carpet stands over it and takes no shadow off
+     * the carpet's own depth. The recovery leaves the rows undivided, which
+     * moves every point by the eye times e / (1 - e). */
+    v_world += u_light_eye * (liftE / (1.0 - liftE));
   }
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);

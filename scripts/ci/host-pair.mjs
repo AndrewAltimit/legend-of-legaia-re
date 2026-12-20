@@ -386,15 +386,16 @@ SCENES.mei_house = { scene: 'town01', viaTown: true, record: [2, 20], ticks: 100
 SCENES.ed_walkaway = { scene: 'map01', viaTown: true, record: [2, 40], ticks: 900, every: 30 };
 /* The credits' Usha vignette: the lab's tube turns to the camera by its record's yaw flag. */
 SCENES.ed_doman = { scene: 'eddoman', viaTown: true, ticks: 900, every: 30 };
-/* Sol Tower's rooms E, whose placed objects turn to the camera too. */
-SCENES.koin6_walk = { scene: 'koin6', viaTown: true, ticks: 300, every: 10, hold: walk };
-/* East Voz Forest's Genesis Tree (its crown turns to the camera): the walk round the trunk, then
- * the approach beat P2[12]. */
+/* Sol Tower's rooms E, whose placed objects turn to the camera too; up and along, since the door
+ * is a step down from the arrival. */
+SCENES.koin6_walk = { scene: 'koin6', viaTown: true, ticks: 300, every: 10, hold: [[30, 130, 'Up'], [140, 210, 'Left'], [220, 290, 'Right']] };
+/* East Voz Forest's Genesis Tree: the trunk before its revival, and with the revival's flags up
+ * the grown tree, whose crown turns to the camera. */
 SCENES.vozz_tree = { scene: 'vozz', viaTown: true, seat: [13280, 12768], ticks: 300, every: 10, hold: walk };
-SCENES.vozz_tree_beat = { scene: 'vozz', viaTown: true, record: [2, 12], ticks: 2400, every: 60, taps: every(100, 2390, 30, 'Cross') };
+SCENES.vozz_tree_grown = { scene: 'vozz', viaTown: true, flags: [0x2AC, 0x193], seat: [13280, 12768], ticks: 300, every: 10, hold: walk };
 /* Conkram's ceremony (conc3 P2[10]): placed objects a script re-stages on another model, the Mist
  * pillar and the monsters. */
-SCENES.conc3_ceremony = { scene: 'conc3', viaTown: true, record: [2, 10], ticks: 7200, every: 120, taps: every(100, 7190, 20, 'Cross') };
+SCENES.conc3_ceremony = { scene: 'conc3', viaTown: true, record: [2, 10], ticks: 15000, every: 150, taps: every(100, 14990, 20, 'Cross') };
 /* Arts in the strike loop: a Hyper Art, a Super Art and a Miracle Art of Vahn's, then one each of
  * Noa's and Gala's off a late save (`LEGAIA_DIAG_INFLIGHT_ART` / `debug_seed_inflight_art`). */
 SCENES.art_hyper = { scene: 'map01', ticks: 1100, every: 30, battle: 30, art: [0, '23131', 3] };
