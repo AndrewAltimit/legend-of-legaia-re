@@ -105,8 +105,8 @@ DESCRIPTIONS: dict[str, str] = {
     "play": (
         "Play Legend of Legaia in your browser, New Game to the credits: a "
         "WebAssembly engine port with retail movement, NPC dialogue, battles, "
-        "menus, and memory-card saves, running from your own disc image. Works flat or in VR "
-        "(WebXR)."
+        "menus, and memory-card saves, running from your own disc image. Plays with a "
+        "controller, keyboard or touch, or in VR (WebXR)."
     ),
     "viewer": (
         "Browse Legend of Legaia's textures, 3D models, dialog, and sound "

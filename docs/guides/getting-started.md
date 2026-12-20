@@ -18,6 +18,10 @@ need to build anything from source.
 Everything on this list needs a [disc image](#your-disc-image) of the game,
 which you supply.
 
+The game works with a [controller](playing-and-viewing.md#controller) (Xbox,
+PlayStation, Switch and others, by USB or Bluetooth) or a keyboard, on the
+desktop and in the browser. Phones and tablets also have on-screen buttons.
+
 <a id="1-download-and-verify-the-archive"></a>
 
 ## Download and unpack
