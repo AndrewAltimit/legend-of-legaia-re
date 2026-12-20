@@ -1473,9 +1473,12 @@ impl PlayWindowApp {
                 ))
             })
             .collect();
-        // Each draw with its place in the dispatcher's walk: the parts and the
-        // draw-kind-4 nodes are one list on retail (`fx_walk_rank`).
-        let mut walked: Vec<(u64, (UploadedVramMesh, Mat4, bool))> = lists
+        // Each draw's place in the dispatcher's walk, kept in a fight alone:
+        // there the parts and the draw-kind-4 nodes are one list on retail
+        // (`fx_walk_rank`).
+        let in_battle = world.mode == SceneMode::Battle;
+        let mut walks: Vec<u64> = Vec::new();
+        let mut part_draws: Vec<(UploadedVramMesh, Mat4, bool)> = lists
             .parts
             .iter()
             .filter_map(|p| {
@@ -1504,10 +1507,11 @@ impl PlayWindowApp {
                                 .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
                         )
                 });
-                Some((
-                    legaia_engine_core::world::fx_walk_rank(p.draw.node),
-                    (upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner),
-                ))
+                let mesh = upload(&vmesh, "summon/move-FX part")?;
+                if in_battle {
+                    walks.push(legaia_engine_core::world::fx_walk_rank(p.draw.node));
+                }
+                Some((mesh, mvp, p.far_corner))
             })
             .collect();
         // `LEGAIA_DIAG_KIND4_TRIS=<path>`: this frame's draw-kind-4 and
@@ -1588,17 +1592,21 @@ impl PlayWindowApp {
             let lit = placed.then(|| lit_normals(mesh)).flatten();
             let normals = lit.as_deref().unwrap_or(&mesh.normals);
             if let Some(m) = upload_at(positions, normals, mesh, what) {
-                walked.push((n.walk, (m, mvp, n.far_corner)));
+                if in_battle {
+                    walks.push(n.walk);
+                }
+                part_draws.push((m, mvp, n.far_corner));
                 if shadow && let Some(seat) = n.seat {
                     shadow_seats.insert(seat);
                 }
             }
         }
         // The shadows stay last, and a field's parts ahead of its nodes.
-        if world.mode == SceneMode::Battle {
+        if !walks.is_sorted() {
+            let mut walked: Vec<_> = walks.into_iter().zip(part_draws).collect();
             walked.sort_by_key(|(walk, _)| *walk);
+            part_draws = walked.into_iter().map(|(_, d)| d).collect();
         }
-        let part_draws = walked.into_iter().map(|(_, d)| d).collect();
         if let (Some(path), Some(tris)) = (kind4_path, kind4_tris) {
             let _ = std::fs::write(path, tris);
         }
