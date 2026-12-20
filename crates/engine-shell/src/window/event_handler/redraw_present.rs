@@ -376,6 +376,11 @@ impl PlayWindowApp {
 pub(super) static CAST_SEQ_STARTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Raised when the audio recorder (`LEGAIA_DIAG_AUDIO_WAV`) opens its
+/// recording, on the state's instant.
+#[cfg(feature = "oracles")]
+static AUDIO_WAV_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// An end film's anchors (`LEGAIA_DIAG_CAST_SEQ_END`), the ticks the
 /// recorder first saw the end signal, the results frame, the battle's exit
 /// and the field (`u64::MAX` until then): what a scripted press
@@ -1093,6 +1098,7 @@ impl PlayWindowApp {
                 );
             }
             rec.start = Some(tick);
+            AUDIO_WAV_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         let want = ticks as f64 * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES + rec.carry;
         let n = want as usize;
@@ -2777,7 +2783,9 @@ impl PlayWindowApp {
     /// plays the battle track from its top, and a film opens wherever the
     /// state's score stands; up to the recording's first tick nothing is
     /// handed over, and from there the state's own calcs are, one a tick
-    /// (`legaia_parity::retail_compare::score_blank_cycles_after`).
+    /// (`legaia_parity::retail_compare::score_blank_cycles_after`). An audio
+    /// recording with no film (`LEGAIA_DIAG_AUDIO_WAV`) is seated on the tick
+    /// it opens on, the state's instant.
     /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks, a
     /// probe. A harness seat of the score's position; a play host never
     /// sets it.
@@ -2795,9 +2803,14 @@ impl PlayWindowApp {
                 }
                 Some((first, _)) => *first == u64::MAX,
             };
+        let opened = if std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some() {
+            &CAST_SEQ_STARTED
+        } else {
+            &AUDIO_WAV_STARTED
+        };
         if let Some(path) = path
             .as_deref()
-            .filter(|_| waiting && CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed))
+            .filter(|_| waiting && opened.load(std::sync::atomic::Ordering::Relaxed))
         {
             self.seat_film_score_from(path);
         }

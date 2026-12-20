@@ -1052,6 +1052,10 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                 env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = "1"
     if (st := state_file(label, library, manifest)) and (at := gate_xa_seconds(st)) is not None:
         env["LEGAIA_SEAT_GATE_XA_SECONDS"] = f"{at:.6f}"
+    if not mix_seconds and (st := state_file(label, library, manifest)):
+        # A vertical blank that keys notes costs the battle frame it falls in,
+        # and the replay's score stands on another bar than the state's.
+        env["LEGAIA_DIAG_FILM_SCORE_STATE"] = str(st.resolve())
     if fresh:
         env["LEGAIA_DIAG_AUDIO_WAV_FRESH"] = "1"
     env.update({

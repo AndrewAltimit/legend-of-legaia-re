@@ -946,6 +946,23 @@ its ratio from the same function, so it held both errors under its own bias. Wit
 twin still reads the string `.902` of vsyncs on the recording's step to the default's `.936`. Grade
 `capture`.
 
+### The score's notes on the Rage string
+
+The whole change between `.9929` and `.9863` on the string's `cast_core_corr` is the notes a blank
+keys: with `LEGAIA_BATTLE_SCORE_BLANK_COST=0` the row reads `.9929` again and `cast_corr` is the
+same `.7964`. The charge itself is retail's. On the frame-stepped recording the frames that take the
+string's loud blanks cost `14` to `26` hblanks over their neighbours, where the port charges `20` to
+`28`.
+
+The notes have to stand on the state's own bar. A replayed fight starts its track from the top, so
+the recorder seats the score of the state on the tick it opens on (`LEGAIA_DIAG_FILM_SCORE_STATE`);
+on the replay's own bar `cast_corr` reads `.7452`. Moving that seat by whole blanks does not recover
+the core row (`.9863` from four blanks early to none, `.9870` one late).
+
+What is left is the fitted price. Over the string's steady frames it stands `5` hblanks over
+Mednafen's CPU word at the median without the notes and `7` with them, and frames a few hblanks under
+the step-`4` rung cross it. Grade `capture`.
+
 ### Decode passes on Mednafen
 
 The Mednafen recordings of the victory load-hold measurement (`evil_medallion_rage_battle` and

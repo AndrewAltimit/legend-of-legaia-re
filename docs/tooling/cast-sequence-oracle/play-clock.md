@@ -54,7 +54,7 @@ error (4096ths) on console timing. Grade `capture`, on an emulator and not on ha
 | `nighto_summon_mid_cast` | Seru summon | `.825` | `.825` | - | `0` |
 
 The strings' own-clock sound follows the pacing. `audio-pcm.py` reads Vahn's string at `.978` (cast)
-and `.913` (core), and the Rage string at `.745` and `.985`. A still pinned to its capture's step
+and `.913` (core), and the Rage string at `.796` and `.986` ([its notes](../../subsystems/battle-stage-camera/frame-cost-case-notes.md#the-scores-notes-on-the-rage-string)). A still pinned to its capture's step
 (`LEGAIA_BATTLE_PARTY_STEP=0`, Noa's string among them) runs that step in those rows whatever its
 frames cost; `--own-step` drops the pin, and Noa's string then reads `.896` and `.867`.
 
