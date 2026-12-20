@@ -2123,7 +2123,8 @@
     "minigame_state",
     "minigame_status",
     "muscle_dome_scene",
-    "venue_floor"
+    "venue_floor",
+    "venue_link"
    ],
    "band": "kernels",
    "track": "engine",
@@ -3081,6 +3082,7 @@
     "battle_stage_clear",
     "boot_logos",
     "cast_theeder",
+    "countdown_clock",
     "dance",
     "expansion_modes",
     "field_party_hud",
