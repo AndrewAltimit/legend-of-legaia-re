@@ -68,6 +68,13 @@ impl<S: AudioSink> AudioDirector<S> {
         self.stage_transient_sfx_vab(TRANSIENT_REWARD_SLOT, &bytes)
     }
 
+    /// Where in SPU RAM the samples of the VAB staged in `slot` start;
+    /// `None` for a slot that is empty or holds no sample.
+    pub fn sfx_slot_base(&self, slot: u8) -> Option<u32> {
+        let bank = self.sfx_vabs.get(&slot)?;
+        bank.samples.iter().flatten().map(|s| s.addr).min()
+    }
+
     /// Whether a VAB is staged in `slot`.
     pub fn has_sfx_vab_slot(&self, slot: u8) -> bool {
         self.sfx_vabs.contains_key(&slot)
@@ -104,23 +111,34 @@ impl<S: AudioSink> AudioDirector<S> {
         self.observe_track();
         self.sfx_vabs.remove(&slot);
         let base = self.tail.place_report(slot, &report)?;
-        let body = &entry_bytes[vab_off..];
+        Some(self.upload_tail_bank(slot, base, &report, &entry_bytes[vab_off..]))
+    }
+
+    /// Upload a parsed bank into `slot` at `base` in the BGM tail.
+    pub(super) fn upload_tail_bank(
+        &mut self,
+        slot: u8,
+        base: u32,
+        report: &psx_vab::VabReport,
+        body: &[u8],
+    ) -> TailBorrow {
         let bank = self
             .audio
-            .with_spu(|spu| legaia_engine_audio::bgm_tail::upload_at(spu, base, &report, body));
+            .with_spu(|spu| legaia_engine_audio::bgm_tail::upload_at(spu, base, report, body));
         let end = legaia_engine_audio::spu_layout::bank_used_end(&bank).unwrap_or(base);
         // Retail's slot `8` has `0xC810` bytes below the reverb work area
         // (`0x6C810..0x79020`), and sixteen `monster.snd` banks are longer:
         // the tail of such a bank's last sample is the work area's, which
         // the network rewrites, and its voice reads that
-        // (`Spu::overrun_into_work_area`). Any bank staged over the span
-        // ends the overlap.
+        // (`Spu::overrun_into_work_area`). Any bank staged over that tail
+        // ends the overlap; a slot-`7` bank loaded later takes the head of
+        // slot `8`'s span and leaves it.
         let first = bank.samples.iter().flatten().map(|s| s.addr).min();
         self.audio.with_spu(|spu| {
             if spu
                 .ram
                 .tail_alias()
-                .is_some_and(|a| slot == 8 || (a.bank.start < end && base < a.bank.end))
+                .is_some_and(|a| slot == 8 || (a.boundary < end && base < a.bank.end))
             {
                 spu.ram.clear_tail_alias();
             }
@@ -133,7 +151,7 @@ impl<S: AudioSink> AudioDirector<S> {
         });
         self.sfx_vabs.insert(slot, bank);
         self.rebase_evicted_voices(slot, base, end);
-        Some(TailBorrow { slot, base, end })
+        TailBorrow { slot, base, end }
     }
 
     /// Install the sound-effect descriptor bank (decoded from the user's

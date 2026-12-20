@@ -466,10 +466,13 @@ impl<S: AudioSink> AudioDirector<S> {
 
     /// Keep the battle's `monster.snd` banks staged - `want` is
     /// [`legaia_engine_core::world::World::battle_monster_sound_banks`]
-    /// (`(VAB slot, bank index)`, empty outside battle), `read_archive` reads
-    /// PROT 891. Retail's battle scene loader `FUN_800520F0` streams them into
-    /// slots `7` / `8` at their own SPU bases; the port parks them behind the
-    /// BGM like the reward bank, and drops them when the battle ends. A
+    /// (`(VAB slot, bank index)` in load order, empty outside battle),
+    /// `read_archive` reads PROT 891. Retail's battle scene loader
+    /// `FUN_800520F0` streams them into slots `7` / `8` at their own SPU
+    /// bases; the port parks them behind the BGM like the reward bank, the
+    /// same distance apart
+    /// ([`legaia_engine_audio::bgm_tail::BgmTail::place_monsters`]), and
+    /// drops them when the battle ends. A
     /// request that does not fit is not re-read until the free tail moves.
     // REF: FUN_800520F0, FUN_8003E104
     pub fn sync_battle_monster_banks(
@@ -496,15 +499,34 @@ impl<S: AudioSink> AudioDirector<S> {
             log::debug!("monster.snd (PROT 891) unreadable");
             return;
         };
-        for &(slot, bank) in want {
-            let Some(bytes) =
-                legaia_container_formats::vab_multi_bank::bank_bytes(&archive, usize::from(bank))
-            else {
-                log::debug!("monster.snd bank {bank} absent");
-                continue;
-            };
-            match self.park_tail_bank(slot, bytes) {
-                Some(borrow) => {
+        let banks: Vec<(u8, u16, &[u8], psx_vab::VabReport)> = want
+            .iter()
+            .filter_map(|&(slot, bank)| {
+                self.sfx_vabs.remove(&slot);
+                let parsed = legaia_container_formats::vab_multi_bank::bank_bytes(
+                    &archive,
+                    usize::from(bank),
+                )
+                .and_then(|bytes| Some((bytes, psx_vab::parse(bytes, 4).ok()?)));
+                if parsed.is_none() {
+                    log::debug!("monster.snd bank {bank} absent");
+                }
+                let (bytes, report) = parsed?;
+                Some((slot, bank, &bytes[4..], report))
+            })
+            .collect();
+        // The two go at retail's distance and in retail's load order, so of
+        // two banks that overlap the later one keeps the shared bytes.
+        let sizes: Vec<(u8, u32)> = banks
+            .iter()
+            .map(|(slot, _, _, r)| (*slot, legaia_engine_audio::spu_layout::vab_body_bytes(r)))
+            .collect();
+        let bases = self.tail.place_monsters(&sizes);
+        for ((slot, bank, body, report), base) in banks.iter().zip(bases) {
+            let (slot, bank) = (*slot, *bank);
+            match base {
+                Some(base) => {
+                    let borrow = self.upload_tail_bank(slot, base, report, body);
                     self.tail.commit_monster(&key, borrow);
                     log::debug!("monster.snd bank {bank} staged in slot {slot} behind the BGM");
                 }

@@ -50,6 +50,7 @@ const VAB_SLOT_RECORDS: u32 = 0x8009_1508;
 const VAB_HEAD_LEN: usize = 0x20 + 0x800 + 0x200;
 const STATIC_CUES: u16 = 0x64;
 const RUNTIME_BASE: u16 = 0x200;
+/// The runtime rows read where a bank holds no more.
 const RUNTIME_ROWS: u16 = 0x40;
 
 /// One voice a cue keyed: levels, pitch, ADSR, then the sample it plays
@@ -321,7 +322,7 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
         {
             continue;
         }
-        let (ram, spu_ram) = if entry.emulator == "mednafen" {
+        let (mut ram, spu_ram) = if entry.emulator == "mednafen" {
             let st = psx_mednafen::SaveState::from_path(&entry.path)?;
             let spu = psx_mednafen::PsxSpu::new(&st)
                 .spu_ram_bytes()
@@ -355,11 +356,17 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
         }
         if battle {
             categories(&ram, &formation, &entry.label, &mut bad_categories);
+            route_monster_rows(&mut ram);
         }
         let mut retail = RetailDrainer::new(&ram, spu_ram);
         let mut ids: Vec<u16> = (0..STATIC_CUES).collect();
         if retail.has_runtime_bank() {
-            ids.extend(RUNTIME_BASE..RUNTIME_BASE + RUNTIME_ROWS);
+            let rows = if battle {
+                battle_rows(&ram).map_or(RUNTIME_ROWS, |(_, n)| n)
+            } else {
+                scene_row_count(&ram).max(RUNTIME_ROWS)
+            };
+            ids.extend(RUNTIME_BASE..RUNTIME_BASE + rows);
         }
         let probe = CueProbe {
             ids: ids.clone(),
@@ -478,6 +485,73 @@ fn categories(ram: &[u8], formation: &[u8], label: &str, bad: &mut usize) {
         })
         .collect();
     println!("  categories {label} {formation:02x?}: {seen:02x?} others {others:?}");
+}
+
+/// Record 0 of the battle's `bse.dat` in `ram`, and how many rows it holds:
+/// the table ends at a row whose first four bytes are zero.
+fn battle_rows(ram: &[u8]) -> Option<(usize, u16)> {
+    let word = |at: usize| Some(u32::from_le_bytes(ram.get(at..at + 4)?.try_into().ok()?));
+    let bundle = (word((GP_VALUE + GP_RUNTIME_BANK) as usize & 0x1F_FFFF)? & 0x1F_FFFF) as usize;
+    let off = i16::from_le_bytes([*ram.get(bundle + 2)?, *ram.get(bundle + 3)?]);
+    let first = bundle.checked_add(usize::try_from((off / 2) * 2).ok()?)?;
+    let rows = (0..0x200usize)
+        .take_while(|i| {
+            ram.get(first + i * 8..first + i * 8 + 4)
+                .is_some_and(|r| r != [0; 4])
+        })
+        .count();
+    Some((first, rows as u16))
+}
+
+/// The rows record 0 of a scene's prescript bundle holds: the span to
+/// record 1, eight bytes a row.
+fn scene_row_count(ram: &[u8]) -> u16 {
+    let at = ((GP_VALUE + GP_RUNTIME_BANK) & 0x1F_FFFF) as usize;
+    let half = |at: usize| {
+        ram.get(at..at + 2)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]))
+    };
+    let word = ram
+        .get(at..at + 4)
+        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) & 0x1F_FFFF);
+    let Some(bundle) = word.filter(|&b| b != 0) else {
+        return 0;
+    };
+    let (first, next) = (half(bundle as usize + 2), half(bundle as usize + 4));
+    let span = next.unwrap_or(0).saturating_sub(first.unwrap_or(0));
+    (span / 8).min(RUNTIME_ROWS * 4)
+}
+
+/// Write the category the cue router `FUN_8004FE5C` would write into each row
+/// a seated monster can raise and has not raised yet. A state holds the
+/// categories of the cues its fight has already played, and every other row
+/// its authored `0`, the system bank; a monster's rows name programs only its
+/// own bank carries, so the open slot-`7` / `8` header that carries a row's
+/// program says which slot the row keys. Both sides read the rows from here.
+fn route_monster_rows(ram: &mut [u8]) {
+    let Some((first, rows)) = battle_rows(ram) else {
+        return;
+    };
+    for slot in [7u32, 8] {
+        let rec = ((VAB_SLOT_RECORDS + slot * 12) & 0x1F_FFFF) as usize;
+        let head = u32::from_le_bytes([ram[rec], ram[rec + 1], ram[rec + 2], ram[rec + 3]]);
+        if ram[rec + 0xB] == 0 || head < 0x8000_0000 {
+            continue;
+        }
+        // The program table: 16 bytes a program, its tone count first.
+        let table = (head & 0x1F_FFFF) as usize + 0x20;
+        for i in 0..usize::from(rows) {
+            let row = first + i * 8;
+            let program = usize::from(ram[row]);
+            if ram[row + 4] == 0
+                && program > 0
+                && program < 0x80
+                && ram.get(table + program * 16).is_some_and(|&t| t != 0)
+            {
+                ram[row + 4] = slot as u8;
+            }
+        }
+    }
 }
 
 /// The engine's banks for a battle, staged directly: retail's `+4` writes to the

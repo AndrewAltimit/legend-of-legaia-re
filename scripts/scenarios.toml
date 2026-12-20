@@ -10317,3 +10317,13 @@ expected_game_mode = 0x15
 expected_active_scene = "jou"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_town01_long_monster_bank_under_slot8_forced"
+backup_fingerprint = "65a2ba3648d0af87aba48bf6f4074837c77e7faa27f06f2907cf2e27e6b7395d"
+description = "SYNTHETIC formation on the town01 stage: monsters 74 (0x4A) and 80 (0x50), the first command prompt. Monster 74's monster.snd bank is longer than VAB slot 7's room (0xCAF0 bytes against 0x7800), and slot 8's bank stands over its tail in sound RAM. RETAIL disc: rim_elm_queen_bee_battle played forward by forced_battle.py --row 00,00,00,02,74,80 --ring NONE --ram-at 2500 (the formation row rewritten at its read 0x801DA600, 85 vsyncs in, before the battle loads); no disc formation mixes a bank this long with a larger id. Saved 2500 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town01"
+ram_poked = ["formation row (forced formation, ahead of the battle's load)"]
+topics = ["battle", "audio", "monster.snd", "sound RAM", "synthetic formation"]

@@ -29,6 +29,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [`FUN_80018DB0`, the rumble cadence](#fun_80018db0-the-rumble-cadence)
 - [XA channel map / STR demux SM](#xa-channel-map--str-demux-sm)
 - [A slot-8 monster bank that runs into the reverb work area](#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area)
+- [A slot-7 monster bank under a slot-8 bank](#a-slot-7-monster-bank-under-a-slot-8-bank)
 - [SPU reverb live routing (C7-REVERB)](#spu-reverb-live-routing-c7-reverb)
 - [bse.dat record columns and the gp+0x678 consumers](#bsedat-record-columns-and-the-gp0x678-consumers)
 - [`bse.dat` record families](#bsedat-record-families)
@@ -748,3 +749,33 @@ enters the work area on both sides, and row `0x236` reads alike on the three sta
 state of such a fight exists, so no recording has scored what the voice sounds there. Past the
 area's end the port's read wraps inside the area, where the hardware's address wraps to the
 bottom of RAM.
+
+### A slot-7 monster bank under a slot-8 bank
+
+*Status:* resolved - grade `capture` (sound RAM of a forced formation) + `disassembly` (the slot bases and the load order)
+
+**Answer.** Slot `8`'s bank is stored over the tail of slot `7`'s. Slot `7`'s base is `0x65010` and
+slot `8`'s `0x6C810`, `0x7800` bytes on (`FUN_800265E8`), and the battle loader streams slot `7`'s
+bank first (`FUN_800520F0`, states `0` and `2`). Twenty-nine `monster.snd` banks hold more sample
+bytes than `0x7800`. The smaller id's samples past that point play the larger id's bytes.
+
+**Evidence.** `battle_town01_long_monster_bank_under_slot8_forced` is a fight of monsters `0x4A`
+and `0x50`, forced by rewriting the formation row ahead of the battle's load. Bank `0x4A` holds
+`0xCAF0` bytes. The state's sound RAM matches it on the disc for exactly `0x7800`, and from
+`0x6C810` holds bank `0x50` to its last byte, so the third sample of slot `7` loses its second
+half and the fourth all of it.
+
+**Where it happens.** In no fight on the disc. Of the `746` formation rows with a monster in them,
+`407` mix ids, and in none is the smaller id one of the twenty-nine. (Monster `0x86` is, but
+always as the larger id.) A randomized or modded formation reaches it.
+
+**A victory voice.** The results sequencer streams the pose's voice into slot `7` after both banks
+are in. Four of the voice banks hold more than `0x7800` bytes, so the order turns round: the voice
+is whole and slot `8`'s first samples are lost, with every monster already down.
+
+**Port.** The two banks stand at the same distance in the port's sound RAM and are uploaded in
+retail's order (`BgmTail::place_monsters`, `World::battle_monster_sound_banks`), so the later one
+keeps the shared bytes on both hosts. The [cue
+differential](../../subsystems/audio/differentials.md#battles) reads `140` of `140` cues alike on
+the forced state, and `137` with the banks placed apart.
+`engine-session/tests/monster_bank_overlap_disc.rs` pins both orders.

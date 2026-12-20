@@ -842,20 +842,7 @@ Answered questions: [settled battle / arts / level-up](re-settled-threads/battle
 
 Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
 
-### A slot-7 monster bank under a slot-8 bank
-
-*Status:* open - grade `inference` (the slot bases and the load order)
-
-Slot `7`'s base is `0x65010` and slot `8`'s `0x6C810`, `0x7800` bytes on, and the battle loader
-streams slot `7`'s bank first (`FUN_800520F0`, states `0` and `2`). Twenty-nine `monster.snd`
-banks hold more sample bytes than `0x7800`. In a mixed formation whose smaller id has one of
-them, slot `8`'s bank would land over that tail, and the smaller id's later samples would play
-the larger id's bytes. No library state holds such a formation, so no sound RAM shows it, and the
-port plays both banks whole. Its sibling, a slot-`8` bank that reaches the reverb work area, is
-[settled](re-settled-threads/audio.md#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area).
-
-*Closes it:* the sound RAM of a mixed formation whose smaller id has a bank over `0x7800` bytes
-(a PCSX-Redux or Mednafen state of the fight), read against both banks' bytes.
+No open threads.
 
 ## Title / boot / overlays
 

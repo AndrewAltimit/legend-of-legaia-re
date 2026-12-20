@@ -215,6 +215,15 @@ ahead either way.
 
 The dev/retail split is `beq v0,zero,0x8003E25C` at `0x8003E1FC`. The **dev** arm (`_DAT_8007B8C2 == 0`, `0x8003E25C` onward) opens `h:\mpack\monster.snd` through the [file-API leaves](#file-api-leaf-cluster) (`FUN_800608F0` → `FUN_80060920` fseek to record × 0x800 → `FUN_80060944` → `FUN_80060910`). The **retail** fall-through runs `FUN_8003EE7C` / `FUN_8003ED04`, stages `(size, dst)` into the gp window at `+0x97c` / `+0x894`, kicks the async CD read via `FUN_8003F128` and sets a 120-frame timeout at `+0x91c`.
 
+### Overlapping banks
+
+Slot `7` has `0x7800` bytes of sound RAM before slot `8`'s base, and twenty-nine banks hold more. In
+a fight that mixes two ids the bank loaded last keeps the bytes both want: slot `8`'s over a long
+slot-`7` bank, or the victory voice over slot `8`'s first samples. No formation on the disc pairs a
+bank that long with a larger id; a randomized one can ([settled, with the sound
+RAM](../../reference/re-settled-threads/audio.md#a-slot-7-monster-bank-under-a-slot-8-bank)). The
+port places the pair at retail's distance and uploads them in retail's order.
+
 <a id="hero-victory-voices---the-tail-clips-of-monstersnd"></a>
 
 ### Victory voices
