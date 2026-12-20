@@ -2160,9 +2160,29 @@ impl World {
                             } else {
                                 Vec::new()
                             };
+                            // The Venom the hit leaves follows its roll, which
+                            // the fold takes after this tick: it waits there
+                            // (`CastFxState::module_hit_status`).
+                            let fresh: Vec<u8> = swept
+                                .iter()
+                                .copied()
+                                .filter(|&r| {
+                                    self.casting.pending_cast.is_some()
+                                        && seats[usize::from(r)].flags & ticks_a::GIZAM_STATUS_BIT
+                                            == 0
+                                })
+                                .collect();
                             let out = ticks_a::gizam_tick(&mut ctx, &mut seats, who, |_| None);
                             if !swept.is_empty() && ctx.phase != ticks_a::GIZAM_SWEEP_ARM {
                                 self.face_struck_seats(&swept, map, seat_slot);
+                                for &r in &fresh {
+                                    seats[usize::from(r)].flags &= !ticks_a::GIZAM_STATUS_BIT;
+                                    if let Some(e) = map.engine(r) {
+                                        self.casting
+                                            .module_hit_status
+                                            .push((e, ticks_a::GIZAM_STATUS_BIT));
+                                    }
+                                }
                             }
                             out
                         }

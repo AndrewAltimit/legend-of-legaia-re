@@ -83,6 +83,7 @@ impl World {
         self.casting.module_stager_calls.clear();
         self.casting.module_barra_counter = 0;
         self.casting.module_gizam_calls.clear();
+        self.casting.module_hit_status.clear();
         self.casting.module_gizam_waited = 0;
         self.casting.module_barra_scroll = (0, 0);
         self.casting.module_running_entry = None;

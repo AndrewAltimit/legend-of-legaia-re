@@ -508,6 +508,16 @@ impl World {
     }
 
     fn fold_cast(&mut self, pc: PendingCast) {
+        self.fold_cast_outcome(pc);
+        // The bits the module's hit loop stored behind the rolls just folded.
+        for (seat, bits) in std::mem::take(&mut self.casting.module_hit_status) {
+            if let Some(a) = self.actors.get_mut(usize::from(seat)) {
+                a.battle.field_flags |= bits;
+            }
+        }
+    }
+
+    fn fold_cast_outcome(&mut self, pc: PendingCast) {
         // A capture body that took a branch with no damage site (PROT 0953's
         // charge, `0x801F6CEC`) owes nothing: retail never reaches its
         // `FUN_801DD6B4` on that path.

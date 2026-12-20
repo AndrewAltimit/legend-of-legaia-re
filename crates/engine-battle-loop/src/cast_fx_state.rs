@@ -143,6 +143,12 @@ pub struct CastFxState {
     /// caster's own seat excepted (`0x801E66B4..0x801E6770`). PROT 0929's
     /// wave divides a roll by three only for a seat on it.
     pub module_group_seats: u8,
+    /// The status bits a module's hit loop ORs into a struck seat's `+0x16E`
+    /// behind its damage call, held until the fold has rolled that damage:
+    /// `(engine seat, bits)`. PROT 0906's Venom (`0x801F749C`, past
+    /// `jal 0x801DD0AC` at `0x801F7370`) written first would weaken the
+    /// defence of the roll that deals it.
+    pub module_hit_status: Vec<(u8, u16)>,
     /// Spell XP the module's own hits have earned ahead of the fold: each
     /// wrapper roll runs the finisher's accrual tail (`0x801DE440`). Banked
     /// once, with the level check, when the cast folds or its fold is waived.
@@ -769,6 +775,7 @@ impl CastFxState {
             module_ctx_278: 0,
             module_skips_fold: false,
             module_group_seats: 0,
+            module_hit_status: Vec::new(),
             module_hit_xp: 0,
             pending_level_check: None,
             spore_gas_beat: Default::default(),

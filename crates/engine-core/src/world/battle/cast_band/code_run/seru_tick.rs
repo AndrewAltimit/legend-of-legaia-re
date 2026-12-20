@@ -65,6 +65,16 @@ impl World {
                 let (step, sweep) =
                     seru::viguro_tick(ctx, seats, r_caster, r_summon, &mut settle, |_| 0);
                 self.casting.module_settle_countdown = settle;
+                // The sweep measures the row first (`FUN_801DCEAC(9, sp+0x30,
+                // ..)` at `0x801F7540..0x801F7560`) and each seat it strikes
+                // turns to face that centroid (`lh 0x34(sp)` / `lh 0x30(sp)`
+                // negated back, `sh v0,0x46(v1)` at `0x801F7708..0x801F7734`),
+                // so a lone foe is thrown straight along heading `0x800`.
+                if let Some(aim) = self.casting.module_cam.row_aim {
+                    let struck: Vec<u8> = sweep.hits.iter().map(|h| h.seat).collect();
+                    let centre = (aim.centroid_x.wrapping_neg(), aim.centroid_z.wrapping_neg());
+                    self.face_struck_seats_to(&struck, self.cast_seat_map(), centre);
+                }
                 (step, lift(&sweep.hits))
             }
             // PROT 0910 paces its strike on two timers - arm 7's wind-up and
