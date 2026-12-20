@@ -179,7 +179,7 @@ impl World {
     /// and the sampler raises `0x800000` over a cell without bit `0x1000`
     /// ([`Self::player_near_buckets`]). `rikuroa_field_cave_exit_arrival`
     /// holds the cave wall at `(8768, 4800)` that way (`0x08828881`).
-    fn object_near_by_floor(&self, ctx: &vm::field::FieldCtx) -> bool {
+    pub(crate) fn object_near_by_floor(&self, ctx: &vm::field::FieldCtx) -> bool {
         ctx.flags & 0x0002_0200 != 0
             && ctx.flags & 0x2000_0000 == 0
             && self.player_near_buckets(i32::from(ctx.world_x), i32::from(ctx.world_z))

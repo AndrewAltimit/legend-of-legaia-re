@@ -614,3 +614,25 @@ fn an_overworld_landmark_draws_ten_buckets_nearer_off_a_visible_floor_cell() {
     assert!(world.landmark_near_buckets(300, 300));
     assert!(!world.landmark_near_buckets(300 + 128, 300));
 }
+
+#[test]
+fn a_placed_object_the_sampler_ticks_draws_by_its_cell() {
+    // `FUN_8003BC08` samples an object's floor on a bit of `0x20200`, never
+    // under the script-held height `0x20000000`.
+    let mut world = World::new();
+    world.terrain.object_cells = vec![0x1000; 0x4000];
+    world.terrain.object_cells[2 + 2 * 0x80] = 0x0800;
+    let near = |flags: u32, x: u16| {
+        let ctx = vm::field::FieldCtx {
+            flags,
+            world_x: x,
+            world_z: 300,
+            ..Default::default()
+        };
+        world.object_near_by_floor(&ctx)
+    };
+    assert!(near(0x0802_8881, 300));
+    assert!(!near(0x0802_8881, 300 + 128), "a cell with the floor bit");
+    assert!(!near(0x0800_8881, 300), "not sampled");
+    assert!(!near(0x2802_8881, 300), "a script holds its height");
+}
