@@ -480,7 +480,7 @@ impl World {
                 // leaves' own-path term too, as the ratios were fitted without it (a shout's
                 // polled frame is that work times the ratio, so the term's
                 // few hblanks moved Acrobatic Blitz's polled passes a vsync).
-                if grounded.is_some() || leaf_own != 0 {
+                if leaf_own != 0 {
                     leaf_price = Some((i32::from(w) - leaf_own).clamp(0, 0xFFFF) as u16);
                 }
                 let priced = match (
@@ -585,11 +585,8 @@ impl World {
             self.toggles.battle_cd_timing,
         ));
         let work_line = poly_line.unwrap_or(work);
-        // Under the grounded table a shout's polled passes keep the fitted
-        // leaves' work: the stop watch's ratios and the seek's wait were
-        // fitted over it (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`), and
-        // a polled frame's span is that work times the ratio, so a few
-        // hblanks' difference in the base moves it a vsync.
+        // A shout's poll ratios were fitted over the leaves' work without
+        // their own-path term.
         let work_polled = leaf_price
             .filter(|_| !table_kept && self.toggles.battle_poly_frame_cost)
             .map(|w| {
@@ -600,6 +597,19 @@ impl World {
                 )
             })
             .unwrap_or(work);
+        // The frame's cycles under the grounded table with no blank in, which
+        // a clip's polls stretch (`grounded_cost::polled_hblanks`).
+        let grounded_open = grounded_diag
+            .filter(|_| self.battle_grounded_in_force())
+            .map(|(_, t, gw)| {
+                (
+                    legaia_engine_battle_loop::grounded_cost::open_cycles(&t, &gw),
+                    gw.blank_score,
+                )
+            });
+        let polls_left = (u32::from(self.audio.battle_xa_load_frames)
+            * legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC)
+            .saturating_sub(u32::from(self.audio.battle_xa_load_short));
         self.battle.frame_work = work;
         // The walker's branches up to here are this pass's.
         self.battle.effect_walk_cost =
@@ -626,6 +636,27 @@ impl World {
             let poll_wait = self.audio.battle_xa_poll_wait;
             let loaded =
                 xa_passes.map(|n| match (poly, self.toggles.battle_cd_timing, poll_wait) {
+                    // On the grounded table the stop watch takes its own
+                    // share of the time, over the frame's own cycles.
+                    (Some(_), CdTiming::PcsxRedux, Some(wait))
+                        if let Some((open, score)) = grounded_open =>
+                    {
+                        legaia_engine_battle_loop::grounded_cost::polled_hblanks(
+                            open, wait, polls_left, &score,
+                        )
+                    }
+                    // ... and the same share under a module's own line: the
+                    // enemy casts' recordings hold `.68` of `8529` such
+                    // frames on the vsync count the arts' share gives them,
+                    // where a ratio over the line's work holds a half.
+                    (Some(_), CdTiming::PcsxRedux, None)
+                        if let Some((open, score)) = grounded_open
+                            && n > 1 =>
+                    {
+                        legaia_engine_battle_loop::grounded_cost::polled_hblanks(
+                            open, 0, polls_left, &score,
+                        )
+                    }
                     // A clip whose seek the port times: its polls open `wait`
                     // hblanks into this pass, from the cue's own pass on.
                     (Some(_), CdTiming::PcsxRedux, Some(wait)) => {
@@ -806,6 +837,13 @@ impl World {
             (None, _) | (Some(_), Some(_)) => cost,
             (Some(_), None) if self.audio.battle_xa_poll_load => loaded.unwrap_or(0),
             (Some(_), None) => match (xa_passes, arm_census, self.toggles.battle_cd_timing) {
+                (Some(_), Some(_), CdTiming::PcsxRedux)
+                    if let Some((open, score)) = grounded_open =>
+                {
+                    legaia_engine_battle_loop::grounded_cost::polled_hblanks(
+                        open, 0, polls_left, &score,
+                    )
+                }
                 (Some(_), Some(work), CdTiming::PcsxRedux) => {
                     match arm_census_leaf.filter(|_| self.toggles.battle_polled_leaf_cost) {
                         Some(leaf) => {
@@ -909,6 +947,7 @@ impl World {
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
             action_state: self.battle_ctx.action_state,
+            party_acts: u32::from(self.battle_ctx.active_actor) < party,
             actors,
             party,
             living,
@@ -4755,7 +4794,12 @@ mod tests {
         assert_eq!(terms.builds, 4 * u64::from(gc::SHADOW_BUILD_CYCLES));
         // The interrupts over the work: the frame's own and the first
         // blank's at least.
-        let driver = gc::driver_cycles(world.action_state, world.actors, world.drawn);
+        let driver = gc::driver_cycles(
+            world.action_state,
+            world.party_acts,
+            world.actors,
+            world.drawn,
+        );
         let dma = gc::dma_irq_cycles(world.table_words, world.party, driver);
         assert_eq!(
             terms.irqs,

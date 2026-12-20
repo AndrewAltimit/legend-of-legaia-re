@@ -186,8 +186,10 @@ pub const DISPATCH_GROUP_CYCLES: u32 = 116;
 /// helpers it always calls), an object of the stream, and more for a party
 /// seat's object (the three equipment-range tests a seat under `3` runs,
 /// `0x80048C0C..0x80048D64`). `3072` calls over the film states read this
-/// line at rms `82` cycles.
-pub const BODY_DRAW_CYCLES: u32 = 277 + 252 + 153;
+/// line at rms `82` cycles on the interpreter's own rotation counts; the
+/// census's pose counts one axis rotation fewer a body than retail calls,
+/// which the last `129` stands for.
+pub const BODY_DRAW_CYCLES: u32 = 277 + 252 + 153 + 129;
 /// See [`BODY_DRAW_CYCLES`].
 pub const BODY_DRAW_OBJECT_CYCLES: u32 = 296;
 /// See [`BODY_DRAW_CYCLES`].
@@ -284,9 +286,10 @@ pub const GRID_CYCLES: (u32, u32) = (151_860 + 2130, 332);
 pub const GRID_CALL_CYCLES: u32 = 2130;
 
 /// The draw ticks `FUN_800480D8` and their ghost walks `FUN_80049348`
-/// outside the draws they make: a frame, a body drawn and a ghost drawn
-/// (rms `.4` hblanks).
-pub const DRAW_TICKS_CYCLES: (u32, u32, u32) = (2814, 1249, 42);
+/// outside the draws they make: a frame, a body drawn and a ghost drawn,
+/// within a hundred cycles of every body count read (`2..=6`), with the
+/// `170` a frame the draws' own calls stand over [`body_draw_cycles`].
+pub const DRAW_TICKS_CYCLES: (u32, u32, u32) = (3240, 1227, 42);
 
 /// The actor tick pass `FUN_8002519C` with the per-actor tick
 /// `FUN_80047430` and everything under it but the move-VM parts, over the
@@ -318,9 +321,20 @@ pub struct TickPass {
 /// alone stands `.7` hblanks under a full fight and `.5` over a short one.
 pub const DRIVER_CYCLES: (u32, u32, u32) = (285, 115, 236);
 
-/// The frame driver on `actors` seats, `drawn` of them drawn.
-pub fn driver_cycles(state: u8, actors: u32, drawn: u32) -> u32 {
+/// What the strike's return `0x20` costs the driver over its fixed part
+/// while a party seat is the one walking back: `10_660` cycles at the median
+/// of `977` frames against `8_910` of `1079` on a monster's.
+pub const PARTY_RETURN_CYCLES: u32 = 1750;
+
+/// The frame driver on `actors` seats, `drawn` of them drawn, with a party
+/// seat acting or a monster.
+pub fn driver_cycles(state: u8, party_acts: bool, actors: u32, drawn: u32) -> u32 {
     state_fixed_cycles(state).1
+        + if party_acts && state == 0x20 {
+            PARTY_RETURN_CYCLES
+        } else {
+            0
+        }
         + DRIVER_CYCLES.0 * actors
         + DRIVER_CYCLES.1 * drawn
         + DRIVER_CYCLES.2 * drawn * drawn.saturating_sub(1)
@@ -341,26 +355,26 @@ pub const fn state_fixed_cycles(state: u8) -> (u32, u32) {
         0x00 => (260, 3830),
         0x0A => (600, 5200),
         0x0C => (700, 20_270),
-        0x1E => (1400, 8900),
-        0x1F => (1450, 8900),
-        0x20 => (1240, 8900),
+        0x1E => (1870, 8900),
+        0x1F => (2000, 8900),
+        0x20 => (1700, 8900),
         0x28 => (750, 14_550),
         0x29 => (800, 8190),
         0x2B => (740, 8440),
         0x3C => (840, 12_510),
         0x3D => (820, 7990),
         0x3E => (840, 8220),
-        0x50 => (110, 11_510),
-        0x51 => (300, 10_130),
+        0x50 => (600, 7100),
+        0x51 => (700, 10_370),
         0x6E => (790, 8480),
         0x6F => (630, 8750),
         0x70 => (1240, 5530),
-        _ => (1400, 8900),
+        _ => (1870, 8900),
     }
 }
 /// The actor render's five list walks `FUN_8001ADA4` outside the draws they
 /// call: a frame and a move-VM part's node at the draw (rms `1.6` hblanks).
-pub const LIST_WALK_CYCLES: (u32, u32) = (3299, 2162);
+pub const LIST_WALK_CYCLES: (u32, u32) = (3742, 2162);
 /// A live move-VM part's tick `FUN_80021DF4` with the ops it runs, at the
 /// mean, and a part the frame's ticks spawn (a hit's spawner part builds its
 /// twelve children in one tick of `28000` cycles). Rms `.9` hblanks a frame,
@@ -578,6 +592,63 @@ pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
     DMA_IRQ_CYCLES * (1 + at_once) + table
 }
 
+/// The share of the CPU a CD-XA clip's stop watch takes while it polls, in
+/// thousandths: the sequencer `FUN_8003D764` answers every `CdlGetlocL` /
+/// `CdlGetStat` with the next from the interrupt path, so the polls take a
+/// fixed share of the time and not of the frame. Over the `397` fully polled
+/// frames of the arts' `--cd-trace` recordings (`VSync` return to the CPU's
+/// end) the share left over the table's work and the blanks' handlers reads
+/// `.655` at the median, `.653` to `.657` at the quartiles and `.653` to
+/// `.657` at each of sixteen films' own medians; it puts `.86` of them on
+/// retail's vsync count, where a ratio over the fitted leaves puts `.81` at
+/// its best.
+///
+/// REF: FUN_8003D764, FUN_8005DAB0
+pub const CLIP_POLL_SHARE_MILLI: u64 = 655;
+
+/// What a frame under a clip's polls costs, in hblanks of wall clock: `open`
+/// cycles of its own work and interrupts with no vertical blank in
+/// ([`open_cycles`]), the polls opening `wait` hblanks in and ending `left`
+/// in, and the blanks the frame spans taking their own share of both
+/// stretches. `score` is each blank's calc over a quiet one, where known.
+pub fn polled_hblanks(open: u64, wait: u32, left: u32, score: &[Option<u32>; 4]) -> u16 {
+    let period = cycles_of(VBLANK_PERIOD_HBLANKS);
+    let blank = (VBLANK_IRQ_CYCLES.1 - VBLANK_SCORE_MEAN_CYCLES) * 1000 / period;
+    // The work's share of a stretch, polled and not, in thousandths.
+    let slow = 1000 - CLIP_POLL_SHARE_MILLI - blank;
+    let fast = 1000 - blank;
+    let (wait, left) = (
+        cycles_of(u64::from(wait)),
+        cycles_of(u64::from(left.max(wait))),
+    );
+    let ahead = wait * fast / 1000;
+    let mut wall = if open <= ahead {
+        open * 1000 / fast
+    } else {
+        let polled = (left - wait) * slow / 1000;
+        let rest = open - ahead;
+        if rest <= polled {
+            wait + rest * 1000 / slow
+        } else {
+            left + (rest - polled) * 1000 / fast
+        }
+    };
+    for (n, calc) in score.iter().enumerate() {
+        let at = cycles_of(VBLANK_HBLANKS.0 + VBLANK_PERIOD_HBLANKS * n as u64);
+        if wall >= at {
+            wall += u64::from(calc.unwrap_or(0));
+        }
+    }
+    dc::hblanks(wall).min(u64::from(u16::MAX)) as u16
+}
+
+/// A frame's own work, its pass level and its DMA interrupts, no vertical
+/// blank in: what [`polled_hblanks`] stretches.
+pub fn open_cycles(t: &GroundedTerms, w: &GroundedWorld) -> u64 {
+    let driver = driver_cycles(w.action_state, w.party_acts, w.actors, w.drawn);
+    t.work() + FRAME_IRQ_CYCLES + dma_irq_cycles(w.table_words, w.party, driver)
+}
+
 /// `hblanks` of PCSX-Redux's clock in cycles.
 const fn cycles_of(hblanks: u64) -> u64 {
     hblanks * dc::PCSX_CYCLES_PER_HBLANK_NUM / dc::PCSX_CYCLES_PER_HBLANK_DEN
@@ -650,6 +721,8 @@ pub struct GroundedCounts {
 pub struct GroundedWorld {
     /// The battle's action state as the frame opens (`ctx[+7]`).
     pub action_state: u8,
+    /// A party seat is the one acting.
+    pub party_acts: bool,
     /// Seated battle actors (each one's tick `FUN_80047430`).
     pub actors: u32,
     /// Party seats among them.
@@ -814,7 +887,7 @@ pub const RIBBON_CYCLES: (u32, u32) = (758, 472);
 pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
     let g = &u.grounded;
-    let driver = driver_cycles(w.action_state, w.actors, w.drawn);
+    let driver = driver_cycles(w.action_state, w.party_acts, w.actors, w.drawn);
     // The streak ribbon's calls and packets at its own law; the swept
     // bands that are neither a weapon trail's nor a ribbon's (the move-FX
     // afterimage) keep a linked triangle's price a packet.
@@ -965,6 +1038,27 @@ mod tests {
         // A corner inside an edge later in the order runs the edge's test on.
         let late = [(100, -5), (100, -5), (100, -5), (100, 100)];
         assert_eq!(off_screen_test(late), (false, 30 + 2 * (4 + 1 + 1 + 1)));
+    }
+
+    /// The polls stretch what runs under them and nothing else: a window that
+    /// ends before the frame opens leaves the blanks alone, one that outlasts
+    /// it takes the share throughout, and one that ends inside falls between.
+    #[test]
+    fn the_polls_stretch_the_work_they_cover() {
+        let open = cycles_of(600);
+        let at = |wait, left| polled_hblanks(open, wait, left, &[None; 4]);
+        let bare = at(0, 0);
+        assert!((625..632).contains(&bare), "{bare}");
+        let full = at(0, 10_000);
+        assert!((2000..2020).contains(&full), "{full}");
+        let half = at(0, 1000);
+        assert!(bare < half && half < full, "{half}");
+        // `1000` hblanks of polls leave `298` of work in them.
+        assert_eq!(half, 1000 + (u32::from(bare) * 302 / 600) as u16 + 1);
+        assert_eq!(at(700, 10_000), bare, "done ahead of the polls");
+        let mut loud = [Some(0); 4];
+        loud[0] = Some(21_463);
+        assert_eq!(polled_hblanks(open, 0, 0, &loud), bare + 10);
     }
 
     /// Each leaf's shortest paths, as `--mode primhist` reads them.
