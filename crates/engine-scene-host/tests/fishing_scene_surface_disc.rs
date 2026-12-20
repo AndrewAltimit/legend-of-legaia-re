@@ -262,7 +262,7 @@ fn the_rings_sample_the_boot_resident_atlas() {
             (!m.positions.is_empty()).then_some(m)
         })
         .expect("a ring seats within 600 frames");
-    let assets = FishingSceneAssets::load(&host.index, 0, [0; 3]).expect("venue loads");
+    let assets = FishingSceneAssets::load(&host.index, 0, [0; 3], 0xF0).expect("venue loads");
     let vram = assets.vram().as_u16();
     let lit = (0..mesh.uvs.len())
         .filter(|&i| {

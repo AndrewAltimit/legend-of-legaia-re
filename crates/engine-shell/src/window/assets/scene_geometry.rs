@@ -538,6 +538,7 @@ impl PlayWindowApp {
                 &vmesh.colors,
                 &vmesh.indices,
                 &flat_refs,
+                None,
             ) {
                 Ok(m) => {
                     log::info!(

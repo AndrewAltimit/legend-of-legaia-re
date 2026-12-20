@@ -683,7 +683,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const order = word - 1;
     return {
       base: p._linkBase || 0,
-      deeper: (order & 8) ? 20 : 0,
+      deeper: (order & 8) ? 20 : (order & 2) ? -10 : 0,
       farCorner: !!(order & 1),
       szPerW: this.primNear[1],
       shift: this.primNear[2] | 0,

@@ -193,9 +193,14 @@ pub fn venue_draw_cue_raised(d: &legaia_engine_scene::field_env::EnvDraw) -> boo
 /// a channel above `0x80` loses one and any other stays: `0x90` draws
 /// `0x8F`, as `minigame_dance_retail_go_out`'s stage panel does.
 pub fn venue_cue_colour(c: [u8; 3]) -> [u8; 3] {
+    raised_cue_colour(c, VENUE_CUE_FAR)
+}
+
+/// [`venue_cue_colour`] toward a grey of `far`.
+pub fn raised_cue_colour(c: [u8; 3], far: u8) -> [u8; 3] {
     c.map(|v| {
         let v = i32::from(v);
-        (v + ((i32::from(VENUE_CUE_FAR) - v) >> 12)).clamp(0, 255) as u8
+        (v + ((i32::from(far) - v) >> 12)).clamp(0, 255) as u8
     })
 }
 

@@ -95,6 +95,11 @@ pub struct DanceBodyFrame {
     pub move_clip: Option<DanceBodyClip>,
     /// Ticks since that track last restarted.
     pub ticks: u32,
+    /// The track is the idle the spawn bound. Its first clip step comes a
+    /// hall frame after the count-in's first: `minigame_dance_retail_ready`
+    /// holds the counter at `72`, 24 hall frames, and the three cursors 23
+    /// steps in, and `minigame_dance_retail_go_out` 53 and 52.
+    pub spawned: bool,
 }
 
 /// The how-to mode's Disco King actor.
@@ -132,6 +137,7 @@ impl DanceGame {
                 loop_clip: d.show_loop,
                 move_clip: d.show_move,
                 ticks: d.show_ticks,
+                spawned: d.show_spawned,
             });
         }
         if let Some(demo) = self.demo.as_ref() {
@@ -147,6 +153,7 @@ impl DanceGame {
                 },
                 move_clip: None,
                 ticks: demo.ticks,
+                spawned: false,
             });
         }
         out

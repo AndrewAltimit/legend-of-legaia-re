@@ -133,44 +133,24 @@ impl PlayWindowApp {
         let (sw, sh) = r.surface_size();
         let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh, self.view_aspect());
         let mvp = Mat4::from_cols_array(&scene.vp_raw(aspect));
-        let normals = vec![[0.0f32; 3]; scene.positions.len()];
         // PSX mode draws the pond's cells as the field's: by their own corners.
         let ground_refs = r
             .psx_mode()
             .then(|| self.fishing_surface.ground_refs())
             .flatten()
             .unwrap_or_default();
-        let textured = r
-            .upload_vram_mesh_with_flat_refs(
-                &scene.positions,
-                &scene.uvs,
-                &scene.cba_tsb,
-                &normals,
-                &scene.colors,
-                &scene.textured_indices,
-                &ground_refs,
-            )
-            .map_err(|e| log::warn!("fishing pond: textured upload failed: {e:#}"))
-            .ok();
-        let fill: Vec<[u8; 3]> = scene
-            .flat_rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|c| [c[0], c[1], c[2]])
-            .collect();
-        let untextured = (!scene.untextured_indices.is_empty())
-            .then(|| {
-                r.upload_color_mesh_blended(
-                    &scene.positions,
-                    &fill,
-                    &scene.untextured_indices,
-                    &legaia_engine_render::psx_blend::blend_words_of_tsb(&scene.cba_tsb),
-                )
-                .map_err(|e| log::warn!("fishing pond: untextured upload failed: {e:#}"))
-                .ok()
-            })
-            .flatten();
+        let parts = VenueStreams {
+            positions: &scene.positions,
+            uvs: &scene.uvs,
+            cba_tsb: &scene.cba_tsb,
+            colors: &scene.colors,
+            flat_rgba: &scene.flat_rgba,
+            ground_refs: &ground_refs,
+            indices: &scene.indices,
+            textured_indices: &scene.textured_indices,
+            untextured_indices: &scene.untextured_indices,
+        }
+        .upload(r, "fishing pond", &scene.link_runs);
         let stale = generation != generation_before
             || self
                 .fishing_gpu
@@ -194,8 +174,7 @@ impl PlayWindowApp {
         self.fishing_gpu = Some(BakaDuelGpu {
             generation,
             vram,
-            textured,
-            untextured,
+            parts,
             mvp,
         });
     }

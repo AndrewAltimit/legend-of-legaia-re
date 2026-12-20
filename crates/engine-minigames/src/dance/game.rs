@@ -380,6 +380,7 @@ impl DanceGame {
                 d.home = home;
                 if let Some(k) = self.kinds.get(kind) {
                     d.bind_clip(&k.idle);
+                    d.show_spawned = true;
                 }
             }
             let mut a = crate::minigame_actor::MinigameActor::at(home, 0);

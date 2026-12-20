@@ -172,6 +172,7 @@ impl PlayWindowApp {
             &v.colors,
             &v.indices,
             &src.flat_refs,
+            None,
         ) {
             Ok(m) => self.ground_heightfield = Some(m),
             Err(e) => log::warn!("live ground re-upload skipped: {e:#}"),
@@ -223,6 +224,7 @@ impl PlayWindowApp {
                 &v.colors,
                 &indices,
                 &src.flat_refs,
+                None,
             )
             .map_err(|e| log::warn!("cropped ground upload skipped: {e:#}"))
             .ok()

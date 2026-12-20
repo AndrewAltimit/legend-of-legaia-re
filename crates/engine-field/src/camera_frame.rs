@@ -292,8 +292,10 @@ impl FieldCameraFrame {
 /// in-engine cutscene camera alike - and for a cutscene camera on any other
 /// non-overworld mode. The world map keeps both-sided draws: its continent
 /// terrain's winding parity is the world-map pass's, not the field pass's,
-/// and the field-tuned cull would eat the ground tiles. Battle and the
-/// other minigame venues keep theirs (a different per-pass parity).
+/// and the field-tuned cull would eat the ground tiles. Battle keeps its own
+/// (a different per-pass parity), and the duel's and the pond's draws each
+/// carry theirs in PSX mode
+/// (`legaia_engine_minigame_scenes::venue_link::VenueRunSpan::both_sides`).
 ///
 /// The **dance hall** is armed too. The dance frame draws its hall the way
 /// the field does - the render library's decoration pass (game mode `0x19`
@@ -366,6 +368,7 @@ pub fn prim_link_order(mode: SceneMode) -> bool {
             | SceneMode::Battle
             | SceneMode::Dance
             | SceneMode::Fishing
+            | SceneMode::BakaFighter
     )
 }
 
@@ -389,7 +392,12 @@ pub fn prim_link_order(mode: SceneMode) -> bool {
 pub fn prim_link_entries(mode: SceneMode) -> bool {
     matches!(
         mode,
-        SceneMode::Battle | SceneMode::WorldMap | SceneMode::Field
+        SceneMode::Battle
+            | SceneMode::WorldMap
+            | SceneMode::Field
+            | SceneMode::BakaFighter
+            | SceneMode::Fishing
+            | SceneMode::Dance
     )
 }
 
@@ -410,6 +418,15 @@ pub fn prim_link_scale(
     retail_camera: bool,
     curve_scale: f32,
 ) -> Option<(f32, u32)> {
+    match mode {
+        SceneMode::BakaFighter | SceneMode::Dance if retail_camera => {
+            return Some((CUTSCENE_WORLD_SCALE, BATTLE_OT_SHIFT));
+        }
+        SceneMode::Fishing if retail_camera => {
+            return Some((CUTSCENE_WORLD_SCALE, FIELD_OT_SHIFT));
+        }
+        _ => {}
+    }
     if !retail_camera || mode != SceneMode::WorldMap || curve_scale <= 0.0 {
         return None;
     }
@@ -885,7 +902,7 @@ mod tests {
         assert!(prim_link_order(SceneMode::Dance));
         assert!(prim_link_order(SceneMode::Fishing));
         assert!(!prim_link_order(SceneMode::SlotMachine));
-        assert!(!prim_link_order(SceneMode::BakaFighter));
+        assert!(prim_link_order(SceneMode::BakaFighter));
         assert!(!prim_link_order(SceneMode::Title));
     }
 
@@ -897,8 +914,23 @@ mod tests {
         assert!(prim_link_entries(SceneMode::WorldMap));
         assert!(prim_link_entries(SceneMode::Battle));
         assert!(prim_link_entries(SceneMode::Field));
-        assert!(!prim_link_entries(SceneMode::Dance));
+        assert!(prim_link_entries(SceneMode::Dance));
+        assert!(prim_link_entries(SceneMode::BakaFighter));
+        assert!(prim_link_entries(SceneMode::Fishing));
+        assert!(!prim_link_entries(SceneMode::SlotMachine));
         assert_eq!(prim_link_scale(SceneMode::Field, true, 0.0), None);
+        // The venues key on the field's 6x scale, each at its own shift.
+        for (mode, shift) in [
+            (SceneMode::BakaFighter, 2),
+            (SceneMode::Dance, 2),
+            (SceneMode::Fishing, 3),
+        ] {
+            assert_eq!(
+                prim_link_scale(mode, true, 0.0),
+                Some((CUTSCENE_WORLD_SCALE, shift))
+            );
+            assert_eq!(prim_link_scale(mode, false, 0.0), None);
+        }
         assert_eq!(
             prim_link_scale(SceneMode::WorldMap, true, 1.0),
             Some((1.0, 3))

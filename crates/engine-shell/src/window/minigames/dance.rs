@@ -592,15 +592,40 @@ impl PlayWindowApp {
             let _ = std::fs::write(p, out);
         }
         let normals = vec![[0.0f32; 3]; scene.positions.len()];
+        // Both halves at their primitives' places in one walk of the bodies.
+        let walk = {
+            use legaia_render_kernels::prim_near_reject::{prim_corner_plan, prim_link_ordinals};
+            let n = scene.positions.len();
+            let ordinals = |idx: &[u32]| prim_link_ordinals(&prim_corner_plan(n, idx), idx);
+            let (whole, total) = ordinals(&scene.indices);
+            let places = |idx: &[u32]| {
+                let (own, count) = ordinals(idx);
+                let mut out = vec![0u32; count as usize];
+                for &v in idx {
+                    if let Some(p) = out.get_mut(own[v as usize] as usize) {
+                        *p = whole[v as usize];
+                    }
+                }
+                out
+            };
+            legaia_engine_render::LinkWalk::halves(
+                &places(&scene.textured_indices),
+                &places(&scene.untextured_indices),
+                total,
+            )
+        };
+        let (walk_t, walk_u) = walk.map_or((None, None), |(a, b)| (Some(a), Some(b)));
         let textured = (!scene.textured_indices.is_empty())
             .then(|| {
-                r.upload_vram_mesh(
+                r.upload_vram_mesh_linked(
                     &scene.positions,
                     &scene.uvs,
                     &scene.cba_tsb,
                     &normals,
                     &scene.colors,
                     &scene.textured_indices,
+                    walk_t,
+                    &[],
                 )
                 .map_err(|e| log::warn!("dance cast: textured upload failed: {e:#}"))
                 .ok()
@@ -615,11 +640,12 @@ impl PlayWindowApp {
             .collect();
         let untextured = (!scene.untextured_indices.is_empty())
             .then(|| {
-                r.upload_color_mesh_blended(
+                r.upload_color_mesh_linked(
                     &scene.positions,
                     &fill,
                     &scene.untextured_indices,
                     &legaia_engine_render::psx_blend::blend_words_of_tsb(&scene.cba_tsb),
+                    walk_u,
                 )
                 .map_err(|e| log::warn!("dance cast: untextured upload failed: {e:#}"))
                 .ok()

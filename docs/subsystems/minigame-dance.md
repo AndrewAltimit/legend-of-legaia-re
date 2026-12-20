@@ -348,6 +348,8 @@ Several choreography records carry frame data past the header's frame count. The
 - **Dancers**, one per spawn-table record. Kind 0 (Noa) is the one record whose model id skips the scene TMD base (`0x801D0280`) and the only one given the actor render scale `+0x72 = 0x1400` (`0x801D02B8`): her field mesh draws at `1.25x` beside the hall's NPCs.
 - **The Disco King**, in mode 2 only (`0x801D0338..0x801D0390`), from a second template at `0x801D4344` whose tick word is the tutorial script `FUN_801d0750`: scene model `base + 0x3F` (kind 4's mesh), clip `0x3B` at rate `8`, at `(0x1800, 0, 0x3200)`. He has no slot in the per-dancer arrays, so nothing judges or scores him, and his script's only actor store is its step counter `+0x9C` - the one clip loops for the whole lesson.
 
+The idle clip a dancer spawns on takes its first step a hall frame after the count-in's first: `minigame_dance_retail_ready` holds the counter at `72`, the 24th hall frame, and the three cursors 23 steps in, and `minigame_dance_retail_go_out` the 53rd and 52. A clip bound later steps on the frame that binds it. Port: `DanceBodyFrame::spawned`.
+
 Under the entry camera the Disco King projects **below** the frame. He stands on the lower floor (`y = 0` against the dancers' `-0x80`) only `0x190` in front of the eye, where his vertices land at NDC `y` between `-1.4` and `-2.5`. Nothing moves the how-to camera (the keyframe block is gated off for mode `2`, and neither the lesson script nor the entry writes the camera globals again), so a retail lesson shows Noa alone centre-stage and the Disco King is an off-screen voice. A live how-to run confirms the entry pose every vsync - pitch `0x3C`, eye `(0, 0x62C, 0xFF0)`. The port frames the lesson the same way.
 
 ### Dancer actor record

@@ -80,6 +80,12 @@ NPC carries the bit of the cell it stands on, tick by tick
 (`World::tick_field_npc_heights`): it draws ten buckets nearer while it crosses a
 placed object's floor and drops back on a ground cell.
 
+A placed object takes it the same way: the tick samples it on a bit of `0x20200`, which its
+prologue raises with `31 11` (`World::near_bucket_object_records` reads the object's own cell).
+The cave wall of `rikuroa_field_cave_exit_arrival`, seated at `(8768, 4800)` with
+`+0x10 = 0x08828881`, links every primitive at its farthest corner less the ten buckets, and the
+mist sheets pass behind parts of it.
+
 The dance hall is drawn by the same path (the decoration pass under game mode
 `0x19`, its props through `FUN_80043390`), so PSX mode links it per primitive
 too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight
@@ -94,16 +100,10 @@ the far-corner records as a run of their own).
 
 The field draws the order inside one entry too (retail's last-linked-first:
 [one entry draws its last link first](#one-entry-draws-its-last-link-first)).
-Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket in
-the dance hall.
+Not modelled: a posed prop's record flag `0x800`.
 
-The Baka Fighter duel and its player select keep per-pixel depth in PSX mode, and the soles
-of the fighters' shoes show there where retail's shoe faces cover them. Retail links the
-fighters and the walls at their means (entries `404..1653` on
-`minigame_baka_fighter_retail_select`), but every floor cell on the table's deep end (entry
-`4091`, `0x801CEB90..0x801CEBA4`). The port's duel is one mesh, floor included, so linking it
-whole puts the floor's near cells over the spotlight's glow. It needs the floor drawn at the
-deep end, as the field's far bucket is, before the venue can link.
+The Baka Fighter duel, its player select and the fishing pond draw by link too, in
+[runs of their own](#the-minigame-venues-draw-by-run).
 
 A clean field frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
@@ -369,6 +369,45 @@ through wherever it stands above the water's plane. The venue's cross-draw copla
 out of a PSX-look build as well (`fishing_scene`, on `coplanar_nudge`): it put the bed's corners a
 pixel high. The shore reads `.9936` from `.9815` and the exchange list `.9996` from `.9888`; all ten
 scored fishing stills rise. Grade `capture`.
+
+<a id="the-minigame-venues-draw-by-run"></a>
+
+## The minigame venues draw by run
+
+The dance hall, the Baka Fighter duel and the fishing pond draw each ordering-table
+entry in link order, as the field does. The duel and the pond are one mesh each, built
+in retail's link order, and a table of runs says where each stretch of its index list
+links (`engine-minigame-scenes::venue_link::VenueRunSpan`). Both hosts cut the same
+draws out of it: the native window's `VenuePart`, the play page's `singleDraws` off
+`play_mg_*_scene_link_runs`.
+
+| Venue | Shift | Runs, in link order |
+|---|---|---|
+| Baka Fighter | `2` | floor at the deep end; glow at its farthest corner; drop shadows; walls and bodies; impact parts |
+| Fishing pond | `3` | sky strip at word `0x400`; the three bodies, ten buckets nearer; map objects; ground cells; clear-colour plate |
+| Dance hall | `2` | bodies; the marker block's actors; the hall's cells, a record at a time |
+
+- **The shift** is the scratch byte `0x1F8003A4`, which sets how much depth one entry
+  holds (`4 << shift` `SZ`). Every mean-linked packet of
+  `minigame_baka_fighter_retail_select` and `minigame_dance_retail_go_out` stands on the
+  entry shift `2` gives, and the pond's on shift `3`.
+- **The duel's floor** (`FUN_801CEB84`) goes to the one slot
+  `OT + (0x3FEC >> shift) * 4`, so it draws behind everything else of the frame. The port
+  draws it apart under `pin_to_far_bucket` (the page's `u_far_slice`), as it draws the
+  battle's ground grid. The glow then needs no pull toward the eye, and the faces of the
+  fighters' shoes cover their soles.
+- **The pond's bodies** carry the floor sampler's `0x800000` in `+0x10`, the near bit of
+  [the field's link rules](#draw-order-on-the-field). Their blended primitives key ten
+  entries nearer with the opaque ones, on every host and mode that draws by entry.
+- **The back faces** of the walls, the bodies and the map's objects do not draw: their
+  colour words carry no `0x08000000`, so each leaf's `NCLIP` rejects them. Drawn both
+  ways, a back face that shares an entry with a front one linked later paints over it. The
+  glow (`0x99000000`), the shadows (`0x8A000000`) and the impact parts (mode byte `0xC9`)
+  are double-sided.
+
+A clean frame keeps per-pixel depth, both faces and one draw. Grade `disassembly` +
+`capture`: the player select holds every pixel of `minigame_baka_fighter_retail_select`,
+and the stills of the pond and the hall read `.993` and up.
 
 Nor are the primitives inside one mesh moved. The clean frame's build stands a
 primitive lying on another half a unit off it

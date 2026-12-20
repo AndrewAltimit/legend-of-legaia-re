@@ -666,6 +666,8 @@ impl Renderer {
                                 base: bases[i],
                                 deeper: if order & crate::DRAW_ORDER_FAR_BUCKETS != 0 {
                                     20
+                                } else if order & crate::DRAW_ORDER_NEAR_BUCKETS != 0 {
+                                    -10
                                 } else {
                                     0
                                 },

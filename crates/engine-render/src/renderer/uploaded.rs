@@ -400,6 +400,31 @@ impl LinkWalk {
         Some((half(textured, 0), half(untextured, total)))
     }
 
+    /// [`Self::halves`] of one mesh over `vertex_count` vertices whose
+    /// triangles `whole`, in link order, are split into `textured` and
+    /// `untextured`, each half keeping that order.
+    pub fn split(
+        vertex_count: usize,
+        whole: &[u32],
+        textured: &[u32],
+        untextured: &[u32],
+    ) -> Option<(Self, Self)> {
+        use legaia_render_kernels::prim_near_reject::{prim_corner_plan, prim_link_ordinals};
+        let ordinals = |idx: &[u32]| prim_link_ordinals(&prim_corner_plan(vertex_count, idx), idx);
+        let (place, total) = ordinals(whole);
+        let half = |idx: &[u32]| {
+            let (own, count) = ordinals(idx);
+            let mut places = vec![0u32; count as usize];
+            for &v in idx {
+                if let Some(p) = places.get_mut(own[v as usize] as usize) {
+                    *p = place[v as usize];
+                }
+            }
+            places
+        };
+        Self::halves(&half(textured), &half(untextured), total)
+    }
+
     /// One mesh of a model drawn as several, its `i`-th primitive at walk
     /// place `places[i]`. `span` is `0` on every mesh of the model but the
     /// one that links last, which takes the walk's total.
@@ -837,5 +862,19 @@ mod clip_pack_tests {
                 assert_eq!(lane & !(3 << 5), plain);
             }
         }
+    }
+
+    /// A quad, an untextured triangle and a textured one: each half's
+    /// primitives keep their places in the whole.
+    #[test]
+    fn a_split_mesh_keeps_its_walk_places() {
+        let quad = [0, 1, 2, 1, 3, 2];
+        let (fill, tri) = ([4, 5, 6], [7, 8, 9]);
+        let whole = [&quad[..], &fill, &tri].concat();
+        let textured = [&quad[..], &tri].concat();
+        let (t, u) = LinkWalk::split(10, &whole, &textured, &fill).expect("both halves draw");
+        assert_eq!([t.place(0), t.place(1), u.place(0)], [0, 2, 1]);
+        assert_eq!((t.span(), u.span()), (0, 3));
+        assert!(LinkWalk::split(10, &textured, &textured, &[]).is_none());
     }
 }

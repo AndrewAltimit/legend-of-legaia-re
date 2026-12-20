@@ -235,7 +235,7 @@ fn bake_env(
     venue: usize,
 ) -> (FishingEnv, Option<WalkHeightfield>) {
     let env_tmds = field_env::env_pack_tmd_indices(scene, res);
-    let floor_lut = scene.field_floor_height_lut(index).ok().flatten();
+    let floor_lut = Some(legaia_engine_minigame_scenes::fishing_venue::setup_floor_lut());
     let binds = scene.field_object_binds(index).ok().flatten();
     // The placed records the fishing floor pass `FUN_801D6BBC` stands: the
     // ones inside the box the setup latches at this venue's anchor tile -

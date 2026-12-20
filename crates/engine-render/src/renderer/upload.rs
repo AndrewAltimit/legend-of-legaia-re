@@ -393,7 +393,16 @@ impl Renderer {
         colors: &[[u8; 3]],
         indices: &[u32],
     ) -> Result<UploadedVramMesh> {
-        self.upload_vram_mesh_with_flat_refs(positions, uvs, cba_tsb, normals, colors, indices, &[])
+        self.upload_vram_mesh_with_flat_refs(
+            positions,
+            uvs,
+            cba_tsb,
+            normals,
+            colors,
+            indices,
+            &[],
+            None,
+        )
     }
 
     /// [`Self::upload_vram_mesh`] for the continent ground: each vertex also
@@ -403,7 +412,7 @@ impl Renderer {
     /// the overworld (a non-zero curvature scale), draws the whole cell at
     /// its ordering-table bucket's depth instead of its own per-pixel depth.
     /// An empty `flat_refs` uploads zeros, which the shader reads as "no
-    /// flat depth".
+    /// flat depth". `walk` as in [`Self::upload_vram_mesh_linked`].
     #[allow(clippy::too_many_arguments)]
     pub fn upload_vram_mesh_with_flat_refs(
         &self,
@@ -414,6 +423,7 @@ impl Renderer {
         colors: &[[u8; 3]],
         indices: &[u32],
         flat_refs: &[[f32; 8]],
+        walk: Option<LinkWalk>,
     ) -> Result<UploadedVramMesh> {
         self.upload_vram_mesh_walked(
             VramStreams {
@@ -426,7 +436,7 @@ impl Renderer {
             },
             indices,
             flat_refs,
-            None,
+            walk,
         )
     }
 

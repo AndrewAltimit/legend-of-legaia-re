@@ -176,37 +176,18 @@ impl PlayWindowApp {
                 .map(|f| f.duel_camera().vp_raw(aspect))
                 .unwrap_or(Mat4::IDENTITY.to_cols_array()),
         );
-        let normals = vec![[0.0f32; 3]; scene.positions.len()];
-        let textured = r
-            .upload_vram_mesh(
-                &scene.positions,
-                &scene.uvs,
-                &scene.cba_tsb,
-                &normals,
-                &scene.colors,
-                &scene.textured_indices,
-            )
-            .map_err(|e| log::warn!("baka duel: textured upload failed: {e:#}"))
-            .ok();
-        let fill: Vec<[u8; 3]> = scene
-            .flat_rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|c| [c[0], c[1], c[2]])
-            .collect();
-        let untextured = (!scene.untextured_indices.is_empty())
-            .then(|| {
-                r.upload_color_mesh_blended(
-                    &scene.positions,
-                    &fill,
-                    &scene.untextured_indices,
-                    &legaia_engine_render::psx_blend::blend_words_of_tsb(&scene.cba_tsb),
-                )
-                .map_err(|e| log::warn!("baka duel: untextured upload failed: {e:#}"))
-                .ok()
-            })
-            .flatten();
+        let parts = VenueStreams {
+            positions: &scene.positions,
+            uvs: &scene.uvs,
+            cba_tsb: &scene.cba_tsb,
+            colors: &scene.colors,
+            flat_rgba: &scene.flat_rgba,
+            ground_refs: &[],
+            indices: &scene.indices,
+            textured_indices: &scene.textured_indices,
+            untextured_indices: &scene.untextured_indices,
+        }
+        .upload(r, "baka duel", &scene.link_runs());
         let stale = generation != generation_before
             || self
                 .baka_gpu
@@ -230,8 +211,7 @@ impl PlayWindowApp {
         self.baka_gpu = Some(BakaDuelGpu {
             generation,
             vram,
-            textured,
-            untextured,
+            parts,
             mvp,
         });
     }

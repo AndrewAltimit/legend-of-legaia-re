@@ -283,26 +283,56 @@ impl<'m> DrawCtx<'_, 'm> {
             .or(store.fishing_gpu.as_ref())
         {
             let DrawLists {
-                draws, color_draws, ..
+                draws,
+                color_draws,
+                nclip_marks,
+                color_nclip_marks,
+                order_marks,
+                color_order_marks,
+                link_rank_marks,
+                color_link_rank_marks,
+                ..
             } = &mut out;
             // The Baka duel owns the 3D frame: the engine-posed fighters,
             // ghosts, walls and floor under the arena camera. The Muscle
-            // Dome's arena surface draws the same way: the shell, the
-            // ground grid, the fighter and the monster under the dome
-            // camera.
-            if let Some(m) = g.textured.as_ref() {
-                draws.push(SceneDraw {
-                    mesh: m,
-                    mvp: g.mvp,
-                    cue: None,
-                });
-            }
-            if let Some(m) = g.untextured.as_ref() {
-                color_draws.push(ColorSceneDraw {
-                    mesh: m,
-                    mvp: g.mvp,
-                    cue: None,
-                });
+            // Dome's arena surface and the fishing pond draw the same way.
+            // A frame that links its primitives takes each part at its link
+            // (`VenueLink`) and the parts in order.
+            let linked = self.r.prim_link_order_active();
+            for (i, part) in g.parts.iter().enumerate() {
+                let mvp = if linked && part.link == minigames::VenueLink::DeepEnd {
+                    legaia_engine_render::pin_to_far_bucket(g.mvp)
+                } else {
+                    g.mvp
+                };
+                let order = match part.link {
+                    minigames::VenueLink::Near => legaia_engine_render::DRAW_ORDER_NEAR_BUCKETS,
+                    minigames::VenueLink::FarCorner => legaia_engine_render::DRAW_ORDER_FAR_CORNER,
+                    _ => 0,
+                };
+                // The venue cameras compose the field frame's flip, so the
+                // field's parity keeps retail's front faces.
+                let nclip = u32::from(part.culled) * 2;
+                if let Some(mesh) = part.textured.as_ref() {
+                    nclip_marks.push((draws.len(), nclip));
+                    order_marks.push((draws.len(), order));
+                    link_rank_marks.push((draws.len(), i as u32));
+                    draws.push(SceneDraw {
+                        mesh,
+                        mvp,
+                        cue: None,
+                    });
+                }
+                if let Some(mesh) = part.untextured.as_ref() {
+                    color_nclip_marks.push((color_draws.len(), nclip));
+                    color_order_marks.push((color_draws.len(), order));
+                    color_link_rank_marks.push((color_draws.len(), i as u32));
+                    color_draws.push(ColorSceneDraw {
+                        mesh,
+                        mvp,
+                        cue: None,
+                    });
+                }
             }
         } else if app.slot_gpu.is_some() {
             // The slot machine: the overlay's whole frame is its own
@@ -318,6 +348,8 @@ impl<'m> DrawCtx<'_, 'm> {
                 color_draws,
                 order_marks,
                 color_order_marks,
+                link_rank_marks,
+                color_link_rank_marks,
                 ..
             } = &mut out;
             // The dance venue owns the 3D frame: the `other7` hall the
@@ -348,7 +380,15 @@ impl<'m> DrawCtx<'_, 'm> {
                         .iter()
                         .map(|p| (&p.place, p.textured_gpu.as_ref(), p.untextured_gpu.as_ref())),
                 );
-            for (place, textured, untextured) in units {
+            let cells = g.hall.len();
+            for (i, (place, textured, untextured)) in units.enumerate() {
+                let rank = if i < cells {
+                    0x1000 + 2 * i
+                } else {
+                    0x100 + 2 * (i - cells)
+                } as u32;
+                link_rank_marks.push((draws.len(), rank));
+                color_link_rank_marks.push((color_draws.len(), rank + 1));
                 let mvp = cam * place.model(linked);
                 if let Some(mesh) = textured {
                     if place.order != 0 {
@@ -375,6 +415,7 @@ impl<'m> DrawCtx<'_, 'm> {
             // engine surface (`refresh_dance_cast_gpu`).
             if let Some(c) = store.dance_cast_gpu.as_ref() {
                 if let Some(mesh) = c.textured.as_ref() {
+                    link_rank_marks.push((draws.len(), 0));
                     draws.push(SceneDraw {
                         mesh,
                         mvp: cam,
@@ -382,6 +423,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     });
                 }
                 if let Some(mesh) = c.untextured.as_ref() {
+                    color_link_rank_marks.push((color_draws.len(), 1));
                     color_draws.push(ColorSceneDraw {
                         mesh,
                         mvp: cam,

@@ -156,6 +156,7 @@ fn the_clip_cursor_steps_on_game_frames_as_the_retail_ram_reads() {
         loop_clip: clip(loop_id),
         move_clip: move_id.map(clip),
         ticks,
+        spawned: false,
     };
     // (track, retail clip id, retail cursor)
     let cases = [

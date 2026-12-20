@@ -270,6 +270,9 @@ pub(super) struct Dancer {
     /// ... and the ticks since the last restart of that track (the clip
     /// driver's cursor `+0x68` before the per-record step is applied).
     pub(super) show_ticks: u32,
+    /// The track is still the one the spawn bound
+    /// ([`super::DanceBodyFrame::spawned`]).
+    pub(super) show_spawned: bool,
     /// Ticks the bound judge move still plays before the clip driver raises
     /// its end flag (`0` = the standing loop is bound). Only counted when the
     /// run has its clip lengths ([`super::DanceGame::attach_clip_bank`]).
@@ -354,6 +357,7 @@ impl Dancer {
         // rules run every frame does not.
         if self.show_move.is_none() && show.id != self.show_loop.id {
             self.show_ticks = 0;
+            self.show_spawned = false;
         }
         self.show_loop = show;
         self.clip = id;
@@ -374,6 +378,7 @@ impl Dancer {
         self.show_loop = standing;
         self.show_move = Some(super::DanceBodyClip::of(clip));
         self.show_ticks = 0;
+        self.show_spawned = false;
     }
 
     /// The dancer's difficulty lane (`gauge / 1000`), clamped to the chart.

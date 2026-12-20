@@ -34,11 +34,128 @@ pub(super) struct MeshKey {
 pub(super) struct BakaDuelGpu {
     pub(super) generation: u32,
     pub(super) vram: UploadedVram,
-    pub(super) textured: Option<UploadedVramMesh>,
-    pub(super) untextured: Option<UploadedColorMesh>,
+    /// The surface's draws, in the order retail links them.
+    pub(super) parts: Vec<VenuePart>,
     /// The surface camera's `vp_raw` for this frame's aspect
     /// (`DuelCamera` for the duel, `DomeCamera` for the dome).
     pub(super) mvp: Mat4,
+}
+
+pub(super) use legaia_engine_minigame_scenes::venue_link::{VenueLink, VenueRunSpan};
+
+/// One draw of a minigame surface: the textured and untextured halves of a
+/// run of its triangles.
+pub(super) struct VenuePart {
+    pub(super) link: VenueLink,
+    /// The back faces do not draw (`VenueRunSpan::both_sides` down).
+    pub(super) culled: bool,
+    pub(super) textured: Option<UploadedVramMesh>,
+    pub(super) untextured: Option<UploadedColorMesh>,
+}
+
+/// A minigame surface's per-vertex streams, as its scene poses them.
+pub(super) struct VenueStreams<'a> {
+    pub(super) positions: &'a [[f32; 3]],
+    pub(super) uvs: &'a [[u8; 2]],
+    pub(super) cba_tsb: &'a [[u16; 2]],
+    pub(super) colors: &'a [[u8; 3]],
+    pub(super) flat_rgba: &'a [u8],
+    /// The ground cells' corners per vertex, or empty.
+    pub(super) ground_refs: &'a [[f32; 8]],
+    /// The triangles: all of them in link order, then the textured and the
+    /// untextured ones.
+    pub(super) indices: &'a [u32],
+    pub(super) textured_indices: &'a [u32],
+    pub(super) untextured_indices: &'a [u32],
+}
+
+impl VenueStreams<'_> {
+    /// Upload one draw per run of `runs` in PSX mode, where the two halves of
+    /// a run carry their primitives' places in the one walk, and one draw of
+    /// the lot otherwise (or with no runs). `what` names the surface in a
+    /// failure's log line.
+    pub(super) fn upload(
+        &self,
+        r: &legaia_engine_render::Renderer,
+        what: &str,
+        runs: &[VenueRunSpan],
+    ) -> Vec<VenuePart> {
+        let all = [VenueRunSpan {
+            link: VenueLink::Mean,
+            both_sides: true,
+            whole: 0..self.indices.len(),
+            textured: 0..self.textured_indices.len(),
+            untextured: 0..self.untextured_indices.len(),
+        }];
+        let runs = if r.psx_mode() && !runs.is_empty() {
+            runs
+        } else {
+            &all
+        };
+        let normals = vec![[0.0f32; 3]; self.positions.len()];
+        let fill: Vec<[u8; 3]> = self
+            .flat_rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let blend = legaia_engine_render::psx_blend::blend_words_of_tsb(self.cba_tsb);
+        runs.iter()
+            .map(|run| {
+                let whole = &self.indices[run.whole.clone()];
+                let tex = &self.textured_indices[run.textured.clone()];
+                let untex = &self.untextured_indices[run.untextured.clone()];
+                let (walk_textured, walk_untextured) = r
+                    .psx_mode()
+                    .then(|| {
+                        legaia_engine_render::LinkWalk::split(
+                            self.positions.len(),
+                            whole,
+                            tex,
+                            untex,
+                        )
+                    })
+                    .flatten()
+                    .unzip();
+                let textured = (!tex.is_empty())
+                    .then(|| {
+                        r.upload_vram_mesh_with_flat_refs(
+                            self.positions,
+                            self.uvs,
+                            self.cba_tsb,
+                            &normals,
+                            self.colors,
+                            tex,
+                            self.ground_refs,
+                            walk_textured,
+                        )
+                        .map_err(|e| log::warn!("{what}: textured upload failed: {e:#}"))
+                        .ok()
+                    })
+                    .flatten();
+                let untextured = (!untex.is_empty())
+                    .then(|| {
+                        r.upload_color_mesh_linked(
+                            self.positions,
+                            &fill,
+                            untex,
+                            &blend,
+                            walk_untextured,
+                        )
+                        .map_err(|e| log::warn!("{what}: untextured upload failed: {e:#}"))
+                        .ok()
+                    })
+                    .flatten();
+                VenuePart {
+                    link: run.link,
+                    culled: !run.both_sides,
+                    textured,
+                    untextured,
+                }
+            })
+            .collect()
+    }
 }
 
 /// The dance venue on the GPU: the `other7` hall the dance overlay's entry

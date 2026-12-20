@@ -354,6 +354,31 @@ fn the_all_clear_stands_its_fighter_on_the_surface() {
 /// select - draws none, so every one of their prims sits collapsed there,
 /// and the duel draws them. A shadow left at its build position sat at the
 /// origin under the title card and the lineup.
+/// The runs tile the index lists whole, the `6 x 6` cells of four floor quads
+/// at the deep end first, and hold each half's own triangles.
+fn check_link_runs(scene: &ds::BakaDuelScene) {
+    use legaia_engine_minigame_scenes::venue_link::VenueLink;
+    let runs = scene.link_runs();
+    assert_eq!(runs[0].link, VenueLink::DeepEnd);
+    assert_eq!(runs[0].whole, 0..6 * 6 * 4 * 6);
+    let (mut whole, mut textured, mut untextured) = (0, 0, 0);
+    for r in &runs {
+        assert_eq!(
+            (r.whole.start, r.textured.start, r.untextured.start),
+            (whole, textured, untextured)
+        );
+        (whole, textured, untextured) = (r.whole.end, r.textured.end, r.untextured.end);
+    }
+    assert_eq!(
+        (whole, textured, untextured),
+        (
+            scene.indices.len(),
+            scene.textured_indices.len(),
+            scene.untextured_indices.len()
+        )
+    );
+}
+
 #[test]
 fn the_drop_shadows_draw_in_the_duel_and_never_in_the_front_end() {
     let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
@@ -413,6 +438,9 @@ fn the_drop_shadows_draw_in_the_duel_and_never_in_the_front_end() {
         let front = f.cabinet().front_end();
         let scene = surface.frame(read, Some(f)).expect("surface builds");
         let extent = shadow_extent(scene);
+        if front_frames == 0 {
+            check_link_runs(scene);
+        }
         if front {
             front_frames += 1;
             assert_eq!(extent, 0.0, "frame {frame}: a front-end shadow is drawn");
