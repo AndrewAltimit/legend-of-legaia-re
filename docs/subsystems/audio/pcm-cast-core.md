@@ -401,15 +401,22 @@ from the state what the replay cannot reproduce, all harness-only:
 | State | `cast_steps` | `cast_core_steps` | `cast` | `cast_core` |
 |---|---|---|---|---|
 | `party_battle_noa_string_pre` | `0.932` | `0.957` | `0.336` | `0.196` |
-| `party_battle_vahn_string_pre` | `0.994` | `0.999` | `0.539` | `0.728` |
+| `party_battle_vahn_string_pre` | `0.994` | `0.990` | `0.468` | `0.115` |
 | `party_battle_noa_spirit_pre` | `0.999` | `1.000` | `0.663` | `1.000` |
-| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.878` | `0.812` | `0.878` |
+| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.981` | `0.472` | `0.255` |
 | `party_battle_vahn_healing_leaf_pre` | `0.994` | `1.000` | `0.782` | `1.000` |
+| `tetsu_spar_vahn_string_pre` | `0.971` | `0.973` | `0.971` | `0.973` |
+| `tetsu_spar_tetsu_attack_pre` | `0.977` | `0.982` | `0.977` | `0.982` |
 
-On the recording's steps every cue of all five keys on retail's voice, in retail's order, within a
-vsync. Levels agree to `0.05` dB. The `cast` and `cast_core` columns run on the engine's own
-clock, where a strike loop's frames cost up to a step more or less than Mednafen's, so a string of
-a dozen cues drifts several vsyncs and no one offset fits it.
+On the recording's steps every cue of all seven keys on retail's voice with retail's registers, in
+retail's order, within a vsync of one offset. Levels agree to `0.05` dB. What is left there is a
+single vsync on a cue or two whose frame's work ends near its second blank (`526` hblanks): the track
+carries the frame's time with the GPU's wait in it, and the ring drains ahead of that wait.
+
+The `cast` and `cast_core` columns run on the engine's own clock, where a strike loop's frames cost
+up to a step more or less than Mednafen's. A string of a dozen cues then drifts several vsyncs, and
+no one offset fits it. Vahn's string stands `5` vsyncs early there, outside the fit's reach, and its
+low figures are that offset alone: the cue ledger pairs all `18` of its cues within a vsync of it.
 
 Over the `44` s from Vahn's string the `mix` row covers the kill, the victory pose and its voice, the
 results and the field's return. The voice is retail's in sample, pitch and volume. It depends on the
