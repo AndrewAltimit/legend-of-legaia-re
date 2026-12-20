@@ -1110,6 +1110,28 @@ fn retail_point_card_cursor_reaches_the_ally_and_strikes_them() {
     );
 }
 
+/// A step that moved the item window's enemy cursor leaves the cancel unread
+/// for the sixteen frames its glide runs (`beq s4,zero` at `0x801D2544`).
+#[test]
+fn the_item_enemy_cursors_cancel_waits_out_a_steps_glide() {
+    use legaia_engine_menus::inventory_use::InventoryUseState;
+    use legaia_engine_system::input::PadButton;
+    let mut world = point_card_world(false);
+    item_press(&mut world, PadButton::Cross);
+    item_press(&mut world, PadButton::Left);
+    assert_eq!(item_cursor(&world), 0, "the step moved");
+    let taken = (1..=24).find(|_| {
+        world.set_pad(0);
+        world.set_pad(PadButton::Circle.mask());
+        world.tick_battle_item_menu();
+        !matches!(
+            world.battle.item_menu.as_ref().map(|m| m.state),
+            Some(InventoryUseState::TargetSelect { .. })
+        )
+    });
+    assert_eq!(taken, Some(16));
+}
+
 /// The fix (default): the picker walks the monster row only; Left from the
 /// lone monster stays on it.
 #[test]

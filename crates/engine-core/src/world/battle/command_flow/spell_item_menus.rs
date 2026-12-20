@@ -739,7 +739,8 @@ impl World {
     /// - One enemy (`0x5B`, `0x801D23F0..0x801D2584`): Right, then Left,
     ///   each stepping the ring `FUN_801D8D00` and ending the frame only when
     ///   the target moved; then Up or Down with no side direction (under the
-    ///   directional entry) or the confirm mask commits; then the cancel mask.
+    ///   directional entry) or the confirm mask commits; then the cancel mask,
+    ///   unread while a moved step's glide runs (`beq s4,zero` at `0x801D2544`).
     /// - One ally (`0x64`, `0x801D2A00..0x801D2B38`): the cancel mask first;
     ///   then, with more than one member seated, Left steps the seat up and
     ///   Right down; then Up / Down or the confirm commits.
@@ -768,6 +769,7 @@ impl World {
         let cross_entry = self.toggles.battle_command
             == legaia_engine_system::option_values::BattleCommandOpt::CrossButton;
         let commit = cross || (!cross_entry && (up || down) && !(left || right));
+        self.battle.item_cancel_hold = self.battle.item_cancel_hold.saturating_sub(1);
         match menu.state {
             InventoryUseState::AllPartyConfirm { .. }
             | InventoryUseState::AllEnemiesConfirm { .. } => Some(if circle {
@@ -833,6 +835,8 @@ impl World {
                         item_cursor,
                         cursor: next,
                     };
+                    self.battle.item_cancel_hold =
+                        legaia_engine_battle::target_picker::STEP_CANCEL_HOLD_FRAMES;
                     self.push_battle_ui_cue(
                         legaia_engine_battle_loop::ui_cues::BattleUiCue::Cursor,
                     );
@@ -840,13 +844,14 @@ impl World {
                 }
                 Some(if commit {
                     Some(In::Confirm)
-                } else if circle {
+                } else if circle && self.battle.item_cancel_hold == 0 {
                     Some(In::Cancel)
                 } else {
                     None
                 })
             }
             _ => {
+                self.battle.item_cancel_hold = 0;
                 // Off the picker: the next entry builds its ring afresh, as
                 // retail's window does each time it opens the arm.
                 self.battle.item_enemy_ring = None;
@@ -966,14 +971,15 @@ impl World {
             .item_enemy_ring
             .map(|r| r.ring)
             .unwrap_or_default();
-        let mode = if right {
-            Some(TargetCycle::Next)
-        } else if left {
-            Some(TargetCycle::Prev)
-        } else {
-            None
-        };
-        if let Some(mode) = mode {
+        // Right, then Left, each ending the frame only when the seat moved
+        // (`bne s0,v0` at `0x801D2428` / `0x801D2460`).
+        for mode in [
+            right.then_some(TargetCycle::Next),
+            left.then_some(TargetCycle::Prev),
+        ]
+        .into_iter()
+        .flatten()
+        {
             let here = menu
                 .targets
                 .get(cursor)
@@ -985,13 +991,15 @@ impl World {
                     item_cursor,
                     cursor: row,
                 };
+                self.battle.item_cancel_hold =
+                    legaia_engine_battle::target_picker::STEP_CANCEL_HOLD_FRAMES;
                 self.push_battle_ui_cue(legaia_engine_battle_loop::ui_cues::BattleUiCue::Cursor);
+                return None;
             }
-            return None;
         }
         if commit {
             Some(In::Confirm)
-        } else if circle {
+        } else if circle && self.battle.item_cancel_hold == 0 {
             Some(In::Cancel)
         } else {
             None

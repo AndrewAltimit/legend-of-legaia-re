@@ -532,6 +532,10 @@ pub struct BattleState {
     /// (`WorldToggles::enemy_item_cursor_fix` off), built as the picker
     /// opens; `None` off the picker.
     pub item_enemy_ring: Option<legaia_engine_menus::inventory_use::RetailEnemyRing>,
+    /// Frames the item window's enemy cursor (`0x5B`) leaves the cancel
+    /// unread after a step that moved
+    /// ([`legaia_engine_battle::target_picker::STEP_CANCEL_HOLD_FRAMES`]).
+    pub item_cancel_hold: u8,
     /// Active spell submenu for the player-driven battle, opened when the
     /// player picks **Magic** from the command menu. `Some` while the player
     /// browses spells / picks a target (both the action SM and
@@ -2366,6 +2370,7 @@ impl BattleState {
             command: None,
             item_menu: None,
             item_enemy_ring: None,
+            item_cancel_hold: 0,
             spell_menu: None,
             arts_menu: None,
             arts_input: None,

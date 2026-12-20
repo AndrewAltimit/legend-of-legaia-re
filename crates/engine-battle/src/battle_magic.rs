@@ -17,7 +17,8 @@
 
 use crate::spells::{SpellCatalog, SpellTarget};
 use crate::target_picker::{
-    CursorRow, PickerInput, PickerOutcome, SlotState, TargetKind, TargetPickerSession,
+    CursorRow, PickerInput, PickerOutcome, STEP_CANCEL_HOLD_FRAMES, SlotState, TargetKind,
+    TargetPickerSession,
 };
 
 /// Map a spell's [`SpellTarget`] shape onto the target-picker kind.
@@ -319,7 +320,8 @@ pub fn vertical_commit(ev: BattleSpellInput) -> bool {
 /// One frame of a one-target sub-cursor, in retail's test order. The enemy
 /// cursor (`0x5C`, `0x801D2590..0x801D26EC`) tests Right, then Left, each
 /// stepping the ring and ending the frame only when the target moved, then
-/// the confirm (or an Up / Down, [`vertical_commit`]), then the cancel. The
+/// the confirm (or an Up / Down, [`vertical_commit`]), then the cancel,
+/// which a step that moved leaves unread for [`STEP_CANCEL_HOLD_FRAMES`]. The
 /// party cursor (`0x65`, `0x801D2B3C..0x801D2DB0`) tests the cancel first,
 /// then Left and Right, which step the seat over the whole seated party
 /// ([`TargetPickerSession::step_party_seat`]; not with a party of one), then
@@ -338,6 +340,7 @@ fn step_sub_cursor(picker: &mut TargetPickerSession, ev: BattleSpellInput, party
             row: CursorRow::Enemy,
             ..
         } => {
+            picker.cancel_hold = picker.cancel_hold.saturating_sub(1);
             let at = picker.state();
             if ev.right {
                 picker.input(side(false, true));
@@ -345,13 +348,15 @@ fn step_sub_cursor(picker: &mut TargetPickerSession, ev: BattleSpellInput, party
             if picker.state() == at && ev.left {
                 picker.input(side(true, false));
             }
-            if picker.state() == at {
+            if picker.state() != at {
+                picker.cancel_hold = STEP_CANCEL_HOLD_FRAMES;
+            } else {
                 if commit {
                     picker.input(PickerInput {
                         cross: true,
                         ..PickerInput::default()
                     });
-                } else if ev.circle {
+                } else if ev.circle && picker.cancel_hold == 0 {
                     picker.input(PickerInput {
                         circle: true,
                         ..PickerInput::default()

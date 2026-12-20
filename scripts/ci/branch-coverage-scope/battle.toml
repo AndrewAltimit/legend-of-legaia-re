@@ -44,51 +44,39 @@ reason = "The ring's Attack arm forks on the Select Attack option word 0x800846C
 
 [[arm]]
 entry = "0x801D0748"
-range = "0x801D2544..0x801D2544"
-verdict = "unported"
-reason = "The item enemy cursor 0x5B reads its cancel only with no glide live in ctx[+0x11B4] (s4, 0x801D0C64). Only the arts pennants glide under the flag 0 that leaves the pass ungated, and the engine tracks them inside the arts session alone (ArtsCommandInputSession::cancel_held); a pennant still sliding when another member's item cursor opens has no port."
-
-[[arm]]
-entry = "0x801D0748"
-range = "0x801D26D8..0x801D26D8"
-verdict = "unported"
-reason = "The magic enemy cursor 0x5C's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
-
-[[arm]]
-entry = "0x801D0748"
 range = "0x801D278C..0x801D278C"
-verdict = "unported"
-reason = "The item all-enemies confirm 0x5D's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The item all-enemies confirm 0x5D's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D28C0..0x801D28C0"
-verdict = "unported"
-reason = "The magic all-enemies confirm 0x5E's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The magic all-enemies confirm 0x5E's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2A00..0x801D2A00"
-verdict = "unported"
-reason = "The item ally cursor 0x64's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The item ally cursor 0x64's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2B3C..0x801D2B3C"
-verdict = "unported"
-reason = "The magic ally cursor 0x65's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The magic ally cursor 0x65's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2DB4..0x801D2DB4"
-verdict = "unported"
-reason = "The item all-allies confirm 0x66's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The item all-allies confirm 0x66's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2EF4..0x801D2EF4"
-verdict = "unported"
-reason = "The magic all-allies confirm 0x67's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The magic all-allies confirm 0x67's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801E09F8"
