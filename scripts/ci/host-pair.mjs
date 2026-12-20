@@ -402,6 +402,9 @@ const MODES = {
   enhanced: { native: [], boxes: [] },
   psx_only: { native: ['--psx-render'], boxes: ['play-psx-render'] },
   retail_only: { native: ['--retail'], boxes: ['play-retail-mode'] },
+  /* PSX rasterisation with one enhanced pass off, where `psx_only` parts and `retail` does not. */
+  psx_no_lighting: { native: ['--psx-render', '--no-dynamic-lighting'], boxes: ['play-psx-render'], unboxes: ['play-dyn-light'] },
+  psx_no_ssao: { native: ['--psx-render', '--no-ssao'], boxes: ['play-psx-render'], unboxes: ['play-ssao'] },
   /* Enhanced with one pass off on both hosts: splits a pixel difference by the pass behind it. */
   no_ssao: { native: ['--no-ssao'], boxes: [], unboxes: ['play-ssao'] },
   no_lighting: { native: ['--no-dynamic-lighting'], boxes: [], unboxes: ['play-dyn-light'] },

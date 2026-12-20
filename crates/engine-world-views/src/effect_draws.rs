@@ -662,6 +662,52 @@ pub fn part_seen_mesh(
     Some(m)
 }
 
+/// The normal enhanced lighting reads at each vertex of an object-space
+/// mesh: its smoothed mesh normal, or where that is the zero sentinel (a
+/// double-sided part's paired copies cancel in the smoothing; a colour mesh
+/// has none, `normals` empty) the facet's. The window's shaders take that
+/// facet off the object-space position themselves (`vram_mesh.wgsl`,
+/// `color_mesh.wgsl`), so this serves a mesh whose positions stop being the
+/// object's: one the page bakes into a stream, and one whose corners the GTE
+/// placement moves to the world or to eye space, where the facet turns with
+/// the camera. Per vertex over the triangles that hold it, one facet on a
+/// planar quad.
+pub fn facet_normals(
+    positions: &[[f32; 3]],
+    normals: &[[f32; 3]],
+    indices: &[u32],
+) -> Vec<[f32; 3]> {
+    use glam::Vec3;
+    let mut out: Vec<[f32; 3]> = (0..positions.len())
+        .map(|i| normals.get(i).copied().unwrap_or([0.0; 3]))
+        .collect();
+    let need: Vec<bool> = out
+        .iter()
+        .map(|&n| Vec3::from(n).length_squared() < 1e-8)
+        .collect();
+    if !need.contains(&true) {
+        return out;
+    }
+    let mut acc = vec![Vec3::ZERO; positions.len()];
+    for tri in indices.as_chunks::<3>().0 {
+        let v = tri.map(|i| i as usize);
+        if v.iter().any(|&i| i >= positions.len()) || !v.iter().any(|&i| need[i]) {
+            continue;
+        }
+        let [a, b, c] = v.map(|i| Vec3::from(positions[i]));
+        let f = (b - a).cross(c - a);
+        for i in v {
+            acc[i] += f;
+        }
+    }
+    for (i, n) in out.iter_mut().enumerate() {
+        if need[i] {
+            *n = acc[i].normalize_or_zero().to_array();
+        }
+    }
+    out
+}
+
 /// The live effect layer's 3D draws for this frame, by source.
 #[derive(Debug, Clone, Default)]
 pub struct FxModelDraws {

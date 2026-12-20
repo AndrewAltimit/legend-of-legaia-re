@@ -75,6 +75,7 @@ rule a pixel difference comes from.
 | `retail`, `enhanced` | the retail rules, or the default enhancements |
 | `no_ssao`, `no_lighting`, `no_fog`, `no_fade`, `no_shadows` | `enhanced` with one pass off |
 | `psx_only`, `retail_only` | one of retail mode's two switches: rasterisation, or gameplay rules |
+| `psx_no_lighting`, `psx_no_ssao` | `psx_only` with one enhanced pass off |
 | `fog_bloom` | the two passes that are off by default, turned on |
 | `dusk`, `night` | enhanced lighting at a fixed time of day, which lights the lamps, windows and halos that `auto` leaves off in daylight |
 | `smaa`, `fxaa`, `taa`, `sharpen_vivid`, `bilinear`, `xbr` | one post pass or texture filter that is off by default |

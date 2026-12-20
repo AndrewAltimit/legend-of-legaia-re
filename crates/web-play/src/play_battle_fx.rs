@@ -42,6 +42,7 @@
 use crate::runtime::LegaiaRuntime;
 use legaia_engine_camera::psx_camera::{WORLD_FLIP, mat4_mul, mat4_scale};
 use legaia_engine_mode::mode::SceneMode;
+use legaia_engine_world_views::effect_draws::facet_normals;
 use wasm_bindgen::prelude::*;
 
 /// Retail 4x uniform battle world scale - the shared value both hosts read
@@ -153,7 +154,7 @@ pub(crate) struct BattleFxFrame {
     /// outline strips (draw the flat colour).
     pub flat: Vec<u8>,
     /// Per-vertex normal, `3 x f32`: the normal the native pass lights the
-    /// same vertex with ([`native_normals`]), in the mesh's own object frame
+    /// same vertex with ([`facet_normals`]), in the mesh's own object frame
     /// and not turned by its model matrix, as the native shader reads it. A
     /// billboard quad takes the native one face normal (`right x up` in the
     /// native frame). The enhanced light reads it; smoothed over the baked
@@ -464,47 +465,23 @@ fn unit(n: [f32; 3]) -> [f32; 3] {
     }
 }
 
-/// The normal the native pass lights each vertex of an object-space mesh
-/// with: its smoothed mesh normal, or where that is the zero sentinel (a
-/// double-sided part's paired copies cancel in the smoothing) the facet the
-/// native shader falls back to, `cross(dpdx, dpdy)` of the object-space
-/// position (`vram_mesh.wgsl`, `color_mesh.wgsl`). A baked vertex has only
-/// its world position on the page, so the fallback is taken here, per vertex
-/// over the triangles that hold it (one facet on a planar quad).
-fn native_normals(positions: &[[f32; 3]], normals: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
-    let mut out: Vec<[f32; 3]> = (0..positions.len())
-        .map(|i| normals.get(i).copied().unwrap_or([0.0; 3]))
-        .collect();
-    let zero = |n: &[f32; 3]| n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-8;
-    let need: Vec<bool> = out.iter().map(zero).collect();
-    if !need.iter().any(|&z| z) {
-        return out;
-    }
-    let mut acc = vec![[0.0f32; 3]; positions.len()];
-    for tri in indices.as_chunks::<3>().0 {
-        let [a, b, c] = tri.map(|i| i as usize);
-        if a.max(b).max(c) >= positions.len() || !(need[a] || need[b] || need[c]) {
-            continue;
-        }
-        let f = face_cross(positions[a], positions[b], positions[c]);
-        for v in [a, b, c] {
-            acc[v] = [acc[v][0] + f[0], acc[v][1] + f[1], acc[v][2] + f[2]];
-        }
-    }
-    for (i, n) in out.iter_mut().enumerate() {
-        if need[i] {
-            *n = unit(acc[i]);
-        }
-    }
-    out
-}
-
 /// Bake a per-frame mesh into the billboard stream through `model` (the
 /// page's model list addresses library meshes by index, so a mesh only this
 /// frame has rides the stream instead).
 fn bake_mesh(frame: &mut BattleFxFrame, model: &[f32; 16], m: &legaia_tmd::mesh::VramMesh) {
+    let normals = facet_normals(&m.positions, &m.normals, &m.indices);
+    bake_mesh_lit(frame, model, m, &normals);
+}
+
+/// [`bake_mesh`] under `normals` the caller took, off the object's own
+/// corners, before the GTE's placement moved them.
+fn bake_mesh_lit(
+    frame: &mut BattleFxFrame,
+    model: &[f32; 16],
+    m: &legaia_tmd::mesh::VramMesh,
+    normals: &[[f32; 3]],
+) {
     let base = (frame.positions.len() / 3) as u32;
-    let normals = native_normals(&m.positions, &m.normals, &m.indices);
     for (i, p) in m.positions.iter().enumerate() {
         let w = [
             model[0] * p[0] + model[4] * p[1] + model[8] * p[2] + model[12],
@@ -529,7 +506,7 @@ fn bake_color_mesh(frame: &mut BattleFxFrame, model: &[f32; 16], m: &legaia_tmd:
     let base = (frame.positions.len() / 3) as u32;
     // The native colour mesh carries no normals: each prim lights off its
     // object-space facet.
-    let normals = native_normals(&m.positions, &[], &m.indices);
+    let normals = facet_normals(&m.positions, &[], &m.indices);
     for (i, p) in m.positions.iter().enumerate() {
         let w = [
             model[0] * p[0] + model[4] * p[1] + model[8] * p[2] + model[12],
@@ -583,11 +560,12 @@ fn push_fx_models(
             && let Some(mut m) =
                 legaia_engine_world_views::effect_draws::part_seen_mesh(world, p, Some(cam))
         {
+            let normals = facet_normals(&m.positions, &m.normals, &m.indices);
             let model = p
                 .gte
                 .as_ref()
                 .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
-            bake_mesh(frame.bake_target(p.far_corner), &model, &m);
+            bake_mesh_lit(frame.bake_target(p.far_corner), &model, &m, &normals);
             continue;
         }
         if !p.draw.draws_rest_mesh()
@@ -728,10 +706,11 @@ impl LegaiaRuntime {
                         &mat4_mul(&cam, &n.model),
                     );
                 }
+                let normals = facet_normals(&m.positions, &m.normals, &m.indices);
                 if let Some(g) = &n.gte {
                     model = mat4_mul(&outer, &g.apply(&mut m.positions));
                 }
-                bake_mesh(target, &model, &m);
+                bake_mesh_lit(target, &model, &m, &normals);
             } else {
                 bake_mesh(target, &model, &n.mesh);
             }

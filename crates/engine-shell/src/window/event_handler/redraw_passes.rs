@@ -1425,7 +1425,21 @@ impl PlayWindowApp {
         // `positions` in place of the mesh's own: a GTE-placed node's
         // corners, placed into a buffer the frame reuses rather than a clone
         // of the whole mesh.
-        let upload_at = |positions: &[[f32; 3]], vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
+        // Under enhanced lighting it is lit by the object's own facets, taken
+        // before the corners move (`effect_draws::facet_normals`).
+        let lit_normals = |m: &legaia_tmd::mesh::VramMesh| {
+            self.dynamic_lighting.then(|| {
+                legaia_engine_world_views::effect_draws::facet_normals(
+                    &m.positions,
+                    &m.normals,
+                    &m.indices,
+                )
+            })
+        };
+        let upload_at = |positions: &[[f32; 3]],
+                         normals: &[[f32; 3]],
+                         vmesh: &legaia_tmd::mesh::VramMesh,
+                         what: &str| {
             if vmesh.indices.is_empty() {
                 return None;
             }
@@ -1433,7 +1447,7 @@ impl PlayWindowApp {
                 positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
-                &vmesh.normals,
+                normals,
                 &vmesh.colors,
                 &vmesh.indices,
             ) {
@@ -1445,7 +1459,7 @@ impl PlayWindowApp {
             }
         };
         let upload = |vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
-            upload_at(&vmesh.positions, vmesh, what)
+            upload_at(&vmesh.positions, &vmesh.normals, vmesh, what)
         };
         let effect_model_draws = lists
             .effect_models
@@ -1471,6 +1485,11 @@ impl PlayWindowApp {
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
+                if p.gte.is_some()
+                    && let Some(n) = lit_normals(&vmesh)
+                {
+                    vmesh.normals = n;
+                }
                 let mvp = match (p.gte.as_ref(), eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
                     (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
                     _ => None,
@@ -1560,7 +1579,9 @@ impl PlayWindowApp {
             } else {
                 &mesh.positions[..]
             };
-            if let Some(m) = upload_at(positions, mesh, what) {
+            let lit = placed.then(|| lit_normals(mesh)).flatten();
+            let normals = lit.as_deref().unwrap_or(&mesh.normals);
+            if let Some(m) = upload_at(positions, normals, mesh, what) {
                 part_draws.push((m, mvp, n.far_corner));
                 if shadow && let Some(seat) = n.seat {
                     shadow_seats.insert(seat);
