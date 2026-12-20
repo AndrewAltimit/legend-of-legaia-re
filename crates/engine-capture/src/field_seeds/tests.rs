@@ -27,12 +27,14 @@ fn walker_seeds_round_trip_through_their_env_form() {
 fn morph_seeds_round_trip_through_their_env_form() {
     let m = vec![
         MorphSeed {
+            lanes: vec![(5, 51, 51), (6, 4096, 81)],
             flat: 7,
             weights: vec![0x1000, 0x0C5A, 0],
             done_mask: 0x8000_0003,
             env: 0x5015,
         },
         MorphSeed {
+            lanes: Vec::new(),
             flat: 0x45,
             weights: vec![0x10],
             done_mask: 0,

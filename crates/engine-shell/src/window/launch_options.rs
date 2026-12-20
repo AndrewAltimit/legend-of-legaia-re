@@ -788,10 +788,20 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::retail_object_tilts`), stood on the
     /// capture frame (`World::seed_placement_tilt`).
     pub seat_tilts: Vec<(u16, i16, i16)>,
+    /// `LEGAIA_SEAT_OBJECT_SCALES=<flat>:<scale>,..`: a retail state's field
+    /// actors' render scales as the displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_object_scales`), stood on the
+    /// capture frame (`World::seed_actor_scale`).
+    pub seat_scales: Vec<(u16, u16)>,
+    /// `LEGAIA_SEAT_OBJECT_HEADINGS=<flat>:<heading>,..`: a retail state's
+    /// field actors' headings as the displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_object_headings`), stood on
+    /// the capture frame for the placed objects (`World::seed_object_heading`).
+    pub seat_object_headings: Vec<(u16, u16)>,
     /// `LEGAIA_SEAT_TINTS=<flat>:<colour>:<blend>,..`: a retail state's
     /// placements a ramp-pool slot tints, both words as the displayed frame
     /// drew them (`legaia_parity::retail_compare::retail_actor_tints`), stood
-    /// on the capture frame (`World::seed_npc_tint`).
+    /// on the capture frame (`World::seed_actor_tint`).
     pub seat_tints: Vec<(u16, u32, u16)>,
     /// `LEGAIA_SEAT_PANEL=<fields>`: a retail state's live image-panel
     /// widget (`legaia_parity::retail_compare::retail_panel`), installed on
@@ -2203,6 +2213,12 @@ impl ScreenshotConfig {
                 .unwrap_or_default(),
             seat_tilts: std::env::var("LEGAIA_SEAT_TILTS")
                 .map(|v| legaia_engine_capture::field_seeds::tilts_from_env(&v))
+                .unwrap_or_default(),
+            seat_object_headings: std::env::var("LEGAIA_SEAT_OBJECT_HEADINGS")
+                .map(|v| legaia_engine_capture::field_seeds::scales_from_env(&v))
+                .unwrap_or_default(),
+            seat_scales: std::env::var("LEGAIA_SEAT_OBJECT_SCALES")
+                .map(|v| legaia_engine_capture::field_seeds::scales_from_env(&v))
                 .unwrap_or_default(),
             seat_tints: std::env::var("LEGAIA_SEAT_TINTS")
                 .map(|v| legaia_engine_capture::field_seeds::tints_from_env(&v))

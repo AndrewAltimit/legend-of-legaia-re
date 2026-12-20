@@ -152,7 +152,7 @@ impl PlayWindowApp {
                 }
                 sc.seat_return_rebinds.set(rebound);
                 for m in &seat.morphs {
-                    world.seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+                    world.seed_field_morph(m.flat, &m.weights, &m.lanes, m.done_mask, m.env);
                 }
                 if let Some(c) = seat.player_clip {
                     world.seed_player_clip(c.clip, c.cursor, c.flags, c.rate, c.record == 1);
@@ -666,8 +666,24 @@ impl PlayWindowApp {
                         .world
                         .seed_placement_tilt(flat, pitch, roll);
                 }
+                for &(flat, h) in &sc.seat_object_headings {
+                    if let Some(was) = self.session.host.world.seed_object_heading(flat, h)
+                        && was != h
+                    {
+                        eprintln!("capture seat: object {flat} heading {was} -> {h}");
+                    }
+                }
+                for &(flat, scale) in &sc.seat_scales {
+                    if let Some(was) = self.session.host.world.seed_actor_scale(flat, scale)
+                        && was != scale
+                    {
+                        eprintln!("capture seat: actor {flat} scale {was} -> {scale}");
+                    }
+                }
                 for &(flat, colour, blend) in &sc.seat_tints {
-                    self.session.host.world.seed_npc_tint(flat, colour, blend);
+                    if self.session.host.world.seed_actor_tint(flat, colour, blend) {
+                        eprintln!("capture seat: actor {flat} tint {colour:08x} / {blend}");
+                    }
                 }
                 for w in &sc.seat_walkers {
                     self.session
@@ -679,6 +695,7 @@ impl PlayWindowApp {
                     self.session.host.world.seed_field_morph(
                         m.flat,
                         &m.weights,
+                        &m.lanes,
                         m.done_mask,
                         m.env,
                     );

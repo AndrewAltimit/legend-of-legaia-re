@@ -277,6 +277,26 @@ pub fn tilts_from_env(v: &str) -> Vec<(u16, i16, i16)> {
         .collect()
 }
 
+/// `LEGAIA_SEAT_OBJECT_SCALES`: `flat:scale`, `,`-joined - each field
+/// actor's render scale (`+0x72`, `4096` = 1.0).
+pub fn scales_env(scales: &[(u16, u16)]) -> String {
+    scales
+        .iter()
+        .map(|(f, s)| format!("{f}:{s}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Inverse of [`scales_env`]; a malformed entry is dropped.
+pub fn scales_from_env(v: &str) -> Vec<(u16, u16)> {
+    v.split(',')
+        .filter_map(|e| {
+            let (f, s) = e.split_once(':')?;
+            Some((f.trim().parse().ok()?, s.trim().parse().ok()?))
+        })
+        .collect()
+}
+
 /// `LEGAIA_SEAT_TINTS`: `flat:colour:blend`, `,`-joined - each placement's
 /// draw tint, the GTE far colour `+0x74` (`0xBBGGRR`) and its `IR0` `+0x78`.
 pub fn tints_env(tints: &[(u16, u32, u16)]) -> String {
@@ -338,11 +358,15 @@ pub fn walkers_from_env(v: &str) -> Vec<WalkerSeed> {
 /// One field actor's live VDF morph envelope (op `0x4B`,
 /// `legaia_engine_core::world::npc_morph`): its flat MAN index `+0x50`, the
 /// lane weights `+0xA0 + i*2` over its `+0x6C` lanes, the lane-done mask
-/// `+0x7C` and the envelope control word `+0x62`.
+/// `+0x7C` and the envelope control word `+0x62`. `lanes` is each lane's arm
+/// (`+0xB0 + i` sub-entry, `+0xB8` / `+0xC8` ramp rates): a script armed them,
+/// so where the record that ran it has ended a card load does not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MorphSeed {
     pub flat: u16,
     pub weights: Vec<u16>,
+    /// `(sub-entry, up, down)` per lane; empty leaves the engine's arm alone.
+    pub lanes: Vec<(u8, u16, u16)>,
     pub done_mask: u32,
     pub env: u16,
 }
@@ -433,7 +457,7 @@ pub fn morphs_env(m: &[MorphSeed]) -> String {
     m.iter()
         .map(|s| {
             format!(
-                "{:x}:{}:{:x}:{:x}",
+                "{:x}:{}:{:x}:{:x}:{}",
                 s.flat,
                 s.weights
                     .iter()
@@ -441,14 +465,19 @@ pub fn morphs_env(m: &[MorphSeed]) -> String {
                     .collect::<Vec<_>>()
                     .join("/"),
                 s.done_mask,
-                s.env
+                s.env,
+                s.lanes
+                    .iter()
+                    .map(|(i, u, d)| format!("{i:x}.{u:x}.{d:x}"))
+                    .collect::<Vec<_>>()
+                    .join("/"),
             )
         })
         .collect::<Vec<_>>()
         .join(";")
 }
 
-/// Parse [`morphs_env`].
+/// Parse [`morphs_env`]. The lanes field may be missing or empty.
 pub fn morphs_from_env(v: &str) -> Vec<MorphSeed> {
     v.split(';')
         .filter_map(|e| {
@@ -461,9 +490,24 @@ pub fn morphs_from_env(v: &str) -> Vec<MorphSeed> {
                 .collect::<Option<Vec<u16>>>()?;
             let done_mask = u32::from_str_radix(f.next()?, 16).ok()?;
             let env = u16::from_str_radix(f.next()?, 16).ok()?;
+            let lanes = f
+                .next()
+                .unwrap_or_default()
+                .split('/')
+                .filter(|l| !l.is_empty())
+                .map(|l| {
+                    let mut p = l.split('.');
+                    Some((
+                        u8::from_str_radix(p.next()?, 16).ok()?,
+                        u16::from_str_radix(p.next()?, 16).ok()?,
+                        u16::from_str_radix(p.next()?, 16).ok()?,
+                    ))
+                })
+                .collect::<Option<Vec<_>>>()?;
             Some(MorphSeed {
                 flat,
                 weights,
+                lanes,
                 done_mask,
                 env,
             })

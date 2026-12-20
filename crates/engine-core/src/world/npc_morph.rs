@@ -89,10 +89,22 @@ impl World {
     /// the lane weights `+0xA0 + i*2`, the lane-done mask `+0x7C` and the
     /// envelope control word `+0x62`. Where an envelope stands is time since
     /// the op-`0x4B` arm (`town01`'s shoreline objects run a tide that
-    /// carries the sea up the beach and back), which no seed replays. Only a
-    /// morph the engine armed itself is written; the lanes' sub-entries and
-    /// ramp rates stay the engine's.
-    pub fn seed_field_morph(&mut self, flat: u16, weights: &[u16], done_mask: u32, env: u16) {
+    /// carries the sea up the beach and back), which no seed replays.
+    ///
+    /// `lanes` is each lane's `(sub-entry, up, down)`. The arm is the
+    /// record's that ran it, so where that record has ended the engine's
+    /// actor holds another set or none: it is armed on retail's. `conc3`
+    /// `P2[10]` arms the Mist spring (flats `12`, `17`, `18`), and a card
+    /// load past it stands the spring dry. An empty `lanes` writes only a
+    /// morph the engine armed itself.
+    pub fn seed_field_morph(
+        &mut self,
+        flat: u16,
+        weights: &[u16],
+        lanes: &[(u8, u16, u16)],
+        done_mask: u32,
+        env: u16,
+    ) {
         let Some(ci) = self
             .field_vm
             .channels
@@ -110,6 +122,24 @@ impl World {
                 Err(_) => return,
             }
         };
+        let held = self.field_morph_lanes(owner).is_some_and(|l| {
+            l.iter()
+                .map(|(id, _)| id)
+                .eq(lanes.iter().map(|(id, _, _)| id))
+        });
+        let envelope_up = self.field_vm.channels[ci].ctx.flags & STATUS_FLAG_ENVELOPE_ACTIVE != 0;
+        if !lanes.is_empty() && !(envelope_up && held) {
+            let st = self.npcs.morphs.entry(owner).or_default();
+            for (i, &(id, up, down)) in lanes.iter().take(vdf_morph::ACTOR_MORPH_LANES).enumerate()
+            {
+                st.anim_block_u8_set(0x04 + i, id);
+                st.anim_block_u16_set(0x0C + i * 2, up);
+                st.anim_block_u16_set(0x1C + i * 2, down);
+            }
+            st.keyframe_count = lanes.len().min(vdf_morph::ACTOR_MORPH_LANES) as u8;
+            st.flags |= STATUS_FLAG_ENVELOPE_ACTIVE;
+            self.field_vm.channels[ci].ctx.flags |= STATUS_FLAG_ENVELOPE_ACTIVE;
+        }
         let Some(st) = self.npcs.morphs.get_mut(&owner) else {
             return;
         };

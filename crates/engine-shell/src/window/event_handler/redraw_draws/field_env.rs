@@ -480,33 +480,36 @@ impl<'m> DrawCtx<'_, 'm> {
                 // all: the lanes ride the drawn model
                 // (`World::object_morph_draw_slots`) - `vell`'s Bridge
                 // Grass grows as the swapped-in bridge.
-                let swapped = object_swaps
+                let swapped_idx = object_swaps
                     .get(di)
                     .copied()
                     .flatten()
-                    .and_then(|id| app.field_pack_meshes.get(id).copied().flatten())
-                    .and_then(|m| {
-                        store
-                            .field_morph_live
-                            .get(&m)
-                            .or_else(|| store.meshes.get(m))
-                    });
+                    .and_then(|id| app.field_pack_meshes.get(id).copied().flatten());
                 // A placed object whose own morph lanes part from the
                 // slot's shared morph draws its own staged mesh
                 // (`World::object_morph_splits`): retail stages each actor's
-                // lanes onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`).
+                // lanes onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`),
+                // into the model the actor draws now, a swapped-in one
+                // included.
                 let own_morph = if store.field_morph_obj.is_empty() {
                     None
                 } else {
                     // The draw's bind record keys the morph owner.
                     let rec = app.field_placement_records.get(di).copied().flatten();
+                    let drawn = swapped_idx.unwrap_or(*mesh_idx);
                     rec.and_then(|r| u16::try_from(r).ok()).and_then(|rec| {
-                        let sig = store.field_morph_obj.get(&(rec, *mesh_idx))?;
-                        store.field_morph_sig.get(&(*mesh_idx, *sig))
+                        let sig = store.field_morph_obj.get(&(rec, drawn))?;
+                        store.field_morph_sig.get(&(drawn, *sig))
                     })
                 };
-                let mesh = swapped
-                    .or(own_morph)
+                let swapped = swapped_idx.and_then(|m| {
+                    store
+                        .field_morph_live
+                        .get(&m)
+                        .or_else(|| store.meshes.get(m))
+                });
+                let mesh = own_morph
+                    .or(swapped)
                     .or_else(|| store.field_morph_live.get(mesh_idx))
                     .or_else(|| {
                         store

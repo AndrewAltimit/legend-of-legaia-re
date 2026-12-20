@@ -420,6 +420,14 @@ pub struct RetailObs {
     /// drew them ([`retail_object_tilts`]), handed to the image child as
     /// `LEGAIA_SEAT_TILTS`.
     pub object_tilts: Vec<(u16, i16, i16)>,
+    /// Field actors' render scales as the displayed frame drew them
+    /// ([`retail_object_scales`]), handed to the image child as
+    /// `LEGAIA_SEAT_OBJECT_SCALES`.
+    pub object_scales: Vec<(u16, u16)>,
+    /// Field actors' headings as the displayed frame drew them
+    /// ([`retail_object_headings`]), handed to the image child as
+    /// `LEGAIA_SEAT_OBJECT_HEADINGS`.
+    pub object_headings: Vec<(u16, u16)>,
     /// Placements a ramp-pool slot tints, both words as the displayed frame
     /// drew them ([`retail_actor_tints`]), handed to the image child as
     /// `LEGAIA_SEAT_TINTS`.
@@ -1018,6 +1026,16 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            object_headings: if matches!(class, StateClass::Field) {
+                retail_object_headings(ram)
+            } else {
+                Vec::new()
+            },
+            object_scales: if matches!(class, StateClass::Field) {
+                retail_object_scales(ram)
+            } else {
+                Vec::new()
+            },
             actor_tints: if matches!(class, StateClass::Field) {
                 retail_actor_tints(ram)
             } else {
@@ -1576,6 +1594,26 @@ impl RetailObs {
         }
         if !self.object_tilts.is_empty() {
             env.push(("LEGAIA_SEAT_TILTS", tilts_env(&self.object_tilts)));
+        }
+        if !self.object_headings.is_empty() {
+            let headings: Vec<(u16, u16)> = self
+                .object_headings
+                .iter()
+                .map(|&(flat, h)| {
+                    let shown = self.displayed_actor(flat).map(|a| a.heading & 0x0FFF);
+                    (flat, shown.unwrap_or(h))
+                })
+                .collect();
+            env.push((
+                "LEGAIA_SEAT_OBJECT_HEADINGS",
+                legaia_engine_capture::field_seeds::scales_env(&headings),
+            ));
+        }
+        if !self.object_scales.is_empty() {
+            env.push((
+                "LEGAIA_SEAT_OBJECT_SCALES",
+                legaia_engine_capture::field_seeds::scales_env(&self.object_scales),
+            ));
         }
         if !self.actor_tints.is_empty() {
             env.push((

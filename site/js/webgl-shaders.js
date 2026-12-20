@@ -955,11 +955,12 @@ float fieldDroppedFloorScale(mat4 m, vec4 fa, vec4 fb, float py) {
 }
 float fieldSortedCellW(mat4 m, vec4 fa, vec4 fb) {
   if (u_curve > 0.0 || u_ground_drop > 0.0 || fa.z <= fa.x || fa.w <= fa.y) return -1.0;
-  float w0 = (m * vec4(fa.x, fb.x, fa.y, 1.0)).w;
+  /* The emitter compares SZ1..SZ3 past its last RTPS, so the first corner,
+   * (x0, z0), does not count. */
   float w1 = (m * vec4(fa.z, fb.y, fa.y, 1.0)).w;
   float w2 = (m * vec4(fa.x, fb.z, fa.w, 1.0)).w;
   float w3 = (m * vec4(fa.z, fb.w, fa.w, 1.0)).w;
-  int sz = clamp(int(floor(max(max(w0, w1), max(w2, w3)) * FIELD_SZ_PER_W + 0.5)), 0, 0xFFFF);
+  int sz = clamp(int(floor(max(w1, max(w2, w3)) * FIELD_SZ_PER_W + 0.5)), 0, 0xFFFF);
   /* A frame drawn by entry (u_gte_sat.z its primitive count): the ground
    * pass links after the actor lists and the decoration sweep, so a cell
    * stands behind every mesh primitive of its entry and ahead of the fog

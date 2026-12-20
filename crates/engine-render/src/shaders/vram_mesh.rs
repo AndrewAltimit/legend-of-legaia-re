@@ -283,8 +283,10 @@ fn field_sorted_cell_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_sca
         }
         return field_dropped_floor_depth(clip, fb, py);
     }
+    // `SZ1..SZ3` past the last `RTPS`: the first corner, `(x0, z0)`, has left
+    // the registers the emitter compares.
     let sz = max(
-        max(ground_corner_sz(fa.x, fb.x, fa.y, FIELD_SZ_PER_W), ground_corner_sz(fa.z, fb.y, fa.y, FIELD_SZ_PER_W)),
+        ground_corner_sz(fa.z, fb.y, fa.y, FIELD_SZ_PER_W),
         max(ground_corner_sz(fa.x, fb.z, fa.w, FIELD_SZ_PER_W), ground_corner_sz(fa.z, fb.w, fa.w, FIELD_SZ_PER_W)),
     );
     let bucket = (sz >> 5u) + 2;

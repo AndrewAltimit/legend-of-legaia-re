@@ -301,10 +301,13 @@ impl WalkFilm {
         // `LEGAIA_RC_NO_MORPH_SEAT=1` keeps the seed's envelopes.
         if std::env::var_os("LEGAIA_RC_NO_MORPH_SEAT").is_none() {
             for m in &retail.morphs_ram {
-                session
-                    .host
-                    .world
-                    .seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+                session.host.world.seed_field_morph(
+                    m.flat,
+                    &m.weights,
+                    &m.lanes,
+                    m.done_mask,
+                    m.env,
+                );
             }
         }
         // The ambient parts' programs where the state holds them: a part's

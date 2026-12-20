@@ -1445,28 +1445,6 @@ const RAMP_POOL: u32 = 0x801C_66A0;
 ///
 /// REF: FUN_80036D80
 pub fn retail_object_tilts(ram: &[u8]) -> Vec<(u16, i16, i16)> {
-    let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
-    let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
-    let displayed = |dest: u32, live: i16| -> i16 {
-        (1..64u32)
-            .map(|i| RAMP_POOL + i * 0x20)
-            .find(|&s| {
-                game_anchors::u16_at(ram, s + 0x1E) != 0
-                    && game_anchors::u32_at(ram, s + 4) == dest
-                    && game_anchors::u16_at(ram, s + 0x18) == 2
-            })
-            .and_then(|s| {
-                let start = game_anchors::u32_at(ram, s + 8) as i32;
-                let end = game_anchors::u32_at(ram, s + 0xC) as i32;
-                let total = game_anchors::u32_at(ram, s + 0x10) as i32;
-                let left = game_anchors::u32_at(ram, s + 0x14) as i32;
-                (total > 0).then(|| {
-                    let left = (left + back).min(total);
-                    (end + (start - end) * left / total) as i16
-                })
-            })
-            .unwrap_or(live)
-    };
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
@@ -1476,17 +1454,88 @@ pub fn retail_object_tilts(ram: &[u8]) -> Vec<(u16, i16, i16)> {
             seen.insert(flat).then(|| {
                 (
                     flat,
-                    displayed(n + 0x24, game_anchors::i16_at(ram, n + 0x24)),
-                    displayed(n + 0x28, game_anchors::i16_at(ram, n + 0x28)),
+                    displayed_ramp_word(ram, n + 0x24),
+                    displayed_ramp_word(ram, n + 0x28),
                 )
             })
         })
         .collect()
 }
 
-/// The field placements a ramp-pool slot is tinting (`+0x74` colour, kind
-/// `3`, and `+0x78` blend, kind `2`: field-VM `4C 81`, `FUN_8003C5F0`), with
-/// both words as the displayed frame drew them: `(flat, colour, blend)`.
+/// The field actors' render scales `+0x72` (`0x1000` = 1.0) as the displayed
+/// frame drew them, per flat index: what `LEGAIA_SEAT_OBJECT_SCALES` stands
+/// the engine's on. The word is the last `4C 40` a script ran on the actor,
+/// so it is history where the record that wrote it has ended: `conc3`
+/// `P2[10]` grows the Mist spring's flames (flat `18`) out of scale `0`, and
+/// `conc3_mist_night_free`, saved past it, holds them at full size where a
+/// card load keeps the bind record's `0`. A word a ramp-pool slot drives is
+/// taken back the display lag ([`retail_object_tilts`]'s law).
+///
+/// REF: FUN_8001ADA4 (0x8001B240..0x8001B28C), FUN_80036D80
+pub fn retail_object_scales(ram: &[u8]) -> Vec<(u16, u16)> {
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            seen.insert(flat)
+                .then(|| (flat, displayed_ramp_word(ram, n + 0x72) as u16))
+        })
+        .collect()
+}
+
+/// The field actors' headings (`+0x26`) as the displayed frame drew them, per
+/// flat index: what `LEGAIA_SEAT_OBJECT_HEADINGS` stands the engine's placed
+/// objects on. An object a finished record turned keeps that angle, which a
+/// card load's bind does not hold (`conc3`'s Mist pool, flat `17`, at
+/// `0xF00`). A placement's heading has its own seats
+/// ([`super::scripted_seats`]).
+pub fn retail_object_headings(ram: &[u8]) -> Vec<(u16, u16)> {
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            seen.insert(flat)
+                .then(|| (flat, displayed_ramp_word(ram, n + 0x26) as u16 & 0x0FFF))
+        })
+        .collect()
+}
+
+/// The halfword at `dest` as the displayed frame read it: a word a live
+/// ramp-pool slot drives taken back the display lag on the slot's lerp, any
+/// other as the RAM holds it ([`retail_object_tilts`]).
+fn displayed_ramp_word(ram: &[u8], dest: u32) -> i16 {
+    let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
+    (1..64u32)
+        .map(|i| RAMP_POOL + i * 0x20)
+        .find(|&s| {
+            game_anchors::u16_at(ram, s + 0x1E) != 0
+                && game_anchors::u32_at(ram, s + 4) == dest
+                && game_anchors::u16_at(ram, s + 0x18) == 2
+        })
+        .and_then(|s| {
+            let start = game_anchors::u32_at(ram, s + 8) as i32;
+            let end = game_anchors::u32_at(ram, s + 0xC) as i32;
+            let total = game_anchors::u32_at(ram, s + 0x10) as i32;
+            let left = game_anchors::u32_at(ram, s + 0x14) as i32;
+            (total > 0).then(|| {
+                let left = (left + back).min(total);
+                (end + (start - end) * left / total) as i16
+            })
+        })
+        .unwrap_or_else(|| game_anchors::i16_at(ram, dest))
+}
+
+/// The field actors' draw tints (`+0x74` colour, `+0x78` blend: field-VM
+/// `4C 81`, `FUN_8003C5F0`), both words as the displayed frame drew them:
+/// `(flat, colour, blend)`. A ramp-pool slot tints the colour under kind `3`
+/// and the blend under kind `2`. A tint whose tween is over is the result of
+/// a script that ran once, so it is listed too: `conc3` `P2[10]` cues the
+/// Mist spring's flames (flat `18`) blue and ends.
 /// The tick subtracts the frame step from `remaining` (`+0x14`) and stores
 /// the lerp of `start` / `end` by it, so the displayed frame's word is the
 /// same lerp `lag * step` higher, the install's `start` at most
@@ -1530,7 +1579,7 @@ pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
             let flat = game_anchors::u16_at(ram, n + 0x50);
             let colour = slot(n + 0x74, 3);
             let blend = slot(n + 0x78, 2);
-            if colour.is_none() && blend.is_none() || !seen.insert(flat) {
+            if !seen.insert(flat) {
                 return None;
             }
             let c = colour
@@ -1539,7 +1588,7 @@ pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
             let b = blend
                 .and_then(|s| displayed(s, false))
                 .map_or(game_anchors::u16_at(ram, n + 0x78), |v| v as u16);
-            Some((flat, c & 0x00FF_FFFF, b))
+            Some((flat, c, b))
         })
         .collect()
 }
@@ -2048,9 +2097,19 @@ fn retail_morphs_lagged(ram: &[u8], lag_frames: u16) -> Vec<MorphSeed> {
                 let done_mask = game_anchors::u32_at(ram, n + 0x7C);
                 let env = game_anchors::u16_at(ram, n + 0x62);
                 rewind_morph_weights(&mut weights, &up, &down, done_mask, env, step, lag_frames);
+                let lanes = (0..lanes)
+                    .map(|i| {
+                        (
+                            game_anchors::u8_at(ram, n + 0xB0 + i),
+                            up[i as usize] as u16,
+                            down[i as usize] as u16,
+                        )
+                    })
+                    .collect();
                 MorphSeed {
                     flat,
                     weights,
+                    lanes,
                     done_mask,
                     env,
                 }
