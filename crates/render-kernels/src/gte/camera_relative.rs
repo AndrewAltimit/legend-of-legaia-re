@@ -501,6 +501,39 @@ pub fn decoration_cell_basis(
     Some(mul3(&full_rotation_inverse(cam), &gte_to_f32(&partial)))
 }
 
+/// The model of a **placed object** whose record turns it to the camera:
+/// `model` (the actor's live spawn matrix, raw retail frame) with its linear
+/// part behind the dispatcher's skip-arm basis, its point kept. `None` for a
+/// record without the bits, or without a retail camera pose.
+///
+/// The restage `FUN_80020F88` copies the record's `+0x12 & 0x3E8` into the
+/// actor's `+0x52` (`0x80021004..0x80021010`), and the static arm of
+/// `FUN_8001ADA4` hands an actor with `+0x52 & 0x780` to `FUN_8001CF50` in
+/// place of the camera product (`0x8001B36C..0x8001B3A4`), its node matrix
+/// carrying the render scale and the angle trio. So a placed object takes the
+/// part's arm with its `6 / S_b` factor, not the decoration pass's
+/// ([`decoration_cell_basis`]).
+///
+/// REF: FUN_80020F88, FUN_8001ADA4, FUN_8001CF50
+pub fn placed_object_facing_model(
+    record_flags: u16,
+    model: &[f32; 16],
+    cam: Option<&PartCameraPose>,
+) -> Option<[f32; 16]> {
+    let prefix = camera_relative_model_prefix(
+        record_flags & 0x0380,
+        [model[12], model[13], model[14]],
+        cam,
+        false,
+    )?;
+    let mut linear = *model;
+    (linear[12], linear[13], linear[14]) = (0.0, 0.0, 0.0);
+    Some(
+        (glam::Mat4::from_cols_array(&prefix) * glam::Mat4::from_cols_array(&linear))
+            .to_cols_array(),
+    )
+}
+
 /// The model prefix both play hosts place a move-VM part with: the
 /// camera-relative prefix ([`camera_relative_model_prefix`]) for a
 /// `+0x52 & 0x780` node, else the plain translation `T(F p)`.

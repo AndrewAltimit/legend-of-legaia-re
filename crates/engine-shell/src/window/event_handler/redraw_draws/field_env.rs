@@ -415,6 +415,21 @@ impl<'m> DrawCtx<'_, 'm> {
             &app.field_placement_color_records,
             app.session.host.world.object_live_models(),
         );
+        // An object whose record turns it to the camera (`+0x12 & 0x380`,
+        // the actor's `+0x52`): its linear part is rebuilt against this
+        // frame's camera. The browser page takes the same kernel through
+        // `field_placement_facing`.
+        let facing_cam = app.part_camera_pose(self.in_world_map, self.cutscene_cam);
+        let object_facing = |model: Mat4, key: Option<&CellKey>| -> Mat4 {
+            key.and_then(|k| {
+                legaia_render_kernels::gte::placed_object_facing_model(
+                    k.view_skip,
+                    &model.to_cols_array(),
+                    facing_cam.as_ref(),
+                )
+            })
+            .map_or(model, |m| Mat4::from_cols_array(&m))
+        };
         let object_cue = |record: Option<usize>| {
             let &(colour, blend) = object_tints.get(&record?)?;
             tint_draw_cue((colour, blend))
@@ -452,7 +467,10 @@ impl<'m> DrawCtx<'_, 'm> {
                 if parked(record) {
                     continue;
                 }
-                let model = &object_moved(model, record);
+                let model = &object_facing(
+                    object_moved(model, record),
+                    app.field_placement_cell_keys.get(di),
+                );
                 if let Some((a, b)) = place_range
                     && !(a..b).contains(&di)
                 {
@@ -633,7 +651,10 @@ impl<'m> DrawCtx<'_, 'm> {
                 if parked(record) {
                     continue;
                 }
-                let model = &object_moved(model, record);
+                let model = &object_facing(
+                    object_moved(model, record),
+                    app.field_placement_color_cell_keys.get(di),
+                );
                 if !legaia_engine_world_views::scene_staging::placed_draw_live(
                     app.field_placement_color_window_keys
                         .get(di)

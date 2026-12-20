@@ -69,6 +69,61 @@ impl LegaiaRuntime {
         out
     }
 
+    /// The **camera-facing** placed objects' linear model parts for this
+    /// frame, in [`Self::field_terrain_facing`]'s layout keyed by placement
+    /// index: the actor's live matrix behind the render dispatcher's skip arm
+    /// (`gte::placed_object_facing_model`, the record's `+0x12 & 0x380` in the
+    /// actor's `+0x52`). **Empty** under the same conditions. The native
+    /// window turns the same draws per frame (`push_field_placements`).
+    pub fn field_placement_facing(&self, vp: &[f32]) -> Vec<f32> {
+        let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        // The overworld's decorations ride behind its landmarks; they are no
+        // actors.
+        let placed = &f.placements[..f.decoration_start.min(f.placements.len())];
+        if placed.iter().all(|d| d.view_skip == 0) {
+            return Vec::new();
+        }
+        let Some(cam) = self
+            .engine_camera
+            .filter(|(m, _)| m.as_slice() == vp)
+            .and_then(|(_, frame)| frame.field_view())
+            .map(|v| legaia_render_kernels::gte::PartCameraPose::from_field_view(&v))
+        else {
+            return Vec::new();
+        };
+        let moves = h.world.object_draw_displacements();
+        let turns = h.world.object_draw_turn_matrices();
+        let mut out = Vec::new();
+        for (i, d) in placed.iter().enumerate() {
+            if d.view_skip == 0 {
+                continue;
+            }
+            let spawn = legaia_render_kernels::scene_lighting::placement_model(
+                [d.world_x as f32, d.world_y as f32, d.world_z as f32],
+                [d.rot_x, d.rot_y, d.rot_z],
+                f.placement_scales.get(i).copied().unwrap_or(1.0),
+            )
+            .to_cols_array();
+            let record = f.placement_keys.get(i).copied().flatten();
+            let live =
+                legaia_engine_scene::field_env::live_placed_model(&spawn, record, &turns, &moves);
+            let Some(m) = legaia_render_kernels::gte::placed_object_facing_model(
+                d.view_skip,
+                &live,
+                Some(&cam),
+            ) else {
+                continue;
+            };
+            let page = glam::Mat3::from_diagonal(glam::Vec3::new(1.0, -1.0, 1.0))
+                * glam::Mat3::from_mat4(glam::Mat4::from_cols_array(&m));
+            out.push(i as f32);
+            out.extend_from_slice(&page.to_cols_array());
+        }
+        out
+    }
+
     /// This frame's visible-tile cell rectangle through the shared
     /// `field_view_window::field_view_cells` kernel the native play-window
     /// asks: `None` = draw the map whole. `debug_camera` is the page's `F3`

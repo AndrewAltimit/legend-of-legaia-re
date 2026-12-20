@@ -116,11 +116,7 @@ pub fn resolve_placed_env_draws(
             cull_radius: p.cull_radius,
             far_corner_order: p.flags & 0x800 != 0,
             near_reject_exempt: p.floor_corner_nibbles.is_none() && p.flags & 0x20 != 0,
-            view_skip: if p.floor_corner_nibbles.is_some() {
-                p.flags & DECORATION_VIEW_SKIP_MASK
-            } else {
-                0
-            },
+            view_skip: p.flags & DECORATION_VIEW_SKIP_MASK,
         });
     }
     (draws, drops)

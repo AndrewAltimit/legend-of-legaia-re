@@ -170,7 +170,14 @@ impl<'m> DrawCtx<'_, 'm> {
                 .flatten()
                 .is_some_and(|k| wm_hidden.contains(&k))
         };
-        let wm_live = |keys: &[Option<usize>], swaps: &[Option<usize>], i: usize, model: &Mat4| {
+        // ... and one whose record turns it to the camera draws so, as on the
+        // field (`gte::placed_object_facing_model`).
+        let wm_facing_cam = app.part_camera_pose(true, None);
+        let wm_live = |keys: &[Option<usize>],
+                       swaps: &[Option<usize>],
+                       cells: &[legaia_engine_scene::field_view_window::CellKey],
+                       i: usize,
+                       model: &Mat4| {
             let record = keys.get(i).copied().flatten();
             let moved = Mat4::from_cols_array(&legaia_engine_scene::field_env::live_placed_model(
                 &model.to_cols_array(),
@@ -178,7 +185,17 @@ impl<'m> DrawCtx<'_, 'm> {
                 &wm_turns,
                 &wm_moves,
             ));
-            (moved, swaps.get(i).copied().flatten())
+            let faced = cells.get(i).and_then(|k| {
+                legaia_render_kernels::gte::placed_object_facing_model(
+                    k.view_skip,
+                    &moved.to_cols_array(),
+                    wm_facing_cam.as_ref(),
+                )
+            });
+            (
+                faced.map_or(moved, |m| Mat4::from_cols_array(&m)),
+                swaps.get(i).copied().flatten(),
+            )
         };
         // A landmark draws ten buckets nearer over a cell its floor sample
         // marks (`World::landmark_near_buckets`), judged at its record's own
@@ -243,7 +260,13 @@ impl<'m> DrawCtx<'_, 'm> {
             }
             let near = i < deco_start && landmark_near(model);
             let (model, swap) = if i < deco_start {
-                wm_live(&app.world_map_terrain_keys, &wm_swaps, i, model)
+                wm_live(
+                    &app.world_map_terrain_keys,
+                    &wm_swaps,
+                    &app.world_map_terrain_cells,
+                    i,
+                    model,
+                )
             } else {
                 (*model, None)
             };
@@ -328,7 +351,13 @@ impl<'m> DrawCtx<'_, 'm> {
             }
             let near = i < color_deco_start && landmark_near(model);
             let (model, swap) = if i < color_deco_start {
-                wm_live(&app.world_map_terrain_color_keys, &wm_color_swaps, i, model)
+                wm_live(
+                    &app.world_map_terrain_color_keys,
+                    &wm_color_swaps,
+                    &app.world_map_terrain_color_cells,
+                    i,
+                    model,
+                )
             } else {
                 (*model, None)
             };
