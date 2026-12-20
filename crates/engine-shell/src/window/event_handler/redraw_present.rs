@@ -803,10 +803,10 @@ struct AudioWavRecorder {
     /// channel aligns the voice after within the seek window.
     drive: Vec<u8>,
     /// The band each recorded tick stood in, written beside the WAV as
-    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params mode hold step end word`,
+    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params mode hold step end word seed`,
     /// the action SM's state, the module phase, the side-band stage `ctx[+0x276]`, the stand-in's read
     /// time left and the CD-XA one-shot word, then the scene mode, the field load's vsyncs left, the
-    /// battle frame step, the results sequencer's phase and the band word `ctx[+0x6D8]`, for lining the engine's cast up against a
+    /// battle frame step, the results sequencer's phase, the band word `ctx[+0x6D8]` and the `rand()` seed word, for lining the engine's cast up against a
     /// frame-stepped retail timeline (`scripts/mednafen/drive-timeline.py`).
     band: Vec<String>,
     /// The last tick pulled, so a redraw that ran no tick pulls nothing.
@@ -1182,7 +1182,7 @@ impl PlayWindowApp {
                 .get(usize::from(w.battle_ctx.active_actor))
                 .map(|a| &a.battle);
             rec.band.push(format!(
-                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?} {:?} {} {} {:?} {}",
+                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?} {:?} {} {} {:?} {} {:08x}",
                 w.battle_ctx.action_state,
                 w.casting.module_phase,
                 w.battle_ctx.menu_open,
@@ -1198,6 +1198,7 @@ impl PlayWindowApp {
                 w.battle.frame_clock.step,
                 w.battle.victory.as_ref().map(|v| (v.phase, v.pose_id)),
                 w.battle_ctx.frame_timer,
+                w.rng_state,
             ));
         }
         // The cue voices keyed since the last tick: the key-ons this tick's
@@ -3010,7 +3011,7 @@ impl PlayWindowApp {
                 world.battle.capture_reseat = None;
             }
             if let Some(drive) = self.screenshot.as_ref().and_then(|sc| sc.battle_drive) {
-                drive.hold_party_stream(&mut self.session.host.world);
+                drive.hold_action_stream(&mut self.session.host.world);
             }
             // `LEGAIA_SEAT_GATE_CLIPS` (`LEGAIA_SEAT_BATTLE_CLIPS`' form):
             // where each idle loop of that state stands. The action's first

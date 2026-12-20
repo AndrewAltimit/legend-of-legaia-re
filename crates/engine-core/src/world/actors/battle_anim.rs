@@ -397,6 +397,7 @@ impl World {
             if only.is_some_and(|o| o != i) {
                 continue;
             }
+            self.note_cue_slice(i);
             // This slice's tail copies the seat's heading into its node.
             if only.is_none()
                 && let Some(h) = self.battle.node_yaw_hold.get_mut(i)

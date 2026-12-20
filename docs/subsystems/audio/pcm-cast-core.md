@@ -394,7 +394,7 @@ from the state what the replay cannot reproduce, all harness-only:
   walk starts there (`LEGAIA_SEAT_GATE_GROUND`);
 - each idle loop's live cursor, because an item's clip commits at the loop's end
   (`LEGAIA_SEAT_GATE_CLIPS`);
-- the action's stream, where `Auto` drew it from `rand()` (`BattleDrive::hold_party_stream`);
+- the action's stream, where `Auto` drew it from `rand()` (`BattleDrive::hold_action_stream`);
 - an item's turn, seeded at the prompt (`LEGAIA_BATTLE_INFLIGHT`);
 - what is left of the battle selector's seek, with its latch `0x8007BDB0` up.
 

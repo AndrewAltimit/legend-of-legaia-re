@@ -61,6 +61,29 @@ Some cue ids have a fixed meaning:
 
 Implementation: [`crates/engine-audio::sfx`](../../../crates/engine-audio/src/sfx.rs).
 
+### The ring's two write cursors
+
+A battle writes the ring through a cursor of its own. The cue funnels `FUN_8004FE5C` and
+`FUN_8004FCC8` and the cast commit (`0x8004B24C..0x8004B298`) take the slot from the battle
+context's byte `ctx[+0x9]` and wrap it to `0` past `3`. The field's `gp+0x158` / `gp+0x15A` stay
+where they were: they read the same in two states of one fight whose `ctx[+0x9]` moved from `0` to
+`3`. `FUN_80055B6C` clears the byte with the rest of the context as a battle starts (the zeroing
+loop at `0x80055F14`).
+
+The drain walks the slots in order, not in the order of the pushes. Of two cues pushed in one pass
+on slots `3` and `0`, the later one keys first, takes the first voice, and decides which voice the
+next cue cuts short.
+
+A pass's pushes follow the seats. `FUN_80047430` runs each seat's cue walk, the one behind a
+commit included, inside that seat's own tick. A party member struck by a monster sits in an
+earlier seat than the striker, so the member's reaction (`0x54`) is pushed ahead of the striker's
+impact cue (`0x08`) on the same pass.
+
+Port: `SfxCueRing::push_battle_cue`, `World::seat_order_pass_cues`. The item and magic lists of the
+battle menu write through the field cursor in retail and through the battle's in the port; nothing
+else is pushed on their frames. Grade `disassembly` + `capture` (the ring's slots frame by frame in
+`party_battle_vahn_string_pre` and `tetsu_spar_tetsu_attack_pre`).
+
 <a id="the-fields-scripted-cues-ride-the-retail-ring"></a>
 
 ## Cues from field scripts

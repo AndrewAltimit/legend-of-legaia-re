@@ -221,6 +221,21 @@ screen primitives give the same result on both:
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 
+### Comparing the sound
+
+`--audio` compares the two mixes sample by sample. After every tick each host gives one tick of
+output, `735` stereo frames at 44.1 kHz: the window through `LEGAIA_CAPTURE_AUDIO_WAV`, and the page
+through its script-processor callback, which the run calls by hand. The page's volume sits on a gain
+node behind its mix and the window's inside it, so the page's samples are scaled by that gain first,
+and a tick counts as different past one unit of rounding. The summary line gives the ticks compared,
+the ticks with sound, and the first tick that differs.
+
+A hand-stepped page takes no wall time, so a voice clip the tick asked for has its sectors read
+before the tick's sound is taken.
+
+The `away_town` and `away_fight` scenes hide the tab and unfocus the window part way. The run fails
+if the page makes a sound meanwhile.
+
 ### What both hosts share
 
 - **Register limits.** Both draw the field and the overworld through the GTE's whole registers

@@ -1467,6 +1467,11 @@ pub struct BattleState {
     /// `0x80047D20..0x80047E18`), so `World::tick_battle_anim_pass` re-seats
     /// each pushed slot's position once the pass's root motion has run.
     pub ring_pushed: Vec<usize>,
+    /// Where each seat's own cue pushes open in this anim pass's queue of
+    /// sound-ring ops, as `(seat, index)`: a seat's post-commit walk runs
+    /// behind the pass here and inside its own tick in retail, so the pass's
+    /// ops are put back in seat order (`World::seat_order_pass_cues`).
+    pub cue_slices: Vec<(usize, usize)>,
     /// The battle frame (`World::battle_frame_id`) each actor's anim tick
     /// last pushed its pose-history ring on. A commit made outside the tick
     /// ahead of this pass's push (a cast module's bump) finds the previous
@@ -2553,6 +2558,7 @@ impl BattleState {
             arts_banner_drawn_level: None,
             hit_commit_rewalk: Vec::new(),
             ring_pushed: Vec::new(),
+            cue_slices: Vec::new(),
             ring_push_frame: Vec::new(),
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),

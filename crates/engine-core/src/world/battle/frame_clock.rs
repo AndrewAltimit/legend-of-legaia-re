@@ -2833,6 +2833,45 @@ impl World {
         self.battle_frame_step().max(1)
     }
 
+    /// Open seat `i`'s own stretch of the pass's sound-ring ops
+    /// ([`BattleState::cue_slices`](legaia_engine_battle_loop::battle_state::BattleState::cue_slices)).
+    pub(in crate::world) fn note_cue_slice(&mut self, i: usize) {
+        let at = self.audio.sfx_ring_ops.len();
+        self.battle.cue_slices.push((i, at));
+    }
+
+    /// Put the anim pass's sound-ring ops in the order retail's node ticks
+    /// push them: each seat's walks, the post-commit one included, ahead of
+    /// every later seat's. A member a monster strikes sounds its reaction
+    /// (`0x54`) ahead of the striker's own impact cue (`0x08`), which stands a
+    /// keyframe behind the hit, on the pass the reaction commits
+    /// (`tetsu_spar_tetsu_attack_pre`: ring slots `3` and `0`).
+    ///
+    /// REF: FUN_80047430 (the walks at `0x800478E4` and `0x80047C34`, one tick)
+    fn seat_order_pass_cues(&mut self) {
+        let marks = std::mem::take(&mut self.battle.cue_slices);
+        let ops = &mut self.audio.sfx_ring_ops;
+        let Some(&(_, open)) = marks.first() else {
+            return;
+        };
+        if ops.len() < open + 2 {
+            return;
+        }
+        let pass = ops.split_off(open);
+        let mut slices: Vec<(usize, &[_])> = marks
+            .iter()
+            .enumerate()
+            .map(|(n, &(seat, from))| {
+                let to = marks.get(n + 1).map_or(open + pass.len(), |m| m.1);
+                (seat, &pass[from - open..to - open])
+            })
+            .collect();
+        slices.sort_by_key(|&(seat, _)| seat);
+        for (_, slice) in slices {
+            ops.extend_from_slice(slice);
+        }
+    }
+
     /// The actor anim tick's pass on retail's cadence, run after the frame
     /// driver's pass and its camera: the cursor advance
     /// ([`Self::tick_battle_animations`]), then - when the pass reached the
@@ -2887,6 +2926,7 @@ impl World {
             self.begin_battle_hit_pass();
         }
         self.battle.ring_pushed.clear();
+        self.battle.cue_slices.clear();
         let spawns_before = self.battle.effect_spawns.len();
         let own = self.tick_battle_animations_walk(hits);
         // Every commit an actor's own slice made is walked again.
@@ -2977,8 +3017,10 @@ impl World {
             // each one knock-back step `(-15, -8)` short of the live pair
             // the pass leaves.
             self.step_actor_effect_script_from(k, frame, stood.get(k).copied(), slice_yaw[k]);
+            self.note_cue_slice(k);
             self.step_actor_anim_cues(k, frame);
         }
+        self.seat_order_pass_cues();
         // Retail makes that second walk inside the actor's own tick, so its
         // spawns come ahead of every later seat's: a struck member's dust
         // (effect `7`) is seated before its attacker's (effect `5`), and the

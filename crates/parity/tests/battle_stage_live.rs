@@ -220,6 +220,8 @@ fn tetsu_is_the_librarys_only_stage_overlay_battle() {
         "v0_1_battle_start_tetsu",
         "v0_1_battle_command_menu",
         "v0_1_battle_command_submenu",
+        "tetsu_spar_vahn_string_pre",
+        "tetsu_spar_tetsu_attack_pre",
     ];
     for (label, stage_id, entry, loader_b) in &with_overlay {
         assert!(

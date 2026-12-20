@@ -92,6 +92,18 @@ never its samples. The browser's only other stage is the output gain, `WEB_MASTE
 page's slider, against the desktop's [master
 volume](port-sequencer.md#master-volume-engine-only-desktop-hosts).
 
+`scripts/ci/host-pair.mjs --audio` makes the same comparison on the built page against the native
+window, over one pad script and tick by tick ([the host pair
+run](../../tooling/host-drift/host-pair.md#comparing-the-sound)). The two mixes are equal in every
+tick of a town walk, a fight, a fight through its results and back to the field, a door into a
+house, a Door of Wind, the pause menu, a shop, a dialogue, an arts string, two casts and the fishing
+and dance minigames. They stay equal across a hidden tab and an unfocused window: the page is silent
+while it is away and resumes on the same sample.
+
+On the title screen of a cold boot the page's theme stands one sample (`23` microseconds) off the
+window's, and the reverb's two-sample step then leaves a difference of at most `22` units of 32768 in
+what follows.
+
 ### Measured latency
 
 The worklet roughly halves the delay between a cue and its sound. Measured in Chromium on the play

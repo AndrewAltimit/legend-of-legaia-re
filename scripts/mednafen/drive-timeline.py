@@ -114,7 +114,8 @@ def voice_row(b: bytes, ram: bytes, cdc: int) -> None:
     if struct.unpack_from("<I", ram, DRIVE_STATE)[0] and var(b, "DriveStatus", cdc) == 5:
         clip = (var(b, "CurSector", cdc), var(b, "SeekTarget", cdc), var(b, "FilterChan", cdc))
     _voice_rows.append((struct.unpack_from("<I", ram, VCOUNT)[0], mask, cue, words, level,
-                        b[sram : sram + 0x80000], clip))
+                        b[sram : sram + 0x80000], clip,
+                        struct.unpack_from("<I", ram, VSYNC_RETURN)[0], cost_cols(ram)[1]))
 
 
 def sample_crc(sram: bytes, start: int) -> tuple[int, int]:
@@ -132,14 +133,16 @@ def voice_lines(rows: list[tuple]) -> str:
     `K tick voice pitch left right adsr1 adsr2 reverb crc blocks` per cue key-on
     and `V tick voice pitch left right level` per sounding cue voice, ticks in
     vsyncs from the state, `X tick sectors target channel` while a clip is read,
-    and `T tick` for each vsync an image shows (a dropped key leaves one out). A staged voice's registers are the next image's, which the flush
+    and `T tick start cost` for each vsync an image shows (a dropped key leaves
+    one out): the vsync its game frame opened on, `VSync`'s return, and the last
+    frame time the pacer stored. A staged voice's registers are the next image's, which the flush
     between the two wrote."""
     out, seen = [], set()
     v0 = rows[0][0] if rows else 0
     rows = [r for r in rows if not (r[0] in seen or seen.add(r[0]))]
-    for n, (vsync, mask, cue, words, level, sram, clip) in enumerate(rows):
+    for n, (vsync, mask, cue, words, level, sram, clip, start, cost) in enumerate(rows):
         t = vsync - v0
-        out.append(f"T {t}")
+        out.append(f"T {t} {start - v0} {cost}")
         if n + 1 < len(rows):
             nxt = rows[n + 1]
             for v in sorted(cue):

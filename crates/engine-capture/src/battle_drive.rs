@@ -1680,7 +1680,7 @@ impl BattleDrive {
         }
     }
 
-    /// Hold a party seat's stream ([`ActionSteer::queue`]) on the capture's.
+    /// Hold the acting seat's stream ([`ActionSteer::queue`]) on the capture's.
     ///
     /// On a seat the auto-fill leg of `FUN_801F0450` took (`+0xF8 & 0x2000`)
     /// the leg rebuilds `+0x1DF..` at the round's state `0x00` from `rand()`
@@ -1691,14 +1691,22 @@ impl BattleDrive {
     /// captured ahead of its seed pass (`0x0C`) is drawn the same way and held
     /// up to that pass. A harness seat; a recording's gate calls it too, for a
     /// step track that lets the drive go there.
-    pub fn hold_party_stream(&self, world: &mut legaia_engine_core::world::World) {
-        let Self::Action { seat, steer, .. } = *self else {
+    pub fn hold_action_stream(&self, world: &mut legaia_engine_core::world::World) {
+        let Self::Action {
+            seat,
+            category,
+            steer,
+            ..
+        } = *self
+        else {
             return;
         };
         let pc = world.party.party_count.clamp(1, 3);
         let slot = engine_seat(seat, pc);
         let state = world.battle_ctx.action_state;
-        if seat < 3
+        // A monster's strikes are drawn ahead of its seed pass too; from that
+        // pass on [`Self::steer`] holds them.
+        if (seat < 3 || (category == 3 && state < ACTION_SEED_STATE))
             && world.mode == SceneMode::Battle
             && world.battle_ctx.active_actor == slot
             && (world.battle_ctx.delegated_seats & (1 << slot) != 0
@@ -1868,7 +1876,7 @@ impl BattleDrive {
             world.battle.approach_idle_seated = true;
             world.seat_battle_clip_cursor(usize::from(engine_seat(target, pc)), 0, cursor);
         }
-        self.hold_party_stream(world);
+        self.hold_action_stream(world);
         // A monster cast's clip bytes ([`ActionSteer::queue`] on a monster
         // seat whose drive is a cast): the capture's `+0x1E0` and the Spirit
         // band's `+0x1E7` (`params[1]` / `params[8]`), held from the seed to
