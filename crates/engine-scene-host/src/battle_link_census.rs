@@ -333,7 +333,7 @@ pub struct LinkScratch {
     /// Collect the packets the objects being counted link
     /// ([`Self::packets`]), and whether their draw word blends them.
     collect: Option<bool>,
-    /// The bodies' linked packets this count, in link order, at their GTE
+    /// The bodies' and ghosts' linked packets this count, in link order, at their GTE
     /// corners ([`battle_body_packets`]).
     packets: Vec<LinkedPacket>,
 }
@@ -1173,6 +1173,11 @@ pub fn battle_link_count(
             * rot
             * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0));
         let drawn = g.drawn_objects(mesh.object_count());
+        // The walk's word blends every packet (`GHOST_WORD_MODE`'s ABE bit).
+        let t = &world.toggles;
+        scratch.collect = (t.battle_gpu_census_bodies
+            && (t.battle_mednafen_gpu_wait() || t.battle_gpu_cost_step))
+            .then_some(true);
         scratch.bank2 = word_bank2(legaia_engine_battle::battle_afterimage::ghost_draw_word(
             g.color,
         ));
@@ -1186,6 +1191,7 @@ pub fn battle_link_count(
             scratch,
         );
         scratch.bank2 = false;
+        scratch.collect = None;
         // The ghost walk re-draws through the body's node, whose `+0x7A` it
         // leaves alone.
         let shatters = world.toggles.battle_leaf_shatter && world.battle_actor_shatter(i).is_some();

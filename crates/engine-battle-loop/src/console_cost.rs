@@ -325,18 +325,22 @@ mod tests {
     #[test]
     fn the_polls_stretch_the_work_between_the_blanks() {
         assert_eq!(polled(405), 451);
-        // `448 + 18` of them carries the frame to its second blank.
-        assert_eq!(polled(466), 466 + 54 + 18);
+        // `448` and a handler of them carries the frame to its second blank.
+        assert_eq!(polled(466), 537);
         assert_eq!(polled(200), 224);
     }
 
     /// A burst of ten PCSX-Redux hblanks on the blank a frame reaches.
     #[test]
     fn a_blank_pays_its_own_notes() {
-        let burst = [None, Some(21_463), None, None];
-        assert_eq!(with_blanks(4000, &burst), 4180);
-        assert_eq!(with_blanks(4950, &burst), 4950 + 360 + 121);
-        assert_eq!(with_blanks(4950, &[None; 4]), 4950 + 360);
+        let quiet = [Some(0); 4];
+        let burst = [Some(0), Some(21_463), Some(0), Some(0)];
+        assert_eq!(with_blanks(4000, &burst), 4177);
+        assert_eq!(with_blanks(4950, &burst), 4950 + 354 + 121);
+        assert_eq!(with_blanks(4950, &quiet), 4950 + 354);
+        // A blank no host counts takes the score's mean.
+        let mean = with_blanks(4000, &[None; 4]);
+        assert_eq!(mean, 4177 + VBLANK_SCORE_MEAN_TENTHS);
     }
 
     /// Work added to a priced frame takes the handler of a blank it carries
@@ -344,7 +348,7 @@ mod tests {
     #[test]
     fn added_work_takes_the_blanks_it_reaches() {
         assert_eq!(with_added_work(612, 93), 705);
-        assert_eq!(with_added_work(470, 62), 550);
+        assert_eq!(with_added_work(470, 62), 549);
         assert_eq!(with_added_work(410, 62), 472);
         assert_eq!(with_added_work(230, 0), 230);
     }
