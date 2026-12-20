@@ -412,7 +412,9 @@ clock, where a strike loop's frames cost up to a step more or less than Mednafen
 a dozen cues drifts several vsyncs and no one offset fits it.
 
 Over the `44` s from Vahn's string (the kill, the victory pose and its voice, the results and the
-field's return) the `mix` row reads `1.00` within, at `0.05` s.
+field's return) the `mix` row reads `0.95` within, at `0.10` s. Seconds `7` and `8`, around the
+victory pose's voice, are `3` dB over the recording in the third band against a tolerance of
+`2.5`; the cause is open.
 
 ### Gimard's field return
 
