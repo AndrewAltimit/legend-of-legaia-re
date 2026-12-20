@@ -25,6 +25,12 @@
 #   s2_town01       the opening's door into town01: the old score's close inside the load,
 #                   a track loaded paused, the shore emitter keyed with the first frames
 #   npc16_talk      a three-page town talk paged three times over (the pager's pace)
+#   shore_walk      a walk past Rim Elm's river: the emitter's level on every vsync
+#   doman_walk      the same between two emitters
+#   balden_walk     the same in and out of one's box
+#   izumi_walk      the same, two voices
+#   tunnelc_door    an emitter at level 0, then a door that keeps the music (sub-op 6): the
+#                   emitter keys off on the scene's last pass
 kor5_raise kor5_p2_5_pre_raise 2400 CROSS@20+8
 kor5_436 kor5_post_436_organic 400 900-901:L2
 garmel_songi chapter2_garmel_pre_songi 800 CROSS@20+8
@@ -41,3 +47,8 @@ house_in s4_rimelm_door_transition 300 5-120:UP
 karisto_fight karisto_sol_pre_encounter 200 5-200:UP
 s2_town01 s2_rimelm_town01 1500 CROSS@20+8
 npc16_talk town01_npc16_dialogue_first_page 800 CROSS@20+8
+shore_walk s4_rimelm_door_transition 600 5-150:DOWN,160-300:LEFT,310-450:DOWN,460-560:RIGHT
+doman_walk doman_field_card_boot 700 5-150:UP,160-300:LEFT,310-450:DOWN,460-600:RIGHT
+balden_walk balden_field_route_walk 700 5-150:UP,160-300:LEFT,310-450:DOWN,460-600:RIGHT
+izumi_walk izumi_arrival_revisit 600 5-150:UP,160-300:LEFT,310-450:DOWN,460-560:RIGHT
+tunnelc_door tunnelc_field_route_walk 1100 5-150:UP,160-300:LEFT,310-450:DOWN,460-600:RIGHT

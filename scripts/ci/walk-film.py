@@ -345,7 +345,7 @@ def report_music(out, window=90):
     return rows
 
 
-def report_levels(out, window=3):
+def report_levels(out, window=6):
     """The placed emitters' voice volumes, vsync by vsync: each retail row's
     `voice:left:right` against the engine's nearest within `window` vsyncs (the
     two sides' passes open up to a frame step apart). `None` where either film

@@ -254,10 +254,13 @@ impl SceneHost {
         self.world.ambient.clut_vsync_accum = 0;
         self.world.ambient.clut_pending_game_ticks = 0;
         // Ambient move-VM effect parts (jou's flesh cyclers / lightning) are
-        // per-scene; the auto-spawn below re-seeds the new scene's tree.
+        // per-scene; the auto-spawn below re-seeds the new scene's tree. The
+        // emitters among them key off on the old scene's last pass, whether
+        // or not the door keeps the music.
+        self.world.release_scene_emitters();
         self.world.ambient.fx.clear();
-        // The field init keys off the cue voices, emitters included, so a
-        // looping emitter of the scene left behind falls silent.
+        // The field init then silences the cue voices' span, unless the door
+        // keeps the audio (op `0x35` sub-op `6`).
         self.world.release_field_init_voices();
         self.world.ambient.pending_game_ticks = 0;
         self.world.ambient.ticked_ahead = 0;

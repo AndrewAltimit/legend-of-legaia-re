@@ -1478,7 +1478,9 @@ impl World {
     /// mirrored in [`super::WorldToggles::retail_options`]): the arm averages
     /// the two sides itself (`0x800224D4..0x800224E8`), and the direct voice
     /// write `FUN_800657D0` it then feeds never reads libsnd's fold flag.
-    fn sfx_emitter_listener(&self) -> legaia_engine_vm::sfx_emitter::EmitterListener {
+    pub(in crate::world) fn sfx_emitter_listener(
+        &self,
+    ) -> legaia_engine_vm::sfx_emitter::EmitterListener {
         use legaia_engine_mode::mode::GameMode;
         legaia_engine_vm::sfx_emitter::EmitterListener {
             focus_stored: (self.camera.focus_stored[0], self.camera.focus_stored[1]),

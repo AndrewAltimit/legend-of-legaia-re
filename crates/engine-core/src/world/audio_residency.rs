@@ -214,6 +214,48 @@ impl World {
         releases
     }
 
+    /// The last pass of a scene that a door leaves: every positional emitter
+    /// keys its voices off and halts. The transition actor raises
+    /// `_DAT_8007B9EC` on the tick it stores mode `2` (`0x80021AE0`), and the
+    /// emitter arm reads it behind its box test. Nothing there asks for
+    /// sub-op `6`'s bit, so a door that keeps the music, which skips the field
+    /// init's own mutes, still ends the old scene's loops. Called while the
+    /// parts are live, ahead of the entry that drops them.
+    ///
+    /// PORT: FUN_80021DF4 (0x80022530..0x80022564, the arm under `_DAT_8007B9EC`)
+    pub fn release_scene_emitters(&mut self) {
+        use legaia_engine_vm::sfx_emitter::{EmitterListener, EmitterOp};
+        let listener = EmitterListener {
+            release_all: true,
+            ..self.sfx_emitter_listener()
+        };
+        let mut released = Vec::new();
+        for part in self.ambient.fx.iter_mut().filter(|p| !p.finished) {
+            let op = legaia_engine_vm::sfx_emitter::emitter_tick(&mut part.state, &listener);
+            if let Some(EmitterOp::Release { cue, voice }) = op {
+                released.push((cue, voice));
+            }
+        }
+        for (cue, voice) in released {
+            // A runtime cue's voice count is a row of this scene's bank, and
+            // the host drains the calls with the next scene's bank in place:
+            // its voices are named here.
+            let row = i16::try_from(cue)
+                .ok()
+                .and_then(|id| self.runtime_sfx_descriptor(id));
+            match row {
+                Some(row) => self.audio.sfx_voice_stops.extend(
+                    legaia_engine_vm::sfx_emitter::emitter_voices(voice, row[3])
+                        .filter_map(|v| u8::try_from(v).ok()),
+                ),
+                None => self
+                    .audio
+                    .sfx_emitter_ops
+                    .push(EmitterOp::Release { cue, voice }),
+            }
+        }
+    }
+
     /// Drop every positional emitter's key-on latch, so the next field tick
     /// keys its voices again ([`legaia_engine_vm::sfx_emitter::EMITTER_STOP_FLAG`]).
     ///

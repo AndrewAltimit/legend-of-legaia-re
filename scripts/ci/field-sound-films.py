@@ -25,7 +25,7 @@ stop, attach, first key), `word` (track word, swap, side-band request and
 acknowledge), `emitter` (a placed emitter's loop on and off) and `cuekey` (the
 cue-slot voices keyed, one edge a voice) and `level` (the emitter voices' volume
 registers: the vsyncs retail sounds one, those on which the engine's pair is
-the same within three vsyncs, and the widest difference in register units;
+the same within six vsyncs, and the widest difference in register units;
 only on a recording that carries the `av` column) and `score` (the read
 position in the score: the vsyncs retail's moves on, those whose event the
 engine's reaches, and the widest lag) - each with

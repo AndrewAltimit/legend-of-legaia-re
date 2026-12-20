@@ -140,7 +140,7 @@ of `FUN_801DC0A0` stores `0xFD`, and nothing increments it.
 | `LevelUpTracker::with_stat_gain`, `_gains` | scene entry installs `with_growth_tables` (`World::retail_progression`); the flat rate feeds only the fourth slot, which `DAT_800769CC` has no record for (`GROWTH_CHAR_COUNT = 3`) |
 | `EncounterEntry::with_min_gate` | the generic tracker's own rule; the live roll is `RegionEncounterTracker` (`FUN_801DA51C`), which has no minimum-step word |
 | `SfxEntry::with_voice` | retail picks a cue's voices by the drainer's cursor (`FUN_80016B6C`); a pinned first voice has no retail source |
-| `EmitterListener::release_all`, `ListenerState::mute_and_release` | `_DAT_8007B9EC`'s one store is the transition actor's hand-off (`0x80021AE0`), the tick it writes mode `2` (`0x80021AEC`); the field entry's `release_field_init_voices` keys the emitters off on that beat |
+| `ListenerState::mute_and_release` | `_DAT_8007B9EC`'s one store is the transition actor's hand-off (`0x80021AE0`), the tick it writes mode `2` (`0x80021AEC`); the field entry runs the emitters' arm on that beat (`World::release_scene_emitters`) |
 | `SceneTransitionInput::start_gate`, `stream_busy` | `_DAT_8007BC20` and `FUN_8003DE7C(1)` are CD-stream busy words (writers `0x8003D65C`, `0x8003EB78`); the port reads whole entries synchronously |
 | `WorldMapController::horizon_alt_band` | `_DAT_8007B74C` is the back-buffer page flag the frame flip toggles (`0x80017284`, `0x800176D8`); the port composes one frame, so the first band is the right one |
 | `HubEnv::progress_a`, `progress_b` | `_DAT_8007B868` is the dual-mode word (`dual_mode_gate` above) and `_DAT_8007B98C` the debug-mode word ([`boot.md`](../../subsystems/boot.md)); a retail boot leaves both clear |

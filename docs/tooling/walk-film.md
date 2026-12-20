@@ -374,8 +374,8 @@ Two checks compare values and not edges:
   nearest engine row that waits on the same event. The lag shows whether a menu, a box, a door or
   a fight's start held the music back, skipped it or started it over.
 - **Emitter levels.** For every vsync on which retail sounds a placed emitter, each voice's left
-  and right volume registers against the engine's within three vsyncs, because the two sides'
-  passes open up to a frame step apart.
+  and right volume registers against the engine's within six vsyncs, because the two sides'
+  passes open up to a frame step apart and a level changes once a pass.
 
 ### The film set
 

@@ -108,6 +108,34 @@ key-on latch says. Port: `World::retire_finished_ambient_parts` queues
 `sfx_emitter::emitter_free`'s release (`engine-session/tests/rayman_collapse_audio_disc.rs`, [the
 scene](case-notes.md#rumble-in-rayman)).
 
+### Emitters at a door
+
+Every emitter keys off on the last pass of the scene a door leaves. The transition actor raises
+`_DAT_8007B9EC` on the tick it stores mode `2` (`0x80021AE0`). The emitter arm tests that word
+behind its box and stream tests (`0x80022530..0x80022564`), calls `FUN_800250D4(+0xAC, +0xB0)` and
+halts the part. Nothing on that path reads sound-flag bit `2`, so a door that keeps the music (op
+`0x35` sub-op `6`), which skips the mute below, still ends the old scene's loops.
+
+Measured on `tunnelc`'s door into `tunnelb`, which keeps track `2007`: both voices of cue `0x200`
+are keyed off on the pass at vsync `517`, as mode `2` is stored, and their linear release reaches
+zero by `563`.
+
+Port: `World::release_scene_emitters`, called by the field entry ahead of dropping the old scene's
+parts. It names the voices against the old scene's bank, because the host drains the calls with
+the next scene's in place. Grade `disassembly` + `capture` (the `tunnelc_door` row of the [field
+sound films](../../tooling/walk-film.md#the-field-sound-ratchet)).
+
+### Level along a walk
+
+The port's emitter levels are retail's register for register along a walk. Four films walk past
+emitters in `town01`, `doman`, `balden` and `izumi` with both sides' voice volumes logged every
+vsync: every level pairs, apart from `44` of `1400` voice rows in `doman`, whose two sides stand a
+few units of the walk apart on those passes (widest `50` of `16256`). Every emitter a PCSX-Redux
+field state of the library holds sounding has equal left and right levels, so retail's placed sounds fade with distance and
+do not pan. A battle has no placed sound: a ring cue passes the voice-volume word on both sides
+([cue volume and pan](#the-cues-volume-pair-is-a-velocity-and-a-pan)), and nothing on its path
+reads the camera.
+
 <a id="a-field-init-silences-the-cue-voices"></a>
 
 ### Cue voices at a scene change
@@ -223,6 +251,11 @@ slot-`7` bank, or the victory voice over slot `8`'s first samples. No formation 
 bank that long with a larger id; a randomized one can ([settled, with the sound
 RAM](../../reference/re-settled-threads/audio.md#a-slot-7-monster-bank-under-a-slot-8-bank)). The
 port places the pair at retail's distance and uploads them in retail's order.
+
+The score's slot has room for every track a script starts. Two `music_01` banks are longer than the
+`0x23000` bytes between slot `1` and slot `2`: the [ending
+theme's](bgm-control.md), which retail loads over the resident banks on purpose, and `2044`'s, which
+no field script starts (`asset field-op-census --only 35`).
 
 <a id="hero-victory-voices---the-tail-clips-of-monstersnd"></a>
 
