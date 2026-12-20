@@ -364,6 +364,8 @@ canvas.npc-canvas:active { cursor: grabbing; }
   /* Scenes worth offering: the ones with a field MAN. Battle / audio blocks
    * have no actors at all. */
   const NAV_CATS = ['town', 'field', 'cutscene'];
+  /* Scenes of the opening that place no actors: picking one could only fail. */
+  const NOBODY = ['opkorout', 'opmap01'];
 
   try {
     scenes = await fetch('scenes.json').then(r => r.json());
@@ -794,7 +796,7 @@ canvas.npc-canvas:active { cursor: grabbing; }
       }
 
       const opts = scenes
-        .filter(s => NAV_CATS.includes(s.category))
+        .filter(s => NAV_CATS.includes(s.category) && !NOBODY.includes(s.label))
         .sort((a, b) => (a.category === b.category)
           ? (a.display || a.label).localeCompare(b.display || b.label)
           : NAV_CATS.indexOf(a.category) - NAV_CATS.indexOf(b.category));
