@@ -330,10 +330,6 @@ impl<S: AudioSink> AudioDirector<S> {
             self.xa_stats.clips_unstaged += 1;
             return None;
         };
-        // One drive: a request still waiting on its read gives way to this one.
-        for p in &mut self.xa_pending {
-            p.replay = false;
-        }
         let staged = self.xa_channel_staged(slot, ch)
             || self.stage_xa_channel_from_shout_bank(slot, ch)
             || self.stage_xa_channel_lazily(slot, ch, duration_sectors);
@@ -348,6 +344,7 @@ impl<S: AudioSink> AudioDirector<S> {
         if !staged {
             // The drive is on it from here; its sound lands when the host has
             // read it ([`Self::install_xa_span`]).
+            self.take_drive_from_pending(Some((slot, ch)));
             self.xa_fade = None;
             self.audio.await_xa_shout(XA_CUE_GAIN, start_delay);
             self.xa_stats.clips_deferred += 1;
@@ -359,12 +356,22 @@ impl<S: AudioSink> AudioDirector<S> {
             return None;
         };
         let frames = (pcm.len() / channels.n() as usize) as u32;
+        self.take_drive_from_pending(None);
         self.xa_fade = None;
         self.audio
             .play_xa_shout(pcm, sample_rate, channels, XA_CUE_GAIN, start_delay);
         self.xa_stats.clips_fired += 1;
         self.xa_stats.last_clip = Some((slot, ch, frames));
         Some(frames)
+    }
+
+    /// One drive: the requests still waiting on their reads give way to the
+    /// clip that takes it, all but `taker` where that one waits itself. A
+    /// request that nothing can stage takes no drive and cuts none of them.
+    fn take_drive_from_pending(&mut self, taker: Option<(u8, u8)>) {
+        for p in &mut self.xa_pending {
+            p.replay &= taker == Some((p.slot, p.channel));
+        }
     }
 
     /// Stop the sounding CD-XA clip: the stop `FUN_8003ED04` pauses the
@@ -615,6 +622,21 @@ mod tests {
         assert!(!d.xa_stage_requests()[0].replay);
         assert!(d.install_xa_span(6, 4, &eight_channel_run()));
         assert_eq!(d.xa_stats().clips_fired, 0, "the stopped line stays silent");
+    }
+
+    /// A waiting clip gives way to one that takes the drive after it, and
+    /// not to a request that nothing can stage.
+    #[test]
+    fn a_waiting_clip_gives_way_only_to_one_that_takes_the_drive() {
+        for (slot, cut) in [(0x21, false), (7, true)] {
+            let mut d = director();
+            d.set_xa_file_extents([(6, 1000, 8 * 300), (7, 4000, 8 * 300)]);
+            assert!(d.play_xa_clip(6, 4, 686).is_none());
+            assert!(d.play_xa_clip(slot, 0, 60).is_none());
+            assert!(d.install_xa_span(6, 4, &eight_channel_run()));
+            let fired = d.xa_stats().clips_fired;
+            assert_eq!(fired, u32::from(!cut), "after a request for slot {slot}");
+        }
     }
 
     /// A live request takes over a prestage one for the same channel.

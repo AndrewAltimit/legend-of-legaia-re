@@ -224,12 +224,6 @@ mod tests {
         psx_seq::Seq::parse(&buf).unwrap()
     }
 
-    /// Closing the sequencer gate keys off what is sounding - retail's
-    /// paused-slot service (`FUN_800638D8`) - rather than freezing the
-    /// clock over a held voice. Measured at the output: a gate that only
-    /// stopped the clock left this fixture's note ringing at full level for
-    /// as long as it stayed shut, which is the title theme's last note
-    /// sustaining under the whole attract movie.
     /// A clip whose sound is read after its request plays, once it lands, the
     /// samples it would have played had it been there, and not a sample before;
     /// the clip it takes the drive from stops at the request, and a wait that
@@ -271,6 +265,12 @@ mod tests {
         assert!(!s.xa_active());
     }
 
+    /// Closing the sequencer gate keys off what is sounding - retail's
+    /// paused-slot service (`FUN_800638D8`) - rather than freezing the
+    /// clock over a held voice. Measured at the output: a gate that only
+    /// stopped the clock left this fixture's note ringing at full level for
+    /// as long as it stayed shut, which is the title theme's last note
+    /// sustaining under the whole attract movie.
     #[test]
     fn closing_the_pause_gate_keys_off_the_sounding_notes() {
         let sink = TestAudioSink::new(crate::SPU_INTERNAL_RATE);
