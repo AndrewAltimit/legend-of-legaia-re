@@ -156,6 +156,11 @@ pub struct ModuleCamState {
     pub split_passes: u32,
     /// The creature seat `actor_table[7]` once an arm has placed it.
     pub creature: Option<ModuleSeat>,
+    /// The creature's `z` ahead of the tick's advance, which PROT 0931's
+    /// sparks stand on: arms 5 and 6 read `+0x38` at their head (`lhu
+    /// v0,0x38(s6)` at `0x801F6F94` / `0x801F712C`) and step it behind the
+    /// seat (`0x801F70AC` / `0x801F7220`).
+    pub jedo_spark_z: Option<i16>,
     /// The TR y of a cut on the row's middle: `-4 * +0x3E` averaged over the
     /// living monsters (PROT 0931's arm 26, `0x801F80C8..0x801F812C`; PROT 0933's
     /// arm `0xC`, `0x801F7C70..0x801F7DA4`). The host keeps it current.

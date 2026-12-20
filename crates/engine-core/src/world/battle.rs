@@ -64,7 +64,7 @@ pub use actor_draw::{
 pub use cast_band::{CASTER_STAGE_TICK_LIMIT, SUMMON_SPAWN_BEHIND, SUMMON_STRIKE_BEHIND};
 pub use effect_route::RoutedEffectSpawn;
 pub(in crate::world) use legaia_engine_battle_loop::hud_glides::BATTLE_PASS_STEP_PER_TICK;
-pub use present::BattlePresent;
+pub use present::{BattlePresent, fx_walk_rank};
 pub(crate) use present::{FX_SCENE_MYSTIC, FX_SCENE_STAGE, FX_SCENE_SUMMON, fx_node};
 pub use sideband::ARRIVAL_MODULE_PROT;
 

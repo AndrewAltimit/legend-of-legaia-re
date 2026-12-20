@@ -555,6 +555,8 @@ pub struct FxMeshModel {
     /// The actor slot whose body casts a ground shadow: the shadow links
     /// straight after it. `None` on a node.
     pub seat: Option<usize>,
+    /// Where the dispatcher's walk reaches the node ([`legaia_engine_core::world::fx_walk_rank`]).
+    pub walk: u64,
 }
 
 impl FxMeshModel {
@@ -1140,6 +1142,7 @@ fn effect_model_draws_at(
             }
             FxMeshModel {
                 seat: None,
+                walk: legaia_engine_core::world::fx_walk_rank(rb.node),
                 model: match part_cam.filter(|_| rb.tessellated) {
                     Some(cam) => mat4_mul(&cam.tessellated_link_nearer(battle), &model),
                     None => model,
@@ -1163,6 +1166,7 @@ fn effect_model_draws_at(
     out.shadows = crate::battle_draws::battle_ground_shadows_at(world, plan_of, place)
         .into_iter()
         .map(|(seat, rb, node)| FxMeshModel {
+            walk: u64::MAX,
             seat: Some(seat),
             // Placed like a part (the frame flip on the translation too),
             // with no rotation: a bare `T(world_pos)` put the disc's lift on

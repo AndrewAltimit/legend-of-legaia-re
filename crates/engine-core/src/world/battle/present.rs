@@ -139,6 +139,24 @@ pub fn fx_node(scene: u32, part: u32) -> u32 {
     (scene << 16) | (part & 0xFFFF)
 }
 
+/// Where the part dispatcher's walk reaches a draw's node: the scenes in the
+/// order the draw lists take them, a scene's parts in list order whether
+/// library mesh or draw-kind-4 build (`FUN_8001ADA4` runs both arms off one
+/// list). A draw with no node keeps its place behind them. Two draws in one
+/// ordering-table bucket paint the one walked first last, so a host stands its
+/// parts and nodes in this order.
+pub fn fx_walk_rank(node: Option<u32>) -> u64 {
+    let Some(node) = node else {
+        return u64::MAX;
+    };
+    let scene = match node >> 16 {
+        FX_SCENE_MYSTIC => 0x1_0000,
+        FX_SCENE_STAGE => 0x1_0001,
+        s => u64::from(s),
+    };
+    (scene << 16) | u64::from(node & 0xFFFF)
+}
+
 /// The smooth battle camera's two states and the phase between them
 /// ([`World::observe_battle_present`]).
 #[derive(Debug, Clone, Default)]

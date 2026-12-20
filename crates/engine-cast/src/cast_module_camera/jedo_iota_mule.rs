@@ -105,6 +105,7 @@ pub fn jedo_wash_pulse(alpha: u8, rising: bool, step: u8) -> (u8, bool) {
 ///
 /// PORT: FUN_801F6A58, overlay_summon_jedo_0931_801f6a58 (PROT 0931; the whole phase chain's gates, camera writes, captions, creature seat and clips - part spawns and their sizes, the monster-row writes and the stage words not carried; the kill and the shatter loop are the host's)
 pub fn jedo_direct(st: &mut ModuleCamState, phase: u8, _seats: ModuleCamSeats) -> ArmDirection {
+    st.jedo_spark_z = st.creature.map(|c| c.z);
     let gated = |st: &mut ModuleCamState, add: i32| -> bool {
         if counted(st, D) {
             return true;

@@ -838,6 +838,10 @@ impl World {
             if prot_entry == 931 && spawn.record == SpawnRecord::Module(0x801F_8E20) {
                 pos[0] = (self.next_rand() % 0x301) as i16 - 0x180;
                 pos[1] = (self.next_rand() % 0x301) as i16 - 0x600;
+                // The arm reads the creature's `z` before it steps it.
+                if let Some(z) = self.casting.module_cam.jedo_spark_z {
+                    pos[2] = z.wrapping_add(0x180);
+                }
             }
             let (bytes, parts, off): (std::sync::Arc<[u8]>, Vec<_>, usize) = match spawn.record {
                 SpawnRecord::Module(va) => {

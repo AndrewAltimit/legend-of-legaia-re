@@ -623,16 +623,24 @@ impl World {
         // pools keep their storage from frame to frame.
         let mut scratch = KIND4_DRAW_SCRATCH.with(|c| std::mem::take(&mut *c.borrow_mut()));
         scratch.clone_from(&self.default_arm_scratch);
-        let mut out = self.active_effect_ribbons();
+        let battle = self.mode == legaia_engine_mode::mode::SceneMode::Battle;
+        let mut out = Vec::new();
         for (key, scene) in self.battle_fx_scenes() {
             let from = out.len();
+            if battle && Self::scene_draws_ribbons(key) {
+                out.extend(scene.ribbon_draws_with(&|id| self.shatter_row(id)));
+            }
             out.extend(scene.sprite_arm_draws_with(&|id| self.shatter_row(id)));
             out.extend(scene.default_arm_draws_in(
                 &|id| self.shatter_row(id),
                 &mut scratch,
-                self.mode == legaia_engine_mode::mode::SceneMode::Battle
-                    && Self::scene_draws_ribbons(key),
+                battle && Self::scene_draws_ribbons(key),
             ));
+            // The dispatcher walks the parts in one list whatever their
+            // emitter, and an ordering-table bucket paints the node walked
+            // first on top: Jedo's arm-6 sparks and rings (PROT 0931) tie
+            // in a bucket, the subtracting spark under the older ring.
+            out[from..].sort_by_key(|d| d.node);
             for d in &mut out[from..] {
                 d.node = d.node.map(|n| crate::world::battle::fx_node(key, n));
             }
