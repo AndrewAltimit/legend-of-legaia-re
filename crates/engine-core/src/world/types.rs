@@ -3,15 +3,6 @@
 
 use super::*;
 
-/// One queued fade request. Move-VM ext sub-op 0x3C writes either an
-/// immediate fade (`ticks == 0`) or a ramp (`ticks > 0`) - engines drain
-/// `pending_fade` each frame to drive the screen overlay.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FadeRequest {
-    pub rgb: [u8; 3],
-    pub ticks: u16,
-}
-
 /// One placed field prop's collision state - the engine's row for the
 /// **actor-collision arms** of retail's movement probe (`FUN_801CFC40`) and
 /// the collision candidate list it feeds (`FUN_801CF754`).

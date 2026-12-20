@@ -134,7 +134,7 @@ the fall-through width in halfwords. "Slot" is a row of the
 | `0x38` / `0x39` | 4 | Branch when the actor is outside / inside radius `op[2]` of the player |
 | `0x3A` | 3 | Self-modify: writes the angle to the player into the bytecode |
 | `0x3B` | 4 | Self-modify: writes party member `op[2]`'s position into the bytecode |
-| `0x3C` | 6 | Screen fade colour, immediate or ramped |
+| `0x3C` | 6 | Field clear colour, immediate or ramped |
 
 `rand()` in `0x05` / `0x30` is the BIOS `A(2Fh) rand` thunk `FUN_80056798`
 (`jal 0x80056798` at `0x801D3714` / `0x801D45F8`), a draw in `0..=0x7FFF`.
@@ -428,13 +428,13 @@ instruction.
 
 Port: `move_vm::color` (`rgb_to_hsv` / `hsv_to_rgb`).
 
-### Angle, scene-actor lookup and fade (`0x3A` / `0x3B` / `0x3C`)
+### Angle, scene-actor lookup and clear colour (`0x3A` / `0x3B` / `0x3C`)
 
 - `0x3A` writes the bearing from the actor to the player into `bytecode[pc + op[2] + 3]`: `FUN_80019B28(actor.z, actor.x, player.z, player.x)` (`0x801D484C..0x801D486C`), PSX 12-bit units with `0` toward `+Z` and `0x400` toward `+X`, the player read through `0x8007C364`. Port: `MoveHost::ext_compute_angle`, reading `world.player_actor_slot`.
 - `0x3B` writes a scene actor's world-XYZ triple into `bytecode[pc + op[3] + 4..+6]`, pre-clearing the destination slots. The actor's id is the MAN's partition-0 count (`FUN_8003D064` on `_DAT_8007B898 + 0x22`) plus `op[2] + 1`, resolved by `FUN_8003C83C`: `0xF8` is the player, any other id the first actor on the placement list `*0x8007C354` whose `+0x50` holds it (`0x801D487C..0x801D48F8`). So `op[2]` names a partition-1 placement, not a party member.
   The disc's uses are `map03`'s smoke spawner and its sound emitter (stager records `0xF72` / `0x103A`) and one record each in `korout` and `town0e`, all `op[2] = 0` ahead of an op `0x07` that then stands the part on the actor: `map03`'s smoke rises off placement `26`, the object that crosses the map at `x 8256`.
   Port: `MoveHost::ext_party_member_lookup`, which resolves the id against the field channels' `script_id` (the actor's `+0x50`) outside battle and reads a placement's live `(X, Z)` (`npcs.positions`, where the port's walk writes it; the context keeps its seat) with the context's `Y`; in battle, where no placement list is resident, it keeps a party-seat read.
-- `0x3C` writes the immediate fade colour to scratchpad globals (`ticks == 0`) or schedules a per-frame ramp (`ticks > 0`). Port: the request lands in `world.presentation.pending_fade: Option<FadeRequest>`, drained each frame to drive the screen overlay.
+- `0x3C` sets the field **clear colour**: the `r0 / g0 / b0` bytes of both draw environments (`0x8007BF5D..5F` and the `+0x74` mirror), the triples field op `4C 13` writes. With `ticks == 0` it stores them (`0x801D4910..0x801D4954`); otherwise it installs one `FUN_8003C5F0` ramp per byte from the live value (`0x801D4958..0x801D4A34`). The one carrier is `jou`'s stager table, whose heartbeat record flashes `(72, 72, 72)` and fades it to black over 34 frames while flag `0x6DF` is up. Port: `ScreenFxState::set_clear_colour`.
 
 ## The scanline strip emitter (`0x2B` / `0x2C` / `0x2D`)
 

@@ -263,18 +263,7 @@ impl FieldHostImpl<'_> {
         if op0 == 0x13 {
             let end = [payload[0], payload[1], payload[2]];
             let frames = u16::from_le_bytes([payload[3], payload[4]]);
-            let p = &mut self.world.presentation;
-            if frames == 0 {
-                p.clear_rgb = end;
-                p.clear_ramp = None;
-            } else {
-                p.clear_ramp = Some(crate::world::ClearColourRamp {
-                    start: p.clear_rgb,
-                    end,
-                    total: frames,
-                    elapsed: 0,
-                });
-            }
+            self.world.presentation.set_clear_colour(end, frames);
         }
         self.world.pending_field_events.push(FieldEvent::MenuCtrl {
             op0,

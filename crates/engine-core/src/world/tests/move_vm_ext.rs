@@ -109,18 +109,25 @@ fn ext_party_member_lookup_skips_when_none() {
 }
 
 #[test]
-fn ext_fade_color_records_pending_request() {
+fn ext_fade_color_sets_and_ramps_the_clear_colour() {
     let mut world = World::new();
     world.actors[0].active = true;
-    // Sub-op 0x3C: r=0xAB, g=0xCD, b=0xEF, ticks=4 (ramp).
-    let bc = vec![0x002F, 0x003C, 0x00AB, 0x00CD, 0x00EF, 0x0004];
+    // `jou`'s pair: (72, 72, 72) at once, then black over 34 frames.
+    let bc = vec![
+        0x002F, 0x003C, 0x0048, 0x0048, 0x0048, 0x0000, 0x002F, 0x003C, 0x0000, 0x0000, 0x0000,
+        0x0022, 0x0008,
+    ];
     world.set_move_bytecode(0, Some(bc.clone()));
     let _ = world.step_move_vm(0, &bc);
+    let _ = world.step_move_vm(0, &bc);
+    assert_eq!(world.presentation.clear_rgb, [0x48; 3]);
     assert_eq!(
-        world.presentation.pending_fade,
-        Some(FadeRequest {
-            rgb: [0xAB, 0xCD, 0xEF],
-            ticks: 4
+        world.presentation.clear_ramp,
+        Some(ClearColourRamp {
+            start: [0x48; 3],
+            end: [0; 3],
+            total: 34,
+            elapsed: 0
         })
     );
 }

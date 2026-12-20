@@ -3,15 +3,9 @@
 //! One subsystem's state, held as a unit on the composite [`World`].
 //! Fields keep their retail provenance notes.
 
-use super::*;
-
 /// Full-screen presentation state: fades, tints, the screen-effect widget host and the cinematic bars.
 #[derive(Debug)]
 pub struct ScreenFxState {
-    /// Last fade colour requested by move-VM ext sub-op 0x3C - engines
-    /// drain this each frame to drive the screen fade. `None` when no
-    /// fade is pending.
-    pub(crate) pending_fade: Option<FadeRequest>,
     /// Active full-screen fade, staged by the battle SM's escape teardown
     /// (retail state `0x66` spawns the `DAT_801C9070` black→white ramp via
     /// the fade-primitive spawner `FUN_80024E80`). Stepped once per
@@ -111,8 +105,8 @@ pub struct ScreenFxState {
     /// draw environments (`0x8007BF5D..5F` and the `+0x74` mirror), which
     /// `PutDrawEnv` fills the frame with wherever no primitive lands. The MAN
     /// loader zeroes it on every scene load (`FUN_8003AEB0`,
-    /// `0x8003B470..0x8003B48C`); op `4C 13` sets it - see
-    /// [`ClearColourRamp`].
+    /// `0x8003B470..0x8003B48C`); op `4C 13` and the move VM's extension op
+    /// `0x3C` set it - see [`Self::set_clear_colour`].
     pub clear_rgb: [u8; 3],
     /// A live op-`4C 13` ramp of [`Self::clear_rgb`].
     pub clear_ramp: Option<ClearColourRamp>,
@@ -126,7 +120,7 @@ pub struct ScreenFxState {
     pub field_light: legaia_render_kernels::field_light::FieldLight,
 }
 
-/// One op-`4C 13` ramp of the field clear colour.
+/// One ramp of the field clear colour ([`ScreenFxState::set_clear_colour`]).
 ///
 /// The op (`0x801E0D6C..0x801E0EAC` in `FUN_801DE840`) stores its three
 /// colour bytes into `0x8007B636 / 35 / 34` and, with a zero frame count
@@ -159,9 +153,28 @@ impl ClearColourRamp {
 }
 
 impl ScreenFxState {
+    /// Set the field clear colour now (`frames == 0`) or ramp it there from
+    /// its live value: op `4C 13`, and the move VM's extension op `0x3C`,
+    /// whose arm (`0x801D48FC..0x801D4A38` in `FUN_801D362C`) stores the same
+    /// two triples and installs the same `FUN_8003C5F0` jobs. `jou`'s stager
+    /// record runs the pair `(72, 72, 72)` at once, then `(0, 0, 0)` over 34
+    /// frames on every heartbeat while flag `0x6DF` is up.
+    pub fn set_clear_colour(&mut self, end: [u8; 3], frames: u16) {
+        if frames == 0 {
+            self.clear_rgb = end;
+            self.clear_ramp = None;
+        } else {
+            self.clear_ramp = Some(ClearColourRamp {
+                start: self.clear_rgb,
+                end,
+                total: frames,
+                elapsed: 0,
+            });
+        }
+    }
+
     pub fn new() -> Self {
         Self {
-            pending_fade: None,
             fade: None,
             fade_spawn_step: 0,
             module_fades: Vec::new(),
