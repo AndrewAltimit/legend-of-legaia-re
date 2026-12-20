@@ -27,11 +27,22 @@ impl legaia_engine_session::AttractLane for WindowAttractLane {
 }
 
 /// [`PlayWindowApp::refresh_cards`] over the two ports' fields alone.
-fn refresh_card_files(cards: [Option<&mut MountedCard>; 2]) {
-    for card in cards.into_iter().flatten() {
-        if card.refresh() {
-            log::info!("save rack: {} changed on disk; read again", card.label);
-        }
+/// Answers which ports' cards changed.
+fn refresh_card_files(cards: [Option<&mut MountedCard>; 2]) -> [bool; 2] {
+    cards.map(|card| {
+        card.is_some_and(|card| {
+            let changed = card.refresh();
+            if changed {
+                log::info!("save rack: {} changed on disk; read again", card.label);
+            }
+            changed
+        })
+    })
+}
+
+fn note_changed(flow: &mut legaia_engine_menus::save_screen::SaveScreenFlow, changed: [bool; 2]) {
+    for (port, _) in (0u8..).zip(changed).filter(|(_, c)| *c) {
+        flow.note_card_replaced(port);
     }
 }
 
@@ -43,7 +54,8 @@ pub(super) fn refresh_for_save(
     flow: &mut legaia_engine_menus::save_screen::SaveScreenFlow,
     commit: legaia_engine_menus::save_screen::SaveCommit,
 ) -> bool {
-    refresh_card_files(cards.each_mut().map(|c| c.as_deref_mut()));
+    let changed = refresh_card_files(cards.each_mut().map(|c| c.as_deref_mut()));
+    note_changed(flow, changed);
     let ports = cards.each_ref().map(|c| c.as_deref());
     flow.picked_cell_is_as_listed(commit, &card_port_blocks(ports, commit.port))
 }
@@ -110,7 +122,8 @@ impl PlayWindowApp {
     /// was mounted, before the card is listed or written (the browser page's
     /// `storage` listener does the same for its cards).
     pub(super) fn refresh_cards(&mut self) {
-        refresh_card_files([self.port1_card.as_mut(), self.card.as_mut()]);
+        let changed = refresh_card_files([self.port1_card.as_mut(), self.card.as_mut()]);
+        note_changed(&mut self.save_flow, changed);
     }
 
     /// Write the live session into the rack cell a Save's commit beat asked

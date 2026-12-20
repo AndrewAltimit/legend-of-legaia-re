@@ -1015,6 +1015,17 @@ mod save_rack_tests {
             &mut flow,
             save(2)
         ));
+        // This window's own save that did not reach the file is no other
+        // window's: trying it again is not refused.
+        legaia_engine_menu_runtime::card_write::write_save_into_cell(
+            &mut here,
+            3,
+            &a_save_file(),
+            &legaia_save::SaveResume::default(),
+            None,
+        )
+        .unwrap();
+        assert!(!flow.blocks()[3].present);
         assert!(refresh_for_save(
             [Some(&mut here), None],
             &mut flow,

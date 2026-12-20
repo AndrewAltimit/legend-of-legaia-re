@@ -502,6 +502,15 @@ fn the_save_beat_waits_for_the_page_to_store_the_card() {
     assert!(!rt.card_store_result(true), "answered once");
     run_commit_beat(&mut rt);
 
+    // The same Save tried again, once there is room, is written again.
+    rt.play_menu_press(CROSS);
+    rt.play_menu_press(UP);
+    rt.play_menu_press(CROSS);
+    for _ in 0..200 {
+        rt.play_menu_input(0);
+    }
+    assert!(rt.card_take_written(0), "a retry is not refused");
+
     // No answer at all: the beat gives up instead of holding the screen.
     let Some(mut rt) = loaded_in(SAVE_ALLOWED_SCENE) else {
         return;

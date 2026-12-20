@@ -985,8 +985,8 @@ card: the window re-reads the file before it lists or writes a card
 (`MountedCard::refresh`), and the page re-inserts a card another tab stored
 (the `storage` event). Without it the second writer drops the first one's
 save. The open grid can be older than the card the host then holds, so a Save
-first compares the picked cell with what the grid listed
-(`SaveScreenFlow::picked_cell_is_as_listed`): a cell another program filled or
+after such a swap first compares the picked cell with what the grid listed
+(`SaveScreenFlow::{note_card_replaced, picked_cell_is_as_listed}`): a cell another program filled or
 rewrote meanwhile takes no write, the screen answers "Unable to save.", and the
 grid reads the card again and lists that save.
 

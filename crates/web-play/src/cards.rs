@@ -166,6 +166,7 @@ impl LegaiaRuntime {
         emu::detect(&bytes).map_err(|e| format!("insert_card: {e}"))?;
         self.cards[slot] =
             Some(MountedCard::from_bytes(bytes, label).map_err(|e| format!("insert_card: {e}"))?);
+        self.note_card_replaced(slot as u8);
         Ok(self.card_slot_json(slot))
     }
 

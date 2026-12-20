@@ -170,6 +170,9 @@ pub struct SaveScreenFlow {
     /// answered yet ([`Self::save_written_pending_store`]): what the grid
     /// goes back to when the store fails.
     pre_write_blocks: Option<Option<(u8, Vec<SlotSnapshot>)>>,
+    /// Ports whose card was replaced by a newer copy since the grid listed it
+    /// ([`Self::note_card_replaced`]).
+    replaced: [bool; 2],
     /// This frame's grid confirm was refused on its cell
     /// ([`Self::blip_edge`]).
     grid_refused: bool,
@@ -463,6 +466,9 @@ impl SaveScreenFlow {
 
     /// Install the blocks the host lifted for `port`.
     pub fn install_blocks(&mut self, port: u8, blocks: Vec<SlotSnapshot>) {
+        if let Some(r) = self.replaced.get_mut(usize::from(port)) {
+            *r = false;
+        }
         self.blocks = Some((port, blocks));
     }
 
@@ -746,15 +752,32 @@ impl SaveScreenFlow {
         })
     }
 
+    /// The host took up a newer copy of `port`'s card, written by another
+    /// window, tab or program, so the grid on screen may be out of date.
+    pub fn note_card_replaced(&mut self, port: u8) {
+        if let Some(r) = self.replaced.get_mut(usize::from(port)) {
+            *r = true;
+        }
+    }
+
     /// Whether the cell `request` writes still holds what the grid showed the
     /// player, checked against the card as it stands `now` (the host's own
-    /// block read, after it took up what another window or tab wrote). A cell
-    /// with no save in it now is always writable: nothing there is lost.
+    /// block read). Only a card [`Self::note_card_replaced`] names is checked:
+    /// this host's own write whose store failed also differs from the grid,
+    /// and a retry over it is the player's. A cell with no save in it now is
+    /// always writable: nothing there is lost.
     ///
     /// `false` when the cell holds a save the grid did not list. The host then
     /// writes nothing and answers the request with a failure; the listing is
     /// dropped, so the grid the failure returns to shows that save.
     pub fn picked_cell_is_as_listed(&mut self, request: SaveCommit, now: &[SlotSnapshot]) -> bool {
+        if !self
+            .replaced
+            .get(usize::from(request.port))
+            .is_some_and(|r| *r)
+        {
+            return true;
+        }
         let cell = usize::from(request.cell);
         let Some(held) = now.get(cell).filter(|b| b.present) else {
             return true;
