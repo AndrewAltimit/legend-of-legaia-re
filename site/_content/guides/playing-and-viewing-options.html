@@ -32,12 +32,13 @@
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
       <tr><td>UI layout</td><td>The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger.</td><td>Wide Large</td><td>-</td></tr>
+      <tr><td>UI layout file</td><td>Your own layout (a <code>.toml</code> file) in place of Wide and Wide Large. <kbd>Enter</kbd> chooses the file and Left goes back to the built-in layouts.</td><td>none</td><td>-</td></tr>
       <tr><td>Pillarbox cutscenes</td><td>Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after.</td><td>off</td><td>-</td></tr>
       <tr><td>Menu colours</td><td>The colours of the launcher, the game's settings and Legaia Explorer: System (follow your desktop), Light or Dark.</td><td>System</td><td>-</td></tr>
     </tbody>
   </table>
   </div>
-  <p><a href="#window-size">Window size and scaling</a>, <a href="#widescreen">widescreen</a> and <a href="#menu-colours">menu colours</a> have more detail below.</p>
+  <p><a href="#window-size">Window size and scaling</a>, <a href="#widescreen">widescreen</a> and <a href="#menu-colours">menu colours</a> have more detail below. On Android a <em>Touch controls</em> section also appears, described in the <a href="android.html">Android guide</a>.</p>
 
   <h4 id="opt-graphics">Graphics</h4>
   <div class="table-wrap">
@@ -306,7 +307,7 @@
     <li><em>Memory card 2</em> inserts a card from the launcher's recent cards or the saves folder into slot 2 (<a href="playing-and-viewing.html#memory-cards">memory cards</a>). <em>Memory card 1</em> does the same for slot 1, and <em>Own card</em> returns the game's own card.</li>
     <li><em>Export session</em> writes the game to <code>session_&lt;scene&gt;_NNN.lgsf</code> in the saves folder, for the play page or <code>--resume-save</code> (<a href="playing-and-viewing.html#session-files">session files</a>).</li>
     <li><em>Copy report</em> copies the version, system, scene, settings and the end of the log for a bug report. Without a clipboard it writes <code>legaia-report.txt</code> to the saves folder.</li>
-    <li><em>Back to title</em> returns to the title screen when you press it twice. It does not work during a fight, a movie, an open menu or an online room.</li>
+    <li><em>Back to title</em> returns to the title screen when you press it twice. It does not work during a fight, a movie, an open menu or an online room. <em>Back to launcher</em> leaves the game for the launcher, also on the second press. Progress since your last save is lost either way.</li>
     <li><em>Expansion pack</em> switches to another installed pack. It does not work during a fight, a movie, an open menu or an online room, while a scene is loading, or on a pack map that the new pack does not have.</li>
     <li><em>Start a battle here</em> starts a battle with the scene's first encounter formation (<code>--battle first</code>).</li>
     <li><em>Fishing</em>, <em>Slot machine</em>, <em>Baka Fighter</em>, <em>Muscle Dome</em>, <em>Dance</em> and <em>Dance how-to</em> start the minigames. <em>Game modes</em> and <em>Trading cards</em> open the port's own.</li>

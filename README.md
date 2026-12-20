@@ -89,7 +89,7 @@ An automated [full-game ladder](docs/tooling/full-game-ladder.md) plays one New 
 Known gaps:
 
 - Some scenes and effects do not yet match the original frame for frame. The [retail comparison corpus](docs/tooling/retail-compare.md) scores the port's RAM, camera and picture against retail save states and ranks the differences.
-- The port targets the USA disc. The French, German, Italian and Spanish discs play experimentally, in their own language with the PAL battle rewards, at the USA disc's pace ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
+- The port targets the USA disc. The French, German, Italian and Spanish discs play experimentally, in their own language with the PAL battle rewards. They run at the USA disc's pace unless the *PAL speed (50 Hz)* setting is on ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
 - The patcher, the randomizer, disc patches, translation packs, cheat-code lists and expansion packs are made for `SCUS-94254` only. A randomized or translated USA disc still plays, and an official PAL translation can be lifted into a USA language pack.
 - Some reverse-engineering questions are unanswered: [open threads](docs/reference/open-rev-eng-threads.md).
 

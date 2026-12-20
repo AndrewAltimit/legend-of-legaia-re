@@ -94,6 +94,18 @@ body.play-drop-hover .play-shell { outline: 2px dashed var(--accent, #d8b04a); o
 }
 
 /* Stage: the canvas column, full width (the panels live in the dock above it). */
+/* Before the first picture: what the page shows once a disc is in. */
+.play-preview {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.25rem; align-items: center;
+  border: 1px solid var(--border); background: var(--bg-card); padding: 1rem;
+}
+.play-preview img { width: 100%; height: auto; display: block; }
+.play-preview h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.play-preview ol { margin: 0 0 0.75rem; padding-left: 1.4rem; list-style: decimal; }
+.play-preview li { margin-bottom: 0.5rem; }
+.play-preview p { margin: 0; color: var(--text-dim); font-size: 0.85rem; }
+.play-preview:has(~ .play-stage[style*="grid"]), body.play-embedded .play-preview { display: none; }
+@media (max-width: 720px) { .play-preview { grid-template-columns: 1fr; } }
 .play-stage { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: start; }
 /* The canvas column scrolls with the page: the cheats, battle tools and
    button rows under the canvas sit in the same column, and a column pinned
@@ -833,6 +845,21 @@ div.play-vis-head { cursor: default; }
           <!-- The host hotkeys, listed from the engine's own table
                (`host_hotkeys_json`) once a runtime is up. -->
         </div>
+      </div>
+    </div>
+
+    <!-- What the page becomes, shown until the first picture: the stage below
+         is displayed as a grid once a disc has loaded. -->
+    <div class="play-preview" id="play-preview">
+      <img src="img/guides/play-page.jpg" width="920" height="858" alt="The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Vahn beside the windmill in Rim Elm, with a line naming the keys, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu" loading="lazy">
+      <div>
+        <h2>Starting a game</h2>
+        <ol>
+          <li>Choose your <code>.bin</code> above. This browser keeps it for your next visit.</li>
+          <li>The title screen appears here. Choose <em>New Game</em>, or <em>Continue</em> if you have a save.</li>
+          <li>Walk with the arrow keys, talk and confirm with <kbd>Z</kbd>, go back with <kbd>X</kbd> and open the menu with <kbd>Enter</kbd>. On a phone, a touch pad appears.</li>
+        </ol>
+        <p>The picture shows this page in Rim Elm, the first town.</p>
       </div>
     </div>
 

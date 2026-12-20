@@ -169,7 +169,7 @@
   </figure>
   <p>The floor sampler sets the same bit on NPCs and on overworld landmarks. It draws an actor ten buckets nearer, for example so that a character seated on a throne is in front of the throne&rsquo;s mesh.</p>
   <p>The clean frame uses per-pixel depth, with one exception: an actor that carries this bit tests its depth ten buckets nearer than its position. Both hosts test a vertex that would pass the near plane at the near plane.</p>
-  <p>The dance hall is drawn by the same path. The order within one bucket, the measurements and the parts not modelled are on <a href="renderer-port-case-notes.html#field-order-cases">the details page</a>.</p>
+  <p>The dance hall is drawn by the same path. The Baka Fighter arena and the fishing lake are each one mesh, built in the order in which retail links its parts, and PSX mode draws them in runs: the arena's floor behind everything, then its glow, shadows, walls and fighters, for example (<code>engine-minigame-scenes::venue_link</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run" target="_blank" rel="noopener">the runs of each venue</a>). The order within one bucket, the measurements and the parts not modelled are on <a href="renderer-port-case-notes.html#field-order-cases">the details page</a>.</p>
 </section>
 
 <section class="doc-section" id="overlay">
