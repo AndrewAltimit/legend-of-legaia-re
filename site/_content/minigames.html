@@ -1552,8 +1552,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (tutorialOn) danceTutorialOverlay();
   }
 
-  /* The tutorial's captions / options / cursor through the shared
-   * engine-ui::dance::dance_tutorial_draws_for, composited over the HUD canvas. */
+  /* The lesson's lines and cursor through the shared
+   * engine-ui::dance::dance_lesson_draws_for, composited over the HUD canvas. */
   let danceTutCanvas = null;
   function danceTutorialOverlay() {
     const c = $('dance-canvas');

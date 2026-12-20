@@ -92,9 +92,8 @@ pub enum TutorialStep {
 // PORT: FUN_801d0750 (the tutorial script's jump-table shape)
 // Wired: [`DanceTutorial::step`] dispatches on this per frame, and the play
 // window hosts a tutorial run beside the how-to dance session
-// (`window/minigames.rs` -> `window/hud.rs`), drawing placeholder captions at
-// the retail line positions (the caption strings themselves are overlay
-// rodata and stay unread).
+// (`engine-screens::minigame_hud::dance_lesson_screen`), drawing the disc's own
+// lines ([`TutorialText`]) at the retail positions.
 /// Classify a tutorial state.
 ///
 /// The line counts and advances are read straight off the switch arms:

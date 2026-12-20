@@ -365,7 +365,7 @@
     <li><b>Level page</b><span>&ldquo;The level rises automatically&rdquo;. It also enables the load wait.</span></li>
     <li><b>Groovy-move practice</b><span>Praise, or a comment on the timing, depending on whether the Triangle landed on a combo slot. It uses the same limit of 900.</span></li>
   </ol>
-  <p>Two countdown waits clear the beat clock before advancing. Both start at <code>0x3C</code> and end once the timer is negative, so they last one frame longer than that value. The port implements the script&rsquo;s steps (<code>dance_tutorial</code>) without its dialogue, which is copyrighted. The hosts draw placeholder captions at the original line positions.</p>
+  <p>Two countdown waits clear the beat clock before advancing. Both start at <code>0x3C</code> and end once the timer is negative, so they last one frame longer than that value. The port implements the script&rsquo;s steps (<code>dance_tutorial</code>) and reads its dialogue from the dance overlay on the player&rsquo;s disc. The hosts draw each line at its original position.</p>
   <p class="dg-note">Script <code>FUN_801D0750</code>, a 19-slot jump table at <code>0x801CEEE8</code>, 18 working states.</p>
 </section>
 
