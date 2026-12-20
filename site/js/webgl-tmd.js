@@ -1372,7 +1372,24 @@ class TmdRenderer {
       gl.disable(gl.CULL_FACE);
     }
     gl.clearColor(this.clearColor[0], this.clearColor[1], this.clearColor[2], this.clearColor[3]);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    /* A minigame venue that builds on an earlier frame (the Baka duel's
+     * secret rungs arm the casts' wash) loads it here, as renderAssembled
+     * does, and its backdrop primitives go under the mesh. */
+    gl.clear(this.loadFrameHook && this.loadFrameHook()
+      ? gl.DEPTH_BUFFER_BIT
+      : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.preSceneHook) {
+      const hook = this.preSceneHook;
+      this.preSceneHook = null;
+      try { hook(); } catch (e) { /* presentation-only */ }
+      gl.viewport(0, 0, w, h);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      if (this.cullBackfaces) gl.enable(gl.CULL_FACE);
+      else gl.disable(gl.CULL_FACE);
+    }
 
     if (this.indexCount === 0) return;
 

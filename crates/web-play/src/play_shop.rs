@@ -244,6 +244,17 @@ impl LegaiaRuntime {
             .is_some_and(|h| h.world.try_arm_prize_exchange(&[0x49, 0x07, block]))
     }
 
+    /// Debug seam for a headless driver: announce the first secret challenger
+    /// in the running Baka Fighter duel (`BakaFight::seat_secret_challenger`);
+    /// `false` with no duel up. The native twin is `LEGAIA_SEAT_BAKA_SECRET`.
+    pub fn debug_seat_baka_secret(&mut self) -> bool {
+        let fight = self
+            .scene_host
+            .host_mut()
+            .and_then(|h| h.world.minigames.baka_fighter.as_mut());
+        fight.map(|f| f.seat_secret_challenger()).is_some()
+    }
+
     /// Debug seam for a headless driver: stage the live scene's shop `idx` as its merchant would
     /// (`World::debug_arm_scene_shop`); the page's own drain opens it on the
     /// next frame. The native twin is `LEGAIA_CAPTURE_SHOP=<idx>@<tick>`.

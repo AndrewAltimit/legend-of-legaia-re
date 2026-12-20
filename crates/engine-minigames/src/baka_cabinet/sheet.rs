@@ -16,6 +16,7 @@ pub(super) fn player_select_banner() -> SheetCell {
         x: PLAYER_SELECT_PEN.0,
         y: PLAYER_SELECT_PEN.1,
         brightness: 0xFF,
+        glyph: None,
     }
 }
 
@@ -32,6 +33,71 @@ pub struct SheetCell {
     pub y: i32,
     /// Colour scale over 256 (`0x80` = half the descriptor's RGB).
     pub brightness: i32,
+    /// What a number drawer patches into the widget's record for this one
+    /// draw. `None` draws the record as it stands.
+    pub glyph: Option<SheetGlyph>,
+}
+
+/// The record fields a number drawer rewrites per digit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SheetGlyph {
+    /// The digit's texture column.
+    pub u: u8,
+    /// The CLUT the run draws through, when the drawer forces one.
+    pub clut: Option<u16>,
+}
+
+impl SheetCell {
+    /// A widget draw off its own record.
+    pub const fn at(widget: u8, x: i32, y: i32, brightness: i32) -> Self {
+        Self {
+            widget,
+            x,
+            y,
+            brightness,
+            glyph: None,
+        }
+    }
+}
+
+/// The small-digit number field `FUN_801D6A18(x, y, value, level, colour)` as
+/// widget cells: `colour` picks the CLUT past [`super::NUMBER_CLUT`].
+///
+/// REF: FUN_801d6a18
+pub fn number_field(
+    x: i32,
+    y: i32,
+    value: i32,
+    level: i32,
+    colour: u16,
+) -> impl Iterator<Item = SheetCell> {
+    crate::baka_fighter::right_aligned_number_cells(value)
+        .into_iter()
+        .map(move |c| SheetCell {
+            glyph: Some(SheetGlyph {
+                u: c.u,
+                clut: Some(super::NUMBER_CLUT + colour),
+            }),
+            ..SheetCell::at(c.widget, x + i32::from(c.x_offset), y, level)
+        })
+}
+
+/// The pot numeral on the "NEXT GAME / PAY OUT" sheet, `FUN_801D6F44(0x78,
+/// 0xCC, pot, 0x80, 0)` at `0x801D0D28..0x801D0D3C`.
+///
+/// REF: FUN_801d6f44
+pub fn choice_pot_cells(pot: u32) -> impl Iterator<Item = SheetCell> {
+    crate::baka_fighter::coin_digit_cells(pot.min(i32::MAX as u32) as i32)
+        .into_iter()
+        .map(|c| SheetCell {
+            glyph: Some(SheetGlyph { u: c.u, clut: None }),
+            ..SheetCell::at(
+                c.widget,
+                CHOICE_POT_PEN.0 + i32::from(c.x_offset),
+                CHOICE_POT_PEN.1,
+                0x80,
+            )
+        })
 }
 
 /// "PRESS START" cell (widget `0x00`) - the attract card's blinking prompt.
@@ -68,6 +134,7 @@ pub fn fight_flash(clock: i32) -> SheetCell {
         x: FIGHT_PEN.0,
         y: FIGHT_PEN.1,
         brightness,
+        glyph: None,
     }
 }
 
@@ -101,6 +168,7 @@ pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
         x,
         y: 0x20,
         brightness,
+        glyph: None,
     };
     let (left_arrow, right_arrow, next, pay) = if menu_cursor & 1 == 0 {
         (
@@ -127,6 +195,7 @@ pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
             x: 0x70,
             y: 0xCC,
             brightness: 0xA0,
+            glyph: None,
         },
     ]
 }
@@ -144,6 +213,14 @@ pub fn sheet_label(widget: u8) -> &'static str {
         WIDGET_PRESS_START => "PRESS START",
         WIDGET_PLAYER_SELECT => "PLAYER SELECT",
         WIDGET_FIGHT => "FIGHT!",
+        0x15 => "ROUND",
+        0x16 => "BONUS",
+        0x17 => "COMBO",
+        0x18 => "VITAL",
+        0x1B | 0x20 => "TOTAL",
+        0x1E => "GET",
+        0x1F => "COIN",
+        0x21 => "SCORE",
         _ => "?",
     }
 }
@@ -153,6 +230,8 @@ pub fn sheet_label(widget: u8) -> &'static str {
 pub fn choice_sheet_labels(cells: &[SheetCell]) -> Vec<(i32, i32, i32, String)> {
     cells
         .iter()
+        // The digits are the host's own strip.
+        .filter(|c| c.glyph.is_none())
         .map(|c| {
             let text = match c.widget {
                 WIDGET_ARROW_LIT if c.x < 0xA0 => "<".to_string(),

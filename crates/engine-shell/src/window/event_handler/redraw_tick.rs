@@ -695,6 +695,11 @@ impl PlayWindowApp {
         {
             let _ = self.session.host.world.debug_arm_scene_shop(idx);
         }
+        if self.screenshot.as_ref().and_then(|sc| sc.baka_secret_at) == Some(self.tick_no)
+            && let Some(fight) = self.session.host.world.minigames.baka_fighter.as_mut()
+        {
+            fight.seat_secret_challenger();
+        }
         if let Some((t, block)) = self.screenshot.as_ref().and_then(|sc| sc.prize_at)
             && t == self.tick_no
         {

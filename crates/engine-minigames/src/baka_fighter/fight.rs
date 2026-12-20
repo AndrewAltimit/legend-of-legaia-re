@@ -116,6 +116,8 @@ pub struct BakaFight {
     pub(super) cabinet: crate::baka_cabinet::BakaCabinet,
     /// The cabinet frame the last tick produced.
     pub(super) cabinet_frame: crate::baka_cabinet::CabinetFrame,
+    /// The cabinet's live fade actors.
+    pub(super) fades: Vec<legaia_engine_system::fade::FadeState>,
     /// The roster + action tables the fight was built from, kept so the
     /// cabinet's between-rung opponent install (`ST_OPPONENT_INSTALL`) can
     /// seat the next rung's fighter. `None` for a fight built from bare
@@ -139,6 +141,8 @@ pub struct BakaFight {
     pub(super) vsync_phase: i32,
     /// Vsyncs the last game frame spans ([`super::pacing::BakaPacer::end_frame`]).
     pub(super) frame_span: i32,
+    /// The step the running game frame was ticked with.
+    pub(super) running_step: i32,
     /// The frame driver's step law over the cabinet's frames.
     pub(super) pacer: super::pacing::BakaPacer,
     /// Retail's pad pipeline ([`Self::set_retail_pad`]): the held words of
@@ -314,12 +318,14 @@ impl BakaFight {
                 draw_arena: true,
                 ..Default::default()
             },
+            fades: Vec::new(),
             tables: None,
             cabinet_pad: 0,
             cabinet_hold: Default::default(),
             step_floor: 1,
             vsync_phase: 0,
             frame_span: 1,
+            running_step: 1,
             pacer: super::pacing::BakaPacer::default(),
             retail_pad: None,
             held_edge: 0,
@@ -529,7 +535,9 @@ impl BakaFight {
 
     /// Whether the all-clear has retired duel seat `slot`: the opponent's
     /// actor on the `0xFA -> 0xFB` edge (`+0x10 |= 8`, `0x801D1A20..0x801D1A40`),
-    /// the player's on `0xFB -> 0xFC` (`0x801D1A84..0x801D1AA4`).
+    /// the player's on `0xFB -> 0xFC` (`0x801D1A84..0x801D1AA4`). Both
+    /// fighters retire themselves once the match phase is torn down
+    /// (`0x801D3F84..0x801D3F9C`), as a lost match's wipe closes.
     pub fn seat_retired(&self, slot: usize) -> bool {
         use crate::baka_cabinet::{ST_CLEAR_B, ST_CLEAR_C, ST_CLEAR_E};
         let first = if slot & 1 == 1 {
@@ -538,6 +546,7 @@ impl BakaFight {
             ST_CLEAR_C
         };
         (first..=ST_CLEAR_E).contains(&self.cabinet.state())
+            || (self.cabinet.match_phase() == 0 && !self.cabinet.front_end())
     }
 
     /// Whether the player's fighter draws nothing this frame: its block's
@@ -668,6 +677,32 @@ impl BakaFight {
     /// ([`crate::baka_cabinet::BakaCabinet`], the `FUN_801CF388` port).
     pub fn cabinet_frame(&self) -> &crate::baka_cabinet::CabinetFrame {
         &self.cabinet_frame
+    }
+
+    /// The vsyncs the running game frame spans, and the step it runs at
+    /// (`DAT_1F800393`).
+    pub fn frame_span_vsyncs(&self) -> u64 {
+        self.frame_span.max(1) as u64
+    }
+
+    pub fn running_step(&self) -> u32 {
+        self.running_step.max(1) as u32
+    }
+
+    /// A secret challenger's announcement, from its first frame: a seam for
+    /// what takes four won matches and a score of 250,000 to reach.
+    #[doc(hidden)]
+    pub fn seat_secret_challenger(&mut self) {
+        self.cabinet.seat_secret_challenger();
+        self.camera.result_close_up(true);
+    }
+
+    /// The cabinet's live full-screen fades ([`CabinetFrame::fade`]), in spawn
+    /// order.
+    ///
+    /// [`CabinetFrame::fade`]: crate::baka_cabinet::CabinetFrame::fade
+    pub fn fades(&self) -> &[legaia_engine_system::fade::FadeState] {
+        &self.fades
     }
 
     /// The cabinet shell itself, for a host that wants its stage counter, its

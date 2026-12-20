@@ -75,6 +75,15 @@ const WASH: u32 = 0x8004_695C;
 /// The arena pass's first wall (`0x801D20AC`) and the HUD pass (`0x801D21A4`).
 const ARENA: u32 = 0x801D_6BB8;
 const HUD: u32 = 0x801D_2AFC;
+const WIPE: u32 = 0x801D_6480;
+const FADE: u32 = 0x801D_657C;
+const RECT: u32 = 0x801D_6770;
+const BANNER: u32 = 0x801D_6E04;
+/// The template of the lineup's "PLAYER SELECT" banner.
+const LINEUP_TEMPLATE: u32 = 0x801D_BA6C;
+/// The records the fade and banner spawns hand back.
+const FADE_ACTOR: u32 = 0x8013_1000;
+const BANNER_ACTORS: u32 = 0x8013_2000;
 /// The floor grid (`0x801D20D8`) and the camera pitch that gates it.
 const FLOOR_GRID: u32 = 0x801C_EB84;
 const CAMERA_PITCH: u32 = 0x8007_B790;
@@ -135,6 +144,49 @@ fn the_cabinet_runs_sessions_as_retail_does() {
             ]);
         });
     }
+    // The gradient wipe `FUN_801D6480(x, y, w, h, bucket)`, logged likewise.
+    let wipes: std::rc::Rc<std::cell::RefCell<Vec<[i32; 5]>>> = Default::default();
+    {
+        let wipes = wipes.clone();
+        cpu.hook(WIPE, move |r, m| {
+            use psx_retail_exec::{A0, A1, A2, A3, SP};
+            let [x, y, w, h] = [A0, A1, A2, A3].map(|k| r.r[k] as i32);
+            let bucket = m.rd32(r.r[SP] + 0x10) as i32;
+            wipes.borrow_mut().push([x, y, w, h, bucket]);
+        });
+    }
+    // The fade actor `FUN_801D657C(kind, from, to, 0, frames, hold)`, the flat
+    // rects `FUN_801D6770(x, y, w, h, bucket)` and the banner actors
+    // `FUN_801D6E04(id, template)`, each handed a record its caller may seat.
+    let fade_actors: std::rc::Rc<std::cell::RefCell<Vec<[u32; 5]>>> = Default::default();
+    let rects: std::rc::Rc<std::cell::RefCell<Vec<[i32; 5]>>> = Default::default();
+    let actors: std::rc::Rc<std::cell::RefCell<Vec<(u32, u32)>>> = Default::default();
+    {
+        use psx_retail_exec::{A0, A1, A2, A3, SP, V0};
+        let (fades, rects, actors) = (fade_actors.clone(), rects.clone(), actors.clone());
+        cpu.hook(FADE, move |r, m| {
+            let mut at = |o| m.rd32(r.r[SP] + o);
+            let row = [r.r[A0], r.r[A1], r.r[A2], at(0x10), at(0x14)];
+            fades.borrow_mut().push(row);
+            r.r[V0] = FADE_ACTOR;
+        });
+        cpu.hook(RECT, move |r, m| {
+            let [x, y, w, h] = [A0, A1, A2, A3].map(|k| r.r[k] as i32);
+            rects
+                .borrow_mut()
+                .push([x, y, w, h, m.rd32(r.r[SP] + 0x10) as i32]);
+        });
+        cpu.hook(BANNER, move |r, m| {
+            let k = actors.borrow().len() as u32;
+            actors.borrow_mut().push((r.r[A0], r.r[A1]));
+            let at = BANNER_ACTORS + 0x100 * k;
+            m.wr16(at + 0x14, 0xA0);
+            m.wr16(at + 0x16, 0x78);
+            r.r[V0] = at;
+        });
+    }
+    let mut drew = [0usize; 3];
+    let mut wipe_buckets = std::collections::BTreeSet::new();
     let mut widget_frames = 0usize;
     // The other draws and cues the arms call out for, by callee: the title
     // card, the round banner, the announcer line, the full-screen fade, the
@@ -212,6 +264,7 @@ fn the_cabinet_runs_sessions_as_retail_does() {
         let (mut wins, mut decided) = ([0u32; 2], false);
         let mut duel_frames = 0;
         let mut drain_left = 0;
+        let mut fade_out = false;
         for frame in 0..30000 {
             let state = port.state();
             seen.insert(state);
@@ -353,6 +406,11 @@ fn the_cabinet_runs_sessions_as_retail_does() {
             spawns.set(0);
             widgets.borrow_mut().clear();
             calls.borrow_mut().clear();
+            wipes.borrow_mut().clear();
+            fade_actors.borrow_mut().clear();
+            rects.borrow_mut().clear();
+            actors.borrow_mut().clear();
+            cpu.mem.wr32(FADE_ACTOR + 0x10, 0);
             assert_eq!(
                 cpu.call(CABINET, &[ACTOR]),
                 Stop::Returned,
@@ -454,6 +512,75 @@ fn the_cabinet_runs_sessions_as_retail_does() {
                 .chain(f.exit_fade.map(|l| [0, 2, u32::from(l) * 0x01_0101]))
                 .collect();
             assert_eq!(args(SCREEN_FADE), fades, "screen fade, {at}");
+            let wipe: Vec<[i32; 5]> = f.wipe.map_or(Vec::new(), |p| {
+                p.quads()
+                    .map(|(x, y, w, h)| [x, y, w, h, p.bucket as i32])
+                    .to_vec()
+            });
+            assert_eq!(*wipes.borrow(), wipe, "gradient wipe, {at}");
+            let fade: Vec<[u32; 5]> = f
+                .fade
+                .iter()
+                .map(|t| {
+                    let rgb = |c: [i16; 3]| c.iter().fold(0, |w, &v| w << 8 | v as u32);
+                    [
+                        t.kind as u32,
+                        rgb(t.start_rgb),
+                        rgb(t.end_rgb),
+                        t.duration as u32,
+                        t.mode[1] as u32,
+                    ]
+                })
+                .collect();
+            assert_eq!(*fade_actors.borrow(), fade, "fade actor, {at}");
+            if f.fade_retired && fade_out {
+                assert_eq!(cpu.mem.rd32(FADE_ACTOR + 0x10) & 8, 8, "fade retired, {at}");
+            }
+            fade_out = (fade_out && !f.fade_retired) || f.fade.is_some_and(|t| t.mode[1] != 0);
+            let rect: Vec<[i32; 5]> = f
+                .blackouts
+                .iter()
+                .map(|&([x, y, w, h], b)| [x, y, w, h, b as i32])
+                .collect();
+            assert_eq!(*rects.borrow(), rect, "flat rects, {at}");
+            // The lineup's banner (`0x801CFA44`) is the port's own widget cell.
+            let retail_banners: Vec<(u32, u32, u16, u16)> = actors
+                .borrow()
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| b.1 != LINEUP_TEMPLATE)
+                .map(|(k, &(id, template))| {
+                    let at = BANNER_ACTORS + 0x100 * k as u32;
+                    (
+                        id,
+                        template,
+                        cpu.mem.rd16(at + 0x14),
+                        cpu.mem.rd16(at + 0x16),
+                    )
+                })
+                .collect();
+            let port_banners: Vec<(u32, u32, u16, u16)> = f
+                .banners
+                .iter()
+                .map(|b| {
+                    use legaia_engine_minigames::baka_fighter_chrome::BannerScript as S;
+                    let template = match b.script {
+                        S::Word => 0x801D_B9C4,
+                        S::Glyph => 0x801D_BAC0,
+                        S::GameOver => 0x801D_BA18,
+                        S::Phrase => 0x801D_BB14,
+                    };
+                    (u32::from(b.id), template, b.x as u16, b.y as u16)
+                })
+                .collect();
+            assert_eq!(retail_banners, port_banners, "banner actors, {at}");
+            for (n, seen) in drew
+                .iter_mut()
+                .zip([fade.len(), rect.len(), port_banners.len()])
+            {
+                *n += usize::from(seen != 0);
+            }
+            wipe_buckets.extend(f.wipe.map(|p| p.bucket));
             assert_eq!(
                 args(WASH).iter().map(|a| a[0]).collect::<Vec<_>>(),
                 f.wash.into_iter().collect::<Vec<_>>(),
@@ -495,6 +622,15 @@ fn the_cabinet_runs_sessions_as_retail_does() {
     assert!(
         called.iter().all(|&n| n > 20),
         "frames per callee {called:?}"
+    );
+    assert!(
+        drew.iter().all(|&n| n > 5),
+        "fades, rects, banners {drew:?}"
+    );
+    assert_eq!(
+        wipe_buckets.into_iter().collect::<Vec<_>>(),
+        [0, 2, 6, 0x1E],
+        "every arm that wipes ran"
     );
     assert!(
         floors.iter().all(|&n| n > 20),

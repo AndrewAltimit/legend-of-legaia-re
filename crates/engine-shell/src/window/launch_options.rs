@@ -322,6 +322,10 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_SEAT_PRIZE=<tick>:<block>`: arm the casino prize counter (op
     /// `49 07 <block>`) at that tick, which no root row reaches.
     pub prize_at: Option<(u64, u8)>,
+    /// `LEGAIA_SEAT_BAKA_SECRET=<tick>`: announce the first secret challenger
+    /// in the running duel (`BakaFight::seat_secret_challenger`). The browser
+    /// twin is `LegaiaRuntime::debug_seat_baka_secret`.
+    pub baka_secret_at: Option<u64>,
     /// `LEGAIA_SEAT_SHOP=<tick>:<hex>`: arm a gold shop from the op `49 00`
     /// instruction bytes a retail state's entry context holds, which no root
     /// row reaches. Set by the retail-compare child.
@@ -1737,6 +1741,9 @@ impl ScreenshotConfig {
                 let (t, b) = v.split_once(':')?;
                 Some((t.parse().ok()?, b.parse().ok()?))
             }),
+            baka_secret_at: std::env::var("LEGAIA_SEAT_BAKA_SECRET")
+                .ok()
+                .and_then(|v| v.parse().ok()),
             shop_instr_at: std::env::var("LEGAIA_SEAT_SHOP").ok().and_then(|v| {
                 let (t, hex) = v.split_once(':')?;
                 let bytes = (0..hex.len() / 2)

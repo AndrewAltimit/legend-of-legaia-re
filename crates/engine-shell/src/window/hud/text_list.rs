@@ -849,7 +849,7 @@ impl PlayWindowApp {
                         [1.0; 4],
                     ));
                 }
-                if sheet.is_some() {
+                if !quads && sheet.is_some() {
                     cd.extend(legaia_engine_ui::baka_strips::baka_digit_strip_draws_for(
                         &self.font,
                         &bcab::choice_pot_placements(self.session.host.world.minigames.winnings),

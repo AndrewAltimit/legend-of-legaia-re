@@ -90,6 +90,58 @@ pub fn baka_widget_label_draws_for(
 /// that slot to `3`.
 pub const BAKA_HUD_OT: u32 = 3;
 
+/// The bucket the tally's rows link at: `FUN_801D239C` stores `1` into that
+/// slot ahead of every widget it draws (`sw s0,-0x4144(s1)`).
+pub const BAKA_TALLY_OT: u32 = 1;
+
+/// One flat opaque quad of the choice menu over `(x, y, w, h)`, in the near
+/// black `0x101010` the packet carries.
+///
+/// PORT: FUN_801D6770
+pub fn baka_blackout_prim(
+    (x, y, w, h): (i32, i32, i32, i32),
+    ot_index: u32,
+) -> legaia_render_kernels::screen_prim::ScreenPrim {
+    let (x0, x1) = (x as i16, (x + w) as i16);
+    let (y0, y1) = (y as i16, (y + h) as i16);
+    legaia_render_kernels::screen_prim::ScreenPrim::Flat(
+        legaia_render_kernels::screen_prim::FlatQuad {
+            xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
+            color: [0x10, 0x10, 0x10, 0xFF],
+            gouraud: None,
+            semi_transparent: false,
+            abr_mode: 0,
+            ot_index,
+            depth: None,
+        },
+    )
+}
+
+/// One gradient quad of the cabinet's wipe over `(x, y, w, h)`: a
+/// semi-transparent `POLY_G4` under blend mode `2` (`B - F`), white along
+/// `y` and black along `y + h`.
+///
+/// PORT: FUN_801D6480
+pub fn baka_wipe_prim(
+    (x, y, w, h): (i32, i32, i32, i32),
+    ot_index: u32,
+) -> legaia_render_kernels::screen_prim::ScreenPrim {
+    let (x0, x1) = (x as i16, (x + w) as i16);
+    let (y0, y1) = (y as i16, (y + h) as i16);
+    let (white, black) = ([0xFF; 4], [0, 0, 0, 0xFF]);
+    legaia_render_kernels::screen_prim::ScreenPrim::Flat(
+        legaia_render_kernels::screen_prim::FlatQuad {
+            xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
+            color: white,
+            gouraud: Some([white, white, black, black]),
+            semi_transparent: true,
+            abr_mode: 2,
+            ot_index,
+            depth: None,
+        },
+    )
+}
+
 /// The cabinet's and the round chrome's widget quads
 /// (`legaia_engine_minigames::baka_fighter_chrome::hud_widget_quads`, one per
 /// `FUN_801d5ed0` call) as screen-space PSX primitives against the duel

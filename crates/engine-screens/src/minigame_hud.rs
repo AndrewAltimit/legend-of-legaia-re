@@ -149,12 +149,44 @@ pub fn baka_screen_prims(
             }
         }
     }
-    let views: Vec<ud::DanceHudQuadView> = surface
-        .hud_quads(fight, &baka_chrome_draws(fight, side))
-        .iter()
-        .map(quad_view)
-        .collect();
-    out.extend(legaia_engine_ui::baka_strips::baka_hud_prims(&views));
+    let views = |quads: &[legaia_engine_minigames::baka_fighter::HudWidgetQuad]| {
+        quads.iter().map(quad_view).collect::<Vec<_>>()
+    };
+    let chrome = surface.widget_quads(&baka_chrome_draws(fight, side), &[]);
+    out.extend(legaia_engine_ui::baka_strips::baka_hud_prims(&views(
+        &chrome,
+    )));
+    // The tally's rows link a bucket in front of the wipe that blacks the
+    // picture behind them.
+    let wipe = fight.cabinet_frame().wipe;
+    let cells_ot = match wipe {
+        Some(w) if w.bucket == 2 => legaia_engine_ui::baka_strips::BAKA_TALLY_OT,
+        _ => legaia_engine_ui::baka_strips::BAKA_HUD_OT,
+    };
+    let cells = surface.widget_quads(&[], &fight.cabinet_cells());
+    out.extend(legaia_engine_ui::baka_strips::baka_hud_prims_at(
+        &views(&cells),
+        cells_ot,
+    ));
+    for &([x, y, w, h], ot) in &fight.cabinet_frame().blackouts {
+        out.push(legaia_engine_ui::baka_strips::baka_blackout_prim(
+            (x, y, w, h),
+            ot,
+        ));
+    }
+    for fade in fight.fades().iter().filter(|f| f.visible()) {
+        out.push(legaia_render_kernels::screen_prim::screen_fade_prim(
+            fade.rgb(),
+            fade.abr(),
+            fade.ot_layer(),
+        ));
+    }
+    if let Some(w) = wipe {
+        out.extend(
+            w.quads()
+                .map(|q| legaia_engine_ui::baka_strips::baka_wipe_prim(q, w.bucket)),
+        );
+    }
     if let Some(level) = fight.cabinet_frame().clear_fade {
         out.push(legaia_engine_ui::baka_strips::baka_clear_fade(level));
     }
@@ -176,27 +208,30 @@ pub fn baka_screen_prims(
 }
 
 /// The Baka Fighter frame's font-digit placements, `(stage x, stage y,
-/// digit)`, both play hosts' one call: nothing across the cabinet's front end
-/// (attract card, player select), else the number drawers' layout
-/// (`baka_fighter_chrome::hud_digit_placements`) - minus its one-glyph round
-/// digit while [`baka_screen_prims`] draws the duel HUD, whose STAGE strip
-/// carries the retail number in its own cells.
+/// digit)`, both play hosts' one call: the stand-in for a frame without the
+/// duel VRAM's HUD art. With the art [`baka_screen_prims`] draws every number
+/// in retail's own cells (the STAGE strip, the tally sheet, the pot), so there
+/// is nothing to place; nothing either across the cabinet's front end (attract
+/// card, player select).
 pub fn baka_digit_placements(
     fight: &legaia_engine_minigames::baka_fighter::BakaFight,
     hud_art_drawn: bool,
 ) -> Vec<(i32, i32, u8)> {
-    if fight.cabinet().front_end() {
+    if fight.cabinet().front_end() || hud_art_drawn {
         return Vec::new();
     }
-    let mut placed = legaia_engine_minigames::baka_fighter_chrome::hud_digit_placements(
-        fight.round() as i32,
-        fight.tally().map(|t| (t.total(), t.gold_remaining())),
+    let tally_up = matches!(
+        fight.cabinet().state(),
+        legaia_engine_minigames::baka_cabinet::ST_PERFECT
+            | legaia_engine_minigames::baka_cabinet::ST_TALLY
     );
-    if hud_art_drawn {
-        // The round digit is always the layout's first placement.
-        placed.remove(0);
-    }
-    placed
+    legaia_engine_minigames::baka_fighter_chrome::hud_digit_placements(
+        fight.round() as i32,
+        fight
+            .tally()
+            .filter(|_| tally_up)
+            .map(|t| (t.total(), t.gold_remaining())),
+    )
 }
 
 fn quad_view(q: &legaia_engine_minigames::baka_fighter::HudWidgetQuad) -> ud::DanceHudQuadView {

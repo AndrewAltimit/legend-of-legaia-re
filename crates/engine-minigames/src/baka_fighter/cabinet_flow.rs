@@ -54,7 +54,21 @@ impl BakaFight {
     /// `DAT_801DBED0` the target, the per-slot HP and hits-taken counters for
     /// the HUD pass), so the port feeds them across rather than duplicating
     /// them inside the cabinet.
-    pub(super) fn tick_cabinet(&mut self, frame_step: i32) {
+    pub(super) fn tick_cabinet(&mut self, frame_step: i32, face_button: bool) {
+        // The tally screen runs inside the wipe-out arm `0x65` and its own arm
+        // `0x66` alone (`jal 0x801D239C` at `0x801D09A8` / `0x801D09B8`): the
+        // win hold ahead of them drains nothing.
+        let tally_cells = match (self.cabinet.state(), self.tally.as_mut()) {
+            (crate::baka_cabinet::ST_PERFECT | crate::baka_cabinet::ST_TALLY, Some(t)) => {
+                let coins = self.cabinet.pot().min(i32::MAX as u32) as i32;
+                let cells = t.tick_drawn(frame_step, face_button, coins);
+                self.cues.extend(t.take_cues());
+                // The word the secret rungs' gates and the HUD read.
+                self.cabinet.set_high_score(t.total());
+                cells
+            }
+            _ => Vec::new(),
+        };
         let camera_hold = self.round_start_camera_beat(frame_step);
         let input = crate::baka_cabinet::CabinetInput {
             frame_step,
@@ -108,6 +122,7 @@ impl BakaFight {
         };
         let ran = self.cabinet.state();
         self.cabinet_frame = self.cabinet.tick(&input);
+        self.cabinet_frame.widgets.extend(tally_cells);
         // The two arms that store the frame-step floor `_DAT_8007B9D8`: the
         // secret tally `0x6D` stores `4` on every frame it runs
         // (`0x801D0FA0..0x801D0FAC`), the opponent install `0x1E` stores `1`
@@ -241,6 +256,7 @@ impl BakaFight {
         let mut out = self.cabinet_frame.widgets.clone();
         if let Some(sheet) = self.cabinet.choice_sheet() {
             out.extend_from_slice(&sheet);
+            out.extend(crate::baka_cabinet::choice_pot_cells(self.cabinet.pot()));
         }
         out
     }

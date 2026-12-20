@@ -1703,6 +1703,19 @@ impl BakaDuelSurface {
         fight: &BakaFight,
         draws: &[legaia_engine_minigames::baka_fighter_chrome::ChromeDraw],
     ) -> Vec<legaia_engine_minigames::baka_fighter::HudWidgetQuad> {
+        let mut out = self.widget_quads(draws, &[]);
+        out.extend(self.widget_quads(&[], &fight.cabinet_cells()));
+        out
+    }
+
+    /// The quads of `draws`, then those of the cabinet's `cells`: what
+    /// [`Self::hud_quads`] joins, for a caller that links the two into
+    /// different ordering-table buckets.
+    pub fn widget_quads(
+        &self,
+        draws: &[legaia_engine_minigames::baka_fighter_chrome::ChromeDraw],
+        cells: &[legaia_engine_minigames::baka_cabinet::SheetCell],
+    ) -> Vec<legaia_engine_minigames::baka_fighter::HudWidgetQuad> {
         if !self.hud_art_resident() {
             return Vec::new();
         }
@@ -1712,7 +1725,7 @@ impl BakaDuelSurface {
         legaia_engine_minigames::baka_fighter_chrome::hud_widget_quads(
             &assets.hud_widgets,
             draws,
-            &fight.cabinet_cells(),
+            cells,
         )
     }
 

@@ -255,7 +255,7 @@ The dispatcher carries two draw flags in registers, both entering at `0`:
 | `s4` | the **arena pass** (the four walls, through `FUN_801D6BB8` / `FUN_801D6D60`) | clear in `0x00`..`0x02`, `0x66`, `0xFB` / `0xFD` / `0xFE` (the last two clear it explicitly) and the exit state |
 | `s7` | the **HUD pass** (`FUN_801D2AFC`) | raised only in `0x36`, `0x37`, `0x38`, `0x64`, `0x65`, `0x6E`, `0x96`, `0x97` |
 
-The tally screen and the "NEXT GAME / PAY OUT" menu draw no duel HUD. `DAT_801DBED4` also suppresses both passes, and while it is up the fighter tick sets the player actor's hide bit and returns ahead of its shadow (`0x801D4014..0x801D4040`). So the opponent stands alone on black from a lost match's wipe through "GAME OVER", and through a secret challenger's announcement. Port: `baka_cabinet::{draws_arena, draws_hud}` into `CabinetFrame`, whose `draw_arena` the scene reads, and `BakaFight::player_hidden`. **Confirmed.**
+The tally screen and the "NEXT GAME / PAY OUT" menu draw no duel HUD. `DAT_801DBED4` also suppresses both passes, and while it is up the fighter tick sets the player actor's hide bit and returns ahead of its shadow (`0x801D4014..0x801D4040`). Both fighters retire themselves once the match phase `DAT_801DBF78` is `0` (`0x801D3F84..0x801D3F9C`). A lost match therefore goes to black under [the wipe](#the-gradient-wipe) and "GAME OVER" stands alone on it, while a secret challenger's announcement shows the opponent by itself. Port: `baka_cabinet::{draws_arena, draws_hud}` into `CabinetFrame`, whose `draw_arena` the scene reads, and `BakaFight::player_hidden`. **Confirmed.**
 
 Two smaller gates shape the same picture:
 
@@ -329,7 +329,7 @@ The pause menu opens from the duel only while the gate `DAT_801DBEC4` is up: the
 Port: `baka_cabinet::{secret_opponent_gate, rung_fold, advance_stage}`. **Confirmed.**
 
 <a id="the-secret-rungs-fight-under-a-screen-wash"></a>
-### Tinted background of secret matches
+### The secret matches' screen wash
 
 The cabinet's epilogue ends on the screen wash `FUN_8004695C(DAT_801DBEA8)` on every frame its gate `DAT_801DBEAC` is set (`0x801D21AC..0x801D21C8`): one subtractive full-screen quad at the farthest ordering-table bucket, behind everything the frame draws. Three arms write the pair.
 
@@ -337,7 +337,13 @@ The cabinet's epilogue ends on the screen wash `FUN_8004695C(DAT_801DBEA8)` on e
 - The spin arm (`0x35`) drops the gate and the challenger latch `DAT_801DC120` (`0x801D0334`, `0x801D0348`).
 - The secret tally (`0x6D`) raises the gate once, at colour `0x080808`, when its timer reaches `0x29` with the latch clear (`0x801D1008..0x801D105C`), and drops it from `0x79` on (`0x801D1110..0x801D1148`).
 
-The tint is therefore on for the whole of a secret match, and during the challenger's announcement between `0x29` and `0x79`. Port: `BakaCabinet` keeps the three words and `CabinetFrame::wash` carries the armed colour; no host draws it, and how much of it is visible beyond the arena has not been measured.
+The wash is therefore up during the challenger's announcement between `0x29` and `0x79`, and from the install to the camera spin. An armed wash [stands in for the frame's clear](cast-module/port-presentation.md#the-armed-wash): it darkens what the buffer still holds from two frames back, so anything that moves leaves a trail. The scene suppress keeps the arena off through both spans, and the trail shows on black: behind the challenger's line as it zooms in, and behind the challenger as the camera climbs.
+
+### The secret challenger's announcement
+
+State `0x6D` runs at frame step `4`. At clock `0x29` it spawns one banner actor at the screen centre, widget `0x10` ("Hold it! Stop or i'll make you stop!") for the first challenger and `0x19` for the second (`0x801D1048..0x801D108C`). From `0x95` a fade to white runs over it and holds through the install.
+
+Port: `CabinetFrame::banners` and `fade`, and `World::cast_armed_wash` for the wash, which the PSX target draws on both hosts; a cleared target shows the line without its trail. **Confirmed** (disassembly + capture: the cabinet poked onto `0x6D` from `minigame_baka_fighter_retail_fight`). `LEGAIA_SEAT_BAKA_SECRET=<tick>` and the page's `debug_seat_baka_secret` seat it on the play hosts.
 
 <a id="a-mid-run-defeat-really-does-forfeit-the-pot"></a>
 ### Frame pacing
@@ -384,7 +390,7 @@ State `0x68` draws five widgets (`FUN_801D5ED0(x, y, widget, brightness, 0x1000)
 
 The pot draws through the `0x10` px coin strip `FUN_801D6F44` at `(0x78, 0xCC)` off `_DAT_80084440`. The sheet is drawn only while the latch `DAT_801DBF88` is zero (`bne v1,zero` at `0x801D0BB4`), so it vanishes the frame NEXT GAME is taken. **Confirmed** (disassembly).
 
-Port: `baka_cabinet::choice_sheet` / `choice_pot_placements`. The play hosts draw the sheet's widgets as textured quads against the duel VRAM, with `choice_sheet_labels` font labels as the fallback when the art is not resident (see [HUD in the port](#hud-in-the-port)).
+Port: `baka_cabinet::choice_sheet` / `choice_pot_cells`. The play hosts draw the sheet's widgets as textured quads against the duel VRAM, with `choice_sheet_labels` font labels as the fallback when the art is not resident (see [HUD in the port](#hud-in-the-port)).
 
 <a id="round--match-state-machine"></a>
 ## Round state machine (`FUN_801D3468`)
@@ -852,7 +858,48 @@ The perfect arm also increments `DAT_801DBF20` (`0x801D39D4..0x801D39E4`), a per
 
 The tail reads HP signed (`bgtz` / `blez`), and the body has already floored a negative HP to zero (`0x801D3824..0x801D3838`) by then. Port: `baka_fighter_chrome::round_result`.
 
-Port: `BakaChrome::raise_result`, raised by `BakaFight`'s `tick_result_banner`. Retail's banner lifetime belongs to the spawn template, which the port does not run. The port holds the banners for the round-over hold (`0xB5` frames from the deciding exchange), then lets the next round's banner take the screen; after the deciding round they stay until the cabinet reaches its tally. **Inferred** - no library capture holds a result screen.
+A banner's life is its spawn template's move script. Each game tick the actor-pool walk adds the level's rate to `+0x78` (saturating at `0x1000`) and the size's to `+0x72`, both over `frame step * DAT_1F80037D / 64`, and the script draws the widget at them. Brightness is the level over 16. `DAT_1F80037D` is the fight's rate divisor, `8`, and `4` under a special, so a special's slow motion slows its own banner; a stretch of slow frames lights the word past its neutral `0x80`.
+
+| Template | Who spawns it | Level | Size | End |
+|---|---|---|---|---|
+| `0x801DB9C4` | results; "NEXT" and "STAGE" | rate `0x88` for 31 ticks, held, falling from tick 72 | `0x1000` | halts ahead of draw 93 |
+| `0x801DBAC0` | NEXT GAME's stage number (glyph cells) | the same | `0x1000` | the same |
+| `0x801DBA18` | "GAME OVER" | rate `0x100` for 17 ticks, held | `0x1000` | the cabinet retires it (`0x801D12C4..0x801D12D8`) |
+| `0x801DBB14` | a secret challenger's line | rate `0x200` | `0x1000` to `0x200` over 8 ticks, then 25 ticks held | halts |
+
+Port: `BannerLife` over `BannerScript`; `BakaChrome::raise_result` and `spawn_banner`. **Confirmed** (disassembly, and the actors' levels, sizes and loop counts logged each vsync on retail from `minigame_baka_fighter_retail_fight`).
+
+### The cabinet's fades and black bands
+
+`FUN_801D657C(kind, from, to, 0, frames, hold)` spawns a [fade actor](renderer.md) on layer `1`. Every call runs 30 frames.
+
+| Arm | Fade | Until |
+|---|---|---|
+| `0x01`, Start pressed | to white (`0x801CF7F4`) | the card's exit (`0x801CF870`) |
+| `0x0C`, fighter chosen | to black (`0x801CFB60`) | the install's end (`0x801CFED0`) |
+| `0x1E`, install done | from black (`0x801CFF10`) | its ramp's end |
+| `0x68`, NEXT GAME from clock `0xB3` | to black (`0x801D0F30`) | the install's end |
+| `0x6D` from clock `0x95` | to white (`0x801D10F8`) | the install's end |
+
+The choice menu draws two flat `0x101010` bands, `y` `0..0x3C` and `0xB4..0xF0` (`FUN_801D6770`, bucket `0x14`). Once NEXT GAME is taken one such rect covers the screen (bucket `0x1E`), and "NEXT STAGE" with the coming stage's number stands on it.
+
+Port: `CabinetFrame::{fade, fade_retired, blackouts, banners}` through `minigame_hud::baka_screen_prims`. **Confirmed**: `crates/retail-exec/tests/baka_cabinet.rs` compares each call's arguments over whole sessions.
+
+### The gradient wipe (`FUN_801D6480`)
+
+<a id="the-gradient-wipe"></a>
+
+One call draws a semi-transparent `POLY_G4` under blend mode `2` (`B - F`), white along `y` and black along `y + h`. The cabinet always draws it twice, `(0, clock - 0xF0, 0x140, 0xF0)` and `(0, 0x1E0 - clock, 0x140, -0xF0)`: one gradient comes down from above the screen, one up from below, and at clock `0xF0` the two sum to white, which leaves the picture black.
+
+| State | Clock | Bucket |
+|---|---|---|
+| `0x65` match won | `0` to `0xF0`, three a step | `2` |
+| `0x66` tally | held at `0xF0` | `2`, behind the tally's rows (bucket `1`) |
+| `0x67` tally out | `0xF0` to `0`, three a step | `0x1E` |
+| `0x96` match lost | `0` to `0xF0`, two a step | `0`, in front of everything |
+| `0x97` "GAME OVER" | held at `0xF0` | `6`, behind the banner |
+
+Port: `CabinetFrame::wipe`, drawn by `baka_strips::baka_wipe_prim`. **Confirmed** (disassembly + capture).
 
 ### Banner draw hook (`FUN_801D67F0`)
 
@@ -959,7 +1006,7 @@ The end-of-match tally animates four counters, each a row with its own fade-in:
 | `DAT_801DBEDC` | HP clear bonus ([below](#score-bonus-tables)) | score total `DAT_801DBEE4` |
 | `DAT_801DBEE8` | the rung's coin prize (roster record `+0x20`) | the pot `_DAT_80084440` |
 
-The rows drain **strictly in sequence**: a row's fade counter only advances once every earlier row has emptied, and the row starts draining when its fade reaches `0x11` frame steps. It moves one `FUN_801D6710` step per frame and writes the tick blip (`0x21`) to the cue ring on every step.
+The rows drain **strictly in sequence**: a row drains once every earlier row has emptied and its own fade counter has reached `0x11` frame steps; the fade itself waits only for the row just above it. It moves one `FUN_801D6710` step per frame and writes the tick blip (`0x21`) to the cue ring on every step.
 
 `FUN_801D6710` draws nothing; it returns the per-frame step for a remainder:
 
@@ -971,7 +1018,20 @@ The rows drain **strictly in sequence**: a row's fade counter only advances once
 
 The fast-forward flag `DAT_801DBF00` is latched at the top of `FUN_801D239C` from `_DAT_8007B874 & 0xF0` (any face button) and makes the step the whole remainder, so holding a button ends the tally at once. Nothing inside the tally clears the latch. **Confirmed.**
 
-Port: `engine-minigames::baka_fighter::{BakaTally, tally_drain_step}`. `tally_drain_step` delegates to `engine-minigames::other_game_overlay::step_scale` ([shared scaler](#the-tally-drain-scaler-is-shared-with-the-muscle-dome)).
+The cabinet calls the tally from two arms: the wipe-out `0x65` (`0x801D09A8`) and the tally state `0x66` (`0x801D09B8`). The win hold ahead of them drains nothing. Every call draws the sheet at ordering-table bucket `1`, over the wipe, each row at ten times its fade:
+
+| Row | Labels (widget at x, y) | Number at `0xA6` |
+|---|---|---|
+| ROUND BONUS | `0x15` at `(0x60, 0x38)`, `0x16` at `(0x90, 0x38)` | `DAT_801DBEE0` |
+| COMBO BONUS | `0x17` at `(0x5E, 0x4C)`, `0x16` at `(0x90, 0x4C)` | `DAT_801DBED8` |
+| VITAL BONUS | `0x18` at `(0x5B, 0x60)`, `0x16` at `(0x90, 0x60)` | `DAT_801DBEDC` |
+| TOTAL SCORE | `0x1B` at `(0x5D, 0x74)`, `0x21` at `(0x90, 0x74)` | `DAT_801DBEE4`, on the first row's fade |
+| GET COIN | `0x1E` at `(0x58, 0x88)`, `0x1F` at `(0x88, 0x88)` | `DAT_801DBEE8`, CLUT `0x7D88` |
+| TOTAL COIN | `0x20` at `(0x5D, 0x9C)`, `0x1F` at `(0x88, 0x9C)` | the pot, on the prize row's fade, CLUT `0x7D88` |
+
+The total score draws after the frame's drain, the other rows before it. The numbers go through `FUN_801D6A18`.
+
+Port: `engine-minigames::baka_fighter::{BakaTally, tally_drain_step}`; `BakaTally::tick_drawn` returns the sheet's cells, compared draw for draw with the retail routine. `tally_drain_step` delegates to `engine-minigames::other_game_overlay::step_scale` ([shared scaler](#the-tally-drain-scaler-is-shared-with-the-muscle-dome)).
 
 ### Score-bonus tables
 
@@ -1019,7 +1079,7 @@ Port: `baka_cabinet::pause_panel` lays both menus out and `BakaFight::pause_pane
 | native play window, browser play page | one builder, `engine-screens::minigame_hud::baka_screen_prims`: the duel HUD's packets (`BakaDuelSurface::duel_hud_packets`) at bucket 5 - the bars as untextured gouraud quads carrying the texel-modulated colours (`engine-ui::baka_strips::baka_bar_prim`), the cells as textured quads - then every cabinet cell and `ChromeDraw` through `hud_widget_quad` at bucket 3, all against the duel VRAM, which carries the PROT 1203 pages (`BakaDuelAssets::vram`) | font labels (`chrome_labels`, `choice_sheet_labels`, drawn by `baka_widget_label_draws_for`) on a frame whose HUD art is not resident (`hud_art_resident`) |
 | minigames page | the duel HUD drawn page-side off `baka_state_json`; widget corners and inclusive UV spans from `baka_hud_quad_json`, drawn with the sheet art; chrome from `baka_chrome_json`; bar frames from `baka_bar_frame_json` | page-drawn banners only for a run with no engine chrome |
 
-Both play hosts also share the font-digit placement (`minigame_hud::baka_digit_placements`): the tally's score and "GET COIN" strips draw as font glyphs at the ported pens, and the one-glyph round digit draws only on a frame without the HUD art, since the duel HUD's STAGE strip carries the number otherwise. `check-ui-host-drift.py` pins both calls on both hosts.
+Both play hosts also share the font-digit placement (`minigame_hud::baka_digit_placements`), the stand-in for a frame without the HUD art. With the art resident the STAGE strip, the tally sheet and the pot all draw in retail's own digit cells. `check-ui-host-drift.py` pins both calls on both hosts.
 
 The chrome's announcer line plays through each play host's CD-XA clip path. The minigames page decodes every line the chrome can start (`baka_fighter_chrome::announcer_xa_prestage`, `XA32` / `XA33`) at disc load and plays them through the same XA output (`baka_xa_state_json` reports staged and fired lines).
 
@@ -1213,8 +1273,9 @@ All addresses are overlay-resident globals. The fighter cluster sits around `0x8
 | `FUN_801D6D60` | placed stage-model draw (the walls) |
 | `FUN_801D6BB8` | ground disc at a world point: the fighters' drop shadows and the pool of light |
 | `FUN_801D6910` / `FUN_801D693C` / `FUN_801D6968` / `FUN_801D6994` | setters of the camera-glide record at `0x80070764`: angles, eye trio, focus, `H` |
-| `FUN_801D6480` / `FUN_801D6770` | raw GPU quad emitters into the OT scratch `_DAT_1F8003A0` (gouraud code `0x3A` / flat `0x28`; `FUN_801D6770` links through `FUN_8003D2C4`) |
-| `FUN_801D657C` | vertex-colour packet build (two packed RGBs -> 6 components) + GTE submit `FUN_80024E80`; the fade actor |
+| `FUN_801D6480` | [the gradient wipe](#the-gradient-wipe)'s quad: `POLY_G4`, code `0x3A`, through `FUN_8003D2C4` |
+| `FUN_801D6770` | flat quad emitter (code `0x28`), through `FUN_8003D2C4` |
+| `FUN_801D657C` | [the cabinet's fade spawner](#the-cabinets-fades-and-black-bands): unpacks two RGBs into a template for `FUN_80024E80` |
 | `FUN_801D6F18` | the [all-clear fighter](#the-all-clear-fighter)'s tick (`actor +0x10 \|= 0x200000`, then the clip selector `FUN_800204F8`) |
 | `FUN_801D6300` | do-nothing stub (`jr ra`); a disabled hook the SM family still calls |
 | `FUN_801D4FC8` | developer keyframe editor tick |
@@ -1369,8 +1430,6 @@ The minigames page hands the duel its held Triangle (`baka_set_held_pad`) for th
 
 **Known differences from retail.**
 
-- The result banners' lifetime is the round-over hold, not the retail spawn template ([above](#the-round-result-banners)).
-- The play hosts draw the tally's digit strips as font glyphs ([HUD in the port](#hud-in-the-port)).
 - The VITAL bars draw untextured with the system texel's grey folded into their colours; the duel VRAM does not carry texpage `0x1F`.
 - The minigames page draws the duel HUD with its own code and does not use `baka_screen_prims`.
 - The keyframe editor's tick `FUN_801D4FC8` is ported as a kernel (`baka_fighter_chrome::editor_tick`, with its slot helpers `anim_slot_install` / `anim_slot_delete`), as are the developer menu and the action-table dump; no shipped path reaches the editor.

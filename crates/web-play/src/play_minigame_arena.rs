@@ -326,7 +326,7 @@ impl LegaiaRuntime {
                 WHITE,
             ));
         }
-        if f.cabinet().choice_sheet().is_some() {
+        if !self.baka_hud_art_drawn() && f.cabinet().choice_sheet().is_some() {
             let pot = self
                 .scene_host
                 .host()
