@@ -49,7 +49,9 @@ Three rules apply to all of them:
 | Credit lines | `retail_sprite_seats` | `LEGAIA_SEAT_SPRITES`, `LEGAIA_SEAT_SPRITE_WAIT` | on the capture frame |
 | [Scene grade](#grades-attached-lights-and-rolled-parts) | `retail_scene_grade` | `LEGAIA_SEAT_GRADE` | `World::seat_held_scene_grade` |
 | Attached lights | `retail_attached_lights` | `LEGAIA_SEAT_LIGHTS` | `World::seat_attached_light` |
-| [Placement tints](#placement-tints) | `retail_actor_tints` | `LEGAIA_SEAT_TINTS` | `World::seed_npc_tint` |
+| [Actor tints](#placement-tints) | `retail_actor_tints` | `LEGAIA_SEAT_TINTS` | `World::seed_actor_tint` |
+| Placed objects' headings | `retail_object_headings` | `LEGAIA_SEAT_OBJECT_HEADINGS` | `World::seed_object_heading` |
+| Placed objects' scales | `retail_object_scales` | `LEGAIA_SEAT_OBJECT_SCALES` | `World::seed_actor_scale` |
 | Rolled mesh parts | `retail_mesh_parts` | `LEGAIA_SEAT_MESH_PARTS` | `World::install_mesh_part_snapshot` |
 | [Clear colour](#clear-colour-curvature-and-the-screens-timers) | `retail_clear_rgb` | `LEGAIA_SEAT_CLEAR` | on the capture frame |
 | Overworld curvature offset | `retail_curve_bias` | `LEGAIA_SEAT_CURVE_BIAS` | on the capture frame |
@@ -478,7 +480,9 @@ A VDF vertex-morph envelope blends a mesh between shapes over time
 field-actor-ticked node with its envelope up (`+0x10 & 0x1000`) and armed lanes (`+0x6C`) is
 passed as `LEGAIA_SEAT_MORPHS`: lane weights `+0xA0 + i*2`, done mask `+0x7C`, control word
 `+0x62` (`retail_morphs`). It is written over the matching morph that the engine armed itself
-(`World::seed_field_morph`, matched by flat index).
+(`World::seed_field_morph`, matched by flat index). Each lane goes with its VDF sub-entry and its
+two velocities, so an envelope whose record has already finished is armed from the state's own
+words rather than left out.
 
 Each lane's weight is taken back along its own ramp (`rewind_morph_weights`): the `+0xB8`
 up-velocity while it has not peaked, the `+0xC8` down-velocity while it falls, times the frame
@@ -565,7 +569,8 @@ the press.
   other overworld body keeps the engine's own seat.
 - **A player moved by a script** takes the step too (`retail_carried_player_seat`,
   `LEGAIA_SEAT_CARRIED_PLAYER`, `World::seed_carried_player_seat`). Its node is engaged
-  (`+0x10 & 0x80000`) and off its pre-tick pair; a player walked by the pad is free and has [its
+  (`+0x10 & 0x80000`) and off its pre-tick pair, on a field map or a kingdom map, and a
+displayed-frame sidecar gives the position and the clip that the pass itself read; a player walked by the pad is free and has [its
   own rewind](seeding.md#a-walking-player). `rugi_p2_72_flyin_crossing` flies Vahn `32` a frame
   through the slab that his raised `+0x42` clips him on. The RAM has him `64` past its edge,
   whole, and the displayed frame has him on the edge with only his head through.
@@ -695,9 +700,10 @@ on a ramp-pool slot (`FUN_8003C5F0`, kind `3` for the colour and `2` for the ble
 phase is the time since the op, which the replay re-times. The tick subtracts the frame step from
 the slot's `remaining` and stores the lerp of its endpoints, so the displayed pass's word is the
 same lerp `lag * step` further from the end, the install's `start` at most, the law
-`retail_object_tilts` uses. Every placement a live slot tints is passed with both words
-(`retail_actor_tints`, `LEGAIA_SEAT_TINTS`) and set on the capture frame
-(`World::seed_npc_tint`), the tween dropped.
+`retail_object_tilts` uses. Every actor is passed with both words, a tint no slot moves as the
+RAM holds it (`retail_actor_tints`, `LEGAIA_SEAT_TINTS`), and set on the capture frame
+(`World::seed_actor_tint`), the tween dropped. A tint a finished record left is history the replay
+does not run: `conc3_mist_night_free_displayed`'s figure keeps one.
 
 Example: `conc3_ceremony_mist_pillar_displayed`'s figure in the basin (flat `64`) fades out of a
 white cue, `0x400 -> 0` over `60` with `8` left. The RAM holds `136`; the displayed pass drew

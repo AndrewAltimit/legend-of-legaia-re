@@ -796,6 +796,8 @@ The gauge shows only a level digit. `FUN_801d3e28(gauge, x, y)` is two `FUN_801d
 
 **Beat track** (`FUN_801d2524`). The body and notes draw under a draw area of columns `x` through `x + 0x50` inclusive (the `E3` / `E4` pair at `0x801D28E8..0x801D2974`; the `E4` corner is the last column drawn); the caps, arrow and stock markers draw unclipped. The body is twelve tiles of widget `0x1E`; the eight notes are widget `sym + 0xD` (`addiu a2, a2, 0xd` at `0x801D289C`) for the chart cell of beat `(beat + i - 1) & 31`. Body and caps flash to CLUT `0x7D0D` on `beat & 7 == 3` (`beat & 3` at level `0`) inside the first `0x46` phase units (`0x801D2620..0x801D266C`). The stock markers read the triangle stock `DAT_801d534c` directly.
 
+The track shows the phase ahead of the frame's clock: the HUD driver runs at `0x801CFFA0` and the tail stores the stepped phase at `0x801D0034..0x801D0094`, after it. The port steps its clock first, so it draws from the phase less the frame's step (`DanceGame::beat_track_emits`).
+
 The second note draws at brightness `0xFF` while the chain flash `DAT_801d558c` runs: the award routine arms it at `0x10` on a closed chain, each track draw steps it down by twice the frame step, and every track reads the human's word. A flash beat also arms `DAT_801d512c = 0x10`, which the lesson reads.
 
 Port: `dance::{dance_hud_draws, dance_score_box_slots}` behind `DanceGame::hud_draws`; `DanceGame::hud_draw_quads` keeps the retail emission order for the port's LIFO screen-primitive pass, and `DanceGame::beat_track_quads` applies the draw area by cropping. The second note's `0xFF` hit-flash pass (`DAT_801D558C`) is the one part not modelled: every note draws at `0x80`.

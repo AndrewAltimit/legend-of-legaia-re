@@ -226,6 +226,21 @@ cell record's flags. In `FUN_801F7088`, `+0x12 & 0x380`
 `RotMatrixZ(roll)` unless `0x200` (the angles `_DAT_8007B790..94`), then the
 record's own `+0x08 / +0x0A / +0x0C` rotations; the clear arm puts those on
 the full camera matrix. There is no `0x400` arm and no `6 / S_b` factor.
+<a id="a-placed-object-carries-its-records-bits"></a>
+
+**A placed object carries them in `+0x52`.** The restage `FUN_80020F88` copies the
+record's `+0x12 & 0x3E8` into the actor (`0x80021004..0x80021010`), and the static arm
+of the dispatcher sends an actor with a `0x780` bit to `FUN_8001CF50`
+(`0x8001B36C..0x8001B3A4`). So an object on a building or a table turns to the camera as
+a part does, with the `6 / S_b` factor. `vell`, `concnow`, `doman`, `eddoman`, `uru`, `koin1b`,
+`koin3`, `koin6` and `conc2` place such records, none bound to a clip: the light in
+the laboratory's glass tube (two records, `0x180`), `koin6`'s lanterns (`0x100`). Port:
+`gte::placed_object_facing_model`, applied per frame by both hosts. In PSX mode
+`GteDrawCamera::draw_registers` reads the skip arm's whole `RT` back off the eye rows.
+Pin: `crates/engine-scene-host/tests/placed_facing_disc.rs`. With it
+`credits_eddoman_fullscreen_pcsx_displayed` reads `1.000` and `koin6_field_route_walk`
+is exact.
+
 About a third of the field maps carry such cells: `rugi`'s candle glows
 (`0x80`, a vertical quad that stays square to the lens), the `vell` / `vozz`
 forest trees (`0x180`), the `0x380` billboards of `deene` and `retona`.
