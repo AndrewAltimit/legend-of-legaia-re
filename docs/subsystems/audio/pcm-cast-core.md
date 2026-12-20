@@ -401,9 +401,9 @@ from the state what the replay cannot reproduce, all harness-only:
 | State | `cast_steps` | `cast_core_steps` | `cast` | `cast_core` |
 |---|---|---|---|---|
 | `party_battle_noa_string_pre` | `0.932` | `0.957` | `0.336` | `0.196` |
-| `party_battle_vahn_string_pre` | `0.994` | `0.999` | `0.539` | `0.700` |
+| `party_battle_vahn_string_pre` | `0.994` | `0.999` | `0.539` | `0.728` |
 | `party_battle_noa_spirit_pre` | `0.999` | `1.000` | `0.663` | `1.000` |
-| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.878` | `0.606` | `0.715` |
+| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.878` | `0.812` | `0.878` |
 | `party_battle_vahn_healing_leaf_pre` | `0.994` | `1.000` | `0.782` | `1.000` |
 
 On the recording's steps every cue of all five keys on retail's voice, in retail's order, within a

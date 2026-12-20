@@ -959,6 +959,13 @@ the recorder seats the score of the state on the tick it opens on (`LEGAIA_DIAG_
 on the replay's own bar `cast_corr` reads `.7452`. Moving that seat by whole blanks does not recover
 the core row (`.9863` from four blanks early to none, `.9870` one late).
 
+That bar is the recording's to a vblank. The cost of each steady frame over its neighbours, on the
+frame-stepped Mednafen films, follows the notes the seat puts in it best where the seat stands or one
+vblank from it: correlation `.38` on the Rage string (`54` frames), `.28` on Noa's string (`93`) and
+`.52` on Vahn's (`185`, one vblank early, `.12` on the seat). The rows move further than that. Vahn's
+string reads `.978` and `.913` on a replay's own bar, `.539` and `.728` on the state's, and `.562` and
+`.719` with no notes at all, so its higher score on the wrong bar is not evidence for that bar.
+
 What is left is the fitted price. Over the string's steady frames it stands `5` hblanks over
 Mednafen's CPU word at the median without the notes and `7` with them, and frames a few hblanks under
 the step-`4` rung cross it. Grade `capture`.
