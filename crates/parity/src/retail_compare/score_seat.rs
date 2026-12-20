@@ -127,12 +127,16 @@ pub fn score_blank_cycles_after(host: &SceneHost, ram: &[u8], ahead: usize) -> O
     )
 }
 
-/// [`score_blank_cycles_after`] off a PCSX-Redux state file's main RAM.
+/// [`score_blank_cycles_after`] off a state file's main RAM, PCSX-Redux's or
+/// Mednafen's.
 pub fn score_blank_cycles_after_state(
     host: &SceneHost,
     sstate: &std::path::Path,
     ahead: usize,
 ) -> Option<Vec<u32>> {
-    let st = psx_pcsx_redux::SaveState::from_path(sstate).ok()?;
-    score_blank_cycles_after(host, st.main_ram(), ahead)
+    if let Ok(st) = psx_pcsx_redux::SaveState::from_path(sstate) {
+        return score_blank_cycles_after(host, st.main_ram(), ahead);
+    }
+    let st = psx_mednafen::SaveState::from_path(sstate).ok()?;
+    score_blank_cycles_after(host, st.main_ram().ok()?, ahead)
 }

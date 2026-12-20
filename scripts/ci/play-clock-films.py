@@ -68,7 +68,7 @@ def film(exe: Path, label: str, timing: str, out: Path, extra: dict, steps: Path
     # The notes each blank keys are the recording's only where the score stands on its bar.
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
     if st := audio_pcm.state_file(label, REPO / "saves" / "library", manifest):
-        os.environ["LEGAIA_SEAT_SCORE_STATE"] = str(st)
+        os.environ["LEGAIA_DIAG_FILM_SCORE_STATE"] = str(st)
     audio_pcm._task.lines = []
     library = Path(os.environ.get("LEGAIA_SAVES_LIBRARY", REPO / "saves" / "library"))
     try:
