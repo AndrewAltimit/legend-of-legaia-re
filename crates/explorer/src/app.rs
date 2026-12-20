@@ -4761,9 +4761,9 @@ impl App {
                                 for (title, what) in [
                                     (
                                         "Browse",
-                                        "Every entry of the game's archive by scene, with \
-                                         textures, 3D models, sound, music and dialog to \
-                                         preview and export.",
+                                        "Every entry of the game's archive by scene, with the \
+                                         place's whole map, textures, 3D models, sound, \
+                                         music and dialog to preview and export.",
                                     ),
                                     (
                                         "Characters & monsters",
