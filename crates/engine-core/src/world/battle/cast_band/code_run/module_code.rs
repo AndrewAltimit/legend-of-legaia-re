@@ -2097,6 +2097,13 @@ impl World {
                             {
                                 fx.deal_prong_cells(|| self.next_rand());
                             }
+                            // The retract's last pass clears the attack name
+                            // (`FUN_800319A8(0)` at `0x801F7FC4`).
+                            if phase_in == ticks_a::THEEDER_RETRACT_ARM && ctx.phase != phase_in {
+                                self.casting.module_caption = Some(
+                                    legaia_engine_cast::cast_module_camera::ModuleCaption::Cleared,
+                                );
+                            }
                             self.casting.module_theeder = fx;
                             // Arm 10 stores the root speed `-2` into the
                             // creature record's attack entry and arm 11's pass

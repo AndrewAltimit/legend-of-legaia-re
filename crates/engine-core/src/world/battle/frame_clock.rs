@@ -3206,6 +3206,7 @@ impl World {
         };
         let mut live = false;
         let phase_in = self.casting.module_phase;
+        self.casting.module_theeder.retract_left = false;
         for i in 0..delta {
             let phase = self.casting.module_phase;
             self.casting.module_pass_repeat = i != 0;

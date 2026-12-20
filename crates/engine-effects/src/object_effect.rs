@@ -561,12 +561,13 @@ mod tests {
         for p in &mut m.positions {
             *p = p.map(|v| v * 1.5);
         }
-        // At scale 1.5 the edge from -9 to 9 crosses `hi` at local 0.
+        // At scale 1.5 the ends stand at effect `Y` -14 and 13 (floored), so
+        // the crossing is 2123 / 4096 of the edge: local 0, texel 51.
         let cut = t.node_slab(1, 0x1800, [0.0; 3], [0.0; 3]).unwrap();
         let out = far_arm_mesh_fanned(&m, Some(&cut), 1.5, |_| true, false);
         assert_eq!(out.positions.len(), 4);
         assert_eq!(out.positions[2], [13.5, 0.0, 0.0]);
-        assert_eq!(out.uvs[2], [100, 50]);
+        assert_eq!(out.uvs[2], [100, 51]);
     }
 
     fn luts() -> (Vec<i16>, Vec<i16>) {

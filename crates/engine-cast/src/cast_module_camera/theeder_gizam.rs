@@ -135,7 +135,7 @@ fn drain_halfword(st: &mut ModuleCamState) -> bool {
 /// | 11 | the body's ramp | on its exit: snap pitch `0x100`, yaw `-0x900 - facing`, TR `(0, 0, 0x2800)`, focus the creature (`0x801F7814`) |
 /// | 12 | the body's sweep | every pass: pitch `0x80`, yaw `-0x7C0 - facing`, TR `(0, 0, 0x2C00)`, focus the creature, over `0x10` frames (`0x801F7EE0`) |
 /// | 13 | the body's retract | the settle word `= scalar * 96` on the way out |
-/// | 14 | drain the settle word while positive, hold while it is | the caption cleared (arm 13's exit, a tick late); the body's row poll follows |
+/// | 14 | drain the settle word while positive, hold while it is | the body's row poll follows; arm 13's exit, the body's, has cleared the caption |
 /// | `0xFF` | - | case 8 on the caster (`jal 0x801D5854` with `(ctx[+0x13], 8)` at `0x801F80E4`) |
 ///
 /// Arm 1's `ctx[+0x276]` gate and arm 3's `FUN_8003F2B8(1)` stream poll
@@ -274,14 +274,7 @@ pub fn theeder_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats)
             if drained && st.countdown.0 <= 0 {
                 st.countdown.drain_rest(MODULE_DRAIN_PER_TICK);
             }
-            // Arm 13's exit clears the attack name (`FUN_800319A8(0)` at
-            // `0x801F7FC4`, once the retract `FUN_801F8B84` reports done).
-            // The body paces arm 13, so the clear lands on arm 14's
-            // passes, the first of them the tick after retail's.
-            ArmDirection {
-                caption: Some(ModuleCaption::Cleared),
-                ..gate(st.countdown.0 > 0)
-            }
+            gate(st.countdown.0 > 0)
         }
         0xFF => ArmDirection {
             end_frame: true,
@@ -697,7 +690,8 @@ mod tests {
     }
 
     /// The spell name goes up on arm 5's exit, arm 6's exit clears it, the
-    /// attack name follows arm 7 (on arm 8's pass) and arm 14 clears it.
+    /// attack name follows arm 7 (on arm 8's pass); arm 13's exit, the body's,
+    /// clears it.
     #[test]
     fn theeder_captions_follow_their_arms() {
         let mut st = ModuleCamState::default();
@@ -714,7 +708,7 @@ mod tests {
         assert_eq!(pass(6, &mut st), Some(ModuleCaption::Cleared));
         assert_eq!(pass(8, &mut st), Some(ModuleCaption::AttackName));
         st.countdown.0 = 0;
-        assert_eq!(pass(14, &mut st), Some(ModuleCaption::Cleared));
+        assert_eq!(pass(14, &mut st), None);
     }
 
     #[test]

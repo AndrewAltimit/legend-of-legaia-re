@@ -441,17 +441,18 @@ impl World {
                 // holds clip `3` through its closing arm `0x19`.
                 if st.frames == 1
                     && !module_busy
+                    && run.is_none()
                     && let Some(slot) = self.casting.summon_actor_slot
                     && let Some(a) = self.actors.get_mut(slot as usize)
                 {
-                    // Back to the idle loop for the hold.
+                    // No module: back to the idle loop for the hold.
                     a.battle.queued_anim = 0;
                 }
                 // A module still busy long past its outcome is held on a poll
                 // the engine cannot answer (`SUMMON_LINGER_STALL_FRAMES`).
                 let stalled = module_busy && st.frames >= SUMMON_LINGER_STALL_FRAMES;
                 if (st.frames >= SUMMON_LINGER_FRAMES && !module_busy) || stalled {
-                    self.despawn_summon_actor();
+                    self.casting.summon_release_due = true;
                     st.phase = SummonPhase::Done;
                 }
                 // A module whose last arm returns `0` itself lets the band go
@@ -712,10 +713,35 @@ impl World {
         self.creature_range_metric(pos, size, victim) == 0 || pos == (vx, vz)
     }
 
+    /// Take the creature off the stage once the action SM has left the settle
+    /// wait `0x37`. The hide and restore loops of `0x34` / `0x36` walk seats
+    /// `0..7`, so the creature at seat `7` keeps drawing and ticking through
+    /// both until `0x37`'s exit clears its prim word and raises `+0x21C`
+    /// (a module that hides it on its own done arm has done so already). Runs
+    /// after the SM's step, ahead of that pass's draw.
+    ///
+    /// REF: FUN_801E295C (`0x801E4D70..0x801E4E60`, the exit's seat-7 stores)
+    pub(in crate::world) fn release_summon_past_settle(&mut self) {
+        use legaia_engine_battle_vm::battle_action::ActionState;
+        if self.casting.summon_release_due
+            && !matches!(
+                ActionState::from_byte(self.battle_ctx.action_state),
+                Some(
+                    ActionState::SummonSustain
+                        | ActionState::SummonReturn
+                        | ActionState::SummonVerifyAlive
+                )
+            )
+        {
+            self.despawn_summon_actor();
+        }
+    }
+
     /// Retire the summon creature: the seat goes inactive so both hosts
     /// stop drawing it (native: the `active` gate of the battle draw loop;
     /// browser: the transform row's `active` float).
     pub(in crate::world) fn despawn_summon_actor(&mut self) {
+        self.casting.summon_release_due = false;
         if let Some(slot) = self.casting.summon_actor_slot.take()
             && let Some(a) = self.actors.get_mut(slot as usize)
         {

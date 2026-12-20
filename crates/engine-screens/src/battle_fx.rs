@@ -144,6 +144,10 @@ pub fn battle_link_depth(ot: u32) -> f32 {
 /// table the retract fan's pairs sit at entry `0x400`, the creature's
 /// panels at `0x23C..=0x2B5` and the shell's near panels down to `0x26`,
 /// and none of the fan's additive blue survives into either framebuffer.
+/// Each packet also sorts among the scene's blended primitives at its entry:
+/// the row's ground shadows (entries about `0x22E..=0x255` in arm 12's
+/// table) subtract from the fan's light, where a fan added over them would
+/// wash them out.
 /// Off (and for the port's depth-averaged stand-in entry), they composite
 /// over the 3D frame.
 pub fn theeder_prims_by_link(world: &World, by_link: bool) -> Vec<ScreenPrim> {
@@ -170,7 +174,9 @@ pub fn theeder_prims_by_link(world: &World, by_link: bool) -> Vec<ScreenPrim> {
         });
     if by_link {
         for prim in &mut prims {
-            let depth = Some(CornerDepth::new([battle_link_depth(prim.ot_index()); 4]));
+            let ot = prim.ot_index();
+            let depth =
+                Some(CornerDepth::new([battle_link_depth(ot); 4]).with_scene_key((ot * 16) as f32));
             match prim {
                 ScreenPrim::Flat(q) => q.depth = depth,
                 ScreenPrim::Textured(q) => q.depth = depth,

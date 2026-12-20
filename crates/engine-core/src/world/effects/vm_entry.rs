@@ -450,6 +450,7 @@ impl World {
         if host_cursor != pre_cursor && self.battle_ctx.turn_cursor == pre_cursor {
             self.battle_ctx.turn_cursor = host_cursor;
         }
+        self.release_summon_past_settle();
         // State `0x50`'s re-pick `FUN_801DABA4` writes the context
         // (`ctx[+0x274..+0x277]`, the round-skip byte), so it runs here,
         // past the write-back, rather than from the host call inside the

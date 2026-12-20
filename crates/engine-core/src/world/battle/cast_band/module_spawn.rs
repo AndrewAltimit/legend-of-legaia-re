@@ -51,6 +51,7 @@ impl World {
             )
         });
         self.casting.summon_actor_slot = Some(slot as u8);
+        self.casting.summon_release_due = false;
         let placed = self.casting.module_cam.creature;
         // A capture module has no stager: the arm that seats its creature
         // stood `placed` on the caster.

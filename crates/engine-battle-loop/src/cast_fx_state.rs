@@ -69,6 +69,9 @@ pub struct CastFxState {
     /// Actor slot a host seated the summon creature at
     /// (`World::seat_summon_actor`); `None` while no creature is out.
     pub summon_actor_slot: Option<u8>,
+    /// The module has let go and its creature waits for the settle state's
+    /// exit to leave the stage (`World::release_summon_past_settle`).
+    pub summon_release_due: bool,
     /// A module's store into the seated creature's per-channel model table
     /// (`*(node + 0x44) + 4 + channel * 4`) as `(channel, object)`: from then
     /// on the channel draws that object rather than its own, as PROT 0932's arm
@@ -759,6 +762,7 @@ impl CastFxState {
             effect_pool: None,
             summon_stager: None,
             summon_actor_slot: None,
+            summon_release_due: false,
             creature_channel_object: None,
             summon_body_radius: None,
             summon_hp_word: None,
