@@ -56,6 +56,8 @@ pub(crate) struct ActorsState {
     /// Chosen equipment per party member.
     equipment: [[u8; 5]; 4],
     pub(crate) pick: Option<Pick>,
+    /// The pick the list last scrolled to or took a click for.
+    in_list: Option<Pick>,
     view: Option<ActorView>,
     /// Scripted `@clip:frame` to apply once (automation).
     pending_pose: Option<(usize, usize)>,
@@ -142,6 +144,7 @@ impl App {
                 || r.name.to_ascii_lowercase().contains(&f)
                 || r.badge.is_some_and(|b| b.eq_ignore_ascii_case(&f))
                 || r.id.to_string() == f
+                || r.facts.mentions(&f)
         };
         let order: Vec<Pick> = match (&st.catalogs, &st.monsters) {
             (Some(Ok(cats)), Some(Ok(rows))) => cats
@@ -164,6 +167,9 @@ impl App {
         if let Some(p) = walked {
             st.pick = Some(p);
         }
+        // A pick that came from elsewhere (the last session's, a search in
+        // Browse) is put in view once; one clicked in the list already is.
+        let reveal = st.pick.filter(|_| st.in_list != st.pick);
         let panel = side_panel.show(ui, |ui| {
             ui.heading("Party");
             if let Some(Ok(cats)) = &st.catalogs {
@@ -181,7 +187,7 @@ impl App {
             let field = ui.add(
                 egui::TextEdit::singleline(&mut st.filter)
                     .id(super::search_id("actors"))
-                    .hint_text("name or id"),
+                    .hint_text("name, id, item or magic"),
             );
             super::clear_on_escape(ui, &field, &mut st.filter);
             match &st.monsters {
@@ -205,6 +211,8 @@ impl App {
                                 }
                                 if walked == Some(Pick::Monster(r.id)) {
                                     row.scroll_to_me(None);
+                                } else if reveal == Some(Pick::Monster(r.id)) {
+                                    row.scroll_to_me(Some(egui::Align::Center));
                                 }
                             }
                         });
@@ -215,6 +223,7 @@ impl App {
                 None => {}
             }
         });
+        st.in_list = st.pick;
         self.note_left_panel(ui, "actors", panel.response.rect.width());
         // Ctrl+E is left for the status line when nothing is shown.
         let key = self.actors.view.is_some() && self.take_export_key();
@@ -390,6 +399,28 @@ impl App {
                         .id_salt(("equip_fold", c))
                         .show(ui, pickers);
                 }
+            }
+            if let (Pick::Monster(id), Some(Ok(rows))) = (v.pick, &st.monsters)
+                && let Some(r) = rows.iter().find(|r| r.id == id)
+            {
+                let f = &r.facts;
+                ui.add(egui::Label::new(format!("HP {}   {}", r.hp, f.stat_line())).wrap())
+                    .on_hover_text(match f.scripted {
+                        Some(true) => {
+                            "As fought in a boss fight, one the game does not let you run from: \
+                             the battle raises ATK, UDF, LDF and INT over the disc's values."
+                        }
+                        Some(false) => {
+                            "As fought in a random encounter: the battle raises UDF, LDF and INT \
+                             over the disc's values."
+                        }
+                        None => "The values on this disc, which this version fights with.",
+                    });
+                ui.add(egui::Label::new(RichText::new(f.reward_line()).weak()).wrap())
+                    .on_hover_text(
+                        "The steal is the Evil God Icon's. Exp is before the battle shares it \
+                         over the party.",
+                    );
             }
             if !a.clips.is_empty() {
                 v.clip = v.clip.min(a.clips.len() - 1);

@@ -356,6 +356,15 @@ fn real_disc_battle_actors_and_scene_textures() {
             .all(|r| !r.name.contains('$') && !r.name.contains('^'))
     );
     assert!(rows.iter().any(|r| r.badge == Some("Fire")));
+    if lib.is_usa() {
+        // The stats a world-map Gobu Gobu fights with in a retail battle.
+        let gobu = rows.iter().find(|r| r.name == "Gobu Gobu").expect("gobu");
+        assert_eq!(gobu.facts.scripted, Some(false));
+        assert_eq!(gobu.facts.stats[1..5], [17, 25, 24, 12]);
+        assert!(rows.iter().any(|r| r.facts.drop.is_some()));
+        assert!(rows.iter().any(|r| r.facts.steal.is_some()));
+        assert!(rows.iter().any(|r| r.facts.mentions("tail fire")));
+    }
     let m = legaia_explorer::actors::monster(&lib, rows[0].id).expect("first monster");
     assert!(!m.clips.is_empty(), "{} has clips", m.label);
     let img = raster::render(
