@@ -329,6 +329,16 @@ const DIALOGUE_MARGIN: i32 = 6;
 /// the frame from its first frame on.
 const SAVE_SCREEN_REST: [i32; 4] = [6, 4, 302, 212];
 
+/// How tall the pause menu's and the shops' full screens stand, stage rows:
+/// the Items, Magic, Equip and Status pages, tab and windows (measured off a
+/// 720-line capture of `play-window`). The room test of their scale counts
+/// at least this much, so every screen of the menu takes the same one. The
+/// root command list is ten rows shorter: measured as drawn it took the
+/// larger scale on a 720- or 1440-line surface and the page it opened did
+/// not, and a save with casino coins, whose purse has one row more, shrank
+/// the root itself.
+const MENU_SCREEN_ROWS: f32 = 202.0;
+
 /// The narrowest pause-menu window (frame, stage pixels) the layout keeps
 /// centred as a window spanning most of the stage: the Options list (272)
 /// and the Equip page's main window (308) are, the Status page's main
@@ -1860,7 +1870,14 @@ fn place(
     let all = rule_bounds
         .iter()
         .flatten()
-        .fold(None, |a, b| Some(union(a, *b)));
+        .fold(None, |a, b| Some(union(a, *b)))
+        .map(|mut all| {
+            // A window-placed group (the pause menu, the shops).
+            if !clamp_columns {
+                all[3] = all[3].max(all[1] + MENU_SCREEN_ROWS);
+            }
+            all
+        });
     let unscaled = fit_height
         && all.is_some_and(|all| {
             rules
@@ -3184,6 +3201,32 @@ mod tests {
         let left_end = a.iter().map(|d| d.dst.0 + d.dst.2 as i32).max().unwrap();
         let right_start = b.iter().map(|d| d.dst.0).min().unwrap();
         assert!(left_end < right_start, "the columns clear each other");
+        // The root list alone would fit a 720-line surface at the larger
+        // scale; the pages it opens would not, so neither takes it.
+        let hd = LayoutFrame::new(1280, 720, 1280);
+        let root = [
+            WindowElement {
+                drawn: [16, 16, 120, 100],
+                home: [16, 16, 120, 100],
+                ..windows[0]
+            },
+            WindowElement {
+                drawn: [136, 16, 168, 190],
+                home: [136, 16, 168, 190],
+                ..windows[1]
+            },
+        ];
+        let o = hd.origin;
+        let (mut a, mut b) = (tiles(o, &root[0]), tiles(o, &root[1]));
+        let a0 = a.clone();
+        apply_windows(
+            UiLayoutPreset::WideLarge,
+            UiGroup::Menu,
+            &hd,
+            &mut [&mut a, &mut b],
+            &root,
+        );
+        assert_eq!(a[0].dst.2, a0[0].dst.2, "the root keeps its pages' scale");
     }
 
     #[test]

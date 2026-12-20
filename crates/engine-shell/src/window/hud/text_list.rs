@@ -190,6 +190,13 @@ impl PlayWindowApp {
         // Bottom-left of the stage, stacking upward: the top-left is the
         // field party readout's seat.
         let mut y = legaia_engine_ui::BOOT_UI_STAGE_H as i32 - spacing::CHROME_INSET;
+        // The pause menu drawn larger (the Wide Large layout) reaches those
+        // rows, and the lines covered its clock: there they stand in the
+        // free rows under the stage.
+        if matches!(self.boot_ui, BootUiState::FieldMenu { .. }) {
+            let (origin, scale) = self.save_select_stage(w, h);
+            y += origin.1.max(0) / scale.max(1) as i32;
+        }
         for (text, color) in rows.into_iter().rev() {
             let layout = self.font.layout_ascii(text);
             y -= layout.advance_y as i32 + spacing::CHROME_LINE_GAP;

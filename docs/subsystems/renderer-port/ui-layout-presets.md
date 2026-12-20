@@ -167,6 +167,9 @@ are drawn an eighth larger and parted fully to the edges, so the larger
 columns clear each other - but only where the surface is tall enough for the
 whole screen at that scale inside the safe margin: such a group
 (`fit_height`) drops its scale whole, and takes its unscaled pull, otherwise.
+The test counts a full page's height (`MENU_SCREEN_ROWS`) whatever is open, so
+the shorter root list never stands at a larger scale than the pages it opens:
+at 1080 lines every menu screen is an eighth larger, at 720 and 1440 none is.
 Its rules also move vertically as one, so a tab never parts from the window
 under it. The pause menu's Save and Load screen is its own group (`save`):
 the save select's slot pills, hand, block grid and slot panel point at each

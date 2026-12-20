@@ -389,7 +389,8 @@ touch the picture once. Drag the picture outside the buttons to turn the
 camera.
 
 The pad is below the picture on an upright phone, beside it on a phone held
-sideways, and over the picture on a tablet or in fullscreen. On the title and
+sideways, and over the picture on a tablet. In fullscreen it takes the black
+bars beside or under the picture where they are wide enough. On the title and
 menu screens it stays clear of the picture where there is room.
 
 The *On-screen controls* setting in the **Controls** panel decides when it
