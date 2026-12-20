@@ -277,7 +277,9 @@ pub enum WindowPart {
 /// Which part of the window on `slide` the draw `d` is of. The two windows'
 /// frames share a column at rest and slide apart, so a draw that ends inside
 /// the description's is the description's, and past that the column between
-/// them parts the rest; the tabs stand above both.
+/// them parts the rest; the tabs stand above both. The list's own top row is
+/// the list's: in the 15-bit frame its fill is a strip a row, and the first
+/// one's middle is the window's top edge.
 pub fn window_part(
     slide: &WindowSlide,
     d: &TextDraw,
@@ -289,7 +291,7 @@ pub fn window_part(
     let s = scale.max(1) as i32;
     let cx = d.dst.0 + (d.dst.2 / 2) as i32 - origin.0;
     let cy = d.dst.1 + (d.dst.3 / 2) as i32 - origin.1;
-    if cy <= list_y * s {
+    if cy < list_y * s {
         return if cx < (SPELL_MP_TAB.0.0 - 8 + slide.tabs[1].0) * s {
             WindowPart::LvTab
         } else {
@@ -906,6 +908,21 @@ mod tests {
             actor_name: "Vahn",
             targets: None,
         }
+    }
+
+    /// A one-row fill strip on the list window's top edge is the list's, not a
+    /// tab's: on the tab's key the stack drew it over the window's border.
+    #[test]
+    fn the_lists_top_fill_row_is_the_lists() {
+        let strip = |y: i32| TextDraw {
+            dst: (LIST_WINDOW.0 + 32, y, 32, 1),
+            src: (0, 0, 32, 1),
+            color: [1.0; 4],
+        };
+        let slide = WindowSlide::default();
+        let part = |y| window_part(&slide, &strip(y), (0, 0), 1);
+        assert_eq!(part(LIST_WINDOW.1), WindowPart::List);
+        assert_eq!(part(LIST_WINDOW.1 - 1), WindowPart::LvTab);
     }
 
     /// The frame prims exist: both packet-pinned windows are composed as
