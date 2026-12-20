@@ -174,18 +174,24 @@ impl<'a> HostView<'a> {
                 .as_ref()
                 .filter(|_| link_entries)
                 .map(|d| world.field_fx_view(d));
+            use legaia_engine_field::fog_particles::{FOG_MARGIN_EXTRA, FogQuad};
+            // A widened view also draws what the 4:3 screen test left out:
+            // the other halves of the pool's own sheets, whole, and the
+            // margin sheets, beside the display.
+            let (beside, margin, wide): (&[FogQuad], &[FogQuad], i32) = if extra > 0 {
+                let fog = &world.fog;
+                (&fog.beside_quads, &fog.margin_quads, FOG_MARGIN_EXTRA)
+            } else {
+                (&[], &[], 0)
+            };
+            let own = world.fog_quads().iter().chain(beside);
+            let pool = world.fog_quads().len() + beside.len();
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
-            let margin: &[legaia_engine_field::fog_particles::FogQuad] = if extra > 0 {
-                &world.fog.margin_quads
-            } else {
-                &[]
-            };
-            out.reserve(world.fog_quads().len() + 2 * margin.len());
-            let pool = world.fog_quads().len();
-            for (i, q) in world.fog_quads().iter().chain(margin).enumerate() {
+            out.reserve(pool + 2 * margin.len());
+            for (i, q) in own.chain(margin).enumerate() {
                 let Some(q) = (match &reproject {
-                    Some(v) => q.reproject(v),
+                    Some(v) => q.reproject(v, wide),
                     None => Some(*q),
                 }) else {
                     continue;

@@ -211,7 +211,7 @@ fn the_fog_sheets_ride_the_drawn_camera() {
         };
         moved_frames += 1;
         for q in w.fog_quads() {
-            let Some(r) = q.reproject(&proj) else {
+            let Some(r) = q.reproject(&proj, 0) else {
                 continue;
             };
             let dx = (i32::from(r.xy[0].0) - i32::from(q.xy[0].0)).abs();
@@ -225,7 +225,7 @@ fn the_fog_sheets_ride_the_drawn_camera() {
         let want = w
             .fog_quads()
             .iter()
-            .filter(|q| q.reproject(&proj).is_some())
+            .filter(|q| q.reproject(&proj, 0).is_some())
             .count();
         assert!(prims.len() >= want);
     })

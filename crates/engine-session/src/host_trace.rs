@@ -405,7 +405,7 @@ fn fog_parts(world: &legaia_engine_core::world::World) -> impl std::fmt::Debug +
             f.quads.len(),
             "margin",
             f.margin.len(),
-            f.margin_quads.len(),
+            f.margin_quads.len() + f.beside_quads.len(),
         ),
         ("overworld", f.overworld, f.curve_bias),
         ("window", f.view_window),

@@ -328,13 +328,6 @@ pub struct FogSheetSource {
 }
 
 impl FogQuad {
-    /// This sheet half through `view`, a camera that has moved since the
-    /// pass that emitted it: the smooth camera's draw between two passes
-    /// (the pool walks once a game pass, the camera the frame draws through
-    /// moves every vsync). The same [`emit_half`] over the same inputs, so
-    /// the pass's own view gives the pass's quad back; `None` where the
-    /// half culls through `view`, and `self` for a quad with no
-    /// [`Self::source`].
     /// The half as a frame that draws each ordering-table entry in link order
     /// keys it (`camera_frame::prim_link_entries`): at the far edge of its
     /// entry, behind every mesh primitive linked there.
@@ -359,11 +352,24 @@ impl FogQuad {
         self
     }
 
-    pub fn reproject(&self, view: &FogView) -> Option<FogQuad> {
+    /// This sheet half through `view`, a camera that has moved since the
+    /// pass that emitted it: the smooth camera's draw between two passes
+    /// (the pool walks once a game pass, the camera the frame draws through
+    /// moves every vsync). The same [`emit_half`] over the same inputs, so
+    /// the pass's own view gives the pass's quad back; `None` where the
+    /// half culls through `view`, and `self` for a quad with no
+    /// [`Self::source`].
+    ///
+    /// `extra` widens the screen the half culls against each side, as in
+    /// [`emit_half_in_view`]: `0` for a 4:3 frame, [`FOG_MARGIN_EXTRA`] for a
+    /// widened one, whose margin quads all lie past the 4:3 edge. Culled
+    /// there against the 4:3 screen, the margins' fog blinked out on every
+    /// vsync between two passes while the camera moved.
+    pub fn reproject(&self, view: &FogView, extra: i32) -> Option<FogQuad> {
         let Some(src) = self.source else {
             return Some(*self);
         };
-        emit_half(
+        emit_half_in_view(
             view,
             src.p,
             src.dx[0],
@@ -371,6 +377,7 @@ impl FogQuad {
             src.row,
             self.rgb,
             src.curve_bias,
+            extra,
         )
         .1
     }
@@ -627,6 +634,10 @@ pub struct FogPool {
     /// The half-sheets [`Self::margin`] drew on the last render step; a
     /// widened host draws them beside [`Self::quads`].
     pub margin_quads: Vec<FogQuad>,
+    /// Widescreen (draw-only): the halves the 4:3 screen test left out of
+    /// [`Self::quads`] of sheets still on it by their other half. A widened
+    /// host draws them whole, the rest of the sheet beside the display.
+    pub beside_quads: Vec<FogQuad>,
     /// The margin sheets' own random stream ([`Self::spawn_beside`]).
     margin_seed: u32,
 }
@@ -714,6 +725,7 @@ impl FogPool {
             view_window: None,
             margin: Vec::new(),
             margin_quads: Vec::new(),
+            beside_quads: Vec::new(),
             margin_seed: 1,
         };
         pool.reset();
@@ -743,6 +755,7 @@ impl FogPool {
         self.quads.clear();
         self.margin.clear();
         self.margin_quads.clear();
+        self.beside_quads.clear();
     }
 
     /// Replace the pool's records with a captured snapshot - capture
@@ -978,6 +991,7 @@ impl FogPool {
     /// WIRED: `legaia_engine_core::world::World::fog_render_step` on both hosts.
     pub fn render_step(&mut self, view: &FogView, env: &FogFrameEnv) -> &[FogQuad] {
         self.quads.clear();
+        self.beside_quads.clear();
         let mut live = 0u16;
         let dt = i32::from(env.dt);
         let [wx0, wz0, wx1, wz1] = env.window.map(|b| i32::from(b) << 7);
@@ -1033,32 +1047,24 @@ impl FogPool {
                 self.quads.extend(l_quad);
                 self.quads.extend(r_quad);
                 alive = l_alive || r_alive;
-                // Freed by the 4:3 screen test alone: the sheet carries on
-                // as a draw-only margin sheet (widescreen).
-                if !alive
-                    && self.margin.len() < FOG_MARGIN_MAX
-                    && (emit_half_in_view(
-                        view,
-                        p,
-                        -2 * hw,
-                        0,
-                        FOG_LEFT_UV_ROW,
-                        rgb,
-                        ow,
-                        FOG_MARGIN_EXTRA,
-                    )
-                    .0 || emit_half_in_view(
-                        view,
-                        p,
-                        0,
-                        2 * hw,
-                        FOG_RIGHT_UV_ROW,
-                        rgb,
-                        ow,
-                        FOG_MARGIN_EXTRA,
-                    )
-                    .0)
+                let wide = |dx0, dx1, row| {
+                    emit_half_in_view(view, p, dx0, dx1, row, rgb, ow, FOG_MARGIN_EXTRA)
+                };
+                if alive {
+                    // The half the 4:3 screen test alone left out.
+                    if !l_alive {
+                        self.beside_quads
+                            .extend(wide(-2 * hw, 0, FOG_LEFT_UV_ROW).1);
+                    }
+                    if !r_alive {
+                        self.beside_quads
+                            .extend(wide(0, 2 * hw, FOG_RIGHT_UV_ROW).1);
+                    }
+                } else if self.margin.len() < FOG_MARGIN_MAX
+                    && (wide(-2 * hw, 0, FOG_LEFT_UV_ROW).0 || wide(0, 2 * hw, FOG_RIGHT_UV_ROW).0)
                 {
+                    // Freed by the 4:3 screen test alone: the sheet carries
+                    // on as a draw-only margin sheet (widescreen).
                     self.margin.push(rec);
                 }
             }
@@ -1635,7 +1641,7 @@ mod tests {
         let quads = pool.render_step(&plain_view(), &env()).to_vec();
         assert_eq!(quads.len(), 2);
         for q in &quads {
-            assert_eq!(q.reproject(&plain_view()), Some(*q));
+            assert_eq!(q.reproject(&plain_view(), 0), Some(*q));
         }
         // The camera panned: every world point at depth 2000 moves 64 px
         // left (`clip.x += -250 * h / 160` at `w = 2000`).
@@ -1647,7 +1653,7 @@ mod tests {
         m[12] = -250.0 * 512.0 / 160.0;
         let panned = FogView::from_vp(m);
         for q in &quads {
-            let r = q.reproject(&panned).expect("still on screen");
+            let r = q.reproject(&panned, 0).expect("still on screen");
             for (a, b) in q.xy.iter().zip(r.xy) {
                 assert_eq!(b.0, a.0 - 64);
                 assert_eq!(b.1, a.1);
@@ -1826,6 +1832,10 @@ mod tests {
         assert_eq!(pool.allocated(), 0);
         assert_eq!(pool.margin.len(), 1);
         assert!(!pool.margin_quads.is_empty());
+        // A draw between two passes keeps it against the widened screen.
+        let q = pool.margin_quads[0];
+        assert_eq!(q.reproject(&view, FOG_MARGIN_EXTRA), Some(q));
+        assert_eq!(q.reproject(&view, 0), None);
         // It keeps drawing on the next step, and a reset drops it.
         pool.render_step(&view, &env());
         assert!(!pool.margin_quads.is_empty());
@@ -1845,5 +1855,32 @@ mod tests {
         assert!(pool.margin_quads.is_empty() && pool.margin.len() == 1);
         pool.reset();
         assert!(pool.margin.is_empty());
+    }
+
+    /// Widescreen: a sheet with one half off the 4:3 screen draws that half
+    /// beside it, and the pool's own quads stay the 4:3 frame's.
+    #[test]
+    fn a_sheet_over_the_4_3_edge_has_its_other_half_beside() {
+        let trig = lut();
+        let mut pool = FogPool::new();
+        pool.regions = vec![region()];
+        let mut rand = || 0u32;
+        assert!(pool.spawn(10, 10, [0, 0, 0x7F, 0x7F], trig, &mut rand));
+        let slot = FOG_POOL_SLOTS - 1;
+        pool.records[slot].z = 2000 << 4;
+        pool.records[slot].vx = 0;
+        pool.records[slot].vz = 0;
+        let view = plain_view();
+        // Right until the 4:3 test drops the right half alone.
+        let mut x = 0;
+        while emit_half(&view, [x, 0, 2000], 0, 2, FOG_RIGHT_UV_ROW, [1; 3], None).0 {
+            x += 4;
+        }
+        pool.records[slot].x = x << 4;
+        let own = pool.render_step(&view, &env()).to_vec();
+        assert_eq!((own.len(), pool.beside_quads.len(), pool.live), (1, 1, 1));
+        let (l, r) = (own[0], pool.beside_quads[0]);
+        assert_eq!((l.xy[1], l.xy[3]), (r.xy[0], r.xy[2]), "the halves abut");
+        assert_eq!(l.rgb, r.rgb);
     }
 }
