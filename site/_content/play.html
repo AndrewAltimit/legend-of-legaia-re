@@ -622,6 +622,7 @@ div.play-vis-head { cursor: default; }
   margin-top: 0.45rem; line-height: 1.55; word-break: break-word;
 }
 .play-save-status.is-error { color: #d84b4b; }
+.play-card-note.is-error { color: #d84b4b; }
 /* The installed-packs list (js/play-pack-library.js). */
 .play-lib { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.45rem; }
 .play-lib.is-drop { outline: 1px dashed var(--accent); outline-offset: 3px; }
@@ -3958,7 +3959,7 @@ div.play-vis-head { cursor: default; }
       const id = LegaiaSaves.putSession({ kind: 'lgsf', name, scene, party, money }, bytes);
       downloadBytes(bytes, `${name.replace(/[^\w.-]+/g, '-')}.lgsf`);
       saveMsg(id ? 'Exported - downloaded and kept in this browser.'
-                 : 'Exported - downloaded (browser storage is full, so it was not kept here).');
+                 : 'Exported - downloaded (browser storage is full or blocked, so it was not kept here).');
     } catch (err) {
       saveMsg(`Export failed: ${err.message || err}`, true);
       console.warn(err);
@@ -3985,7 +3986,11 @@ div.play-vis-head { cursor: default; }
     const id = LegaiaSaves.putSession({
       id: QUICK_SAVE_ID, kind: 'lgsf', name: 'Quick save', scene: active || '', party, money,
     }, bytes);
-    if (!id) { quickNotice('Quick save: browser storage is full'); return; }
+    if (!id) {
+      quickNotice(LegaiaSaves.storageWorks()
+        ? 'Quick save: browser storage is full' : 'Quick save: this browser blocks storage');
+      return;
+    }
     let text = '';
     try { text = runtime.play_quick_save_notice(); } catch (e) { text = 'Quick save: done'; }
     quickNotice(text);
@@ -4003,6 +4008,10 @@ div.play-vis-head { cursor: default; }
     quickNotice(text);
   }
 
+  /* A save the browser refused to store plays now and is gone on a reload. */
+  const NOT_KEPT = ' This browser did not store it (its storage is full or blocked): '
+    + 'keep the file, or delete a save above to make room.';
+
   /* One import path for picked files, stored sessions and ?resume= links.
    * `opts`: { id, name, scene, block, format } - all optional. A card
    * container holding several saves parks a block chooser in the status
@@ -4018,7 +4027,7 @@ div.play-vis-head { cursor: default; }
                   && bytes[2] === 0x53 && bytes[3] === 0x46;   /* "LGSF" */
       if (isLgsf) {
         const sum = JSON.parse(runtime.import_save(bytes));
-        LegaiaSaves.putSession({
+        const kept = LegaiaSaves.putSession({
           id: opts.id, kind: 'lgsf',
           name: opts.name || 'Imported session',
           scene: sum.scene || opts.scene || '',
@@ -4026,7 +4035,7 @@ div.play-vis-head { cursor: default; }
           money: sum.money != null ? sum.money : null,
         }, bytes);
         const who = sum.party && sum.party.length ? ` - ${sum.party.join(', ')}` : '';
-        saveMsg(`Imported engine save${who}.`);
+        saveMsg(`Imported engine save${who}.${kept || opts.id ? '' : NOT_KEPT}`, !kept && !opts.id);
         resumeLoadedSave();
         return;
       }
@@ -4074,7 +4083,8 @@ div.play-vis-head { cursor: default; }
         money: sum.money != null ? sum.money : null,
         coins: sum.coins != null ? sum.coins : null,
       }, bytes);
-      saveMsg(`Imported card block ${block}${sum.location ? ` (${sum.location})` : ''}.`);
+      const at = sum.location ? ` (${sum.location})` : '';
+      saveMsg(`Imported card block ${block}${at}.${cardId || opts.id ? '' : NOT_KEPT}`, !cardId && !opts.id);
       /* The card the player just handed us is almost certainly the one they
        * want in a slot - put it in a free port so in-game Save works now. */
       autoInsertCard(cardId);
@@ -4252,11 +4262,19 @@ div.play-vis-head { cursor: default; }
   /* Which stored save id is in each port, so a re-render keeps the picks. */
   const portSaveIds = [BROWSER_CARD, null];
 
+  const UNREADABLE_CARD = 'The browser memory card could not be read. It is kept aside in this '
+    + 'browser\'s storage, and a fresh card took its place.';
+
   /* The browser card's bytes, formatting (and storing) a fresh one the first
    * time this browser plays. */
   function browserCardBytes() {
     let bytes = LegaiaSaves.getBrowserCard();
     if (!bytes && wasm && typeof wasm.formatted_memory_card === 'function') {
+      /* A stored card that no longer decodes is kept aside, not written over
+       * (the native window's `set_aside_unmountable_card`). */
+      const aside = LegaiaSaves.setAsideBrowserCard();
+      if (aside === null) return null;
+      if (aside) saveMsg(UNREADABLE_CARD, true);
       bytes = wasm.formatted_memory_card();
       LegaiaSaves.putBrowserCard(bytes);
     }
@@ -4313,7 +4331,13 @@ div.play-vis-head { cursor: default; }
               + 'the in-game Load and Save screens use it now.');
       }
     } catch (err) {
-      saveMsg(`Could not insert that card: ${err.message || err}`, true);
+      if (id === BROWSER_CARD && !insertCard.retried && LegaiaSaves.setAsideBrowserCard()) {
+        insertCard.retried = true;   /* once: a fresh card always mounts */
+        insertCard(port, id, true);
+        saveMsg(UNREADABLE_CARD, true);
+      } else {
+        saveMsg(`Could not insert that card: ${err.message || err}`, true);
+      }
     }
     if (!quiet) renderCardRack();
   }
@@ -4332,15 +4356,15 @@ div.play-vis-head { cursor: default; }
     /* Re-store so the browser copy carries the in-game saves too, and the
      * tile's stats/icon re-derive off the new bytes. */
     if (id) {
-      let party = meta.party, money = meta.money, location = meta.location, level = meta.level;
+      let { party, money, location, level, coins } = meta;
       try {
         const listing = JSON.parse(wasm.card_saves_json(bytes));
         const s = (listing.saves || []).find(x => x.block === meta.block);
-        if (s) { party = s.party; money = s.money; location = s.location; level = s.level; }
+        if (s) ({ party, money, location, level, coins } = s);
       } catch (e) { /* keep the old meta; the bytes are what matter */ }
       const stored = LegaiaSaves.putSession({
         id, kind: 'card', name, scene: meta.scene || '', block: meta.block,
-        format: meta.format || 'mcr', party, level, money, location,
+        format: meta.format || 'mcr', party, level, money, coins, location,
       }, bytes);
       if (stored === null) return null;
       if (savesBar) savesBar.invalidateIcon(id);
@@ -4432,6 +4456,16 @@ div.play-vis-head { cursor: default; }
     }
     cardRackEl.appendChild(ports);
 
+    if (!LegaiaSaves.storageWorks()) {
+      const warn = document.createElement('div');
+      warn.className = 'play-card-note is-error';
+      warn.setAttribute('role', 'alert');
+      warn.textContent = 'This browser is not keeping site data (a private window, or storage is '
+        + 'blocked for this site), so a save made here is gone when the page closes. Allow site '
+        + 'data for this page, or use Export before you leave.';
+      cardRackEl.appendChild(warn);
+    }
+
     const note = document.createElement('div');
     note.className = 'play-card-note';
     note.innerHTML = 'Save at a save point (or from the world map\'s pause menu) to write into '
@@ -4509,15 +4543,19 @@ div.play-vis-head { cursor: default; }
       renderCardRack();
     }
   }, 100);
-  /* Another tab of this page saved onto the browser card: remount it, so a
+  /* Another tab of this page saved onto a card in a port here: remount it, so a
    * save made here next writes over the card as it now stands rather than
    * over this tab's older copy (which would drop the other tab's save). */
   /* `storageEvent`, not `e`: the page-key drift gate reads `e.key` as a
    * KeyboardEvent read, and this is a StorageEvent's key. */
   window.addEventListener('storage', (storageEvent) => {
-    if (storageEvent.key !== 'legaia.card.v1.browser' || !runtime) return;
+    if (!runtime || !storageEvent.newValue) return;
+    const slot = 'legaia.saves.v1.slot.';
+    const id = storageEvent.key === 'legaia.card.v1.browser' ? BROWSER_CARD
+      : (storageEvent.key || '').startsWith(slot) ? storageEvent.key.slice(slot.length) : null;
+    if (!id) return;
     for (let p = 0; p < CARD_PORTS; p++) {
-      if (portSaveIds[p] === BROWSER_CARD) insertCard(p, BROWSER_CARD, true);
+      if (portSaveIds[p] === id) insertCard(p, id, true);
     }
     renderSavesStrip();
     renderCardRack();

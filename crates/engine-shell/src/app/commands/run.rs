@@ -233,7 +233,7 @@ fn load_card_block(
             .saves(&bytes)
             .with_context(|| format!("walk the directory of {}", card_path.display()))?
             .into_iter()
-            .find(|s| s.has_sc_magic)
+            .find(|s| s.is_legaia())
             .map(|s| s.block)
             .ok_or_else(|| {
                 anyhow::anyhow!(

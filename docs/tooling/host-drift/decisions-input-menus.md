@@ -180,7 +180,7 @@ Continue runs.
 | place-name banner | `engine-scene-host::place_name_banner` from `SceneHost::load_scene` (a text balloon, not the slot-`0x2E` actor whose script `0x801F32B4` only closes panels) |
 | minigame purses in a save | `World::save_full` / `load_full`, `LGSF` block `LGX7` ([`save-screen.md`](../../subsystems/save-screen.md#the-minigame-purses-are-live-state-words-too)) |
 | the port's own save words across hosts | the run rules (`LGXF`), a pack's `LXP1` block and dance free play's song counter (SC `+0x328`) ride the same `save_full` / `load_full` and card kernels on both hosts, so a card or `.lgsf` either host writes loads on the other with all three (`cards::tests::the_ports_own_save_words_cross_between_the_hosts`; the disc-gated `cross_host` test adds the scene entries) |
-| save persistence on the page | `localStorage`, not IndexedDB: the port-1 card under `legaia.card.v1.browser`, up to twelve `.lgsf` sessions under the save bar's keys (`site/js/legaia-saves.js`); a refused store reads "Unable to save." in the save beat (`card_store_handshake`) |
+| save persistence on the page | `localStorage`, not IndexedDB: the port-1 card under `legaia.card.v1.browser`, every imported card and `.lgsf` session under the save bar's keys (`site/js/legaia-saves.js`), none ever dropped to make room; a refused store reads "Unable to save." in the save beat (`card_store_handshake`) |
 
 ### Notes
 

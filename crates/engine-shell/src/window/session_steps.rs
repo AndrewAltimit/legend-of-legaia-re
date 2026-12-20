@@ -51,6 +51,7 @@ impl PlayWindowApp {
         let sf = autosave.then(|| self.session.host.world.save_full());
         let resume = self.session.current_resume();
         let index = self.session.host.index.clone();
+        self.refresh_cards();
         let Some(card) = self.port1_card.as_mut() else {
             return;
         };

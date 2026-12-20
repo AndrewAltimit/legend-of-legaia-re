@@ -1325,8 +1325,15 @@ pub fn list_saves(path: &Path) -> Vec<SaveRow> {
     let Ok(card) = legaia_save::emu::MountedCard::open(path) else {
         return Vec::new();
     };
-    (0..15u8)
-        .filter_map(|cell| {
+    // Another game's file on the same card reads as a nonsense party.
+    let Ok(saves) = card.view.saves(&card.bytes) else {
+        return Vec::new();
+    };
+    saves
+        .iter()
+        .filter(|s| s.is_legaia())
+        .filter_map(|s| {
+            let cell = s.block.checked_sub(1)?;
             let (sf, resume) = card.save_at(cell)?;
             let leader = sf.leader_summary()?;
             let location = if resume.location.is_empty() {

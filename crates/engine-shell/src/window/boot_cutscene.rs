@@ -26,6 +26,15 @@ impl legaia_engine_session::AttractLane for WindowAttractLane {
     }
 }
 
+/// [`PlayWindowApp::refresh_cards`] over the two ports' fields alone.
+fn refresh_card_files(cards: [Option<&mut MountedCard>; 2]) {
+    for card in cards.into_iter().flatten() {
+        if card.refresh() {
+            log::info!("save rack: {} changed on disk; read again", card.label);
+        }
+    }
+}
+
 impl PlayWindowApp {
     /// Drive [`legaia_engine_menus::save_screen::SaveScreenFlow`] for the
     /// pause menu's Load / Save sub-screen when it is open this frame, and
@@ -84,11 +93,19 @@ impl PlayWindowApp {
         [self.port1_card.as_ref(), self.card.as_ref()]
     }
 
+    /// Take up what another program wrote to either port's card file since it
+    /// was mounted, before the card is listed or written (the browser page's
+    /// `storage` listener does the same for its cards).
+    pub(super) fn refresh_cards(&mut self) {
+        refresh_card_files([self.port1_card.as_mut(), self.card.as_mut()]);
+    }
+
     /// Write the live session into the rack cell a Save's commit beat asked
     /// for: grid cell `cell` of the card in `port` (save number `cell`),
     /// through the kernel the browser rack writes with, then the card back to
     /// its file. `true` when the bytes are down.
     fn write_save_commit(&mut self, commit: legaia_engine_menus::save_screen::SaveCommit) -> bool {
+        self.refresh_cards();
         let resume = self.session.current_resume();
         let sf = self.session.host.world.save_full();
         let index = self.session.host.index.clone();
@@ -491,6 +508,7 @@ impl PlayWindowApp {
                         // card ports, each a mounted card image: the
                         // session's one Continue screen, the browser page's
                         // too, with no field gate in front.
+                        self.refresh_cards();
                         self.boot_ui = BootUiState::Continue(
                             legaia_engine_session::ContinueScreen::open(self.card_ports()),
                         );
@@ -752,6 +770,7 @@ impl PlayWindowApp {
                     .as_mut()
                     .and_then(|menu| tick_root_list(menu, pressed));
                 if let Some(row) = suspended_row {
+                    refresh_card_files([self.port1_card.as_mut(), self.card.as_mut()]);
                     // The shell's save rack: retail's two card ports, each
                     // a mounted card image. Its kind is what puts a Load /
                     // Save sub-session in the two-stage flow.
@@ -941,6 +960,7 @@ impl PlayWindowApp {
             self.session.close_field_menu();
             return false;
         }
+        self.refresh_cards();
         let rack = card_port_rack(self.card_ports());
         self.save_flow.reset();
         let world = &self.session.host.world;
