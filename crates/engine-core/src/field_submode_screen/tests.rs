@@ -38,6 +38,14 @@ fn the_coin_counter_resolves_to_positioned_lines() {
     w.minigames.casino_coins = 7;
     w.open_coin_counter();
     w.tick_submode_screen(1);
+    // A sliding window carries its pieces: the first frame stands off home.
+    let off = w
+        .field_vm
+        .submode_screen
+        .coin_window_offset(legaia_engine_minigames::slot_machine::COIN_ENTRY_WINDOW)
+        .unwrap();
+    assert!(off.0 < 0 && off.1 == 0, "{off:?}");
+    w.settle_submode_slide();
     let read = |va: u32| format!("<{va:08X}>").into_bytes();
     let lines = coin_counter_lines(&w.field_vm.submode_screen, read);
     let (x, y) = COIN_ENTRY_ORIGIN;
@@ -54,13 +62,13 @@ fn the_coin_counter_resolves_to_positioned_lines() {
             .any(|l| l.text == b"7" && (l.x, l.y) == (x + 0x78 + 7 * 8, y + 2))
     );
 
-    w.settle_submode_slide();
     w.field_vm.submode_screen.counter.set_entered(3);
     w.input.set_pad(legaia_engine_system::pad::retail_packed(
         SUBMODE_ACCEPT_MASK as u16,
     ));
     w.tick_submode_screen(1);
     assert_eq!(w.field_vm.submode_screen.actor.sub, 2);
+    w.settle_submode_slide();
     let lines = coin_counter_lines(&w.field_vm.submode_screen, read);
     let (tx, ty) = panel_window_origin(hub::window::THREE_LINE);
     let three = format!("<{:08X}>", hub::STR_THREE_LINE[0]).into_bytes();

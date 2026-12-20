@@ -147,6 +147,12 @@ The casino prize counter is the same stack: on black, the "Exchange" plaque
 purchase confirm (46) while it is up (the `casino_prize_shop` library state).
 Both hosts frame it through `engine-ui::shop_screen::prize_screen_draws`.
 
+Its windows take the shop's slides too: the plaque from the top edge, the coin
+counter from the bottom, the list from the right and the Yes / No from the
+left, and back the same way on the close, with the field overlay's reload
+behind them on black *(capture)*. Port: `MenuRuntime::prize_slide_motion` over
+the same `ShopSlides`.
+
 **Slides.** The shop's windows ride the same window walker as the pause
 menu's (`FUN_80031AE4`, twelve frames a slide at the menu's step of `1`): a
 window that joins a screen is created on the park `FUN_800326AC` computes off
