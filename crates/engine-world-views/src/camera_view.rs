@@ -147,9 +147,11 @@ pub fn field_follow_view_led(
 ) -> Option<FieldCameraView> {
     // A player-holding record's op-`0x45` shot frames through this arm too
     // (`World::scripted_shot_holds_camera`), and none of the four knobs
-    // reaches a scripted shot.
+    // reaches a scripted shot, but for the distance preset on its way out
+    // (`Camera::knob_blend`).
     if world.scripted_shot_holds_camera() {
-        return follow_view_with_knobs(cam, world, lead, 1.0, 0.0, 0.0, 1.0);
+        let preset = cam.blended_distance_scale();
+        return follow_view_with_knobs(cam, world, lead, preset, 0.0, 0.0, 1.0);
     }
     // Once the shot lets go the distance preset eases back in over the
     // follow ease (`Camera::knob_blend`) rather than jumping the frame by
@@ -228,7 +230,7 @@ fn follow_view_with_knobs(
                 (g[3] as f32 + d[3]) / s,
                 (g[4] as f32 + d[4]) / s,
                 if world.scripted_shot_holds_camera() {
-                    (g[5] as f32 + d[5]) / s
+                    (g[5] as f32 + d[5]) / s * depth_scale
                 } else {
                     (((g[5] as f32 + d[5]) / s).abs()).max(FIELD_CAM_DEPTH / 8.0) * depth_scale
                 },
@@ -786,6 +788,13 @@ mod tests {
         w.field_vm.helper_contexts.push(helper);
         assert!(w.scripted_shot_holds_camera());
         assert!(!cam.follow_knobs_live(&w));
+        // The preset eases out of a shot that goes on from the follow pose
+        // (`Camera::knob_blend`), alone of the four; the shot itself reads
+        // none.
+        let leading = field_follow_view(&cam, &w).unwrap();
+        assert_eq!(leading.yaw, retail.yaw);
+        assert!(leading.tr_eye[2] > retail.tr_eye[2]);
+        cam.knob_blend = 0;
         assert_eq!(field_follow_view(&cam, &w).unwrap(), retail);
         assert!(crate::field_view_window::retail_framing(&w, &cam));
         // The scripted trio keeps its sign: a depth glided past zero puts
@@ -795,6 +804,7 @@ mod tests {
         assert!((past.tr_eye[2] - -600.0 / CUTSCENE_WORLD_SCALE).abs() < 1e-3);
         cam.globals.0[5] = 10389;
         w.field_vm.helper_contexts.clear();
+        cam.knob_blend = legaia_engine_field::camera::KNOB_BLEND_FULL;
         assert_eq!(field_follow_view(&cam, &w).unwrap(), free);
     }
 

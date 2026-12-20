@@ -367,3 +367,27 @@ fn seat_shake_lands_only_a_scripted_resting_shot() {
     assert_eq!([c.globals.0[3], c.globals.0[4]], [553, 1734]);
     assert_eq!(c.zone.shake_offset, [1, -7]);
 }
+
+/// A shot that goes on from the follow pose walks the distance preset out
+/// over some frames; one that cuts drops it at once.
+#[test]
+fn a_shot_from_the_follow_pose_eases_the_preset_out_and_a_cut_drops_it() {
+    let mut c = Camera::new();
+    c.last_globals = c.globals;
+    let (mut last, mut frames) = (c.knob_blend, 0);
+    while c.knob_blend > 0 {
+        c.globals.0[6] += 8;
+        c.lead_preset_out();
+        assert!(c.knob_blend < last && last - c.knob_blend <= KNOB_BLEND_FULL / 8);
+        c.last_globals = c.globals;
+        (last, frames) = (c.knob_blend, frames + 1);
+    }
+    assert!((16..60).contains(&frames), "{frames} frames");
+    for (axis, by) in [(1, 0x200), (5, 0x2000), (6, 0x400), (9, 0x100)] {
+        let mut c = Camera::new();
+        c.last_globals = c.globals;
+        c.globals.0[axis] += by;
+        c.lead_preset_out();
+        assert_eq!(c.knob_blend, 0, "axis {axis}");
+    }
+}

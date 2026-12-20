@@ -172,7 +172,14 @@ pub struct Camera {
     /// step per pass the ease runs ([`Self::zone_follow_tick`]), instead of
     /// in one frame ([`Self::blended_distance_scale`]). At the retail
     /// preset the blend scales identity, so the faithful frame is unchanged.
+    ///
+    /// A shot that takes over where the follow camera stands - a glide, or a
+    /// snap onto nearly the pose already up - eases the preset out the same
+    /// way ([`Self::lead_preset_out`]); a cut puts it out at once.
     pub knob_blend: i32,
+    /// The globals the last [`Self::tick`] left, to tell a shot's cut from
+    /// one that goes on from the follow pose.
+    pub(super) last_globals: RetailCamGlobals,
     /// The zone-driven follow camera: the retail camera parameter block,
     /// the target it composes and the ease that walks the globals toward
     /// it. See [`crate::camera_zone`] and [`Self::zone_follow_tick`].
@@ -570,6 +577,7 @@ impl Default for Camera {
             last_display_frame: 0,
             script_owns_focus: false,
             knob_blend: KNOB_BLEND_FULL,
+            last_globals: RetailCamGlobals::default(),
             zone: ZoneFollow::default(),
             present: super::present::PresentLag::default(),
         }
@@ -631,6 +639,37 @@ impl Camera {
 }
 
 impl Camera {
+    /// One tick of the distance preset's way out under a held shot
+    /// ([`Self::knob_blend`]): an eighth of what is left while the globals
+    /// go on from where the last tick left them, all of it where they jump.
+    ///
+    /// Retail's camera stands near enough for a talk that stages its shot
+    /// close to the follow pose to read as no cut at all (`rayman2`'s guard
+    /// at the gate). From the `Far` preset the same beat threw the frame
+    /// forward by the preset's whole scaling in one frame.
+    ///
+    /// The jump's limits are tighter than the smooth camera's
+    /// (`present::is_cut`): a cut under those still reads as one, and easing
+    /// the preset after it would add a zoom the script never made.
+    pub(super) fn lead_preset_out(&mut self) {
+        /// The least part of the preset still worth drawing.
+        const LEAST: i32 = KNOB_BLEND_FULL / 64;
+        let (was, now) = (&self.last_globals.0, &self.globals.0);
+        let moved = |axis: usize| now[axis].wrapping_sub(was[axis]).wrapping_abs();
+        let turned = |axis: usize| {
+            let d = moved(axis) & 0xFFF;
+            d.min(0x1000 - d)
+        };
+        let cut = (0..3).any(|a| turned(a) > 0x60)
+            || (3..6).any(|a| moved(a) > 0x600)
+            || (6..9).any(|a| moved(a) > 0x100)
+            || moved(9) > 0x60;
+        self.knob_blend = match self.knob_blend - (self.knob_blend + 7) / 8 {
+            left if cut || left < LEAST => 0,
+            left => left,
+        };
+    }
+
     /// The distance preset's depth scale as [`Self::knob_blend`] lets it
     /// reach the follow frame, lerped from identity. At full reach it is the
     /// preset's; at the retail preset it is `1.0` whatever the blend.
