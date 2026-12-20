@@ -225,6 +225,18 @@ pub const fn console_poll_cost(work: u16) -> u16 {
     }
 }
 
+/// The polls' share of a console's CPU over a frame priced on its own clock,
+/// per mille: the poll's interrupt work on that clock over a command's answer.
+/// The work is `6080` cycles a poll, off the `157` fully polled frames of
+/// three Mednafen films whose own work the retail interpreter's console clock
+/// reads (a share of `.214` at Mednafen's `20815..23815` cycles an answer; the
+/// handler runs out of a cold cache between frames of work); a console
+/// answers in `0xC4E1` on average (psx-spx). [`CONSOLE_POLL_SHARE_PER_MILLE`]
+/// takes PCSX-Redux's `3300` cycles of handler, and stands for a frame read
+/// off a PCSX-Redux table: that machine's work is `1 / .93` of a console's,
+/// which gives back most of what the larger share takes.
+pub const CONSOLE_CLOCK_POLL_SHARE_PER_MILLE: u32 = 108;
+
 /// What a frame whose own work costs `work` hblanks on Mednafen's clock costs
 /// there while the stop watch polls. `player_steal_skeleton_pre`'s frames
 /// under its two shouts read `1.27` to `1.31` times the interpreter's console

@@ -97,12 +97,21 @@ pub const VBLANK_IRQ_TENTHS: u64 = 180;
 /// REF: FUN_800173BC
 pub const FIRST_VBLANK_TENTHS: u64 = gc::VBLANK_PERIOD_HBLANKS * 10 - VBLANK_IRQ_TENTHS;
 
+/// The score's calc `FUN_80062F98` on a console's clock, in thousandths of
+/// its PCSX-Redux cycles: `25` blanks that key notes, over five strike and
+/// art states run in the interpreter on both clocks.
+pub const SCORE_CALC_MILLI: u64 = 1217;
+
 /// `tenths` of a hblank of CPU time with the handler of every vertical blank
-/// it reaches, itself lengthened by them.
-pub fn with_blanks(mut tenths: u64) -> u64 {
+/// it reaches, itself lengthened by them. [`VBLANK_IRQ_TENTHS`] is a blank
+/// that keys nothing; `score` holds each blank's calc over a quiet one, in
+/// PCSX-Redux cycles ([`GroundedWorld::blank_score`]).
+pub fn with_blanks(mut tenths: u64, score: &[Option<u32>; 4]) -> u64 {
     let mut blank = FIRST_VBLANK_TENTHS;
+    let mut notes = score.iter();
     while tenths >= blank {
-        tenths += VBLANK_IRQ_TENTHS;
+        let calc = u64::from(notes.next().copied().flatten().unwrap_or(0));
+        tenths += VBLANK_IRQ_TENTHS + calc * SCORE_CALC_MILLI / 10 / CYCLES_PER_HBLANK_X10;
         blank += gc::VBLANK_PERIOD_HBLANKS * 10;
     }
     tenths
@@ -167,7 +176,10 @@ pub fn work_cycles(u: &DerivedUnits, w: &GroundedWorld) -> u64 {
 /// The frame's window on a console's clock, interrupts in, in hblanks: what
 /// `FUN_800173BC`'s first `VSync(1)` reads.
 pub fn frame_hblanks(u: &DerivedUnits, w: &GroundedWorld) -> u16 {
-    let tenths = with_blanks(work_cycles(u, w) * 100 / CYCLES_PER_HBLANK_X10 + FRAME_IRQ_TENTHS);
+    let tenths = with_blanks(
+        work_cycles(u, w) * 100 / CYCLES_PER_HBLANK_X10 + FRAME_IRQ_TENTHS,
+        &w.blank_score,
+    );
     ((tenths + 5) / 10).min(u64::from(u16::MAX)) as u16
 }
 
@@ -180,9 +192,35 @@ pub fn rescale(price: u16, u: &DerivedUnits, w: &GroundedWorld) -> u16 {
         extra_cycles: 0,
         ..*w
     };
-    let pcsx = u64::from(gc::frame_terms(u, &w).hblanks()).max(1);
+    // A fitted price holds the handler's mean calc and not the blank's own,
+    // so its side of the ratio does too and the notes stay in the answer.
+    let mean = GroundedWorld {
+        blank_score: [None; 4],
+        ..w
+    };
+    let pcsx = u64::from(gc::frame_terms(u, &mean).hblanks()).max(1);
     let console = u64::from(frame_hblanks(u, &w));
     (u64::from(price) * console / pcsx).min(u64::from(u16::MAX)) as u16
+}
+
+/// What a frame priced `price` on a console's clock, its blanks in, costs
+/// while a clip's stop watch polls the drive: the work between the blanks over
+/// the share the polls leave
+/// ([`CONSOLE_CLOCK_POLL_SHARE_PER_MILLE`](legaia_engine_cast::cast_module_frame_step::CONSOLE_CLOCK_POLL_SHARE_PER_MILLE)),
+/// and the handlers of the blanks the longer frame reaches.
+///
+/// REF: FUN_8003D764, FUN_8005DAB0
+pub fn polled(price: u16) -> u16 {
+    use legaia_engine_cast::cast_module_frame_step::CONSOLE_CLOCK_POLL_SHARE_PER_MILLE as SHARE;
+    let mut work = u64::from(price) * 10;
+    let mut blank = FIRST_VBLANK_TENTHS;
+    while u64::from(price) * 10 >= blank {
+        work = work.saturating_sub(VBLANK_IRQ_TENTHS);
+        blank += gc::VBLANK_PERIOD_HBLANKS * 10;
+    }
+    let share = u64::from(SHARE);
+    let polls = work * share / (1000 - share) / 10;
+    with_added_work(price, polls.min(u64::from(u16::MAX)) as u16)
 }
 
 #[cfg(test)]
@@ -253,6 +291,24 @@ mod tests {
             assert!(!(246..262).contains(&e) && !(509..525).contains(&e), "{e}");
         }
         assert_eq!(at(600) - at(590), 10);
+    }
+
+    /// A voiced item's frames: `405` hblanks of work and a blank.
+    #[test]
+    fn the_polls_stretch_the_work_between_the_blanks() {
+        assert_eq!(polled(405), 451);
+        // `448 + 18` of them carries the frame to its second blank.
+        assert_eq!(polled(466), 466 + 54 + 18);
+        assert_eq!(polled(200), 224);
+    }
+
+    /// A burst of ten PCSX-Redux hblanks on the blank a frame reaches.
+    #[test]
+    fn a_blank_pays_its_own_notes() {
+        let burst = [None, Some(21_463), None, None];
+        assert_eq!(with_blanks(4000, &burst), 4180);
+        assert_eq!(with_blanks(4950, &burst), 4950 + 360 + 121);
+        assert_eq!(with_blanks(4950, &[None; 4]), 4950 + 360);
     }
 
     /// Work added to a priced frame takes the handler of a blank it carries

@@ -622,6 +622,28 @@ pub const SHOUT_READ_HBLANKS: (u32, u32) = (7, 849);
 /// them: what the clip's window counts from.
 pub const SHOUT_READ_BEHIND_SEEK_HBLANKS: u32 = 7;
 
+/// The arts queue builder `FUN_801EED1C` on the pass that seeds a party
+/// member's attack: the call, a group of the bank it opens, an arrow it turns
+/// down and an arrow it matches
+/// ([`legaia_art::BuilderWalk`]). It holds every group against the string at
+/// each of the window's sixteen starts, forty hblanks on a four-arrow string,
+/// and that one entry keeps the step up for the sixteen passes behind it.
+/// `retail-exec`'s `the_builders_cost_is_its_walks_steps` reads both clocks.
+///
+/// REF: FUN_801EED1C
+pub const QUEUE_BUILD_CYCLES: [u32; 4] = [336, 235, 62, 76];
+/// [`QUEUE_BUILD_CYCLES`] on a console's clock.
+pub const QUEUE_BUILD_CONSOLE_CYCLES: [u32; 4] = [1175, 193, 56, 69];
+
+/// The builder's cycles over `walk` at one clock's prices.
+pub fn queue_build_cycles(walk: &legaia_art::BuilderWalk, law: &[u32; 4]) -> u64 {
+    [1, walk.groups, walk.missed, walk.matched]
+        .iter()
+        .zip(law)
+        .map(|(&n, &c)| u64::from(n) * u64::from(c))
+        .sum()
+}
+
 /// Where a shout's polls open, in hblanks of the pass whose commit in party
 /// seat `slot` cues it behind `decode` cycles of `"ME"` reader.
 ///

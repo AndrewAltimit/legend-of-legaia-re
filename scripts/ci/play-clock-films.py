@@ -65,6 +65,10 @@ def film(exe: Path, label: str, timing: str, out: Path, extra: dict, steps: Path
     })
     # The recording's length, not the cast's: the child plays on past the Done band.
     audio_pcm.CAST_DONE_TAIL = audio_pcm.CAST_RECORD_SECONDS * 60
+    # The notes each blank keys are the recording's only where the score stands on its bar.
+    manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
+    if st := audio_pcm.state_file(label, REPO / "saves" / "library", manifest):
+        os.environ["LEGAIA_SEAT_SCORE_STATE"] = str(st)
     audio_pcm._task.lines = []
     library = Path(os.environ.get("LEGAIA_SAVES_LIBRARY", REPO / "saves" / "library"))
     try:

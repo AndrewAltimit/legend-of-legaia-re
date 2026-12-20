@@ -206,6 +206,19 @@ impl World {
         // the engine a third of a step over retail); the window's diagnostic
         // count prices them as it always has.
         use legaia_engine_battle_vm::battle_action::ActionState;
+        // The seed pass runs the arts queue builder over the member's string.
+        // REF: FUN_801EED1C (`jal` at `0x801E2C7C`)
+        if state == ActionState::ActionSeed.as_byte()
+            && let Some(walk) = self.battle.queue_build.take()
+        {
+            use legaia_engine_battle_loop::grounded_cost as gc;
+            let (law, hblank) = match self.toggles.battle_cd_timing {
+                CdTiming::PcsxRedux => (&gc::QUEUE_BUILD_CYCLES, 2146),
+                _ => (&gc::QUEUE_BUILD_CONSOLE_CYCLES, 2152),
+            };
+            let work = gc::queue_build_cycles(&walk, law).div_ceil(hblank) as u16;
+            self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(work);
+        }
         let window_source = self.toggles.battle_poly_window_count;
         let summon_band = (ActionState::SummonFadeIn.as_byte()
             ..=ActionState::SummonReturn.as_byte())
@@ -743,6 +756,11 @@ impl World {
                     (Some(_), CdTiming::Mednafen, None) if console_clock && n > 0 => {
                         legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(work)
                     }
+                    // ... and a console's their own, from the pass behind the
+                    // cue's on.
+                    (Some(_), CdTiming::Console, _) if console_clock && n > 0 => {
+                        legaia_engine_battle_loop::console_cost::polled(work)
+                    }
                     _ => legaia_engine_battle_loop::frame_clock::xa_stream_pass_cost(
                         n,
                         work,
@@ -1019,15 +1037,12 @@ impl World {
     /// reach, in cycles over a quiet one: blank `n` is the vblank that opens
     /// the `n + 1`-th vsync past the pass's own
     /// (`grounded_cost::with_scored_interrupts`). `None` each where no host
-    /// handed a count over, on a drive timing other than PCSX-Redux's (the
-    /// console clock prices its own interrupts) and with
-    /// `WorldToggles::battle_score_blank_cost` lowered.
+    /// handed a count over and with `WorldToggles::battle_score_blank_cost`
+    /// lowered. A console's clock prices the same calcs at its own rate
+    /// (`console_cost::SCORE_CALC_MILLI`).
     fn pass_blank_score(&self) -> [Option<u32>; 4] {
         let mut out = [None; 4];
-        if !self.toggles.battle_score_blank_cost
-            || self.toggles.battle_cd_timing
-                != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
-        {
+        if !self.toggles.battle_score_blank_cost {
             return out;
         }
         if let Some(open) = self.battle.pass_open_score_tick {

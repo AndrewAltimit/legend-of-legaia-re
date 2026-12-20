@@ -1206,6 +1206,10 @@ pub struct BattleState {
     /// beside its decode (`frame_clock::ART_COMMIT_OWN_HBLANKS`), taken by
     /// the pass's push.
     pub sequencer_work: u16,
+    /// The steps the arts queue builder took over the acting member's string
+    /// (`FUN_801EED1C`), until the pass that seeds the action (`0x0C`) pays
+    /// for them.
+    pub queue_build: Option<legaia_art::BuilderWalk>,
     /// The same decodes in PCSX-Redux cycles
     /// (`derived_cost::me_decode_cycles`), for the derived pricing.
     pub me_decode_cycles: u64,
@@ -2499,6 +2503,7 @@ impl BattleState {
             push_diag: (0, 0),
             me_decode_work: 0,
             sequencer_work: 0,
+            queue_build: None,
             cast_arm_pass: None,
             pending_frame_step: None,
             pass_frame_cost_due: None,

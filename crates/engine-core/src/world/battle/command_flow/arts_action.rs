@@ -189,6 +189,7 @@ impl World {
                 legaia_art::ArtRun::Take { starter }
             },
         );
+        self.battle.queue_build = Some(built.walk);
         // The Miracle arm owes four more under AP Used Down
         // (`0x801EF4F8..0x801EF52C`), through both words.
         if built.miracle_matched && halved {
