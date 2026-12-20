@@ -14,6 +14,9 @@ pub struct DanceGame {
     pub(super) phase: u32,
     /// Total-song timer (`DAT_801d5820`).
     pub(super) song_timer: u32,
+    /// What this frame's clock added to the beat phase past the HUD's draw
+    /// ([`DanceGame::beat_track_emits`]).
+    pub(super) phase_step: u32,
     /// Song-length limit this run ends at.
     pub(super) song_len: u32,
     /// The floor, slot 0 = the human.
@@ -161,6 +164,7 @@ impl DanceGame {
             tables,
             phase: 0,
             song_timer: 0,
+            phase_step: 0,
             song_len: if long_song {
                 SONG_LEN_LONG
             } else {
@@ -809,8 +813,12 @@ impl DanceGame {
     pub fn beat_track_emits(&self, slot: usize, x: i16, y: i16) -> Vec<super::BeatTrackEmit> {
         use super::BeatTrackEmit;
         let level = self.dancer_gauge(slot) / GAUGE_STEP;
-        let beat = self.phase / BEAT_PERIOD;
-        let phase_in = self.phase - beat * BEAT_PERIOD;
+        // The HUD driver `FUN_801D231C` runs from the tick's tail at
+        // `0x801CFFA0`, ahead of the clock's store (`0x801D0034..0x801D0094`),
+        // so the track shows the phase the last frame left.
+        let drawn = (self.phase + BEAT_PHASE_WRAP - self.phase_step) % BEAT_PHASE_WRAP;
+        let beat = drawn / BEAT_PERIOD;
+        let phase_in = drawn - beat * BEAT_PERIOD;
         let track_clut = if dance_combo_window_bright(beat, level, phase_in) {
             BEAT_TRACK_CLUT_COMBO
         } else {
@@ -1395,6 +1403,7 @@ impl DanceGame {
         if !self.finished {
             let step = frame_delta * PHASE_PER_DELTA;
             self.phase = (self.phase + step) % BEAT_PHASE_WRAP;
+            self.phase_step = step % BEAT_PHASE_WRAP;
             // The song timer saturates at the length limit (the retail clock
             // keeps counting but the run ends; clamping keeps `song_over`
             // monotone).
@@ -1708,7 +1717,10 @@ impl DanceGame {
         self.miss_window = hall.miss_window as u32;
         self.feedback = hall.feedback as u32;
         self.track_flash = hall.track_flash;
-        self.phase = hall.phase;
+        if self.phase != hall.phase {
+            self.phase = hall.phase;
+            self.phase_step = 0;
+        }
         self.song_timer = hall.song;
         let d = &mut self.dancers[0];
         d.score = hall.score;
