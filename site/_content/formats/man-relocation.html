@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; MAN relocation</div>
   <h1>MAN relocation <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">A MAN file holds a scene's event scripts, including its doors. A door is a script instruction (<code>0x3F</code>) that contains the name of its destination scene as a length-prefixed string. Changing the destination to a name of a different length changes the size of the record, and every offset in the file that points past it has to be updated. This page describes how to resize a record and rebuild the MAN with valid offsets.</p>
+  <p class="lede">Randomizing doors and translating dialogue both change the length of text inside a scene's script file, the MAN. The MAN holds the scene's event scripts, including its doors. A door is a script instruction (<code>0x3F</code>) that contains the name of its destination scene as a length-prefixed string. Changing the destination to a name of a different length changes the size of the record, and every offset in the file that points past it has to be updated. This page describes how to resize a record and rebuild the MAN with valid offsets.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -18,9 +18,23 @@
 
 <section class="doc-section" id="why-resize">
   <h2>Purpose</h2>
-  <p>Two consumers force the problem:</p>
+  <p>The scripts of a scene are packed one after another, with a table at the front that says where each one starts. Making one longer moves all that follow it:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A door's destination changed from town01, six letters, to chitei2, seven. Before: an offset table with entries for records A, the door and C, then the three records, then the section chain. After: the door record is one byte longer, so record C and the section chain start one byte later. Record A and the door keep their offsets; the table entry for C and the stored position of the section chain are raised by one.">
+      <defs><marker id="mr-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub dg-start" x="10" y="24">before</text>
+      <rect class="dg-node" x="10" y="34" width="190" height="46" rx="4"/><text class="dg-label" x="105" y="55">offset table</text><text class="dg-sub" x="105" y="73">A, door, C, section chain</text><rect class="dg-node" x="220" y="34" width="130" height="46" rx="4"/><text class="dg-label" x="285" y="55">record A</text><text class="dg-sub" x="285" y="73">a script</text><rect class="dg-node-accent" x="350" y="34" width="150" height="46" rx="4"/><text class="dg-label" x="425" y="55">door record</text><text class="dg-sub" x="425" y="73">to town01 (6)</text><rect class="dg-node" x="500" y="34" width="130" height="46" rx="4"/><text class="dg-label" x="565" y="55">record C</text><text class="dg-sub" x="565" y="73">a script</text><rect class="dg-node" x="630" y="34" width="200" height="46" rx="4"/><text class="dg-label" x="730" y="55">section chain</text><text class="dg-sub" x="730" y="73">the rest of the MAN</text>
+      <text class="dg-sub dg-start" x="10" y="134">after</text>
+      <rect class="dg-node-warn" x="10" y="144" width="190" height="46" rx="4"/><text class="dg-label" x="105" y="165">offset table</text><text class="dg-sub" x="105" y="183">C and section chain + 1</text><rect class="dg-node" x="220" y="144" width="130" height="46" rx="4"/><text class="dg-label" x="285" y="165">record A</text><text class="dg-sub" x="285" y="183">same place</text><rect class="dg-node-accent" x="350" y="144" width="162" height="46" rx="4"/><text class="dg-label" x="431" y="165">door record</text><text class="dg-sub" x="431" y="183">to chitei2 (7)</text><rect class="dg-node" x="512" y="144" width="130" height="46" rx="4"/><text class="dg-label" x="577" y="165">record C</text><text class="dg-sub" x="577" y="183">starts 1 byte later</text><rect class="dg-node" x="642" y="144" width="200" height="46" rx="4"/><text class="dg-label" x="742" y="165">section chain</text><text class="dg-sub" x="742" y="183">starts 1 byte later</text>
+      <path class="dg-edge-dim" d="M500 80 L512 140" marker-end="url(#mr-a)"/><path class="dg-edge-dim" d="M630 80 L642 140" marker-end="url(#mr-a)"/><path class="dg-edge-dim" d="M350 80 V140" marker-end="url(#mr-a)"/>
+      <text class="dg-sub dg-start" x="10" y="222">The table finds every record by its offset, so the game still finds record C once its entry is raised.</text>
+      <text class="dg-sub dg-start" x="10" y="240">A jump inside the door record that crosses the name also needs its distance changed.</text>
+    </svg>
+    <figcaption>Pointing a door at a scene whose name is one letter longer. Widths are not to scale.</figcaption>
+  </figure>
+  <p>Two tools need this:</p>
   <ul class="bullets">
-    <li>The door randomizer: its door shuffle re-points a scene exit at a different destination. Because the destination is an inline name, swapping <code>town01</code> for a longer scene name grows the record; without the fixups below, every record after it - and the tables that index them - would decode as garbage.</li>
+    <li>The door randomizer: its door shuffle re-points a scene exit at a different destination. Because the destination is an inline name, swapping <code>town01</code> for a longer scene name grows the record. Without the fixups below, the game would look for every later record in the wrong place.</li>
     <li>Translation: a language pack's dialog line that runs longer than the English original grows its record the same way. Growth is budgeted by the MAN's on-disc footprint: the recompressed file must still fit its original slot.</li>
   </ul>
   <p>A resize is safe because the doors are reached at runtime through an offset table the format already exposes, not through absolute addresses scattered in code. Fix the table and every door stays addressable.</p>
@@ -105,11 +119,11 @@
   <h2 id="generalized-interior-text-growth">Growing interior text</h2>
   <p>The same procedure extends from a door's destination <em>name</em> to any interior byte run - the dialog text a localization grows or shrinks. <code>man_edit::apply_text_edits</code> takes a set of <code>TextEdit { offset, old_len, new_bytes }</code> (replace the <code>old_len</code> bytes at <code>offset</code> with <code>new_bytes</code> of any length) and rebuilds the MAN through the identical <code>rebuild_man</code> path. The partition record-offset tables, <code>u24_at_28</code> and straddling intra-record relative jumps are all fixed; the external descriptor's decompressed-size word is the caller's to rewrite after recompressing.</p>
   <p>A dialog segment is a <code>0x1F &lt;text&gt; 0x00</code> run in the script stream. It is most often a bare segment the actor-dialog state machine parks on, otherwise the inline text of a <code>0x49 0x00</code> state-resume or a <code>0x4C E1</code> balloon.</p>
-  <p>The decoder walks bare segments and the <code>0x27..0x2A</code> picker jump tables as strides of the stream. </p>
+  <p>The decoder steps over bare segments and the <code>0x27..0x2A</code> picker jump tables as it does over any instruction. This has three effects:</p>
   <ul class="bullets">
-    <li>a record's walk crosses its dialogue,</li>
-    <li>a grown run keeps the fall-through decode in sync,</li>
-    <li>and every reference behind it is still found and relocated: the relative-jump family, and a picker's <code>i16</code> entries, each relative to its own offset with its handler past the option labels - the case a label edit straddles every time.</li>
+    <li>a record's walk continues past its dialogue;</li>
+    <li>the instructions after a longer text still decode correctly;</li>
+    <li>every reference behind it is still found and relocated: the relative jumps, and a picker's <code>i16</code> entries. Each entry is relative to its own offset and points past the option labels, so an edit to a label always changes it.</li>
   </ul>
   <p>The walk starts at each partition's own <code>pc0</code>: partition 0 <code>[n][2n][attr]</code>, partition 1 <code>[N][2N][4]</code>, partition 2 parsed. The partition-1 formula applied to a partition-0 record starts mid-op and never reaches the record's text.</p>
   <p>Three invariants keep this safe:</p>

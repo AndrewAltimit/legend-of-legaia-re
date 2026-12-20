@@ -1,6 +1,6 @@
 # Expansion pack: Tactical Arts and Seru magic
 
-`arts.toml` adds new Tactical Arts to an [expansion pack](expansion-pack.md), and chains that end a turn's arts in a pack finisher; `spells.toml` adds new Seru magic. The parsers are `legaia_expansion_format::{arts, spells}`; the runtime is `legaia_engine_expansion::{arts, spells}`, wired to the `World` by `engine-core`'s `world::expansion_arts`. Every hook is the identity with no pack active (or a pack with neither section): the arts input walks retail's bank alone, the art bank gets no extra clip, the spell catalog no extra id, and a save carries no arts record.
+`arts.toml` adds new Tactical Arts to an [expansion pack](expansion-pack.md), and chains that end a turn's arts in a pack finisher; `spells.toml` adds new Seru magic. The parsers are `legaia_expansion_format::{arts, spells}`; the runtime is `legaia_engine_expansion::{arts, spells}`, wired to the `World` by `engine-core`'s `world::expansion_arts`. With no pack active, or a pack with neither section, nothing changes: the arts input walks retail's bank alone, the art bank gets no extra clip, the spell catalog no extra id, and a save carries no arts record.
 
 ## At a glance
 
@@ -13,65 +13,6 @@
 | Storage | Learned set beside the character records; tail record `5` of the [expansion block](expansion-pack-quests.md#saves) |
 | Shown in | The battle arts list (Triangle), the battle label, the battle and field Magic lists, the Status page's arts screen (Triangle), the Journal's Arts page |
 | Sample | [`packs/sample/arts.toml`](../../packs/sample/arts.toml), [`packs/sample/spells.toml`](../../packs/sample/spells.toml) |
-
-## How a pack art runs
-
-Retail's arts queue ([battle-action-queue.md](../subsystems/battle-action-queue.md)) holds direction swings `0x0C..=0x0F`, the starters `0x19` / `0x1A` and the character's art constants `0x1B..=0x32`. The anim commit `FUN_8004AD80` turns any staged byte `>= 0x10` into art-bank record `byte - 0x10` ([art-data.md](art-data.md#action-constants)). Noa uses all 24 constants, so a pack art cannot take one.
-
-A pack art therefore lives on the queue bytes above them. Each **segment** of each pack art of a character takes one byte from `0x33` up, in key order, below the queue's mark bit (`0x7F` at most: 77 clips per character). At battle entry the engine appends to the hero's art bank, at record `byte - 0x10`, a copy of the segment's retail clip - keyframes, effect script, cue track - with the pack's power bytes and beats over the clip's own entry head (`+0x00..+0x04`, `+0x10..+0x14`). The strike loop stages the byte like any other, the commit plays the copy, and the damage kernel's hit gate fires on its beats.
-
-The commit latches `+0x1DB` with the **retail constant** the segment borrows, not the pack byte. Every reader of the latch - the per-art attack camera ([battle-attack-camera-table.md](battle-attack-camera-table.md)), the art record's side data, the slow-motion arms - therefore treats a pack segment as the retail art whose clip it plays. The pack art itself is remembered per actor (`ArtsRuntime::playing`) for the label and the hit seams below.
-
-<a id="matching-a-second-walk-after-retails"></a>
-
-### Matching
-
-The queue builder `FUN_801EED1C` normalises the entered arrows with one walk over the character's bank ([`legaia_art::tokenize_bank`](../../crates/art/src/tokenize.rs)): for each start position from the tail, every record from `0x1B` up is tried, and a normal record's match writes the `0x19` starter over the run's last arrow and its constant after it. A full match of a one-arrow record ends the walk at that start (`0x801EF420`), and every Super Art record on the disc carries a one-arrow stub combo (`Down` for all of Vahn's) - so a record placed after them would be cut off by any input holding that arrow.
-
-Known pack arts therefore walk **second** (`legaia_art::tokenize_bank_over`): the same walk, over the queue the retail walk produced, with a bank whose retail rows are blank and whose pack rows sit at the index of each art's first byte, past retail's 24. Retail arts match as they do without a pack, because the second pass uses only the arrows the retail pass left. If the hero knows no pack art, the second pass does not run. A pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace). `R U R D U` for the sample pack's Ember Cascade on Vahn:
-
-```text
-entered     R  U  R  D  U
-swings      0D 0F 0D 0E 0F
-retail walk 0D 0F 0D 0E 0F             no retail art
-pack walk   0D 0F 0D 0E 19 33          starter over the last arrow, first byte
-segments    0D 0F 0D 0E 19 33 34 00    second segment (Somersault's clip)
-```
-
-Two rules follow from the order, which the validator cannot check without the disc's combos:
-
-- A pack art whose commands equal a retail art's never fires: the retail walk takes the arrows first.
-- A pack combo that **contains** a retail combo loses those arrows to the retail art. The sample pack's combos avoid every retail combo of their hero as a substring.
-
-The proof is `world::tests::expansion_arts`: every retail combo, alone and behind a leading arrow, builds the same queue, starter marks and art list with the pack active and its arts known as with no pack, over a bank shaped as the disc's (the Super stubs included); `expansion_arts_disc` runs the same build on the disc's own bank in a real battle.
-
-### Chains
-
-`[chains.<key>]` is the pack's Super Art: when the arts a turn performs (retail constants and pack arts, in queue order) **end with** the chain's `arts`, the queue gets `0x1A` and the finisher's segment bytes appended. The `0x1A` carries the Super tail-replace's starter mark (`4`), so its commit raises the same `SUPER` banner and freeze a retail Super Art does. The pass runs after the retail finish, so a retail Super Art resolves first and a chain reads what it left; the longest matching chain wins. The Knell Blaze chain on Vahn, `R U R D U` then `L R L` (Hyper Elbow), Hyper Elbow already known:
-
-```text
-0D 0F 0D 0E 19 33 34 0C 0D 19 29 1A 35 00
-               ^^^^^       ^^^^^ ^^^^^
-           Ember Cascade  Hyper  Knell Blaze
-```
-
-A finisher with no `commands` is reached only through its chain.
-
-<a id="what-it-costs"></a>
-
-### AP cost
-
-Retail stores no per-art AP: the builder computes `multiplier x arrows` and charges the Spirit gauge `actor[+0x170]` ([arts-command-gauge.md](../subsystems/arts-command-gauge.md#what-an-art-costs-in-ap)). A pack art states its cost (`ap`); the engine charges the sum of the pack arts a turn performs, a chain's finisher included, halved under AP Used Down (`+0xF8 & 0x800`) as retail's are. The arrows themselves are paid from the entry pool as for any input.
-
-### Damage
-
-A hit's power byte is the segment's (`power`), read by the damage kernel exactly as a retail art's: `U12..U28` strike the upper defence, `L12..L28` the lower, and the multiplier is one of `12, 18, 20, 22, 28` ([art-data.md](art-data.md#power-encoding)). The hit count is the borrowed clip's beats (at most four), or the segment's `beats`. On top of the roll:
-
-| Seam | What the pack sets | Where |
-|---|---|---|
-| Damage percent | `damage_pct` (`1..=400`) of each landed hit, 9999 cap | `World::expansion_scale_art_hit` |
-| Element | `element` (`0..=6`): the hit scales by the affinity matrix `[element][target element]` | same |
-| Rider | `rider = { status, chance }`: one `rand()` per damaging hit on a monster | `World::expansion_art_hit_rider` |
 
 ## `arts.toml`
 
@@ -171,6 +112,65 @@ A pack monster is a retail monster with the pack's numbers ([battle](expansion-p
 `learn` is the same in both files: `level` (the character's own), `requires` (the [quest prerequisite](expansion-pack-quests.md#queststoml) shape: quests, pack and story flags, bosses, party level) and `item` (held, not used up). Every set condition must hold; an empty `learn` is known from the start. The engine re-checks after every quest step and battle and at activation and load (`World::expansion_refresh_learning`); a newly learned art or spell raises a toast. A spell with `learn.capture` is learned only by the capture, its other conditions gating it. Scripts and tests teach directly with `World::expansion_teach_art` / `expansion_teach_spell`.
 
 A pack art matches the arts input only once known, and the battle arts list (Triangle) lists the known ones after the character's retail arts; with any known, the pages run on until every row has shown (`arts_list_pager_ext`, an engine extension), and with none the pager is retail's three-page one.
+
+## How a pack art runs
+
+Retail's arts queue ([battle-action-queue.md](../subsystems/battle-action-queue.md)) holds direction swings `0x0C..=0x0F`, the starters `0x19` / `0x1A` and the character's art constants `0x1B..=0x32`. The anim commit `FUN_8004AD80` turns any staged byte `>= 0x10` into art-bank record `byte - 0x10` ([art-data.md](art-data.md#action-constants)). Noa uses all 24 constants, so a pack art cannot take one.
+
+A pack art therefore lives on the queue bytes above them. Each **segment** of each pack art of a character takes one byte from `0x33` up, in key order, below the queue's mark bit (`0x7F` at most: 77 clips per character). At battle entry the engine appends to the hero's art bank, at record `byte - 0x10`, a copy of the segment's retail clip - keyframes, effect script, cue track - with the pack's power bytes and beats over the clip's own entry head (`+0x00..+0x04`, `+0x10..+0x14`). The strike loop stages the byte like any other, the commit plays the copy, and the damage kernel's hit gate fires on its beats.
+
+The commit latches `+0x1DB` with the **retail constant** the segment borrows, not the pack byte. Every reader of the latch - the per-art attack camera ([battle-attack-camera-table.md](battle-attack-camera-table.md)), the art record's side data, the slow-motion arms - therefore treats a pack segment as the retail art whose clip it plays. The pack art itself is remembered per actor (`ArtsRuntime::playing`) for the label and the hit seams below.
+
+<a id="matching-a-second-walk-after-retails"></a>
+
+### Matching
+
+The queue builder `FUN_801EED1C` normalises the entered arrows with one walk over the character's bank ([`legaia_art::tokenize_bank`](../../crates/art/src/tokenize.rs)): for each start position from the tail, every record from `0x1B` up is tried, and a normal record's match writes the `0x19` starter over the run's last arrow and its constant after it. A full match of a one-arrow record ends the walk at that start (`0x801EF420`), and every Super Art record on the disc carries a one-arrow stub combo (`Down` for all of Vahn's) - so a record placed after them would be cut off by any input holding that arrow.
+
+Known pack arts therefore walk **second** (`legaia_art::tokenize_bank_over`): the same walk, over the queue the retail walk produced, with a bank whose retail rows are blank and whose pack rows sit at the index of each art's first byte, past retail's 24. Retail arts match as they do without a pack, because the second pass uses only the arrows the retail pass left. If the hero knows no pack art, the second pass does not run. A pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace). `R U R D U` for the sample pack's Ember Cascade on Vahn:
+
+```text
+entered     R  U  R  D  U
+swings      0D 0F 0D 0E 0F
+retail walk 0D 0F 0D 0E 0F             no retail art
+pack walk   0D 0F 0D 0E 19 33          starter over the last arrow, first byte
+segments    0D 0F 0D 0E 19 33 34 00    second segment (Somersault's clip)
+```
+
+Two rules follow from the order, which the validator cannot check without the disc's combos:
+
+- A pack art whose commands equal a retail art's never fires: the retail walk takes the arrows first.
+- A pack combo that **contains** a retail combo loses those arrows to the retail art. The sample pack's combos avoid every retail combo of their hero as a substring.
+
+The proof is `world::tests::expansion_arts`: every retail combo, alone and behind a leading arrow, builds the same queue, starter marks and art list with the pack active and its arts known as with no pack, over a bank shaped as the disc's (the Super stubs included); `expansion_arts_disc` runs the same build on the disc's own bank in a real battle.
+
+### Chains
+
+`[chains.<key>]` is the pack's Super Art: when the arts a turn performs (retail constants and pack arts, in queue order) **end with** the chain's `arts`, the queue gets `0x1A` and the finisher's segment bytes appended. The `0x1A` carries the Super tail-replace's starter mark (`4`), so its commit raises the same `SUPER` banner and freeze a retail Super Art does. The pass runs after the retail finish, so a retail Super Art resolves first and a chain reads what it left; the longest matching chain wins. The Knell Blaze chain on Vahn, `R U R D U` then `L R L` (Hyper Elbow), Hyper Elbow already known:
+
+```text
+0D 0F 0D 0E 19 33 34 0C 0D 19 29 1A 35 00
+               ^^^^^       ^^^^^ ^^^^^
+           Ember Cascade  Hyper  Knell Blaze
+```
+
+A finisher with no `commands` is reached only through its chain.
+
+<a id="what-it-costs"></a>
+
+### AP cost
+
+Retail stores no per-art AP: the builder computes `multiplier x arrows` and charges the Spirit gauge `actor[+0x170]` ([arts-command-gauge.md](../subsystems/arts-command-gauge.md#what-an-art-costs-in-ap)). A pack art states its cost (`ap`); the engine charges the sum of the pack arts a turn performs, a chain's finisher included, halved under AP Used Down (`+0xF8 & 0x800`) as retail's are. The arrows themselves are paid from the entry pool as for any input.
+
+### Damage
+
+A hit's power byte is the segment's (`power`), read by the damage kernel exactly as a retail art's: `U12..U28` strike the upper defence, `L12..L28` the lower, and the multiplier is one of `12, 18, 20, 22, 28` ([art-data.md](art-data.md#power-encoding)). The hit count is the borrowed clip's beats (at most four), or the segment's `beats`. On top of the roll:
+
+| Seam | What the pack sets | Where |
+|---|---|---|
+| Damage percent | `damage_pct` (`1..=400`) of each landed hit, 9999 cap | `World::expansion_scale_art_hit` |
+| Element | `element` (`0..=6`): the hit scales by the affinity matrix `[element][target element]` | same |
+| Rider | `rider = { status, chance }`: one `rand()` per damaging hit on a monster | `World::expansion_art_hit_rider` |
 
 ## Saves
 
