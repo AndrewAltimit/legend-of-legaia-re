@@ -325,9 +325,9 @@ The frames of a battle's end lie on the same thresholds. The grounded table pric
 | `ropeway_noa_javelin_kill` | exit fade (`0xE3`) | `496..509`; falls to step `2` fourteen frames in and lasts `65` vsyncs | `517..522`; holds step `3` and lasts `66` |
 | `rugi_flee` | run band `0x65` | `456..494`; enters `0x66` at step `2` | `512..523` on the last passes; enters at step `3` |
 
-Filmed with the grounded table, both garmel films read `.999` against `.986`, every hold `1.000`, and Vahn's `0x20` steps match retail's frame for frame. `ropeway_noa_javelin_kill` reads `.992` against `.990` once the table also prices the end's read starts and the results sequencer's passes ([the end's reads](../subsystems/battle-stage-camera/frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame)); its results hold is two vsyncs long (`257` against `255`). Its stream hold then runs retail's `30` vsyncs and deals retail's pose.
+Filmed with the grounded table, both garmel films read `.997` against `.986` and the three gimard ends `1.000` against `.992`. `ropeway_noa_javelin_kill` falls to `.981` from `.994`, though the table also prices the end's read starts and the results sequencer's passes ([the end's reads](../subsystems/battle-stage-camera/frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame)): its Done band `0x51` runs a pass more than retail's and its results hold is a vsync off.
 
-What is left there is the exit fade, which enters on step `2` and lasts `66` vsyncs for retail's `65`. Its length depends on the step alone: the phase counter rises by the frame step to `67`, and retail's rises from `5` at three a frame until its ring falls to `2`. A fade that fell on retail's frame would end on retail's vsync. Grade `capture`.
+On the fitted line what is left there is the exit fade, which enters on step `2` and lasts `66` vsyncs for retail's `65`. Its length depends on the step alone: the phase counter rises by the frame step to `67`, and retail's rises from `5` at three a frame until its ring falls to `2`. A fade that fell on retail's frame would end on retail's vsync. Grade `capture`.
 
 #### The per-path term at the battle ends
 

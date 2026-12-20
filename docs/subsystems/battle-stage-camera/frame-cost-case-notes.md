@@ -1432,13 +1432,24 @@ the strikes' and the enemy casts' falls are over-represented:
 | Monster strikes | `71` | `.9850` | `.9898` | `.916` against `.882` | `476` against `440` | `10` up, `3` down |
 | Enemy casts | `61` | `.9839` | `.9866` | `.890` against `.876` | `5062` against `5244` | `10` up, `4` down |
 | Item uses | `13` | `.9606` | `.9666` | `.753` against `.679` | `421` against `396` | `2` up |
-| Seru casts | `3` | `.9999` | `.9996` | `.977` against `1.000` | `676` both | none |
+| Seru casts | `4` | `.9999` | `.9997` | `.982` against `1.000` | `945` both | none |
 
 Every cue still lands: no film loses a matched cue, the strikes match two more (`628` of `630`),
 and the cues' summed offset falls on the arts (`558` vsyncs against `669`), the strikes (`120`
 against `129`) and the enemy casts (`229` against `282`). Somersault reads `1.000` against `.872`,
 Sonic Javelin `1.000` against `.876`, Guillotine `1.000` against `.926`, Rolling Flare `.993`
 against `.918`, Wailing Bird's strike `1.000` against `.934`.
+
+The battle-end set splits. With the table the two `garmel` ends read `.997` against `.986` and the
+three `gimard` ends `1.000` against `.992`, but `ropeway_noa_javelin_kill` falls to `.981` from
+`.994`, `gaza2_s81_kill` to `.953` from `.970` and `gobu_s81_kill` to `.9987` from `.9993`, and seven
+states open on another `rand()` word. `battle-end-films.py --gate` reads `24` rows under its
+baseline, where the fitted line reads none.
+
+Gimard's cast (`s81`) is the one Seru film that moves, and there the table is nearer retail: the arm
+under its voice line runs frames of `7`, `8`, `8`, `8` vsyncs on retail and on the table, and `6`,
+`7`, `7`, `8` on the line. The film's exact share still falls (`.931` from `1.000`), by a later
+offset that is not traced.
 
 Twelve films fall past `.01`, and `21` films lose frames that were identical (`58` gain some), so
 the table stays opt-in. What parts each of the twelve:
