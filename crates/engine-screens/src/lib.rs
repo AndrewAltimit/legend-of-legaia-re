@@ -216,6 +216,7 @@ pub fn shop_overlay_frame(
             1,
             &rects,
             &frame.windows,
+            &[],
         );
         legaia_engine_ui::pause_menu::clip_to_stage_by_window(
             &mut frame.sprites,
@@ -223,6 +224,7 @@ pub fn shop_overlay_frame(
             scale,
             &rects,
             &frame.windows,
+            &[],
         );
     } else {
         legaia_engine_ui::pause_menu::clip_to_stage(&mut frame.stage_texts, (0, 0), 1);

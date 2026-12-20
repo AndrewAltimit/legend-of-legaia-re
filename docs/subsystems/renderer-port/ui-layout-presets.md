@@ -90,6 +90,15 @@ box its draws span before and after the layout, to the surface pixel. The
 original layout, and a frame with no room to rearrange, keep the stage clip
 and the stage-space cut.
 
+Both screens' draws reach the clip and the layout with their window named
+(`PauseScreenCarry::owners`, `Measure::owners`). Rects cannot tell whose a
+draw is where windows cross as they slide in from two sides (the Equip page's
+main window from below, its item list from the right: the main window's pieces
+over the list rode in with the list and left a hole behind them), or where a
+list widened by a second column stands past the stage's right edge, on top of
+the windows parked there for the next screen (its right half was dropped with
+them on the press frame).
+
 The carry gives each draw of the leaving screen to the window it rides out
 with. Where two closing windows' frames overlap at rest (the Equip page's
 main window over the lower span of the item list), a draw inside both is the

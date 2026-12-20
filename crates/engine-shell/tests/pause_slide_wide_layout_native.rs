@@ -36,7 +36,8 @@ fn chrome(w: &HeadlessPlayWindow, surface: (u32, u32)) -> Vec<Quad> {
         .collect()
 }
 
-/// Pixels a trimmed quad lost that no other quad covers, inside the surface.
+/// Pixels a trimmed quad lost that no other quad covers, inside the surface
+/// (to the 16:9 view's columns, whatever wider view the frame has).
 /// A quad is trimmed when its source rect is no whole piece of `whole`; its
 /// whole piece is the smallest that holds its source rect.
 fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>, surface: (u32, u32)) -> i64 {
@@ -139,6 +140,21 @@ fn slide_failures(
             .map(|(f, q)| (f, holes(q, &whole, surface)))
             .filter(|&(_, n)| n > 16)
             .collect();
+        // Until a window moves, the screen the press left stays whole (the
+        // Load screen's leaves at once: an empty frame).
+        let before: HashSet<Quad> = settled[11].iter().copied().collect();
+        for (f, frame) in slide.iter().enumerate() {
+            let some = !frame.is_empty() && frame.len() < before.len();
+            if some && frame.iter().all(|q| before.contains(q)) {
+                failures.push(format!(
+                    "{screen} {name} {}x{}: frame {f} draws {} of the {} quads standing",
+                    surface.0,
+                    surface.1,
+                    frame.len(),
+                    before.len()
+                ));
+            }
+        }
         if !lost.is_empty() {
             failures.push(format!(
                 "{screen} {name} {}x{}: chrome lost mid-slide with nothing over it, (frame, pixels): {lost:?}",
@@ -194,6 +210,16 @@ fn native_wide_layout_menu_windows_slide_whole_or_skip() {
         ] {
             failures.extend(slide_failures(&mut w, surface, row, screen));
         }
+    }
+    // A picture wide enough for the Items and Magic lists' second column:
+    // the list then stands past the stage's right edge, where the windows of
+    // the screen a press opens are parked.
+    w.set_widescreen(
+        legaia_engine_camera::widescreen::ViewAspect::Wide21x9,
+        legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
+    );
+    for (row, screen) in [(0, "Items"), (1, "Magic"), (2, "Equip")] {
+        failures.extend(slide_failures(&mut w, (2240, 960), row, screen));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

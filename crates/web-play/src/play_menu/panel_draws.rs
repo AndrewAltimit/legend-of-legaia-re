@@ -205,7 +205,10 @@ impl LegaiaRuntime {
         // the lists before the clip, index for index.
         let (whole_sprites, whole_texts) = (sprites.clone(), texts.clone());
         let clip_rects = menu_ctx().rects;
-        for list in [&mut sprites, &mut texts] {
+        // Each draw's window, named: the list ahead of each carry's is none.
+        let sprite_owners = menu.sprite_carry.borrow().owners(sprites_at, &clip_rects);
+        let text_owners = menu.text_carry.borrow().owners(texts_at, &clip_rects);
+        for (list, owners) in [(&mut sprites, &sprite_owners), (&mut texts, &text_owners)] {
             if by_window {
                 legaia_engine_ui::pause_menu::clip_to_stage_by_window(
                     list,
@@ -213,6 +216,7 @@ impl LegaiaRuntime {
                     scale,
                     &clip_rects,
                     &windows,
+                    owners,
                 );
             } else {
                 let side = if saving {
@@ -293,7 +297,10 @@ impl LegaiaRuntime {
                     ],
                     staying: &staying,
                     modals: &[&sprite_modals, &text_modals],
-                    owners: &[],
+                    owners: &[
+                        &sprite_owners[menu_sprites_at..],
+                        &text_owners[menu_texts_at..],
+                    ],
                 },
                 &windows,
             );
