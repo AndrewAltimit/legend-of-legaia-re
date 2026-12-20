@@ -948,6 +948,13 @@ pub struct ScreenVertex {
     pub depth: f32,
 }
 
+/// Whether the PCSX-Redux instrument walks a quad of these vertex `flags`
+/// whole, along its outline: a flat textured one (`drawPoly4TEx4` /
+/// `drawPoly4TEx8`; a Gouraud one splits).
+pub fn walks_whole(flags: u32) -> bool {
+    flags & (FLAG_TEXTURED | FLAG_GOURAUD | FLAG_PCSX_BLEND) == FLAG_TEXTURED | FLAG_PCSX_BLEND
+}
+
 /// One quad's packet as its four corners share it, for PSX mode on the native
 /// target: the fragment runs the GPU's integer interpolation over it, where the
 /// host's float varyings land a hair either side of a texel or colour step the
@@ -1077,6 +1084,10 @@ pub const FLAG_CONSOLE_DITHER: u32 = 0x800;
 /// ([`DitherCut`]): neither dither table reaches it, whatever PSX mode's rule
 /// stamps ([`stamp_rule_flags`]).
 pub const FLAG_UNDITHERED: u32 = 0x1000;
+
+/// `flags` bit set when a quad's vertices stand on its packet's box, for the
+/// fragment to keep the pixels the PCSX-Redux walk fills ([`walks_whole`]).
+pub const FLAG_WALK_BOXED: u32 = 0x2000;
 
 /// The nearest-drawn stretch of a frame's ordering table that a draw-mode
 /// packet with the dither bit down leaves undithered: every entry from `0`

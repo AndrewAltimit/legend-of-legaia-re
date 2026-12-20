@@ -282,7 +282,7 @@ impl Renderer {
                 1.0 / view_w as f32
             };
             let dy = 1.0 / h as f32;
-            for quad in geo.vertices.chunks_mut(4) {
+            for (quad_n, quad) in geo.vertices.chunks_mut(4).enumerate() {
                 let flags = quad[0].flags;
                 let bias = if !pcsx {
                     [0.5; 2]
@@ -302,6 +302,28 @@ impl Renderer {
                 } else {
                     [PCSX_TEXEL_NUDGE; 2]
                 };
+                // The PCSX-Redux walk fills the polygon its chains bound,
+                // whatever the packet's two triangles cover: the host
+                // offers the packet's box and the fragment keeps the
+                // walk's pixels (`overlay_walked`).
+                if legaia_render_kernels::screen_prim::walks_whole(flags)
+                    && quad.len() == 4
+                    && quad.iter().all(|v| v.depth == quad[0].depth)
+                    && let Some(&p) = packets.get(quad_n)
+                    && p.n == 4
+                {
+                    let lo = |c: [i16; 4]| f32::from(c.into_iter().min().unwrap_or(0));
+                    let hi = |c: [i16; 4]| f32::from(c.into_iter().max().unwrap_or(0));
+                    let (x0, x1) = (lo(p.x) - 1.0, hi(p.x) + 1.0);
+                    let (y0, y1) = (lo(p.y) - 1.0, hi(p.y) + 1.0);
+                    for (v, [x, y]) in quad
+                        .iter_mut()
+                        .zip([[x0, y0], [x1, y0], [x0, y1], [x1, y1]])
+                    {
+                        v.pos = [2.0 * x / w as f32 - 1.0, 1.0 - 2.0 * y / h as f32];
+                        v.flags |= legaia_render_kernels::screen_prim::FLAG_WALK_BOXED;
+                    }
+                }
                 for v in quad {
                     v.pos[0] += dx;
                     v.pos[1] -= dy;

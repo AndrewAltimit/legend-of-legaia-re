@@ -115,10 +115,19 @@ fn overlay_tie_second(qx: vec4<f32>, qy: vec4<f32>, host: vec2<f32>) -> bool {
     return far * side > 0.0;
 }
 
+// Whether the quad's vertices cover its packet's box, the PCSX-Redux walk
+// picking the pixels (`screen_prim::FLAG_WALK_BOXED`).
+fn overlay_walked(in: VsOut) -> bool {
+    return (in.flags & 0x2000u) != 0u;
+}
+
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
     if in.pkt_n != 4u {
         return in;
+    }
+    if overlay_walked(in) && !quad_walk_covers(floor(in.clip_pos.xy), in.pkt_x, in.pkt_y) {
+        discard;
     }
     let pcsx = (in.flags & 0x200u) != 0u;
     let z = select(2.0, 3.0, pcsx);

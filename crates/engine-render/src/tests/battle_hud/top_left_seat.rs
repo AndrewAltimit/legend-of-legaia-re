@@ -31,9 +31,10 @@ fn badge_rects() -> legaia_engine_ui::battle_hud_chrome::BattleBadgeRects {
 }
 
 /// Retail's message banner and the actor-name plaque share content pen
-/// `(16, 12)`. They are alternatives on one seat, so a frame carrying a
-/// message draws the banner and **no** plaque - which is the
-/// two-text-runs-on-one-pen artifact this rule exists to stop.
+/// `(16, 12)`, and retail queues the banner over the plaque. So a frame
+/// carrying both draws the plaque's box first, whole under the banner's, and
+/// none of its ink: the text layer draws over every sprite, and two text runs
+/// on one pen is the artifact the rule exists to stop.
 #[test]
 fn the_message_banner_takes_the_plaques_seat() {
     use legaia_engine_ui::battle_hud_chrome as bhc;
@@ -53,17 +54,37 @@ fn the_message_banner_takes_the_plaques_seat() {
         },
         PEN,
     );
-    assert!(
-        !draws
-            .sprites
-            .iter()
-            .any(|s| s.src.1 == 232 && s.dst.1 / STAGE_SCALE == PLAQUE_Y),
-        "the plaque drew under the banner"
-    );
     let content = bhc::message_banner_content(&font, "Noa gained a level!", bhc::BANNER_BOX_W);
     let (fx, fy, fw, fh) = bhc::banner_frame(content.0, content.1);
     assert_eq!((fx, fy), (8, 4), "banner frame origin");
     assert_eq!(fh, 28, "single-line banner is 28 tall");
+    let plaque = |s: &legaia_engine_ui::SpriteDraw| s.src.1 == 232;
+    let fill = |s: &legaia_engine_ui::SpriteDraw| s.dst.0 / STAGE_SCALE == fx && s.src.1 != 232;
+    let last = draws.sprites.iter().rposition(plaque);
+    let first = draws.sprites.iter().position(fill);
+    assert!(last < first, "the banner does not cover the plaque");
+    let at = |d: (i32, i32)| (d.0 / STAGE_SCALE, d.1 / STAGE_SCALE);
+    assert!(draws.sprites.iter().filter(|s| plaque(s)).all(|s| {
+        let (x, y) = at((s.dst.0, s.dst.1));
+        x >= fx && x < fx + fw && y >= fy && y < fy + fh
+    }));
+    let alone = battle_hud_draws_for(
+        &font,
+        &BattleHudFrame {
+            slots: &[slot_view("Vahn", true, true, 250, 300, 12, 30)],
+            solid_src: Some(SOLID),
+            surface: SURFACE,
+            chrome: Some(&rects),
+            banner: Some("Noa gained a level!"),
+            ..Default::default()
+        },
+        PEN,
+    );
+    assert_eq!(
+        draws.text.len(),
+        alone.text.len(),
+        "the plaque left its ink"
+    );
     let corners: Vec<(i32, i32)> = draws
         .sprites
         .iter()
