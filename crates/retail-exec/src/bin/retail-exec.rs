@@ -594,6 +594,12 @@ fn battle_cost(
                 }
             }
             run.cpu.mem.gpu_dma = mode == "dma";
+            // What decides which VRAM moves find the channel idle: the frame
+            // driver, each actor's tick and the moves it calls, logged with
+            // the clock as each is entered.
+            if mode == "dma" {
+                run.cpu.marks = [0x8004_6A20, 0x8004_7430, 0x8005_8490].into();
+            }
             let mut pc = s.pc;
             // A seated frame image already stands where its window opens.
             let lead: &[(u32, &str)] = if pc == OPEN {
@@ -607,9 +613,16 @@ fn battle_cost(
                 }
                 pc = halt;
             }
+            // The vertical blanks the state's frame in progress still takes
+            // ahead of the first window: what seats a sequence read off the
+            // state (the score's calcs) against the passes below.
+            eprintln!(
+                "lead-in blanks: {}",
+                run.cpu.irq_log.iter().filter(|i| i.bits & 1 != 0).count()
+            );
             run.cpu.console_clock = Some(Box::default());
             println!(
-                "pass,state,pcsx_cycles,console_cycles,instructions,ratio,pcsx_hb,console_hb,irqs,irq_hb,irq_each,ring,gpu_dma"
+                "pass,state,pcsx_cycles,console_cycles,instructions,ratio,pcsx_hb,console_hb,irqs,irq_hb,irq_each,ring,gpu_dma,calls"
             );
             for f in 0..frames {
                 let state = {
@@ -628,6 +641,7 @@ fn battle_cost(
                 let c0 = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles);
                 run.cpu.irq_log.clear();
                 run.cpu.mem.gpu_transfers.clear();
+                run.cpu.mark_log.clear();
                 if run.cpu.resume(pc, CLOSE, 1, run.budget) != psx_retail_exec::Stop::Returned {
                     bail!("console: pass {f} did not reach its VSync(1)");
                 }
@@ -640,6 +654,10 @@ fn battle_cost(
                     .filter(|t| t.0 >= p0)
                     .map(|t| format!("{}:{}", t.0 - p0, t.1))
                     .collect();
+                // Each marked call of the window: `entry:cycles into it`.
+                let calls: Vec<String> = (run.cpu.mark_log.iter())
+                    .map(|&(va, at, _)| format!("{va:08X}:{}", at - p0))
+                    .collect();
                 let irq_cycles: u64 = run.cpu.irq_log.iter().map(|i| i.cycles).sum();
                 let each: Vec<String> = run
                     .cpu
@@ -651,7 +669,7 @@ fn battle_cost(
                         c.dedup();
                         let c: Vec<String> = c.iter().map(|v| format!("{v:X}")).collect();
                         format!(
-                            "{}:{:.1}:{}",
+                            "{}:{:.3}:{}",
                             i.bits,
                             i.cycles as f64 / PCSX_CYCLES_PER_HBLANK,
                             c.join("/")
@@ -667,13 +685,14 @@ fn battle_cost(
                     m.rd16(0x8008_4098 + (cursor.wrapping_sub(1) % 16) * 2)
                 };
                 println!(
-                    "{f},{state:#04x},{pcsx},{console},{steps},{:.4},{:.1},{:.1},{irqs},{:.1},{},{ring},{}",
+                    "{f},{state:#04x},{pcsx},{console},{steps},{:.4},{:.1},{:.1},{irqs},{:.1},{},{ring},{},{}",
                     console as f64 / pcsx.max(1) as f64,
                     pcsx as f64 / PCSX_CYCLES_PER_HBLANK,
                     console as f64 / PCSX_CYCLES_PER_HBLANK,
                     irq_cycles as f64 / PCSX_CYCLES_PER_HBLANK,
                     each.join(" "),
-                    dma.join(" ")
+                    dma.join(" "),
+                    calls.join(" ")
                 );
                 pc = OPEN;
             }

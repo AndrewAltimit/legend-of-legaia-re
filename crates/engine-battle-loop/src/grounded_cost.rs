@@ -289,44 +289,73 @@ pub const GRID_CALL_CYCLES: u32 = 2130;
 pub const DRAW_TICKS_CYCLES: (u32, u32, u32) = (2814, 1249, 42);
 
 /// The actor tick pass `FUN_8002519C` with the per-actor tick
-/// `FUN_80047430` and everything under it but the move-VM parts: a seated
-/// battle actor and a party seat (the facial animator and the mesh-variant
-/// swap a seat under `3` runs), over the action state's fixed part
-/// ([`state_fixed_cycles`]). Rms `.9` hblanks over the film states.
-pub const TICK_PASS_CYCLES: (u32, u32) = (2923, 5020);
+/// `FUN_80047430` and everything under it but the move-VM parts, over the
+/// action state's fixed part ([`state_fixed_cycles`]): a live body's tick, a
+/// dead and undrawn seat's, what a drawn body's tick runs over a hidden
+/// one's, and a party seat (the facial animator and the mesh-variant swap a
+/// seat under `3` runs). Medians over `2020` frames of the film states, each
+/// within a hundred cycles of every seat count read (`2..=6` seats).
+pub const TICK_PASS_CYCLES: TickPass = TickPass {
+    live: 3300,
+    fallen: 110,
+    drawn: 490,
+    party: 3900,
+};
+/// See [`TICK_PASS_CYCLES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TickPass {
+    pub live: u32,
+    pub fallen: u32,
+    pub drawn: u32,
+    pub party: u32,
+}
 /// The battle frame driver `FUN_80046A20` (the menu and action state
-/// machines, the status sweeps): a seated actor and a party seat, over the
-/// action state's fixed part. Rms `.9` hblanks; priced at one fixed part for
-/// every state it read `2.1`, the action state machine's arms costing from
-/// `1800` cycles (the capture band, whose module's own tick is not in the
-/// driver) to `19000` (state `0x0C`).
-pub const DRIVER_CYCLES: (u32, u32) = (1245, 900);
+/// machines, the status sweeps) over the action state's fixed part: a seated
+/// actor, a drawn one, and an ordered pair of drawn bodies, which the
+/// separation driver `FUN_80051078` hands `FUN_80050BB8` once each way
+/// (`0x800510E4`; seven table seats, `n * (n - 1)` calls on every frame
+/// read). Two bodies cost it `472` cycles and six `7080`, so a price a seat
+/// alone stands `.7` hblanks under a full fight and `.5` over a short one.
+pub const DRIVER_CYCLES: (u32, u32, u32) = (285, 115, 236);
+
+/// The frame driver on `actors` seats, `drawn` of them drawn.
+pub fn driver_cycles(state: u8, actors: u32, drawn: u32) -> u32 {
+    state_fixed_cycles(state).1
+        + DRIVER_CYCLES.0 * actors
+        + DRIVER_CYCLES.1 * drawn
+        + DRIVER_CYCLES.2 * drawn * drawn.saturating_sub(1)
+}
 
 /// The fixed part of the tick pass and of the frame driver on action state
 /// `state` (`ctx[+7]` as the frame opens), `(tick pass, driver)`: each
-/// routine's cycles on the film states' frames less its actors' and party
-/// seats' shares, by state; the strike's return `0x20` and the Done band
-/// `0x50` / `0x51` from states written inside six films (the library's
-/// `0x51` states stand before a cast, on an idle Done band). A state no
-/// state stands on takes the strike states' parts.
+/// routine's median on the film states' frames less its seats' shares, by
+/// state; the strike's return `0x20` and the Done band `0x50` / `0x51` off
+/// the `47` strikes and arts the interpreter runs to their ends on the
+/// recordings' steps (the library's `0x51` states stand before a cast, on an
+/// idle Done band). A state no state stands on takes the strike states'
+/// parts.
+///
+/// REF: FUN_80051078, FUN_80050BB8
 pub const fn state_fixed_cycles(state: u8) -> (u32, u32) {
     match state {
-        0x00 => (879, 1011),
-        0x0A => (907, 3540),
-        0x0C => (1736, 19_118),
-        0x1E => (3116, 6779),
-        0x1F => (3324, 6888),
-        0x20 => (2700, 7970),
-        0x28 => (1693, 12_941),
-        0x29 => (2182, 6229),
-        0x2B => (1991, 6703),
-        0x3C => (2015, 10_299),
-        0x3D => (2030, 5786),
-        0x50 => (1612, 9126),
-        0x51 => (1900, 8100),
-        0x6E => (1733, 6096),
-        0x70 => (339, 1772),
-        _ => (3116, 6779),
+        0x00 => (260, 3830),
+        0x0A => (600, 5200),
+        0x0C => (700, 20_270),
+        0x1E => (1400, 8900),
+        0x1F => (1450, 8900),
+        0x20 => (1240, 8900),
+        0x28 => (750, 14_550),
+        0x29 => (800, 8190),
+        0x2B => (740, 8440),
+        0x3C => (840, 12_510),
+        0x3D => (820, 7990),
+        0x3E => (840, 8220),
+        0x50 => (110, 11_510),
+        0x51 => (300, 10_130),
+        0x6E => (790, 8480),
+        0x6F => (630, 8750),
+        0x70 => (1240, 5530),
+        _ => (1400, 8900),
     }
 }
 /// The actor render's five list walks `FUN_8001ADA4` outside the draws they
@@ -414,6 +443,10 @@ pub const SIDE_BAND_SECTOR_IRQ_CYCLES: u64 = 3771;
 ///
 /// REF: FUN_801F17F8, FUN_8003E800
 pub const SIDE_BAND_ISSUE_CYCLES: u64 = 20_444;
+/// Where the read command goes out in its frame: the `CdlReadN` of two
+/// `--cd-trace` recordings (Hyper Elbow's, Side Kick's) is sent `39_843` and
+/// `38_109` cycles past the frame's `VSync` return.
+pub const SIDE_BAND_READ_AT_CYCLES: u64 = 39_000;
 /// Cycles between two sectors of a double-speed read (`150` a second).
 pub const SIDE_BAND_SECTOR_PERIOD_CYCLES: u64 = 33_868_800 / 150;
 /// Sectors of one side-band slot (`0x10800` bytes).
@@ -455,20 +488,18 @@ pub const CHILD_OVERRUN_CYCLES: (u32, u32) = (21, 149);
 /// with no off-screen test.
 pub const KIND4_QUAD_CYCLES: u32 = 223 + PRIM_BACK_EDGE_CYCLES;
 
-/// The interrupts a frame's ring entry holds besides its work and its DMA
-/// interrupts ([`dma_irq_cycles`]), on PCSX-Redux: the frame's own, the first
-/// vertical blank's and a later one's. The recordings' entries less the
-/// interpreter's run of the same pass with the DMA timed read `15.1` hblanks
-/// with one blank inside and `27.4` with two on a quiet sound tick, the
-/// blank's handler `5.9` of each and the rest the pad exchange the interpreter
-/// leaves out. The handler's mean over the strike states is `6.8`, its ticks
-/// that run the sequencer's events in, and the table prices that mean; no
-/// entry of those recordings stands in `252..=262` or `514..=526`, the first
-/// blank's handler and the second's. With the DMA interrupts left in the level read
-/// `31` to `38` hblanks by fight.
-pub const FRAME_IRQ_CYCLES: u64 = 8_800;
-/// See [`FRAME_IRQ_CYCLES`]: the first blank's handler, and a later one's.
-pub const VBLANK_IRQ_CYCLES: (u64, u64) = (25_330, 28_100);
+/// What a frame's ring entry holds over its work, its blanks and its DMA
+/// interrupts ([`dma_irq_cycles`]) on PCSX-Redux: the recordings' entries
+/// less the interpreter's run of the same pass, the DMA timed and the pad
+/// exchange charged, read `3.6` hblanks at the median of `1528` passes of
+/// the strike and arts films, the same with one blank inside as with two and
+/// with one party seat as with three (half of them within `1`).
+pub const FRAME_IRQ_CYCLES: u64 = 7_700;
+/// A vertical blank's handler, its pad exchange in: `24_584..=25_300` cycles
+/// on a sound tick that runs no event, the first blank of a pass and the
+/// next alike, with the score calc's mean over it
+/// ([`VBLANK_SCORE_MEAN_CYCLES`]).
+pub const VBLANK_IRQ_CYCLES: (u64, u64) = (26_740, 26_740);
 /// The hblanks into the window the first two vertical blanks land on, and
 /// the blanks' period after them.
 pub const VBLANK_HBLANKS: (u64, u64) = (252, 514);
@@ -497,26 +528,54 @@ pub fn table_words(u: &DerivedUnits) -> u32 {
         + u.grid_cells.unwrap_or(0) * GRID_CELL_WORDS
 }
 
+/// The cycles the window runs ahead of the table's transfer, and ahead of
+/// the frame driver.
+const TABLE_DMA_AT_CYCLES: u32 = 6335;
+/// See [`TABLE_DMA_AT_CYCLES`].
+const DRIVER_AT_CYCLES: u32 = 7553;
+/// A party seat's tick to the next one's, and its facial animator's two
+/// moves into it, while libgpu queues them.
+const SEAT_TICK_CYCLES: u32 = 6560;
+/// See [`SEAT_TICK_CYCLES`].
+const SEAT_MOVES_AT_CYCLES: [u32; 2] = [4131, 5253];
+/// A transfer's interrupt with no queue to drain.
+const DMA_IRQ_CYCLES: u64 = 2550;
+
 /// The DMA interrupts of a frame on PCSX-Redux whose window opens on a table
-/// of `words`, with `party` seats ticking. The frame end hands the GPU the
-/// table `6335` cycles into the window and the transfer takes a cycle a word.
-/// Each party seat's facial animator (`FUN_8004C7B4`) then moves two VRAM
-/// rects: libgpu queues a move behind a transfer in flight, for that
+/// of `words`, with `party` seats ticking behind a frame driver of `driver`
+/// cycles ([`driver_cycles`]). The frame end hands the GPU the draw
+/// environment, one interrupt, then the table, and that transfer takes a
+/// cycle a word. Each party seat's facial animator (`FUN_8004C7B4`) moves
+/// two VRAM rects: libgpu queues a move behind a transfer in flight, for that
 /// transfer's one interrupt to drain, and runs it at once on an idle channel,
-/// where its own transfer raises an interrupt of its own. So the fewer words a
-/// fight links, the more interrupts its frames take. Read off `retail-exec
-/// battle-cost --mode dma` over the strike and arts states: `1.8` hblanks
-/// with every move queued and `1.27` a move run at once.
+/// where its own transfer raises an interrupt of its own. So the fewer words
+/// a fight links, the more interrupts its frames take, and the longer its
+/// driver runs (more drawn bodies), the later its moves come.
+///
+/// Every interrupt is exact on the `1928` passes of `retail-exec battle-cost
+/// --mode dma` over the strike and arts states: `2550` cycles, and the
+/// table's `3085` and `267` a move it drains. A move runs at once where its
+/// call comes past the table's end, on `.93` of those passes; off this
+/// layout's call times, `.7` (an acting seat's tick runs a thousand cycles
+/// longer, which no count here reads).
 ///
 /// REF: FUN_8005A120, FUN_80058490, FUN_80058704, FUN_8004C7B4
-pub fn dma_irq_cycles(words: u32, party: u32) -> u64 {
-    // The table's transfer and its interrupt's drain.
-    let idle = 6335 + words + 2000;
-    let at_once = (0..party.min(3))
-        .flat_map(|s| [27_350 + 7_600 * s, 28_993 + 7_600 * s])
-        .filter(|&call| call > idle)
+pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
+    let end = TABLE_DMA_AT_CYCLES + words;
+    let party = party.min(3);
+    let at_once = (0..party)
+        .flat_map(|s| {
+            SEAT_MOVES_AT_CYCLES.map(|m| DRIVER_AT_CYCLES + driver + SEAT_TICK_CYCLES * s + m)
+        })
+        .filter(|&call| call > end)
         .count() as u64;
-    3863 + 2726 * at_once
+    let queued = 2 * u64::from(party) - at_once;
+    let table = if queued == 0 {
+        DMA_IRQ_CYCLES
+    } else {
+        3085 + 267 * queued
+    };
+    DMA_IRQ_CYCLES * (1 + at_once) + table
 }
 
 /// `hblanks` of PCSX-Redux's clock in cycles.
@@ -595,9 +654,17 @@ pub struct GroundedWorld {
     pub actors: u32,
     /// Party seats among them.
     pub party: u32,
-    /// Live move-VM parts.
+    /// Seated actors that still tick: standing, or down and still drawn.
+    pub living: u32,
+    /// Seated actors whose colour word lets the separation driver read them
+    /// (`World::battle_body_drawn`), up to its seven seats.
+    pub drawn: u32,
+    /// Live move-VM parts: the nodes the list walk reads.
     pub parts: u32,
-    /// Of them, the parts born since the last priced pass.
+    /// The parts the frame opened on, each of which takes a tick: the last
+    /// priced pass's. One that dies in its tick is ticked and not walked.
+    pub ticked: u32,
+    /// The parts born since the last priced pass.
     pub spawned: u32,
     /// The morph stage over the parts whose gate is up: its calls (an
     /// object of each such part's mesh), the vertices it copies and the
@@ -747,6 +814,7 @@ pub const RIBBON_CYCLES: (u32, u32) = (758, 472);
 pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
     let g = &u.grounded;
+    let driver = driver_cycles(w.action_state, w.actors, w.drawn);
     // The streak ribbon's calls and packets at its own law; the swept
     // bands that are neither a weapon trail's nor a ribbon's (the move-FX
     // afterimage) keep a linked triangle's price a packet.
@@ -759,9 +827,7 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
         dispatch: c(u.objects, DISPATCH_CALL_CYCLES) + c(u.prims.groups, DISPATCH_GROUP_CYCLES),
         draws: u64::from(g.draw_cycles),
         decodes: u64::from(g.decode_cycles),
-        builds: c(g.shadow_builds, SHADOW_BUILD_CYCLES)
-            + u64::from(u.effect_build_cycles)
-            + c(u.sprite_builds, dc::SPRITE_ARM_CYCLES),
+        builds: c(g.shadow_builds, SHADOW_BUILD_CYCLES) + u64::from(u.effect_build_cycles),
         grid: match u.grid_cells {
             Some(_) if u.grid_walk_cycles > 0 => {
                 u64::from(GRID_CALL_CYCLES) + u64::from(u.grid_walk_cycles)
@@ -776,14 +842,17 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + c(other_bands, dc::TRI_LINKED_CYCLES),
         floor: dc::floor_walk_cycles(u) + dc::shatter_walk_cycles(u),
         ticks: {
-            let (tick, driver) = state_fixed_cycles(w.action_state);
-            u64::from(tick + driver)
-                + c(w.actors, TICK_PASS_CYCLES.0 + DRIVER_CYCLES.0)
-                + c(w.party, TICK_PASS_CYCLES.1 + DRIVER_CYCLES.1)
+            let t = TICK_PASS_CYCLES;
+            u64::from(state_fixed_cycles(w.action_state).0)
+                + c(w.living, t.live)
+                + c(w.actors.saturating_sub(w.living), t.fallen)
+                + c(w.drawn.min(w.living), t.drawn)
+                + c(w.party, t.party)
+                + u64::from(driver)
         },
         lists: u64::from(LIST_WALK_CYCLES.0)
             + c(w.parts, LIST_WALK_CYCLES.1)
-            + c(w.parts.saturating_sub(w.spawned), PART_TICK_CYCLES)
+            + c(w.ticked, PART_TICK_CYCLES)
             + c(w.spawned, PART_SPAWN_CYCLES)
             + c(w.morph_stage[0], MORPH_STAGE_CYCLES.0)
             + c(w.morph_stage[1], MORPH_STAGE_CYCLES.1)
@@ -800,7 +869,7 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     // The read's interrupts stretch the frame like its work does, so a
     // blank can land inside them.
     let work = t.work();
-    let dma = dma_irq_cycles(w.table_words, w.party) + w.cd_command_cycles;
+    let dma = dma_irq_cycles(w.table_words, w.party, driver) + w.cd_command_cycles;
     t.irqs = match w.side_band_slot {
         // The slot's sectors that land inside the frame, which each one
         // lengthens in turn.

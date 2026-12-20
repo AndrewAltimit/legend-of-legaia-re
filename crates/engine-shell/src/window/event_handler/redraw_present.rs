@@ -1785,7 +1785,7 @@ impl PlayWindowApp {
                         |(g, t, gw)| {
                             let hs = w.battle.hud_surfaces.unwrap_or_default();
                             format!(
-                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
                                 t.columns().map(|c| c.to_string()).join(";"),
                                 gw.actors,
                                 gw.party,
@@ -1821,7 +1821,10 @@ impl PlayWindowApp {
                                 gw.blank_score[1].map_or(-1, i64::from),
                                 gw.blank_score[2].map_or(-1, i64::from),
                                 // The frame's own CD commands, cycles.
-                                gw.cd_command_cycles
+                                gw.cd_command_cycles,
+                                gw.living,
+                                gw.drawn,
+                                gw.ticked
                             )
                         }
                     )
@@ -2817,22 +2820,21 @@ impl PlayWindowApp {
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
         let world = &mut self.session.host.world;
-        // The state's first calc stands one frame step past the recording's
-        // first row, the gate's own frame: seven recordings' lone bursts
-        // land on retail's frames there and on no frame a tick either way,
-        // at step `3` (Berserker `551` over `532` at `554`, Back Punch
-        // `578` at `580`, Guillotine `469` at `470`, Speed Wolf `562` at
-        // `561`, Devil Pump `655` at `652`) and at step `2` (Seru Absorb
-        // `339` at `339`, Queen Bee `491` at `488`, its burst on step `3`
-        // behind a gate on `2`). A film on the recording's own steps stands
-        // a pass further on: its gate frame runs out on the recording's
-        // step before the track's first frame
+        // The state's first calc is the vblank behind the recording's first
+        // row: the gate pass stands in the state's own frame and the pass
+        // behind it opens on the vblank the retail interpreter opens the
+        // state's first whole pass on (`retail-exec battle-cost --mode irq`,
+        // its lead-in blanks ahead of the first window), so the calcs of that
+        // lead-in are the gate's. Pass for pass the interpreter's blanks then
+        // carry the bursts the table charges: Hyper Elbow's second pass
+        // `20.3` and `13.8` hblanks over two quiet ones' `11.6`. A film on
+        // the recording's own steps stands a pass further on: its gate frame
+        // runs out on the recording's step before the track's first frame
         // (`World::seat_retail_gate_step`).
-        let step = i64::from(world.battle.frame_clock.step.max(1));
         let lead = if world.battle.retail_step_track.is_some() {
-            2 * step
+            i64::from(world.battle.frame_clock.step.max(1))
         } else {
-            step
+            0
         };
         let first = (world.score_tick as i64 + lead + shift).max(0) as u64;
         eprintln!(

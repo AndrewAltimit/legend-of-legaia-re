@@ -1227,6 +1227,9 @@ impl World {
                 if st.issue.is_none() && now > st.request {
                     st.issue = Some(now);
                     st.issue_late = late;
+                    st.read_at = None;
+                } else if st.issue.is_some() && st.read_at.is_none() {
+                    st.read_at = Some(now);
                 }
                 if let (Some(o), Some(i)) = (older, st.issue)
                     && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(
@@ -1293,6 +1296,7 @@ impl World {
                 slots_left: ba::sideband_slot_count(base),
                 request: at,
                 issue: None,
+                read_at: None,
                 starts: [Some(at), None],
                 summon: true,
                 seek,

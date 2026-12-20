@@ -1213,6 +1213,10 @@ pub struct BattleState {
     /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
     /// the push takes them.
     pub selector_seek_cycles: u64,
+    /// The pass whose own selector sends the seek has paid for it ahead of
+    /// the port's arm (`World::charge_selector_seek_ahead`), which then
+    /// charges no other.
+    pub selector_seek_charged: bool,
     /// The drive has read (a battle clip, a side-band slot) since the
     /// selector last sent a seek: its next seek's commands take the longer
     /// of their two times.
@@ -1238,13 +1242,14 @@ pub struct BattleState {
     /// sweeps over their fitted unit (`frame_clock::leaf_trail_sweep_work`).
     /// A diagnostic.
     pub leaf_terms_diag: (i16, u16, i16),
+    /// The live move-VM parts on the last census-priced pass: what the next
+    /// one ticks, and what its own count over it reads as spawned
+    /// (`crate::grounded_cost::GroundedWorld::ticked`, `spawned`). `None`
+    /// ahead of a fight's first priced pass.
+    pub parts_priced: Option<u16>,
     /// The grounded pricing of the pass [`Self::price_diag`] holds, with its
     /// terms (`crate::grounded_cost::GroundedTerms`), whichever pricing the
     /// push took: a recorder holds each term against retail's own parts.
-    /// The live move-VM parts on the last census-priced pass: what the next
-    /// one's count over it reads as spawned
-    /// (`crate::grounded_cost::GroundedWorld::spawned`).
-    pub parts_priced: u16,
     pub grounded_diag: Option<(
         u16,
         crate::grounded_cost::GroundedTerms,
@@ -2481,13 +2486,14 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             selector_seek_cycles: 0,
+            selector_seek_charged: false,
             selector_seek_after_read: false,
             derived_units: None,
             hud_surfaces: None,
             price_diag: None,
             leaf_terms_diag: (-1, 0, 0),
             grounded_diag: None,
-            parts_priced: 0,
+            parts_priced: None,
             shadow_price_due: false,
             shadow_cost: 0,
             push_diag: (0, 0),

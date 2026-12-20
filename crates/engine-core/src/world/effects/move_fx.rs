@@ -354,6 +354,30 @@ impl World {
         }
     }
 
+    /// Retire each live tagged part past its record's count in `wanted`,
+    /// oldest kept; the live count by record before that.
+    fn retire_action_fx_parts_past(
+        &mut self,
+        wanted: &std::collections::BTreeMap<u32, usize>,
+    ) -> std::collections::BTreeMap<u32, usize> {
+        let mut kept: std::collections::BTreeMap<u32, usize> = Default::default();
+        for part in self
+            .casting
+            .active_action_fx
+            .iter_mut()
+            .flat_map(|s| s.parts.iter_mut())
+            .filter(|p| !p.finished)
+        {
+            let Some(tag) = part.tag else { continue };
+            let k = kept.entry(tag).or_insert(0);
+            *k += 1;
+            if *k > wanted.get(&tag).copied().unwrap_or(0) {
+                part.finished = true;
+            }
+        }
+        kept
+    }
+
     /// [`Self::install_action_fx_part_snapshot`] for a film that runs on from
     /// the captured instant: the seeds are the RAM's own parts with their
     /// program words, so the list is the whole list. A seeded record the
@@ -382,21 +406,7 @@ impl World {
                 eprintln!("film parts: record {tag:#010x} retail {n} replay {have}");
             }
         }
-        let mut kept: std::collections::BTreeMap<u32, usize> = Default::default();
-        for part in self
-            .casting
-            .active_action_fx
-            .iter_mut()
-            .flat_map(|s| s.parts.iter_mut())
-            .filter(|p| !p.finished)
-        {
-            let Some(tag) = part.tag else { continue };
-            let k = kept.entry(tag).or_insert(0);
-            *k += 1;
-            if *k > wanted.get(&tag).copied().unwrap_or(0) {
-                part.finished = true;
-            }
-        }
+        let mut kept = self.retire_action_fx_parts_past(&wanted);
         let mut seated = false;
         for seed in seeds {
             let k = kept.entry(seed.tag).or_insert(0);
@@ -418,9 +428,11 @@ impl World {
             );
         }
         // The seater runs a new part's program before it returns; the seed's
-        // words go over that.
+        // words go over that. A hit's trigger runs its burst there, whose
+        // children the RAM already holds, so the count is taken again.
         if seated {
             self.seat_run_battle_fx();
+            self.retire_action_fx_parts_past(&wanted);
         }
         self.install_action_fx_part_snapshot(seeds);
         // The gate opens ahead of its own pass's part tick, and the RAM's

@@ -187,6 +187,9 @@ impl World {
         };
         self.battle.frame_cost_state = Some((state, passes));
         let xa_passes = self.battle_xa_passes_since_cue();
+        if xa_passes.is_none() && self.battle_grounded_in_force() {
+            self.charge_selector_seek_ahead();
+        }
         // The frame's own work: what it links, when the host prices its
         // draw (`WorldToggles::battle_poly_frame_cost`), else the state's
         // measured base plus the draw load the world counts.
@@ -527,7 +530,7 @@ impl World {
             self.battle.price_diag = Some((n, leaf, derived, terms));
             self.battle.leaf_terms_diag = leaf_terms;
             self.battle.grounded_diag = grounded_diag;
-            self.battle.parts_priced = self.priced_parts();
+            self.battle.parts_priced = Some(self.priced_parts());
         }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
@@ -893,20 +896,26 @@ impl World {
             0
         };
         let party = u32::from(self.party.party_count);
-        let actors = self
-            .actors
-            .iter()
-            .enumerate()
-            .filter(|(i, a)| {
-                a.tmd_binding.is_some() && (a.battle_monster_id.is_some() || (*i as u32) < party)
-            })
-            .count() as u32;
+        let (mut actors, mut living, mut drawn) = (0, 0, 0u32);
+        for (i, a) in self.actors.iter().enumerate().filter(|(i, a)| {
+            a.tmd_binding.is_some() && (a.battle_monster_id.is_some() || (*i as u32) < party)
+        }) {
+            let shown = self.battle_body_drawn(i);
+            actors += 1;
+            drawn += u32::from(shown);
+            living += u32::from(shown || a.battle.hp > 0);
+        }
+        // Parts already up on a fight's first priced pass were not born on it.
+        let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
             action_state: self.battle_ctx.action_state,
             actors,
             party,
+            living,
+            drawn: drawn.min(7),
             parts: u32::from(parts),
-            spawned: u32::from(parts.saturating_sub(self.battle.parts_priced)),
+            ticked: u32::from(before),
+            spawned: u32::from(parts.saturating_sub(before)),
             morph_stage: self.battle_part_morph_work(),
             hud_packets: if hud_packets >= 0 {
                 hud_packets as u32
@@ -1011,13 +1020,17 @@ impl World {
             return None;
         }
         let start = self.battle.frame_start_ticks[0]?;
-        let first_sector = st.issue.map(|issue| {
-            (issue as i64 + i64::from(st.seek) - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
+        // The stage walk steps at a pass's head for the applier that closed
+        // the pass before it, so the pass it names the issue's is one ahead
+        // of the frame the commands go out in.
+        let first_sector = st.read_at.map(|read| {
+            (read as i64 + i64::from(st.seek) - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
+                + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64
                 + cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64
         });
         Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
             first_sector,
-            issues: st.issue == Some(start),
+            issues: st.read_at == Some(start),
         })
     }
 
@@ -4742,7 +4755,8 @@ mod tests {
         assert_eq!(terms.builds, 4 * u64::from(gc::SHADOW_BUILD_CYCLES));
         // The interrupts over the work: the frame's own and the first
         // blank's at least.
-        let dma = gc::dma_irq_cycles(world.table_words, world.party);
+        let driver = gc::driver_cycles(world.action_state, world.actors, world.drawn);
+        let dma = gc::dma_irq_cycles(world.table_words, world.party, driver);
         assert_eq!(
             terms.irqs,
             gc::with_interrupts(terms.work() + dma) - terms.work()
@@ -4818,20 +4832,24 @@ mod tests {
         });
         let slot = w.side_band_slot_in_frame().expect("a stage walk on passes");
         assert_eq!((slot.first_sector, slot.issues), (None, false));
+        // The walk names the issue a pass ahead of the frame that sends it.
         w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(100);
         let slot = w.side_band_slot_in_frame().unwrap();
+        assert_eq!((slot.first_sector, slot.issues), (None, false));
+        w.casting.sideband_turn_passes.as_mut().unwrap().read_at = Some(103);
+        w.battle.frame_start_ticks[0] = Some(103);
+        let slot = w.side_band_slot_in_frame().unwrap();
+        let first = cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64
+            + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64;
         assert!(slot.issues);
-        assert_eq!(
-            slot.first_sector,
-            Some(cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64)
-        );
+        assert_eq!(slot.first_sector, Some(first));
         // Six vsyncs on, the first sector is that much nearer.
-        w.battle.frame_start_ticks[0] = Some(106);
+        w.battle.frame_start_ticks[0] = Some(109);
         let slot = w.side_band_slot_in_frame().unwrap();
         assert!(!slot.issues);
         assert_eq!(
             slot.first_sector,
-            Some(cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64 - 6 * cd::PCSX_VSYNC_CYCLES as i64)
+            Some(first - 6 * cd::PCSX_VSYNC_CYCLES as i64)
         );
         // A drive that seeks keeps the stage's mean, and so does a read a
         // sounding clip holds back.
