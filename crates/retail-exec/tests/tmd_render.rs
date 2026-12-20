@@ -205,10 +205,10 @@ struct Corner {
 /// Against the port's path for the same primitive: its decode
 /// (`legaia_prims::iter_groups_lenient`, the corners, colours and texels the
 /// mesh builders take) through `object_effect::far_arm_mesh` with a
-/// `MeshClip` on `y`. The packet call `FUN_80027C6C` is hooked to read the
+/// `NodeSlab` on `y`. The packet call `FUN_80027C6C` is hooked to read the
 /// ring it is handed; every primitive that reaches the clip is compared,
 /// the ones it cuts below three corners included (no packet on either side),
-/// a synthesised corner to within the q12 fraction retail's lerp truncates.
+/// every corner exactly.
 /// The winding test ahead of the clip is the corner differential's
 /// (`the_renderer_loads_the_corners_the_port_decodes`); a primitive retail
 /// culls is not compared. The light-source rows' quads, whose corners this
@@ -222,7 +222,7 @@ struct Corner {
 #[test]
 fn the_renderer_clips_and_shades_what_the_port_draws() {
     use legaia_engine_battle::battle_body_blend::{table_packet_code, table_page_word};
-    use legaia_engine_effects::object_effect::{MeshClip, far_arm_mesh};
+    use legaia_engine_effects::object_effect::{NodeSlab, far_arm_mesh};
     differential!(scus(RENDER), scus(CLIP), scus(0x8002_9724));
     let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
@@ -334,10 +334,13 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
                     o.primitives_byte_offset,
                     bytes.len() - o.primitives_byte_offset,
                 );
-                let clip = MeshClip {
-                    m: [0.0, 1.0, 0.0],
-                    lo: f32::from(lo),
-                    hi: f32::from(hi),
+                let slab = NodeSlab {
+                    effect: legaia_render_kernels::gte::EffectTransform {
+                        rot: legaia_render_kernels::gte::GteMat3::IDENTITY,
+                        tr: [0; 3],
+                    },
+                    lo: i32::from(lo),
+                    hi: i32::from(hi),
                 };
                 for g in &groups {
                     let Some(desc) = Descriptor::for_flags(g.header.flags) else {
@@ -386,7 +389,7 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
                             normals: vec![[0.0; 3]; n],
                             colors: (0..n).map(|i| p.colors[i]).collect(),
                         };
-                        let out = far_arm_mesh(&mesh, Some(&clip), |_| true);
+                        let out = far_arm_mesh(&mesh, Some(&slab), 1.0, |_| true);
                         let got = emitted.borrow().get(&at).cloned();
                         compared += 1;
                         shapes[usize::from(shape)] += 1;
@@ -426,30 +429,11 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
                             ));
                             continue;
                         }
-                        // Retail's lerp truncates a q12 fraction, so a synthesised
-                        // corner may sit up to one 4096th of the edge off the
-                        // port's `f32` one (beside the `>> 12` floor's unit).
-                        let extent: Vec<f32> = (0..3)
-                            .map(|a| {
-                                let (l, h) = mesh
-                                    .positions
-                                    .iter()
-                                    .fold((f32::MAX, f32::MIN), |(l, h), q| {
-                                        (l.min(q[a]), h.max(q[a]))
-                                    });
-                                1.5 + (h - l) / 4096.0
-                            })
-                            .collect();
                         for (c, g) in got.iter().enumerate() {
-                            let near = |a: i32, b: i32, t: i32| (a - b).abs() <= t;
                             let p3 = out.positions[c];
-                            let pos_ok =
-                                (0..3).all(|a| (f32::from(g.pos[a]) - p3[a]).abs() <= extent[a]);
-                            let rgb_ok = (0..3)
-                                .all(|a| near(i32::from(g.rgb[a]), i32::from(out.colors[c][a]), 2));
-                            let uv_ok = !textured
-                                || (0..2)
-                                    .all(|a| near(i32::from(g.uv[a]), i32::from(out.uvs[c][a]), 2));
+                            let pos_ok = g.pos.map(f32::from) == p3;
+                            let rgb_ok = g.rgb == out.colors[c];
+                            let uv_ok = !textured || g.uv == out.uvs[c];
                             if !(pos_ok && rgb_ok && uv_ok) {
                                 failures.push(format!(
                                     "{ctx} corner {c}: retail {g:?}, port pos {p3:?} rgb {:?} uv {:?}",

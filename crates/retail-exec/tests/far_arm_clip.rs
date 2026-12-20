@@ -1,6 +1,6 @@
 //! The far arm's slab clip `FUN_80027F00` and its corner lerp `FUN_80029724`
 //! off the disc, against `legaia_engine_effects::object_effect::far_arm_mesh`
-//! with a `MeshClip` measuring the mesh's own `y`.
+//! with a `NodeSlab` measuring the mesh's own `y`.
 //!
 //! The routine is called directly on a ring of `0x1C`-byte corner records
 //! (the effect-space measure at `+4`, the position at `+0xC`, the colour word
@@ -9,15 +9,11 @@
 //! at `0x1F800380` / `0x1F800382`. Triangles and quads (the quad's ring is
 //! `v0, v1, v3, v2`), integer corners, random slabs; gouraud-textured shape.
 //!
-//! The port clips in `f32` and its corners are mesh-space floats (the hosts
-//! hand it meshes already scaled by the node's render scale, so an integer
-//! clip would round a scaled mesh). Compared: the corner count and order, and
-//! each corner's position to within the unit and a half retail's truncated
-//! q12 fraction and `>> 12` floor take, its texel and colour to within two
-//! (retail floors, the port rounds to the byte).
+//! Compared: the corner count and order, and each corner's position, texel
+//! and colour, all exactly.
 
 use crate::common::{Rng, scus_cpu};
-use legaia_engine_effects::object_effect::{MeshClip, far_arm_mesh};
+use legaia_engine_effects::object_effect::{NodeSlab, far_arm_mesh};
 use psx_retail_exec::{Cpu, Stop, V0};
 
 const CLIP: u32 = 0x8002_7F00;
@@ -115,12 +111,15 @@ fn the_far_arm_clip_keeps_what_retail_keeps() {
             normals: vec![[0.0; 3]; n],
             colors: corners.iter().map(|c| c.rgb).collect(),
         };
-        let clip = MeshClip {
-            m: [0.0, 1.0, 0.0],
-            lo: f32::from(lo),
-            hi: f32::from(hi),
+        let slab = NodeSlab {
+            effect: legaia_render_kernels::gte::EffectTransform {
+                rot: legaia_render_kernels::gte::GteMat3::IDENTITY,
+                tr: [0; 3],
+            },
+            lo: i32::from(lo),
+            hi: i32::from(hi),
         };
-        let out = far_arm_mesh(&mesh, Some(&clip), |_| true);
+        let out = far_arm_mesh(&mesh, Some(&slab), 1.0, |_| true);
         let ctx = format!("case {case}: lo {lo} hi {hi} ring {ring:?}");
         if count < 3 {
             assert!(out.positions.is_empty(), "{ctx}: retail draws nothing");
@@ -130,29 +129,9 @@ fn the_far_arm_clip_keeps_what_retail_keeps() {
         assert_eq!(out.positions.len(), count, "{ctx}: corners {got:?}");
         for (k, g) in got.iter().enumerate() {
             let p = out.positions[k];
-            for a in 0..3 {
-                assert!(
-                    (f32::from(g.pos[a]) - p[a]).abs() < 1.5,
-                    "{ctx}: corner {k} position {:?} vs {p:?}",
-                    g.pos
-                );
-            }
-            for a in 0..2 {
-                assert!(
-                    (i32::from(g.uv[a]) - i32::from(out.uvs[k][a])).abs() <= 2,
-                    "{ctx}: corner {k} texel {:?} vs {:?}",
-                    g.uv,
-                    out.uvs[k]
-                );
-            }
-            for a in 0..3 {
-                assert!(
-                    (i32::from(g.rgb[a]) - i32::from(out.colors[k][a])).abs() <= 2,
-                    "{ctx}: corner {k} colour {:?} vs {:?}",
-                    g.rgb,
-                    out.colors[k]
-                );
-            }
+            assert_eq!(g.pos.map(f32::from), p, "{ctx}: corner {k} position");
+            assert_eq!(g.uv, out.uvs[k], "{ctx}: corner {k} texel");
+            assert_eq!(g.rgb, out.colors[k], "{ctx}: corner {k} colour");
         }
         clipped += usize::from(count != n);
     }

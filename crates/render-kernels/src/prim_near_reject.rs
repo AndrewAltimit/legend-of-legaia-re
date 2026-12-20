@@ -406,18 +406,27 @@ pub struct QuadView {
 }
 
 impl QuadView {
+    /// The local corner `p`'s screen halfwords, scaled by `scale`.
+    fn sxy(&self, p: [f32; 3], scale: f32) -> [i32; 2] {
+        let m = &self.mvp;
+        let p = p.map(|v| v * scale);
+        let c: [f32; 4] =
+            std::array::from_fn(|r| m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+        gte_sxy(c, self.sz_per_w, self.h, self.aspect_fix)
+    }
+
+    /// The table renderer's winding test on a primitive's first three local
+    /// corners: `NCLIP`, kept at zero and above (`bltz` at `0x8002755C`).
+    pub fn front(&self, corners: &[[f32; 3]; 3], scale: f32) -> bool {
+        let [a, b, c] = corners.map(|p| self.sxy(p, scale));
+        !self.cull_back || nclip(a, b, c) >= 0
+    }
+
     /// Whether the leaf drops the quad with these local corners, scaled by
     /// `scale` (the part's render scale, which retail carries in its object
     /// matrix).
     pub fn rejects(&self, corners: &[[f32; 3]; 4], scale: f32) -> bool {
-        let m = &self.mvp;
-        let sxy = corners.map(|p| {
-            let p = p.map(|v| v * scale);
-            let c: [f32; 4] = std::array::from_fn(|r| {
-                m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]
-            });
-            gte_sxy(c, self.sz_per_w, self.h, self.aspect_fix)
-        });
+        let sxy = corners.map(|p| self.sxy(p, scale));
         // Widescreen: a view wider than 4:3 projects at `aspect_fix < 1`,
         // and its screen runs `extra` pixels past each side of the display.
         // The draw-side reject keeps a quad that lands in those margins;

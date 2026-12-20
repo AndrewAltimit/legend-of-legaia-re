@@ -634,6 +634,22 @@ pub fn part_seen_mesh(
         return world.part_draw_vram_mesh(&p.draw);
     };
     let mvp = mat4_mul(cam, &p.model);
+    let quad_view = || {
+        let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+        legaia_render_kernels::prim_near_reject::QuadView {
+            mvp,
+            sz_per_w: 1.0,
+            h,
+            aspect_fix: legaia_render_kernels::prim_near_reject::projection_aspect_fix(cam, h),
+            cull_back: p.single_sided,
+        }
+    };
+    // A raised `+0x42` goes down the far arm before the shatter word is read
+    // (`bne s7,zero` at `0x8001B454`), and the arm runs its own winding test
+    // on each quad's first three corners.
+    if world.part_takes_far_arm(&p.draw) {
+        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()));
+    }
     // A shattering part leaves the prim dispatcher for `FUN_80029DD8`, which
     // measures a sweep row's front along a view axis, runs no `NCLIP` and
     // drops every shard outside its own depth window.
@@ -645,15 +661,7 @@ pub fn part_seen_mesh(
         return Some(m);
     }
     if world.mode == SceneMode::Battle && p.draw.colour.split_quads && p.draw.shatter == 0 {
-        let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
-        let view = legaia_render_kernels::prim_near_reject::QuadView {
-            mvp,
-            sz_per_w: 1.0,
-            h,
-            aspect_fix: legaia_render_kernels::prim_near_reject::projection_aspect_fix(cam, h),
-            cull_back: p.single_sided,
-        };
-        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&view));
+        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()));
     }
     let mut m = world.part_draw_vram_mesh(&p.draw)?;
     if p.single_sided {
@@ -746,26 +754,29 @@ fn far_arm_node_mesh(
     part_cam: Option<&PartCameraPose>,
     battle: bool,
 ) -> legaia_tmd::mesh::VramMesh {
-    let clip = world
-        .object_effect
-        .clip_for(rb.object_effect_kind, &world.sin_lut, &world.cos_lut)
-        .map(|c| {
-            // `part_rotation` of the raw frame is retail's `Rx * Ry * Rz`.
-            let r = part_rotation(rb.rot, false);
-            let rows = std::array::from_fn(|i| [r[i], r[4 + i], r[8 + i]]);
-            c.in_scaled_mesh_space(rows, rb.world_pos, rb.object_effect_scale)
-        });
+    let slab = world.object_effect.node_slab(
+        rb.object_effect_kind,
+        (rb.object_effect_scale * 4096.0).round() as u16,
+        rb.world_pos,
+        rb.rot,
+    );
     let to_draw = |p: [f32; 3]| -> [f32; 3] {
         std::array::from_fn(|i| {
             model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
         })
     };
-    legaia_engine_effects::object_effect::far_arm_mesh(&rb.mesh, clip.as_ref(), |corners| {
+    let front = |corners: [[f32; 3]; 3]| {
         part_cam.is_none_or(|cam| {
             let eye = corners.map(|p| cam.eye_point(to_draw(p), battle));
             nclip_area(eye, 256.0) >= 0.0
         })
-    })
+    };
+    legaia_engine_effects::object_effect::far_arm_mesh(
+        &rb.mesh,
+        slab.as_ref(),
+        rb.object_effect_scale,
+        front,
+    )
 }
 
 /// The byte offset of the ordering table's last entry, `ot + 0x3FFC`: the

@@ -196,24 +196,6 @@ pub struct MeshClip {
     pub hi: f32,
 }
 
-impl EffectClip {
-    /// The slab for a mesh whose vertices already carry the render scale `s`
-    /// (`1.0 = 0x1000`): `s * n . (R v + pos)` with `p = s v` is
-    /// `n . (R p) + s * n . pos`. `rot` holds the node's rotation rows in
-    /// retail's frame.
-    pub fn in_scaled_mesh_space(&self, rot: [[f32; 3]; 3], pos: [f32; 3], s: f32) -> MeshClip {
-        let m = std::array::from_fn(|j| {
-            self.n[0] * rot[0][j] + self.n[1] * rot[1][j] + self.n[2] * rot[2][j]
-        });
-        let c = s * (self.n[0] * pos[0] + self.n[1] * pos[1] + self.n[2] * pos[2]);
-        MeshClip {
-            m,
-            lo: self.lo - c,
-            hi: self.hi - c,
-        }
-    }
-}
-
 impl MeshClip {
     /// Whether mesh-space point `p` survives the clip.
     pub fn keeps(&self, p: [f32; 3]) -> bool {
@@ -227,55 +209,44 @@ impl MeshClip {
     }
 }
 
-/// `FUN_80027F00`'s pass over one ring: each corner in ring order either
-/// stays (`lo <= y <= hi`, both ends inclusive) or, when it lies past a bound,
-/// gives way to the crossings on its two edges - the edge from the corner
-/// before it first, then the edge to the corner after it - each made only
-/// when that neighbour lies strictly inside the bound (`0x80027F60..0x80028098`).
-/// A crossing is the neighbour moved toward the corner by
-/// `(neighbour - bound) / (neighbour - corner)` of the edge (`FUN_80029724`).
-/// So the output starts where retail's starts, a corner exactly on a bound
-/// makes no duplicate, and an edge spanning both bounds yields both
-/// crossings, each from its own end.
-fn clip_ring<C: Copy + CornerPos>(
-    ring: &[C],
-    clip: &MeshClip,
-    at: impl Fn(C, C, f32) -> C,
-) -> Vec<C> {
-    let n = ring.len();
-    let y = |c: &C| {
-        let p = c.pos();
-        clip.m[0] * p[0] + clip.m[1] * p[1] + clip.m[2] * p[2]
-    };
-    let mut out = Vec::with_capacity(n + 2);
-    for k in 0..n {
-        let here = ring[k];
-        let (prev, next) = (ring[(k + n - 1) % n], ring[(k + 1) % n]);
-        let (yh, yp, yn) = (y(&here), y(&prev), y(&next));
-        let mut outside = false;
-        if yh < clip.lo {
-            outside = true;
-            if yp > clip.lo {
-                out.push(at(prev, here, (yp - clip.lo) / (yp - yh)));
-            }
-            if yn > clip.lo {
-                out.push(at(next, here, (yn - clip.lo) / (yn - yh)));
-            }
-        }
-        if yh > clip.hi {
-            outside = true;
-            if yp < clip.hi {
-                out.push(at(prev, here, (yp - clip.hi) / (yp - yh)));
-            }
-            if yn < clip.hi {
-                out.push(at(next, here, (yn - clip.hi) / (yn - yh)));
-            }
-        }
-        if !outside {
-            out.push(here);
-        }
+/// A raised node's slab in retail's integers: the effect transform
+/// `FUN_8001C204` composes for the node and the row's two bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NodeSlab {
+    pub effect: legaia_render_kernels::gte::EffectTransform,
+    pub lo: i32,
+    pub hi: i32,
+}
+
+impl ObjectEffectTable {
+    /// The slab a node with `+0x42 = kind` draws under: its render scale
+    /// `+0x72` (q12), position `+0x14` and angles `+0x24` (radians). The model
+    /// loop zeroes the keyframe block ahead of the composer
+    /// (`0x8001B570..0x8001B588`), so a part's mesh is turned by the node
+    /// alone, and by `Rz * Ry * Rx` where the draw's own matrix is
+    /// `Rx * Ry * Rz` (`FUN_80026988`).
+    // REF: FUN_8001C204
+    pub fn node_slab(
+        &self,
+        kind: u16,
+        scale: u16,
+        pos: [f32; 3],
+        rot: [f32; 3],
+    ) -> Option<NodeSlab> {
+        let row = self.row(i16::try_from(kind).ok()?.checked_sub(1)?)?;
+        let half = |v: f32| v.round() as i32 as i16;
+        Some(NodeSlab {
+            effect: legaia_render_kernels::gte::EffectTransform::compose(
+                scale,
+                [row[0], row[1], row[2]],
+                pos.map(half),
+                rot.map(|r| half(r * 4096.0 / std::f32::consts::TAU)),
+                ([0; 3], [0; 3]),
+            ),
+            lo: i32::from(row[3]),
+            hi: i32::from(row[4]),
+        })
     }
-    out
 }
 
 static FAN_TRIANGLES_APART: std::sync::atomic::AtomicBool =
@@ -308,76 +279,55 @@ fn fan_triangles_apart() -> bool {
     FAN_TRIANGLES_APART.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// A clip corner's mesh-space position.
-trait CornerPos {
-    fn pos(&self) -> [f32; 3];
-}
-
-/// One corner of the far arm's ring: position, texel, colour.
-#[derive(Clone, Copy)]
-struct Corner {
-    pos: [f32; 3],
-    uv: [f32; 2],
-    rgb: [f32; 3],
-}
-
-impl CornerPos for Corner {
-    fn pos(&self) -> [f32; 3] {
-        self.pos
-    }
-}
-
-/// A raised node's emitter mesh as the far arm `FUN_8002735C` links it. Each
+/// A raised node's mesh as the far arm `FUN_8002735C` links it. Each
 /// corner carries retail's order, and `front` is the arm's winding test on the
 /// projected first three corners: `NCLIP` then `bltz` at `0x80027548..0x8002755C`
 /// for a quad, with no double-sided mask, so an area of exactly zero stays and
 /// the quad's second triangle is never tested. A kept quad goes round
 /// `FUN_80027F00`'s ring `(v0, v1, v3, v2)` against the slab, which synthesises a
 /// corner on each crossing edge with its UV and colour (`FUN_80029724`), in
-/// retail's corner order ([`clip_ring`]). Fewer than three corners draw nothing
-/// (`sltiu v0,a0,3` at `0x80027884`).
+/// retail's corner order ([`legaia_render_kernels::gte::clip_ring`]), and is
+/// fanned from its first corner, so a quad the slab leaves whole is cut on
+/// `v0`-`v3`. Fewer than three corners draw nothing (`sltiu v0,a0,3` at
+/// `0x80027884`).
 ///
-/// The clip runs in `f32`: the hosts hand this mesh-space corners already
-/// scaled by the node's render scale, where retail clips the object-local
-/// integer vertex and scales in the matrix, so retail's integer lerp (a q12
-/// fraction truncated by `div`, the step floored by `sra 12`) would round a
-/// scaled mesh to the unit. The differential `far_arm_clip` holds this to
-/// retail within that rounding.
+/// The walk runs on the object-local integer vertices and on the packet
+/// colours ahead of their cue, as retail's does. `unit` is the render scale a
+/// caller's positions already carry (`1.0` for a mesh straight off its TMD):
+/// it comes off each corner before the walk and goes back on what is kept.
 ///
-/// The quad form is the one every draw-kind-4 emitter writes
-/// (`[b, b + 1, b + 2, b + 2, b + 1, b + 3]`); anything else is a triangle.
+/// A quad is four fresh corners, indexed `[b, b + 1, b + 2, b + 2, b + 1,
+/// b + 3]` by the draw-kind-4 emitters and `[.., b + 1, b + 3, b + 2]` by the
+/// TMD builder; anything else is a triangle.
 ///
 /// PORT: FUN_80027F00, FUN_80029724
 /// REF: FUN_8002735C
 pub fn far_arm_mesh(
     mesh: &legaia_tmd::mesh::VramMesh,
-    clip: Option<&MeshClip>,
+    slab: Option<&NodeSlab>,
+    unit: f32,
     front: impl FnMut([[f32; 3]; 3]) -> bool,
 ) -> legaia_tmd::mesh::VramMesh {
-    far_arm_mesh_fanned(mesh, clip, front, fan_triangles_apart())
+    far_arm_mesh_fanned(mesh, slab, unit, front, fan_triangles_apart())
 }
 
 /// [`far_arm_mesh`] with the fan's triangles apart or not ([`set_fan_triangles_apart`]).
 fn far_arm_mesh_fanned(
     mesh: &legaia_tmd::mesh::VramMesh,
-    clip: Option<&MeshClip>,
+    slab: Option<&NodeSlab>,
+    unit: f32,
     mut front: impl FnMut([[f32; 3]; 3]) -> bool,
     apart: bool,
 ) -> legaia_tmd::mesh::VramMesh {
-    let corner = |i: u32| {
+    use legaia_render_kernels::gte::{ClipCorner, clip_ring};
+    /// One corner of what is drawn: position, texel, colour.
+    type Corner = ([f32; 3], [u8; 2], [u8; 3]);
+    let corner = |i: u32| -> Corner {
         let i = i as usize;
-        Corner {
-            pos: mesh.positions[i],
-            uv: mesh.uvs[i].map(f32::from),
-            rgb: mesh.colors[i].map(f32::from),
-        }
+        (mesh.positions[i], mesh.uvs[i], mesh.colors[i])
     };
-    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
-    let at = |a: Corner, b: Corner, t: f32| Corner {
-        pos: std::array::from_fn(|i| lerp(a.pos[i], b.pos[i], t)),
-        uv: std::array::from_fn(|i| lerp(a.uv[i], b.uv[i], t)),
-        rgb: std::array::from_fn(|i| lerp(a.rgb[i], b.rgb[i], t)),
-    };
+    // A node scaled to nothing has no object-local corner to recover.
+    let slab = slab.filter(|_| unit != 0.0);
     // Sized for an unclipped walk (a fanned quad's six corners apart), the
     // most a mesh rebuilt every frame emits short of a clip.
     let idx = &mesh.indices;
@@ -393,33 +343,40 @@ fn far_arm_mesh_fanned(
     let mut i = 0;
     while i + 3 <= idx.len() {
         let b = idx[i];
-        let quad = i + 6 <= idx.len()
-            && idx[i + 1] == b + 1
-            && idx[i + 2] == b + 2
-            && idx[i + 3] == b + 2
-            && idx[i + 4] == b + 1
-            && idx[i + 5] == b + 3;
+        let quad = matches!(idx.get(i..i + 6), Some(&[_, p, q, r, s, t])
+            if p == b + 1
+                && q == b + 2
+                && ((r, s, t) == (b + 2, b + 1, b + 3) || (r, s, t) == (b + 1, b + 3, b + 2)));
         let (ring, ring_len) = if quad {
             ([b, b + 1, b + 3, b + 2], 4)
         } else {
             ([idx[i], idx[i + 1], idx[i + 2], idx[i + 2]], 3)
         };
         let ring = &ring[..ring_len];
-        let first = if quad {
-            [b, b + 1, b + 2]
-        } else {
-            [idx[i], idx[i + 1], idx[i + 2]]
-        };
+        let first = [idx[i], idx[i + 1], idx[i + 2]];
         i += if quad { 6 } else { 3 };
         if !front(first.map(|c| mesh.positions[c as usize])) {
             continue;
         }
         let corners: [Corner; 4] = std::array::from_fn(|k| corner(ring[k.min(ring_len - 1)]));
         let corners = &corners[..ring_len];
-        let clipped;
-        let poly: &[Corner] = match clip {
-            Some(c) => {
-                clipped = clip_ring(corners, c, at);
+        let clipped: Vec<Corner>;
+        let poly: &[Corner] = match slab {
+            Some(s) => {
+                let walk: [ClipCorner; 4] = std::array::from_fn(|k| {
+                    let (pos, uv, rgb) = corners[k.min(ring_len - 1)];
+                    let v = pos.map(|c| (c / unit).round() as i32 as i16);
+                    ClipCorner {
+                        v,
+                        uv,
+                        rgb,
+                        y: s.effect.y(v),
+                    }
+                });
+                clipped = clip_ring(&walk[..ring_len], s.lo, s.hi, true, true)
+                    .into_iter()
+                    .map(|(_, c)| (c.v.map(|v| f32::from(v) * unit), c.uv, c.rgb))
+                    .collect();
                 &clipped
             }
             None => corners,
@@ -429,11 +386,11 @@ fn far_arm_mesh_fanned(
         }
         let attr = ring[0] as usize;
         let push = |out: &mut legaia_tmd::mesh::VramMesh, c: &Corner| {
-            out.positions.push(c.pos);
-            out.uvs.push(c.uv.map(|v| v.round() as u8));
+            out.positions.push(c.0);
+            out.uvs.push(c.1);
             out.cba_tsb.push(mesh.cba_tsb[attr]);
             out.normals.push([0.0; 3]);
-            out.colors.push(c.rgb.map(|v| v.round() as u8));
+            out.colors.push(c.2);
         };
         if apart {
             for k in 1..poly.len() - 1 {
@@ -486,14 +443,14 @@ mod tests {
             v.sort();
             v
         };
-        let shared = far_arm_mesh_fanned(&m, None, |_| true, false);
+        let shared = far_arm_mesh_fanned(&m, None, 1.0, |_| true, false);
         let rec = plan(&shared)[shared.indices[0] as usize];
         assert_eq!(rec[4], 4);
         assert_ne!(
             tri(&shared, &[rec[1], rec[3], rec[2]]),
             tri(&shared, &shared.indices[3..6])
         );
-        let apart = far_arm_mesh_fanned(&m, None, |_| true, true);
+        let apart = far_arm_mesh_fanned(&m, None, 1.0, |_| true, true);
         assert_eq!(apart.positions.len(), 6);
         let p = plan(&apart);
         for t in apart.indices.chunks(3) {
@@ -544,13 +501,13 @@ mod tests {
             [1.0, 1.0, 0.0],
         ]);
         let mut seen = Vec::new();
-        let out = far_arm_mesh(&m, None, |c| {
+        let out = far_arm_mesh(&m, None, 1.0, |c| {
             seen.push(c);
             false
         });
         assert_eq!(seen, vec![[m.positions[0], m.positions[1], m.positions[2]]]);
         assert!(out.indices.is_empty());
-        let out = far_arm_mesh(&m, None, |_| true);
+        let out = far_arm_mesh(&m, None, 1.0, |_| true);
         assert_eq!(out.indices.len(), 6);
     }
 
@@ -564,23 +521,52 @@ mod tests {
             [0.0, 1.0, 0.0],
             [1.0, 1.0, 0.0],
         ]);
-        let clip = MeshClip {
-            m: [0.0, 1.0, 0.0],
-            lo: -0x7FFF as f32,
-            hi: 0.0,
-        };
-        let out = far_arm_mesh(&m, Some(&clip), |_| true);
+        let mut t = ObjectEffectTable::boot();
+        t.reseed_for_battle();
+        let slab = t.node_slab(1, 0x1000, [0.0; 3], [0.0; 3]).unwrap();
+        let out = far_arm_mesh(&m, Some(&slab), 1.0, |_| true);
         assert_eq!(out.positions.len(), 4);
         assert!(out.positions.iter().all(|p| p[1] <= 0.0));
         let crossing = out.positions.iter().position(|p| p[1] == 0.0).unwrap();
         assert_eq!(out.uvs[crossing][1], 50);
         // Wholly past the bound: fewer than three corners draw nothing.
-        let below = MeshClip {
-            m: [0.0, 1.0, 0.0],
-            lo: -0x7FFF as f32,
-            hi: -5.0,
-        };
-        assert!(far_arm_mesh(&m, Some(&below), |_| true).indices.is_empty());
+        let below = t.node_slab(1, 0x1000, [0.0, 5.0, 0.0], [0.0; 3]).unwrap();
+        assert!(
+            far_arm_mesh(&m, Some(&below), 1.0, |_| true)
+                .indices
+                .is_empty()
+        );
+    }
+
+    /// A TMD quad (`0, 1, 2, 1, 3, 2`) the slab leaves whole is fanned on
+    /// `v0`-`v3`, and a mesh that carries its render scale is walked on the
+    /// object-local corners.
+    #[test]
+    fn a_tmd_quad_is_one_ring_on_its_local_corners() {
+        let mut m = quad_mesh([
+            [0.0, -9.0, 0.0],
+            [9.0, -9.0, 0.0],
+            [0.0, 9.0, 0.0],
+            [9.0, 9.0, 0.0],
+        ]);
+        m.indices = vec![0, 1, 2, 1, 3, 2];
+        let mut t = ObjectEffectTable::boot();
+        t.reseed_for_battle();
+        let whole = t.node_slab(1, 0x1000, [0.0, -40.0, 0.0], [0.0; 3]).unwrap();
+        let out = far_arm_mesh_fanned(&m, Some(&whole), 1.0, |_| true, true);
+        let at = |i: usize| out.positions[i];
+        assert_eq!(out.positions.len(), 6);
+        assert_eq!((at(0), at(3)), ([0.0, -9.0, 0.0], [0.0, -9.0, 0.0]));
+        assert_eq!((at(2), at(4)), ([9.0, 9.0, 0.0], [9.0, 9.0, 0.0]));
+        for p in &mut m.positions {
+            *p = p.map(|v| v * 1.5);
+        }
+        // At scale 1.5 the edge from -9 to 9 crosses `hi` at local 0.
+        let cut = t.node_slab(1, 0x1800, [0.0; 3], [0.0; 3]).unwrap();
+        let out = far_arm_mesh_fanned(&m, Some(&cut), 1.5, |_| true, false);
+        assert_eq!(out.positions.len(), 4);
+        assert_eq!(out.positions[2], [13.5, 0.0, 0.0]);
+        assert_eq!(out.uvs[2], [100, 50]);
     }
 
     fn luts() -> (Vec<i16>, Vec<i16>) {
