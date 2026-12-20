@@ -411,10 +411,41 @@ vsync. Levels agree to `0.05` dB. The `cast` and `cast_core` columns run on the 
 clock, where a strike loop's frames cost up to a step more or less than Mednafen's, so a string of
 a dozen cues drifts several vsyncs and no one offset fits it.
 
-Over the `44` s from Vahn's string (the kill, the victory pose and its voice, the results and the
-field's return) the `mix` row reads `0.95` within, at `0.10` s. Seconds `7` and `8`, around the
-victory pose's voice, are `3` dB over the recording in the third band against a tolerance of
-`2.5`; the cause is open.
+Over the `44` s from Vahn's string the `mix` row covers the kill, the victory pose and its voice, the
+results and the field's return. The voice is retail's in sample, pitch and volume. It depends on the
+win pose for its time: the pose is drawn with `rand()` some `180` vsyncs past the kill, and one voice
+clip serves poses that key it on different frames. Retail drew `0x11`, which keys it `29` vsyncs in,
+and an unseated child drew `0x13`, which keys the same sample at `42`. The row seats the recording's
+pose (`MIX_WIN_POSE`), and the voice then keys within two vsyncs of retail's. Grade `capture`.
+
+<a id="cue-ledger"></a>
+
+### Cue ledger
+
+A waveform score falls as far for a cue two vsyncs off as for a cue that is missing.
+`scripts/ci/cue-ledger.py` separates the two by reading the voices. Retail's side comes from stepping
+mednafen a vsync at a time (`drive-timeline.py --voices-out`), which keeps each cue voice's pitch,
+volumes, ADSR words, reverb send and envelope from every save state. The engine's is the `.voices`
+file beside its recording. A cue is named by its sample's bytes, so the two sides pair wherever
+their banks stand in sound RAM. It counts cues missing, extra, with other registers, with another
+envelope or on another voice, and lists each pair's time. It reads no CD-XA voice.
+
+A vsync whose frame-advance key the emulator dropped has no image, and a cue keyed there is left
+out of the comparison. A film whose first image comes late has missed the cast, and has to be
+recorded again.
+
+### Monster melee
+
+`tetsu_spar_tetsu_attack_pre` is the one monster physical attack of the set: Tetsu's `08 07 09` on
+Vahn in the tutorial spar, one hit and two blocks. `tetsu_spar_vahn_string_pre` is Vahn's `0F 0F 0D`
+from the same round. Every cue of both, `12` and `16`, has retail's registers, voice and order, at
+one constant offset, on the recording's steps and on the engine's own clock. The state's queue is
+held from the gate, because the picker drew it from `rand()`.
+
+The wait ahead of an action decides how many frames, and so how many `rand()` draws, the replay makes
+before its first blow. `0x0A` leaves on the first game frame that opens a vsync past the physical
+seek's end. With the wait counted that way the replay's draws are the recording's frame for frame
+through both of Tetsu's blocks and through Rage's string. Grade `capture`.
 
 ### Gimard's field return
 
