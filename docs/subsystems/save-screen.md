@@ -979,6 +979,23 @@ host supplies only the bytes:
   raises the write-failed notice instead of reporting a save that is gone on
   the next launch.
 
+**A card written from two places.** A write stores the whole card image, so
+each host first takes up what another program stored since it mounted the
+card: the window re-reads the file before it lists or writes a card
+(`MountedCard::refresh`), and the page re-inserts a card another tab stored
+(the `storage` event). Without it the second writer drops the first one's
+save.
+
+**What the page never does on its own.** A stored session or card is removed
+only by the player: nothing is evicted to make room, and a store the browser
+refuses answers "Unable to save." A damaged session index is rebuilt from the
+stored saves, and a browser card that no longer decodes is kept under its own
+key when a fresh one takes its place. A page whose browser keeps no site data
+plays, and says under *Memory cards* that its saves end with the page.
+
+Another game's files on an imported card are not offered: a save is one whose
+file name carries a Legaia prefix (`names_a_legaia_save`).
+
 Both read a card block through `MountedCard::save_at`, which refuses a block
 that does not open a save chain.
 

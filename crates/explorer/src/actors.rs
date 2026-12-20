@@ -34,7 +34,7 @@ pub struct Clip {
 }
 
 impl Clip {
-    fn from_anim(label: String, a: &MonsterAnimation) -> Option<Self> {
+    pub(crate) fn from_anim(label: String, a: &MonsterAnimation) -> Option<Self> {
         if a.frame_count == 0 || a.part_count == 0 {
             return None;
         }

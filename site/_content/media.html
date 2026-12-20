@@ -103,6 +103,14 @@
   color: var(--text-muted);
 }
 .audio-prompt h3 { color: var(--accent); margin-bottom: 0.5rem; }
+/* A phone: the tabs wrap instead of breaking their words, and a row's buttons
+   go under its name instead of leaving it a few letters wide. */
+@media (max-width: 560px) {
+  .audio-tabs { flex-wrap: wrap; gap: 0; }
+  .audio-tab { white-space: nowrap; }
+  .audio-list li { grid-template-columns: 2.6rem minmax(0, 1fr); }
+  .audio-list .ai-actions { grid-column: 2; flex-wrap: wrap; }
+}
 </style>
 <script src="js/rom-cache.js"></script>
 <script src="js/disc-info.js"></script>

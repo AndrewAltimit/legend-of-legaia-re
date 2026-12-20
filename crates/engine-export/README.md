@@ -14,7 +14,7 @@ and must never be committed or redistributed.
 - **World glb** (`export_world_glb`) - ground heightfield, terrain tiles and
   placed objects, each draw instanced at its resolved world transform, bound
   placements posed at frame 0 of their object-bind clip.
-- **NPC glbs** (`export_npc_glbs`) - one animated `.glb` per catalogued MAN
+- **NPC glbs** (`export_npc_glbs`, one of them `export_npc_glb`) - one animated `.glb` per catalogued MAN
   placement, with every bone-count-matching clip of the scene bundle baked as
   a named glTF animation.
 - **Animated-prop glbs** (`export_animated_prop_glbs`) - each distinct

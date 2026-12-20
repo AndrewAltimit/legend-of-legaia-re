@@ -1143,6 +1143,7 @@ impl App {
             && !self.explorer.is_analyzing()
             && !self.media.busy()
             && !self.map_building()
+            && !self.actors.reading()
             && !self.updater.busy();
         if !idle && self.explorer.error.is_none() {
             self.settle_since = None;
@@ -2429,7 +2430,7 @@ impl App {
                 "Search by place, kind of data or entry number (Ctrl+F); the arrow keys \
                  walk the list.",
                 "Characters & monsters (Ctrl+2) and Music & movies (Ctrl+3) list the game's \
-                 actors, songs and movies by name; Extract (Ctrl+4) unpacks everything.",
+                 actors, the people of each place, songs and movies by name; Extract (Ctrl+4) unpacks everything.",
             ] {
                 ui.add(egui::Label::new(line).wrap());
             }
@@ -4767,8 +4768,9 @@ impl App {
                                     ),
                                     (
                                         "Characters & monsters",
-                                        "The party with any equipment and every monster, \
-                                         each battle animation and Tactical Art.",
+                                        "The party with any equipment, every monster and the \
+                                         people of each place, with their animations and \
+                                         what they say.",
                                     ),
                                     (
                                         "Music & movies",

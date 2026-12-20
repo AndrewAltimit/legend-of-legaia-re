@@ -1,11 +1,12 @@
-//! The NPC page's **conversation tree**: an NPC's
-//! [`DialogTree`](legaia_engine_field::man_field_scripts::DialogTree) as JSON,
-//! its lines decoded to display text.
+//! An NPC's **conversation tree**
+//! ([`DialogTree`](legaia_engine_field::man_field_scripts::DialogTree)) as
+//! display text: the site's NPC page reads it as JSON ([`tree_json`]),
+//! Explorer as an indented outline ([`outline`]).
 //!
 //! The walk itself is the field kernel's
 //! (`legaia_engine_field::man_field_scripts::placement_dialog_tree`); this
-//! module only renders it. Text is decoded here, in the browser, from the
-//! user's own disc - nothing of it is shipped.
+//! module only renders it. Text is decoded from the user's own disc -
+//! nothing of it is shipped.
 //!
 //! Glyph bytes `0x20..=0x7E` are ASCII. The two-byte escapes become what the
 //! game would print where the page can know it: `0xC1 n` the party member's
@@ -26,6 +27,9 @@ use serde_json::{Value, json};
 pub struct NameTables<'a> {
     pub items: Option<&'a ItemNameTable>,
     pub spells: Option<&'a SpellNameTable>,
+    /// The character a glyph byte past ASCII draws, for a build whose font
+    /// has accented letters; a middle dot stands for what it does not name.
+    pub accents: Option<fn(u8) -> Option<char>>,
 }
 
 /// Default party names for `0xC1 n` (the new-game names; a save can rename
@@ -82,7 +86,7 @@ pub fn line_text(bytes: &[u8], names: NameTables<'_>) -> String {
         match b {
             0x7C => out.push(' '), // the in-line newline glyph
             0x20..=0x7E => out.push(b as char),
-            _ => out.push('\u{00B7}'),
+            _ => out.push(names.accents.and_then(|f| f(b)).unwrap_or('\u{00B7}')),
         }
         i += 1;
     }
@@ -264,6 +268,166 @@ pub fn tree_json(tree: &DialogTree, names: NameTables<'_>) -> Value {
     })
 }
 
+/// What a line of an [`outline`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutlineKind {
+    /// Text on screen, one line of a page.
+    Text,
+    /// The choice, test or talk the deeper lines under it belong to.
+    Arm,
+    /// A side effect, a join back into a path shown above, or an end.
+    Note,
+}
+
+/// One line of an [`outline`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutlineLine {
+    /// Arms it is nested in.
+    pub depth: usize,
+    pub kind: OutlineKind,
+    pub text: String,
+}
+
+/// The whole tree as an indented outline, in the order the NPC page draws
+/// its arms.
+pub fn outline(tree: &DialogTree, names: NameTables<'_>) -> Vec<OutlineLine> {
+    let mut first_lines = std::collections::HashMap::new();
+    page_heads(&tree.nodes, names, &mut first_lines);
+    let mut out = Vec::new();
+    outline_nodes(&tree.nodes, names, &first_lines, 0, &mut out);
+    out
+}
+
+/// The tree's line that stands first in the script, party names filled in: a
+/// person's label. The raw segment scan a label came from drops every escape,
+/// so "Vahn, you're going?" read as ", you're going?".
+pub fn script_first_line(tree: &DialogTree) -> Option<String> {
+    fn scan<'a>(
+        nodes: &'a [DialogNode],
+        first: &mut Option<&'a legaia_engine_field::man_field_scripts::DialogLine>,
+    ) {
+        for n in nodes {
+            match n {
+                DialogNode::Page { lines, .. } => {
+                    for l in lines {
+                        if first.is_none_or(|f| l.lead < f.lead) {
+                            *first = Some(l);
+                        }
+                    }
+                }
+                DialogNode::Choice { options, .. } => {
+                    options.iter().for_each(|o| scan(&o.then, first));
+                }
+                DialogNode::Branch {
+                    taken, otherwise, ..
+                } => {
+                    scan(taken, first);
+                    scan(otherwise, first);
+                }
+                DialogNode::Event { body, .. } => scan(body, first),
+                DialogNode::NextTalk { then, .. } => scan(then, first),
+                DialogNode::Action { .. } | DialogNode::Goto { .. } | DialogNode::End { .. } => {}
+            }
+        }
+    }
+    let mut first = None;
+    scan(&tree.nodes, &mut first);
+    let text = line_text(&first?.bytes, NameTables::default());
+    let text = text.trim();
+    (text.chars().count() >= 2).then(|| text.chars().take(64).collect())
+}
+
+/// Each page's id and first line: what a join back to it is called by.
+fn page_heads(
+    nodes: &[DialogNode],
+    names: NameTables<'_>,
+    out: &mut std::collections::HashMap<usize, String>,
+) {
+    for n in nodes {
+        match n {
+            DialogNode::Page { id, lines, .. } => {
+                if let Some(l) = lines.first() {
+                    out.insert(*id, line_text(&l.bytes, names));
+                }
+            }
+            DialogNode::Choice { options, .. } => {
+                options.iter().for_each(|o| page_heads(&o.then, names, out));
+            }
+            DialogNode::Branch {
+                taken, otherwise, ..
+            } => {
+                page_heads(taken, names, out);
+                page_heads(otherwise, names, out);
+            }
+            DialogNode::Event { body, .. } => page_heads(body, names, out),
+            DialogNode::NextTalk { then, .. } => page_heads(then, names, out),
+            DialogNode::Action { .. } | DialogNode::Goto { .. } | DialogNode::End { .. } => {}
+        }
+    }
+}
+
+fn outline_nodes(
+    nodes: &[DialogNode],
+    names: NameTables<'_>,
+    heads: &std::collections::HashMap<usize, String>,
+    depth: usize,
+    out: &mut Vec<OutlineLine>,
+) {
+    let line = |kind, text: String| OutlineLine { depth, kind, text };
+    for n in nodes {
+        match n {
+            DialogNode::Page { lines, .. } => out.extend(
+                lines
+                    .iter()
+                    .map(|l| line(OutlineKind::Text, line_text(&l.bytes, names))),
+            ),
+            DialogNode::Choice { options, .. } => {
+                for o in options {
+                    let label = line_text(&o.label.bytes, names);
+                    out.push(line(OutlineKind::Arm, format!("Choose \"{label}\"")));
+                    outline_nodes(&o.then, names, heads, depth + 1, out);
+                }
+            }
+            DialogNode::Branch {
+                cond,
+                taken,
+                otherwise,
+                ..
+            } => {
+                out.push(line(
+                    OutlineKind::Arm,
+                    format!("If {}", cond_text(cond, names)),
+                ));
+                outline_nodes(taken, names, heads, depth + 1, out);
+                out.push(line(OutlineKind::Arm, "Otherwise".to_string()));
+                outline_nodes(otherwise, names, heads, depth + 1, out);
+            }
+            DialogNode::Action { action, .. } => {
+                out.push(line(OutlineKind::Note, action_json(action, names).1));
+            }
+            DialogNode::Event { record, body, .. } => {
+                out.push(line(OutlineKind::Arm, format!("Event {record} starts")));
+                outline_nodes(body, names, heads, depth + 1, out);
+            }
+            DialogNode::NextTalk { then, .. } => {
+                out.push(line(OutlineKind::Arm, "Talk again".to_string()));
+                outline_nodes(then, names, heads, depth + 1, out);
+            }
+            DialogNode::Goto { to, .. } => out.push(line(
+                OutlineKind::Note,
+                match to.and_then(|id| heads.get(&id)) {
+                    Some(l) => format!("Goes on at \"{l}\""),
+                    None if to.is_some() => "Goes on as above".to_string(),
+                    None => "Waits here".to_string(),
+                },
+            )),
+            DialogNode::End { reason, .. } => {
+                out.push(line(OutlineKind::Note, end_json(reason).1));
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,5 +441,60 @@ mod tests {
         assert_eq!(line_text(&[b'a', 0xCF, 0x03, b'b'], t), "ab");
         assert_eq!(line_text(&[b'a', 0x7C, b'b'], t), "a b");
         assert_eq!(line_text(&[0xCE, 0x05], t), "[icon]");
+        assert_eq!(line_text(&[b'a', 0x83], t), "a\u{00B7}");
+        let accented = NameTables {
+            accents: Some(|b| (b == 0x83).then_some('\u{00E9}')),
+            ..t
+        };
+        assert_eq!(line_text(&[b'a', 0x83], accented), "a\u{00E9}");
+    }
+
+    /// An arm's lines sit one deeper than the arm, and a join back into a
+    /// page is called by that page's first line.
+    #[test]
+    fn an_outline_nests_arms_and_names_joins() {
+        use legaia_engine_field::man_field_scripts::DialogLine;
+        let page = |id, text: &str| DialogNode::Page {
+            id,
+            pc: 0,
+            style: PageStyle::Box,
+            lines: vec![DialogLine {
+                lead: 0,
+                bytes: text.as_bytes().to_vec(),
+            }],
+        };
+        let tree = DialogTree {
+            record_placement: 0,
+            via_proxy: false,
+            entry: 0,
+            nodes: vec![
+                page(0, "Hello."),
+                DialogNode::NextTalk {
+                    id: 1,
+                    pc: 0,
+                    then: vec![
+                        page(2, "Again?"),
+                        DialogNode::Goto {
+                            id: 3,
+                            pc: 0,
+                            to: Some(0),
+                        },
+                    ],
+                },
+            ],
+            node_count: 4,
+        };
+        let lines: Vec<(usize, String)> = outline(&tree, NameTables::default())
+            .into_iter()
+            .map(|l| (l.depth, l.text))
+            .collect();
+        assert_eq!(script_first_line(&tree).as_deref(), Some("Hello."));
+        let want = [
+            (0, "Hello."),
+            (0, "Talk again"),
+            (1, "Again?"),
+            (1, "Goes on at \"Hello.\""),
+        ];
+        assert_eq!(lines, want.map(|(d, t)| (d, t.to_string())));
     }
 }

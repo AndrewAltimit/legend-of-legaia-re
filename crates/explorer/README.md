@@ -82,6 +82,18 @@ The recent list (also on the start screen) holds up to eight sources, newest
 first (`Settings::remember_recent`); gone paths are pruned, and each has a
 remove button.
 
+## People
+
+Under *People*, `people` lists who stands in a place: the catalog the site's
+NPC page draws (`engine-scene::npc_catalog`), talkers first, over the scene the
+*Map* tab assembles. A row is the first thing the person says, since most have
+no name on the disc, and the search matches anything they say. Under the model
+stands the whole conversation as an outline (`npc_dialog::outline`): the
+choices, the story tests and the next talk, each with its own lines. *Export
+.glb* is `engine-export`'s `export_npc_glb`, the clip they are placed with
+first. A place is read on a worker thread; a scene with no placements is not
+listed.
+
 ## Monster facts
 
 `actors::MonsterFacts` holds what the site's bestiary lists beside a model. The

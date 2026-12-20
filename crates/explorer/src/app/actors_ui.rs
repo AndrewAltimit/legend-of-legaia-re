@@ -1,14 +1,19 @@
 //! The "Characters & monsters" mode: the four party members assembled from
 //! their player files with an equipment picker, the monster archive by name,
-//! and their battle animation clips.
+//! the people of every place with what they say, and their animation clips.
 
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Instant;
 
+use anyhow::Context as _;
 use eframe::egui::{self, RichText};
+use legaia_engine_scene::npc_dialog::{OutlineKind, OutlineLine};
 
 use super::App;
 use super::viewport::Viewport;
 use crate::actors::{self, Actor, CharacterCatalog, MonsterRow};
+use crate::people::{self, Cast, Person, Place};
 use crate::raster::Shading;
 
 /// What is on the stage.
@@ -16,7 +21,36 @@ use crate::raster::Shading;
 pub(crate) enum Pick {
     Character(usize),
     Monster(u16),
+    /// Someone in a place: its scene label and the record that places them.
+    Person(&'static str, u16),
 }
+
+/// The list under the party.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum List {
+    #[default]
+    Monsters,
+    People,
+}
+
+/// The chosen place's people, read off the UI thread.
+enum CastSlot {
+    Reading(&'static str, Receiver<Result<Cast, String>>),
+    Ready(Arc<Cast>),
+    Failed(&'static str, String),
+}
+
+impl CastSlot {
+    fn place(&self) -> &'static str {
+        match self {
+            CastSlot::Reading(p, _) | CastSlot::Failed(p, _) => p,
+            CastSlot::Ready(c) => c.place,
+        }
+    }
+}
+
+/// The place the People list opens on.
+const FIRST_PLACE: &str = "town01";
 
 impl Pick {
     /// The form the settings file and `LEGAIA_EXPLORER_ACTOR` use.
@@ -24,6 +58,7 @@ impl Pick {
         match self {
             Pick::Character(c) => format!("char:{c}"),
             Pick::Monster(id) => format!("monster:{id}"),
+            Pick::Person(place, slot) => format!("person:{place}:{slot}"),
         }
     }
 
@@ -32,6 +67,13 @@ impl Pick {
         match s.split_once(':')? {
             ("monster", id) => id.trim().parse().ok().map(Pick::Monster),
             ("char", slot) => slot.trim().parse().ok().map(Pick::Character),
+            ("person", who) => {
+                let (place, slot) = who.split_once(':')?;
+                Some(Pick::Person(
+                    people::place(place)?,
+                    slot.trim().parse().ok()?,
+                ))
+            }
             _ => None,
         }
     }
@@ -41,6 +83,8 @@ pub(crate) struct ActorView {
     pick: Pick,
     equipped: [u8; 5],
     actor: Result<Actor, String>,
+    /// What a person of a place says, kept while another place is browsed.
+    person: Option<Person>,
     clip: usize,
     frame: usize,
     playing: bool,
@@ -53,6 +97,11 @@ pub(crate) struct ActorsState {
     catalogs: Option<Result<Vec<CharacterCatalog>, String>>,
     monsters: Option<Result<Vec<MonsterRow>, String>>,
     filter: String,
+    /// The list shown under the party; a pick from elsewhere chooses it.
+    list: Option<List>,
+    places: Option<Vec<Place>>,
+    cast: Option<CastSlot>,
+    people_filter: String,
     /// Chosen equipment per party member.
     equipment: [[u8; 5]; 4],
     pub(crate) pick: Option<Pick>,
@@ -69,8 +118,63 @@ impl ActorsState {
     pub(crate) fn forget_disc(&mut self) {
         self.catalogs = None;
         self.monsters = None;
+        self.places = None;
+        self.cast = None;
         self.view = None;
         self.equipment = Default::default();
+    }
+
+    /// The people list is being read (a scripted capture waits).
+    pub(crate) fn reading(&self) -> bool {
+        matches!(self.cast, Some(CastSlot::Reading(..)))
+    }
+
+    /// The list on screen: the pick's, until the reader switches.
+    fn shown_list(&self) -> List {
+        self.list.unwrap_or(match self.pick {
+            Some(Pick::Person(..)) => List::People,
+            _ => List::Monsters,
+        })
+    }
+
+    /// Start reading the people of `place`, unless they are the ones held.
+    fn open_place(&mut self, lib: &Arc<crate::Library>, place: &'static str) {
+        if self.cast.as_ref().is_some_and(|c| c.place() == place) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let lib = Arc::clone(lib);
+        std::thread::spawn(move || {
+            let _ = tx.send(people::cast(&lib, place).map_err(|e| format!("{e:#}")));
+        });
+        self.cast = Some(CastSlot::Reading(place, rx));
+    }
+
+    fn poll_cast(&mut self, ctx: &egui::Context) {
+        let Some(CastSlot::Reading(place, rx)) = &self.cast else {
+            return;
+        };
+        let place = *place;
+        self.cast = Some(match rx.try_recv() {
+            Ok(Ok(c)) => CastSlot::Ready(Arc::new(c)),
+            Ok(Err(e)) => CastSlot::Failed(place, e),
+            Err(TryRecvError::Disconnected) => {
+                CastSlot::Failed(place, "the place could not be read".into())
+            }
+            Err(TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+        });
+    }
+
+    /// The people of `place`, once they are read.
+    fn cast_of(&self, place: &str) -> Option<Result<&Arc<Cast>, &str>> {
+        match self.cast.as_ref().filter(|c| c.place() == place)? {
+            CastSlot::Ready(c) => Some(Ok(c)),
+            CastSlot::Failed(_, e) => Some(Err(e)),
+            CastSlot::Reading(..) => None,
+        }
     }
 
     /// The party members and monsters of `lib` whose name holds `query`.
@@ -137,7 +241,39 @@ impl App {
             st.monsters = Some(actors::monster_rows(&lib).map_err(|e| format!("{e:#}")));
         }
 
-        // Up / Down walk the party, then the monsters the filter shows.
+        let list = st.shown_list();
+        if let Some(Pick::Person(place, _)) = st.pick
+            && st.view.as_ref().is_none_or(|v| Some(v.pick) != st.pick)
+        {
+            st.open_place(&lib, place);
+        } else if list == List::People && st.cast.is_none() {
+            let places = st.places.get_or_insert_with(|| people::places(&lib));
+            let first = places
+                .iter()
+                .find(|p| p.id == FIRST_PLACE)
+                .or(places.first())
+                .map(|p| p.id);
+            if let Some(first) = first {
+                st.open_place(&lib, first);
+            }
+        }
+        st.poll_cast(ui.ctx());
+        let cast = match &st.cast {
+            Some(CastSlot::Ready(c)) => Some(Arc::clone(c)),
+            _ => None,
+        };
+        let people_q = st.people_filter.trim().to_lowercase();
+        let in_cast = |list: List| {
+            let cast = cast.as_ref().filter(|_| list == List::People);
+            cast.into_iter().flat_map(|c| {
+                c.people
+                    .iter()
+                    .filter(|p| p.mentions(&people_q))
+                    .map(|p| (p, Pick::Person(c.place, p.slot)))
+            })
+        };
+
+        // Up / Down walk the party, then the list the filter shows.
         let f = st.filter.to_ascii_lowercase();
         let shown = |r: &&actors::MonsterRow| {
             f.is_empty()
@@ -150,15 +286,20 @@ impl App {
             (Some(Ok(cats)), Some(Ok(rows))) => cats
                 .iter()
                 .map(|c| Pick::Character(c.cslot))
-                .chain(rows.iter().filter(shown).map(|r| Pick::Monster(r.id)))
+                .chain(
+                    rows.iter()
+                        .filter(|r| list == List::Monsters && shown(r))
+                        .map(|r| Pick::Monster(r.id)),
+                )
+                .chain(in_cast(list).map(|(_, p)| p))
                 .collect(),
             _ => Vec::new(),
         };
         let cur = order.iter().position(|p| st.pick == Some(*p));
-        // The search narrows the monsters alone: Down out of it passes over
+        // The search narrows the list alone: Down out of it passes over
         // the party above them to the first match.
         let first_match = super::search_keys(ui, "actors")
-            .then(|| order.iter().position(|p| matches!(p, Pick::Monster(_))))
+            .then(|| order.iter().position(|p| !matches!(p, Pick::Character(_))))
             .flatten();
         let walked = (!ui.egui_wants_keyboard_input() && !order.is_empty())
             .then(|| first_match.or_else(|| super::list_step(ui, cur, order.len() - 1)))
@@ -183,7 +324,76 @@ impl App {
                 ui.colored_label(ui.visuals().error_fg_color, e);
             }
             ui.separator();
-            ui.heading("Monsters");
+            ui.horizontal(|ui| {
+                for (l, name) in [(List::Monsters, "Monsters"), (List::People, "People")] {
+                    let text = RichText::new(name).heading();
+                    if ui.selectable_label(list == l, text).clicked() {
+                        st.list = Some(l);
+                    }
+                }
+            });
+            if list == List::People {
+                let places = st.places.get_or_insert_with(|| people::places(&lib));
+                let here = st.cast.as_ref().map(CastSlot::place);
+                let name = |id: &str| places.iter().find(|p| p.id == id).map_or("", |p| p.name);
+                let mut go = None;
+                egui::ComboBox::from_id_salt("people_place")
+                    .selected_text(here.map_or("Pick a place", name))
+                    .width(ui.available_width())
+                    .height(420.0)
+                    .truncate()
+                    .show_ui(ui, |ui| {
+                        for p in places.iter() {
+                            let row = ui.selectable_label(here == Some(p.id), p.name);
+                            if row.on_hover_text(p.id).clicked() {
+                                go = Some(p.id);
+                            }
+                        }
+                    });
+                if let Some(id) = go {
+                    st.open_place(&lib, id);
+                }
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut st.people_filter)
+                        .id(super::search_id("actors"))
+                        .hint_text("words they say"),
+                );
+                super::clear_on_escape(ui, &field, &mut st.people_filter);
+                match &st.cast {
+                    Some(CastSlot::Failed(_, e)) => {
+                        ui.label("Nobody to show here.");
+                        ui.label(RichText::new(e).weak());
+                    }
+                    Some(CastSlot::Reading(..)) => {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Reading the place...");
+                        });
+                    }
+                    Some(CastSlot::Ready(c)) if c.people.is_empty() => {
+                        ui.label("This place has no people of its own.");
+                    }
+                    _ => {}
+                }
+                egui::ScrollArea::vertical()
+                    .id_salt("people")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                        for (p, pick) in in_cast(list) {
+                            let row = ui.selectable_label(st.pick == Some(pick), &p.label);
+                            if row.clicked() {
+                                st.pick = Some(pick);
+                            }
+                            if walked == Some(pick) {
+                                row.scroll_to_me(None);
+                            } else if reveal == Some(pick) {
+                                row.scroll_to_me(Some(egui::Align::Center));
+                            }
+                        }
+                    });
+                return;
+            }
             let field = ui.add(
                 egui::TextEdit::singleline(&mut st.filter)
                     .id(super::search_id("actors"))
@@ -233,28 +443,49 @@ impl App {
         if let Some(pick) = st.pick {
             let equipped = match pick {
                 Pick::Character(c) => st.equipment[c.min(3)],
-                Pick::Monster(_) => [0; 5],
+                Pick::Monster(_) | Pick::Person(..) => [0; 5],
             };
             let stale = st
                 .view
                 .as_ref()
                 .is_none_or(|v| v.pick != pick || v.equipped != equipped);
-            if stale {
-                let actor = match pick {
-                    Pick::Character(c) => actors::character(&lib, c, equipped),
-                    Pick::Monster(id) => actors::monster(&lib, id),
-                }
-                .map_err(|e| format!("{e:#}"));
+            let built = stale
+                .then(|| match pick {
+                    Pick::Character(c) => Some(actors::character(&lib, c, equipped)),
+                    Pick::Monster(id) => Some(actors::monster(&lib, id)),
+                    // Nothing yet while their place is being read.
+                    Pick::Person(place, slot) => Some(match st.cast_of(place)? {
+                        Ok(c) => c
+                            .person(slot)
+                            .context("nobody stands there on this disc")
+                            .and_then(|p| c.actor(p)),
+                        Err(e) => Err(anyhow::anyhow!("{e}")),
+                    }),
+                })
+                .flatten();
+            if let Some(actor) = built {
+                let actor = actor.map_err(|e| format!("{e:#}"));
+                let person = match pick {
+                    Pick::Person(place, slot) => st
+                        .cast_of(place)
+                        .and_then(Result::ok)
+                        .and_then(|c| c.person(slot).cloned()),
+                    _ => None,
+                };
                 let (clip, frame) = st.pending_pose.take().unwrap_or((0, 0));
                 let mut v = ActorView {
                     pick,
                     equipped,
                     actor,
+                    person,
                     clip,
                     frame,
                     playing: st.view.as_ref().is_some_and(|v| v.playing),
                     since: Instant::now(),
-                    view: Viewport::new(Shading::Textured),
+                    view: match pick {
+                        Pick::Person(..) => Viewport::of_person(),
+                        _ => Viewport::new(Shading::Textured),
+                    },
                 };
                 if let Ok(a) = &mut v.actor {
                     a.pose(clip, frame);
@@ -266,7 +497,7 @@ impl App {
         let mut export: Option<Pick> = None;
         egui::CentralPanel::default().show(ui, |ui| {
             let Some(v) = &mut st.view else {
-                ui.label("Pick a party member or a monster on the left.");
+                ui.label("Pick a party member, a monster or one of a place's people on the left.");
                 ui.label(
                     RichText::new(
                         "The party can wear any equipment you pick. Every battle animation plays or steps \
@@ -283,6 +514,24 @@ impl App {
                     return;
                 }
             };
+            // What they say stands under the model, the reader's height.
+            let person = v.person.as_ref();
+            if let Some(p) = person
+                && !p.talk.is_empty()
+            {
+                let max = (ui.available_height() * 0.6).max(80.0);
+                egui::Panel::bottom("person_talk")
+                    .resizable(true)
+                    .default_size(max * 0.6)
+                    .min_size(60.0)
+                    .max_size(max)
+                    .show(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt(v.pick.key())
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| talk_lines(ui, &p.talk));
+                    });
+            }
             // The name, then the view's tools on one row. A wrapping row put
             // Export on a line of its own under a longer name ("Gold Bison")
             // at the minimum window; when the name and the tools do not fit
@@ -304,7 +553,8 @@ impl App {
             let gap = 6.0 + 2.0 * ui.spacing().item_spacing.x;
             let inline = name_fits_beside_tools(name_w, gap, tools_w, ui.available_width());
             if !inline {
-                ui.heading(&a.label);
+                let name = RichText::new(&a.label).heading();
+                ui.add(egui::Label::new(name).truncate());
             }
             ui.horizontal(|ui| {
                 if inline {
@@ -312,7 +562,15 @@ impl App {
                     ui.separator();
                 }
                 let tools = ui.horizontal(|ui| {
-                    v.view.controls(ui, "texel x colour / 128 from the actor's own battle VRAM band");
+                    v.view.controls(
+                        ui,
+                        match v.pick {
+                            Pick::Person(..) => {
+                                "texel x colour / 128, from the textures the game loads for this place"
+                            }
+                            _ => "texel x colour / 128 from the actor's own battle VRAM band",
+                        },
+                    );
                     if ui
                         .button("Export .glb...")
                         .on_hover_text("Save this model with its animation clips as glTF binary (Ctrl+E)")
@@ -422,6 +680,9 @@ impl App {
                          over the party.",
                     );
             }
+            if let Some(p) = person {
+                ui.add(egui::Label::new(RichText::new(&p.about).weak()).wrap());
+            }
             if !a.clips.is_empty() {
                 v.clip = v.clip.min(a.clips.len() - 1);
                 let mut changed = false;
@@ -524,10 +785,11 @@ impl App {
             let name = match pick {
                 Pick::Character(c) => format!("{}.glb", crate::actors::character_label(c)),
                 Pick::Monster(id) => format!("monster_{id:03}.glb"),
+                Pick::Person(place, slot) => format!("npc_{place}_{slot:02}.glb"),
             };
             let equipped = match pick {
                 Pick::Character(c) => Some(self.actors.equipment[c.min(3)]),
-                Pick::Monster(_) => None,
+                Pick::Monster(_) | Pick::Person(..) => None,
             };
             if let Some(out) = self.export_target(&name, "glb") {
                 let lib = std::sync::Arc::clone(&lib);
@@ -538,6 +800,14 @@ impl App {
                             actors::character_glb(&lib, c, equipped)?
                         }
                         (Pick::Monster(id), _) => actors::monster_glb(&lib, id)?,
+                        (Pick::Person(place, slot), _) => {
+                            let c = match cast.filter(|c| c.place == place) {
+                                Some(c) => c,
+                                None => Arc::new(people::cast(&lib, place)?),
+                            };
+                            let who = c.person(slot).context("nobody stands there on this disc")?;
+                            c.glb(who)?
+                        }
                         (Pick::Character(_), None) => unreachable!("set with the pick"),
                     };
                     crate::export::bytes(&glb, &out)?;
@@ -545,6 +815,23 @@ impl App {
                 });
             }
         }
+    }
+}
+
+/// A conversation as indented lines: what is said brightest, the choices
+/// and tests that lead to it in the links' colour, the rest weak.
+fn talk_lines(ui: &mut egui::Ui, talk: &[OutlineLine]) {
+    const INDENT: f32 = 14.0;
+    for l in talk {
+        ui.horizontal(|ui| {
+            ui.add_space(l.depth as f32 * INDENT);
+            let text = match l.kind {
+                OutlineKind::Text => RichText::new(&l.text).strong(),
+                OutlineKind::Arm => RichText::new(&l.text).color(ui.visuals().hyperlink_color),
+                OutlineKind::Note => RichText::new(&l.text).weak().italics(),
+            };
+            ui.add(egui::Label::new(text).wrap());
+        });
     }
 }
 
@@ -616,10 +903,18 @@ mod tests {
 
     #[test]
     fn a_pick_round_trips_its_settings_form() {
-        for p in [Pick::Character(2), Pick::Monster(10)] {
+        let person = Pick::Person(crate::people::place("town01").unwrap(), 7);
+        for p in [Pick::Character(2), Pick::Monster(10), person] {
             assert_eq!(Pick::parse(&p.key()), Some(p));
         }
-        for bad in ["", "monster", "monster:x", "npc:1"] {
+        for bad in [
+            "",
+            "monster",
+            "monster:x",
+            "npc:1",
+            "person:town01",
+            "person:nowhere:3",
+        ] {
             assert_eq!(Pick::parse(bad), None, "{bad}");
         }
     }

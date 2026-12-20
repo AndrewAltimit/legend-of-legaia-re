@@ -1239,7 +1239,7 @@ instead of the scene's and are routed to the characters page
 (`special_count`). Off-map "hidden" spawns are script-gated story actors,
 fully resolvable, so they *are* listed - flagged `conditional`.
 
-### Conversation trees (`npc_dialog`)
+### Conversation trees (`engine-scene::npc_dialog`)
 
 `field_npc_dialog_tree_json(catalog_idx)` is the actor's whole conversation,
 not the one line the card shows. The walk is the field kernel's
@@ -1266,7 +1266,8 @@ script the dialog SM `FUN_80039B7C` would run:
   instruction the decoder cannot size ends its path as `undecoded`, never
   guessed past.
 
-`npc_dialog::tree_json` renders it, decoding lines in the browser from the
+`npc_dialog::tree_json` renders it (`npc_dialog::outline` is the same tree as
+Explorer's indented lines), decoding lines in the browser from the
 loaded disc (`0xC1` default party names, `0xC2` / `0xC3` / `0xC4` item and
 spell names from the disc's SCUS tables). Retail stores no speaker per line:
 an actor's own pages are that actor's, and the page labels only balloons and

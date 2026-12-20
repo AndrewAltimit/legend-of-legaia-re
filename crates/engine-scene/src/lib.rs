@@ -24,6 +24,7 @@ pub mod man_census;
 pub mod mesh_memo;
 pub mod model_bank;
 pub mod npc_catalog;
+pub mod npc_dialog;
 pub mod overlay_loader;
 pub mod scene;
 pub mod scene_arrivals;

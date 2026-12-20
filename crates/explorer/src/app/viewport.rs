@@ -49,6 +49,20 @@ impl Viewport {
         }
     }
 
+    /// A view of a person of a place: field models face `-Z`, the other way
+    /// from the battle ones.
+    pub fn of_person() -> Self {
+        let cam = Camera {
+            yaw: 0.5,
+            ..Camera::default()
+        };
+        Self {
+            cam,
+            home: cam,
+            ..Self::new(Shading::Textured)
+        }
+    }
+
     /// A view over a place ([`Self::over`]).
     pub fn over_place() -> Self {
         Self {

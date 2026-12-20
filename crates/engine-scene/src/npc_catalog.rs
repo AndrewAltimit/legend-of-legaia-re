@@ -211,7 +211,10 @@ pub fn catalog_scene_npcs(
             PlacementKind::Npc { dialog_inline, .. } => (
                 "talk",
                 None,
-                dialog_inline.as_deref().and_then(dialog_label),
+                dialog_tree
+                    .as_ref()
+                    .and_then(crate::npc_dialog::script_first_line)
+                    .or_else(|| dialog_inline.as_deref().and_then(dialog_label)),
             ),
             PlacementKind::Plain => ("prop", None, None),
         };

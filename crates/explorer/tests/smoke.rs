@@ -526,6 +526,57 @@ fn real_disc_battle_actors_and_scene_textures() {
     let _ = psx_tim::write_png(&out.join("scene.png"), 200, 200, &scene);
 }
 
+/// The people of a place: each draws from the place's own textures, the
+/// clip-bearing ones move, the talkers' words are read, and one exports.
+#[test]
+fn real_disc_people_of_a_place() {
+    use legaia_explorer::people;
+    use legaia_explorer::raster::{self, Camera, Shading};
+    let Some(bin) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN not set; skipping explorer people test");
+        return;
+    };
+    let lib = legaia_explorer::Library::open(&bin).expect("open disc");
+    let places = people::places(&lib);
+    assert!(places.len() > 50, "{} places", places.len());
+    let rim = places.iter().find(|p| p.id == "town01").expect("Rim Elm");
+    let cast = people::cast(&lib, rim.id).expect("town01 cast");
+    assert!(cast.people.len() > 20, "{} people", cast.people.len());
+    let talkers = cast.people.iter().filter(|p| !p.talk.is_empty()).count();
+    assert!(talkers > 10, "{talkers} talkers");
+    let mut moving = 0;
+    for p in &cast.people {
+        let a = cast
+            .actor(p)
+            .unwrap_or_else(|e| panic!("{}: {e:#}", p.label));
+        moving += usize::from(a.clips.iter().any(|c| c.frames.len() > 1));
+        let (covered, textured) = a.model.texture_coverage(&a.vram);
+        assert_eq!(covered, textured, "{}: a triangle has no texture", p.label);
+        let img = raster::render(
+            &a.model,
+            &a.vram,
+            Camera::default(),
+            Shading::Textured,
+            120,
+            120,
+        );
+        let drawn = img.as_chunks::<4>().0.iter().filter(|c| c[3] != 0).count();
+        assert!(drawn > 100, "{}: {drawn} pixels", p.label);
+        let named = cast.person(p.slot).map(|q| &q.about);
+        assert_eq!(named, Some(&p.about), "a slot names one person");
+    }
+    assert!(moving > 10, "{moving} people move");
+    let glb = cast.glb(&cast.people[0]).expect("glb");
+    assert_eq!(&glb[..4], b"glTF");
+    // No place in the list fails to open.
+    use rayon::prelude::*;
+    let failed: Vec<String> = places
+        .par_iter()
+        .filter_map(|p| Some(format!("{}: {:#}", p.id, people::cast(&lib, p.id).err()?)))
+        .collect();
+    assert!(failed.is_empty(), "{failed:?}");
+}
+
 /// Every song the list names performs: it has sound in it and an end.
 #[test]
 fn real_disc_songs_perform() {
