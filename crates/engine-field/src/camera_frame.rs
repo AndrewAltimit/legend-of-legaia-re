@@ -401,6 +401,16 @@ pub fn prim_link_entries(mode: SceneMode) -> bool {
     )
 }
 
+/// Whether an actor's drop-shadow cells test at their own link
+/// (`World::field_drop_shadows`' `link_order`) where the mode's primitives
+/// draw at theirs: a field scene and the overworld, whose actors reach
+/// `FUN_8001C394` through the same `FUN_8001B964`. On
+/// `sebucus_overworld_resident` the near cells stand on entry `274` and the
+/// landmark quad under them on `273`, so the landmark covers them.
+pub fn shadow_links_by_entry(mode: SceneMode) -> bool {
+    matches!(mode, SceneMode::Field | SceneMode::WorldMap)
+}
+
 /// The ordering-table shift byte `0x1F8003A4` on the overworld: `3` in the
 /// catalogued overworld states (`keikoku_chest_preload`), as on the field.
 pub const OVERWORLD_OT_SHIFT: u32 = 3;

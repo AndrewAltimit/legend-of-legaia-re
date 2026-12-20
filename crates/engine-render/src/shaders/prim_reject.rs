@@ -644,6 +644,15 @@ fn gte_eye_point(v: vec3<f32>, ground: bool) -> vec3<f32> {
     return floor(vec3<f32>(dot(r0, v), dot(r1, v), dot(r2, v)) + GTE_FLOAT_SLACK) + t;
 }
 
+// The build offset every entry of the overworld's curvature table carries once
+// the map display has rebuilt it (`overworld_curvature::REBUILD_BIAS`), while
+// the GTE's registers are staged (`gte_eye.w`): retail adds the entry to the
+// `SY` word, after the divide. Folded into the clip matrix, as a frame without
+// the registers takes it, it left the `y` row off whole entries.
+fn overworld_table_rows() -> f32 {
+    return gte_eye_word().w;
+}
+
 // One corner as the packet holds it: the GTE's screen point of the vertex,
 // then the overworld bend's whole rows on its `SY`, the order the overworld
 // leaves run them in. Off a retail camera (`gte_sat_params()` zero) the bend
@@ -656,7 +665,7 @@ fn gte_place_clip(v: vec3<f32>, ground: bool) -> vec4<f32> {
     }
     let e = gte_eye_point(v, ground);
     let c = gte_saturate_clip(clip, e);
-    let rows = overworld_curve_rows(e.z / p.x, u.flags.w);
+    let rows = overworld_curve_rows(e.z / p.x, u.flags.w) + overworld_table_rows();
     return vec4<f32>(c.x, c.y - rows * (2.0 / 240.0) * c.w, c.z, c.w);
 }
 
@@ -677,7 +686,7 @@ fn gte_place_prim(
     }
     let e = gte_eye_point(v, ground);
     let placed = gte_saturate_prim(clip, e, c0, c1, c2, c3);
-    let rows = overworld_curve_rows(e.z / p.x, u.flags.w);
+    let rows = overworld_curve_rows(e.z / p.x, u.flags.w) + overworld_table_rows();
     return vec4<f32>(placed.x, placed.y - rows * (2.0 / 240.0) * placed.w, placed.z, placed.w);
 }
 

@@ -108,7 +108,7 @@ impl Renderer {
             let [fx, fy, fz] = c.focus.map(|v| v as f32);
             let [ex, ey, ez] = c.eye.map(|v| v as f32);
             u.gte_focus = [fx, fy, fz, 1.0];
-            u.gte_eye = [ex, ey, ez, 0.0];
+            u.gte_eye = [ex, ey, ez, self.overworld_curve_bias.get()];
         }
         u.ground_drop = self.ground_drop.get();
         u.ground_drop[1] = self.dither_cut.get().map_or(0.0, |(_, depth)| depth);
@@ -403,8 +403,13 @@ impl Renderer {
             0.0,
             self.overworld_curve.get(),
         ];
-        let curve_bias = self.overworld_curve_bias.get();
         let gte_camera = self.active_gte_camera();
+        // With the GTE's registers staged the vertex stage adds the rows to
+        // the whole `SY` (`overworld_table_rows`), as retail's leaves do.
+        let curve_bias = match gte_camera {
+            Some(_) => 0.0,
+            None => self.overworld_curve_bias.get(),
+        };
         // `LEGAIA_DIAG_GTE_DRAWS=<path>`: each draw's clip matrix in and the
         // whole-register matrix out, rewritten every frame (the host pair's
         // per-draw diff against the page).
