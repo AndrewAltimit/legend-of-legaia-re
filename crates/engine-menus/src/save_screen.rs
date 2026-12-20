@@ -746,6 +746,31 @@ impl SaveScreenFlow {
         })
     }
 
+    /// Whether the cell `request` writes still holds what the grid showed the
+    /// player, checked against the card as it stands `now` (the host's own
+    /// block read, after it took up what another window or tab wrote). A cell
+    /// with no save in it now is always writable: nothing there is lost.
+    ///
+    /// `false` when the cell holds a save the grid did not list. The host then
+    /// writes nothing and answers the request with a failure; the listing is
+    /// dropped, so the grid the failure returns to shows that save.
+    pub fn picked_cell_is_as_listed(&mut self, request: SaveCommit, now: &[SlotSnapshot]) -> bool {
+        let cell = usize::from(request.cell);
+        let Some(held) = now.get(cell).filter(|b| b.present) else {
+            return true;
+        };
+        let listed = match &self.blocks {
+            Some((port, blocks)) if *port == request.port => blocks.get(cell),
+            // No grid was up (the flat rack): nothing to compare with.
+            _ => return true,
+        };
+        if listed == Some(held) {
+            return true;
+        }
+        self.blocks = None;
+        false
+    }
+
     /// Answer [`Self::save_request`]: report the write's result to the beat
     /// (the result line reads "Save successful." or "Unable to save.") and,
     /// on success, drop the port's block cache so the grid re-reads the card

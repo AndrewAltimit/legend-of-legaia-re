@@ -35,6 +35,19 @@ fn refresh_card_files(cards: [Option<&mut MountedCard>; 2]) {
     }
 }
 
+/// Take up what another program wrote to the cards just before a Save, and
+/// answer whether the save may go ahead: not when the picked cell now holds a
+/// save the open grid did not list (a second window filled it meanwhile).
+pub(super) fn refresh_for_save(
+    mut cards: [Option<&mut MountedCard>; 2],
+    flow: &mut legaia_engine_menus::save_screen::SaveScreenFlow,
+    commit: legaia_engine_menus::save_screen::SaveCommit,
+) -> bool {
+    refresh_card_files(cards.each_mut().map(|c| c.as_deref_mut()));
+    let ports = cards.each_ref().map(|c| c.as_deref());
+    flow.picked_cell_is_as_listed(commit, &card_port_blocks(ports, commit.port))
+}
+
 impl PlayWindowApp {
     /// Drive [`legaia_engine_menus::save_screen::SaveScreenFlow`] for the
     /// pause menu's Load / Save sub-screen when it is open this frame, and
@@ -105,7 +118,19 @@ impl PlayWindowApp {
     /// through the kernel the browser rack writes with, then the card back to
     /// its file. `true` when the bytes are down.
     fn write_save_commit(&mut self, commit: legaia_engine_menus::save_screen::SaveCommit) -> bool {
-        self.refresh_cards();
+        if !refresh_for_save(
+            [self.port1_card.as_mut(), self.card.as_mut()],
+            &mut self.save_flow,
+            commit,
+        ) {
+            log::warn!(
+                "save screen: port {} save {} was written by another program since it was listed; \
+                 nothing written",
+                commit.port + 1,
+                commit.cell + 1
+            );
+            return false;
+        }
         let resume = self.session.current_resume();
         let sf = self.session.host.world.save_full();
         let index = self.session.host.index.clone();
