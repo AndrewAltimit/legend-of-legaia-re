@@ -4664,7 +4664,15 @@ div.play-vis-head { cursor: default; }
         apply();
       };
       const countPads = () => (typeof window.legaiaPadCount === 'function' ? window.legaiaPadCount() : 0);
-      const padsChanged = () => { vis.setControllers(countPads(), rules); apply(); };
+      const padsChanged = () => {
+        const away = vis.hidden;
+        vis.setControllers(countPads(), rules);
+        /* A pulled controller brings the pad back where a finger is the only
+         * other way to play; a desktop has its keyboard, and the pad came up
+         * over the picture there. A touch still brings it back. */
+        if (!vis.controllers && away && !LegaiaTouchPad.wantedByDefault()) vis.hidden = true;
+        apply();
+      };
       window.addEventListener('gamepadconnected', padsChanged);
       window.addEventListener('gamepaddisconnected', padsChanged);
       window.addEventListener('legaia-pad-press', () => { vis.padUsed(rules); apply(); });
