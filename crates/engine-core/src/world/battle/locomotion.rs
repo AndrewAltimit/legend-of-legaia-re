@@ -194,6 +194,17 @@ impl World {
         Some([f32::from(x), f32::from(y), f32::from(z)])
     }
 
+    /// [`Self::battle_display_trio`] as the last draw stored it, the height
+    /// `+0x3E` included: the pass's module tick may have moved the body
+    /// (`+0x36`) since. The live height where no draw has stored one.
+    pub(in crate::world) fn battle_stored_trio(&self, slot: usize) -> Option<[f32; 3]> {
+        let mut trio = self.battle_display_trio(slot)?;
+        if let Some(h) = self.actors[slot].battle.seat_height {
+            trio[1] = f32::from(h);
+        }
+        Some(trio)
+    }
+
     /// The trio the value readout anchors seat `slot`'s numeral on: the
     /// display trio the previous pass's draw stored
     /// ([`legaia_engine_battle_loop::battle_state::BattleState::readout_trios`]), the live one when no
@@ -1663,6 +1674,19 @@ mod tests {
         assert_eq!(w.battle_pre_separation_live(0), Some((-481, 822)));
         w.battle.drift_frame = Some(frame + 1);
         assert_eq!(w.battle_pre_separation_live(0), Some((-482, 819)));
+    }
+
+    /// A number reads the height the last draw stored (`lhu 0x3E` at
+    /// `0x801DF780`), not the one a cast module has moved the body to since.
+    #[test]
+    fn a_numerals_trio_holds_the_height_the_last_draw_stored() {
+        let mut w = battle_world();
+        w.actors[1].battle.seat = Some((40, 50));
+        w.actors[1].move_state.world_y = -600;
+        w.refresh_battle_body_pairs();
+        w.actors[1].move_state.world_y = -480;
+        let stored = w.battle_stored_trio(1).unwrap();
+        assert_eq!(w.battle_display_trio(1).unwrap()[1] - stored[1], 120.0);
     }
 
     /// The draw stores a body pair only for a body it draws
