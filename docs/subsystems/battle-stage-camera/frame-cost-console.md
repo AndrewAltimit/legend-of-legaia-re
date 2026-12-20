@@ -140,4 +140,35 @@ Mednafen recordings of five decode passes sit `11` to `50` hblanks over the mode
 reasons outside the decode ([measurements](frame-cost-case-notes.md#decode-passes-on-mednafen)).
 Grade `capture` for the passes, the emulator's source for the model.
 
-A shout's commands load its own pass from its seek's end, and the port times them there. No console has been timed ([its frame cost](../../reference/open-rev-eng-threads.md#a-real-consoles-frame-cost)): on hardware the rate is Mednafen's model of the cache.
+A shout's commands load its own pass from its seek's end, and the port times them there. No console has been timed ([its frame cost](#a-real-consoles-frame-cost)): on hardware the rate is Mednafen's model of the cache.
+
+<a id="a-real-consoles-frame-cost"></a>
+## What a recording from hardware would settle
+
+The port can price frames on PCSX-Redux's timing or on Mednafen's, and the two differ. No console has been recorded, so which of them hardware matches is an [open question](../../reference/open-rev-eng-threads.md#battle--rendering). A frame's entry is `max(cpu, dma + draw of the previous pass's table)`, counted from one vsync. Grade `capture`.
+
+| Half | State |
+|---|---|
+| GPU | Modelled on the v2 GPU's measured costs with no free constant. It reads Mednafen's waits to `8` hblanks at the median ([cost of a frame on a console](#what-a-real-consoles-frame-costs)). |
+| CD | PCSX-Redux's response time on the films, and psx-spx's average for a console in play ([the CD stop watch](frame-cost-cd.md#the-cd-stop-watch)). |
+| CPU | Two cycles an instruction on PCSX-Redux; the R3000's cache, load and GTE timing on Mednafen. Whether hardware runs at Mednafen's rate is not known. |
+
+### Console clock against the emulators
+
+The retail interpreter's console clock prices the GTE as Mednafen does: a command runs its latency beside the CPU, and the next GTE access waits for it to finish. On that clock a battle pass's CPU window reads `.93` of its PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states), and `.85` without the latency ([a pass's window](../../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)).
+
+The ratio varies by routine, from `.64` for the ground grid to `1.39` for a culled primitive. A Mednafen film's frames, seated in the interpreter, read Mednafen's CPU word on that clock to about a hblank, with eighteen hblanks of interrupts a blank ([a Mednafen frame in the interpreter](../../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)). The engine prices both timings on it ([the console clock](#the-consoles-clock)), so nothing is left to explain on Mednafen's side. Grade `capture`.
+
+### GPU wait
+
+The GPU half counts what retail links. On `player_steal_skeleton_pre` (a Mednafen film, `frame-cost-film.py --ram-out`) the GPU limits the `0x1E` frames after Vahn's first shout. The CPU ends at `495`, `495` and `416` hblanks and the entries read `546`, `520` and `516`. The wait on Mednafen's rules, over a table of `2368..2378` polygons, reads `511..512`.
+
+Retail's table links the bodies' faces whose `NCLIP` is zero, because the leaves cull a negative area only ([the dispatch table](../renderer.md#per-prim-dispatch-table-fun_80043390)). On one frame they are `172` of `1042` body packets. The host's drawn meshes leave them out, so the wait is priced on the census's linked packets ([the GPU wait on the census's packets](frame-cost-gpu.md#the-gpu-wait-on-the-censuss-packets)). The stage, grid and effects are still counted from the host's draws. Grade `capture`.
+
+### Cues of the steal
+
+The steal's ring cues agree with Mednafen's timing. A cue keys on the first blank after its drain. The art commit's pass carries the commit's own work beside its `"ME"` decode, so it takes three vsyncs at step `2`, as retail's does. Every ring cue of the steal keys on retail's vsync on the port's own clock, and its `cast` reads `.986` ([the steal's frames](../audio/pcm-drive.md#the-steals-frames-stand-on-a-rung), [settled](../../reference/re-settled-threads/battle/timing.md#threads)). Grade `capture` + `disassembly`.
+
+### Next step
+
+Log a real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC` through a full party's strike and a cast's voice, which decides both the CPU and the CD half. A strike with an art's commit in it would also read the [`"ME"` decode](#the-me-reader-on-the-consoles-clock).

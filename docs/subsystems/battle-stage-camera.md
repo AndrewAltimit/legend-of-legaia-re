@@ -79,7 +79,11 @@ One dispatcher, `FUN_801D5854`, picks one of ten framings per frame and a tween 
 - [Frame step: the CD's share](battle-stage-camera/frame-cost-cd.md) - the CD stop watch, a line's clamp, an arts shout's seek, read and window, the polls' law, ring builds and the CD timing machine.
 - [Frame step: the GPU wait and a frame's draw load](battle-stage-camera/frame-cost-gpu.md) - the GPU frame-step source, the GPU wait on the census's packets, draw load, keyframe decodes, ghosts and heavy hit frames.
 - [Frame step: the arm step table and the action SM's cadence](battle-stage-camera/arm-step-table.md) - the per-arm step table, how arms read as a cost on two emulators, and the action SM's cadence.
+- [Frame step: the per-fight offset](battle-stage-camera/frame-cost-fight-offset.md) - why a fight's frames are priced high or low as a whole, the ends of battles, and the regrounded price. Case notes of an open question.
+- [Frame step: the party arts' films](battle-stage-camera/frame-cost-arts-films.md) - the passes of the arts films that miss retail's step, and what each pricing term adds.
+- [Frame step: summon frames](battle-stage-camera/frame-cost-summon-films.md) - a full party's cost on a summon, a summon's opening on Mednafen, and frames that outlast their step.
 - [Frame cost: case notes](battle-stage-camera/frame-cost-case-notes.md) - the recordings, film scores and trials behind the frame-cost pages.
+- [Battle camera: films against retail](battle-stage-camera/camera-film-notes.md) - the camera's error by film set, and the casts that had a cause of their own.
 - [Battle camera: screen shake, the smooth camera and world scale](battle-stage-camera/camera-shake-smooth.md) - screen shake, the smooth battle camera enhancement and the 4x world scale.
 
 ## Field-to-battle intro presentation

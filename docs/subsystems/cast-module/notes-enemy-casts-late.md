@@ -509,3 +509,13 @@ The seats land on the caller's frame, as [Gilium's and Juggernaut's](notes-summo
 The salmon fades of arms 3..5 spawn inside the part walk, which runs after the pass has ticked its fade actors. Each therefore first steps and first draws on the next pass, the frame after the HP falls (`ScreenFxState::module_fades_next_pass`). Added at once, the flash would come up a pass ahead of retail's on all three sweeps: the film's arms 11, 14 and 18 read `.992` / `.983` / `.992` with the delay and `.961` / `.955` / `.947` without.
 
 Each arm is held to the module image by the [differential](../../tooling/retail-kernel-differential.md). The cast's [film](../../tooling/cast-sequence-oracle/seru-set.md#evil-seru-magic) reads `.788` with the calls run and `.672` without. Grade `disassembly`.
+
+### Sky under the white fade
+
+One arm-28 frame of the film has a sky one 5-bit step brighter in the port. At vsync `4488` retail reads `30` over rows `0..22` and the port `31`. The cause is [not known](../../reference/open-rev-eng-threads.md#battle--rendering), and it is narrowed to one layer:
+
+- No opaque stage primitive reaches those rows under that shot.
+- The ordering tables of the RAM images (`captures/film-retail/_w84-s2f/esm_ram`) link the white fade quad (`0x2B`, level `241`, which gives `30` over a cleared buffer) and, from `4486`, one additive textured quad (`0x3E`, page `0x36`).
+- The buffer on display at `4488` holds `30` and reads `31` a frame later.
+
+The next thing to compare is the `0x3E` quad's first drawn frame: its packet in the tables at `4486` and `4489` and the buffer rows from `244` between them, against the pass the port first draws it on. Grade `capture`.

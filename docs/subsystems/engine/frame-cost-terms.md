@@ -11,7 +11,7 @@ The box term, the actor and placed outcomes and the object paths are on together
 - **An arc's columns.** `FUN_80028158`'s vertex loop runs over every column of the ring an arc is cut from (`0x800285E8..0x8002886C`), its packet loop over the arc's packets only (`0x800282E4..0x800282F4`): a drawn plain shape-`0` build costs `2260` a part, `233` a column and `381` a packet, which prices Zeto's one-packet arcs at `17799..24793` cycles rather than a packet's `3059`, and a plain ring at its packets.
 
 With these and the loaded frames' own law ([span of a loaded frame](../cutscene/record-pacing.md#a-loaded-frames-span)), every field cost term is on by default.
-The cutscene set's totals (summed `|last|`, widest, camera vsyncs off) and the films that still part from retail are read in [the cutscene thread](../../reference/open-rev-eng-threads.md#the-cutscene-films-that-end-off-retail); the ceilings CI holds them to are in `scripts/ci/cutscene-baseline.json`, and the field-sound films' in `scripts/ci/field-sound-baseline.json`.
+The cutscene set's totals (summed `|last|`, widest, camera vsyncs off) and the films that still part from retail are read in [the cutscene thread](../cutscene/film-pacing-notes.md); the ceilings CI holds them to are in `scripts/ci/cutscene-baseline.json`, and the field-sound films' in `scripts/ci/field-sound-baseline.json`.
 Where the terms still miss, the miss sits on the `0x2D0` rung: `uru` `P2[32]`'s final shot, which retail's frames cross every other frame (`718..725`), is priced from the tinted bodies' primitive outcomes, whose clip on the state at vsync `1458` runs `72` cursor steps behind retail's (`104392` cycles against `91034` on one body).
 
 ### A frame's interrupts

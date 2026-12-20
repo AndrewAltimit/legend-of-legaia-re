@@ -20,6 +20,7 @@ This page covers what a module is, the list of modules, and how an action reache
 | [Notes: summon-creature directors](cast-module/notes-summon-creatures.md) | What the evolved and high summons share, then one section per creature. |
 | [Notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md) | How the summon directors create effects, then Horn, Gilium, Palma, Mule and Juggernaut. |
 | [Notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md) | Rules the monster casts share, then Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle. |
+| [Notes: Seru films on retail's steps](cast-module/notes-seru-films.md) | Which arms of the player's Seru films scored low against the recordings, and whether the port, the recording or the comparison was the cause. |
 | [Notes: enemy cell stagers and late monster casts](cast-module/notes-enemy-casts-late.md) | The enemy cells' stagers, Cross Beam, Scythe Wind, Chaos Flare, Fatal Decision, Terror Scream, Death Game and Evil Seru Magic. |
 | [Camera](cast-module/camera.md) | The two camera kernels, the summon-band camera and the capture band's spawns. |
 | [The capture-band camera](cast-module/camera-capture-band.md) | Capture-band framings, row sweeps and the names of the split casts. |
@@ -294,6 +295,7 @@ Per-module notes, grouped by family:
 - [Module notes: summon-creature directors](cast-module/notes-summon-creatures.md)  - what the evolved and high summons share, then one section per creature.
 - [Module notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md)  - how the summon directors create effects, then Horn, Gilium, Palma, Mule and Juggernaut.
 - [Module notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md)  - rules the monster casts share, then Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle.
+- [Module notes: Seru films on retail's steps](cast-module/notes-seru-films.md) - which arms of the Seru films scored low, and whether the port, the recording or the comparison was the cause.
 - [Module notes: enemy cell stagers and late monster casts](cast-module/notes-enemy-casts-late.md) - the enemy cells' stagers, Cross Beam, Scythe Wind, Chaos Flare, Fatal Decision, Terror Scream, Death Game and Evil Seru Magic.
 
 ## Camera

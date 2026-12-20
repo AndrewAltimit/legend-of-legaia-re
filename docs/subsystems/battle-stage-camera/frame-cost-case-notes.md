@@ -537,7 +537,7 @@ and `106` hblanks for `34` packets the unit prices `43`. Retail's ring shows it:
 entries run `688`, `714`, `681`, `687`, `659`, `675` from the frame whose cursor first stands on a
 keyframe. Those are the frames retail's ring clamps, or holds near the clamp, that the census
 prices `636..701` on the packet unit ([the arts
-thread](../../reference/open-rev-eng-threads.md#the-party-arts-frame-cost)): `45` to `95` hblanks
+thread](frame-cost-arts-films.md)): `45` to `95` hblanks
 under retail from the pass the trail reaches its second ghost. With the sweep priced the census
 reads `753`, `774`, `713`, `685`, `702`, `676` across retail's `769`, `798`, `725`, `716`, `688`,
 `714` (the clamped entries read off the `--cd-trace` recording's cost word), and what is left is
@@ -1092,7 +1092,7 @@ triangles the seat draws (`143` for Vahn) the one-ghost frames read `4`.
 Super Ironhead with one Theeder left alive costs `442` bare and `615` to `647` under both ghosts,
 and Sonic Javelin's return frames cost `665` to `714` under both. Super Ironhead's film runs
 retail's step on all but `2` of its `223` frames, both within `25` hblanks of an edge ([the party
-arts' frame cost](../../reference/open-rev-eng-threads.md#the-party-arts-frame-cost)). Grade
+arts' frame cost](frame-cost-arts-films.md)). Grade
 `capture`.
 
 ### Cut of a spent line

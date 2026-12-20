@@ -192,7 +192,7 @@ vsync and rests from `163`, and from there the two agree until the `0x51` rise. 
 ramp comes from the cast's frame step and not from its read. The side-band stage drops on tick
 `83` where retail's drops on vsync `94`, and on the recording's own steps (`cast_steps`) it drops
 on `93` with the module's phase `2` on `117` against `118`. The flash of `0x34` falls to step `2`
-early ([open thread](../../reference/open-rev-eng-threads.md#a-summons-opening-on-mednafen)).
+early ([open thread](../battle-stage-camera/frame-cost-summon-films.md#a-summons-opening-on-mednafen)).
 
 Glare ducks on neither side: its fight leaves `ctx[+0x287]` clear, the gate of the capture band's
 duck (`0x801E4F94`, `0x801E5058`).

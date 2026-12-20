@@ -600,7 +600,7 @@ and hurts others (camera vsyncs off retail):
 
 `uru_field_run`'s ring was saved on the interpreter and reads `7` hblanks over the recompiler's
 films ([the cutscene
-films](../reference/open-rev-eng-threads.md#the-cutscene-films-that-end-off-retail)). On the
+films](../subsystems/cutscene/film-pacing-notes.md)). On the
 films' own level the model prices their heavy beats `10..13` under, which the ring's level hides.
 
 ### Walk-region box
