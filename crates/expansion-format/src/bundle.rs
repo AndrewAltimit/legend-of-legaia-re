@@ -187,10 +187,7 @@ pub fn is_bundle(bytes: &[u8]) -> bool {
 /// Parse `.lxpack` bytes back into the pack tree.
 pub fn read_bundle(bytes: &[u8]) -> Result<PackFiles> {
     if !is_bundle(bytes) {
-        refuse!(
-            NotABundle,
-            "not an .lxpack bundle (the file does not start with the bundle magic)"
-        );
+        refuse!(NotABundle, "this file is not an expansion pack (.lxpack)");
     }
     if bytes.len() > MAX_BUNDLE_LEN {
         refuse!(

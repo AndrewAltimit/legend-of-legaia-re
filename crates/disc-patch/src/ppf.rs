@@ -144,7 +144,7 @@ pub fn parse_ppf3(ppf: &[u8]) -> anyhow::Result<Ppf3<'_>> {
     }
     ensure!(
         ppf.starts_with(b"PPF30"),
-        "not a PPF patch (no PPF30 magic)"
+        "this file is not a PPF disc patch"
     );
     ensure!(ppf.len() >= 0x3C, "PPF too short");
     ensure!(ppf[5] == 0x02, "unsupported PPF encoding {:#x}", ppf[5]);
