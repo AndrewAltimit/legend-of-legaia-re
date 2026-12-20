@@ -38,9 +38,16 @@ The stage's leaves drop a face past one edge of the display (`FUN_80044798`) bef
 the price takes the host's stage mesh through the same test (`gpu_draw_cost::add_tested_mesh_draw`).
 Without it some seventy off-screen faces still paid their setup, and the wait stood `16` hblanks
 over Mednafen's on `party_battle_noa_string_pre`. With both corrections the polygon counts of
-`player_steal_skeleton_pre` agree to about one in a hundred and the wait reads `0` to `6` hblanks
-under. What is left is not measured; the packets are priced in the host's draw order and not in the
-table's, which changes how often the GPU reloads its texture and palette caches. Grade `capture`.
+`player_steal_skeleton_pre` agree to about one in a hundred.
+
+A battle table is priced in the order the GPU walks it: the farthest bucket first, and the last linked
+first inside one (`gpu_draw_cost::TableCost::ordered`). A packet's bucket is its leaf's `OTZ` over four;
+a ghost links twenty buckets deeper and the ground grid in the last word. The order decides how often
+Mednafen's GPU reloads its palette and texture caches. Ten of retail's own tables, off a Mednafen film
+of `party_battle_vahn_string_pre`, cost `2.3` to `3.8` hblanks more in table order than the same packets
+sorted by address, which is the order they were linked in, with about three times the palette loads.
+DuckStation's model has no cache and does not read the order. The effects and the ground shadows are
+bucketed at their own corners, without the offsets some of them link at. Grade `capture`.
 
 The PCSX-Redux timing waits on no GPU, so its films and the play hosts read none of it. The
 recordings behind the rule are in the [case notes](frame-cost-case-notes.md#zero-area-packets).

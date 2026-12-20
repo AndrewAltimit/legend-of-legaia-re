@@ -152,14 +152,43 @@ fn oversized(v: &[[i32; 2]]) -> bool {
 }
 
 /// A table's running cost: draw and DMA cycles and the polygons priced.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TableCost {
     pub draw: u64,
     pub dma: u64,
     pub polys: u32,
-    /// The same table on mednafen's rules.
+    /// The same table on mednafen's rules. On an [`Self::ordered`] table it
+    /// holds the polygons only once [`Self::settle`] has walked them.
     pub med: mednafen::MedTable,
+    /// The packets an ordered table still has to walk, in link order.
+    pending: Option<Vec<MedPacket>>,
+    /// The bucket the next packet links in ([`Self::link_at`]).
+    bucket: u32,
 }
+
+/// A polygon an [`TableCost::ordered`] table holds until it is walked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct MedPacket {
+    bucket: u32,
+    first: [mednafen::Corner; 3],
+    second: Option<[mednafen::Corner; 3]>,
+    kind: PolyKind,
+    tex: Option<TexWords>,
+}
+
+/// The battle bucket a primitive links in, off its corners' `SZ`: `OTZ` under
+/// `ZSF4 = 0x100` or `ZSF3 = 0x155`, four `OTZ` a word of the table.
+pub fn link_bucket(sz_sum: i64, quad: bool) -> u32 {
+    let zsf = if quad { 0x100 } else { 0x155 };
+    (((zsf * sz_sum) >> 12) >> 2).clamp(0, i64::from(FAR_BUCKET)) as u32
+}
+
+/// The table's last word, which the GPU walks first: the ground grid's.
+pub const FAR_BUCKET: u32 = BATTLE_OT_LEN - 1;
+
+/// The buckets an arts ghost links behind its own corners (`0x50` bytes,
+/// `FUN_80048A08`).
+pub const GHOST_BUCKETS: u32 = 20;
 
 /// One packet a leaf linked, at the corners the GTE gave it: what the
 /// census hands the table in place of a host mesh's triangles
@@ -174,6 +203,8 @@ pub struct LinkedPacket {
     pub kind: PolyKind,
     /// The page and palette words of a textured packet.
     pub tex: Option<TexWords>,
+    /// The bucket it links in ([`link_bucket`]).
+    pub bucket: u32,
 }
 
 /// A textured packet's page and palette words: its TSB (texture page and
@@ -192,12 +223,59 @@ impl TableCost {
             dma: u64::from(ot_len) * LL_HEADER,
             polys: 0,
             med: mednafen::MedTable::new(ot_len),
+            pending: None,
+            bucket: 0,
+        }
+    }
+
+    /// An empty battle table whose mednafen price walks the packets as the
+    /// GPU does: the farthest bucket first, and the last linked first inside
+    /// one. The order decides how often the palette and texture caches
+    /// reload. Over ten frames of a Mednafen film of
+    /// `party_battle_vahn_string_pre` the table in its own order costs `2.3`
+    /// to `3.8` hblanks more than the same packets in the order they were
+    /// linked, with about three times the palette loads.
+    pub fn ordered() -> Self {
+        Self {
+            pending: Some(Vec::new()),
+            ..Self::new(BATTLE_OT_LEN)
+        }
+    }
+
+    /// Link the packets that follow in `bucket`. Only an ordered table reads
+    /// it.
+    pub fn link_at(&mut self, bucket: u32) {
+        self.bucket = bucket;
+    }
+
+    /// Walk an ordered table's packets into [`Self::med`].
+    pub fn settle(&mut self) {
+        let Some(mut packets) = self.pending.take() else {
+            return;
+        };
+        packets.reverse();
+        packets.sort_by_key(|p| std::cmp::Reverse(p.bucket));
+        for p in packets {
+            self.med_first(p.first, p.kind, p.tex);
+            if let Some(c) = p.second {
+                self.med_second(c, p.kind, p.tex);
+            }
         }
     }
 
     /// Mednafen's price of a packet's first triangle: its node, setup,
     /// palette load and raster.
     fn med_first(&mut self, c: [mednafen::Corner; 3], kind: PolyKind, tex: Option<TexWords>) {
+        if let Some(pending) = self.pending.as_mut() {
+            pending.push(MedPacket {
+                bucket: self.bucket,
+                first: c,
+                second: None,
+                kind,
+                tex,
+            });
+            return;
+        }
         let mut units = mednafen::setup_units(kind, false);
         let cache = match tex {
             Some(t) if kind.textured => {
@@ -213,6 +291,12 @@ impl TableCost {
 
     /// Mednafen's price of a quad's second triangle.
     fn med_second(&mut self, c: [mednafen::Corner; 3], kind: PolyKind, tex: Option<TexWords>) {
+        if let Some(pending) = self.pending.as_mut() {
+            if let Some(p) = pending.last_mut() {
+                p.second = Some(c);
+            }
+            return;
+        }
         let cache = (kind.textured && tex.is_some()).then_some(&mut self.med.cache);
         let units = mednafen::setup_units(kind, true)
             + mednafen::triangle_units(c, kind, DISPLAY_AREA, cache);
@@ -343,6 +427,7 @@ impl TableCost {
     /// `(v1, v2, v3)` under one setup, as the GPU does, or a triangle.
     pub fn add_linked(&mut self, p: &LinkedPacket) {
         let c = |i: usize| (p.xy[i], p.uv[i]);
+        self.link_at(p.bucket);
         if p.kind.quad {
             self.add_quad_first_tex([c(0), c(1), c(2)], p.kind, p.tex);
             self.add_quad_second_tex([c(1), c(2), c(3)], p.kind, p.tex);
@@ -483,6 +568,20 @@ pub fn add_tested_mesh_draw(
     tested: bool,
 ) {
     let tris = mesh.indices.as_chunks::<3>().0;
+    // A draw seated on one depth (the ground grid) links in the far bucket.
+    let d = m[14] / m[15];
+    let far = (0..4).all(|i| (m[4 * i + 2] - d * m[4 * i + 3]).abs() <= 1e-5 * m[4 * i + 3].abs());
+    let bucket = |corners: &[u32]| -> u32 {
+        if far {
+            return FAR_BUCKET;
+        }
+        let sz = |&i: &u32| {
+            mesh.positions.get(i as usize).map_or(0, |p| {
+                (m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]).clamp(0.0, 65535.0) as i64
+            })
+        };
+        link_bucket(corners.iter().map(sz).sum(), corners.len() == 4)
+    };
     let project = |i: u32| -> Option<([i32; 2], [f32; 2])> {
         let p = *mesh.positions.get(i as usize)?;
         let x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12];
@@ -507,6 +606,7 @@ pub fn add_tested_mesh_draw(
         let t = tris[k];
         let word = mesh.words.get(t[0] as usize).copied().unwrap_or([0, 0]);
         let next = tris.get(k + 1).copied();
+        cost.link_at(bucket(&t));
         let paired = next.is_some_and(|b| split_quad(&mesh, t, b).is_some());
         let corners = |t: [u32; 3]| -> Option<[([i32; 2], [f32; 2]); 3]> {
             Some([project(t[0])?, project(t[1])?, project(t[2])?])
@@ -580,6 +680,28 @@ mod tests {
         textured: true,
         semi: false,
     };
+
+    /// An ordered table walks the farthest bucket first, the last linked
+    /// first inside one, and reloads its palette by that order; `draw` and
+    /// `dma` do not read it.
+    #[test]
+    fn an_ordered_table_reloads_by_depth() {
+        let price = |mut t: TableCost, buckets: [u32; 4]| {
+            for (b, cba) in buckets.into_iter().zip([1, 1, 2, 2]) {
+                t.link_at(b);
+                let c = [([0, 0], [0, 0]), ([8, 0], [8, 0]), ([0, 8], [0, 8])];
+                t.add_tri_tex(c, GT, Some(TexWords { tsb: 0, cba }));
+            }
+            t.settle();
+            (t.med.cycles(), t.draw, t.dma)
+        };
+        let linked = price(TableCost::new(BATTLE_OT_LEN), [9, 5, 7, 3]);
+        let grouped = price(TableCost::ordered(), [9, 8, 7, 6]);
+        let mixed = price(TableCost::ordered(), [9, 5, 7, 3]);
+        assert_eq!(grouped, linked, "the same runs of one palette");
+        assert!(mixed.0 > grouped.0, "{mixed:?} {grouped:?}");
+        assert_eq!((mixed.1, mixed.2), (linked.1, linked.2));
+    }
 
     /// A tested draw leaves out the packet past one edge and keeps the one
     /// that crosses it.

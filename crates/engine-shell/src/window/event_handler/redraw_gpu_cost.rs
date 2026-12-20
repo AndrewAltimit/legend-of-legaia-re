@@ -57,7 +57,11 @@ pub(super) fn price_scene_draws(
     let tested = |cpu: &legaia_engine_render::MeshCpuCopy, i: usize| {
         stage[i].is_some_and(|s| std::ptr::eq(s, cpu))
     };
-    let mut cost = TableCost::new(ot_len);
+    let mut cost = if ot_len == gc::BATTLE_OT_LEN {
+        TableCost::ordered()
+    } else {
+        TableCost::new(ot_len)
+    };
     for (i, d) in draws.iter().enumerate() {
         if skip.0.contains(&i) {
             continue;
@@ -98,6 +102,7 @@ pub(super) fn price_screen_prims(
     prims: &[legaia_render_kernels::screen_prim::ScreenPrim],
 ) {
     use legaia_render_kernels::screen_prim::ScreenPrim;
+    cost.link_at(0);
     for p in prims {
         let (shaded, textured, semi) = match p {
             ScreenPrim::Textured(q) => (q.gouraud.is_some(), true, q.semi_transparent),
@@ -151,7 +156,8 @@ impl PlayWindowApp {
     /// a retail `gpu.csv`'s `draw` / `dma` / `polys`, and the census by class;
     /// last, `med`, the whole wait on mednafen's rules (a mednafen film's
     /// `med_drawn`).
-    pub(super) fn note_battle_gpu_cost(&mut self, cost: TableCost) {
+    pub(super) fn note_battle_gpu_cost(&mut self, mut cost: TableCost) {
+        cost.settle();
         let (draw, dma) = cost.hblanks();
         let med = cost.med.hblanks().0;
         if let Some(path) = gpu_cost_diag_path() {

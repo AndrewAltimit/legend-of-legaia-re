@@ -36,7 +36,9 @@ use std::sync::Arc;
 use glam::{Mat3, Mat4, Vec3};
 use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
 use legaia_engine_core::world::World;
-use legaia_engine_system::gpu_draw_cost::{Faces, LinkedPacket, PolyKind, TexWords};
+use legaia_engine_system::gpu_draw_cost::{
+    Faces, GHOST_BUCKETS, LinkedPacket, PolyKind, TexWords, link_bucket,
+};
 
 /// The `SZ` a primitive's corner mean must reach to be linked in battle: the
 /// near floor `0x10` (`0x1F80037E`) on `OTZ = mean SZ >> 2`.
@@ -690,7 +692,10 @@ pub(crate) fn tally_retail(
             }
         }
         if let (Fate::Linked, Some((out, semi))) = (fate, sinks.packets.as_mut()) {
-            out.push(linked_packet(p, &c, bank2, *semi));
+            out.push(LinkedPacket {
+                bucket: link_bucket(sum, p.quad),
+                ..linked_packet(p, &c, bank2, *semi)
+            });
         }
         if let (Fate::Linked, true, Some(w)) = (fate, p.gpu.textured, sinks.pages.as_mut()) {
             let far = c[..k].iter().map(|x| x.2).max().unwrap_or(0);
@@ -733,6 +738,7 @@ fn linked_packet(p: &LinkPrim, c: &[(i32, i32, i32); 4], bank2: bool, semi: bool
             tsb: g.tsb,
             cba: g.cba & 0x7FFF,
         }),
+        bucket: 0,
     }
 }
 
@@ -1181,6 +1187,7 @@ pub fn battle_link_count(
         scratch.bank2 = word_bank2(legaia_engine_battle::battle_afterimage::ghost_draw_word(
             g.color,
         ));
+        let own = scratch.packets.len();
         let (n, objects, tally) = count_body(
             mesh,
             Some(&g.pose.bone_outputs),
@@ -1192,6 +1199,9 @@ pub fn battle_link_count(
         );
         scratch.bank2 = false;
         scratch.collect = None;
+        for p in &mut scratch.packets[own..] {
+            p.bucket += GHOST_BUCKETS;
+        }
         // The ghost walk re-draws through the body's node, whose `+0x7A` it
         // leaves alone.
         let shatters = world.toggles.battle_leaf_shatter && world.battle_actor_shatter(i).is_some();
