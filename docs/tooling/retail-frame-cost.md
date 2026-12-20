@@ -93,6 +93,7 @@ every frame. Drawing never reaches VRAM.
 | none | No interrupt is taken. The vblank still counts (`Cpu::vblank_counter` adds one to libetc's counter `0x8007A894` each time the clock passes a vblank), so a `VSync` wait spins until its vblank as it does on the emulator |
 | `--interrupts` (`FrameRunner::take_interrupts`) | Takes the vblank interrupt through the kernel that the state holds, as PCSX-Redux does (after a delay slot, with `SR` bits 0 and 10 set). The kernel's dispatch and libetc's callbacks run, and their time lands in the routine that they interrupt |
 | `--pad-exchange` (`FrameRunner::answer_pad_exchange`) | Also charges the exchange with the controller once a blank ([the pad exchange](#the-pad-exchange)) |
+| `--cd-ack <cycles>` (`battle-cost --mode irq`) | Answers the CD-ROM from `LEGAIA_DISC_BIN`, each command that long after it is written, and the SPU's transfers at once. A pass that waits out its own commands or a sound bank's install runs to its end |
 | `--gpu-dma` | Also times the GPU's DMA channel ([below](#a-passs-window-and-its-interrupts)) |
 
 With `--interrupts` alone the pad driver's verifier (`FUN_8006CFC8`, chained on the vblank)
@@ -473,9 +474,11 @@ return address differs. The first image of each frame in a film written by
 `frame-cost-film.py --ram-out` is such an image. `--console-clock` prices every mode on the
 console clock in place of PCSX-Redux's.
 
-Mednafen's battle frame is the console clock's work plus eighteen hblanks a blank. This was
-measured against Mednafen's own CPU word `gp+0x3A8` on `evil_medallion_rage_battle` (`184` frames,
-states `0x0A` to `0x20`):
+Mednafen's battle frame is the console clock's work plus `17.7` hblanks a blank that keys no note
+([level of a quiet
+blank](../subsystems/battle-stage-camera/frame-cost-console.md#level-of-a-quiet-blank)). Over every
+frame of `evil_medallion_rage_battle`, loud blanks in (`184` frames, states `0x0A` to `0x20`), it
+reads against Mednafen's own CPU word `gp+0x3A8`:
 
 | Console clock | One blank | Two | Three |
 |---|---|---|---|

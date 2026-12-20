@@ -277,5 +277,6 @@ under `WorldToggles::battle_summon_own_cost` (on; `LEGAIA_BATTLE_SUMMON_OWN_COST
 table). It is not a general switch: the other modules' effects do work the census does not price
 (over twenty of the Seru casts on their recorded fight the census and the polls read retail's step
 on `.78` of the band's passes against the table's `.99`), and each has to be explained before its
-table can go. A console's and Mednafen's timings keep their own tables. Grade `capture` (CD
+table can go. A console's and Mednafen's timings keep their own tables, and one enemy cast runs on its
+own cost there ([capture casts](frame-cost-console.md#capture-casts-on-their-own-frames)). Grade `capture` (CD
 traces, runner) for the work and the window, `capture` (films) for the steps.

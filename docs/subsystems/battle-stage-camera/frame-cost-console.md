@@ -94,7 +94,7 @@ default)). The census's prices are PCSX-Redux's cycles, and the two machines par
 by one factor ([a Mednafen frame in the
 interpreter](../../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)).
 
-`console_cost` holds each of the grounded table's terms on the console clock, with eighteen
+`console_cost` holds each of the grounded table's terms on the console clock, with `17.7`
 hblanks of interrupts a vertical blank and the notes that blank keys ([below](#blanks-on-the-consoles-clock)); the pricing in force keeps its level and takes the frame's
 own ratio of the two tables (`console_cost::rescale`), and the grounded pricing reads the console
 table itself. On Mednafen's timing the clip's polls take `.22` of the frame and its entry is the
@@ -134,18 +134,47 @@ edges differ by their handlers:
 | Machine | Handler | First, second and third blank |
 |---|---:|---|
 | PCSX-Redux | `11.5` hblanks | `252`, `514`, `777` |
-| Mednafen | `18` | `245`, `508`, `771` (`console_cost::FIRST_VBLANK_TENTHS`) |
+| Mednafen | `17.7` | `245`, `508`, `771` (`console_cost::FIRST_VBLANK_TENTHS`) |
 
 On `235` unpolled passes of three Mednafen films, each seated in the interpreter, work of `489`
 hblanks and up takes its second blank. Priced on PCSX-Redux's edges, frames of `489` to `495` stood a
 handler short, on the wrong side of the step-`3` rung. A frame with work added to its price (an
 art's decode) takes the handlers of the blanks it reaches as well (`with_added_work`).
 
-Eighteen is a blank that keys nothing. The interpreter's work plus `42.5` hblanks reads Mednafen's
-word on a quiet two-blank frame and up to `70` under it where the score keys notes. The calc costs a
-console `1.22` times its PCSX-Redux cycles (`25` blanks, both clocks), and each blank pays its own
-(`SCORE_CALC_MILLI`, `World::pass_blank_score`). Grade `capture` (Mednafen and runner) for the
-levels, `disassembly` for the window.
+The calc costs a console `1.22` times its PCSX-Redux cycles (`25` blanks, both clocks), and each
+blank pays its own (`SCORE_CALC_MILLI`, `World::pass_blank_score`). Grade `capture` (Mednafen and
+runner) for the levels, `disassembly` for the window.
+
+#### Level of a quiet blank
+
+A blank that keys no note costs `17.7` hblanks. The table gives Mednafen's CPU word `gp+0x3A8`
+less the interpreter's console clock over the same pass, on four RAM films. A quiet pass is one
+whose own blanks and neighbours' stand at the floor of the interpreter's vblank handler.
+
+| Blanks in the pass | Quiet passes, median | Every pass, mean |
+|---|---:|---:|
+| one | `16.1` (`39` passes) | `18.3` |
+| two | `35.3` (`15`) | `36.8` |
+| three | `51.4` (`4`) | `54.2` |
+
+A level read off every pass therefore already holds the score's mean calc, about two hblanks a
+pass. The pricing used `18` hblanks a blank and `1.2` a frame, read that way, and charged the
+counted notes beside them, so it paid for the average note twice. The constants are now the quiet
+passes' (`VBLANK_IRQ_TENTHS`, `FRAME_IRQ_TENTHS`), and only a blank whose notes no host counts
+takes the mean. The fitted price holds no second copy: its ratio divides by a PCSX-Redux price with
+the mean calc in.
+
+### Pacer and sinking bodies
+
+Two ratios of the two clocks were a whole pass's average, for want of a state that held them:
+
+| Term | Console over PCSX-Redux | Measured on |
+|---|---:|---|
+| The handler, the master driver and the pacer up to its `VSync(1)` | `1.608` (`20_500` cycles against `12_750`) | some three hundred passes of four RAM films |
+| A sinking body's walk, `FUN_8002735C` and `FUN_8001C204` | `.686` | `273` objects of the sink that ends `party_battle_vahn_string_pre` |
+
+At the old `.926` a sink stood `33` hblanks over the interpreter on most of its passes and `59` on
+its first. Grade `capture` (runner).
 
 ### Arts queue builder on the seed pass
 
@@ -154,7 +183,24 @@ holds every group of the character's art bank against the arrows at each of the 
 starts. Noa's four arrows cost it `89_908` console cycles, `42` hblanks, and the one entry keeps the
 ring up for the sixteen passes behind it. Its cost is its walk's steps on both clocks
 (`grounded_cost::QUEUE_BUILD_CYCLES`, `legaia_art::BuilderWalk`), within `.4` of a hblank over random
-strings held out of the solve. Grade `disassembly` for the loops, `capture` (runner) for the cycles.
+strings held out of the solve. The pass that pays is the one that runs `0x0C`'s arm and leaves it:
+seated in the interpreter, Noa's holds `43` hblanks more under the tick and the driver than the
+passes beside it. PCSX-Redux's timing charges the pass that arrives in `0x0C`, one ahead. Grade
+`disassembly` for the loops, `capture` (runner) for the cycles.
+
+### Capture casts on their own frames
+
+`OWN_COST_CAPTURES` names the enemy casts whose band runs on its own frames' cost on this clock, and
+Glare (`0x3C`) is the only one. The console table prices the census's frame, since the fitted price
+stands on strike frames, and the clip's polls stretch it. Arm 1 works about `428` hblanks under its
+line, on the interpreter over `zora_glare_petrify_pre`'s own frames. Mednafen's polls take that to
+`586` and step `3`; a step table read off PCSX-Redux recordings held the arm at `2` on every machine.
+
+On a console's poll share the arm stands on the rung. The interpreter's work comes to about `497`,
+and the port prices most passes `495` to `506`, under the `508` at which the second blank opens. A
+pass whose blank keys notes crosses it and costs `526`, and one such entry holds step `3` for
+sixteen passes, so the arm runs `3` almost throughout. A price ten hblanks lower would run it at `2`,
+and no console has been recorded. Grade `capture`, on an emulator.
 
 <a id="the-console-twin"></a>
 ## Pricing on the console table alone
@@ -178,8 +224,8 @@ timing (`frame_clock::me_decode_steps_work`).
 | a console and Mednafen | `1.165` (`ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI`) |
 
 The first is the retail interpreter's clock over every `readef.DAT` entry and within `2%` of seven
-breakpoint-traced calls in the battle-end films. On the second the results sequencer's two
-heavy-pass terms are not priced.
+breakpoint-traced calls in the battle-end films. The results sequencer's two heavy passes
+add their own work on either timing.
 
 The two emulators part on the CPU, not on the CD, the DMA or the interrupts. PCSX-Redux's interpreter charges two cycles an instruction and one a data access whatever the region. Mednafen (`1.29.0`, `psx/cpu.cpp`, `psx/psx.cpp`) runs code out of the R3000's 4 KiB instruction cache at one cycle an issued instruction, charges a line fill on a miss, overlaps a main-RAM load with the instructions after it until one reads its register, and charges nothing for a scratchpad load or a store. The reader's loop fits in the cache and its codec works out of the scratchpad, so it runs near one cycle an instruction there.
 
@@ -188,6 +234,17 @@ The retail interpreter's console clock (`psx_retail_exec::console_clock`) follow
 Mednafen recordings of five decode passes sit `11` to `50` hblanks over the modelled decode, for
 reasons outside the decode ([measurements](frame-cost-case-notes.md#decode-passes-on-mednafen)).
 Grade `capture` for the passes, the emulator's source for the model.
+
+#### Passes of a battle's end
+
+The pose pick and the results frame work `31` and `33` hblanks over the passes beside them on this
+clock, the decode left out, which is what PCSX-Redux's traces read
+(`frame_clock::VICTORY_PICK_PASS_WORK`). The interpreter runs them with `--cd-ack`, which answers
+the drive and the SPU. Mednafen's own frames hold about `110` hblanks more on each. Both passes
+install a sound bank, a `4864`-word SPU transfer the game waits out, and the first also sends a
+read's three commands; those are the machine's waits. They are not priced, because the sources in
+hand disagree on the transfer's rate, so the first of the two costs `553` and raises step `3` on
+Mednafen and stays on `2` on the port. Grade `capture` (runner and Mednafen).
 
 A shout's commands load its own pass from its seek's end, and the port times them there. No console has been timed ([its frame cost](#a-real-consoles-frame-cost)): on hardware the rate is Mednafen's model of the cache.
 

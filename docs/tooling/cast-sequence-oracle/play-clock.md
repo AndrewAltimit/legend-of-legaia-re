@@ -28,6 +28,18 @@ seated on the state's bar. It is a report and not a gate, and it skips with no r
 Both sides are put on the vsync the state leaves the one it opens on, and paired by action state
 (a module's band by its arms).
 
+The replay reaches the state on its own lead-in, so the gate stands three things on the state's:
+
+- The frame step of the frame it stands in (`LEGAIA_DIAG_GATE_FRAME_STEP`). A gate frame a vsync too
+  long puts one pass fewer ahead of the action's seed pass. The `rand()` stream is then a draw
+  behind where the action shot is rolled, and the fight plays under another camera.
+- The live camera, for a state that waits in `0x0A`.
+- The summon close-up, once. A still holds its gate's accumulator for as long as the gate is met,
+  which is the whole of `0x33`, so the close-up stood still there and the flash opened about a dozen
+  passes behind the recording's.
+
+A pass costs what its view links, so under the wrong view a price cannot be held to the recording's.
+
 - `--timing console` is what a player gets. Mednafen's polls take `.21` of a voiced frame where a
   console's take about `.11`, and Mednafen waits on its GPU, which the play hosts do not price. A gap
   on a voiced frame is therefore not an error by itself.

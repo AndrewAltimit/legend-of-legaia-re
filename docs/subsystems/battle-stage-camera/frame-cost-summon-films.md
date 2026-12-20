@@ -96,6 +96,15 @@ A sector term alone would not change the step. It lifts the port's passes to abo
 
 Theeder's step followed from where the port put the second vertical blank. It stood at PCSX-Redux's `514` hblanks, where a console's clock puts it at `508` ([blanks on the console clock](frame-cost-console.md#blanks-on-the-consoles-clock)). With the blank there, Theeder's flash runs `22` passes at a mean step of `2.90`, where retail runs `23` at `2.75`; on the old edge it ran `28` at `2.30`. Nighto's steps do not move. The shares in the table under [the port's steps](#the-ports-steps) were measured on the old edge. Grade `capture`.
 
+### Theeder's opening on the player's-timing film
+
+`theeder_summon_mid_cast`, filmed on from the state's gate with the close-up moving as it does in
+play, prices its last eleven `0x33` passes `451` to `506` hblanks where Mednafen's eight cost `482`
+to `531`. No pass reaches the `512` rung near the flash, so the ring falls to step `2` after seven
+passes of `0x34`, where Mednafen's `531` holds `3` for sixteen. The two parts of that
+gap are the ones [above](#the-end-of-theeders-close-up), the sectors and the census's own level, and
+either alone leaves the pass under the rung. Grade `capture`.
+
 ### Next step for the opening
 
 The `summon.dat` sectors' `1.9` hblanks each are not priced (`13` to `19` a pass while the slot streams). They do not decide a step on Theeder. A summon whose close-up stands within twenty hblanks under a threshold would show them.

@@ -28,11 +28,19 @@ on the host's drawn meshes (`WorldToggles::battle_gpu_census_bodies`, on by defa
 a negative area only (`bltz` at `0x80045634`, [the dispatch
 table](../renderer.md#per-prim-dispatch-table-fun_80043390)), so a face whose corners land on one
 pixel or one line is linked and the GPU sets it up and walks it. The host's meshes leave those
-faces out. The census (`battle_link_census`) already decides every body primitive by the leaf's
+faces out. A ghost runs the same leaves, so its packets come off the census too. The census (`battle_link_census`) already decides every body primitive by the leaf's
 own rules at the GTE's integer corners; each one it links is handed to the table as its packet
 (the group's shape, its ABE or the body's draw word's, its page, palette and UVs,
 `SceneHost::battle_body_packets`), and the host leaves its own body draws out of the price. The
 stage, the grid, the effects and the screen primitives stay the host's.
+
+The stage's leaves drop a face past one edge of the display (`FUN_80044798`) before it is linked, and
+the price takes the host's stage mesh through the same test (`gpu_draw_cost::add_tested_mesh_draw`).
+Without it some seventy off-screen faces still paid their setup, and the wait stood `16` hblanks
+over Mednafen's on `party_battle_noa_string_pre`. With both corrections the polygon counts of
+`player_steal_skeleton_pre` agree to about one in a hundred and the wait reads `0` to `6` hblanks
+under. What is left is not measured; the packets are priced in the host's draw order and not in the
+table's, which changes how often the GPU reloads its texture and palette caches. Grade `capture`.
 
 The PCSX-Redux timing waits on no GPU, so its films and the play hosts read none of it. The
 recordings behind the rule are in the [case notes](frame-cost-case-notes.md#zero-area-packets).

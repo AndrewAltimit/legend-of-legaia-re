@@ -966,9 +966,17 @@ vblank from it: correlation `.38` on the Rage string (`54` frames), `.28` on Noa
 string reads `.978` and `.913` on a replay's own bar, `.539` and `.728` on the state's, and `.562` and
 `.719` with no notes at all, so its higher score on the wrong bar is not evidence for that bar.
 
-What is left is the fitted price. Over the string's steady frames it stands `5` hblanks over
-Mednafen's CPU word at the median without the notes and `7` with them, and frames a few hblanks under
-the step-`4` rung cross it. Grade `capture`.
+The notes were counted twice, in the blank's own level and not in the fit: the `18` hblanks a blank
+was read off whole films and held their mean ([level of a quiet
+blank](frame-cost-console.md#level-of-a-quiet-blank)). With that corrected the fitted price stands
+`6` hblanks over Mednafen's CPU word at the median of the string's `0x1E` passes, notes in, where it
+stood `7`. The rest is the fit's level: the console table alone reads the same passes at the median.
+Grade `capture`.
+
+That level is not one number. On the recordings' own steps the fitted price reads `+9` to `+16`
+hblanks on the approach `0x19`, `-2` to `+6` on the strike `0x1E`, and `-8` to `-12` on the last hit
+`0x1F`, against `-1` to `-6` for the console table. `0x1F` stands on the `508`-hblank blank, so there
+the fit loses a whole handler.
 
 ### Decode passes on Mednafen
 
@@ -987,7 +995,7 @@ decode pass as the commit frame's cost over the steady frames around it:
 Every pass sits over the modelled decode, by `11` to `50` hblanks, and the decode is not what
 parts them. Seated in the interpreter, Rage's commit pass costs `709` hblanks on the console clock
 with its interrupts in, against the `716` recorded: the longer pass reaches one more vertical
-blank, eighteen hblanks on Mednafen. The steal's first `0x19` commit issues a shout and costs
+blank, `17.7` hblanks on Mednafen. The steal's first `0x19` commit issues a shout and costs
 `441` there against the `484` recorded, the clip's polls opening inside it; its first `0x27` runs
 under those polls whole, `411` against `541` ([the console clock](frame-cost-console.md#the-consoles-clock)). Grade `capture` for the passes, the emulator's
 source for the model.
