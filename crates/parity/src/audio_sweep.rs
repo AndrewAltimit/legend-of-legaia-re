@@ -550,6 +550,9 @@ pub(crate) struct FilmAudio {
     pub playing: bool,
     /// The sequence's volume (retail's `+0x58`), `-1` with none attached.
     pub vol: i32,
+    /// `(voice, left, right)` of every sounding emitter voice (cue voices
+    /// `16..=21`, where a placed emitter's loop sits): its volume registers.
+    pub emitter_volumes: Vec<(usize, i16, i16)>,
 }
 
 /// One walk-film tick of the audio a play host runs: the audio frame (or the
@@ -617,6 +620,9 @@ pub(crate) fn film_frame<S: AudioSink>(
                 VoiceBus::Sfx => {
                     out.sfx_keys += keyed;
                     out.sfx_mask |= u32::from(sounding) << i;
+                    if sounding && (16..22).contains(&i) {
+                        out.emitter_volumes.push((i, v.vol_left, v.vol_right));
+                    }
                 }
             }
         }
@@ -1045,28 +1051,84 @@ pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &
         return false;
     };
     if d.last_started != Some(track) {
+        eprintln!(
+            "score seat: the state plays {track}, the session {:?}",
+            d.last_started
+        );
         return false;
     }
     let Ok(Some(bytes)) = session.host.music_bank_entry_bytes(track) else {
         return false;
     };
-    let Ok(pos) = crate::pcm_retail::retail_position(ram, &bank, &bytes) else {
-        return false;
-    };
-    // Ten minutes of vsyncs from where the score stands.
-    for _ in 0..36_000 {
-        let at = d.audio().with_core(|core| core.sequencer_position());
-        if at == Some((pos.event, Some(pos.wait))) {
-            return true;
+    let pos = match crate::pcm_retail::retail_position(ram, &bank, &bytes) {
+        Ok(pos) => pos,
+        Err(err) => {
+            eprintln!("score seat: {err:#}");
+            return false;
         }
-        d.audio().with_core(|core| {
-            for _ in 0..FRAMES_PER_TICK {
-                core.next_frame();
+    };
+    // Ten minutes of vsyncs from where the score stands, for the wait to the
+    // tenth of a tick. A score that looped, or that a script replayed, stands
+    // on another phase against the vsync than any pass from its top, so the
+    // second ten take the nearest wait the first saw on that event, where it
+    // is within a vsync's own budget.
+    let mut nearest = i64::MAX;
+    for pass in 0..2 {
+        for _ in 0..36_000 {
+            let at = d.audio().with_core(|core| core.sequencer_position());
+            if let Some((event, Some(wait))) = at
+                && event == pos.event
+            {
+                let off = (wait - pos.wait).abs();
+                if off == 0 || (pass == 1 && off == nearest) {
+                    return true;
+                }
+                nearest = nearest.min(off);
             }
-        });
+            d.audio().with_core(|core| {
+                for _ in 0..FRAMES_PER_TICK {
+                    core.next_frame();
+                }
+            });
+        }
+        if nearest > SEAT_WAIT_REACH {
+            eprintln!(
+                "score seat: event {} wait {} never met (nearest {nearest})",
+                pos.event, pos.wait
+            );
+            return false;
+        }
     }
     false
 }
+
+/// [`seat_sounding_score`] for a film whose state plays on a track its track
+/// word does not name: a door that kept the music (op `0x35` sub-op `6`), or
+/// a swap still waiting for its read. The film resumes the scene and not the
+/// door, so the session starts the word's track; this starts the one the
+/// state sounds in its place first. The word is left alone.
+pub(crate) fn seat_film_score<S: AudioSink>(session: &mut BootSession<S>, ram: &[u8]) -> bool {
+    use legaia_engine_scene_host::scene_host::BgmDirector;
+    let bank = TrackBank::load(&session.host);
+    let sounding = RetailAudio::from_ram(ram, &bank, None)
+        .music_slot()
+        .and_then(|s| s.track);
+    if let Some(track) = sounding
+        && session
+            .bgm
+            .as_ref()
+            .is_some_and(|d| d.last_started != Some(track))
+        && let Ok(Some(bytes)) = session.host.music_bank_entry_bytes(track)
+        && let Some(d) = session.bgm.as_mut()
+    {
+        d.start_owned_vab(track, &bytes);
+    }
+    seat_sounding_score(session, ram)
+}
+
+/// How far off a state's wait (`+0x90`, tenths of a tick) a seated score may
+/// stand: a vsync's budget at the disc's fastest tempo.
+const SEAT_WAIT_REACH: i64 = 250;
 
 /// [`seat_sounding_score`] off a Mednafen state file, for a play-window child
 /// that holds no retail RAM (`LEGAIA_SEAT_SCORE_STATE`).

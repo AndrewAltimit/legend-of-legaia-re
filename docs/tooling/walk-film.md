@@ -305,14 +305,18 @@ scripts/ci/field-sound-films.py --iso <scratch disc> --out captures/films/field-
 | Retail | `mv`, `cv` | the sounding voice records (`0x801CDB50 + i * 0x36`, `+0x6` non-zero) as two 24-bit masks, the score's and the cue slot's (owner `+0x10 == 0x21`) |
 | Retail | `side_req`, `side_ack`, `side_stage` | the side-band pair `0x8007BABC` / `0x8007BAA0` and its stage `gp+0x748` |
 | Retail | `pager` | the field pager's state word `_DAT_801F2734` |
+| Retail | `av` | the staged volume registers of the sounding cue voices `16..21` (`0x801CE080 + voice * 16`), `voice:left:right` |
 | Engine | `word`, `track`, `playing`, `swap`, `vol` | the host's track word, the director's attached track and its sequence's volume, the swap walk in flight |
 | Engine | `mk`, `ck`, `mv`, `cv`, `fired` | the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed |
 | Engine | `side_req`, `side_ack` | `World::side_band_pair` |
 | Engine | `pager` | the typing box's window phase as that state (`WindowPhase::retail_state`), `1` with no box |
+| Engine | `av`, `s_off` | the same voices' volume registers; the byte offset of the event the sequencer waits on, counted as `f_off` is |
 
 The engine side opens its session with the hosts' audio director behind a detached output (`LEGAIA_RC_WALK_AUDIO`), settles it as the audio sweep settles one, and steps the audio frame once a tick (`audio_sweep::film_frame`), pulling one video frame of samples through the mix so the sequencer and the voices run on their own clock. Without the flag the film runs as before and the engine's music columns read `-1`.
 
 `LEGAIA_RC_WALK_WAV=<path>` also writes that mix to a 44.1 kHz stereo WAV, with the sounding score stood on the state's own bar first; the PCM oracle's [mix channel](../subsystems/audio/pcm-cast-core.md#seats-of-the-mix-channel) reads a field state through it.
+
+An `--audio` film also stands the score on the state's own bar (`LEGAIA_SEAT_SCORE_FILM`), so the two sides' read positions can be compared. A state whose source plays another track than its track word names, as behind a door that kept the music, starts the film on the track it sounds.
 
 ### Edges that are paired
 
@@ -362,6 +366,17 @@ engine closes a few vsyncs sooner takes an earlier press of the mash, so the off
 cue moves by the mash period. In such a film read the cue order and count first, and the offsets
 relative to the last box.
 
+### Score position and emitter levels
+
+Two checks compare values and not edges:
+
+- **Score position.** For every vsync on which retail's read cursor moves on, the report takes the
+  nearest engine row that waits on the same event. The lag shows whether a menu, a box, a door or
+  a fight's start held the music back, skipped it or started it over.
+- **Emitter levels.** For every vsync on which retail sounds a placed emitter, each voice's left
+  and right volume registers against the engine's within three vsyncs, because the two sides'
+  passes open up to a frame step apart.
+
 ### The film set
 
 [`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/_w69-field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `stop`, `attach`, `key`), the script-side ones (`word`, `swap`, `side`, `ack`) and the emitter's (`amb_on`, `amb_off`) the same way.
@@ -370,6 +385,8 @@ relative to the last box.
 
 Offsets are engine minus retail, in vsyncs. `0` is the same vsync.
 
+- **Score position.** Every film of the set keeps the score within one vsync of retail's read
+  position, across doors, swaps, the inn's replay, boxes, chests and the start of a fight.
 - **Track swap.** A committed swap plays three passes after its commit. `kor5` `P2[5]` closes the
   old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3`;
   `garmel`'s pre-Songi commit closes on `32` and plays on `38` at step `2`. The engine's attach
@@ -807,7 +824,10 @@ black through vsync `136` and all but black on `137` and `138`, takes a step eve
 [`film-sets/menu-sound.txt`](../../scripts/ci/film-sets/menu-sound.txt) films shops, the prize
 counter, item and spell use, a picker and the doors that a menu leads to. It is a report and not a
 gate. The shop films (buy, sell, equip, back), the prize counter, the quiz, the town's pause menu
-and a walked door after a menu visit pair every cue on retail's vsync. Notes on the others:
+and a walked door after a menu visit pair every cue on retail's vsync. The score's read position
+stays within one vsync of retail's on every film, so no screen holds the music, skips it or starts
+it over; past the two doors' loads it is the load's own offset (`4` and `6` vsyncs). Notes on the
+others:
 
 - **Item and spell use.** Retail's column shows a cue `0` beside each use. The apply screens call
   `FUN_80035BD0(0)` on the slot that the picker's `0x36` went to and push `0x25` (or the refusal
@@ -903,7 +923,8 @@ scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate
 scripts/ci/field-sound-films.py --self-test
 ```
 
-A film's row has the five groups below. Each group holds the edges that retail made, how many the
+A film's row has the groups below (`level` only where an emitter sounds on a recording with the
+`av` column). Each group holds the edges that retail made, how many the
 engine paired (`paired`, which may not fall), the widest offset of a pair in vsyncs, and the edges
 that only the engine makes (`widest` and `engine_only`, which may not rise).
 
@@ -914,6 +935,8 @@ that only the engine makes (`widest` and `engine_only`, which may not rise).
 | `word` | `word`, `swap`, `side`, `ack` |
 | `emitter` | `amb_on`, `amb_off` |
 | `cuekey` | the cue-slot voices keyed, one edge a voice |
+| `score` | the vsyncs on which retail's read cursor moves, and the widest lag |
+| `level` | the vsyncs on which an emitter voice sounds, and the widest difference in register units |
 
 The films run headless, `--jobs` at once, and read the same from run to run.
 

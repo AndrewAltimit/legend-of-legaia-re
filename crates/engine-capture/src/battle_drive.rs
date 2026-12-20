@@ -1840,11 +1840,12 @@ impl BattleDrive {
         // the replay does not share, so from there to the strike loop the
         // stream is the capture's. `evil_medallion_rage_battle` resolved
         // `22 26 25 22 21`; the replay's fill drew `1F 23`, and its strike
-        // loop left `0x1E` after two swings where retail's runs five. A
-        // harness seat.
+        // loop left `0x1E` after two swings where retail's runs five. An
+        // `Auto` stream captured ahead of its first swing is drawn the same
+        // way, at the round's start. A harness seat.
         if seat < 3
             && ours
-            && world.battle_ctx.delegated_seats & (1 << engine_seat(seat, pc)) != 0
+            && (world.battle_ctx.delegated_seats & (1 << engine_seat(seat, pc)) != 0 || !steer.arts)
             && (0x0A..0x1E).contains(&state)
             && let Some(queue) = steer.queue
             && let Some(a) = world.actors.get_mut(usize::from(engine_seat(seat, pc)))

@@ -2462,10 +2462,13 @@ impl RetailObs {
 
 /// The pacer's step bytes `(0x1F800392, 0x1F800393)` off a scratchpad image.
 /// Whether a state's RAM is kept for the walk film's score seat: a field or
-/// overworld state, in a run that films (`LEGAIA_RC_WALK_FILM`).
+/// overworld state or a menu over one, in a run that films
+/// (`LEGAIA_RC_WALK_FILM`).
 fn keep_score_ram(class: StateClass) -> bool {
-    matches!(class, StateClass::Field | StateClass::WorldMap)
-        && std::env::var_os("LEGAIA_RC_WALK_FILM").is_some()
+    matches!(
+        class,
+        StateClass::Field | StateClass::WorldMap | StateClass::Menu
+    ) && std::env::var_os("LEGAIA_RC_WALK_FILM").is_some()
 }
 
 fn step_bytes(scratchpad: Option<&[u8]>) -> Option<(u8, u8)> {

@@ -246,6 +246,20 @@ impl RetailBattle {
             && self.committed_queue.first().is_some_and(|&b| b != 0)
     }
 
+    /// Whether the capture's acting party seat stands ahead of its first
+    /// swing (`0x0A` to the approach's end) on a stream `Auto` built: `Auto`
+    /// drew the stream's bytes from `rand()` at the round's start, so the
+    /// replay's own draws fill another (`party_battle_noa_string_pre` holds
+    /// `0C 0C 0C 0E`), and everything the capture plays from here is that
+    /// stream.
+    pub fn auto_stream_ahead(&self) -> bool {
+        matches!(self.seed_plan(), SeedPlan::Action { seat, state, .. }
+            if seat < 3 && (0x0A..0x1E).contains(&state))
+            && self.queued_category == 3
+            && !self.arts_queue
+            && self.committed_queue.first().is_some_and(|&b| b != 0)
+    }
+
     /// Whether the capture is a monster strike gated on a swing clip
     /// (`0x1E` on a clip's accumulator, a swing clip committed), whose
     /// strike stream the drive can stand on the capture's
@@ -2837,6 +2851,7 @@ impl RetailBattle {
                     .then(|| self.target_code - 3),
                     queue: ((seat < 3 && self.queued_category == 3 && self.arts_queue)
                         || self.delegated_stream()
+                        || self.auto_stream_ahead()
                         || (self.strike_stream_steer && self.strike_stream_steerable())
                         // A monster cast's clip bytes (`+0x1E0`, the Spirit
                         // band's `+0x1E7`): the picker stored them under its

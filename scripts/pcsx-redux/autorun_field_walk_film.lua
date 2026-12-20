@@ -74,7 +74,10 @@
 -- `cv` the cue slot's, owner `+0x10 == 0x21`), and the side-band slot's
 -- request, acknowledge and stage (`0x8007BABC` / `0x8007BAA0` / `gp+0x748`),
 -- then the sequence's volume (`+0x58`), which a decrescendo walks down, and
--- the field pager's state word (`_DAT_801F2734`).
+-- the field pager's state word (`_DAT_801F2734`) and `av`, the staged volume
+-- registers of the sounding cue voices 16..21, where a placed emitter's loop
+-- sits: `voice:left:right`, `;`-joined (libsnd's shadow of the SPU's voice
+-- registers, `0x801CE080 + voice * 16`).
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -207,7 +210,7 @@ local fh = assert(io.open(probe.out_path("walk_film.csv"), "w"))
 fh:write("vsync,x,y,z,prev_x,prev_z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z," ..
     "st_pitch,st_yaw,st_h,st_eye_x,st_eye_y,st_eye_z,offset_ease,cursor,rate,record,mode,rng," ..
     "ring_cur,frame_cost,step,talk,enc,cues," ..
-    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage,f_vol,pager\n")
+    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage,f_vol,pager,av\n")
 
 local function scene_name()
     local out = {}
@@ -229,20 +232,27 @@ local function music_cols()
         off = (probe.read_u32(rec) or 0) - (probe.read_u32(rec + 4) or 0)
         vol = probe.read_u16(rec + 0x58) or -1
     end
-    local mv, cv = 0, 0
+    local mv, cv, av = 0, 0, {}
     for i = 0, 23 do
         local r = 0x801CDB50 + i * 0x36
         if (probe.read_u16(r + 6) or 0) ~= 0 then
-            if (probe.read_u16(r + 0x10) or 0) == 0x21 then cv = cv + 2 ^ i else mv = mv + 2 ^ i end
+            if (probe.read_u16(r + 0x10) or 0) == 0x21 then
+                cv = cv + 2 ^ i
+                if i >= 16 and i < 22 then
+                    local s = 0x801CE080 + i * 16
+                    av[#av + 1] = string.format("%d:%d:%d", i, probe.read_u16(s) or 0, probe.read_u16(s + 2) or 0)
+                end
+            else mv = mv + 2 ^ i end
         end
     end
-    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d,%d,%d",
+    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d,%d,%d,%s",
         scene_name(), s32(0x8007BAC8), s32(0x8007BAB8), s32(0x8007BA9C),
         probe.read_u32(0x8007B750) or 0, probe.read_u32(0x8007BA5C) or 0,
         probe.read_u16(0x8007052C + 8) or 0, flags, off, mv, cv,
         s32(0x8007BABC), s32(0x8007BAA0), probe.read_u32(0x8007BA60) or 0, vol,
         -- the field pager's state word (`_DAT_801F2734`, `FUN_801D84D0`)
-        probe.read_u32(0x801F2734) or 0)
+        probe.read_u32(0x801F2734) or 0,
+        #av > 0 and table.concat(av, ";") or "-")
 end
 
 local WATCH = {}
