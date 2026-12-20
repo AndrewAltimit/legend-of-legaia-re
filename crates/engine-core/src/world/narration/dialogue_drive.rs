@@ -1553,7 +1553,10 @@ impl World {
                 // as the gold shop and parks the same way, and so does any
                 // sub-screen of the op's own: `doman` P1[18]'s `49 02` code
                 // lock, whose talk goes on to act on the code and send Dr.
-                // Usha's assistants away (`A3 1F 7F 7F`).
+                // Usha's assistants away (`A3 1F 7F 7F`). The pass the screen
+                // retires on still reads Armed, so the record holds through
+                // it too: ending there cut the attendant's thanks off the
+                // casino's coin counter (`koin1` P1[4]).
                 //
                 // A save point's `49 01` parks the same way: the op's arm is
                 // a scripted menu press, so no screen of the op's own opens,
@@ -1571,6 +1574,11 @@ impl World {
                         && (host.world.shops.shop_armed
                             || host.world.shops.prize_exchange_armed
                             || host.world.field_vm.submode_screen.is_open()
+                            || host
+                                .world
+                                .field_vm
+                                .submode_screen
+                                .is_retiring_for(host.world.op49_park_owner())
                             || host.world.menu_press_park_live()) =>
                 {
                     id.pc = final_pc;
