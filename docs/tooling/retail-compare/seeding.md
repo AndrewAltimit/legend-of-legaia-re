@@ -252,7 +252,8 @@ from `.992`.
 `tower_field_walk` (`.986`) holds three mist records inside the player's box. Their ages read
 right with the box's D-pad boost (`0x8003F6D0`) counted on two of the three passes walked back, and
 the RAM keeps the held word of the newest pass and the one before it only. Seated so as a
-diagnostic the still reads `.999`; the seat stays on the RAM's word.
+diagnostic the still reads `.999`; the seat stays on the RAM's word, and the pixels are claimed
+under `mist-boost-held-pad-older-than-ram` in the [register of pixel reasons](../pixel-reasons.md).
 
 <a id="a-voice-line-the-replay-outruns"></a>
 
