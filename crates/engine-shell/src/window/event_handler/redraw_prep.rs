@@ -567,6 +567,36 @@ impl PlayWindowApp {
                 world.presentation.fx_frame = fx.tick(0, |i| world.system_flag_test(i));
                 world.presentation.fx = fx;
             }
+            // A placement retail's RAM holds parked may have been parked by the
+            // passes between the displayed frame and the capture: the screen
+            // still shows it where it stood. The replay runs the same record,
+            // so it knows the tile and the tick.
+            let parked = |p: (i16, i16)| {
+                let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ;
+                p.0 >= hide - 64 && p.1 >= hide - 64
+            };
+            let mut displayed_seats = Vec::new();
+            for w in sc.seat_placements.iter().filter(|w| parked((w.x, w.z))) {
+                let world = &self.session.host.world;
+                let Some((Some(pos), heading, _)) = world.placement_own_seat(w.flat) else {
+                    continue;
+                };
+                let mut seen = sc.last_on_map.borrow_mut();
+                if !parked(pos) {
+                    let mut stood = *w;
+                    (stood.x, stood.z) = pos;
+                    stood.heading = heading.map_or(w.heading, |h| h as u16);
+                    seen.retain(|(_, s)| s.flat != w.flat);
+                    seen.push((self.tick_no, stood));
+                } else if due
+                    && let Some(&(tick, stood)) = seen.iter().find(|(_, s)| s.flat == w.flat)
+                {
+                    let lag = 2 * u64::from(world.clock.frame_step.max(1));
+                    if self.tick_no - tick <= lag {
+                        displayed_seats.push(stood);
+                    }
+                }
+            }
             if due {
                 // What the seats below are about to move of the cast: an
                 // actor the engine stood, turned or posed elsewhere.
@@ -678,6 +708,16 @@ impl PlayWindowApp {
                         .host
                         .world
                         .seed_placement_seat(w.flat, w.x, w.z, w.heading);
+                }
+                for s in &displayed_seats {
+                    eprintln!(
+                        "capture seat: placement {} parked inside the lag, at ({}, {})",
+                        s.flat, s.x, s.z
+                    );
+                    self.session
+                        .host
+                        .world
+                        .seed_placement_seat(s.flat, s.x, s.z, s.heading);
                 }
                 for w in &sc.seat_headings {
                     self.session

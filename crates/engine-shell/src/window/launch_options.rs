@@ -757,6 +757,9 @@ pub struct ScreenshotConfig {
     /// that carries the player, and a gate that waits on its leg, run on from
     /// the engine's pass and not from the displayed one.
     pub carried_player_restore: std::cell::Cell<Option<(i16, i16, i16)>>,
+    /// Where each placement [`Self::seat_placements`] parks off the map last
+    /// stood on it in this run, and the tick it did.
+    pub last_on_map: std::cell::RefCell<Vec<(u64, legaia_engine_capture::field_seeds::WalkerSeed)>>,
     /// `LEGAIA_SEAT_MORPHS=<fields>`: a retail state's live VDF morph
     /// envelopes (`legaia_parity::retail_compare::retail_morphs`), written
     /// over the engine's on the capture frame (`World::seed_field_morph`).
@@ -2241,6 +2244,7 @@ impl ScreenshotConfig {
                     .copied()
             }),
             carried_player_restore: std::cell::Cell::new(None),
+            last_on_map: Default::default(),
             seat_carried_player: std::env::var("LEGAIA_SEAT_CARRIED_PLAYER")
                 .ok()
                 .and_then(|v| {

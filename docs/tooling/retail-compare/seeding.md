@@ -222,22 +222,37 @@ sidecar unread, the "without" column.
 | `vell_fog_field_displayed` | `.9681` | `.9997` | `.9835` |
 | `koin1_field_route_walk_displayed` | `.9880` | `.9999` | `.9975` |
 | `garmel_zeto_appears_taunt_displayed` | `.9802` | `.9998` | `.9998` |
-| `juui1_vortex_entry_displayed` | `.9757` | `.9989` | `.9989` |
-| `juui1_vortex_party_flying_displayed` | `.9810` | `.9943` | `.9943` |
-| `juui1_vortex_noa_close_displayed` | `.9668` | `.9907` | `.9876` |
-| `concnow_field_door_hop_settled_displayed` | `.9982` | `.9915` | `.9915` |
-| `minigame_dance_retail_dancing_displayed` | `.9796` | `.9761` | `.9761` |
+| `juui1_vortex_entry_displayed` | `.9757` | `1.000` | `1.000` |
+| `juui1_vortex_party_flying_displayed` | `.9810` | `.9999` | `.9999` |
+| `juui1_vortex_noa_close_displayed` | `.9668` | `.9995` | `.9949` |
+| `concnow_field_door_hop_settled_displayed` | `.9982` | `.9996` | `.9996` |
+| `minigame_dance_retail_dancing_displayed` | `.9796` | `.9972` | `.9972` |
 | `map01_field_door_hop_displayed` | `.9854` | `.9852` | `.9852` |
-| `credits_rimelm_walkaway_pcsx_displayed` | `.9887` | `.9872` | `.9872` |
-| `conc3_mist_night_free_displayed` | `.9893` | `.9885` | `.9885` |
+| `credits_rimelm_walkaway_pcsx_displayed` | `.9887` | `.9977` | `.9977` |
+| `conc3_mist_night_free_displayed` | `.9893` | `.9997` | `.9997` |
 | `garmel_zeto_appears_rising_displayed` | `.9804` | `1.000` | `.8753` |
 
 The Sol Tower notice and the overworld mist close on their sidecars' part and fog rows, as the
 register's row for the notice expected, and the `vell` forest on its pool's. The taunt's still
 shows its box a line short of the page the RAM holds, and the run-on frame, its page up and
 waiting, has no such gap. The vortex frames take their mesh parts from the `mpart` rows, a shard
-halted inside the lag among them. The dance, `map01`, credits and `conc3` frames keep their
-stills' residue, so that residue is the scene's and not the moment's.
+halted inside the lag among them, and each shard stands on the GTE's own corners
+(`FxPartModel::gte`). The dance, credits and `conc3` frames read alike with and without their
+sidecars, so what their stills lost was the scene's drawing and not the moment: the hall's
+[link runs](../../subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run), the
+golden bridge, the swapped objects. `map01`'s keeps its still's residue.
+
+A placement the gate's own record parked inside the lag still shows on the screen. The replay
+runs the same record, so the image child stands it back on the tile, and at the heading, it held
+before its park (`capture seat: placement .. parked inside the lag`): `kor5_post_436_organic`
+draws Gala beside Vahn and reads `1.000` from `.992`. A player a script carries is taken back with
+his clip (`retail_carried_player_seat`, `player_clip_seed`): `rugi_p2_72_flyin_crossing` `.995`
+from `.992`.
+
+`tower_field_walk` (`.986`) holds three mist records inside the player's box. Their ages read
+right with the box's D-pad boost (`0x8003F6D0`) counted on two of the three passes walked back, and
+the RAM keeps the held word of the newest pass and the one before it only. Seated so as a
+diagnostic the still reads `.999`; the seat stays on the RAM's word.
 
 <a id="a-voice-line-the-replay-outruns"></a>
 

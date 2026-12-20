@@ -1685,9 +1685,11 @@ fn player_clip_seed(ram: &[u8], displayed: bool) -> Option<ObjectClipSeed> {
     // A scene clip is seated only on a player standing still (`+0x14` /
     // `+0x18` where the tick began, `+0x1C` / `+0x20`): a script walking the
     // player (`credits_rimelm_walkaway_pcsx`) draws its pose beside a
-    // position the seat does not take back to the displayed frame.
+    // position the seat does not take back to the displayed frame. A carried
+    // one (`retail_carried_player_seat`) is taken back, and its clip with it.
     if displayed
         && scene
+        && retail_carried_player_seat(ram).is_none()
         && (game_anchors::u16_at(ram, p + 0x14) != game_anchors::u16_at(ram, p + 0x1C)
             || game_anchors::u16_at(ram, p + 0x18) != game_anchors::u16_at(ram, p + 0x20))
     {
