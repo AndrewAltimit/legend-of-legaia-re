@@ -922,6 +922,26 @@ fn the_rival_hud_rows_are_gated_off_by_default() {
     }));
 }
 
+/// The HUD driver runs ahead of the clock's store (`0x801CFFA0` against
+/// `0x801D0034..0x801D0094`), so a track shows the phase the frame before left.
+#[test]
+fn the_beat_track_draws_the_phase_ahead_of_the_clock() {
+    let mut g = DanceGame::new(chart(), false);
+    g.advance(4);
+    let before = g.phase;
+    g.advance(4);
+    assert_eq!(g.phase, before + 4 * PHASE_PER_DELTA);
+    let first_note = g.beat_track_emits(0, 120, 192)[3].x;
+    assert_eq!(
+        i32::from(first_note),
+        dance_beat_track_note_x(120, 0, before % BEAT_PERIOD)
+    );
+    assert_ne!(
+        i32::from(first_note),
+        dance_beat_track_note_x(120, 0, g.phase % BEAT_PERIOD)
+    );
+}
+
 /// The HUD frame's **presentation** is the engine's, not a host's: which
 /// rows exist, at which 320x240 seats, in which pen. It used to live
 /// inside the native window's dance block, so the browser play page drew

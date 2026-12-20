@@ -991,6 +991,33 @@ mod seat_and_cursor_tests {
         assert_eq!(r, StepResult::Advance { next_pc: 7 });
     }
 
+    /// Op `0x23`'s sampler (`jal 0x80019278` at `0x801DEC60`) rewrites the
+    /// near-bucket bit too, so an actor parked at the hide box carries it and a
+    /// height hold raised over the park keeps it.
+    #[test]
+    fn a_move_rewrites_the_near_bucket_bit_from_the_cell() {
+        const NEAR: u32 = 0x0080_0000;
+        const CLASS: u32 = legaia_engine_field::field_channels::PLACEMENT_CLASS_BIT;
+        let moved = |cell: u16, flags: u32| {
+            let mut w = World::new();
+            w.terrain.object_cells = vec![cell; 0x4000];
+            w.npcs.positions.insert(44, (6336, 4544));
+            w.field_vm.in_spawned_record_slice = true;
+            w.field_vm.executing_channel = Some(44);
+            let mut ctx = FieldCtx {
+                flags,
+                ..FieldCtx::default()
+            };
+            let op = [0x23, 0x7F, 0x7F];
+            let r = field_step_routed(&mut FieldHostImpl { world: &mut w }, &mut ctx, &op, 0);
+            assert!(matches!(r, StepResult::Advance { .. }));
+            ctx.flags & NEAR
+        };
+        assert_eq!(moved(0x0800, CLASS), NEAR);
+        assert_eq!(moved(0x1000, CLASS | NEAR), 0);
+        assert_eq!(moved(0x1000, CLASS | NEAR | 0x2000_0000), NEAR);
+    }
+
     /// A cutscene's `4C 51` seat re-samples the placement's floor: a held
     /// glide height does not follow it to the new tile, unless the script
     /// holds the height itself (`0x20000000`). The gate is op `0x23`'s: a

@@ -97,6 +97,14 @@ The field draws the order inside one entry too (retail's last-linked-first:
 Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket in
 the dance hall.
 
+The Baka Fighter duel and its player select keep per-pixel depth in PSX mode, and the soles
+of the fighters' shoes show there where retail's shoe faces cover them. Retail links the
+fighters and the walls at their means (entries `404..1653` on
+`minigame_baka_fighter_retail_select`), but every floor cell on the table's deep end (entry
+`4091`, `0x801CEB90..0x801CEBA4`). The port's duel is one mesh, floor included, so linking it
+whole puts the floor's near cells over the spotlight's glow. It needs the floor drawn at the
+deep end, as the field's far bucket is, before the venue can link.
+
 A clean field frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
 a seat or a prologue gave it - tests each vertex's depth ten buckets nearer than it

@@ -166,7 +166,8 @@ pub fn render_indices(hf: &WalkHeightfield) -> Vec<u32> {
 ///
 /// An unmarked cell (one with the sort bit) keeps its corners as they are,
 /// and the shaders draw it at one depth, its ordering-table bucket
-/// `(max corner SZ >> 5) + 2` (`field_sorted_cell_depth` in `engine-render`,
+/// `(max SZ >> 5) + 2` over every corner but `(x0, z0)`, which the emitter does
+/// not compare (`field_sorted_cell_depth` in `engine-render`,
 /// `fieldSortedCellDepth` on the page), so a mesh sunk below a raised floor
 /// tier paints over it as retail's ordering table lets it.
 ///

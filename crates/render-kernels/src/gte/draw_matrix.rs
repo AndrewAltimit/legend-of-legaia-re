@@ -302,6 +302,8 @@ mod tests {
     #[test]
     fn a_camera_facing_draw_comes_back_as_the_skip_arms_registers() {
         use legaia_engine_camera::psx_camera::{camera_rotation_q12, psx_projection};
+        // The skip arm undoes the camera the host draws with: PSX mode's.
+        legaia_engine_camera::psx_camera::set_fixed_point(true);
         let v = view();
         let cam = GteDrawCamera::from_field_view(&v, 6.0);
         let vp = Mat4::from_cols_array(&psx_projection(v.h, 4.0 / 3.0))
