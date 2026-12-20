@@ -25,6 +25,9 @@
 --   LEGAIA_WIPE     1 = at every round prompt write each standing party
 --                   seat's HP, readout +0x172 and pending delta +0x10 to 1 /
 --                   1 / 0, so the monsters' hits wipe the party
+--   LEGAIA_END_HOLD comma list of buttons held from the signal until the pose
+--                   is picked, for the held-button pose select
+--                   ("START,R1,CROSS,SELECT" takes pose 0x17)
 --   LEGAIA_SHOT_EVERY  vsyncs between screenshots after the signal (default 2;
 --                   0 = none)
 --   LEGAIA_PREFIX   save-state name prefix (default "battle_end")
@@ -58,6 +61,11 @@ local FINISH = probe.getenv("LEGAIA_FINISH", "0") == "1"
 local WIPE = probe.getenv("LEGAIA_WIPE", "0") == "1"
 local SHOT_EVERY = probe.getenv_num("LEGAIA_SHOT_EVERY", 2)
 local PREFIX = probe.getenv("LEGAIA_PREFIX", "battle_end")
+local END_HOLD = {}
+for name in string.gmatch(probe.getenv("LEGAIA_END_HOLD", ""), "[^,]+") do
+    END_HOLD[#END_HOLD + 1] = BTN[name] or error("LEGAIA_END_HOLD: no button " .. name)
+end
+local end_held = false
 
 local CTX_PTR = 0x8007BD24
 local SIGNAL = 0x8007BD71
@@ -193,6 +201,8 @@ probe.run({
         if signal_at == nil and signal == 0xFE then
             signal_at = vsync
             if held ~= nil then probe.pad.release(held); held = nil end
+            for _, b in ipairs(END_HOLD) do probe.pad.force(b) end
+            end_held = #END_HOLD > 0
             logf("battle-end signal at vsync %d", vsync)
             save_state(PREFIX .. "_signal", vsync)
         end
@@ -224,6 +234,10 @@ probe.run({
         local node_cur = ok_ptr(node) and (probe.read_u16(node + 0x68) or 0) or 0
         local phase = probe.read_u16(cp + 0x6CE) or 0
         local hold = probe.read_u32(HOLD) or 0
+        if end_held and phase >= 1 then
+            for _, b in ipairs(END_HOLD) do probe.pad.release(b) end
+            end_held = false
+        end
         csv:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
             vsync, probe.read_u8(STEP) or 0, signal, probe.read_u32(CAUSE) or 0, mode, seat,
             phase, hold, probe.read_u32(POSE_ID) or 0, probe.read_u8(FIRST_MONSTER) or 0,

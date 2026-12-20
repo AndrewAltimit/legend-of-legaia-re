@@ -134,6 +134,7 @@ Sony-derived and belongs in a scratch directory only.
 | `mei_house` | `town01` `P2[20]`, the shot of Mei's house whose tile window is held past its focus, for the widened modes |
 | `seru_XX`, `enemy_XX`, `walk_SCENE`, `cut_SCENE_N` | by the name's shape, no table row: a party cast of spell id `XX`, a `map01` monster's cast of it, a door entry and the walk, partition-2 record `N` played with its boxes paged |
 | `battle_menus` | a fight's round prompt, the command ring's Item window and its cursor, the empty Magic window, an item used |
+| `load_blank` | the pause menu's Load off a card with no save of the game's: the notice and the way out of it |
 | `menu_hold`, `shop_hold` | Down held on the pause menu's root list and on a shop's stock list: the cursor auto-repeat under a screen that owns its ticks |
 | `equip` | the pause menu's Equip row down a level at a time: the character picker, the slot browse with the worn item's panel beside each row, a slot's candidate list, and back out |
 | `fold_retock`, `fold_ropeway` | walk ground whose cells fold over themselves on screen, where each half interpolates its own corners: read under `--mode retail --threshold 4`, since a wrong half is one 5-bit step off |
@@ -150,6 +151,8 @@ Sony-derived and belongs in a scratch directory only.
 | `arts`, `save` | a fight on a cycle of command-ring and direction presses (Arts entry, a kill and its defeat fade); the pause menu's Save on the world map, through its confirm |
 | `overworld_sign`, `overworld_castle` | Karisto's placed actors: the fishing sign, and Zora's Floating Castle drifting over the player |
 | `slots`, `baka`, `dance`, `muscle`, `fishing` | each minigame from its picker entry (native: its key), and out on Start |
+| `baka_lost`, `baka_noa`, `baka_gala`, `baka_secret` | Baka Fighter past a match's end: a loss through GAME OVER, a win with Noa and with Gala through the tally to the next stage, the first secret challenger's announcement (`LEGAIA_SEAT_BAKA_SECRET` / `debug_seat_baka_secret`) |
+| `noa_sorrow`, `jou_heart` | Noa's lowered eyes in the held-button win pose; the heart's lightning in `jou` |
 | `late_*`, `late4_*`, `ladder_*` | a retail card save: the page lands it and writes an LGSF, the window resumes that file, so each also carries a save from one host to the other |
 | `slot_save` | a save the window wrote, resumed on both |
 | `pack_village`, `pack_tower`, `pack_menu` | a map of the sample expansion pack (`packs/sample`): the window's `--expansion --map` against the page's library load of the `.lxpack` the `asset` binary bundles (beside the engine, else the first `target/` profile that built one; a scene with none prints `NOT RUN`), and its map entry. The page enters over town01, as its pack library always does, and both seed one `rand()` stream around the entry |

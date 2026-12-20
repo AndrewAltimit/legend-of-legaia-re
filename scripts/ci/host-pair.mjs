@@ -36,13 +36,13 @@ const arg = (name, dflt) => {
 };
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-const KEY = { Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Cross: 'KeyZ', Circle: 'KeyX', Triangle: 'KeyC', Square: 'KeyV', Start: 'Enter', L1: 'KeyQ', R1: 'KeyE' };
+const KEY = { Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Cross: 'KeyZ', Circle: 'KeyX', Triangle: 'KeyC', Square: 'KeyV', Start: 'Enter', L1: 'KeyQ', R1: 'KeyE', Select: 'ShiftRight' };
 
 /* `Mapping::web_default` (engine-system `input.rs`), the layout the page starts on. */
 const PAGE_KEYS = { Up: 'Up', Down: 'Down', Left: 'Left', Right: 'Right', W: 'Up', A: 'Left', S: 'Down', D: 'Right', Z: 'Cross', X: 'Circle', C: 'Triangle', V: 'Square', Q: 'L1', E: 'R1', 1: 'L2', 2: 'R2', Enter: 'Start', Space: 'Start', RShift: 'Select' };
 
 /* The PSX pad word's bits (`PadButton::mask`), for a screen stepped with no key. */
-const PAD_BIT = { Start: 0x0008, Up: 0x0010, Right: 0x0020, Down: 0x0040, Left: 0x0080, L2: 0x0100, R2: 0x0200, L1: 0x0400, R1: 0x0800, Triangle: 0x1000, Circle: 0x2000, Cross: 0x4000, Square: 0x8000 };
+const PAD_BIT = { Select: 0x0001, Start: 0x0008, Up: 0x0010, Right: 0x0020, Down: 0x0040, Left: 0x0080, L2: 0x0100, R2: 0x0200, L1: 0x0400, R1: 0x0800, Triangle: 0x1000, Circle: 0x2000, Cross: 0x4000, Square: 0x8000 };
 
 const walk = [[30, 110, 'Down'], [120, 200, 'Up'], [210, 290, 'Left']];
 /* The pause press waits for the scene's arrival to hand the pad back: a Start in the first
@@ -55,10 +55,16 @@ const MENU_AT = 90;
  * map and every card landing, and a hold over ticks 100..104 on the pack map's long frames; ten
  * ticks span one. The presses after it go to the open menu, which takes the pad every tick. */
 const PAUSE_PRESS = [MENU_AT, MENU_AT + 9, 'Start'];
+/* The first tick a press reaches the open menu. Under `--retail` its fade, load and slide-in run to
+ * about tick 205, and a tap before that is dropped: a row count that starts early walks another row
+ * on both hosts alike. */
+const MENU_READY = MENU_AT + 140;
+/* A menu scene's presses, counted from its first one: `0` lands on `MENU_READY`. */
+const inMenu = (taps) => taps.map(([n, ...b]) => [MENU_READY + n, ...b]);
 const menuTaps = () => {
   const t = [];
   for (let row = 0; row < 7; row++) {
-    const at = MENU_AT + 60 + row * 120;
+    const at = MENU_READY + row * 120;
     t.push([at, 'Cross'], [at + 60, 'Circle'], [at + 90, 'Down']);
   }
   return t;
@@ -72,9 +78,10 @@ const arts = (from, to) => {
 };
 const savePause = () => {
   const t = [];
-  for (let i = 0; i < 6; i++) t.push([MENU_AT + 30 + i * 15, 'Down']); /* Items .. Save, the seventh row */
-  for (const n of [170, 260, 330, 420]) t.push([MENU_AT - 30 + n, 'Cross']);
-  t.push([MENU_AT + 440, 'Up'], [MENU_AT + 470, 'Cross']); /* the confirm starts on No */
+  for (let i = 0; i < 6; i++) t.push([MENU_READY + i * 15, 'Down']); /* Items .. Save, the seventh row */
+  /* The row, the card port, then a free block once the card check is over (some 250 ticks). */
+  for (const n of [110, 200, 500]) t.push([MENU_READY + n, 'Cross']);
+  t.push([MENU_READY + 560, 'Up'], [MENU_READY + 590, 'Cross']); /* the confirm starts on No */
   return t; /* the save closes the menu; `slot_save` resumes a window-written save on both */
 };
 const every = (from, to, step, b) => { const t = []; for (let n = from; n <= to; n += step) t.push([n, b]); return t; };
@@ -103,7 +110,7 @@ export const SCENES = {
   psx_switch_fight: { scene: 'keikoku', ticks: 2700, every: 50, battle: 30, psxAt: [[700, true]], taps: every(300, 2690, 20, 'Cross') },
   /* Torches on posts, MAN props whose light set is read from their clip's first-frame pose. */
   lamp_walk: { scene: 'rugi', ticks: 300, every: 30, hold: walk },
-  menu: { scene: 'town01', ticks: 1020, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU },
+  menu: { scene: 'town01', ticks: 1100, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU },
   dialog: { scene: 'town01', ticks: 600, every: 30, talk: { tick: 30, slot: 0 }, taps: every(120, 590, 40, 'Cross') },
   shop: { scene: 'bylon', ticks: 420, every: 15, reach: OPEN_SHOP, shop: { tick: 30, idx: 0 }, taps: [[90, 'Cross'], [150, 'Down'], [200, 'Cross'], [260, 'Circle'], [320, 'Circle']] },
   battle: { scene: 'map01', ticks: 900, every: 30, battle: 30, taps: every(300, 890, 40, 'Cross') },
@@ -168,11 +175,11 @@ export const SCENES = {
   hud_slides: { scene: 'map01', ticks: 1230, every: 10, battle: 30, taps: [[380, 'Left'], [420, 'Left'], [460, 'Right'], [500, 'Left'], [520, 'Right'], [540, 'Cross'], [600, 'Cross'], [660, 'Left'], [700, 'Left'], [740, 'Cross'], [800, 'Left'], [840, 'Left'], [880, 'Cross'], [960, 'Right'], [1020, 'Up'], [1070, 'Circle'], [1120, 'Down'], [1180, 'Left']] },
   /* The Equip row down to a candidate list and back: the character picker (its party hand
    * bobbing), the slot browse with the worn item's panel beside each row, a slot's candidates. */
-  equip: { scene: 'town01', ticks: 660, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], [310, 'Down'], [340, 'Down'], [370, 'Down'], [410, 'Cross'], [480, 'Down'], [530, 'Circle'], [580, 'Circle'], [620, 'Circle']] },
+  equip: { scene: 'town01', ticks: 740, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([[0, 'Down'], [20, 'Down'], [50, 'Cross'], [110, 'Cross'], [160, 'Down'], [190, 'Down'], [220, 'Down'], [260, 'Cross'], [330, 'Down'], [380, 'Circle'], [430, 'Circle'], [470, 'Circle']]) },
   /* A direction held on a list: the pause menu's root, then a shop's stock list. The hand steps
    * once on the press and then on the window kernel's auto-repeat, which a screen that owns its
    * ticks gets only if the host pumps the pad under it. */
-  menu_hold: { scene: 'town01', ticks: 420, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS, [190, 310, 'Down']], taps: [[360, 'Circle']] },
+  menu_hold: { scene: 'town01', ticks: 500, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS, [270, 390, 'Down']], taps: [[440, 'Circle']] },
   shop_hold: { scene: 'bylon', ticks: 380, every: 10, reach: OPEN_SHOP, shop: { tick: 30, idx: 0 }, hold: [[130, 250, 'Down']], taps: [[70, 'Cross'], [290, 'Circle'], [330, 'Circle']] },
   /* Arts input: open the command ring, then direction presses and confirms on a cycle. */
   arts: { scene: 'map01', ticks: 1500, every: 30, battle: 30, taps: arts(300, 1490) },
@@ -186,7 +193,7 @@ export const SCENES = {
   banner_fight: { scene: 'cave01', flags: [2], ticks: 240, every: 2, battle: 40 },
   save_point: { scene: 'town01', ticks: 300, every: 2, reach: PAUSE_MENU, talk: { tick: 30, slot: 52 }, taps: [[200, 'Circle'], [240, 'Circle']] },
   /* Pause menu Save on the world map (saving works anywhere there): slot, block, Yes. */
-  save: { scene: 'map01', ticks: 780, every: 30, hold: [PAUSE_PRESS], taps: savePause(), reach: PAUSE_MENU },
+  save: { scene: 'map01', ticks: 1260, every: 30, hold: [PAUSE_PRESS], taps: savePause(), reach: PAUSE_MENU },
   /* Off retail's vantage over sloped ground: the player seated at town01 tile (30, 22) and
    * the follow knobs held at orbit 2.7, tilt -0.5, the view past the plateau ramp toward the
    * sea (the field ground's dropped-floor rule, docs/subsystems/renderer.md). */
@@ -272,11 +279,14 @@ SCENES.rules_random = { scene: 'town01', boot: true, ticks: 760, every: 20, taps
  * made on the page's rules screen, so each also carries the run's rules to the window. */
 const FIVE_SLOTS = { scene: 'town01', rules: ['R1', 'R1', 'Down', 'Down', 'Down', 'Right', 'Right'],
   cheats: [['level', 20], ['item', 2, 'Life Ring'], ['item', 2, 'Power Ring'], ['item', 1, 'Speed Ring'], ['item', 1, 'Magic Ring'], ['item', 1, 'Guardian Ring'], ['item', 5, 'Door of Wind'], ['item', 3, 'Healing Leaf'], ['seru', 3], ['travel', 1]] };
-SCENES.slots5_equip = { make: FIVE_SLOTS, ticks: 900, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'],
-  ...every(300, 440, 20, 'Down'), [480, 'Cross'], [520, 'Cross'], [570, 'Up'], [600, 'Cross'], [640, 'Down'], [670, 'Cross'], [720, 'Circle'], [760, 'Circle'], [800, 'Circle']] };
-SCENES.slots5_status = { make: FIVE_SLOTS, ticks: 700, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [190, 'Down'], [210, 'Cross'], [270, 'Cross'], [330, 'Right'], [390, 'Right'], [450, 'Down'], [510, 'Right'], [570, 'Circle'], [630, 'Circle']] };
+SCENES.slots5_equip = { make: FIVE_SLOTS, ticks: 980, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([[0, 'Down'], [20, 'Down'], [50, 'Cross'], [110, 'Cross'],
+  ...every(150, 290, 20, 'Down'), [330, 'Cross'], [370, 'Cross'], [420, 'Up'], [450, 'Cross'], [490, 'Down'], [520, 'Cross'], [570, 'Circle'], [610, 'Circle'], [650, 'Circle']]) };
+SCENES.slots5_status = { make: FIVE_SLOTS, ticks: 780, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([[0, 'Down'], [20, 'Down'], [40, 'Down'], [60, 'Cross'], [120, 'Cross'], [180, 'Right'], [240, 'Right'], [300, 'Down'], [360, 'Right'], [420, 'Circle'], [480, 'Circle']]) };
+/* Load off a card that holds no save of the game's: the notice over the unlit grid, and Square back
+ * to the card ports. */
+SCENES.load_blank = { scene: 'map01', ticks: 880, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([...every(0, 60, 15, 'Down'), [110, 'Cross'], [200, 'Cross'], [350, 'Down'], [560, 'Down'], [600, 'Square']]) };
 /* A Door of Wind from the bag: the item list, its confirm, the destinations and the warp. */
-SCENES.door_of_wind = { make: { scene: 'map01', rules: ['R1', 'R1', 'R1', 'Down', 'Right', 'Down', 'Right'] }, ticks: 1200, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Cross'], [210, 'Cross'], [250, 'Down'], [290, 'Cross'], [360, 'Down'], [380, 'Down'], [410, 'Cross'], [480, 'Up'], [510, 'Cross'], [580, 'Cross']] };
+SCENES.door_of_wind = { make: { scene: 'map01', rules: ['R1', 'R1', 'R1', 'Down', 'Right', 'Down', 'Right'] }, ticks: 1280, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([[0, 'Cross'], [60, 'Cross'], [100, 'Down'], [140, 'Cross'], [210, 'Down'], [230, 'Down'], [260, 'Cross'], [330, 'Up'], [360, 'Cross'], [430, 'Cross']]) };
 /* Magic growth at x10 (a run rule): every spell at level 1, the first cast from the Magic window. */
 SCENES.magic_growth = { make: { scene: 'map01', rules: ['R1', 'R1', 'Down', 'Down', ...Array(52).fill('Right')], cheats: [['level', 20], ['seru', 1]] },
   ticks: 2400, every: 30, battle: 30, taps: [[380, 'Cross'], [430, 'Right'], [480, 'Cross'], [530, 'Cross'], [600, 'Cross'], ...every(1900, 2390, 40, 'Cross')] };
@@ -293,7 +303,7 @@ const wearFive = () => {
   return t;
 };
 SCENES.steal5 = { make: { ...FIVE_SLOTS, scene: 'map01', taps: wearFive() }, seed: 1000, ticks: 1500, every: 30, battle: 30, monsterCast: [1, 0x73], taps: [[450, 'Cross'], [1000, 'Cross']] };
-SCENES.steal5_after = { make: { ...FIVE_SLOTS, scene: 'map01', taps: wearFive() }, ticks: 420, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], [320, 'Down']] };
+SCENES.steal5_after = { make: { ...FIVE_SLOTS, scene: 'map01', taps: wearFive() }, ticks: 500, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([[0, 'Down'], [20, 'Down'], [50, 'Cross'], [110, 'Cross'], [170, 'Down']]) };
 /* The passive badge over the lead's head: a Good Luck Bell put on from the Equip screen. */
 SCENES.badge = { make: { scene: 'map01', rules: [], cheats: [['item', 1, 'Good Luck Bell']] }, ticks: 1000, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS, [900, 960, 'Down']],
   taps: [[230, 'Down'], [250, 'Down'], [280, 'Cross'], [340, 'Cross'], ...every(380, 460, 20, 'Down'), [510, 'Cross'], [560, 'Cross'], [610, 'Circle'], [650, 'Circle'], [690, 'Circle']] };
@@ -329,7 +339,7 @@ const CARD_RNG_SEED = 0x12345678;
 const CARD = { late: 'playthrough-endgame-7saves.mcr', ladder: 'playthrough-ladder-pro00-14.mcr' };
 const cardScenes = (key, card, block) => ({
   [`${key}_walk`]: { card, block, ticks: 300, every: 30, hold: walk },
-  [`${key}_menu`]: { card, block, ticks: 1020, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU },
+  [`${key}_menu`]: { card, block, ticks: 1100, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU },
   [`${key}_fight`]: { card, block, ticks: 900, every: 30, battle: 30, inflight: [0, 138, 3], taps: every(300, 890, 40, 'Cross') },
 });
 Object.assign(SCENES, cardScenes('late', CARD.late, 1), cardScenes('late4', CARD.late, 4), cardScenes('ladder', CARD.ladder, 3));
@@ -374,7 +384,7 @@ SCENES.monkey_menu = { card: CARD.late, block: 4, ticks: 1800, every: 30, taps: 
 const PACK = path.join(REPO, 'packs/sample');
 SCENES.pack_village = { pack: { dir: PACK, map: 'isles_village' }, ticks: 300, every: 30, hold: walk };
 SCENES.pack_tower = { pack: { dir: PACK, map: 'genesis_1f' }, ticks: 300, every: 30, hold: walk };
-SCENES.pack_menu = { pack: { dir: PACK, map: 'isles_village' }, ticks: 1020, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU };
+SCENES.pack_menu = { pack: { dir: PACK, map: 'isles_village' }, ticks: 1100, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU };
 /* A save the window wrote, resumed on both. */
 SCENES.slot_save = { lgsfPath: path.join(REPO, 'saves/slot_00.bin'), card: 'native', ticks: 300, every: 30, hold: walk };
 
@@ -403,6 +413,29 @@ SCENES.art_super = { scene: 'map01', ticks: 1500, every: 30, battle: 30, art: [0
 SCENES.art_miracle = { scene: 'map01', ticks: 1800, every: 30, battle: 30, art: [0, '231414231', 3] };
 SCENES.art_noa = { card: CARD.late, block: 1, ticks: 1800, every: 30, battle: 30, art: [1, '142341432', 3] };
 SCENES.art_gala = { card: CARD.late, block: 1, ticks: 1800, every: 30, battle: 30, art: [2, '223434311', 3] };
+/* Noa's lowered eyes in win pose 0x17: a one-monster fight ends with the held-button pose select
+ * down (Start + R1 + Cross + Select, `victory_pose_pad_select`), the pose Songi's two late fights
+ * force. The pose is hers on the seat that lands the last hit. */
+SCENES.noa_sorrow = { make: { card: CARD.late, block: 1, scene: 'map01' }, ticks: 1740, every: 15, battle: 30, row: 0, taps: every(300, 700, 40, 'Cross'), hold: ['Start', 'R1', 'Cross', 'Select'].map((b) => [760, 1530, b]) };
+/* The heart's flash in `jou` (P2[2]): the stager record fades the field's clear colour. */
+SCENES.jou_heart = { scene: 'jou', viaTown: true, record: [2, 2], ticks: 900, every: 6, taps: every(100, 890, 40, 'Cross') };
+/* Baka Fighter past a match's end, by the pad alone: Circle every exchange loses the first
+ * opponent's match (the wipe and GAME OVER), Square wins it with Noa and with Gala (the special's
+ * low camera, PERFECT!!, the tally) and L1, the confirm no fighter throws, takes NEXT GAME.
+ * `baka_secret` seats the first secret challenger's announcement, four won matches in. */
+const bakaPlay = (pick, throws, last) => {
+  const t = [[60, 'Cross'], ...(pick ? [[120, pick], [136, pick]] : []), [180, 'Cross']];
+  for (let n = 480, i = 1; n < last; n += 15, i++) {
+    t.push([n, throws]);
+    if (i % 6 === 0) t.push([n + 7, 'L1']);
+  }
+  return t;
+};
+const baka = (ticks, taps, more) => ({ scene: 'town01', ticks, every: 30, warp: { tick: 20, sub: 4, key: 'B' }, coins: 300, taps, ...more });
+SCENES.baka_lost = baka(3000, bakaPlay(null, 'Circle', 2600));
+SCENES.baka_noa = baka(3000, bakaPlay('Right', 'Square', 3000));
+SCENES.baka_gala = baka(2000, bakaPlay('Left', 'Square', 2000));
+SCENES.baka_secret = baka(1300, bakaPlay(null, 'Square', 500), { bakaSecret: 600, every: 8 });
 
 /* A scene by its name's shape, for a sweep wider than the table: `seru_93` (a party cast of spell
  * id 0x93), `enemy_5d` (a map01 monster's cast of 0x5D from the first prompt), `walk_map02` (a
@@ -513,6 +546,7 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   if (sc.talk) env.LEGAIA_CAPTURE_TALK = `${sc.talk.slot}@${sc.talk.tick}`;
   if (sc.shop) env.LEGAIA_CAPTURE_SHOP = `${sc.shop.idx}@${sc.shop.tick}`;
   if (sc.prize) env.LEGAIA_SEAT_PRIZE = `${sc.prize.tick}:${sc.prize.block}`;
+  if (sc.bakaSecret) env.LEGAIA_SEAT_BAKA_SECRET = String(sc.bakaSecret);
   if (sc.seat) env.LEGAIA_SEAT = sc.seat.join(',');
   if (sc.psxAt) env.LEGAIA_DIAG_PSX_LOOK = sc.psxAt.map(([t, on]) => `${t}:${on ? 'on' : 'off'}`).join(',');
   if (sc.knobs) env.LEGAIA_DIAG_FOLLOW_KNOBS = sc.knobs.join(',');
@@ -658,6 +692,7 @@ async function pageRun(cfg) {
     if (sc.talk && sc.talk.tick === n + 1) rt.debug_talk_to_placement(sc.talk.slot);
     if (sc.shop && sc.shop.tick === n + 1) rt.debug_arm_scene_shop(sc.shop.idx);
     if (sc.prize && sc.prize.tick === n + 1 && !rt.debug_arm_prize_exchange(sc.prize.block)) throw new Error('prize counter refused');
+    if (sc.bakaSecret === n + 1 && !rt.debug_seat_baka_secret()) throw new Error('no duel for the secret challenger');
     if (sc.warp && sc.warp.tick === n + 1) {
       if (sc.warp.sub === 0) rt.play_fishing_start(); else rt.play_mg_debug_warp(sc.warp.sub);
     }
