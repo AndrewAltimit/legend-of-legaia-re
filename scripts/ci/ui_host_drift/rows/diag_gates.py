@@ -249,6 +249,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_AUDIO_WAV_ARM", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `state,phase,word` the summon band instant the recording opens on; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_LAG", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: vsyncs from the still's gate (the displayed frame) to the state's own pass; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_PHASE", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the vsync of its game frame the state stands on; draws nothing"},
+    {"env": "LEGAIA_DIAG_GATE_FRAME_STEP", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the frame step the state's own frame runs on, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_GATE_COST_RING", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the state's frame-cost history, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_BUS", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `all` keeps the music bus (default silent); draws nothing"},
     {"env": "LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the state's cue drainer one-shot cursor gp+0x4BC, seated at the gate; draws nothing"},

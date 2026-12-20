@@ -481,8 +481,10 @@ pub struct WorldToggles {
     /// the census's work, under the stop watch's polls while the module's line
     /// plays (`World::summon_band_priced`), in place of the per-arm steps read
     /// off one recording in one fight. Only for the modules that work explains
-    /// (`cast_module_frame_step::OWN_COST_SUMMONS`). On by default; the session
-    /// lowers it from `LEGAIA_BATTLE_SUMMON_OWN_COST=0`.
+    /// (`cast_module_frame_step::OWN_COST_SUMMONS`). On a console's clock the
+    /// same holds of a capture cast's band (`World::capture_band_priced`,
+    /// `OWN_COST_CAPTURES`). On by default; the session lowers it from
+    /// `LEGAIA_BATTLE_SUMMON_OWN_COST=0`.
     pub battle_summon_own_cost: bool,
     /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
     /// primitive at its own leaf and path, past what the fitted prices hold

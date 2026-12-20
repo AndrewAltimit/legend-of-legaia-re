@@ -315,6 +315,14 @@ impl PlayWindowApp {
                 frame_word,
                 self.gpu_cost_ot_len(),
                 skip,
+                [
+                    self.battle_stage_mesh
+                        .and_then(|i| self.meshes.get(i))
+                        .and_then(|m| m.cpu_copy()),
+                    self.battle_stage_color_mesh
+                        .and_then(|i| self.color_meshes.get(i))
+                        .and_then(|m| m.cpu_copy()),
+                ],
             );
             if census {
                 for p in self.session.host.battle_body_packets() {

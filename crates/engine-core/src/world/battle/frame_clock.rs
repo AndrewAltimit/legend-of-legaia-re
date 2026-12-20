@@ -181,6 +181,7 @@ impl World {
             measured_frame_cost_at, module_line_polled_cost, polygon_frame_work,
         };
         let state = self.battle_ctx.action_state;
+        let before = self.battle.frame_cost_state.map(|(s, _)| s);
         let passes = match self.battle.frame_cost_state {
             Some((s, n)) if s == state => n.saturating_add(1),
             _ => 0,
@@ -206,11 +207,16 @@ impl World {
         // the engine a third of a step over retail); the window's diagnostic
         // count prices them as it always has.
         use legaia_engine_battle_vm::battle_action::ActionState;
-        // The seed pass runs the arts queue builder over the member's string.
+        // The seed pass runs the arts queue builder over the member's string:
+        // the pass that runs `0x0C`'s arm, which opens on it and leaves it.
+        // PCSX-Redux's timing charges the pass that arrives there, one ahead.
         // REF: FUN_801EED1C (`jal` at `0x801E2C7C`)
-        if state == ActionState::ActionSeed.as_byte()
-            && let Some(walk) = self.battle.queue_build.take()
-        {
+        let seed = ActionState::ActionSeed.as_byte();
+        let seeds = match self.toggles.battle_cd_timing {
+            CdTiming::PcsxRedux => state == seed,
+            _ => before == Some(seed),
+        };
+        if seeds && let Some(walk) = self.battle.queue_build.take() {
             use legaia_engine_battle_loop::grounded_cost as gc;
             let (law, hblank) = match self.toggles.battle_cd_timing {
                 CdTiming::PcsxRedux => (&gc::QUEUE_BUILD_CYCLES, 2146),
@@ -524,7 +530,12 @@ impl World {
                             // The twin itself, its extra cycles left to the
                             // caller as the rescale leaves them
                             // (`WorldToggles::battle_console_twin_cost`).
-                            None if self.toggles.battle_console_twin_cost => {
+                            // So is a capture band's own cost: the fitted
+                            // price stands on strike frames, and no cast's
+                            // band is among them.
+                            None if self.toggles.battle_console_twin_cost
+                                || self.capture_band_priced() =>
+                            {
                                 let gw = legaia_engine_battle_loop::grounded_cost::GroundedWorld {
                                     extra_cycles: 0,
                                     ..gw
@@ -1328,6 +1339,25 @@ impl World {
                 })
     }
 
+    /// The capture band's twin of [`Self::summon_band_priced`] on a console's
+    /// clock: the casts of
+    /// [`OWN_COST_CAPTURES`](legaia_engine_cast::cast_module_frame_step::OWN_COST_CAPTURES),
+    /// behind the same toggle.
+    pub(in crate::world) fn capture_band_priced(&self) -> bool {
+        self.battle_ctx.action_state
+            == legaia_engine_battle_vm::battle_action::ActionState::MagicCapturePhase2.as_byte()
+            && self.toggles.battle_summon_own_cost
+            && self.toggles.battle_console_frame_cost
+            && self.toggles.battle_cd_timing
+                != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.toggles.battle_poly_frame_cost
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some()
+            && self.casting.capture_spell.is_some_and(|s| {
+                legaia_engine_cast::cast_module_frame_step::OWN_COST_CAPTURES.contains(&s)
+            })
+    }
+
     /// Whether a capture-band module's own CD-XA line loads the frame now:
     /// a clip the module started with no seek arm
     /// ([`crate::world::AudioState::battle_xa_frame_load`] without
@@ -1605,6 +1635,21 @@ impl World {
         self.casting.drive_held_vsyncs = 0;
         if self.battle.pending_frame_step.is_some() {
             self.battle.pending_frame_step = Some(ring.step());
+        }
+    }
+
+    /// Pace the frame a recording's gate stands in on the state's own step byte
+    /// (`0x1F800393`), from the tick it opened on. The replay reaches the gate
+    /// on its own lead-in's frames, and a gate frame a vsync longer than the
+    /// state's puts one pass fewer between the state and the seed pass
+    /// `0x0C`: the stream is then a draw behind where `FUN_801D5854` rolls the
+    /// action shot, and the string plays under another camera. A harness
+    /// seat.
+    pub fn seat_gate_frame_step(&mut self, step: u8) {
+        let tick = self.clock.display_frames;
+        self.battle.frame_clock.retime_open_frame(tick, step);
+        if let Some(cam) = self.battle.camera.as_mut() {
+            cam.set_frame_step(step.max(1));
         }
     }
 
@@ -1896,7 +1941,8 @@ impl World {
             let spell = self
                 .casting
                 .capture_spell
-                .filter(|_| state == S::MagicCapturePhase2.as_byte())?;
+                .filter(|_| state == S::MagicCapturePhase2.as_byte())
+                .filter(|_| !self.capture_band_priced())?;
             // A capture arm whose own line stops loading the frame partway
             // runs its own cost from there (Kiss of Death's arm 4).
             use legaia_engine_cast::cast_module_frame_step as cmfs;

@@ -924,7 +924,16 @@ impl PlayWindowApp {
         }
         // ... and, once a cast capture's gate holds, the summon close-up's
         // accumulator (`PhaseGate::accum_align`).
+        // A film on a player's timing that runs on from the gate takes it once,
+        // on the gate: the gate stays met for the rest of its state, and held
+        // there the close-up stood still through `0x33` and opened the flash a
+        // dozen passes behind the recording's.
+        let film_on = super::redraw_present::CAST_SEQ_STARTED
+            .load(std::sync::atomic::Ordering::Relaxed)
+            && self.session.host.world.toggles.battle_cd_timing
+                != legaia_engine_core::world::CdTiming::PcsxRedux;
         if let Some(gate) = self.screenshot.as_ref().and_then(|sc| sc.phase_gate)
+            && !film_on
             && gate.met(&self.session.host.world)
         {
             gate.align_camera(&mut self.session.host.world);

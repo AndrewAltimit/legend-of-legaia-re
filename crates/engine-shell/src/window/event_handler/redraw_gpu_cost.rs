@@ -41,7 +41,9 @@ fn streams(cpu: &legaia_engine_render::MeshCpuCopy) -> MeshStreams<'_> {
     }
 }
 
-/// The mesh draws' part of a frame's table of `ot_len` buckets.
+/// The mesh draws' part of a frame's table of `ot_len` buckets. `stage` is
+/// the battle stage's textured and untextured meshes, whose faces the leaves
+/// test against the display before they link.
 pub(super) fn price_scene_draws(
     draws: &[SceneDraw<'_>],
     color_draws: &[ColorSceneDraw<'_>],
@@ -50,7 +52,11 @@ pub(super) fn price_scene_draws(
     frame_word: u32,
     ot_len: u32,
     skip: (&[usize], &[usize]),
+    stage: [Option<&legaia_engine_render::MeshCpuCopy>; 2],
 ) -> TableCost {
+    let tested = |cpu: &legaia_engine_render::MeshCpuCopy, i: usize| {
+        stage[i].is_some_and(|s| std::ptr::eq(s, cpu))
+    };
     let mut cost = TableCost::new(ot_len);
     for (i, d) in draws.iter().enumerate() {
         if skip.0.contains(&i) {
@@ -58,7 +64,13 @@ pub(super) fn price_scene_draws(
         }
         if let Some(cpu) = d.mesh.cpu_copy() {
             let m = d.mvp.to_cols_array();
-            gc::add_mesh_draw(&mut cost, streams(cpu), &m, faces_of(nclip, i, frame_word));
+            gc::add_tested_mesh_draw(
+                &mut cost,
+                streams(cpu),
+                &m,
+                faces_of(nclip, i, frame_word),
+                tested(cpu, 0),
+            );
         }
     }
     for (i, d) in color_draws.iter().enumerate() {
@@ -67,11 +79,12 @@ pub(super) fn price_scene_draws(
         }
         if let Some(cpu) = d.mesh.cpu_copy() {
             let m = d.mvp.to_cols_array();
-            gc::add_mesh_draw(
+            gc::add_tested_mesh_draw(
                 &mut cost,
                 streams(cpu),
                 &m,
                 faces_of(color_nclip, i, frame_word),
+                tested(cpu, 1),
             );
         }
     }

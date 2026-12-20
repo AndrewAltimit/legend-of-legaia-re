@@ -195,6 +195,12 @@ enum Cmd {
         /// PCSX-Redux answers (`FrameRunner::answer_pad_exchange`).
         #[arg(long)]
         pad_exchange: bool,
+        /// `irq`: answer the CD-ROM from `LEGAIA_DISC_BIN`, each command this
+        /// many cycles after it is written, so a pass that waits out its own
+        /// commands or a sound bank's install (a battle end's) runs to its
+        /// end.
+        #[arg(long)]
+        cd_ack: Option<u64>,
     },
 }
 
@@ -416,7 +422,8 @@ fn main() -> Result<()> {
             mode,
             steps,
             pad_exchange,
-        } => battle_cost(&state.load()?, frames, &mode, &steps, pad_exchange)?,
+            cd_ack,
+        } => battle_cost(&state.load()?, frames, &mode, &steps, pad_exchange, cd_ack)?,
         Cmd::FrameCost {
             state,
             frames,
@@ -575,6 +582,7 @@ fn battle_cost(
     mode: &str,
     steps: &[u8],
     pad_exchange: bool,
+    cd_ack: Option<u64>,
 ) -> Result<()> {
     use psx_retail_exec::battle_cost as bc;
     match mode {
@@ -594,6 +602,13 @@ fn battle_cost(
                 }
             }
             run.cpu.mem.gpu_dma = mode == "dma";
+            if let (Some(ack), Some(disc)) = (cd_ack, std::env::var_os("LEGAIA_DISC_BIN")) {
+                let mut d = psx_retail_exec::cdrom::Drive::open(std::path::Path::new(&disc))?;
+                d.set_ack_delay(ack);
+                run.cpu.mem.cd = Some(Box::new(d));
+                // ... and the SPU's transfers, which a bank's install waits on.
+                run.cpu.mem.stand_ins = true;
+            }
             // What decides which VRAM moves find the channel idle: the frame
             // driver, each actor's tick and the moves it calls, logged with
             // the clock as each is entered.

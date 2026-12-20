@@ -176,7 +176,11 @@ impl World {
         // The frame this pass opened is priced with its node ticks behind it
         // (`World::close_pass_frame_cost`); under the host's census, once the
         // census has counted this tick (`World::close_pass_after_census`).
-        if self.battle.pass_close_after_census && self.battle.pass_frame_cost_due.is_some() {
+        // A pass on a recording's own steps waits for it too: its shadow price
+        // is read against the recording's entry for the same frame.
+        if self.battle.pass_close_after_census
+            && (self.battle.pass_frame_cost_due.is_some() || self.battle.shadow_price_due)
+        {
             self.battle.pass_close_deferred = true;
         } else {
             self.close_pass_frame_cost();

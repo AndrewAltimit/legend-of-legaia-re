@@ -3067,6 +3067,23 @@ impl PlayWindowApp {
             {
                 self.session.host.world.seat_gate_cost_ring(entries, cursor);
             }
+            // `LEGAIA_DIAG_GATE_FRAME_STEP=<n>`: the step the state's own frame
+            // runs on (`play-clock-films.py`).
+            if let Some(step) = std::env::var("LEGAIA_DIAG_GATE_FRAME_STEP")
+                .ok()
+                .and_then(|v| v.trim().parse::<u8>().ok())
+            {
+                self.session.host.world.seat_gate_frame_step(step);
+                // ... under the state's own camera, ahead of the action's cut:
+                // what the pass links, and so costs, is the view's.
+                if self.session.host.world.battle_ctx.action_state == 0x0A
+                    && let Some((live, _)) =
+                        self.screenshot.as_ref().and_then(|sc| sc.battle_cam_align)
+                    && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+                {
+                    cam.stand_on_pose(live);
+                }
+            }
             // `LEGAIA_SEAT_GATE_HP=<hp>,<hp>,..`: each seat's HP `+0x14C` as the
             // state holds it (`audio-pcm.py`, `-1` for no actor). The seed
             // stands the fight on the state's HP and then replays the action

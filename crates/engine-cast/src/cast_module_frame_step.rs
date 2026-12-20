@@ -41,6 +41,17 @@
 /// passes in five, the table on nearly all in its own fight.
 pub const OWN_COST_SUMMONS: &[u32] = &[903];
 
+/// The capture casts whose band runs on its own frames' cost on a console's
+/// clock, not on [`CONSOLE_CAPTURE_ARM_STEPS`]: the console table's price of
+/// the census's frame and the stop watch's polls over it. Glare's arm 1 works
+/// `428` hblanks under its line (the retail interpreter's console clock over
+/// `zora_glare_petrify_pre`'s own frames, a Mednafen RAM film), which a
+/// machine's own poll share carries to one side or the other of the `512`
+/// rung: `586` and step `3` on Mednafen, where the table's `2`, a PCSX-Redux
+/// recording less its polls, ran the arm at `2` on every machine. A module
+/// stays on the table until a recording of it on this clock is priced.
+pub const OWN_COST_CAPTURES: &[u8] = &[0x3C];
+
 /// `(PROT entry, step by module phase)`, read on PCSX-Redux
 /// ([`CdTiming::PcsxRedux`]).
 const ARM_STEPS: &[(u32, &[u8])] = &[

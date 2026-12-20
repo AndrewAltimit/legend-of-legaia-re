@@ -456,6 +456,32 @@ pub(crate) fn drops_paired_copy(textured: bool, cba: u16, ccw: bool) -> bool {
 /// linked, as retail's near reject drops it before the table; one whose
 /// winding the draw culls is not linked either (GTE `NCLIP`).
 pub fn add_mesh_draw(cost: &mut TableCost, mesh: MeshStreams<'_>, m: &[f32; 16], faces: Faces) {
+    add_tested_mesh_draw(cost, mesh, m, faces, false);
+}
+
+/// Whether every corner stands past one edge of the display: what the leaves'
+/// off-screen test drops before the table.
+///
+/// REF: FUN_80044798 (`0x800447C0..0x80044894`)
+fn past_an_edge(v: &[mednafen::Corner]) -> bool {
+    v.iter().all(|(p, _)| p[1] < 0)
+        || v.iter().all(|(p, _)| p[1] >= 240)
+        || v.iter().all(|(p, _)| p[0] <= 0)
+        || v.iter().all(|(p, _)| p[0] >= 320)
+}
+
+/// [`add_mesh_draw`] with the leaves' off-screen test on every packet
+/// (`tested`), as the battle stage's bank runs it. The host's stage mesh
+/// holds every face round the arena, and a face off the display still costs
+/// the GPU its setup: some seventy of them stood the wait `16` hblanks over
+/// retail's on `party_battle_noa_string_pre`.
+pub fn add_tested_mesh_draw(
+    cost: &mut TableCost,
+    mesh: MeshStreams<'_>,
+    m: &[f32; 16],
+    faces: Faces,
+    tested: bool,
+) {
     let tris = mesh.indices.as_chunks::<3>().0;
     let project = |i: u32| -> Option<([i32; 2], [f32; 2])> {
         let p = *mesh.positions.get(i as usize)?;
@@ -514,22 +540,30 @@ pub fn add_mesh_draw(cost: &mut TableCost, mesh: MeshStreams<'_>, m: &[f32; 16],
             tsb: word[1] & !(TSB_GOURAUD | WORD_SEMI),
             cba: word[0] & 0x7FFF,
         });
+        let lone = |cost: &mut TableCost, c: [mednafen::Corner; 3], kind, tex| {
+            if !tested || !past_an_edge(&c) {
+                cost.add_tri_tex(c, kind, tex);
+            }
+        };
         let first = corners(t).filter(kept);
         if paired && let Some(b) = next {
             let second = corners(b).filter(kept);
             match (first, second) {
                 (Some(f), Some(s)) => {
-                    cost.add_quad_first_tex(screen(f, t), kind, tex);
-                    cost.add_quad_second_tex(screen(s, b), kind, tex);
+                    let (f, s) = (screen(f, t), screen(s, b));
+                    if !tested || !past_an_edge(&[f, s].concat()) {
+                        cost.add_quad_first_tex(f, kind, tex);
+                        cost.add_quad_second_tex(s, kind, tex);
+                    }
                 }
-                (Some(c), None) => cost.add_tri_tex(screen(c, t), kind, tex),
-                (None, Some(c)) => cost.add_tri_tex(screen(c, b), kind, tex),
+                (Some(c), None) => lone(cost, screen(c, t), kind, tex),
+                (None, Some(c)) => lone(cost, screen(c, b), kind, tex),
                 (None, None) => {}
             }
             k += 2;
         } else {
             if let Some(f) = first {
-                cost.add_tri_tex(screen(f, t), kind, tex);
+                lone(cost, screen(f, t), kind, tex);
             }
             k += 1;
         }
@@ -546,6 +580,31 @@ mod tests {
         textured: true,
         semi: false,
     };
+
+    /// A tested draw leaves out the packet past one edge and keeps the one
+    /// that crosses it.
+    #[test]
+    fn a_tested_draw_drops_what_the_leaves_drop() {
+        let ident = [
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ];
+        let polys = |x: f32, tested| {
+            let positions = [[x, 0.0, 0.0], [x + 0.5, 0.0, 0.0], [x, 0.5, 0.0]];
+            let mesh = MeshStreams {
+                positions: &positions,
+                words: &[[0, 0]; 3],
+                colors: &[],
+                indices: &[0, 1, 2],
+                textured: false,
+                uvs: &[],
+            };
+            let mut t = TableCost::new(1);
+            add_tested_mesh_draw(&mut t, mesh, &ident, Faces::Both, tested);
+            t.polys
+        };
+        assert_eq!((polys(1.25, false), polys(1.25, true)), (1, 0));
+        assert_eq!((polys(0.75, false), polys(0.75, true)), (1, 1));
+    }
 
     /// Figures `scripts/mednafen/gpu_cost.py`'s `tri_ticks` and `SETUP`
     /// give for the same corners.

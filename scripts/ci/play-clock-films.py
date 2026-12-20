@@ -33,6 +33,7 @@ docs/tooling/cast-sequence-oracle/play-clock.md.
 import argparse
 import collections
 import csv
+import gzip
 import importlib.util
 import os
 import statistics
@@ -46,6 +47,14 @@ spec = importlib.util.spec_from_file_location("audio_pcm", REPO / "scripts" / "c
 audio_pcm = importlib.util.module_from_spec(spec)
 sys.modules["audio_pcm"] = audio_pcm
 spec.loader.exec_module(audio_pcm)
+
+
+def state_step(st: Path) -> int | None:
+    """The frame step `0x1F800393` a Mednafen state stands on."""
+    raw = st.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    i = b.find(b"ScratchRAM.data8")
+    return b[i + 16 + 4 + audio_pcm.FRAME_STEP] or None if i >= 0 else None
 
 
 def film(exe: Path, label: str, timing: str, out: Path, extra: dict, steps: Path | None = None) -> bool:
@@ -69,6 +78,9 @@ def film(exe: Path, label: str, timing: str, out: Path, extra: dict, steps: Path
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
     if st := audio_pcm.state_file(label, REPO / "saves" / "library", manifest):
         os.environ["LEGAIA_DIAG_FILM_SCORE_STATE"] = str(st)
+        # The passes between the state and the next decide where the stream's rolls fall.
+        if step := state_step(st):
+            os.environ["LEGAIA_DIAG_GATE_FRAME_STEP"] = str(step)
     audio_pcm._task.lines = []
     library = Path(os.environ.get("LEGAIA_SAVES_LIBRARY", REPO / "saves" / "library"))
     try:

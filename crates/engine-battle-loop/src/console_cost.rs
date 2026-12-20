@@ -53,8 +53,14 @@ pub mod milli {
     pub const GRID: u64 = 641;
     /// `FUN_8002735C`, off the two RAM films (no library state draws a trail).
     pub const TRAILS: u64 = 650;
-    /// No state read holds a sinking body's walk: a whole pass's ratio.
-    pub const FLOOR: u64 = 926;
+    /// A sinking body's walk: `FUN_8002735C` (`662`) and the clip matrix
+    /// `FUN_8001C204` (`1009`) by their share, over the `273` objects of the
+    /// sink that ends `party_battle_vahn_string_pre`, seated off its Mednafen
+    /// RAM film.
+    pub const FLOOR: u64 = 686;
+    /// The shatter renderer `FUN_80029888`: no film read holds one, so a
+    /// whole pass's ratio.
+    pub const SHATTER: u64 = 926;
     /// `FUN_8002519C` (`1196`) and `FUN_80046A20` (`1289`).
     pub const TICKS: u64 = 1230;
     /// `FUN_8001ADA4` (`1135`), `FUN_800480D8` (`1232`), `FUN_80049348`
@@ -68,26 +74,36 @@ pub mod milli {
     pub const CHILD_DRAW: u64 = 809;
     /// `FUN_8004DA00`.
     pub const HUD: u64 = 1038;
-    /// `FUN_80016444` and `FUN_80025EEC` (`1396`) with the pacer's own share
-    /// at par.
-    pub const BASE: u64 = 1120;
+    /// `FUN_80016444`, `FUN_80025EEC` and the pacer `FUN_80016B6C` up to its
+    /// `VSync(1)`: the window less every other routine, `20_500` cycles on
+    /// this clock against `12_750` over some three hundred passes of four
+    /// Mednafen RAM films (half of them within `500`). The pacer is most of
+    /// it, cold code and I/O writes once a frame.
+    pub const BASE: u64 = 1608;
     /// The `"ME"` reader ([`crate::frame_clock::ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI`]
     /// over its PCSX-Redux rate).
     pub const EXTRA: u64 = 512;
 }
 
-/// Tenths of a hblank the interrupts add to a frame's window on Mednafen:
-/// the frame's own, and each vertical blank it reaches. The CPU word of two
-/// films less the interpreter's console clock over the same frames reads
-/// `19.2` with one blank inside (`31` frames), `37.6` with two (`130`) and
-/// `54.7` with three (`55`), flat between the blanks.
-pub const FRAME_IRQ_TENTHS: u64 = 12;
+/// Tenths of a hblank a frame's CPU word reads over its work on Mednafen with
+/// no vertical blank inside, and what each blank that keys no note adds. The
+/// word `gp+0x3A8` less the interpreter's console clock over the same pass,
+/// on passes whose own blanks and neighbours' key nothing (the interpreter's
+/// vblank handler at its floor): `16.1` with one blank inside (`39` passes of
+/// three films), `35.3` with two (`15`) and `51.4` with three (`4`). Over every
+/// pass, loud blanks in, the same reads `18.3`, `36.8` and `54.2`: a level read
+/// off those already holds the score's mean calc, so a frame whose notes are
+/// counted ([`GroundedWorld::blank_score`]) would pay for them twice.
+pub const FRAME_IRQ_TENTHS: i64 = -10;
 /// See [`FRAME_IRQ_TENTHS`].
-pub const VBLANK_IRQ_TENTHS: u64 = 180;
+pub const VBLANK_IRQ_TENTHS: u64 = 177;
+/// What the score's mean calc adds to a blank whose notes no host counts:
+/// [`gc::VBLANK_SCORE_MEAN_CYCLES`] on this clock.
+pub const VBLANK_SCORE_MEAN_TENTHS: u64 = score_tenths(gc::VBLANK_SCORE_MEAN_CYCLES);
 /// Tenths of a hblank into its window at which a frame meets its first
 /// vertical blank, the rest a field apart. The window opens where the frame
 /// end's `VSync(n)` returns, behind the handler of the blank that ended the
-/// wait, so the next is a field less that handler away: `263 - 18`. The same
+/// wait, so the next is a field less that handler away: `263 - 17.7`. The same
 /// reading puts PCSX-Redux's at `263 - 11.5`
 /// ([`gc::VBLANK_HBLANKS`], `252`, off its recordings' gaps). On `235`
 /// unpolled passes of three Mednafen films seated in the interpreter, work
@@ -102,16 +118,26 @@ pub const FIRST_VBLANK_TENTHS: u64 = gc::VBLANK_PERIOD_HBLANKS * 10 - VBLANK_IRQ
 /// art states run in the interpreter on both clocks.
 pub const SCORE_CALC_MILLI: u64 = 1217;
 
+/// `calc` cycles of the score on PCSX-Redux's clock, in tenths of a hblank on
+/// this one.
+const fn score_tenths(calc: u64) -> u64 {
+    calc * SCORE_CALC_MILLI / 10 / CYCLES_PER_HBLANK_X10
+}
+
 /// `tenths` of a hblank of CPU time with the handler of every vertical blank
 /// it reaches, itself lengthened by them. [`VBLANK_IRQ_TENTHS`] is a blank
 /// that keys nothing; `score` holds each blank's calc over a quiet one, in
-/// PCSX-Redux cycles ([`GroundedWorld::blank_score`]).
+/// PCSX-Redux cycles ([`GroundedWorld::blank_score`]), and a blank with no
+/// count takes the score's mean.
 pub fn with_blanks(mut tenths: u64, score: &[Option<u32>; 4]) -> u64 {
     let mut blank = FIRST_VBLANK_TENTHS;
     let mut notes = score.iter();
     while tenths >= blank {
-        let calc = u64::from(notes.next().copied().flatten().unwrap_or(0));
-        tenths += VBLANK_IRQ_TENTHS + calc * SCORE_CALC_MILLI / 10 / CYCLES_PER_HBLANK_X10;
+        tenths += VBLANK_IRQ_TENTHS
+            + match notes.next().copied().flatten() {
+                Some(calc) => score_tenths(u64::from(calc)),
+                None => VBLANK_SCORE_MEAN_TENTHS,
+            };
         blank += gc::VBLANK_PERIOD_HBLANKS * 10;
     }
     tenths
@@ -155,13 +181,15 @@ pub fn work_cycles(u: &DerivedUnits, w: &GroundedWorld) -> u64 {
     let sweeps = u64::from(gc::WALKER_CYCLES.0)
         + u64::from(w.walker.live_sweeps.max(1)) * u64::from(gc::WALKER_CYCLES.1);
     let steps = t.walker.saturating_sub(draws + sweeps);
+    let shatter = crate::derived_cost::shatter_walk_cycles(u);
     let scaled = t.dispatch * milli::DISPATCH
         + t.draws * milli::DRAWS
         + t.decodes * milli::DECODES
         + t.builds * milli::BUILDS
         + t.grid * milli::GRID
         + t.trails * milli::TRAILS
-        + t.floor * milli::FLOOR
+        + t.floor.saturating_sub(shatter) * milli::FLOOR
+        + shatter * milli::SHATTER
         + t.ticks * milli::TICKS
         + t.lists * milli::LISTS
         + sweeps * milli::WALKER
@@ -177,7 +205,7 @@ pub fn work_cycles(u: &DerivedUnits, w: &GroundedWorld) -> u64 {
 /// `FUN_800173BC`'s first `VSync(1)` reads.
 pub fn frame_hblanks(u: &DerivedUnits, w: &GroundedWorld) -> u16 {
     let tenths = with_blanks(
-        work_cycles(u, w) * 100 / CYCLES_PER_HBLANK_X10 + FRAME_IRQ_TENTHS,
+        (work_cycles(u, w) * 100 / CYCLES_PER_HBLANK_X10).saturating_add_signed(FRAME_IRQ_TENTHS),
         &w.blank_score,
     );
     ((tenths + 5) / 10).min(u64::from(u16::MAX)) as u16
