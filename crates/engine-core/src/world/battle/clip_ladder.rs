@@ -500,6 +500,18 @@ impl World {
                 front.ghost_eligible = ghost_eligible;
             }
             a.pose_frame = Some(pose);
+            // The mesh swap stands behind both commits (`jal 0x8004CCD4` at
+            // `0x80048030`, past `0x80047A3C` / `0x80047B54`), so it reads
+            // the committed entry at cursor `0`, and the draw takes as many
+            // channels as that entry's stream has parts. Left on the old
+            // clip's, the pass that ended one of Gala's seventeen-part
+            // swings drew the two swing objects parked in his hand.
+            crate::world::actors::battle_anim::step_model_table(
+                &mut a.battle_model_table,
+                &mut a.battle_drawn_objects,
+                variant,
+                0,
+            );
         }
     }
 

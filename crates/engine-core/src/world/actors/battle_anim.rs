@@ -1021,8 +1021,14 @@ impl World {
                 self.show_committed_first_keyframe(i);
             }
             self.commit_staged_battle_anim(i);
-            if reaction_done {
-                self.restore_idle_after_action_clip(i);
+            if reaction_done && self.restore_idle_after_action_clip(i) {
+                // The idle's commit is the natural end's (`jal 0x8004AD80` at
+                // `0x80047B54`), so the pass draws its first keyframe. A
+                // living body's last frame has tweened onto it already; one at
+                // zero HP blends into nothing, and the monster that rose for
+                // a Seru absorb would stand a pass on the get-up's last frame
+                // past the step its end has just carried it.
+                self.show_committed_first_keyframe(i);
             }
         }
         if hits {
@@ -1150,8 +1156,8 @@ impl World {
     }
 
     /// A finished one-shot falls back to the idle loop, except defeat, which
-    /// holds its final (downed) keyframe.
-    fn restore_idle_after_action_clip(&mut self, i: usize) {
+    /// holds its final (downed) keyframe. Returns whether the idle went in.
+    fn restore_idle_after_action_clip(&mut self, i: usize) -> bool {
         let restore = self.actors.get(i).is_some_and(|a| {
             a.battle_action_clips.is_some()
                 && a.battle_reaction.is_none()
@@ -1161,6 +1167,7 @@ impl World {
         if restore {
             self.apply_battle_pose(i, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
         }
+        restore && matches!(&self.actors[i].battle_animation, Some(p) if !p.finished())
     }
 
     /// [`Self::commit_staged_battle_anim`] could install a clip on this seat now:
@@ -2704,7 +2711,7 @@ impl World {
 /// channels. A seat with no table, or a clip that records no stream part
 /// count (a synthetic clip), draws every object.
 // REF: FUN_80048A08 (the draw count: `c < **(entry + 0x88)`)
-fn step_model_table(
+pub(in crate::world) fn step_model_table(
     table: &mut Option<legaia_engine_battle::battle_attach_swap::BattleModelTable>,
     drawn: &mut Option<Vec<bool>>,
     track: legaia_actor_formats::monster_archive::VariantTrack,
