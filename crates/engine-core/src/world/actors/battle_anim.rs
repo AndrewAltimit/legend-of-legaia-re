@@ -309,6 +309,8 @@ impl World {
     /// `.active` flag.
     pub fn tick_battle_animations(&mut self) {
         self.tick_battle_animations_walk(false);
+        // Off retail's cadence no pass puts the cues back in seat order.
+        self.battle.cue_slices.clear();
     }
 
     /// [`Self::tick_battle_animations`], with each actor's hit walk and

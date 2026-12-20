@@ -3589,6 +3589,18 @@ mod tests {
         assert_eq!(w.action_fx_pass_vsyncs(), 1);
     }
 
+    /// Off retail's cadence nothing takes the anim tick's cue marks, so the
+    /// tick drops its own: a fight left on would hold a mark an actor a tick.
+    #[test]
+    fn the_per_vsync_anim_tick_leaves_no_cue_marks() {
+        let mut w = World::new();
+        w.toggles.battle_sm_frame_cadence = false;
+        for _ in 0..3 {
+            w.tick_battle_animations();
+        }
+        assert!(w.battle.cue_slices.is_empty());
+    }
+
     /// On retail's cadence the action SM takes one pass a battle frame and
     /// drains its timers by the step; on the per-vsync cadence
     /// it takes every tick and drains by one.
