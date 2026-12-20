@@ -861,15 +861,28 @@ pub fn battle_hud_draws_for(
     // ---- The top-left seat: banner over plaque ----
     //
     // Retail's message banner and the actor-name plaque share content pen
-    // `(16, 12)`. Drawing both is two text runs on the same pixels, so the
-    // banner wins once its glide reaches the plaque's row, and the host can
-    // also claim the seat outright (`plaque_seat_taken`) for a box it draws
-    // itself.
+    // `(16, 12)`, and retail queues the banner over the plaque: a plaque on
+    // its closing glide still shows under the frame's lower edge. The text
+    // layer draws over every sprite, so the plaque's ink is cut by the frame.
+    // The host can also claim the seat outright (`plaque_seat_taken`) for a
+    // box it draws itself.
     let banner = frame.banner.filter(|m| !m.is_empty());
-    // The banner's frame spans rows `8..36` at rest; gliding in from seat A
-    // it covers the plaque's text row from `dy > -24`, and until then the
-    // plaque, which retail keeps drawn under it, still shows.
-    let plaque_clear = banner.is_none() || frame.banner_dy <= -BANNER_CLEARS_PLAQUE_DY;
+    let banner_frame = banner.filter(|_| frame.chrome.is_some()).map(|m| {
+        let (w, h) = message_banner_content(font, m, frame.banner_box_w);
+        let (x, y, w, h) =
+            crate::battle_hud_chrome::banner_frame_at(crate::battle_hud_chrome::BANNER_PEN, w, h);
+        (
+            origin.0 + x * scale,
+            origin.1 + (y + frame.banner_dy) * scale,
+            w * scale,
+            h * scale,
+        )
+    });
+    // The trail's plates (`Begin | Vahn | ..`) are no closing glide: they go
+    // once the banner's frame, rows `8..36` at rest, reaches their text.
+    let plaque_clear = banner.is_none()
+        || (banner_frame.is_some() && !frame.begin_tab)
+        || frame.banner_dy <= -BANNER_CLEARS_PLAQUE_DY;
     if plaque_clear
         && let Some(name) = frame.plaque
         && !name.is_empty()
@@ -946,6 +959,9 @@ pub fn battle_hud_draws_for(
             stage_sprite(&mut sprites, src, content_x, content_y);
         }
         stage_text(&mut text, font, name, content_x + lead, content_y, ink);
+        if let Some(hole) = banner_frame {
+            cut_draws_under(&mut text, plaque_from.0, hole, scale);
+        }
         pieces.push(HudPiece::since(
             0x1A,
             plaque_from,
