@@ -173,6 +173,7 @@ fn ground_shadow_scaled(
     let (dx, dz) = (scaled(dx), scaled(dz));
     let shift = world.battle_draw_shift(actor_idx);
     Some(legaia_engine_effects::effect_ribbon::RibbonDraw {
+        pose: None,
         builder: legaia_engine_effects::effect_ribbon::Kind4Builder::Ring,
         mesh,
         build_cycles: legaia_engine_effects::effect_default_arm::ring_build_cycles(

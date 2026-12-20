@@ -290,6 +290,7 @@ pub fn sprite_arm_draw_row(
         row,
     );
     Some(crate::effect_ribbon::RibbonDraw {
+        pose: None,
         builder: crate::effect_ribbon::Kind4Builder::Sprite,
         mesh,
         build_cycles: 0,
@@ -371,6 +372,13 @@ pub fn sprite_arm_draws_row(
             let (sy, cy) = ((t.r_y as f32) * A).sin_cos();
             let (sz, cz) = ((t.r_z as f32) * A).sin_cos();
             let mut d = base.clone();
+            d.pose = Some(crate::effect_ribbon::ObjectPose {
+                entry: (
+                    [t.t_x as i16, t.t_y as i16, t.t_z as i16],
+                    [t.r_x as i16, t.r_y as i16, t.r_z as i16],
+                ),
+                rest: base.mesh.positions.clone(),
+            });
             for p in &mut d.mesh.positions {
                 let [x, y, z] = *p;
                 // Rx, then Ry, then Rz (the product `Rz * Ry * Rx`).

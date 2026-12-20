@@ -190,6 +190,11 @@ pub struct FxPlacement {
     /// ([`legaia_engine_effects::part_shatter::shard_offset`]); `node`'s
     /// translation already stands `M * off` back.
     shard_off: [i16; 3],
+    /// The corners a keyframe-mesh node's object poses
+    /// ([`legaia_engine_effects::effect_ribbon::ObjectPose::rest`]), which
+    /// `node` places in the stead of the mesh's own: those carry the pose in
+    /// floats, where retail composes it in whole units.
+    rest: Option<Vec<[f32; 3]>>,
 }
 
 impl FxPlacement {
@@ -206,7 +211,25 @@ impl FxPlacement {
             scale,
             on_pixels: false,
             shard_off: [0; 3],
+            rest: None,
         }
+    }
+
+    /// The placement of one object of a keyframe-mesh node
+    /// ([`ActorGtePlace::posed_node`]): map01's mist puffs, eight sheets a
+    /// node. Posed in floats, a sheet's edge could stand a row off retail's.
+    fn posed(
+        mut self,
+        flags: u16,
+        pos: [f32; 3],
+        rot: [f32; 3],
+        pose: &legaia_engine_effects::effect_ribbon::ObjectPose,
+    ) -> FxPlacement {
+        self.node = self
+            .place
+            .posed_node(flags, pos, rot, self.scale, pose.entry);
+        self.rest = Some(pose.rest.clone());
+        self
     }
 
     /// The placement of a node whose shatter row bursts from `off`: the
@@ -245,6 +268,11 @@ impl FxPlacement {
 
     /// The scaled mesh corners in the frame the node places them from.
     fn shift(&self, positions: &mut [[f32; 3]]) {
+        if let Some(rest) = &self.rest
+            && rest.len() == positions.len()
+        {
+            positions.copy_from_slice(rest);
+        }
         if self.shard_off == [0; 3] {
             return;
         }
@@ -1175,10 +1203,16 @@ fn effect_model_draws_at(
                 far_corner: rb.far_corner,
                 gte: shared_place.map(|g| {
                     let scale = (rb.object_effect_scale * 4096.0).round() as u16;
+                    let place = FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale);
+                    // The far arm and the shatter renderer cut the posed mesh.
+                    let whole = rb.object_effect_kind == 0 && !rb.shattered;
+                    let place = match rb.pose.as_ref().filter(|_| whole) {
+                        Some(p) => place.posed(rb.flags_52, rb.world_pos, rb.rot, p),
+                        None => place.bursting_from(rb.shard_off),
+                    };
                     FxPlacement {
                         on_pixels: sprite_quad_on_pixels(&rb),
-                        ..FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale)
-                            .bursting_from(rb.shard_off)
+                        ..place
                     }
                 }),
                 builder: Some(rb.builder),
@@ -1207,6 +1241,7 @@ fn effect_model_draws_at(
                 scale: 0x1000,
                 on_pixels: fx_pixels_wants("shadows"),
                 shard_off: [0; 3],
+                rest: None,
             }),
             builder: None,
             tessellated: false,

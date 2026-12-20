@@ -1026,6 +1026,20 @@ pub struct RibbonDraw {
     /// The shatter row's burst offset, which the corners' placement folds in
     /// ([`crate::part_shatter::shard_offset`]).
     pub shard_off: [i16; 3],
+    /// The object's keyframe where the node is in the keyframe-mesh mode
+    /// (`+0x5A == 6`): [`Self::mesh`] already stands on it in floats, and a
+    /// host that places through the GTE composes it in integers.
+    pub pose: Option<ObjectPose>,
+}
+
+/// One object of a keyframe-mesh node: its pose entry as `FUN_8001BE80`
+/// decodes it and the corners it poses.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObjectPose {
+    /// `(translation, [x, y, z] angles)`.
+    pub entry: ([i16; 3], [i16; 3]),
+    /// The mesh's corners ahead of the pose, the render scale in them.
+    pub rest: Vec<[f32; 3]>,
 }
 
 /// Whether a node's mesh goes to the prim dispatcher `FUN_80043390`, whose

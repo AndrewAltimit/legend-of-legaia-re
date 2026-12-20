@@ -1520,6 +1520,7 @@ pub fn default_arm_draw_row_in(
         .filter(|_| s.flags & 0xA == 0)
         .map_or(0, |(mode, packed, _)| ring_build_cycles(mode, packed));
     Some(crate::effect_ribbon::RibbonDraw {
+        pose: None,
         builder: crate::effect_ribbon::Kind4Builder::Ring,
         mesh,
         build_cycles,

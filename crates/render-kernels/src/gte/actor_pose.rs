@@ -414,6 +414,29 @@ impl ActorGtePlace {
         }
     }
 
+    /// The GTE state of one object of a node in the keyframe-mesh mode
+    /// (`+0x5A == 6`): `FUN_8001B964` composes the camera and the node's
+    /// rotation first, scales the product's columns by `+0x72`
+    /// (`0x8001B9D0..0x8001BABC`), then poses each object on it
+    /// (`FUN_8001BE80`, steps 3 and 4 of the module note). `pose` is the
+    /// object's `(translation, angles)` entry.
+    pub fn posed_node(
+        &self,
+        flags: u16,
+        pos: [f32; 3],
+        rot: [f32; 3],
+        scale: u16,
+        pose: ([i16; 3], [i16; 3]),
+    ) -> ActorGteBone {
+        let mut n = self.node(flags, pos, rot, 0x1000);
+        if scale != 0x1000 {
+            n.rot = scale_matrix_columns(&n.rot, [i32::from(scale); 3]);
+        }
+        let mut out = Vec::with_capacity(1);
+        pose_bones_into(&n.rot, n.tr, &[pose], &mut out);
+        out[0]
+    }
+
     /// The corners of a node's mesh where its [`Self::node`] state puts them,
     /// in place. `positions` carry the render scale `scale` already (the hosts'
     /// meshes do); the matrix carries it on retail, so it comes back out and the
@@ -908,6 +931,28 @@ mod tests {
         let n = place.node(0x400, [3.0, -5.0, 100.0], [0.0; 3], 0x800);
         assert_eq!(n.tr, [12, -20, 400]);
         assert_eq!(n.rot.m, [[0x2000, 0, 0], [0, 0x2000, 0], [0, 0, 0x2000]]);
+    }
+
+    /// An object on its rest pose is the node itself, and a moved one's
+    /// translation goes through the scaled matrix in whole units.
+    #[test]
+    fn a_posed_object_is_composed_on_the_node() {
+        let place = ActorGtePlace::battle(&battle_pose());
+        let (pos, rot) = ([200.0, -40.0, -300.0], [0.0, 1.1, 0.0]);
+        let plain = place.node(0, pos, rot, 0x1000);
+        let rest = place.posed_node(0, pos, rot, 0x1000, ([0; 3], [0; 3]));
+        assert_eq!(rest.tr, plain.tr);
+        assert_eq!(rest.rot.m, plain.rot.m);
+        let t = [64i16, -32, 16];
+        let moved = place.posed_node(0, pos, rot, 0x800, (t, [0; 3]));
+        for r in 0..3 {
+            let want: i64 = (0..3)
+                .map(|c| i64::from(plain.rot.m[r][c]) * i64::from(t[c]) / 2)
+                .sum::<i64>()
+                >> 12;
+            let got = i64::from(moved.tr[r] - plain.tr[r]);
+            assert!((got - want).abs() <= 1, "row {r}: {got} against {want}");
+        }
     }
 
     /// Placed corners go back through the camera onto the GTE's own eye
