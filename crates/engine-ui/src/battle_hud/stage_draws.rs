@@ -74,6 +74,21 @@ pub fn numeral_cell_draws(
     text_draws_for(&font.layout_ascii(&ch.to_string()), pen, color)
 }
 
+/// One baked sprite cell ([`legaia_font::sprite_cell_ids`]) at stage `pen`.
+/// `None` on a font that carries no such cell.
+pub fn sprite_cell_draw(
+    font: &legaia_font::Font,
+    id: u16,
+    pen: (i32, i32),
+    color: [f32; 4],
+) -> Option<TextDraw> {
+    font.sprite_cell(id).map(|c| TextDraw {
+        dst: (pen.0, pen.1, c.w, c.h),
+        src: (c.atlas_x, c.atlas_y, c.w, c.h),
+        color,
+    })
+}
+
 /// Map a slice of [`TextDraw`]s whose `dst` coordinates are expressed in
 /// **stage pixels** (a virtual 320×240 PSX framebuffer) into surface
 /// coordinates: `dst = stage_origin + dst * stage_scale`, with the glyph

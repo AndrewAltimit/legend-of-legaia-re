@@ -153,6 +153,8 @@ impl World {
         if how_to {
             let mut hall = game.tutorial_hall(Default::default());
             hall.load_gate = 1;
+            // Nor has state 3 dealt the triangles, so the track shows none.
+            hall.stock = 0;
             game.apply_tutorial_hall(&hall);
         }
         self.minigames.dance = Some(game);
@@ -336,6 +338,7 @@ impl World {
                 let mut hall = g.tutorial_hall(Default::default());
                 hall.gauge = 0;
                 hall.track_flash = 0;
+                hall.stock = legaia_engine_minigames::dance_tutorial::PRACTICE_STOCK;
                 g.apply_tutorial_hall(&hall);
             }
             self.minigames.dance_hall_frame = step.ran;

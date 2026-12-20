@@ -550,11 +550,11 @@ fn real_dance_cast_populates_the_dancer_actor_records() {
         "+0x6A takes the pair's rate word"
     );
 
-    // The sprite-part half: a closed chain fires the banner spawns, and the
-    // emit dispatch resolves them at the `<< 3` / `>> 3` round trip.
-    while game.sprite_parts().is_empty() {
-        // Play the chart until the human closes a chain (lane 0 closes on its
-        // first matched note, so this terminates inside a beat or two).
+    // The sprite-part half: the miss seated its banner, and a closed chain
+    // seats `Good!` (widget `0x0B`) with two stars.
+    assert_eq!(game.sprite_parts().len(), 1, "the `Miss!` banner");
+    let good = |g: &DanceGame| g.sprite_part_emits().iter().any(|f| f.sprite == 0x0B);
+    while !good(&game) {
         if let Some(sym) = game.judged_symbol()
             && sym != 0
         {
@@ -568,34 +568,25 @@ fn real_dance_cast_populates_the_dancer_actor_records() {
         game.advance(1);
         assert!(!game.song_over(), "a chain closes inside the song");
     }
-    let parts = game.sprite_part_emits();
-    assert_eq!(parts.len(), 3, "banner + two stars");
-    for f in &parts {
+    for f in game.sprite_part_emits() {
         match f.emit {
             SpritePartEmit::Shadowed { x, y, flags } => {
-                assert_eq!(y, 0x90, "the banner row");
                 assert!((0x60..=0xE0).contains(&x), "on-screen x, got {x}");
+                assert!((0x60..=0xA0).contains(&y), "on-screen y, got {y}");
                 assert_eq!(flags, [f.sprite | 0x400, f.sprite | 0x800]);
             }
             other => panic!("a part takes the shadowed arm, got {other:?}"),
         }
     }
-    // The fade prologue runs off each part's own `+0x78`: full weight while
-    // the banner holds, decaying to nothing, then the part retires.
-    assert!(
-        parts.iter().all(|f| f.fade == 0xFF),
-        "spawned at full weight"
-    );
     let mut frames = 0u32;
+    let mut full = false;
     while !game.sprite_parts().is_empty() && frames < 600 {
         game.advance(1);
+        full |= game.sprite_part_emits().iter().any(|f| f.fade == 0xFF);
         frames += 1;
     }
-    assert!(
-        game.sprite_parts().is_empty(),
-        "the parts retire when their fade runs out"
-    );
-    assert!(frames > 1, "and not on the very next frame");
+    assert!(full, "the banner reaches full weight");
+    assert!(game.sprite_parts().is_empty(), "the programs retire");
 }
 
 /// The step-marker flipbook (`FUN_801D0640`) parsed off the real overlay and

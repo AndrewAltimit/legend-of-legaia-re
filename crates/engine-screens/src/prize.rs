@@ -1,10 +1,10 @@
-//! The casino's two counters: the prize exchange (menu-overlay windows
-//! 43 / 44 / 45 / 46) and the coin counter (the field overlay's op-`0x49`
-//! sub-op 6 screen).
+//! The casino's prize exchange (menu-overlay windows 43 / 44 / 45 / 46), and
+//! the field overlay's op-`0x49` panel windows: the coin counter, the floor
+//! picker and the code lock.
 
 use crate::{ScreenInputs, shop_item_label};
-use legaia_engine_core::field_submode_screen::SubmodeLine;
-use legaia_engine_ui::{self as ui, TextDraw, prize_exchange as px, shop_screen as ss};
+use legaia_engine_field::submode_panel::PanelSprite;
+use legaia_engine_ui::{self as ui, prize_exchange as px, shop_screen as ss};
 
 /// The casino **prize-exchange** windows while a
 /// `legaia_engine_minigames::prize_exchange::PrizeExchangeSession` owns the pad -
@@ -65,16 +65,85 @@ pub fn prize_window_draws(
     ss::prize_screen_draws(&ctx, session.confirming(), text, &marks, pict)
 }
 
-/// The casino **coin counter** (op-`0x49` sub-op 6): the field overlay's
-/// entry panel (record 10, `FUN_801E6F70`) and, during the confirm, the
-/// three-line panel over it (record 11) - laid out by the engine
-/// (`SceneHost::coin_counter_lines`, labels read off the disc) and drawn
-/// through the shared pen composition. Stage pixels.
-pub fn coin_counter_window_draws(font: &legaia_font::Font, lines: &[SubmodeLine]) -> Vec<TextDraw> {
-    legaia_engine_ui::text_lines::pen_line_draws_for(
-        font,
-        lines
-            .iter()
-            .map(|l| (&l.text[..], i32::from(l.x), i32::from(l.y), l.pen)),
-    )
+/// The submode panel windows - the casino's coin counter, the warp pads'
+/// floor picker and the code lock: each window's class-0 box
+/// (`World::submode_panel_boxes`), then its pieces
+/// (`SceneHost::submode_panel_lines`). Texts in stage pixels, sprites in
+/// surface pixels. Without the chrome atlas the boxes are skipped and the
+/// hand is the `>` every host falls back to.
+pub fn submode_panel_draws(
+    inputs: &ScreenInputs<'_>,
+    surface_w: u32,
+    surface_h: u32,
+) -> ss::ShopScreenDraws {
+    let mut out = ss::ShopScreenDraws::default();
+    let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
+    let font = inputs.font;
+    if let Some(rects) = inputs.chrome {
+        for content in inputs.world.submode_panel_boxes() {
+            out.sprites
+                .extend(ui::fishing::exchange::venue_panel_draws_for(
+                    rects, content, origin, scale,
+                ));
+        }
+    }
+    let mut hands = Vec::new();
+    for l in inputs.submode_panel {
+        let at = (i32::from(l.x), i32::from(l.y));
+        let ink = ui::records_ink(l.pen);
+        match l.sprite {
+            PanelSprite::None => {
+                out.texts
+                    .extend(ui::text_draws_for(&font.layout(&l.text), at, ink))
+            }
+            PanelSprite::Numeral => {
+                for &d in &l.text {
+                    out.texts
+                        .extend(ui::numeral_cell_draws(font, char::from(d), at, ink));
+                }
+            }
+            PanelSprite::Icon(code) => out.texts.extend(widget_draw(font, code, at)),
+            PanelSprite::Hand => hands.push(ui::menu::window_painters::PainterSprite {
+                x: at.0,
+                y: at.1,
+                sprite: 0,
+                variant: 1,
+            }),
+        }
+    }
+    crate::pause_screens::bob_painter_hands(&mut [&mut hands], &[], inputs.world);
+    for h in hands {
+        match inputs.chrome {
+            Some(rects) => {
+                let hand =
+                    ui::fishing::exchange::venue_hand_draw_for(rects, (h.x, h.y), origin, scale);
+                let (body, edge) = ui::cursor_prim_texel_span(hand);
+                out.sprites.push(body);
+                out.sprites.extend(edge);
+            }
+            None => out.texts.extend(ui::text_draws_for(
+                &font.layout(b">"),
+                (h.x, h.y),
+                ui::MENU_TEXT_WHITE,
+            )),
+        }
+    }
+    out
+}
+
+/// The first button widget; Cross, Circle, Square and Triangle are the
+/// string escapes `0xCE 00..=03`, whose sprites the font carries.
+const BUTTON_WIDGETS: u8 = 0x37;
+
+/// One system-UI widget (`FUN_8002C488(x, y, code)`) at stage pen `at`.
+fn widget_draw(font: &legaia_font::Font, code: u8, at: (i32, i32)) -> Option<ui::TextDraw> {
+    if let Some(op) = code.checked_sub(BUTTON_WIDGETS).filter(|&b| b < 4) {
+        return font.escape_cell(op).map(|c| ui::TextDraw {
+            dst: (at.0, at.1, c.w, c.h),
+            src: (c.atlas_x, c.atlas_y, c.w, c.h),
+            color: [1.0; 4],
+        });
+    }
+    let cell = legaia_engine_menus::save_menu_atlas::menu_pictogram(code)?.cell;
+    ui::sprite_cell_draw(font, cell, at, [1.0; 4])
 }

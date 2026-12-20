@@ -367,21 +367,6 @@ pub struct TutorialHall {
     pub landed: u32,
 }
 
-impl TutorialStep {
-    /// The caption lines this step draws, as `(x, y)` pairs. The prompt's two
-    /// option rows are not included - they are [`option_pos`].
-    pub fn captions(self) -> Vec<(i16, i16)> {
-        let n = match self {
-            TutorialStep::Prompt => 2,
-            TutorialStep::Talk { lines, .. } => lines,
-            // The countdown, free-dance and idle steps have no fixed line
-            // list - their captions are conditional on the live session.
-            _ => 0,
-        };
-        (0..n).map(caption_pos).collect()
-    }
-}
-
 /// What one tutorial frame asks the host to do (the drawn/audible half of a
 /// [`DanceTutorial::step`] call; the stores already happened).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -756,7 +741,7 @@ mod tests {
         // danced reach the gate, whatever the pad.
         h.score = 500;
         let f = run(&mut t, &mut h, PAD_ADVANCE);
-        assert_eq!((t.state, h.score, f.feedback), (7, 0, None));
+        assert_eq!((t.state, h.score, f.lines.len()), (7, 0, 0));
         h.progress = PRACTICE_PROGRESS_GATE;
         let f = run(&mut t, &mut h, 0);
         assert_eq!(t.state, 8);
@@ -781,7 +766,11 @@ mod tests {
         h.feedback = 10;
         h.landed = 1;
         let f = run(&mut t, &mut h, 0);
-        assert_eq!((f.feedback, h.feedback, t.state), (Some(true), 9, 0xD));
+        assert_eq!(
+            f.lines.last().map(|l| l.source),
+            Some(CaptionSource::Table(PRACTICE_PRAISE))
+        );
+        assert_eq!((h.feedback, t.state), (9, 0xD));
         h.progress = PRACTICE_PROGRESS_GATE;
         run(&mut t, &mut h, 0);
         assert_eq!((t.state, h.load_gate), (0xE, 1));

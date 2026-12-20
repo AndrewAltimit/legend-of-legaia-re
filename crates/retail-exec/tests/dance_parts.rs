@@ -268,8 +268,10 @@ fn every_part_program_draws_what_retail_draws() {
             assert_eq!(cpu.call(SPAWN_AT, &args), Stop::Returned);
             let off = (va - OVERLAY_BASE) as usize;
             let words: Vec<u16> = overlay[off..off + 0x80]
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
                 .collect();
             let mut part = MovePart::spawn((x, y), sprite, &words);
             for frame in 0..600 {

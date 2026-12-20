@@ -539,12 +539,7 @@ impl DanceGame {
     /// `engine-scene-host/tests/dance_minigame_real.rs`.
     pub fn hud_draws(&self, rival_hud: bool) -> Vec<DanceHudDraw> {
         let w = self.hud_words();
-        dance_hud_draws(
-            self.mode.value(),
-            w.scores,
-            w.gauges,
-            rival_hud,
-        )
+        dance_hud_draws(self.mode.value(), w.scores, w.gauges, rival_hud)
     }
 
     /// The words the HUD shows. `FUN_801d231c` runs from the hall's own tick,

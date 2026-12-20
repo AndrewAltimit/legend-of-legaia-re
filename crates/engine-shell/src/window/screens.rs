@@ -14,7 +14,7 @@ impl PlayWindowApp {
     /// The shop-family overlay for this frame over a `surface_w x surface_h`
     /// surface: stage texts, surface sprites, banner rows.
     pub(super) fn shop_overlay_frame(&self, surface_w: u32, surface_h: u32) -> ShopOverlayFrame {
-        let coin_counter = self.session.host.coin_counter_lines();
+        let submode_panel = self.session.host.submode_panel_lines();
         let inputs = ScreenInputs {
             world: &self.session.host.world,
             menu: &self.menu_runtime,
@@ -22,7 +22,7 @@ impl PlayWindowApp {
             table: self.menu_window_table.as_ref(),
             chrome: self.save_menu.as_ref().map(|m| &m.rects),
             seru_names: self.seru_names.as_ref(),
-            coin_counter: &coin_counter,
+            submode_panel: &submode_panel,
             clip_by_window: legaia_engine_ui::ui_layout::places_windows(
                 self.ui_layout(),
                 legaia_engine_ui::ui_layout::UiGroup::Shop,

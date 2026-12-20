@@ -564,7 +564,6 @@ impl PlayWindowApp {
                 );
                 out.extend(stage_draws);
             }
-
         }
         // Dance pre-song count-in banner (`1 2 3 READY... GO!`): the
         // envelope's two sliding halves / held centre, faded by its

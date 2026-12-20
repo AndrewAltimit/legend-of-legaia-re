@@ -40,7 +40,8 @@
 use crate::code_lock_actor::{CODE_LEN, CodeLockActor};
 use crate::submode_hub_actors::{HubAction, HubActor, HubFrame, HubGrid, slot, window};
 
-use crate::field_submode_flag_window::{FlagWindowLine, FlagWrite};
+use crate::field_submode_flag_window::FlagWrite;
+use crate::submode_panel::{PANEL_TEXT_PEN, PanelLine};
 
 /// The dispatcher slot `49 02` opens (`OP49_SUBOP_SLOTS[2]`).
 pub const CODE_LOCK_SLOT: u16 = 0x21;
@@ -64,9 +65,11 @@ pub const CODE_LOCK_HEADER_VA: u32 = 0x801C_F09C;
 /// `0x801EEF74`), cleared otherwise (`FUN_8003CE34(9)` at `0x801EEF8C`).
 pub const CODE_LOCK_RESULT_FLAG: i32 = 9;
 
-/// The stand-in lettering for each stored symbol (`0` Cross, `1` Circle,
-/// `2` Square, `3` Triangle).
-pub const SYMBOL_GLYPHS: [&[u8]; 4] = [b"X", b"O", b"[]", b"^"];
+/// The button widget of stored symbol `0` (`addiu a2,a2,0x37` at
+/// `0x801F1860`); Cross, Circle, Square and Triangle follow in order.
+pub const SYMBOL_ICON_BASE: u8 = 0x37;
+/// Record 12's width and height.
+pub const CODE_LOCK_SIZE: (i16, i16) = (0xB8, 0x20);
 
 /// The five code bytes at `_DAT_8007B450 + 1..=5`, from the parked operand
 /// (`[sub_op, c0, c1, c2, c3, c4]`, as the phase-3 compare reads them at
@@ -129,26 +132,17 @@ pub fn code_lock_slot(
 
 /// Lay out record 12 the way `FUN_801F17D8` does: the header at the window
 /// origin, then one cell per entered symbol (`index` of them).
-pub fn code_lock_lines(header: &[u8], entered: &[u8], index: usize) -> Vec<FlagWindowLine> {
-    let mut out = vec![FlagWindowLine {
-        text: header.to_vec(),
-        x: CODE_LOCK_X,
-        y: CODE_LOCK_Y,
-        marked: false,
-    }];
-    let mut x = CODE_LOCK_X + 0x10;
-    for &sym in entered.iter().take(index) {
-        out.push(FlagWindowLine {
-            text: SYMBOL_GLYPHS
-                .get(usize::from(sym))
-                .copied()
-                .unwrap_or(b"?")
-                .to_vec(),
-            x,
-            y: CODE_LOCK_Y + 0x10,
-            marked: false,
-        });
-        x += 0x20;
+pub fn code_lock_lines(header: &[u8], entered: &[u8], index: usize) -> Vec<PanelLine> {
+    let mut out = vec![PanelLine::text(
+        header,
+        (CODE_LOCK_X, CODE_LOCK_Y),
+        PANEL_TEXT_PEN,
+    )];
+    for (i, &sym) in entered.iter().take(index).enumerate() {
+        out.push(PanelLine::icon(
+            SYMBOL_ICON_BASE.wrapping_add(sym),
+            (CODE_LOCK_X + 0x10 + 0x20 * i as i16, CODE_LOCK_Y + 0x10),
+        ));
     }
     out
 }

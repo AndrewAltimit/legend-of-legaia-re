@@ -37,7 +37,7 @@ fn the_coin_counter_labels_come_off_the_field_overlay() {
     world.party.money = 1_000;
     world.minigames.casino_coins = 7;
     world.open_coin_counter();
-    world.tick_submode_screen(1);
+    world.settle_submode_slide();
     let lines = host.coin_counter_lines();
     let (x, y) = COIN_ENTRY_ORIGIN;
     let labels: Vec<_> = lines.iter().filter(|l| l.x == x).collect();

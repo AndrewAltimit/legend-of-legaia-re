@@ -92,7 +92,7 @@ impl LegaiaRuntime {
         let Some(host) = self.scene_host.host() else {
             return ShopOverlayFrame::default();
         };
-        let coin_counter = host.coin_counter_lines();
+        let submode_panel = host.submode_panel_lines();
         let inputs = ScreenInputs {
             world: &host.world,
             menu: &self.menu,
@@ -100,7 +100,7 @@ impl LegaiaRuntime {
             table: assets.window_table(),
             chrome: assets.chrome_rects(),
             seru_names: self.seru_names.as_ref(),
-            coin_counter: &coin_counter,
+            submode_panel: &submode_panel,
             clip_by_window: self.ui_layout_places_windows(
                 legaia_engine_ui::ui_layout::UiGroup::Shop,
                 surface_w.max(1),
@@ -389,9 +389,6 @@ impl LegaiaRuntime {
         let shop_texts = windows.len();
         // The end-of-game soft reset (op-0x49 sub-op 0xC, slot 0x33): the
         // records screen at the engine's pen, as the native window draws it.
-        // The field floor window (op-0x49 sub-op 4, the Uru Mais warp pads)
-        // and the code lock (sub-op 2, slot 0x21) follow, through the one
-        // builder the native window draws them with.
         if let Some(host) = self.scene_host.host() {
             windows
                 .extend(legaia_engine_screens::field_screens::field_window_stage_draws(host, font));

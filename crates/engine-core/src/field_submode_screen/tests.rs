@@ -71,7 +71,11 @@ fn the_coin_counter_resolves_to_positioned_lines() {
         "the confirm draws at record 11's origin"
     );
     assert!(lines.iter().any(|l| l.text == label0), "entry panel stays");
-    assert!(lines.iter().any(|l| l.text == SUBMODE_CURSOR_STAND_IN));
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.sprite == legaia_engine_field::submode_panel::PanelSprite::Hand)
+    );
 
     // Another screen: nothing.
     w.open_field_submode_screen(slot::CLOSE_TICK, None);

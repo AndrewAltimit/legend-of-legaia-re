@@ -53,10 +53,6 @@ pub fn pen_line_draws_for<'a>(
 /// data (`engine-minigame-scenes`'s `minigame_status`).
 pub const STATUS_ROW_DIM_INK: [f32; 4] = [0.7, 0.85, 1.0, 1.0];
 
-/// The field floor window's marked ink (the plate set `0x58..=0x60`, the
-/// current floor).
-pub const FLOOR_WINDOW_MARKED_INK: [f32; 4] = [1.0, 0.92, 0.25, 1.0];
-
 #[cfg(test)]
 mod tests {
     use super::*;

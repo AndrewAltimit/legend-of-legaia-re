@@ -280,11 +280,7 @@ impl LegaiaRuntime {
                         |w| serde_json::json!({"x": w.x, "y": w.y, "z": w.z, "facing": w.facing}),
                     );
                     let ripples = v.ripple_fx.as_ref().map_or(0, |s| s.parts.len());
-                    (
-                        wander,
-                        v.line.is_some(),
-                        ripples,
-                    )
+                    (wander, v.line.is_some(), ripples)
                 })
                 .unwrap_or((None, false, 0));
         serde_json::json!({

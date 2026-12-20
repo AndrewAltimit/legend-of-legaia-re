@@ -124,12 +124,7 @@ fn hall() -> Option<(
         r.r[V0] = (next >> 16) & 0x7FFF;
     });
     // The face strip, the stings, the sprite parts.
-    for va in [
-        0x801D_03C4,
-        MOVE_IMAGE,
-        0x801D_3D78,
-        0x8001_A068,
-    ] {
+    for va in [0x801D_03C4, MOVE_IMAGE, 0x801D_3D78, 0x8001_A068] {
         cpu.stub(va, 0);
     }
     cpu.hook(SPAWN, |r, _| r.r[V0] = PARTS);

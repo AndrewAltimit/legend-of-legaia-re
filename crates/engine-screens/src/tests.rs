@@ -1,4 +1,5 @@
 use super::*;
+use legaia_engine_field::submode_panel::PanelLine;
 use legaia_engine_menus::menu::MenuState;
 use legaia_engine_menus::shop_catalog::ShopItemData;
 use legaia_game_tables::menu_windows::{MenuWindowDescriptor, MenuWindowTable};
@@ -35,7 +36,7 @@ fn inputs<'a>(
     font: &'a legaia_font::Font,
     table: Option<&'a MenuWindowTable>,
     chrome: Option<&'a SaveMenuAtlasRects>,
-    coin_counter: &'a [SubmodeLine],
+    submode_panel: &'a [PanelLine],
 ) -> ScreenInputs<'a> {
     ScreenInputs {
         world,
@@ -44,7 +45,7 @@ fn inputs<'a>(
         table,
         chrome,
         seru_names: None,
-        coin_counter,
+        submode_panel,
         clip_by_window: false,
     }
 }
@@ -158,12 +159,7 @@ fn panel_frame_is_sized_from_the_panel_alone() {
     let chrome = chrome_rects();
     // A coin-counter line far above the panel: it joins the stage texts but
     // must not stretch the panel's frame.
-    let coin = [SubmodeLine {
-        text: b"COINS".to_vec(),
-        x: 40,
-        y: 12,
-        pen: 0,
-    }];
+    let coin = [PanelLine::text(b"COINS", (40, 12), 0)];
     let i = inputs(&world, &menu, &font, None, Some(&chrome), &coin);
     let (w, h) = (960, 720);
     let frame = shop_overlay_frame(&i, w, h);

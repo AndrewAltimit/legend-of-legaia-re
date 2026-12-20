@@ -19,16 +19,11 @@ use std::path::PathBuf;
 
 use legaia_engine_core::world::World;
 use legaia_engine_field::man_field_scripts::{CLEAN_RESYNC_INSNS, partition_record_span};
-use legaia_engine_fishing::fishing::{FishingRecord, PondPhase, PondSession, WINDUP_FRAMES};
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::man_census::scene_man_carriers;
 use legaia_engine_scene::scene::{ProtIndex, Scene};
 use legaia_engine_scene_host::scene_host::SceneHost;
-use legaia_engine_system::input::PadButton;
 use legaia_engine_vm::move_vm::{ActorState, MoveHost, StepResult, step};
-use legaia_minigame_formats::fishing_species::{
-    CadenceStep, CadenceTemplate, FishingSpecies, SPAWN_BANDS,
-};
 use legaia_scene_formats::field_disasm::{InsnInfo, LinearWalker};
 use legaia_scene_formats::scene_event_scripts::move_stager_records;
 

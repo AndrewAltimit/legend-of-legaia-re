@@ -243,4 +243,3 @@ pub fn award_banner_parts(programs: &BannerPrograms, ev: DanceEvent, lane: u32) 
         _ => Vec::new(),
     }
 }
-

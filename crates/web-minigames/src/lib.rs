@@ -504,7 +504,6 @@ impl LegaiaMinigames {
             muscle_tally_boost_from: None,
         }
     }
-
 }
 
 // ---------------------------------------------------------------- save bar

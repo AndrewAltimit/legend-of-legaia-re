@@ -17,7 +17,6 @@
 //! sprite is in surface pixels for the `surface_w x surface_h` the caller
 //! passed.
 
-use legaia_engine_core::field_submode_screen::SubmodeLine;
 use legaia_engine_core::world::World;
 use legaia_engine_menu_runtime::menu_runtime::MenuRuntime;
 use legaia_engine_ui::{SaveMenuAtlasRects, SpriteDraw, TextDraw};
@@ -61,7 +60,7 @@ pub use fishing::{
 };
 pub use inventory_use::inventory_use_session_draws;
 pub use panel::{FallbackPanel, fallback_panel_draws, panel_frame_rect};
-pub use prize::{coin_counter_window_draws, prize_window_draws};
+pub use prize::{prize_window_draws, submode_panel_draws};
 pub use shop::{
     ShopWindowDraws, gold_shop_screen, recipient_window_draws, sell_detail_window_draws,
     shop_staged_item, shop_vendor_name, shop_window_draws,
@@ -122,9 +121,9 @@ pub struct ScreenInputs<'a> {
     pub chrome: Option<&'a SaveMenuAtlasRects>,
     /// The boot executable's spell / Seru name table (the seru-trade rows).
     pub seru_names: Option<&'a legaia_game_tables::spell_names::SpellNameTable>,
-    /// The casino coin counter's laid-out lines
-    /// (`SceneHost::coin_counter_lines`, which needs the scene's PROT index).
-    pub coin_counter: &'a [SubmodeLine],
+    /// The pieces of the submode panel window that is up
+    /// (`SceneHost::submode_panel_lines`, which needs the scene's PROT index).
+    pub submode_panel: &'a [legaia_engine_field::submode_panel::PanelLine],
     /// The UI layout places the shop's windows this frame
     /// (`legaia_engine_ui::ui_layout::places_windows` for the shop group):
     /// a gold-shop window then draws whole while any of it is on the stage
@@ -136,7 +135,7 @@ pub struct ScreenInputs<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct ShopOverlayFrame {
     /// Stage-pixel texts: the fallback panel, the shop's retail windows, the
-    /// prize exchange, the coin counter. The host scales them to the surface.
+    /// prize exchange, the submode panels. The host scales them to the surface.
     pub stage_texts: Vec<TextDraw>,
     /// Surface-pixel sprites: the panel frame, then the gold shop's and the
     /// prize exchange's frames and atlas markers.
@@ -164,7 +163,7 @@ impl ShopOverlayFrame {
 /// The gold shop's retail screen wins whenever a gold-shop phase is up;
 /// otherwise the fallback panel (seru trade, inn, the `[label]` stand-in)
 /// draws, with the retail windows around it and its gold frame sized off the
-/// panel alone. The prize exchange and the coin counter draw beside either.
+/// panel alone. The prize exchange and the submode panels draw beside either.
 pub fn shop_overlay_frame(
     inputs: &ScreenInputs<'_>,
     surface_w: u32,
@@ -196,9 +195,9 @@ pub fn shop_overlay_frame(
     let prize = prize_window_draws(inputs, surface_w, surface_h);
     frame.stage_texts.extend(prize.texts);
     frame.sprites.extend(prize.sprites);
-    frame
-        .stage_texts
-        .extend(coin_counter_window_draws(inputs.font, inputs.coin_counter));
+    let panel = submode_panel_draws(inputs, surface_w, surface_h);
+    frame.stage_texts.extend(panel.texts);
+    frame.sprites.extend(panel.sprites);
     frame.banner_texts = banner_stage_draws(inputs);
     // Nothing past the game area: a parked or sliding shop window would show
     // in a wide surface's margins (the pause menu clips the same). Where the

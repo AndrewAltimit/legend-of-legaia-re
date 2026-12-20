@@ -365,10 +365,9 @@ pub fn field_party_hud_note_cost(
 /// The field overlay's own stage windows that ride the shop-family overlay
 /// group, in the retail 320x240 stage: the end-of-game records screen at the
 /// engine's pen (op-`0x49` sub-op `0xC`, handler slot `0x33`,
-/// `FUN_801EDF00`), then the floor window (sub-op 4, slot `0x23` - the Uru
-/// Mais warp pads) and the code lock (sub-op 2, slot `0x21` - doman's password
-/// door) through the shared line composition. A host scales the result with
-/// its stage transform.
+/// `FUN_801EDF00`). The floor picker and the code lock are submode panels
+/// ([`crate::submode_panel_draws`]). A host scales the result with its stage
+/// transform.
 pub fn field_window_stage_draws(
     host: &legaia_engine_scene_host::scene_host::SceneHost,
     font: &legaia_font::Font,
@@ -381,16 +380,6 @@ pub fn field_window_stage_draws(
             pen,
         ));
     }
-    let mut floor = host.flag_window_lines();
-    floor.extend(host.code_lock_lines());
-    stage.extend(legaia_engine_ui::text_lines::text_line_draws_for(
-        font,
-        floor
-            .iter()
-            .map(|l| (&l.text[..], i32::from(l.x), i32::from(l.y), l.marked)),
-        [1.0, 1.0, 1.0, 1.0],
-        legaia_engine_ui::text_lines::FLOOR_WINDOW_MARKED_INK,
-    ));
     stage
 }
 

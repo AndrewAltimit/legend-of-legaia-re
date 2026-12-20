@@ -7,7 +7,10 @@
 
 use legaia_engine_field::code_lock_actor::CODE_LEN;
 use legaia_engine_field::field_submode_code_lock::*;
-use legaia_engine_field::field_submode_flag_window::FlagWindowLine;
+use legaia_engine_field::submode_panel::PanelLine;
+
+/// Record 12's park y (`+0x12`).
+const CODE_LOCK_PARK_Y: i32 = 0xE8;
 
 impl crate::world::World {
     /// Slot `0x21`'s code, off the parked operand.
@@ -19,15 +22,23 @@ impl crate::world::World {
     /// screen running slot `0x21`, else empty. `header` is the painter's
     /// field-overlay string ([`CODE_LOCK_HEADER_VA`]); a host without it
     /// passes an empty slice.
-    pub fn code_lock_lines(&self, header: &[u8]) -> Vec<FlagWindowLine> {
+    pub fn code_lock_lines(&self, header: &[u8]) -> Vec<PanelLine> {
         let s = &self.field_vm.submode_screen;
-        if !s.is_open()
-            || !s.installed_windows.contains(&CODE_LOCK_RECORD)
-            || s.actor.state != CODE_LOCK_SLOT
-        {
+        let Some(off) = self.code_lock_offset() else {
             return Vec::new();
-        }
+        };
         code_lock_lines(header, &s.code_lock.entered, s.code_lock.index)
+            .into_iter()
+            .map(|l| l.at_offset(off))
+            .collect()
+    }
+
+    /// How far record 12 stands from its home on its slide, while it is up.
+    pub fn code_lock_offset(&self) -> Option<(i32, i32)> {
+        let park = CODE_LOCK_PARK_Y - i32::from(CODE_LOCK_Y);
+        self.field_vm
+            .submode_screen
+            .panel_window_offset(CODE_LOCK_RECORD, (0, park))
     }
 }
 
@@ -99,7 +110,10 @@ mod tests {
         enter(&mut w, &[1, 0, 2]);
         let lines = w.code_lock_lines(b"h");
         assert_eq!(lines.len(), 1 + 3, "header and three cells");
-        assert_eq!(lines[1].text, b"O");
+        assert_eq!(
+            lines[1].sprite,
+            legaia_engine_field::submode_panel::PanelSprite::Icon(0x38)
+        );
         assert_eq!(
             (lines[2].x - lines[1].x, lines[1].y),
             (0x20, CODE_LOCK_Y + 0x10)

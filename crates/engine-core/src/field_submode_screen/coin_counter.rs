@@ -1,6 +1,7 @@
 //! The coin counter entry panel: its painter and the text lines it lays out.
 
 use super::*;
+use legaia_engine_field::submode_panel::{PanelLine, PanelSprite};
 
 impl World {
     /// Run the coin counter's entry panel ([`legaia_engine_minigames::slot_machine::coin_entry_panel`])
@@ -12,7 +13,7 @@ impl World {
             COIN_ENTRY_ORIGIN, COIN_ENTRY_WINDOW, CoinPanelInput,
         };
         let s = &self.field_vm.submode_screen;
-        let draws = if s.open && s.installed_windows.contains(&COIN_ENTRY_WINDOW) {
+        let draws = if s.coin_window_offset(COIN_ENTRY_WINDOW).is_some() {
             legaia_engine_minigames::slot_machine::coin_entry_panel(&CoinPanelInput {
                 origin: COIN_ENTRY_ORIGIN,
                 digits: &s.counter.digits,
@@ -29,37 +30,32 @@ impl World {
     }
 }
 
-/// One positioned line of a submode screen, in retail 320x240 space: text in
-/// the dialog-font encoding and the `_DAT_8007B454` pen it was staged in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SubmodeLine {
-    pub text: Vec<u8>,
-    pub x: i16,
-    pub y: i16,
-    pub pen: u8,
-}
-
 /// Cell pitch of the blank-padded number writer `FUN_80034B78`.
 pub const SUBMODE_NUMBER_CELL_W: i16 = 8;
 
-/// Stand-in glyph for the hand cursor sprite (`FUN_8002B994(0, 1, ..)`) until
-/// the system-UI sprite page draws it.
-pub const SUBMODE_CURSOR_STAND_IN: &[u8] = b">";
-/// Stand-in glyph for the entry panel's caret cell `0x67`.
-pub const SUBMODE_CARET_STAND_IN: &[u8] = b"^";
-/// The pen both stand-ins take: the accent (`6`).
-pub const SUBMODE_STAND_IN_PEN: u8 = 6;
+/// The content rects of the counter's two windows, records `10` and `11` of
+/// the panel-window table (`+0x08..+0x0F`), and their park x (`+0x10`): both
+/// slide in from and out past the left edge.
+const COIN_WINDOWS: [(usize, (i16, i16, i16, i16)); 2] = [
+    (
+        legaia_engine_minigames::slot_machine::COIN_ENTRY_WINDOW,
+        (0x40, 0x26, 0xC4, 0x4E),
+    ),
+    (hub::window::THREE_LINE, (0x40, 0x84, 0xC4, 0x28)),
+];
+const COIN_WINDOW_PARK_X: i32 = -0xE4;
 
 /// A blank-padded decimal field (`FUN_80034B78`): the value's digits
-/// right-aligned in `digits` 8-pixel cells, leading cells blank, one line per
-/// digit so the cells keep their fixed pitch under a proportional font.
-fn number_lines(value: i32, digits: u8, x: i16, y: i16, pen: u8, out: &mut Vec<SubmodeLine>) {
+/// right-aligned in `digits` 8-pixel cells, leading cells blank, each digit
+/// the menu numeral face's own cell.
+fn number_lines(value: i32, digits: u8, (x, y): (i16, i16), pen: u8, out: &mut Vec<PanelLine>) {
     let s = value.max(0).to_string();
     let len = s.len() as i16;
     for (i, ch) in s.bytes().enumerate() {
         let cell = (i16::from(digits) - len + i as i16).max(0);
-        out.push(SubmodeLine {
+        out.push(PanelLine {
             text: vec![ch],
+            sprite: PanelSprite::Numeral,
             x: x.wrapping_add(cell * SUBMODE_NUMBER_CELL_W),
             y,
             pen,
@@ -67,95 +63,105 @@ fn number_lines(value: i32, digits: u8, x: i16, y: i16, pen: u8, out: &mut Vec<S
     }
 }
 
-/// Resolve the coin counter's draws to positioned lines: the entry panel
-/// ([`SubmodeScreen::coin_panel`], record `10`) and whatever the installed
-/// hub painters drew this frame (the confirm's three-line panel, record `11`,
-/// with its cursor). `read` returns a field-overlay rodata string by VA (the
-/// user's disc), or empty.
-///
-/// Empty unless the open screen is the coin counter (handler slot `0x25`):
-/// the other hub screens' painters are not drawn by either host yet.
-pub fn coin_counter_lines(
-    screen: &SubmodeScreen,
-    read: impl Fn(u32) -> Vec<u8>,
-) -> Vec<SubmodeLine> {
-    use legaia_engine_minigames::slot_machine::CoinPanelDraw;
-    if !screen.is_open() || screen.actor.state != slot::COIN_COUNTER {
-        return Vec::new();
+impl SubmodeScreen {
+    /// How far coin-counter window `idx` (record `10` or `11`) stands from
+    /// its home on its slide, while it is up.
+    pub fn coin_window_offset(&self, idx: usize) -> Option<(i32, i32)> {
+        let &(_, (x, ..)) = COIN_WINDOWS.iter().find(|(w, _)| *w == idx)?;
+        self.panel_window_offset(idx, (COIN_WINDOW_PARK_X - i32::from(x), 0))
     }
+}
+
+/// The counter's pieces: the entry panel ([`SubmodeScreen::coin_panel`],
+/// record `10`) and the Yes/No over it (record `11`, `FUN_801F1890`), each at
+/// its window's place on its slide. `read` returns a field-overlay rodata
+/// string by VA (the user's disc), or empty.
+pub fn coin_counter_lines(screen: &SubmodeScreen, read: impl Fn(u32) -> Vec<u8>) -> Vec<PanelLine> {
+    use legaia_engine_minigames::slot_machine::{COIN_ENTRY_WINDOW, CoinPanelDraw};
     let mut out = Vec::new();
-    for d in &screen.coin_panel {
-        match *d {
-            CoinPanelDraw::Label { va, x, y, pen } => out.push(SubmodeLine {
-                text: read(va),
-                x,
-                y,
-                pen,
-            }),
-            CoinPanelDraw::Number {
-                value,
-                digits,
-                x,
-                y,
-                pen,
-            } => number_lines(value, digits, x, y, pen, &mut out),
-            CoinPanelDraw::Cell { x, y, .. } => out.push(SubmodeLine {
-                text: SUBMODE_CARET_STAND_IN.to_vec(),
-                x,
-                y,
-                pen: SUBMODE_STAND_IN_PEN,
-            }),
-        }
-    }
-    // The hub painters stage the pen through their text draws; a number
-    // draws in whatever the last one staged.
-    let mut pen = hub::PALETTE_PANEL as u8;
-    for d in screen.draws() {
-        match *d {
-            HubDraw::Text {
-                text: hub::HubString::Literal(va),
-                x,
-                y,
-                palette,
-            }
-            | HubDraw::ShortText {
-                text: hub::HubString::Literal(va),
-                x,
-                y,
-                palette,
-            } => {
-                pen = palette.clamp(0, 0xFF) as u8;
-                out.push(SubmodeLine {
-                    text: read(va),
+    if let Some(off) = screen.coin_window_offset(COIN_ENTRY_WINDOW) {
+        let mut lines = Vec::new();
+        for d in &screen.coin_panel {
+            match *d {
+                CoinPanelDraw::Label { va, x, y, pen } => {
+                    lines.push(PanelLine::text(&read(va), (x, y), pen));
+                }
+                CoinPanelDraw::Number {
+                    value,
+                    digits,
                     x,
                     y,
                     pen,
-                });
+                } => number_lines(value, digits, (x, y), pen, &mut lines),
+                CoinPanelDraw::Cell { x, y, cell } => {
+                    lines.push(PanelLine::icon(cell as u8, (x, y)));
+                }
             }
-            HubDraw::HeaderText {
-                text: hub::HubString::Literal(va),
-                x,
-                y,
-            } => out.push(SubmodeLine {
-                text: read(va),
-                x,
-                y,
-                pen,
-            }),
-            HubDraw::Number {
-                value,
-                digits,
-                x,
-                y,
-            } => number_lines(value, digits.clamp(0, 0xFF) as u8, x, y, pen, &mut out),
-            HubDraw::Sprite { x, y, .. } => out.push(SubmodeLine {
-                text: SUBMODE_CURSOR_STAND_IN.to_vec(),
-                x,
-                y,
-                pen: SUBMODE_STAND_IN_PEN,
-            }),
-            _ => {}
+        }
+        out.extend(lines.into_iter().map(|l| l.at_offset(off)));
+    }
+    let confirm = hub::window::THREE_LINE;
+    if let Some(off) = screen.coin_window_offset(confirm) {
+        let (x, y) = panel_window_origin(confirm);
+        let window = HubActor {
+            x,
+            y,
+            ..HubActor::default()
+        };
+        let env = HubEnv {
+            cursor_row_alt: screen.counter.yes_no,
+            ..HubEnv::default()
+        };
+        for d in hub::three_line_panel(&window, &env).draws {
+            let line = match d {
+                HubDraw::ShortText {
+                    text: hub::HubString::Literal(va),
+                    x,
+                    y,
+                    palette,
+                } => PanelLine::text(&read(va), (x, y), palette as u8),
+                HubDraw::Sprite { x, y, .. } => PanelLine::hand((x, y)),
+                _ => continue,
+            };
+            out.push(line.at_offset(off));
         }
     }
     out
+}
+
+impl World {
+    /// The boxes of the submode panel windows both hosts draw through
+    /// [`PanelLine`]s - the coin counter's two, the floor picker's two and
+    /// the code lock's - as content rects `(x, y, w, h)` at their places on
+    /// their slides. Each is the class-0 frame of style `3` the window walker
+    /// draws around a record of kind `3`.
+    pub fn submode_panel_boxes(&self) -> Vec<(i32, i32, i32, i32)> {
+        use legaia_engine_field::field_submode_code_lock as lock;
+        use legaia_engine_field::field_submode_flag_window::flag_window_boxes;
+        let s = &self.field_vm.submode_screen;
+        let mut out = Vec::new();
+        let mut put = |(x, y, w, h): (i16, i16, i16, i16), (dx, dy): (i32, i32)| {
+            out.push((
+                i32::from(x) + dx,
+                i32::from(y) + dy,
+                i32::from(w),
+                i32::from(h),
+            ));
+        };
+        for (idx, rect) in COIN_WINDOWS {
+            if let Some(off) = s.coin_window_offset(idx) {
+                put(rect, off);
+            }
+        }
+        if let Some(off) = self.flag_window_offset() {
+            for rect in flag_window_boxes(&s.flag_window) {
+                put(rect, off);
+            }
+        }
+        if let Some(off) = self.code_lock_offset() {
+            let (w, h) = lock::CODE_LOCK_SIZE;
+            put((lock::CODE_LOCK_X, lock::CODE_LOCK_Y, w, h), off);
+        }
+        out
+    }
 }
