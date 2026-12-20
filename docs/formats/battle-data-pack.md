@@ -1076,6 +1076,12 @@ entries whose staged-anim-id byte, the actor `+0x1FB` ring, is `> 0x10`) with th
 historical cursor (`+0x17A` ring) and entry (`+0x234` ring), so each translucent trail copy shows
 the variant state of its own frame.
 
+The call stands behind both of the tick's commits (`jal 0x8004CCD4` at `0x80048030`, past
+`0x80047A3C` and `0x80047B54`, with the entry reloaded at `0x80047B60`). The pass that ends a
+surplus-channel swing therefore already draws the next clip's channels
+(`World::show_committed_first_keyframe`). Stepped on the old clip, it would leave Gala's two swing
+objects parked in his hand for that pass.
+
 Retail census: live `+0xA4` windows exist **only in Noa's file** - her reaction entries
 1..5/7..9, 28 of her 35 art-bank records (every named art, e.g. `Vulture Blade` frames 3..47) and
 her swing records. Vahn / Gala / Terra carry all-zero windows everywhere, so for them the pass writes the defaults every frame. The extra-channel escape fires exactly where the disc has
