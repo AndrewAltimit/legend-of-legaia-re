@@ -2,12 +2,6 @@
 
 Part of [field locomotion](../field-locomotion.md): the two port enhancements to field movement.
 
-Two draws never carry a body back. A body a script shows and seats in one
-frame draws at its seat (`Snap::player_hidden`, and an NPC at render scale `0`):
-it stood hidden before, and carried from there it appeared for a frame. And a
-clip cursor never draws past the live one: a clip played once rests a sixteenth
-short of its length, and rounded up to the length it wrapped to its first pose.
-
 ## Smooth field actors (enhancement)
 
 Not retail. Retail runs every field script context, every NPC walk leg and the actor pool's anim tick once a game frame, from the actor-list walk (`FUN_8002519C` -> `FUN_8003BC08`), and the frame then waits out its step of `2` to `4` vsyncs (`FUN_80016B6C`). A scripted walker therefore moves a whole step on the vsync a frame opens and stands on the vsyncs between, and its walk clip steps on the same clock.
@@ -36,6 +30,12 @@ Every NPC's clip is drawn behind on the same phase, a walker's and a standing NP
 Each in-between pose is one more posed mesh in the native window's memo. Its key (`field_anim::NpcPoseKey`) holds the slot, the clip (`FieldClipPlayer::clip_id`, a hash of the decoded frames), the pose key and the look bits (`ActorLook::pose_key_bits`) as separate fields. Without the clip in the key a re-target had to drop the slot's memo, since the incoming clip reuses the same low keys, so a town's wanderers, which switch between idle and walk all the time, re-skinned every pose on every visit; with it the memo fills once per clip. `town01` levels off near 2,400 meshes; past 4,096 (`NPC_POSE_CACHE_CAP`) the window drops the clips no slot is showing, then every pose but the ones on screen, so a head a script turns through many look angles cannot grow it without end.
 
 With the clip keyed, the `town01` walk bench (`cost-ratchet.py`) stays within its count with every clip drawn in between. OR-ing the look bits into the pose key also let a held last frame's bit `1 << 20` land on the look's Z-angle field, so two poses could share a mesh; the page already exports the two halves apart. Over the `izumi` intro's walking NPC clip-vsyncs the stored cursor holds on about seven in ten and the drawn one on almost none; over `town01`'s free-roam wanderers on half, and the drawn one on none.
+
+Two draws never carry a body back. A body a script shows and seats in one
+frame draws at its seat (`Snap::player_hidden`, and an NPC at render scale `0`):
+it stood hidden before, and carried from there it appeared for a frame. And a
+clip cursor never draws past the live one: a clip played once rests a sixteenth
+short of its length, and rounded up to the length it wrapped to its first pose.
 
 ## Action movement (enhancement)
 
