@@ -524,3 +524,25 @@ fn sell_list_holds_its_page_under_the_quantity_stepper() {
         "the list under the stepper is the page it was confirmed on; lost {lost:?}"
     );
 }
+
+/// A submode panel's window comes in from past the picture's edge, keeps its
+/// place about the stage's centre, and reports its slide to the UI layout
+/// from its first frame: told nothing, the layout took a window for the 4:3
+/// stage's and moved it sideways as its neighbour came into view.
+#[test]
+fn submode_panels_are_layout_windows_with_their_slide() {
+    use legaia_engine_ui::ui_layout::WindowRole;
+    let mut world = World::new();
+    world.man_load_actor_reset();
+    world.open_coin_counter();
+    world.tick_submode_screen(1);
+    let sliding = submode_panel_elements(&world);
+    assert_eq!(sliding.len(), 1);
+    assert_eq!(sliding[0].role, WindowRole::Modal);
+    assert!(sliding[0].side.is_some(), "still on its way in");
+    world.settle_submode_slide();
+    let home = submode_panel_elements(&world);
+    assert_eq!(home[0].drawn, home[0].home);
+    assert!(home[0].side.is_none());
+    assert_eq!(home[0].home, sliding[0].home);
+}

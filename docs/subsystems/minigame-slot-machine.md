@@ -434,7 +434,7 @@ The installer `FUN_801E9B3C` dispatches a descriptor entry's op through the tabl
 
 Both hosts draw the counter through one builder. `engine-core::field_submode_screen::coin_counter_lines` resolves both windows' painters to pieces - strings read off the user's disc, menu numerals, the caret widget `0x67` and the pointing hand - and `engine-screens::submode_panel_draws` draws each window's frame under them. The floor picker and the code lock go through the same builder.
 
-Both windows slide in from and out past the left edge over 12 frames (park x `-0xE4`). Backing out of the Yes/No closes and re-opens the entry panel in one program, so it does not move. A purchase shows the new balance and a zeroed entry for the state machine's wait, then both windows leave together and the attendant thanks the player; backing out of the entry panel gets her farewell instead *(capture)*. Disc-gated `casino_coin_counter_disc` pins the labels and both hand-backs.
+Both windows slide in from and out past the left edge over 12 frames (park x `-0xE4`); in a widened picture the edge is the picture's ([UI layout presets](renderer-port/ui-layout-presets.md)). Backing out of the Yes/No closes and re-opens the entry panel in one program, so it does not move. A purchase shows the new balance and a zeroed entry for the state machine's wait, then both windows leave together and the attendant thanks the player; backing out of the entry panel gets her farewell instead *(capture)*. Disc-gated `casino_coin_counter_disc` pins the labels and both hand-backs.
 
 ## RAM state
 

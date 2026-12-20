@@ -3,6 +3,7 @@
 //! picker and the code lock.
 
 use crate::{ScreenInputs, shop_item_label};
+use legaia_engine_core::world::World;
 use legaia_engine_field::submode_panel::PanelSprite;
 use legaia_engine_ui::{self as ui, prize_exchange as px, shop_screen as ss};
 
@@ -135,6 +136,32 @@ pub fn submode_panel_draws(
         }
     }
     out
+}
+
+/// The submode panels' windows as UI layout elements. Each stands over the
+/// field about the stage's centre and belongs to no column, which is the
+/// layout's modal window; one sliding in from the side comes from past the
+/// picture's edge, as every other menu window does.
+pub fn submode_panel_elements(world: &World) -> Vec<ui::ui_layout::WindowElement> {
+    /// How far the border art stands past the content rect.
+    const BORDER: i32 = 8;
+    world
+        .submode_panel_windows()
+        .into_iter()
+        .map(|w| {
+            let ((x, y, cw, ch), (dx, dy)) = (w.home, w.offset);
+            let home = [x - BORDER, y - BORDER, cw + 2 * BORDER, ch + 2 * BORDER];
+            ui::ui_layout::WindowElement {
+                drawn: [home[0] + dx, home[1] + dy, home[2], home[3]],
+                home,
+                role: ui::ui_layout::WindowRole::Modal,
+                reach: None,
+                side: (dy == 0)
+                    .then(|| ui::ui_layout::SideSlide::parked([home[0], home[0] + home[2]], dx))
+                    .flatten(),
+            }
+        })
+        .collect()
 }
 
 /// The first button widget; Cross, Circle, Square and Triangle are the

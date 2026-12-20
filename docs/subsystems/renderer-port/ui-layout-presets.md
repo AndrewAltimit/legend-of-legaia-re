@@ -114,6 +114,16 @@ its rect overlaps, and a draw inside it its own. Left off the shop's window
 list, the toast's pieces inside the party window rode the left column and
 the rest the right, the toast in two halves.
 
+The casino's prize counter is laid out by window as the gold shop is
+(`shop::prize_windows`): the plaque and the coin box on the left, the list on
+the right, the purchase confirm modal. The coin counter, the floor picker and
+the code lock stand over the field rather than in a column, so their windows
+are modal, about the frame's centre (`submode_panel_elements`). Each hands the
+layout its slide, so a window that parks past the stage's side comes in from
+past the picture's edge. With no windows listed, the counter came in from the
+4:3 edge, and the picker's list stepped sideways part way up as its second box
+came into view and the two joined.
+
 The pause menu's windows over a screen are modal too
 (`pause_menu::is_modal_window`): the Door of Light and Incense confirms and
 the spell-level and art-learned notices. A modal window stands about the

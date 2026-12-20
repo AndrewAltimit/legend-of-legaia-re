@@ -60,7 +60,7 @@ pub use fishing::{
 };
 pub use inventory_use::inventory_use_session_draws;
 pub use panel::{FallbackPanel, fallback_panel_draws, panel_frame_rect};
-pub use prize::{prize_window_draws, submode_panel_draws};
+pub use prize::{prize_window_draws, submode_panel_draws, submode_panel_elements};
 pub use shop::{
     ShopWindowDraws, gold_shop_screen, recipient_window_draws, sell_detail_window_draws,
     shop_staged_item, shop_vendor_name, shop_window_draws,
@@ -142,8 +142,9 @@ pub struct ShopOverlayFrame {
     pub sprites: Vec<SpriteDraw>,
     /// Stage-pixel level-up / Seru-capture banner rows (outside battle).
     pub banner_texts: Vec<TextDraw>,
-    /// The gold shop's windows on screen, for the UI layout
-    /// (`legaia_engine_ui::ui_layout::apply_windows`); empty without one.
+    /// The gold shop's, the prize counter's and the submode panels' windows on screen, for the UI
+    /// layout (`legaia_engine_ui::ui_layout::apply_windows`); empty without
+    /// one.
     pub windows: Vec<legaia_engine_ui::ui_layout::WindowElement>,
     /// How those windows overlap, for after the layout has placed them
     /// (`shop_screen::ShopStacking::place`).
@@ -195,9 +196,11 @@ pub fn shop_overlay_frame(
     let prize = prize_window_draws(inputs, surface_w, surface_h);
     frame.stage_texts.extend(prize.texts);
     frame.sprites.extend(prize.sprites);
+    frame.windows.extend(shop::prize_windows(inputs));
     let panel = submode_panel_draws(inputs, surface_w, surface_h);
     frame.stage_texts.extend(panel.texts);
     frame.sprites.extend(panel.sprites);
+    frame.windows.extend(submode_panel_elements(inputs.world));
     frame.banner_texts = banner_stage_draws(inputs);
     // Nothing past the game area: a parked or sliding shop window would show
     // in a wide surface's margins (the pause menu clips the same). Where the

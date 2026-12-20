@@ -45,7 +45,14 @@ fn the_coin_counter_resolves_to_positioned_lines() {
         .coin_window_offset(legaia_engine_minigames::slot_machine::COIN_ENTRY_WINDOW)
         .unwrap();
     assert!(off.0 < 0 && off.1 == 0, "{off:?}");
+    // The layout is told the window's rest place and its slide apart, and the
+    // drawn box is the two together.
+    let panel = w.submode_panel_windows()[0];
+    assert_eq!(panel.offset, off);
+    assert_eq!(panel.home, (0x40, 0x26, 0xC4, 0x4E));
+    assert_eq!(w.submode_panel_boxes()[0].0, 0x40 + off.0);
     w.settle_submode_slide();
+    assert_eq!(w.submode_panel_windows()[0].offset, (0, 0));
     let read = |va: u32| format!("<{va:08X}>").into_bytes();
     let lines = coin_counter_lines(&w.field_vm.submode_screen, read);
     let (x, y) = COIN_ENTRY_ORIGIN;

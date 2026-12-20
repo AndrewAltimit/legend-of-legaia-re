@@ -130,23 +130,20 @@ pub fn coin_counter_lines(screen: &SubmodeScreen, read: impl Fn(u32) -> Vec<u8>)
 }
 
 impl World {
-    /// The boxes of the submode panel windows both hosts draw through
-    /// [`PanelLine`]s - the coin counter's two, the floor picker's two and
-    /// the code lock's - as content rects `(x, y, w, h)` at their places on
-    /// their slides. Each is the class-0 frame of style `3` the window walker
-    /// draws around a record of kind `3`.
-    pub fn submode_panel_boxes(&self) -> Vec<(i32, i32, i32, i32)> {
+    /// The submode panel windows both hosts draw through [`PanelLine`]s - the
+    /// coin counter's two, the floor picker's two and the code lock's - each
+    /// as its content rect `(x, y, w, h)` at home and how far off it the
+    /// window's slide stands.
+    pub fn submode_panel_windows(&self) -> Vec<SubmodePanelWindow> {
         use legaia_engine_field::field_submode_code_lock as lock;
         use legaia_engine_field::field_submode_flag_window::flag_window_boxes;
         let s = &self.field_vm.submode_screen;
         let mut out = Vec::new();
-        let mut put = |(x, y, w, h): (i16, i16, i16, i16), (dx, dy): (i32, i32)| {
-            out.push((
-                i32::from(x) + dx,
-                i32::from(y) + dy,
-                i32::from(w),
-                i32::from(h),
-            ));
+        let mut put = |(x, y, w, h): (i16, i16, i16, i16), offset: (i32, i32)| {
+            out.push(SubmodePanelWindow {
+                home: (i32::from(x), i32::from(y), i32::from(w), i32::from(h)),
+                offset,
+            });
         };
         for (idx, rect) in COIN_WINDOWS {
             if let Some(off) = s.coin_window_offset(idx) {
@@ -164,4 +161,26 @@ impl World {
         }
         out
     }
+
+    /// [`Self::submode_panel_windows`] as the content rects the frames are
+    /// drawn around this frame. Each is the class-0 frame of style `3` the
+    /// window walker draws around a record of kind `3`.
+    pub fn submode_panel_boxes(&self) -> Vec<(i32, i32, i32, i32)> {
+        self.submode_panel_windows()
+            .into_iter()
+            .map(|w| {
+                let ((x, y, cw, ch), (dx, dy)) = (w.home, w.offset);
+                (x + dx, y + dy, cw, ch)
+            })
+            .collect()
+    }
+}
+
+/// One submode panel window ([`World::submode_panel_windows`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SubmodePanelWindow {
+    /// Content rect `(x, y, w, h)` at rest, stage pixels.
+    pub home: (i32, i32, i32, i32),
+    /// How far off rest the window stands on its slide.
+    pub offset: (i32, i32),
 }

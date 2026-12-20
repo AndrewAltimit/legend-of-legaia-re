@@ -246,6 +246,12 @@ they pass name every record the game can open:
 | `12` / `13` / `14` | code lock, name entry, floor picker | sub-ops `2`, `3`, `4` |
 | `15` | `FUN_801F1AB0` ("Resume" / "End Game") | sub-op `0xA` (`FUN_801ED590`), which no script on the disc carries |
 
+The floor picker (`14`) is the Sol Tower lift's, on `kor`, `kor3` and `kor4`.
+Its list runs on the shared cursor `FUN_801E9DC8`, which pushes a cue for each
+press it takes: `0x21` for a step, `0x36` for a confirm, `0x37` for a cancel.
+The port emits what the cursor returns, and the retail differential compares
+the pushes call for call.
+
 So `4`, `5`, `6`, `7` and `15` are unused screens and no host draws them. The
 handler slots come from the sub-op table above and from constant stores to the
 actor's `+0x50`; none of those stores is `0x20`. `asset field-op-census` reads

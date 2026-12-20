@@ -2,7 +2,7 @@
 //! **flag-window picker** `FUN_801EF014`, on the field path that reaches it.
 //!
 //! The field VM's `49 04` (`OP49_SUBOP_SLOTS[4] = 0x23`) opens it. Its one
-//! disc use is the Uru Mais warp pads in `kor` / `kor3` / `kor4`: every
+//! disc use is the Sol Tower lifts in `kor` / `kor3` / `kor4`: every
 //! carrier issues `49 04 08 00 08 38 01` or `49 04 08 04 04 38 01` - eight
 //! system flags from `0x138`, eight or four rows visible - and then dispatches
 //! an eight-way scene change on the one flag left set (the kor-family flag
@@ -17,8 +17,8 @@
 //! hosted only by `legaia_engine_world_views::world_map_panel_host` behind a world-map pad chord,
 //! while the field path fell into `legaia_engine_core::field_submode_screen`'s empty
 //! default arm: the dispatcher retired the actor on its first frame, the script
-//! unparked with no floor chosen (the pad's own row stays the only set
-//! flag, so the ladder sends the party to the pad it stands on), and nothing
+//! unparked with no floor chosen (the lift's own row stays the only set
+//! flag, so the ladder sends the party to the floor it stands on), and nothing
 //! drew. This module is the slot's arm on the field path and the painter of
 //! the window it installs.
 //!
@@ -128,6 +128,7 @@ pub fn flag_window_slot(
                 actor.state = x.next_handler;
                 actor.sub = 0;
             }
+            FlagWindowEffect::Cue(id) => frame.actions.push(HubAction::EntryCue(id)),
             FlagWindowEffect::TickTextActors => frame.actions.push(HubAction::DrawPump),
         }
     }

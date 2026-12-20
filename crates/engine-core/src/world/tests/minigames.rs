@@ -1012,6 +1012,39 @@ fn minigame_return_warp_comes_back_through_the_field_init() {
     assert!(world.take_field_camera_reseat(), "the host camera re-seats");
 }
 
+/// A fishing door fades out on a screen tween that holds forever and never
+/// takes it back (`34 01 FF FF FF 28`, then the `3E` warp): the field init's
+/// teardown sweep retires it on the way back. Kept, the overworld stayed
+/// black for good after the pond.
+#[test]
+fn minigame_return_warp_drops_the_door_scripts_fade_out() {
+    use legaia_engine_field::actor_colour_tween::{ColourTween, TWEEN_HOLD_FOREVER};
+    use legaia_engine_system::fade::FadeTemplate;
+    let mut world = World::new();
+    world.install_field_player(0);
+    world.mode = SceneMode::Field;
+    let held: ColourTween = legaia_engine_field::actor_colour_tween::tween_from_fade_template(
+        &FadeTemplate {
+            kind: 2,
+            duration: 0,
+            start_rgb: [0xFF; 3],
+            end_rgb: [0xFF; 3],
+            mode: [0, TWEEN_HOLD_FOREVER, 0],
+        },
+        2,
+    );
+    world.seat_held_scene_grade(held);
+    assert!(world.held_scene_grade().is_some());
+    world.arm_minigame_warp();
+    world.mode = SceneMode::Fishing;
+    world.minigame_return_warp();
+    assert!(world.held_scene_grade().is_none());
+    for _ in 0..2 {
+        world.tick();
+    }
+    assert!(world.screen_tint_pushes().is_empty(), "nothing holds black");
+}
+
 /// Every minigame exit path closes a door-entered round trip through one
 /// kernel, `close_minigame_round_trip` - the Start escape, the native hotkeys
 /// and the page's fishing button. Those last two used to call the bare

@@ -409,9 +409,20 @@ impl World {
     ///   (`li v0,0x3c` / `sw v0,-0x4354(v1)` at `0x801D67B8`). The engine's
     ///   ease walked the accumulator on whatever stood in the player's slot
     ///   while the field was away.
+    /// - The screen's colour tween gone: the initialiser's teardown sweep
+    ///   retires every `0x801DDC20` actor on this entry (`FUN_801D7518`,
+    ///   called at `0x801D6D10..0x801D6D58` under `_DAT_8007B8B8 == 2`) and
+    ///   the MAN loader clears the latch that names it (`sw zero,-0x49D4`
+    ///   at `0x8003B45C`). A fishing door fades out on a tween that holds
+    ///   forever (`34 01 FF FF FF 28`) and its script never takes it back;
+    ///   a scene that wants a grade has its entry script install one again.
     ///
-    /// REF: FUN_801D6704, FUN_8003ADAC
+    /// REF: FUN_801D6704, FUN_801D7518, FUN_8003ADAC, FUN_8003AEB0
     pub(in crate::world) fn seat_warp_field_return(&mut self) {
+        self.retire_actors_by_handler(
+            legaia_engine_field::actor_handler::ActorHandler::ColourTween,
+        );
+        self.presentation.effect_tween_slot = None;
         self.recentre_field_window_on_player();
         self.battle.field_camera_reseat = true;
         self.seat_map_install_tail();

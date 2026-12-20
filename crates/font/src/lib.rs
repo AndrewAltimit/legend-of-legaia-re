@@ -212,7 +212,7 @@ pub mod sprite_cell_ids {
     /// `1` down, `2` right, `3` left), one block of four per ink-staging id.
     /// Address one with [`ink_arrow`].
     pub const ARROW: u16 = 0x240;
-    /// The floor plates of the Uru Mais warp pads: UI-icon `0x4F + i` (`i`
+    /// The floor plates of the Sol Tower lifts: UI-icon `0x4F + i` (`i`
     /// in `0..18`) is `FLOOR_PLATE + i` - the basement, the digits `1..=7` and
     /// the floor suffix, then the same nine lit for the current floor.
     pub const FLOOR_PLATE: u16 = 0x280;

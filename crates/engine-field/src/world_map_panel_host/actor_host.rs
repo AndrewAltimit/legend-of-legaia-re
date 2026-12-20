@@ -756,6 +756,13 @@ impl PanelActorHost {
                     frame.flags_set.push(id);
                 }
                 FlagWindowEffect::Exit(x) => self.retire(frame, x),
+                FlagWindowEffect::Cue(id) => {
+                    frame
+                        .sfx
+                        .push(legaia_engine_system::sound_state::SfxRingOp::Push(
+                            i16::from(id),
+                        ))
+                }
                 FlagWindowEffect::TickTextActors => self.text_actor_ticks += 1,
             }
         }

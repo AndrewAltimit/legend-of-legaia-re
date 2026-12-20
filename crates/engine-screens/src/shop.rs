@@ -625,26 +625,54 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
     let rects = ui::pause_menu::MenuRects::new(inputs.table);
     ids.into_iter()
         .map(|id| {
-            let (x, y, w, h) = rects.frame_rect(id);
-            let (dx, dy) = offsets
+            let off = offsets
                 .iter()
                 .find(|(i, _)| *i == id)
                 .map_or((0, 0), |(_, o)| *o);
-            ui::ui_layout::WindowElement {
-                side: (dy == 0)
-                    .then(|| ui::ui_layout::SideSlide::parked([x, x + w], dx))
-                    .flatten(),
-                drawn: [x + dx, y + dy, w, h],
-                home: [x, y, w, h],
-                role: if id == WIN_POINT_CARD {
-                    ui::ui_layout::WindowRole::Modal
-                } else {
-                    Default::default()
-                },
-                reach: None,
-            }
+            slid_window(&rects, id, off, id == WIN_POINT_CARD)
         })
         .collect()
+}
+
+/// The prize counter's windows on screen this frame, as
+/// [`gold_shop_windows`]: the plaque and the coin box on the left, the list
+/// on the right, and the purchase confirm over them.
+pub fn prize_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::WindowElement> {
+    let menu = inputs.menu;
+    if menu.prize_session.is_none() || menu.shop_fade_level().is_some() {
+        return Vec::new();
+    }
+    let rects = ui::pause_menu::MenuRects::new(inputs.table);
+    shop_slide_offsets(inputs.table, &menu.prize_slide_motion())
+        .into_iter()
+        .map(|(id, off)| {
+            let confirm = id == ui::prize_exchange::WIN_CONFIRM;
+            slid_window(&rects, id, off, confirm)
+        })
+        .collect()
+}
+
+/// Window `id` as a UI layout element, `(dx, dy)` off its home.
+fn slid_window(
+    rects: &ui::pause_menu::MenuRects<'_>,
+    id: usize,
+    (dx, dy): (i32, i32),
+    modal: bool,
+) -> ui::ui_layout::WindowElement {
+    let (x, y, w, h) = rects.frame_rect(id);
+    ui::ui_layout::WindowElement {
+        side: (dy == 0)
+            .then(|| ui::ui_layout::SideSlide::parked([x, x + w], dx))
+            .flatten(),
+        drawn: [x + dx, y + dy, w, h],
+        home: [x, y, w, h],
+        role: if modal {
+            ui::ui_layout::WindowRole::Modal
+        } else {
+            Default::default()
+        },
+        reach: None,
+    }
 }
 
 /// Frames the buy list's windows stand home before the list takes the pad
