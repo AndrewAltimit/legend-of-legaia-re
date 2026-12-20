@@ -170,7 +170,8 @@ impl LegaiaRuntime {
             return Vec::new();
         };
         let moves = h.world.object_draw_displacements();
-        let turns = h.world.object_draw_turn_matrices();
+        let mut turns = Default::default();
+        h.world.object_draw_turn_matrices_into(&mut turns);
         let live =
             |r: &Option<usize>| r.is_some_and(|r| turns.contains_key(&r) || moves.contains_key(&r));
         if !f.placement_keys.iter().any(live) {

@@ -744,3 +744,17 @@ impl<'m> DrawCtx<'_, 'm> {
         }
     }
 }
+
+impl PlayWindowApp {
+    /// This frame's turned placed objects
+    /// (`World::object_draw_turn_matrices`), read afresh at each call.
+    pub(in crate::window) fn object_turns(
+        &self,
+    ) -> std::cell::Ref<'_, std::collections::HashMap<usize, [f32; 16]>> {
+        self.session
+            .host
+            .world
+            .object_draw_turn_matrices_into(&mut self.object_turns.borrow_mut());
+        self.object_turns.borrow()
+    }
+}

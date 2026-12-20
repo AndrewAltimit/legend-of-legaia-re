@@ -1628,7 +1628,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "mode": "symbols_all",
         "symbols": [
             "live_placed_model",
-            "object_draw_turn_matrices",
+            "object_draw_turn_matrices_into",
             "object_draw_displacements",
         ],
     },
