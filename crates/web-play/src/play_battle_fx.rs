@@ -192,7 +192,24 @@ pub(crate) struct BattleFxFrame {
     /// (`play_gte_draw_matrix`). Baked into world space, every corner of a
     /// part read as a float vertex under the page's camera matrix, and its
     /// edges left the window's.
+    ///
+    /// A battle frame keeps its baked runs here instead ([`Self::walk`]),
+    /// already in page space under the identity model.
     pub parts: Vec<FxPartStream>,
+    /// A battle frame's parts, draw-kind-4 nodes and effect models in the
+    /// order they draw (`FxModelDraws::walked`): neighbours that bake and
+    /// link by one rule share a run. Two draws tied in an ordering-table
+    /// bucket blend in this order, so the kinds cannot each take a stream.
+    pub walk: Vec<FxWalkStep>,
+}
+
+/// One draw of [`BattleFxFrame::walk`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum FxWalkStep {
+    /// An index into [`BattleFxFrame::parts`].
+    Run(u32),
+    /// An index into [`BattleFxFrame::models`].
+    Model(u32),
 }
 
 /// One field-FX part's own stream ([`BattleFxFrame::parts`]).
@@ -219,6 +236,7 @@ static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
     shadow: None,
     pool: None,
     parts: Vec::new(),
+    walk: Vec::new(),
 };
 
 impl BattleFxFrame {
@@ -229,6 +247,34 @@ impl BattleFxFrame {
         } else {
             self
         }
+    }
+
+    /// The baked run a battle draw joins ([`Self::walk`]): the last one when
+    /// the last draw baked under the same link rule, else a new one.
+    fn run_target(&mut self, far_corner: bool) -> &mut BattleFxFrame {
+        let last = match self.walk.last() {
+            Some(&FxWalkStep::Run(i)) if self.parts[i as usize].far_corner == far_corner => i,
+            _ => {
+                let i = self.parts.len() as u32;
+                self.parts.push(FxPartStream {
+                    stream: BattleFxFrame::default(),
+                    model: IDENTITY_MODEL,
+                    far_corner,
+                });
+                self.walk.push(FxWalkStep::Run(i));
+                i
+            }
+        };
+        &mut self.parts[last as usize].stream
+    }
+
+    /// Where a part or an effect model with a library mesh goes: the model
+    /// list, and in a fight its place in the walk.
+    fn push_model(&mut self, m: FxModelDraw, walked: bool) {
+        if walked {
+            self.walk.push(FxWalkStep::Model(self.models.len() as u32));
+        }
+        self.models.push(m);
     }
 
     /// Where one field-FX part bakes, and through which model: a stream of
@@ -525,62 +571,83 @@ fn bake_color_mesh(frame: &mut BattleFxFrame, model: &[f32; 16], m: &legaia_tmd:
     frame.indices.extend(m.indices.iter().map(|&ix| base + ix));
 }
 
-/// The effect models and the summon / move-FX parts of `lists` into the
-/// page's model list, each behind the page's `outer` frame. A part whose
-/// render state is not its rest mesh (armed VDF morph lanes, a render scale,
-/// a colour word: the Spirit aura's cones grow, spin and fade) bakes
-/// `World::part_draw_vram_mesh` - the mesh the native part pass uploads.
-fn push_fx_models(
+/// The effect models of `lists` into the page's model list, behind the
+/// page's `outer` frame.
+fn push_effect_models(
     frame: &mut BattleFxFrame,
-    world: &legaia_engine_core::world::World,
     lists: &legaia_engine_world_views::effect_draws::FxModelDraws,
     outer: &[f32; 16],
-    cam: Option<&[f32; 16]>,
+    walked: bool,
 ) {
     for em in &lists.effect_models {
-        frame.models.push(FxModelDraw {
+        let m = FxModelDraw {
             tmd_index: em.index,
             source: FxModelSource::GlobalPool,
             model: mat4_mul(outer, &em.model),
             far_corner: false,
-        });
+        };
+        frame.push_model(m, walked);
     }
-    for p in &lists.parts {
-        if world.global_tmd(p.draw.model_index as i16).is_none() {
-            continue;
-        }
-        let model = mat4_mul(outer, &p.model);
-        // A single-sided battle part keeps retail's front faces only, and a
-        // bank-3 word's quads take the leaf's whole-quad rejects, as the
-        // native pass uploads them (`effect_draws::part_seen_mesh`): baked,
-        // rest mesh or not. `cam` times the part matrix is the draw's MVP.
-        // So is a part on the GTE's corners, which no library mesh holds.
-        if (p.single_sided || p.draw.colour.split_quads || p.gte.is_some())
-            && let Some(cam) = cam
-            && let Some(mut m) =
-                legaia_engine_world_views::effect_draws::part_seen_mesh(world, p, Some(cam))
-        {
-            let normals = facet_normals(&m.positions, &m.normals, &m.indices);
-            let model = p
-                .gte
-                .as_ref()
-                .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
-            bake_mesh_lit(frame.bake_target(p.far_corner), &model, &m, &normals);
-            continue;
-        }
-        if !p.draw.draws_rest_mesh()
-            && let Some(m) = world.part_draw_vram_mesh(&p.draw)
-        {
-            bake_mesh(frame.bake_target(p.far_corner), &model, &m);
-            continue;
-        }
-        frame.models.push(FxModelDraw {
-            tmd_index: p.draw.model_index,
-            source: FxModelSource::GlobalPool,
-            model,
-            far_corner: p.far_corner,
-        });
+}
+
+/// One summon / move-FX part behind the page's `outer` frame: baked, or a
+/// library mesh in the model list. A part whose render state is not its rest
+/// mesh (armed VDF morph lanes, a render scale, a colour word: the Spirit
+/// aura's cones grow, spin and fade) bakes `World::part_draw_vram_mesh` - the
+/// mesh the native part pass uploads. `walked` keeps the draw's place in the
+/// battle's walk ([`BattleFxFrame::walk`]).
+fn push_fx_part(
+    frame: &mut BattleFxFrame,
+    world: &legaia_engine_core::world::World,
+    p: &legaia_engine_world_views::effect_draws::FxPartModel,
+    outer: &[f32; 16],
+    cam: &[f32; 16],
+    walked: bool,
+) {
+    if world.global_tmd(p.draw.model_index as i16).is_none() {
+        return;
     }
+    let target =
+        |frame: &mut BattleFxFrame, m: &legaia_tmd::mesh::VramMesh, model, normals: &[_]| {
+            let to = if walked {
+                frame.run_target(p.far_corner)
+            } else {
+                frame.bake_target(p.far_corner)
+            };
+            bake_mesh_lit(to, &model, m, normals);
+        };
+    let model = mat4_mul(outer, &p.model);
+    // A single-sided battle part keeps retail's front faces only, and a
+    // bank-3 word's quads take the leaf's whole-quad rejects, as the
+    // native pass uploads them (`effect_draws::part_seen_mesh`): baked,
+    // rest mesh or not. `cam` times the part matrix is the draw's MVP.
+    // So is a part on the GTE's corners, which no library mesh holds.
+    if (p.single_sided || p.draw.colour.split_quads || p.gte.is_some())
+        && let Some(mut m) =
+            legaia_engine_world_views::effect_draws::part_seen_mesh(world, p, Some(cam))
+    {
+        let normals = facet_normals(&m.positions, &m.normals, &m.indices);
+        let model = p
+            .gte
+            .as_ref()
+            .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
+        target(frame, &m, model, &normals);
+        return;
+    }
+    if !p.draw.draws_rest_mesh()
+        && let Some(m) = world.part_draw_vram_mesh(&p.draw)
+    {
+        let normals = facet_normals(&m.positions, &m.normals, &m.indices);
+        target(frame, &m, model, &normals);
+        return;
+    }
+    let m = FxModelDraw {
+        tmd_index: p.draw.model_index,
+        source: FxModelSource::GlobalPool,
+        model,
+        far_corner: p.far_corner,
+    };
+    frame.push_model(m, walked);
 }
 
 impl LegaiaRuntime {
@@ -623,7 +690,7 @@ impl LegaiaRuntime {
     /// quads face the camera that actually draws them.
     fn build_battle_fx(&mut self, aspect: f32) {
         use legaia_engine_world_views::effect_draws::{
-            effect_billboards, effect_model_draws_drawn,
+            FxWalkDraw, effect_billboards, effect_model_draws_drawn,
         };
         let mut frame = BattleFxFrame::default();
         if !self.play_battle_active() {
@@ -677,21 +744,29 @@ impl LegaiaRuntime {
         // The model list both hosts draw (`effect_draws::effect_model_draws`,
         // native frame), with the FX camera's 4x world scale folded in front
         // (the page multiplies its unscaled battle VP by these). Effect
-        // models first, then the summon / move-FX parts, then the
-        // draw-kind-4 nodes and the battle ground shadows - the native order.
+        // models first, then the parts and the draw-kind-4 nodes as the
+        // dispatcher walks them and the battle ground shadows
+        // (`FxModelDraws::walked`) - the native order.
         let part_cam =
             legaia_render_kernels::gte::PartCameraPose::from_battle(&self.battle_cam_pose());
         let lists = effect_model_draws_drawn(world, Some(&part_cam), place.as_ref(), |i| {
             self.battle_draw_plan(i)
         });
         let outer = mat4_scale(s);
-        push_fx_models(&mut frame, world, &lists, &outer, Some(&cam));
-        let nodes = lists.kind4.iter().map(|n| (n, false));
-        for (n, shadow) in nodes.chain(lists.shadows.iter().map(|n| (n, by_link))) {
+        push_effect_models(&mut frame, &lists, &outer, true);
+        for d in lists.walked(true) {
+            let (n, shadow) = match d {
+                FxWalkDraw::Part(p) => {
+                    push_fx_part(&mut frame, world, p, &outer, &cam, true);
+                    continue;
+                }
+                FxWalkDraw::Node(n) => (n, false),
+                FxWalkDraw::Shadow(n) => (n, by_link),
+            };
             let target = if shadow && !n.far_corner {
                 frame.shadow.get_or_insert_with(Default::default)
             } else {
-                frame.bake_target(n.far_corner)
+                frame.run_target(n.far_corner)
             };
             let mut model = mat4_mul(&outer, &n.model);
             // A single-sided node keeps retail's front faces only, as the
@@ -791,7 +866,10 @@ impl LegaiaRuntime {
         // single-sided part or node drops its back faces here, as the native
         // pass does before upload. `cull` times a native model is its MVP.
         let cull = mat4_mul(&vp, &outer);
-        push_fx_models(&mut frame, world, &lists, &outer, Some(&cull));
+        push_effect_models(&mut frame, &lists, &outer, false);
+        for p in &lists.parts {
+            push_fx_part(&mut frame, world, p, &outer, &cull, false);
+        }
         // Field move-VM stager parts resolve against the SCENE's TMD pack
         // (`model_sel` relative to the spawn base = pack slot), not the
         // effect library - the page holds that pack as its env meshes.
@@ -1205,6 +1283,21 @@ impl LegaiaRuntime {
         self.battle_fx.pool_stream().normals.clone()
     }
 
+    /// A battle frame's model, part and node draws in the order they draw
+    /// ([`BattleFxFrame::walk`]), two words each: `0` and the index of a
+    /// baked run (`play_field_fx_part_*`), or `1` and the index of a model
+    /// draw (`play_battle_fx_model_*`).
+    pub fn play_battle_fx_walk(&self) -> Vec<u32> {
+        self.battle_fx
+            .walk
+            .iter()
+            .flat_map(|s| match *s {
+                FxWalkStep::Run(i) => [0, i],
+                FxWalkStep::Model(i) => [1, i],
+            })
+            .collect()
+    }
+
     /// How many field-FX parts drew in streams of their own this frame
     /// ([`BattleFxFrame::parts`]: a frame under a GTE draw camera). Part `i`
     /// is a mesh the page uploads (`play_field_fx_part_*(i)`, laid out as
@@ -1505,6 +1598,45 @@ fn fx_stream_key(f: &BattleFxFrame) -> Option<crate::play::exact_actors::ExactKe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Neighbours under one link rule share a baked run; a library mesh or a
+    /// draw of the other rule between them starts the next, so the page
+    /// draws every stream in the walk's order.
+    #[test]
+    fn a_battle_walk_keeps_its_order_over_the_streams() {
+        use FxWalkStep::{Model, Run};
+        let model = || FxModelDraw {
+            tmd_index: 0,
+            source: FxModelSource::GlobalPool,
+            model: IDENTITY_MODEL,
+            far_corner: false,
+        };
+        let mut f = BattleFxFrame::default();
+        for (far, tag) in [(false, 1), (false, 2), (true, 3)] {
+            f.run_target(far).indices.push(tag);
+        }
+        f.push_model(model(), true);
+        for (far, tag) in [(true, 4), (false, 5)] {
+            f.run_target(far).indices.push(tag);
+        }
+        assert_eq!(f.walk, [Run(0), Run(1), Model(0), Run(2), Run(3)]);
+        let runs: Vec<_> = f
+            .parts
+            .iter()
+            .map(|p| (p.far_corner, p.stream.indices.clone()))
+            .collect();
+        assert_eq!(
+            runs,
+            [
+                (false, vec![1, 2]),
+                (true, vec![3]),
+                (true, vec![4]),
+                (false, vec![5])
+            ]
+        );
+        f.push_model(model(), false);
+        assert_eq!(f.walk.len(), 5, "a field frame keeps no walk");
+    }
 
     /// The hand-written 4x4 inverse is the one piece of linear algebra this
     /// module does not inherit from the engine, and the billboard basis is

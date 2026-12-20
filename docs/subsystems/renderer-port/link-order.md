@@ -234,7 +234,9 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - The effect nodes link in list order whatever their emitter. `FUN_8001ADA4` walks a
   scene's parts in one list, library meshes, ribbons, sprite quads and procedural
   rings alike, and an entry paints the node walked first last
-  (`World::active_effect_kind4_draws`, `fx_walk_rank`). Jedo's arm 6 ties a
+  (`World::active_effect_kind4_draws`, `fx_walk_rank`); both hosts take
+  their parts and nodes from `effect_draws::FxModelDraws::walked`, and the
+  page cuts them into mesh streams without changing that order. Jedo's arm 6 ties a
   subtracting spark with an older ring, which stays whole because it is drawn over
   the spark. Grouped by emitter the two swap.
 - The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick

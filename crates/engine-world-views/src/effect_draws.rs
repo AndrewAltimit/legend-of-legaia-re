@@ -868,6 +868,40 @@ pub struct FxModelDraws {
     pub field_parts: Vec<FxPartModel>,
 }
 
+/// One draw of the part dispatcher's walk ([`FxModelDraws::walked`]).
+#[derive(Debug, Clone, Copy)]
+pub enum FxWalkDraw<'a> {
+    /// A mesh part.
+    Part(&'a FxPartModel),
+    /// A draw-kind-4 node.
+    Node(&'a FxMeshModel),
+    /// A battle ground shadow.
+    Shadow(&'a FxMeshModel),
+}
+
+impl FxModelDraws {
+    /// The parts, the draw-kind-4 nodes and the ground shadows in the order a
+    /// host draws them. In a fight (`battle`) the parts and the nodes stand
+    /// interleaved as the dispatcher `FUN_8001ADA4` walks them, one list
+    /// whatever the emitter ([`legaia_engine_core::world::fx_walk_rank`]): two
+    /// draws tied in an ordering-table bucket paint the one walked first last.
+    /// Elsewhere the parts stand ahead of the nodes. The shadows stay last.
+    pub fn walked(&self, battle: bool) -> Vec<FxWalkDraw<'_>> {
+        let parts = self.parts.iter().map(FxWalkDraw::Part);
+        let mut out: Vec<_> = parts
+            .chain(self.kind4.iter().map(FxWalkDraw::Node))
+            .collect();
+        if battle {
+            out.sort_by_key(|d| match d {
+                FxWalkDraw::Part(p) => legaia_engine_core::world::fx_walk_rank(p.draw.node),
+                FxWalkDraw::Node(n) | FxWalkDraw::Shadow(n) => n.walk,
+            });
+        }
+        out.extend(self.shadows.iter().map(FxWalkDraw::Shadow));
+        out
+    }
+}
+
 /// A raised draw-kind-4 node's mesh through the far arm's winding test and
 /// clip ([`legaia_engine_effects::object_effect::far_arm_mesh`]). The clip
 /// measures in retail's world frame off the node's own rotation and position;
@@ -1258,6 +1292,76 @@ mod tests {
         mesh.indices.extend_from_slice(&[b, b + 1, b + 2]);
         drop_far_bucket_quads(&mut mesh, |p| p[2]);
         assert_eq!(mesh.indices, [4, 5, 6, 6, 5, 7, 8, 9, 10]);
+    }
+
+    /// In a fight the parts and nodes interleave by their place in the list
+    /// the dispatcher walks, a node without one behind them, and the shadows
+    /// close the list; elsewhere each kind stands whole.
+    #[test]
+    fn a_fights_parts_and_nodes_stand_in_one_walk() {
+        use legaia_engine_core::world::fx_walk_rank;
+        let part = |node| FxPartModel {
+            draw: SummonPartDraw {
+                model_index: 0,
+                node: Some(node),
+                world_pos: [0.0; 3],
+                rot: [0.0; 3],
+                flags_52: 0,
+                morph: Default::default(),
+                scale: 0x1000,
+                colour: legaia_render_kernels::sprite_arm::ColourWord::from_words(0, 0),
+                shatter: 0,
+                shatter_row: Default::default(),
+                shatter_sweep: None,
+                object_effect_kind: 0,
+            },
+            model: [0.0; 16],
+            single_sided: false,
+            far_corner: false,
+            gte: None,
+        };
+        let node = |node| FxMeshModel {
+            mesh: legaia_tmd::mesh::VramMesh {
+                positions: Vec::new(),
+                uvs: Vec::new(),
+                cba_tsb: Vec::new(),
+                indices: Vec::new(),
+                normals: Vec::new(),
+                colors: Vec::new(),
+            },
+            model: [0.0; 16],
+            single_sided: false,
+            far_corner: false,
+            gte: None,
+            builder: None,
+            tessellated: false,
+            seat: None,
+            walk: fx_walk_rank(node),
+        };
+        let lists = FxModelDraws {
+            parts: vec![part(0x1_0001), part(0x1_0004)],
+            kind4: vec![node(Some(0x1_0000)), node(Some(0x1_0002)), node(None)],
+            shadows: vec![node(None)],
+            ..Default::default()
+        };
+        let order = |battle| -> Vec<(char, u64)> {
+            let walked = lists.walked(battle);
+            let key = |d: &FxWalkDraw| match d {
+                FxWalkDraw::Part(p) => ('p', fx_walk_rank(p.draw.node) & 0xFF),
+                FxWalkDraw::Node(n) => ('n', n.walk & 0xFF),
+                FxWalkDraw::Shadow(_) => ('s', 0),
+            };
+            walked.iter().map(key).collect()
+        };
+        let last = [('n', 0xFF), ('s', 0)];
+        assert_eq!(
+            order(true),
+            [&[('n', 0), ('p', 1), ('n', 2), ('p', 4)][..], &last].concat()
+        );
+        assert_eq!(
+            order(false),
+            [&[('p', 1), ('p', 4), ('n', 0), ('n', 2)][..], &last].concat()
+        );
     }
 
     /// Under the identity draw matrix a clockwise triangle (y up) is a

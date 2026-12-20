@@ -1400,6 +1400,7 @@ impl PlayWindowApp {
         Vec<(UploadedColorMesh, Mat4, bool, bool)>,
         SeatSet,
     ) {
+        use legaia_engine_world_views::effect_draws::FxWalkDraw;
         if self.boot_ui.is_active() {
             return (
                 Vec::new(),
@@ -1473,47 +1474,35 @@ impl PlayWindowApp {
                 ))
             })
             .collect();
-        // Each draw's place in the dispatcher's walk, kept in a fight alone:
-        // there the parts and the draw-kind-4 nodes are one list on retail
-        // (`fx_walk_rank`).
-        let in_battle = world.mode == SceneMode::Battle;
-        let mut walks: Vec<u64> = Vec::new();
-        let mut part_draws: Vec<(UploadedVramMesh, Mat4, bool)> = lists
-            .parts
-            .iter()
-            .filter_map(|p| {
-                // The faces retail's leaves keep (a single-sided part's
-                // front faces, a bank-3 word's whole-quad rejects), as the
-                // draw-kind-4 nodes below do.
-                let mut vmesh = legaia_engine_world_views::effect_draws::part_seen_mesh(
-                    world,
-                    p,
-                    Some(&fx_cam.to_cols_array()),
-                )?;
-                if p.gte.is_some()
-                    && let Some(n) = lit_normals(&vmesh)
-                {
-                    vmesh.normals = n;
-                }
-                let mvp = match (p.gte.as_ref(), eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
-                    (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
-                    _ => None,
-                };
-                let mvp = mvp.map(|m| Mat4::from_cols_array(&m)).unwrap_or_else(|| {
-                    fx_cam
-                        * Mat4::from_cols_array(
-                            &p.gte
-                                .as_ref()
-                                .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
-                        )
-                });
-                let mesh = upload(&vmesh, "summon/move-FX part")?;
-                if in_battle {
-                    walks.push(legaia_engine_core::world::fx_walk_rank(p.draw.node));
-                }
-                Some((mesh, mvp, p.far_corner))
-            })
-            .collect();
+        let part_draw = |p: &legaia_engine_world_views::effect_draws::FxPartModel| {
+            // The faces retail's leaves keep (a single-sided part's
+            // front faces, a bank-3 word's whole-quad rejects), as the
+            // draw-kind-4 nodes below do.
+            let mut vmesh = legaia_engine_world_views::effect_draws::part_seen_mesh(
+                world,
+                p,
+                Some(&fx_cam.to_cols_array()),
+            )?;
+            if p.gte.is_some()
+                && let Some(n) = lit_normals(&vmesh)
+            {
+                vmesh.normals = n;
+            }
+            let mvp = match (p.gte.as_ref(), eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
+                (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
+                _ => None,
+            };
+            let mvp = mvp.map(|m| Mat4::from_cols_array(&m)).unwrap_or_else(|| {
+                fx_cam
+                    * Mat4::from_cols_array(
+                        &p.gte
+                            .as_ref()
+                            .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
+                    )
+            });
+            Some((upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner))
+        };
+        let mut part_draws = Vec::new();
         // `LEGAIA_DIAG_KIND4_TRIS=<path>`: this frame's draw-kind-4 and
         // ground-shadow triangles as the stage projects them, rewritten
         // every frame so the file holds the captured one.
@@ -1521,12 +1510,16 @@ impl PlayWindowApp {
         let mut kind4_tris = kind4_path.as_ref().map(|_| String::new());
         let mut shadow_seats = SeatSet::default();
         let mut gte_positions: Vec<[f32; 3]> = Vec::new();
-        for (n, what, shadow) in lists.kind4.iter().map(|n| (n, "draw-kind-4", false)).chain(
-            lists
-                .shadows
-                .iter()
-                .map(|n| (n, "battle ground shadow", true)),
-        ) {
+        // Parts, nodes and shadows in the order both hosts draw them.
+        for d in lists.walked(world.mode == SceneMode::Battle) {
+            let (n, what, shadow) = match d {
+                FxWalkDraw::Part(p) => {
+                    part_draws.extend(part_draw(p));
+                    continue;
+                }
+                FxWalkDraw::Node(n) => (n, "draw-kind-4", false),
+                FxWalkDraw::Shadow(n) => (n, "battle ground shadow", true),
+            };
             let model = Mat4::from_cols_array(&n.model);
             let mut mvp = fx_cam * model;
             if let Some(out) = kind4_tris.as_mut() {
@@ -1592,20 +1585,11 @@ impl PlayWindowApp {
             let lit = placed.then(|| lit_normals(mesh)).flatten();
             let normals = lit.as_deref().unwrap_or(&mesh.normals);
             if let Some(m) = upload_at(positions, normals, mesh, what) {
-                if in_battle {
-                    walks.push(n.walk);
-                }
                 part_draws.push((m, mvp, n.far_corner));
                 if shadow && let Some(seat) = n.seat {
                     shadow_seats.insert(seat);
                 }
             }
-        }
-        // The shadows stay last, and a field's parts ahead of its nodes.
-        if !walks.is_sorted() {
-            let mut walked: Vec<_> = walks.into_iter().zip(part_draws).collect();
-            walked.sort_by_key(|(walk, _)| *walk);
-            part_draws = walked.into_iter().map(|(_, d)| d).collect();
         }
         if let (Some(path), Some(tris)) = (kind4_path, kind4_tris) {
             let _ = std::fs::write(path, tris);

@@ -824,7 +824,6 @@
         uploadFxStream(rt, this.renderer, BATTLE_FX_POOL_MESH, 'play_battle_fx_pool_');
         draws.push({ meshId: BATTLE_FX_POOL_MESH, model: IDENTITY_MODEL, linkClass: LINK_POOL });
       }
-      this._fxFarDraw(rt, draws, {});
       /* In link order the ground shadows are a stream of their own, linked
        * after the bodies and ahead of the backdrop. */
       if (typeof rt.play_battle_fx_shadow_vertex_count === 'function'
@@ -832,28 +831,36 @@
         uploadFxStream(rt, this.renderer, BATTLE_FX_SHADOW_MESH, 'play_battle_fx_shadow_');
         draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_SHADOWS });
       }
-      const n = rt.play_battle_fx_model_count();
-      if (!n) return;
+      /* The parts, the draw-kind-4 nodes and the effect models in the one order
+       * the engine walks them, as the native window draws them: a baked run, or
+       * a model off the fight's mesh cache. */
+      const walk = rt.play_battle_fx_walk();
       const mats = rt.play_battle_fx_model_matrices();
-      for (let i = 0; i < n; i++) {
-        const tmd = rt.play_battle_fx_model_tmd(i);
-        const meshId = BATTLE_FX_MODEL_BASE + tmd;
-        if (!b.fxMeshes.has(tmd)) {
-          const pos = rt.play_battle_fx_mesh_positions(tmd);
-          const idx = rt.play_battle_fx_mesh_indices(tmd);
-          /* Cache the miss too: a pool slot that yields no geometry must not
-           * be re-decoded every frame for the life of the fight. */
-          b.fxMeshes.set(tmd, !!(pos.length && idx.length));
-          if (pos.length && idx.length) {
-            this.renderer.uploadSceneMesh(meshId, pos,
-              rt.play_battle_fx_mesh_uvs(tmd), rt.play_battle_fx_mesh_cba_tsb(tmd),
-              idx, null);
-          }
-        }
-        if (!b.fxMeshes.get(tmd)) continue;
-        draws.push({ meshId, model: mats.subarray(i * 16, i * 16 + 16),
-          meanDepth: this._fxModelFar(rt, i) ? 2 : undefined });
+      for (let i = 0; i < walk.length; i += 2) {
+        if (walk[i] === 0) this._fieldFxPartDraw(rt, draws, walk[i + 1]);
+        else this._battleFxModelDraw(rt, b, draws, walk[i + 1], mats);
       }
+    }
+
+    /* Effect model or rest-mesh part `i`, uploaded once a fight. */
+    _battleFxModelDraw(rt, b, draws, i, mats) {
+      const tmd = rt.play_battle_fx_model_tmd(i);
+      const meshId = BATTLE_FX_MODEL_BASE + tmd;
+      if (!b.fxMeshes.has(tmd)) {
+        const pos = rt.play_battle_fx_mesh_positions(tmd);
+        const idx = rt.play_battle_fx_mesh_indices(tmd);
+        /* Cache the miss too: a pool slot that yields no geometry must not
+         * be re-decoded every frame for the life of the fight. */
+        b.fxMeshes.set(tmd, !!(pos.length && idx.length));
+        if (pos.length && idx.length) {
+          this.renderer.uploadSceneMesh(meshId, pos,
+            rt.play_battle_fx_mesh_uvs(tmd), rt.play_battle_fx_mesh_cba_tsb(tmd),
+            idx, null);
+        }
+      }
+      if (!b.fxMeshes.get(tmd)) return;
+      draws.push({ meshId, model: mats.subarray(i * 16, i * 16 + 16),
+        meanDepth: this._fxModelFar(rt, i) ? 2 : undefined });
     }
 
     /* The FX batch's far-corner stream: the baked parts and nodes whose
