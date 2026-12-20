@@ -487,6 +487,12 @@ fn vs_main(
     // every stage reads back as the attribute. The desktop compiles the same
     // value either way. Docs: renderer.md, the Adreno vertex-stage miscompile.
     let diag_after_overworld = out.prim_color;
+    // Palette mode: retail rewrote the resident colour words, so the gold law
+    // runs on each corner's word and the GPU interpolates the results. A
+    // walk-ground cell's word is its kernel's, not a resident TMD's.
+    if u.palette.w > 0.5 && (cba_tsb_in.y & 0x0800u) == 0u && all(flat_a == vec4<f32>(0.0)) {
+        out.prim_color = palette_collapse_prim(out.prim_color, cba_tsb_in.y);
+    }
     if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) && !cue_skip {
         out.prim_color = psx_cue_colour_gte(
             apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
@@ -1251,6 +1257,9 @@ fn split_quad_corner_colours(fb: vec4<f32>, at: array<vec3<f32>, 4>, tsb: u32) -
         }
         let raw = w - 1u;
         var c = vec3<f32>(f32(raw >> 16u), f32((raw >> 8u) & 0xFFu), f32(raw & 0xFFu));
+        if u.palette.w > 0.5 && (tsb & 0x0800u) == 0u {
+            c = palette_collapse_prim(c, tsb);
+        }
         if cue_at_vertex() && !raised_cue_skipped(tsb) {
             c = psx_cue_colour_gte(apply_grade(c, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(corners[k]));
         }
@@ -1588,9 +1597,8 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // the vertex (the lit descriptor rows do author them) but retail never
     // feeds them to the GTE on the field path; only the OPT-IN dynamic-light
     // enhancement below consumes them (identity when disabled, the default).
-    // In palette mode the packet colour is the gold collapse of the authored
-    // word (retail grades the loaded TMD colour words alongside the CLUTs;
-    // runtime-emitted neutral words stay neutral).
+    // In palette mode the corners carry the gold collapse of the authored
+    // words already (the vertex stage).
     var prim = in.prim_color;
     if in.prim_n >= 3u {
         prim = prim_colour_on(
@@ -1614,9 +1622,6 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
             pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),
             u.psx_params.z,
         );
-    }
-    if palette_on && (tsb & 0x0800u) == 0u {
-        prim = palette_collapse_prim(prim);
     }
     if (ground_diag & 4u) != 0u {
         prim = vec3<f32>(160.0);
@@ -1781,9 +1786,6 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
             pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),
             u.psx_params.z,
         );
-    }
-    if palette_on && (tsb & 0x0800u) == 0u {
-        prim = palette_collapse_prim(prim);
     }
     // Same cue-then-modulate order as the opaque pass (see fs_main).
     var ir0 = u.depth_cue.a;

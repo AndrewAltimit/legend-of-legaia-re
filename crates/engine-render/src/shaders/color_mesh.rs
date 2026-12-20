@@ -141,6 +141,13 @@ fn vs_main(
     }
     out.world_pos = position;
     out.color = color;
+    // Prologue palette mode: retail rewrote the resident colour words to the
+    // gold law, so it runs on each corner's word and the GPU interpolates the
+    // results.
+    if u.palette.w > 0.5 {
+        let m = max(color.r, max(color.g, color.b));
+        out.color = vec4<f32>(prologue_sepia_word(m * 255.0) / 255.0, color.a);
+    }
     // A corner whose blend word raises bit 16 (`BLEND_CUE_SKIP`, a Rot-dimmed
     // battle limb) carries its own cue in its colour: no draw cue on it.
     if cue_at_vertex() && (blend & 0x10000u) == 0u {
@@ -228,8 +235,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // opt-in dynamic light (identity when disabled) layers over it; this
     // vertex format carries no normals, so the helper falls back to the
     // screen-space geometric normal (flat per-face shading on props).
-    // In prologue palette mode the authored colour word collapses to gold
-    // (retail grades the loaded TMD colour words at load - see the prelude).
+    // In prologue palette mode the corners carry the gold collapse already.
     let palette_on = u.palette.w > 0.5;
     var base = in.color.rgb;
     if u.psx_params.z >= 0.5 {
@@ -237,10 +243,6 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
             in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
             in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z, false,
         ) / 255.0;
-    }
-    if palette_on {
-        let m = max(base.r, max(base.g, base.b));
-        base = prologue_sepia_word(m * 255.0) / 255.0;
     }
     let geo_n = cross(dpdx(in.world_pos), dpdy(in.world_pos));
     let pg = scene_point_gain(in.world_w, vec3<f32>(0.0), geo_n);
@@ -317,10 +319,6 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
             in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
             in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z, false,
         ) / 255.0;
-    }
-    if palette_on {
-        let m = max(base.r, max(base.g, base.b));
-        base = prologue_sepia_word(m * 255.0) / 255.0;
     }
     let geo_n = cross(dpdx(in.world_pos), dpdy(in.world_pos));
     let pg = scene_point_gain(in.world_w, vec3<f32>(0.0), geo_n);

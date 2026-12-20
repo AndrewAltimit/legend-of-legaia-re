@@ -285,8 +285,10 @@ fn prologue_sepia_word(m: f32) -> vec3<f32> {
     return vec3<f32>(v, floor(v * 246.0 / 256.0), floor(v * 112.0 / 256.0));
 }
 
-fn palette_collapse_prim(prim: vec3<f32>) -> vec3<f32> {
-    if (prim.r == 128.0 && prim.g == 128.0 && prim.b == 128.0) {
+// A light-source row (TSB bit `0x0200`) has no baked word: the mesh builder
+// fills in `0x80`, which is no authored word and stays.
+fn palette_collapse_prim(prim: vec3<f32>, tsb: u32) -> vec3<f32> {
+    if ((tsb & 0x0200u) != 0u && prim.r == 128.0 && prim.g == 128.0 && prim.b == 128.0) {
         return prim;
     }
     return prologue_sepia_word(max(prim.r, max(prim.g, prim.b)));

@@ -1067,6 +1067,32 @@ flat out vec4 v_cue;   /* the draw's depth-cue word: u_cue, or the instance's */
 uniform vec3 u_cue_far;
 uniform vec4 u_grade;
 uniform vec4 u_palette;
+/* The packet-colour half: the prologue scripts' two 4C E6 ops
+ * (FUN_801D8280 -> FUN_801D5E20) rewrite every baked colour word of every
+ * resident TMD through the SCUS HSV pair, and composed the result depends on
+ * the word's max alone: V = max(min(max, 0xF8) - 30, 0) ->
+ * (V, V*246 >> 8, V*112 >> 8). Twin of the native prologue_sepia_word /
+ * palette_collapse_prim. The ground kernel's runtime-emitted neutral
+ * 0x80,0x80,0x80 words are not TMD words and stay neutral. prim is
+ * normalised 0..1 here (the native twin works in 0..255 colour-byte units),
+ * so neutral is 128/255. */
+vec3 prologue_sepia_word(float m01) {
+  float w = min(floor(m01 * 255.0 + 0.5), 248.0);
+  float v = max(w - 30.0, 0.0);
+  return vec3(v, floor(v * 246.0 / 256.0), floor(v * 112.0 / 256.0)) / 255.0;
+}
+
+/* A light-source row (TSB bit 0x0200) has no baked word: the mesh builder
+ * fills in 0x80, which is no authored word and stays. */
+vec3 palette_collapse_prim(vec3 prim, uint tsb) {
+  const float NEUTRAL = 128.0 / 255.0;
+  if ((tsb & 0x0200u) != 0u && abs(prim.r - NEUTRAL) < (0.5 / 255.0)
+      && abs(prim.g - NEUTRAL) < (0.5 / 255.0)
+      && abs(prim.b - NEUTRAL) < (0.5 / 255.0)) {
+    return prim;
+  }
+  return prologue_sepia_word(max(prim.r, max(prim.g, prim.b)));
+}
 /* The primitive's corners in whole stage pixels, packet order, and how many
  * there are (PSX_INTERP_GLSL); 0 off the native target, and 5 for a
  * walk-ground cell (engine-render's PRIM_GROUND_CELL): four corners in its
@@ -1314,6 +1340,19 @@ void main() {
    * the dispatcher's raised weight alone (no ramp, IR0 1: v_cue.w 2) keeps the
    * lit colour as its leaf writes it: engine-render's raised_cue_skipped. */
   bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_uv_cba_tsb.w & 0x0200u) != 0u;
+  /* Palette mode: retail rewrote the resident colour words, so the gold law
+   * runs on each corner's word and the GPU interpolates the results. An
+   * untextured prim is its colour word, with no neutral exemption; a
+   * runtime-emitted packet (TSB bit 0x0800 on a textured prim) is outside
+   * the rewrite, and so is a walk-ground cell's, its kernel's. Twin of
+   * engine-render's vertex stages. */
+  if (u_palette.w > 0.5) {
+    if (a_flat_rgba.a < 0.5) {
+      flat_rgba.rgb = prologue_sepia_word(max(flat_rgba.r, max(flat_rgba.g, flat_rgba.b)));
+    } else if ((a_uv_cba_tsb.w & 0x0800u) == 0u && a_ground_ref_xz == vec4(0.0)) {
+      flat_rgba.rgb = palette_collapse_prim(flat_rgba.rgb, a_uv_cba_tsb.w);
+    }
+  }
   /* A corner whose colour carries its own cue (a Rot-dimmed battle limb:
    * retail hands its object the Rot colour word and blend in place of the
    * body's) marks its alpha a quarter off the textured / untextured value
@@ -2236,31 +2275,6 @@ PrimTexel xbr_prim_texel(vec2 p_uv, vec2 uv_dx, vec2 uv_dy, UvRect lim, uint cba
   return o;
 }
 
-/* The packet-colour half: the prologue scripts' two 4C E6 ops
- * (FUN_801D8280 -> FUN_801D5E20) rewrite every baked colour word of every
- * resident TMD through the SCUS HSV pair, and composed the result depends on
- * the word's max alone: V = max(min(max, 0xF8) - 30, 0) ->
- * (V, V*246 >> 8, V*112 >> 8). Twin of the native prologue_sepia_word /
- * palette_collapse_prim. The ground kernel's runtime-emitted neutral
- * 0x80,0x80,0x80 words are not TMD words and stay neutral. prim is
- * normalised 0..1 here (the native twin works in 0..255 colour-byte units),
- * so neutral is 128/255. */
-vec3 prologue_sepia_word(float m01) {
-  float w = min(floor(m01 * 255.0 + 0.5), 248.0);
-  float v = max(w - 30.0, 0.0);
-  return vec3(v, floor(v * 246.0 / 256.0), floor(v * 112.0 / 256.0)) / 255.0;
-}
-
-vec3 palette_collapse_prim(vec3 prim) {
-  const float NEUTRAL = 128.0 / 255.0;
-  if (abs(prim.r - NEUTRAL) < (0.5 / 255.0)
-      && abs(prim.g - NEUTRAL) < (0.5 / 255.0)
-      && abs(prim.b - NEUTRAL) < (0.5 / 255.0)) {
-    return prim;
-  }
-  return prologue_sepia_word(max(prim.r, max(prim.g, prim.b)));
-}
-
 /* 4x4 Bayer threshold in [0, 1) for the occlusion fade's screen-door
  * discard. keep = 1.0 never discards (largest threshold is 15.5/16). */
 float occl_bayer(vec2 frag) {
@@ -2502,9 +2516,8 @@ void main() {
     /* Untextured prims pull to the DPCS far colour directly (retail: the
      * cue runs on the packet colour and there is no texel multiply).
      *
-     * In prologue palette mode the authored colour word takes the 4C E6
-     * sepia rewrite first (no neutral exemption here - an untextured prim IS
-     * its colour word), the screen tint is the whole-pixel term and the cue
+     * In prologue palette mode the corners carry the 4C E6 sepia rewrite
+     * already (the vertex stage), the screen tint is the whole-pixel term and the cue
      * ramp is inert. Byte-for-byte the native COLOR_MESH shader's arm. */
     bool flat_palette = u_palette.w > 0.5;
     /* The GPU dithers a Gouraud fill and truncates a flat one; the packet kind
@@ -2512,9 +2525,6 @@ void main() {
      * colour's own change across the fragment's quad. */
     bool fill_dithers = (tsb & 0x1000u) != 0u || !fill_flat;
     vec3 flat_base = v_flat_rgba.rgb;
-    if (flat_palette) {
-      flat_base = prologue_sepia_word(max(flat_base.r, max(flat_base.g, flat_base.b)));
-    }
     /* Native's colour-mesh format carries no normals, so its untextured
      * prims light off the facet normal alone - same here. A baked stream's
      * vertices sit in the page's world frame, not the object frame native
@@ -2639,12 +2649,8 @@ void main() {
    * (0.45 + 0.55 * dot(n, -u_light)) off the screen-space geometric normal of
    * v_world - a bare-geometry viewer aid, not retail, and the last of it on
    * this host. See docs/tooling/host-drift.md. */
-  /* A runtime-emitted packet (TSB bit 0x0800: the sprite / default arm's
-   * draw-time words) is outside the TMD-word rewrite; its texels still take
-   * the palette law above. Twin of the native guard. */
-  vec3 prim_color = (palette_on && (tsb & 0x0800u) == 0u)
-                        ? palette_collapse_prim(v_flat_rgba.rgb)
-                        : v_flat_rgba.rgb;
+  /* In palette mode the corners carry the rewrite already. */
+  vec3 prim_color = v_flat_rgba.rgb;
   /* Retail order: DPCS blends the PACKET COLOUR toward the far colour, then
    * the GPU multiplies the texel by the result and saturates (twin of
    * engine-render's psx_cue_colour, which says what the other order loses on
