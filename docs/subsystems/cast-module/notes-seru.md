@@ -34,7 +34,7 @@ The point form is `seru_magic_ticks::struck_seat_facing`. [The summon shadow's f
 
 **Iota's sink.** The same arm drops each row record's size class `+0x1F` by the frame delta while more than that is left, with a floor of `1` (`0x801F785C..0x801F78B8`). Arm 0 saved the byte (`0x801F6B6C..0x801F6B74`) and arm `0xB` puts it back (`0x801F7F98`). The defeat fade sinks a body by `(class * delta) >> 2` a pass, which is `0` at class `1` under step `4`, so a foe that arm `0xA` kills fades where it lies. Port: `CastFxState::size_class_stores`. The `0x93` film reads `exact` `.9998`, against `.9996` with the row sinking through the floor. Grade `disassembly` + `capture`.
 
-**Viguro's point.** PROT 0909 measures the row first (`FUN_801DCEAC(9, sp+0x30, ..)` at `0x801F7540..0x801F7560`), and each seat it strikes turns to face that centroid. A lone foe stands on it, so it is thrown straight along heading `0x800`. Grade `disassembly`.
+**Viguro's point.** PROT 0909 measures the row first (`FUN_801DCEAC(9, sp+0x30, ..)` at `0x801F7540..0x801F7560`), and each seat it strikes turns to face that centroid. A lone foe stands on it, so it is thrown straight along heading `0x800`. The centroid is the mean of the live seats' positions. Cast on the three foes of `nilboa_lucifer_pre_cross_beam`, the sweep stores `0xF6`, `0x758` and `0x9F4` at `0x801F7734`. The headings from the seats to their mean, `(386, 521)`, are `0xF7`, `0x758` and `0x9F5`; those to the creature would be `0xFF6`, `0x95B` and `0xA9B`. Grade `disassembly` + `capture`.
 
 **Mule's point.** PROT 0929's turn reads its point off the stack, `sp+0x30` / `sp+0x34`, which on the hit arm's pass hold the prologue's zeros (`0x801F6A58..0x801F6A60`). The arm that stores the negated camera focus there (`0x801F8548..0x801F856C`) leaves through the epilogue (`j 0x801F8B0C` at `0x801F85D8`), so the hit arm, entered at `0x801F85E0`, never sees it.
 
@@ -233,7 +233,7 @@ Arm 1's show stores no node word. Retail's record makes the call inside the pass
 
 **Arm 7** holds the clip bump (`0x801F6F4C`), clears the render flag of each living monster seat and lights it (`+0x04 = 0x20080200`). Both stores sit past the `beq` on the seat's HP at `0x801F6F74`, whose delay slot is a `nop`, so a foe that died before the cast keeps its defeat-fade state and its spent colour word. Clearing the dead seat's flag as well would hand it to the tint pass's decay arm, which never brings `+0x04` back to zero, and arm 14's poll would hold for good.
 
-**Arm 13**'s loop rolls a seat's damage (`jal 0x801DD0AC` at `0x801F7370`) and then puts Venom on it (`0x801F749C`), so the poison does not weaken the defence of its own hit. The port's fold takes the roll after the module's tick, and the status waits for it (`CastFxState::module_hit_status`). Grade `disassembly`.
+**Arm 13**'s loop rolls a seat's damage (`jal 0x801DD0AC` at `0x801F7370`) and then puts Venom on it (`0x801F749C`), so the poison does not weaken the defence of its own hit. The port's fold takes the roll after the module's tick, and the status waits for it (`CastFxState::module_hit_status`). A store watch on the same three foes logs each seat's HP loss (`0x801F73D0`), its turn to the creature (`0x801F7488`) and then the Venom bit (`0x801F74A0`), with the status word at `0` until that store. Grade `disassembly` + `capture`.
 
 **Arm 12** ends on a loop over seats `3..7` storing render flag `4`, the tint pass's blue arm, on every seat whose `+0x14C` is non-zero (`0x801F72C4..0x801F72FC`), so the row turns blue under the bubbles.
 
