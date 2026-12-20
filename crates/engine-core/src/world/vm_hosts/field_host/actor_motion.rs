@@ -384,6 +384,11 @@ impl FieldHostImpl<'_> {
                 .world
                 .sample_field_floor_height(i32::from(world_x as i16), i32::from(world_z as i16))
                 as i16 as u16;
+            // The sampler rewrites the near-bucket bit too, and a height hold
+            // raised after it (`0x20000000`) keeps what this seat left:
+            // `urudre2`'s carried figure (flat `44`) is parked with
+            // `A3 2C 7F 7F` and flown in under the hold, ten buckets nearer.
+            self.world.seat_floor_sample_sort_bit(ctx, world_x, world_z);
         }
         self.relink_seated_placement(ctx, is_player);
         // Scene-entry spawn-prologue pre-run: the record seats ITS OWN actor
