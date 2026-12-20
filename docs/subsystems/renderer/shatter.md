@@ -95,6 +95,15 @@ summoning mound, Nighto's crystal and Vera's two arm-5 glows burst this way
 shattered default-arm node is built without handler bank 3's sixteen-way
 quad split, which only the per-prim dispatcher applies.
 
+A shard's corner floors twice. `FUN_80029888` folds the row's burst offset out of
+the object's translation, `T - M * off` (`0x800298E4..0x80029918`), and
+`FUN_80029DD8` hands `RTPT` the corner with `off` added, so the corner may stand a
+unit off `M * v + T`. A sweep row measures its front through the same loaded
+matrix. PSX mode places an effect part's shards by both
+(`FxPlacement::bursting_from`, `sweep_frame`); Zenoir's burning curtain in arm 5 of
+the `0x9A` film otherwise stands a pixel off at about one corner in six. Grade
+`disassembly` + `capture`.
+
 An effect part's draw reads the row its own `+0x6D` names, the same global
 table move-VM op `0x21` writes (`0x8002377C..0x800237D4`). Terio Punch's
 planet (PROT 0953 record `0x801F7A3C`, a textured default-arm disc on Xain's

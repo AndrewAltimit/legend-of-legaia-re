@@ -231,6 +231,12 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - Draws link in retail's class order (`camera_frame::BattleLinkClass`): the effect pool's
   billboards, each body and its ground shadow, the backdrop shell, then the effect nodes. A
   packet's address in the frame's arena is its link order, and the captured tables read so.
+- The effect nodes link in list order whatever their emitter. `FUN_8001ADA4` walks a
+  scene's parts in one list, library meshes, ribbons, sprite quads and procedural
+  rings alike, and an entry paints the node walked first last
+  (`World::active_effect_kind4_draws`, `fx_walk_rank`). Jedo's arm 6 ties a
+  subtracting spark with an older ring, which stays whole because it is drawn over
+  the spark. Grouped by emitter the two swap.
 - The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick
   `FUN_800480D8` walks a seat's after-images (`jal 0x80049348` at `0x80048254`) and then draws
   its body (`jal 0x80048A08` at `0x800482F8`), whose ground shadow follows it and stands ahead
@@ -559,7 +565,11 @@ alone (`renderer/stage_links.rs`; on the page `webgl-stage-keys.js` and
   Where retail links the stage in front, the effect stays hidden.
 
 The cast rain's lines and Aluru's bands, screen quads already tested at their
-link, need no such rule: no stage surface hides any of them. PSX mode runs none of it, and neither does a
+link, need no such rule: no stage surface hides any of them. The rain links a line
+at `(depth / 2) >> 2`, its mean `SZ` under the battle's shift, where a mesh leaf
+links at a sixteenth: in a recorded table a line of depth `4128` sits in entry
+`516`, so a streak stands four times as deep as a body at its distance
+(`cast_rain::rain_link_depth`). PSX mode runs none of it, and neither does a
 frame with no effect. The page also skips the key pass on a frame where no effect
 triangle has a corner past the plane of a stage triangle it overlaps on screen
 (`reaches`): no fragment is hidden there, and most frames' only effects are ground

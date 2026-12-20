@@ -265,6 +265,14 @@ and `map01_tree_revival_cutscene` `.9917` and `.9664`. This is PCSX-Redux's rast
 capture instrument follows; the console's two triangles are what the play hosts draw. Grade
 `capture`.
 
+The screen overlay's flat textured quads follow the walk too: lightning, effect
+ribbons and the other packets a cast builds in screen space. Their vertices cover the
+packet's box and the fragment keeps the walk's pixels (`FLAG_WALK_BOXED`,
+`overlay_walked`). A twisted segment of a bolt, drawn as two triangles, blends twice
+where they overlap and not at all where neither reaches. The films of Ozma's `0xA0`
+and Viguro's `0x87` read `exact` `.9999` and `1.0000` by the walk, `.9996` and
+`.9997` by triangles. Grade `capture`.
+
 The same holds for a quad that stands nearly edge-on. A body's small faces often
 land with one half of no area, or with halves that face opposite ways, and the
 walk fills pixels there that neither triangle holds, however wide it is drawn. An

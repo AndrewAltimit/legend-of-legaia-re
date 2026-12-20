@@ -254,6 +254,10 @@ The port draws the verdict on the module's first tick from the world `rand()` st
 
 **Exit.** Arm 10's pass clips the creature at the floor (`sh v0,0x42(v1)` at `0x801F7668`), and arm 11 sinks it through, `+0x36 += 4 * step`. Past arm 11's countdown (`bgtz` at `0x801F77C8`) the module clears the stage byte `ctx[+0x278]`, closes the caption and zeroes the yaw counter `ctx[+0x6DA]` (`0x801F77E0..0x801F77E8`). The backdrop therefore stays black until the creature is gone, and the Done band frames the caster from yaw `0`.
 
+## Puera's ring
+
+Puera's arm `0x12` stands twenty-three records `0x801F989C` in a ring before the creature, part `i` on the spoke `h = i * 0xB2`. Arm `0x13` widens it: every pass, ahead of the gate, part `i` goes out by `(sin h / 64, cos h / 64)`, a step the frame delta does not scale, and down and nearer by `2 * scalar * delta` each (`0x801F80EC..0x801F8190`). As the arm leaves, the same parts are dealt again as the crystals. Port: `World::widen_puera_ring`, `puera_ring_out`. On retail's steps and words the `0x94` film reads `exact` `1.0000`, against `.9997` with the ring left standing. Grade `disassembly` + `capture`.
+
 ## PROT 0918, 0922 and 0927 directors
 
 <a id="prot-0918-0922-and-0927-directors"></a>

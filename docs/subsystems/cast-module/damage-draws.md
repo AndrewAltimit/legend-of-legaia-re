@@ -35,7 +35,11 @@ Zenoir's arm 4 draws `97` words on its pass and `8` a frame after it. With the t
 - **Swordie's strike clip** draws at its wrap. PROT 0910's arm 7 stores the solo byte on the clip while it plays (`0x801F7708`), so its first commit draws no track coin and the re-commit at the clip's end does (`0x8004BE18`, `0x8004E2BC`).
 - **Meta's puff tail** reads the phase the arm left. It reloads the byte behind the arm's store (`0x801F83C8`), so the pass that leaves arm `0x15` emits nothing.
 - **Chaos Flare** sets nobody on fire. Its arm 8 stores the colour word alone (`0x801F7478..0x801F749C`). No capture-class module reads the move-power record's status, so `apply_enemy_move_status` skips them all.
-- **Jedo's sparks** are placed at random. Arms 5..7 seat record `0x801F8E20` every pass at `x = rand() % 0x301 - 0x180`, `y = rand() % 0x301 - 0x600`, on the creature's `z + 0x180` (`0x801F6FA0..0x801F7028` and its two copies). Arm 7 seats it only while its drained word is `0xA1` or more (`slti v0,v0,0xa1` at `0x801F72A0`, which branches past the spark to the ring shrink). Arm 6's pass leaves the word `0xC0` up, so a `--watch` of the seed reads seven sparks over the arm's 48 passes. Seated on every pass, the spark would draw `81` words more in the arm. The `0x9D` film reads `.981` against `.973` (arm 7 `.979` against `.867`).
+- **Jedo's sparks** are placed at random. Arms 5..7 seat record `0x801F8E20` every pass at `x = rand() % 0x301 - 0x180`, `y = rand() % 0x301 - 0x600`, on the creature's `z + 0x180` (`0x801F6FA0..0x801F7028` and its two copies).
+
+  The arms read that `z` at their head (`0x801F6F94`, `0x801F712C`) and step the creature behind the seat (`0x801F70AC`, `0x801F7220`), so a spark stands on the place the creature is leaving (`ModuleCamState::jedo_spark_z`).
+
+  Arm 7 seats it only while its drained word is `0xA1` or more (`slti v0,v0,0xa1` at `0x801F72A0`, which branches past the spark to the ring shrink). Arm 6's pass leaves the word `0xC0` up, so a `--watch` of the seed reads seven sparks over the arm's 48 passes. Seated on every pass, the spark would draw `81` words more in the arm. The `0x9D` film reads `.981` against `.973` (arm 7 `.979` against `.867`).
 
 ### Order within a frame
 

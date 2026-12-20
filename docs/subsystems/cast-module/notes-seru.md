@@ -16,6 +16,7 @@ Most hit loops turn the struck seat toward a point with a facing store, `+0x46 =
 | 0906 Gizam | 13 | `0x801F7460..0x801F7488` | the creature | `World::face_struck_seats` |
 | 0908 Zenoir | 6 | `0x801F7328..0x801F7370` | the creature, which faces the victim back | `World::face_zenoir_pair` |
 | 0908 Zenoir | 11 (splash) | `0x801F7FB4..0x801F7FDC` | the creature | `World::face_struck_seats` |
+| 0909 Viguro | the sweep | `0x801F7708..0x801F7734` | the row's centroid | `World::face_struck_seats_to` |
 | 0910 Swordie | each slash | `0x801F8984..0x801F89A0` | the creature | the Swordie slash hits |
 | 0912 Freed | `0x11` | `0x801F810C..0x801F8128` | the stage origin | `World::face_struck_seats_to` |
 | 0916 Aluru | `0x12` (damage path) | `0x801F8644..0x801F867C` | the creature | `World::apply_aluru_seat_writes` |
@@ -30,6 +31,10 @@ The point form is `seru_magic_ticks::struck_seat_facing`. [The summon shadow's f
 **Stoned seats.** The loops that test Stone (`+0x16E & 4`) skip a Stoned seat's store together with its hit. In PROT 0921 the skip also leaves the seat where arm 9 lifted it, off the floor and shrunk, until arm `0xB` puts the row back.
 
 **Iota's shadows.** Arm 9's shrink takes the node radius `+0x58` with the scale, `32 * delta` a pass while more than that is left (`0x801F7834..0x801F789C`), and no store restores it before arm `0xB` (`0x801F7F84`). The row therefore returns to full size in arm `0xA` over a ground shadow that is still small.
+
+**Iota's sink.** The same arm drops each row record's size class `+0x1F` by the frame delta while more than that is left, with a floor of `1` (`0x801F785C..0x801F78B8`). Arm 0 saved the byte (`0x801F6B6C..0x801F6B74`) and arm `0xB` puts it back (`0x801F7F98`). The defeat fade sinks a body by `(class * delta) >> 2` a pass, which is `0` at class `1` under step `4`, so a foe that arm `0xA` kills fades where it lies. Port: `CastFxState::size_class_stores`. The `0x93` film reads `exact` `.9998`, against `.9996` with the row sinking through the floor. Grade `disassembly` + `capture`.
+
+**Viguro's point.** PROT 0909 measures the row first (`FUN_801DCEAC(9, sp+0x30, ..)` at `0x801F7540..0x801F7560`), and each seat it strikes turns to face that centroid. A lone foe stands on it, so it is thrown straight along heading `0x800`. Grade `disassembly`.
 
 **Mule's point.** PROT 0929's turn reads its point off the stack, `sp+0x30` / `sp+0x34`, which on the hit arm's pass hold the prologue's zeros (`0x801F6A58..0x801F6A60`). The arm that stores the negated camera focus there (`0x801F8548..0x801F856C`) leaves through the epilogue (`j 0x801F8B0C` at `0x801F85D8`), so the hit arm, entered at `0x801F85E0`, never sees it.
 
@@ -150,7 +155,7 @@ The console skips a triangle wider than `1023`. PCSX-Redux draws it: its `checkC
 
 Port: the screen composer wraps every packet whose coordinate leaves the 11-bit field and keeps or drops the quad by the rule the frame is drawn under, the console's span limit or the emulator's test (`screen_prim::gpu_wrap_packets`, from `compose_screen_prims` in PSX mode). The overlay shader shades each half of a folded quad as the half it was rasterised for (`screen_overlay`'s `gpu_fragment`). On a console the frame shows no core on that pass; the clean frame keeps the unwrapped line.
 
-**Arm 14.** Arm 14 calls no packet routine. The port's director holds the tick body off the arm's countdown passes, so `World::theeder_draw` answers nothing past the retract.
+**Arm 14.** Arm 14 calls no packet routine. The port's director holds the tick body off the arm's countdown passes, so `World::theeder_draw` answers nothing past the retract's last pass, the one that leaves arm 13. That pass also takes the attack name down (`FUN_800319A8(0)` at `0x801F7FC4`).
 
 **Film.** On retail's steps and words the `0x82` film reads `exact` `.9993`: the first sweep frame `.991`, arm 14 `.999`. Grade `disassembly` + `capture`.
 
@@ -227,6 +232,8 @@ Arm 1's show stores no node word. Retail's record makes the call inside the pass
 | 14 | Drains the settle word, then polls every monster seat `3 .. 3 + ctx[+0x01]`: alive with `+0x1D9 == 0`, or dead with `+0x04 == 0` (`0x801F7644..0x801F76DC`). Then `0xFF` |
 
 **Arm 7** holds the clip bump (`0x801F6F4C`), clears the render flag of each living monster seat and lights it (`+0x04 = 0x20080200`). Both stores sit past the `beq` on the seat's HP at `0x801F6F74`, whose delay slot is a `nop`, so a foe that died before the cast keeps its defeat-fade state and its spent colour word. Clearing the dead seat's flag as well would hand it to the tint pass's decay arm, which never brings `+0x04` back to zero, and arm 14's poll would hold for good.
+
+**Arm 13**'s loop rolls a seat's damage (`jal 0x801DD0AC` at `0x801F7370`) and then puts Venom on it (`0x801F749C`), so the poison does not weaken the defence of its own hit. The port's fold takes the roll after the module's tick, and the status waits for it (`CastFxState::module_hit_status`). Grade `disassembly`.
 
 **Arm 12** ends on a loop over seats `3..7` storing render flag `4`, the tint pass's blue arm, on every seat whose `+0x14C` is non-zero (`0x801F72C4..0x801F72FC`), so the row turns blue under the bubbles.
 
