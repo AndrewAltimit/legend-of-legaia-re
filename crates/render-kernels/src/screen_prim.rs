@@ -720,8 +720,10 @@ pub const TEXT_OT_BUCKET: i16 = 1;
 /// layer to `0`).
 ///
 /// A push that shares the text's own bucket is ordered by `AddPrim`
-/// sequence, which no capture has read; it is kept under the text, so this
-/// is `true` for bucket `0` only.
+/// sequence; it is kept under the text, so this is `true` for bucket `0`
+/// only. The one such tie a capture has read is the field's entry fade over
+/// the place-name plate, where the fade covers the glyphs
+/// (`engine-screens::screen_layers` makes that exception).
 pub const fn push_covers_text(layer: i16) -> bool {
     layer < TEXT_OT_BUCKET
 }

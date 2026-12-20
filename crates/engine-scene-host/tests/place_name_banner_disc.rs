@@ -208,3 +208,67 @@ fn walking_into_rim_elm_from_the_overworld_raises_the_banner() {
     );
     eprintln!("[ok] town0c banner: {:?}", String::from_utf8_lossy(&name));
 }
+
+/// Enter `scene` with the plate armed and `flag` (the story flag its entry
+/// script reads before it spawns the first-entry record) as given, and count
+/// the ticks the plate stands.
+fn plate_ticks(extracted: &std::path::Path, scene: &str, flag: Option<(u16, bool)>) -> usize {
+    let mut host = SceneHost::open_extracted(extracted).expect("open SceneHost");
+    host.world.system_flag_set(PLACE_NAME_BANNER_FLAG);
+    match flag {
+        Some((f, true)) => host.world.system_flag_set(f),
+        Some((f, false)) => host.world.system_flag_clear(f),
+        None => {}
+    }
+    host.enter_field_scene(scene, 0).expect("enter");
+    assert!(
+        host.world.cutscene.text_balloon.is_some(),
+        "{scene}: the loader seats the plate"
+    );
+    let mut ticks = 0;
+    while host.world.cutscene.text_balloon.is_some() && ticks < 600 {
+        host.tick().expect("tick");
+        ticks += 1;
+    }
+    ticks
+}
+
+/// A first entry whose record holds the player shows no plate; the same door
+/// on a later visit does. The plate's handler tests the player's engaged bit
+/// (`0x801DA848..0x801DA860`), and the script runner raises that bit for every
+/// context it steps, whoever spawned it (`0x80039DB8..0x80039DD4`): these are
+/// records the entry script's op `0x44` starts, not the modal timeline.
+///
+/// Filmed on retail, each door walked from the overworld (`kor` from
+/// `korout`) with the flag clear and then set: Mt. Rikuroa, Drake Castle, Uru
+/// Mais and the Sol Tower bridge each show the plate on the second visit only.
+/// Rim Elm and Mt. Dhini have no such record and always show it.
+#[test]
+fn a_first_entry_record_hides_the_plate_and_a_later_visit_shows_it() {
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ missing");
+        return;
+    };
+    // Retail's plate stands 0x78 vsyncs, part of it under the entry fade.
+    const SHOWN: std::ops::RangeInclusive<usize> = 100..=600;
+    for (scene, flag) in [
+        ("rikuroa", 0x2FB),
+        ("dolk2", 0x178),
+        ("uru2", 0x39D),
+        ("korout", 0x408),
+    ] {
+        let first = plate_ticks(&extracted, scene, Some((flag, false)));
+        let again = plate_ticks(&extracted, scene, Some((flag, true)));
+        eprintln!("[ok] {scene}: first entry {first} ticks, later visit {again}");
+        assert!(first <= 6, "{scene}: gone before the fade lifts ({first})");
+        assert!(SHOWN.contains(&again), "{scene}: shown in full ({again})");
+    }
+    for scene in ["town0c", "deene"] {
+        let shown = plate_ticks(&extracted, scene, None);
+        assert!(SHOWN.contains(&shown), "{scene}: shown in full ({shown})");
+    }
+}
