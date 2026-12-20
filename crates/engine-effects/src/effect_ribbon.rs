@@ -1005,7 +1005,7 @@ pub struct RibbonDraw {
     /// The primitives link at their farthest corner rather than their mean
     /// ([`legaia_render_kernels::sprite_arm::ColourWord::links_at_far_corner`]):
     /// the colour word carries `0x10000000` and the packets reach a cued leaf
-    /// that tests it.
+    /// that tests it ([`node_reaches_dispatcher`]).
     pub far_corner: bool,
     /// The node's `+0x42`. Non-zero sends the draw down the model loop's far
     /// arm (`bne s7,zero` at `0x8001B454`, `FUN_8002735C`): row `+0x42 - 1`
@@ -1026,6 +1026,15 @@ pub struct RibbonDraw {
     /// The shatter row's burst offset, which the corners' placement folds in
     /// ([`crate::part_shatter::shard_offset`]).
     pub shard_off: [i16; 3],
+}
+
+/// Whether a node's mesh goes to the prim dispatcher `FUN_80043390`, whose
+/// leaves read the colour word's link bit `0x10000000`. A raised `+0x42`
+/// leaves for the table renderer and a shatter word for `FUN_80029DD8`, and
+/// both link every packet at its `AVSZ3` (`0x80027D44..0x80027E2C`,
+/// `0x8002A390..0x8002A4B0`) without testing the bit.
+pub fn node_reaches_dispatcher(s: &legaia_engine_vm::move_vm::ActorState) -> bool {
+    s.field_42 == 0 && crate::part_shatter::part_shatter_word(s) == 0
 }
 
 /// The view depth `+0x34` under which the render dispatcher's draw-kind-4
@@ -1083,6 +1092,17 @@ pub fn node_rotation(s: &legaia_engine_vm::move_vm::ActorState) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_node_the_dispatcher_draws_reads_the_far_corner_bit() {
+        let mut s = legaia_engine_vm::move_vm::ActorState::default();
+        assert!(node_reaches_dispatcher(&s));
+        s.field_7a = 0x40;
+        assert!(!node_reaches_dispatcher(&s), "the shatter renderer");
+        s.field_7a = 0;
+        s.field_42 = 1;
+        assert!(!node_reaches_dispatcher(&s), "the table renderer");
+    }
 
     /// The draw-kind-4 tail's near reject: `0xA1` on a mode-6 node, `0xA0`
     /// on a scaled one, none under `+0x52 & 0x20` or at scale `0`.

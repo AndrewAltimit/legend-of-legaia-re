@@ -194,7 +194,11 @@ the field's rule for a record flag `0x800`. The dispatcher stages the word's top
 byte at `0x1F800043` (`0x800433D8`) and forces a cued bank for any non-zero mode
 byte (`ori a2,a2,1` at `0x800433CC`), and every cued leaf tests the byte's `0x10`
 except bank 3's split quad leaf `FUN_80045BB4`, whose sixteen `GT3`s link on their
-own means (`ColourWord::links_at_far_corner`). The hosts draw such a draw with
+own means (`ColourWord::links_at_far_corner`). A node that leaves the dispatcher
+does not take the rule: the table renderer (`+0x42` raised) and the shatter renderer
+(`+0x7A` set) link every triangle at its `AVSZ3` and never read the bit. Shadow
+Break's bursting fire ring is such a node, and links over Jette's leg where the
+far corner would put it behind. The hosts draw such a draw with
 `DRAW_ORDER_FAR_CORNER`; the page bakes those parts and nodes into a stream of
 their own (`play_battle_fx_far_*`, drawn with `meanDepth` `2`). Inferno's (`0x9E`)
 tunnel wall is one: word `0x58000000`, `32` quads `2838` units out whose near

@@ -1535,7 +1535,8 @@ pub fn default_arm_draw_row_in(
         tessellated: ColourWord::of(s).split_quads
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
-        far_corner: ColourWord::of(s).links_at_far_corner(),
+        far_corner: ColourWord::of(s).links_at_far_corner()
+            && crate::effect_ribbon::node_reaches_dispatcher(s),
         object_effect_kind: s.field_42,
         object_effect_scale: f32::from(s.field_72) / 4096.0,
         near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),

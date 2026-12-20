@@ -110,13 +110,20 @@ impl CastFxState {
     /// So does any pass that leaves an arm: `rest` is the vsyncs of it the
     /// engine does not tick. Folded at one, Mule's (PROT 0929) scanline wave
     /// fell one or two lines further behind on every arm.
-    pub fn finish_cast_wash_tick(&mut self, rest: u8) {
+    ///
+    /// `ticked` is the vsyncs of the pass the engine ticked before this one.
+    /// Retail's pass runs the module ahead of the emitter, so a pass that
+    /// clears the alpha scrolls nothing: Doomsday's arm 7 leaves the scroll at
+    /// `189`, where arm 10 picks it up again (a RAM image of each).
+    pub fn finish_cast_wash_tick(&mut self, rest: u8, ticked: u8) {
         let entered = !self.module_pres.wash_live;
         let pass = std::mem::take(&mut self.module_pres.wash_pass_vsyncs);
         let w = &mut self.module_pres.wash;
         self.module_pres.wash_live = w.armed();
         if w.armed() {
             w.step_scroll(if entered && pass > 0 { pass } else { 1 + rest });
+        } else if !entered {
+            w.unstep_scroll(ticked);
         }
     }
 }

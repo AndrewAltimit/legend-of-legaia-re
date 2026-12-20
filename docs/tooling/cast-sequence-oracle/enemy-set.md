@@ -59,6 +59,14 @@ Most films that score low on `--retail-steps` alone do so because their random s
 On `--retail-steps` the last two match retail's rolls, HP and cues exactly. Hyper Crush's
 difference is in the frame-step rule.
 
+### The opening frame of a physical film
+
+The driver stands the state's colour lanes on the bystanders (`LEGAIA_DIAG_FILM_TINT`) ahead of
+the tick after the gate, so the one frame drawn on the gate's own tick still carries the lanes the
+replay's lead-in left. `nilboa_aluru_v2_aluru_cannon` loses `3553` pixels there and almost nothing
+else. With the state's `0x606060` forced on both bystanders (`LEGAIA_DIAG_TINT_SET`), the same
+frame differs from retail's by `6` pixels, so the engine's drawing is not at fault.
+
 ### Target byte of Call Wave
 
 `garmel_zeto_pre_call_wave_all` injects `--target 8`, which no retail pick writes for this spell.

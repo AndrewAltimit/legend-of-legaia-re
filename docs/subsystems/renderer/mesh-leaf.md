@@ -244,7 +244,7 @@ over the other pair of triangles. The field's raised actors are not re-cut yet.
 
 `FUN_8002735C` runs `NCLIP` once for each primitive, on its first three corners and
 ahead of the clip, and drops the primitive on a negative area (`bltz` at `0x8002755C`
-for a textured one, `0x8002792C` for an untextured one). The call that links the
+for a quad, `0x8002792C` for a triangle). The call that links the
 fanned triangles, `FUN_80027C6C`, has no winding test. Two things follow for a quad
 whose halves face opposite ways. If the first three corners face the camera, both
 triangles are drawn, including the one that faces away. If they do not, both are

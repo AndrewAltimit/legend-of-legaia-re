@@ -1082,7 +1082,7 @@ fn effect_model_draws_at(
                     // The far arm of a raised `+0x42` has no double-sided mask.
                     single_sided: per_word_cull
                         && (!draw.colour.double_sided || draw.object_effect_kind != 0),
-                    far_corner: draw.colour.links_at_far_corner(),
+                    far_corner: draw.links_at_far_corner(),
                     gte: shared_place.map(|g| FxPlacement {
                         on_pixels: fx_pixels_wants(if draw.flags_52 & 0x780 != 0 {
                             "partsrel"
@@ -1230,7 +1230,7 @@ fn effect_model_draws_at(
                 // part's own double-sided bit (`FxFrame::push_draws`); the
                 // play page bakes them, so it drops the back faces itself.
                 single_sided: per_word_cull && !fp.colour.double_sided,
-                far_corner: fp.colour.links_at_far_corner(),
+                far_corner: fp.links_at_far_corner(),
                 gte: shared_place.map(|g| FxPlacement {
                     on_pixels: fx_pixels_wants("fieldparts"),
                     ..FxPlacement::new(g, fp.flags_52, fp.world_pos, fp.rot, fp.scale)

@@ -165,6 +165,29 @@ fn doomsday_slides_its_starfield_by_whole_passes() {
     );
 }
 
+/// PROT 0965 arm 3's last pass stores the frame step as the starfield's alpha
+/// (`0x801F6E50..0x801F6E58`), and arm 7's clears it ahead of the emitter, so
+/// the scroll stands where the pass before left it.
+#[test]
+fn doomsday_arms_its_starfield_at_the_step_and_parks_its_scroll() {
+    let Some(mut w) = band_world() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    w.set_battle_frame_step(4);
+    w.fire_cast_presentation(965, None, None, 3, 3, false);
+    w.fire_cast_presentation(965, None, None, 3, 4, false);
+    assert_eq!(w.casting.module_pres.wash.alpha, 4, "the step itself");
+    w.fire_cast_presentation(965, None, None, 7, 7, false);
+    let parked = w.casting.module_pres.wash.scroll;
+    for _ in 0..3 {
+        w.fire_cast_presentation(965, None, None, 7, 7, false);
+    }
+    w.fire_cast_presentation(965, None, None, 7, 8, false);
+    assert_eq!(w.casting.module_pres.wash.alpha, 0);
+    assert_eq!(w.casting.module_pres.wash.scroll, parked);
+}
+
 /// PROT 0906 (Gizam) arm 12's pass spawns its fade (`0x801F72BC`): kind 1,
 /// a `0x100`-vsync ramp from black to `(0xA0, 0xA0, 0xE0)`, held, and parks
 /// it in `ctx[+0x102C]` (`0x801F72D0`). Arm 13's pass kills it through that

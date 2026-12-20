@@ -217,12 +217,13 @@ impl World {
             }
             self.fire_arm_calls(&pres, entry, body, phase_in, phase_out, finished);
         }
-        let rest = if phase_out != phase_in || finished {
-            self.casting.module_cam.countdown.1
+        let (rest, ticked) = if phase_out != phase_in || finished {
+            let rest = self.casting.module_cam.countdown.1;
+            (rest, self.battle_frame_step().saturating_sub(1 + rest))
         } else {
-            0
+            (0, 0)
         };
-        self.casting.finish_cast_wash_tick(rest);
+        self.casting.finish_cast_wash_tick(rest, ticked);
     }
 
     /// One arm's calls for this tick ([`Self::fire_cast_presentation`]).
@@ -593,11 +594,11 @@ impl World {
                     // (`ModulePresentation::finish_cast_wash_tick`): the
                     // decode folds the step at one vsync, which left
                     // Genocidal Cannon's stars three lines under retail's
-                    // from arm 1 to the cast's end.
-                    let v = if entry == 963
-                        && field == 0x27A
-                        && s.va
-                            == legaia_engine_cast::cast_module_camera::GENOCIDAL_CANNON_WASH_ARM_STORE
+                    // from arm 1 to the cast's end, and Doomsday's whole ramp
+                    // under its starfield `step - 1` short.
+                    let v = if field == 0x27A
+                        && legaia_engine_cast::cast_module_camera::WASH_ARM_STEP_STORES
+                            .contains(&(entry, s.va))
                     {
                         let step = self.battle_frame_step().max(1);
                         self.casting.module_pres.wash_pass_vsyncs = step;
