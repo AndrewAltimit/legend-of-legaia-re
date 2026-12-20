@@ -959,7 +959,7 @@ pub fn battle_hud_draws_for(
             stage_sprite(&mut sprites, src, content_x, content_y);
         }
         stage_text(&mut text, font, name, content_x + lead, content_y, ink);
-        if let Some(hole) = banner_frame {
+        if let Some(hole) = banner_frame.filter(|_| !frame.banner_run_line) {
             cut_draws_under(&mut text, plaque_from.0, hole, scale);
         }
         pieces.push(HudPiece::since(
@@ -1087,7 +1087,8 @@ pub fn battle_hud_draws_for(
         let mut rows = message_banner_text_draws_for(font, message);
         scale_stage_text_draws(&mut rows, banner_origin, scale as u32);
         text.extend(rows);
-        pieces.push(HudPiece::since(0x59, from, text.len(), sprites.len()));
+        let record = if frame.banner_run_line { 0x43 } else { 0x59 };
+        pieces.push(HudPiece::since(record, from, text.len(), sprites.len()));
     } else if frame.begin_tab && !frame.plaque_seat_taken {
         // The commit-confirm screen `0x6E`: the tab stays on its seat and
         // the plaque has gone back up behind the top edge, so the tab

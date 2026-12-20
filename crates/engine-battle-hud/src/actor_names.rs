@@ -128,7 +128,7 @@ pub fn battle_active_actor(world: &legaia_engine_core::world::World) -> Option<(
     // sliding in.
     if battle_hud_phase(world) == BattleHudPhase::Action
         && world.mode == legaia_engine_mode::mode::SceneMode::Battle
-        && world.battle.action_hud_wiped
+        && (world.battle.action_hud_wiped || crate::phase::flute_flees(world))
     {
         return None;
     }

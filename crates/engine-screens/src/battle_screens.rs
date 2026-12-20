@@ -298,6 +298,7 @@ pub fn battle_hud_frame_draws(
             plaque_badge: bh::battle_plaque_element_badge(w),
             banner: banner.as_deref(),
             banner_dy: bh::battle_message_banner_dy(w),
+            banner_run_line: bh::battle_banner_is_run_outcome(w),
             banner_box_w: if bh::battle_banner_is_run_outcome(w) {
                 legaia_engine_ui::battle_hud_chrome::RUN_BANNER_BOX_W
             } else {

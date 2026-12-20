@@ -75,9 +75,23 @@ pub fn action_hud_closing(
     }
     match battle_hud_phase(world) {
         BattleHudPhase::Idle => Some(c),
-        BattleHudPhase::Action if world.battle.action_hud_wiped => Some(c),
+        BattleHudPhase::Action if world.battle.action_hud_wiped || flute_flees(world) => Some(c),
         _ => None,
     }
+}
+
+/// The run band's wait as the Spikefish flute enters it: PROT 0925's last arm
+/// raises the escape line and sends the actor plaque off
+/// (`FUN_801D8DE8(0x43, 0)` / `(0x44, 1)`, `0x801F7900..0x801F790C`). The Run
+/// command's own band has no plaque to close.
+pub(crate) fn flute_flees(world: &legaia_engine_core::world::World) -> bool {
+    world.battle_ctx.action_state
+        == legaia_engine_battle_vm::battle_action::ActionState::RunWait.as_byte()
+        && world
+            .battle
+            .action_hud_close
+            .as_ref()
+            .is_some_and(|c| c.plaque.is_some())
 }
 
 /// The HUD phase this frame is in ([`BattleHudPhase`]).

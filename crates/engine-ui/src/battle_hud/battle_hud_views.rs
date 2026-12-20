@@ -463,6 +463,11 @@ pub struct BattleHudFrame<'a> {
     /// seat A above the top edge, `0` landed. While the frame clears the
     /// plaque's row the plaque still draws under it, as retail's does.
     pub banner_dy: i32,
+    /// The banner is the run band's line, placement record `0x43`
+    /// (`engine-battle-hud::battle_banner_is_run_outcome`): raised on list key
+    /// `39`, it stands under the actor plaque's `35`, where the other message
+    /// records stand over it.
+    pub banner_run_line: bool,
     /// The content-box width of the record that raised the line
     /// (`engine-battle-hud::battle_banner_is_run_outcome`); `0` for the
     /// common `280`.
