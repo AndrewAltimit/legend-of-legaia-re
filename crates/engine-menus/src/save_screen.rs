@@ -1099,7 +1099,8 @@ impl SaveScreenFlow {
                 note: "",
                 line_y,
                 work: false,
-                slide_t: 0,
+                // Landed: the box does not slide.
+                slide_t: crate::save_select::SLIDE_ANIM_FULL,
                 progress_t: 0,
             }
         }));

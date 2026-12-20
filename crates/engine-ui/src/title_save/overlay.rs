@@ -420,6 +420,46 @@ pub fn save_select_overlay_draws(
             ));
         }
     }
+    let draw_banner = |out: &mut SaveSelectOverlayDraws| {
+        let Some(banner) = view.banner.as_ref() else {
+            return;
+        };
+
+        if banner.work {
+            darken_under(
+                out,
+                darken_level_panel(banner.slide_t),
+                rects,
+                stage_origin,
+                stage_scale,
+                view.side,
+            );
+        }
+        let block = view.preview.as_ref().map(|p| p.cell);
+        let (mut sprites, mut texts) =
+            card_banner_draws_for(font, rects, banner, block, stage_origin, stage_scale);
+        let room = slide_room(view.side, banner.slide_t);
+        shift_right(&mut sprites, room, stage_scale);
+        shift_right(&mut texts, room, stage_scale);
+        if rects.is_some()
+            && let Some((x, y, w, h)) = super::now_checking::card_banner_frame(banner)
+        {
+            occlude_text_under_frames(
+                &mut out.texts,
+                &[(x + room, y, w, h)],
+                stage_origin,
+                stage_scale,
+            );
+        }
+        out.sprites.extend(sprites);
+        out.texts.extend(texts);
+    };
+    // A one-line box stands under the "Now checking" dialog as that slides out
+    // (a card notice comes up on the scan's last frame), the write panel over
+    // everything.
+    if view.banner.as_ref().is_some_and(|b| !b.work) {
+        draw_banner(&mut out);
+    }
     if view.now_checking {
         darken_under(
             &mut out,
@@ -461,35 +501,8 @@ pub fn save_select_overlay_draws(
             offset,
         ));
     }
-    if let Some(banner) = view.banner.as_ref() {
-        if banner.work {
-            darken_under(
-                &mut out,
-                darken_level_panel(banner.slide_t),
-                rects,
-                stage_origin,
-                stage_scale,
-                view.side,
-            );
-        }
-        let block = view.preview.as_ref().map(|p| p.cell);
-        let (mut sprites, mut texts) =
-            card_banner_draws_for(font, rects, banner, block, stage_origin, stage_scale);
-        let room = slide_room(view.side, banner.slide_t);
-        shift_right(&mut sprites, room, stage_scale);
-        shift_right(&mut texts, room, stage_scale);
-        if rects.is_some()
-            && let Some((x, y, w, h)) = super::now_checking::card_banner_frame(banner)
-        {
-            occlude_text_under_frames(
-                &mut out.texts,
-                &[(x + room, y, w, h)],
-                stage_origin,
-                stage_scale,
-            );
-        }
-        out.sprites.extend(sprites);
-        out.texts.extend(texts);
+    if view.banner.as_ref().is_some_and(|b| b.work) {
+        draw_banner(&mut out);
     }
     // The confirm is retail's centred messagebox (mode 3 of the slide-in
     // primitive), sliding up from below the stage on top of the preview.
