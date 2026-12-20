@@ -187,6 +187,34 @@ fn a_closing_glide_still_live_holds_the_next_round_start() {
     );
 }
 
+/// A capture's closing glides are told apart by where they leave: `(249, 234)`
+/// is the struck monster's plaque (`party_battle_vahn_string_pre`), right of
+/// the third roster panel's `216`, and not the panels.
+#[test]
+fn a_closing_monster_plaque_is_not_seated_as_the_roster_panels() {
+    let mut world = auto_fight();
+    world.seat_battle_hud_close(1, 2, Some(3), &[[16, -26], [249, 234], [328, 168]]);
+    let close = world.battle.action_hud_close.expect("the plaque leaves");
+    assert_eq!(
+        (close.plaque, close.bar, close.panels),
+        (Some(1), None, false)
+    );
+    assert_eq!(world.battle.target_plaque_close_seat, Some(3));
+    assert!(world.seat_battle_hud_glide([249, 234], 10));
+    let plaque = world
+        .battle
+        .target_plaque_glide
+        .as_ref()
+        .expect("its glide");
+    assert_eq!((plaque.inbound, plaque.elapsed), (true, 10));
+
+    world.battle.action_hud_close = None;
+    world.battle.target_plaque_glide = None;
+    world.seat_battle_hud_close(0, 0, Some(3), &[[114, 234]]);
+    assert!(world.battle.action_hud_close.is_some_and(|c| c.panels));
+    assert!(world.battle.target_plaque_glide.is_none());
+}
+
 /// A capture drive crosses the command band in a few ticks, so it lands the
 /// round-start pick's read there; outside the band the read stands.
 #[test]

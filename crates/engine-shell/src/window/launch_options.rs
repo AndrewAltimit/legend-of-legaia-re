@@ -650,11 +650,12 @@ pub struct ScreenshotConfig {
     pub seat_trail_scratch: Option<[[[i16; 3]; 3]; 16]>,
     /// A gate film has stood its plates on [`Self::seat_hud_glides`].
     pub film_hud_glides_seated: std::cell::Cell<bool>,
-    /// `LEGAIA_SEAT_HUD_CLOSE=<actor>,<member>`: the engine seats the
-    /// capture's closing HUD glides name - the finished actor and the
-    /// readout bar's member (`World::seat_battle_hud_close`). Set by the
-    /// retail-compare image channel.
-    pub seat_hud_close: Option<(u8, u8)>,
+    /// `LEGAIA_SEAT_HUD_CLOSE=<actor>,<member>[,<struck>]`: the engine seats
+    /// the capture's closing HUD glides name - the finished actor, the
+    /// readout bar's member and the finished actor's target
+    /// (`World::seat_battle_hud_close`). Set by the retail-compare image
+    /// channel.
+    pub seat_hud_close: Option<(u8, u8, Option<u8>)>,
     /// `LEGAIA_SEAT_MENU_GLIDE_LEFT=<frames>`: a round-prompt capture whose
     /// far framing (case 9) was still walking, with the frames of its arm
     /// the displayed frame had left; the captured frame stands the engine's
@@ -2003,8 +2004,8 @@ impl ScreenshotConfig {
                 Some((page.trim().parse().ok()?, slide.trim().parse().ok()?))
             }),
             seat_hud_close: std::env::var("LEGAIA_SEAT_HUD_CLOSE").ok().and_then(|v| {
-                let (a, m) = v.split_once(',')?;
-                Some((a.trim().parse().ok()?, m.trim().parse().ok()?))
+                let mut f = v.split(',').map(|f| f.trim().parse().ok());
+                Some((f.next()??, f.next()??, f.next().flatten()))
             }),
             seat_trail_scratch: std::env::var("LEGAIA_SEAT_TRAIL_SCRATCH")
                 .ok()

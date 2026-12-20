@@ -2488,9 +2488,13 @@ impl RetailBattle {
                         )
                 })
                 .then(|| {
+                    let actor = game_anchors::u8_at(ram, ctx + 0x13);
+                    let p = game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(actor.min(7)) * 4);
+                    let struck = in_ram(p).then(|| game_anchors::u8_at(ram, p + 0x1DD));
                     (
-                        game_anchors::u8_at(ram, ctx + 0x13),
+                        actor,
                         game_anchors::u8_at(ram, ctx + 0x20),
+                        struck.filter(|&t| t < 8),
                     )
                 }),
             hud_glides_unseen: {

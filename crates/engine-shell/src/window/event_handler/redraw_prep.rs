@@ -413,12 +413,12 @@ impl PlayWindowApp {
                 self.session.host.world.battle.move_label_closed = true;
                 self.session.host.world.battle.monster_move_label = None;
             }
-            if due && let Some((actor, member)) = sc.seat_hud_close {
+            if due && let Some((actor, member, struck)) = sc.seat_hud_close {
                 let targets: Vec<[i16; 2]> = sc.seat_hud_glides.iter().map(|g| g.target).collect();
                 self.session
                     .host
                     .world
-                    .seat_battle_hud_close(actor, member, &targets);
+                    .seat_battle_hud_close(actor, member, struck, &targets);
             }
             if due {
                 for g in &sc.seat_hud_glides {
