@@ -149,12 +149,14 @@ fn the_play_page_cabinet_climbs_or_exits_by_itself() {
         }
     }
     assert!(sheet, "the NEXT GAME / PAY OUT sheet never came up");
-    // The sheet's pot numeral is the frame's own text: font cells at the
-    // ported strip layout, in the overlay draw list.
+    // The sheet draws in retail's own cells, the pot numeral among them: no
+    // font text stands in the frame beside it.
+    tick(&mut rt, 1);
     assert!(
-        overlay_quads(&mut rt) > 0,
-        "the sheet's pot numeral never reached the overlay"
+        rt.play_screen_prim_count() > 0,
+        "the sheet never reached the screen primitives"
     );
+    assert_eq!(overlay_quads(&mut rt), 0, "font text under the sheet");
     press(&mut rt, CROSS); // NEXT GAME is the default row
     let mut seated = false;
     for _ in 0..0x400 {

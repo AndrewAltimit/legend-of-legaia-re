@@ -24,7 +24,7 @@
 //! body the camera follows reads still.
 //!
 //! The simulation must match vsync for vsync (presentation only), off must
-//! draw the stored roots and poses bit for bit, and on must at least halve
+//! draw the stored roots and poses bit for bit, and on must leave a third of
 //! the stored motion's jitter and hold its 95th percentile under
 //! [`P95_BOUND`], and on screen hold a quarter of the stepped jitter with its
 //! 95th percentile under [`SCREEN_P95_BOUND`]. `LEGAIA_PROBE_OUT=<prefix>` dumps each trace as CSV.
@@ -640,7 +640,10 @@ fn check(name: &str, on: &[Vec<Sample>], off: &[Vec<Sample>]) {
             off.len(),
             "{name} slot {slot}: the fights diverged"
         );
-        let mut held = 0u64;
+        // The heading stored on the pass before the sample's, and the pass the
+        // last sample stood on with the heading it stored.
+        let mut before = None;
+        let mut pass = None;
         for (a, b) in on.iter().zip(off) {
             assert_eq!(
                 (
@@ -671,11 +674,20 @@ fn check(name: &str, on: &[Vec<Sample>], off: &[Vec<Sample>]) {
                 "{name} slot {slot} tick {}: off draws the body its node holds",
                 b.tick
             );
-            held = if b.node_yaw == b.live[3] { 0 } else { held + 1 };
+            // It trails by one pass exactly: a seat turned on two passes running
+            // is behind on both, by a different heading each.
+            if let Some((frame, yaw)) = pass
+                && frame != b.frame
+            {
+                before = Some(yaw);
+            }
+            pass = Some((b.frame, b.live[3]));
             assert!(
-                held <= b.span.max(1),
-                "{name} slot {slot} tick {}: the node held an old heading past one pass",
-                b.tick
+                b.node_yaw == b.live[3] || Some(b.node_yaw) == before,
+                "{name} slot {slot} tick {}: the node holds {} past one pass ({before:?}, {})",
+                b.tick,
+                b.node_yaw,
+                b.live[3]
             );
         }
         let (stored, stored_p95, n) = jitter(off, false);
@@ -694,10 +706,14 @@ fn check(name: &str, on: &[Vec<Sample>], off: &[Vec<Sample>]) {
             continue;
         }
         moved += 1;
+        // The fight's whole jitter, not the mean a moving vsync carries: each run
+        // averages over its own moving vsyncs, and the smooth draw's slow ones
+        // fall out of its mean. The two runs are one simulation.
+        let (smooth_all, stored_all) = (smooth * m as f32, stored * n as f32);
         assert!(
-            smooth * 2.0 <= stored,
-            "{name} slot {slot}: the smooth draw must at least halve the jitter \
-             ({smooth:.2} against {stored:.2})"
+            smooth_all * 3.0 <= stored_all,
+            "{name} slot {slot}: the smooth draw must leave a third of the jitter \
+             ({smooth_all:.0} against {stored_all:.0})"
         );
         assert!(
             ssmooth * 4.0 <= sstored && ssmooth_p95 <= SCREEN_P95_BOUND,
