@@ -53,6 +53,11 @@ error (4096ths) on console timing. Grade `capture`, on an emulator and not on ha
 | `theeder_summon_mid_cast` | Seru summon | `.731` | `.708` | `0` | `0` |
 | `nighto_summon_mid_cast` | Seru summon | `.825` | `.825` | - | `0` |
 
+The strings' own-clock sound follows the pacing. `audio-pcm.py` reads Vahn's string at `.978` (cast)
+and `.913` (core), and the Rage string at `.745` and `.985`. A still pinned to its capture's step
+(`LEGAIA_BATTLE_PARTY_STEP=0`, Noa's string among them) runs that step in those rows whatever its
+frames cost; `--own-step` drops the pin, and Noa's string then reads `.896` and `.867`.
+
 Zora's Glare runs its module's arm table, which no Mednafen recording has been read into: its arm 1
 runs step `2` where Mednafen runs `3`, the voiced work of about `428` hblanks on either side of the
 `0x1FF` rung by the machine's poll share.
