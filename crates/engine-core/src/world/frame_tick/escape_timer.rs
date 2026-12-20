@@ -163,7 +163,9 @@ impl World {
         }
         if busy {
             // Retail's busy frame returns before the phase machine and the
-            // draw; the port keeps the last readout up.
+            // draw (`j 0x801D3190` at `0x801D2F28`), so no readout shows
+            // under a conversation or a warp.
+            self.battle.escape_timer_hud = None;
             return;
         }
         let Some(mut actor) = self.battle.escape_timer_actor else {

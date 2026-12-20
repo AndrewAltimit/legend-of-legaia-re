@@ -80,8 +80,10 @@ pub struct HudInput {
     /// player object's `+0x14` / `+0x18`.
     pub player_stationary: bool,
     /// Projected screen `y` of the player (`FUN_800195A8` output `+0x2A`).
-    /// `None` when the projection was not reached because the staged load
-    /// `FUN_8003CF04` was still pending, which forces the low panel.
+    /// `None` while a scripted countdown is up: `FUN_8003CF04(list,
+    /// 0x801D2EBC)` finds the countdown's clock actor by its handler
+    /// (`0x801D0F28..0x801D0F58`) and forces the low panel without
+    /// projecting, so the readout clears the clock at the top right.
     pub projected_y: Option<i16>,
 }
 
@@ -113,8 +115,8 @@ pub fn hud_idle_frames(view_mode: i32, short_idle: bool) -> i16 {
 /// caching the player position itself. Retail installs the handler in the
 /// field band; the engine drives it from the overworld tick, where the party
 /// panel and the player marker both live. `projected_y` stays `None` there -
-/// the host has no screen projection for the player - which is retail's own
-/// staged-load path and forces the low panel.
+/// the host has no screen projection for the player - which is retail's
+/// countdown arm and forces the low panel.
 pub fn field_hud_tick(input: HudInput) -> (i16, HudDecision) {
     if input.hud_disabled || input.view_mode == 2 {
         return (input.timer, HudDecision::Suppressed);

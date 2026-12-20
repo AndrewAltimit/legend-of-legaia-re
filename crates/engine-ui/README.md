@@ -105,6 +105,8 @@ navigation logic depends on the GPU backend.
   from each host's `Mapping::prompt_label`).
 - `muscle_dome_hud` - the PROT 0977 arena overlay's HUD primitive layer: a
   table-driven textured-Gouraud-quad emitter plus the decimal readout on it.
+- `countdown_clock` - the scripted countdown's clock (`FUN_801D2EBC`'s draw
+  tail): minutes, seconds and hundredths at the top right of the stage.
 - `dialog_reading_box` - the field dialog reading box's text rows: the draw
   half of `engine-dialog::dialog_window`'s row window, scroll and typing reveal.
 - `incense_notice_box` / `tile_board_prompt` - the Incense wear-off notice

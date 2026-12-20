@@ -334,6 +334,10 @@ const cardScenes = (key, card, block) => ({
 });
 Object.assign(SCENES, cardScenes('late', CARD.late, 1), cardScenes('late4', CARD.late, 4), cardScenes('ladder', CARD.ladder, 3));
 
+/* A save made inside a scripted countdown (`4C D3`; `chitei2`'s collapse arms 2400 vsyncs): the
+ * load restarts the clock, and both hosts draw it over the field from the first frames. */
+SCENES.countdown = { make: { card: CARD.late, block: 1, scene: 'chitei2', clock: [2400, 910, 0x04C704C7] }, ticks: 900, every: 20, hold: walk };
+
 /* The overworld's placed actors: Karisto's fishing sign, and Zora's Floating Castle drifting
  * over the player on a new game's story word. */
 SCENES.overworld_sign = { scene: 'map03', viaTown: true, seat: [12650, 7350], ticks: 180, every: 30 };
@@ -751,8 +755,23 @@ async function cardToLgsf(browser, port, sc, file) {
   return r;
 }
 
+/* The escape clock's four words in a card image's block, and the block's checksum over them
+ * (`legaia_save::card::write_retail_escape_clock`, `restamp_sc_block_checksum`). */
+function armClock(card, block, [duration, threshold, flags]) {
+  const sc = card.subarray(block * 0x2000, (block + 1) * 0x2000);
+  for (const [at, word] of [[0x460, duration], [0x478, duration], [0x47c, threshold], [0x480, flags]]) sc.writeUInt32LE(word, at);
+  let sum = 0;
+  for (let i = 0; i < 0x1ffc; i += 4) sum = (sum + sc.readUInt32LE(i)) >>> 0;
+  sc.writeUInt32LE(sum, 0x1ffc);
+  return card;
+}
+
 /* A save with run rules and a bag: the page stands a New Game on its rules screen (or lands a
- * retail card's block, `card` and `block`), takes it to `sc.make.scene`, cheats the bag in and writes the LGSF both hosts then resume. */
+ * retail card's block, `card` and `block`, with `clock` armed in it), takes it to `sc.make.scene`, cheats the bag in and writes the LGSF both hosts then resume. */
+const cardImage = (make) => {
+  const card = fs.readFileSync(path.join(REPO, 'saves/library/cards', make.card));
+  return make.clock ? armClock(card, make.block, make.clock) : card;
+};
 async function makeLgsf(browser, port, sc, file) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
@@ -794,7 +813,7 @@ async function makeLgsf(browser, port, sc, file) {
     let s = '';
     for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
     return btoa(s);
-  }, { make: sc.make, pad: PAD_BIT, key: KEY, card: sc.make.card && fs.readFileSync(path.join(REPO, 'saves/library/cards', sc.make.card)).toString('base64') });
+  }, { make: sc.make, pad: PAD_BIT, key: KEY, card: sc.make.card && cardImage(sc.make).toString('base64') });
   await context.close();
   fs.writeFileSync(file, Buffer.from(b64, 'base64'));
 }

@@ -22,7 +22,7 @@
 //! resolve one.
 //!
 //! Until the page has reported one, `None` is **not** the right stand-in: in
-//! the kernel `None` is retail's staged-load arm, which forces the low row - so
+//! the kernel `None` is retail's countdown arm, which forces the low row - so
 //! passing it would park the browser's readout across the bottom of every frame
 //! while the native window keeps it at the top. The tick declares the common
 //! case instead (the player is below the dodge line), which is what the
@@ -57,14 +57,19 @@ impl LegaiaRuntime {
         // the readout must not sit over an in-game FMV.
         legaia_engine_world_views::world_map_panel_host::field_hud_suppressed(
             &h.world,
-            self.menu.is_open()
-                || self.fmv.is_open()
-                // The room screen or a party card owns the frame.
-                || self
-                    .netplay
-                    .as_ref()
-                    .is_some_and(legaia_engine_netplay::screens::screen_owns_frame),
+            self.page_panel_owns_frame(),
         )
+    }
+
+    /// A page-side panel with no `World` state behind it owns the frame.
+    fn page_panel_owns_frame(&self) -> bool {
+        self.menu.is_open()
+            || self.fmv.is_open()
+            // The room screen or a party card owns the frame.
+            || self
+                .netplay
+                .as_ref()
+                .is_some_and(legaia_engine_netplay::screens::screen_owns_frame)
     }
 
     /// Advance the HUD's idle countdown one frame.
@@ -85,8 +90,8 @@ impl LegaiaRuntime {
         let suppressed = self.field_party_hud_suppressed();
         // The page reports the lead's projected stage-Y off its own
         // view-projection each frame (`set_field_player_screen_y`); until it
-        // has, the stand-in keeps the kernel's `None` meaning "staged load
-        // pending" rather than "unknown". A reported "not projectable" is
+        // has, the stand-in keeps the kernel's `None` meaning "a scripted
+        // countdown is up" rather than "unknown". A reported "not projectable" is
         // handed over as `None`, as the native window hands it.
         let projected_y = if suppressed {
             None
@@ -180,6 +185,31 @@ impl LegaiaRuntime {
             origin,
             scale,
         )
+    }
+
+    /// The party readout (empty while its gate or its idle countdown hides
+    /// it), then a scripted countdown's clock, which has no idle gate.
+    pub(crate) fn field_hud_draws(
+        &self,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> (Vec<SpriteDraw>, Vec<TextDraw>) {
+        let (mut sprites, mut texts) = self.field_party_hud_draws(surface_w, surface_h);
+        if let (Some(assets), Some(host)) = (self.menu_assets.as_ref(), self.scene_host.host())
+            && !self.editor_hud_hidden
+        {
+            let clock = legaia_engine_screens::field_screens::countdown_clock_draws(
+                &host.world,
+                assets.font_ref(),
+                assets.chrome_rects(),
+                self.page_panel_owns_frame(),
+                surface_w.max(1),
+                surface_h.max(1),
+            );
+            sprites.extend(clock.sprites);
+            texts.extend(clock.text);
+        }
+        (sprites, texts)
     }
 
     /// This frame's HUD, split the way the page's overlay JSON wants it:

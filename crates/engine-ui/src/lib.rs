@@ -62,6 +62,7 @@ mod battle_timed_fight_strip;
 mod battle_tutorial_box;
 pub mod boot_logos;
 pub mod cast_theeder;
+pub mod countdown_clock;
 pub mod dance;
 mod dialog_reading_box;
 pub mod expansion_modes;

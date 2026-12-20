@@ -24,11 +24,16 @@ pub const SEPARATOR_GLYPH_LPAREN: u8 = 7;
 pub const SEPARATOR_GLYPH_RPAREN: u8 = 8;
 /// Separator glyph `9`: `:`.
 pub const SEPARATOR_GLYPH_COLON: u8 = 9;
+/// Separator glyph `0xA`: `'`, after the countdown clock's minutes
+/// (`FUN_801D2EBC`, `li a0,0xa` at `0x801D30FC`).
+pub const SEPARATOR_GLYPH_MINUTE: u8 = 0x0A;
+/// Separator glyph `0xB`: `"`, after its seconds (`0x801D3120`).
+pub const SEPARATOR_GLYPH_SECOND: u8 = 0x0B;
 /// Separator glyph `0xD`: `.`.
 pub const SEPARATOR_GLYPH_DOT: u8 = 0x0D;
 
 /// The character a separator-glyph id draws, or `None` for an id outside
-/// the five the corpus pins as text. The arrows (`4` / `5`) have no font
+/// the seven the corpus pins as text. The arrows (`4` / `5`) have no font
 /// character: they draw only off the glyph page
 /// ([`legaia_font::sprite_cell_ids::SEPARATOR`]).
 pub fn separator_glyph_char(glyph: u8) -> Option<char> {
@@ -37,6 +42,8 @@ pub fn separator_glyph_char(glyph: u8) -> Option<char> {
         SEPARATOR_GLYPH_LPAREN => Some('('),
         SEPARATOR_GLYPH_RPAREN => Some(')'),
         SEPARATOR_GLYPH_COLON => Some(':'),
+        SEPARATOR_GLYPH_MINUTE => Some('\''),
+        SEPARATOR_GLYPH_SECOND => Some('"'),
         SEPARATOR_GLYPH_DOT => Some('.'),
         _ => None,
     }

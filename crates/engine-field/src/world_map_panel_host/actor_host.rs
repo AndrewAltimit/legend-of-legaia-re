@@ -807,7 +807,7 @@ impl PanelActorHost {
     /// suppress mask is the packed D-pad, so a raw word suppresses nothing.
     ///
     /// `projected_y` is `None` when the host has no screen projection for the
-    /// player, which is retail's own staged-load path and forces the low panel.
+    /// player, which is retail's countdown arm and forces the low panel.
     pub fn tick_party_hud(
         &mut self,
         hud_disabled: bool,

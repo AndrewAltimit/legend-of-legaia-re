@@ -410,7 +410,7 @@ impl LegaiaRuntime {
         // `battle`, and empty whenever anything else owns the screen
         // ([`crate::play_field_hud`]).
         let (mut field_hud_sprites, mut field_hud_texts) =
-            self.field_party_hud_draws(surface_w, surface_h);
+            self.field_hud_draws(surface_w, surface_h);
         // The widescreen UI layout (`legaia_engine_ui::ui_layout`): the
         // readout's plates and names move as one family, before the
         // over-the-head badges below join its text list.

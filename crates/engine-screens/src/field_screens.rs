@@ -314,13 +314,16 @@ pub fn field_party_hud_rearm(
 /// d-pad of the word the world was handed this tick (`World::input` - not a
 /// host's held keys, which would keep the HUD hidden while the world itself
 /// was fed a neutral pad), the player's position for the stationary compare,
-/// and the host's `suppressed` answer and projected stage `y`.
+/// and the host's `suppressed` answer and projected stage `y`. A live
+/// countdown clock takes the projection's place: its actor on the list forces
+/// the low row (`0x801D0F28..0x801D0F58`), clear of the clock.
 pub fn field_party_hud_tick(
     hud: &mut legaia_engine_field::world_map_panel_host::FieldPartyHud,
     world: &World,
     suppressed: bool,
     projected_y: Option<i16>,
 ) {
+    let projected_y = projected_y.filter(|_| world.battle.escape_timer_actor.is_none());
     let view_mode = legaia_engine_world_views::world_map_panel_host::field_hud_view_mode(world);
     let pad = legaia_engine_field::world_map_panel_host::packed_pad(world.input.pad());
     let player_pos = world
@@ -389,6 +392,46 @@ pub fn field_window_stage_draws(
         legaia_engine_ui::text_lines::FLOOR_WINDOW_MARKED_INK,
     ));
     stage
+}
+
+/// The clock of a scripted countdown (field-VM op `4C D3`: `chitei2`'s
+/// 40-second escape, the Floating Castle's `taiku` runs), in surface pixels.
+/// Empty with no countdown armed, on the passes its tick sits out (a
+/// conversation, a warp, the pad hold after a landing), while the field
+/// overlay that draws it is not resident (a battle, the battle intro, the
+/// map display) and under a host's own full-frame panel (`panel_owns_frame`:
+/// the pause menu, a movie), when the field's actor walk does not run.
+///
+/// Both hosts append it to the party readout, so the widescreen UI layout
+/// places the two with one rule set.
+pub fn countdown_clock_draws(
+    world: &World,
+    font: &legaia_font::Font,
+    chrome: Option<&SaveMenuAtlasRects>,
+    panel_owns_frame: bool,
+    surface_w: u32,
+    surface_h: u32,
+) -> BattleHudDraws {
+    use legaia_engine_field::escape_timer::COUNTDOWN_HUD_POS;
+    let Some((minutes, seconds, hundredths, ink)) = world.battle.escape_timer_hud else {
+        return BattleHudDraws::default();
+    };
+    if panel_owns_frame
+        || !legaia_engine_world_views::world_map_panel_host::field_hud_resident(world)
+    {
+        return BattleHudDraws::default();
+    }
+    let (origin, scale) = legaia_engine_ui::pause_menu::stage_transform(surface_w, surface_h);
+    let (x, y) = COUNTDOWN_HUD_POS;
+    legaia_engine_ui::countdown_clock::countdown_clock_draws_for(
+        font,
+        chrome,
+        (minutes, seconds, hundredths),
+        (i32::from(x), i32::from(y)),
+        ink as u8,
+        origin,
+        scale,
+    )
 }
 
 /// The opening cutscene's narration in the retail 320x240 stage: the
