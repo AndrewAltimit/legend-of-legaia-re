@@ -41,14 +41,14 @@ fn streams(cpu: &legaia_engine_render::MeshCpuCopy) -> MeshStreams<'_> {
     }
 }
 
-/// The mesh draws' part of a frame's table of `ot_len` buckets. `stage` is
+/// The mesh draws' part of a frame's table of `ot_len` buckets. `nclip`
+/// holds the textured and the untextured draws' winding words, and `stage` is
 /// the battle stage's textured and untextured meshes, whose faces the leaves
 /// test against the display before they link.
 pub(super) fn price_scene_draws(
     draws: &[SceneDraw<'_>],
     color_draws: &[ColorSceneDraw<'_>],
-    nclip: &[(usize, u32)],
-    color_nclip: &[(usize, u32)],
+    nclip: [&[(usize, u32)]; 2],
     frame_word: u32,
     ot_len: u32,
     skip: (&[usize], &[usize]),
@@ -68,7 +68,7 @@ pub(super) fn price_scene_draws(
                 &mut cost,
                 streams(cpu),
                 &m,
-                faces_of(nclip, i, frame_word),
+                faces_of(nclip[0], i, frame_word),
                 tested(cpu, 0),
             );
         }
@@ -83,7 +83,7 @@ pub(super) fn price_scene_draws(
                 &mut cost,
                 streams(cpu),
                 &m,
-                faces_of(color_nclip, i, frame_word),
+                faces_of(nclip[1], i, frame_word),
                 tested(cpu, 1),
             );
         }

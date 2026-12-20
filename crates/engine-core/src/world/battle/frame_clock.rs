@@ -1002,7 +1002,7 @@ impl World {
             walker: self.effect_walk_counts(),
             // The results sequencer's heavy passes link nothing and hold
             // no decode: their work is the pass's own
-            // (`World::stage_victory_sequencer_work`, PCSX-Redux's timing).
+            // (`World::stage_victory_sequencer_work`).
             extra_cycles: self.battle.me_decode_cycles
                 + wash
                 + u64::from(self.battle.sequencer_work) * 2152,
@@ -5383,6 +5383,64 @@ mod tests {
             price(CdTiming::PcsxRedux, true).0,
             price(CdTiming::PcsxRedux, false).0
         );
+    }
+
+    /// The arts queue builder is paid for by the pass that leaves `0x0C` on a
+    /// console's and Mednafen's timing, and by the one that arrives there on
+    /// PCSX-Redux's.
+    #[test]
+    fn the_queue_builder_is_charged_to_the_pass_that_runs_the_seed() {
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        for (timing, arriving) in [
+            (CdTiming::PcsxRedux, true),
+            (CdTiming::Mednafen, false),
+            (CdTiming::Console, false),
+        ] {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.toggles.battle_cd_timing = timing;
+            w.battle.queue_build = Some(legaia_art::BuilderWalk {
+                groups: 400,
+                missed: 300,
+                matched: 40,
+                full: 2,
+            });
+            w.battle_ctx.action_state = 0x0A;
+            w.push_frame_cost(None);
+            assert!(w.battle.queue_build.is_some());
+            w.battle_ctx.action_state = 0x0C;
+            w.push_frame_cost(None);
+            assert_eq!(w.battle.queue_build.is_none(), arriving, "{timing:?}");
+            w.battle_ctx.action_state = 0x14;
+            w.push_frame_cost(None);
+            assert!(w.battle.queue_build.is_none(), "{timing:?}");
+        }
+    }
+
+    /// Glare's band runs on its own frames' cost on a console's clock and on
+    /// its step table on PCSX-Redux's; another capture cast keeps its table
+    /// on both.
+    #[test]
+    fn a_capture_band_is_priced_on_a_consoles_clock_alone() {
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        let priced = |timing: CdTiming, spell: u8, own: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.battle_ctx.action_state = 0x70;
+            w.casting.capture_spell = Some(spell);
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_poly_frame_cost = true;
+            w.toggles.battle_console_frame_cost = true;
+            w.toggles.battle_summon_own_cost = own;
+            w.note_linked_polys(2600);
+            w.note_derived_units(Default::default());
+            w.capture_band_priced()
+        };
+        assert!(priced(CdTiming::Mednafen, 0x3C, true));
+        assert!(priced(CdTiming::Console, 0x3C, true));
+        assert!(!priced(CdTiming::PcsxRedux, 0x3C, true));
+        assert!(!priced(CdTiming::Console, 0x3C, false));
+        assert!(!priced(CdTiming::Console, 0x6E, true));
     }
 
     /// A pass waits on the table built before the one its census counted.

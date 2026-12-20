@@ -320,8 +320,7 @@ impl PlayWindowApp {
             let mut c = super::redraw_gpu_cost::price_scene_draws(
                 &draws,
                 &color_draws,
-                &nclip_marks,
-                &color_nclip_marks,
+                [&nclip_marks, &color_nclip_marks],
                 frame_word,
                 self.gpu_cost_ot_len(),
                 skip,
