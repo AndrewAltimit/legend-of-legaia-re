@@ -55,6 +55,7 @@ differed.
 |---|---|
 | A primitive's edge is exactly on a pixel row's centre | A screen primitive's corner on the PSX canvas sits exactly on a row's centre; the canvas's rule hands the tie to the row under the GPU's, drawing every sprite a row low. The 3D pass on the native target meets the same tie on every flat edge (`PSX_NATIVE_TIE_ROWS`) |
 | An offset is finer than the rasteriser's grid | A tie nudge finer than SwiftShader's sub-pixel grid is no nudge there; see the next row |
+| A widened PSX frame loses the packet rules | A screen primitive's packet (its corners, texels and colours for the GPU's integer interpolation) counts the columns of the widened target, `320` times the widening, on both hosts. The window gave a widened frame no packets and moved corners by half a `320`-column pixel, the page measured its canvas as `320` wide, and the page's widening was the ratio asked for (`1.3333`), not its canvas's (`426 / 320`): `4%` of the battle intro's shards at 16:9 |
 | Screen primitives follow the opposite fill rule | The screen primitives draw upside down into a copy of the frame that is flipped back, the window's rule on every edge, slanted ones and a rotated quad's seam included |
 | The scene pass follows the opposite fill rule | The scene pass and the single-mesh draw draw upside down into a copy as the screen primitives do |
 | A texel boundary falls on a pixel centre | Snapped corners and byte UVs put a texel boundary on many pixel centres; both hosts read `PSX_TEXEL_TIE_BIAS` past the half texel |
@@ -66,6 +67,7 @@ differed.
 |---|---|
 | The page leaves a GL face-winding state changed | `TmdRenderer.render` restores `gl.frontFace` after the dance hall's cull: the scene pass reads `gl_FrontFacing` for retail's NCLIP and states no winding, so a left-behind `CW` drops the field's ground for the session |
 | The actor watermark is set too early | The env / actor watermark is set after the stage (`push_actors`), so the ground grid and the slot-1 ribbon take ambient occlusion |
+| A venue's walk ground is wound as its builder left it | The dance hall bakes its ground through `field_ground::render_indices`, which turns the cells onto the scene meshes' winding: the hall culls back faces, and the page's copy lost the floor panels beside the stage, seen from 21:9 |
 | Ambient occlusion runs on one host only | Ambient occlusion in the minigame venues: both ask `ssao_scope::ssao_applies` |
 | A draw path keeps the last frame's lights | `TmdRenderer.render` stages its own lighting packet, as `renderAssembled` does: without it a venue draws under the last field frame's lamps |
 | A venue is lit off normals the window does not have | A minigame venue is lit by its faces (the window uploads zero normals), and the dance hall by its meshes' own (`play_mg_dance_env_normals`, `play_mg_dance_marker_normals`) |

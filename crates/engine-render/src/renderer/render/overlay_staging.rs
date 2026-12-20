@@ -266,17 +266,20 @@ impl Renderer {
         let mut packets: Vec<QuadPacket> = Vec::new();
         if snap >= 1.5 {
             // The quad's packet, for the fragment's integer interpolation.
-            // The biases below serve a quad that has none.
-            if self.target_size() == (w, h) {
-                packets.extend(geo.vertices.chunks(4).map(|q| quad_packet(q, w, h)));
+            // The biases below serve a quad that has none. A widened view's
+            // stage is as wide as its viewport (`psx_stage_w`), and the
+            // packets count its columns where that viewport is the target.
+            let view_w = (w as f32 * widen).round() as u32;
+            if self.target_size() == (view_w, h) {
+                packets.extend(geo.vertices.chunks(4).map(|q| quad_packet(q, view_w, h)));
             }
             let pcsx = snap >= 2.5;
             // The sample point of `psx_native_centre_rule`: the console's
             // integer point, or the PCSX-Redux span's.
             let dx = if pcsx {
-                -(1.0 - 2.0 / 256.0) / w as f32
+                -(1.0 - 2.0 / 256.0) / view_w as f32
             } else {
-                1.0 / w as f32
+                1.0 / view_w as f32
             };
             let dy = 1.0 / h as f32;
             for quad in geo.vertices.chunks_mut(4) {
@@ -287,7 +290,7 @@ impl Renderer {
                     && quad.len() == 4
                 {
                     // Half a pixel's step along the top edge, the row's.
-                    let px = (quad[1].pos[0] - quad[0].pos[0]) * w as f32 * 0.5;
+                    let px = (quad[1].pos[0] - quad[0].pos[0]) * view_w as f32 * 0.5;
                     if px.abs() > f32::EPSILON {
                         [
                             0.5 * (quad[1].uv[0] - quad[0].uv[0]) / px + PCSX_TEXEL_NUDGE,

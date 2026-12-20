@@ -377,6 +377,11 @@ mod widescreen_host_parity {
                     (native_aspect - page_aspect).abs() < 0.004,
                     "{what}: projection {native_aspect} vs {page_aspect}"
                 );
+                assert!(
+                    page_widen == 1.0
+                        || (page_widen * (ch * 4 / 3) as f32 - cw as f32).abs() < 0.01,
+                    "{what}: the page widens by its canvas's whole width"
+                );
                 assert_eq!(
                     widescreen::cull_widen(native_widen),
                     widescreen::cull_widen(page_widen),

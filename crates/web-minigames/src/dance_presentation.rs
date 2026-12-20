@@ -335,14 +335,15 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
         .filter(|h| !h.indices.is_empty())
     {
         let base = (out.positions.len() / 3) as u32;
-        for p in &hf.positions {
-            // Ground sinks below the env floor art (`GROUND_SINK`) - the
-            // stage floor and the walk grid share one plane.
-            let y = p[1] + legaia_engine_scene::coplanar_draws::GROUND_SINK;
-            out.positions.push(p[0] - origin.0);
+        // The kernels the window's ground runs (`heightfield_to_vram_mesh`):
+        // the sink below the env floor art, which shares its plane, and the
+        // winding turned onto the scene meshes' side, or the hall's cull
+        // drops every cell of it.
+        for [x, y, z] in legaia_engine_scene::field_ground::render_positions(&hf) {
+            out.positions.push(x - origin.0);
             out.positions.push(y - origin.1);
-            out.positions.push(p[2] - origin.2);
-            out.local.extend_from_slice(&[p[0], y, p[2]]);
+            out.positions.push(z - origin.2);
+            out.local.extend_from_slice(&[x, y, z]);
             out.normals.extend_from_slice(&[0.0; 3]);
         }
         for uv in &hf.uvs {
@@ -351,7 +352,7 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
         }
         for ct in &hf.cba_tsb {
             out.cba_tsb.push(ct[0] as u32);
-            out.cba_tsb.push(ct[1] as u32);
+            out.cba_tsb.push(u32::from(ct[1]));
         }
         // The heightfield carries its own per-vertex modulation triple
         // (`field_objects::GROUND_PRIM_COLOR`, the neutral byte), parallel to
@@ -360,7 +361,11 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
         for c in &hf.colors {
             out.flat.extend_from_slice(&[c[0], c[1], c[2], 255]);
         }
-        out.indices.extend(hf.indices.iter().map(|i| i + base));
+        out.indices.extend(
+            legaia_engine_scene::field_ground::render_indices(&hf)
+                .iter()
+                .map(|i| i + base),
+        );
         out.records.push(DanceRecord {
             rank: venue.draws.len(),
             first_vertex: base,
