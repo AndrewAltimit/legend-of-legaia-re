@@ -2313,8 +2313,17 @@ impl LauncherApp {
             // row's value (its width follows *Aspect*); a screenshot keeps
             // the 4:3 value whatever desktop it runs on.
             let game_at = window_placement::restore(window_placement::Which::Game, evl);
-            if let Some(r) = window_placement::screen_ratio(game_at, evl) {
-                launcher::set_screen_ratio((r * 1000.0).round() as u32, 1000);
+            if let Some(m) = window_placement::screen(game_at, evl) {
+                launcher::set_screen_ratio(m.width, m.height);
+                // No options saved yet: the size is nobody's choice, so it
+                // fits the screen. Saved now: the game reads the file.
+                if !Path::new(launcher::OPTIONS_FILE).exists()
+                    && let Some(step) =
+                        launcher::first_start_window_scale((m.width, m.height), m.scale)
+                {
+                    self.options.window_scale = step;
+                    self.save_options();
+                }
             }
         }
         if let Some((w, h)) = std::env::var(SIZE_ENV)

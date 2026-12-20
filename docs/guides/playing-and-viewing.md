@@ -670,7 +670,7 @@ matching option of `play-window` in a terminal.
 | Option | What it does | Default | In game |
 |---|---|---|---|
 | Fullscreen | Fill the screen with a borderless window. | off | `F11`, `Alt`+`Enter` |
-| Window size | The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as *Aspect* draws the picture. Dragging its edge still resizes it. | 720 lines (1280x720 on a 16:9 screen) | - |
+| Window size | The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as *Aspect* draws the picture. Dragging its edge still resizes it. | 720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100% | - |
 | Pixel-exact scaling | Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit. | off | - |
 | Aspect | Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window. | Match window | - |
 | Resolution | Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it. | Window | - |
@@ -901,7 +901,9 @@ for a single session.
 ### Window size and scaling
 
 *Window size* is a multiple of the PlayStation's 240 lines (`--window-scale
-2..6`). The default is 3, which is 720 lines. The width follows *Aspect*:
+2..6`). The default is 3, which is 720 lines; the launcher's first start on a
+1440p or 4K screen that the desktop leaves at 100% picks 4 or 6, so the game
+does not open as a small window there. The width follows *Aspect*:
 960x720 at 4:3, 1280x720 at 16:9, and with *Match window* the shape of your
 screen, between 4:3 and 21:9.
 

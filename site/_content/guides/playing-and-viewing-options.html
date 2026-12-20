@@ -27,7 +27,7 @@
     <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>In game</th></tr></thead>
     <tbody>
       <tr><td>Fullscreen</td><td>Fill the screen with a borderless window.</td><td>off</td><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td></tr>
-      <tr><td>Window size</td><td>The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as <em>Aspect</em> draws the picture. Dragging its edge still resizes it.</td><td>720 lines (1280x720 on a 16:9 screen)</td><td>-</td></tr>
+      <tr><td>Window size</td><td>The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as <em>Aspect</em> draws the picture. Dragging its edge still resizes it.</td><td>720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100%</td><td>-</td></tr>
       <tr><td>Pixel-exact scaling</td><td>Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit.</td><td>off</td><td>-</td></tr>
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
@@ -246,7 +246,7 @@
   </ul>
 
   <h3 id="window-size">Window size and scaling</h3>
-  <p><em>Window size</em> is a multiple of the PlayStation's 240 lines (<code>--window-scale 2..6</code>). The default is 3, which is 720 lines. The width follows <em>Aspect</em>: 960x720 at 4:3, 1280x720 at 16:9, and with <em>Match window</em> the shape of your screen, between 4:3 and 21:9.</p>
+  <p><em>Window size</em> is a multiple of the PlayStation's 240 lines (<code>--window-scale 2..6</code>). The default is 3, which is 720 lines; the launcher's first start on a 1440p or 4K screen that the desktop leaves at 100% picks 4 or 6, so the game does not open as a small window there. The width follows <em>Aspect</em>: 960x720 at 4:3, 1280x720 at 16:9, and with <em>Match window</em> the shape of your screen, between 4:3 and 21:9.</p>
   <p>The picture is drawn in whole steps of 320x240 so that text stays sharp. If the window is slightly too small for a step, the picture is drawn at that step and shrunk by a few percent to fit. This happens, for example, when a 960x720 window opens at about 960x699 on a 768-pixel-tall screen. <em>Pixel-exact scaling</em> turns the shrinking off, so that every pixel has the same size and the rest of the window is black. The PlayStation pixel look always works that way.</p>
 
   <h3 id="saved-chain-arts">The saved-chain Arts list</h3>

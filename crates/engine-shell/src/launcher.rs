@@ -2503,6 +2503,18 @@ pub fn game_window_size(
     [w, h]
 }
 
+/// The *Window size* step of a first start on a monitor of `physical` pixels
+/// at desktop scale `scale_factor`, `None` to leave the default. The default
+/// 720 lines are a ninth of a 4K screen the desktop leaves at 100%, so a
+/// large unscaled monitor (the one the launcher opens doubled on) takes the
+/// tallest step within seven tenths of it.
+pub fn first_start_window_scale(physical: (u32, u32), scale_factor: f64) -> Option<u8> {
+    legaia_app_theme::placement::large_unscaled(physical, scale_factor).then(|| {
+        let steps = physical.1 * 7 / 10 / 240;
+        (steps as u8).clamp(WINDOW_SCALES.0, WINDOW_SCALES.1)
+    })
+}
+
 /// The *Aspect* the game will draw at: `--retail` pins the original 4:3.
 fn effective_aspect(
     opts: &legaia_engine_menus::options::OptionsState,
@@ -3669,6 +3681,18 @@ mod tests {
         assert_eq!(size(3, A::MatchWindow, Some(0.5)), [960, 720]);
         assert_eq!(size(4, A::Wide16x9, None), [1707, 960]);
         assert_eq!(size(9, A::Original, None), [1920, 1440], "the step clamps");
+    }
+
+    /// A first start opens a window a player can read on a large monitor
+    /// left at 100%, and the default everywhere else.
+    #[test]
+    fn a_first_start_sizes_the_game_to_a_large_unscaled_monitor() {
+        use super::first_start_window_scale as first;
+        assert_eq!(first((1920, 1080), 1.0), None);
+        assert_eq!(first((3840, 2160), 2.0), None, "the desktop scales it");
+        assert_eq!(first((2560, 1440), 1.0), Some(4));
+        assert_eq!(first((3840, 2160), 1.0), Some(6));
+        assert_eq!(first((5120, 2880), 1.0), Some(6), "the widest step");
     }
 
     /// The launcher sees the game's window-up line however the pipe cuts
