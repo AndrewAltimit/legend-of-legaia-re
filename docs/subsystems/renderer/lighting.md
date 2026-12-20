@@ -167,11 +167,29 @@ frames in that film match retail's to the pixel.
 Port: `engine-world-views::battle_draws::shade_battle_lit_rows`, on both hosts,
 for the live body and its after-images.
 
-Not modelled: entry 2 of the effect-model library (`etmd.dat`, flags `0x12`) is
-also a light-source model. `FUN_8001ADA4` loads a matrix folded with the part's
-rotation for it, which would then stay for Gala's weapon. Effect codes `0x25`
-to `0x28` draw it, and the one move-power record that names them is record 3
-(actions `0x06`, `0xCC`, `0xEC`).
+#### The lit effect model
+
+Entry 2 of the effect-model library (`etmd.dat`, flags `0x12`) is also a
+light-source model. `FUN_8001ADA4` loads a matrix folded with the part's
+rotation for it (`0x8001B36C`), which would then stay for Gala's weapon. The
+port draws the model at its neutral colour and leaves the battle's matrix
+alone. No shipped action draws it, so no frame of the game shows the
+difference:
+
+| Way to spawn a part | What the disc holds |
+|---|---|
+| Prototype table `0x801F6324` | codes `0x25..=0x28` are the only ones whose record names model `2` |
+| Clip effect scripts | none of those codes, over every monster's, party member's and summoned creature's clips (`actor-formats/tests/effect_script_codes_real.rs`) |
+| Cue groups `0x801F6470` | none of those codes |
+| Cast and summon modules' own spawn records | none on model `2` |
+| Move-power records | record 3 names `0x27` and `0x28` |
+
+Record 3 belongs to action `0x06`. The map `0x801F4E63` is `0x80` bytes long, so
+the byte `3` that ids `0xCC` and `0xEC` would read lies in the table behind it,
+past the end of the spell table as well. No monster's spell list holds an id
+under `0x25`, the AI's own picks (`FUN_801E9FD4`) store other literals, and a
+party member casts ids from `0x81` up. Action `0x06` can therefore only be
+written in by hand. Grade `disassembly` + disc bytes.
 
 ## The baked colour word and the depth cue
 
