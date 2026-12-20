@@ -232,6 +232,11 @@ pub struct BakaCabinet {
     pub(super) match_phase: i32,
     /// `DAT_801DBED4` - suppresses the arena + HUD passes.
     pub(super) suppress_scene: bool,
+    /// The player block's visibility word (`0x801DBFBC + 0x9C`): the round
+    /// setup raises it (`0x801CFFF0`), the banner's first beat clears it on a
+    /// secret opponent's first round (`0x801D027C`) and the camera spin
+    /// raises it again (`0x801D0360`).
+    pub(super) player_shown: bool,
     /// `DAT_801DBEC0` - the screen-shake amplitude.
     pub(super) shake: i32,
     /// `DAT_801DBEAC` - the screen wash's gate: the epilogue arms the wash
@@ -291,6 +296,7 @@ impl BakaCabinet {
             round: 0,
             match_phase: 0,
             suppress_scene: false,
+            player_shown: false,
             shake: 0,
             wash_gate: 0,
             wash_rgb: 0,
@@ -321,12 +327,23 @@ impl BakaCabinet {
     /// fight itself enters: state [`ST_DUEL`], match phase active.
     pub fn enter_duel(&mut self) {
         self.state = ST_DUEL;
+        self.player_shown = true;
         self.match_phase = 2;
         self.state_timer = 0;
     }
 
     pub fn state(&self) -> u32 {
         self.state
+    }
+
+    /// The player block's visibility word.
+    pub fn player_shown(&self) -> bool {
+        self.player_shown
+    }
+
+    /// The scene suppress `0x801DBED4`.
+    pub fn scene_suppressed(&self) -> bool {
+        self.suppress_scene
     }
 
     /// Stand the machine on `state` with a zero state timer, for a test that
@@ -463,7 +480,7 @@ impl BakaCabinet {
     /// Every scalar the cabinet keeps, beside the overlay word it mirrors
     /// (all words but the secret override, a halfword): the view the retail
     /// kernel differential reads the machine through.
-    pub fn retail_words(&self) -> [(u32, i32); 31] {
+    pub fn retail_words(&self) -> [(u32, i32); 32] {
         [
             (0x801D_BF44, self.state as i32),
             (0x801D_C128, self.scene_timer),
@@ -489,6 +506,7 @@ impl BakaCabinet {
             (0x801D_BF8C, self.round),
             (0x801D_BF78, self.match_phase),
             (0x801D_BED4, i32::from(self.suppress_scene)),
+            (0x801D_C058, i32::from(self.player_shown)),
             (0x801D_BEC0, self.shake),
             (0x801D_BF58, self.max_streak),
             (0x801D_BF28, self.perfect_matches),

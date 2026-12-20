@@ -255,7 +255,12 @@ The dispatcher carries two draw flags in registers, both entering at `0`:
 | `s4` | the **arena pass** (the four walls, through `FUN_801D6BB8` / `FUN_801D6D60`) | clear in `0x00`..`0x02`, `0x66`, `0xFB` / `0xFD` / `0xFE` (the last two clear it explicitly) and the exit state |
 | `s7` | the **HUD pass** (`FUN_801D2AFC`) | raised only in `0x36`, `0x37`, `0x38`, `0x64`, `0x65`, `0x6E`, `0x96`, `0x97` |
 
-The tally screen and the "NEXT GAME / PAY OUT" menu draw no duel HUD. `DAT_801DBED4` also suppresses both passes. Port: `baka_cabinet::{draws_arena, draws_hud}`. **Confirmed.**
+The tally screen and the "NEXT GAME / PAY OUT" menu draw no duel HUD. `DAT_801DBED4` also suppresses both passes, and while it is up the fighter tick sets the player actor's hide bit and returns ahead of its shadow (`0x801D4014..0x801D4040`). So the opponent stands alone on black from a lost match's wipe through "GAME OVER", and through a secret challenger's announcement. Port: `baka_cabinet::{draws_arena, draws_hud}` into `CabinetFrame`, whose `draw_arena` the scene reads, and `BakaFight::player_hidden`. **Confirmed.**
+
+Two smaller gates shape the same picture:
+
+- The epilogue skips the floor grid while the camera pitch `0x8007B790` is below `-0x4F` (`0x801D20B4..0x801D20D8`), where the camera looks up from under it. Noa's and Gala's special-commit glides go to `-0xB4` and `-0x8C`; the pool of light stays. Port: `baka_duel::floor_drawn_at`.
+- A secret opponent's first round clears the player block's visibility word `+0x9C` at the banner's first beat (`0x801D027C`), so the camera climbs the challenger alone; the spin's first pass raises it again (`0x801D0360`). The player's shadow keeps drawing through it, the scene suppress aside. Port: `BakaCabinet::player_shown`.
 
 <a id="the-cabinets-pad-masks"></a>
 ### Pad masks

@@ -126,6 +126,17 @@ pub const OPPONENT_SPECIAL_GLIDE: [i16; 20] = [
     0, 0,
 ];
 
+/// The lowest camera pitch the arena's floor grid is drawn at
+/// (`slti v0,v0,-0x4f` at `0x801D20C0`).
+pub const FLOOR_MIN_PITCH: i16 = -0x4F;
+
+/// Whether the arena pass draws the floor grid at camera pitch `pitch`.
+///
+/// PORT: FUN_801CF388 (`0x801D20B4..0x801D20D8`)
+pub fn floor_drawn_at(pitch: i16) -> bool {
+    pitch >= FLOOR_MIN_PITCH
+}
+
 /// Runtime VA of the player's special-commit camera table: `0x20`-byte rows
 /// indexed by the fighter actor's `+0x5A` (`sll v1,s8,0x5` at `0x801D4654`),
 /// each four 8-byte rows - angle targets, angle steps, eye targets, eye
@@ -326,6 +337,14 @@ impl DuelCamera {
     /// The live ten globals.
     pub fn globals(&self) -> RetailCamGlobals {
         self.globals
+    }
+
+    /// Whether the epilogue draws the floor grid this frame: it skips
+    /// `FUN_801CEB84` while the camera looks up from below the floor, its
+    /// pitch `0x8007B790` under [`FLOOR_MIN_PITCH`]. Noa's and Gala's
+    /// special-commit glides go there (`-0xB4` and `-0x8C`).
+    pub fn floor_drawn(&self) -> bool {
+        floor_drawn_at(self.globals.0[0] as i16)
     }
 
     /// Whether a spin or glide is still moving the camera.

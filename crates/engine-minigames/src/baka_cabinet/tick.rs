@@ -150,6 +150,7 @@ impl BakaCabinet {
                 // The banner clock `DAT_801DC128` restarts with every round
                 // (`0x801D0188`).
                 self.scene_timer = 0;
+                self.player_shown = true;
                 self.state = ST_ROUND_BANNER_A;
             }
             // Each banner arm calls `FUN_801D5C7C(DAT_801DC128)` and then
@@ -158,6 +159,11 @@ impl BakaCabinet {
             ST_ROUND_BANNER_A => {
                 f.round_banner = Some(self.scene_timer);
                 self.scene_timer += step;
+                // The challenger's camera intro is over the challenger alone
+                // (`0x801D01F4..0x801D0208`).
+                if self.secret != SecretOpponent::None && self.round == 0 {
+                    self.player_shown = false;
+                }
                 self.state = ST_ROUND_BANNER_B;
             }
             ST_ROUND_BANNER_B => {
@@ -176,6 +182,7 @@ impl BakaCabinet {
                 self.wash_gate = 0;
                 self.wash_latch = 0;
                 self.suppress_scene = false;
+                self.player_shown = true;
                 f.round_banner = Some(self.scene_timer);
                 self.scene_timer += step;
                 if !input.camera_hold {

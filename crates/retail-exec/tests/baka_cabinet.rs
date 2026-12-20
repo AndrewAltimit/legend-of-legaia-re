@@ -28,7 +28,7 @@ use legaia_engine_minigames::baka_cabinet::{
     ST_ROUND_BANNER_A, ST_ROUND_BANNER_B, ST_ROUND_BANNER_C, ST_ROUND_SETUP, SecretOpponent,
     WIDGET_PLAYER_SELECT, cabinet_rumble,
 };
-use legaia_engine_minigames::baka_duel::DuelCamera;
+use legaia_engine_minigames::baka_duel::{DuelCamera, floor_drawn_at};
 use psx_retail_exec::Stop;
 
 const OVERLAY_BASE: u32 = 0x801C_E818;
@@ -75,6 +75,9 @@ const WASH: u32 = 0x8004_695C;
 /// The arena pass's first wall (`0x801D20AC`) and the HUD pass (`0x801D21A4`).
 const ARENA: u32 = 0x801D_6BB8;
 const HUD: u32 = 0x801D_2AFC;
+/// The floor grid (`0x801D20D8`) and the camera pitch that gates it.
+const FLOOR_GRID: u32 = 0x801C_EB84;
+const CAMERA_PITCH: u32 = 0x8007_B790;
 
 /// Each logged call: the callee and its first three arguments.
 type CallLog = Vec<(u32, [u32; 3])>;
@@ -145,6 +148,7 @@ fn the_cabinet_runs_sessions_as_retail_does() {
         SCREEN_FADE,
         WASH,
         ARENA,
+        FLOOR_GRID,
         HUD,
     ] {
         let calls = calls.clone();
@@ -156,6 +160,8 @@ fn the_cabinet_runs_sessions_as_retail_does() {
         });
     }
     let mut called = [0usize; 6];
+    // Arena frames without and with the floor.
+    let mut floors = [0usize; 2];
     // The duel's and the drive's perturbations draw from their own stream, so
     // the pad stream the sessions' routes hang on stays the one it was.
     let mut aux = Rng(0x5348_414B);
@@ -313,6 +319,9 @@ fn the_cabinet_runs_sessions_as_retail_does() {
             cpu.mem.wr32(EVENTS_VIBRATION_OFF, u32::from(vibration_off));
             cpu.mem.wr32(LEVELS, levels[0] as u32);
             cpu.mem.wr32(LEVELS + 4, levels[1] as u32);
+            // The camera pitch the epilogue's floor test reads.
+            let pitch = aux.below(0x120) as i32 - 0xE0;
+            cpu.mem.wr16(CAMERA_PITCH, pitch as u16);
             // The combat ticks' pause gate, up most frames.
             let pause_ready = rng.below(3) != 0;
             cpu.mem.wr32(PAUSE_GATE, u32::from(pause_ready));
@@ -451,6 +460,15 @@ fn the_cabinet_runs_sessions_as_retail_does() {
                 "screen wash, {at}"
             );
             assert_eq!(!args(ARENA).is_empty(), f.draw_arena, "arena pass, {at}");
+            // The floor grid under it, unless the camera looks up from below.
+            let pitch = cpu.mem.rd16(CAMERA_PITCH) as i16;
+            let floor = f.draw_arena && floor_drawn_at(pitch);
+            assert_eq!(
+                args(FLOOR_GRID).len(),
+                usize::from(floor),
+                "floor grid at pitch {pitch}, {at}"
+            );
+            floors[usize::from(floor)] += usize::from(f.draw_arena);
             assert_eq!(
                 args(HUD).len(),
                 usize::from(f.hud.is_some()),
@@ -477,6 +495,10 @@ fn the_cabinet_runs_sessions_as_retail_does() {
     assert!(
         called.iter().all(|&n| n > 20),
         "frames per callee {called:?}"
+    );
+    assert!(
+        floors.iter().all(|&n| n > 20),
+        "arena frames without / with the floor {floors:?}"
     );
     assert_eq!(
         clear_spawn_seen, [true; 2],

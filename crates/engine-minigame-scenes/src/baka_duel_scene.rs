@@ -526,6 +526,12 @@ impl BakaDuelScene {
         hi
     }
 
+    /// The vertex range the floor grid occupies; collapsed to a point while
+    /// the epilogue skips it.
+    pub fn floor_range(&self) -> Range<usize> {
+        self.floor.clone()
+    }
+
     /// The vertex range one ghost pass of fighter `slot` occupies
     /// (`pass` 0 the nearer ghost, 1 the farther); collapsed to a point
     /// while that ghost is not drawing.
@@ -776,14 +782,20 @@ impl BakaDuelScene {
     /// Pose every dynamic range for this frame of `fight`.
     pub fn pose(&mut self, assets: &BakaDuelAssets, fight: &BakaFight) {
         let state = fight.cabinet().state();
-        let arena = legaia_engine_minigames::baka_cabinet::draws_arena(state);
+        // The epilogue's arena pass as it ran: the state it was entered on,
+        // less the scene suppress (`0x801D2090..0x801D20A4`).
+        let arena = fight.cabinet_frame().draw_arena;
         self.gte = legaia_engine_camera::psx_camera::fixed_point()
             .then(|| legaia_render_kernels::gte::ActorGtePlace::new(&fight.duel_camera().view()));
         let floor = self.floor.clone();
         if arena {
-            self.positions[floor.clone()].copy_from_slice(&self.base[floor.clone()]);
-            self.cue_floor(fight.duel_camera(), floor.clone());
-            self.cull_floor(fight.duel_camera(), floor);
+            if fight.duel_camera().floor_drawn() {
+                self.positions[floor.clone()].copy_from_slice(&self.base[floor.clone()]);
+                self.cue_floor(fight.duel_camera(), floor.clone());
+                self.cull_floor(fight.duel_camera(), floor);
+            } else {
+                self.collapse(floor);
+            }
             let view = fight.duel_camera().view();
             self.place_glow([view.focus[0], 0.0, 0.0], view.eye());
         } else {
@@ -1059,7 +1071,8 @@ impl BakaDuelScene {
         let fwd = [r[2], r[6], r[10]];
         for slot in 0..2 {
             let shadow = self.shadows[slot].clone();
-            if fight.seat_retired(slot) {
+            let suppressed = slot == 0 && fight.scene_suppressed();
+            if fight.seat_retired(slot) || suppressed {
                 self.collapse(shadow);
             } else {
                 self.place_disc(shadow, fight.fighter_position(slot));
@@ -1071,7 +1084,9 @@ impl BakaDuelScene {
             else {
                 continue;
             };
-            if fight.seat_retired(slot) {
+            // A fighter hidden by its word alone still runs its tick, so its
+            // shadow stays.
+            if fight.seat_retired(slot) || (slot == 0 && fight.player_hidden()) {
                 let mut dead = vec![self.fighter[slot].clone()];
                 dead.extend(self.ghost[slot].iter().cloned());
                 for r in dead {

@@ -309,7 +309,11 @@ impl BakaFight {
                 c.enter_duel();
                 c
             },
-            cabinet_frame: crate::baka_cabinet::CabinetFrame::default(),
+            // Born in the duel state, whose frames draw the arena.
+            cabinet_frame: crate::baka_cabinet::CabinetFrame {
+                draw_arena: true,
+                ..Default::default()
+            },
             tables: None,
             cabinet_pad: 0,
             cabinet_hold: Default::default(),
@@ -534,6 +538,23 @@ impl BakaFight {
             ST_CLEAR_C
         };
         (first..=ST_CLEAR_E).contains(&self.cabinet.state())
+    }
+
+    /// Whether the player's fighter draws nothing this frame: its block's
+    /// visibility word is down (`BakaCabinet::player_shown`) or the scene is
+    /// suppressed, when the fighter tick leaves before its shadow too
+    /// ([`Self::scene_suppressed`]).
+    ///
+    /// PORT: FUN_801d3f44 (`0x801D4014..0x801D406C`, the hide bit `+0x10 |= 2`)
+    pub fn player_hidden(&self) -> bool {
+        !self.cabinet.player_shown() || self.scene_suppressed()
+    }
+
+    /// The scene suppress `0x801DBED4`: no arena, no HUD and no player while
+    /// it is up - from a lost match's wipe through the game-over screen, and
+    /// from a secret challenger's announcement to its round's camera spin.
+    pub fn scene_suppressed(&self) -> bool {
+        self.cabinet.scene_suppressed()
     }
 
     /// The round-start cameo, while it is on stage.

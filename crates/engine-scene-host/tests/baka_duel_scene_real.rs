@@ -437,3 +437,93 @@ fn the_drop_shadows_draw_in_the_duel_and_never_in_the_front_end() {
     assert!(front_frames > 0, "the run starts in the front end");
     assert!(duel_frames > 0, "the run reaches the duel");
 }
+
+/// The floor grid leaves the picture while a special's camera looks up from
+/// under it (`FUN_801CF388`, `0x801D20B4..0x801D20D8`): the disc's glides take
+/// Noa's and Gala's pitch under the gate and Vahn's not. A round decided by
+/// Noa's special shows it on the surface both hosts draw.
+#[test]
+fn a_low_special_camera_drops_the_floor() {
+    use legaia_engine_minigames::baka_duel::{DuelCamera, FLOOR_MIN_PITCH, parse_special_cameras};
+    let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let Ok(host) = SceneHost::open_disc(&disc) else {
+        eprintln!("[skip] open_disc failed");
+        return;
+    };
+    let rec = static_overlay::overlay_map()
+        .by_prot_index(baka_opponents::BAKA_OVERLAY_PROT_INDEX as u32)
+        .expect("baka overlay in static map");
+    let raw = host
+        .index
+        .entry_bytes_extended(rec.prot_index)
+        .expect("read PROT 0976");
+    let loaded = static_overlay::as_loaded(&raw, rec).expect("as-loaded form");
+    let drawn: Vec<bool> = parse_special_cameras(&loaded)
+        .iter()
+        .map(|glide| {
+            let mut c = DuelCamera::default();
+            while c.spin(1) {}
+            for _ in 0..400 {
+                c.tick(1);
+            }
+            assert!(c.floor_drawn());
+            c.arm_glide(glide);
+            for _ in 0..400 {
+                c.tick(1);
+            }
+            c.floor_drawn()
+        })
+        .collect();
+    assert_eq!(drawn, [true, false, false], "gate {FLOOR_MIN_PITCH}");
+
+    // Noa against the first rung, committing whenever she can.
+    let opponents = baka_opponents::parse(&loaded).expect("roster parses");
+    let actions = baka_opponents::parse_actions(&loaded).expect("actions parse");
+    let read = |i: usize| host.index.entry_bytes(i as u32).ok().map(|b| b.to_vec());
+    let opponent = legaia_engine_minigames::baka_fighter::first_rung_roster();
+    let mut floorless = 0;
+    'seeds: for seed in 0..8u32 {
+        let fight = BakaFight::from_tables(&opponents, &actions, 1, opponent, 0x5EED + seed)
+            .expect("fight builds")
+            .with_roster_clip_headers(roster_clip_headers(read))
+            .with_special_cameras(parse_special_cameras(&loaded));
+        let mut world = World::new();
+        world.mode = SceneMode::Field;
+        world.enter_baka_fighter(fight);
+        let mut surface = BakaDuelSurface::default();
+        for frame in 0..6000u32 {
+            let f = world.minigames.baka_fighter.as_ref().unwrap();
+            if f.match_over() {
+                break;
+            }
+            let pad = if f.can_choose(0) && frame % 90 == 0 {
+                PadButton::Square.mask()
+            } else {
+                0
+            };
+            world.set_pad(pad);
+            let _ = world.tick();
+            let f = world.minigames.baka_fighter.as_ref().unwrap();
+            let low = !f.duel_camera().floor_drawn();
+            let scene = surface.frame(read, Some(f)).expect("live");
+            let r = scene.floor_range();
+            let flat = scene.positions[r.clone()]
+                .iter()
+                .all(|p| *p == scene.positions[r.start]);
+            if low {
+                assert!(flat, "the floor draws nothing under a low camera");
+                floorless += 1;
+                if floorless > 20 {
+                    break 'seeds;
+                }
+            }
+        }
+    }
+    assert!(
+        floorless > 20,
+        "a special of Noa's drops the floor: {floorless}"
+    );
+}

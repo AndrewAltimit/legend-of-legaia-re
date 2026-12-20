@@ -2678,13 +2678,6 @@ reason = "PROT 0976: with DAT_801DBED4 up the player's tick hides the actor and 
 [[arm]]
 entry = "0x801D3F44"
 image = "4a1513786780f838"
-range = "0x801D404C..0x801D404C"
-verdict = "unported"
-reason = "PROT 0976: the actor hide bit (+0x10 |= 2 while block +0x9C is clear); +0x9C is the cabinet's (the round setup raises both at 0x801CFFF0, 0x801D027C clears the player's, 0x801D0360 raises it again) and the port's duel scene draws both seats from the round setup on. PORT GAP: a film of the round setup would show the frames the player is hidden."
-
-[[arm]]
-entry = "0x801D3F44"
-image = "4a1513786780f838"
 range = "0x801D40F0..0x801D4100"
 verdict = "unreachable"
 reason = "PROT 0976: debug trace gated on DAT_801DBF94, which only the developer menu (cabinet state 0xC8) writes; the cabinet enters 0xC8 only with _DAT_8007B868 non-zero, a word the boot zeroes and nothing sets (minigame-baka-fighter.md, the dev-kit screens)."
@@ -3082,13 +3075,6 @@ image = "5a2d3981829b20ae"
 range = "0x801D2068..0x801D2068"
 verdict = "unreachable"
 reason = "PROT 0976: the shake decay overshooting zero from below; the step is `|a| * dt / 6 + 1` with the frame step `dt` at most 4, so the result never passes zero"
-
-[[arm]]
-entry = "0x801CF388"
-image = "5a2d3981829b20ae"
-range = "0x801D20C4..0x801D20C4"
-verdict = "unported"
-reason = "PROT 0976: the epilogue skips the floor grid `FUN_801CEB84` while the camera pitch `0x8007B790` is below `-0x4F`; the port's duel scene draws the floor every frame (`baka_duel_scene`), and the harness moves no camera pitch"
 
 [[arm]]
 entry = "0x8003A1E4"
