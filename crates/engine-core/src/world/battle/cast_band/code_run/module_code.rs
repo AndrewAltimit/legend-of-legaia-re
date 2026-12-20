@@ -2430,6 +2430,13 @@ impl World {
                 _ => None,
             }
         };
+        // Freed's attack name goes in its done arm, not on the settle
+        // arm's exit: case `0xFF` opens on `FUN_800319A8(0)`
+        // (`0x801F8310`).
+        if entry == 912 && phase_in == ticks_a::SERU_B_DONE_PHASE {
+            self.casting.module_caption =
+                Some(legaia_engine_cast::cast_module_camera::ModuleCaption::Cleared);
+        }
         if let Some(step) = step {
             run.busy = step == ticks::CastTickStep::Busy;
             run.tick_ported = true;

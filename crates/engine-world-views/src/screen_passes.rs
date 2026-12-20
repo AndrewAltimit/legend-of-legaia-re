@@ -547,7 +547,8 @@ pub fn move_fx_streak_prims(
     use legaia_render_kernels::screen_prim::CornerDepth;
     let anchor = |p: [f32; 3]| {
         let clip = *mvp * glam::Vec4::new(p[0], p[1], p[2], 1.0);
-        (by_link && clip.w > 1e-4).then(|| CornerDepth::new([clip.z / clip.w; 4]))
+        (by_link && clip.w > 1e-4)
+            .then(|| CornerDepth::new([clip.z / clip.w; 4]).with_scene_key(clip.w))
     };
     let mut out = Vec::new();
     let mut push = |quads: Vec<legaia_render_kernels::afterimage::AfterimageQuad>,
@@ -725,7 +726,8 @@ fn cast_ribbon_prims_at(
         // arm 7's framing, deep behind the arm-8 close-up's shell, and
         // retail's first arm-8 frame shows none of its bolts.
         if let Some((_, w)) = built {
-            depth = (w > 1e-4).then(|| CornerDepth::new([ribbon_link_depth(w); 4]));
+            depth =
+                (w > 1e-4).then(|| CornerDepth::new([ribbon_link_depth(w); 4]).with_scene_key(w));
         }
         let quads = match (built.map(|(q, _)| q), seed) {
             (Some(built), _) => built.clone(),

@@ -374,6 +374,7 @@ fn compose_screen_packets(
             s,
             aluru_band_entry(world.battle.camera_frame_height),
             crate::battle_fx::battle_link_depth,
+            line_walk.is_some(),
         ));
     }
     // The world's one live full-screen fade, split at the text layer by its

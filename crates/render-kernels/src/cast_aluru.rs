@@ -56,13 +56,21 @@ pub fn aluru_band_entry(framing_depth: i16) -> u32 {
 }
 
 /// [`aluru_band_prims`] linked at entry `entry`, `link_depth` the depth a
-/// battle packet linked there tests at.
+/// battle packet linked there tests at. `sorted` also draws them among the
+/// scene's blended primitives there: a ground shadow nearer than the bands
+/// subtracts from their light, where bands added over it would wash it out.
 pub fn aluru_band_prims_linked(
     s: i16,
     entry: u32,
     link_depth: impl Fn(u32) -> f32,
+    sorted: bool,
 ) -> Vec<ScreenPrim> {
-    let depth = Some(CornerDepth::new([link_depth(entry); 4]));
+    let depth = CornerDepth::new([link_depth(entry); 4]);
+    let depth = Some(if sorted {
+        depth.with_scene_key((entry * 16) as f32)
+    } else {
+        depth
+    });
     let mut prims = aluru_band_prims(s);
     for p in &mut prims {
         if let ScreenPrim::Flat(q) = p {
@@ -127,12 +135,15 @@ mod tests {
     #[test]
     fn the_linked_bands_stand_at_the_framing_depths_entry() {
         assert_eq!(aluru_band_entry(0x0C00), 0x180);
-        for p in aluru_band_prims_linked(8, aluru_band_entry(0x0C00), |e| e as f32 / 4096.0) {
+        for p in aluru_band_prims_linked(8, aluru_band_entry(0x0C00), |e| e as f32 / 4096.0, true) {
             let ScreenPrim::Flat(q) = p else {
                 panic!("flat")
             };
             assert_eq!(q.ot_index, 0x180);
-            assert_eq!(q.depth, Some(CornerDepth::new([0.09375; 4])));
+            assert_eq!(
+                q.depth,
+                Some(CornerDepth::new([0.09375; 4]).with_scene_key(6144.0))
+            );
         }
     }
 }
