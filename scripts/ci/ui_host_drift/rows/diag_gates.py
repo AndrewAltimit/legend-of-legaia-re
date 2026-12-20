@@ -116,6 +116,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "sets how many threads build the render pipelines ahead (a measurement knob); every pipeline is the one it was, so nothing drawn changes",
     },
     {
+        "env": "LEGAIA_DIAG_PIPELINE_SERIAL",
+        "additive": False,
+        "note": "0 or 1 overrides whether pipelines are created one thread at a time (on by default on NVIDIA); every pipeline is the one it was, so nothing drawn changes",
+    },
+    {
         "env": "LEGAIA_DIAG_NO_STAGE_LINKS",
         "additive": False,
         "note": "depth-tests a clean battle frame's effects against the stage per pixel, the frame without the link rule; draws nothing of its own",

@@ -1533,6 +1533,9 @@ impl Renderer {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
         if let Some(surface) = &self.surface {
+            // Not beside a pipeline compile on a driver that faults on it
+            // (`pipes::driver_lock`).
+            let _driver = super::pipes::driver_lock();
             surface.configure(&self.device, &self.config);
         }
         let (w, h) = self.target_size();

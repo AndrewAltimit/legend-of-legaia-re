@@ -55,6 +55,19 @@ pub fn data_dir() -> Option<PathBuf> {
     env_dir(DATA_DIR_ENV).or_else(|| dirs::data_dir().map(|d| d.join(APP_DIR)))
 }
 
+/// Where the game keeps its Vulkan pipeline cache
+/// (`legaia_engine_render::set_pipeline_cache_dir_unguarded`): the platform
+/// cache dir (`~/.cache/legaia-engine/pipeline-cache` on Linux,
+/// `%LOCALAPPDATA%\legaia-engine\pipeline-cache` on Windows,
+/// `~/Library/Caches/legaia-engine/pipeline-cache` on macOS), made if
+/// missing. Its data is the driver's own, checked against the adapter and
+/// driver on load, so a stale file costs a cold start and nothing else.
+pub fn pipeline_cache_dir() -> Option<PathBuf> {
+    let dir = dirs::cache_dir()?.join(APP_DIR).join("pipeline-cache");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
 fn env_dir(var: &str) -> Option<PathBuf> {
     std::env::var_os(var)
         .filter(|v| !v.is_empty())

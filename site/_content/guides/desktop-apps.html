@@ -329,6 +329,7 @@
     <dt><code>legaia-input.toml</code></dt><dd>Keys and buttons.</dd>
     <dt><code>legaia-engine-game.log</code></dt><dd>The log of the last game started from the launcher.</dd>
   </dl>
+  <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. It is safe to delete; the next start builds it again.</p>
   <p>If you run <code>play-window</code> from a terminal, it keeps the first three in the current directory. Run it from the same directory each time, or pass <code>--save-dir</code>.</p>
   <h4 id="port-memory-card">Saves from another emulator</h4>
   <p>Drop the emulator's memory card (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, <code>.gme</code> or <code>.mcs</code>) on the launcher, or right-click <em>Saves folder</em> and choose it. The launcher shows the card and how many Legend of Legaia saves it has (<em>Card 2: epsxe000.mcr, 3 saves</em>). In the game it is card 2 on the load and save screens, and the game saves to the same file.</p>

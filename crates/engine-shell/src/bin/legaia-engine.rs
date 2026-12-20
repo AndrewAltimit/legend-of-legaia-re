@@ -7,6 +7,11 @@ static COUNTING_ALLOC: legaia_engine_render::profile::CountingAlloc =
     legaia_engine_render::profile::CountingAlloc;
 
 fn main() -> anyhow::Result<()> {
+    // The driver's compiled pipelines, kept across launches: the warm-up
+    // builds them one at a time on some drivers (`engine-render`'s `pipes`).
+    if let Some(dir) = legaia_engine_shell::launcher::pipeline_cache_dir() {
+        legaia_engine_render::set_pipeline_cache_dir_unguarded(dir);
+    }
     let ended = legaia_engine_shell::app::main();
     // A run that opened a window leaves as the window's own exits do: a
     // return from `main` would run the GPU driver's library destructors under
