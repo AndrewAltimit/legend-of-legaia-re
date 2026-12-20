@@ -1421,46 +1421,41 @@ mean stands under retail's on that reading by the party's morphs and their parts
 which this reading does not hold and the table now counts; the enemy casts' frame rms is their
 capture modules' own work, which no table counts.
 
-Filmed plain, one build on the same recordings, every set whole, the fitted line against the
-grounded table (image mean; "exact" is the share of pixels identical):
+Filmed plain, one build on the same recordings, the fitted line against the grounded table (image
+mean; "exact" is the share of pixels identical). The arts are the whole set; the rest are every
+third strike and enemy cast and every other item, with every film named in this section added, so
+the strikes' and the enemy casts' falls are over-represented:
 
-| Set | Films | Fitted | Grounded | Net | Exact | Vsyncs on retail's step | Past `.01` |
-|---|---:|---:|---:|---:|---|---|---|
-| Party arts | `71` | `.9778` | `.9874` | `+.679` | `.887` against `.825` | `.974` against `.965` | `15` up, `5` down |
-| Monster strikes | `170` | `.9920` | `.9948` | `+.478` | `.953` against `.924` | `.979` against `.965` | `14` up, `3` down |
-| Enemy casts | `163` | `.9828` | `.9859` | `+.493` | `.901` against `.885` | `.948` against `.940` | `14` up, `4` down |
-| Item uses | `25` | `.9592` | `.9599` | `+.018` | `.717` against `.715` | `.914` against `.911` | none |
-| Seru casts | `29` | `.9927` | `.9927` | `0` | - | - | none: their passes run their arm tables |
+| Set | Films | Fitted | Grounded | Exact | Identical frames | Past `.01` |
+|---|---:|---:|---:|---|---|---|
+| Party arts | `71` | `.9790` | `.9896` | `.913` against `.829` | `4520` against `3586` | `21` up, `5` down |
+| Monster strikes | `71` | `.9850` | `.9898` | `.916` against `.882` | `476` against `440` | `10` up, `3` down |
+| Enemy casts | `61` | `.9839` | `.9866` | `.890` against `.876` | `5062` against `5244` | `10` up, `4` down |
+| Item uses | `13` | `.9606` | `.9666` | `.753` against `.679` | `421` against `396` | `2` up |
+| Seru casts | `3` | `.9999` | `.9996` | `.977` against `1.000` | `676` both | none |
 
-Every cue still lands: no film loses a matched cue, the strikes match three more (`1433` of
-`1437`), and the cues' summed offset falls on the arts (`591` vsyncs against `670`), the strikes
-(`129` against `198`) and the enemy casts (`1087` against `1174`). The camera's sustained error
-falls on every set that moves (arts `1.17` px against `1.73`, strikes `.17` against `.29`, enemy
-casts `2.44` against `2.63`). The battle-end films read `.999` on the two `garmel` ends for the
-line's `.986` ([the end's
-reads](frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame)). Biron Rage reads `.981`
-against `.851`, Somersault `.998` against `.872`, Guillotine `1.000` against `.926`, Dragon Fangs
-`1.000` against `.942`, Wailing Bird's strike `1.000` against `.934`.
+Every cue still lands: no film loses a matched cue, the strikes match two more (`628` of `630`),
+and the cues' summed offset falls on the arts (`558` vsyncs against `669`), the strikes (`120`
+against `129`) and the enemy casts (`229` against `282`). Somersault reads `1.000` against `.872`,
+Sonic Javelin `1.000` against `.876`, Guillotine `1.000` against `.926`, Rolling Flare `.993`
+against `.918`, Wailing Bird's strike `1.000` against `.934`.
 
-Twelve films fall past `.01`, and two of them lose frames that were identical (Caruban's Fire
-Breath its two, Rogue's Flame four of `17`), so the table stays opt-in. What parts each:
+Twelve films fall past `.01`, and `21` films lose frames that were identical (`58` gain some), so
+the table stays opt-in. What parts each of the twelve:
 
 | Film | Fitted | Grounded | What parts it |
 |---|---:|---:|---|
-| Hyper Elbow | `.997` | `.951` | two-ghost frames price `720..733` where retail's run `721..737`: the first stands a hblank under `0x2D0`, a move the table queues and retail runs at once ([what a rung costs](frame-cost-grounded.md#what-a-rung-costs-a-film)) |
-| Rolling Combo | `.996` | `.960` | a polled frame a vsync off retail's ([the polls](frame-cost-grounded.md#a-shouts-polled-passes-keep-the-fitted-work)); the pose decodes then alternate against retail's |
-| Cyclone | `.997` | `.974` | its commit frame under the polls, ten vsyncs to the hblank ([the window](frame-cost-grounded.md#a-shouts-window-counts-sectors)) |
-| Pyro Pummel | `.997` | `.980` | a polled frame a vsync off |
-| Maximum Blow | `.935` | `.923` | a polled frame a vsync off |
-| King Frog's strike | `.937` | `.908` | retail's frames straddle `0x2D0` (`700..719`); the table prices `719..722` across them |
-| Green Slime's strike | `.951` | `.923` | the second blank: retail's work stands at `492..502` and the table's at `495..511`, on the `0x1FF` rung |
-| Frog's strike | `.995` | `.981` | the second blank ([above](frame-cost-grounded.md#the-grounded-table)) |
-| Caruban's Fire Breath (`rugi`) | `.997` | `.956` | the breath's frames stand at `694..715` on retail and `716..721` on the table, on the `0x2D1` rung |
+| Tough Love | `1.000` | `.960` | one pass on the `0x1FF` rung: `497` where retail's runs `510`, as a part leaves the frame; not explained |
+| Rolling Combo | `.997` | `.958` | a polled frame a vsync short (`2080` hblanks, under eight vsyncs' edge) |
+| Maximum Blow | `.936` | `.909` | frames on the `0x2D1` rung (`715` to `718`) |
+| Side Kick | `.999` | `.979` | one frame on the `0x2D1` rung (`718`, where retail's entry is clamped) |
+| Pyro Pummel | `.997` | `.980` | a polled frame a vsync long (`2114` hblanks, over eight vsyncs' edge) |
+| Green Slime's strike | `.951` | `.923` | the second blank, on the `0x1FF` rung (`496` for `492`) |
+| King Frog's strike | `.937` | `.921` | retail's frames straddle `0x2D1`; the table prices `720..728` across them |
+| Frog's strike | `.996` | `.983` | the second blank (`511` for `532`) |
+| Viguro's Thunder Break | `1.000` | `.946` | one pass more than retail before the break's dear frames, whose prices are retail's (`446`, `576`, `714` for `446`, `576`, `711`); not explained |
+| Caruban's Fire Breath (`rugi`, two films) | `1.000` | `.982` | the breath's `0x2B` a pass longer than retail's, on the `0x2D1` rung |
 | Rogue's Flame (`rugi`) | `.995` | `.978` | the film's opening passes, on the `0x1FF` rung |
-| Jette's Shadow Break | `.997` | `.986` | its capture module's frames, which no table counts |
-| Slippery's Poisonous Breath | `.995` | `.985` | one pass at `720` against the line's `722` |
-
-Nova's and Neo Grude's strikes fall `.010` and `.009` on the same `0x2D0` rung.
 
 ### Three strikes against the runner
 

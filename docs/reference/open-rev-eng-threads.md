@@ -311,7 +311,7 @@ Gobu's results, with Vahn alone, read the other way, `18` under: the party short
 
 #### The grounded table on films
 
-Filmed plain, the grounded table scores higher on every set that moves: arts `+.679` summed over `71` films, strikes `+.478` over `170`, enemy casts `+.493` over `163`, items `+.018`, the Seru casts unchanged. Every cue lands. Twelve films fall by more than `.01`, two of them losing identical frames ([the table](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-grounded-table)).
+Filmed plain, the grounded table scores higher on every set that prices frames: arts `.9896` against `.9790` over `71` films, strikes `.9898` against `.9850` over `71`, enemy casts `.9866` against `.9839` over `61`, items `.9666` against `.9606` over `13`. Every cue lands. Twelve films fall by more than `.01` and `21` lose identical frames ([the table](../subsystems/battle-stage-camera/frame-cost-case-notes.md#grounded-table-on-the-film-sets)). What is left is the list walk's price a node path, the acting seat's own tick and the polled frames that stand within `20` hblanks of a vsync's edge.
 
 Pass by pass on the recordings' steps, its decodes, walker and grid match the retail runner's to a fraction of a hblank. The interrupt level that moved between fights is the GPU DMA's, which the table counts ([the corrections from three strikes](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner)). Grade `capture`.
 
@@ -477,7 +477,7 @@ The voice clip multiplies that work by about three. A `--cd-trace` recording of 
 
 **Ruled out.** Drawing as the source: hiding the members stops their draws and leaves their ticks running ([the arm table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)).
 
-**Next step.** The engine has the counts, but its summon arm tables hold steps and not costs. Tables that hold each frame's lone cost (`cast-arm-cost-rows.py` reads it off the same recordings) would give the term a base: the bodies' work over the arm's poll share. Check it on the full-party Barra and Gimard films before turning it on by default.
+**Next step.** The engine has the counts, but its summon arm tables hold steps and not costs. Tables that hold each frame's lone cost (`cast-arm-cost-rows.py` reads it off the same recordings) would give the term a base: the bodies' work over the arm's poll share. Over the `29` lone films, `381` of `15841` band frames stand within `9` hblanks under a step threshold and `1435` within `27` (the bodies' work, and the same work at the polls' stretch), across some sixty arms, so the base is needed on most of the band. The full-party Barra and Gimard films are the only ones to check it on.
 
 ### A real console's frame cost
 

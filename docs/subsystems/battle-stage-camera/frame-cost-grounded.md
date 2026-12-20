@@ -264,8 +264,8 @@ Terms the recordings show and the table does not hold:
 ## Film scores
 
 On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half.
-Filmed plain, every set that moves scores higher with it, but twelve films fall past `.01`, so the
-table stays opt-in. The scores and what parts each film are in the [case
+Filmed plain, every set that prices frames scores higher with it, but `12` of `219` films fall past
+`.01` and `21` lose identical frames, so the table stays opt-in. The scores and what parts each film are in the [case
 notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames
 stand on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
 
