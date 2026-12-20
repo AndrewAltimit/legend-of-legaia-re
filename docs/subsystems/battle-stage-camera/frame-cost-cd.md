@@ -27,10 +27,19 @@ How much longer depends on how fast the drive answers a command:
 |---|---|---|
 | PCSX-Redux | `0x800` cycles (`cdrom.cc`, `AddIrqQueue(m_cmd, 0x800)`) | about two thirds |
 | Mednafen | `20815..23815` cycles | `.22` |
-| a console | `0xC4E1` cycles on average (psx-spx, CDROM response timings; `0x4A73` to `0x3115B`) | about `.065` |
+| a console | `0xC4E1` cycles on average (psx-spx, CDROM response timings; `0x4A73` to `0x3115B`) | about `.108` on its own clock |
 
 On PCSX-Redux a voiced frame's work is therefore about a third of what it costs. On a console a
-voiced frame costs its work over `.935`.
+voiced frame costs its work over `.89`.
+
+The share is the poll's interrupt work over a command's answer, and the work is the machine's own.
+On `157` fully polled frames of three Mednafen films, priced in the interpreter, the polls take
+`.214` of the time between the blanks, `6080` cycles a poll at Mednafen's answer; PCSX-Redux's
+handler runs `3300`. At a console's answer that is `.108` (`.100` to `.115` at the tenth and
+ninetieth percentile; `console_cost::polled`). A frame read off a PCSX-Redux table, an arm's step
+among them, keeps `.065`: that machine's work is `1 / .93` of a console's, which gives back most of
+the difference. Grade `capture` for the handler on Mednafen's model, `docs` for the console's
+answer. No hardware recording checks it.
 
 The arm tables' whole-screen `4` is, on most voiced arms, PCSX-Redux's CD timing and not the draw.
 The item and Spirit clips run the same stop watch, so the clamp they hold PCSX-Redux's ring at is

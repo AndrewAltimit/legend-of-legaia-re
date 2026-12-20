@@ -1,0 +1,58 @@
+# Cast-sequence oracle: the player's timing
+
+Part of [the cast-sequence oracle](../cast-sequence-oracle.md): how the battle pacing a player gets
+is measured, and what it reads.
+
+The other films pair PCSX-Redux recordings with the port on PCSX-Redux's timing. A play session
+runs on [a console's](../../subsystems/battle-stage-camera/frame-cost-console.md#what-a-play-session-prices-on),
+so those films do not test it. `scripts/ci/play-clock-films.py` holds the port to Mednafen, the
+nearest machine that can be recorded.
+
+## Running it
+
+```bash
+scripts/mednafen/frame-cost-film.py zora_glare_petrify_pre --frames 560 --out DIR/zora_glare_petrify_pre.csv
+scripts/ci/play-clock-films.py --retail DIR --out WORK                    # console timing, the default
+scripts/ci/play-clock-films.py --retail DIR --out WORK --timing mednafen
+scripts/ci/play-clock-films.py --retail DIR --out WORK --on-steps         # the port on the recording's steps
+```
+
+The recorder steps a library state a vsync at a time and logs the frame step, the frame-cost words,
+the camera, the cue ring and the `rand()` word; `--ram-out` also keeps each frame's RAM, which
+[the retail interpreter](../retail-frame-cost.md#a-mednafen-frame-in-the-interpreter) can price. The
+engine side is `audio-pcm.py`'s cast child with the still's frame-step pins taken off, its score
+seated on the state's bar. It is a report and not a gate, and it skips with no recordings.
+
+## Reading it
+
+Both sides are put on the vsync the state leaves the one it opens on, and paired by action state
+(a module's band by its arms).
+
+- `--timing console` is what a player gets. Mednafen's polls take `.21` of a voiced frame where a
+  console's take about `.11`, and Mednafen waits on its GPU, which the play hosts do not price. A gap
+  on a voiced frame is therefore not an error by itself.
+- `--timing mednafen` puts both of those on Mednafen's side, so it tests the prices themselves.
+- `--on-steps` takes the pacing out: each pass holds retail's pose, and its price stands against the
+  recording's. On it the party and string films read `.93` to `1.000` of steps with the camera within
+  `3` of retail's at the median, so what is left on the other two is the price of a frame.
+
+## Scores
+
+Share of vsyncs on the recording's step, then the cues' median offset and the camera's median yaw
+error (4096ths) on console timing. Grade `capture`, on an emulator and not on hardware.
+
+| Film | Class | Console | Mednafen | Cues | Yaw |
+|---|---|---:|---:|---:|---:|
+| `party_battle_noa_string_pre` | party strike | `.903` | `.889` | `+3` | `9` |
+| `party_battle_vahn_string_pre` | party strike, battle end | `.738` | `.811` | `-6` | `37` |
+| `party_battle_vahn_hyper_elbow_pre` | art, voiced | `.587` | `.880` | `+1` | `1` |
+| `evil_medallion_rage_battle` | five-strike string | `.936` | `.936` | `-1` | `5` |
+| `player_steal_skeleton_pre` | string, voiced | `.719` | `1.000` | `0` | `5` |
+| `party_battle_vahn_healing_leaf_pre` | item, voiced | `.309` | `.899` | - | `24` |
+| `zora_glare_petrify_pre` | enemy cast, voiced | `.345` | `.412` | - | `0` |
+| `theeder_summon_mid_cast` | Seru summon | `.731` | `.708` | `0` | `0` |
+| `nighto_summon_mid_cast` | Seru summon | `.825` | `.825` | - | `0` |
+
+Zora's Glare runs its module's arm table, which no Mednafen recording has been read into: its arm 1
+runs step `2` where Mednafen runs `3`, the voiced work of about `428` hblanks on either side of the
+`0x1FF` rung by the machine's poll share.

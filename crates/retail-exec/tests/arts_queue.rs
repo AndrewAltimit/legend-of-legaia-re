@@ -417,8 +417,9 @@ fn solve(rows: &[([f64; 4], f64)]) -> [f64; 4] {
         for r in 0..4 {
             if r != i {
                 let f = m[r][i] / m[i][i];
-                for c in i..5 {
-                    m[r][c] -= f * m[i][c];
+                let pivot = m[i];
+                for (x, p) in m[r].iter_mut().zip(pivot) {
+                    *x -= f * p;
                 }
             }
         }

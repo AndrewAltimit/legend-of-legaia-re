@@ -930,6 +930,22 @@ one-vsync-early stretch from the `0x1F` strike on is the frame step's: on Mednaf
 (`cast_steps`) it keys on retail's vsync, while the `0x1E` strike's cues stay two vsyncs late on
 either clock. Grade `capture`.
 
+### Why the twin scores lower on the Rage string
+
+Pass by pass against a frame-stepped recording of the string, the twin's prices are the nearer ones:
+over the steady frames of the fifth strike Mednafen runs `675` to `691`, the twin prices `676` to
+`690` and the default `687` to `695`. The two-ghost frames decide the score. Mednafen runs them at
+`720` and over, on the step-`4` rung, and the twin prices them `713` to `718`; each one it misses
+drops passes to step `3`, and it ends the string nine vsyncs early. The default's `+7` carries the
+same frames over the rung. One offset for a whole cast cannot follow nine vsyncs, which is the
+`.456`.
+
+The twin's work is the interpreter's to about three hblanks. What it left out is the blanks: their
+edges stood at PCSX-Redux's, and each was charged as if it keyed nothing. The default's rescale took
+its ratio from the same function, so it held both errors under its own bias. With both corrected the
+twin still reads the string `.902` of vsyncs on the recording's step to the default's `.936`. Grade
+`capture`.
+
 ### Decode passes on Mednafen
 
 The Mednafen recordings of the victory load-hold measurement (`evil_medallion_rage_battle` and

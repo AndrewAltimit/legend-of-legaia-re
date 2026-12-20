@@ -2,6 +2,22 @@
 
 Part of [battle stage and camera](../battle-stage-camera.md): what a real console's frame costs, the console clock and the console twin.
 
+## What a play session prices on
+
+A native session and the play page seat the same timing (`play_cd_timing`), and neither reads the
+PCSX-Redux side of these pages:
+
+| Question | Default | Override |
+|---|---|---|
+| Which clock | a console's CPU (`battle_console_frame_cost`) | `LEGAIA_BATTLE_CONSOLE_FRAME_COST=0` |
+| Which price | the fitted line on the primitive census, times the frame's own ratio of the grounded table's two clocks (`console_cost::rescale`) | `LEGAIA_BATTLE_CONSOLE_TWIN=1`: the console table alone |
+| Which CD timing | a console's (`CdTiming::Console`): a voice clip's polls take about a ninth of the CPU | `LEGAIA_BATTLE_CD_TIMING=pcsx-redux`, the page's PCSX-Redux battle timing |
+| The GPU's wait | not priced | - |
+
+`battle_grounded_frame_cost` prices PCSX-Redux's timing alone, so a player's session does not change
+with it. The cast-sequence films run on PCSX-Redux's timing; [the player's
+timing](../../tooling/cast-sequence-oracle/play-clock.md) has a measure of its own.
+
 <a id="what-a-real-consoles-frame-costs"></a>
 ## Cost of a frame on a console
 
@@ -79,7 +95,7 @@ by one factor ([a Mednafen frame in the
 interpreter](../../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)).
 
 `console_cost` holds each of the grounded table's terms on the console clock, with eighteen
-hblanks of interrupts a vertical blank; the pricing in force keeps its level and takes the frame's
+hblanks of interrupts a vertical blank and the notes that blank keys ([below](#blanks-on-the-consoles-clock)); the pricing in force keeps its level and takes the frame's
 own ratio of the two tables (`console_cost::rescale`), and the grounded pricing reads the console
 table itself. On Mednafen's timing the clip's polls take `.22` of the frame and its entry is the
 larger of that and the drawn table's GPU wait (`WorldToggles::battle_mednafen_gpu_wait`). A
@@ -108,14 +124,47 @@ rows, which log the CD controller's own counters beside the frame:
 With all three the steal's passes run retail's state, step and vsync through both shouts. The
 sound scores are in the [case notes](frame-cost-case-notes.md#evil-medallion-rage).
 
+<a id="blanks-on-the-consoles-clock"></a>
+### Vertical blanks on the console clock
+
+A frame's window opens where the frame end's `VSync(n)` returns, behind the handler of the blank that
+ended the wait. The next blank is therefore a field less that handler away, and the two machines'
+edges differ by their handlers:
+
+| Machine | Handler | First, second and third blank |
+|---|---:|---|
+| PCSX-Redux | `11.5` hblanks | `252`, `514`, `777` |
+| Mednafen | `18` | `245`, `508`, `771` (`console_cost::FIRST_VBLANK_TENTHS`) |
+
+On `235` unpolled passes of three Mednafen films, each seated in the interpreter, work of `489`
+hblanks and up takes its second blank. Priced on PCSX-Redux's edges, frames of `489` to `495` stood a
+handler short, on the wrong side of the step-`3` rung. A frame with work added to its price (an
+art's decode) takes the handlers of the blanks it reaches as well (`with_added_work`).
+
+Eighteen is a blank that keys nothing. The interpreter's work plus `42.5` hblanks reads Mednafen's
+word on a quiet two-blank frame and up to `70` under it where the score keys notes. The calc costs a
+console `1.22` times its PCSX-Redux cycles (`25` blanks, both clocks), and each blank pays its own
+(`SCORE_CALC_MILLI`, `World::pass_blank_score`). Grade `capture` (Mednafen and runner) for the
+levels, `disassembly` for the window.
+
+### Arts queue builder on the seed pass
+
+The pass that seeds a party member's attack (`0x0C`) runs the queue builder `FUN_801EED1C`, which
+holds every group of the character's art bank against the arrows at each of the window's sixteen
+starts. Noa's four arrows cost it `89_908` console cycles, `42` hblanks, and the one entry keeps the
+ring up for the sixteen passes behind it. Its cost is its walk's steps on both clocks
+(`grounded_cost::QUEUE_BUILD_CYCLES`, `legaia_art::BuilderWalk`), within `.4` of a hblank over random
+strings held out of the solve. Grade `disassembly` for the loops, `capture` (runner) for the cycles.
+
 <a id="the-console-twin"></a>
 ## Pricing on the console table alone
 
 `WorldToggles::battle_console_twin_cost` (`LEGAIA_BATTLE_CONSOLE_TWIN=1`, off by default) prices a
 census frame on the console twin `console_cost::frame_hblanks` alone. The default keeps the fitted
 price's level and rescales it, and on the one string measured that level is `6` to `22` hblanks
-high. The toggle stays off because it lowers the one cast's `cast_corr` score
-([measurements](frame-cost-case-notes.md#console-twin-on-the-rage-string)). Grade `capture`.
+high. The toggle stays off because it lowers the one cast's `cast_corr` score:
+its prices are the nearer ones a pass at a time, and a few hblanks short on the frames at the
+step-`4` rung ([measurements](frame-cost-case-notes.md#console-twin-on-the-rage-string)). Grade `capture`.
 
 <a id="the-me-reader-on-the-consoles-clock"></a>
 ## Keyframe decoder on the console clock

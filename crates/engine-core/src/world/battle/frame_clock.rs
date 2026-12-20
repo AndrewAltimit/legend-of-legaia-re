@@ -4840,8 +4840,8 @@ mod tests {
 
     /// A pass reads the score calcs of the blanks its time will span off
     /// what the host handed over, whether its push comes before the next
-    /// tick takes the hand-over or after, and reads none on a console's
-    /// timing or with nothing handed over.
+    /// tick takes the hand-over or after, on every timing, and reads none
+    /// with nothing handed over or the toggle lowered.
     #[test]
     fn a_pass_reads_the_score_calcs_of_its_blanks() {
         use legaia_engine_battle_loop::frame_clock::CdTiming;
@@ -4867,9 +4867,8 @@ mod tests {
         // A pass that opened a tick later reads from its own first blank.
         w.battle.pass_open_score_tick = Some(41);
         assert_eq!(w.pass_blank_score(), [Some(22), Some(33), Some(44), None]);
-        w.toggles.battle_cd_timing = CdTiming::Mednafen;
-        assert_eq!(w.pass_blank_score(), [None; 4]);
-        w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+        w.toggles.battle_cd_timing = CdTiming::Console;
+        assert_eq!(w.pass_blank_score(), [Some(22), Some(33), Some(44), None]);
         w.toggles.battle_score_blank_cost = false;
         assert_eq!(w.pass_blank_score(), [None; 4]);
     }

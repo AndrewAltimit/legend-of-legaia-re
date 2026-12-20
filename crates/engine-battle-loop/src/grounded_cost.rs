@@ -1089,6 +1089,20 @@ mod tests {
         assert_eq!(off_screen_test(late), (false, 30 + 2 * (4 + 1 + 1 + 1)));
     }
 
+    /// The groups dominate: a made-up walk of `21` at sixteen starts. The
+    /// cycles themselves are held to the routine in `retail-exec`.
+    #[test]
+    fn a_builder_walk_is_the_sum_of_its_steps() {
+        let walk = legaia_art::BuilderWalk {
+            groups: 16 * 21,
+            missed: 4 * 21 + 3 * 21 + 2 * 21 + 21,
+            matched: 60,
+            full: 0,
+        };
+        let c = queue_build_cycles(&walk, &QUEUE_BUILD_CONSOLE_CYCLES);
+        assert_eq!(c, 1175 + 336 * 193 + 210 * 56 + 60 * 69);
+    }
+
     /// Three recorded shouts' first polls: Noa's Lizard Tail, Gala's Chain
     /// and Frost Breath's, from the parked bank with no decode ahead of it.
     #[test]
