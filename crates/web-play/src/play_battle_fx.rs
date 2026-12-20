@@ -701,8 +701,9 @@ impl LegaiaRuntime {
                 // `cam` is the page's VP with the 4x scale `outer` composed,
                 // so it times the node matrix is the draw's own MVP.
                 if n.single_sided {
-                    legaia_engine_world_views::effect_draws::retail_front_faces(
+                    legaia_engine_world_views::effect_draws::leaf_front_faces(
                         &mut m,
+                        n.gte.as_ref(),
                         &mat4_mul(&cam, &n.model),
                     );
                 }
@@ -857,8 +858,9 @@ impl LegaiaRuntime {
             if n.single_sided || n.gte.is_some() {
                 let mut m = n.mesh.clone();
                 if n.single_sided {
-                    legaia_engine_world_views::effect_draws::retail_front_faces(
+                    legaia_engine_world_views::effect_draws::leaf_front_faces(
                         &mut m,
+                        n.gte.as_ref(),
                         &mat4_mul(&cull, &n.model),
                     );
                 }

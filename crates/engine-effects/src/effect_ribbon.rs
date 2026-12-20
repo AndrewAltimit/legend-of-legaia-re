@@ -1023,6 +1023,9 @@ pub struct RibbonDraw {
     /// `NCLIP` and links a shard only inside its depth window
     /// ([`legaia_render_kernels::shatter::shard_in_depth_window`]).
     pub shattered: bool,
+    /// The shatter row's burst offset, which the corners' placement folds in
+    /// ([`crate::part_shatter::shard_offset`]).
+    pub shard_off: [i16; 3],
 }
 
 /// The view depth `+0x34` under which the render dispatcher's draw-kind-4

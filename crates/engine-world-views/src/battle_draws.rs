@@ -199,6 +199,7 @@ fn ground_shadow_scaled(
         // Not a move-VM node: the body draw has no node near reject.
         near_reject_depth: None,
         shattered: false,
+        shard_off: [0; 3],
     })
 }
 

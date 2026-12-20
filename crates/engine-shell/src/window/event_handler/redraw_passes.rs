@@ -1525,13 +1525,14 @@ impl PlayWindowApp {
             }
             // A single-sided node keeps retail's front faces only, the
             // faces the browser page bakes too
-            // (`effect_draws::retail_front_faces`).
+            // (`effect_draws::leaf_front_faces`).
             let culled;
             let mut placed = false;
             let mesh = if n.single_sided {
                 let mut m = n.mesh.clone();
-                legaia_engine_world_views::effect_draws::retail_front_faces(
+                legaia_engine_world_views::effect_draws::leaf_front_faces(
                     &mut m,
+                    n.gte.as_ref(),
                     &(fx_cam * model).to_cols_array(),
                 );
                 culled = m;

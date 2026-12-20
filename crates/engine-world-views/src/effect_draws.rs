@@ -186,6 +186,10 @@ pub struct FxPlacement {
     /// [`Self::apply`] aims each corner at the middle of the pixel retail's
     /// `RTPS` writes ([`ActorGtePlace::place_node_on_pixels`]).
     on_pixels: bool,
+    /// The burst offset a shattering node's corners are handed over with
+    /// ([`legaia_engine_effects::part_shatter::shard_offset`]); `node`'s
+    /// translation already stands `M * off` back.
+    shard_off: [i16; 3],
 }
 
 impl FxPlacement {
@@ -201,6 +205,64 @@ impl FxPlacement {
             node: place.node(flags, pos, rot, scale),
             scale,
             on_pixels: false,
+            shard_off: [0; 3],
+        }
+    }
+
+    /// The placement of a node whose shatter row bursts from `off`: the
+    /// object's translation less `M * off`, over corners `off` is added to,
+    /// each product floored on its own
+    /// (`legaia_render_kernels::shatter::shard_eye_point`).
+    fn bursting_from(mut self, off: [i16; 3]) -> FxPlacement {
+        let m_off = legaia_render_kernels::gte::mvmva(&self.node.rot, [0; 3], off);
+        for (t, m) in self.node.tr.iter_mut().zip(m_off) {
+            *t = t.wrapping_sub(m);
+        }
+        self.shard_off = off;
+        self
+    }
+
+    /// The `SXY` words `RTPS` writes for `positions`, off the whole eye
+    /// points: `IR1` / `IR2` and `SZ` saturated, the GTE's own divide, `SX` /
+    /// `SY` held to eleven bits.
+    pub fn screen_points(&self, positions: &[[f32; 3]]) -> Vec<[i32; 2]> {
+        /// `OFX` / `OFY` of a battle's drawing environment.
+        const CENTRE: [i64; 2] = [160, 114];
+        let h = self.place.gte_h();
+        self.eye_points(positions)
+            .into_iter()
+            .map(|e| {
+                let sz = e[2].clamp(0.0, 65535.0) as u16;
+                let q = legaia_render_kernels::gte::gte_divide(h, sz).0;
+                std::array::from_fn(|k| {
+                    let ir = e[k].clamp(-32768.0, 32767.0) as i64;
+                    (CENTRE[k] + ((ir * q) >> 16)).clamp(-1024, 1023) as i32
+                })
+            })
+            .collect()
+    }
+
+    /// The frame a shattering node's sweep row measures its front in: `M`
+    /// from the node's origin, whose translation the measure takes back off
+    /// (`0x8002A000`).
+    fn sweep_frame(&self) -> legaia_render_kernels::shatter::SweepFrame {
+        legaia_render_kernels::shatter::SweepFrame {
+            rot: self.node.rot,
+            tr: [0; 3],
+            node_t: [0; 3],
+        }
+    }
+
+    /// The scaled mesh corners in the frame the node places them from.
+    fn shift(&self, positions: &mut [[f32; 3]]) {
+        if self.shard_off == [0; 3] {
+            return;
+        }
+        let k = f32::from(self.scale) / 4096.0;
+        for p in positions {
+            for (c, o) in p.iter_mut().zip(self.shard_off) {
+                *c += f32::from(o) * k;
+            }
         }
     }
 
@@ -208,6 +270,7 @@ impl FxPlacement {
     /// matrix it then draws under. The winding tests read the mesh before
     /// this, through the node's own model matrix.
     pub fn apply(&self, positions: &mut [[f32; 3]]) -> [f32; 16] {
+        self.shift(positions);
         if self.on_pixels && fx_pixels_wants("mid") {
             self.place
                 .place_node_on_units(&self.node, self.scale, positions);
@@ -224,6 +287,7 @@ impl FxPlacement {
     /// `positions`, for a host that bakes them into a stream of its own.
     pub fn eye_points(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
         let mut eye = positions.to_vec();
+        self.shift(&mut eye);
         self.place.place_node_eye(&self.node, self.scale, &mut eye);
         eye
     }
@@ -240,6 +304,7 @@ impl FxPlacement {
         cam: &[f32; 16],
     ) -> (usize, usize, usize, [i32; 3]) {
         let mut eye = positions.to_vec();
+        self.shift(&mut eye);
         self.place.place_node_eye(&self.node, self.scale, &mut eye);
         let mvp = glam::Mat4::from_cols_array(cam)
             * glam::Mat4::from_cols_array(&self.place.placed_model());
@@ -279,6 +344,7 @@ impl FxPlacement {
     /// with the mesh untouched, where `cam` has no such projection.
     pub fn apply_eye(&self, positions: &mut [[f32; 3]], cam: &[f32; 16]) -> Option<[f32; 16]> {
         let p = self.place.eye_projection(cam)?;
+        self.shift(positions);
         self.place.place_node_eye(&self.node, self.scale, positions);
         Some(p)
     }
@@ -539,6 +605,60 @@ pub fn retail_front_faces(mesh: &mut legaia_tmd::mesh::VramMesh, mvp: &[f32; 16]
     mesh.indices = keep;
 }
 
+/// [`retail_front_faces`] as the prim dispatcher's leaves judge them: on the
+/// screen words the GTE writes where the node is GTE-placed, its register
+/// limits in them, and a quad as one primitive.
+///
+/// A node past a limit is squashed on screen (Zenoir's meteors, `0x9A` arm
+/// 15, stand at eye `x` past `0x7FFF` and depth past `0xFFFF`), and the
+/// squash turns faces: judged on the float projection, the meteors lose the
+/// faces retail's frame shows along the clamped edge. A quad's leaf tests its
+/// first half and, when that faces away, its second, and links or drops the
+/// packet whole: a flat one (kinds 13, 15 and 17) keeps on a first `NCLIP`
+/// above zero or a second below it (`blez` / `bgez` at `0x80044E78` /
+/// `0x80044EAC`), the Gouraud textured one (kind 19) on zero too (`bltz` /
+/// `bgtz` at `0x80045634` / `0x80045668`). A triangle keeps at zero.
+pub fn leaf_front_faces(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    gte: Option<&FxPlacement>,
+    mvp: &[f32; 16],
+) {
+    use legaia_render_kernels::prim_near_reject::nclip;
+    let Some(g) = gte else {
+        return retail_front_faces(mesh, mvp);
+    };
+    let sxy = g.screen_points(&mesh.positions);
+    let area = |t: [u32; 3]| nclip(sxy[t[0] as usize], sxy[t[1] as usize], sxy[t[2] as usize]);
+    let ix = &mesh.indices;
+    let mut keep = Vec::with_capacity(ix.len());
+    let mut i = 0;
+    while i + 3 <= ix.len() {
+        let b = ix[i];
+        let quad = matches!(ix.get(i..i + 6), Some(&[_, p, q, r, s, t])
+            if p == b + 1
+                && q == b + 2
+                && ((r, s, t) == (b + 2, b + 1, b + 3) || (r, s, t) == (b + 1, b + 3, b + 2)));
+        let n = if quad { 6 } else { 3 };
+        let first = area([ix[i], ix[i + 1], ix[i + 2]]);
+        let front = if quad {
+            let second = area([b + 1, b + 2, b + 3]);
+            let flat = mesh.cba_tsb[b as usize][1] & legaia_tmd::mesh::TSB_FLAT_QUAD_BIT != 0;
+            if flat {
+                first > 0 || second < 0
+            } else {
+                first >= 0 || second <= 0
+            }
+        } else {
+            first >= 0
+        };
+        if front {
+            keep.extend_from_slice(&ix[i..i + n]);
+        }
+        i += n;
+    }
+    mesh.indices = keep;
+}
+
 /// The sweep frame of a battle part's shatter: its GTE matrix under the
 /// frame's camera - the battle world scale, the camera's `Rx(pitch) *
 /// Ry(yaw)` ([`crate::battle_draws::battle_shatter_view`] with no facing),
@@ -621,7 +741,7 @@ fn shards_in_window_by(mesh: &mut legaia_tmd::mesh::VramMesh, depth: impl Fn([f3
 /// ([`legaia_render_kernels::prim_near_reject::bank3_quad_rejected`]). Its
 /// sixteen triangles then take no winding test, only the near reject the
 /// vertex stage runs. Every other single-sided part drops its back faces
-/// triangle by triangle ([`retail_front_faces`]).
+/// primitive by primitive ([`leaf_front_faces`]).
 ///
 /// `None` when the part's mesh is not in the pool; with no `cam` (a host
 /// vantage) the mesh comes back with every face.
@@ -655,7 +775,12 @@ pub fn part_seen_mesh(
     // drops every shard outside its own depth window.
     if world.mode == SceneMode::Battle && p.draw.shatter != 0 {
         let mut draw = p.draw;
-        draw.shatter_sweep = part_shatter_sweep(world, &draw);
+        // Under the GTE placement the front is measured through the part's
+        // own loaded matrix, to the unit.
+        draw.shatter_sweep = match p.gte.as_ref() {
+            Some(g) if draw.flags_52 & 0x780 == 0 => Some(g.sweep_frame()),
+            _ => part_shatter_sweep(world, &draw),
+        };
         let mut m = world.part_draw_vram_mesh(&draw)?;
         shards_in_depth_window(&mut m, &mvp);
         return Some(m);
@@ -665,7 +790,7 @@ pub fn part_seen_mesh(
     }
     let mut m = world.part_draw_vram_mesh(&p.draw)?;
     if p.single_sided {
-        retail_front_faces(&mut m, &mvp);
+        leaf_front_faces(&mut m, p.gte.as_ref(), &mvp);
     }
     Some(m)
 }
@@ -941,6 +1066,13 @@ fn effect_model_draws_at(
                             "parts"
                         }),
                         ..FxPlacement::new(g, draw.flags_52, draw.world_pos, draw.rot, draw.scale)
+                            .bursting_from(match draw.object_effect_kind {
+                                0 => legaia_engine_effects::part_shatter::shard_offset(
+                                    draw.shatter,
+                                    draw.shatter_row,
+                                ),
+                                _ => [0; 3],
+                            })
                     }),
                     draw,
                 }
@@ -1019,6 +1151,7 @@ fn effect_model_draws_at(
                     FxPlacement {
                         on_pixels: sprite_quad_on_pixels(&rb),
                         ..FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale)
+                            .bursting_from(rb.shard_off)
                     }
                 }),
                 builder: Some(rb.builder),
@@ -1045,6 +1178,7 @@ fn effect_model_draws_at(
                 node,
                 scale: 0x1000,
                 on_pixels: fx_pixels_wants("shadows"),
+                shard_off: [0; 3],
             }),
             builder: None,
             tessellated: false,

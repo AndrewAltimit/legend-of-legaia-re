@@ -84,6 +84,15 @@ pub fn part_shatter_word(s: &legaia_engine_vm::move_vm::ActorState) -> i16 {
     }
 }
 
+/// The burst offset `FUN_80029888` folds into a shattering node's GTE state:
+/// it takes `M * off` off the object's translation
+/// (`0x800298E4..0x80029918`) and `FUN_80029DD8` hands `RTPT` corners in the
+/// frame `off` shifted, so each lane floors twice and a corner may stand a
+/// unit off `M * v + T` read in one product. Zero while the part draws whole.
+pub fn shard_offset(value: i16, row: ShatterRow) -> [i16; 3] {
+    if value == 0 { [0; 3] } else { row.off }
+}
+
 /// Replace `mesh` with its shattered copy when `value` is non-zero.
 pub fn apply_part_shatter(mesh: &mut VramMesh, value: i16) {
     apply_part_shatter_row(mesh, value, ShatterRow::default());
