@@ -62,10 +62,13 @@ pub struct AmbientFxState {
     /// `BattleState::cell_restores`: the capture is written back over the
     /// recolour and the part stops cycling (`+0x9C = 0`).
     pub cell_restores: Vec<legaia_engine_battle_loop::battle_state::CellRestore>,
-    /// The limiter's per-rect applied `(v_add, white)` state - what the
-    /// last [`crate::world::World::step_ambient_fx`] actually wrote, keyed like
+    /// The photosensitivity guard's softened light per rect
+    /// ([`legaia_engine_field::clut_cell_fx::SoftenedCell`]), keyed like
     /// [`crate::world::AmbientFxState::cell_captures`] and cleared with it on scene entry.
-    pub flash_applied: std::collections::HashMap<(u16, u16, u16, u16), (i16, i16)>,
+    pub flash_applied: std::collections::HashMap<
+        (u16, u16, u16, u16),
+        legaia_engine_field::clut_cell_fx::SoftenedCell,
+    >,
     /// Scene-entry **VDF pulse** (enhancement): a rolling ramp envelope over
     /// the scene's populated VDF pack for scenes whose entry-ambient tree
     /// arms no morph lanes of its own (jou). Installed by

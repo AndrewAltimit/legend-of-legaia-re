@@ -162,6 +162,114 @@ pub fn apply_hsv_cell(src: &[u16], fx: &ClutCellFx) -> Vec<u16> {
         .collect()
 }
 
+/// One light level the photosensitivity guard softens: the simulated value's
+/// running mean, and the level shown, which follows it.
+#[derive(Clone, Copy, Debug)]
+struct SoftenedLevel {
+    /// The running mean, in 1/256ths.
+    mean: i32,
+    shown: i32,
+}
+
+impl SoftenedLevel {
+    /// The most `shown` moves in one game tick.
+    const STEP: i32 = 16;
+
+    fn at(value: i32) -> Self {
+        Self {
+            mean: value << 8,
+            shown: value,
+        }
+    }
+
+    /// `ticks` game ticks toward the simulated `target`: the mean an eighth
+    /// of the way each, rounded away from zero so a steady target is reached
+    /// exactly.
+    fn step(&mut self, target: i32, ticks: u32) -> i32 {
+        for _ in 0..ticks {
+            let gap = (target << 8) - self.mean;
+            self.mean += (gap + 7 * gap.signum()) / 8;
+            let d = ((self.mean + 128) >> 8) - self.shown;
+            self.shown += d.clamp(-Self::STEP, Self::STEP);
+        }
+        self.shown
+    }
+}
+
+/// A cycled cell under the photosensitivity guard (not retail): each texel's
+/// brightness follows the running mean of what the cycler writes, so a
+/// strobe between lit and black shows half lit and steady, and a held level
+/// is the cycler's own texel exactly. Softening the add instead would not
+/// do: the kernel clamps `V`, so the middle of a `-256 <-> 0` swing is black
+/// for every texel up to mid-grey.
+///
+/// Hue and saturation are the cycler's own each tick. The white blend is
+/// softened as an amount, before the kernel.
+#[derive(Clone, Debug)]
+pub struct SoftenedCell {
+    white: SoftenedLevel,
+    light: Vec<SoftenedLevel>,
+}
+
+impl SoftenedCell {
+    /// The guarded write of `fx` over `src`, `ticks` game ticks after the
+    /// last. `cell` is the rect's state; a first write is the cycler's own.
+    pub fn apply(cell: &mut Option<Self>, src: &[u16], fx: &ClutCellFx, ticks: u32) -> Vec<u16> {
+        let brightest = |t: u16| {
+            [t & 0x1F, (t >> 5) & 0x1F, (t >> 10) & 0x1F]
+                .into_iter()
+                .max()
+        };
+        let light_of = |t: u16| i32::from(brightest(t).unwrap_or(0)) << 3;
+        let Some(soft) = cell.as_mut().filter(|c| c.light.len() == src.len()) else {
+            let out = apply_hsv_cell(src, fx);
+            *cell = Some(Self {
+                white: SoftenedLevel::at(i32::from(fx.white)),
+                light: out
+                    .iter()
+                    .map(|&t| SoftenedLevel::at(light_of(t)))
+                    .collect(),
+            });
+            return out;
+        };
+        let white = soft.white.step(i32::from(fx.white), ticks) as i16;
+        let mut out = apply_hsv_cell(src, &ClutCellFx { white, ..*fx });
+        // A texel written black has no hue of its own to show the light in.
+        let mut lit: Option<Vec<u16>> = None;
+        for (i, level) in soft.light.iter_mut().enumerate() {
+            let target = light_of(out[i]);
+            let shown = level.step(target, ticks);
+            if shown == target || src[i] == 0 {
+                continue;
+            }
+            let texel = if target > 0 {
+                out[i]
+            } else {
+                lit.get_or_insert_with(|| {
+                    apply_hsv_cell(
+                        src,
+                        &ClutCellFx {
+                            v_add: 0,
+                            white,
+                            ..*fx
+                        },
+                    )
+                })[i]
+            };
+            let full = light_of(texel);
+            if full == 0 {
+                continue;
+            }
+            let scaled = |shift: u16| {
+                let c = i32::from((texel >> shift) & 0x1F);
+                (((c * shown + full / 2) / full).clamp(0, 0x1F) as u16) << shift
+            };
+            out[i] = scaled(0) | scaled(5) | scaled(10) | (src[i] & 0x8000);
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,5 +362,45 @@ mod tests {
         );
         assert!(!fx(0, 0, -1, 0, 0).is_identity());
         assert!(!fx(0, 0, 0, 1, 1).is_identity());
+    }
+
+    /// The casino floor's strobe starts on its black phase. Under the guard
+    /// it settles half lit, not black, and shimmers within a few levels.
+    #[test]
+    fn a_strobe_settles_half_lit_under_the_guard() {
+        // A mid-dark red: half the strobe's swing already blacks it out.
+        let src = [0u16, 0x8000 | 0x10];
+        let mut cell = None;
+        let shown: Vec<u16> = (0..200)
+            .map(|t| {
+                let v = if t % 2 == 0 { -256 } else { 0 };
+                let out = SoftenedCell::apply(&mut cell, &src, &fx(0, 0, v, 0, 0), 1);
+                assert_eq!(out[0], 0, "a transparent texel stays one");
+                assert_eq!(out[1] & 0xFFE0, 0x8000, "the hue and STP hold");
+                out[1] & 0x1F
+            })
+            .collect();
+        assert_eq!(shown[0], 0, "the first write is the cycler's own");
+        assert!(
+            shown[100..].iter().all(|v| (7..=9).contains(v)),
+            "{:?}",
+            &shown[100..]
+        );
+    }
+
+    /// A held level is the cycler's own write, texel for texel, whatever the
+    /// guard showed on the way there.
+    #[test]
+    fn a_held_level_is_exact_under_the_guard() {
+        let src: Vec<u16> = (1..64u16).map(|i| i.wrapping_mul(0x0421) ^ 0x1A5).collect();
+        let mut cell = None;
+        for held in [
+            fx(0, 0, -256, 0, 0),
+            fx(30, -20, -40, 0, 0),
+            fx(0, 0, 60, 1, 90),
+        ] {
+            let out = SoftenedCell::apply(&mut cell, &src, &held, 120);
+            assert_eq!(out, apply_hsv_cell(&src, &held));
+        }
     }
 }

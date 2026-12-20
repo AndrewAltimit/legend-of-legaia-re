@@ -85,10 +85,10 @@ pub struct WorldToggles {
     /// Photosensitivity guard over the ambient CLUT-cell cyclers (see
     /// [`legaia_engine_menus::options::OptionsState::reduce_flashing`]). When `true`
     /// (the default - a host that never plumbs options stays safe),
-    /// [`crate::world::World::step_ambient_fx`] slew-limits the **applied** luminance
-    /// channels (`v_add`, `white`) toward each cell's simulated target
-    /// instead of jumping, so full-swing per-tick strobes (koin3's dance
-    /// floor) become sub-hazard-rate pulses. Hue / saturation sweeps pass
+    /// [`crate::world::World::step_ambient_fx`] writes each cell at its running mean
+    /// brightness (`clut_cell_fx::SoftenedCell`) instead of jumping, so
+    /// full-swing per-tick strobes (koin3's dance floor) show half lit and
+    /// steady. Hue / saturation sweeps pass
     /// through untouched. The move-VM state itself always advances
     /// retail-exact - this only shapes the VRAM presentation.
     pub(crate) reduce_flashing: bool,

@@ -226,8 +226,8 @@ pub struct OptionsState {
     /// and kept.
     #[serde(rename = "free_angle_movement")]
     pub precise_movement: bool,
-    /// Photosensitivity guard (engine-only, non-retail): slew-limits the
-    /// luminance channels of the palette-space light animations so scenes
+    /// Photosensitivity guard (engine-only, non-retail): softens the
+    /// brightness of the palette-space light animations so scenes
     /// like koin3's dance floor can't strobe at hazardous rates (retail
     /// itself full-swings bright<->black every game tick there - 15 Hz
     /// cycles, far past the 3-flashes-per-second guideline). Mirrors into

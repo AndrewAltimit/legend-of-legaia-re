@@ -1,12 +1,12 @@
 //! The photosensitivity guard over the ambient CLUT-cell cyclers
-//! (`World::limit_flash` inside `World::step_ambient_fx`, gated by
+//! (`clut_cell_fx::SoftenedCell` inside `World::step_ambient_fx`, gated by
 //! `World::toggles.reduce_flashing`).
 //!
 //! koin3's dance-floor records full-swing their cells' `v_add`
 //! `-256 <-> 0` on consecutive game ticks - a 15 Hz bright/black strobe.
-//! With the guard ON (the default) the *applied* luminance channels slew
-//! toward the simulated target instead of jumping; with it OFF the applied
-//! values are the retail-exact targets. Hue passes through either way.
+//! With the guard ON (the default) the *written* brightness follows the
+//! simulated one's running mean instead of jumping; with it OFF the written
+//! texels are the retail-exact ones. Hue passes through either way.
 
 use super::*;
 
@@ -64,36 +64,9 @@ fn row_at(vram: &psx_tim::Vram) -> Vec<u16> {
 }
 
 #[test]
-fn limiter_snaps_first_then_slews() {
-    let mut w = World::new();
-    assert!(w.toggles.reduce_flashing, "guard must default ON");
-    // First application snaps to the simulated target (scene-entry state).
-    let first = w.limit_flash(strobe_fx(-256), 1);
-    assert_eq!(first.v_add, -256);
-    // The target jumps back to 0 (the strobe's other phase, one tick
-    // later): the applied value moves by at most the per-tick slew.
-    let second = w.limit_flash(strobe_fx(0), 1);
-    assert_eq!(second.v_add, -240, "one game tick moves v by the slew (16)");
-    // Elapsed backlog steps proportionally: 15 more ticks close the rest.
-    let third = w.limit_flash(strobe_fx(0), 15);
-    assert_eq!(third.v_add, 0);
-}
-
-#[test]
-fn hue_and_saturation_pass_through_unlimited() {
-    let mut w = World::new();
-    w.limit_flash(strobe_fx(0), 1);
-    let mut jump = strobe_fx(0);
-    jump.h_add = 0x5A; // quarter wheel in one tick
-    jump.s_add = -200;
-    let out = w.limit_flash(jump, 1);
-    assert_eq!(out.h_add, 0x5A);
-    assert_eq!(out.s_add, -200);
-}
-
-#[test]
 fn guard_on_writes_the_limited_texels() {
     let mut w = World::new();
+    assert!(w.toggles.reduce_flashing, "guard must default ON");
     let mut vram = seeded_vram();
     w.ambient.fx.push(part_with(strobe_fx(-256)));
     // No banked ticks: apply-only (the part survives; the walk never runs).
@@ -102,7 +75,13 @@ fn guard_on_writes_the_limited_texels() {
     let src = w.ambient.cell_captures[&RECT].clone();
     let expect = legaia_engine_field::clut_cell_fx::apply_hsv_cell(&src, &strobe_fx(-256));
     assert_eq!(row_at(&vram), expect);
-    assert_eq!(w.ambient.flash_applied[&RECT], (-256, 0));
+    // The next write, a tick later on the strobe's other phase, is neither
+    // phase's own.
+    w.ambient.fx[0].cell_fx = Some(strobe_fx(0));
+    w.ambient.ticked_ahead = 1;
+    assert!(w.step_ambient_fx(&mut vram));
+    assert_ne!(row_at(&vram), expect);
+    assert_ne!(row_at(&vram), src);
 }
 
 #[test]
