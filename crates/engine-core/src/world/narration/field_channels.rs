@@ -164,9 +164,25 @@ impl World {
         self.field_vm
             .channels
             .iter()
-            .filter(|c| c.object_bind && draws_near_buckets(c.ctx.flags))
+            .filter(|c| {
+                c.object_bind
+                    && (draws_near_buckets(c.ctx.flags) || self.object_near_by_floor(&c.ctx))
+            })
             .flat_map(|c| self.object_draw_keys(c.placement_index))
             .collect()
+    }
+
+    /// Whether the floor sampler leaves a placed object's near bit up: the
+    /// actor tick `FUN_8003BC08` hands the object to `FUN_80019278` each pass
+    /// on a bit of `0x20200` (`0x8003BC68..0x8003BC74`; a prologue's
+    /// `31 11` raises it), never under the script-held height `0x20000000`,
+    /// and the sampler raises `0x800000` over a cell without bit `0x1000`
+    /// ([`Self::player_near_buckets`]). `rikuroa_field_cave_exit_arrival`
+    /// holds the cave wall at `(8768, 4800)` that way (`0x08828881`).
+    fn object_near_by_floor(&self, ctx: &vm::field::FieldCtx) -> bool {
+        ctx.flags & 0x0002_0200 != 0
+            && ctx.flags & 0x2000_0000 == 0
+            && self.player_near_buckets(i32::from(ctx.world_x), i32::from(ctx.world_z))
     }
 
     /// The partition-1 placements whose actor carries a bit of
