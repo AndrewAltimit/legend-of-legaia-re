@@ -160,6 +160,16 @@ impl<'m> DrawCtx<'_, 'm> {
             &app.world_map_terrain_color_records,
             wm_models,
         );
+        // ... and one at the off-map hide box draws nothing while it stands
+        // there (`map01`'s sea dome south of Rim Elm, the river bridge until
+        // the credits seat it), as on the field.
+        let wm_hidden = app.session.host.world.hidden_object_records();
+        let wm_parked = |keys: &[Option<usize>], i: usize| {
+            keys.get(i)
+                .copied()
+                .flatten()
+                .is_some_and(|k| wm_hidden.contains(&k))
+        };
         let wm_live = |keys: &[Option<usize>], swaps: &[Option<usize>], i: usize, model: &Mat4| {
             let record = keys.get(i).copied().flatten();
             let moved = Mat4::from_cols_array(&legaia_engine_scene::field_env::live_placed_model(
@@ -228,6 +238,9 @@ impl<'m> DrawCtx<'_, 'm> {
         // (`FieldDrawLifts::depth_draw`).
         let linked = self.r.link_entries_active();
         for (i, (mesh_idx, model)) in app.world_map_terrain_draws.iter().enumerate() {
+            if i < deco_start && wm_parked(&app.world_map_terrain_keys, i) {
+                continue;
+            }
             let near = i < deco_start && landmark_near(model);
             let (model, swap) = if i < deco_start {
                 wm_live(&app.world_map_terrain_keys, &wm_swaps, i, model)
@@ -310,6 +323,9 @@ impl<'m> DrawCtx<'_, 'm> {
         // colour-only landmarks) on the colour pipeline - the
         // field branch's pairing, which this branch lacked.
         for (i, (mesh_idx, model)) in app.world_map_terrain_color_draws.iter().enumerate() {
+            if i < color_deco_start && wm_parked(&app.world_map_terrain_color_keys, i) {
+                continue;
+            }
             let near = i < color_deco_start && landmark_near(model);
             let (model, swap) = if i < color_deco_start {
                 wm_live(&app.world_map_terrain_color_keys, &wm_color_swaps, i, model)

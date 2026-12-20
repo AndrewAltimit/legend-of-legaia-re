@@ -1004,7 +1004,7 @@ impl RetailObs {
             } else {
                 None
             },
-            carried_player: if matches!(class, StateClass::Field) {
+            carried_player: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_carried_player_seat(ram)
             } else {
                 None
@@ -2180,25 +2180,31 @@ impl RetailObs {
         // not say how far it came in the lag.
         self.seat_eye = Some(r.eye);
         self.seat_angles = Some([r.angles[0], r.angles[1], r.h]);
-        // A script-carried player keeps the carried seat.
-        if self.carried_player.is_none() || self.walk.is_some() {
+        // A script-carried player takes the carried seat, on the pass's own
+        // words: a leg that turned or stopped inside the lag is not the RAM's
+        // step taken back.
+        if self.walk.is_none()
+            && let Some(seat) = self.carried_player.as_mut()
+        {
+            let [x, y, z] = r.player.map(|v| v as i16);
+            *seat = (x, y, z);
+        } else {
             self.image_seat = Some([r.player[0] as i16, r.player[2] as i16]);
-            // The pose the draw passes found, beside the position they found
-            // him on: no rewind of the cursor, and a walk clip too.
-            if let Some(c) = r.clip
-                && (1..0x100).contains(&c.clip)
-                && self.class == StateClass::Field
-            {
-                let scene =
-                    c.node_flags & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG == 0;
-                self.player_clip = Some(ObjectClipSeed {
-                    record: u16::from(scene),
-                    clip: c.clip as u8,
-                    cursor: c.cursor,
-                    flags: c.flags,
-                    rate: c.rate,
-                });
-            }
+        }
+        // The pose the draw passes found, beside the position they found him
+        // on: no rewind of the cursor, and a walk clip too.
+        if let Some(c) = r.clip
+            && (1..0x100).contains(&c.clip)
+            && (self.class == StateClass::Field || self.carried_player.is_some())
+        {
+            let scene = c.node_flags & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG == 0;
+            self.player_clip = Some(ObjectClipSeed {
+                record: u16::from(scene),
+                clip: c.clip as u8,
+                cursor: c.cursor,
+                flags: c.flags,
+                rate: c.rate,
+            });
         }
     }
 

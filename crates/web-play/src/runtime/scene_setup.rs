@@ -252,7 +252,6 @@ impl LegaiaRuntime {
             scene,
             res,
             is_world_map,
-            &host.world.hidden_object_records(),
             &host.world.object_render_scales(),
             &|r, x, z| host.world.object_floor_follow_y(&follow, r, x, z),
         ));

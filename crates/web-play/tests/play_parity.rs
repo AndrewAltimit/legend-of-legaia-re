@@ -40,13 +40,11 @@ fn play_render_state_matches_native_field_pipeline() {
         let res = host.resources.as_ref().expect("resources built");
 
         // ------------------------------------------------ placement layer
-        let hidden = host.world.hidden_object_records();
         let f = build_field_render(
             &host.index,
             scene,
             res,
             false,
-            &hidden,
             &host.world.object_render_scales(),
             &|r, x, z| {
                 host.world
