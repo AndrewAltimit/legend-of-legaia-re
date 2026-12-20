@@ -379,6 +379,26 @@ impl World {
             .and_then(|c| u8::try_from(c.placement_index).ok())
     }
 
+    /// Where the placement with flat MAN index `flat` stands on the engine's
+    /// own run, for the capture child to name what its seats are about to
+    /// change: `(x, z)`, the retail-space heading and the clip its cursor
+    /// plays, each `None` where the port holds no word of its own.
+    #[allow(clippy::type_complexity)]
+    pub fn placement_own_seat(
+        &self,
+        flat: u16,
+    ) -> Option<(Option<(i16, i16)>, Option<i16>, Option<u8>)> {
+        let slot = self.placement_slot_of_flat(flat)?;
+        Some((
+            self.npcs.positions.get(&slot).copied(),
+            self.npcs
+                .headings
+                .get(&slot)
+                .map(|h| h.wrapping_sub(0x800) & 0x0FFF),
+            self.npcs.clip_cursors.get(&slot).map(|c| c.anim_id),
+        ))
+    }
+
     /// Capture alignment for the retail comparison
     /// (`LEGAIA_SEAT_PLACEMENTS`): stand the placement whose flat MAN index
     /// is `flat` on `(x, z)`, a tile a finished cutscene beat's `MOVE_TO`

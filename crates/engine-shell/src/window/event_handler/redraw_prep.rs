@@ -568,6 +568,31 @@ impl PlayWindowApp {
                 world.presentation.fx = fx;
             }
             if due {
+                // What the seats below are about to move of the cast: an
+                // actor the engine stood, turned or posed elsewhere.
+                let world = &self.session.host.world;
+                for c in &sc.seat_object_clips {
+                    if let Some((_, _, Some(own))) = world.placement_own_seat(c.record)
+                        && own != c.clip
+                    {
+                        eprintln!("capture seat: actor {} clip {own} -> {}", c.record, c.clip);
+                    }
+                }
+                for (kind, list) in [
+                    ("placement", &sc.seat_placements),
+                    ("heading", &sc.seat_headings),
+                    ("walker", &sc.seat_walkers),
+                ] {
+                    for w in list {
+                        let Some((pos, heading, _)) = world.placement_own_seat(w.flat) else {
+                            continue;
+                        };
+                        eprintln!(
+                            "capture seat: {kind} {} {pos:?} {heading:?} -> ({}, {}) {}",
+                            w.flat, w.x, w.z, w.heading
+                        );
+                    }
+                }
                 // A wanderer the engine's own stream has on its other move
                 // (walking where retail's stands, or the reverse) takes
                 // retail's clip first, so the cursor below lands on it.

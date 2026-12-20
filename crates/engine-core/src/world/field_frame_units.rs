@@ -797,18 +797,20 @@ pub const SCORE_KEY_ON_FLUSH_CYCLES: i64 = 1_014;
 /// not see.
 pub const SCORE_NOTE_ON_FILM_EXCESS_CYCLES: i64 = 925;
 
-/// What one vblank of the score's volume fade adds to the frame that spans
-/// it, in hblanks x 100. The interpreter reads the fading calc at `24551`
-/// cycles a vblank against `7625` (`16926` more, `7.9` hblanks); PCSX-Redux's
-/// films read more, as they do for a note-on: over the cutscene films' fades
-/// whose frames stay on one step, the median rise is `13.5` hblanks a vblank
-/// the frame spans (`dolk` `P2[9]` `12` and `20`, `nilboa` `P2[11]` `16`,
-/// `korb3` `P2[2]` `13`, `town0e` `P2[6]` `13.5`, `teien` `P2[1]` `20.5` and
-/// `10`), and frames that span none (`chitei2` `P2[13]`, `deroa` `P2[9]`)
-/// do not rise at all.
+/// What the score's volume fade adds to one vblank's calc, in cycles:
+/// `FUN_80062F98` runs `24551` cycles while `FUN_80062004`'s decrescendo is
+/// up against `7625` after it (`retail-exec frame-cost --interrupts --calls`).
+pub const SCORE_FADE_CYCLES: i64 = 24_551 - 7_625;
+
+/// [`SCORE_FADE_CYCLES`] in hblanks x 100, charged once a vblank the frame's
+/// time spans. The films agree where the work beside it is known: on `korb3`
+/// `P2[2]` states saved on the film's own core (vsyncs `759..777`) retail's
+/// one-vblank frames sample `19` hblanks over the interpreter's work inside
+/// the fade and `10..11` past it. A median over whole films read `13.5`,
+/// which carried the other work of the frames it was taken from.
 ///
 /// REF: FUN_80062F98, FUN_80062004
-pub const SCORE_FADE_X100: i64 = 1350;
+pub const SCORE_FADE_X100: i64 = SCORE_FADE_CYCLES * 10_000 / CYCLES_PER_HBLANK_X100;
 
 /// The vsyncs the score's volume fade runs from its arm: libsnd's
 /// decrescendo over `v_time = deadline | 1` ticks by `vol`, the level the
