@@ -380,6 +380,24 @@ fn real_disc_battle_actors_and_scene_textures() {
     let glb = legaia_explorer::actors::monster_glb(&lib, rows[0].id).expect("monster glb");
     assert_eq!(&glb[..4], b"glTF");
 
+    // A place put together: Rim Elm seen from above covers the view, and
+    // moving over it changes what is drawn.
+    let rim = legaia_explorer::place::build(&lib.index, "town01").expect("town01");
+    assert!(rim.pieces > 100, "{} pieces", rim.pieces);
+    let mut cam = Camera {
+        pitch: 0.85,
+        zoom: 0.5,
+        ..Camera::default()
+    };
+    let shot = |cam| raster::render(&rim.model, &rim.vram, cam, Shading::Textured, 200, 200);
+    let first = shot(cam);
+    assert!(drawn(&first) > 4000, "{} pixels", drawn(&first));
+    cam.slide(40.0, 0.0, 200.0, rim.model.radius);
+    assert_ne!(shot(cam), first);
+    let glb = legaia_explorer::place::glb(&lib.index, "town01").expect("town01 glb");
+    assert_eq!(&glb[..4], b"glTF");
+    assert!(legaia_explorer::place::build(&lib.index, "no_such_place").is_err());
+
     // Green Slime (id 7): the shell is semi-transparent (ABE, ABR 0), so
     // the ball inside shows through it - in retail's battle render and here.
     // The same frame with the semi bits cleared hides the ball.

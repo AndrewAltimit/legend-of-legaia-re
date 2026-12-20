@@ -1763,7 +1763,8 @@
    "track": "engine",
    "scope": "The <code>.glb</code> world exporter behind <code>legaia-engine export-glb</code> (<code>glb_export</code>): world / NPC / animated-prop / item / party <code>.glb</code>s, traversal data and manifests. Above <code>engine-core</code> - it steps a scratch <code>World</code>; no play host links it.",
    "dependents": [
-    "engine-shell"
+    "engine-shell",
+    "explorer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-export/README.md"
   },
@@ -3239,6 +3240,7 @@
     "engine-screens",
     "engine-session",
     "engine-shell",
+    "explorer",
     "parity",
     "web-play",
     "web-viewer"
@@ -3323,8 +3325,10 @@
     "container-formats",
     "disc-audit",
     "engine-audio",
+    "engine-export",
     "engine-scene",
     "engine-system",
+    "engine-world-views",
     "extract",
     "font",
     "game-tables",
@@ -3362,6 +3366,7 @@
     "library",
     "media",
     "music",
+    "place",
     "player",
     "raster",
     "scene_vram",

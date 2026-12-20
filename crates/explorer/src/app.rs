@@ -2,6 +2,7 @@
 
 mod actors_ui;
 mod media_ui;
+mod place_ui;
 mod script_ui;
 mod viewport;
 
@@ -51,6 +52,7 @@ impl Mode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Overview,
+    Map,
     Textures,
     Model,
     Audio,
@@ -60,8 +62,9 @@ pub enum Tab {
 }
 
 impl Tab {
-    const ALL: [Tab; 7] = [
+    const ALL: [Tab; 8] = [
         Tab::Overview,
+        Tab::Map,
         Tab::Textures,
         Tab::Model,
         Tab::Audio,
@@ -73,6 +76,7 @@ impl Tab {
     fn name(self) -> &'static str {
         match self {
             Tab::Overview => "Overview",
+            Tab::Map => "Map",
             Tab::Textures => "Textures",
             Tab::Model => "3D model",
             Tab::Audio => "Audio",
@@ -86,6 +90,7 @@ impl Tab {
     fn key(self) -> &'static str {
         match self {
             Tab::Overview => "overview",
+            Tab::Map => "map",
             Tab::Textures => "textures",
             Tab::Model => "model",
             Tab::Audio => "audio",
@@ -427,6 +432,7 @@ pub struct App {
     model: Option<ModelView>,
     /// Scene VRAM images by `block:kind`, built on demand.
     scenes: HashMap<String, SceneSlot>,
+    map: Option<place_ui::MapView>,
     actors: actors_ui::ActorsState,
     media: media_ui::MediaState,
     /// The library [`Self::actors`] and [`Self::media`] list from
@@ -631,6 +637,7 @@ impl App {
             tmd_sel: 0,
             model: None,
             scenes: HashMap::new(),
+            map: None,
             actors: actors_ui::ActorsState::default(),
             media: media_ui::MediaState::default(),
             listed_disc: None,
@@ -836,6 +843,7 @@ impl App {
         self.path_text = p.display().to_string();
         self.player.stop();
         self.model = None;
+        self.map = None;
         self.tim_tex = None;
         self.tim_err = None;
         self.explorer.open(p);
@@ -1134,6 +1142,7 @@ impl App {
             && self.export_job.is_none()
             && !self.explorer.is_analyzing()
             && !self.media.busy()
+            && !self.map_building()
             && !self.updater.busy();
         if !idle && self.explorer.error.is_none() {
             self.settle_since = None;
@@ -2460,7 +2469,12 @@ impl App {
             ))
             .on_hover_text(format!("Category: {}", a.class.name()));
         });
+        let place = lib
+            .retail_block(a.index)
+            .filter(|b| crate::place_name(b).is_some());
         let count = |t: Tab| match t {
+            // A place or none: no figure on the tab.
+            Tab::Map if place.is_none() => Some(0),
             Tab::Textures => Some(a.tims.len()),
             Tab::Model => Some(a.tmds.len()),
             Tab::Audio => Some(a.vabs.len() + a.seqs.len()),
@@ -2503,7 +2517,7 @@ impl App {
         // row to one line at the minimum window width.
         ui.horizontal_wrapped(|ui| {
             // Tabs sit closer than ordinary buttons: a selectable tab needs
-            // no gap to read as separate, and the seven fit one row of the
+            // no gap to read as separate, and the eight fit one row of the
             // narrowest pane.
             ui.spacing_mut().item_spacing.x = 2.0;
             // An entry with big counts would wrap the last tab onto a row of
@@ -2531,6 +2545,7 @@ impl App {
         ui.separator();
         match shown {
             Tab::Overview => self.overview(ui, &lib, &a),
+            Tab::Map => self.map_tab(ui, &lib, &a),
             Tab::Textures => self.textures(ui, &lib, &a),
             Tab::Model => self.model_tab(ui, &lib, &a),
             Tab::Audio => self.audio(ui, &lib, &a),
@@ -2653,6 +2668,16 @@ impl App {
                     self.select(p);
                     self.tab = Tab::Text;
                 }
+            }
+        }
+        if place.is_some() {
+            ui.add_space(8.0);
+            if ui
+                .button("See the whole place")
+                .on_hover_text("The map as the game puts it together, from above (the Map tab)")
+                .clicked()
+            {
+                self.tab = Tab::Map;
             }
         }
         ui.add_space(8.0);
@@ -4822,7 +4847,7 @@ fn cycle_tab(from: Tab, forward: bool, enabled: impl Fn(Tab) -> bool) -> Tab {
 /// The preview pane's width below which the tab labels leave out their counts.
 const TAB_COUNTS_MIN_WIDTH: f32 = 430.0;
 
-/// A tab's side padding below [`TAB_COUNTS_MIN_WIDTH`], where the seven tabs
+/// A tab's side padding below [`TAB_COUNTS_MIN_WIDTH`], where the eight tabs
 /// share one row of the narrowest pane.
 const TAB_PADDING_NARROW: f32 = 3.0;
 
@@ -5498,6 +5523,7 @@ mod layout_tests {
         let has = |t: Tab| !matches!(t, Tab::Audio | Tab::Text | Tab::Script);
         assert_eq!(cycle_tab(Tab::Model, true, has), Tab::Hex);
         assert_eq!(cycle_tab(Tab::Hex, true, has), Tab::Overview);
+        assert_eq!(cycle_tab(Tab::Overview, true, has), Tab::Map);
         assert_eq!(cycle_tab(Tab::Overview, false, has), Tab::Hex);
         assert_eq!(cycle_tab(Tab::Hex, false, has), Tab::Model);
         assert_eq!(cycle_tab(Tab::Hex, true, |t| t == Tab::Hex), Tab::Hex);

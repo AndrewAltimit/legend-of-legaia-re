@@ -20,7 +20,21 @@ pub(crate) struct Viewport {
     pub version: u64,
     rendered: Option<Rendered>,
     tex: Option<TextureHandle>,
+    /// The camera *Reset* and a double click go back to.
+    home: Camera,
+    /// A place to move over, not an object to turn: the right button (or
+    /// Shift) slides the view along the ground.
+    over: bool,
 }
+
+/// How a place is first seen: from the south, well above it, near enough to
+/// tell its houses apart.
+const PLACE_CAM: Camera = Camera {
+    yaw: 0.0,
+    pitch: 0.85,
+    zoom: 0.5,
+    target: [0.0; 3],
+};
 
 impl Viewport {
     pub fn new(shading: Shading) -> Self {
@@ -30,6 +44,18 @@ impl Viewport {
             version: 0,
             rendered: None,
             tex: None,
+            home: Camera::default(),
+            over: false,
+        }
+    }
+
+    /// A view over a place ([`Self::over`]).
+    pub fn over_place() -> Self {
+        Self {
+            cam: PLACE_CAM,
+            home: PLACE_CAM,
+            over: true,
+            ..Self::new(Shading::Textured)
         }
     }
 
@@ -39,9 +65,17 @@ impl Viewport {
         let avail = ui.available_size();
         let (rect, resp) = ui.allocate_exact_size(avail, egui::Sense::click_and_drag());
         if resp.double_clicked() {
-            self.cam = Camera::default();
+            self.cam = self.home;
         }
-        if resp.dragged() {
+        let sliding = self.over
+            && resp.dragged()
+            && (resp.dragged_by(egui::PointerButton::Secondary)
+                || resp.dragged_by(egui::PointerButton::Middle)
+                || ui.input(|i| i.modifiers.shift));
+        if sliding {
+            let d = resp.drag_delta();
+            self.cam.slide(d.x, d.y, rect.height(), model.radius);
+        } else if resp.dragged() {
             let d = resp.drag_delta();
             self.cam.yaw += d.x * 0.01;
             // Dragging down tips the model's top toward the viewer (the eye
@@ -64,14 +98,22 @@ impl Viewport {
                 )
             });
             let step = ui.input(key_orbit);
-            self.cam = step.apply(self.cam);
+            self.cam = step.apply(self.cam, self.home);
+            if self.over {
+                let (x, y) = ui.input(key_slide);
+                if (x, y) != (0.0, 0.0) {
+                    let step = rect.height() * KEY_SLIDE;
+                    self.cam
+                        .slide(x * step, y * step, rect.height(), model.radius);
+                }
+            }
         }
         // The right stick scrolls, so a controller zooms the view it has
         // focused as a wheel zooms the view under the pointer.
         if resp.hovered() || focused {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
             if scroll != 0.0 {
-                self.cam.zoom = (self.cam.zoom * (1.0 - scroll * 0.002)).clamp(0.1, 10.0);
+                self.cam.zoom = (self.cam.zoom * (1.0 - scroll * 0.002)).clamp(ZOOM_MIN, 10.0);
             }
         }
         let ppp = ui.ctx().pixels_per_point();
@@ -118,7 +160,12 @@ impl Viewport {
             ui,
             rect,
             caption,
-            if focused { VIEW_KEYS_HINT } else { VIEW_HINT },
+            match (self.over, focused) {
+                (false, false) => VIEW_HINT,
+                (false, true) => VIEW_KEYS_HINT,
+                (true, false) => PLACE_HINT,
+                (true, true) => PLACE_KEYS_HINT,
+            },
         );
     }
 
@@ -149,7 +196,7 @@ impl Viewport {
             .on_hover_text("Reset the view: the starting angle and zoom (or double-click the view)")
             .clicked()
         {
-            self.cam = Camera::default();
+            self.cam = self.home;
         }
     }
 }
@@ -161,6 +208,15 @@ pub(crate) const VIEW_HINT: &str = "Drag to orbit, scroll to zoom, double-click 
 /// or L1 / R1, reaches the view; the D-pad is the arrows, the right stick
 /// zooms). No longer than [`VIEW_HINT`]: both fit the minimum window's view.
 pub(crate) const VIEW_KEYS_HINT: &str = "Arrows turn, Page Up/Down zoom, Home resets";
+
+/// The hints over a place, which the view also slides along.
+const PLACE_HINT: &str = "Drag to turn, right-drag to move, scroll to zoom";
+const PLACE_KEYS_HINT: &str = "Arrows turn, Shift+arrows move, Page Up/Down zoom";
+
+/// How far one Shift + arrow press slides, as a share of the view's height.
+const KEY_SLIDE: f32 = 0.08;
+/// The nearest the view zooms in.
+const ZOOM_MIN: f32 = 0.1;
 
 /// How far one arrow press (or a held D-pad's repeat) turns the view.
 const KEY_TURN: f32 = 0.12;
@@ -177,15 +233,15 @@ struct KeyOrbit {
 }
 
 impl KeyOrbit {
-    fn apply(self, cam: Camera) -> Camera {
+    fn apply(self, cam: Camera, home: Camera) -> Camera {
         if self.reset {
-            return Camera::default();
+            return home;
         }
         let mut cam = cam;
         cam.yaw += self.yaw;
         cam.pitch = (cam.pitch + self.pitch).clamp(-1.5, 1.5);
         if self.zoom != 0.0 {
-            cam.zoom = (cam.zoom * KEY_ZOOM.powf(self.zoom)).clamp(0.1, 10.0);
+            cam.zoom = (cam.zoom * KEY_ZOOM.powf(self.zoom)).clamp(ZOOM_MIN, 10.0);
         }
         cam
     }
@@ -211,6 +267,22 @@ fn key_orbit(i: &egui::InputState) -> KeyOrbit {
         zoom: n(PageDown) - n(PageUp),
         reset: n(Home) > 0.0,
     }
+}
+
+/// The slide the frame's Shift + arrow presses ask for, in steps: Right looks
+/// further right, so the ground moves left.
+fn key_slide(i: &egui::InputState) -> (f32, f32) {
+    let n = |k: egui::Key| {
+        i.events
+            .iter()
+            .filter(|e| {
+                matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }
+                    if *key == k && modifiers.shift_only())
+            })
+            .count() as f32
+    };
+    use egui::Key::*;
+    (n(ArrowLeft) - n(ArrowRight), n(ArrowUp) - n(ArrowDown))
 }
 
 const LIT_HINT: &str = "A viewer aid with a fixed light - not how retail shades";
@@ -285,15 +357,18 @@ mod tests {
     fn the_arrows_turn_and_the_page_keys_zoom_the_focused_view() {
         use egui::Key::*;
         let cam = Camera::default();
-        let right = press(&[ArrowRight]).apply(cam);
+        let right = press(&[ArrowRight]).apply(cam, Camera::default());
         assert!(right.yaw > cam.yaw);
-        let down = press(&[ArrowDown, ArrowDown]).apply(cam);
+        let down = press(&[ArrowDown, ArrowDown]).apply(cam, Camera::default());
         assert!((down.pitch - (cam.pitch + 2.0 * KEY_TURN).min(1.5)).abs() < 1e-6);
-        assert!(press(&[PageDown]).apply(cam).zoom > cam.zoom);
-        assert!(press(&[PageUp]).apply(cam).zoom < cam.zoom);
-        let moved = press(&[ArrowLeft, PageUp]).apply(cam);
-        assert_eq!(press(&[Home]).apply(moved), Camera::default());
+        assert!(press(&[PageDown]).apply(cam, Camera::default()).zoom > cam.zoom);
+        assert!(press(&[PageUp]).apply(cam, Camera::default()).zoom < cam.zoom);
+        let moved = press(&[ArrowLeft, PageUp]).apply(cam, Camera::default());
+        assert_eq!(
+            press(&[Home]).apply(moved, Camera::default()),
+            Camera::default()
+        );
         // Nothing pressed leaves the camera where it is.
-        assert_eq!(press(&[]).apply(moved), moved);
+        assert_eq!(press(&[]).apply(moved, Camera::default()), moved);
     }
 }
