@@ -194,7 +194,7 @@ pub struct FxPlacement {
     /// ([`legaia_engine_effects::effect_ribbon::ObjectPose::rest`]), which
     /// `node` places in the stead of the mesh's own: those carry the pose in
     /// floats, where retail composes it in whole units.
-    rest: Option<Vec<[f32; 3]>>,
+    rest: Option<std::sync::Arc<[[f32; 3]]>>,
 }
 
 impl FxPlacement {
@@ -228,7 +228,7 @@ impl FxPlacement {
         self.node = self
             .place
             .posed_node(flags, pos, rot, self.scale, pose.entry);
-        self.rest = Some(pose.rest.clone());
+        self.rest = Some(std::sync::Arc::clone(&pose.rest));
         self
     }
 

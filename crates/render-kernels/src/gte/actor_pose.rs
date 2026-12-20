@@ -107,16 +107,20 @@ fn pose_bones_into(
     bones: &[([i16; 3], [i16; 3])],
     out: &mut Vec<ActorGteBone>,
 ) {
-    out.extend(bones.iter().map(|&(t, r)| {
-        let angle = |a: i16| (a as u16) & 0xFFF;
-        ActorGteBone {
-            rot: rot
-                .mul(&GteMat3::rot_z_psx(angle(r[2])))
-                .mul(&GteMat3::rot_y_psx(angle(r[1])))
-                .mul(&GteMat3::rot_x_psx(angle(r[0]))),
-            tr: mvmva(rot, tr, t),
-        }
-    }));
+    out.extend(bones.iter().map(|&b| pose_bone(rot, tr, b)));
+}
+
+/// One bone of [`pose_bones_into`]: its rotation composed on `rot`, its
+/// translation through `rot` and `tr`.
+fn pose_bone(rot: &GteMat3, tr: [i32; 3], (t, r): ([i16; 3], [i16; 3])) -> ActorGteBone {
+    let angle = |a: i16| (a as u16) & 0xFFF;
+    ActorGteBone {
+        rot: rot
+            .mul(&GteMat3::rot_z_psx(angle(r[2])))
+            .mul(&GteMat3::rot_y_psx(angle(r[1])))
+            .mul(&GteMat3::rot_x_psx(angle(r[0]))),
+        tr: mvmva(rot, tr, t),
+    }
 }
 
 /// A posed field actor's vertices placed through the GTE's integer pipeline
@@ -432,9 +436,7 @@ impl ActorGtePlace {
         if scale != 0x1000 {
             n.rot = scale_matrix_columns(&n.rot, [i32::from(scale); 3]);
         }
-        let mut out = Vec::with_capacity(1);
-        pose_bones_into(&n.rot, n.tr, &[pose], &mut out);
-        out[0]
+        pose_bone(&n.rot, n.tr, pose)
     }
 
     /// The corners of a node's mesh where its [`Self::node`] state puts them,

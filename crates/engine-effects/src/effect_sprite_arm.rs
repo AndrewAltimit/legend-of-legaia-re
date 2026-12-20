@@ -364,6 +364,8 @@ pub fn sprite_arm_draws_row(
     }
     const A: f32 = std::f32::consts::TAU / 4096.0;
     let k = f32::from(s.field_72) / 4096.0;
+    // One copy of the rest corners, shared by every posed object.
+    let rest: std::sync::Arc<[[f32; 3]]> = base.mesh.positions.as_slice().into();
     legaia_engine_vm::move_vm::keyframe_pose_entries(s)
         .iter()
         .map(|entry| {
@@ -377,7 +379,7 @@ pub fn sprite_arm_draws_row(
                     [t.t_x as i16, t.t_y as i16, t.t_z as i16],
                     [t.r_x as i16, t.r_y as i16, t.r_z as i16],
                 ),
-                rest: base.mesh.positions.clone(),
+                rest: rest.clone(),
             });
             for p in &mut d.mesh.positions {
                 let [x, y, z] = *p;

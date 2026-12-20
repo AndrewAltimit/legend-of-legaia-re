@@ -1039,7 +1039,7 @@ pub struct ObjectPose {
     /// `(translation, [x, y, z] angles)`.
     pub entry: ([i16; 3], [i16; 3]),
     /// The mesh's corners ahead of the pose, the render scale in them.
-    pub rest: Vec<[f32; 3]>,
+    pub rest: std::sync::Arc<[[f32; 3]]>,
 }
 
 /// Whether a node's mesh goes to the prim dispatcher `FUN_80043390`, whose
