@@ -174,13 +174,20 @@ impl PlayWindowApp {
         // The fishing venue's screens, built once a frame (texts and panels
         // from one composition) and read by both passes, like the shop
         // overlay above.
-        let venue = (self.session.host.world.mode == SceneMode::Fishing).then(|| {
-            legaia_engine_screens::fishing_venue_screen(
+        // The how-to dance's lesson is the same kind of screen.
+        let venue = match self.session.host.world.mode {
+            SceneMode::Fishing => Some(legaia_engine_screens::fishing_venue_screen(
                 &self.session.host.world,
                 &self.font,
                 self.save_menu.is_some(),
-            )
-        });
+            )),
+            SceneMode::Dance => Some(legaia_engine_screens::minigame_hud::dance_lesson_screen(
+                &self.session.host.world.minigames,
+                &self.font,
+                self.save_menu.is_some(),
+            )),
+            _ => None,
+        };
         let (mut hud, hud_groups) = self.build_hud(w, h, &screens, venue.as_ref());
         // The pause menu's text comes unclipped (it is the whole list while
         // the menu is up): the UI layout measures its windows whole, then

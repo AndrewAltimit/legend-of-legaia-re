@@ -737,55 +737,36 @@ pub fn hub_sprite_prims(sprites: &[HubSprite]) -> Vec<ScreenPrim> {
         .collect()
 }
 
-/// The shared minigame effect pool's live parts (`MinigameState::fx` - the
-/// fishing splash, wander ripples, catch bursts) as the view the
-/// `engine-ui::minigame_fx::fx_part_draws` builder takes.
-pub fn fx_part_views(
-    pool: &legaia_engine_minigames::minigame_fx::MinigameFxPool,
-) -> Vec<legaia_engine_ui::minigame_fx::FxPartView> {
-    pool.frames()
-        .into_iter()
-        .map(|p| legaia_engine_ui::minigame_fx::FxPartView {
-            x: p.x as i32,
-            y: p.y as i32,
-            sprite: p.sprite,
-            fade: p.fade,
-        })
-        .collect()
-}
-
-/// The dance run's own sprite-part emits as the view the
-/// `engine-ui::minigame_fx::dance_sprite_part_draws` builder takes.
+/// The how-to dance's lesson over the hall: the Disco King's lines, the
+/// opening prompt's two answers and its hand cursor. The strings are the
+/// user's disc's (`MinigameState::dance_tutorial_text`); retail prints them
+/// with no window behind (`FUN_80036888` at `0x801D07CC` and the script's
+/// other calls) in the dialogue pen.
 ///
-/// The geometry is the port's: `dance::sprite_part_emit` (`FUN_801d387c`)
-/// resolves each live part's arm off its own actor record, and
-/// `dance::sprite_part_fade_weight` its alpha. Only the `Shadowed` arm draws
-/// the cell twice; the template / marker-Z arms carry no screen pair to draw.
-pub fn dance_sprite_part_views(
-    frames: &[legaia_engine_minigames::dance::SpritePartFrame],
-) -> Vec<legaia_engine_ui::minigame_fx::DanceSpritePartView> {
-    use legaia_engine_minigames::dance::SpritePartEmit;
-    frames
-        .iter()
-        .filter_map(|f| {
-            let (x, y, shadow) = match f.emit {
-                SpritePartEmit::Shadowed { x, y, .. } => (x, y, true),
-                SpritePartEmit::Plain { x, y, .. } | SpritePartEmit::Marker { x, y, .. } => {
-                    (x, y, false)
-                }
-                SpritePartEmit::CopyTemplate
-                | SpritePartEmit::SetTemplateZ
-                | SpritePartEmit::None => return None,
-            };
-            Some(legaia_engine_ui::minigame_fx::DanceSpritePartView {
-                x: x as i32,
-                y: y as i32,
-                sprite: f.sprite,
-                fade: f.fade,
-                shadow,
-            })
-        })
-        .collect()
+/// `hand_sprites`: the host draws the cursor from the system-UI atlas, as
+/// [`crate::fishing::fishing_venue_screen`]'s. Texts in stage pixels; empty
+/// outside the lesson.
+pub fn dance_lesson_screen(
+    mg: &MinigameState,
+    font: &legaia_font::Font,
+    hand_sprites: bool,
+) -> crate::fishing::FishingVenueScreen {
+    let mut out = crate::fishing::FishingVenueScreen::default();
+    let Some(frame) = mg.dance_tutorial_frame.as_ref() else {
+        return out;
+    };
+    let lines = mg.dance_tutorial_text.resolve(frame);
+    out.texts = ud::dance_lesson_draws_for(font, &lines);
+    if let Some((x, y)) = frame.cursor_pos {
+        let at = (i32::from(x), i32::from(y));
+        if hand_sprites {
+            out.chrome.push(crate::fishing::VenueChrome::Hand(at));
+        } else {
+            out.texts
+                .extend(ud::dance_lesson_draws_for(font, &[(b">".to_vec(), x, y)]));
+        }
+    }
+    out
 }
 
 /// The slot machine's five paylines as screen primitives: the ported payline

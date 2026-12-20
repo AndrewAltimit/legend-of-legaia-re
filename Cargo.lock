@@ -2370,6 +2370,7 @@ dependencies = [
  "legaia-actor-formats",
  "legaia-engine-battle-vm",
  "legaia-engine-camera",
+ "legaia-engine-effects",
  "legaia-engine-field",
  "legaia-engine-system",
  "legaia-engine-vm",

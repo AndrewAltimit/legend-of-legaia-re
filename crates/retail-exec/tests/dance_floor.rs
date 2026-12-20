@@ -17,7 +17,7 @@ use legaia_engine_minigames::dance::{
 };
 use legaia_minigame_formats::dance_art::FACE_RIGS;
 use legaia_minigame_formats::dance_cast as dc;
-use psx_retail_exec::{A0, A1, A2, Cpu, GP, Stop, V0};
+use psx_retail_exec::{A0, A1, A2, A3, Cpu, GP, Stop, V0};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -57,6 +57,13 @@ const WIN_FLAG_ID: u32 = 0x50A;
 const FEED: u32 = 0x801D_1820;
 const JUDGE: u32 = 0x801D_1960;
 const AWARD: u32 = 0x801D_1AF4;
+const SPAWN: u32 = 0x801D_3FD0;
+/// Scratch records the banner spawns answer with.
+const PARTS: u32 = 0x8016_0000;
+thread_local! {
+    /// The banner widgets [`probe_award`] has seen retail seat.
+    static BANNERS: RefCell<std::collections::BTreeSet<u16>> = const { RefCell::new(std::collections::BTreeSet::new()) };
+}
 const JUDGE_POINTS: u32 = 0x801D_608C;
 const JUDGE_WEIGHT: u32 = 0x801D_6090;
 /// The overlay's dance state and the dancers' actors: what a probe may write.
@@ -121,12 +128,11 @@ fn hall() -> Option<(
         0x801D_03C4,
         MOVE_IMAGE,
         0x801D_3D78,
-        0x801D_3FD0,
-        0x801D_40DC,
         0x8001_A068,
     ] {
         cpu.stub(va, 0);
     }
+    cpu.hook(SPAWN, |r, _| r.r[V0] = PARTS);
     // The clip bank: an offset table, then each record's three timing fields.
     for id in 1..=60u32 {
         let off = 0x1000 + id * 0x10;
@@ -509,17 +515,50 @@ fn probe_award(cpu: &mut Cpu, g: &DanceGame, edge: u32, dir: DanceDir) -> [u32; 
         .collect();
     let before = row_of(cpu, 0);
     cpu.mem.wr32(PAD_EDGE, edge);
+    let seated = Rc::new(RefCell::new(Vec::<[u32; 4]>::new()));
+    let sink = seated.clone();
+    cpu.hook(SPAWN, move |r, m| {
+        let mut s = sink.borrow_mut();
+        let part = PARTS + s.len() as u32 * 0x100;
+        m.wr16(part + 0x72, 0x1000);
+        s.push([r.r[A0], r.r[A1], r.r[A2], r.r[A3]]);
+        r.r[V0] = part;
+    });
     assert_eq!(cpu.call(AWARD, &[0]), Stop::Returned);
+    // The banners the award seats: place, widget, starting scale, program.
+    let retail_parts: Vec<_> = seated
+        .borrow()
+        .iter()
+        .enumerate()
+        .map(|(i, &[x, y, sprite, program])| {
+            let scale = cpu.mem.rd16(PARTS + i as u32 * 0x100 + 0x72);
+            let words: Vec<u16> = (0..8).map(|w| cpu.mem.rd16(program + 2 * w)).collect();
+            let at = ((x << 3) as i16, (y << 3) as i16);
+            (sprite as u16, at, scale, words)
+        })
+        .collect();
     let ret = cpu.regs.r[V0];
+    cpu.hook(SPAWN, |r, _| r.r[V0] = PARTS);
     let retail = row_of(cpu, 0);
     for (&(a, _), bytes) in PROBE_WINDOWS.iter().zip(&saved) {
         cpu.mem.load(a, bytes);
     }
     let mut c = g.clone();
     let ev = c.press(dir);
-    if ret == u32::MAX {
+    let port_parts: Vec<_> = c.sprite_parts()[g.sprite_parts().len()..]
+        .iter()
+        .map(|p| {
+            let (sprite, at, scale, words) = p.probe();
+            (sprite, at, scale, words[..8].to_vec())
+        })
+        .collect();
+    // A matched note that closes no chain answers `-1` too, and writes.
+    if ret == u32::MAX && (dir == DanceDir::C || retail == before) {
         assert_eq!(retail, before, "a turned-away press writes nothing");
-        assert_eq!(ev, DanceEvent::Ignored, "the port turns it away too");
+        assert!(
+            matches!(ev, DanceEvent::Ignored | DanceEvent::NoCharge),
+            "the port turns it away too: {ev:?}"
+        );
         return [0, 1];
     }
     if ev == DanceEvent::Ignored {
@@ -531,6 +570,12 @@ fn probe_award(cpu: &mut Cpu, g: &DanceGame, edge: u32, dir: DanceDir) -> [u32; 
         ..r
     };
     assert_eq!(mask(retail), mask(port_row(&c, 0)), "award {dir:?}");
+    assert_eq!(retail_parts, port_parts, "award {dir:?} {ev:?}: banners");
+    BANNERS.with(|b| {
+        if let Some(&(sprite, ..)) = retail_parts.first() {
+            b.borrow_mut().insert(sprite);
+        }
+    });
     [1, 0]
 }
 
@@ -763,10 +808,34 @@ fn whole_songs_run_as_retail_runs_them() {
             }
             // The hunted finale presses, through the award on its own from
             // the synced state first.
-            if finale_hunt && edge == 0x10 {
-                let [paid, away] = probe_award(&mut cpu, &g, edge, DanceDir::C);
-                finale_awards[0] += paid;
-                finale_awards[1] += away;
+            let dir = match edge {
+                0x10 => Some(DanceDir::C),
+                0x80 => Some(DanceDir::A),
+                0x20 => Some(DanceDir::B),
+                _ => None,
+            };
+            // A direction under the latch is the tick's to hold back, and the
+            // port's run starts with the song.
+            let latched = dir != Some(DanceDir::C) && g.dancer_probe(0).latch != 0;
+            let singing = (10..=12).contains(&cpu.mem.rd32(STATE));
+            if let Some(dir) = dir.filter(|_| singing && !latched) {
+                // And a triangle on the top lane, which the song rarely has.
+                if dir == DanceDir::C && g.dancer_gauge(0) < 2000 {
+                    let kept = cpu.mem.rd32(GAUGE);
+                    let mut top = g.clone();
+                    let mut hall = top.tutorial_hall(Default::default());
+                    hall.gauge = 2500;
+                    hall.song_hold = cpu.mem.rd32(0x801D_5138);
+                    top.apply_tutorial_hall(&hall);
+                    cpu.mem.wr32(GAUGE, 2500);
+                    probe_award(&mut cpu, &top, edge, dir);
+                    cpu.mem.wr32(GAUGE, kept);
+                }
+                let [paid, away] = probe_award(&mut cpu, &g, edge, dir);
+                if finale_hunt && edge == 0x10 {
+                    finale_awards[0] += paid;
+                    finale_awards[1] += away;
+                }
             }
             assert_eq!(cpu.call(SM, &[SM_ACTOR]), Stop::Returned, "frame {frame}");
             // The head's best-score raise and camera keyframe track.
@@ -873,6 +942,12 @@ fn whole_songs_run_as_retail_runs_them() {
     assert!(
         finale_awards.iter().all(|&n| n > 0),
         "finale awards paid / turned away {finale_awards:?}"
+    );
+    let banners = BANNERS.with(|b| b.borrow().clone());
+    assert_eq!(
+        banners.into_iter().collect::<Vec<_>>(),
+        [0x0A, 0x0B, 0x13, 0x14, 0x15],
+        "every rating banner is seated"
     );
 }
 

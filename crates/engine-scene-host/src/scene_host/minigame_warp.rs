@@ -683,6 +683,8 @@ impl SceneHost {
             game.attach_clip_bank(&bank);
         }
         self.stage_dance_sfx_bundle();
+        self.world.minigames.dance_tutorial_text =
+            legaia_engine_minigames::dance_tutorial::TutorialText::from_overlay(loaded);
         self.world.enter_dance(game);
         true
     }

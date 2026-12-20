@@ -458,3 +458,14 @@ pub fn dance_hud_draws(
     }
     out
 }
+
+/// The run's words the HUD driver reads ([`DanceGame::hud_draws`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct HudWords {
+    pub scores: [u32; 3],
+    pub gauges: [u32; 3],
+    /// The human's triangle stock.
+    pub stock: u32,
+    /// `DAT_801D558C`, as the track's draw finds it.
+    pub chain_flash: i32,
+}

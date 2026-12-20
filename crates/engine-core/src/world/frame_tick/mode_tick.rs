@@ -861,12 +861,6 @@ impl World {
         self.tick_pause_session();
         // A minigame the player can enter must be one the player can leave.
         self.poll_minigame_escape();
-        // Age the minigame effect-part pool. Here rather than in a host's own
-        // frame step: a pool a host owns ages only on that host, and the
-        // fishing splash spent its whole life native-only for exactly that
-        // reason (see [`legaia_engine_minigames::minigame_fx`]). Unconditional, like the ramps
-        // above - a pool with no live part costs a length test.
-        self.minigames.fx.tick(1);
         match self.mode {
             SceneMode::Battle => {
                 // The frame driver's discarded `rand()` draw, once a battle

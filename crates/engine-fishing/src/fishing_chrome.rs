@@ -214,24 +214,9 @@ pub const SPLASH_SUB_BLOCK_BIT: i32 = 0x1000;
 /// Mask that carries the spread in the low bits of the same argument.
 pub const SPLASH_SPREAD_MASK: i32 = 0xFFF;
 
-// Wired: the SESSION's own hook edge spawns the burst -
-// `World::tick_fishing` on the `Casting -> Fighting` transition, and the
-// minigames page on its `PondEvent::Splash` - into
-// `legaia_engine_minigames::minigame_fx::MinigameFxPool`, which ages the three parts and
-// hands them to whichever host is drawing.
-impl SplashPart {
-    /// The stage seat a minigame effect pool spawns this part at: the part's
-    /// pair plus its nudge `>> 3`. The `>> 3` is the host presentation glue
-    /// the play window applied before the pool was shared, kept verbatim so
-    /// no host's pixels moved.
-    pub fn fx_seat(&self) -> (i16, i16) {
-        (
-            (self.x as i32 + (self.nudge.0 >> 3)) as i16,
-            (self.y as i32 + (self.nudge.1 >> 3)) as i16,
-        )
-    }
-}
-
+// Wired: the close-up's line actor seats its ring bursts through it
+// (`FishingVenue::seat_catch_rings`), the routine's only caller in retail
+// (eight `jal`s, all in `FUN_801D4948`).
 /// PORT: FUN_801D7A5C - the three-part splash burst.
 ///
 /// `(x, y, sprite_id, packed)` spawns the same part three times at one point
@@ -357,22 +342,6 @@ pub fn float_actor_tick(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The splash's pool seats: the middle part is the anchor, the first
-    /// moves `-spread >> 3` on both axes and the third `+spread >> 3` on x
-    /// (the direct form).
-    #[test]
-    fn the_splash_keeps_the_play_windows_seats() {
-        let parts = splash_burst(
-            crate::fishing_actors::SCREEN_CENTRE.0,
-            crate::fishing_actors::SCREEN_CENTRE.1,
-            0x100,
-            0x40,
-        );
-        assert_eq!(parts[1].fx_seat(), (0xA0, 0x78));
-        assert_eq!(parts[0].fx_seat(), (0xA0 - 8, 0x78 - 8));
-        assert_eq!(parts[2].fx_seat().0, 0xA0 + 8);
-    }
 
     fn table() -> Vec<i16> {
         (0..SINE_TURN)

@@ -2750,15 +2750,10 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const st = JSON.parse(api.fishing_pond_state_json());
     if (!st.live) return;
     if (events.length) {
-      if (fishR) fishR.onEvents(events, st);
       fishingAnnounce(events, st);
     }
     const hud = JSON.parse(api.fishing_pond_hud_json());
-    /* The shared effect-part pool (the strike splash's three parts). Same
-     * model, bound and fade ramp as the play page and the native window. */
-    let fx = [];
-    try { fx = JSON.parse(api.minigame_fx_json()); } catch (e) { fx = []; }
-    if (fishR) fishR.draw(st, hud, fx);
+    if (fishR) fishR.draw(st, hud);
     /* HUD spans. */
     const PHASE_LABEL = {
       idle: 'at the shore', windup: 'winding up', power: 'power meter',

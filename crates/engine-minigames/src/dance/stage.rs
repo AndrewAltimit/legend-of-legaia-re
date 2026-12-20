@@ -731,6 +731,8 @@ pub struct SpritePartFrame {
     pub emit: SpritePartEmit,
     /// What [`sprite_part_fade_weight`] resolved from the part's `+0x78`.
     pub fade: u8,
+    /// The part's scale `+0x72` (`0x1000` is the cell's own size).
+    pub scale: u16,
     /// The part's `+0x50` sprite id (the spawn's third argument).
     pub sprite: u16,
 }

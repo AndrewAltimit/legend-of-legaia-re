@@ -1289,7 +1289,6 @@ mod tests {
             }
         }
         assert!(spawned, "no retarget ripple was seated");
-        assert!(mg.fx.is_empty(), "the ripple is not a pool part");
         tick_fishing_venue(&mut mg, true, held, || None);
         assert!(
             mg.fishing_venue
@@ -1343,7 +1342,6 @@ mod tests {
         tick_fishing_venue(&mut mg, true, 0, || None);
         assert!(mg.fishing_venue.line.is_some());
         mg.fishing_events = vec![PondEvent::Landed(9000)];
-        let before = mg.fx.len();
         let mut flashed = false;
         for _ in 0..600 {
             tick_fishing_venue(&mut mg, true, 0, || None);
@@ -1355,9 +1353,6 @@ mod tests {
         }
         assert!(mg.fishing_venue.line.is_none(), "the close-up hands back");
         assert!(flashed, "the close-up whites out");
-        // The celebration's rings are the overlay's own move-VM parts
-        // (`FishingVenue::ripple_fx`), not effect-pool sprites.
-        assert_eq!(mg.fx.len(), before);
     }
 
     #[test]

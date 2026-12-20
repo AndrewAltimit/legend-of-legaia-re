@@ -58,6 +58,8 @@ impl LegaiaMinigames {
         self.dance_tutorial =
             (mode == M::HowTo).then(legaia_engine_minigames::dance_tutorial::DanceTutorial::new);
         self.dance_tutorial_frame = None;
+        self.dance_tutorial_text =
+            legaia_engine_minigames::dance_tutorial::TutorialText::from_overlay(&img);
         true
     }
 
@@ -100,27 +102,19 @@ impl LegaiaMinigames {
         cue
     }
 
-    /// The tutorial's captions / options / cursor / feedback for this frame
-    /// as a `w x h` RGBA8 overlay (transparent elsewhere), through the shared
-    /// `dance::dance_tutorial_draws_for` both play hosts draw. Empty with
+    /// The lesson's lines and cursor for this frame as a `w x h` RGBA8
+    /// overlay (transparent elsewhere), through the shared
+    /// `dance::dance_lesson_draws_for` both play hosts draw. Empty with
     /// no live tutorial or no dialog font.
     pub fn dance_tutorial_rgba(&self, w: u32, h: u32) -> Vec<u8> {
-        use legaia_engine_ui::dance as ui_dance;
         let (Some(tf), Some(font)) = (self.dance_tutorial_frame.as_ref(), self.slot_font.as_ref())
         else {
             return Vec::new();
         };
-        let draws = ui_dance::dance_tutorial_draws_for(
-            font,
-            ui_dance::DanceTutorialView {
-                captions: &tf.captions,
-                options: tf.options,
-                cursor_pos: tf.cursor_pos,
-                feedback: tf.feedback,
-            },
-            (0, 0),
-            1,
-        );
+        let mut lines = self.dance_tutorial_text.resolve(tf);
+        // This page stages no system-UI sheet, so the hand stays a glyph.
+        lines.extend(tf.cursor_pos.map(|(x, y)| (b">".to_vec(), x, y)));
+        let draws = legaia_engine_ui::dance::dance_lesson_draws_for(font, &lines);
         let mut px = vec![0u8; (w * h * 4) as usize];
         blit_text(&mut px, w, h, font, &draws);
         // Alpha where the text landed, so the page can composite it.

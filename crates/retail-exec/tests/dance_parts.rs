@@ -204,3 +204,101 @@ fn a_face_stamp_moves_the_cells_retail_moves() {
     assert!(stamped > 5000 && latched > 500 && past > 2000);
     assert!(rigs.iter().all(|&n| n > 500), "{rigs:?}");
 }
+
+const SPAWN_AT: u32 = 0x801D_3FD0;
+const PART_TICK: u32 = 0x8002_1DF4;
+const NODE: u32 = 0x8002_0DE0;
+/// `gp[+0x714]`, the move VM's sprite hook (`0x801CF07C` installs [`EMIT`]).
+const SPRITE_HOOK: u32 = 0x8007_BA2C;
+const FRAME_STEP: u32 = 0x1F80_0393;
+const SPEED: u32 = 0x1F80_037D;
+
+/// Every program the overlay seats a sprite part on - the `Miss!` banner, the
+/// rating banners, both stars and the song-end countdown - spawned and ticked
+/// by retail (`FUN_801D3FD0`, `FUN_80021B04`, `FUN_80021DF4`, the move VM and
+/// the sprite hook) beside `MovePart`: every widget emit of every frame, and
+/// the frame the part retires on.
+#[test]
+fn every_part_program_draws_what_retail_draws() {
+    differential!(scus(PART_TICK), prot(980, SPAWN_AT));
+    use legaia_engine_minigames::dance::MovePart;
+    let Some((mut cpu, overlay)) = overlay_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    type Quads = Rc<RefCell<Vec<(i32, i32, u32, u32, u32)>>>;
+    let quads: Quads = Rc::new(RefCell::new(Vec::new()));
+    let q = quads.clone();
+    cpu.hook(QUAD, move |r, m| {
+        q.borrow_mut().push((
+            r.r[A0] as i32,
+            r.r[A1] as i32,
+            r.r[A2],
+            r.r[A3],
+            m.rd32(r.r[SP] + 0x10),
+        ));
+    });
+    cpu.hook(NODE, |r, _| r.r[psx_retail_exec::V0] = ACTOR);
+    cpu.mem.wr32(TEMPLATE_PTR, TEMPLATE);
+    // Both rotation tables zero: no program gives a part a heading.
+    cpu.mem.wr32(0x8007_B81C, 0x8015_0000);
+    cpu.mem.wr32(0x8007_B7F8, 0x8015_0000);
+    cpu.mem.wr8(SPEED, 8);
+    const PROGRAMS: [(u32, u16); 8] = [
+        (0x801D_4A30, 0x0A),
+        (0x801D_4A90, 0x15),
+        (0x801D_4AF4, 0x16),
+        (0x801D_4B58, 0x16),
+        (0x801D_4BBC, 0x18),
+        (0x801D_4C24, 0x19),
+        (0x801D_4C8C, 0x1A),
+        (0x801D_4CF4, 0x17),
+    ];
+    let mut drawn = [0u32; 8];
+    for (n, &(va, sprite)) in PROGRAMS.iter().enumerate() {
+        for dt in 1..=4u32 {
+            for i in 0..0x80 {
+                cpu.mem.wr32(ACTOR + 4 * i, 0);
+            }
+            cpu.mem.wr32(ACTOR + 0x44, 0x8015_4000);
+            cpu.mem.wr32(SPRITE_HOOK, EMIT);
+            cpu.mem.wr8(FRAME_STEP, dt as u8);
+            let (x, y) = (0xA0i16, 0x90i16);
+            let args = [x as u32, y as u32, u32::from(sprite), va];
+            assert_eq!(cpu.call(SPAWN_AT, &args), Stop::Returned);
+            let off = (va - OVERLAY_BASE) as usize;
+            let words: Vec<u16> = overlay[off..off + 0x80]
+                .chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect();
+            let mut part = MovePart::spawn((x, y), sprite, &words);
+            for frame in 0..600 {
+                let ctx = format!("program {va:#x} step {dt} frame {frame}");
+                quads.borrow_mut().clear();
+                assert_eq!(cpu.call(PART_TICK, &[ACTOR]), Stop::Returned, "{ctx}");
+                part.tick(dt);
+                let gone = cpu.mem.rd32(ACTOR + 0x10) & 8 != 0;
+                assert_eq!(gone, part.retired(), "{ctx}: the retire");
+                let want: Vec<_> = part
+                    .frame(0)
+                    .map(|f| match f.emit {
+                        SpritePartEmit::Shadowed { x, y, flags } => flags.map(|id| {
+                            let (fade, scale) = (u32::from(f.fade), u32::from(f.scale));
+                            (i32::from(x), i32::from(y), u32::from(id), fade, scale)
+                        }),
+                        other => panic!("{ctx}: {other:?}"),
+                    })
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                assert_eq!(*quads.borrow(), want, "{ctx}");
+                drawn[n] += want.len() as u32;
+                if gone {
+                    break;
+                }
+                assert!(frame < 599, "{ctx}: never retires");
+            }
+        }
+    }
+    assert!(drawn.iter().all(|&n| n > 20), "{drawn:?}");
+}

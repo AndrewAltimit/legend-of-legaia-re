@@ -29,10 +29,6 @@ use legaia_engine_ui::{BarAxis, CatchHudState, HudCaption, HudDraw};
 /// rows are then debited by line breaks (`fishing_lures_held`).
 pub(crate) const MINIGAMES_TACKLE_HELD: i32 = 99;
 
-/// Packed spread argument the strike splash fans its three parts by - the
-/// same value the other two hosts pass in `World::tick_fishing`.
-const SPLASH_SPREAD: i32 = 0x40;
-
 impl LegaiaMinigames {
     /// Decode the fishing overlay (PROT 0972) into the cached species table +
     /// overlay image (for species-name resolution), returning the status
@@ -363,7 +359,6 @@ impl LegaiaMinigames {
                 fishing_species::FISHING_OVERLAY_BASE_VA,
             )
         });
-        self.fx.clear();
         true
     }
 
@@ -511,7 +506,6 @@ impl LegaiaMinigames {
             return "[]".to_string();
         };
         let edge_bonus = legaia_engine_fishing::fishing_actors::bite_pad_nudge(pressed_mask);
-        self.fx.tick(1);
         // The venue hub (Triangle / Select on the idle shore): the same
         // session-side kernel the two world hosts run through
         // `World::tick_fishing_hub`. This page models no bag: the tackle
@@ -645,20 +639,6 @@ impl LegaiaMinigames {
             match *e {
                 PondEvent::Splash => {
                     self.fishing_banners.splash.start();
-                    // The three-part strike splash, into this page's own
-                    // effect pool - the twin of the spawn
-                    // `World::tick_fishing` makes for the other two hosts
-                    // off the same strike edge.
-                    let parts = legaia_engine_fishing::fishing_chrome::splash_burst(
-                        legaia_engine_fishing::fishing_actors::SCREEN_CENTRE.0,
-                        legaia_engine_fishing::fishing_actors::SCREEN_CENTRE.1,
-                        legaia_engine_minigames::minigame_fx::SPLASH_SPRITE_ID,
-                        SPLASH_SPREAD,
-                    );
-                    for p in &parts {
-                        let (x, y) = p.fx_seat();
-                        self.fx.spawn(x, y, p.sprite_id);
-                    }
                     out.push(r#"{"e":"splash"}"#.to_string());
                 }
                 PondEvent::Hooked(id) => {
