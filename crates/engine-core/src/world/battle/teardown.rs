@@ -416,9 +416,15 @@ impl World {
     ///   at `0x8003B45C`). A fishing door fades out on a tween that holds
     ///   forever (`34 01 FF FF FF 28`) and its script never takes it back;
     ///   a scene that wants a grade has its entry script install one again.
+    /// - Script counter 3 holding the winnings tally: the MAN loader's warp
+    ///   arm opens with `lhu v1,0x300(a0)` / `sh v1,0x6466(v0)`
+    ///   (`0x8003B524..0x8003B52C`), `_DAT_80084440` into `0x801C6466`. It is
+    ///   what the Muscle Dome's lobby prints as the tokens won (escape
+    ///   `0xCE 0x0E`).
     ///
     /// REF: FUN_801D6704, FUN_801D7518, FUN_8003ADAC, FUN_8003AEB0
     pub(in crate::world) fn seat_warp_field_return(&mut self) {
+        self.field_vm.slot_table[3] = self.minigames.winnings as i16;
         self.retire_actors_by_handler(
             legaia_engine_field::actor_handler::ActorHandler::ColourTween,
         );

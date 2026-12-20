@@ -205,6 +205,7 @@
     <li>Start moves the cursor to End, and the cancel button (Circle) deletes the last letter.</li>
     <li>End accepts any name that is not empty, including one made only of blanks, and opens the Yes/No prompt on No. The prompt tests confirm before Up/Down and cannot be cancelled.</li>
     <li>Yes stores the name as typed, including trailing blanks.</li>
+    <li>Each press has its sound: cue <code>0x21</code> for a step, <code>0x20</code> for a letter, a deletion, Start, End or Yes, <code>0x37</code> for No, and <code>0x23</code> for End on an empty name.</li>
   </ul>
   <p>The skip conditions, the scene-change packet and the addresses behind the name-entry grid are on <a href="boot-internals.html#new-game-detail">internals</a>.</p>
 </section>

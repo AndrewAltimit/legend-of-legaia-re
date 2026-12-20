@@ -621,5 +621,9 @@ fn a_door_entered_contest_closes_its_round_trip_at_settlement() {
         i64::from(out.score),
         "paid once"
     );
+    // The lobby's "awarded N tokens" prints script counter 3, which the
+    // field load of the return fills from the tally.
+    assert!(out.score > 0);
+    assert_eq!(i32::from(w.field_vm.slot_table[3]), out.score);
     assert_eq!(w.mode, legaia_engine_mode::mode::SceneMode::Field);
 }

@@ -445,6 +445,9 @@ impl PlayWindowApp {
                 return false;
             }
             TickOwner::NameEntry(_) => {
+                // The session routed the prompt's cues; the tick's audio frame
+                // sounds them, as it does on any field frame.
+                self.tick_sfx();
                 self.tick_field_party_hud();
                 self.prev_pad = self.pad;
                 return false;
