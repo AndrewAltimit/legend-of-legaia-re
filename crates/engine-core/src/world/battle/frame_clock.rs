@@ -2857,7 +2857,7 @@ impl World {
         // What the previous pass's draw stored, for this frame's readout
         // (`BattleState::readout_trios`).
         self.battle.readout_trios = (0..self.actors.len())
-            .map(|i| self.battle_stored_trio(i))
+            .map(|i| self.battle_display_trio(i))
             .collect();
         self.battle.readout_pairs = (0..self.actors.len())
             .map(|i| self.live_body_pair(i))

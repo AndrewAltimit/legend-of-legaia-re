@@ -208,7 +208,7 @@ rotation `+0x44`, scale `0x1000` - and keeps the first as the shield word
 
 **Upkeep.** The sphere's program loops on a `0xFFF` wait, so only the actor pass `FUN_8004CE2C` (`0x8004D534..0x8004D674`) ends it. On every frame of an `0xB4` fight with the word up it reads the first monster seat's colour word `+0x04`:
 
-- Non-zero: the sphere is drawn (`+0x56 = 4`), takes the seat's render scale and its display trio (`+0x3C..+0x43` over the node's `+0x14..+0x1B`), and the half-HP break test runs.
+- Non-zero: the sphere is drawn (`+0x56 = 4`), takes the seat's render scale and its display trio (`+0x3C..+0x43` over the node's `+0x14..+0x1B`), and the half-HP break test runs. The trio is the one the seat's last draw stored, so a body that moves leaves the sphere a pass behind.
 - Zero: the sphere is hidden (`sh zero,0x56(v1)` at `0x8004D670`) and the test is skipped.
 
 The break seats
