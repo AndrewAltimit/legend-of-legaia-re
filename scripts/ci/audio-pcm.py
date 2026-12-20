@@ -925,9 +925,13 @@ def held_cue_voices(log: Path) -> int | None:
     return None
 
 
+# `--own-step`: the rows on the engine's own clock drop the still's pins on the frame step.
+OWN_STEP = False
+
+
 def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                     steps: Path | None = None, fresh: bool = False,
-                    mix_seconds: int | None = None, own_step: bool = False) -> Path | None:
+                    mix_seconds: int | None = None, own_step: bool | None = None) -> Path | None:
     """The engine's mix of a battle state's cast, the music bus silent.
 
     With `own_step` the child drops the still's pins on the frame step
@@ -969,7 +973,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         k, v = rest[i].split("=", 1)
         env[k] = v
         i += 1
-    if own_step:
+    if (OWN_STEP and not steps) if own_step is None else own_step:
         env.pop("LEGAIA_BATTLE_PARTY_STEP", None)
         env.pop("LEGAIA_BATTLE_FRAME_STEP", None)
     args = [t for t in rest[i + 1:] if t != "--no-audio"]
@@ -1224,7 +1228,13 @@ def main() -> int:
     ap.add_argument("--work", default=str(REPO / "target" / "audio-pcm"),
                     help="the engine's renders, logs and score JSONs (never --out)")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--own-step", action="store_true",
+                    help="drop the still's pins on the frame step (`LEGAIA_BATTLE_PARTY_STEP=0`) from the casts "
+                         "played on the engine's own clock: a pinned cast runs the capture's step whatever its "
+                         "frames cost. The baseline's rows are taken with them")
     a = ap.parse_args()
+    global OWN_STEP
+    OWN_STEP = a.own_step
     if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
         ap.error("--propose never writes the committed baseline")
 
