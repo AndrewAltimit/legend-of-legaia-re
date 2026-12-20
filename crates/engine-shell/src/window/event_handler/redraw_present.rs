@@ -1196,7 +1196,7 @@ impl PlayWindowApp {
                 w.mode,
                 w.field_init_hold,
                 w.battle.frame_clock.step,
-                w.battle.victory.as_ref().map(|v| v.phase),
+                w.battle.victory.as_ref().map(|v| (v.phase, v.pose_id)),
                 w.battle_ctx.frame_timer,
             ));
         }
@@ -2957,6 +2957,16 @@ impl PlayWindowApp {
         if pending >> 32 != 0 {
             self.session.host.world.rng_state = pending as u32;
             eprintln!("audio wav: gate rand seated {:#010x}", pending as u32);
+            // `LEGAIA_DIAG_SEAT_GATE_RING_CURSOR`: the state's battle ring
+            // cursor (`ctx[+0x9]`), which places two cues of one pass in the
+            // drain's order and so on their voices.
+            if let Some(cursor) = std::env::var("LEGAIA_DIAG_SEAT_GATE_RING_CURSOR")
+                .ok()
+                .and_then(|v| v.trim().parse::<u8>().ok())
+                && let Some(director) = self.session.bgm.as_mut()
+            {
+                director.seat_battle_ring_cursor(cursor);
+            }
             // The seed's melee amounts are the pushes the state's damage ring
             // held, hits retail landed before the state. Past the gate the
             // replay has spent the ones it was going to, and what is left

@@ -723,6 +723,18 @@ impl SfxScheduler {
         self.ring.push_cue(id)
     }
 
+    /// The battle funnels' ring write, through the battle context's own cursor
+    /// ([`crate::sfx_ring::SfxCueRing::push_battle_cue`]).
+    pub fn push_battle_ring_cue(&mut self, id: i16) -> usize {
+        self.ring.push_battle_cue(id)
+    }
+
+    /// Stand the battle write cursor: `0` as a battle starts
+    /// ([`crate::sfx_ring::SfxCueRing::set_battle_cursor`]).
+    pub fn set_battle_ring_cursor(&mut self, cursor: u8) {
+        self.ring.set_battle_cursor(cursor);
+    }
+
     /// Store `id` straight into ring slot `slot`
     /// ([`crate::sfx_ring::SfxCueRing::write_id`]).
     pub fn write_ring_slot(&mut self, slot: usize, id: i16) {

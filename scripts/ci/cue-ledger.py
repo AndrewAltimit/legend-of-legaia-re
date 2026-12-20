@@ -15,14 +15,13 @@ their banks stand in sound RAM. Per recording it reports:
                       registers are written again on one side only
     voice             a pair on another hardware voice (it cuts another held cue)
     time              the pairs' key-on times, engine less retail, in vsyncs
-    clip              where each side's CD-XA clip starts and stops sounding
 
     scripts/ci/cue-ledger.py RETAIL.voices ENGINE.voices [--list]
     scripts/ci/cue-ledger.py --retail DIR --engine DIR [--suffix .steps]
 
 With `--suffix .steps` the engine side is the run on the recording's own frame
 steps, which leaves the two machines' frame costs out. Numbers only; it gates
-nothing. See `docs/subsystems/audio/pcm-cast-core.md`, "Cue ledger".
+nothing, and a CD-XA voice is no cue: the waveform channels hold those. See `docs/subsystems/audio/pcm-cast-core.md`, "Cue ledger".
 """
 
 import argparse
@@ -34,10 +33,11 @@ REACH = 40  # vsyncs two key-ons of one sample may stand apart and still pair
 LEVEL_WITHIN = 0.06  # of full scale: an envelope a vsync on is inside this
 
 
-def read(path: Path) -> tuple[list[dict], dict, list[int]]:
-    """`(keys, live, clip)`: the key-ons in order, `live[(tick, voice)]` the
-    sounding voice's registers and envelope, and the ticks a clip sounds on."""
-    keys, live, clip = [], {}, []
+def read(path: Path) -> tuple[list[dict], dict, set[int]]:
+    """`(keys, live, seen)`: the key-ons in order, `live[(tick, voice)]` the
+    sounding voice's registers and envelope, and the
+    ticks retail's images show (empty for a recording that shows them all)."""
+    keys, live, seen = [], {}, set()
     for line in path.read_text().splitlines():
         f = line.split()
         if not f:
@@ -49,9 +49,9 @@ def read(path: Path) -> tuple[list[dict], dict, list[int]]:
         elif f[0] == "V":
             t, v, pitch, left, right, level = map(int, f[1:7])
             live[t, v] = (pitch, left, right, level)
-        elif f[0] == "X":
-            clip.append(int(f[1]))
-    return keys, live, clip
+        elif f[0] == "T":
+            seen.add(int(f[1]))
+    return keys, live, seen
 
 
 def pair(retail: list[dict], engine: list[dict]) -> tuple[list, list, list]:
@@ -84,36 +84,39 @@ def pair(retail: list[dict], engine: list[dict]) -> tuple[list, list, list]:
     return pairs, missing + retail[i:], extra + engine[j:]
 
 
-def life(key: dict, keys: list[dict], live: dict) -> tuple[list[tuple], bool]:
+def life(key: dict, keys: list[dict], live: dict, seen: set[int]) -> tuple[list[tuple], bool]:
     """The voice's registers and envelope per vsync from its key-on to its end or
     the next key-on of the voice, and whether a key-on ended it."""
     stop = min((k["t"] for k in keys if k["v"] == key["v"] and k["t"] > key["t"]), default=1 << 30)
     out, t = [], key["t"] + 1
-    while t < stop and (t, key["v"]) in live:
-        out.append(live[t, key["v"]])
+    while t < stop and ((t, key["v"]) in live or seen and t not in seen and t < max(seen)):
+        # A vsync with no image of its own reads as the one before it.
+        out.append(live.get((t, key["v"])) or (out[-1] if out else (key["pitch"], key["l"], key["r"], None)))
         t += 1
     return out, t >= stop
 
 
 def compare(retail: Path, engine: Path, listing: bool) -> dict:
-    rk, rl, rx = read(retail)
-    ek, el, ex = read(engine)
-    end = min(max([k["t"] for k in rk] + [t for t, _ in rl] + rx, default=0),
-              max([k["t"] for k in ek] + [t for t, _ in el] + ex, default=0)) if rk or ek else 0
+    rk, rl, seen = read(retail)
+    ek, el, _ = read(engine)
+    end = min(max([k["t"] for k in rk] + [t for t, _ in rl] + [*seen], default=0),
+              max([k["t"] for k in ek] + [t for t, _ in el], default=0)) if rk or ek else 0
     pairs, missing, extra = pair(rk, ek)
     # Past where either recording stops there is nothing to pair with.
     edge = end - 4
     missing, extra = [k for k in missing if k["t"] < edge], [k for k in extra if k["t"] < edge]
+    # A cue retail keyed on a vsync no image shows is not missing from it.
+    extra = [k for k in extra if not seen or all(k["t"] + d in seen for d in (-1, 0, 1, 2))]
     regs, level, voice = [], [], []
     for r, e in pairs:
         if any(r[k] != e[k] for k in ("pitch", "l", "r", "adsr", "rev")):
             regs.append((r, e))
         if r["v"] != e["v"]:
             voice.append((r, e))
-        (a, a_taken), (b, b_taken) = life(r, rk, rl), life(e, ek, el)
+        (a, a_taken), (b, b_taken) = life(r, rk, rl, seen), life(e, ek, el, set())
         n = min(len(a), len(b), edge - max(r["t"], e["t"]))
         off = [i for i in range(max(n, 0))
-               if min(abs(a[i][3] - b[k][3]) for k in range(max(i - 1, 0), min(i + 2, len(b)))) > LEVEL_WITHIN * 0x8000
+               if a[i][3] is not None and (r["t"] + 1 + i in seen or not seen) and min(abs(a[i][3] - b[k][3]) for k in range(max(i - 1, 0), min(i + 2, len(b)))) > LEVEL_WITHIN * 0x8000
                or a[i][:3] != b[i][:3] and a[i][:3] not in (b[max(i - 1, 0)][:3], b[min(i + 1, len(b) - 1)][:3])]
         # Two voices a later cue took over end where that cue keys: its time, not theirs.
         cut = not (a_taken and b_taken) and abs(len(a) - len(b)) > 2 and min(r["t"] + len(a), e["t"] + len(b)) < edge
@@ -136,9 +139,8 @@ def compare(retail: Path, engine: Path, listing: bool) -> dict:
         print("  time     " + " ".join(f"{r['t']}{e['t'] - r['t']:+}" for r, e in pairs))
     mid = statistics.median(dts) if dts else 0
     spread = max((abs(d - mid) for d in dts), default=0)
-    edges = lambda x: f"{x[0]}..{x[-1]}" if x else "-"
     print(f"{name:52} cues {len(rk):3}/{len(ek):3} missing {len(missing):2} extra {len(extra):2} regs {len(regs):2} "
-          f"level {len(level):2} voice {len(voice):2} time {mid:+.0f} +-{spread:.0f} clip {edges(rx)} / {edges(ex)}")
+          f"level {len(level):2} voice {len(voice):2} time {mid:+.0f} +-{spread:.0f}")
     return dict(missing=len(missing), extra=len(extra), regs=len(regs), level=len(level), spread=spread)
 
 

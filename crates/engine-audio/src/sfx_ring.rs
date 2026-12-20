@@ -114,6 +114,9 @@ pub struct SfxCueRing {
     /// `gp+0x15A` - the slot the last [`Self::push_cue`] wrote, which
     /// [`Self::set_last_delay`] and [`Self::replace_last`] address.
     last: i16,
+    /// `ctx[+0x9]` - the write cursor the battle cue funnels keep on the
+    /// battle context, apart from [`Self::cursor`] ([`Self::push_battle_cue`]).
+    battle_cursor: u8,
 }
 
 impl SfxCueRing {
@@ -123,6 +126,7 @@ impl SfxCueRing {
             slots: [CueSlot::empty(); RING_SLOTS],
             cursor: 0,
             last: 0,
+            battle_cursor: 0,
         }
     }
 
@@ -161,6 +165,32 @@ impl SfxCueRing {
         let next = slot as i16 + 1;
         self.cursor = if next == RING_SLOTS as i16 { 0 } else { next };
         slot
+    }
+
+    /// The battle funnels' ring write (`FUN_8004FE5C` at `0x8004FFF0..0x80050028`,
+    /// `0x80050088..0x8005010C`; `FUN_8004FCC8`; the cast commit at
+    /// `0x8004B24C..0x8004B298`): `id` into the slot `ctx[+0x9]` names, then
+    /// that byte advanced and wrapped to `0` past `3`. The slot's countdown and
+    /// the field pair `gp+0x158` / `gp+0x15A` are not touched. The drain walks
+    /// the slots in order, so of two cues pushed in one pass across the wrap the
+    /// later one keys first.
+    // REF: FUN_8004FE5C, FUN_8004FCC8
+    pub fn push_battle_cue(&mut self, id: i16) -> usize {
+        let slot = usize::from(self.battle_cursor) % RING_SLOTS;
+        self.slots[slot].id = id;
+        self.battle_cursor = ((slot + 1) % RING_SLOTS) as u8;
+        slot
+    }
+
+    /// Stand the battle write cursor. A battle's start clears it with the
+    /// context it lives on (`FUN_80055B6C`, the zeroing loop at `0x80055F14`).
+    pub fn set_battle_cursor(&mut self, cursor: u8) {
+        self.battle_cursor = cursor % RING_SLOTS as u8;
+    }
+
+    /// The battle write cursor (`ctx[+0x9]`).
+    pub fn battle_cursor(&self) -> u8 {
+        self.battle_cursor
     }
 
     /// REF: FUN_80035BAC - ported (and wired to the cursor/delay pair) as
@@ -459,6 +489,23 @@ pub fn plan_cue_voices(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The battle funnels keep their own write cursor: a menu's pushes leave
+    /// it where it is, and two cues pushed across its wrap drain later first.
+    #[test]
+    fn a_battle_cue_takes_the_contexts_cursor_and_drains_by_slot() {
+        let mut ring = SfxCueRing::new();
+        ring.push_cue(0x20);
+        ring.push_cue(0x21);
+        ring.clear();
+        ring.set_battle_cursor(3);
+        assert_eq!(ring.push_battle_cue(0x07), 3);
+        assert_eq!(ring.push_battle_cue(0x21C), 0);
+        assert_eq!(ring.battle_cursor(), 1);
+        assert_eq!((ring.cursor(), ring.last_slot()), (2, 1));
+        let due: Vec<i16> = ring.drain().map(|(_, id)| id).collect();
+        assert_eq!(due, [0x21C, 0x07]);
+    }
 
     #[test]
     fn push_round_robins_four_slots_and_overwrites_the_oldest() {

@@ -1364,9 +1364,10 @@ impl BattleDrive {
             let pc = world.party.party_count.clamp(1, 3);
             world.battle.forced_victory_seat = Some(engine_seat(seat, pc));
         }
-        // ... and the pose the capture's sequence latched on it.
+        // ... and the pose the capture's sequence latched on it, or the one a
+        // recording's victory went on to pick (`audio-pcm.py`'s `MIX_WIN_POSE`).
         if let Self::Action { end, steer, .. } = *self
-            && end.is_end()
+            && (end.is_end() || steer.win_pose.is_some())
         {
             world.battle.forced_victory_pose = steer.win_pose;
         }

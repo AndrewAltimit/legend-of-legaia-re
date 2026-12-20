@@ -131,14 +131,15 @@ def voice_lines(rows: list[tuple]) -> str:
     """The `--voices-out` text, in the layout of the engine's `<cast>.voices`:
     `K tick voice pitch left right adsr1 adsr2 reverb crc blocks` per cue key-on
     and `V tick voice pitch left right level` per sounding cue voice, ticks in
-    vsyncs from the state, and `X tick sectors target channel` while a clip is
-    read. A staged voice's registers are the next image's, which the flush
+    vsyncs from the state, `X tick sectors target channel` while a clip is read,
+    and `T tick` for each vsync an image shows (a dropped key leaves one out). A staged voice's registers are the next image's, which the flush
     between the two wrote."""
     out, seen = [], set()
     v0 = rows[0][0] if rows else 0
     rows = [r for r in rows if not (r[0] in seen or seen.add(r[0]))]
     for n, (vsync, mask, cue, words, level, sram, clip) in enumerate(rows):
         t = vsync - v0
+        out.append(f"T {t}")
         if n + 1 < len(rows):
             nxt = rows[n + 1]
             for v in sorted(cue):
@@ -336,6 +337,9 @@ def main() -> int:
                          "from the frame before, as `<vsync>_<action state>.mcr`: with `--tap`, the states a "
                          "played fight passes through (an action's first frame, the results sequencer's), "
                          "for the PCM oracle's cast channel. Sony-derived: a scratch or `captures/` folder")
+    ap.add_argument("--stride", type=int, default=1,
+                    help="frames advanced per image: a fight played on for its states alone (--states-out) needs no "
+                         "image of every vsync. The step tracks, keys and voices do")
     ap.add_argument("--tap", metavar="KEY:PERIOD",
                     help="hold this X key (mednafen's default pad map: KP_2 is Cross) over two frames every "
                          "PERIOD frames until the battle-end signal rises: plays a fight parked on a menu to its end")
@@ -429,8 +433,9 @@ def main() -> int:
                     held.append(tap[0])
                 for k in held:
                     subprocess.run(["xdotool", "keydown", k], env=env, capture_output=True)
-                key("alt+a")
-                time.sleep(0.03)
+                for _ in range(a.stride):
+                    key("alt+a")
+                    time.sleep(0.03)
                 if held:
                     time.sleep(0.03)
                     for k in held:

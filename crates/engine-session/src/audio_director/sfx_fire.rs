@@ -360,12 +360,19 @@ impl<S: AudioSink> AudioDirector<S> {
         self.sfx_sched.set_frame_step(frame_step);
         for op in ops {
             match *op {
+                // In a fight the command flow's blips go through the battle
+                // funnel `FUN_8004FCC8` too. The item and magic lists' own
+                // (`FUN_80032A44`) take the field cursor in retail; nothing
+                // else is pushed on their frames.
+                SfxRingOp::Push(id) if self.sfx_in_battle == Some(true) => {
+                    self.sfx_sched.push_battle_ring_cue(id);
+                }
                 SfxRingOp::Push(id) => {
                     self.sfx_sched.push_ring_cue(id);
                 }
                 SfxRingOp::PushUnlessSustained { id, key } => {
                     if self.sfx_bank.sustained_cue() != key {
-                        self.sfx_sched.push_ring_cue(id);
+                        self.sfx_sched.push_battle_ring_cue(id);
                     }
                 }
                 SfxRingOp::SetLastDelay(d) => self.sfx_sched.set_ring_cue_delay(d),
@@ -381,6 +388,13 @@ impl<S: AudioSink> AudioDirector<S> {
                 SfxRingOp::HoldDrain => self.sfx_sched.hold_ring_drain(),
             }
         }
+    }
+
+    /// Stand the battle ring's write cursor (`ctx[+0x9]`) on a state's: a
+    /// replay from the battle's entry pushed another count of cues.
+    /// Harness-only.
+    pub fn seat_battle_ring_cursor(&mut self, cursor: u8) {
+        self.sfx_sched.set_battle_ring_cursor(cursor);
     }
 
     /// The sustained-cue teardown `FUN_80017910` over the live voices: key
@@ -560,6 +574,9 @@ impl<S: AudioSink> AudioDirector<S> {
         let in_battle = world.mode == legaia_engine_mode::mode::SceneMode::Battle;
         if self.sfx_in_battle.is_some_and(|was| was != in_battle) {
             self.release_sustained_sfx();
+        }
+        if in_battle && self.sfx_in_battle != Some(true) {
+            self.sfx_sched.set_battle_ring_cursor(0);
         }
         self.sfx_in_battle = Some(in_battle);
         self.sfx_forced_slot = world.sfx_forced_slot();

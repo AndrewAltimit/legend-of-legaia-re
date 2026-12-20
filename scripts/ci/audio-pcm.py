@@ -361,6 +361,12 @@ MIX_FILM_STATES = {
 # cue voices its own departure scene left sounding when the state holds none
 # (`LEGAIA_SEAT_GATE_CUE_VOICES`).
 MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner", "party_battle_vahn_string_pre"}
+# The win pose the recording of a mix state's victory picked (`_DAT_8007BD64`
+# past the sequencer's phase 0, frame-stepped off the recording's state). The
+# pick is two `rand()` draws some `180` vsyncs of idle draws past the kill, which
+# the child's own frames do not reproduce, and a pose keys its voice on its own
+# clip frame: `0x11`, `29` vsyncs in, where `0x13` keys the same voice at `42`.
+MIX_WIN_POSE = {"party_battle_vahn_string_pre": 0x11}
 # Battle mix states whose recording returns to the command menu and stays
 # there, nobody on the pad: the child's drive lets go at the gate
 # (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`) instead of committing the next round.
@@ -688,6 +694,18 @@ def state_sfx_cursor(state: Path) -> int:
     raw = state.read_bytes()
     b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
     return struct.unpack_from("<i", b, main_ram_offset(b) + SFX_CURSOR_WORD)[0] & 0xFF
+
+
+def state_ring_cursor(state: Path) -> int | None:
+    """The battle cue ring's write cursor `ctx[+0x9]` at the state, `None` with no
+    context. A harness seat (`LEGAIA_DIAG_SEAT_GATE_RING_CURSOR`): it counts every
+    cue the fight pushed, and the drain walks the slots in order, so it decides
+    which of two cues of one pass keys first and on which voice."""
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    ctx = struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF
+    return ram[ctx + 0x9] & 3 if ctx else None
 
 
 BATTLE_ACTOR_TABLE = 0x1C_9370  # 0x801C9370, the battle actor pointers by seat
@@ -1041,6 +1059,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
         env["LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR"] = str(state_sfx_cursor(st))
         env["LEGAIA_SEAT_GATE_HP"] = state_seat_hp(st)
+        if (cursor := state_ring_cursor(st)) is not None:
+            env["LEGAIA_DIAG_SEAT_GATE_RING_CURSOR"] = str(cursor)
         if state_action(st) == PRE_ACTION and "LEGAIA_BATTLE_GROUND_SNAP" in env:
             # The seed pass ahead recentres the formation on where it stands.
             env["LEGAIA_SEAT_GATE_GROUND"] = env["LEGAIA_BATTLE_GROUND_SNAP"]
@@ -1072,6 +1092,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         # recording sits on the prompt lets go of it at the gate.
         if label in MIX_IDLE_PROMPT_STATES:
             env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
+        if (pose := MIX_WIN_POSE.get(label)) and env.get("LEGAIA_BATTLE_DRIVE"):
+            env["LEGAIA_BATTLE_DRIVE"] += f",W{pose}"
         if label in MIX_SCORE_SEAT_STATES and (st := state_file(label, library, manifest)):
             env["LEGAIA_SEAT_SCORE_STATE"] = str(st)
             # The seed departs from a scene whose emitter sounds; a state
