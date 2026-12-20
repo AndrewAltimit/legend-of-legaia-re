@@ -1,7 +1,7 @@
 //! Disc-gated: on a frame drawn in link order (a battle under PSX mode) the
 //! page's ground shadows are a stream of their own, which the page links with
 //! the bodies as retail does (`camera_frame::BattleLinkClass::Body`); any
-//! other frame bakes them into the effect stream. PSX mode also puts each corner
+//! other frame bakes them into the runs of the effects' walk. PSX mode also puts each corner
 //! where the GTE does (`ActorGtePlace`), so the two streams hold the same
 //! corners to the integer placement's few units, not to the bit.
 //!
@@ -19,6 +19,15 @@ fn points(v: &[f32]) -> Vec<[f32; 3]> {
     v.as_chunks::<3>().0.to_vec()
 }
 
+/// The effect stream's corners, then the walk's baked runs'.
+fn baked(rt: &LegaiaRuntime) -> Vec<f32> {
+    let mut v = rt.play_battle_fx_positions();
+    for i in 0..rt.play_field_fx_part_count() {
+        v.extend(rt.play_field_fx_part_positions(i));
+    }
+    v
+}
+
 #[test]
 fn ground_shadows_leave_the_effect_stream_in_link_order() {
     let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
@@ -34,23 +43,23 @@ fn ground_shadows_leave_the_effect_stream_in_link_order() {
         rt.frame_ticks(1, 0, 0).expect("tick");
     }
     let aspect = 4.0 / 3.0;
-    let clean = rt.play_battle_fx_sync(aspect);
+    rt.play_battle_fx_sync(aspect);
     assert_eq!(rt.play_battle_fx_shadow_vertex_count(), 0);
-    let whole = points(&rt.play_battle_fx_positions());
+    let whole = points(&baked(&rt));
 
     rt.set_psx_render(true);
-    let rest = rt.play_battle_fx_sync(aspect);
+    rt.play_battle_fx_sync(aspect);
     let shadows = rt.play_battle_fx_shadow_vertex_count();
     assert!(shadows > 0, "no body casts a shadow");
-    assert_eq!(rest + shadows, clean);
     assert_eq!(
         rt.play_battle_fx_shadow_indices().len() % 3,
         0,
         "whole triangles"
     );
     assert_ne!(rt.play_battle_fx_shadow_stamp(), 0);
-    let mut split = rt.play_battle_fx_positions();
+    let mut split = baked(&rt);
     split.extend(rt.play_battle_fx_shadow_positions());
+    assert_eq!(split.len(), whole.len() * 3);
     for p in points(&split) {
         let near = whole
             .iter()
