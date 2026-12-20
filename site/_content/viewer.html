@@ -1212,7 +1212,10 @@
       const buf = await prog.read(f, `Reading ${f.name}`);
       prog.indeterminate('Initialising decoder…');
       const mod = await LegaiaWasm.load();
+      stopRaf();
+      leaveGl();
       viewer = new mod.LegaiaViewer('viewer-canvas');
+      if (fsKept) fsKept.viewer = viewer;   /* the kept map view reads this disc now */
       prog.indeterminate('Parsing PROT.DAT + classifying entries…');
       await prog.paint(); // let the bar render before the blocking parse
       const count = viewer.load_disc(buf);

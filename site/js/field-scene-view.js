@@ -139,6 +139,7 @@
      * kept as `this.state`); throws if the WASM loader rejects the label. */
     load(label) {
       this.stop();
+      this.suspended = false;
       if (this.vr) this.vr.setHidden(false);
       const v = this.viewer;
       this.renderer.clearScene();
@@ -445,7 +446,7 @@
     /* (Re)start the flat render loop. Idempotent; a no-op while a VR session
      * owns the renderer (the XR frame loop draws instead). */
     resume() {
-      if (this.raf || !this.renderer) return;
+      if (this.raf || !this.renderer || this.suspended) return;
       if (this.vr && this.vr.isActive()) return;
       const tick = () => {
         this.stepAnim();
@@ -669,6 +670,8 @@
      * scene without building the shaders again. */
     suspend() {
       this.stop();
+      /* A headset session ends a moment later and asks for the loop back. */
+      this.suspended = true;
       if (this.vr) { this.vr.end(); this.vr.setReady(false); this.vr.setHidden(true); }
     }
 
