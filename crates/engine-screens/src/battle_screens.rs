@@ -138,6 +138,7 @@ pub fn dome_battle_chrome_up(world: &World) -> bool {
     world.mode == SceneMode::MuscleDome
         && world.minigames.muscle_dome.is_some()
         && !world.minigames.muscle_hub.covers_leg()
+        && !world.minigames.muscle_arena_covered()
 }
 
 /// The message holding retail's top-of-screen banner this frame, if any

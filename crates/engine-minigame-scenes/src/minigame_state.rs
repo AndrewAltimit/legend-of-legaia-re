@@ -359,6 +359,16 @@ impl MinigameState {
         self.dance_venue.as_ref().map(|v| v.camera.h).or_else(duel)
     }
 
+    /// Whether the contest's frame is black but for the hub's own screens:
+    /// its first visit, and the ticks a leg waits for its ordinary battle
+    /// ([`Self::muscle_battle_monster`]) - the one the warp installs it on and
+    /// the one the hub hands it over on. The dome session's arena is the
+    /// fight only of a leg with no such battle; drawn on those two ticks it
+    /// flashed between two black frames.
+    pub fn muscle_arena_covered(&self) -> bool {
+        self.muscle_hub.first_visit_up() || self.muscle_battle_monster.is_some()
+    }
+
     /// The roster index a Muscle Dome leg seats: the host's pick
     /// ([`Self::muscle_fighter`]) or retail's Vahn, record `0` (the hub pins
     /// the party list to character `1`, `FUN_801CF870` `0x801CF884`).

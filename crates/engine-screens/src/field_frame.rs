@@ -125,10 +125,11 @@ pub fn field_glow_lights(
 
 /// Whether a minigame screen holds the frame with nothing behind it: the
 /// contest hub's first visit stands on black in the mode-`0x19` overlay, the
-/// field swapped out and the arena not loaded until arm `6`.
+/// field swapped out and the arena not loaded until arm `6`, as does a leg
+/// until its battle opens (`MinigameState::muscle_arena_covered`).
 pub fn minigame_screen_covers_field(world: &legaia_engine_core::world::World) -> bool {
     world.mode == legaia_engine_mode::mode::SceneMode::MuscleDome
-        && world.minigames.muscle_hub.first_visit_up()
+        && world.minigames.muscle_arena_covered()
 }
 
 /// The frame's clear colour, through the shared

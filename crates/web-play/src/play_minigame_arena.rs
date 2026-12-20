@@ -613,7 +613,7 @@ impl LegaiaRuntime {
         let world = host.map(|h| &h.world);
         let live = world.is_some_and(|w| {
             w.mode == legaia_engine_mode::mode::SceneMode::MuscleDome
-                && !w.minigames.muscle_hub.first_visit_up()
+                && !w.minigames.muscle_arena_covered()
         });
         let session = world
             .filter(|_| live)
@@ -1643,6 +1643,8 @@ mod muscle_fighter_tests {
             rt.tick_frame().expect("tick");
         }
         assert_eq!(rt.scene_mode(), "MuscleDome");
+        // The leg on the session's own command flow, whose arena this is.
+        rt.world_mut().minigames.muscle_battle_monster = None;
         // The first visit's hub stands on black; the arena comes after it.
         for _ in 0..2000 {
             if !rt.world_mut().minigames.muscle_hub.first_visit_up() {

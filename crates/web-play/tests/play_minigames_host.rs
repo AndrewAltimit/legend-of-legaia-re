@@ -269,6 +269,15 @@ fn arena_door_warp_draws_the_muscle_dome_and_start_leaves() {
     );
     assert_eq!(st["costs"].as_array().map(|c| c.len()), Some(4), "{st}");
     eprintln!("[ok] door-staged dome fighter {st} from lead {lead}");
+    // The leg on the session's own command flow: the dome surface below is
+    // its fight, where a leg with a battle waits for that on black.
+    assert!(
+        rt.world_mut()
+            .minigames
+            .muscle_battle_monster
+            .take()
+            .is_some()
+    );
     // The intro card + ROUND banner arm on the fresh contest's first leg.
     tick(&mut rt, 4);
     let hub: serde_json::Value =

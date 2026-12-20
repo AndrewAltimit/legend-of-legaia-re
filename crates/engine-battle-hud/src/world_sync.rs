@@ -390,7 +390,8 @@ fn dome_intro_names(
     let Some(s) = world.minigames.muscle_dome.as_ref() else {
         return Vec::new();
     };
-    if !s.intro_up() || world.minigames.muscle_hub.covers_leg() {
+    let m = &world.minigames;
+    if !s.intro_up() || m.muscle_hub.covers_leg() || m.muscle_arena_covered() {
         return Vec::new();
     }
     let Some(name) = s.opponent_name().filter(|n| !n.is_empty()) else {

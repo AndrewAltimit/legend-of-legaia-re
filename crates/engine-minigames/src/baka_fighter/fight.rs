@@ -734,6 +734,9 @@ impl BakaFight {
     /// through the duel, which is why the card had no production caller.
     pub fn with_attract(mut self) -> Self {
         self.cabinet.reboot();
+        // Until the first tick the frame is the boot state's, which draws no
+        // arena: the duel's own stood under the entry for one frame.
+        self.cabinet_frame.draw_arena = false;
         self
     }
 
