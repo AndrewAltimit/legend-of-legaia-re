@@ -847,6 +847,73 @@ struct AudioWavRecorder {
     /// the WAV as `<path>.keys`: the voice a cast's key-on takes over, which
     /// the `cast_core` channel's resumed SPU stops there.
     keys: Vec<(usize, usize)>,
+    /// What each cue voice was keyed with and how it sounded, one line a
+    /// recorded tick, written beside the WAV as `<path>.voices`: the engine
+    /// half of `scripts/ci/cue-ledger.py` ([`cue_voice_lines`]).
+    voices: Vec<String>,
+}
+
+/// One tick's `<path>.voices` lines, in the layout
+/// `scripts/mednafen/drive-timeline.py --voices-out` writes off retail's save
+/// states: `K tick voice pitch left right adsr1 adsr2 reverb crc blocks` for
+/// each cue voice in `keyed`, its registers as the key-on left them and its
+/// sample named by its bytes, and `V tick voice pitch left right level` for
+/// each one sounding.
+#[cfg(feature = "oracles")]
+fn cue_voice_lines(
+    spu: &legaia_engine_audio::spu::Spu,
+    tick: usize,
+    keyed: &[usize],
+) -> Vec<String> {
+    use legaia_engine_audio::spu::VoiceBus;
+    let mut out = Vec::new();
+    for &i in keyed {
+        let v = &spu.voices[i];
+        let (crc, blocks) = sample_crc(|at| spu.ram.block(at, None, 16), v.start_addr);
+        out.push(format!(
+            "K {tick} {i} {} {} {} {:04x} {:04x} {} {crc:08x} {blocks}",
+            v.pitch,
+            v.vol_left,
+            v.vol_right,
+            v.adsr_cfg.raw.0,
+            v.adsr_cfg.raw.1,
+            u8::from(v.reverb_send),
+        ));
+    }
+    for (i, v) in spu.voices.iter().enumerate() {
+        if v.bus == VoiceBus::Sfx && !v.is_off() {
+            out.push(format!(
+                "V {tick} {i} {} {} {} {}",
+                v.pitch, v.vol_left, v.vol_right, v.adsr.level
+            ));
+        }
+    }
+    out
+}
+
+/// CRC-32 of the ADPCM blocks from `start` through the first one flagged as
+/// the sample's end, and how many there are: a name for a sample that does
+/// not depend on where its bank stands in sound RAM.
+#[cfg(feature = "oracles")]
+fn sample_crc<'a>(block: impl Fn(u32) -> &'a [u8], start: u32) -> (u32, u32) {
+    let (mut crc, mut blocks) = (!0u32, 0);
+    while blocks < 0x2000 {
+        let b = block(start + blocks * 16);
+        if b.len() < 16 {
+            break;
+        }
+        for &x in b {
+            crc ^= u32::from(x);
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+            }
+        }
+        blocks += 1;
+        if b[1] & 1 != 0 {
+            break;
+        }
+    }
+    (!crc, blocks)
 }
 
 impl PlayWindowApp {
@@ -925,6 +992,7 @@ impl PlayWindowApp {
                 opened_in_done: false,
                 key_counts: [0; legaia_engine_audio::spu::NUM_VOICES],
                 keys: Vec::new(),
+                voices: Vec::new(),
             }))
         }) else {
             return;
@@ -1137,16 +1205,26 @@ impl PlayWindowApp {
         let at = rec.pcm.len() / 2;
         let rec_ref = &mut *rec;
         let (counts, keys) = (&mut rec_ref.key_counts, &mut rec_ref.keys);
+        let voices = &mut rec_ref.voices;
+        let ticked = rec_ref.duck.len().saturating_sub(1);
         director.audio().with_spu(|spu| {
             use legaia_engine_audio::spu::VoiceBus;
+            let mut keyed = Vec::new();
             for (i, v) in spu.voices.iter().enumerate() {
                 let n = v.key_on_count();
                 if n != counts[i] && keep && v.bus == VoiceBus::Sfx {
                     keys.push((at, i));
+                    keyed.push(i);
                 }
                 counts[i] = n;
             }
+            if keep {
+                voices.extend(cue_voice_lines(spu, ticked, &keyed));
+            }
         });
+        if keep && let Some((at, _)) = director.audio().with_core(|c| c.xa_position_seconds()) {
+            voices.push(format!("X {ticked} {at:.4}"));
+        }
         let pcm = &mut rec.pcm;
         director.audio().with_core(|core| {
             for _ in 0..n {
@@ -1185,6 +1263,10 @@ impl PlayWindowApp {
                 .map(|(at, v)| format!("{at} {v}\n"))
                 .collect();
             let _ = std::fs::write(rec.path.with_extension("keys"), keys);
+            let _ = std::fs::write(
+                rec.path.with_extension("voices"),
+                rec.voices.join("\n") + "\n",
+            );
             match legaia_parity::pcm_oracle::write_wav(&rec.path, &rec.pcm) {
                 Ok(()) => {
                     println!(

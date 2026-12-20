@@ -5,6 +5,7 @@
 //   scripts/ci/host-pair.mjs --site site --engine target/release-test/legaia-engine --out DIR
 //       [--scene town_walk,menu,...] [--mode retail,enhanced,night,...] [--every n] [--ticks n]
 //       [--gl swiftshader|egl] [--threshold 32] [--keep-all] [--from n] [--page-init js] [--msaa]
+//       [--audio]
 //
 // The native side is `play-window`'s own capture sweep (`--screenshot-every`, `--pad-script`)
 // with `LEGAIA_SWEEP_TRACE` writing `engine-session::host_trace` beside each PNG. The page side
@@ -17,6 +18,11 @@
 // after its draws comes back black or stale on a few frames in a few hundred even behind a
 // finish and a read, and the copy, not the picture, then scores as a difference. PSX mode
 // draws into a single-sample target of its own either way.
+//
+// `--audio` also compares the two mixes sample by sample: each host gives one tick's worth of
+// output (735 stereo frames at 44.1 kHz) after every tick, the window through
+// `LEGAIA_CAPTURE_AUDIO_WAV` and the page through its script-processor callback, which the run
+// calls by hand. The summary names the first tick that differs and how many do.
 //
 // Each pair is reduced to 320x240 and scored: the share of pixels off by more than the threshold
 // in any channel. A trace difference names its first differing lines. Pairs over `--report` land
@@ -286,6 +292,9 @@ SCENES.slots5_status = { make: FIVE_SLOTS, ticks: 780, every: 10, reach: PAUSE_M
  * to the card ports. */
 SCENES.load_blank = { scene: 'map01', ticks: 880, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([...every(0, 60, 15, 'Down'), [110, 'Cross'], [200, 'Cross'], [350, 'Down'], [560, 'Down'], [600, 'Square']]) };
 /* A Door of Wind from the bag: the item list, its confirm, the destinations and the warp. */
+/* A tab hidden and a window unfocused under the music and under a fight (`--audio`). */
+SCENES.away_town = { ...SCENES.town_walk, away: [[112, 90, 'hidden'], [205, 45, 'blur']] };
+SCENES.away_fight = { ...SCENES.battle, away: [[200, 120, 'hidden'], [420, 60, 'blur'], [610, 30, 'hidden']] };
 SCENES.door_of_wind = { make: { scene: 'map01', rules: ['R1', 'R1', 'R1', 'Down', 'Right', 'Down', 'Right'] }, ticks: 1280, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([[0, 'Cross'], [60, 'Cross'], [100, 'Down'], [140, 'Cross'], [210, 'Down'], [230, 'Down'], [260, 'Cross'], [330, 'Up'], [360, 'Cross'], [430, 'Cross']]) };
 /* Magic growth at x10 (a run rule): every spell at level 1, the first cast from the Magic window. */
 SCENES.magic_growth = { make: { scene: 'map01', rules: ['R1', 'R1', 'Down', 'Down', ...Array(52).fill('Right')], cheats: [['level', 20], ['seru', 1]] },
@@ -554,6 +563,7 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   if (sc.monsterCast) env.LEGAIA_BATTLE_MONSTER_CAST = `${sc.monsterCast[0]},${sc.monsterCast[1]},p`;
   if (sc.art) env.LEGAIA_DIAG_INFLIGHT_ART = sc.art.join(',');
   if (sc.lgsfPath || sc.viaTown || sc.pack) env.LEGAIA_RNG_SEED = String(sc.seed || CARD_RNG_SEED);
+  if (opts.audio) env.LEGAIA_CAPTURE_AUDIO_WAV = path.join(dir, 'mix.wav');
   const cwd = fs.mkdtempSync(path.join(dir, 'cwd-')); /* a clean options file on each run */
   if (MODES[mode].options) fs.writeFileSync(path.join(cwd, 'legaia-options.toml'), MODES[mode].options);
   /* The page's key layout, so a key hint (the cast speed line, the rules screen) names one key on both. */
@@ -699,6 +709,31 @@ async function pageRun(cfg) {
     holdKnobs();
     padAt(n + 1); /* the native script names the world frame the tick ends on, and step n ends on n + 1 */
     ran = await stepPage();
+    if (cfg.audio) {
+      /* A step takes no wall time here, so a voice clip the tick asked for has its sectors read
+       * before the tick's sound is taken, as they would be within the frame on a page that runs. */
+      for (let k = 0; k < 400 && JSON.parse(rt.play_xa_stage_requests_json()).length; k++) {
+        view._serveXaStage(rt);
+        await new Promise((res) => setTimeout(res, 2));
+      }
+      window.__pairMix.pull(ran * 735);
+      /* The player looks away: the tab hidden, or the window unfocused under *Pause when not
+       * focused*. The game stands still and so must its sound, which picks up on the same sample:
+       * what the output plays meanwhile is silence, and the mix kept on either side of it is the
+       * window's, which never looked away. */
+      for (const [at, ticks, how] of sc.away || []) {
+        if (at !== n + 1) continue;
+        const leave = (gone) => {
+          if (how === 'blur') { rt.set_pause_on_focus_loss(true); window.dispatchEvent(new Event(gone ? 'blur' : 'focus')); return; }
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => gone });
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+        leave(true);
+        const peak = window.__pairMix.pull(ticks * 735, false);
+        leave(false);
+        if (peak > 0) throw new Error(`the page sounds while ${how} at tick ${at}, peak ${peak}`);
+      }
+    }
     /* The tick the step ended on, and the native frames it ran past. */
     for (let k = n; k < n + ran - 1; k++) if (wanted.has(k)) missed.push(k + 1);
     const at = n + ran - 1;
@@ -763,7 +798,69 @@ async function pageRun(cfg) {
     if ((n % 20) + ran > 19) await new Promise((res) => setTimeout(res, 0));
     if ((n % 300) + ran > 299) await window.__pairProgress(at + 1, last + 1);
   }
-  return { out, missed, stats: rt.state_json() };
+  const mix = cfg.audio ? window.__pairMix.base64() : null;
+  return { out, missed, mix, audio: JSON.parse(rt.audio_stats_json ? rt.audio_stats_json() : 'null'), stats: rt.state_json() };
+}
+
+/* Ahead of the page's own scripts under `--audio`: the output takes its script-processor path at
+ * the console's 44.1 kHz on a node of ours, whose callback the run calls once a tick. Nothing
+ * reaches a device; the frames are the ones the page would have played. */
+function tapPageMix() {
+  window.__LEGAIA_AUDIO_PATH = 'script';
+  const Ctx = window.AudioContext;
+  const nodes = [];
+  window.AudioContext = class extends Ctx {
+    constructor(o) { super({ ...(o || {}), sampleRate: 44100 }); }
+    createScriptProcessor() {
+      const node = { onaudioprocess: null, connect: (to) => { node.out = to; }, disconnect: () => undefined };
+      nodes.push(node);
+      return node;
+    }
+  };
+  const kept = [];
+  window.__pairMix = {
+    pull(frames, keep = true) {
+      const ch = [new Float32Array(frames), new Float32Array(frames)];
+      const live = nodes.filter((n) => n.onaudioprocess);
+      const node = live[live.length - 1];
+      if (node) node.onaudioprocess({ outputBuffer: { length: frames, copyToChannel: (src, i) => ch[i].set(src) } });
+      const pcm = new Int16Array(frames * 2);
+      /* The page's volume is the gain node behind the mix; the window scales its own samples. */
+      const gain = (node && node.out && node.out.gain ? node.out.gain.value : 1) * 32767;
+      for (let i = 0; i < frames; i++) { pcm[i * 2] = Math.round(ch[0][i] * gain); pcm[i * 2 + 1] = Math.round(ch[1][i] * gain); }
+      if (keep) kept.push(pcm);
+      return pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    },
+    base64() {
+      let s = '';
+      for (const p of kept) { const b = new Uint8Array(p.buffer); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); }
+      return btoa(s);
+    },
+  };
+}
+
+/* The two mixes tick by tick. The window's recorder pulls from its first redraw on, so the page's
+ * may stand a whole number of ticks off it: the shift (a few ticks at most) under which the most
+ * ticks are equal is taken, and named. */
+function mixDiff(wav, page) {
+  const a = new Int16Array(wav.buffer.slice(wav.byteOffset + 44, wav.byteOffset + wav.length - (wav.length - 44) % 4));
+  const b = new Int16Array(page.buffer.slice(page.byteOffset, page.byteOffset + page.length));
+  const T = 735 * 2;
+  const tick = (x, n) => (n < 0 ? null : x.subarray(n * T, n * T + T));
+  const peak = (p, q) => { let m = 0; for (let i = 0; i < T; i++) m = Math.max(m, Math.abs(p[i] - q[i])); return m; };
+  const run = (shift) => {
+    const off = []; let loud = 0, n = 0, worst = 0;
+    for (let t = Math.max(0, -shift); (t + 1) * T <= a.length && (t + shift + 1) * T <= b.length; t++, n++) {
+      const p = tick(a, t), q = tick(b, t + shift);
+      if (p.some((v) => v !== 0) || q.some((v) => v !== 0)) loud++;
+      const d = peak(p, q);
+      if (d > 1) { off.push(t); /* one unit is the two volumes' rounding */ worst = Math.max(worst, d); }
+    }
+    return { shift, n, loud, off, worst };
+  };
+  let best = null;
+  for (let s = -4; s <= 4; s++) { const r = run(s); if (!best || r.off.length < best.off.length || (r.off.length === best.off.length && Math.abs(r.shift) < Math.abs(best.shift))) best = r; }
+  return best;
 }
 
 function traceDiff(a, b) {
@@ -878,7 +975,7 @@ async function main() {
   }
   const names = arg('scene') ? arg('scene').split(',') : Object.keys(SCENES);
   const modes = arg('mode') ? arg('mode').split(',') : ['retail'];
-  const opts = { every: +arg('every', 0), ticks: +arg('ticks', 0), threshold: +arg('threshold', 32), report: +arg('report', 0.01), from: +arg('from', 0), keepAll: !!arg('keep-all') };
+  const opts = { every: +arg('every', 0), ticks: +arg('ticks', 0), threshold: +arg('threshold', 32), report: +arg('report', 0.01), from: +arg('from', 0), audio: !!arg('audio'), keepAll: !!arg('keep-all') };
   const { port, stop } = await serveSite(site);
   const browser = await launchChromium({ gl: arg('gl', 'swiftshader'), vsync: false });
   const lines = [];
@@ -933,6 +1030,7 @@ async function main() {
         return get.call(this, kind, /^webgl/.test(kind) ? { ...attrs, preserveDrawingBuffer: true, ...(noMsaa ? { antialias: false } : {}) } : (kind === '2d' ? { ...attrs, willReadFrequently: true } : attrs));
       };
     }, !arg('msaa'));
+    if (opts.audio) await page.addInitScript(tapPageMix);
     await page.goto(`http://127.0.0.1:${port}/play.html${MODES[mode].query ? '?' + MODES[mode].query : ''}`);
     await (await page.$('input[type=file]')).setInputFiles(process.env.LEGAIA_DISC_BIN);
     await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000 });
@@ -954,7 +1052,7 @@ async function main() {
       }
       lxpack = fs.readFileSync(bundle).toString('base64');
     }
-    const r = await page.evaluate(pageRun, { lgsf, lxpack, sc, ticks, paced: !!sc.battle, boxes: MODES[mode].boxes, unboxes: MODES[mode].unboxes || [], selects: MODES[mode].selects || {}, ssaoView: !!process.env.LEGAIA_SSAO_VIEW, key: KEY, rngSeed: sc.seed || CARD_RNG_SEED, size, threshold: opts.threshold, report: opts.report, keepAll: opts.keepAll });
+    const r = await page.evaluate(pageRun, { audio: opts.audio, lgsf, lxpack, sc, ticks, paced: !!sc.battle, boxes: MODES[mode].boxes, unboxes: MODES[mode].unboxes || [], selects: MODES[mode].selects || {}, ssaoView: !!process.env.LEGAIA_SSAO_VIEW, key: KEY, rngSeed: sc.seed || CARD_RNG_SEED, size, threshold: opts.threshold, report: opts.report, keepAll: opts.keepAll });
     await context.close();
     let worst = null, sum = 0, offFrames = 0, firstTrace = null, traceOff = 0;
     let titleFrames = 0;
@@ -985,6 +1083,22 @@ async function main() {
     const say = `${name}/${mode}: ${r.out.length} pairs (native ${r.out[0]?.native}, page ${r.out[0]?.page}); mean ${(100 * sum / r.out.length).toFixed(2)}% off, ${offFrames} over ${(opts.report * 100).toFixed(1)}%, worst tick ${worst?.tick} ${(100 * (worst?.score || 0)).toFixed(2)}%; trace differs on ${traceOff}${firstTrace ? `, first tick ${firstTrace.tick}: ${firstTrace.d.slice(0, 4).join(' ;; ')}` : ''}${titleFrames ? `; ${titleFrames} frames under the page's title (pad_pump not compared)` : ''}${r.missed.length ? `; ${r.missed.length} native frames inside a page step, first ${r.missed[0]}` : ''}${problems.length ? '; ' + problems.join('; ') : ''}${reached[0] && reached[1] ? '' : `; VACUOUS: ${sc.reach.what} never seen ${reached[0] ? 'on the page' : reached[1] ? 'in the window' : 'on either host'}`}`;
     console.log(say);
     lines.push(say);
+    if (opts.audio) {
+      const wavPath = path.join(dir, 'native', 'mix.wav');
+      const pcm = Buffer.from(r.mix, 'base64');
+      let heard = 'the window wrote no mix';
+      if (fs.existsSync(wavPath)) {
+        const wav = fs.readFileSync(wavPath);
+        fs.writeFileSync(path.join(dir, 'page-mix.wav'), Buffer.concat([wav.subarray(0, 40), Buffer.from(new Uint32Array([pcm.length]).buffer), pcm]));
+        const m = mixDiff(wav, pcm);
+        heard = `${m.n} ticks, ${m.loud} with sound, ${m.off.length} differ` +
+          (m.off.length ? `, first at tick ${m.off[0] + 1}, peak ${m.worst} (${m.off.slice(0, 12).map((t) => t + 1).join(' ')}${m.off.length > 12 ? ' ...' : ''})` : '') +
+          (m.shift ? `, page ${m.shift} ticks on` : '') + `; page output ${r.audio ? r.audio.path : 'closed'}`;
+      }
+      const line = `${name}/${mode}: mix ${heard}`;
+      console.log(line);
+      lines.push(line);
+    }
   }
   await browser.close();
   stop();

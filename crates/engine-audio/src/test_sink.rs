@@ -230,6 +230,47 @@ mod tests {
     /// stopped the clock left this fixture's note ringing at full level for
     /// as long as it stayed shut, which is the title theme's last note
     /// sustaining under the whole attract movie.
+    /// A clip whose sound is read after its request plays, once it lands, the
+    /// samples it would have played had it been there, and not a sample before;
+    /// the clip it takes the drive from stops at the request, and a wait that
+    /// was stopped lands nothing.
+    #[test]
+    fn a_clip_read_late_lands_where_its_request_put_it() {
+        let pcm = |k: i32| -> Vec<i16> {
+            (0..9_000)
+                .map(|i| ((i * k) % 4_001 - 2_000) as i16)
+                .collect()
+        };
+        let play = |s: &TestAudioSink, k| {
+            s.play_xa_shout(pcm(k), 18_900, psx_xa::Channels::Mono, 0x3AF5, 500)
+        };
+        let pull = |s: &TestAudioSink, n: usize| -> Vec<(i16, i16)> {
+            (0..n).map(|_| s.next_frame()).collect()
+        };
+        for read in [0usize, 200, 500, 3_000] {
+            let (there, late) = (TestAudioSink::new(44_100), TestAudioSink::new(44_100));
+            play(&there, 37);
+            play(&late, 37);
+            pull(&there, 2_000);
+            pull(&late, 2_000);
+            play(&there, 91);
+            late.await_xa_shout(0x3AF5, 500);
+            let a = pull(&there, read);
+            let b = pull(&late, read);
+            // The frame already mixed at the request goes out first.
+            assert!(b.iter().skip(1).all(|&f| f == (0, 0)), "silent while read");
+            assert!(read < 600 || a.iter().any(|&f| f != (0, 0)));
+            assert!(late.land_awaited_xa(pcm(91), 18_900, psx_xa::Channels::Mono));
+            let (a, b) = (pull(&there, 20_000), pull(&late, 20_000));
+            assert_eq!(a[1..], b[1..], "read {read}");
+        }
+        let s = TestAudioSink::new(44_100);
+        s.await_xa_shout(0x3AF5, 500);
+        s.stop_xa();
+        assert!(!s.land_awaited_xa(pcm(91), 18_900, psx_xa::Channels::Mono));
+        assert!(!s.xa_active());
+    }
+
     #[test]
     fn closing_the_pause_gate_keys_off_the_sounding_notes() {
         let sink = TestAudioSink::new(crate::SPU_INTERNAL_RATE);

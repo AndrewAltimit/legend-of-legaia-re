@@ -230,6 +230,19 @@ pub struct XaPlayback {
     pub rate_conv: xa_resample::XaRateConverter,
 }
 
+/// The clock of a clip that was asked for before its decoded sound is in the
+/// mixer: the browser page reads a clip's sectors off the visitor's disc
+/// after the request. It runs on the mix's own samples, so the clip lands
+/// where the request put it however long the read took.
+#[derive(Debug, Clone, Copy)]
+struct AwaitedXa {
+    gain: u16,
+    /// SPU samples of the drive's response still to pass.
+    start_delay: u32,
+    /// SPU samples of the clip that have gone by unheard.
+    late: u32,
+}
+
 impl XaPlayback {
     /// Number of source-side frames (= per-channel samples).
     pub fn source_frames(&self) -> usize {
@@ -391,6 +404,9 @@ pub struct StreamResampler {
     /// Optional active XA streaming voice. Mixed into the SPU output at
     /// SPU rate (44.1 kHz) before the host-rate resample.
     xa: Option<XaPlayback>,
+    /// A clip the drive is already on whose sound has yet to reach the mixer
+    /// ([`AudioSink::await_xa_shout`]). `None` with nothing on its way.
+    xa_awaited: Option<AwaitedXa>,
     /// Decoded expansion-pack clips ([`pcm_bus`]); empty, and skipped,
     /// with no pack sounding.
     pcm: PcmBus,
@@ -456,6 +472,9 @@ impl StreamResampler {
         if let Some(x) = self.xa.as_mut() {
             x.gain = CD_VOLUME_FULL_GAIN;
         }
+        if let Some(w) = self.xa_awaited.as_mut() {
+            w.gain = CD_VOLUME_FULL_GAIN;
+        }
     }
 
     /// How far the sounding CD-XA stream stands into its clip, in seconds,
@@ -508,6 +527,7 @@ impl StreamResampler {
             fade_target: 1.0,
             fade_step: 0.0,
             xa: None,
+            xa_awaited: None,
             pcm: PcmBus::new(),
             detach_at_silence: false,
             switch_fade: None,
@@ -557,6 +577,13 @@ impl StreamResampler {
             self.prev = self.cur;
             // This sample's CD input: the XA stream, if one is attached.
             let mut xa_sample = None;
+            if let Some(w) = self.xa_awaited.as_mut() {
+                if w.start_delay > 0 {
+                    w.start_delay -= 1;
+                } else {
+                    w.late = w.late.saturating_add(1);
+                }
+            }
             if let Some(xa) = self.xa.as_mut() {
                 if xa.is_done() {
                     self.xa = None;
@@ -892,6 +919,7 @@ impl StreamResampler {
 /// [`AudioOut::play_xa_shout`] and [`OfflineMixer::play_xa_shout`].
 // REF: FUN_8003D53C
 fn stage_xa_shout(s: &mut StreamResampler, shout: XaPlayback) {
+    s.xa_awaited = None;
     s.xa = Some(shout);
 }
 
