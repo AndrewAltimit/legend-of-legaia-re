@@ -96,3 +96,24 @@ fn the_play_page_drops_the_chitei2_boulder_or_skip() {
         "the boulder beat seated and dropped the three pieces"
     );
 }
+
+/// `map01`'s second bridge stands at the hide box until the credits seat it.
+/// The page skips it on the parked mask alone: a model table handed over for
+/// it would cross into the page on every overworld frame, 64 bytes a
+/// placement, for a draw nobody sees.
+#[test]
+fn a_parked_landmark_hands_the_page_no_model_or_skip() {
+    let Some(bytes) = disc_bytes() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    };
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(bytes, String::new()).expect("load_disc");
+    rt.enter_field("map01").expect("enter map01");
+    for _ in 0..30 {
+        rt.tick_frame().expect("tick_frame");
+        let parked = rt.field_placement_parked();
+        assert_eq!(parked.last(), Some(&1), "a landmark stands parked");
+        assert!(rt.field_placement_live_models().is_empty());
+    }
+}

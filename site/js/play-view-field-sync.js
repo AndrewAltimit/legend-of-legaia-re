@@ -316,7 +316,8 @@
      * its draws (rugi's entry script runs `A3 06 7F 7F` on the stone block the
      * opened wall leaves behind) stops drawing: retail's case-5 draw reads the
      * actor, which now stands off the map. The engine hands back a
-     * per-placement mask (1 = parked) or an EMPTY array while none is;
+     * per-placement mask (1 = parked) ending at the last parked one, or an
+     * EMPTY array while none is;
      * `_objectParkedLive` clears the flags on the falling edge. The native
      * window skips the same set (`World::hidden_object_records`). */
     _applyObjectParked(rt) {
