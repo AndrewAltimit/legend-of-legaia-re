@@ -139,6 +139,7 @@
      * kept as `this.state`); throws if the WASM loader rejects the label. */
     load(label) {
       this.stop();
+      if (this.vr) this.vr.setHidden(false);
       const v = this.viewer;
       this.renderer.clearScene();
 
@@ -662,6 +663,13 @@
     stop() {
       if (this.raf) cancelAnimationFrame(this.raf);
       this.raf = 0;
+    }
+
+    /* Leave the screen but keep the renderer: the next `load` shows another
+     * scene without building the shaders again. */
+    suspend() {
+      this.stop();
+      if (this.vr) { this.vr.end(); this.vr.setReady(false); this.vr.setHidden(true); }
     }
 
     dispose() {

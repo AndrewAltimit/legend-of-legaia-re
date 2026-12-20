@@ -836,6 +836,13 @@
       }
     }
 
+    /* Take the buttons off the page while another view stands in this one's
+     * place, and put them back. */
+    setHidden(hidden) {
+      if (this.btn) this.btn.style.display = hidden ? 'none' : '';
+      if (this.modeBtn) this.modeBtn.style.display = hidden ? 'none' : '';
+    }
+
     destroy() {
       this.end();
       probeWatchers.delete(this._probeWatch);

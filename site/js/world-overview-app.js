@@ -85,7 +85,9 @@
   if (!KINGDOM_PROT[currentKingdom]) currentKingdom = 'drake';
   let currentMeshIdx = 0;     /* index into kingdomSlots[currentKingdom] */
   let placements = null;      /* world-overview.json */
-  let glRenderer = null;
+  let glRenderer = null;     /* the renderer on screen: one of the two below */
+  const worldSlot = new window.TmdRendererSlot();  /* kept from kingdom to kingdom */
+  const meshSlot = new window.TmdRendererSlot();   /* kept from mesh to mesh */
   let rafId = null;
   /* Draw list of the currently-assembled world view, kept so the .glb
    * export can bake exactly what's on screen. Null until a kingdom's
@@ -595,7 +597,6 @@
    * uploaded yet. */
   function drawWorldPlaceholder() {
     if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
-    if (glRenderer) { glRenderer.dispose(); glRenderer = null; }
     const fresh = freshCanvas();
     if (!fresh) return;
     const ctx = fresh.getContext('2d');
@@ -735,7 +736,9 @@
     groundSampler = null;
     if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
     if (mist) { mist.dispose(); mist = null; }
-    if (glRenderer) { glRenderer.dispose(); glRenderer = null; }
+    /* Off the screen, but kept in its slot: building the shaders again takes
+     * seconds on some machines. */
+    glRenderer = null;
     const old = document.getElementById('wo-canvas3d');
     if (!old) return null;
     const fresh = document.createElement('canvas');
@@ -763,7 +766,7 @@
     const fresh = freshCanvas();
     if (!fresh) return;
     try {
-      glRenderer = new window.TmdRenderer(fresh);
+      glRenderer = worldSlot.take(fresh, fresh.width, fresh.height, attachWorldControls);
     } catch (err) {
       $meshInfo.textContent = 'WebGL2 init failed: ' + (err.message || err);
       return;
@@ -1258,7 +1261,6 @@
     $meshInfo.textContent =
       `3D perspective view; world ${ext[0]} x ${ext[1]} units; `
       + `drag to pan, right-drag (or shift+drag) to rotate/tilt, scroll to zoom`;
-    attachWorldControls(fresh);
     /* Arm the .glb export with what this load actually put on screen.
      * Guarded on the WASM builder existing so a stale cached module
      * (before scene_export_* landed) just leaves the button hidden. */
@@ -1328,7 +1330,7 @@
       return;
     }
     try {
-      glRenderer = new window.TmdRenderer(fresh);
+      glRenderer = meshSlot.take(fresh, fresh.width, fresh.height, attachCameraControls);
     } catch (err) {
       $meshInfo.textContent += ' (WebGL2 init failed)';
       return;
@@ -1338,16 +1340,16 @@
       viewer.mesh_flat_rgba());
     const center = [bounds[0], bounds[1], bounds[2]];
     const radius = bounds[3];
-    attachCameraControls(fresh);
     let last = performance.now();
     const tick = (now) => {
-      const dt = (now - last) / 1000;
+      const dt = Math.max(0, now - last) / 1000;
       last = now;
       if (cam.autoRotate) cam.yaw += dt * 0.6;
       glRenderer.render(cam.yaw, cam.pitch, cam.distance, cam.panX, cam.panY, center, radius);
       rafId = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
+    /* Drawn now: the kept canvas still holds the mesh before. */
+    tick(last);
   }
   $prev.addEventListener('click', () => {
     if (!viewer) return;

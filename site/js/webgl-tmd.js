@@ -1673,5 +1673,33 @@ class TmdRenderer {
   }
 }
 
+/* One TmdRenderer kept with its canvas, for a page that shows one model (or
+ * scene) after another in the same place. A new renderer means a new GL
+ * context, and the driver then builds every shader again on the first draw:
+ * seconds on some machines. `take` puts the kept canvas where `old` stands
+ * and returns the renderer with no scene meshes; the caller uploads what it
+ * shows. `onNew(canvas)` runs once per canvas made: attach listeners there. */
+class TmdRendererSlot {
+  constructor() { this.canvas = null; this.renderer = null; }
+
+  take(old, width, height, onNew) {
+    if (!this.renderer || this.renderer.gl.isContextLost()) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      this.renderer = null;
+      this.renderer = new TmdRenderer(canvas);
+      this.canvas = canvas;
+      if (onNew) onNew(canvas);
+    }
+    const { canvas, renderer } = this;
+    canvas.id = old.id;
+    canvas.className = old.className;
+    if (old !== canvas) old.replaceWith(canvas);
+    renderer.clearScene();
+    return renderer;
+  }
+}
 
 window.TmdRenderer = TmdRenderer;
+window.TmdRendererSlot = TmdRendererSlot;
