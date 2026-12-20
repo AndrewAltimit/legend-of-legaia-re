@@ -1128,6 +1128,7 @@ impl PlayWindowApp {
                         morphed.as_ref(),
                         &scratch.pose,
                         &at,
+                        tag_vram,
                         exact_place,
                         exact_meshes,
                         census.as_deref_mut(),
@@ -1336,9 +1337,7 @@ impl PlayWindowApp {
                     legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, c.bones),
                 )
             };
-            if place.is_none()
-                && let Some(vram) = self.cpu_vram_base.as_ref()
-            {
+            if let Some(vram) = self.cpu_vram_base.as_ref() {
                 legaia_render_kernels::scene_lighting::tag_emissive_meshes(
                     raw, &mut v, &mut k, vram,
                 );
@@ -1624,6 +1623,9 @@ fn place_npc_exact(
     morphed: Option<&legaia_tmd::Tmd>,
     pose: &[([i16; 3], [i16; 3])],
     at: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+    // The scene's VRAM, for enhanced lighting's emissive tags: a save crystal
+    // glows on the GTE's corners as it does off them.
+    tag_vram: Option<&psx_tim::Vram>,
     places: &mut std::collections::HashMap<u8, NpcExactPlacement>,
     meshes: &mut std::collections::HashMap<u8, NpcPosedHalves>,
     census: Option<&mut crate::window::app_state::DrawCensusDiag>,
@@ -1674,8 +1676,13 @@ fn place_npc_exact(
             .flatten()
     };
     if let Some(tmd) = morphed {
-        let vmesh = legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, pose, at);
-        let cmesh = legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, pose, at);
+        let mut vmesh = legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, pose, at);
+        let mut cmesh = legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, pose, at);
+        if let Some(v) = tag_vram {
+            legaia_render_kernels::scene_lighting::tag_emissive_meshes(
+                raw, &mut vmesh, &mut cmesh, v,
+            );
+        }
         if let Some(c) = census {
             record(c, &vmesh);
         }
@@ -1683,12 +1690,14 @@ fn place_npc_exact(
         return;
     }
     let src = (raw.as_ptr() as usize, raw.len());
+    let mut fresh = false;
     let entry = match places.entry(slot) {
         std::collections::hash_map::Entry::Occupied(e) if e.get().src == src => e.into_mut(),
         e => {
             // A new source: its halves are uploaded afresh, never written
             // over another source's buffers.
             meshes.remove(&slot);
+            fresh = true;
             let placed = NpcExactPlacement {
                 src,
                 placement: legaia_tmd::mesh::PosedPlacement::new(tmd, raw, pose),
@@ -1704,6 +1713,16 @@ fn place_npc_exact(
     };
     let p = &mut entry.placement;
     p.place(at);
+    // The tags stay on the halves from here on: a later place moves the
+    // corners alone.
+    if fresh && let Some(v) = tag_vram {
+        legaia_render_kernels::scene_lighting::tag_emissive_meshes(
+            raw,
+            &mut p.vram,
+            &mut p.color,
+            v,
+        );
+    }
     if let Some(c) = census {
         record(c, &p.vram);
     }

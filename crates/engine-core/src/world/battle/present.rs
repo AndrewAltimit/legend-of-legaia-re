@@ -209,6 +209,21 @@ pub fn is_camera_cut(from: &BattleCamPose, to: &BattleCamPose) -> bool {
         || dist(&to.focus, &from.focus) >= CUT_FOCUS
 }
 
+/// A pose in the whole units the GTE's camera registers hold. PSX mode draws
+/// the in-between frames through the same integer pipeline as a whole one
+/// (`GteDrawCamera`); on a half unit every corner went through the `f32`
+/// matrix instead, where a corner on a pixel's edge fell either way and the
+/// two hosts' roundings parted.
+fn whole_pose(p: BattleCamPose) -> BattleCamPose {
+    BattleCamPose {
+        pitch: p.pitch.round(),
+        yaw: p.yaw.round(),
+        tr: p.tr.map(f32::round),
+        focus: p.focus.map(f32::round),
+        roll: p.roll.round(),
+    }
+}
+
 impl BattlePresent {
     fn reset(&mut self) {
         if self.frame.is_none() {
@@ -487,7 +502,8 @@ impl World {
     /// The battle camera pose this vsync **draws** with: the live pose
     /// ([`World::battle_cam_pose`]) carried back toward the last frame's by
     /// the share of the frame still to show, under the smooth camera; the
-    /// live pose itself otherwise. The shake stays the live one. A draw-side
+    /// live pose itself otherwise. The shake stays the live one. PSX mode
+    /// takes the carried pose in whole units ([`whole_pose`]). A draw-side
     /// read only: nothing the simulation runs takes it.
     pub fn battle_draw_pose(&self) -> BattleCamPose {
         let live = self.battle_cam_pose();
@@ -497,12 +513,17 @@ impl World {
         ) else {
             return live;
         };
-        BattleCamPose {
+        let pose = BattleCamPose {
             pitch: live.pitch - lag * d.pitch,
             yaw: live.yaw - lag * d.yaw,
             tr: std::array::from_fn(|i| live.tr[i] - lag * d.tr[i]),
             focus: std::array::from_fn(|i| live.focus[i] - lag * d.focus[i]),
             roll: live.roll - lag * d.roll,
+        };
+        if legaia_engine_camera::psx_camera::fixed_point() {
+            whole_pose(pose)
+        } else {
+            pose
         }
     }
 
