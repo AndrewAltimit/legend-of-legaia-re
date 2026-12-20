@@ -802,7 +802,7 @@ impl LegaiaRuntime {
         let own_parts = self.frame_gte_camera.is_some();
         for fp in &lists.field_parts {
             let model = mat4_mul(&outer, &fp.model);
-            if !fp.draw.draws_rest_mesh()
+            if (!fp.draw.draws_rest_mesh() || fp.gte.is_some())
                 && let Some(rtmd) = self
                     .field
                     .as_ref()
@@ -815,20 +815,34 @@ impl LegaiaRuntime {
                 let morphed = world.part_morphed_tmd(&fp.draw, &rtmd.tmd);
                 let tmd = morphed.as_ref().unwrap_or(&rtmd.tmd);
                 let mut m = legaia_tmd::mesh::tmd_to_vram_mesh(tmd, &rtmd.raw);
-                fp.draw.apply_render_state(&mut m);
+                if !fp.draw.draws_rest_mesh() {
+                    fp.draw.apply_render_state(&mut m);
+                }
                 if fp.single_sided {
                     legaia_engine_world_views::effect_draws::retail_front_faces(
                         &mut m,
                         &mat4_mul(&cull, &fp.model),
                     );
                 }
+                // On the GTE's corners in PSX mode, lit by the part's own
+                // facets, as the native pass.
+                let normals = facet_normals(&m.positions, &m.normals, &m.indices);
+                let model = match &fp.gte {
+                    Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
+                    None => model,
+                };
                 let (target, bake) = frame.part_target(own_parts, fp.far_corner, model);
-                bake_mesh(target, &bake, &m);
+                bake_mesh_lit(target, &bake, &m, &normals);
                 // The untextured prims take the same state - the native
                 // field-FX pass's colour half. The map display's pointer is
                 // all `F*` / `G*`, so without this it baked nothing.
                 let mut c = legaia_tmd::mesh::tmd_to_color_mesh(tmd, &rtmd.raw);
-                fp.draw.apply_render_state_color(&mut c);
+                if !fp.draw.draws_rest_mesh() {
+                    fp.draw.apply_render_state_color(&mut c);
+                }
+                if let Some(g) = &fp.gte {
+                    g.apply(&mut c.positions);
+                }
                 bake_color_mesh(target, &bake, &c);
                 continue;
             }

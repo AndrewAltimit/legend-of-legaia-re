@@ -1606,9 +1606,20 @@ impl PlayWindowApp {
                 if !fp.draw.draws_rest_mesh() {
                     fp.draw.apply_render_state(&mut vmesh);
                 }
+                // On the GTE's corners in PSX mode, lit by its own facets.
+                let normals = fp.gte.as_ref().and_then(|_| lit_normals(&vmesh));
+                let model = fp
+                    .gte
+                    .as_ref()
+                    .map_or(fp.model, |g| g.apply(&mut vmesh.positions));
                 Some((
-                    upload(&vmesh, "field-FX part")?,
-                    Mat4::from_cols_array(&fp.model),
+                    upload_at(
+                        &vmesh.positions,
+                        normals.as_deref().unwrap_or(&vmesh.normals),
+                        &vmesh,
+                        "field-FX part",
+                    )?,
+                    Mat4::from_cols_array(&model),
                     fp.draw.colour.double_sided,
                     fp.far_corner,
                 ))
@@ -1632,6 +1643,10 @@ impl PlayWindowApp {
                 if !fp.draw.draws_rest_mesh() {
                     fp.draw.apply_render_state_color(&mut cmesh);
                 }
+                let model = fp
+                    .gte
+                    .as_ref()
+                    .map_or(fp.model, |g| g.apply(&mut cmesh.positions));
                 match r.upload_color_mesh_blended(
                     &cmesh.positions,
                     &cmesh.colors,
@@ -1640,7 +1655,7 @@ impl PlayWindowApp {
                 ) {
                     Ok(m) => Some((
                         m,
-                        Mat4::from_cols_array(&fp.model),
+                        Mat4::from_cols_array(&model),
                         fp.draw.colour.double_sided,
                         fp.far_corner,
                     )),
