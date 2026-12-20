@@ -338,8 +338,13 @@ The other draw-kind-4 parts (no sprite-arm bit) use the same seat for their plac
 for their growing channels: the radii `+0xB4` / `+0xB6`, the heights `+0xB8` / `+0xBA`, the length
 `+0xC8` and the level `+0x78`, each taken back along its own rate (`+0xC0..+0xCA`, `+0x90`). Their
 render scale `+0x72` is taken back on its rate `+0x92` (`displayed_part_scale`). The engine's
-colour word stays.
+colour word stays. The columns the builder cuts the ring into (`+0x9C`) go with them: a stager op
+may draw the count at random.
 
+- `garmel_zeto_appears_rising` holds eight arcs of `64..95` columns where the child's draws gave
+  others, so a beam stood on another column's corner, a pixel off. Which count the child drew
+  moved with the order in which spent parts leave the pool, so the still moved with an engine
+  rule that was right.
 - `juui1_vortex_exit_flash`'s two flash discs grow `11` a vsync, `594` in the RAM and `528` on the
   displayed frame six vsyncs back. With the RAM's scale they were a tenth wider than retail's.
 - `map01`'s Genesis Tree revival grows a ring of `32` columns round each of four points every `81`
@@ -531,6 +536,10 @@ short of the end of the leg before it. The replay of the live leg has to land on
 `conc3_ceremony_mist_monsters_displayed` the two agree. The seat reaches a placed object's stream too, whose
 heading the case-5 draw composes ([motion
 VM](../../subsystems/motion-vm.md#placed-objects-turn-on-their-streams)).
+
+An op-`0x18` wander caught turning is taken back the same way (`displayed_wander_heading`): it
+turns `0x1000 >> (bits + 2)` a tick along the shorter arc to the cardinal in `+0x86` bits `12..13`.
+`izumi_hunters_field`'s hunter holds `3968` on his way to `0`, and the frame shows him on `3712`.
 
 Example: `conc3`'s Mist ring (record `18`) runs `04 04 0C` / `04 00 0C`, and
 `conc3_ceremony_mist_monsters_displayed` holds it four steps from `0x800` toward `0` on `2728`.

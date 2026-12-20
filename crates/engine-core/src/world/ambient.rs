@@ -201,6 +201,11 @@ pub struct SpriteArmSeed {
     /// sheet, the same words (its size `+0xB4 / +0xB6`) where a capture's
     /// sidecar recorded them. `None` keeps the engine's own.
     pub shape: Option<[i16; 5]>,
+    /// For a default-arm node, the columns its builder cuts the ring into
+    /// (`+0x9C`, `FUN_80028158`), a stager op's operand, which a record may
+    /// draw at random: `garmel`'s arcs hold `64..95`. `None` keeps the
+    /// engine's own draw.
+    pub columns: Option<u16>,
 }
 
 /// A turning ambient part's render banks `+0x24..+0x28` as a capture's
@@ -478,6 +483,9 @@ impl World {
                     st.set_actor_u16(off, v as u16);
                 }
                 st.field_78 = seed.level;
+                if let Some(columns) = seed.columns {
+                    st.set_actor_u16(0x9C, columns);
+                }
             }
             seat_pose(st, &seed.pose);
         }

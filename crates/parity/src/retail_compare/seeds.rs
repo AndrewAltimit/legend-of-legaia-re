@@ -2603,6 +2603,7 @@ pub fn retail_sprite_arms_displayed(
             let from_ram = same_node
                 .then(|| sprite_arm_seed(ram, p.node, lag))
                 .flatten();
+            let columns = from_ram.as_ref().and_then(|s| s.columns);
             Some(legaia_engine_core::world::ambient::SpriteArmSeed {
                 record_off,
                 pos: p.pos,
@@ -2627,6 +2628,7 @@ pub fn retail_sprite_arms_displayed(
                 } else {
                     from_ram.and_then(|s| s.shape)
                 },
+                columns,
             })
         })
         .collect()
@@ -2672,6 +2674,9 @@ fn sprite_arm_seed(
                 ) as i16
             })
         }),
+        // Set once by the part's program, so the newest pass's is the
+        // displayed one's.
+        columns: (!sheet).then(|| game_anchors::u16_at(ram, n + 0x9C)),
     })
 }
 
@@ -2732,6 +2737,7 @@ pub fn retail_mesh_parts(
                 level: displayed_part_level(ram, n, lag),
                 pose: Vec::new(),
                 shape: None,
+                columns: None,
             })
         })
         .collect()
@@ -2764,6 +2770,7 @@ pub fn retail_mesh_parts_displayed(
                 level: p.level,
                 pose: Vec::new(),
                 shape: None,
+                columns: None,
             })
         })
         .collect()

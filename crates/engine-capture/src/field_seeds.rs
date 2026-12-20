@@ -553,8 +553,8 @@ pub fn fog_from_env(s: &str) -> Vec<legaia_engine_field::fog_particles::FogParti
 
 /// `retail_sprite_arms` as `LEGAIA_SEAT_SPRITE_ARMS`:
 /// `record,x,y,z,r24,r26,r28,scale,colour,level,pose` per sheet,
-/// `;`-separated, with a twelfth field `b4:b6:b8:ba:c8` on a default-arm
-/// node that carries its shape.
+/// `;`-separated, with a twelfth field `b4:b6:b8:ba:c8[:9c]` on a default-arm
+/// node that carries its shape (and its column count).
 pub fn sprite_arms_env(s: &[legaia_engine_core::world::ambient::SpriteArmSeed]) -> String {
     s.iter()
         .map(|a| {
@@ -564,7 +564,8 @@ pub fn sprite_arms_env(s: &[legaia_engine_core::world::ambient::SpriteArmSeed]) 
                 .flat_map(|e| e.iter().map(|b| format!("{b:02x}")))
                 .collect();
             let shape = a.shape.map_or(String::new(), |v| {
-                format!(",{}:{}:{}:{}:{}", v[0], v[1], v[2], v[3], v[4])
+                let columns = a.columns.map_or(String::new(), |c| format!(":{c}"));
+                format!(",{}:{}:{}:{}:{}{columns}", v[0], v[1], v[2], v[3], v[4])
             });
             format!(
                 "{},{},{},{},{},{},{},{},{},{},{pose}{shape}",
@@ -589,15 +590,19 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
     s.split(';')
         .filter_map(|e| {
             let mut fields: Vec<&str> = e.split(',').collect();
-            let shape = if fields.len() == 12 {
-                let v: Vec<i16> = fields
+            let (shape, columns) = if fields.len() == 12 {
+                let mut v: Vec<i16> = fields
                     .pop()?
                     .split(':')
                     .filter_map(|x| x.trim().parse().ok())
                     .collect();
-                Some(<[i16; 5]>::try_from(v).ok()?)
+                let columns = (v.len() == 6).then(|| v.pop()).flatten();
+                (
+                    Some(<[i16; 5]>::try_from(v).ok()?),
+                    columns.map(|c| c as u16),
+                )
             } else {
-                None
+                (None, None)
             };
             let pose_hex = if fields.len() == 11 {
                 fields.pop()?
@@ -621,6 +626,7 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
                 level: level as u16,
                 pose: bytes.as_chunks::<8>().0.to_vec(),
                 shape,
+                columns,
             })
         })
         .collect()
