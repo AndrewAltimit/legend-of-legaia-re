@@ -176,6 +176,47 @@ Two ratios of the two clocks were a whole pass's average, for want of a state th
 At the old `.926` a sink stood `33` hblanks over the interpreter on most of its passes and `59` on
 its first. Grade `capture` (runner).
 
+### Work no census counts
+
+Some of a pass's work is an event and not a thing drawn. On this clock each is charged to the pass
+that runs it (`World::charge_pass_events`, `World::count_part_births`); PCSX-Redux's timing, whose
+prices were fitted without them, charges the queue builder alone. The cycles are the interpreter's
+on three Mednafen RAM films (`party_battle_vahn_string_pre`, `party_battle_noa_string_pre`,
+`theeder_summon_mid_cast`, `241` passes).
+
+| Event | Console cycles | Read on |
+|---|---:|---|
+| The seed arm `0x0C`, over the driver's usual pass | `18_200` | Noa's seed; Vahn's holds `3_500` more, the command window's last frame |
+| A range poll of the walk onto the member's reach (`FUN_8004AD80`) | `503` | seven commits of `4` to `34` polls, linear to `30` cycles |
+| A move-VM part's seating | `2_237` | eight spark bursts of thirteen parts |
+| A side-band sector that lands inside the pass's work | `11_840` | `23` streaming passes of two films |
+
+- The seed arm raises the name and target plaques (`FUN_801E6D84`), which measures both strings
+  glyph by glyph.
+- A burst can open on the pass an older one goes out on. The live count then stays where it was, so
+  births are counted part by part.
+- An art's commit walks onto its reach too, and its own constant
+  (`frame_clock::ART_COMMIT_OWN_HBLANKS`) was read off commits that did. The pass pays the larger of
+  the two.
+- A sector's place in the pass comes from the stage walk's issue pass and the drive's seek law
+  (`console_cost::with_read_sectors`). The three commands that issue a read are not priced.
+
+Grade `capture` (runner) for the cycles, `disassembly` for the routines; the sector's cost is a line
+through Mednafen's CPU word less the interpreter's.
+
+### Dispatcher and pacer
+
+The dispatcher `FUN_80043390` costs `428` cycles a call with its groups and `109` more for each group
+whose leaf shares its lines of the instruction cache: bank 1's leaves of kinds 18 and 19 do, bank 2's
+do not. Over the `241` passes that reads the dispatch to `249` cycles rms of a mean `32_500`. A
+primitive loop's back edge is two cycles here and four on PCSX-Redux. The handler and the pacer cost
+`21_400` cycles; the table had put the ratio of a `12_750`-cycle window on a term that holds
+`10_500`. Grade `capture` (runner).
+
+With these the console table reads Mednafen's CPU word on Noa's string at rms `5.2` hblanks (`10.3`
+before), mean `-0.8`, and the fitted price at `11.7`, mean `+5.2`. The fitted price is `13` to `17`
+hblanks high on both strings' approach.
+
 ### Arts queue builder on the seed pass
 
 The pass that seeds a party member's attack (`0x0C`) runs the queue builder `FUN_801EED1C`, which

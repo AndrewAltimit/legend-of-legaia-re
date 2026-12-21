@@ -23,6 +23,14 @@ The voice clip multiplies that work by about three. A `--cd-trace` recording of 
 
 Drawing is not the source: hiding the members stops their draws and leaves their ticks running ([the arm table](arm-step-table.md#what-the-arm-step-table-is)).
 
+### The party on the console clock
+
+Eight summons are recorded on Mednafen with a full party
+([play-clock films](../../tooling/cast-sequence-oracle/play-clock.md#cost-of-a-summons-arms)), so the
+hidden members' ticks are in those costs. Of `28` arms, sixteen read the step the console's table
+holds and seven straddle a rung. Swordie's arms `2`, `4` and `5` and Orb's `5` stood a rung off and
+take the recording's step. The other modules have no such recording. Grade `capture`.
+
 ### Next step for the party's cost
 
 The engine has the counts, but its summon arm tables hold steps and not costs. Tables that hold each frame's lone cost (`cast-arm-cost-rows.py` reads it off the same recordings) would give the term a base: the bodies' work over the arm's poll share. Over the `29` lone films, `381` of `15841` band frames stand within `9` hblanks under a step threshold and `1435` within `27` (the bodies' work, and the same work at the polls' stretch), across some sixty arms, so the base is needed on most of the band. The full-party Barra and Gimard films are the only ones to check it on.
@@ -105,9 +113,17 @@ passes of `0x34`, where Mednafen's `531` holds `3` for sixteen. The two parts of
 gap are the ones [above](#the-end-of-theeders-close-up), the sectors and the census's own level, and
 either alone leaves the pass under the rung. Grade `capture`.
 
-### Next step for the opening
+### Sectors in the price
 
-The `summon.dat` sectors' `1.9` hblanks each are not priced (`13` to `19` a pass while the slot streams). They do not decide a step on Theeder. A summon whose close-up stands within twenty hblanks under a threshold would show them.
+A console's and Mednafen's timing price each sector that lands inside a pass's own work at `11_840`
+cycles, `5.5` hblanks
+([work no census counts](frame-cost-console.md#work-no-census-counts)). The `1.9` above is the same
+time over every sector of the pass, those that land in its wait included.
+
+With the sectors the fitted price reads the last close-up passes `504` to `507`, a hblank or two
+under the `508` at which the second blank opens, and the flash still falls early. The console table
+crosses it: Theeder's film scores `.748` on it and `.660` on the fitted price, with `186` passes and
+`193` against retail's `175`. What is left is the fitted price's level. Grade `capture`.
 
 ## Frames that outlast their step
 
