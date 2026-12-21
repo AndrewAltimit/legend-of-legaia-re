@@ -715,8 +715,19 @@ pub fn battle_hud_draws_for(
     if let Some(hole) = host_box_frame {
         cut_draws_under(&mut text, panel_text_from, hole, scale);
         cut_draws_under(&mut sprites, panel_sprites_from, hole, scale);
-        // Cut already, and by a box over every one of them.
+        // The cut moves the lists' indices, so the panels go on as one piece.
+        // It is by the box in front alone, where the builder seats it: another
+        // box up beside it, or a layout, still has to find them under a plate.
         pieces.clear();
+        pieces.push(HudPiece {
+            covers: false,
+            ..HudPiece::since(
+                PANEL_RECORDS[0],
+                (panel_text_from, panel_sprites_from),
+                text.len(),
+                sprites.len(),
+            )
+        });
     }
 
     // ---- Surface 2: the active-actor bar ----

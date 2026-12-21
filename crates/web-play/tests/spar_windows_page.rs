@@ -121,7 +121,42 @@ impl Page {
                 e.0 += 1;
             }
         }
+        if settled {
+            self.words_over_words(preset, (w, h), &at);
+        }
         signature(&placed)
+    }
+
+    /// No glyph of a frame that stands still lies on another window's: words
+    /// under a box are the box's to hide.
+    fn words_over_words(&mut self, preset: &str, (w, h): (u32, u32), at: &str) {
+        let d: serde_json::Value =
+            serde_json::from_str(&self.rt.play_overlay_draws_json(w, h)).expect("draws");
+        let glyphs: Vec<[i64; 4]> = d["texts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| {
+                let r = |i: usize| t["dst"][i].as_i64().expect("a quad's dst");
+                [r(0), r(1), r(2), r(3)]
+            })
+            .filter(|r| r[2] > 0 && r[3] > 0)
+            .collect();
+        for (i, a) in glyphs.iter().enumerate() {
+            // Neighbours on one row share a part of their cells, and other
+            // cells may meet at a blank edge.
+            for b in glyphs[i + 1..].iter().filter(|b| b[1] != a[1]) {
+                let over = |k: usize| (a[k] + a[k + 2]).min(b[k] + b[k + 2]) - a[k].max(b[k]);
+                let least = (a[2] * a[3]).min(b[2] * b[3]);
+                if over(0) > 0 && over(1) > 0 && over(0) * over(1) * 4 > least * 3 {
+                    let e = self
+                        .faults
+                        .entry(format!("{at} words over words"))
+                        .or_insert_with(|| (0, format!("{preset} {w}x{h}: {a:?} on {b:?}")));
+                    e.0 += 1;
+                }
+            }
+        }
     }
 
     fn step(&mut self, pad: u16) {
