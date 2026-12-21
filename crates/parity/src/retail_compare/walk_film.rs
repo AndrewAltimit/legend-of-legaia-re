@@ -210,6 +210,15 @@ impl WalkFilm {
         // counter drains every step (`noaru_field_card_walk`'s from the
         // seated `794` to its roll at vsync `841`).
         session.host.world.toggles.live_gameplay_loop = true;
+        if Self::listens() {
+            // A listening film may run on into the fight, which waits on the
+            // pad as a play host's does (`LiveLoopOpts::player_battle`).
+            session.host.world.battle.player_driven = true;
+            session
+                .host
+                .world
+                .set_seru_registry(legaia_engine_battle::seru_learning::SeruRegistry::retail());
+        }
         // The Field Move option the state was saved under: a held pad walks
         // at its run speed when the player had picked Run (`0x800846CC`,
         // `World::field_run_active`). `LEGAIA_RC_WALK_RUN=1` forces Run,

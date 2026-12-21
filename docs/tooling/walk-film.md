@@ -377,6 +377,44 @@ Two checks compare values and not edges:
   and right volume registers against the engine's within six vsyncs, because the two sides'
   passes open up to a frame step apart and a level changes once a pass.
 
+<a id="a-fight-in-a-film"></a>
+
+### A fight in a film
+
+`--audio` stops scoring at the vsync on which retail leaves the field. `--fight` goes on through the
+fight and the return: the battle-start cue, the silence behind it, the battle score's first voice,
+every cue pushed in the fight, and the field's track and first key-on on the way back.
+
+```bash
+scripts/ci/walk-film.py karisto_sol_pre_encounter --audio --fight --frames 1400 \
+    --pad 5-200:UP,520-524:RIGHT,560-564:LEFT    # a step into a random fight, Run, Yes
+```
+
+In a listening film the engine's fight waits on the pad and takes the hosts' battle step
+(`BootSession::step_battle_presentation`), so what leaves the world off the ring sounds too. On that
+film, with the first field frame past the fight on vsync `1268`:
+
+| Edge | Retail | Engine |
+|---|---|---|
+| battle-start cue `0x1F` | `46` | `46` |
+| the field's last voice ends | `61` | `57` |
+| the battle score's first voice | `179` | `179` |
+| the round prompt's Run and its confirm, `0x20` each | `522`, `564` | the same |
+| the field's track plays from its head | `1213` | `1160` |
+| its first key-on | `1229` | `1176` |
+
+The return itself runs at retail's length: the track plays `55` vsyncs ahead of the first field frame
+on both sides. The `53` vsyncs are the flee's, in two waits:
+
+- **`33` in action state `0x0B`.** The round start's pick raises the side-band stage `ctx[+0x276]` on
+  vsync `500`, but the drive is still on the fight's opening reads, which end on `537`
+  (`DAT_8007BD71` reaches `0xFF` on `543`). The two slots are read from `548` to `609`, so a player who
+  runs from the first prompt within a second waits for them. The port's read starts with the pick.
+- **`18` in the teardown read.** `ctx[+0xB]` stays set for `207` vsyncs here, where the port holds the
+  `192` measured on `rugi` ([escape
+  exit](../subsystems/battle-round-loop/case-notes.md#escape-exit)). The last of its reads is the
+  scene's own (`map03`: `69` vsyncs), so the length follows the scene.
+
 ### The film set
 
 [`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/_w69-field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `stop`, `attach`, `key`), the script-side ones (`word`, `swap`, `side`, `ack`) and the emitter's (`amb_on`, `amb_off`) the same way.

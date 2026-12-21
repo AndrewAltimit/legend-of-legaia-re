@@ -91,7 +91,7 @@ its decoded RMS (`engine-session/tests/xa_cue_level_disc.rs`).
 ## Arts shouts
 
 When a character performs a Tactical Art, a voice clip is chosen at random from the art's own
-pool, avoiding an immediate repeat. The clip is CD-XA audio and not a VAB one-shot. In retail the
+pool, without repeating the shout before it in the same action. The clip is CD-XA audio and not a VAB one-shot. In retail the
 staged-animation materialiser (`FUN_8004AD80`) calls the cue selector
 `FUN_8004C140(char_id, action_constant, flag)`, which picks a channel from the art's
 candidate-channel pool and calls the CD-XA clip player `FUN_8003D53C(clip_slot, channel, dur)`.
@@ -104,6 +104,22 @@ channels 0/6), and recomp-runtime battle rounds instrumented by `scripts/recomp/
 committed as `arts_voice::CAPTURED_ART_CHANNELS`. The captures also show which first-half table
 variant a live battle uses
 ([battle-action-helpers.md](../battle-action-helpers.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
+
+<a id="the-last-pick"></a>
+
+### No-repeat rule
+
+The selector draws again while the draw equals the byte `gp+0xA4A` (`0x8007BD62`), which holds the
+channel it picked last, for any character. The byte lasts one action: the action seed stores `0x10`
+into it (`li v0,0x10` / `sb v0,-0x429e(v1)` at `0x801E2CE4..0x801E2CE8` of `FUN_801E295C`), and no
+pool holds a channel `16`. An action's first shout therefore draws from the art's whole pool, the
+shout the action before ended on included, and only the later shouts of a string avoid the one
+ahead of them. Of the `71` states of the arts film set, all saved behind the seed, `69` read `0x10` and the other two, saved
+late in a string, a channel.
+
+A re-roll takes one more word of the shared `rand()` stream, so a pick carried over from the action
+before would also move every draw behind it. Port: `World::seed_entry`,
+`arts_voice_cue::LAST_PICK_NONE`. Grade `disassembly` + `capture`.
 
 ### Port of the shouts
 

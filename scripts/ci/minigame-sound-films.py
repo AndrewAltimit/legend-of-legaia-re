@@ -178,6 +178,9 @@ def main():
     if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
         sys.exit("--propose writes a candidate, never the committed baseline")
     a.no_retail |= bool(a.check or a.propose)
+    if a.check and not BASELINE.exists():
+        print(f"[skip] {BASELINE.name} is not committed; --propose writes a candidate")
+        return 0
     only = set(a.only.split(",")) if a.only else None
     todo = [f for f in films(a.set) if not only or f[0] in only]
     if a.no_retail and not any((Path(a.cache) / f[0] / RETAIL).is_file() for f in todo):

@@ -235,6 +235,7 @@ is inside what it is measuring.
 
 - `walk-film.py` - driver for the field walk film: one retail state and one pad schedule on both sides, paired pass by pass. Report only, not a gate. See [`docs/tooling/walk-film.md`](../docs/tooling/walk-film.md).
 - `minigame-film.py` - driver for the minigame film: one retail minigame state and one pad schedule on both sides, paired game frame by game frame. See [`docs/tooling/minigame-film.md`](../docs/tooling/minigame-film.md).
+- `minigame-sound-films.py` - the minigame sound film set `ci/film-sets/minigame-sound.txt`: cue stores, direct voices and CD-XA clip starts of nine runs over the five minigames, paired call by call; `--check` ratchets it against `ci/minigame-sound-baseline.json`. See [`docs/tooling/minigame-film.md`](../docs/tooling/minigame-film.md#the-sound-set).
 - `widescreen-sweep.py` - draws every scene, cutscene record, battle cast and screen at 4:3, 16:9 and wider on one tick and ranks what the widening cannot explain. See [`docs/tooling/widescreen-sweep.md`](../docs/tooling/widescreen-sweep.md).
 - `tick-digest-diff.py` - pairs a retail-compare run's image children with its headless seeds tick by tick, off one `LEGAIA_DIAG_TICK_DIGEST` file, and names where each pair parts.
 - `gate-replay.py` - driver for the gate replay: one engine run's pad on a retail state, cut into beats at state gates and resynchronised at each. Report only, not a gate. See [`docs/tooling/gate-replay.md`](../docs/tooling/gate-replay.md).

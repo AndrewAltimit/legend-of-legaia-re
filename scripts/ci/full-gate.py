@@ -707,6 +707,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "minigame-sound-films",
+            "retail",
+            f"python3 scripts/ci/minigame-sound-films.py --check --no-build --out \"{drop('minigame-sound-films')}\"",
+            env=engine_env,
+            cpu=1,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:minigame-sound-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "cutscene-films",
             "retail",
             f"python3 scripts/ci/cutscene-films.py --check --no-build --jobs {a.jobs} --out \"{drop('cutscene-films')}\"",
