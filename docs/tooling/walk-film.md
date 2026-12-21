@@ -412,8 +412,9 @@ on both sides. The `53` vsyncs are the flee's, in two waits:
   runs from the first prompt within a second waits for them. The port's read starts with the pick.
 - **`18` in the teardown read.** `ctx[+0xB]` stays set for `207` vsyncs here, where the port holds the
   `192` measured on `rugi` ([escape
-  exit](../subsystems/battle-round-loop/case-notes.md#escape-exit)). The last of its reads is the
-  scene's own (`map03`: `69` vsyncs), so the length follows the scene.
+  exit](../subsystems/battle-round-loop/case-notes.md#escape-exit)). Its last read
+  fills the largest free heap block, up to `197` sectors (`FUN_8002B790` at `0x801F6F08` of PROT
+  0978; `69` vsyncs here), so the length follows the heap the fight leaves.
 
 ### The film set
 

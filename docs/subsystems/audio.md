@@ -178,9 +178,10 @@ Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in
   averages the two sides (`0x800224D4..0x800224E8`) and the direct voice
   write keeps that average, so a mono emitter sounds at the mean of its
   levels, not the larger one `Spu::mono` gives a keyed voice.
-- **The Field↔Battle swap** has no retail audio trace
+- **The Field↔Battle swap** has no per-vsync SPU trace
   ([the battle music](audio/trace-oracle.md#the-fieldbattle-swap-is-not-on-this-axis)); the track it picks is
-  checked by the sweep's `battle_track` channel.
+  checked by the sweep's `battle_track` channel, and its timing by a [walk film that runs through a
+  fight](../tooling/walk-film.md#a-fight-in-a-film).
 - **`.MAP` / `.PCH` / `.spk` / `.pac`** have no retail carrier to decode; the
   dispatch chain into them and the `.dpk` payload are traced on
   [`sound-driver.md`](../formats/sound-driver.md). `FUN_8001FA88`'s buffer

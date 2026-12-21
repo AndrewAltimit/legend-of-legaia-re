@@ -20,7 +20,7 @@ The set is also a ratchet, held to `scripts/ci/field-sound-baseline.json`:
     scripts/ci/field-sound-films.py --bless                            # write the committed baseline
     scripts/ci/field-sound-films.py --self-test
 
-A film's row is five groups, and two more where a film has them - `cues` (the cue ring's pushes), `heard` (close,
+A film's row is five groups, and three more where a film has them - `cues` (the cue ring's pushes), `heard` (close,
 stop, attach, first key), `word` (track word, swap, side-band request and
 acknowledge), `emitter` (a placed emitter's loop on and off) and `cuekey` (the
 cue-slot voices keyed, one edge a voice) and `level` (the emitter voices' volume
@@ -28,7 +28,8 @@ registers: the vsyncs retail sounds one, those on which the engine's pair is
 the same within six vsyncs, and the widest difference in register units;
 only on a recording that carries the `av` column) and `score` (the read
 position in the score: the vsyncs retail's moves on, those whose event the
-engine's reaches, and the widest lag) - each with
+engine's reaches, and the widest lag) and `fight` (what is heard from the field's end
+through a fight and the return, on a film run with `--fight`) - each with
 the edges retail made (`retail`, a property of the recording), how many the
 engine paired (`paired`), the widest offset of a pair in vsyncs (`widest`)
 and the edges the engine has alone (`engine_only`). `paired` may not fall,
@@ -73,8 +74,8 @@ def films(path):
     out = []
     for line in Path(path).read_text().splitlines():
         line = line.split("#")[0].split()
-        if len(line) == 4:
-            out.append((line[0], line[1], int(line[2]), line[3]))
+        if len(line) >= 4:
+            out.append((line[0], line[1], int(line[2]), line[3], line[4:]))
     return out
 
 
@@ -132,6 +133,9 @@ def measure(out, frames, rep):
     lv = rep.get("levels")
     if lv and lv["rows"]:
         row["level"] = {"retail": lv["rows"], "paired": lv["alike"], "widest": lv["widest"], "engine_only": 0}
+    if rep.get("fight"):
+        n, paired, widest, _, engine_only = score(rep["fight"])
+        row["fight"] = {"retail": n, "paired": paired, "widest": widest, "engine_only": engine_only}
     sc = rep.get("score")
     if sc and sc["moves"]:
         row["score"] = {"retail": sc["moves"], "paired": sc["reached"], "widest": sc["widest"], "engine_only": 0}
@@ -152,7 +156,7 @@ def compare(base, got, errors, names):
         if w.get("recording") and g["recording"] != w["recording"]:
             failures.append(f"{name}: scored against recording {g['recording']}, the baseline holds {w['recording']}")
             continue
-        for group in (*GROUPS, "level", "score"):
+        for group in (*GROUPS, "level", "score", "fight"):
             gw, gg = w.get(group), g.get(group)
             if gw is None:
                 continue
@@ -177,7 +181,7 @@ def propose(base, got):
         if w is None or w.get("recording") != g["recording"]:
             out[name] = json.loads(json.dumps(g))
             continue
-        for group in (*GROUPS, "level", "score"):
+        for group in (*GROUPS, "level", "score", "fight"):
             if group not in g:
                 continue
             gw, gg = w.setdefault(group, dict(g[group])), g[group]
@@ -213,7 +217,7 @@ def self_test():
     return 1 if bad else 0
 
 
-def run_film(a, name, state, frames, pad, out_root):
+def run_film(a, name, state, frames, pad, extra, out_root):
     """Film one line of the set; `(name, report or None, why not)`."""
     out, cache = out_root / name, Path(a.cache) / name
     out.mkdir(parents=True, exist_ok=True)
@@ -229,7 +233,7 @@ def run_film(a, name, state, frames, pad, out_root):
     report.unlink(missing_ok=True)
     (out / "engine.csv").unlink(missing_ok=True)
     cmd = [sys.executable, str(REPO / "scripts/ci/walk-film.py"), state, "--pad", pad_spans(pad, frames),
-           "--frames", str(frames), "--audio", "--out", str(out), "--show", "0", "--json", str(report)]
+           "--frames", str(frames), "--audio", "--out", str(out), "--show", "0", "--json", str(report), *extra]
     if a.iso:
         cmd += ["--iso", a.iso]
     if cached:
@@ -280,7 +284,8 @@ def main():
     out_root = Path(a.out)
     doc, rows, errors = {}, {}, {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
-        jobs = [pool.submit(run_film, a, name, state, frames, pad, out_root) for name, state, frames, pad in todo]
+        jobs = [pool.submit(run_film, a, name, state, frames, pad, extra, out_root)
+                for name, state, frames, pad, extra in todo]
         for f in concurrent.futures.as_completed(jobs):
             name, rep, why = f.result()
             if rep is None:
@@ -306,7 +311,8 @@ def main():
               f"{fmt(score(rep['music'], GROUPS['cuekey'])):16} "
               + (f"{sc['reached']}/{sc['moves']}/{sc['widest']}" if (sc := rep.get("score")) else "-").ljust(17)
               + (f"{lv['alike']}/{lv['rows']} over {lv['levels']}, widest {lv['widest']}"
-                 if (lv := rep.get("levels")) and lv["rows"] else "-"))
+                 if (lv := rep.get("levels")) and lv["rows"] else "-")
+              + (f"  fight {fmt(score(rep['fight']))}" if rep.get("fight") else ""))
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
     if not ratchet:
