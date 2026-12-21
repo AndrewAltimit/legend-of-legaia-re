@@ -2044,6 +2044,15 @@ fn a_member_seated_down_kneels_on_entry_8() {
     assert!(world.seat_downed_kneel(0));
     assert_eq!(world.actors[0].battle_reaction, Some(8));
     assert!(world.seat_downed_kneel(0), "already kneeling");
+    // A capture that holds her up, on a replay whose lead-in felled her: a
+    // body still down keeps the kneel, a revived one goes back to its idle.
+    assert!(!world.seat_battle_clip_cursor(0, 0, 16));
+    assert_eq!(world.actors[0].battle_reaction, Some(8));
+    world.actors[0].battle.hp = 5;
+    assert!(world.seat_battle_clip_cursor(0, 0, 16));
+    assert_eq!(world.actors[0].battle_reaction, None);
+    let player = world.actors[0].battle_animation.as_ref().unwrap();
+    assert_eq!(player.frame_count(), 2, "the idle, not the kneel");
 }
 
 /// `FUN_8004AD80` `0x8004AFC0..0x8004B05C`: a flinch re-committed onto

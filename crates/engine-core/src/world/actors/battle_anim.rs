@@ -195,6 +195,30 @@ impl World {
         }
     }
 
+    /// The inverse of [`Self::seat_downed_kneel`]: a living party member on
+    /// the downed loop goes back to its idle. A film's gate stands up a
+    /// member the replay's lead-in felled and the capture holds alive by
+    /// landing the capture's HP, and the kneel re-commits itself at every
+    /// natural end, so nothing else would end it. Called
+    /// only where the capture's `+0x1D9` reads `0`. A harness seat.
+    fn release_revived_kneel(&mut self, slot: usize) {
+        use legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY;
+        let Some(a) = self.actors.get_mut(slot) else {
+            return;
+        };
+        if a.battle_monster_id.is_some()
+            || a.battle.hp == 0
+            || a.battle_reaction != Some(PARTY_DOWNED_LOOP_ENTRY)
+        {
+            return;
+        }
+        a.battle_reaction = None;
+        a.battle_reaction_entry = None;
+        a.battle_reaction_next = None;
+        self.seat_battle_setup_idle(slot);
+        self.refresh_battle_body_pairs();
+    }
+
     fn seat_clip_cursor(&mut self, slot: usize, clip: u8, cursor: i32, one_shots: bool) -> bool {
         // A party member the capture holds downed plays entry `8`, the kneel
         // that re-commits itself at every natural end
@@ -208,6 +232,9 @@ impl World {
                 .is_some_and(|a| a.battle_monster_id.is_none() && a.battle.hp == 0);
         if downed && !self.seat_downed_kneel(slot) {
             return false;
+        }
+        if clip == 0 {
+            self.release_revived_kneel(slot);
         }
         self.seat_knockdown_end(slot, clip);
         let Some(a) = self.actors.get_mut(slot) else {
