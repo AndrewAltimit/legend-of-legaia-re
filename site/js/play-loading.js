@@ -44,6 +44,9 @@
   }
 
   function allowed(rt) {
+    /* The workbench's 3D preview reads the map back as soon as it has entered
+     * it (js/play-expansion-live.js) and words the wait itself. */
+    if (/[?&]xwpreview=1\b/.test(location.search)) return false;
     /* An automated browser is a parity child or a page gate, whose frames and
      * timing are the test: it loads in one call, as it always did
      * (`?load-window=1` opens the window for a check of it). */
