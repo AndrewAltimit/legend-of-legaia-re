@@ -116,6 +116,12 @@ fn overlay_walked(in: VsOut) -> bool {
     return (in.flags & 0x2000u) != 0u;
 }
 
+// How far the texel coordinates move across a pixel ([`smooth_texel`]). Every
+// entry takes it first (`gpu_fragment`), ahead of any `discard`: a derivative
+// taken after one is undefined beside the dropped pixels on a driver that ends
+// their invocations.
+var<private> uv_step: vec2<f32>;
+
 // The fragment with its texel and colour as the GPU's own arithmetic gives
 // them from the packet (`PSX_INTERP_WGSL`): the triangle's interpolators, or
 // for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
@@ -123,6 +129,7 @@ fn overlay_walked(in: VsOut) -> bool {
 // carries no packet.
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
+    uv_step = fwidth(f.uv);
     if in.pkt_n != 4u {
         return in;
     }
@@ -249,7 +256,7 @@ fn psx_texture_blend(texel: vec3<f32>, factor: vec3<f32>, flags: u32) -> vec3<f3
 // decides whether the pixel draws and in which pass. Only a magnified quad
 // (the axis-aligned step under a texel a pixel) has a box to average.
 fn smooth_texel(in: VsOut, word: u32) -> vec3<f32> {
-    let step = fwidth(in.uv);
+    let step = uv_step;
     var c = psx_texture_blend(bgr555_to_rgba(word).rgb, in.color.rgb, in.flags);
     if any(step >= vec2<f32>(1.0)) || any(step <= vec2<f32>(0.0)) {
         return c;

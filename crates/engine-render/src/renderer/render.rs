@@ -42,6 +42,20 @@ impl Renderer {
                 self.flush_mesh_rewrites();
                 return Ok(());
             }
+            // The window changed under the surface with no resize event taken
+            // for it (a hidden window resized): configure it again, so the
+            // next frame has one. The wait stands in for the vsync this frame
+            // did not get, or a surface that stays outdated spins the loop.
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.flush_mesh_rewrites();
+                {
+                    let _driver = super::pipes::driver_lock();
+                    surface.configure(&self.device, &self.config);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                std::thread::sleep(std::time::Duration::from_millis(16));
+                return Ok(());
+            }
             other => {
                 self.flush_mesh_rewrites();
                 anyhow::bail!("get current swapchain texture: {other:?}")
