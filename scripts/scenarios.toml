@@ -10387,7 +10387,8 @@ expected_game_mode = 0x15
 [[scenarios]]
 label = "overworld_gobu_gobu_strike_pre"
 backup_fingerprint = "1dc4afde6f927255c11941610c5b5c1d5cdaa38b3c37276821b59e32937d47a8"
-description = "overworld_battle_bg_angle_a's fight (Vahn alone against one Gobu Gobu on the overworld), the first frame of the Gobu Gobu's action (action state 0x0A, Vahn's seat still latched): its physical strike on Vahn. RETAIL disc: the menu state stepped on by drive-timeline.py --stride 4 --tap KP_2:6 --states-out, nothing written to RAM."
+resident_patch = "starting bag + warp preset (new-game seed code) + arts randomizer (SCUS arts-name glyph strings)"
+description = "overworld_battle_bg_angle_a's fight (Vahn alone against one Gobu Gobu on the overworld), the first frame of the Gobu Gobu's action (action state 0x0A, Vahn's seat still latched): its physical strike on Vahn. Randomizer disc, as its parent state: the menu state stepped on by drive-timeline.py --stride 4 --tap KP_2:6 --states-out, nothing written to RAM."
 topics = ["battle", "monster attack"]
 phase = "battle"
 expected_game_mode = 0x15
@@ -10395,7 +10396,8 @@ expected_game_mode = 0x15
 [[scenarios]]
 label = "overworld_vahn_string_pre"
 backup_fingerprint = "c0742fe05778395d55656b0cefd3dacde35488a6dbce29189fe84c741a1ed028"
-description = "The same round, the first frame of Vahn's action (action state 0x0A, the Gobu Gobu's seat still latched): his auto string on it, not the blow that ends the fight. RETAIL disc, the same run."
+resident_patch = "starting bag + warp preset (new-game seed code) + arts randomizer (SCUS arts-name glyph strings)"
+description = "The same round, the first frame of Vahn's action (action state 0x0A, the Gobu Gobu's seat still latched): his auto string on it, not the blow that ends the fight. Randomizer disc, the same run."
 topics = ["battle", "party strike"]
 phase = "battle"
 expected_game_mode = 0x15

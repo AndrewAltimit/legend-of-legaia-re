@@ -11873,19 +11873,6 @@
       "phase": 1.0,
       "scene": 1.0
     },
-    "overworld_gobu_gobu_strike_pre": {
-      "battle_party": 1.0,
-      "bgm": 1.0,
-      "camera": 1.0,
-      "enemies": 1.0,
-      "enemy_hp": 1.0,
-      "flags": 1.0,
-      "image": 1.0,
-      "inventory": 1.0,
-      "mode": 1.0,
-      "phase": 1.0,
-      "scene": 1.0
-    },
     "overworld_into_town_man_load": {
       "bgm": 1.0,
       "camera": 1.0,
@@ -11897,19 +11884,6 @@
       "mode": 1.0,
       "party": 1.0,
       "position": 1.0,
-      "scene": 1.0
-    },
-    "overworld_vahn_string_pre": {
-      "battle_party": 1.0,
-      "bgm": 1.0,
-      "camera": 1.0,
-      "enemies": 1.0,
-      "enemy_hp": 1.0,
-      "flags": 1.0,
-      "image": 1.0,
-      "inventory": 1.0,
-      "mode": 1.0,
-      "phase": 1.0,
       "scene": 1.0
     },
     "ozma_summon_mid_cast": {
@@ -14809,6 +14783,32 @@
       "scene": 1.0
     },
     "overworld_battle_bg_angle_d": {
+      "battle_party": 1.0,
+      "bgm": 1.0,
+      "camera": 1.0,
+      "enemies": 1.0,
+      "enemy_hp": 1.0,
+      "flags": 1.0,
+      "image": 1.0,
+      "inventory": 1.0,
+      "mode": 1.0,
+      "phase": 1.0,
+      "scene": 1.0
+    },
+    "overworld_gobu_gobu_strike_pre": {
+      "battle_party": 1.0,
+      "bgm": 1.0,
+      "camera": 1.0,
+      "enemies": 1.0,
+      "enemy_hp": 1.0,
+      "flags": 1.0,
+      "image": 1.0,
+      "inventory": 1.0,
+      "mode": 1.0,
+      "phase": 1.0,
+      "scene": 1.0
+    },
+    "overworld_vahn_string_pre": {
       "battle_party": 1.0,
       "bgm": 1.0,
       "camera": 1.0,

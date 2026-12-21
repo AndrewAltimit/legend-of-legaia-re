@@ -54,7 +54,8 @@ A pass costs what its view links, so under the wrong view a price cannot be held
 Share of vsyncs on the recording's step on console timing, on the default price and on the
 [console table alone](../../subsystems/battle-stage-camera/frame-cost-console.md#pricing-on-the-console-table-alone),
 then the default on Mednafen timing, the cues' median offset and the camera's median yaw error
-(4096ths) on console timing. Grade `capture`, on an emulator and not on hardware.
+(4096ths) on console timing. Grade `capture`, on an emulator and not on hardware. The two `overworld_*` films
+run on the randomizer disc their menu state was saved on, whose arts table is shuffled.
 
 | Film | Class | Console | Table alone | Mednafen | Cues | Yaw |
 |---|---|---:|---:|---:|---:|---:|
