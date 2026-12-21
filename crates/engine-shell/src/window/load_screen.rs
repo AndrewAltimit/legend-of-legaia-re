@@ -184,7 +184,10 @@ impl PlayWindowApp {
             return false;
         }
         if self.load.window.failed() {
-            // The one press it takes: back to the title.
+            // The one press it takes: back to the title. No tick reads the
+            // controllers or the touch screen under the window.
+            self.platform_frame();
+            self.poll_gamepad();
             let pressed = self.pad_taps.take_frame_word(self.pad | self.gamepad_held) != 0;
             self.drop_loading_input();
             if pressed && self.load.painted > 30 {

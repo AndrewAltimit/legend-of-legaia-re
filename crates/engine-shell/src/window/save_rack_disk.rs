@@ -207,6 +207,7 @@ impl PlayWindowApp {
             multiplayer: self.netplay.is_some(),
             movie: self.cutscene.is_some(),
             screen: match &self.boot_ui {
+                _ if self.load.window.visible() => HostScreen::Other,
                 BootUiState::Inactive => HostScreen::Playing,
                 BootUiState::FrontEnd(_) | BootUiState::Continue(_) => HostScreen::Title,
                 BootUiState::FieldMenu { .. } => HostScreen::PauseMenu,

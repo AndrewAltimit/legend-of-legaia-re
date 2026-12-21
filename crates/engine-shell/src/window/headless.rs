@@ -248,6 +248,22 @@ impl HeadlessPlayWindow {
         !self.app.close_needs_confirm() || self.app.close_press(std::time::Instant::now())
     }
 
+    /// Put up the loading window's failure, as a load that enters no scene
+    /// does.
+    pub fn fail_load(&mut self, reason: &str) {
+        self.app.load.window.fail(reason);
+    }
+
+    /// One redraw of the loading window: `false` once it is gone.
+    pub fn load_screen_frame(&mut self) -> bool {
+        self.app.service_load_screen()
+    }
+
+    /// `Page Up`: the slot written, or the notice saying why not.
+    pub fn quick_save(&mut self) -> std::result::Result<std::path::PathBuf, String> {
+        self.app.quick_save()
+    }
+
     /// The session's view shape and UI layout preset, as `--aspect` and
     /// `--ui-layout` set them (a headless window, like a scripted one, draws
     /// 4:3 under the original layout unless told).

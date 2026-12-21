@@ -72,6 +72,12 @@ impl PlayWindowApp {
     /// [`FrontEndScreens::escape_action`]: legaia_engine_session::hotkeys::FrontEndScreens::escape_action
     pub(in crate::window) fn escape_press(&mut self, now: std::time::Instant) -> bool {
         use legaia_engine_session::hotkeys::ESCAPE_BACK_BUTTON;
+        if self.load.window.visible() {
+            // The window's one press, back from a failed load; dropped
+            // while it loads.
+            self.pad_taps.press(ESCAPE_BACK_BUTTON.mask());
+            return false;
+        }
         if self.hotkey_help {
             // On the panel, Esc takes an armed reset back, else closes it.
             if self.settings_reset == crate::window::settings_panel::SettingsReset::Armed {
@@ -121,9 +127,11 @@ impl PlayWindowApp {
     }
 
     /// Whether closing the window asks first: a game is in progress (not the
-    /// title's screens) and no capture drives the window.
+    /// title's screens, nor the loading window, which would hide the
+    /// question and has nothing to lose) and no capture drives the window.
     pub(in crate::window) fn close_needs_confirm(&self) -> bool {
         self.screenshot.is_none()
+            && !self.load.window.visible()
             && matches!(
                 self.boot_ui,
                 BootUiState::Inactive | BootUiState::FieldMenu { .. }
@@ -223,6 +231,12 @@ impl PlayWindowApp {
         // The rules screen's seed editor types (here too, for `--key-script`;
         // a real Escape reaches it from `handle_keyboard`).
         if self.seed_editor_key(code, state) {
+            return;
+        }
+        // The loading window's presses are its own: no hotkey acts on the
+        // scene behind it, whose quick save would be of a game not loaded.
+        if state == ElementState::Pressed && self.load.window.visible() {
+            self.key_pad_button(code, state);
             return;
         }
         // The panel first: `Tab` is the multiplayer screen's key everywhere else.
