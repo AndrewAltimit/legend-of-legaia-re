@@ -123,3 +123,60 @@ fn a_held_doors_score_fades_under_the_load_and_closes_after_the_floor() {
         "a parked side-band slot leaves no read behind the track"
     );
 }
+
+/// A park loads nothing and leaves the slot as it was, and the init tests the
+/// slot (`lh` of `0x80070534` at `0x801D6A9C`), not the track word. So a track
+/// sounding under a parked word fades under the next door's load too: `retockin` -> `jagaroom` on PCSX-Redux sounds `2015` under
+/// `0x1000`, ramps it from vsync 107 and closes it on 234.
+#[test]
+fn a_track_under_the_park_word_fades_at_the_next_door() {
+    let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    };
+    let mut s = BootSession::<Sink>::open_disc_detached_audio(
+        std::path::Path::new(&disc),
+        &BootConfig::default(),
+    )
+    .expect("boot session");
+    s.host.world.toggles.skip_load_holds = false;
+    s.enter_scene_live("kor", &FieldLiveOpts::default())
+        .expect("enter kor");
+    let audio = s.audio.clone().expect("audio enabled");
+    let frame = |s: &mut BootSession<Sink>| {
+        s.host.world.set_pad(0);
+        s.tick().expect("tick");
+        s.step_audio_frame();
+        audio.with_core(|core| {
+            for _ in 0..735 {
+                core.next_frame();
+            }
+        });
+    };
+    let track = |s: &BootSession<Sink>| s.bgm.as_ref().and_then(|b| b.last_started);
+    for _ in 0..60 {
+        frame(&mut s);
+    }
+    // Op `0x35` sub-op `1` with the park word, through the field VM's host.
+    let park = legaia_engine_core::world::BGM_PARK_SENTINEL;
+    s.host.world.replay_field_bgm_words(&[(park, 1)]);
+    for _ in 0..10 {
+        frame(&mut s);
+    }
+    assert_eq!(s.host.world.audio.current_bgm, Some(park));
+    assert_eq!(track(&s), Some(2005), "the park leaves kor's track playing");
+    s.host.take_door_to("korout", None).expect("kor's door");
+    let mut sounded = 0;
+    for _ in 0..600 {
+        frame(&mut s);
+        if track(&s) != Some(2005) {
+            break;
+        }
+        sounded += 1;
+    }
+    eprintln!("[ran] the track sounds {sounded} vsyncs into the load");
+    assert!(
+        sounded > 120,
+        "the track fades under the load, not cut {sounded} vsyncs in"
+    );
+}

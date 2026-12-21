@@ -1,6 +1,8 @@
 # The door sound film set: a walked door out of, into and between scenes, filmed as field-sound.txt's
 # films are, the player stood on the door's walk-on tile at vsync 20 on both sides (--poke).
 # `map03_flee` steps into a random fight, runs from it and returns to the overworld (--fight).
+# `map03_son` stands on a tile that is walled in: retail runs the boat ride there, the port its scene
+# change, so its cues are two different scenes'.
 # Report only, against its own cache:
 #
 #   scripts/ci/field-sound-films.py --set scripts/ci/film-sets/door-sound.txt \

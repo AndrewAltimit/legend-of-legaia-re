@@ -1,0 +1,31 @@
+# The item voice film set: every battle item and Spirit turn of item.txt recorded with --sfx-callers,
+# so the report's voice channel pairs the member's line (docs/tooling/cast-sequence-oracle/sound.md,
+# "Voices of items and Seru"). Frames are taken every 40 vsyncs: the films score sound.
+#
+#   scripts/ci/cast-sequence-batch.py scripts/ci/film-sets/item-voice.txt --out captures/films/item-voice
+#   scripts/ci/film-cues.py --check captures/films/item-voice --set scripts/ci/film-sets/item-voice.txt
+item_antidote_voice --item 0x7E --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_antidote/retail
+item_fury_boost_voice --item 0x81 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 1 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_fury_boost/retail
+item_healing_berry_voice --item 0x79 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --party-hp 900 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_healing_berry/retail
+item_healing_bloom_voice --item 0x7A --state battle_jou_party_vahn_power_punch_open --caster 1 --target 8 --party-hp 900 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_healing_bloom/retail
+item_healing_flower_voice --item 0x78 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --party-hp 900 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_healing_flower/retail
+item_healing_fruit_voice --item 0x7B --state battle_jou_party_vahn_power_punch_open --caster 1 --target 8 --party-hp 900 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_healing_fruit/retail
+item_healing_leaf_voice --item 0x77 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --party-hp 900 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_healing_leaf/retail
+item_healing_shroom_voice --item 0xA3 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --party-hp 900 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_healing_shroom/retail
+item_lippian_flute_gobu_voice --item 0x98 --state party_basic_attack_vs_gobu_gobu --caster 0 --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_lippian_flute_gobu/retail
+item_lippian_flute_voice --item 0x98 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 4 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_lippian_flute/retail
+item_magic_fruit_voice --item 0x7D --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_magic_fruit/retail
+item_magic_leaf_voice --item 0x7C --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_magic_leaf/retail
+item_medicine_voice --item 0x7F --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_medicine/retail
+item_phoenix_voice --item 0x80 --state battle_jou_puera_v3_strike --caster 0 --target 1 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_phoenix/retail
+item_point_card_voice --item 0xFE --state battle_jou_party_vahn_power_punch_open --caster 1 --target 4 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_point_card/retail
+item_power_elixir_voice --item 0x8B --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_power_elixir/retail
+item_shield_elixir_voice --item 0x8C --state battle_jou_party_vahn_power_punch_open --caster 1 --target 1 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_shield_elixir/retail
+item_soru_bread_voice --item 0xB2 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --party-hp 900 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_soru_bread/retail
+item_speed_elixir_voice --item 0x8D --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_speed_elixir/retail
+item_spikefish_flute_gobu_voice --item 0x99 --state party_basic_attack_vs_gobu_gobu --caster 0 --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_spikefish_flute_gobu/retail
+item_spikefish_flute_voice --item 0x99 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_spikefish_flute/retail
+item_wonder_elixir_voice --item 0x8E --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/item_wonder_elixir/retail
+spirit_gala_voice --spirit --state battle_jou_party_noa_acrobatic_blitz_open --caster 2 --target 2 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/spirit_gala/retail
+spirit_noa_voice --spirit --state battle_jou_party_vahn_power_punch_open --caster 1 --target 1 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/spirit_noa/retail
+spirit_vahn_voice --spirit --state party_basic_attack_vs_gobu_gobu --caster 0 --target 0 --sfx-callers --every 40 --retail-from captures/film-retail/item-voice/spirit_vahn/retail

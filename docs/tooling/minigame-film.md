@@ -73,6 +73,15 @@ columns of its own: `keyed`, the cue ids that started a voice, and `silent`, how
 due and started none. The pairing is written to `film-clips.tsv`, and the counts of every channel to
 `film-sound.json`.
 
+Both sides end on the music: `word` (the track word), `play` and `vol` (whether its sequence plays,
+and at what volume) and `mv` (the score's sounding voices), paired as edges in `film-music.tsv`. It
+is a report only, because retail's `play` is the field source's while a minigame's own track sits on
+another. It shows how a minigame is left. On retail the venue's score plays on through the return's
+load and the field's track starts from its head at the end of it: `285` vsyncs after the pond's
+overlay goes, `215` before the hall's own script runs after a dance. The port keeps the departure
+scene loaded under the minigame, so its return has no load and the field's track starts from its
+head at once.
+
 ## Reading it
 
 Both sides are cut into game frames and paired on the minigame's own key: for the

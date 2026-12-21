@@ -250,6 +250,12 @@ pub struct AudioState {
     /// a scene starts one. Updated synchronously when the VM emits the
     /// corresponding `Bgm` event.
     pub current_bgm: Option<u16>,
+    /// The track word is the park sentinel and the field-BGM slot still holds
+    /// the track it named before (`_DAT_80070534` up under `0x1000`). The
+    /// swap poller copies a park onto the loaded index and leaves the slot
+    /// as it is (`0x80024558`), so a park over a sounding track is silent
+    /// only once something closes the slot.
+    pub bgm_parked_over_track: bool,
     /// BGM id to swap to when a live-loop encounter begins, restored to the
     /// field track when the battle ends. `None` (the default) leaves music
     /// untouched across the Battle transition - set it via
@@ -592,6 +598,7 @@ impl AudioState {
             arts_voice_last_channel: 0,
             battle_shout_cues: Vec::new(),
             current_bgm: None,
+            bgm_parked_over_track: false,
             battle_bgm: None,
             battle_sound_set: 0,
             field_bgm_resume: None,

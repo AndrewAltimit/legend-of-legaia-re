@@ -157,6 +157,10 @@ SETS = {
 # the engine's own: the cue ids that started a voice, and how many ring cues
 # came due and started none.
 SOUND_COLUMNS = ("cues", "voices", "clips", "keyed", "silent")
+# The music's: the track word, whether its sequence plays, the volume, the score's voices.
+MUSIC_COLUMNS = ("word", "play", "vol", "mv")
+# Vsyncs of silence on the score's voices that part two tracks, not two notes.
+HUSH_VSYNCS = 20
 
 
 def read(path):
@@ -189,13 +193,38 @@ def calls(rows, column):
     return [(r["vsync"], c) for r in rows for c in (r.get(column) or "-").split(";") if c not in ("-", "")]
 
 
+def music_edges(rows):
+    """`(vsync, edge)`: `word:<id>` the track word changed, `play` / `stop` its
+    sequence starts and stops, `hush` / `score` the score's voices fall silent
+    for `HUSH_VSYNCS` and the first one after."""
+    out, prev, silent, last = [], rows[0], False, rows[0]["vsync"]
+    for r in rows:
+        if r["word"] != prev["word"]:
+            out.append((r["vsync"], f"word:{r['word']}"))
+        if r["play"] != prev["play"]:
+            out.append((r["vsync"], "play" if r["play"] else "stop"))
+        if r["mv"]:
+            if silent:
+                out.append((r["vsync"], "score"))
+            silent, last = False, r["vsync"]
+        elif not silent and r["vsync"] - last >= HUSH_VSYNCS:
+            silent = True
+            out.append((last + 1, "hush"))
+        prev = r
+    return sorted(out)
+
+
 def report_cues(retail, engine, out, name="cues"):
     """The two sides' cue stores aligned in order (a longest common
     subsequence of the ids): matched, retail-only and engine-only stores, and
     each match's vsync offset. `name`: the direct voice calls (`voices`) or the
     CD-XA clip starts (`clips`) instead."""
     import difflib
-    if name != "cues":
+    if name == "music":
+        # The engine's first row is the entry's, written without the director.
+        r, e = music_edges(retail), music_edges(engine[1:])
+        fmt = str
+    elif name != "cues":
         r, e = calls(retail, name), calls(engine, name)
         fmt = str
     else:
@@ -377,7 +406,7 @@ def main():
     paired = [(r, by_key.get(k)) for k, r in rf]
     keys = {id(r): k for k, r in rf}
     both = [(r, e) for r, e in paired if e is not None]
-    cols = [c for c in engine[0] if c in retail[0] and c != "vsync" and c not in SOUND_COLUMNS]
+    cols = [c for c in engine[0] if c in retail[0] and c != "vsync" and c not in SOUND_COLUMNS + MUSIC_COLUMNS]
     print(f"{a.label}: retail {len(rf)} game frames, engine {len(ef)}, paired {len(both)}")
     if both:
         lag = [e["vsync"] - r["vsync"] for r, e in both]
@@ -409,6 +438,8 @@ def main():
     for name in ("voices", "clips"):
         if name in retail[0] and name in engine[0] and (calls(retail, name) or a.voices):
             sound[name] = report_cues(retail, engine, out, name)
+    if a.voices and "mv" in retail[0] and engine[-1].get("play", -1) != -1:
+        sound["music"] = report_cues(retail, engine, out, "music")
     mute = calls(engine, "silent")
     if mute:
         print(f"ring cues that came due and started no voice: {sum(int(n) for _, n in mute)}, "

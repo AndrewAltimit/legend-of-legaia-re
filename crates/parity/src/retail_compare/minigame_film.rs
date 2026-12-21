@@ -284,7 +284,7 @@ impl MinigameFilm {
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
-            "vsync,aligned_at,{},cues,voices,clips,keyed,silent",
+            "vsync,aligned_at,{},cues,voices,clips,keyed,silent,word,play,vol,mv",
             columns(sub).join(",")
         )?;
         let mut sound = FilmSound::new(session);
@@ -294,7 +294,7 @@ impl MinigameFilm {
         let _ = (cues(session), voices(session));
         writeln!(
             f,
-            "1,{aligned_tick},{},-,-,-,-,-",
+            "1,{aligned_tick},{},-,-,-,-,-,-1,-1,-1,0",
             row(session)
                 .iter()
                 .map(i64::to_string)
@@ -456,7 +456,7 @@ fn cue_ids(session: &mut NativeSession) -> (Vec<i64>, usize) {
 }
 
 /// What the hosts' director does with a minigame's sound, one row a tick: the
-/// `clips`, `keyed` and `silent` columns of a film run with
+/// `clips`, `keyed`, `silent` and music columns of a film run with
 /// `LEGAIA_RC_MINIGAME_FILM_AUDIO=1` (`-` without a director).
 ///
 /// * `clips`: the CD-XA requests the director received
@@ -464,6 +464,8 @@ fn cue_ids(session: &mut NativeSession) -> (Vec<i64>, usize) {
 ///   of the clip starter `FUN_8003D53C`.
 /// * `keyed`: the cue ids that started a voice.
 /// * `silent`: ring cues that came due and started none, by count.
+/// * `word`, `play`, `vol`, `mv`: the track word, whether the director's
+///   sequence plays, its volume, and the score's sounding voices.
 struct FilmSound {
     commands: u64,
     silent: u64,
@@ -486,7 +488,7 @@ impl FilmSound {
     fn step(&mut self, session: &mut NativeSession, drained: &[i64]) -> String {
         use legaia_engine_session::audio_director::AudioCommand as C;
         let Some(bgm) = session.bgm.as_mut() else {
-            return "-,-,-".to_string();
+            return "-,-,-,-1,-1,-1,0".to_string();
         };
         for &id in drained {
             bgm.enqueue_sfx(id as u16, 0, 0, 0);
@@ -495,7 +497,7 @@ impl FilmSound {
         session.sound_muscle_hub();
         let heard = crate::audio_sweep::film_frame(session, false, &mut self.keys, None);
         let Some(d) = session.bgm.as_ref() else {
-            return "-,-,-".to_string();
+            return "-,-,-,-1,-1,-1,0".to_string();
         };
         let new = (d.commands().count() - self.commands) as usize;
         self.commands = d.commands().count();
@@ -512,15 +514,20 @@ impl FilmSound {
             .collect();
         let silent = d.silent_ring().count() - self.silent;
         self.silent = d.silent_ring().count();
+        let heard = heard.unwrap_or_default();
         format!(
-            "{},{},{}",
+            "{},{},{},{},{},{},{}",
             join(&clips),
-            join(&heard.map(|h| h.fired).unwrap_or_default()),
+            join(&heard.fired),
             if silent == 0 {
                 "-".to_string()
             } else {
                 silent.to_string()
-            }
+            },
+            session.host.bgm_track_word.map_or(-1, i32::from),
+            u8::from(heard.playing),
+            heard.vol,
+            heard.bgm_mask
         )
     }
 }
@@ -860,7 +867,7 @@ fn replay_pond(
         let vals = values(sub, &session.host.world);
         writeln!(
             f,
-            "{},{aligned_tick},{},{},{},-,-,-",
+            "{},{aligned_tick},{},{},{},-,-,-,-1,-1,-1,0",
             w[1][0],
             vals.iter()
                 .map(i64::to_string)

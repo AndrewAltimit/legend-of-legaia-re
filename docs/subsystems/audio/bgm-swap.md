@@ -274,6 +274,11 @@ on bit 2 of the flag word (`FUN_801D6704`, PROT 0897; the initializer's debug pr
   close](#a-scene-change-closes-the-old-scene-before-the-new-bank-loads)). It forces the loaded
   index `_DAT_8007BA9C` to `-100` and runs the poller to completion (`0x801D72D4..0x801D7320`), so
   the scene's track loads afresh, even when the id is the same.
+  The test is on the slot, not the track word (`lh` of `0x80070534` at `0x801D6A9C`). The park word
+  `0x1000` loads nothing and closes nothing, so a track sounding under it fades and closes at the
+  next door like any other. `retockin` -> `jagaroom` sounds `2015` under the park, starts its ramp
+  `3` vsyncs into the load and closes `130` in. The port keeps the slot's state beside the word
+  (`AudioState::bgm_parked_over_track`), pinned by `door_close_ramp_disc.rs`.
 - **Bit 2 set.** The source keeps playing. The poller tests bit 2 before its park test
   (`0x80024518`: `andi 0x4` / `bne` to `0x80024560`) and copies the requested index onto the
   loaded one, so the start never loads. The track word takes the new scene's id while the slot

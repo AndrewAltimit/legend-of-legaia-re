@@ -1106,7 +1106,8 @@ pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &
 /// word does not name: a door that kept the music (op `0x35` sub-op `6`), or
 /// a swap still waiting for its read. The film resumes the scene and not the
 /// door, so the session starts the word's track; this starts the one the
-/// state sounds in its place first. The word is left alone.
+/// state sounds in its place first. The word is left alone; where it is the
+/// park, the world's slot flag is seated with the track.
 pub(crate) fn seat_film_score<S: AudioSink>(session: &mut BootSession<S>, ram: &[u8]) -> bool {
     use legaia_engine_scene_host::scene_host::BgmDirector;
     let bank = TrackBank::load(&session.host);
@@ -1122,6 +1123,9 @@ pub(crate) fn seat_film_score<S: AudioSink>(session: &mut BootSession<S>, ram: &
         && let Some(d) = session.bgm.as_mut()
     {
         d.start_owned_vab(track, &bytes);
+        let audio = &mut session.host.world.audio;
+        audio.bgm_parked_over_track =
+            audio.current_bgm == Some(legaia_engine_core::world::BGM_PARK_SENTINEL);
     }
     seat_sounding_score(session, ram)
 }
