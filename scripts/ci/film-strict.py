@@ -60,7 +60,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "film-strict-baseline.json"
 DRIVER = REPO / "scripts" / "ci" / "cast-sequence.py"
-GATE_SETS = ("seru", "enemy", "arts", "strike", "item")
+GATE_SETS = ("seru", "enemy", "arts", "strike", "item", "reaction")
 # Of the strike set the gate films one fight a battle stage, and every fight a shared rule was read
 # from (a double hit, a floor ring, a death, a spun backdrop); `--sets strike` films all 170.
 GATE_FILMS = {"strike": frozenset(f"{n}_strike" for n in """
