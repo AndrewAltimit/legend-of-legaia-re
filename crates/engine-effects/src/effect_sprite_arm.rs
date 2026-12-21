@@ -290,6 +290,7 @@ pub fn sprite_arm_draw_row(
         row,
     );
     Some(crate::effect_ribbon::RibbonDraw {
+        pose: None,
         builder: crate::effect_ribbon::Kind4Builder::Sprite,
         mesh,
         build_cycles: 0,
@@ -305,11 +306,16 @@ pub fn sprite_arm_draw_row(
         // A split quad's sixteen pieces link on their own means; an unsplit
         // one reaches a leaf that tests the word's `0x10000000`.
         far_corner: legaia_render_kernels::sprite_arm::ColourWord::of(s).far_corner
-            && !sprite_arm_tessellated(s),
+            && !sprite_arm_tessellated(s)
+            && crate::effect_ribbon::node_reaches_dispatcher(s),
         object_effect_kind: s.field_42,
         object_effect_scale: f32::from(s.field_72) / 4096.0,
         near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),
         shattered: crate::part_shatter::part_shatter_word(s) != 0,
+        shard_off: crate::part_shatter::shard_offset(
+            crate::part_shatter::part_shatter_word(s),
+            row,
+        ),
     })
 }
 
@@ -358,6 +364,8 @@ pub fn sprite_arm_draws_row(
     }
     const A: f32 = std::f32::consts::TAU / 4096.0;
     let k = f32::from(s.field_72) / 4096.0;
+    // One copy of the rest corners, shared by every posed object.
+    let rest: std::sync::Arc<[[f32; 3]]> = base.mesh.positions.as_slice().into();
     legaia_engine_vm::move_vm::keyframe_pose_entries(s)
         .iter()
         .map(|entry| {
@@ -366,6 +374,13 @@ pub fn sprite_arm_draws_row(
             let (sy, cy) = ((t.r_y as f32) * A).sin_cos();
             let (sz, cz) = ((t.r_z as f32) * A).sin_cos();
             let mut d = base.clone();
+            d.pose = Some(crate::effect_ribbon::ObjectPose {
+                entry: (
+                    [t.t_x as i16, t.t_y as i16, t.t_z as i16],
+                    [t.r_x as i16, t.r_y as i16, t.r_z as i16],
+                ),
+                rest: rest.clone(),
+            });
             for p in &mut d.mesh.positions {
                 let [x, y, z] = *p;
                 // Rx, then Ry, then Rz (the product `Rz * Ry * Rx`).

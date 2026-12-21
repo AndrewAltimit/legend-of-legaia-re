@@ -2407,15 +2407,17 @@ pub fn clip_to_stage_and_sides(
 /// complete from the frame it slid into; a parked window, off the stage,
 /// still shows nowhere.
 ///
-/// A draw's window is the smallest of `windows` (stage rects, as drawn this
-/// frame) holding the whole draw, else the smallest holding its centre -
-/// the UI layout's own rule.
+/// A draw's window is the one `owners` names by its home (index for index;
+/// [`PauseScreenCarry::owners`]), else the smallest of `windows` (stage
+/// rects, as drawn this frame) holding the whole draw, else the smallest
+/// holding its centre - the UI layout's own rule.
 pub fn clip_to_stage_by_window(
     draws: &mut [TextDraw],
     origin: (i32, i32),
     scale: u32,
     rects: &MenuRects,
     windows: &[crate::ui_layout::WindowElement],
+    owners: &[Option<[i32; 4]>],
 ) {
     let s = scale.max(1) as f32;
     let (ox, oy) = (origin.0 as f32, origin.1 as f32);
@@ -2467,7 +2469,14 @@ pub fn clip_to_stage_by_window(
                     })
             })
             .map(|(_, b)| b);
+        let named = owners
+            .get(i)
+            .copied()
+            .flatten()
+            .and_then(|home| crate::ui_layout::window_by_home(windows, home, r))
+            .map(|w| &boxes[w]);
         let window = reached
+            .or(named)
             .or_else(|| smallest(&|b| r[0] >= b[0] && r[1] >= b[1] && r[2] <= b[2] && r[3] <= b[3]))
             .or_else(|| smallest(&|b| cx >= b[0] && cx < b[2] && cy >= b[1] && cy < b[3]));
         match window {
@@ -2544,7 +2553,7 @@ mod clip_to_stage_tests {
             // In no window, straddling the left edge.
             quad((300, 400, 40, 16), (0, 0, 20, 8)),
         ];
-        clip_to_stage_by_window(&mut d, (320, 0), 2, &MenuRects::default(), &windows);
+        clip_to_stage_by_window(&mut d, (320, 0), 2, &MenuRects::default(), &windows, &[]);
         assert_eq!(d[0].dst, (300, 40, 40, 16), "whole");
         assert_eq!(d[1].dst, (250, 40, 20, 16), "whole");
         assert_eq!(
@@ -2739,15 +2748,34 @@ pub struct PauseScreenCarry {
     windows: (Vec<Option<usize>>, Vec<(usize, StageRect)>),
     /// [`Self::staying`].
     staying: Vec<[i32; 4]>,
+    /// Each draw's window, on every deferred frame ([`Self::owners`]).
+    owners: Vec<Option<usize>>,
 }
 
 /// What a [`PauseScreenCarry`] keeps of a settled frame: its draws, where
 /// its windows stood, and its modal window with where that one's draws start.
 type Snapshot = (Vec<TextDraw>, LiveWindowOrigins, Option<(usize, usize)>);
 
-/// Each draw's window: the lowest of `frames` its corner stands in, the
-/// `modal` one (its id and where its draws start) apart. Draws under a modal
-/// window are inside its frame and not its own.
+/// Whether the rect `f` holds the whole of `d`.
+fn holds_whole((fx, fy, fw, fh): StageRect, d: &TextDraw) -> bool {
+    d.dst.0 >= fx
+        && d.dst.1 >= fy
+        && d.dst.0 + d.dst.2 as i32 <= fx + fw
+        && d.dst.1 + d.dst.3 as i32 <= fy + fh
+}
+
+/// Each draw's window of `frames`, the `modal` one (its id and where its
+/// draws start) apart: draws under a modal window are inside its frame and
+/// not its own.
+///
+/// The window holding the whole draw, else the lowest its corner stands in.
+/// Where several hold it, the window of the draw before it if it is one of
+/// them, else the lowest: each window's chrome and text are emitted as one
+/// run, which starts at its window's top-left. The windows of the Equip
+/// screen overlap at home, and cross further as they slide in from two
+/// sides: told by the corner alone, the main window's pieces over the item
+/// list rode in with the list from the right and left a hole in the main
+/// window coming up from below.
 fn tag_windows(
     draws: &[TextDraw],
     frames: &[(usize, StageRect)],
@@ -2755,6 +2783,7 @@ fn tag_windows(
 ) -> Vec<Option<usize>> {
     let (mid, from) = modal.unzip();
     let from = from.unwrap_or(usize::MAX);
+    let mut prev = None;
     draws
         .iter()
         .enumerate()
@@ -2762,12 +2791,27 @@ fn tag_windows(
             if i >= from {
                 return mid;
             }
+            let holding = || {
+                frames
+                    .iter()
+                    .filter(|(id, f)| Some(*id) != mid && holds_whole(*f, d))
+                    .map(|&(id, _)| id)
+            };
             let (x, y) = (d.dst.0, d.dst.1);
-            frames
-                .iter()
-                .filter(|(id, _)| Some(*id) != mid)
-                .find(|(_, (fx, fy, fw, fh))| x >= *fx && x < fx + fw && y >= *fy && y < fy + fh)
-                .map(|&(id, _)| id)
+            let id = holding()
+                .find(|&id| Some(id) == prev)
+                .or_else(|| holding().min())
+                .or_else(|| {
+                    frames
+                        .iter()
+                        .filter(|(id, _)| Some(*id) != mid)
+                        .find(|(_, (fx, fy, fw, fh))| {
+                            x >= *fx && x < fx + fw && y >= *fy && y < fy + fh
+                        })
+                        .map(|&(id, _)| id)
+                });
+            prev = id;
+            id
         })
         .collect()
 }
@@ -2804,6 +2848,8 @@ impl PauseScreenCarry {
             }
             self.windows.0.resize(list.len(), None);
             self.windows.0.extend(draws.iter().map(|_| Some(id)));
+            self.owners.resize(list.len(), None);
+            self.owners.extend(draws.iter().map(|_| Some(id)));
             let s = ctx.scale.max(1) as i32;
             let (x, y, w, h) = ctx.rects.frame_rect(id);
             self.windows.1.push((
@@ -2838,6 +2884,7 @@ impl PauseScreenCarry {
         self.staying.clear();
         self.modals.clear();
         self.listed.clear();
+        self.owners.clear();
         let modal = self
             .modal
             .take()
@@ -2880,6 +2927,7 @@ impl PauseScreenCarry {
         let Some((snap, snap_origins, snap_modal)) = self.last.as_ref() else {
             let listed = list_frames(&origins);
             (self.windows, self.modals) = whole(&now, &listed, modal);
+            self.name_owners(&now, &listed, modal);
             self.listed = listed;
             if !pending && closing.is_empty() {
                 self.last = Some((now.clone(), origins, modal));
@@ -2890,8 +2938,10 @@ impl PauseScreenCarry {
             self.held = true;
             let listed = list_frames(snap_origins);
             (self.windows, self.modals) = whole(snap, &listed, *snap_modal);
+            let (snap, snap_modal) = (snap.clone(), *snap_modal);
+            self.name_owners(&snap, &listed, snap_modal);
             self.listed = listed;
-            return snap.clone();
+            return snap;
         }
         let moving: Vec<(usize, StageRect, (i32, i32))> = closing
             .iter()
@@ -2903,6 +2953,7 @@ impl PauseScreenCarry {
         let open = list_frames(&origins);
         if moving.is_empty() {
             (self.windows, self.modals) = whole(&now, &open, modal);
+            self.name_owners(&now, &open, modal);
             self.listed = open;
             self.last = Some((now.clone(), origins, modal));
             return now;
@@ -2940,12 +2991,6 @@ impl PauseScreenCarry {
         // list's lower span rode the main window under it and the list slid
         // out cut short. Frames that only touch (a tab's foot on the window
         // under it) keep the corner's rule.
-        let holds = |(fx, fy, fw, fh): StageRect, d: &TextDraw| {
-            d.dst.0 >= fx
-                && d.dst.1 >= fy
-                && d.dst.0 + d.dst.2 as i32 <= fx + fw
-                && d.dst.1 + d.dst.3 as i32 <= fy + fh
-        };
         // Overlapping by more than a border's width both ways.
         let overlap = |(ax, ay, aw, ah): StageRect, (bx, by, bw, bh): StageRect| {
             let w = (ax + aw).min(bx + bw) - ax.max(bx);
@@ -2982,8 +3027,10 @@ impl PauseScreenCarry {
                     .filter(|m| snap_modal.is_none_or(|(mid, _)| mid != m.0))
                     .collect();
                 let moving = moving.iter().copied();
-                let holding: Vec<&Moving> =
-                    moving.clone().filter(|(_, f, _)| holds(*f, d)).collect();
+                let holding: Vec<&Moving> = moving
+                    .clone()
+                    .filter(|(_, f, _)| holds_whole(*f, d))
+                    .collect();
                 let stacked = holding.len() >= 2
                     && holding
                         .iter()
@@ -2998,7 +3045,9 @@ impl PauseScreenCarry {
                     moving
                         .rev()
                         .find(|(_, f, _)| inside(*f, d.dst.0, d.dst.1))
-                        .filter(|(_, f, _)| holds(*f, d) || !kept.iter().any(|k| holds(*k, d)))
+                        .filter(|(_, f, _)| {
+                            holds_whole(*f, d) || !kept.iter().any(|k| holds_whole(*k, d))
+                        })
                 };
                 prev = pick.map(|m| m.0);
                 let (id, _, (dx, dy)) = pick?;
@@ -3032,7 +3081,8 @@ impl PauseScreenCarry {
                 self.modals.push(self.carried + from..tagged.len());
             }
             self.listed = frames.clone();
-            self.windows = (tagged.iter().map(|t| t.1).collect(), frames);
+            self.owners = tagged.iter().map(|t| t.1).collect();
+            self.windows = (self.owners.clone(), frames);
             out.extend(tagged.into_iter().map(|t| t.2));
             return out;
         }
@@ -3055,6 +3105,33 @@ impl PauseScreenCarry {
             out.extend(parts);
         }
         out
+    }
+
+    fn name_owners(
+        &mut self,
+        list: &[TextDraw],
+        frames: &[(usize, StageRect)],
+        modal: Option<(usize, usize)>,
+    ) {
+        if self.defer {
+            self.owners = tag_windows(list, frames, modal);
+        }
+    }
+
+    /// Each draw of the last deferred [`Self::frame`]'s list by its window's
+    /// home (as `ui_layout::WindowElement::home`), after `at` draws that are
+    /// none of it: the UI layout's `ui_layout::Measure::owners` and the
+    /// clip's ([`clip_to_stage_by_window`]). Where windows cross, or stand
+    /// parked beside the stage under a widened list, their rects cannot tell
+    /// whose a draw is.
+    pub fn owners(&self, at: usize, rects: &MenuRects) -> Vec<Option<[i32; 4]>> {
+        let home = |id: usize| {
+            let (x, y, w, h) = rects.home_rect(id);
+            [x - 8, y - 8, w + 16, h + 16]
+        };
+        std::iter::repeat_n(None, at)
+            .chain(self.owners.iter().map(|id| id.map(home)))
+            .collect()
     }
 
     /// How many draws at the head of the last [`Self::frame`]'s list are the
@@ -3403,6 +3480,35 @@ mod carry_tests {
             vec![(28, 50, 8, 8), (30, 30, 8, 6), (110, 60, 8, 8)],
             "the carried draw rides 13 whole; 50's draws keep what 13's frame leaves"
         );
+    }
+
+    /// Two windows coming in from two sides cross: a piece of the second
+    /// that lies in both frames is the second's, whichever id is lower.
+    #[test]
+    fn a_piece_in_two_frames_is_of_the_run_it_is_drawn_in() {
+        let q = |x: i32, y: i32| TextDraw {
+            dst: (x, y, 16, 16),
+            src: (0, 0, 16, 16),
+            color: [1.0; 4],
+        };
+        // Window 15 to the right, window 40 from below over its foot.
+        let frames = [(15, (100, 0, 100, 100)), (40, (0, 60, 180, 100))];
+        let list = [
+            q(100, 0),
+            q(184, 70),
+            q(150, 70),
+            q(0, 60),
+            q(120, 60),
+            q(150, 130),
+        ];
+        assert_eq!(
+            tag_windows(&list, &frames, None),
+            [15, 15, 15, 40, 40, 40].map(Some)
+        );
+        // With the ids the other way round.
+        let swapped = [(15, frames[1].1), (40, frames[0].1)];
+        let ids = tag_windows(&list, &swapped, None);
+        assert_eq!(ids, [40, 40, 40, 15, 15, 15].map(Some));
     }
 
     /// Two closing windows that overlap at rest: the Equip screen's main

@@ -322,6 +322,10 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_SEAT_PRIZE=<tick>:<block>`: arm the casino prize counter (op
     /// `49 07 <block>`) at that tick, which no root row reaches.
     pub prize_at: Option<(u64, u8)>,
+    /// `LEGAIA_SEAT_BAKA_SECRET=<tick>`: announce the first secret challenger
+    /// in the running duel (`BakaFight::seat_secret_challenger`). The browser
+    /// twin is `LegaiaRuntime::debug_seat_baka_secret`.
+    pub baka_secret_at: Option<u64>,
     /// `LEGAIA_SEAT_SHOP=<tick>:<hex>`: arm a gold shop from the op `49 00`
     /// instruction bytes a retail state's entry context holds, which no root
     /// row reaches. Set by the retail-compare child.
@@ -646,11 +650,12 @@ pub struct ScreenshotConfig {
     pub seat_trail_scratch: Option<[[[i16; 3]; 3]; 16]>,
     /// A gate film has stood its plates on [`Self::seat_hud_glides`].
     pub film_hud_glides_seated: std::cell::Cell<bool>,
-    /// `LEGAIA_SEAT_HUD_CLOSE=<actor>,<member>`: the engine seats the
-    /// capture's closing HUD glides name - the finished actor and the
-    /// readout bar's member (`World::seat_battle_hud_close`). Set by the
-    /// retail-compare image channel.
-    pub seat_hud_close: Option<(u8, u8)>,
+    /// `LEGAIA_SEAT_HUD_CLOSE=<actor>,<member>[,<struck>]`: the engine seats
+    /// the capture's closing HUD glides name - the finished actor, the
+    /// readout bar's member and the finished actor's target
+    /// (`World::seat_battle_hud_close`). Set by the retail-compare image
+    /// channel.
+    pub seat_hud_close: Option<(u8, u8, Option<u8>)>,
     /// `LEGAIA_SEAT_MENU_GLIDE_LEFT=<frames>`: a round-prompt capture whose
     /// far framing (case 9) was still walking, with the frames of its arm
     /// the displayed frame had left; the captured frame stands the engine's
@@ -757,6 +762,14 @@ pub struct ScreenshotConfig {
     /// that carries the player, and a gate that waits on its leg, run on from
     /// the engine's pass and not from the displayed one.
     pub carried_player_restore: std::cell::Cell<Option<(i16, i16, i16)>>,
+    /// Where each placement [`Self::seat_placements`] parks off the map last
+    /// stood on it in this run, and the tick it did.
+    pub last_on_map: std::cell::RefCell<Vec<(u64, legaia_engine_capture::field_seeds::WalkerSeed)>>,
+    /// Where each placement the state seats stood in this run over the last
+    /// display lag, a row a tick: the pose the displayed pass drew of one the
+    /// gate's record was still moving.
+    pub recent_poses:
+        std::cell::RefCell<Vec<(u64, legaia_engine_capture::field_seeds::WalkerSeed)>>,
     /// `LEGAIA_SEAT_MORPHS=<fields>`: a retail state's live VDF morph
     /// envelopes (`legaia_parity::retail_compare::retail_morphs`), written
     /// over the engine's on the capture frame (`World::seed_field_morph`).
@@ -788,10 +801,24 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::retail_object_tilts`), stood on the
     /// capture frame (`World::seed_placement_tilt`).
     pub seat_tilts: Vec<(u16, i16, i16)>,
+    /// `LEGAIA_SEAT_LOOKS=<flat>:<object>:<x>:<y>:<z>,..`: the placements'
+    /// look turns (`legaia_parity::retail_compare::retail_looks`), stood on
+    /// the capture frame (`World::seed_placement_look`).
+    pub seat_looks: Vec<(u16, u8, [i16; 3])>,
+    /// `LEGAIA_SEAT_OBJECT_SCALES=<flat>:<scale>,..`: a retail state's field
+    /// actors' render scales as the displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_object_scales`), stood on the
+    /// capture frame (`World::seed_actor_scale`).
+    pub seat_scales: Vec<(u16, u16)>,
+    /// `LEGAIA_SEAT_OBJECT_HEADINGS=<flat>:<heading>,..`: a retail state's
+    /// field actors' headings as the displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_object_headings`), stood on
+    /// the capture frame for the placed objects (`World::seed_object_heading`).
+    pub seat_object_headings: Vec<(u16, u16)>,
     /// `LEGAIA_SEAT_TINTS=<flat>:<colour>:<blend>,..`: a retail state's
     /// placements a ramp-pool slot tints, both words as the displayed frame
     /// drew them (`legaia_parity::retail_compare::retail_actor_tints`), stood
-    /// on the capture frame (`World::seed_npc_tint`).
+    /// on the capture frame (`World::seed_actor_tint`).
     pub seat_tints: Vec<(u16, u32, u16)>,
     /// `LEGAIA_SEAT_PANEL=<fields>`: a retail state's live image-panel
     /// widget (`legaia_parity::retail_compare::retail_panel`), installed on
@@ -862,6 +889,9 @@ pub struct ScreenshotConfig {
     /// seated sheets are lit by (op `4C 12`, `0x80` neutral), held on the
     /// capture frame.
     pub seat_fog_tint: Option<[u8; 3]>,
+    /// `LEGAIA_SEAT_FOG_DT`: the step the displayed pass's fog walk ran at,
+    /// where it is not the one the capture frame runs.
+    pub seat_fog_dt: Option<u8>,
     /// Raised on the capture frame by the seating pass and taken by the
     /// frame's fog draw, which installs `seat_fog` and re-runs the frame's
     /// render step over it (`BootSession::seat_field_fog`) where the draw
@@ -1724,6 +1754,9 @@ impl ScreenshotConfig {
                 let (t, b) = v.split_once(':')?;
                 Some((t.parse().ok()?, b.parse().ok()?))
             }),
+            baka_secret_at: std::env::var("LEGAIA_SEAT_BAKA_SECRET")
+                .ok()
+                .and_then(|v| v.parse().ok()),
             shop_instr_at: std::env::var("LEGAIA_SEAT_SHOP").ok().and_then(|v| {
                 let (t, hex) = v.split_once(':')?;
                 let bytes = (0..hex.len() / 2)
@@ -1983,8 +2016,8 @@ impl ScreenshotConfig {
                 Some((page.trim().parse().ok()?, slide.trim().parse().ok()?))
             }),
             seat_hud_close: std::env::var("LEGAIA_SEAT_HUD_CLOSE").ok().and_then(|v| {
-                let (a, m) = v.split_once(',')?;
-                Some((a.trim().parse().ok()?, m.trim().parse().ok()?))
+                let mut f = v.split(',').map(|f| f.trim().parse().ok());
+                Some((f.next()??, f.next()??, f.next().flatten()))
             }),
             seat_trail_scratch: std::env::var("LEGAIA_SEAT_TRAIL_SCRATCH")
                 .ok()
@@ -2059,6 +2092,9 @@ impl ScreenshotConfig {
                 Some((s.trim().parse().ok()?, a.trim().parse().ok()?))
             }),
             seat_fog_offset: std::env::var("LEGAIA_SEAT_FOG_OFFSET")
+                .ok()
+                .and_then(|v| v.parse().ok()),
+            seat_fog_dt: std::env::var("LEGAIA_SEAT_FOG_DT")
                 .ok()
                 .and_then(|v| v.parse().ok()),
             seat_fog_tint: std::env::var("LEGAIA_SEAT_FOG_TINT").ok().and_then(|v| {
@@ -2204,6 +2240,15 @@ impl ScreenshotConfig {
             seat_tilts: std::env::var("LEGAIA_SEAT_TILTS")
                 .map(|v| legaia_engine_capture::field_seeds::tilts_from_env(&v))
                 .unwrap_or_default(),
+            seat_looks: std::env::var("LEGAIA_SEAT_LOOKS")
+                .map(|v| legaia_engine_capture::field_seeds::looks_from_env(&v))
+                .unwrap_or_default(),
+            seat_object_headings: std::env::var("LEGAIA_SEAT_OBJECT_HEADINGS")
+                .map(|v| legaia_engine_capture::field_seeds::scales_from_env(&v))
+                .unwrap_or_default(),
+            seat_scales: std::env::var("LEGAIA_SEAT_OBJECT_SCALES")
+                .map(|v| legaia_engine_capture::field_seeds::scales_from_env(&v))
+                .unwrap_or_default(),
             seat_tints: std::env::var("LEGAIA_SEAT_TINTS")
                 .map(|v| legaia_engine_capture::field_seeds::tints_from_env(&v))
                 .unwrap_or_default(),
@@ -2225,6 +2270,8 @@ impl ScreenshotConfig {
                     .copied()
             }),
             carried_player_restore: std::cell::Cell::new(None),
+            last_on_map: Default::default(),
+            recent_poses: Default::default(),
             seat_carried_player: std::env::var("LEGAIA_SEAT_CARRIED_PLAYER")
                 .ok()
                 .and_then(|v| {

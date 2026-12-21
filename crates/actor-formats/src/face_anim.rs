@@ -296,7 +296,36 @@ pub struct FaceFrameTables {
     pub slot_delta: [(i16, i16); FACE_SLOT_COUNT],
 }
 
+/// The win pose whose pick replaces two of Noa's strip frames
+/// ([`FaceFrameTables::noa_win_face`]).
+pub const NOA_WIN_FACE_POSE: u8 = 0x17;
+/// Noa's character index.
+const NOA: usize = 1;
+
 impl FaceFrameTables {
+    /// The two copies the win sequencer makes as it picks pose
+    /// [`NOA_WIN_FACE_POSE`] for Noa - the pose Songi's fights force: the
+    /// sorrowful eyes and mouth standing at `(0x1C0, 0x78)` and
+    /// `(0x1D0, 0x78)` on `etim.dat`'s third page go over eye frame 2 and
+    /// mouth frame 1 of her face strip, which the pose's clip then stamps.
+    ///
+    /// PORT: FUN_8004E568 (`0x8004EBB0..0x8004ECA4`)
+    pub fn noa_win_face(&self, slot: usize) -> Option<[FaceStamp; 2]> {
+        let (dx, dy) = *self.slot_delta.get(slot)?;
+        let copy = |src_x: u16, geo: FaceGeo, (x, y): (i16, i16)| FaceStamp {
+            src_x,
+            src_y: 0x78,
+            w: geo.w,
+            h: geo.h,
+            dst_x: (x + dx) as u16,
+            dst_y: (y + dy) as u16,
+        };
+        Some([
+            copy(0x1C0, self.eye_geo[NOA], self.eye_src[NOA][2]),
+            copy(0x1D0, self.mouth_geo[NOA], self.mouth_src[NOA][1]),
+        ])
+    }
+
     /// Parse the face-frame tables out of a `SCUS_942.54` image. Returns
     /// `None` when the image isn't a PSX-EXE, the table block is out of
     /// range, or a rect fails the plausibility gate (zero / oversized

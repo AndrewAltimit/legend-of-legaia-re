@@ -18,6 +18,7 @@ depends on it. Hosts, tools and tests name its modules directly
 | `scene_resources` | `SceneResources`: a scene's TMD pools, ANM bundle and software VRAM, built per load kind (`build_targeted`). |
 | `actor_bind` | The actor render binding `FUN_80020F88`: the mesh-pool index off the placement record, the kind re-pick, and the render node the draw path walks. |
 | `model_bank` | The retail model pool `DAT_8007C018` (one slot = `GlobalTmd`) and the id space a placement's model byte and the scripted-motion VM's op `0x0E` share. |
+| `npc_dialog` | An actor's conversation tree as display text: JSON for the site's NPC page, an indented outline for Explorer. |
 | `npc_catalog` | Every actor a scene's MAN places, resolved against a built `SceneResources` (and, for the play shape, the global model pool), with its conversation tree, plus the scene's ANM bundle lookup (`scene_anm_bundle`). |
 | `field_env` | The environment-geometry draw resolver: which `SceneResources` TMD each `.MAP` placement or terrain tile draws and where, object binds, prop animation, floor anchors. |
 | `coplanar_draws` | Cross-draw coplanar-surface separation over a resolved `EnvDraw` list. |

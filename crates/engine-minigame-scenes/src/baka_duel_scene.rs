@@ -46,6 +46,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use crate::venue_link::{VenueLink, VenueRunSpan};
 use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation, camera_rotation_inverse};
 use legaia_engine_minigames::baka_fighter::BakaFight;
 use legaia_minigame_formats::baka_opponents as bo;
@@ -448,28 +449,11 @@ impl BakaDuelScene {
             impact_meshes: Vec::new(),
             attr_generation: 0,
         };
-        s.fighter[0] = s.push_tmd(&p.tmd, &p.raw, 1.0);
-        s.fighter[1] = s.push_tmd(&o.tmd, &o.raw, 1.0);
-        for k in 0..2 {
-            s.ghost[0][k] = s.push_ghost(&p.tmd, &p.raw, ghost_colour(k));
-            s.ghost[1][k] = s.push_ghost(&o.tmd, &o.raw, ghost_colour(k));
-        }
-        if let Some((tmd, raw)) = assets.wall.as_ref() {
-            for placement in WALL_PLACEMENTS {
-                let r = s.push_tmd(tmd, raw, 1.0);
-                s.walls.push((r, placement));
-            }
-        }
-        if let Some((tmd, raw)) = assets.cameo.as_ref() {
-            s.cameo = s.push_tmd(tmd, raw, 1.0);
-        }
-        if let Some(a) = assets
-            .fighters
-            .get(legaia_engine_minigames::baka_fighter_chrome::CLEAR_FIGHTER_ROSTER)
-            .and_then(|a| a.as_ref())
-        {
-            s.clear_fighter = s.push_tmd(&a.tmd, &a.raw, 1.0);
-        }
+        // The order is retail's link order, which PSX mode draws each
+        // ordering-table entry by (the first linked paints over): the
+        // epilogue's glow, floor and walls, then the actor walk's bodies
+        // (`minigame_baka_fighter_retail_select`'s packets lie so in the
+        // frame's arena).
         let floor_start = s.base.len();
         s.push_floor();
         s.floor = floor_start..s.base.len();
@@ -487,6 +471,28 @@ impl BakaDuelScene {
                     SHADOW_RADIUS,
                     legaia_engine_effects::effect_default_arm::SHADOW_FLAG_WORD,
                 ));
+        }
+        if let Some((tmd, raw)) = assets.wall.as_ref() {
+            for placement in WALL_PLACEMENTS {
+                let r = s.push_tmd(tmd, raw, 1.0);
+                s.walls.push((r, placement));
+            }
+        }
+        s.fighter[0] = s.push_tmd(&p.tmd, &p.raw, 1.0);
+        s.fighter[1] = s.push_tmd(&o.tmd, &o.raw, 1.0);
+        for k in 0..2 {
+            s.ghost[0][k] = s.push_ghost(&p.tmd, &p.raw, ghost_colour(k));
+            s.ghost[1][k] = s.push_ghost(&o.tmd, &o.raw, ghost_colour(k));
+        }
+        if let Some((tmd, raw)) = assets.cameo.as_ref() {
+            s.cameo = s.push_tmd(tmd, raw, 1.0);
+        }
+        if let Some(a) = assets
+            .fighters
+            .get(legaia_engine_minigames::baka_fighter_chrome::CLEAR_FIGHTER_ROSTER)
+            .and_then(|a| a.as_ref())
+        {
+            s.clear_fighter = s.push_tmd(&a.tmd, &a.raw, 1.0);
         }
         for roster in 0..SELECT_LINEUP.len() {
             let r = match assets.fighters.get(roster).and_then(|a| a.as_ref()) {
@@ -524,6 +530,12 @@ impl BakaDuelScene {
             hi = hi.max(v[1].abs()).max((v[0] - p[0][0]).abs());
         }
         hi
+    }
+
+    /// The vertex range the floor grid occupies; collapsed to a point while
+    /// the epilogue skips it.
+    pub fn floor_range(&self) -> Range<usize> {
+        self.floor.clone()
     }
 
     /// The vertex range one ghost pass of fighter `slot` occupies
@@ -776,14 +788,20 @@ impl BakaDuelScene {
     /// Pose every dynamic range for this frame of `fight`.
     pub fn pose(&mut self, assets: &BakaDuelAssets, fight: &BakaFight) {
         let state = fight.cabinet().state();
-        let arena = legaia_engine_minigames::baka_cabinet::draws_arena(state);
+        // The epilogue's arena pass as it ran: the state it was entered on,
+        // less the scene suppress (`0x801D2090..0x801D20A4`).
+        let arena = fight.cabinet_frame().draw_arena;
         self.gte = legaia_engine_camera::psx_camera::fixed_point()
             .then(|| legaia_render_kernels::gte::ActorGtePlace::new(&fight.duel_camera().view()));
         let floor = self.floor.clone();
         if arena {
-            self.positions[floor.clone()].copy_from_slice(&self.base[floor.clone()]);
-            self.cue_floor(fight.duel_camera(), floor.clone());
-            self.cull_floor(fight.duel_camera(), floor);
+            if fight.duel_camera().floor_drawn() {
+                self.positions[floor.clone()].copy_from_slice(&self.base[floor.clone()]);
+                self.cue_floor(fight.duel_camera(), floor.clone());
+                self.cull_floor(fight.duel_camera(), floor);
+            } else {
+                self.collapse(floor);
+            }
             let view = fight.duel_camera().view();
             self.place_glow([view.focus[0], 0.0, 0.0], view.eye());
         } else {
@@ -858,7 +876,7 @@ impl BakaDuelScene {
                 continue;
             };
             let rec = asset.first_record;
-            let frame = asset
+            let at = asset
                 .bank
                 .record(rec)
                 .ok()
@@ -866,7 +884,7 @@ impl BakaDuelScene {
                     let h = legaia_engine_minigames::baka_fighter::ClipHeader::from_record_words(
                         r.a, r.b, r.flag,
                     );
-                    legaia_engine_minigames::baka_fighter::lineup_idle_frame(
+                    legaia_engine_minigames::baka_fighter::lineup_idle_cursor(
                         &h,
                         i32::from(r.flag >> 8),
                         clock,
@@ -879,7 +897,7 @@ impl BakaDuelScene {
                 &asset.tmd,
                 &asset.bank,
                 rec,
-                frame,
+                (at, false),
                 range.clone(),
                 origin,
                 SELECT_YAW,
@@ -936,6 +954,46 @@ impl BakaDuelScene {
         start..self.base.len()
     }
 
+    /// Where each stretch of the index list links in PSX mode. Every quad of
+    /// the floor (`FUN_801CEB84`) goes to the one slot
+    /// `OT + (0x3FEC >> shift) * 4` (`0x801CEB90..0x801CEBA4`), past any
+    /// corner's depth, so the floor draws behind every other primitive of the
+    /// frame. The glow's word `0x99000000` and the shadows' `0x8A000000` carry
+    /// the double-sided bit, the glow's the farthest-corner one too; the
+    /// impact parts' mode byte `0xC9` is double-sided. The walls and the
+    /// bodies cull their back faces and link at their means.
+    ///
+    /// REF: FUN_801CEB84, FUN_801D6BB8
+    pub fn link_runs(&self) -> Vec<VenueRunSpan> {
+        let verts = |r: &Range<usize>| r.start as u32..r.end as u32;
+        let tris = |from: u32, to: u32| {
+            self.indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .filter(|t| (from..to).contains(&t[0]))
+                .count()
+        };
+        let floor = verts(&self.floor);
+        let glow = verts(&self.glow);
+        let shadows = glow.end..self.shadows[1].end as u32;
+        let impact = self
+            .impact_sprites
+            .first()
+            .map_or(self.positions.len(), |r| r.start) as u32;
+        VenueRunSpan::cut(
+            &self.indices,
+            &[
+                (VenueLink::DeepEnd, true, tris(floor.start, floor.end)),
+                (VenueLink::FarCorner, true, tris(glow.start, glow.end)),
+                (VenueLink::Mean, true, tris(shadows.start, shadows.end)),
+                (VenueLink::Mean, false, tris(shadows.end, impact)),
+                (VenueLink::Mean, true, tris(impact, u32::MAX)),
+            ],
+            |t| self.flat_rgba[t[0] as usize * 4 + 3] != 0,
+        )
+    }
+
     /// Seat the floor glow on `point`, drawn over the whole floor.
     ///
     /// The floor emitter links every quad into one slot at the ordering
@@ -947,12 +1005,16 @@ impl BakaDuelScene {
     /// of cued-out floor where retail's frame shows the glow. Each vertex is
     /// pulled toward the `eye` instead ([`GLOW_EYE_PULL`] of its distance),
     /// along its own ray, so its screen position is unchanged.
+    ///
+    /// PSX mode draws the floor at the table's deep end
+    /// ([`Self::link_runs`]) and the glow at its own link, so the disc
+    /// stands where the GTE puts it.
     fn place_glow(&mut self, point: [f32; 3], eye: [f32; 3]) {
         if let Some(g) = &self.gte {
             let bone = g.bones_at(point, [0; 3], 1.0, &[([0; 3], [0; 3])])[0];
             for i in self.glow.clone() {
                 let v = self.base[i].map(|c| c.round() as i16);
-                self.positions[i] = g.world_pulled(&bone, v, GLOW_EYE_PULL);
+                self.positions[i] = g.world(Some(&bone), v);
             }
             return;
         }
@@ -963,8 +1025,17 @@ impl BakaDuelScene {
         }
     }
 
-    /// Seat a ground disc on `point`, lifted off the plane it is coplanar with.
+    /// Seat a ground disc on `point`: lifted off the plane it is coplanar
+    /// with, or in PSX mode on it, over the floor by its link.
     fn place_disc(&mut self, range: Range<usize>, point: [f32; 3]) {
+        if let Some(g) = &self.gte {
+            let bone = g.bones_at(point, [0; 3], 1.0, &[([0; 3], [0; 3])])[0];
+            for i in range {
+                let v = self.base[i].map(|c| c.round() as i16);
+                self.positions[i] = g.world(Some(&bone), v);
+            }
+            return;
+        }
         for i in range {
             let b = self.base[i];
             self.positions[i] = [
@@ -1059,7 +1130,8 @@ impl BakaDuelScene {
         let fwd = [r[2], r[6], r[10]];
         for slot in 0..2 {
             let shadow = self.shadows[slot].clone();
-            if fight.seat_retired(slot) {
+            let suppressed = slot == 0 && fight.scene_suppressed();
+            if fight.seat_retired(slot) || suppressed {
                 self.collapse(shadow);
             } else {
                 self.place_disc(shadow, fight.fighter_position(slot));
@@ -1071,7 +1143,9 @@ impl BakaDuelScene {
             else {
                 continue;
             };
-            if fight.seat_retired(slot) {
+            // A fighter hidden by its word alone still runs its tick, so its
+            // shadow stays.
+            if fight.seat_retired(slot) || (slot == 0 && fight.player_hidden()) {
                 let mut dead = vec![self.fighter[slot].clone()];
                 dead.extend(self.ghost[slot].iter().cloned());
                 for r in dead {
@@ -1088,7 +1162,7 @@ impl BakaDuelScene {
                 &asset.tmd,
                 &asset.bank,
                 rec,
-                m.frame(),
+                (m.cursor, m.hold),
                 range.clone(),
                 origin,
                 yaw,
@@ -1107,7 +1181,7 @@ impl BakaDuelScene {
                         origin[1] + fwd[1] * back,
                         origin[2] + fwd[2] * back,
                     ];
-                    let f = (i32::from(pass.cursor).max(0) >> 4) as usize;
+                    let f = (i32::from(pass.cursor), m.hold);
                     let range = self.ghost[slot][k].clone();
                     let rec = asset.first_record + bo::ACTION_SPECIAL;
                     self.pose_range(&asset.tmd, &asset.bank, rec, f, range, o, yaw);
@@ -1201,7 +1275,7 @@ impl BakaDuelScene {
             return;
         };
         let rec = asset.first_record + chrome::CLEAR_FIGHTER_RECORD;
-        let frame = asset
+        let at = asset
             .bank
             .record(rec)
             .ok()
@@ -1211,7 +1285,7 @@ impl BakaDuelScene {
                 );
                 let step = h.selector_step(chrome::CLEAR_FIGHTER_RATE);
                 let span = (i32::from(r.frame_count) * 16).max(1);
-                (actor.clock.wrapping_mul(step).rem_euclid(span) >> 4) as usize
+                actor.clock.wrapping_mul(step).rem_euclid(span)
             })
             .unwrap_or(0);
         let origin = [f32::from(actor.x), 0.0, 0.0];
@@ -1219,7 +1293,7 @@ impl BakaDuelScene {
             &asset.tmd,
             &asset.bank,
             rec,
-            frame,
+            (at, false),
             range,
             origin,
             chrome::CLEAR_FIGHTER_YAW,
@@ -1251,15 +1325,23 @@ impl BakaDuelScene {
             .map(|h| usize::from(h.frame_count))
             .unwrap_or(1)
             .max(1);
-        let raw = (actor.cursor.max(0) >> 4) as usize;
-        let frame = if pose.hold_last_frame {
-            raw.min(frames - 1)
+        let raw = actor.cursor.max(0);
+        let at = if pose.hold_last_frame {
+            raw
         } else {
-            raw % frames
+            raw % (frames as i32 * 16)
         };
         let origin = [f32::from(pose.x), f32::from(pose.y), f32::from(pose.z)];
         let yaw = i32::from(pose.yaw);
-        self.pose_range(tmd, bank, record, frame, range.clone(), origin, yaw);
+        self.pose_range(
+            tmd,
+            bank,
+            record,
+            (at, pose.hold_last_frame),
+            range.clone(),
+            origin,
+            yaw,
+        );
         // eye/6 -> world: p = focus + R^-1 (q - tr/6).
         let inv = camera_rotation_inverse(view.pitch, view.yaw, view.roll);
         for p in &mut self.positions[range] {
@@ -1280,7 +1362,9 @@ impl BakaDuelScene {
         }
     }
 
-    /// Pose one fighter range: per object `Rz.Ry.Rx . v + T` from the bank
+    /// Pose one fighter range at a clip cursor (`+0x68`, sixteenths of a frame)
+    /// and its hold bit (`+0x62 & 8`), blended toward the next frame where the
+    /// clip gates it (`FUN_8001BE80`): per object `Rz.Ry.Rx . v + T` from the bank
     /// record at `frame`, then the actor's yaw about Y and its position.
     #[allow(clippy::too_many_arguments)]
     fn pose_range(
@@ -1288,20 +1372,22 @@ impl BakaDuelScene {
         tmd: &legaia_tmd::Tmd,
         bank: &legaia_actor_formats::player_anm::PlayerAnmBundle,
         record: usize,
-        frame: usize,
+        (cursor, hold): (i32, bool),
         range: Range<usize>,
         origin: [f32; 3],
         yaw: i32,
     ) {
         let frames = bank
             .record(record)
-            .map(|r| usize::from(r.frame_count))
+            .map(|r| i32::from(r.frame_count))
             .unwrap_or(0);
-        let frame = frame.min(frames.saturating_sub(1));
+        // A cursor past the clip holds its end.
+        let end = (frames * 16 - 1).max(0);
+        let cursor = cursor.clamp(0, end) as i16;
         let parts = tmd.objects.len();
         let xf: Vec<Option<[f32; 9]>> = (0..parts)
             .map(|p| {
-                let t = bank.bone_transform(record, frame, p)?;
+                let t = bank.sample_bone(record, cursor, hold, p)?;
                 let (sx, cx) = angle(t.r_x).sin_cos();
                 let (sy, cy) = angle(t.r_y).sin_cos();
                 let (sz, cz) = angle(t.r_z).sin_cos();
@@ -1321,7 +1407,7 @@ impl BakaDuelScene {
         // PSX mode poses the fighter as the GTE does.
         if let Some(g) = &self.gte {
             let bones: Vec<_> = (0..parts)
-                .map_while(|p| bank.bone_transform(record, frame, p))
+                .map_while(|p| bank.sample_bone(record, cursor, hold, p))
                 .map(|t| {
                     let i = |c: i32| c as i16;
                     (
@@ -1617,6 +1703,19 @@ impl BakaDuelSurface {
         fight: &BakaFight,
         draws: &[legaia_engine_minigames::baka_fighter_chrome::ChromeDraw],
     ) -> Vec<legaia_engine_minigames::baka_fighter::HudWidgetQuad> {
+        let mut out = self.widget_quads(draws, &[]);
+        out.extend(self.widget_quads(&[], &fight.cabinet_cells()));
+        out
+    }
+
+    /// The quads of `draws`, then those of the cabinet's `cells`: what
+    /// [`Self::hud_quads`] joins, for a caller that links the two into
+    /// different ordering-table buckets.
+    pub fn widget_quads(
+        &self,
+        draws: &[legaia_engine_minigames::baka_fighter_chrome::ChromeDraw],
+        cells: &[legaia_engine_minigames::baka_cabinet::SheetCell],
+    ) -> Vec<legaia_engine_minigames::baka_fighter::HudWidgetQuad> {
         if !self.hud_art_resident() {
             return Vec::new();
         }
@@ -1626,7 +1725,7 @@ impl BakaDuelSurface {
         legaia_engine_minigames::baka_fighter_chrome::hud_widget_quads(
             &assets.hud_widgets,
             draws,
-            &fight.cabinet_cells(),
+            cells,
         )
     }
 

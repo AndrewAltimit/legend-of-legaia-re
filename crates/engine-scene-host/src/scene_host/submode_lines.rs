@@ -6,22 +6,20 @@
 //! field-overlay strings (extraction entry `0897`) it alone can read.
 
 use super::SceneHost;
-use legaia_engine_core::field_submode_screen::{SubmodeLine, coin_counter_lines};
+use legaia_engine_core::field_submode_screen::coin_counter_lines;
 use legaia_engine_core::incense_notice::FIELD_OVERLAY_PROT_INDEX;
 use legaia_engine_field::field_overlay::field_overlay_cstr;
-use legaia_engine_field::field_submode_code_lock::{CODE_LOCK_HEADER_VA, CODE_LOCK_SLOT};
-use legaia_engine_field::field_submode_flag_window::{
-    FLAG_WINDOW_LEGEND_VAS, FLAG_WINDOW_RECORD, FlagWindowLine,
-};
-use legaia_engine_field::submode_hub_actors::slot;
+use legaia_engine_field::field_submode_code_lock::CODE_LOCK_HEADER_VA;
+use legaia_engine_field::field_submode_flag_window::FLAG_WINDOW_LEGEND_VAS;
+use legaia_engine_field::submode_panel::PanelLine;
+use legaia_engine_minigames::slot_machine::COIN_ENTRY_WINDOW;
 
 impl SceneHost {
     /// [`legaia_engine_core::world::World::code_lock_lines`] with the header read off the
     /// user's disc (the field overlay, extraction entry `0897`). The native
     /// window and the browser play page both draw this.
-    pub fn code_lock_lines(&self) -> Vec<FlagWindowLine> {
-        let s = &self.world.field_vm.submode_screen;
-        if !s.is_open() || s.actor.state != CODE_LOCK_SLOT {
+    pub fn code_lock_lines(&self) -> Vec<PanelLine> {
+        if self.world.code_lock_offset().is_none() {
             return Vec::new();
         }
         let header = self
@@ -38,9 +36,8 @@ impl SceneHost {
     /// [`legaia_engine_core::world::World::flag_window_lines`] with the legend read off the
     /// user's disc (the field overlay, extraction entry `0897`). The native
     /// window and the browser play page both draw this.
-    pub fn flag_window_lines(&self) -> Vec<FlagWindowLine> {
-        let s = &self.world.field_vm.submode_screen;
-        if !s.is_open() || !s.installed_windows.contains(&FLAG_WINDOW_RECORD) {
+    pub fn flag_window_lines(&self) -> Vec<PanelLine> {
+        if self.world.flag_window_offset().is_none() {
             return Vec::new();
         }
         let bytes = self.index.entry_bytes(FIELD_OVERLAY_PROT_INDEX).ok();
@@ -61,12 +58,10 @@ impl SceneHost {
 
 impl SceneHost {
     /// [`legaia_engine_core::field_submode_screen::coin_counter_lines`] with the labels read off the user's disc (the
-    /// field overlay, extraction entry `0897`). The native window and the
-    /// browser play page both draw this, through
-    /// `legaia_engine_ui::text_lines::pen_line_draws_for`.
-    pub fn coin_counter_lines(&self) -> Vec<SubmodeLine> {
+    /// field overlay, extraction entry `0897`).
+    pub fn coin_counter_lines(&self) -> Vec<PanelLine> {
         let screen = &self.world.field_vm.submode_screen;
-        if !screen.is_open() || screen.actor.state != slot::COIN_COUNTER {
+        if screen.coin_window_offset(COIN_ENTRY_WINDOW).is_none() {
             return Vec::new();
         }
         let bytes = self.index.entry_bytes(FIELD_OVERLAY_PROT_INDEX).ok();
@@ -77,5 +72,18 @@ impl SceneHost {
                 .map(<[u8]>::to_vec)
                 .unwrap_or_default()
         })
+    }
+}
+
+impl SceneHost {
+    /// Every submode panel window's pieces this frame - the coin counter's,
+    /// the floor picker's and the code lock's, whichever is up. Their boxes
+    /// are [`legaia_engine_core::world::World::submode_panel_boxes`]; both
+    /// hosts draw the two through `engine-screens::submode_panel_draws`.
+    pub fn submode_panel_lines(&self) -> Vec<PanelLine> {
+        let mut out = self.coin_counter_lines();
+        out.extend(self.flag_window_lines());
+        out.extend(self.code_lock_lines());
+        out
     }
 }

@@ -135,6 +135,7 @@ pub trait AudioSink {
         gain: u16,
     ) {
         self.with_core(|s| {
+            s.xa_awaited = None;
             s.xa = Some(XaPlayback {
                 pcm,
                 sample_rate,
@@ -178,6 +179,49 @@ pub trait AudioSink {
         self.with_core(|s| crate::stage_xa_shout(s, shout));
     }
 
+    /// [`Self::play_xa_shout`] for a clip whose sound is still being read: the
+    /// sounding clip stops now, as the starter's seek stops it, and the new
+    /// one's clock runs from here until [`Self::land_awaited_xa`] brings it.
+    fn await_xa_shout(&self, gain: u16, start_delay_frames: u32) {
+        self.with_core(|s| {
+            s.xa = None;
+            s.xa_awaited = Some(crate::AwaitedXa {
+                gain,
+                start_delay: start_delay_frames,
+                late: 0,
+            });
+        });
+    }
+
+    /// Bring the clip [`Self::await_xa_shout`] is waiting for: it plays from
+    /// where it would stand had it been there at the request. `false`, and
+    /// nothing plays, when the wait was stopped or another clip took the drive.
+    fn land_awaited_xa(&self, pcm: Vec<i16>, sample_rate: u32, channels: psx_xa::Channels) -> bool {
+        self.with_core(|s| {
+            let Some(w) = s.xa_awaited.take() else {
+                return false;
+            };
+            let mut clip = XaPlayback {
+                pcm,
+                sample_rate,
+                channels,
+                looping: false,
+                gain: w.gain,
+                cursor: 0.0,
+                start_delay: w.start_delay,
+                rate_conv: Default::default(),
+            };
+            for _ in 0..w.late {
+                if clip.is_done() {
+                    break;
+                }
+                clip.tick_for_spu();
+            }
+            s.xa = Some(clip);
+            true
+        })
+    }
+
     /// Decode a buffer of raw XA-ADPCM sound-group bytes (128-byte aligned)
     /// through [`psx_xa::StreamingDecoder`] and stage the PCM as an XA
     /// stream ([`Self::play_xa`]).
@@ -205,6 +249,7 @@ pub trait AudioSink {
     fn stop_xa(&self) {
         self.with_core(|s| {
             s.xa = None;
+            s.xa_awaited = None;
         });
     }
 

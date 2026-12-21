@@ -231,7 +231,9 @@ impl World {
         if caster < self.party.party_count {
             return;
         }
-        self.casting.caster_size_store = Some((caster, size));
+        if let Some(s) = self.casting.size_class_stores.get_mut(usize::from(caster)) {
+            *s = Some(size);
+        }
         if let Some(a) = self.actors.get_mut(usize::from(caster)) {
             a.battle.render_radius = Some(radius);
         }

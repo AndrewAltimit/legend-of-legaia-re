@@ -316,11 +316,22 @@ fn a_dance_widget_emits_the_quad_retail_emits() {
 
 /// The cell-placed effect spawn `FUN_801D3FD0` and the sequence-clear
 /// banner `FUN_801D40DC` (its three spawns and the stars' weight), against
-/// `step_mark_effect_spawn` and `good_banner_spawn`.
+/// `MovePart::spawn` and `award_banner_parts`.
 #[test]
 fn the_effect_spawns_land_where_retail_lands_them() {
     differential!(prot(980, SPAWN), prot(980, BANNER));
-    use legaia_engine_minigames::dance::{good_banner_spawn, step_mark_effect_spawn};
+    use legaia_engine_minigames::dance::{
+        BannerPrograms, DanceEvent, MovePart, award_banner_parts,
+    };
+    // The stand-in spawn runs no program, so the port's parts get one that
+    // waits at once.
+    const IDLE: [u16; 5] = [0xFFFF, 0, 0x0009, 100, 0x0008];
+    let programs = BannerPrograms {
+        miss: IDLE.to_vec(),
+        banner: IDLE.to_vec(),
+        star_left: IDLE.to_vec(),
+        star_right: IDLE.to_vec(),
+    };
     let Some((mut cpu, _, _)) = rig() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
@@ -353,11 +364,12 @@ fn the_effect_spawns_land_where_retail_lands_them() {
         let sprite = rng.next() as u16;
         let args = [cx as u32, cy as u32, u32::from(sprite), 0x801D_4A90];
         assert_eq!(cpu.call(SPAWN, &args), Stop::Returned);
-        let p = step_mark_effect_spawn(cx, cy, sprite);
+        let port = MovePart::spawn((cx, cy), sprite, &IDLE);
+        let (id, at, scale, _) = port.probe();
         let part = spawned.borrow()[0];
         assert_eq!(
             (part_of(&mut cpu, part.0), part.1),
-            ((p.x, p.y, p.sprite_id, 0), p.scale as u32),
+            ((at.0, at.1, id, 0), u32::from(scale)),
             "round {round}"
         );
 
@@ -367,14 +379,22 @@ fn the_effect_spawns_land_where_retail_lands_them() {
         spawned.borrow_mut().clear();
         let weight = rng.next() as u16;
         assert_eq!(cpu.call(BANNER, &[u32::from(weight)]), Stop::Returned);
-        let b = good_banner_spawn(weight);
         let parts: Vec<u32> = spawned.borrow().iter().map(|p| p.0).collect();
         let retail: Vec<_> = parts.iter().map(|&a| part_of(&mut cpu, a)).collect();
-        let port = vec![
-            (b.banner.x, b.banner.y, b.banner.sprite_id, 0),
-            (b.stars[0].x, b.stars[0].y, b.stars[0].sprite_id, b.weight),
-            (b.stars[1].x, b.stars[1].y, b.stars[1].sprite_id, b.weight),
-        ];
+        let ev = DanceEvent::Sequence {
+            points: 0,
+            weight: u32::from(weight),
+        };
+        let port: Vec<_> = award_banner_parts(&programs, ev, 0)
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let (id, at, scale, _) = p.probe();
+                // The banner keeps the spawn's scale, which the stand-in
+                // leaves unwritten; the stars' is the weight's store.
+                (at.0, at.1, id, if i == 0 { 0 } else { scale })
+            })
+            .collect();
         assert_eq!(retail, port, "round {round} weight {weight}");
     }
 }

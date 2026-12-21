@@ -75,6 +75,7 @@ rule a pixel difference comes from.
 | `retail`, `enhanced` | the retail rules, or the default enhancements |
 | `no_ssao`, `no_lighting`, `no_fog`, `no_fade`, `no_shadows` | `enhanced` with one pass off |
 | `psx_only`, `retail_only` | one of retail mode's two switches: rasterisation, or gameplay rules |
+| `psx_no_lighting`, `psx_no_ssao` | `psx_only` with one enhanced pass off |
 | `fog_bloom` | the two passes that are off by default, turned on |
 | `dusk`, `night` | enhanced lighting at a fixed time of day, which lights the lamps, windows and halos that `auto` leaves off in daylight |
 | `smaa`, `fxaa`, `taa`, `sharpen_vivid`, `bilinear`, `xbr` | one post pass or texture filter that is off by default |
@@ -133,6 +134,7 @@ Sony-derived and belongs in a scratch directory only.
 | `mei_house` | `town01` `P2[20]`, the shot of Mei's house whose tile window is held past its focus, for the widened modes |
 | `seru_XX`, `enemy_XX`, `walk_SCENE`, `cut_SCENE_N` | by the name's shape, no table row: a party cast of spell id `XX`, a `map01` monster's cast of it, a door entry and the walk, partition-2 record `N` played with its boxes paged |
 | `battle_menus` | a fight's round prompt, the command ring's Item window and its cursor, the empty Magic window, an item used |
+| `load_blank` | the pause menu's Load off a card with no save of the game's: the notice and the way out of it |
 | `menu_hold`, `shop_hold` | Down held on the pause menu's root list and on a shop's stock list: the cursor auto-repeat under a screen that owns its ticks |
 | `equip` | the pause menu's Equip row down a level at a time: the character picker, the slot browse with the worn item's panel beside each row, a slot's candidate list, and back out |
 | `fold_retock`, `fold_ropeway` | walk ground whose cells fold over themselves on screen, where each half interpolates its own corners: read under `--mode retail --threshold 4`, since a wrong half is one 5-bit step off |
@@ -143,9 +145,14 @@ Sony-derived and belongs in a scratch directory only.
 | `dolk2_audience`, `dream_light` | a cutscene beat armed by its scene record on both hosts (`--play-record P:R` natively, `debug_play_record` on the page): King Drake seated on his throne in the near buckets (`dolk2` `P2[7]`, flag `0x142` raised), the light Noa follows in her first dream (`dream` `P2[1]`) |
 | `door_beat` | `town01` with flag `0x226` raised and the player seated at Vahn's front door: the door spawns the measuring beat, whose own shot walks Vahn in behind the wall while the see-through-walls fade stands down (`field_occlusion::host_fade_arming`) |
 | `ed_bylon`, `ed_korout` | ending vignettes under their scripted shots; the picker lists no cutscene scene, so the page enters them from town01's |
+| `ed_walkaway`, `ed_doman` | the credits' walk out of Rim Elm (`map01` `P2[40]`: the Gate Bridge and its golden second deck) and the Usha laboratory, whose tube turns to the camera |
+| `koin6_walk`, `vozz_tree`, `vozz_tree_grown` | Sol Tower's rooms E, and East Voz Forest's Genesis Tree before and after its revival (flags `0x2AC`, `0x193`): placed objects that turn to the camera |
+| `conc3_ceremony` | Conkram's ceremony (`conc3` `P2[10]`), whose placed objects a script re-stages on other models |
 | `arts`, `save` | a fight on a cycle of command-ring and direction presses (Arts entry, a kill and its defeat fade); the pause menu's Save on the world map, through its confirm |
 | `overworld_sign`, `overworld_castle` | Karisto's placed actors: the fishing sign, and Zora's Floating Castle drifting over the player |
 | `slots`, `baka`, `dance`, `muscle`, `fishing` | each minigame from its picker entry (native: its key), and out on Start |
+| `baka_lost`, `baka_noa`, `baka_gala`, `baka_secret` | Baka Fighter past a match's end: a loss through GAME OVER, a win with Noa and with Gala through the tally to the next stage, the first secret challenger's announcement (`LEGAIA_SEAT_BAKA_SECRET` / `debug_seat_baka_secret`) |
+| `noa_sorrow`, `jou_heart` | Noa's lowered eyes in the held-button win pose; the heart's lightning in `jou` |
 | `late_*`, `late4_*`, `ladder_*` | a retail card save: the page lands it and writes an LGSF, the window resumes that file, so each also carries a save from one host to the other |
 | `slot_save` | a save the window wrote, resumed on both |
 | `pack_village`, `pack_tower`, `pack_menu` | a map of the sample expansion pack (`packs/sample`): the window's `--expansion --map` against the page's library load of the `.lxpack` the `asset` binary bundles (beside the engine, else the first `target/` profile that built one; a scene with none prints `NOT RUN`), and its map entry. The page enters over town01, as its pack library always does, and both seed one `rand()` stream around the entry |
@@ -213,6 +220,21 @@ screen primitives give the same result on both:
 | `baka`, `muscle` | `0.22%`, `0.01%` | `0.21%`, `0.01%` | the same tie rows |
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
+
+### Comparing the sound
+
+`--audio` compares the two mixes sample by sample. After every tick each host gives one tick of
+output, `735` stereo frames at 44.1 kHz: the window through `LEGAIA_CAPTURE_AUDIO_WAV`, and the page
+through its script-processor callback, which the run calls by hand. The page's volume sits on a gain
+node behind its mix and the window's inside it, so the page's samples are scaled by that gain first,
+and a tick counts as different past one unit of rounding. The summary line gives the ticks compared,
+the ticks with sound, and the first tick that differs.
+
+A hand-stepped page takes no wall time, so a voice clip the tick asked for has its sectors read
+before the tick's sound is taken.
+
+The `away_town` and `away_fight` scenes hide the tab and unfocus the window part way. The run fails
+if the page makes a sound meanwhile.
 
 ### What both hosts share
 

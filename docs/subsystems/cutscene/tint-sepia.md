@@ -260,13 +260,17 @@ palette entry, and idempotent over the rewritten rows, whose `max` channel is th
 [`psx_light.rs`](../../../crates/engine-render/src/psx_light.rs)):
 
 - each decoded texel word goes through the 5-bit law;
-- each non-neutral packet colour takes the `4C E6` curve of its `max` (`prologue_sepia_word`;
-  the page shader carries the twin);
+- each corner's baked colour word takes the `4C E6` curve of its `max` (`prologue_sepia_word`;
+  the page shader carries the twin) in the vertex stage, so the interpolation runs between
+  rewritten words, as the GPU's does. The curve starts `30` above black: run on the interpolated
+  colour it lost most of a ramp from `0` to `0x47`, the strips that darken the ground along each
+  rock;
 - a runtime-emitted packet keeps its colour: the draw-kind-4 sprite and default arms build their
   words at draw time from the node's `+0xA0` block, after the rewrite and outside the resident
   TMDs it walks, so their meshes carry `TSB_RUNTIME_PACKET_BIT` (`0x0800`) and both shaders skip
   the packet half for them (the caption quads' `0x7F7F7F` word drew amber without it);
-- exact-neutral words stay neutral (the ground tile kernel's runtime word);
+- a walk-ground cell keeps the neutral `0x80` its kernel emits. An authored `0x80` word does not:
+  it goes to `(98, 94, 42)`, as retail's rewrite takes it;
 - the view-depth cue ramp is inert;
 - the law reaches only a 4/8bpp prim whose CLUT base sits inside the two cycler rects
   (`palette_law_reaches`).
@@ -284,27 +288,14 @@ the same beat: the ground lands at `G/R 0.890` / `B/R 0.46..0.48` (retail `0.890
 (`Renderer::set_depth_cue_ramp`) still exist and are staged by the host, but the palette mode
 bypasses both while active.
 
-<a id="known-residual-far-geometry-reads-brighter"></a>
-### Far geometry brightness
+### Light-source rows
 
-Far geometry in the port reads brighter than retail's, because some packets that retail darkens
-are drawn neutral. On the villager-tableau region the far geometry (spires / wings) measures
-retail `B/R ≈ 0.15..0.16` / brightness `~51` against the engine's `B/R ≈ 0.27` / `~80`. A far prim
-drawn with a baked amber packet lands `B/R ≈ 0.44 × 0.44 ≈ 0.19` on both sides; the engine's
-excess is un-darkened **neutral** packets in the sampled region:
+A light-source row (rows 0/1 of `DAT_8007326C`, `byte1 = 0`) has no baked colour block, so the
+rewrite has no word of it to change: the mesh builder fills in `0x80`, and the shaders leave that
+word alone on a row tagged with TSB bit `0x0200`. Retail shades those rows with `NCCS` / `NCCT`
+against the GTE back colour ([light-source rows](../renderer/lighting.md#the-light-source-rows)),
+which `FUN_80043390` loads from `_DAT_8007B788` (`0x80043464..0x8004346C`); `opdeene`'s is
+`0x00202020`. Both play hosts shade them through `engine-field::field_lit_mesh`.
 
-- Lit-descriptor prims (rows 0/1 of `DAT_8007326C`, `byte1 = 0`, no baked colour block) are fed
-  neutral `0x80` by the mesh builder (`prim.colors...unwrap_or([128,128,128])` in
-  `crates/tmd/src/mesh/{color,vram}.rs`), so `palette_collapse_prim`'s neutral guard leaves them
-  un-graded.
-- The same guard leaves an authored word of exactly `(0x80, 0x80, 0x80)` neutral, which retail's
-  rewrite takes to `(98, 94, 42)`; the renderer cannot tell the two apart at the shader.
-- Retail draws those lit prims as [light-source rows](../renderer/lighting.md#the-light-source-rows):
-  `NCCS` / `NCCT` against the GTE back colour, which the per-prim dispatcher `FUN_80043390`
-  loads from `_DAT_8007B788` (`ctc2` to `RBK`/`GBK`/`BBK` at `0x80043464..0x8004346C`).
-  `opdeene`'s `0x00202020` is unusually dim, which is why the prologue shows the gap, and the
-  port's lack of distance culling widens the sampled far region.
-
-Both play hosts shade light-source rows through `engine-field::field_lit_mesh` (over
-`render-kernels::field_light`), replacing the builder's neutral `0x80`; the engine figures above are
-those prims at the neutral packet.
+The whole frame then stands on the capture: the villager tableau (`new_game_cutscene_intro_a`)
+holds `.999` of retail's pixels.

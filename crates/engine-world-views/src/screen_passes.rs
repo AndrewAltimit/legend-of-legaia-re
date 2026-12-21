@@ -174,18 +174,24 @@ impl<'a> HostView<'a> {
                 .as_ref()
                 .filter(|_| link_entries)
                 .map(|d| world.field_fx_view(d));
+            use legaia_engine_field::fog_particles::{FOG_MARGIN_EXTRA, FogQuad};
+            // A widened view also draws what the 4:3 screen test left out:
+            // the other halves of the pool's own sheets, whole, and the
+            // margin sheets, beside the display.
+            let (beside, margin, wide): (&[FogQuad], &[FogQuad], i32) = if extra > 0 {
+                let fog = &world.fog;
+                (&fog.beside_quads, &fog.margin_quads, FOG_MARGIN_EXTRA)
+            } else {
+                (&[], &[], 0)
+            };
+            let own = world.fog_quads().iter().chain(beside);
+            let pool = world.fog_quads().len() + beside.len();
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
-            let margin: &[legaia_engine_field::fog_particles::FogQuad] = if extra > 0 {
-                &world.fog.margin_quads
-            } else {
-                &[]
-            };
-            out.reserve(world.fog_quads().len() + 2 * margin.len());
-            let pool = world.fog_quads().len();
-            for (i, q) in world.fog_quads().iter().chain(margin).enumerate() {
+            out.reserve(pool + 2 * margin.len());
+            for (i, q) in own.chain(margin).enumerate() {
                 let Some(q) = (match &reproject {
-                    Some(v) => q.reproject(v),
+                    Some(v) => q.reproject(v, wide),
                     None => Some(*q),
                 }) else {
                     continue;
@@ -547,7 +553,8 @@ pub fn move_fx_streak_prims(
     use legaia_render_kernels::screen_prim::CornerDepth;
     let anchor = |p: [f32; 3]| {
         let clip = *mvp * glam::Vec4::new(p[0], p[1], p[2], 1.0);
-        (by_link && clip.w > 1e-4).then(|| CornerDepth::new([clip.z / clip.w; 4]))
+        (by_link && clip.w > 1e-4)
+            .then(|| CornerDepth::new([clip.z / clip.w; 4]).with_scene_key(clip.w))
     };
     let mut out = Vec::new();
     let mut push = |quads: Vec<legaia_render_kernels::afterimage::AfterimageQuad>,
@@ -725,7 +732,8 @@ fn cast_ribbon_prims_at(
         // arm 7's framing, deep behind the arm-8 close-up's shell, and
         // retail's first arm-8 frame shows none of its bolts.
         if let Some((_, w)) = built {
-            depth = (w > 1e-4).then(|| CornerDepth::new([ribbon_link_depth(w); 4]));
+            depth =
+                (w > 1e-4).then(|| CornerDepth::new([ribbon_link_depth(w); 4]).with_scene_key(w));
         }
         let quads = match (built.map(|(q, _)| q), seed) {
             (Some(built), _) => built.clone(),

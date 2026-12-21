@@ -321,9 +321,11 @@ impl PlayWindowApp {
 
     /// Clip the pause menu's draws to the stage: a parked or sliding window
     /// would show in a wide surface's margins (the page clips the same).
+    /// `owners` names each draw's window (`PauseScreenCarry::owners`).
     pub(super) fn clip_pause_menu_to_stage(
         &self,
         draws: &mut [legaia_engine_ui::TextDraw],
+        owners: &[Option<[i32; 4]>],
         surface_w: u32,
         surface_h: u32,
     ) {
@@ -336,7 +338,7 @@ impl PlayWindowApp {
         if self.pause_menu_placed_by_window(surface_w, surface_h) {
             let windows = self.pause_menu_windows(surface_w, surface_h);
             legaia_engine_ui::pause_menu::clip_to_stage_by_window(
-                draws, origin, scale, &rects, &windows,
+                draws, origin, scale, &rects, &windows, owners,
             );
         } else {
             let side = if self.pause_save_screen_up() {

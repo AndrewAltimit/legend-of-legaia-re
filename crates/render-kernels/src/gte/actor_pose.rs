@@ -107,16 +107,20 @@ fn pose_bones_into(
     bones: &[([i16; 3], [i16; 3])],
     out: &mut Vec<ActorGteBone>,
 ) {
-    out.extend(bones.iter().map(|&(t, r)| {
-        let angle = |a: i16| (a as u16) & 0xFFF;
-        ActorGteBone {
-            rot: rot
-                .mul(&GteMat3::rot_z_psx(angle(r[2])))
-                .mul(&GteMat3::rot_y_psx(angle(r[1])))
-                .mul(&GteMat3::rot_x_psx(angle(r[0]))),
-            tr: mvmva(rot, tr, t),
-        }
-    }));
+    out.extend(bones.iter().map(|&b| pose_bone(rot, tr, b)));
+}
+
+/// One bone of [`pose_bones_into`]: its rotation composed on `rot`, its
+/// translation through `rot` and `tr`.
+fn pose_bone(rot: &GteMat3, tr: [i32; 3], (t, r): ([i16; 3], [i16; 3])) -> ActorGteBone {
+    let angle = |a: i16| (a as u16) & 0xFFF;
+    ActorGteBone {
+        rot: rot
+            .mul(&GteMat3::rot_z_psx(angle(r[2])))
+            .mul(&GteMat3::rot_y_psx(angle(r[1])))
+            .mul(&GteMat3::rot_x_psx(angle(r[0]))),
+        tr: mvmva(rot, tr, t),
+    }
 }
 
 /// A posed field actor's vertices placed through the GTE's integer pipeline
@@ -296,6 +300,19 @@ impl ActorGtePlace {
         self.world_of_eye(b.eye_point(v))
     }
 
+    /// The `SXY` word `RTPS` writes for the whole eye point `e` in a battle:
+    /// `IR1` / `IR2` and `SZ` saturated, the GTE's own divide, `SX` / `SY`
+    /// held to eleven bits.
+    pub fn battle_screen_point(&self, e: [i32; 3]) -> [i32; 2] {
+        /// `OFX` / `OFY` of a battle's drawing environment.
+        const CENTRE: [i64; 2] = [160, 114];
+        let q = super::gte_divide(self.gte.h, e[2].clamp(0, 0xFFFF) as u16).0;
+        std::array::from_fn(|k| {
+            let ir = i64::from(e[k].clamp(-0x8000, 0x7FFF));
+            (CENTRE[k] + ((ir * q) >> 16)).clamp(-1024, 1023) as i32
+        })
+    }
+
     /// The eye-space translation of a body at world position `pos` (raw, Y
     /// down): the node's `+0x2C..+0x34` ([`actor_eye_translation`]).
     pub fn eye_translation(&self, pos: [f32; 3]) -> [i32; 3] {
@@ -399,6 +416,27 @@ impl ActorGtePlace {
                 }
             }
         }
+    }
+
+    /// The GTE state of one object of a node in the keyframe-mesh mode
+    /// (`+0x5A == 6`): `FUN_8001B964` composes the camera and the node's
+    /// rotation first, scales the product's columns by `+0x72`
+    /// (`0x8001B9D0..0x8001BABC`), then poses each object on it
+    /// (`FUN_8001BE80`, steps 3 and 4 of the module note). `pose` is the
+    /// object's `(translation, angles)` entry.
+    pub fn posed_node(
+        &self,
+        flags: u16,
+        pos: [f32; 3],
+        rot: [f32; 3],
+        scale: u16,
+        pose: ([i16; 3], [i16; 3]),
+    ) -> ActorGteBone {
+        let mut n = self.node(flags, pos, rot, 0x1000);
+        if scale != 0x1000 {
+            n.rot = scale_matrix_columns(&n.rot, [i32::from(scale); 3]);
+        }
+        pose_bone(&n.rot, n.tr, pose)
     }
 
     /// The corners of a node's mesh where its [`Self::node`] state puts them,
@@ -895,6 +933,28 @@ mod tests {
         let n = place.node(0x400, [3.0, -5.0, 100.0], [0.0; 3], 0x800);
         assert_eq!(n.tr, [12, -20, 400]);
         assert_eq!(n.rot.m, [[0x2000, 0, 0], [0, 0x2000, 0], [0, 0, 0x2000]]);
+    }
+
+    /// An object on its rest pose is the node itself, and a moved one's
+    /// translation goes through the scaled matrix in whole units.
+    #[test]
+    fn a_posed_object_is_composed_on_the_node() {
+        let place = ActorGtePlace::battle(&battle_pose());
+        let (pos, rot) = ([200.0, -40.0, -300.0], [0.0, 1.1, 0.0]);
+        let plain = place.node(0, pos, rot, 0x1000);
+        let rest = place.posed_node(0, pos, rot, 0x1000, ([0; 3], [0; 3]));
+        assert_eq!(rest.tr, plain.tr);
+        assert_eq!(rest.rot.m, plain.rot.m);
+        let t = [64i16, -32, 16];
+        let moved = place.posed_node(0, pos, rot, 0x800, (t, [0; 3]));
+        for r in 0..3 {
+            let want: i64 = (0..3)
+                .map(|c| i64::from(plain.rot.m[r][c]) * i64::from(t[c]) / 2)
+                .sum::<i64>()
+                >> 12;
+            let got = i64::from(moved.tr[r] - plain.tr[r]);
+            assert!((got - want).abs() <= 1, "row {r}: {got} against {want}");
+        }
     }
 
     /// Placed corners go back through the camera onto the GTE's own eye

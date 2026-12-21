@@ -20,6 +20,7 @@ This page covers what a module is, the list of modules, and how an action reache
 | [Notes: summon-creature directors](cast-module/notes-summon-creatures.md) | What the evolved and high summons share, then one section per creature. |
 | [Notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md) | How the summon directors create effects, then Horn, Gilium, Palma, Mule and Juggernaut. |
 | [Notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md) | Rules the monster casts share, then Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle. |
+| [Notes: Seru films on retail's steps](cast-module/notes-seru-films.md) | Which arms of the player's Seru films scored low against the recordings, and whether the port, the recording or the comparison was the cause. |
 | [Notes: enemy cell stagers and late monster casts](cast-module/notes-enemy-casts-late.md) | The enemy cells' stagers, Cross Beam, Scythe Wind, Chaos Flare, Fatal Decision, Terror Scream, Death Game and Evil Seru Magic. |
 | [Camera](cast-module/camera.md) | The two camera kernels, the summon-band camera and the capture band's spawns. |
 | [The capture-band camera](cast-module/camera-capture-band.md) | Capture-band framings, row sweeps and the names of the split casts. |
@@ -29,6 +30,23 @@ This page covers what a module is, the list of modules, and how an action reache
 | [The port's presentation calls](cast-module/port-presentation.md) | The presentation calls the port makes for each module. |
 | [The port's spawn reports and stagers](cast-module/port-spawns.md) | Spawn reports and the module stagers the port runs. |
 | [Speed controls and measured arm timing](cast-module/timing.md) | The port's cast speed controls and the arm timing measured against retail. |
+
+### Notes by spell
+
+The notes are grouped by the module's PROT number. By name:
+
+- **Summons and Seru:** [Aluru](cast-module/notes-summon-holds.md#prot-0916-aluru), [Barra](cast-module/notes-summon-creatures.md#barras-victim), [Gilium](cast-module/notes-summon-spawns.md#gilium), [Gizam](cast-module/notes-seru.md#prot-0906-gizam),
+  [Gola Gola](cast-module/notes-summon-creatures.md#gola-gola), [Horn](cast-module/notes-summon-spawns.md#horn), [Iota](cast-module/notes-summon-creatures.md#slippery-and-iota), [Jedo](cast-module/notes-summon-creatures.md#jedo),
+  [Juggernaut](cast-module/notes-summon-spawns.md#juggernaut), [Kemaro](cast-module/notes-summon-creatures.md#kemaro), [Meta, Terra, Ozma](cast-module/notes-summon-creatures.md#meta-terra-and-ozma), [Mule](cast-module/notes-summon-spawns.md#mule),
+  [Mushura](cast-module/notes-summon-creatures.md#mushura), [Nighto](cast-module/notes-seru-late.md#prot-0907-nighto), [Palma](cast-module/notes-summon-spawns.md#palma), [Puera](cast-module/notes-summon-holds.md#puera),
+  [Slippery](cast-module/notes-summon-holds.md#prot-0920-slippery), [Spoon](cast-module/notes-summon-creatures.md#spoon), [Swordie](cast-module/notes-seru-late.md#prot-0910-swordie), [Theeder](cast-module/notes-seru.md#prot-0904-theeder),
+  [Vera](cast-module/notes-seru.md#prot-0905-vera), [Viguro](cast-module/notes-seru-late.md#prot-0909-viguro), [Zenoir](cast-module/notes-seru-late.md#prot-0908-zenoir).
+- **Monster attacks and items:** [Bloody Horns](cast-module/notes-enemy-casts.md#prot-0952-bloody-horns), [Chaos Flare](cast-module/notes-enemy-casts-late.md#prot-0951-chaos-flare), [Cross Beam](cast-module/notes-enemy-casts-late.md#prot-0948-cross-beam), [Curse](cast-module/notes-enemy-casts.md#prot-0943-curse),
+  [Death Game](cast-module/notes-enemy-casts-late.md#prot-0957-death-game), [Earthquake](cast-module/notes-enemy-casts.md#prot-0935-earthquake), [Element Change, Rogue Wind / Thunder / Flame](cast-module/notes-enemy-casts.md#prot-0964-element-change-rogue-wind--thunder--flame), [Evil Seru Magic](cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic),
+  [Fatal Decision](cast-module/notes-enemy-casts-late.md#prot-0954-fatal-decision), [Genocidal Cannon](cast-module/notes-enemy-casts-late.md#prot-0963-genocidal-cannon), [Kiss of Death](cast-module/notes-enemy-casts.md#prot-0955-kiss-of-death), [Paralyzing Wave, Water Hazard](cast-module/notes-enemy-casts.md#prot-0956-paralyzing-wave-and-water-hazard),
+  [Power Up](cast-module/notes-enemy-casts.md#prot-0942-power-up), [Scythe Wind](cast-module/notes-enemy-casts-late.md#prot-0951-scythe-wind), [Shadow Break, Rolling Flare](cast-module/notes-enemy-casts-late.md#prot-0950-shadow-break-and-rolling-flare), [Spikefish Flute](cast-module/notes-summon-holds.md#prot-0925-the-spikefish-flute),
+  [Stone Circle](cast-module/notes-enemy-casts.md#prot-0941-stone-circle-0xb9), [Terror Scream](cast-module/notes-enemy-casts-late.md#prot-0955-terror-scream), [Ultimate Rave](cast-module/notes-summon-holds.md#prot-0924-ultimate-rave), [Water Crystals](cast-module/notes-enemy-casts.md#prot-0949-water-crystals),
+  [White Shield, Power Charge, Melt Spray](cast-module/notes-enemy-casts-late.md#prot-0955-white-shield-power-charge-melt-spray), [Windhash](cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash).
 
 Related pages:
 
@@ -294,6 +312,7 @@ Per-module notes, grouped by family:
 - [Module notes: summon-creature directors](cast-module/notes-summon-creatures.md)  - what the evolved and high summons share, then one section per creature.
 - [Module notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md)  - how the summon directors create effects, then Horn, Gilium, Palma, Mule and Juggernaut.
 - [Module notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md)  - rules the monster casts share, then Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle.
+- [Module notes: Seru films on retail's steps](cast-module/notes-seru-films.md) - which arms of the Seru films scored low, and whether the port, the recording or the comparison was the cause.
 - [Module notes: enemy cell stagers and late monster casts](cast-module/notes-enemy-casts-late.md) - the enemy cells' stagers, Cross Beam, Scythe Wind, Chaos Flare, Fatal Decision, Terror Scream, Death Game and Evil Seru Magic.
 
 ## Camera

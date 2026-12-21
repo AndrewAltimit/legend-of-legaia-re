@@ -281,8 +281,8 @@ world must not advance under it. The arm's kernel
 (`BootSession::step_name_entry_frame`, the same one `BootSession::tick` runs
 for every other driver) routes the edge, passes the display frame (the caret
 blinks, and the camera mover keeps gliding as retail's does around the prompt
-actor) and runs the camera half; the arm then steps the party-HUD kernel.
-Nothing else in the list has a reader that changes while the overlay owns the
+actor), runs the camera half and routes the prompt's cues; the arm then steps
+the audio frame that sounds them and the party-HUD kernel. Nothing else in the list has a reader that changes while the overlay owns the
 pad.
 """
 skips = [
@@ -303,7 +303,6 @@ skips = [
     "tick_fishing_banners",
     "tick_minigame_extras",
     "tick_muscle_arts_list_slide",
-    "tick_sfx",
     "tick_world_effects",
 ]
 

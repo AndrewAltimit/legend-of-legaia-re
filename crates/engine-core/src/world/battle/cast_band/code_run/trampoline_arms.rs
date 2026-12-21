@@ -10,15 +10,15 @@ impl World {
     /// [`legaia_engine_cast::cast_arm_ticks::CastArmExtState`] carries, lifted
     /// off one actor slot.
     ///
-    /// Three of them have an engine home: `+0x150` is the actor's live MP,
+    /// Four of them have an engine home: `+0x150` is the actor's live MP,
     /// `+0x152` its max MP (zeroed by PROT 0943's Lapis Wave, read back by
-    /// the HUD, the MP-restore clamps and the validator) and `+0x172` its max
-    /// HP. The other two do not, and the reason is that no routine in PROT
-    /// 0903..0966 reads them back - `+0x178` (where PROT 0943's drain stashes
-    /// the old working MP) is write-only in the band, and `+0x1F3` sits one
-    /// byte past the end of the engine's `+0x1DF..+0x1F2` action-parameter
-    /// window. They round-trip through the view for the tick's own
-    /// arithmetic and are dropped here.
+    /// the HUD, the MP-restore clamps and the validator), `+0x172` its max
+    /// HP and `+0x178` the MP readout's accumulator, which Lapis Wave seeds
+    /// with the MP it takes (`0x801F6CF4..0x801F6CFC`) so the party anim tick
+    /// runs the boxes' figures down a quarter a pass. `+0x1F3` sits one byte
+    /// past the end of the engine's `+0x1DF..+0x1F2` action-parameter window
+    /// and no routine in PROT 0903..0966 reads it back: it round-trips
+    /// through the view for the tick's own arithmetic and is dropped here.
     pub(in crate::world::battle::cast_band) fn cast_arm_ext_state(
         &self,
         slot: u8,
@@ -30,13 +30,13 @@ impl World {
         CastArmExtState {
             mp: a.battle.mp,
             mp_base: a.battle.mp_max,
-            mp_stash: 0,
+            mp_stash: a.battle.last_mp_cost,
             max_hp: a.battle.max_hp,
             reaction_extra: 0,
         }
     }
 
-    /// Write back the three fields of [`Self::cast_arm_ext_state`] the engine
+    /// Write back the four fields of [`Self::cast_arm_ext_state`] the engine
     /// actually carries.
     pub(in crate::world::battle::cast_band) fn write_cast_arm_ext_state(
         &mut self,
@@ -48,6 +48,7 @@ impl World {
         };
         a.battle.mp = st.mp;
         a.battle.mp_max = st.mp_base;
+        a.battle.last_mp_cost = st.mp_stash;
         a.battle.max_hp = st.max_hp;
     }
 

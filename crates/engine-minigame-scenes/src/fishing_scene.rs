@@ -33,7 +33,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use legaia_actor_formats::player_anm::PlayerAnmBundle;
+use crate::venue_link::{VenueLink, VenueRunSpan};
+use legaia_actor_formats::player_anm::{BoneTransform, PlayerAnmBundle, blend_bone_transform};
 use legaia_actor_formats::{character_pack, field_char_textures};
 use legaia_engine_camera::psx_camera::FieldCameraView;
 use legaia_scene_formats::field_objects::FLAG_PLACED;
@@ -55,6 +56,8 @@ struct Body {
     flat: Vec<u8>,
     oids: Vec<u32>,
     frames: Vec<Vec<[i32; 6]>>,
+    /// The clip header's blend gate ([`sample_keys`]).
+    blends: bool,
     /// The cursor's step a vsync of game time: the clip rate `+0x6A` through
     /// the clip header's gate (`legaia_engine_vm::actor_tick::clip_step`).
     step: u16,
@@ -69,6 +72,8 @@ pub struct FishingSceneAssets {
     /// The walk ground baked into `env` and its first vertex there, kept for
     /// the per-frame swell (its corner tiers).
     ground: Option<(usize, legaia_scene_formats::field_objects::WalkHeightfield)>,
+    /// The map cells that stand on the water's tiers.
+    afloat: Vec<AfloatCell>,
     bodies: Vec<Body>,
     /// The ten landed-fish bodies ([`crate::fishing_catch`]).
     catch: crate::fishing_catch::CatchBodies,
@@ -131,6 +136,39 @@ pub(crate) fn clip_frames(
     )
 }
 
+/// The keys a clip's `cursor` (`+0x68`, sixteenths of a frame) poses: the
+/// frame it names, blended toward the next one - past the last, the first -
+/// where the clip header gates it, as `FUN_8001BE80` samples every field body
+/// ([`PlayerAnmBundle::sample_bone`]).
+///
+/// REF: FUN_8001BE80
+fn sample_keys(frames: &[Vec<[i32; 6]>], blends: bool, cursor: u32) -> Option<Vec<[i32; 6]>> {
+    let at = (cursor >> 4) as usize % frames.len().max(1);
+    let cur = frames.get(at)?;
+    let frac = (cursor & 0xF) as i32;
+    if !blends || frac == 0 {
+        return Some(cur.clone());
+    }
+    let next = &frames[(at + 1) % frames.len()];
+    let bone = |k: [i32; 6]| BoneTransform {
+        t_x: k[0],
+        t_y: k[1],
+        t_z: k[2],
+        r_x: k[3],
+        r_y: k[4],
+        r_z: k[5],
+    };
+    Some(
+        cur.iter()
+            .zip(next)
+            .map(|(&a, &b)| {
+                let t = blend_bone_transform(bone(a), bone(b), frac);
+                [t.t_x, t.t_y, t.t_z, t.r_x, t.r_y, t.r_z]
+            })
+            .collect(),
+    )
+}
+
 /// ANM record `rec`'s step gate: whether its header scales the step and the
 /// divisor it scales by (clip byte `+6`), as `FUN_800204F8` reads them.
 fn clip_gate(anm: &PlayerAnmBundle, rec: usize) -> (bool, u8) {
@@ -160,9 +198,15 @@ fn frame0_offsets(
 }
 
 impl FishingSceneAssets {
-    /// Decode the pond off `index`. `None` when the venue scene does not
+    /// Decode the pond off `index`. `cell_cue_far` is
+    /// [`crate::fishing_venue::FishingVenue::cell_cue_far`]. `None` when the venue scene does not
     /// resolve on this image.
-    pub fn load(index: &ProtIndex, venue: usize, party_equip: [u8; 3]) -> Option<Self> {
+    pub fn load(
+        index: &ProtIndex,
+        venue: usize,
+        party_equip: [u8; 3],
+        cell_cue_far: u8,
+    ) -> Option<Self> {
         let scene = Scene::load(index, FISHING_VENUE_SCENE).ok()?;
         // The boot-resident atlas (raw entry 0 of the system UI bundle): the
         // lure and ripple rings sample its page (`(960, 256)`) and CLUT row
@@ -180,7 +224,8 @@ impl FishingSceneAssets {
         )
         .ok()?;
         let anm = legaia_engine_scene::npc_catalog::scene_anm_bundle(&scene);
-        let (env, env_flat, ground) = bake_env(index, &scene, &res, anm.as_ref(), venue);
+        let (env, env_flat, ground, afloat) =
+            bake_env(index, &scene, &res, anm.as_ref(), venue, cell_cue_far);
         if env.indices.is_empty() {
             return None;
         }
@@ -255,6 +300,7 @@ impl FishingSceneAssets {
                 flat,
                 oids,
                 frames,
+                blends: gate.0,
                 step,
             });
         }
@@ -264,6 +310,7 @@ impl FishingSceneAssets {
             env,
             env_flat,
             ground,
+            afloat,
             bodies,
             catch,
             vram,
@@ -280,6 +327,29 @@ impl FishingSceneAssets {
 /// objects + terrain tiles (coplanar-ranked, as every host ranks a field)
 /// and the walk ground, sunk under the authored floor art. The ground comes
 /// back too, with its first vertex in the mesh, for the per-frame swell.
+/// A decoration cell whose corner block touches a tier other than `0`: its
+/// height is the mean of the four tiles' rungs (`0x801F6FC8..0x801F7040`),
+/// read off the live ladder each frame, so a cell on the swell's rungs rides
+/// the water (Buma's reed). `base` and `count` are its vertices in the baked
+/// map.
+struct AfloatCell {
+    base: usize,
+    count: usize,
+    corners: [u8; 4],
+}
+
+impl AfloatCell {
+    /// The cell's floor under `ladder`, the sum over four toward zero.
+    fn floor(&self, ladder: &[i16; 16]) -> i32 {
+        let sum: i32 = self
+            .corners
+            .iter()
+            .map(|&n| i32::from(ladder[usize::from(n & 0xF)]))
+            .sum();
+        sum / 4
+    }
+}
+
 #[allow(clippy::type_complexity)]
 fn bake_env(
     index: &ProtIndex,
@@ -287,14 +357,18 @@ fn bake_env(
     res: &SceneResources,
     anm: Option<&PlayerAnmBundle>,
     venue: usize,
+    cell_cue_far: u8,
 ) -> (
     VramMesh,
     Vec<u8>,
     Option<(usize, legaia_scene_formats::field_objects::WalkHeightfield)>,
+    Vec<AfloatCell>,
 ) {
     use legaia_engine_scene::field_env;
     let env_tmds = field_env::env_pack_tmd_indices(scene, res);
-    let floor_lut = scene.field_floor_height_lut(index).ok().flatten();
+    // The venue's own heights, not the scene's table: the floor pass and the
+    // cell sweep both read the ladder the setup stages (`0x1F80035C`).
+    let floor_lut = Some(crate::fishing_venue::setup_floor_lut());
     let binds = scene.field_object_binds(index).ok().flatten();
     // The floor pass `FUN_801D6BBC` spawns the unbound placed records only
     // inside the box the setup state latches at the venue's anchor tile (`jal
@@ -355,8 +429,9 @@ fn bake_env(
 
     let mut out = empty_mesh();
     let mut flat_out = Vec::new();
+    let mut afloat = Vec::new();
     let mut built: HashMap<(usize, u8), (VramMesh, Vec<u8>)> = HashMap::new();
-    for draw in placements.iter().chain(terrain.iter()) {
+    for (i, draw) in placements.iter().chain(terrain.iter()).enumerate() {
         let Some(rtmd) = res.tmds.get(draw.res_tmd) else {
             continue;
         };
@@ -378,9 +453,38 @@ fn bake_env(
                 }
             });
         let lift = lifts.get(draw).copied().unwrap_or([0.0; 3]);
+        if let Some(corners) = draw.floor.corners.filter(|c| c.iter().any(|&n| n != 0))
+            && i >= placements.len()
+        {
+            afloat.push(AfloatCell {
+                base: out.positions.len(),
+                count: mesh.positions.len(),
+                corners,
+            });
+        }
         let mut placed = mesh.clone();
         for p in &mut placed.positions {
             *p = draw.place_point(*p, lift);
+        }
+        // ... and draws a record whose colour word has a bit in its top byte
+        // under the raised cue, as the hall does: a placed object toward its
+        // actor's own `0x808080`, a cell toward the departure's word.
+        let far = if i < placements.len() {
+            crate::dance_venue::VENUE_CUE_FAR
+        } else {
+            cell_cue_far
+        };
+        if !legaia_tmd::mesh::coplanar_nudge() && crate::dance_venue::venue_draw_cue_raised(draw) {
+            let mut cued = flat.clone();
+            for px in cued.as_chunks_mut::<4>().0 {
+                let c = crate::dance_venue::raised_cue_colour([px[0], px[1], px[2]], far);
+                px[..3].copy_from_slice(&c);
+            }
+            for c in &mut placed.colors {
+                *c = crate::dance_venue::raised_cue_colour(*c, far);
+            }
+            append(&mut out, &mut flat_out, &placed, &cued);
+            continue;
         }
         append(&mut out, &mut flat_out, &placed, flat);
     }
@@ -409,7 +513,7 @@ fn bake_env(
         out.indices.extend(hf.indices.iter().map(|i| i + base));
         ground = Some((base as usize, hf));
     }
-    (out, flat_out, ground)
+    (out, flat_out, ground, afloat)
 }
 
 /// The pond ground's drawn positions under the venue's live floor-height
@@ -449,6 +553,23 @@ const SKY_OFY: f32 = legaia_engine_camera::projection::GTE_OFY;
 /// any venue geometry, inside the projection's far plane, the clear colour
 /// behind the strip.
 const SKY_DEPTH: f32 = 400_000.0;
+/// The strip's depth in PSX mode, whose frame links by entry: word `0x400` of
+/// the ordering table (`FUN_801D24EC`), an entry `32` `SZ` deep and a port
+/// unit six. Ground past it paints under the strip, as retail's does.
+const SKY_LINK_DEPTH: f32 = (0x400 as f32 + 0.5) * 32.0 / 6.0;
+/// The strip's quads.
+const SKY_STRIP_QUADS: usize = 6;
+
+/// A strip corner in world coordinates, at the depth the frame draws it. PSX
+/// mode floors a projection to the pixel, so the corner aims at the middle of
+/// the one the packet names.
+fn sky_corner(view: &FieldCameraView, p: [f32; 2]) -> [f32; 3] {
+    if legaia_engine_camera::psx_camera::fixed_point() {
+        unproject(view, p[0] + 0.5, p[1] + 0.5, SKY_LINK_DEPTH)
+    } else {
+        unproject(view, p[0], p[1], SKY_DEPTH)
+    }
+}
 const SKY_CLEAR_DEPTH: f32 = 450_000.0;
 
 /// One screen-space backdrop quad: corners in retail 320x240 screen pixels
@@ -479,7 +600,11 @@ pub struct SkyQuad {
 /// `yaw_units` the camera yaw global (`-((facing + 0x800) & 0xFFF)`).
 ///
 /// PORT: FUN_801d24ec
-pub fn sky_quads(view: &FieldCameraView, lead_x: i16, yaw_units: i16) -> [SkyQuad; 6] {
+pub fn sky_quads(
+    view: &FieldCameraView,
+    lead_x: i16,
+    yaw_units: i16,
+) -> [SkyQuad; SKY_STRIP_QUADS] {
     sky_quads_stored(view, -i32::from(lead_x), yaw_units)
 }
 
@@ -492,7 +617,7 @@ pub fn sky_quads_stored(
     view: &FieldCameraView,
     focus_x_stored: i32,
     yaw_units: i16,
-) -> [SkyQuad; 6] {
+) -> [SkyQuad; SKY_STRIP_QUADS] {
     // The horizon point, projected with the yaw zeroed.
     let flat = FieldCameraView { yaw: 0.0, ..*view };
     let ahead = [flat.focus[0], flat.focus[1], flat.focus[2] + 4096.0];
@@ -527,7 +652,7 @@ pub fn sky_positions_split(
 ) -> Vec<[f32; 3]> {
     let mut out = sky_positions_clear(view).to_vec();
     for q in sky_quads_stored(strip, focus_x_stored, yaw_units) {
-        out.extend(q.xy.map(|p| unproject(view, p[0], p[1], SKY_DEPTH)));
+        out.extend(q.xy.map(|p| sky_corner(view, p)));
     }
     out
 }
@@ -537,7 +662,12 @@ pub fn sky_positions_split(
 /// (`0x801D2588..0x801D2688`). `focus_x_stored` is the camera's stored focus
 /// word `_DAT_80089118`, `yaw_units` the saved yaw global `_DAT_8007B792`.
 // PORT: FUN_801d24ec
-pub fn sky_strip(sx: i32, sy: i32, focus_x_stored: i32, yaw_units: i16) -> [SkyQuad; 6] {
+pub fn sky_strip(
+    sx: i32,
+    sy: i32,
+    focus_x_stored: i32,
+    yaw_units: i16,
+) -> [SkyQuad; SKY_STRIP_QUADS] {
     let biased = if focus_x_stored < 0 {
         focus_x_stored + 0x3F
     } else {
@@ -610,7 +740,7 @@ pub fn sky_mesh(view: &FieldCameraView, lead_x: i16, yaw_units: i16) -> (VramMes
         let n = legaia_engine_field::packet_color::NEUTRAL;
         push(
             &mut m,
-            q.xy.map(|p| unproject(view, p[0], p[1], SKY_DEPTH)),
+            q.xy.map(|p| sky_corner(view, p)),
             q.uv,
             // A `POLY_FT4` (`0x2C`).
             [q.clut, q.tpage | legaia_tmd::mesh::TSB_FLAT_QUAD_BIT],
@@ -636,7 +766,7 @@ fn sky_positions_clear(view: &FieldCameraView) -> [[f32; 3]; 4] {
 pub fn sky_positions(view: &FieldCameraView, lead_x: i16, yaw_units: i16) -> Vec<[f32; 3]> {
     let mut out = sky_positions_clear(view).to_vec();
     for q in sky_quads(view, lead_x, yaw_units) {
-        out.extend(q.xy.map(|p| unproject(view, p[0], p[1], SKY_DEPTH)));
+        out.extend(q.xy.map(|p| sky_corner(view, p)));
     }
     out
 }
@@ -656,12 +786,22 @@ pub struct FishingScene {
     /// The triangles whose first vertex is textured / untextured.
     pub textured_indices: Vec<u32>,
     pub untextured_indices: Vec<u32>,
+    /// Where each stretch of `indices` links in PSX mode, in retail's link
+    /// order: the sky strip (its six packets lead the frame's arena, at word
+    /// `0x400` of the table), the three bodies ten buckets nearer than their
+    /// corners, the map's objects, its ground (the emitter runs no `NCLIP`),
+    /// and the clear-colour plate behind it all. Read off
+    /// `minigame_fishing_retail_shore_displayed`'s table, where every packet
+    /// of the bodies sits ten entries under its corners' mean.
+    pub link_runs: Vec<VenueRunSpan>,
     /// The venue camera this frame draws under.
     pub camera: FieldCameraView,
     /// Vertex offset of each body.
     pub bases: Vec<usize>,
     /// Vertex offset of the backdrop ([`sky_mesh`]), the last span.
     pub sky_base: usize,
+    /// Vertex offset of the map span.
+    env_base: usize,
     /// Vertex offset and count of the walk ground inside the map span - the
     /// vertices the pond swell moves each frame (`(0, 0)` with no ground).
     pub ground_span: (usize, usize),
@@ -787,7 +927,8 @@ impl FishingSurface {
             if self.failed {
                 return None;
             }
-            match FishingSceneAssets::load(index, venue, party_equip) {
+            match FishingSceneAssets::load(index, venue, party_equip, mg.fishing_venue.cell_cue_far)
+            {
                 Some(a) => {
                     self.assets = Some(Arc::new(a));
                     self.generation = self.generation.wrapping_add(1);
@@ -827,6 +968,7 @@ impl FishingSurface {
                 bases.push(m.positions.len());
                 append(&mut m, &mut flat, &b.mesh, &b.flat);
             }
+            let body_tris = m.indices.len() / 3;
             let (catch_mesh, catch_flat, spans) = assets.catch.combined();
             let catch_base = m.positions.len();
             append(&mut m, &mut flat, &catch_mesh, &catch_flat);
@@ -844,12 +986,34 @@ impl FishingSurface {
             let cam = venue_camera_view(seats[0].x, 0, seats[0].z, seats[0].facing);
             let (sky, sky_flat) = sky_mesh(&cam, seats[0].x, fa_yaw(seats[0].facing));
             append(&mut m, &mut flat, &sky, &sky_flat);
+            // Link order: the sky strip moves from the tail, behind its
+            // plate, to the front; the plate stays last.
+            let strip = SKY_STRIP_QUADS * 2;
+            let rest = m.indices.len() / 3 - body_tris - strip - 2;
+            let ground_tris = assets
+                .ground
+                .as_ref()
+                .map_or(0, |(_, hf)| hf.indices.len() / 3);
+            m.indices.rotate_right(strip * 3);
+            let is_textured =
+                |t: &[u32; 3]| flat.get(t[0] as usize * 4 + 3).is_some_and(|&a| a != 0);
+            let link_runs = VenueRunSpan::cut(
+                &m.indices,
+                &[
+                    (VenueLink::Mean, true, strip),
+                    (VenueLink::Near, false, body_tris),
+                    (VenueLink::Mean, false, rest - ground_tris),
+                    (VenueLink::Mean, true, ground_tris),
+                    (VenueLink::DeepEnd, true, 2),
+                ],
+                is_textured,
+            );
             let (mut tex, mut untex) = (Vec::new(), Vec::new());
             for t in m.indices.as_chunks::<3>().0 {
-                let textured = flat.get(t[0] as usize * 4 + 3).is_some_and(|&a| a != 0);
-                if textured { &mut tex } else { &mut untex }.extend_from_slice(t);
+                if is_textured(t) { &mut tex } else { &mut untex }.extend_from_slice(t);
             }
             FishingScene {
+                link_runs,
                 positions: m.positions,
                 uvs: m.uvs,
                 cba_tsb: m.cba_tsb,
@@ -861,6 +1025,7 @@ impl FishingSurface {
                 camera: cam,
                 bases,
                 sky_base,
+                env_base,
                 ground_span,
                 catch_spans,
                 catch_fish: None,
@@ -911,16 +1076,11 @@ impl FishingSurface {
             if i == 0 {
                 lead_pose = Some((x, y as i16, z, facing));
             }
-            let n = b.frames.len();
-            let frame = if n == 0 {
-                0
-            } else {
-                (self.cursors[i] >> 4) as usize % n
-            };
+            let keys = sample_keys(&b.frames, b.blends, self.cursors[i]);
             let base = scene.bases[i];
             let len = b.mesh.positions.len();
             let at = [f32::from(x), y, f32::from(z)];
-            posed.push((base..base + len, b, b.frames.get(frame), at, facing));
+            posed.push((base..base + len, b, keys, at, facing));
         }
         let (x, y, z, facing) = lead_pose.unwrap_or((seats[0].x, 0, seats[0].z, seats[0].facing));
         // The venue's scripted camera (shore view, cast dolly, in-water view,
@@ -945,7 +1105,7 @@ impl FishingSurface {
             .then(|| legaia_render_kernels::gte::ActorGtePlace::new(&camera));
         for (range, b, keys, at, facing) in posed {
             let out = &mut scene.positions[range];
-            match (&gte, keys) {
+            match (&gte, keys.as_ref()) {
                 (Some(g), Some(keys)) => {
                     let bones: Vec<_> = keys
                         .iter()
@@ -959,7 +1119,7 @@ impl FishingSurface {
                         *o = g.world(bones.get(oid as usize), p.map(|c| c.round() as i16));
                     }
                 }
-                _ => pose_into(out, &b.mesh.positions, &b.oids, keys, at, facing),
+                _ => pose_into(out, &b.mesh.positions, &b.oids, keys.as_ref(), at, facing),
             }
         }
         let base = scene.sky_base;
@@ -968,6 +1128,18 @@ impl FishingSurface {
             let (base, n) = scene.ground_span;
             let live = swell_ground_positions(hf, &mg.fishing_venue.floor_ladder);
             scene.positions[base..base + n].copy_from_slice(&live);
+        }
+        let rest = crate::fishing_venue::venue_floor_ladder();
+        for cell in &assets.afloat {
+            let rise = cell.floor(&mg.fishing_venue.floor_ladder) - cell.floor(&rest);
+            let baked = &assets.env.positions[cell.base..cell.base + cell.count];
+            let base = scene.env_base + cell.base;
+            for (p, b) in scene.positions[base..base + cell.count]
+                .iter_mut()
+                .zip(baked)
+            {
+                p[1] = b[1] + rise as f32;
+            }
         }
         // The landed fish: the lifted body through the close-up, the
         // camera-locked one on the result plate, under this frame's camera.
@@ -1028,6 +1200,33 @@ impl FishingSurface {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `FUN_8001BE80`'s sampler over a clip's keys: the cursor's frame, blended
+    /// by its low nibble where the clip gates it, the last frame toward the
+    /// first.
+    #[test]
+    fn a_gated_clip_blends_between_frames() {
+        let frames = [vec![[0, 0, 0, 0, 0, 0]], vec![[16, -32, 0, 0, 0, 0]]];
+        let at = |blends, cursor| sample_keys(&frames, blends, cursor).unwrap()[0];
+        assert_eq!(at(true, 8)[..3], [8, -16, 0]);
+        assert_eq!(at(false, 8)[..3], [0, 0, 0]);
+        assert_eq!(at(true, 24)[..3], [8, -16, 0]);
+        assert!(sample_keys(&[], true, 0).is_none());
+    }
+
+    /// Buma's reed cell: tiers `3 0 1 0` under the ladder of the
+    /// `minigame_fishing` capture, the sum over four toward zero.
+    #[test]
+    fn a_cell_on_the_swell_rides_it() {
+        let cell = AfloatCell {
+            base: 0,
+            count: 0,
+            corners: [3, 0, 1, 0],
+        };
+        let mut ladder = crate::fishing_venue::venue_floor_ladder();
+        ladder[1..4].copy_from_slice(&[-15, 5, -5]);
+        assert_eq!(cell.floor(&ladder), -5);
+    }
 
     #[test]
     fn the_sky_strip_lands_where_the_capture_draws_it() {

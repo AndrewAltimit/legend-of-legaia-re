@@ -262,8 +262,15 @@ fn the_how_to_script_runs_as_retail_runs_it() {
             releases += u32::from(f.music == Some(TutorialMusic::Release));
             restarts += u32::from(f.restart);
             probed += u32::from(port.probes.len() == 2 && !f.lines.is_empty());
-            praised += u32::from(f.feedback == Some(true));
-            scolded += u32::from(f.feedback == Some(false));
+            // The feedback lines' tables: the practice's praise, and the
+            // warm-up's and the practice's scoldings.
+            let says = |vas: &[u32]| {
+                f.lines
+                    .iter()
+                    .any(|l| matches!(l.source, CaptionSource::Table(va) if vas.contains(&va)))
+            };
+            praised += u32::from(says(&[0x801D_49F8]));
+            scolded += u32::from(says(&[0x801D_49B8, 0x801D_49FC]));
         }
     }
     assert!(seen.iter().all(|&n| n > 50), "{seen:?}");

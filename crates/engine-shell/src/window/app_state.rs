@@ -673,6 +673,8 @@ pub(super) struct PlayWindowApp {
     /// The pose and GTE-state buffers a redraw's body placement reuses
     /// (`ExactScratch`), so a re-placed body allocates nothing.
     pub(super) exact_scratch: std::cell::RefCell<super::event_handler::ExactScratch>,
+    /// The table behind [`Self::object_turns`], kept between frames.
+    pub(super) object_turns: std::cell::RefCell<std::collections::HashMap<usize, [f32; 16]>>,
     /// The battle bodies' masked TMDs (`MaskedTmdMemo`), so a posed body
     /// does not clone its TMD every frame to hide the objects it does not draw.
     pub(super) masked_tmds: std::cell::RefCell<super::event_handler::MaskedTmdMemo>,

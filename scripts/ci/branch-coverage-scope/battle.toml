@@ -28,7 +28,7 @@ reason = "The Up arm's copy of the chip-reset loop: ctx[+0x275] was tested non-z
 entry = "0x801D0748"
 range = "0x801D0BE4..0x801D0C04"
 verdict = "unported"
-reason = "The side-band hold over every flow state: ctx[+0x6B0] (the sparring caption or the tutorial countdown's hold), ctx[+0x6AE] (the caption timer) or ctx[+0x289] == 2 leaves the pass undispatched with the parked pad word cleared. The engine holds only the round start on the side-band (World::battle_sideband_holds_round), and its tutorial rewind reopens the command menu directly instead of holding the flow under the countdown (TutorialEmission::rewind). An execution census of 442 battle states never takes the hold: the only arm of the three play runs is the caption timer's pass-through at 0x801D0BF4, in the two sparring states."
+reason = "The side-band hold over every flow state: ctx[+0x6B0] (the sparring caption or the tutorial countdown's hold), or ctx[+0x289] == 2 with the caption timer ctx[+0x6AE] at zero, leaves the pass undispatched with the parked pad word cleared; a running caption timer passes the test. The engine holds only the round start on the side-band (World::battle_sideband_holds_round), and its tutorial rewind reopens the command menu directly instead of holding the flow under the countdown (TutorialEmission::rewind). An execution census of 442 battle states never takes the hold: the only arm of the three play runs is the caption timer's pass-through at 0x801D0BF4, in the two sparring states."
 
 [[arm]]
 entry = "0x801D0748"
@@ -44,51 +44,39 @@ reason = "The ring's Attack arm forks on the Select Attack option word 0x800846C
 
 [[arm]]
 entry = "0x801D0748"
-range = "0x801D2544..0x801D2544"
-verdict = "unported"
-reason = "The item enemy cursor 0x5B reads its cancel only with no glide live in ctx[+0x11B4] (s4, 0x801D0C64). Only the arts pennants glide under the flag 0 that leaves the pass ungated, and the engine tracks them inside the arts session alone (ArtsCommandInputSession::cancel_held); a pennant still sliding when another member's item cursor opens has no port."
-
-[[arm]]
-entry = "0x801D0748"
-range = "0x801D26D8..0x801D26D8"
-verdict = "unported"
-reason = "The magic enemy cursor 0x5C's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
-
-[[arm]]
-entry = "0x801D0748"
 range = "0x801D278C..0x801D278C"
-verdict = "unported"
-reason = "The item all-enemies confirm 0x5D's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The item all-enemies confirm 0x5D's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D28C0..0x801D28C0"
-verdict = "unported"
-reason = "The magic all-enemies confirm 0x5E's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The magic all-enemies confirm 0x5E's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2A00..0x801D2A00"
-verdict = "unported"
-reason = "The item ally cursor 0x64's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The item ally cursor 0x64's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2B3C..0x801D2B3C"
-verdict = "unported"
-reason = "The magic ally cursor 0x65's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The magic ally cursor 0x65's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2DB4..0x801D2DB4"
-verdict = "unported"
-reason = "The item all-allies confirm 0x66's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The item all-allies confirm 0x66's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801D0748"
 range = "0x801D2EF4..0x801D2EF4"
-verdict = "unported"
-reason = "The magic all-allies confirm 0x67's cancel behind the live-glide scan s4; the flag-0 pennant glides it would wait on are tracked inside the arts session only (ArtsCommandInputSession::cancel_held)."
+verdict = "unreachable"
+reason = "The magic all-allies confirm 0x67's cancel finds no glide live: nothing this state runs spawns a flag-0 record (the enemy cursors' step, case 0x14, is the one that does, and an ally step, case 0x18, glides under flag 1, which gates the whole pass), and a pennant's 0x18 passes end in the gated openings of the windows between the arts entry and this state."
 
 [[arm]]
 entry = "0x801E09F8"
@@ -106,7 +94,7 @@ reason = "The skip byte gp+0x332: the one store to it the SCUS and battle-overla
 entry = "0x8004E568"
 range = "0x8004E5C8..0x8004E5C8"
 verdict = "unported"
-reason = "The gate into the stream-request hold (ctx[+0x26B]): the engine holds a constant VICTORY_STREAM_FRAMES and does not turn the partner, so the arm behind it (0x8004E5D0..0x8004E5E8) has no port."
+reason = "The gate into the stream-request hold (ctx[+0x26B]): the engine holds VICTORY_STREAM_FRAMES in its place; the partner turn behind it (0x8004E5D0..0x8004E628) is the camera's input alone, ported there (battle_cam_inputs, VictoryPhase::Loading)."
 
 [[arm]]
 entry = "0x8004E568"
@@ -130,7 +118,7 @@ reason = "The pose switch's bound: gp+0xA4C holds 0..3 from the HP tiers (0x8004
 entry = "0x8004E568"
 range = "0x8004EE2C..0x8004EE6C"
 verdict = "unported"
-reason = "The phase-dispatch tail that seats the acting seat's +0x1DD on the opposite side (3 for a party seat off a monster, 0 for a monster seat) and turns that seat +0x800 before FUN_801D5854(seat, 8); the engine frames the win from its own camera state and does not turn the partner, as for the stream-request hold."
+reason = "The phase-dispatch tail that seats the acting seat's +0x1DD on the opposite side (3 for a party seat off a monster, 0 for a monster seat) and turns that seat +0x800 before FUN_801D5854(seat, 8); the turn's one reader in the hold is FUN_801D5854 case 8's dead-target yaw (0x801D6A80), which the port feeds the same heading (battle_cam_inputs, VictoryPhase::Loading); the body turned is a fallen monster's, whose node is gone, so nothing draws it. The monster-seat arm runs on a party wipe, where the engine frames from its own camera state."
 
 [[arm]]
 entry = "0x8004E568"

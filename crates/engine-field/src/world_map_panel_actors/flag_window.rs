@@ -83,6 +83,9 @@ pub enum FlagWindowEffect {
     SetFlag(i32),
     /// The terminal arm.
     Exit(ActorExit),
+    /// `FUN_80035B50(id)` - the shared cursor kernel's step, confirm or
+    /// cancel cue.
+    Cue(u8),
     /// `FUN_80031D00()`, run on every path.
     TickTextActors,
 }
@@ -166,8 +169,9 @@ pub fn flag_window_tick(
         1 => {
             if !input.input_locked {
                 let mut row = flag_window_row_flip(selection, desc);
-                let (outcome, _) =
+                let (outcome, cue) =
                     list_cursor_input(&mut row, i32::from(desc.rows), false, &input.pad);
+                out.extend(cue.map(|id| FlagWindowEffect::Cue(id as u8)));
                 let picked = flag_window_row_flip(row, desc);
                 selection = picked;
                 match outcome {

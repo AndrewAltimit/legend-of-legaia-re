@@ -31,7 +31,7 @@ use std::path::PathBuf;
 use legaia_actor_formats::face_anim::{
     ART_BAND_COUNT, ART_BAND_FIRST, ART_BAND_LAST, ArtMouthOverride, ArtMouthTables,
     EYE_FRAME_COUNT, FACE_CHAR_COUNT, FACE_SLOT_COUNT, FaceFrameTables, FaceTracks,
-    MOUTH_FRAME_COUNT, battle_face_tracks,
+    MOUTH_FRAME_COUNT, NOA_WIN_FACE_POSE, battle_face_tracks,
 };
 
 fn extracted_root() -> Option<PathBuf> {
@@ -424,4 +424,33 @@ fn swing_face_tracks_index_in_range() {
             swings.len()
         );
     }
+}
+
+/// Win pose `0x17` is the clip that shows the frames Noa's swap replaces
+/// (`FaceFrameTables::noa_win_face`): its eye track holds frame 2 and the
+/// victory mouth row frame 1.
+#[test]
+fn noas_forced_win_pose_shows_the_swapped_frames() {
+    let Some(root) = gate() else { return };
+    let scus = std::fs::read(root.join("SCUS_942.54")).expect("read SCUS");
+    let mouth = ArtMouthTables::from_scus(&scus).expect("parse art-mouth override table");
+    let track = mouth.track(1, NOA_WIN_FACE_POSE).expect("a win pose");
+    let live: Vec<_> = track.iter().filter(|r| r.end != 0).collect();
+    assert!(live.iter().any(|r| r.frame == 1), "{live:?}");
+
+    let path = root.join("PROT").join(PLAYER_FILES[1].1);
+    let raw = std::fs::read(&path).expect("read Noa's file");
+    let record0 =
+        legaia_actor_formats::battle_char_assembly::decode_record0(&raw).expect("decode record[0]");
+    let bank = legaia_actor_formats::battle_char_assembly::art_animation_bank(&record0)
+        .expect("parse bank");
+    let face = bank
+        .iter()
+        .find(|r| r.index == usize::from(NOA_WIN_FACE_POSE) - 0x10)
+        .and_then(|r| r.face)
+        .expect("the pose's face tracks");
+    assert!(
+        face.eyes.iter().any(|r| r.end != 0 && r.frame == 2),
+        "{face:?}"
+    );
 }

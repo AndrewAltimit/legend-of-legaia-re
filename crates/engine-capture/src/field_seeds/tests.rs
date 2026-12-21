@@ -27,12 +27,14 @@ fn walker_seeds_round_trip_through_their_env_form() {
 fn morph_seeds_round_trip_through_their_env_form() {
     let m = vec![
         MorphSeed {
+            lanes: vec![(5, 51, 51), (6, 4096, 81)],
             flat: 7,
             weights: vec![0x1000, 0x0C5A, 0],
             done_mask: 0x8000_0003,
             env: 0x5015,
         },
         MorphSeed {
+            lanes: Vec::new(),
             flat: 0x45,
             weights: vec![0x10],
             done_mask: 0,
@@ -81,6 +83,7 @@ fn sprite_arm_seeds_round_trip_through_their_env_form() {
             [0xF0, 0, 0x1F, 0, 0, 0x80, 0x40, 0x80],
         ],
         shape: None,
+        columns: None,
     }];
     assert_eq!(sprite_arms_from_env(&sprite_arms_env(&s)), s);
     let ring = vec![legaia_engine_core::world::ambient::SpriteArmSeed {
@@ -92,6 +95,7 @@ fn sprite_arm_seeds_round_trip_through_their_env_form() {
         level: 1330,
         pose: Vec::new(),
         shape: Some([1508, 1508, -240, -40, 80]),
+        columns: Some(94),
     }];
     assert_eq!(sprite_arms_from_env(&sprite_arms_env(&ring)), ring);
     assert_eq!(sprite_arms_from_env(&sprite_arms_env(&s)), s);

@@ -354,6 +354,30 @@ impl World {
         }
     }
 
+    /// Retire each live tagged part past its record's count in `wanted`,
+    /// oldest kept; the live count by record before that.
+    fn retire_action_fx_parts_past(
+        &mut self,
+        wanted: &std::collections::BTreeMap<u32, usize>,
+    ) -> std::collections::BTreeMap<u32, usize> {
+        let mut kept: std::collections::BTreeMap<u32, usize> = Default::default();
+        for part in self
+            .casting
+            .active_action_fx
+            .iter_mut()
+            .flat_map(|s| s.parts.iter_mut())
+            .filter(|p| !p.finished)
+        {
+            let Some(tag) = part.tag else { continue };
+            let k = kept.entry(tag).or_insert(0);
+            *k += 1;
+            if *k > wanted.get(&tag).copied().unwrap_or(0) {
+                part.finished = true;
+            }
+        }
+        kept
+    }
+
     /// [`Self::install_action_fx_part_snapshot`] for a film that runs on from
     /// the captured instant: the seeds are the RAM's own parts with their
     /// program words, so the list is the whole list. A seeded record the
@@ -382,21 +406,7 @@ impl World {
                 eprintln!("film parts: record {tag:#010x} retail {n} replay {have}");
             }
         }
-        let mut kept: std::collections::BTreeMap<u32, usize> = Default::default();
-        for part in self
-            .casting
-            .active_action_fx
-            .iter_mut()
-            .flat_map(|s| s.parts.iter_mut())
-            .filter(|p| !p.finished)
-        {
-            let Some(tag) = part.tag else { continue };
-            let k = kept.entry(tag).or_insert(0);
-            *k += 1;
-            if *k > wanted.get(&tag).copied().unwrap_or(0) {
-                part.finished = true;
-            }
-        }
+        let mut kept = self.retire_action_fx_parts_past(&wanted);
         let mut seated = false;
         for seed in seeds {
             let k = kept.entry(seed.tag).or_insert(0);
@@ -418,9 +428,11 @@ impl World {
             );
         }
         // The seater runs a new part's program before it returns; the seed's
-        // words go over that.
+        // words go over that. A hit's trigger runs its burst there, whose
+        // children the RAM already holds, so the count is taken again.
         if seated {
             self.seat_run_battle_fx();
+            self.retire_action_fx_parts_past(&wanted);
         }
         self.install_action_fx_part_snapshot(seeds);
         // The gate opens ahead of its own pass's part tick, and the RAM's
@@ -1092,6 +1104,12 @@ impl World {
         self.part_draw_vram_mesh_viewed(draw, None)
     }
 
+    /// Whether a part's model draw goes down the far arm of the actor render
+    /// (`bne s7,zero` at `0x8001B454`): its `+0x42` is raised, in battle.
+    pub fn part_takes_far_arm(&self, draw: &legaia_engine_effects::summon::SummonPartDraw) -> bool {
+        self.mode == legaia_engine_mode::mode::SceneMode::Battle && draw.object_effect_kind != 0
+    }
+
     /// [`Self::part_draw_vram_mesh`] under a view: a bank-3 word's quads
     /// take the leaf's whole-quad rejects (winding, all corners off one screen
     /// edge) ahead of the split
@@ -1107,6 +1125,33 @@ impl World {
             Some(g) => g,
             None => self.global_tmd(draw.model_index as i16)?.as_ref(),
         };
+        // A raised `+0x42` draws through the table renderer, whose row clips
+        // the mesh: the lower half of Neo Star Slash's pillars (record
+        // `0x801F8CB8`, raised by move-VM op `0x10`) stands under the ground
+        // and none of it is drawn. The walk runs on the TMD's own vertices
+        // and colours, ahead of the object matrix and the cue, and the arm
+        // reads neither the shatter word nor the bank-3 bit.
+        if self.part_takes_far_arm(draw) {
+            let slab = self.object_effect.node_slab(
+                draw.object_effect_kind,
+                draw.scale,
+                draw.world_pos,
+                draw.rot,
+            );
+            let scale = f32::from(draw.scale) / 4096.0;
+            let mut mesh = legaia_engine_effects::object_effect::far_arm_mesh(
+                &legaia_tmd::mesh::tmd_to_vram_mesh(&g.tmd, &g.raw),
+                slab.as_ref(),
+                1.0,
+                |c| view.is_none_or(|v| v.front(&c, scale)),
+            );
+            let state = legaia_engine_effects::summon::SummonPartDraw {
+                shatter: 0,
+                ..*draw
+            };
+            state.apply_render_state(&mut mesh);
+            return Some(mesh);
+        }
         // A bank-3 word draws the mesh's `GT4`s as sixteen `GT3`s each
         // ([`legaia_engine_effects::summon::split_bank3_quads`]). A shattering
         // part keeps its quads whole for the shatter kernel, which breaks the
@@ -1123,21 +1168,6 @@ impl World {
             legaia_tmd::mesh::tmd_to_vram_mesh(&g.tmd, &g.raw)
         };
         draw.apply_render_state(&mut mesh);
-        // A raised `+0x42` draws through the table renderer, whose row clips
-        // the mesh: the lower half of Neo Star Slash's pillars (record
-        // `0x801F8CB8`, raised by move-VM op `0x10`) stands under the ground
-        // and none of it is drawn.
-        if self.mode == legaia_engine_mode::mode::SceneMode::Battle
-            && let Some(clip) =
-                self.object_effect
-                    .clip_for(draw.object_effect_kind, &self.sin_lut, &self.cos_lut)
-        {
-            let r = legaia_render_kernels::gte::part_rotation(draw.rot, false);
-            let rows = std::array::from_fn(|i| [r[i], r[4 + i], r[8 + i]]);
-            let clip =
-                clip.in_scaled_mesh_space(rows, draw.world_pos, f32::from(draw.scale) / 4096.0);
-            mesh = legaia_engine_effects::object_effect::far_arm_mesh(&mesh, Some(&clip), |_| true);
-        }
         Some(mesh)
     }
 

@@ -409,9 +409,26 @@ impl World {
     ///   (`li v0,0x3c` / `sw v0,-0x4354(v1)` at `0x801D67B8`). The engine's
     ///   ease walked the accumulator on whatever stood in the player's slot
     ///   while the field was away.
+    /// - The screen's colour tween gone: the initialiser's teardown sweep
+    ///   retires every `0x801DDC20` actor on this entry (`FUN_801D7518`,
+    ///   called at `0x801D6D10..0x801D6D58` under `_DAT_8007B8B8 == 2`) and
+    ///   the MAN loader clears the latch that names it (`sw zero,-0x49D4`
+    ///   at `0x8003B45C`). A fishing door fades out on a tween that holds
+    ///   forever (`34 01 FF FF FF 28`) and its script never takes it back;
+    ///   a scene that wants a grade has its entry script install one again.
+    /// - Script counter 3 holding the winnings tally: the MAN loader's warp
+    ///   arm opens with `lhu v1,0x300(a0)` / `sh v1,0x6466(v0)`
+    ///   (`0x8003B524..0x8003B52C`), `_DAT_80084440` into `0x801C6466`. It is
+    ///   what the Muscle Dome's lobby prints as the tokens won (escape
+    ///   `0xCE 0x0E`).
     ///
-    /// REF: FUN_801D6704, FUN_8003ADAC
+    /// REF: FUN_801D6704, FUN_801D7518, FUN_8003ADAC, FUN_8003AEB0
     pub(in crate::world) fn seat_warp_field_return(&mut self) {
+        self.field_vm.slot_table[3] = self.minigames.winnings as i16;
+        self.retire_actors_by_handler(
+            legaia_engine_field::actor_handler::ActorHandler::ColourTween,
+        );
+        self.presentation.effect_tween_slot = None;
         self.recentre_field_window_on_player();
         self.battle.field_camera_reseat = true;
         self.seat_map_install_tail();

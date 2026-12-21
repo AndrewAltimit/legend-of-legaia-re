@@ -67,6 +67,29 @@ re-deals the legs of a first one still releasing children. The port keeps the
 legs per effect id (`Pool::scribbled_legs`), dropped with the pool at battle
 teardown as the buffer is reloaded.
 
+<a id="a-spawn-ahead-of-the-walk"></a>
+
+**A spawn ahead of the walk.** A cast module's part calls the spawn API from its
+move-VM step, in the tick pass, and the draw tick's walker
+(`jal 0x801E0080` at `0x80048128`) runs behind it. The walker takes one sweep per
+vsync of the pass over every master, so a spawn made ahead of it decides three
+things for the masters already running:
+
+- an older master of the same id seeds its next child on the legs the spawn has
+  just written;
+- both masters' children take slots and mirror words sweep by sweep, in master
+  order;
+- neither finds the slots the walk goes on to free, which settles what a full
+  pool drops.
+
+The port's part tick runs after the walker. It therefore keeps the slots the walk
+opened on, and a late spawn stands the pool back on them, seats, and runs the
+walk again (`Pool::rewind_walk`, `Pool::rewalk`); the children the walk had
+already seeded keep their words. Spoon's healing sparkles (PROT 0919, effects
+from a looping record) and Stone Circle's dust both show it. Their films read
+`exact` `1.0000` and `.9998` on retail's steps and words, against `.9992` and
+`.9984` with the spawn's master walked alone. Grade `disassembly` + `capture`.
+
 ## Lifecycle
 
 ```mermaid
@@ -610,7 +633,7 @@ texture page `0x001F` (`(960, 256)`, 4bpp) through CLUT `0x7F84`
 (`(64, 510)`), and the chain ends in twenty zero words.
 
 Port: `engine-effects::effect_ribbon`.
-`World::active_effect_ribbons` rebuilds each live ribbon node's mesh every
+`World::active_effect_kind4_draws` rebuilds each live ribbon node's mesh every
 frame. In play that is **Gilium**'s summon (spell `0x95`, PROT 0923) and
 **Ozma**'s (`0xA0`, PROT 0934: the ray fans of its arms `0xF` and `0x14`, whose
 seeds `+0xB8` the arm stores as it seats them). The two capture-class carriers

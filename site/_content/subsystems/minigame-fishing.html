@@ -32,7 +32,7 @@
     <li><b>Frozen lake</b><span>the board refuses on a frozen lake (Karisto&rsquo;s map only, system flag <code>0x378</code> clear)</span></li>
     <li><b>Rod and lure</b><span>it refuses on no rod, and on no lure</span></li>
     <li><b>Question</b><span>it asks whether to fish</span></li>
-    <li><b>Fade</b><span>a yes fades the screen to white and waits 48 frames</span></li>
+    <li><b>Fade</b><span>a yes fades the screen to black and waits 48 frames</span></li>
     <li><b>Warp</b><span>the <strong>mode-24 minigame warp</strong>: field-VM op <code>0x3E</code> with <code>op0 = 100</code> (sub-id 0) sets game mode <code>0x18</code> and loads the overlay</span></li>
   </ol>
   <p>The scene is backed up before the overlay is loaded and restored on return. The mechanism is on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page, and the signboard record is laid out on the <a href="world-map-internals.html#talk-to-the-action-button">world-map internals</a> page.</p>
@@ -48,6 +48,7 @@
   </div>
   <p>The departure scene picks the venue, and the venue picks the spawn page and the prize page. Both ponds are halves of one map in the bundle.</p>
   <p>The tackle is checked on entry. The init keeps the saved rod when the party still holds it, otherwise steps forward to the next one it owns. The lure check does the same to the saved lure, so the HUD&rsquo;s lure label can change without the player touching the menu.</p>
+  <p>Nothing in the board&rsquo;s script takes its fade back. The return does: the field init retires every screen tween on the way in from a minigame or a fight, and the overworld comes up from black with the party at the sign.</p>
   <p>The venue also loads its own music as it opens; see <a href="#music">music</a>.</p>
 </section>
 
@@ -127,7 +128,7 @@
       <tr><td class="hex">0x1E, 0x20..0x22</td><td>The catch: the rod recover swing and the close-up of the landed fish, then a fixed shot of the party that tilts up and holds for the result plate; the plate&rsquo;s accept word moves on.</td></tr>
       <tr><td class="hex">0x28</td><td>Waits on the converging LINE BREAK banner, then back to the run-loop init.</td></tr>
       <tr><td class="hex">0x96</td><td>The no-lure end screen; a button press goes to the exit fade.</td></tr>
-      <tr><td class="hex">0xC8</td><td>Exit: fade to white, the leaving cue, mode teardown and the return warp.</td></tr>
+      <tr><td class="hex">0xC8</td><td>Exit: fade to black, the leaving cue, mode teardown and the return warp.</td></tr>
     </tbody>
   </table>
   </div>

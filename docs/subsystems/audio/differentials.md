@@ -217,6 +217,12 @@ network's bytes take over ([settled](../../reference/re-settled-threads/audio.md
 The digest closes on a mark where a sample enters the area, on both sides, since the bytes past
 it differ from one instant to the next; the row reads alike.
 
+A state holds only the categories its own fight has written, and the rows of every cue nobody has
+raised yet keep their authored `0`, the system bank. Before the run each such row whose program an
+open slot-`7` / `8` bank carries takes that slot, the byte the router would write for that
+monster, so every row a seated monster can raise is compared in its own bank. All `257` rows of
+`bse.dat` are run; a scene's bank is run to its record's end, and to `64` rows where it is shorter.
+
 The engine side takes the rows as retail's RAM holds them, so the run checks the port's `+4`
 writes separately: it prints each seat's category byte at node `+0x80` against
 `monster_sound_category`, the rule behind `World::battle_sound_category`

@@ -1950,7 +1950,38 @@ def recording_first_step(out: Path) -> int | None:
         return None
 
 
-def recording_cast_backdrop_yaw(out: Path) -> int | None:
+def cast_ram_of(out: Path, cast: int, beside: str | None) -> bytes:
+    """The recording's RAM image at its cast begin, or `b""`.
+
+    `beside` (`--backdrop-ram`) names another capture of the same state, taken
+    with `LEGAIA_RAM_AT=0`, for a recording that holds no image. It counts only
+    while its rows up to the cast begin are the recording's own: taking an image
+    can move a later pass by a vsync, but not one ahead of it."""
+    name = f"ram_{cast:05d}.bin"
+    try:
+        return (out / "retail" / name).read_bytes()
+    except OSError:
+        if not beside:
+            return b""
+
+    def opening(d: Path) -> list[tuple[str, ...]]:
+        with open(d / "meta.csv", newline="") as f:
+            return [(r["vsync"], r["frame"], r["step"], r["rand"]) for r in csv.DictReader(f)
+                    if int(r["vsync"]) <= cast]
+
+    d = Path(beside)
+    d = d if d.is_absolute() else REPO / d
+    try:
+        if opening(d) != opening(out / "retail"):
+            print(f"[engine] --backdrop-ram {d}: not this recording's opening, ignored")
+            return b""
+        return (d / name).read_bytes()
+    except (OSError, KeyError, ValueError):
+        print(f"[engine] --backdrop-ram {d}: no image of vsync {cast}, ignored")
+        return b""
+
+
+def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | None:
     """The backdrop's slot-1 angle in retail's RAM at the cast begin.
 
     `0x800891D2` winds `step >> 1` a battle pass from boot while the stage
@@ -1975,10 +2006,7 @@ def recording_cast_backdrop_yaw(out: Path) -> int | None:
         cast = int(done["cast"])
     except (KeyError, ValueError):
         return None
-    try:
-        ram = (out / "retail" / f"ram_{cast:05d}.bin").read_bytes()
-    except OSError:
-        ram = b""
+    ram = cast_ram_of(out, cast, beside)
     if len(ram) >= 0x0020_0000:
         if ram[0x7B64B] == 0:
             return None
@@ -2213,7 +2241,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # image there: the child holds the state's until the cast begins, and a
     # recording that played rounds to its pick met the cast on another
     # angle ([`recording_cast_backdrop_yaw`]). A harness seat.
-    if "LEGAIA_BATTLE_BACKDROP_YAW" in env and (yaw := recording_cast_backdrop_yaw(out)) is not None:
+    if "LEGAIA_BATTLE_BACKDROP_YAW" in env and (
+            yaw := recording_cast_backdrop_yaw(out, a.backdrop_ram)) is not None:
         env["LEGAIA_BATTLE_BACKDROP_YAW"] = str(yaw)
     if "LEGAIA_SEAT_VRAM_RECTS" in env:
         env["LEGAIA_SEAT_VRAM_RECTS_UNTIL_ACTION"] = "1"
@@ -2954,6 +2983,9 @@ def main() -> int:
     ap.add_argument("--retail-from", metavar="DIR",
                     help="use this finished retail recording (relative to the repo root) as <out>/retail, "
                          "symlinked; a film set names a re-pointed film's recording this way")
+    ap.add_argument("--backdrop-ram", metavar="DIR",
+                    help="a capture of the same state with a RAM image at the cast begin (LEGAIA_RAM_AT=0), read "
+                         "for the backdrop's angle where the film's own recording holds no image")
     ap.add_argument("--rerecord", action="store_true",
                     help="run the engine recording even when its binary, command and inputs match the last one")
     ap.add_argument("--reseed", action="store_true", help="re-run retail-compare for the child command")

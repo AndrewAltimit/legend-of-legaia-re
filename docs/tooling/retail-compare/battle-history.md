@@ -86,8 +86,12 @@ get-up commit) and sets the get-up's cursor, with the fade's additive draw
 [restored](../../subsystems/battle-actor-rendering.md#how-the-tint-words-reach-the-pixel).
 `rim_elm_gimard_seru_capture_before` holds Gimard sixteen keyframes into its get-up
 (`+0x1D9 = +0x1DA = 4`, `+0x1DC = 4`, the history ring at `+0x17A` showing the knockdown's last
-keyframe seventeen frames back), where the replay's knockdown had two keyframes left. A monster's
-other reactions stay on the replay's clock: set on its knockdown, `rim_elm_gimard_victory` loses
+keyframe seventeen frames back), where the replay's knockdown had two keyframes left. In
+a party member's strike loop (`0x1E`) the struck monster is also set on its hit reaction, clip `2`:
+the hit fell on the replay's pass, not on retail's, and the ring names the keyframe on screen
+(`battle_garmel_party_gala_flying_knee_mid`, ring `72, 48, 24`: `1.0000` from `.9859`;
+`battle_jou_party_vahn_chain_late` `.9992` from `.9897`). The knockdown `3` stays on the replay's
+clock: set on it, `rim_elm_gimard_victory` loses
 `.005`.
 
 ### Mystic Shield sphere

@@ -296,8 +296,9 @@ impl<S: AudioSink> AudioDirector<S> {
     /// the disc when a synchronous source is set
     /// ([`Self::set_xa_channel_source`]), otherwise **deferred** when the
     /// file's extent is known ([`Self::set_xa_file_extents`]) - queued for
-    /// the host to slice, and played when its span installs
-    /// ([`Self::install_xa_span`]). Returns the frames played, `None` when
+    /// the host to slice. The drive's clock runs from the request either way:
+    /// the sounding clip stops and the new one lands where it would stand had
+    /// its span been there ([`Self::install_xa_span`]). Returns the frames played, `None` when
     /// nothing plays this call.
     // REF: FUN_8003D53C
     pub fn play_xa_clip(
@@ -329,49 +330,48 @@ impl<S: AudioSink> AudioDirector<S> {
             self.xa_stats.clips_unstaged += 1;
             return None;
         };
-        if !self.xa_channel_staged(slot, ch)
-            && !self.stage_xa_channel_from_shout_bank(slot, ch)
-            && !self.stage_xa_channel_lazily(slot, ch, duration_sectors)
-        {
-            if self.defer_xa_channel(slot, ch, duration_sectors, true) {
-                self.xa_stats.clips_deferred += 1;
-            } else {
-                self.xa_stats.clips_unstaged += 1;
-            }
+        let staged = self.xa_channel_staged(slot, ch)
+            || self.stage_xa_channel_from_shout_bank(slot, ch)
+            || self.stage_xa_channel_lazily(slot, ch, duration_sectors);
+        if !staged && !self.defer_xa_channel(slot, ch, duration_sectors, true) {
+            self.xa_stats.clips_unstaged += 1;
             return None;
         }
-        let Some(clip) = self
-            .xa_clip_bank
-            .as_ref()
-            .and_then(|b| b.cut(slot, ch, duration_sectors))
+        let start_delay = self.xa_start_base.take().map_or_else(
+            || legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking),
+            |base| base + u32::from(ch) * legaia_engine_audio::shout::XA_CHANNEL_SECTOR,
+        ) + std::mem::take(&mut self.xa_start_lead);
+        if !staged {
+            // The drive is on it from here; its sound lands when the host has
+            // read it ([`Self::install_xa_span`]).
+            self.take_drive_from_pending(Some((slot, ch)));
+            self.xa_fade = None;
+            self.audio.await_xa_shout(XA_CUE_GAIN, start_delay);
+            self.xa_stats.clips_deferred += 1;
+            return None;
+        }
+        let Some((pcm, sample_rate, channels)) = self.cut_xa_clip(slot, ch, duration_sectors)
         else {
             self.xa_stats.clips_unstaged += 1;
             return None;
         };
-        let frames = (if clip.stereo {
-            clip.pcm.len() / 2
-        } else {
-            clip.pcm.len()
-        }) as u32;
-        let channels = if clip.stereo {
-            psx_xa::Channels::Stereo
-        } else {
-            psx_xa::Channels::Mono
-        };
+        let frames = (pcm.len() / channels.n() as usize) as u32;
+        self.take_drive_from_pending(None);
         self.xa_fade = None;
-        self.audio.play_xa_shout(
-            clip.pcm,
-            clip.sample_rate,
-            channels,
-            XA_CUE_GAIN,
-            self.xa_start_base.take().map_or_else(
-                || legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking),
-                |base| base + u32::from(ch) * legaia_engine_audio::shout::XA_CHANNEL_SECTOR,
-            ) + std::mem::take(&mut self.xa_start_lead),
-        );
+        self.audio
+            .play_xa_shout(pcm, sample_rate, channels, XA_CUE_GAIN, start_delay);
         self.xa_stats.clips_fired += 1;
         self.xa_stats.last_clip = Some((slot, ch, frames));
         Some(frames)
+    }
+
+    /// One drive: the requests still waiting on their reads give way to the
+    /// clip that takes it, all but `taker` where that one waits itself. A
+    /// request that nothing can stage takes no drive and cuts none of them.
+    fn take_drive_from_pending(&mut self, taker: Option<(u8, u8)>) {
+        for p in &mut self.xa_pending {
+            p.replay &= taker == Some((p.slot, p.channel));
+        }
     }
 
     /// Stop the sounding CD-XA clip: the stop `FUN_8003ED04` pauses the
@@ -438,10 +438,37 @@ impl<S: AudioSink> AudioDirector<S> {
             .get_or_insert_with(XaClipBank::new)
             .insert_lazy(slot, channel, clip, width);
         self.xa_stats.lazy_installed += 1;
-        if req.replay {
-            let _ = self.start_xa_clip(u32::from(slot), u32::from(channel), req.duration_sectors);
+        if req.replay
+            && let Some((pcm, rate, channels)) =
+                self.cut_xa_clip(slot, channel, req.duration_sectors)
+        {
+            let frames = (pcm.len() / channels.n() as usize) as u32;
+            if self.audio.land_awaited_xa(pcm, rate, channels) {
+                self.xa_stats.clips_fired += 1;
+                self.xa_stats.last_clip = Some((slot, channel, frames));
+            }
         }
         true
+    }
+
+    /// The staged `(slot, channel)` clip cut at the read span's stop:
+    /// `(pcm, sample rate, layout)`.
+    fn cut_xa_clip(
+        &self,
+        slot: u8,
+        channel: u8,
+        duration_sectors: u32,
+    ) -> Option<(Vec<i16>, u32, psx_xa::Channels)> {
+        let clip = self
+            .xa_clip_bank
+            .as_ref()?
+            .cut(slot, channel, duration_sectors)?;
+        let channels = if clip.stereo {
+            psx_xa::Channels::Stereo
+        } else {
+            psx_xa::Channels::Mono
+        };
+        Some((clip.pcm, clip.sample_rate, channels))
     }
 
     /// Whether the clip about to be requested reads a file other than the one
@@ -595,6 +622,21 @@ mod tests {
         assert!(!d.xa_stage_requests()[0].replay);
         assert!(d.install_xa_span(6, 4, &eight_channel_run()));
         assert_eq!(d.xa_stats().clips_fired, 0, "the stopped line stays silent");
+    }
+
+    /// A waiting clip gives way to one that takes the drive after it, and
+    /// not to a request that nothing can stage.
+    #[test]
+    fn a_waiting_clip_gives_way_only_to_one_that_takes_the_drive() {
+        for (slot, cut) in [(0x21, false), (7, true)] {
+            let mut d = director();
+            d.set_xa_file_extents([(6, 1000, 8 * 300), (7, 4000, 8 * 300)]);
+            assert!(d.play_xa_clip(6, 4, 686).is_none());
+            assert!(d.play_xa_clip(slot, 0, 60).is_none());
+            assert!(d.install_xa_span(6, 4, &eight_channel_run()));
+            let fired = d.xa_stats().clips_fired;
+            assert_eq!(fired, u32::from(!cut), "after a request for slot {slot}");
+        }
     }
 
     /// A live request takes over a prestage one for the same channel.

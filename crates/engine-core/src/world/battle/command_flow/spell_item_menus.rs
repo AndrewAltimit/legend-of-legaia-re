@@ -92,6 +92,17 @@ impl World {
             cross_entry: self.toggles.battle_command
                 == legaia_engine_system::option_values::BattleCommandOpt::CrossButton,
         };
+        // The target cursors and confirms read the flow's own word, the press
+        // parked under their opening glide included; the list reads the window
+        // kernel's.
+        let word = self.take_command_pad_buffer();
+        if !matches!(
+            menu.phase,
+            legaia_engine_battle::battle_magic::SpellPhase::Select { .. }
+        ) {
+            (ev.up, ev.down, ev.left, ev.right) = (word.up, word.down, word.left, word.right);
+            (ev.cross, ev.circle) = (word.cross, word.circle);
+        }
         // The spell list is a kind-4 list window, so the list kernel moves
         // its hand: one direction a frame, Up ahead of Down ahead of the page
         // flips, on eight-row pages. Up / Down always queue the step cue
@@ -127,6 +138,29 @@ impl World {
         }
         let phase_before = menu.phase.clone();
         menu.input(ev, &self.tables.spell_catalog, party, monsters);
+        // The one-ally cursor `0x65` steps through sub-draw `0x18` as the
+        // item's `0x64` does, and the flow waits its glides out.
+        //
+        // PORT: FUN_801D0748 (`0x801D2B3C..0x801D2D20`)
+        {
+            use legaia_engine_battle::battle_magic::SpellPhase;
+            use legaia_engine_battle::target_picker::{CursorRow, PickerState};
+            let ally = |p: &SpellPhase| match p {
+                SpellPhase::Targeting { picker, .. } => match picker.state() {
+                    PickerState::Cursor {
+                        row: CursorRow::Ally,
+                        slot,
+                    } => Some(slot),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let (Some(from), Some(to)) = (ally(&phase_before), ally(&menu.phase))
+                && from != to
+            {
+                self.battle.start_surface_glide(0x18);
+            }
+        }
         // The one-enemy sub-cursor `0x5C` the commit raises opens on the
         // caster's own target when it is a monster seat (`+0x1DD - 3 < 5`,
         // `0x801D1C84..0x801D1C94`) and on `FUN_801DB8B4`'s first living
@@ -553,6 +587,21 @@ impl World {
         if let Some(ev) = ev {
             menu.input(ev);
         }
+        // A step of the one-ally cursor `0x64` runs sub-draw `0x18`, whose
+        // glides stand at flag 1: the flow dispatches nothing until they
+        // land, so a second press inside them moves nothing. An enemy
+        // cursor's step glides at flag 0 and holds its cancel alone.
+        //
+        // PORT: FUN_801D0748 (`0x801D2C70..0x801D2D20`)
+        if let (
+            InventoryUseState::TargetSelect { cursor: from, .. },
+            InventoryUseState::TargetSelect { cursor: to, .. },
+        ) = (state_before, menu.state)
+            && from != to
+            && menu.targets.get(to).is_some_and(|t| !t.is_enemy)
+        {
+            self.battle.start_surface_glide(0x18);
+        }
         // The one-ally sub-cursor opens on the caster's own seat: the item
         // arm stores `ctx[+0x13]` into `+0x1DD` before it raises `0x64`
         // (`0x801D1988..0x801D19A0`), whoever the item would help most.
@@ -739,7 +788,8 @@ impl World {
     /// - One enemy (`0x5B`, `0x801D23F0..0x801D2584`): Right, then Left,
     ///   each stepping the ring `FUN_801D8D00` and ending the frame only when
     ///   the target moved; then Up or Down with no side direction (under the
-    ///   directional entry) or the confirm mask commits; then the cancel mask.
+    ///   directional entry) or the confirm mask commits; then the cancel mask,
+    ///   unread while a moved step's glide runs (`beq s4,zero` at `0x801D2544`).
     /// - One ally (`0x64`, `0x801D2A00..0x801D2B38`): the cancel mask first;
     ///   then, with more than one member seated, Left steps the seat up and
     ///   Right down; then Up / Down or the confirm commits.
@@ -756,18 +806,15 @@ impl World {
         menu: &mut legaia_engine_menus::inventory_use::InventoryUseSession,
     ) -> Option<Option<legaia_engine_menus::inventory_use::InventoryUseInput>> {
         use legaia_engine_menus::inventory_use::{InventoryUseInput as In, InventoryUseState};
-        use legaia_engine_system::input::PadButton;
-        let pressed = |b: PadButton| self.input.just_pressed(b);
-        let (left, right, up, down) = (
-            pressed(PadButton::Left),
-            pressed(PadButton::Right),
-            pressed(PadButton::Up),
-            pressed(PadButton::Down),
-        );
-        let (cross, circle) = (pressed(PadButton::Cross), pressed(PadButton::Circle));
+        // The flow's word, the press parked under the opening glide included.
+        // The park empties on the list's passes too.
+        let word = self.take_command_pad_buffer();
+        let (left, right, up, down) = (word.left, word.right, word.up, word.down);
+        let (cross, circle) = (word.cross, word.circle);
         let cross_entry = self.toggles.battle_command
             == legaia_engine_system::option_values::BattleCommandOpt::CrossButton;
         let commit = cross || (!cross_entry && (up || down) && !(left || right));
+        self.battle.item_cancel_hold = self.battle.item_cancel_hold.saturating_sub(1);
         match menu.state {
             InventoryUseState::AllPartyConfirm { .. }
             | InventoryUseState::AllEnemiesConfirm { .. } => Some(if circle {
@@ -833,6 +880,8 @@ impl World {
                         item_cursor,
                         cursor: next,
                     };
+                    self.battle.item_cancel_hold =
+                        legaia_engine_battle::target_picker::STEP_CANCEL_HOLD_FRAMES;
                     self.push_battle_ui_cue(
                         legaia_engine_battle_loop::ui_cues::BattleUiCue::Cursor,
                     );
@@ -840,13 +889,14 @@ impl World {
                 }
                 Some(if commit {
                     Some(In::Confirm)
-                } else if circle {
+                } else if circle && self.battle.item_cancel_hold == 0 {
                     Some(In::Cancel)
                 } else {
                     None
                 })
             }
             _ => {
+                self.battle.item_cancel_hold = 0;
                 // Off the picker: the next entry builds its ring afresh, as
                 // retail's window does each time it opens the arm.
                 self.battle.item_enemy_ring = None;
@@ -966,14 +1016,15 @@ impl World {
             .item_enemy_ring
             .map(|r| r.ring)
             .unwrap_or_default();
-        let mode = if right {
-            Some(TargetCycle::Next)
-        } else if left {
-            Some(TargetCycle::Prev)
-        } else {
-            None
-        };
-        if let Some(mode) = mode {
+        // Right, then Left, each ending the frame only when the seat moved
+        // (`bne s0,v0` at `0x801D2428` / `0x801D2460`).
+        for mode in [
+            right.then_some(TargetCycle::Next),
+            left.then_some(TargetCycle::Prev),
+        ]
+        .into_iter()
+        .flatten()
+        {
             let here = menu
                 .targets
                 .get(cursor)
@@ -985,13 +1036,15 @@ impl World {
                     item_cursor,
                     cursor: row,
                 };
+                self.battle.item_cancel_hold =
+                    legaia_engine_battle::target_picker::STEP_CANCEL_HOLD_FRAMES;
                 self.push_battle_ui_cue(legaia_engine_battle_loop::ui_cues::BattleUiCue::Cursor);
+                return None;
             }
-            return None;
         }
         if commit {
             Some(In::Confirm)
-        } else if circle {
+        } else if circle && self.battle.item_cancel_hold == 0 {
             Some(In::Cancel)
         } else {
             None

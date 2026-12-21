@@ -83,8 +83,13 @@ pub fn hud_widget_quads(
     let mut out = Vec::with_capacity(cells.len() + draws.len());
     for c in cells {
         if let Some(w) = widgets.get(usize::from(c.widget)) {
+            let mut w = *w;
+            if let Some(g) = c.glyph {
+                w.u = g.u;
+                w.clut = g.clut.unwrap_or(w.clut);
+            }
             out.push(crate::baka_fighter::hud_widget_quad(
-                w,
+                &w,
                 c.x as i16,
                 c.y as i16,
                 c.brightness,
@@ -163,6 +168,7 @@ mod hud_strip_tests {
             x: 0xA0,
             y: 0xCC,
             brightness: 0x80,
+            glyph: None,
         }];
         let draws = [
             ChromeDraw {

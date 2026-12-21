@@ -428,7 +428,8 @@ fn the_choice_sheet_lights_the_picked_side_and_swaps_the_arrows() {
             widget: WIDGET_ARROW_LIT,
             x: 0x94,
             y: 0x20,
-            brightness: 0xA0
+            brightness: 0xA0,
+            glyph: None
         }
     );
     assert_eq!(s[1].widget, WIDGET_ARROW_DIM);
@@ -442,7 +443,8 @@ fn the_choice_sheet_lights_the_picked_side_and_swaps_the_arrows() {
             widget: WIDGET_ARROW_LIT,
             x: 0xAC,
             y: 0x20,
-            brightness: 0x80
+            brightness: 0x80,
+            glyph: None
         }
     );
     assert_eq!((s[2].brightness, s[3].brightness), (0x40, 0xA0));

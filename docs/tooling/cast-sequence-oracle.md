@@ -49,6 +49,7 @@ The topic pages under `docs/tooling/cast-sequence-oracle/`:
 | [The engine child's seeds](cast-sequence-oracle/engine-seeds.md) | The values the engine child copies from the saved state, and the ones it leaves out. |
 | [Traces and diagnostic files](cast-sequence-oracle/diagnostics.md) | Why a traced recording does not score, the engine's diagnostic CSVs and the capture-class roll. |
 | [What each side records](cast-sequence-oracle/recordings.md) | The retail probe's and the engine recorder's files, columns and the ghost trace. |
+| [The player's timing](cast-sequence-oracle/play-clock.md) | The port on a play session's console timing against Mednafen recordings. |
 | [The camera](cast-sequence-oracle/camera.md) | The camera against the frame step and the camera channel of the report. |
 | [The pairing rule](cast-sequence-oracle/pairing.md) | How engine ticks pair with retail frames, and the flip on a wait end. |
 | [The random stream](cast-sequence-oracle/rand-stream.md) | How the engine is put on retail's random words, and how the logged words compare the two sides. |

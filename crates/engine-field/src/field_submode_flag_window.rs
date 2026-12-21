@@ -2,7 +2,7 @@
 //! **flag-window picker** `FUN_801EF014`, on the field path that reaches it.
 //!
 //! The field VM's `49 04` (`OP49_SUBOP_SLOTS[4] = 0x23`) opens it. Its one
-//! disc use is the Uru Mais warp pads in `kor` / `kor3` / `kor4`: every
+//! disc use is the Sol Tower lifts in `kor` / `kor3` / `kor4`: every
 //! carrier issues `49 04 08 00 08 38 01` or `49 04 08 04 04 38 01` - eight
 //! system flags from `0x138`, eight or four rows visible - and then dispatches
 //! an eight-way scene change on the one flag left set (the kor-family flag
@@ -17,8 +17,8 @@
 //! hosted only by `legaia_engine_world_views::world_map_panel_host` behind a world-map pad chord,
 //! while the field path fell into `legaia_engine_core::field_submode_screen`'s empty
 //! default arm: the dispatcher retired the actor on its first frame, the script
-//! unparked with no floor chosen (the pad's own row stays the only set
-//! flag, so the ladder sends the party to the pad it stands on), and nothing
+//! unparked with no floor chosen (the lift's own row stays the only set
+//! flag, so the ladder sends the party to the floor it stands on), and nothing
 //! drew. This module is the slot's arm on the field path and the painter of
 //! the window it installs.
 //!
@@ -46,6 +46,7 @@
 //! `0x9C x 0x20` widget frame at `(x + w + 0x10, y + h - 0x20)`.
 
 use crate::submode_hub_actors::{HubAction, HubActor, HubFrame, HubGrid, slot};
+use crate::submode_panel::{PANEL_TEXT_PEN, PanelLine};
 use crate::world_map_panel::CursorPad;
 use crate::world_map_panel_actors::{
     FLAG_WINDOW_SCRIPT, FlagWindowDescriptor, FlagWindowEffect, FlagWindowInput, flag_window_tick,
@@ -127,6 +128,7 @@ pub fn flag_window_slot(
                 actor.state = x.next_handler;
                 actor.sub = 0;
             }
+            FlagWindowEffect::Cue(id) => frame.actions.push(HubAction::EntryCue(id)),
             FlagWindowEffect::TickTextActors => frame.actions.push(HubAction::DrawPump),
         }
     }
@@ -146,40 +148,25 @@ pub fn installed_windows(va: u32) -> Vec<usize> {
     }
 }
 
-/// One laid-out line of the window: text (disc bytes, or the plate stand-in),
-/// its pen, and whether it takes the marked ink.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FlagWindowLine {
-    pub text: Vec<u8>,
-    pub x: i16,
-    pub y: i16,
-    pub marked: bool,
-}
-
-/// The text a floor plate cell reads as: record `0x4F` / `0x58` is the
-/// basement plate, `0x50..=0x56` / `0x59..=0x5F` the digits `1..=7`, and the
-/// second cell (`ink + 8`, `0x57` / `0x60`) the floor suffix. Hosts have no
-/// system-UI sprite pass for these records, so the plate is drawn as its own
-/// lettering.
-fn plate_text(entry: u8) -> Vec<u8> {
-    if entry == 0 {
-        b"B1F".to_vec()
-    } else {
-        format!("{entry}").into_bytes()
-    }
-}
+/// The legend box's place off the panel's lower right corner, and its size
+/// (`FUN_8002C69C(x + w + 0x10, y + h - 0x20, 0x9C, 0x20)`, `0x801E6B08`).
+pub const FLAG_WINDOW_LEGEND_BOX: (i16, i16, i16, i16) = (0x10, -0x20, 0x9C, 0x20);
+/// The legend's two button widgets, Cross and Circle (`0x801E6AA0`,
+/// `0x801E6AB0`).
+pub const FLAG_WINDOW_LEGEND_ICONS: [u8; 2] = [0x37, 0x38];
 
 /// Lay the window out: the row loop (`FUN_801E6984`'s, via
 /// [`crate::field_submode::submode_panel_rows`]) plus the legend. `legend` is
-/// the two field-overlay strings, read off the disc by the host.
+/// the two field-overlay strings, read off the disc by the host. A row is a
+/// floor plate widget (`0x4F + floor`, `0x58 + floor` on the current one) and
+/// the floor suffix eight past the plate set's first.
 pub fn flag_window_lines(
     state: &FlagWindowState,
     desc: FlagWindowDescriptor,
     legend: [&[u8]; 2],
-) -> Vec<FlagWindowLine> {
+) -> Vec<PanelLine> {
     use crate::field_submode::{PANEL_GLYPH_DX, PANEL_GLYPH2_DX, PANEL_HIGHLIGHT_DX};
     let (x, y) = (FLAG_WINDOW_X, state.panel_y);
-    let (w, h) = (FLAG_WINDOW_W, state.panel_h);
     let mut out = Vec::new();
     let rows = crate::field_submode::submode_panel_rows(
         (x, y),
@@ -190,51 +177,35 @@ pub fn flag_window_lines(
     );
     for r in rows {
         if r.highlighted {
-            // `FUN_8002B994(0, 1, x + 0xC, y)` - the row cursor.
-            out.push(FlagWindowLine {
-                text: b">".to_vec(),
-                x: x + PANEL_HIGHLIGHT_DX,
-                y: r.y,
-                marked: false,
-            });
+            out.push(PanelLine::hand((x + PANEL_HIGHLIGHT_DX, r.y)));
         }
-        let marked = r.ink == crate::field_submode::PANEL_INK_MARKED;
-        out.push(FlagWindowLine {
-            text: plate_text(r.entry),
-            x: x + PANEL_GLYPH_DX,
-            y: r.y,
-            marked,
-        });
+        let plates = r.ink as u8;
+        out.push(PanelLine::icon(
+            plates.wrapping_add(r.entry),
+            (x + PANEL_GLYPH_DX, r.y),
+        ));
         if r.second_run {
-            out.push(FlagWindowLine {
-                text: b"F".to_vec(),
-                x: x + PANEL_GLYPH2_DX,
-                y: r.y,
-                marked,
-            });
+            out.push(PanelLine::icon(plates + 8, (x + PANEL_GLYPH2_DX, r.y)));
         }
     }
-    // The legend: button icons (as their letters) and the two strings.
-    let (lx, ly) = (x + w, y + h);
-    for (i, (icon, label)) in [(&b"X"[..], legend[0]), (&b"O"[..], legend[1])]
-        .into_iter()
-        .enumerate()
-    {
-        let row = ly - 0x20 + 0x10 * i as i16;
-        out.push(FlagWindowLine {
-            text: icon.to_vec(),
-            x: lx + 0x20,
-            y: row,
-            marked: false,
-        });
-        out.push(FlagWindowLine {
-            text: label.to_vec(),
-            x: lx + 0x34,
-            y: row + 2,
-            marked: false,
-        });
+    let (lx, ly) = (x + FLAG_WINDOW_W, y + state.panel_h - 0x20);
+    for (i, icon) in FLAG_WINDOW_LEGEND_ICONS.into_iter().enumerate() {
+        let row = ly + 0x10 * i as i16;
+        out.push(PanelLine::icon(icon, (lx + 0x20, row)));
+        out.push(PanelLine::text(
+            legend[i],
+            (lx + 0x34, row + 2),
+            PANEL_TEXT_PEN,
+        ));
     }
     out
+}
+
+/// The window's two boxes as their content rects: the rows' and the legend's.
+pub fn flag_window_boxes(state: &FlagWindowState) -> [(i16, i16, i16, i16); 2] {
+    let (x, y, w, h) = (FLAG_WINDOW_X, state.panel_y, FLAG_WINDOW_W, state.panel_h);
+    let (dx, dy, lw, lh) = FLAG_WINDOW_LEGEND_BOX;
+    [(x, y, w, h), (x + w + dx, y + h + dy, lw, lh)]
 }
 
 /// The slot's hand-back target.

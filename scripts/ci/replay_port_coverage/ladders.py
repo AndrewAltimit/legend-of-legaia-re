@@ -561,7 +561,7 @@ CANONICAL_LADDERS = [
     # op `0x42`, and no pad ladder casts one. This test stages each shipped
     # carrier (PROT 0923 / 0934 / 0957 / 0964) through `World::spawn_summon`,
     # ticks it through `World::tick_summon` and reads the ribbons off
-    # `World::active_effect_ribbons`, the list both battle hosts draw.
+    # `World::active_effect_kind4_draws`, the list both battle hosts draw.
     # Disc-gated; export WITHOUT `--release`.
     ("effect_ribbon_carriers_real", "legaia-engine-core"),
     # The camera yaw factor of a camera-relative part (`8004629c`,

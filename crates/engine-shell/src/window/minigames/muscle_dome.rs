@@ -26,8 +26,7 @@ impl PlayWindowApp {
     /// copy whenever no dome session is on screen.
     pub(in crate::window) fn refresh_muscle_dome_gpu(&mut self) {
         let world = &self.session.host.world;
-        let live =
-            world.mode == SceneMode::MuscleDome && !world.minigames.muscle_hub.first_visit_up();
+        let live = world.mode == SceneMode::MuscleDome && !world.minigames.muscle_arena_covered();
         let index = self.session.host.index.clone();
         let read = |i: usize| index.entry_bytes(i as u32).ok();
         let session = if live {
@@ -90,37 +89,18 @@ impl PlayWindowApp {
             gpu.mvp = mvp;
             return;
         }
-        let normals = vec![[0.0f32; 3]; scene.positions.len()];
-        let textured = r
-            .upload_vram_mesh(
-                &scene.positions,
-                &scene.uvs,
-                &scene.cba_tsb,
-                &normals,
-                &scene.colors,
-                &scene.textured_indices,
-            )
-            .map_err(|e| log::warn!("muscle dome: textured upload failed: {e:#}"))
-            .ok();
-        let fill: Vec<[u8; 3]> = scene
-            .flat_rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|c| [c[0], c[1], c[2]])
-            .collect();
-        let untextured = (!scene.untextured_indices.is_empty())
-            .then(|| {
-                r.upload_color_mesh_blended(
-                    &scene.positions,
-                    &fill,
-                    &scene.untextured_indices,
-                    &legaia_engine_render::psx_blend::blend_words_of_tsb(&scene.cba_tsb),
-                )
-                .map_err(|e| log::warn!("muscle dome: untextured upload failed: {e:#}"))
-                .ok()
-            })
-            .flatten();
+        let parts = VenueStreams {
+            positions: &scene.positions,
+            uvs: &scene.uvs,
+            cba_tsb: &scene.cba_tsb,
+            colors: &scene.colors,
+            flat_rgba: &scene.flat_rgba,
+            ground_refs: &[],
+            indices: &scene.indices,
+            textured_indices: &scene.textured_indices,
+            untextured_indices: &scene.untextured_indices,
+        }
+        .upload(r, "muscle dome", &[]);
         self.muscle_mesh_key = Some(MeshKey {
             positions: scene.positions.clone(),
             uvs: scene.uvs.clone(),
@@ -148,8 +128,7 @@ impl PlayWindowApp {
         self.muscle_gpu = Some(BakaDuelGpu {
             generation,
             vram,
-            textured,
-            untextured,
+            parts,
             mvp,
         });
     }

@@ -160,6 +160,49 @@ impl BakaTally {
         }
     }
 
+    /// One frame of the tally screen: the six rows as widget cells, then the
+    /// drain. `coins` is the running coin count the last row shows.
+    ///
+    /// The bonus and coin rows draw ahead of the step, the total score after
+    /// it, so the total leads the row feeding it by a frame. Each row draws
+    /// at ten times its fade.
+    ///
+    /// PORT: FUN_801d239c (`0x801D23DC..0x801D2660`, `0x801D2924..0x801D29B4`)
+    pub fn tick_drawn(
+        &mut self,
+        frame_step: i32,
+        face_button: bool,
+        coins: i32,
+    ) -> Vec<crate::baka_cabinet::SheetCell> {
+        use crate::baka_cabinet::{SheetCell, number_field};
+        const VALUE_X: i32 = 0xA6;
+        let [round, combo, vital, coin] = self.fade.map(|f| f * 10);
+        let mut out = vec![
+            SheetCell::at(0x15, 0x60, 0x38, round),
+            SheetCell::at(0x17, 0x5E, 0x4C, combo),
+            SheetCell::at(0x18, 0x5B, 0x60, vital),
+            SheetCell::at(0x1E, 0x58, 0x88, coin),
+            SheetCell::at(0x1F, 0x88, 0x88, coin),
+            SheetCell::at(0x20, 0x5D, 0x9C, coin),
+            SheetCell::at(0x1F, 0x88, 0x9C, coin),
+            SheetCell::at(0x16, 0x90, 0x38, round),
+            SheetCell::at(0x16, 0x90, 0x4C, combo),
+            SheetCell::at(0x16, 0x90, 0x60, vital),
+        ];
+        let c = self.counters;
+        out.extend(number_field(VALUE_X, 0x38, c[0], round, 0));
+        out.extend(number_field(VALUE_X, 0x4C, c[1], combo, 0));
+        out.extend(number_field(VALUE_X, 0x60, c[2], vital, 0));
+        out.extend(number_field(VALUE_X, 0x88, c[3], coin, 1));
+        out.extend(number_field(VALUE_X, 0x9C, coins, coin, 1));
+        self.tick(frame_step, face_button);
+        let total = self.fade[0] * 10;
+        out.push(SheetCell::at(0x21, 0x90, 0x74, total));
+        out.push(SheetCell::at(0x1B, 0x5D, 0x74, total));
+        out.extend(number_field(VALUE_X, 0x74, self.total, total, 0));
+        out
+    }
+
     /// Carry the running total on from the visit's earlier matches: the store
     /// `DAT_801DBEE4` only clears at the fighter select (`0x801CF8F0`).
     pub fn with_total(mut self, total: i32) -> Self {

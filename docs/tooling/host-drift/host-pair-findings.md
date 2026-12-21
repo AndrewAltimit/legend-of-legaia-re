@@ -41,6 +41,9 @@ differed.
 | The depth row is computed by subtraction | `reverse_z_by_w`: a clean battle's effect draws take their reversed depth row as a multiple of the `w` row, so billboards on one plane share one depth |
 | All semi-transparent modes use one blend equation | The single-mesh draw blends each semi prim under its own ABR mode (`buildSemiTail`, `_setSemiBlend`), and the scene collapses the Baka duel's shadows outside the duel |
 | One mesh blends its primitives in a fixed order | The single mesh keys and sorts its semi prims far to near per frame, prim by prim, as retail's ordering table does (`orderSemiPrims`) |
+| A lifted draw is lit where it stood before its lift | The page's lamps and shadow maps take a coplanar-lifted draw where the window's do, its drawn model moved toward the eye (`_lightModel`, `u_light_eye`): its shadow body kept the lift its shading had dropped, and the books on `koin6`'s carpet stood in their own shadow |
+| An emissive tag is lost on the GTE's corners | The window tags a placed body's halves as it does a posed one's (`place_npc_exact`): a save crystal lost its glow under PSX mode with enhanced lighting |
+| A half-unit camera falls off the integer path | PSX mode rounds the smooth battle camera's in-between pose to whole units (`World::battle_draw_pose`), so both hosts project it through the GTE's registers: a backdrop's corners on a pixel's edge parted by `1.2%` in `battle_vozz` |
 | A matrix product is grouped differently | The lamp shadow pass multiplies `light_vp * (view_proj^-1 * mvp)`, the shading pass's grouping, so a ground draw never sits under its own shadow depth |
 | Equal depths resolve the opposite way | The page's opaque pass tests `LESS`, as the window's reversed-Z `Greater`: of two primitives at one depth the first drawn keeps the pixel (Genocidal Cannon's four tied octagons) |
 | A placement with several blend modes is drawn in mesh order | A placement's semi prims spanning two or more modes are keyed per frame (`orderSemiPrims`), one draw per change of mode |
@@ -55,6 +58,7 @@ differed.
 |---|---|
 | A primitive's edge is exactly on a pixel row's centre | A screen primitive's corner on the PSX canvas sits exactly on a row's centre; the canvas's rule hands the tie to the row under the GPU's, drawing every sprite a row low. The 3D pass on the native target meets the same tie on every flat edge (`PSX_NATIVE_TIE_ROWS`) |
 | An offset is finer than the rasteriser's grid | A tie nudge finer than SwiftShader's sub-pixel grid is no nudge there; see the next row |
+| A widened PSX frame loses the packet rules | A screen primitive's packet (its corners, texels and colours for the GPU's integer interpolation) counts the columns of the widened target, `320` times the widening, on both hosts. The window gave a widened frame no packets and moved corners by half a `320`-column pixel, the page measured its canvas as `320` wide, and the page's widening was the ratio asked for (`1.3333`), not its canvas's (`426 / 320`): `4%` of the battle intro's shards at 16:9 |
 | Screen primitives follow the opposite fill rule | The screen primitives draw upside down into a copy of the frame that is flipped back, the window's rule on every edge, slanted ones and a rotated quad's seam included |
 | The scene pass follows the opposite fill rule | The scene pass and the single-mesh draw draw upside down into a copy as the screen primitives do |
 | A texel boundary falls on a pixel centre | Snapped corners and byte UVs put a texel boundary on many pixel centres; both hosts read `PSX_TEXEL_TIE_BIAS` past the half texel |
@@ -66,6 +70,7 @@ differed.
 |---|---|
 | The page leaves a GL face-winding state changed | `TmdRenderer.render` restores `gl.frontFace` after the dance hall's cull: the scene pass reads `gl_FrontFacing` for retail's NCLIP and states no winding, so a left-behind `CW` drops the field's ground for the session |
 | The actor watermark is set too early | The env / actor watermark is set after the stage (`push_actors`), so the ground grid and the slot-1 ribbon take ambient occlusion |
+| A venue's walk ground is wound as its builder left it | The dance hall bakes its ground through `field_ground::render_indices`, which turns the cells onto the scene meshes' winding: the hall culls back faces, and the page's copy lost the floor panels beside the stage, seen from 21:9 |
 | Ambient occlusion runs on one host only | Ambient occlusion in the minigame venues: both ask `ssao_scope::ssao_applies` |
 | A draw path keeps the last frame's lights | `TmdRenderer.render` stages its own lighting packet, as `renderAssembled` does: without it a venue draws under the last field frame's lamps |
 | A venue is lit off normals the window does not have | A minigame venue is lit by its faces (the window uploads zero normals), and the dance hall by its meshes' own (`play_mg_dance_env_normals`, `play_mg_dance_marker_normals`) |
@@ -75,6 +80,7 @@ differed.
 | A disabled vertex attribute reads a nonzero default | GL reads a disabled attribute as `(0, 0, 0, 1)`, not zeros: a mesh with no ground cells must not leave `a_ground_ref_xz` to the default, or the vertex stage's "not a ground cell" compare fails and PSX mode's per-primitive sort never runs |
 | A posed prop is re-shaded on one host only | A placed prop off its rest pose is re-shaded at the posed normals each frame (`field_mesh_posed_frame_lit_rgba`) |
 | A double-sided part is lit in the wrong space | A double-sided summon part's paired copies cancel to the zero-normal sentinel, so both hosts light it off the object-space facet; the baked stream carries it |
+| A placed part's facets turn with the camera | PSX mode puts a spell's parts on the GTE's corners, in eye space in the window and in world space on the page, so a zero-normal part took its facet from two different frames: `17%` of Genocidal Cannon's picture, which its persisting frames add up. Both take the facets off the object's own corners first (`effect_draws::facet_normals`), as a clean frame does |
 | Colour interpolates with perspective on one host | The window's untextured colour mesh interpolates its packet colour screen-linearly (`@interpolate(linear)`), as retail and the page do |
 | A colour wash is applied twice | The 2D overlay canvas washes only on a frame whose over half the GL pass cannot draw |
 | The contact-shadow light points from below | The window's field camera takes retail Y-down points and told the contact-shadow march they were Y-up: the key light stood under the floor, and the ground at a character's feet took no shadow. `contact_key_light` states the one frame; `contact_light_disc` reads the light's sign off every camera |

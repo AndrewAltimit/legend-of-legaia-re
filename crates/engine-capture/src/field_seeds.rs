@@ -277,6 +277,48 @@ pub fn tilts_from_env(v: &str) -> Vec<(u16, i16, i16)> {
         .collect()
 }
 
+/// `LEGAIA_SEAT_LOOKS`: `flat:object:x:y:z`, `,`-joined - each placement's look
+/// turn (op `4C 45`): the object it turns and the three angles.
+pub fn looks_env(looks: &[(u16, u8, [i16; 3])]) -> String {
+    looks
+        .iter()
+        .map(|(f, o, [x, y, z])| format!("{f}:{o}:{x}:{y}:{z}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Inverse of [`looks_env`]; a malformed entry is dropped.
+pub fn looks_from_env(v: &str) -> Vec<(u16, u8, [i16; 3])> {
+    v.split(',')
+        .filter_map(|e| {
+            let mut f = e.split(':').map(str::trim);
+            let (flat, object) = (f.next()?.parse().ok()?, f.next()?.parse().ok()?);
+            let mut angle = || f.next()?.parse().ok();
+            Some((flat, object, [angle()?, angle()?, angle()?]))
+        })
+        .collect()
+}
+
+/// `LEGAIA_SEAT_OBJECT_SCALES`: `flat:scale`, `,`-joined - each field
+/// actor's render scale (`+0x72`, `4096` = 1.0).
+pub fn scales_env(scales: &[(u16, u16)]) -> String {
+    scales
+        .iter()
+        .map(|(f, s)| format!("{f}:{s}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Inverse of [`scales_env`]; a malformed entry is dropped.
+pub fn scales_from_env(v: &str) -> Vec<(u16, u16)> {
+    v.split(',')
+        .filter_map(|e| {
+            let (f, s) = e.split_once(':')?;
+            Some((f.trim().parse().ok()?, s.trim().parse().ok()?))
+        })
+        .collect()
+}
+
 /// `LEGAIA_SEAT_TINTS`: `flat:colour:blend`, `,`-joined - each placement's
 /// draw tint, the GTE far colour `+0x74` (`0xBBGGRR`) and its `IR0` `+0x78`.
 pub fn tints_env(tints: &[(u16, u32, u16)]) -> String {
@@ -338,11 +380,15 @@ pub fn walkers_from_env(v: &str) -> Vec<WalkerSeed> {
 /// One field actor's live VDF morph envelope (op `0x4B`,
 /// `legaia_engine_core::world::npc_morph`): its flat MAN index `+0x50`, the
 /// lane weights `+0xA0 + i*2` over its `+0x6C` lanes, the lane-done mask
-/// `+0x7C` and the envelope control word `+0x62`.
+/// `+0x7C` and the envelope control word `+0x62`. `lanes` is each lane's arm
+/// (`+0xB0 + i` sub-entry, `+0xB8` / `+0xC8` ramp rates): a script armed them,
+/// so where the record that ran it has ended a card load does not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MorphSeed {
     pub flat: u16,
     pub weights: Vec<u16>,
+    /// `(sub-entry, up, down)` per lane; empty leaves the engine's arm alone.
+    pub lanes: Vec<(u8, u16, u16)>,
     pub done_mask: u32,
     pub env: u16,
 }
@@ -433,7 +479,7 @@ pub fn morphs_env(m: &[MorphSeed]) -> String {
     m.iter()
         .map(|s| {
             format!(
-                "{:x}:{}:{:x}:{:x}",
+                "{:x}:{}:{:x}:{:x}:{}",
                 s.flat,
                 s.weights
                     .iter()
@@ -441,14 +487,19 @@ pub fn morphs_env(m: &[MorphSeed]) -> String {
                     .collect::<Vec<_>>()
                     .join("/"),
                 s.done_mask,
-                s.env
+                s.env,
+                s.lanes
+                    .iter()
+                    .map(|(i, u, d)| format!("{i:x}.{u:x}.{d:x}"))
+                    .collect::<Vec<_>>()
+                    .join("/"),
             )
         })
         .collect::<Vec<_>>()
         .join(";")
 }
 
-/// Parse [`morphs_env`].
+/// Parse [`morphs_env`]. The lanes field may be missing or empty.
 pub fn morphs_from_env(v: &str) -> Vec<MorphSeed> {
     v.split(';')
         .filter_map(|e| {
@@ -461,9 +512,24 @@ pub fn morphs_from_env(v: &str) -> Vec<MorphSeed> {
                 .collect::<Option<Vec<u16>>>()?;
             let done_mask = u32::from_str_radix(f.next()?, 16).ok()?;
             let env = u16::from_str_radix(f.next()?, 16).ok()?;
+            let lanes = f
+                .next()
+                .unwrap_or_default()
+                .split('/')
+                .filter(|l| !l.is_empty())
+                .map(|l| {
+                    let mut p = l.split('.');
+                    Some((
+                        u8::from_str_radix(p.next()?, 16).ok()?,
+                        u16::from_str_radix(p.next()?, 16).ok()?,
+                        u16::from_str_radix(p.next()?, 16).ok()?,
+                    ))
+                })
+                .collect::<Option<Vec<_>>>()?;
             Some(MorphSeed {
                 flat,
                 weights,
+                lanes,
                 done_mask,
                 env,
             })
@@ -509,8 +575,8 @@ pub fn fog_from_env(s: &str) -> Vec<legaia_engine_field::fog_particles::FogParti
 
 /// `retail_sprite_arms` as `LEGAIA_SEAT_SPRITE_ARMS`:
 /// `record,x,y,z,r24,r26,r28,scale,colour,level,pose` per sheet,
-/// `;`-separated, with a twelfth field `b4:b6:b8:ba:c8` on a default-arm
-/// node that carries its shape.
+/// `;`-separated, with a twelfth field `b4:b6:b8:ba:c8[:9c]` on a default-arm
+/// node that carries its shape (and its column count).
 pub fn sprite_arms_env(s: &[legaia_engine_core::world::ambient::SpriteArmSeed]) -> String {
     s.iter()
         .map(|a| {
@@ -520,7 +586,8 @@ pub fn sprite_arms_env(s: &[legaia_engine_core::world::ambient::SpriteArmSeed]) 
                 .flat_map(|e| e.iter().map(|b| format!("{b:02x}")))
                 .collect();
             let shape = a.shape.map_or(String::new(), |v| {
-                format!(",{}:{}:{}:{}:{}", v[0], v[1], v[2], v[3], v[4])
+                let columns = a.columns.map_or(String::new(), |c| format!(":{c}"));
+                format!(",{}:{}:{}:{}:{}{columns}", v[0], v[1], v[2], v[3], v[4])
             });
             format!(
                 "{},{},{},{},{},{},{},{},{},{},{pose}{shape}",
@@ -545,15 +612,19 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
     s.split(';')
         .filter_map(|e| {
             let mut fields: Vec<&str> = e.split(',').collect();
-            let shape = if fields.len() == 12 {
-                let v: Vec<i16> = fields
+            let (shape, columns) = if fields.len() == 12 {
+                let mut v: Vec<i16> = fields
                     .pop()?
                     .split(':')
                     .filter_map(|x| x.trim().parse().ok())
                     .collect();
-                Some(<[i16; 5]>::try_from(v).ok()?)
+                let columns = (v.len() == 6).then(|| v.pop()).flatten();
+                (
+                    Some(<[i16; 5]>::try_from(v).ok()?),
+                    columns.map(|c| c as u16),
+                )
             } else {
-                None
+                (None, None)
             };
             let pose_hex = if fields.len() == 11 {
                 fields.pop()?
@@ -577,6 +648,7 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
                 level: level as u16,
                 pose: bytes.as_chunks::<8>().0.to_vec(),
                 shape,
+                columns,
             })
         })
         .collect()
@@ -872,6 +944,17 @@ mod tilt_env_tests {
         assert_eq!(tilts_env(&t), "9:0:0,11:1894:-20");
         assert_eq!(tilts_from_env(&tilts_env(&t)), t);
         assert_eq!(tilts_from_env("9:0,x:1:2,4:5:6"), vec![(4, 5, 6)]);
+    }
+
+    #[test]
+    fn looks_round_trip_through_the_env() {
+        let l = vec![(9, 2, [0, 0, 0]), (11, 0, [193, -20, 7])];
+        assert_eq!(super::looks_env(&l), "9:2:0:0:0,11:0:193:-20:7");
+        assert_eq!(super::looks_from_env(&super::looks_env(&l)), l);
+        assert_eq!(
+            super::looks_from_env("9:2:0:0,4:5:6:7:8"),
+            vec![(4, 5, [6, 7, 8])]
+        );
     }
 }
 

@@ -1007,11 +1007,12 @@ fn run_engine_minigame(
                         let (_, clock) = f.select_lineup()?;
                         Some(lineup.iter().enumerate().all(|(r, &(frame, step))| {
                             f.roster_idle_header(r).is_some_and(|h| {
-                                legaia_engine_minigames::baka_fighter::lineup_idle_frame(
+                                legaia_engine_minigames::baka_fighter::lineup_idle_cursor(
                                     &h,
                                     step,
                                     clock + BAKA_DISPLAY_LAG_VSYNCS,
-                                ) == frame
+                                ) >> 4
+                                    == frame as i32
                             })
                         }))
                     })

@@ -94,7 +94,7 @@ nothing. This crate is the projection between them for:
 Build a [`ScreenInputs`](src/lib.rs) from the host's own holders - the scene
 `World`, the `MenuRuntime`, the font, the menu overlay's window table, the
 system-UI chrome rects, the spell / Seru name table and
-`SceneHost::coin_counter_lines` - and call `shop_overlay_frame` once per frame.
+`SceneHost::submode_panel_lines` - and call `shop_overlay_frame` once per frame.
 The returned `ShopOverlayFrame` carries:
 
 - `stage_texts` - retail 320x240 stage pixels; the host scales them through

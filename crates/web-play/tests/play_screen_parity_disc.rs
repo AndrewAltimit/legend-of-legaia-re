@@ -44,7 +44,6 @@ fn page_ground_uploads_the_shared_render_surface() {
             host.scene.as_ref().expect("scene"),
             host.resources.as_ref().expect("resources"),
             false,
-            &host.world.hidden_object_records(),
             &host.world.object_render_scales(),
             &|r, x, z| {
                 host.world

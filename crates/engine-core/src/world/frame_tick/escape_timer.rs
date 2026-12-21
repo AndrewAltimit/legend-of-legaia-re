@@ -96,8 +96,10 @@ impl World {
     ///    the player's `move_state`. The wider
     ///    [`crate::world::World::script_context_engages_player`] is not a term:
     ///    it counts every stepped helper record, and with it the `chitei2`
-    ///    countdown never ran out on the full-game ladder - whether retail's
-    ///    bit stands under those helpers is not captured.
+    ///    countdown never ran out on the full-game ladder. Retail's bit is
+    ///    down there: the record that arms the clock (`P2[18]`) closes right
+    ///    after, and a film from Cort's beat on holds the bit at `0`, with no
+    ///    script context open, on every vsync from `2400` to `908`.
     /// 2. `_DAT_8007B6B4 != 0` (`0x801D2EF4..0x801D2F00`) - the pad hold a map
     ///    install (`0x28`), a kind-0 warp's landing (`0x28`) and a
     ///    conversation's release (`0x10`) leave, which the player tick drains
@@ -163,7 +165,9 @@ impl World {
         }
         if busy {
             // Retail's busy frame returns before the phase machine and the
-            // draw; the port keeps the last readout up.
+            // draw (`j 0x801D3190` at `0x801D2F28`), so no readout shows
+            // under a conversation or a warp.
+            self.battle.escape_timer_hud = None;
             return;
         }
         let Some(mut actor) = self.battle.escape_timer_actor else {

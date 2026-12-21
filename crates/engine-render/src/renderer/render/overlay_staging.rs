@@ -266,20 +266,23 @@ impl Renderer {
         let mut packets: Vec<QuadPacket> = Vec::new();
         if snap >= 1.5 {
             // The quad's packet, for the fragment's integer interpolation.
-            // The biases below serve a quad that has none.
-            if self.target_size() == (w, h) {
-                packets.extend(geo.vertices.chunks(4).map(|q| quad_packet(q, w, h)));
+            // The biases below serve a quad that has none. A widened view's
+            // stage is as wide as its viewport (`psx_stage_w`), and the
+            // packets count its columns where that viewport is the target.
+            let view_w = (w as f32 * widen).round() as u32;
+            if self.target_size() == (view_w, h) {
+                packets.extend(geo.vertices.chunks(4).map(|q| quad_packet(q, view_w, h)));
             }
             let pcsx = snap >= 2.5;
             // The sample point of `psx_native_centre_rule`: the console's
             // integer point, or the PCSX-Redux span's.
             let dx = if pcsx {
-                -(1.0 - 2.0 / 256.0) / w as f32
+                -(1.0 - 2.0 / 256.0) / view_w as f32
             } else {
-                1.0 / w as f32
+                1.0 / view_w as f32
             };
             let dy = 1.0 / h as f32;
-            for quad in geo.vertices.chunks_mut(4) {
+            for (quad_n, quad) in geo.vertices.chunks_mut(4).enumerate() {
                 let flags = quad[0].flags;
                 let bias = if !pcsx {
                     [0.5; 2]
@@ -287,7 +290,7 @@ impl Renderer {
                     && quad.len() == 4
                 {
                     // Half a pixel's step along the top edge, the row's.
-                    let px = (quad[1].pos[0] - quad[0].pos[0]) * w as f32 * 0.5;
+                    let px = (quad[1].pos[0] - quad[0].pos[0]) * view_w as f32 * 0.5;
                     if px.abs() > f32::EPSILON {
                         [
                             0.5 * (quad[1].uv[0] - quad[0].uv[0]) / px + PCSX_TEXEL_NUDGE,
@@ -299,6 +302,28 @@ impl Renderer {
                 } else {
                     [PCSX_TEXEL_NUDGE; 2]
                 };
+                // The PCSX-Redux walk fills the polygon its chains bound,
+                // whatever the packet's two triangles cover: the host
+                // offers the packet's box and the fragment keeps the
+                // walk's pixels (`overlay_walked`).
+                if legaia_render_kernels::screen_prim::walks_whole(flags)
+                    && quad.len() == 4
+                    && quad.iter().all(|v| v.depth == quad[0].depth)
+                    && let Some(&p) = packets.get(quad_n)
+                    && p.n == 4
+                {
+                    let lo = |c: [i16; 4]| f32::from(c.into_iter().min().unwrap_or(0));
+                    let hi = |c: [i16; 4]| f32::from(c.into_iter().max().unwrap_or(0));
+                    let (x0, x1) = (lo(p.x) - 1.0, hi(p.x) + 1.0);
+                    let (y0, y1) = (lo(p.y) - 1.0, hi(p.y) + 1.0);
+                    for (v, [x, y]) in quad
+                        .iter_mut()
+                        .zip([[x0, y0], [x1, y0], [x0, y1], [x1, y1]])
+                    {
+                        v.pos = [2.0 * x / view_w as f32 - 1.0, 1.0 - 2.0 * y / h as f32];
+                        v.flags |= legaia_render_kernels::screen_prim::FLAG_WALK_BOXED;
+                    }
+                }
                 for v in quad {
                     v.pos[0] += dx;
                     v.pos[1] -= dy;

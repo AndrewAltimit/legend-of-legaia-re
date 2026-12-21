@@ -240,6 +240,24 @@ the second triangle on corners of its own so each is its own primitive to
 the per-primitive plan; cut along `v1 - v2`, every such quad mapped its texels
 over the other pair of triangles. The field's raised actors are not re-cut yet.
 
+### Winding test of a raised body
+
+`FUN_8002735C` runs `NCLIP` once for each primitive, on its first three corners and
+ahead of the clip, and drops the primitive on a negative area (`bltz` at `0x8002755C`
+for a quad, `0x8002792C` for a triangle). The call that links the
+fanned triangles, `FUN_80027C6C`, has no winding test. Two things follow for a quad
+whose halves face opposite ways. If the first three corners face the camera, both
+triangles are drawn, including the one that faces away. If they do not, both are
+dropped.
+
+PSX mode does the same on both hosts: `table_clip_vram_mesh` and
+`table_clip_color_mesh` judge each primitive on the screen words the GTE writes for
+it (`ActorGtePlace::battle_screen_point`), and the host draws the result both-sided.
+Judged a triangle at a time, Koru's body under Thunder Needle drew halves that
+retail's table does not hold and lost others; the strict film
+`nilboa_koru_pre_thunder_needle__A3` reads `1.0000` by the primitive and `.9990` by
+the triangle. Grade `disassembly` + `capture`.
+
 <a id="a-raised-effect-part"></a>
 
 ### Effect parts with `+0x42` set

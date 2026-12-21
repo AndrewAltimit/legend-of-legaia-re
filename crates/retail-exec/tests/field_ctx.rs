@@ -683,8 +683,15 @@ fn a_tile_warp_lands_on_the_context_it_names() {
     let clean = cpu.mem.clone();
     let mut rng = Rng(0x5741_5250);
     let (mut own, mut other, mut player, mut refloored) = (0u32, 0u32, 0u32, 0u32);
-    // The floor sample op 23 stores under its gate: the empty World's floor.
-    cpu.hook(0x8001_9278, |r, _| r.r[2] = 0);
+    // The floor sample op 23 stores under its gate: the empty World's floor,
+    // and the sampler's own rewrite of the actor's near-bucket bit over a cell
+    // without `0x1000` (`0x800192F8..0x80019350`).
+    cpu.hook(0x8001_9278, |r, m| {
+        let flags = r.r[4] + 0x10;
+        let near = m.rd32(flags) | 0x0080_0000;
+        m.wr32(flags, near);
+        r.r[2] = 0;
+    });
     let mut differ: BTreeMap<String, (u32, String)> = BTreeMap::new();
     for (script, pc, label) in corpus() {
         if label != "23" || (script[pc] & 0x80 != 0 && matches!(script[pc + 1], 0xF8 | 0xFB)) {

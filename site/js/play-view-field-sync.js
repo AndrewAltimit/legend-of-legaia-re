@@ -208,7 +208,9 @@
         if (k + 15 < live.length && live[k + 15] !== 0) {
           if (!d.liveModel) {
             d.liveModel = true;
-            d.bakedModel = d.model || null;
+            /* Not the camera-facing model the last frame drew. */
+            const faced = d.faceModel && d.model === d.faceModel;
+            d.bakedModel = (faced ? d.faceBase : d.model) || null;
           }
           d.model = live.subarray(k, k + 16);
           d.x = d.model[12];
@@ -238,6 +240,7 @@
      * model). The native window rebuilds the same draws
      * (`gte::decoration_cell_basis`). Runs after the camera is staged. */
     _applyTerrainFacing(rt) {
+      this._applyPlacementFacing(rt);
       if (!rt || typeof rt.field_terrain_facing !== 'function') return;
       const vp = this.cam && this.cam.vp;
       const m = vp ? rt.field_terrain_facing(vp) : [];
@@ -271,11 +274,50 @@
       this._terrainFacingLive = seen.size ? seen : null;
     }
 
+    /* A placed object whose record turns it to the camera (+0x12 & 0x380 in
+     * the actor's +0x52: doman's light in the tube) is rebuilt the same
+     * way, over the actor's live matrix: FUN_8001ADA4's static arm hands it
+     * to FUN_8001CF50 (`gte::placed_object_facing_model`). A draw no longer
+     * listed returns to the model `_applyObjectLive` left it, unless that
+     * pass re-seated it this frame. */
+    _applyPlacementFacing(rt) {
+      if (!rt || typeof rt.field_placement_facing !== 'function') return;
+      const vp = this.cam && this.cam.vp;
+      const m = vp ? rt.field_placement_facing(vp) : [];
+      const was = this._placementFacingLive;
+      if (!m.length && !was) return;
+      const at = new Map();
+      for (let k = 0; k + 9 < m.length; k += 10) at.set(m[k], k);
+      const live = new Set();
+      for (const d of this.staticDraws) {
+        if (d.placeIdx === undefined) continue;
+        const k = at.get(d.placeIdx);
+        /* Still holding last frame's facing: its own model comes back first. */
+        if (d.faceModel && d.model === d.faceModel) {
+          if (d.faceBase) d.model = d.faceBase; else delete d.model;
+        }
+        delete d.faceModel;
+        delete d.faceBase;
+        if (k === undefined) continue;
+        d.faceBase = d.model || null;
+        d.faceModel = new Float32Array([
+          m[k + 1], m[k + 2], m[k + 3], 0,
+          m[k + 4], m[k + 5], m[k + 6], 0,
+          m[k + 7], m[k + 8], m[k + 9], 0,
+          d.x, d.y, d.z, 1,
+        ]);
+        d.model = d.faceModel;
+        live.add(d);
+      }
+      this._placementFacingLive = live.size > 0;
+    }
+
     /* A placed object a script parks at the hide box after the scene built
      * its draws (rugi's entry script runs `A3 06 7F 7F` on the stone block the
      * opened wall leaves behind) stops drawing: retail's case-5 draw reads the
      * actor, which now stands off the map. The engine hands back a
-     * per-placement mask (1 = parked) or an EMPTY array while none is;
+     * per-placement mask (1 = parked) ending at the last parked one, or an
+     * EMPTY array while none is;
      * `_objectParkedLive` clears the flags on the falling edge. The native
      * window skips the same set (`World::hidden_object_records`). */
     _applyObjectParked(rt) {

@@ -5,6 +5,7 @@
 
 use super::super::*;
 use super::redraw_draws::SeatSet;
+use legaia_engine_world_views::battle_draws::TableClipPlace;
 use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
 /// Decoded cutscene camera inputs to the retail PSX GTE model:
@@ -595,7 +596,19 @@ impl PlayWindowApp {
                             pose.bone_outputs.iter().map(|&k| tc.object(k)).collect();
                         clip_sources = Some(
                             legaia_engine_world_views::battle_draws::table_clip_color_mesh(
-                                m, &corners, &effect, &tc, &placed,
+                                m,
+                                &corners,
+                                &effect,
+                                &tc,
+                                &TableClipPlace {
+                                    world: &placed,
+                                    screen: &|o, v| match (&place, &bones) {
+                                        (Some(p), Some(b)) => b.get(o).map_or([0; 2], |b| {
+                                            p.battle_screen_point(b.eye_point(v))
+                                        }),
+                                        _ => [0; 2],
+                                    },
+                                },
                             ),
                         );
                     }
@@ -1137,7 +1150,15 @@ impl PlayWindowApp {
                     &corners,
                     &effect,
                     &tc,
-                    &|o, v| at(o, v),
+                    &TableClipPlace {
+                        world: &|o, v| at(o, v),
+                        screen: &|o, v| match (&battle_place, battle_bones) {
+                            (Some(p), Some(b)) => b
+                                .get(o)
+                                .map_or([0; 2], |b| p.battle_screen_point(b.eye_point(v))),
+                            _ => [0; 2],
+                        },
+                    },
                 );
                 // A body the slab keeps none of draws nothing, not its rest
                 // mesh: one triangle of no area holds its place.
@@ -1400,6 +1421,7 @@ impl PlayWindowApp {
         Vec<(UploadedColorMesh, Mat4, bool, bool)>,
         SeatSet,
     ) {
+        use legaia_engine_world_views::effect_draws::FxWalkDraw;
         if self.boot_ui.is_active() {
             return (
                 Vec::new(),
@@ -1425,7 +1447,21 @@ impl PlayWindowApp {
         // `positions` in place of the mesh's own: a GTE-placed node's
         // corners, placed into a buffer the frame reuses rather than a clone
         // of the whole mesh.
-        let upload_at = |positions: &[[f32; 3]], vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
+        // Under enhanced lighting it is lit by the object's own facets, taken
+        // before the corners move (`effect_draws::facet_normals`).
+        let lit_normals = |m: &legaia_tmd::mesh::VramMesh| {
+            self.dynamic_lighting.then(|| {
+                legaia_engine_world_views::effect_draws::facet_normals(
+                    &m.positions,
+                    &m.normals,
+                    &m.indices,
+                )
+            })
+        };
+        let upload_at = |positions: &[[f32; 3]],
+                         normals: &[[f32; 3]],
+                         vmesh: &legaia_tmd::mesh::VramMesh,
+                         what: &str| {
             if vmesh.indices.is_empty() {
                 return None;
             }
@@ -1433,7 +1469,7 @@ impl PlayWindowApp {
                 positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
-                &vmesh.normals,
+                normals,
                 &vmesh.colors,
                 &vmesh.indices,
             ) {
@@ -1445,7 +1481,7 @@ impl PlayWindowApp {
             }
         };
         let upload = |vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
-            upload_at(&vmesh.positions, vmesh, what)
+            upload_at(&vmesh.positions, &vmesh.normals, vmesh, what)
         };
         let effect_model_draws = lists
             .effect_models
@@ -1459,33 +1495,35 @@ impl PlayWindowApp {
                 ))
             })
             .collect();
-        let mut part_draws: Vec<(UploadedVramMesh, Mat4, bool)> = lists
-            .parts
-            .iter()
-            .filter_map(|p| {
-                // The faces retail's leaves keep (a single-sided part's
-                // front faces, a bank-3 word's whole-quad rejects), as the
-                // draw-kind-4 nodes below do.
-                let mut vmesh = legaia_engine_world_views::effect_draws::part_seen_mesh(
-                    world,
-                    p,
-                    Some(&fx_cam.to_cols_array()),
-                )?;
-                let mvp = match (p.gte.as_ref(), eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
-                    (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
-                    _ => None,
-                };
-                let mvp = mvp.map(|m| Mat4::from_cols_array(&m)).unwrap_or_else(|| {
-                    fx_cam
-                        * Mat4::from_cols_array(
-                            &p.gte
-                                .as_ref()
-                                .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
-                        )
-                });
-                Some((upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner))
-            })
-            .collect();
+        let part_draw = |p: &legaia_engine_world_views::effect_draws::FxPartModel| {
+            // The faces retail's leaves keep (a single-sided part's
+            // front faces, a bank-3 word's whole-quad rejects), as the
+            // draw-kind-4 nodes below do.
+            let mut vmesh = legaia_engine_world_views::effect_draws::part_seen_mesh(
+                world,
+                p,
+                Some(&fx_cam.to_cols_array()),
+            )?;
+            if p.gte.is_some()
+                && let Some(n) = lit_normals(&vmesh)
+            {
+                vmesh.normals = n;
+            }
+            let mvp = match (p.gte.as_ref(), eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
+                (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
+                _ => None,
+            };
+            let mvp = mvp.map(|m| Mat4::from_cols_array(&m)).unwrap_or_else(|| {
+                fx_cam
+                    * Mat4::from_cols_array(
+                        &p.gte
+                            .as_ref()
+                            .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
+                    )
+            });
+            Some((upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner))
+        };
+        let mut part_draws = Vec::new();
         // `LEGAIA_DIAG_KIND4_TRIS=<path>`: this frame's draw-kind-4 and
         // ground-shadow triangles as the stage projects them, rewritten
         // every frame so the file holds the captured one.
@@ -1493,12 +1531,16 @@ impl PlayWindowApp {
         let mut kind4_tris = kind4_path.as_ref().map(|_| String::new());
         let mut shadow_seats = SeatSet::default();
         let mut gte_positions: Vec<[f32; 3]> = Vec::new();
-        for (n, what, shadow) in lists.kind4.iter().map(|n| (n, "draw-kind-4", false)).chain(
-            lists
-                .shadows
-                .iter()
-                .map(|n| (n, "battle ground shadow", true)),
-        ) {
+        // Parts, nodes and shadows in the order both hosts draw them.
+        for d in lists.walked(world.mode == SceneMode::Battle) {
+            let (n, what, shadow) = match d {
+                FxWalkDraw::Part(p) => {
+                    part_draws.extend(part_draw(p));
+                    continue;
+                }
+                FxWalkDraw::Node(n) => (n, "draw-kind-4", false),
+                FxWalkDraw::Shadow(n) => (n, "battle ground shadow", true),
+            };
             let model = Mat4::from_cols_array(&n.model);
             let mut mvp = fx_cam * model;
             if let Some(out) = kind4_tris.as_mut() {
@@ -1506,13 +1548,14 @@ impl PlayWindowApp {
             }
             // A single-sided node keeps retail's front faces only, the
             // faces the browser page bakes too
-            // (`effect_draws::retail_front_faces`).
+            // (`effect_draws::leaf_front_faces`).
             let culled;
             let mut placed = false;
             let mesh = if n.single_sided {
                 let mut m = n.mesh.clone();
-                legaia_engine_world_views::effect_draws::retail_front_faces(
+                legaia_engine_world_views::effect_draws::leaf_front_faces(
                     &mut m,
+                    n.gte.as_ref(),
                     &(fx_cam * model).to_cols_array(),
                 );
                 culled = m;
@@ -1560,7 +1603,9 @@ impl PlayWindowApp {
             } else {
                 &mesh.positions[..]
             };
-            if let Some(m) = upload_at(positions, mesh, what) {
+            let lit = placed.then(|| lit_normals(mesh)).flatten();
+            let normals = lit.as_deref().unwrap_or(&mesh.normals);
+            if let Some(m) = upload_at(positions, normals, mesh, what) {
                 part_draws.push((m, mvp, n.far_corner));
                 if shadow && let Some(seat) = n.seat {
                     shadow_seats.insert(seat);
@@ -1585,9 +1630,20 @@ impl PlayWindowApp {
                 if !fp.draw.draws_rest_mesh() {
                     fp.draw.apply_render_state(&mut vmesh);
                 }
+                // On the GTE's corners in PSX mode, lit by its own facets.
+                let normals = fp.gte.as_ref().and_then(|_| lit_normals(&vmesh));
+                let model = fp
+                    .gte
+                    .as_ref()
+                    .map_or(fp.model, |g| g.apply(&mut vmesh.positions));
                 Some((
-                    upload(&vmesh, "field-FX part")?,
-                    Mat4::from_cols_array(&fp.model),
+                    upload_at(
+                        &vmesh.positions,
+                        normals.as_deref().unwrap_or(&vmesh.normals),
+                        &vmesh,
+                        "field-FX part",
+                    )?,
+                    Mat4::from_cols_array(&model),
                     fp.draw.colour.double_sided,
                     fp.far_corner,
                 ))
@@ -1611,6 +1667,10 @@ impl PlayWindowApp {
                 if !fp.draw.draws_rest_mesh() {
                     fp.draw.apply_render_state_color(&mut cmesh);
                 }
+                let model = fp
+                    .gte
+                    .as_ref()
+                    .map_or(fp.model, |g| g.apply(&mut cmesh.positions));
                 match r.upload_color_mesh_blended(
                     &cmesh.positions,
                     &cmesh.colors,
@@ -1619,7 +1679,7 @@ impl PlayWindowApp {
                 ) {
                     Ok(m) => Some((
                         m,
-                        Mat4::from_cols_array(&fp.model),
+                        Mat4::from_cols_array(&model),
                         fp.draw.colour.double_sided,
                         fp.far_corner,
                     )),
@@ -1676,6 +1736,9 @@ impl PlayWindowApp {
                         0,
                     ));
             }
+            if let Some(dt) = sc.seat_fog_dt {
+                self.session.host.world.fog.last_dt = dt;
+            }
             self.session.seat_field_fog(&fog, centre);
         }
         let link_entries = self.field_frame_links_entries();
@@ -1724,7 +1787,7 @@ impl PlayWindowApp {
         // `set_field_prim_order`'s gate under the renderer's PSX-mode one.
         let draw_mode = self.session.frame_draw_mode();
         let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
-        let link_order = draw_mode == legaia_engine_mode::mode::SceneMode::Field
+        let link_order = legaia_engine_field::camera_frame::shadow_links_by_entry(draw_mode)
             && psx
             && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
                 &self.session.host.world,

@@ -502,6 +502,15 @@ fn the_save_beat_waits_for_the_page_to_store_the_card() {
     assert!(!rt.card_store_result(true), "answered once");
     run_commit_beat(&mut rt);
 
+    // The same Save tried again, once there is room, is written again.
+    rt.play_menu_press(CROSS);
+    rt.play_menu_press(UP);
+    rt.play_menu_press(CROSS);
+    for _ in 0..200 {
+        rt.play_menu_input(0);
+    }
+    assert!(rt.card_take_written(0), "a retry is not refused");
+
     // No answer at all: the beat gives up instead of holding the screen.
     let Some(mut rt) = loaded_in(SAVE_ALLOWED_SCENE) else {
         return;
@@ -513,6 +522,42 @@ fn the_save_beat_waits_for_the_page_to_store_the_card() {
         !rt.card_store_result(true),
         "the beat stopped waiting for a page that never answered"
     );
+}
+
+/// Another tab stores a save in the block the player has picked, after the
+/// grid listed it as free: the page remounts the card under the open screen
+/// (its `storage` listener), and the Save must not write over a save this
+/// player was never shown. The beat fails and the grid lists the other save.
+#[test]
+fn a_save_never_replaces_one_another_tab_filed_in_the_picked_block() {
+    let Some(mut rt) = loaded_in(SAVE_ALLOWED_SCENE) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let Some(mut other) = loaded_in(SAVE_ALLOWED_SCENE) else {
+        return;
+    };
+    confirm_a_save_into_a_blank_card(&mut other);
+    run_commit_beat(&mut other);
+    let theirs = other.export_card(0);
+    assert_eq!(legaia_save::card::parse_card(&theirs).unwrap().len(), 1);
+
+    confirm_a_save_into_a_blank_card(&mut rt);
+    rt.insert_card(0, theirs.clone(), "blank".into())
+        .expect("the storage listener's remount");
+    run_commit_beat(&mut rt);
+    assert!(
+        rt.card_bytes(0) == theirs && !rt.card_take_written(0),
+        "the other tab's save was written over"
+    );
+
+    // Back on the grid the save is listed, so an overwrite of it is the
+    // player's own choice.
+    rt.play_menu_press(CROSS);
+    rt.play_menu_press(UP);
+    rt.play_menu_press(CROSS);
+    run_commit_beat(&mut rt);
+    assert!(rt.card_take_written(0), "a save over a listed block writes");
 }
 
 /// With no card in either port the Load screen still renders retail's panel +

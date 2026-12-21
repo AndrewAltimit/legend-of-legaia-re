@@ -30,15 +30,7 @@ and the BIOS `rand` in `legaia-engine-system`, the GTE divide in
 the mesh walker in `legaia-tmd` - and no other minigame. Fishing has its own crate
 because it names no other game's code, whereas the dance, the Baka
 Fighter duel, the slot machine and the Muscle Dome ladder share
-overlay chrome and effect-spawn types with each other. The splash, ripple and
-celebration-burst types carry their own pool seat (`fx_seat`), so the shared
-effect pool in `legaia-engine-minigames` spawns them without this crate
-depending on it or it on this one.
-
-What stays in `legaia-engine-minigames`: `minigame_fx`, the shared effect-part
-pool. It ages the pond's splash, ripple and celebration parts on the dance
-game's ramp, so it sits above both games and takes this crate's spawn
-geometry as input.
+overlay chrome and effect-spawn types with each other.
 
 What stays in `engine-core`: `World::tick_fishing`, the fishing venue and
 scene assembly (built from a loaded `Scene`), and the disc-gated tests that

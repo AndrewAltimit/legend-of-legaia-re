@@ -1467,13 +1467,17 @@ consecutive game ticks** - a full-swing bright/black palette strobe at 15 Hz
 cycles on retail hardware (the photosensitivity guideline ceiling is 3 flashes
 per second).
 
-The `reduce_flashing` option (default **on**) shapes only the **applied**
-luminance of each mode-3 write: the move-VM parts always advance
-retail-exact, `v_add` and `white` slew toward the simulated target at 16 units
-per elapsed game tick (the first application snaps, so scene-entry state is
-exact), while `h_add` / `s_add` pass through untouched - the venue's coloured
-cone sweeps and hue wheels keep their full motion, and the bright/black strobe
-collapses to a low-amplitude shimmer (~0.9 Hz full cycles at the town clock).
+The `reduce_flashing` option (default **on**) shapes only the **written
+brightness** of each mode-3 cell (`clut_cell_fx::SoftenedCell`): the move-VM
+parts always advance retail-exact, and each texel's brightness follows the
+running mean of what the cycler writes (an eighth of the way per game tick, by
+at most 16 of 255). The first write is the cycler's own, so scene-entry state
+is exact, and a held level is reached exactly. Hue and saturation pass through
+untouched - the venue's coloured cone sweeps and hue wheels keep their full
+motion - and the bright/black strobe settles half lit with a low-amplitude
+shimmer. The mean is taken of the texel and not of `v_add`: the kernel clamps
+`V`, so the middle of a `-256 <-> 0` swing is black for every texel up to
+mid-grey, and the dance floor, pillars and beams would never show.
 A drained backlog steps proportionally. Turning the option off restores the
 retail-exact steps. The scripted `4C 61` CLUT family needs no guard: its
 fades are already ramps and its one-shots are singular event stamps, not

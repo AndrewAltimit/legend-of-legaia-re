@@ -139,6 +139,24 @@ pub fn fx_node(scene: u32, part: u32) -> u32 {
     (scene << 16) | (part & 0xFFFF)
 }
 
+/// Where the part dispatcher's walk reaches a draw's node: the scenes in the
+/// order the draw lists take them, a scene's parts in list order whether
+/// library mesh or draw-kind-4 build (`FUN_8001ADA4` runs both arms off one
+/// list). A draw with no node keeps its place behind them. Two draws in one
+/// ordering-table bucket paint the one walked first last, so a host stands its
+/// parts and nodes in this order.
+pub fn fx_walk_rank(node: Option<u32>) -> u64 {
+    let Some(node) = node else {
+        return u64::MAX;
+    };
+    let scene = match node >> 16 {
+        FX_SCENE_MYSTIC => 0x1_0000,
+        FX_SCENE_STAGE => 0x1_0001,
+        s => u64::from(s),
+    };
+    (scene << 16) | u64::from(node & 0xFFFF)
+}
+
 /// The smooth battle camera's two states and the phase between them
 /// ([`World::observe_battle_present`]).
 #[derive(Debug, Clone, Default)]
@@ -207,6 +225,21 @@ pub fn is_camera_cut(from: &BattleCamPose, to: &BattleCamPose) -> bool {
         || wrap_angle(to.yaw - from.yaw).abs() >= CUT_ANGLE
         || dist(&to.tr, &from.tr) >= CUT_TR
         || dist(&to.focus, &from.focus) >= CUT_FOCUS
+}
+
+/// A pose in the whole units the GTE's camera registers hold. PSX mode draws
+/// the in-between frames through the same integer pipeline as a whole one
+/// (`GteDrawCamera`); on a half unit every corner went through the `f32`
+/// matrix instead, where a corner on a pixel's edge fell either way and the
+/// two hosts' roundings parted.
+fn whole_pose(p: BattleCamPose) -> BattleCamPose {
+    BattleCamPose {
+        pitch: p.pitch.round(),
+        yaw: p.yaw.round(),
+        tr: p.tr.map(f32::round),
+        focus: p.focus.map(f32::round),
+        roll: p.roll.round(),
+    }
 }
 
 impl BattlePresent {
@@ -487,7 +520,8 @@ impl World {
     /// The battle camera pose this vsync **draws** with: the live pose
     /// ([`World::battle_cam_pose`]) carried back toward the last frame's by
     /// the share of the frame still to show, under the smooth camera; the
-    /// live pose itself otherwise. The shake stays the live one. A draw-side
+    /// live pose itself otherwise. The shake stays the live one. PSX mode
+    /// takes the carried pose in whole units ([`whole_pose`]). A draw-side
     /// read only: nothing the simulation runs takes it.
     pub fn battle_draw_pose(&self) -> BattleCamPose {
         let live = self.battle_cam_pose();
@@ -497,12 +531,17 @@ impl World {
         ) else {
             return live;
         };
-        BattleCamPose {
+        let pose = BattleCamPose {
             pitch: live.pitch - lag * d.pitch,
             yaw: live.yaw - lag * d.yaw,
             tr: std::array::from_fn(|i| live.tr[i] - lag * d.tr[i]),
             focus: std::array::from_fn(|i| live.focus[i] - lag * d.focus[i]),
             roll: live.roll - lag * d.roll,
+        };
+        if legaia_engine_camera::psx_camera::fixed_point() {
+            whole_pose(pose)
+        } else {
+            pose
         }
     }
 

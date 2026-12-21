@@ -1,6 +1,39 @@
 //! The cabinet's per-frame state dispatcher and its duel / choice / dev-menu arms.
 
 use super::*;
+use crate::baka_fighter_chrome::BannerScript;
+
+/// The wipe at `clock`, held at its closed seat past it.
+///
+/// REF: FUN_801D6480
+fn wipe(clock: i32, bucket: u32) -> Option<CabinetWipe> {
+    Some(CabinetWipe {
+        clock: clock.min(CabinetWipe::CLOSED),
+        bucket,
+    })
+}
+
+/// `FUN_801D657C(kind, from, to, 0, 0x1E, hold)`: a 30-frame full-screen fade.
+///
+/// PORT: FUN_801D657C
+fn fade(
+    kind: i16,
+    from: i16,
+    to: i16,
+    hold: i16,
+) -> Option<legaia_engine_system::fade::FadeTemplate> {
+    Some(legaia_engine_system::fade::FadeTemplate {
+        kind,
+        duration: 0x1E,
+        start_rgb: [from; 3],
+        end_rgb: [to; 3],
+        // Layer 1 is `FUN_80024E80`'s second argument (`li a1,0x1`).
+        mode: [0, hold, 1],
+    })
+}
+
+/// How long a fade that its arm retires by hand would hold.
+const FADE_HOLD: i16 = 0x3E8;
 
 impl BakaCabinet {
     /// One frame of the cabinet.
@@ -43,12 +76,15 @@ impl BakaCabinet {
                     } else {
                         0x80
                     },
+                    glyph: None,
                 });
                 f.title_card = Some(self.intro_timer);
                 self.intro_timer += step;
                 if edge & CABINET_START != 0 {
                     f.cues.push(crate::baka_fighter::BAKA_CUE_CONFIRM);
                     self.scene_timer = 0;
+                    // To white over the card (`0x801CF7B0..0x801CF804`).
+                    f.fade = fade(1, 0, 0xFF, FADE_HOLD);
                     self.state = ST_ATTRACT_OUT;
                 }
             }
@@ -62,11 +98,13 @@ impl BakaCabinet {
                         x: PRESS_START_PEN.0,
                         y: PRESS_START_PEN.1,
                         brightness: 0x100,
+                        glyph: None,
                     });
                     f.title_card = Some(self.intro_timer);
                 }
                 self.scene_timer += step;
                 if self.scene_timer >= 0x3D {
+                    f.fade_retired = true;
                     self.state = ST_SELECT_SETUP;
                 }
             }
@@ -108,6 +146,9 @@ impl BakaCabinet {
                 self.secret = SecretOpponent::None;
             }
             ST_SELECT_DONE => {
+                // The lineup goes to black and stays there through the
+                // install (`0x801CFB30..0x801CFB6C`).
+                f.fade = fade(2, 0, 0xFF, FADE_HOLD);
                 self.match_phase = 1;
                 self.state_timer = 0;
                 self.state = ST_SELECT_WIPE;
@@ -142,6 +183,9 @@ impl BakaCabinet {
                 };
                 let (roster, mesh) = rung_fold(self.stage, self.secret);
                 f.install_opponent = Some((roster, mesh));
+                // The rung opens from black (`0x801CFECC..0x801CFF14`).
+                f.fade_retired = true;
+                f.fade = fade(2, 0xFF, 0, 0);
                 self.match_phase = 2;
                 self.state = ST_ROUND_SETUP;
             }
@@ -150,6 +194,7 @@ impl BakaCabinet {
                 // The banner clock `DAT_801DC128` restarts with every round
                 // (`0x801D0188`).
                 self.scene_timer = 0;
+                self.player_shown = true;
                 self.state = ST_ROUND_BANNER_A;
             }
             // Each banner arm calls `FUN_801D5C7C(DAT_801DC128)` and then
@@ -158,6 +203,11 @@ impl BakaCabinet {
             ST_ROUND_BANNER_A => {
                 f.round_banner = Some(self.scene_timer);
                 self.scene_timer += step;
+                // The challenger's camera intro is over the challenger alone
+                // (`0x801D01F4..0x801D0208`).
+                if self.secret != SecretOpponent::None && self.round == 0 {
+                    self.player_shown = false;
+                }
                 self.state = ST_ROUND_BANNER_B;
             }
             ST_ROUND_BANNER_B => {
@@ -176,6 +226,7 @@ impl BakaCabinet {
                 self.wash_gate = 0;
                 self.wash_latch = 0;
                 self.suppress_scene = false;
+                self.player_shown = true;
                 f.round_banner = Some(self.scene_timer);
                 self.scene_timer += step;
                 if !input.camera_hold {
@@ -214,12 +265,17 @@ impl BakaCabinet {
                 // The wipe holds at `0xF0` for its last draw, but the word
                 // itself is zeroed for the tally (`0x801D095C..0x801D0960`).
                 self.state_timer += step * 3;
+                // `0x801D096C..0x801D099C`.
+                f.wipe = wipe(self.state_timer, 2);
                 if self.state_timer >= 0xF1 {
                     self.state_timer = 0;
                     self.state = ST_TALLY;
                 }
             }
             ST_TALLY => {
+                // The closed wipe under the rows, every frame of the arm
+                // (`0x801D0AB4..0x801D0AC8` into `0x801D12F4`).
+                f.wipe = wipe(CabinetWipe::CLOSED, 2);
                 // The hold counts only once the drain `FUN_801D239C` reports
                 // every row empty (`bnez v0` at `0x801D09C0`).
                 if !input.tally_draining {
@@ -239,6 +295,8 @@ impl BakaCabinet {
             ST_TALLY_OUT => {
                 self.suppress_scene = false;
                 self.state_timer -= step * 3;
+                // The wipe opens on the winner (`0x801D0B40..0x801D0B68`).
+                f.wipe = wipe(self.state_timer.max(0), 0x1E);
                 if self.state_timer < 0 {
                     self.state_timer = 0;
                     self.stage_display += 1;
@@ -266,9 +324,26 @@ impl BakaCabinet {
                     self.wash_latch = 1;
                     self.wash_gate = 1;
                     self.wash_rgb = 0x0008_0808;
+                    // The challenger's line, zooming in (`0x801D1048..0x801D108C`).
+                    f.banners.push(BannerSpawn {
+                        id: if self.secret == SecretOpponent::First {
+                            0x10
+                        } else {
+                            0x19
+                        },
+                        x: 0xA0,
+                        y: 0x78,
+                        script: BannerScript::Phrase,
+                    });
                 }
                 if self.state_timer == 0 {
                     self.state_timer = 1;
+                    self.fade_held = false;
+                }
+                // To white (`0x801D10C8..0x801D1100`).
+                if self.state_timer >= 0x95 && !self.fade_held {
+                    self.fade_held = true;
+                    f.fade = fade(1, 0, 0xFF, FADE_HOLD);
                 }
                 if self.state_timer >= 0x79 {
                     self.wash_gate = 0;
@@ -284,6 +359,9 @@ impl BakaCabinet {
                 self.state = ST_OPPONENT_INSTALL;
             }
             ST_LOSE => {
+                // Drawn on the clock as the frame found it
+                // (`0x801D11A4..0x801D11E8`).
+                f.wipe = wipe(self.state_timer, 0);
                 self.state_timer += step * 2;
                 if self.state_timer >= 0xF1 {
                     self.match_phase = 0;
@@ -298,6 +376,12 @@ impl BakaCabinet {
                     self.state_timer = 1;
                     // The game-over line (`0x801D1248..0x801D1268`).
                     f.xa = Some(crate::baka_fighter_chrome::GAME_OVER_XA);
+                    f.banners.push(BannerSpawn {
+                        id: crate::baka_fighter_chrome::GAME_OVER_SPRITE,
+                        x: 0xA0,
+                        y: 0x78,
+                        script: BannerScript::GameOver,
+                    });
                     // The pot is zeroed here, not on the way out: a mid-run
                     // defeat forfeits every coin the run had accumulated.
                     if self.pot != 0 {
@@ -310,6 +394,10 @@ impl BakaCabinet {
                     self.match_phase = 0;
                     self.exit_timer = 0;
                     self.state = ST_EXIT;
+                } else {
+                    // Closed behind the "GAME OVER" banner until the arm
+                    // leaves (`0x801D12E4..0x801D1310`).
+                    f.wipe = wipe(CabinetWipe::CLOSED, 6);
                 }
             }
             ST_PAUSE_2 => {
@@ -466,6 +554,7 @@ impl BakaCabinet {
                 x: i32::from(d.x),
                 y: i32::from(d.y),
                 brightness: d.brightness,
+                glyph: None,
             }));
         }
 
@@ -604,6 +693,8 @@ impl BakaCabinet {
             }
             // The sheet, on the cursor this frame left (`0x801D0C10..0x801D0D24`).
             self.sheet = Some(choice_sheet(self.menu_cursor, self.blink));
+            // Its two bands (`0x801D0D44..0x801D0D74`).
+            f.blackouts = vec![([0, 0, 0x140, 0x3C], 0x14), ([0, 0xB4, 0x140, 0x3C], 0x14)];
             if edge & CABINET_CONFIRM != 0 {
                 f.cues.push(crate::baka_fighter::BAKA_CUE_CONFIRM);
                 if self.menu_cursor == 0 {
@@ -611,7 +702,9 @@ impl BakaCabinet {
                     // first frame at `1` starts the announcer line, the same
                     // frame as the confirm (`0x801D0DD8..0x801D0DF8`).
                     self.state_timer = 1;
+                    self.fade_held = false;
                     f.xa = Some(crate::baka_fighter_chrome::NEXT_GAME_XA);
+                    f.banners = next_stage_banners(self.stage_display + 1);
                 } else {
                     // PAY OUT: bank it and leave.
                     self.match_phase = 0;
@@ -622,12 +715,19 @@ impl BakaCabinet {
         }
         // The latch's tail runs on the confirm frame too: the hand-off test
         // first, then the step (`0x801D0F40..0x801D0F94`).
+        if self.state_timer >= 0xB3 && !self.fade_held {
+            // `0x801D0EF4..0x801D0F38`.
+            self.fade_held = true;
+            f.fade = fade(2, 0, 0xFF, FADE_HOLD);
+        }
         if self.state_timer >= 0xD3 {
             self.match_phase = 1;
             self.state = ST_NEXT_RUNG;
         }
         if self.state_timer != 0 {
             self.state_timer += step;
+            // Black behind the words (`0x801D0F68..0x801D0F94`).
+            f.blackouts.push(([0, 0, 0x140, 0xF0], 0x1E));
         }
     }
 
@@ -700,4 +800,28 @@ impl BakaCabinet {
             _ => {}
         }
     }
+}
+
+/// The words NEXT GAME spawns: "NEXT" over "STAGE" and the number of the
+/// stage coming up, one glyph or two.
+///
+/// PORT: FUN_801cf388 (`0x801D0DFC..0x801D0EE8`)
+fn next_stage_banners(stage: i32) -> Vec<BannerSpawn> {
+    let spawn = |id: i32, x, y, script| BannerSpawn {
+        id: id as u16,
+        x,
+        y,
+        script,
+    };
+    let mut out = vec![
+        spawn(0xE, 0xA0, 0x58, BannerScript::Word),
+        spawn(0xF, 0x80, 0x98, BannerScript::Word),
+    ];
+    if stage < 10 {
+        out.push(spawn(stage, 0xE8, 0x98, BannerScript::Glyph));
+    } else {
+        out.push(spawn(stage / 10, 0xE8, 0x98, BannerScript::Glyph));
+        out.push(spawn(stage % 10, 0x100, 0x98, BannerScript::Glyph));
+    }
+    out
 }

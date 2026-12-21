@@ -195,6 +195,9 @@ impl LegaiaRuntime {
                 TickOwner::NameEntry(committed) => {
                     r.name_committed |= committed;
                     edge = 0;
+                    // The prompt's cues, routed by the session, sound on the
+                    // tick's audio frame, as in the window's arm.
+                    self.tick_sfx();
                     self.tick_field_party_hud();
                     continue;
                 }

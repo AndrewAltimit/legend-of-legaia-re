@@ -1524,17 +1524,18 @@ pub(super) fn battle_image(
     if let Some((hits, total)) = battle.combo_close.filter(|_| !displayed_menu) {
         env.push(("LEGAIA_SEAT_COMBO_CLOSE", format!("{hits}:{total}")));
     }
-    // Who the Done band's closing glides name: the finished actor and the
-    // bar's member, on engine seats.
-    if let Some((actor, member)) = battle.hud_close_seats.filter(|_| !displayed_menu) {
+    // Who the Done band's closing glides name: the finished actor, the bar's
+    // member and the finished actor's target, on engine seats.
+    if let Some((actor, member, struck)) = battle.hud_close_seats.filter(|_| !displayed_menu) {
         let pc = battle.party_count.clamp(1, 3);
         env.push((
             "LEGAIA_SEAT_HUD_CLOSE",
-            format!(
-                "{},{}",
-                legaia_engine_capture::battle_drive::engine_seat(actor, pc),
-                legaia_engine_capture::battle_drive::engine_seat(member, pc)
-            ),
+            [Some(actor), Some(member), struck]
+                .into_iter()
+                .flatten()
+                .map(|s| legaia_engine_capture::battle_drive::engine_seat(s, pc).to_string())
+                .collect::<Vec<_>>()
+                .join(","),
         ));
     }
     // The numerals the displayed frame drew, off retail's own packets

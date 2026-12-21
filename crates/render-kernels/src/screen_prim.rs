@@ -720,8 +720,10 @@ pub const TEXT_OT_BUCKET: i16 = 1;
 /// layer to `0`).
 ///
 /// A push that shares the text's own bucket is ordered by `AddPrim`
-/// sequence, which no capture has read; it is kept under the text, so this
-/// is `true` for bucket `0` only.
+/// sequence; it is kept under the text, so this is `true` for bucket `0`
+/// only. The one such tie a capture has read is the field's entry fade over
+/// the place-name plate, where the fade covers the glyphs
+/// (`engine-screens::screen_layers` makes that exception).
 pub const fn push_covers_text(layer: i16) -> bool {
     layer < TEXT_OT_BUCKET
 }
@@ -948,6 +950,13 @@ pub struct ScreenVertex {
     pub depth: f32,
 }
 
+/// Whether the PCSX-Redux instrument walks a quad of these vertex `flags`
+/// whole, along its outline: a flat textured one (`drawPoly4TEx4` /
+/// `drawPoly4TEx8`; a Gouraud one splits).
+pub fn walks_whole(flags: u32) -> bool {
+    flags & (FLAG_TEXTURED | FLAG_GOURAUD | FLAG_PCSX_BLEND) == FLAG_TEXTURED | FLAG_PCSX_BLEND
+}
+
 /// One quad's packet as its four corners share it, for PSX mode on the native
 /// target: the fragment runs the GPU's integer interpolation over it, where the
 /// host's float varyings land a hair either side of a texel or colour step the
@@ -1077,6 +1086,10 @@ pub const FLAG_CONSOLE_DITHER: u32 = 0x800;
 /// ([`DitherCut`]): neither dither table reaches it, whatever PSX mode's rule
 /// stamps ([`stamp_rule_flags`]).
 pub const FLAG_UNDITHERED: u32 = 0x1000;
+
+/// `flags` bit set when a quad's vertices stand on its packet's box, for the
+/// fragment to keep the pixels the PCSX-Redux walk fills ([`walks_whole`]).
+pub const FLAG_WALK_BOXED: u32 = 0x2000;
 
 /// The nearest-drawn stretch of a frame's ordering table that a draw-mode
 /// packet with the dither bit down leaves undithered: every entry from `0`
@@ -1462,9 +1475,21 @@ pub fn reaches_display_edge(p: &ScreenPrim, span: i32) -> [bool; 4] {
     }
     // The fill's whole side stands on the edge; one corner there is a shape
     // passing by.
-    let side = |edge: i32| xs.iter().filter(|&&x| x == edge).count() >= 2;
-    let (left, right) = (side(0), side(span));
-    xs.map(|x| (x == 0 && left) || (x == span && right))
+    let on = |edge: i32| {
+        let on = xs.map(|x| x == edge);
+        match on.iter().filter(|&&c| c).count() {
+            0 | 1 => [false; 4],
+            2 => on,
+            // The shape's rim stands on the edge column as well: only the
+            // fill's outer side, its last two corners (`FUN_801E3894` packs
+            // the rim first), goes out. With a rim corner carried along the
+            // fill shrank to a triangle, and `jiji`'s lit hole, its rim on
+            // column `320`, left the margin's scenery bare of the darkness.
+            _ => [false, false, on[2], on[3]],
+        }
+    };
+    let (left, right) = (on(0), on(span));
+    std::array::from_fn(|i| left[i] || right[i])
 }
 
 fn to_ndc(x: i16, y: i16, surf_w: f32, surf_h: f32) -> [f32; 2] {
@@ -3122,6 +3147,14 @@ mod tests {
             [false, false, true, true],
             "a side fill"
         );
+        let rim_on_edge = [(320, 40), (300, 60), (320, 40), (320, 60)];
+        assert_eq!(
+            place(rim_on_edge, false),
+            [false, false, true, true],
+            "the rim on the edge column holds it, and the fill goes out"
+        );
+        let rim_along_edge = [(0, 40), (0, 60), (0, 40), (0, 60)];
+        assert_eq!(place(rim_along_edge, false), [false, false, true, true]);
         let wash = [(-8, 40), (328, 40), (-8, 60), (328, 60)];
         assert_eq!(place(wash, true), [true; 4], "a wash past both edges");
     }

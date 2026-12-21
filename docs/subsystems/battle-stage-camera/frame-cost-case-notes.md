@@ -6,6 +6,23 @@ census, leaves, derived pricing, rung, clamp, shout, line) are defined on the [c
 page](frame-cost-census.md#vocabulary). Scores such as `.93` measure agreement with retail from 0
 to 1. Unless a table says otherwise, hblank figures are the port's price less retail's.
 
+## Index
+
+The notes are grouped by the part of the cost model they support. Find the question here, then the
+case under its section.
+
+| Question | Cases |
+|---|---|
+| Does the port count what retail draws? | [when a pass is counted](#when-a-pass-is-counted), [sinking bodies](#sinking-bodies), [Medusa's strike](#census-count-on-medusas-strike), [zero-area packets](#zero-area-packets) |
+| What does a unit of work cost, and how was it fitted? | [unit prices on the film sets](#unit-prices-on-the-film-sets), [prices against cycle counts](#fitted-prices-against-per-leaf-cycles), [bank 2 and per-path terms](#bank-2-and-per-path-terms) |
+| Why is one fight priced high or low? | [King Frog and others against the runner](#three-strikes-against-the-runner), [Frog's strike](#frogs-strike), [Neo Grude's strike](#neo-grudes-strike), [Fire Claw](#zenoirs-fire-claw); also [the per-fight offset](frame-cost-fight-offset.md) |
+| What do the HUD, list walk and trails add? | [HUD and list walk terms](#hud-and-list-walk-terms), [Tri-Somersault's trail](#tri-somersaults-trail), [ring builds](#ring-builds-on-the-films) |
+| What happens on the first and the slow frames of a film? | [film lead-in](#film-lead-in), [first passes](#first-passes), [slow frames](#slow-frames) |
+| How long is a frame under a voice clip? | [stop watch traces](#stop-watch-traces), [module line lengths](#module-line-lengths), [shout read recordings](#shout-read-recordings), [polled passes](#polled-passes-on-the-grounded-work) |
+| How do a console and Mednafen differ from PCSX-Redux? | [console timing on the instruments](#console-timing-on-the-instruments), [Mednafen stills](#mednafen-stills-by-timing), [Evil Medallion's Rage](#evil-medallion-rage), [decode passes](#decode-passes-on-mednafen) |
+| What does the opt-in grounded table change? | [against recordings](#grounded-table-against-recordings), [on the film sets](#grounded-table-on-the-film-sets), [battle-end films](#battle-end-films), [frames on a rung](#frames-on-a-rung) |
+| Where do the steps of a summon's arms come from? | [full-party arms](#full-party-arms), [arms past their recording](#arms-past-their-recording), [arm costs on the Seru films](#arm-costs-on-the-seru-films), [Gimard's arms](#gimards-arms-in-two-fights) |
+
 ## Census
 
 ### When a pass is counted
@@ -537,7 +554,7 @@ and `106` hblanks for `34` packets the unit prices `43`. Retail's ring shows it:
 entries run `688`, `714`, `681`, `687`, `659`, `675` from the frame whose cursor first stands on a
 keyframe. Those are the frames retail's ring clamps, or holds near the clamp, that the census
 prices `636..701` on the packet unit ([the arts
-thread](../../reference/open-rev-eng-threads.md#the-party-arts-frame-cost)): `45` to `95` hblanks
+thread](frame-cost-arts-films.md)): `45` to `95` hblanks
 under retail from the pass the trail reaches its second ghost. With the sweep priced the census
 reads `753`, `774`, `713`, `685`, `702`, `676` across retail's `769`, `798`, `725`, `716`, `688`,
 `714` (the clamped entries read off the `--cd-trace` recording's cost word), and what is left is
@@ -913,6 +930,54 @@ one-vsync-early stretch from the `0x1F` strike on is the frame step's: on Mednaf
 (`cast_steps`) it keys on retail's vsync, while the `0x1E` strike's cues stay two vsyncs late on
 either clock. Grade `capture`.
 
+### Why the twin scores lower on the Rage string
+
+Pass by pass against a frame-stepped recording of the string, the twin's prices are the nearer ones:
+over the steady frames of the fifth strike Mednafen runs `675` to `691`, the twin prices `676` to
+`690` and the default `687` to `695`. The two-ghost frames decide the score. Mednafen runs them at
+`720` and over, on the step-`4` rung, and the twin prices them `713` to `718`; each one it misses
+drops passes to step `3`, and it ends the string nine vsyncs early. The default's `+7` carries the
+same frames over the rung. One offset for a whole cast cannot follow nine vsyncs, which is the
+`.456`.
+
+The twin's work is the interpreter's to about three hblanks. What it left out is the blanks: their
+edges stood at PCSX-Redux's, and each was charged as if it keyed nothing. The default's rescale took
+its ratio from the same function, so it held both errors under its own bias. With both corrected the
+twin still reads the string `.902` of vsyncs on the recording's step to the default's `.936`. Grade
+`capture`.
+
+### The score's notes on the Rage string
+
+The whole change between `.9929` and `.9863` on the string's `cast_core_corr` is the notes a blank
+keys: with `LEGAIA_BATTLE_SCORE_BLANK_COST=0` the row reads `.9929` again and `cast_corr` is the
+same `.7964`. The charge itself is retail's. On the frame-stepped recording the frames that take the
+string's loud blanks cost `14` to `26` hblanks over their neighbours, where the port charges `20` to
+`28`.
+
+The notes have to stand on the state's own bar. A replayed fight starts its track from the top, so
+the recorder seats the score of the state on the tick it opens on (`LEGAIA_DIAG_FILM_SCORE_STATE`);
+on the replay's own bar `cast_corr` reads `.7452`. Moving that seat by whole blanks does not recover
+the core row (`.9863` from four blanks early to none, `.9870` one late).
+
+That bar is the recording's to a vblank. The cost of each steady frame over its neighbours, on the
+frame-stepped Mednafen films, follows the notes the seat puts in it best where the seat stands or one
+vblank from it: correlation `.38` on the Rage string (`54` frames), `.28` on Noa's string (`93`) and
+`.52` on Vahn's (`185`, one vblank early, `.12` on the seat). The rows move further than that. Vahn's
+string reads `.978` and `.913` on a replay's own bar, `.539` and `.728` on the state's, and `.562` and
+`.719` with no notes at all, so its higher score on the wrong bar is not evidence for that bar.
+
+The notes were counted twice, in the blank's own level and not in the fit: the `18` hblanks a blank
+was read off whole films and held their mean ([level of a quiet
+blank](frame-cost-console.md#level-of-a-quiet-blank)). With that corrected the fitted price stands
+`6` hblanks over Mednafen's CPU word at the median of the string's `0x1E` passes, notes in, where it
+stood `7`. The rest is the fit's level: the console table alone reads the same passes at the median.
+Grade `capture`.
+
+That level is not one number. On the recordings' own steps the fitted price reads `+9` to `+16`
+hblanks on the approach `0x19`, `-2` to `+6` on the strike `0x1E`, and `-8` to `-12` on the last hit
+`0x1F`, against `-1` to `-6` for the console table. `0x1F` stands on the `508`-hblank blank, so there
+the fit loses a whole handler.
+
 ### Decode passes on Mednafen
 
 The Mednafen recordings of the victory load-hold measurement (`evil_medallion_rage_battle` and
@@ -930,7 +995,7 @@ decode pass as the commit frame's cost over the steady frames around it:
 Every pass sits over the modelled decode, by `11` to `50` hblanks, and the decode is not what
 parts them. Seated in the interpreter, Rage's commit pass costs `709` hblanks on the console clock
 with its interrupts in, against the `716` recorded: the longer pass reaches one more vertical
-blank, eighteen hblanks on Mednafen. The steal's first `0x19` commit issues a shout and costs
+blank, `17.7` hblanks on Mednafen. The steal's first `0x19` commit issues a shout and costs
 `441` there against the `484` recorded, the clip's polls opening inside it; its first `0x27` runs
 under those polls whole, `411` against `541` ([the console clock](frame-cost-console.md#the-consoles-clock)). Grade `capture` for the passes, the emulator's
 source for the model.
@@ -1092,7 +1157,7 @@ triangles the seat draws (`143` for Vahn) the one-ghost frames read `4`.
 Super Ironhead with one Theeder left alive costs `442` bare and `615` to `647` under both ghosts,
 and Sonic Javelin's return frames cost `665` to `714` under both. Super Ironhead's film runs
 retail's step on all but `2` of its `223` frames, both within `25` hblanks of an edge ([the party
-arts' frame cost](../../reference/open-rev-eng-threads.md#the-party-arts-frame-cost)). Grade
+arts' frame cost](frame-cost-arts-films.md)). Grade
 `capture`.
 
 ### Cut of a spent line
@@ -1421,46 +1486,52 @@ mean stands under retail's on that reading by the party's morphs and their parts
 which this reading does not hold and the table now counts; the enemy casts' frame rms is their
 capture modules' own work, which no table counts.
 
-Filmed plain, one build on the same recordings, every set whole, the fitted line against the
-grounded table (image mean; "exact" is the share of pixels identical):
+Filmed plain, one build on the same recordings, the fitted line against the grounded table (image
+mean; "exact" is the share of pixels identical). The arts are the whole set; the rest are every
+third strike and enemy cast and every other item, with every film named in this section added, so
+the strikes' and the enemy casts' falls are over-represented:
 
-| Set | Films | Fitted | Grounded | Net | Exact | Vsyncs on retail's step | Past `.01` |
-|---|---:|---:|---:|---:|---|---|---|
-| Party arts | `71` | `.9778` | `.9874` | `+.679` | `.887` against `.825` | `.974` against `.965` | `15` up, `5` down |
-| Monster strikes | `170` | `.9920` | `.9948` | `+.478` | `.953` against `.924` | `.979` against `.965` | `14` up, `3` down |
-| Enemy casts | `163` | `.9828` | `.9859` | `+.493` | `.901` against `.885` | `.948` against `.940` | `14` up, `4` down |
-| Item uses | `25` | `.9592` | `.9599` | `+.018` | `.717` against `.715` | `.914` against `.911` | none |
-| Seru casts | `29` | `.9927` | `.9927` | `0` | - | - | none: their passes run their arm tables |
+| Set | Films | Fitted | Grounded | Exact | Identical frames | Past `.01` |
+|---|---:|---:|---:|---|---|---|
+| Party arts | `71` | `.9790` | `.9896` | `.913` against `.829` | `4520` against `3586` | `21` up, `5` down |
+| Monster strikes | `71` | `.9850` | `.9898` | `.916` against `.882` | `476` against `440` | `10` up, `3` down |
+| Enemy casts | `61` | `.9839` | `.9866` | `.890` against `.876` | `5062` against `5244` | `10` up, `4` down |
+| Item uses | `13` | `.9606` | `.9666` | `.753` against `.679` | `421` against `396` | `2` up |
+| Seru casts | `4` | `.9999` | `.9997` | `.982` against `1.000` | `945` both | none |
 
-Every cue still lands: no film loses a matched cue, the strikes match three more (`1433` of
-`1437`), and the cues' summed offset falls on the arts (`591` vsyncs against `670`), the strikes
-(`129` against `198`) and the enemy casts (`1087` against `1174`). The camera's sustained error
-falls on every set that moves (arts `1.17` px against `1.73`, strikes `.17` against `.29`, enemy
-casts `2.44` against `2.63`). The battle-end films read `.999` on the two `garmel` ends for the
-line's `.986` ([the end's
-reads](frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame)). Biron Rage reads `.981`
-against `.851`, Somersault `.998` against `.872`, Guillotine `1.000` against `.926`, Dragon Fangs
-`1.000` against `.942`, Wailing Bird's strike `1.000` against `.934`.
+Every cue still lands: no film loses a matched cue, the strikes match two more (`628` of `630`),
+and the cues' summed offset falls on the arts (`558` vsyncs against `669`), the strikes (`120`
+against `129`) and the enemy casts (`229` against `282`). Somersault reads `1.000` against `.872`,
+Sonic Javelin `1.000` against `.876`, Guillotine `1.000` against `.926`, Rolling Flare `.993`
+against `.918`, Wailing Bird's strike `1.000` against `.934`.
 
-Twelve films fall past `.01`, and two of them lose frames that were identical (Caruban's Fire
-Breath its two, Rogue's Flame four of `17`), so the table stays opt-in. What parts each:
+The battle-end set splits. With the table the two `garmel` ends read `.997` against `.986` and the
+three `gimard` ends `1.000` against `.992`, but `ropeway_noa_javelin_kill` falls to `.981` from
+`.994`, `gaza2_s81_kill` to `.953` from `.970` and `gobu_s81_kill` to `.9987` from `.9993`, and seven
+states open on another `rand()` word. `battle-end-films.py --gate` reads `24` rows under its
+baseline, where the fitted line reads none.
+
+Gimard's cast (`s81`) is the one Seru film that moves, and there the table is nearer retail: the arm
+under its voice line runs frames of `7`, `8`, `8`, `8` vsyncs on retail and on the table, and `6`,
+`7`, `7`, `8` on the line. The film's exact share still falls (`.931` from `1.000`), by a later
+offset that is not traced.
+
+Twelve films fall past `.01`, and `21` films lose frames that were identical (`58` gain some), so
+the table stays opt-in. What parts each of the twelve:
 
 | Film | Fitted | Grounded | What parts it |
 |---|---:|---:|---|
-| Hyper Elbow | `.997` | `.951` | two-ghost frames price `720..733` where retail's run `721..737`: the first stands a hblank under `0x2D0`, a move the table queues and retail runs at once ([what a rung costs](frame-cost-grounded.md#what-a-rung-costs-a-film)) |
-| Rolling Combo | `.996` | `.960` | a polled frame a vsync off retail's ([the polls](frame-cost-grounded.md#a-shouts-polled-passes-keep-the-fitted-work)); the pose decodes then alternate against retail's |
-| Cyclone | `.997` | `.974` | its commit frame under the polls, ten vsyncs to the hblank ([the window](frame-cost-grounded.md#a-shouts-window-counts-sectors)) |
-| Pyro Pummel | `.997` | `.980` | a polled frame a vsync off |
-| Maximum Blow | `.935` | `.923` | a polled frame a vsync off |
-| King Frog's strike | `.937` | `.908` | retail's frames straddle `0x2D0` (`700..719`); the table prices `719..722` across them |
-| Green Slime's strike | `.951` | `.923` | the second blank: retail's work stands at `492..502` and the table's at `495..511`, on the `0x1FF` rung |
-| Frog's strike | `.995` | `.981` | the second blank ([above](frame-cost-grounded.md#the-grounded-table)) |
-| Caruban's Fire Breath (`rugi`) | `.997` | `.956` | the breath's frames stand at `694..715` on retail and `716..721` on the table, on the `0x2D1` rung |
+| Tough Love | `1.000` | `.960` | one pass on the `0x1FF` rung: `497` where retail's runs `510`, as a part leaves the frame; not explained |
+| Rolling Combo | `.997` | `.958` | a polled frame a vsync short (`2080` hblanks, under eight vsyncs' edge) |
+| Maximum Blow | `.936` | `.909` | frames on the `0x2D1` rung (`715` to `718`) |
+| Side Kick | `.999` | `.979` | one frame on the `0x2D1` rung (`718`, where retail's entry is clamped) |
+| Pyro Pummel | `.997` | `.980` | a polled frame a vsync long (`2114` hblanks, over eight vsyncs' edge) |
+| Green Slime's strike | `.951` | `.923` | the second blank, on the `0x1FF` rung (`496` for `492`) |
+| King Frog's strike | `.937` | `.921` | retail's frames straddle `0x2D1`; the table prices `720..728` across them |
+| Frog's strike | `.996` | `.983` | the second blank (`511` for `532`) |
+| Viguro's Thunder Break | `1.000` | `.946` | one pass more than retail before the break's dear frames, whose prices are retail's (`446`, `576`, `714` for `446`, `576`, `711`); not explained |
+| Caruban's Fire Breath (`rugi`, two films) | `1.000` | `.982` | the breath's `0x2B` a pass longer than retail's, on the `0x2D1` rung |
 | Rogue's Flame (`rugi`) | `.995` | `.978` | the film's opening passes, on the `0x1FF` rung |
-| Jette's Shadow Break | `.997` | `.986` | its capture module's frames, which no table counts |
-| Slippery's Poisonous Breath | `.995` | `.985` | one pass at `720` against the line's `722` |
-
-Nova's and Neo Grude's strikes fall `.010` and `.009` on the same `0x2D0` rung.
 
 ### Three strikes against the runner
 

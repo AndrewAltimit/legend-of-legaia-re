@@ -58,6 +58,14 @@ impl LegaiaRuntime {
 pub const CARD_STORE_WAIT_FRAMES: u16 = 120;
 
 impl LegaiaRuntime {
+    /// The card in `port` was swapped under the pause menu (another tab's
+    /// newer copy, remounted): an open save grid may be out of date.
+    pub(crate) fn note_card_replaced(&mut self, port: u8) {
+        if let Some(m) = self.play_menu.as_mut() {
+            m.save_flow.note_card_replaced(port);
+        }
+    }
+
     /// Answer the card read [`SaveScreenFlow`] is waiting on, if any.
     ///
     /// The kernel decides *when* a port must be read (once per port, never
@@ -114,7 +122,20 @@ impl LegaiaRuntime {
             }
             return;
         }
-        let ok = match self.write_session_into_cell(request.port as usize, request.cell) {
+        // Another tab can have stored this card since the grid listed it (the
+        // page remounts it here): never write over a save the player was not
+        // shown.
+        let now = self.card_block_snapshots(request.port as usize);
+        let as_listed = self
+            .play_menu
+            .as_mut()
+            .is_none_or(|m| m.save_flow.picked_cell_is_as_listed(request, &now));
+        let wrote = if as_listed {
+            self.write_session_into_cell(request.port as usize, request.cell)
+        } else {
+            Err("the picked block took another save since it was listed".into())
+        };
+        let ok = match wrote {
             Ok(()) => true,
             Err(e) => {
                 crate::console_log(&format!("play menu: card save failed: {e}"));

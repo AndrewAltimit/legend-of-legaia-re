@@ -176,6 +176,7 @@ impl World {
         let mut screen = std::mem::take(&mut self.field_vm.submode_screen);
         let window = screen.window;
         let mut installed = std::mem::take(&mut screen.installed_windows);
+        let before = installed.clone();
         let mut opened = false;
         let mut reset_fx = Vec::new();
         let SubmodeScreen {
@@ -289,10 +290,21 @@ impl World {
             }
             f
         });
-        screen.installed_windows = installed;
         if opened {
-            screen.slide.open();
+            let only_in = |a: &[usize], b: &[usize]| -> Vec<usize> {
+                a.iter()
+                    .copied()
+                    .filter(|w| *w > 3 && !b.contains(w))
+                    .collect()
+            };
+            let dropped = only_in(&before, &installed);
+            let mut fresh = only_in(&installed, &before);
+            if fresh.is_empty() && dropped.is_empty() {
+                fresh = only_in(&installed, &[]);
+            }
+            screen.slide.open(fresh, dropped);
         }
+        screen.installed_windows = installed;
         if !closes {
             screen.slide.step(frame_delta);
         }

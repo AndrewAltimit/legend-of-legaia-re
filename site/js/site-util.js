@@ -7,6 +7,15 @@
  * not the ninth. */
 (function () {
   'use strict';
+  /* A browser told to keep no site data throws from the `indexedDB` getter
+   * itself, so even `typeof indexedDB` ends the script that asks. Every page
+   * already handles a browser without the property: make it one of those. */
+  try { void window.indexedDB; } catch (e) {
+    try {
+      Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true });
+    } catch (e2) { /* each page's own try stands */ }
+  }
+
   var ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
   /* Escape text for HTML element content or a quoted attribute value.

@@ -184,18 +184,22 @@ pub struct TargetPickerSession {
     monsters: [SlotState; 5],
     state: PickerState,
     events: Vec<PickerEvent>,
-    /// Frames the `0x5A` cursor's cancel stays unread after a step that
-    /// moved ([`STEP_CANCEL_HOLD_FRAMES`]).
+    /// Frames an enemy cursor's cancel stays unread after a step that moved
+    /// ([`STEP_CANCEL_HOLD_FRAMES`]).
     pub cancel_hold: u8,
 }
 
-/// Frames a `0x5A` cursor step holds the cancel: a step that moved calls
-/// `FUN_801D388C(0xD)` (`0x801D2218` / `0x801D2264`), which clears the glide
+/// Frames an enemy cursor's step holds the cancel: a step that moved calls
+/// `FUN_801D388C` with case `0xD` (the attack cursor `0x5A`, `0x801D2218` /
+/// `0x801D2264`) or `0x14` (the item cursor `0x5B` and the spell cursor
+/// `0x5C`, `0x801D262C`), one body, which clears the glide
 /// flag `ctx[+0x1B]` (`0x801D3DE8`) before its tail re-spawns records
 /// `0x29` / `0x2A` over `ctx[+0x1C] = 0x10` frames. They glide without gating
 /// the pass, but the pre-dispatch scan finds them live (`s4 = 0`,
 /// `0x801D0C64..0x801D0C80`) and the cursor's cancel sits behind
-/// `beq s4,zero` at `0x801D2304`.
+/// `beq s4,zero` at `0x801D2304`, `0x801D2544` and `0x801D26D8`. The ally
+/// cursors' step (case `0x18`) keeps the flag up: its glides gate the whole
+/// pass instead.
 pub const STEP_CANCEL_HOLD_FRAMES: u8 = 0x10;
 
 impl TargetPickerSession {

@@ -240,6 +240,9 @@ pub fn slippery_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats
             }
             ArmDirection {
                 jump: Some(crate::seru_magic_ticks::SERU_B_DONE_PHASE),
+                // The exit takes the attack name down (`FUN_800319A8(0)` at
+                // `0x801F7B34`).
+                caption: Some(ModuleCaption::Cleared),
                 ..ArmDirection::PASS.nudged(drift)
             }
         }

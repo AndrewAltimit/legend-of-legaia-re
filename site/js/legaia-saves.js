@@ -6,8 +6,9 @@
  * localStorage schema:
  *
  *   legaia.saves.v1.index
- *     JSON array of session metadata, newest first, capped at 12 entries
- *     (older entries are evicted along with their slot keys):
+ *     JSON array of session metadata, newest first. Nothing is ever evicted
+ *     to make room: a store the browser refuses answers null and the caller
+ *     says so, because the oldest entry can be the card the player saves on:
  *       [{ id,               unique key, e.g. "lgsf-1720000000000"
  *          kind,             "lgsf" (engine session) | "card" (retail card)
  *          name,             display name
@@ -27,6 +28,10 @@
  *     base64 of the page's own formatted memory card (raw 128 KiB .mcr):
  *     the card the play page mounts in port 1 when the player has none of
  *     their own. Outside the session index, so it is never evicted.
+ *
+ *   legaia.card.v1.browser.unreadable
+ *     a browser card that no longer decoded or mounted, kept as found when a
+ *     fresh card took its place (`setAsideBrowserCard`).
  *
  *   legaia.minigames.v1
  *     JSON object of per-game progress plus the pending-coins pool:
@@ -70,7 +75,7 @@
   var SLOT_PREFIX = 'legaia.saves.v1.slot.';
   var MINIGAMES_KEY = 'legaia.minigames.v1';
   var BROWSER_CARD_KEY = 'legaia.card.v1.browser';
-  var MAX_SESSIONS = 12;
+  var UNREADABLE_CARD_KEY = 'legaia.card.v1.browser.unreadable';
 
   /* ---------------- storage plumbing ---------------- */
 
@@ -97,6 +102,24 @@
 
   function removeRaw(key) {
     try { window.localStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
+  function readRaw(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  /* Whether this browser keeps anything at all: false in a private window or
+   * with site data blocked, where every save is gone on the next load. */
+  function storageWorks() {
+    var probe = 'legaia.saves.v1.probe';
+    try {
+      window.localStorage.setItem(probe, '1');
+      window.localStorage.removeItem(probe);
+      return true;
+    } catch (e) {
+      /* A full store still keeps what is in it. */
+      try { return window.localStorage.length > 0; } catch (e2) { return false; }
+    }
   }
 
   function changed() {
@@ -128,8 +151,31 @@
   /* ---------------- sessions ---------------- */
 
   function listSessions() {
-    var idx = readJson(INDEX_KEY, []);
-    return Array.isArray(idx) ? idx : [];
+    var idx = readJson(INDEX_KEY, null);
+    return Array.isArray(idx) ? idx : recoverIndex();
+  }
+
+  /* The index is missing or unreadable: list whatever save bytes are still
+   * stored, so a damaged index hides no save and the next store does not
+   * write an index that forgets them. */
+  function recoverIndex() {
+    var out = [];
+    try {
+      for (var i = 0; i < window.localStorage.length; i++) {
+        var key = window.localStorage.key(i);
+        if (!key || key.indexOf(SLOT_PREFIX) !== 0) continue;
+        var raw = window.localStorage.getItem(key) || '';
+        var id = key.slice(SLOT_PREFIX.length);
+        out.push({
+          id: id,
+          kind: raw.slice(0, 5) === 'TEdTR' ? 'lgsf' : 'card',   /* "LGSF" */
+          name: id === 'lgsf-quick' ? 'Quick save' : 'Recovered ' + id,
+          scene: '', block: null, format: null, party: [],
+          level: null, money: null, coins: null, location: '', updated: null,
+        });
+      }
+    } catch (e) { /* storage blocked: nothing to list */ }
+    return out;
   }
 
   function getSession(id) {
@@ -167,20 +213,16 @@
       location: meta.location || '',
       updated: Date.now(),
     };
-    /* Bytes first: an index entry without a slot is worse than no entry. */
-    if (writeRaw(SLOT_PREFIX + id, b64encode(bytes)) === null) return null;
+    /* Bytes first: an index entry without a slot is worse than no entry. The
+     * list is read before them, so a rebuilt index never counts this slot. */
     var idx = listSessions().filter(function (s) { return s.id !== id; });
+    var before = readRaw(SLOT_PREFIX + id);
+    if (writeRaw(SLOT_PREFIX + id, b64encode(bytes)) === null) return null;
     idx.unshift(entry);
-    while (idx.length > MAX_SESSIONS) {
-      /* The quick-save slot (`lgsf-quick`, the play page's Page Up) is never
-       * the one evicted: twelve exports must not eat the player's quick save. */
-      var at = idx.length - 1;
-      if (idx[at].id === 'lgsf-quick' && at > 0) at -= 1;
-      var evicted = idx.splice(at, 1)[0];
-      removeRaw(SLOT_PREFIX + evicted.id);
-    }
     if (writeRaw(INDEX_KEY, JSON.stringify(idx)) === null) {
-      removeRaw(SLOT_PREFIX + id);
+      /* An overwrite that could not finish leaves the save it was replacing. */
+      if (before === null) removeRaw(SLOT_PREFIX + id);
+      else writeRaw(SLOT_PREFIX + id, before);
       return null;
     }
     changed();
@@ -199,7 +241,7 @@
    * One formatted card image that lives in this browser and sits in memory
    * card port 1 of the play page whenever the player has not put a card of
    * their own there - the twin of the native window's save directory. Kept
-   * apart from the session index so the 12-entry eviction never drops it. */
+   * apart from the session index: the save bar's delete never reaches it. */
 
   function getBrowserCard() {
     var raw;
@@ -216,6 +258,25 @@
   function putBrowserCard(bytes) {
     if (writeRaw(BROWSER_CARD_KEY, b64encode(bytes)) === null) return null;
     changed();
+    return true;
+  }
+
+  /* Keep a browser card that does not decode or mount under its own key, so
+   * the fresh card that takes its place does not write over it. True when
+   * there was one; null when it could not be kept (then nothing may replace
+   * it). The first one kept stays: a later one gets a numbered key. */
+  function setAsideBrowserCard() {
+    var raw = readRaw(BROWSER_CARD_KEY);
+    if (!raw) return false;
+    var key = UNREADABLE_CARD_KEY;
+    for (var n = 1; readRaw(key) !== null && readRaw(key) !== raw; n++) {
+      key = UNREADABLE_CARD_KEY + '-' + n;
+    }
+    removeRaw(BROWSER_CARD_KEY);   /* room for the copy in a full store */
+    if (writeRaw(key, raw) === null) {
+      writeRaw(BROWSER_CARD_KEY, raw);
+      return null;
+    }
     return true;
   }
 
@@ -449,6 +510,12 @@
     var del = el('button', 'lg-saves-btn', 'Delete');
     del.type = 'button';
     del.addEventListener('click', function () {
+      if (!del.dataset.armed) {
+        del.dataset.armed = '1';
+        del.textContent = 'Really delete?';
+        setTimeout(function () { delete del.dataset.armed; del.textContent = 'Delete'; }, 4000);
+        return;
+      }
       deleteSession(meta.id);
       renderStrip(containerEl, opts);
     });
@@ -771,7 +838,7 @@
         (meta.name || meta.id) + (meta.kind === 'card' ? '' : ' (engine)')));
       var stats = el('div', 'lgrb-stats');
       var bits = [];
-      if (lead) bits.push(lead + (meta.level != null ? ' Lv <b>' + meta.level + '</b>' : ''));
+      if (lead) bits.push(window.escapeHtml(lead) + (meta.level != null ? ' Lv <b>' + meta.level + '</b>' : ''));
       if (meta.money != null) bits.push('<b>' + meta.money + '</b> G');
       if (opts.showCoins && meta.coins != null) bits.push('<b>' + meta.coins + '</b> coins');
       stats.innerHTML = bits.join(' · ') || '&mdash;';
@@ -812,6 +879,14 @@
         del.type = 'button';
         del.title = 'Remove this save from the browser';
         del.addEventListener('click', function () {
+          /* Two clicks: the button sits beside Download, and a card holds
+           * up to fifteen saves that exist nowhere else. */
+          if (!del.dataset.armed) {
+            del.dataset.armed = '1';
+            del.textContent = 'Delete?';
+            setTimeout(function () { delete del.dataset.armed; del.textContent = '×'; }, 4000);
+            return;
+          }
           if (typeof opts.onDelete === 'function') opts.onDelete(meta);
           deleteSession(meta.id);
           delete iconCache[meta.id];
@@ -908,6 +983,8 @@
     deleteSession: deleteSession,
     getBrowserCard: getBrowserCard,
     putBrowserCard: putBrowserCard,
+    setAsideBrowserCard: setAsideBrowserCard,
+    storageWorks: storageWorks,
     browserCardTiles: browserCardTiles,
     isBrowserTileId: isBrowserTileId,
     patchSessionMeta: patchSessionMeta,

@@ -977,6 +977,62 @@ mod save_rack_tests {
         );
     }
 
+    /// Two windows on one card file: the other one fills a cell after this
+    /// one's grid listed it as free. The Save into it is refused and the
+    /// other save stays; the grid then lists it, and a Save over it goes
+    /// ahead as the player's own choice. A free cell still takes a save.
+    #[test]
+    fn a_save_into_a_cell_another_window_filled_is_refused() {
+        use super::super::boot_cutscene::refresh_for_save;
+        let dir = tempfile::tempdir().unwrap();
+        let mut here = open_port_one_card(dir.path(), None);
+        let mut there = open_port_one_card(dir.path(), None);
+        let mut flow = SaveScreenFlow::new();
+        flow.install_blocks(0, card_port_blocks([Some(&here), None], 0));
+        legaia_engine_menu_runtime::card_write::write_save_into_cell(
+            &mut there,
+            2,
+            &a_save_file(),
+            &legaia_save::SaveResume::default(),
+            None,
+        )
+        .unwrap();
+        there.persist().unwrap();
+        let save = |cell| SaveCommit {
+            port: 0,
+            cell,
+            kind: SaveCommitKind::Save,
+        };
+        assert!(
+            !refresh_for_save([Some(&mut here), None], &mut flow, save(2)),
+            "the cell holds a save this player was not shown"
+        );
+        assert!(flow.read_port().is_none(), "the grid reads the card again");
+        flow.install_blocks(0, card_port_blocks([Some(&here), None], 0));
+        assert!(flow.blocks()[2].present, "and lists the other save");
+        assert!(refresh_for_save(
+            [Some(&mut here), None],
+            &mut flow,
+            save(2)
+        ));
+        // This window's own save that did not reach the file is no other
+        // window's: trying it again is not refused.
+        legaia_engine_menu_runtime::card_write::write_save_into_cell(
+            &mut here,
+            3,
+            &a_save_file(),
+            &legaia_save::SaveResume::default(),
+            None,
+        )
+        .unwrap();
+        assert!(!flow.blocks()[3].present);
+        assert!(refresh_for_save(
+            [Some(&mut here), None],
+            &mut flow,
+            save(3)
+        ));
+    }
+
     /// A flat rack is what the shell used to build, and it is what the drift
     /// gate now refuses: pin the difference so a revert is a red test and not
     /// just a red gate.

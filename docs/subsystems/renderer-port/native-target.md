@@ -197,6 +197,15 @@ beside its winding verdict, the stage having no free location left, and a crosse
 fragment interpolates the walked half from them (`split_quad_colour`), under the same
 guard the UVs take: the two corners both halves share must read back the packet's.
 
+A walk-ground cell can also be bent: simple, but with one corner inside the triangle of
+the other three. PCSX-Redux walks a flat quad's left and right chains
+(`setupSectionsFlatTextured4`), which pass the inner corner by, so it fills the whole
+triangle where the two halves stop at that corner. The vertex stage stands the cell's first
+half on the triangle, wound as the two halves are together, and collapses the second
+(`ground_cell_walk_corners`, `ground_cell_bent`). `map01`'s near hill foots on such a cell in
+`map01_tree_revival_cutscene`. The rule is the emulator's, not the console's, and applies
+under its instrument alone.
+
 A folded quad, whose halves face opposite ways on screen, overlaps itself, and both
 halves lie on one side of the shared edge, so no side test says which half a pixel is
 of. A fragment there interpolates over the half its own host triangle is
@@ -264,6 +273,14 @@ pixels the walk fills. Its fragment reads the cell's UV plane at the corners the
 and `map01_tree_revival_cutscene` `.9917` and `.9664`. This is PCSX-Redux's raster, which only the
 capture instrument follows; the console's two triangles are what the play hosts draw. Grade
 `capture`.
+
+The screen overlay's flat textured quads follow the walk too: lightning, effect
+ribbons and the other packets a cast builds in screen space. Their vertices cover the
+packet's box and the fragment keeps the walk's pixels (`FLAG_WALK_BOXED`,
+`overlay_walked`). A twisted segment of a bolt, drawn as two triangles, blends twice
+where they overlap and not at all where neither reaches. The films of Ozma's `0xA0`
+and Viguro's `0x87` read `exact` `.9999` and `1.0000` by the walk, `.9996` and
+`.9997` by triangles. Grade `capture`.
 
 The same holds for a quad that stands nearly edge-on. A body's small faces often
 land with one half of no area, or with halves that face opposite ways, and the

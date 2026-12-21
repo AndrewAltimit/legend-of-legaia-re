@@ -141,8 +141,9 @@ pub fn palette_law(word: u16) -> u16 {
 }
 
 /// The packet-colour half of the palette grade: a loaded TMD colour word
-/// (`0..=255` byte units) as the prologue's two `4C E6` ops leave it, with
-/// the exact neutral `0x80` word untouched. Mirrors `palette_collapse_prim`
+/// (`0..=255` byte units) as the prologue's two `4C E6` ops leave it. A
+/// light-source row (`lit_row`, TSB bit `0x0200`) has no baked word, and the
+/// builder's neutral `0x80` on it stays. Mirrors `palette_collapse_prim`
 /// (WGSL).
 ///
 /// The ops (`FUN_801D8280` -> `FUN_801D5E20` over every resident TMD, field
@@ -151,9 +152,10 @@ pub fn palette_law(word: u16) -> u16 {
 /// `FUN_8001A6C8`'s), then hue `+0x38`, saturation `+0x90`, value `-0x1E`.
 /// The second pass starts from a grey, so the result is a function of the
 /// word's `max` alone - [`prologue_sepia_word`]. The ground tile kernel's
-/// runtime-emitted neutral words are not resident TMD words and keep `0x80`.
-pub fn palette_collapse(colour: [u8; 3]) -> [f32; 3] {
-    if colour == [NEUTRAL; 3] {
+/// runtime-emitted neutral words are not resident TMD words and never come
+/// through here.
+pub fn palette_collapse(colour: [u8; 3], lit_row: bool) -> [f32; 3] {
+    if lit_row && colour == [NEUTRAL; 3] {
         return [f32::from(NEUTRAL); 3];
     }
     prologue_sepia_word(colour[0].max(colour[1]).max(colour[2])).map(f32::from)
@@ -293,17 +295,23 @@ mod tests {
         assert_eq!(palette_law(0x8000 | w) & 0x8000, 0x8000);
     }
 
-    /// Packet-colour collapse: exact neutral is the fixed point (the ground
-    /// tile kernel's runtime-emitted word); every other word lands on the
+    /// Packet-colour collapse: the builder's neutral on a light-source row is
+    /// the fixed point; every baked word lands on the
     /// prologue sepia curve of its max component.
     #[test]
     fn palette_collapse_neutral_fixed_point_and_sepia_curve() {
-        approx(palette_collapse([NEUTRAL; 3]), [128.0; 3]);
+        approx(palette_collapse([NEUTRAL; 3], true), [128.0; 3]);
+        // An authored neutral word takes the rewrite like any other.
+        approx(palette_collapse([NEUTRAL; 3], false), [98.0, 94.0, 42.0]);
         // A full-colour authored word: max 0x60 -> V = 66.
-        approx(palette_collapse([0x38, 0x60, 0x18]), [66.0, 63.0, 28.0]);
-        // One-off from neutral is NOT the fixed point - only the exact
-        // synthetic word is: max 0x80 -> (98, 94, 42).
-        approx(palette_collapse([0x80, 0x80, 0x7F]), [98.0, 94.0, 42.0]);
+        approx(
+            palette_collapse([0x38, 0x60, 0x18], false),
+            [66.0, 63.0, 28.0],
+        );
+        approx(
+            palette_collapse([0x80, 0x80, 0x7F], false),
+            [98.0, 94.0, 42.0],
+        );
     }
 
     /// The closed form is the composition of the two `4C E6` rewrites through
@@ -383,13 +391,16 @@ mod tests {
         // The neutral fixed point on the packet side.
         assert!(src.contains("prim.r == 128.0 && prim.g == 128.0 && prim.b == 128.0"));
         // A runtime-emitted packet (`TSB_RUNTIME_PACKET_BIT`) skips the
-        // packet half in both mesh passes.
+        // packet half, at the vertex stage and on a split quad's corners.
         let mesh = crate::shaders::VRAM_MESH_SHADER_SRC;
         assert_eq!(
-            mesh.matches("if palette_on && (tsb & 0x0800u) == 0u {")
-                .count(),
+            mesh.matches("if u.palette.w > 0.5 && (cba_tsb_in.y & 0x0800u) == 0u")
+                .count()
+                + mesh
+                    .matches("if u.palette.w > 0.5 && (tsb & 0x0800u) == 0u {")
+                    .count(),
             2,
-            "opaque and blend passes"
+            "vertex stage and split-quad corners"
         );
     }
 

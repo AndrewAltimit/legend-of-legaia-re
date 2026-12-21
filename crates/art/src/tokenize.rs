@@ -279,6 +279,24 @@ pub struct BankTokens {
     /// Whether the walk matched the Miracle record (ordinal `0`) with the
     /// marker armed - where retail copies the Miracle row over the window.
     pub miracle_matched: bool,
+    /// The steps the walk took, which its cost is counted in.
+    pub walk: BuilderWalk,
+}
+
+/// The steps of one builder walk: what `FUN_801EED1C` spends its time on is a
+/// naive search, every group of the bank at each of the window's sixteen
+/// starts, an arrow at a time to the string's end.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BuilderWalk {
+    /// Groups opened (`0x801EF318..0x801EF384` and the step past the group's
+    /// records, `0x801EF7C8..0x801EF844`), an empty start's among them.
+    pub groups: u32,
+    /// Arrows held against a record and turned down (`0x801EF7AC`).
+    pub missed: u32,
+    /// Arrows that matched with the record unfinished (`0x801EF408`).
+    pub matched: u32,
+    /// Whole records matched (`0x801EF40C` on).
+    pub full: u32,
 }
 
 /// One owned bank row: a record's combo and its `+0x0A..+0x0D` chain bytes.
@@ -459,6 +477,7 @@ pub fn tokenize_bank_gated(
 ) -> BankTokens {
     let mut hyper_matches = Vec::new();
     let mut miracle_matched = false;
+    let mut walk = BuilderWalk::default();
     let in_window = |p: isize| (0..QUEUE_LEN as isize).contains(&p);
     for start in (0..QUEUE_LEN).rev() {
         let mut s3 = 0usize;
@@ -467,12 +486,14 @@ pub fn tokenize_bank_gated(
             let special = ordinal < SPECIAL_ORDINALS;
             let mut pos = start as isize;
             let mut matched = 0usize;
+            walk.groups += 1;
             // The record is re-read every pass (`0x801EF3BC..0x801EF3D8`), so
             // a chained match's `s3` step retargets the rest of this run.
             while in_window(pos) && q[pos as usize] != 0 {
                 let Some(rec) = records.get(s3) else { break };
                 let want = rec.cmds.get(matched).map_or(0, |c| c.as_byte());
                 if q[pos as usize].wrapping_sub(0xB) != want || rec.cmds.is_empty() {
+                    walk.missed += 1;
                     pos -= matched as isize;
                     matched = 0;
                     pos += 1;
@@ -480,9 +501,11 @@ pub fn tokenize_bank_gated(
                 }
                 matched += 1;
                 if matched < rec.cmds.len() {
+                    walk.matched += 1;
                     pos += 1;
                     continue;
                 }
+                walk.full += 1;
                 if matched == 1 {
                     break 'groups;
                 }
@@ -566,6 +589,7 @@ pub fn tokenize_bank_gated(
         marks,
         hyper_matches,
         miracle_matched,
+        walk,
     }
 }
 

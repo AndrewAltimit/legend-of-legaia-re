@@ -41,6 +41,9 @@ plus the `0xA0 / 4` bias and less the ten buckets of a near actor (`FUN_8001C394
 not the per-corner scene depth a clean frame tests it with: against a floor's flat
 primitive a per-corner depth loses to whichever row the primitive's mean stands in
 front of, and on `bubu2_field_door_hop` the player's blob did not show at all.
+The overworld's blobs take the same depth (`camera_frame::shadow_links_by_entry`):
+on `sebucus_overworld_resident` the near cells stand on entry `274` and the landmark's
+quad under the player on `273`, so the quad covers them.
 
 The three rules hold against a state's table: on `koin1_field_route_walk` every
 `0x7F84` quad of the floor sheet sits at the bucket of its farthest corner, and the
@@ -80,6 +83,12 @@ NPC carries the bit of the cell it stands on, tick by tick
 (`World::tick_field_npc_heights`): it draws ten buckets nearer while it crosses a
 placed object's floor and drops back on a ground cell.
 
+A placed object takes it the same way: the tick samples it on a bit of `0x20200`, which its
+prologue raises with `31 11` (`World::near_bucket_object_records` reads the object's own cell).
+The cave wall of `rikuroa_field_cave_exit_arrival`, seated at `(8768, 4800)` with
+`+0x10 = 0x08828881`, links every primitive at its farthest corner less the ten buckets, and the
+mist sheets pass behind parts of it.
+
 The dance hall is drawn by the same path (the decoration pass under game mode
 `0x19`, its props through `FUN_80043390`), so PSX mode links it per primitive
 too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight
@@ -94,8 +103,10 @@ the far-corner records as a run of their own).
 
 The field draws the order inside one entry too (retail's last-linked-first:
 [one entry draws its last link first](#one-entry-draws-its-last-link-first)).
-Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket in
-the dance hall.
+Not modelled: a posed prop's record flag `0x800`.
+
+The Baka Fighter duel, its player select and the fishing pond draw by link too, in
+[runs of their own](#the-minigame-venues-draw-by-run).
 
 A clean field frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
@@ -186,7 +197,11 @@ the field's rule for a record flag `0x800`. The dispatcher stages the word's top
 byte at `0x1F800043` (`0x800433D8`) and forces a cued bank for any non-zero mode
 byte (`ori a2,a2,1` at `0x800433CC`), and every cued leaf tests the byte's `0x10`
 except bank 3's split quad leaf `FUN_80045BB4`, whose sixteen `GT3`s link on their
-own means (`ColourWord::links_at_far_corner`). The hosts draw such a draw with
+own means (`ColourWord::links_at_far_corner`). A node that leaves the dispatcher
+does not take the rule: the table renderer (`+0x42` raised) and the shatter renderer
+(`+0x7A` set) link every triangle at its `AVSZ3` and never read the bit. Shadow
+Break's bursting fire ring is such a node, and links over Jette's leg where the
+far corner would put it behind. The hosts draw such a draw with
 `DRAW_ORDER_FAR_CORNER`; the page bakes those parts and nodes into a stream of
 their own (`play_battle_fx_far_*`, drawn with `meanDepth` `2`). Inferno's (`0x9E`)
 tunnel wall is one: word `0x58000000`, `32` quads `2838` units out whose near
@@ -223,6 +238,14 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - Draws link in retail's class order (`camera_frame::BattleLinkClass`): the effect pool's
   billboards, each body and its ground shadow, the backdrop shell, then the effect nodes. A
   packet's address in the frame's arena is its link order, and the captured tables read so.
+- The effect nodes link in list order whatever their emitter. `FUN_8001ADA4` walks a
+  scene's parts in one list, library meshes, ribbons, sprite quads and procedural
+  rings alike, and an entry paints the node walked first last
+  (`World::active_effect_kind4_draws`, `fx_walk_rank`); both hosts take
+  their parts and nodes from `effect_draws::FxModelDraws::walked`, and the
+  page cuts them into mesh streams without changing that order. Jedo's arm 6 ties a
+  subtracting spark with an older ring, which stays whole because it is drawn over
+  the spark. Grouped by emitter the two swap.
 - The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick
   `FUN_800480D8` walks a seat's after-images (`jal 0x80049348` at `0x80048254`) and then draws
   its body (`jal 0x80048A08` at `0x800482F8`), whose ground shadow follows it and stands ahead
@@ -361,6 +384,45 @@ through wherever it stands above the water's plane. The venue's cross-draw copla
 out of a PSX-look build as well (`fishing_scene`, on `coplanar_nudge`): it put the bed's corners a
 pixel high. The shore reads `.9936` from `.9815` and the exchange list `.9996` from `.9888`; all ten
 scored fishing stills rise. Grade `capture`.
+
+<a id="the-minigame-venues-draw-by-run"></a>
+
+## The minigame venues draw by run
+
+The dance hall, the Baka Fighter duel and the fishing pond draw each ordering-table
+entry in link order, as the field does. The duel and the pond are one mesh each, built
+in retail's link order, and a table of runs says where each stretch of its index list
+links (`engine-minigame-scenes::venue_link::VenueRunSpan`). Both hosts cut the same
+draws out of it: the native window's `VenuePart`, the play page's `singleDraws` off
+`play_mg_*_scene_link_runs`.
+
+| Venue | Shift | Runs, in link order |
+|---|---|---|
+| Baka Fighter | `2` | floor at the deep end; glow at its farthest corner; drop shadows; walls and bodies; impact parts |
+| Fishing pond | `3` | sky strip at word `0x400`; the three bodies, ten buckets nearer; map objects; ground cells; clear-colour plate |
+| Dance hall | `2` | bodies; the marker block's actors; the hall's cells, a record at a time |
+
+- **The shift** is the scratch byte `0x1F8003A4`, which sets how much depth one entry
+  holds (`4 << shift` `SZ`). Every mean-linked packet of
+  `minigame_baka_fighter_retail_select` and `minigame_dance_retail_go_out` stands on the
+  entry shift `2` gives, and the pond's on shift `3`.
+- **The duel's floor** (`FUN_801CEB84`) goes to the one slot
+  `OT + (0x3FEC >> shift) * 4`, so it draws behind everything else of the frame. The port
+  draws it apart under `pin_to_far_bucket` (the page's `u_far_slice`), as it draws the
+  battle's ground grid. The glow then needs no pull toward the eye, and the faces of the
+  fighters' shoes cover their soles.
+- **The pond's bodies** carry the floor sampler's `0x800000` in `+0x10`, the near bit of
+  [the field's link rules](#draw-order-on-the-field). Their blended primitives key ten
+  entries nearer with the opaque ones, on every host and mode that draws by entry.
+- **The back faces** of the walls, the bodies and the map's objects do not draw: their
+  colour words carry no `0x08000000`, so each leaf's `NCLIP` rejects them. Drawn both
+  ways, a back face that shares an entry with a front one linked later paints over it. The
+  glow (`0x99000000`), the shadows (`0x8A000000`) and the impact parts (mode byte `0xC9`)
+  are double-sided.
+
+A clean frame keeps per-pixel depth, both faces and one draw. Grade `disassembly` +
+`capture`: the player select holds every pixel of `minigame_baka_fighter_retail_select`,
+and the stills of the pond and the hall read `.993` and up.
 
 Nor are the primitives inside one mesh moved. The clean frame's build stands a
 primitive lying on another half a unit off it
@@ -512,7 +574,11 @@ alone (`renderer/stage_links.rs`; on the page `webgl-stage-keys.js` and
   Where retail links the stage in front, the effect stays hidden.
 
 The cast rain's lines and Aluru's bands, screen quads already tested at their
-link, need no such rule: no stage surface hides any of them. PSX mode runs none of it, and neither does a
+link, need no such rule: no stage surface hides any of them. The rain links a line
+at `(depth / 2) >> 2`, its mean `SZ` under the battle's shift, where a mesh leaf
+links at a sixteenth: in a recorded table a line of depth `4128` sits in entry
+`516`, so a streak stands four times as deep as a body at its distance
+(`cast_rain::rain_link_depth`). PSX mode runs none of it, and neither does a
 frame with no effect. The page also skips the key pass on a frame where no effect
 triangle has a corner past the plane of a stage triangle it overlaps on screen
 (`reaches`): no fragment is hidden there, and most frames' only effects are ground

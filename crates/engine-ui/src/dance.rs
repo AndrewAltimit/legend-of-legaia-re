@@ -1,23 +1,21 @@
-//! The dance minigame's two **text** layers: the pre-song count-in banner and
-//! the Disco King how-to tutorial's captions.
+//! The dance minigame's draw builders: the pre-song count-in banner, the HUD's
+//! quads and the Disco King lesson's lines.
 //!
-//! Both are placeholder letterforms on retail's own seats. The count-in's
-//! banner is **not text at all** in retail: it is record `0` of the 20-byte
+//! The count-in's banner is **not text at all** in retail: it is record `0` of the 20-byte
 //! sprite table at `0x801D46CC`, a `160 x 32` quad (its `+0x0A` / `+0x0B`
 //! bytes `0xa0` / `0x20` are the texel cell's **full** width and height;
 //! `FUN_801D2F38` halves them at the record's unit scale and the three calls
 //! all pass scale `0x1000`, so the half-extents are `0x50` / `0x10`) that
 //! the emitter seats by its centre. The `a2 = 0` all three call sites pass
-//! is that record index. The tutorial's caption strings are overlay rodata
-//! (Sony text the port does not read).
+//! is that record index. The lesson's strings are read off the user's disc
+//! (`legaia_engine_minigames::dance_tutorial::TutorialText`).
 //!
 //! So what is pinned here is the *geometry*: retail's own banner centre
 //! ([`COUNTIN_CENTRE_X`], [`COUNTIN_SLIDE_CENTRE_Y`] /
 //! [`COUNTIN_HOLD_CENTRE_Y`] - the `a1` immediates at the three calls), the
 //! record's extents and texel seat ([`COUNTIN_SPRITE_HALF`],
 //! [`COUNTIN_SPRITE_UV`]), the sliding x offsets and the brightness ramp of
-//! `dance_countin_banner_envelope` (`FUN_801d2d98`), and the caption / option
-//! / cursor seats of the tutorial actor (`FUN_801D0750`).
+//! `dance_countin_banner_envelope` (`FUN_801d2d98`).
 //!
 //! The sprite draws for real now, on both hosts:
 //! [`dance_countin_prims`] emits retail's own quads against the dance page,
@@ -40,8 +38,7 @@
 //! # Why the views are mirrors rather than imports
 //!
 //! `legaia-engine-core` is a sibling of this crate, not a dependency, so the
-//! two inputs arrive as plain [`DanceCountInView`] / [`DanceTutorialView`]
-//! structs - the same seam `ui_overlay`'s `ValueCellView` uses for the battle
+//! count-in arrives as a plain [`DanceCountInView`] - the same seam `ui_overlay`'s `ValueCellView` uses for the battle
 //! numeral kernel. The *simulation* is one kernel on one host-independent
 //! clock (`World::tick_dance`); this is only its projection onto a surface,
 //! and both hosts call it, so the banner cannot slide at different rates in
@@ -367,78 +364,21 @@ pub fn dance_go_draws_for(
     out
 }
 
-/// Stage row the practice feedback caption sits on.
-pub const TUTORIAL_FEEDBACK_Y: i32 = 0x68;
-/// Stage column it starts at.
-pub const TUTORIAL_FEEDBACK_X: i32 = 8;
-
-/// One frame of the Disco King tutorial, as
-/// `legaia_engine_minigames::dance_tutorial::TutorialFrame` carries it.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct DanceTutorialView<'a> {
-    /// Caption line seats this step draws at.
-    pub captions: &'a [(i16, i16)],
-    /// The opening prompt's two option rows, when it is up.
-    pub options: Option<[(i16, i16); 2]>,
-    /// The option cursor's seat, when the prompt is up.
-    pub cursor_pos: Option<(i16, i16)>,
-    /// `Some(true)` = the praise line, `Some(false)` = the timing scold.
-    pub feedback: Option<bool>,
-}
-
-/// Draw the tutorial's captions / options / cursor for one frame, in surface
-/// pixels.
-///
-/// The caption strings are the overlay's own rodata and are not read, so each
-/// line draws a numbered placeholder at retail's seat; the option labels and
-/// the cursor glyph are this port's.
-pub fn dance_tutorial_draws_for(
+/// The Disco King lesson's lines (`FUN_801D0750`'s `FUN_80036888` calls) in
+/// stage pixels: each `(text, x, y)` in the dialogue pen, the text as the
+/// overlay holds it, button escapes included.
+pub fn dance_lesson_draws_for(
     font: &legaia_font::Font,
-    view: DanceTutorialView<'_>,
-    origin: (i32, i32),
-    scale: u32,
+    lines: &[(Vec<u8>, i16, i16)],
 ) -> Vec<TextDraw> {
-    let white: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
-    let dim: [f32; 4] = [0.65, 0.72, 0.8, 1.0];
-    let mut out: Vec<TextDraw> = Vec::new();
-    for (i, &(cx, cy)) in view.captions.iter().enumerate() {
-        let layout = font.layout_ascii(&format!("(Disco King, line {})", i + 1));
-        out.extend(text_draws_for(
-            &layout,
-            (i32::from(cx), i32::from(cy)),
-            white,
-        ));
-    }
-    if let Some(opts) = view.options.as_ref() {
-        for (label, &(ox, oy)) in ["Yes", "No thanks"].iter().zip(opts.iter()) {
-            out.extend(text_draws_for(
-                &font.layout_ascii(label),
-                (i32::from(ox), i32::from(oy)),
-                white,
-            ));
-        }
-    }
-    if let Some((cx, cy)) = view.cursor_pos {
-        out.extend(text_draws_for(
-            &font.layout_ascii(">"),
-            (i32::from(cx), i32::from(cy)),
-            white,
-        ));
-    }
-    if let Some(praise) = view.feedback {
-        let layout = font.layout_ascii(if praise {
-            "(praise - right on the beat)"
-        } else {
-            "(scold - watch the timing)"
-        });
-        out.extend(text_draws_for(
-            &layout,
-            (TUTORIAL_FEEDBACK_X, TUTORIAL_FEEDBACK_Y),
-            dim,
-        ));
-    }
-    scale_stage_text_draws(&mut out, origin, scale);
-    out
+    crate::text_lines::text_line_draws_for(
+        font,
+        lines
+            .iter()
+            .map(|(text, x, y)| (&text[..], i32::from(*x), i32::from(*y), false)),
+        crate::MENU_TEXT_WHITE,
+        crate::MENU_TEXT_WHITE,
+    )
 }
 
 /// One dance HUD quad as `FUN_801d2f38` builds it - the fields of
@@ -589,34 +529,15 @@ mod tests {
         }
     }
 
-    /// The prompt frame draws its captions, both options and the cursor; a
-    /// caption-only step draws none of the latter.
+    /// Each line draws its own text at its own seat.
     #[test]
-    fn the_prompt_adds_options_and_a_cursor_over_the_caption_rows() {
+    fn the_lesson_draws_its_lines_at_their_seats() {
         let font = legaia_font::synthetic_for_tests();
-        let captions = [(8i16, 0x78i16), (8, 0x88)];
-        let plain = dance_tutorial_draws_for(
-            &font,
-            DanceTutorialView {
-                captions: &captions,
-                ..Default::default()
-            },
-            (0, 0),
-            1,
-        );
-        let prompt = dance_tutorial_draws_for(
-            &font,
-            DanceTutorialView {
-                captions: &captions,
-                options: Some([(0x48, 0x98), (0x48, 0xA8)]),
-                cursor_pos: Some((0x28, 0x98)),
-                ..Default::default()
-            },
-            (0, 0),
-            1,
-        );
-        assert!(prompt.len() > plain.len());
-        assert!(prompt.iter().any(|d| d.dst.0 == 0x28));
+        let lines = [(b"AB".to_vec(), 8, 0x78), (b"C".to_vec(), 0x48, 0x98)];
+        let out = dance_lesson_draws_for(&font, &lines);
+        assert_eq!(out.len(), 3);
+        assert_eq!((out[0].dst.0, out[0].dst.1), (8, 0x78));
+        assert_eq!((out[2].dst.0, out[2].dst.1), (0x48, 0x98));
     }
 
     /// The stage transform is applied, so a scaled host does not draw the

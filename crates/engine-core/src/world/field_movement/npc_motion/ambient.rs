@@ -379,6 +379,26 @@ impl World {
             .and_then(|c| u8::try_from(c.placement_index).ok())
     }
 
+    /// Where the placement with flat MAN index `flat` stands on the engine's
+    /// own run, for the capture child to name what its seats are about to
+    /// change: `(x, z)`, the retail-space heading and the clip its cursor
+    /// plays, each `None` where the port holds no word of its own.
+    #[allow(clippy::type_complexity)]
+    pub fn placement_own_seat(
+        &self,
+        flat: u16,
+    ) -> Option<(Option<(i16, i16)>, Option<i16>, Option<u8>)> {
+        let slot = self.placement_slot_of_flat(flat)?;
+        Some((
+            self.npcs.positions.get(&slot).copied(),
+            self.npcs
+                .headings
+                .get(&slot)
+                .map(|h| h.wrapping_sub(0x800) & 0x0FFF),
+            self.npcs.clip_cursors.get(&slot).map(|c| c.anim_id),
+        ))
+    }
+
     /// Capture alignment for the retail comparison
     /// (`LEGAIA_SEAT_PLACEMENTS`): stand the placement whose flat MAN index
     /// is `flat` on `(x, z)`, a tile a finished cutscene beat's `MOVE_TO`
@@ -485,6 +505,18 @@ impl World {
         true
     }
 
+    /// Capture alignment for the retail comparison (`LEGAIA_SEAT_LOOKS`):
+    /// the look turn of the placement whose flat MAN index is `flat` as the
+    /// displayed frame drew it. Returns whether the placement was found.
+    pub fn seed_placement_look(&mut self, flat: u16, object: u8, angles: [i16; 3]) -> bool {
+        let Some(slot) = self.ambient_seat_slot(flat) else {
+            return false;
+        };
+        let key = legaia_engine_field::actor_look::LookKey::Npc(slot);
+        self.npcs.looks.write(key, object, angles);
+        true
+    }
+
     /// Capture alignment for the retail comparison (`LEGAIA_SEAT_TILTS`):
     /// stand the placement whose flat MAN index is `flat` on retail's X / Z
     /// Euler angles (`+0x24` / `+0x28`) as the displayed frame drew them.
@@ -521,17 +553,67 @@ impl World {
     }
 
     /// Capture alignment for the retail comparison's `play-window` child
+    /// (`LEGAIA_SEAT_OBJECT_HEADINGS`): the heading `+0x26` of the placed
+    /// object whose flat MAN index is `flat`, as a retail state's displayed
+    /// frame drew it. Returns the heading the engine held, `None` for an
+    /// actor that is no bound object.
+    pub fn seed_object_heading(&mut self, flat: u16, heading: u16) -> Option<u16> {
+        let c = self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| c.object_bind && c.ctx.script_id == flat)?;
+        Some(std::mem::replace(&mut c.ctx.field_26, heading) & 0x0FFF)
+    }
+
+    /// Capture alignment for the retail comparison's `play-window` child
+    /// (`LEGAIA_SEAT_OBJECT_SCALES`): the render scale `+0x72` of the field
+    /// actor whose flat MAN index is `flat`, a placed object's or a
+    /// placement's, as a retail state's displayed frame drew it. Returns the
+    /// scale the engine held, `None` for an actor it has no channel for.
+    pub fn seed_actor_scale(&mut self, flat: u16, scale: u16) -> Option<u16> {
+        let c = self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| c.ctx.script_id == flat)?;
+        Some(std::mem::replace(&mut c.ctx.field_72, scale))
+    }
+
+    /// Capture alignment for the retail comparison's `play-window` child
     /// (`LEGAIA_SEAT_TINTS`): the draw tint of the placement whose flat MAN
     /// index is `flat` (`+0x74` far colour, `+0x78` its `IR0`) as a retail
     /// state's displayed frame drew it. A `4C 81` fade's phase is the time
-    /// since the op, which the replay re-times. The tween is dropped: the
-    /// frame is the capture's. Returns whether a placement answered.
-    pub fn seed_npc_tint(&mut self, flat: u16, colour: u32, blend: u16) -> bool {
+    /// since the op, which the replay re-times, and a finished one is history
+    /// where the record that ran it has ended. A placed object takes the pair
+    /// on its own channel. The tween is dropped: the frame is the capture's.
+    /// Returns whether the seat changed what the actor draws with.
+    pub fn seed_actor_tint(&mut self, flat: u16, colour: u32, blend: u16) -> bool {
+        if let Some(c) = self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| c.object_bind && c.ctx.script_id == flat)
+        {
+            if c.ctx.field_78 == blend && (blend == 0 || c.ctx.field_74 == colour) {
+                return false;
+            }
+            c.ctx.field_74 = colour;
+            c.ctx.field_78 = blend;
+            return true;
+        }
         let Some(slot) = self.ambient_seat_slot(flat) else {
             return false;
         };
+        let key = legaia_engine_field::object_tint::ActorTintKey::Npc(usize::from(slot));
+        let held = self.field_vm.actor_tints.get(&key);
+        if blend == held.map_or(0, |t| t.blend)
+            && (blend == 0 || held.is_some_and(|t| t.colour == colour & 0x00FF_FFFF))
+        {
+            return false;
+        }
         self.field_vm.actor_tints.insert(
-            legaia_engine_field::object_tint::ActorTintKey::Npc(usize::from(slot)),
+            key,
             legaia_engine_field::object_tint::ActorTint {
                 colour: colour & 0x00FF_FFFF,
                 blend,

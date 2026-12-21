@@ -305,8 +305,10 @@ pub struct MinigameState {
     /// `World::enter_dance` when the parsed game is a
     /// [`legaia_engine_minigames::dance::DanceMode::HowTo`] run and stepped beside the session.
     pub dance_tutorial: Option<legaia_engine_minigames::dance_tutorial::DanceTutorial>,
-    /// The tutorial frame the last dance tick produced (captions / options /
-    /// cursor seats), for a host's draw list.
+    /// The lesson's strings, read off the dance overlay when a run starts.
+    pub dance_tutorial_text: legaia_engine_minigames::dance_tutorial::TutorialText,
+    /// The tutorial frame the last dance tick produced (its lines and the
+    /// option cursor's seat), for a host's draw list.
     pub dance_tutorial_frame: Option<legaia_engine_minigames::dance_tutorial::TutorialFrame>,
     /// The how-to hall's game-frame grid while the lesson parks it (state
     /// `2`): vsyncs since the hall's last frame there, `0` on a frame.
@@ -342,17 +344,6 @@ pub struct MinigameState {
     pub dance_venue: Option<crate::dance_venue::DanceVenueStage>,
     /// Staging counter behind [`crate::dance_venue::DanceVenueStage::generation`].
     pub dance_venue_generation: u32,
-    /// The **effect-part pool** every minigame overlay's one-shot
-    /// presentation spawns land in (the fishing venue's splash, ripples and
-    /// catch bursts). Aged once per world tick, so every host that ticks the
-    /// world drains the same parts - see [`legaia_engine_minigames::minigame_fx`] for why the
-    /// pool is world state rather than a host's.
-    ///
-    /// The dance run keeps its own pool inside
-    /// [`legaia_engine_minigames::dance::DanceGame`], because its spawns are gameplay
-    /// (the sequence-clear banner fires from the judge) rather than
-    /// presentation the host drives.
-    pub fx: legaia_engine_minigames::minigame_fx::MinigameFxPool,
     /// The fishing **venue actors** (wander fish, reeling line, sub-screen
     /// sway), stepped by [`crate::fishing_venue::tick_fishing_venue`] from
     /// each host's minigame frame so the ripples, bursts, venue camera and
@@ -366,6 +357,16 @@ impl MinigameState {
     pub fn stage_h(&self) -> Option<f32> {
         let duel = || Some(self.baka_fighter.as_ref()?.duel_camera().view().h);
         self.dance_venue.as_ref().map(|v| v.camera.h).or_else(duel)
+    }
+
+    /// Whether the contest's frame is black but for the hub's own screens:
+    /// its first visit, and the ticks a leg waits for its ordinary battle
+    /// ([`Self::muscle_battle_monster`]) - the one the warp installs it on and
+    /// the one the hub hands it over on. The dome session's arena is the
+    /// fight only of a leg with no such battle; drawn on those two ticks it
+    /// flashed between two black frames.
+    pub fn muscle_arena_covered(&self) -> bool {
+        self.muscle_hub.first_visit_up() || self.muscle_battle_monster.is_some()
     }
 
     /// The roster index a Muscle Dome leg seats: the host's pick
@@ -408,7 +409,7 @@ impl MinigameState {
         }
         self.dance
             .as_ref()
-            .map(|g| g.hud_draw_quads(g.rival_hud_visible()))
+            .map(|g| g.frame_quads())
             .unwrap_or_default()
     }
 
@@ -477,6 +478,7 @@ impl MinigameState {
             dance_pending_bgm: None,
             dance_tutorial: None,
             dance_tutorial_frame: None,
+            dance_tutorial_text: Default::default(),
             dance_park_phase: 0,
             dance_tutorial_pad: 0,
             dance_tutorial_started: false,
@@ -484,7 +486,6 @@ impl MinigameState {
             dance_hud_art_staged: false,
             dance_venue: None,
             dance_venue_generation: 0,
-            fx: legaia_engine_minigames::minigame_fx::MinigameFxPool::new(),
             fishing_venue: crate::fishing_venue::FishingVenue::default(),
         }
     }

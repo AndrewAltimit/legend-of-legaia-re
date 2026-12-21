@@ -201,6 +201,7 @@ mod picker_entry_beats_disc;
 mod picker_park_bgm_disc;
 mod picker_pass_through_disc;
 mod place_name_banner_disc;
+mod placed_facing_disc;
 mod prize_exchange_disc;
 mod prop_ride_player_walk_disc;
 mod prop_run_npc_walk_disc;

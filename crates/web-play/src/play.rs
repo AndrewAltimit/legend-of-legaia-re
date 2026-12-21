@@ -202,23 +202,19 @@ pub(crate) fn pose_into(
     }
 }
 
-/// The overworld's placed landmarks minus the story-hidden ones (bind prologue
-/// parked the actor at the hide box), the same filter the native window's
-/// `resolve_world_map_terrain_draws` applies.
+/// The overworld's placed landmarks, one parked at the off-map hide box
+/// included: `field_placement_parked` hides it while it stands there and a
+/// later record may seat it (the credits put `map01`'s second bridge on the
+/// river), as the native window's `resolve_world_map_terrain_draws` keeps it.
 fn world_map_landmarks(
     index: &ProtIndex,
     scene: &Scene,
-    hidden_records: &std::collections::HashSet<usize>,
 ) -> Vec<legaia_scene_formats::field_objects::Placement> {
-    let mut landmarks = scene
+    scene
         .walk_object_placements(index)
         .ok()
         .flatten()
-        .unwrap_or_default();
-    if let Ok(Some(binds)) = scene.field_object_binds(index) {
-        field_env::retain_visible_landmark_placements(&mut landmarks, &binds, hidden_records);
-    }
-    landmarks
+        .unwrap_or_default()
 }
 
 /// Resolve the scene's env-pack + placement / terrain / ground layers from the
@@ -237,7 +233,6 @@ pub fn build_field_render(
     scene: &Scene,
     res: &SceneResources,
     is_world_map: bool,
-    hidden_records: &std::collections::HashSet<usize>,
     render_scales: &std::collections::HashMap<usize, u16>,
     floor_follow: &dyn Fn(usize, i32, i32) -> Option<i32>,
 ) -> FieldRender {
@@ -248,7 +243,7 @@ pub fn build_field_render(
         // (trees, mountain groups) the native window's world-map branch
         // appends (`field_render.rs`); the page used to draw the first
         // layer only, so every kingdom lost its forests and ranges.
-        let mut tiles = world_map_landmarks(index, scene, hidden_records);
+        let mut tiles = world_map_landmarks(index, scene);
         if let Ok(Some(deco)) = scene.walk_decoration_placements(index) {
             tiles.extend(deco);
         }
@@ -281,7 +276,7 @@ pub fn build_field_render(
     // `None` on the overworld, so the landmark count is what they resolve to
     // on their own (and the retain below never runs there).
     let decoration_start = if is_world_map {
-        let landmarks = world_map_landmarks(index, scene, hidden_records);
+        let landmarks = world_map_landmarks(index, scene);
         field_env::resolve_placed_env_draws(&env_tmds, &landmarks, floor_lut, None)
             .0
             .len()

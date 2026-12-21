@@ -167,7 +167,10 @@ pub mod sprite_cell_ids {
     /// right after the digits (`uv = (0x50 + g * 8, 208)`): `x + - ±`, the
     /// rise / fall arrows (`4` / `5`), `/ ( ) :`.
     pub const SEPARATOR: u16 = 0x110;
-    // `SEPARATOR + 13` is the last; `0x11E..` is free.
+    // `SEPARATOR + 13` is the last; `0x11E` and `0x11F` are free.
+    /// The field's passive-ability badge for UI-icon `0x47 + i` (`0..7`) is
+    /// `FIELD_BADGE + i`: the column `FUN_801D095C` floats over the player.
+    pub const FIELD_BADGE: u16 = 0x120;
     /// Base of the per-ink numeral and separator cells: the same 8x12
     /// cells as [`NUMERAL`] / [`SEPARATOR`], decoded under ink-staging id
     /// `s`'s own font CLUT (sub-palette `6 + s`) rather than tier 7's.
@@ -209,6 +212,10 @@ pub mod sprite_cell_ids {
     /// `1` down, `2` right, `3` left), one block of four per ink-staging id.
     /// Address one with [`ink_arrow`].
     pub const ARROW: u16 = 0x240;
+    /// The floor plates of the Sol Tower lifts: UI-icon `0x4F + i` (`i`
+    /// in `0..18`) is `FLOOR_PLATE + i` - the basement, the digits `1..=7` and
+    /// the floor suffix, then the same nine lit for the current floor.
+    pub const FLOOR_PLATE: u16 = 0x280;
     /// Arrow `dir` decoded under ink-staging id `staging`'s CLUT
     /// (`staging + 0x7F86`, `0x8003C36C..0x8003C380`).
     pub const fn ink_arrow(staging: u8, dir: u16) -> u16 {

@@ -34,6 +34,7 @@
 //! Start leaves any of the three (`World::poll_minigame_escape`).
 
 use legaia_engine_battle_menus::muscle_dome_session::{MuscleDomeSession, MusclePhase};
+use legaia_engine_minigame_scenes::venue_link::VenueRunSpan;
 use legaia_engine_minigames::dance::DanceGame;
 use legaia_engine_minigames::muscle_dome::DomeContest;
 use legaia_engine_ui::TextDraw;
@@ -325,7 +326,7 @@ impl LegaiaRuntime {
                 WHITE,
             ));
         }
-        if f.cabinet().choice_sheet().is_some() {
+        if !self.baka_hud_art_drawn() && f.cabinet().choice_sheet().is_some() {
             let pot = self
                 .scene_host
                 .host()
@@ -612,7 +613,7 @@ impl LegaiaRuntime {
         let world = host.map(|h| &h.world);
         let live = world.is_some_and(|w| {
             w.mode == legaia_engine_mode::mode::SceneMode::MuscleDome
-                && !w.minigames.muscle_hub.first_visit_up()
+                && !w.minigames.muscle_arena_covered()
         });
         let session = world
             .filter(|_| live)
@@ -786,6 +787,16 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Where each stretch of [`Self::play_mg_fishing_scene_indices`] links in
+    /// PSX mode, as [`Self::play_mg_baka_scene_link_runs`] names them.
+    pub fn play_mg_fishing_scene_link_runs(&self) -> Vec<u32> {
+        self.minigame_ui
+            .fishing_surface
+            .scene()
+            .map(|s| VenueRunSpan::words(&s.link_runs))
+            .unwrap_or_default()
+    }
+
     /// The pond's VRAM (the venue upload + the field-character atlases);
     /// empty with no scene.
     pub fn play_mg_fishing_scene_vram(&self) -> Vec<u8> {
@@ -928,6 +939,17 @@ impl LegaiaRuntime {
     /// Triangle indices.
     pub fn play_mg_baka_scene_indices(&self) -> Vec<u32> {
         duel_surface::indices(&self.minigame_ui.baka_surface)
+    }
+
+    /// Where each stretch of [`Self::play_mg_baka_scene_indices`] links in
+    /// PSX mode, `[first index, index count, link]` each
+    /// (`legaia_engine_minigame_scenes::venue_link::VenueRunSpan::words`).
+    pub fn play_mg_baka_scene_link_runs(&self) -> Vec<u32> {
+        self.minigame_ui
+            .baka_surface
+            .scene()
+            .map(|s| VenueRunSpan::words(&s.link_runs()))
+            .unwrap_or_default()
     }
 
     /// The duel VRAM for the seated opponent.
@@ -1621,6 +1643,8 @@ mod muscle_fighter_tests {
             rt.tick_frame().expect("tick");
         }
         assert_eq!(rt.scene_mode(), "MuscleDome");
+        // The leg on the session's own command flow, whose arena this is.
+        rt.world_mut().minigames.muscle_battle_monster = None;
         // The first visit's hub stands on black; the arena comes after it.
         for _ in 0..2000 {
             if !rt.world_mut().minigames.muscle_hub.first_visit_up() {

@@ -79,6 +79,9 @@ struct Snap {
     actors: Vec<Option<Root>>,
     /// Every actor slot's pose, empty for none.
     poses: Vec<Vec<Bone>>,
+    /// Whether the player is hidden ([`World::player_hidden`]). His root is
+    /// kept all the same: a shot may be following it.
+    player_hidden: bool,
     /// Every placement slot's root, `None` when it is not drawn.
     npcs: Vec<Option<Root>>,
     /// Every placement slot's world-owned clip cursor
@@ -102,6 +105,7 @@ impl Clone for Snap {
     fn clone_from(&mut self, src: &Self) {
         self.actors.clone_from(&src.actors);
         self.poses.clone_from(&src.poses);
+        self.player_hidden = src.player_hidden;
         self.npcs.clone_from(&src.npcs);
         self.clips.clone_from(&src.clips);
     }
@@ -254,6 +258,7 @@ impl World {
                 out.extend_from_slice(&p.bone_outputs);
             }
         }
+        snap.player_hidden = self.player_hidden();
         snap.npcs.clear();
         snap.npcs.resize(NPC_SLOTS, None);
         snap.clips.clear();
@@ -275,6 +280,16 @@ impl World {
             let h = self.npcs.headings.get(&slot).copied().unwrap_or(0);
             snap.npcs[usize::from(slot)] =
                 Some([f32::from(x), y as f32, f32::from(z), f32::from(h)]);
+        }
+        // A zero render scale draws nothing either
+        // ([`Self::field_npc_render_scale`]).
+        for c in &self.field_vm.channels {
+            if !c.object_bind
+                && c.ctx.field_72 == 0
+                && let Some(n) = snap.npcs.get_mut(c.placement_index)
+            {
+                *n = None;
+            }
         }
     }
 
@@ -328,12 +343,17 @@ impl World {
             // on the vsync, not the frame: it draws live through the next
             // frame.
             let live_through = frame + 1;
+            // A script that shows the player also seats him: carried from
+            // where he stood hidden, he appeared there for the frame.
+            let shown = std::mem::replace(&mut fp.prev.player_hidden, fp.cur.player_hidden)
+                && !fp.cur.player_hidden;
+            let shown = self.player_actor_slot.filter(|_| shown).map(usize::from);
             for i in 0..n_actors {
                 let (p, c) = (fp.prev.actors[i], fp.cur.actors[i]);
                 if !fired && fp.last.actors[i] != c {
                     fp.actor_live[i] = live_through;
                 }
-                let place = placed(p, c);
+                let place = placed(p, c) || shown == Some(i);
                 if fp.actor_live[i] >= frame || place {
                     fp.prev.actors[i] = c;
                 }
@@ -467,6 +487,15 @@ impl World {
         // drawn cursor.
         let q = DRAWN_CLIP_QUANTUM as f32;
         let drawn = ((c[2] as f32 - lag * d as f32) / q).round() as i32 * DRAWN_CLIP_QUANTUM;
+        // Never past the live cursor: a clip played once rests on its last
+        // sixteenth (`159` of `160`), which rounds up to the clip's length
+        // and wrapped to its first frame, so a gesture flashed its opening
+        // pose as it settled.
+        let drawn = if d > 0 {
+            drawn.min(c[2])
+        } else {
+            drawn.max(c[2])
+        };
         Some(drawn.rem_euclid(span) as u32)
     }
 
@@ -761,5 +790,52 @@ mod tests {
             (p[0] - (f32::from(m.world_x) - 8.0)).abs() < 1e-3,
             "the walk steps"
         );
+    }
+
+    /// A clip played once rests a sixteenth short of its end. On the way
+    /// there it never draws past that, which is its first frame again.
+    #[test]
+    fn a_clip_settling_on_its_last_frame_never_draws_its_first() {
+        let mut w = field_world();
+        let mut anim = legaia_engine_scene::field_env::PropAnim::spawned(33, 10, false, 0);
+        anim.flags |= legaia_engine_vm::actor_tick::CLIP_CLAMP;
+        anim.cursor = 144;
+        w.npcs.clip_cursors.insert(NPC, anim);
+        vsync(&mut w, true, (0, 0));
+        for to in [156, 159] {
+            for v in 0..3 {
+                if v == 0 {
+                    w.npcs.clip_cursors.get_mut(&NPC).unwrap().cursor = to;
+                }
+                vsync(&mut w, v == 0, (0, 0));
+                if let Some(c) = w.field_npc_drawn_clip_cursor(NPC) {
+                    assert!((144..=159).contains(&c), "to {to}, vsync {v}: drew {c}");
+                }
+            }
+        }
+    }
+
+    /// A script that shows the player and seats him in one frame: he draws
+    /// where he is put, not on the way there from where he stood hidden.
+    #[test]
+    fn a_player_shown_as_he_is_seated_draws_at_his_seat() {
+        for hidden in [true, false] {
+            let mut w = field_world();
+            w.player_actor_slot = Some(0);
+            w.actors[0].active = true;
+            w.actors[0].move_state.field_72 = if hidden { 0 } else { 0x1000 };
+            assert_eq!(w.player_hidden(), hidden);
+            vsync(&mut w, true, (0, 0));
+            walk(&mut w, 1, 0);
+            let m = &mut w.actors[0].move_state;
+            m.field_72 = 0x1000;
+            (m.world_x, m.world_y) = (m.world_x - 64, m.world_y + 220);
+            let seat = [f32::from(m.world_x), f32::from(m.world_y)];
+            for fired in [true, false, false] {
+                vsync(&mut w, fired, (0, 0));
+                let (p, _) = w.field_draw_root(0).unwrap();
+                assert_eq!([p[0], p[1]] == seat, hidden, "hidden before: {hidden}");
+            }
+        }
     }
 }

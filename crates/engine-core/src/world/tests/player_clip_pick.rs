@@ -209,6 +209,36 @@ fn a_running_warp_tears_down_the_text_balloon() {
     );
 }
 
+/// The place-name plate carries no parent link, and the balloon handler ends
+/// such a plate on the player's engaged bit (`0x801DA848..0x801DA86C`), which
+/// an arrival record raises: `kor`'s never shows (filmed from `korout`). A
+/// script's own linked balloon runs on under its record.
+#[test]
+fn a_record_that_holds_the_player_ends_the_place_name_plate() {
+    let balloon = |linked| {
+        let mut b = legaia_engine_dialog::text_balloon::TextBalloon::spawn(b"x");
+        b.parent_link = linked;
+        Some(b)
+    };
+    let mut w = world_with_anim();
+    w.cutscene.text_balloon = balloon(false);
+    w.tick();
+    w.tick();
+    assert!(w.cutscene.text_balloon.is_some(), "a free player keeps it");
+    for linked in [false, true] {
+        let mut tl = legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(
+            vec![0x4A, 0x3C, 0x00],
+            0,
+        );
+        tl.held_from_install = true;
+        w.cutscene.timeline = Some(tl);
+        w.cutscene.text_balloon = balloon(linked);
+        w.tick();
+        w.tick();
+        assert_eq!(w.cutscene.text_balloon.is_some(), linked);
+    }
+}
+
 /// `B1 F8 18` / `B2 F8 18`: op `0x31` / `0x32` with the extended target
 /// `0xF8`, which retail resolves to the player object - so bit 24 is the
 /// player's party-bank bit, not a bit of whichever context ran the op.

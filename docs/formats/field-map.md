@@ -1,5 +1,11 @@
 # Per-scene field map (`DATA\FIELD\<scene>.MAP`)
 
+Every walkable scene has one map file. For each tile of a `128 x 128` grid it
+gives the walls and floor tier (one byte), the object placed there (a two-byte
+cell whose low 9 bits choose a descriptor) and, through a list searched by
+column and row, the trigger that fires on it. Models and scripts are in other
+entries of the scene.
+
 Slot 0 of every scene's CDNAME block is an entry of **exactly `0x12000` bytes**,
 and that number is the sum of the four regions the runtime addresses off the
 per-scene field buffer `*(0x1F8003EC)`. The scene loader streams the entry

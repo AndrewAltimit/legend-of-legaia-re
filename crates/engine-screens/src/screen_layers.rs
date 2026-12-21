@@ -374,11 +374,21 @@ fn compose_screen_packets(
             s,
             aluru_band_entry(world.battle.camera_frame_height),
             crate::battle_fx::battle_link_depth,
+            line_walk.is_some(),
         ));
     }
     // The world's one live full-screen fade, split at the text layer by its
     // ordering-table id: the summon band's flashes (id `1`) under the HUD,
     // a field warp's fade (id `0`) over it.
+    //
+    // The field's entry fade shares the text's own bucket (`FUN_80024E80(_, 1)`
+    // at `0x8003AE24`) and covers a place-name plate that stands under it:
+    // filmed at Mt. Rikuroa's door, every pixel of the plate, its glyphs
+    // included, loses the fade's level (`164`, `148`, `123` .. `0`) as the
+    // scene does. The plate's frame links deeper still, at bucket `3`
+    // (`0x801DA904`).
+    let plate_under_fade = world.mode != legaia_engine_mode::mode::SceneMode::Battle
+        && world.text_balloon_drawing().is_some();
     for (rgb, abr, ot) in world.screen_fade_draws() {
         let p = scene_fade_prim(
             rgb,
@@ -387,7 +397,9 @@ fn compose_screen_packets(
             world.mode == legaia_engine_mode::mode::SceneMode::Battle,
         );
         let ot = i16::try_from(p.ot_index()).unwrap_or(i16::MAX);
-        if screen_prim::push_covers_text(ot) {
+        if screen_prim::push_covers_text(ot)
+            || plate_under_fade && ot == screen_prim::TEXT_OT_BUCKET
+        {
             over.push(p);
         } else {
             under.push(p);
@@ -655,6 +667,42 @@ mod tests {
         w.field_init_hold = 0;
         let (_, over) = compose_screen_prims(&w, &menu, None, HostScreenPrims::default());
         assert!(over.is_empty());
+    }
+
+    /// The field's entry fade, on the text's own bucket, covers a place-name
+    /// plate that stands under it and stays under the text without one, as
+    /// it does in a battle.
+    #[test]
+    fn the_entry_fade_covers_the_place_name_plate() {
+        use legaia_engine_dialog::text_balloon::TextBalloon;
+        use legaia_engine_mode::mode::SceneMode;
+        let menu = MenuRuntime::new(std::env::temp_dir());
+        let fades = |mode, plate: bool| {
+            let mut w = World::new();
+            w.mode = mode;
+            w.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
+                &legaia_engine_system::fade::FadeTemplate {
+                    kind: 2,
+                    duration: 30,
+                    start_rgb: [0xFF; 3],
+                    end_rgb: [0; 3],
+                    mode: [0, 0, 1],
+                },
+            ));
+            if plate {
+                let mut b = TextBalloon::spawn(b"x");
+                b.x = Some(0);
+                b.timer = 8;
+                w.cutscene.text_balloon = Some(b);
+                assert!(w.text_balloon_drawing().is_some());
+            }
+            assert_eq!(w.screen_fade_draws().len(), 1);
+            let (under, over) = compose_screen_prims(&w, &menu, None, HostScreenPrims::default());
+            (under.len(), over.len())
+        };
+        assert_eq!(fades(SceneMode::Field, true), (0, 1));
+        assert_eq!(fades(SceneMode::Field, false), (1, 0));
+        assert_eq!(fades(SceneMode::Battle, true), (1, 0));
     }
 
     /// The pause wipe lands in the `over` tail, after the transition: the

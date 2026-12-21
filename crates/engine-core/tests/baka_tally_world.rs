@@ -66,6 +66,20 @@ fn play_to_player_win(world: &mut World) {
     panic!("match did not terminate");
 }
 
+/// Run the win hold out to the wipe-out arm, where retail's tally begins
+/// (`FUN_801CF388` state `0x65`). The hold pays nothing.
+fn run_to_tally(world: &mut World) {
+    for _ in 0..2000 {
+        let f = world.minigames.baka_fighter.as_ref().expect("the duel");
+        if f.cabinet().state() == legaia_engine_minigames::baka_cabinet::ST_PERFECT {
+            return;
+        }
+        assert_eq!(world.minigames.winnings, 0, "the win hold drains nothing");
+        step(world, 0);
+    }
+    panic!("the cabinet never reached its tally");
+}
+
 fn start(world: &mut World) {
     world.mode = SceneMode::Field;
     // Player power large enough to KO in one landed hit; opponent inert.
@@ -95,6 +109,7 @@ fn the_prize_arrives_over_frames_not_in_one_step() {
         world.minigames.winnings, 0,
         "nothing paid before the tally runs"
     );
+    run_to_tally(&mut world);
     // The row must fade in before its first step, so an early frame pays 0.
     step(&mut world, 0);
     assert_eq!(
@@ -161,6 +176,7 @@ fn a_face_button_snaps_the_tally_to_its_end_state() {
     let mut world = World::new();
     start(&mut world);
     play_to_player_win(&mut world);
+    run_to_tally(&mut world);
 
     for _ in 0..=TALLY_FADE_GATE {
         step(&mut world, 0);
@@ -189,6 +205,7 @@ fn leaving_mid_tally_still_banks_exactly_the_prize() {
     let mut world = World::new();
     start(&mut world);
     play_to_player_win(&mut world);
+    run_to_tally(&mut world);
 
     // Pay part of it out, then walk away with the tally unfinished.
     for _ in 0..(TALLY_FADE_GATE + 3) {

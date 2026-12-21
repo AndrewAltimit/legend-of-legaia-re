@@ -252,3 +252,51 @@ fn the_corridor_pillars_turn_translucent_on_the_walk_on_or_skip() {
     }
     assert!(semi(&host).is_empty(), "P2[1] drops the bit again");
 }
+
+/// The collapse beat (`P2[18]`, global `0x61`) arms the escape clock as its
+/// last act and closes, so the player's engaged bit is down while the clock
+/// runs. Filmed on retail from Cort's beat on: `2400` to `908`, the bit down
+/// and no script context open on every one of those 1508 vsyncs, then flag
+/// `0x4C7` starts the rescue beat and the bit is up again.
+#[test]
+fn the_escape_clock_runs_with_the_player_free_or_skip() {
+    use legaia_engine_system::input::PadButton;
+    let Some(root) = extracted_root() else { return };
+    let mut host = chitei2(&root);
+    host.world.toggles.use_vm_dialogue = true;
+    host.world.field_vm.pending_record_spawns.push(0x61);
+    let mut ticks = 0;
+    while host.world.battle.escape_timer.remaining == 0 {
+        let press = if ticks % 20 < 4 {
+            PadButton::Cross.mask()
+        } else {
+            0
+        };
+        host.world.set_pad(press);
+        host.tick().expect("tick");
+        ticks += 1;
+        assert!(ticks < 20_000, "the beat arms the clock");
+    }
+    host.world.set_pad(0);
+    assert_eq!(host.world.battle.escape_timer.duration, 2400);
+    let (mut ran, mut engaged) = (0, 0);
+    while !host.world.system_flag_test(0x4C7) {
+        host.tick().expect("tick");
+        ran += 1;
+        engaged += usize::from(host.world.player_engaged_bit());
+        assert!(
+            ran < 4_000,
+            "the clock runs out: {} left, engaged {engaged} of {ran}",
+            host.world.battle.escape_timer.remaining
+        );
+    }
+    eprintln!("[ran] clock armed after {ticks} ticks, ran {ran}, engaged on {engaged}");
+    assert!(
+        (1_450..=1_560).contains(&ran),
+        "retail's 1508 vsyncs to the collapse: {ran}"
+    );
+    assert!(
+        engaged <= 2,
+        "the player is free under the clock: {engaged}"
+    );
+}

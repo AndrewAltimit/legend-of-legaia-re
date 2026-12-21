@@ -88,7 +88,8 @@ fn card_save_summary(block: &[u8], save: &emu::SaveRef) -> serde_json::Value {
         "kind": "card",
         "block": save.block,
         "product_code": save.product_code,
-        "valid": parsed.is_some() && save.has_sc_magic,
+        "valid": save.is_legaia()
+            && parsed.as_ref().is_some_and(|sf| !sf.party.members.is_empty()),
         "party": names,
         "level": level,
         "money": legaia_save::read_retail_gold(block),
@@ -627,6 +628,12 @@ mod tests {
 
         let listing = card_saves_json_core(&card).expect("list");
         assert!(listing.contains("\"level\":7"), "{listing}");
+        assert!(listing.contains("\"valid\":true"), "{listing}");
+
+        // The same block filed under another game's name is not offered.
+        card[f + 10..f + 28].copy_from_slice(b"BASLUS-0125100000-");
+        let listing = card_saves_json_core(&card).expect("list");
+        assert!(listing.contains("\"valid\":false"), "{listing}");
     }
 
     #[test]

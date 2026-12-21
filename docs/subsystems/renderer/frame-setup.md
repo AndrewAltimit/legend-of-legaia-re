@@ -77,7 +77,11 @@ scene load, `REBUILD_BIAS` from the display's mode `1` - and every consumer
 adds it at any scale: the fog sheets and the drop shadow beside the entry,
 the native renderer as a constant row offset folded into each scene draw's
 clip matrix (`Renderer::set_overworld_curve_bias`), the play page as the
-GLSL `u_curve_bias`.
+GLSL `u_curve_bias`. A PSX-mode frame under the GTE's whole registers adds it
+to the integer `SY` in the vertex stage instead (`overworld_table_rows`), as
+retail's leaves do after the divide. Folded into the matrix, it took the `y` row
+off whole q3.12 entries, and far corners of `sebucus_overworld_resident` landed
+a row low.
 
 <a id="fun_8003daa8-is-a-cd-driver-not-a-present-driver"></a>
 

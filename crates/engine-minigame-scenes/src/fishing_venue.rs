@@ -38,6 +38,9 @@ use legaia_engine_fishing::fishing_chrome as fc;
 /// actors' `+0x14` / `+0x18`.
 pub const PARTY_ANCHOR_TILE: [(i16, i16); 2] = [(0x25, 0x54), (0x2E, 0x23)];
 
+/// [`FishingVenue::cell_cue_far`] off the overworld.
+pub const OVERWORLD_CUE_FAR: u8 = 0xF0;
+
 /// GTE `H` the fishing setup installs (`li v0,0x140` / `sh v0,-0x490c(v1)`
 /// = `_DAT_8007B6F4` at `0x801CF760..0x801CF764`), in place of the field's
 /// `0x200`.
@@ -257,6 +260,12 @@ pub struct FishingVenue {
     /// clock of the frames since the setup spawned the party. The
     /// [`crate::fishing_scene::FishingSurface`] stands its bodies on them.
     pub party_seat: Option<[u16; 3]>,
+    /// The far colour a map cell's raised cue goes toward: the word
+    /// `0x8007BB48` the departure left, which the venue never writes. The
+    /// overworld both signboards stand on stores `0xF0F0F0` each frame
+    /// (`FUN_80026CE4`), past any baked channel but the brightest; a field
+    /// scene's entry stores `0x808080` (`0x8003B700`, `0x8001D680`).
+    pub cell_cue_far: u8,
 }
 
 /// How many recent frame steps [`VenueFrames`] keeps.
@@ -423,6 +432,7 @@ impl Default for FishingVenue {
             catch_frames: 0,
             frames: VenueFrames::default(),
             party_seat: None,
+            cell_cue_far: OVERWORLD_CUE_FAR,
         }
     }
 }
@@ -895,6 +905,12 @@ pub fn venue_floor_ladder() -> [i16; 16] {
     ladder
 }
 
+/// [`venue_floor_ladder`] as a scene's height table stores it, negated: what
+/// the map's records resolve their heights through.
+pub fn setup_floor_lut() -> [i16; 16] {
+    venue_floor_ladder().map(|r| -r)
+}
+
 /// The 4096-step sine table the pond swell samples. Retail reads the
 /// shared table through `*_DAT_8007B81C`, which points at the SCUS sine
 /// table `0x80070A2C` (runtime data the port does not stage); this is that
@@ -1273,7 +1289,6 @@ mod tests {
             }
         }
         assert!(spawned, "no retarget ripple was seated");
-        assert!(mg.fx.is_empty(), "the ripple is not a pool part");
         tick_fishing_venue(&mut mg, true, held, || None);
         assert!(
             mg.fishing_venue
@@ -1327,7 +1342,6 @@ mod tests {
         tick_fishing_venue(&mut mg, true, 0, || None);
         assert!(mg.fishing_venue.line.is_some());
         mg.fishing_events = vec![PondEvent::Landed(9000)];
-        let before = mg.fx.len();
         let mut flashed = false;
         for _ in 0..600 {
             tick_fishing_venue(&mut mg, true, 0, || None);
@@ -1339,9 +1353,6 @@ mod tests {
         }
         assert!(mg.fishing_venue.line.is_none(), "the close-up hands back");
         assert!(flashed, "the close-up whites out");
-        // The celebration's rings are the overlay's own move-VM parts
-        // (`FishingVenue::ripple_fx`), not effect-pool sprites.
-        assert_eq!(mg.fx.len(), before);
     }
 
     #[test]

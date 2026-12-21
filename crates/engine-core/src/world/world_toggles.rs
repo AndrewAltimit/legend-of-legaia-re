@@ -85,10 +85,10 @@ pub struct WorldToggles {
     /// Photosensitivity guard over the ambient CLUT-cell cyclers (see
     /// [`legaia_engine_menus::options::OptionsState::reduce_flashing`]). When `true`
     /// (the default - a host that never plumbs options stays safe),
-    /// [`crate::world::World::step_ambient_fx`] slew-limits the **applied** luminance
-    /// channels (`v_add`, `white`) toward each cell's simulated target
-    /// instead of jumping, so full-swing per-tick strobes (koin3's dance
-    /// floor) become sub-hazard-rate pulses. Hue / saturation sweeps pass
+    /// [`crate::world::World::step_ambient_fx`] writes each cell at its running mean
+    /// brightness (`clut_cell_fx::SoftenedCell`) instead of jumping, so
+    /// full-swing per-tick strobes (koin3's dance floor) show half lit and
+    /// steady. Hue / saturation sweeps pass
     /// through untouched. The move-VM state itself always advances
     /// retail-exact - this only shapes the VRAM presentation.
     pub(crate) reduce_flashing: bool,
@@ -481,8 +481,10 @@ pub struct WorldToggles {
     /// the census's work, under the stop watch's polls while the module's line
     /// plays (`World::summon_band_priced`), in place of the per-arm steps read
     /// off one recording in one fight. Only for the modules that work explains
-    /// (`cast_module_frame_step::OWN_COST_SUMMONS`). On by default; the session
-    /// lowers it from `LEGAIA_BATTLE_SUMMON_OWN_COST=0`.
+    /// (`cast_module_frame_step::OWN_COST_SUMMONS`). On a console's clock the
+    /// same holds of a capture cast's band (`World::capture_band_priced`,
+    /// `OWN_COST_CAPTURES`). On by default; the session lowers it from
+    /// `LEGAIA_BATTLE_SUMMON_OWN_COST=0`.
     pub battle_summon_own_cost: bool,
     /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
     /// primitive at its own leaf and path, past what the fitted prices hold

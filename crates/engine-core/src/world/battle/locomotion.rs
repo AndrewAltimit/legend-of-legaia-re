@@ -171,26 +171,26 @@ fn display_height(a: &crate::world::Actor) -> i16 {
 }
 
 impl World {
-    /// The display trio `+0x3C / +0x3E / +0x40` of battle seat `slot`: the
-    /// body pair ([`Self::refresh_battle_body_pairs`]) plus the display
-    /// height, the live `+0x36` raised by the pose centroid's Y
-    /// ([`pose_centroid_y`]) at the render scale `+0x72`. Falls back to the live position for a seat with
-    /// no body pair or no decoded pose.
+    /// The display trio `+0x3C / +0x3E / +0x40` of battle seat `slot`, as the
+    /// seat's last draw stored it: the pose decode `FUN_8004998C` writes the
+    /// height beside the pair (`0x8004A430..0x8004A458`), so a reader in a
+    /// tick pass gets both as they were before the pass moved the body. A cast
+    /// module that lifts or drops its victim (`+0x36`) carries the victim's
+    /// damage number and Cort's shield sphere a pass behind it; a body the
+    /// draw skips keeps the whole trio it last drew with (Water Column cuts to
+    /// its hidden victim on the height she stood at when arm 0 hid her, TR y
+    /// `1200`, `-6 * -200`).
+    ///
+    /// A seat no draw has stored a trio for answers its live position, the
+    /// height raised by the pose centroid's Y ([`pose_centroid_y`]) at the
+    /// render scale `+0x72`.
     pub fn battle_display_trio(&self, slot: usize) -> Option<[f32; 3]> {
         let a = self.actors.get(slot)?;
         let (x, z) = a
             .battle
             .seat
             .unwrap_or((a.move_state.world_x, a.move_state.world_z));
-        // A body the draw skipped keeps the whole trio it last drew with: the
-        // decode stores `+0x3E` beside the pair (`0x8004A430..0x8004A458`).
-        // Water Column cuts to its hidden victim on the height she stood at
-        // when arm 0 hid her (TR y `1200`, `-6 * -200`), not on her idle's
-        // live centroid.
-        let y = match a.battle.seat_height {
-            Some(h) if a.battle.seat_held => h,
-            _ => display_height(a),
-        };
+        let y = a.battle.seat_height.unwrap_or_else(|| display_height(a));
         Some([f32::from(x), f32::from(y), f32::from(z)])
     }
 
@@ -211,9 +211,7 @@ impl World {
     /// party slot / empty slot / unresolved catalog (the same resolution the
     /// battle host's `monster_size_class` performs).
     pub(in crate::world) fn battle_size_class_of(&self, slot: u8) -> u8 {
-        if let Some((seat, size)) = self.casting.caster_size_store
-            && seat == slot
-        {
+        if let Some(&Some(size)) = self.casting.size_class_stores.get(usize::from(slot)) {
             return size;
         }
         let Some(id) = self
@@ -1665,6 +1663,20 @@ mod tests {
         assert_eq!(w.battle_pre_separation_live(0), Some((-481, 822)));
         w.battle.drift_frame = Some(frame + 1);
         assert_eq!(w.battle_pre_separation_live(0), Some((-482, 819)));
+    }
+
+    /// A number reads the height the last draw stored (`lhu 0x3E` at
+    /// `0x801DF780`), not the one a cast module has moved the body to since.
+    #[test]
+    fn a_numerals_trio_holds_the_height_the_last_draw_stored() {
+        let mut w = battle_world();
+        w.actors[1].battle.seat = Some((40, 50));
+        w.actors[1].move_state.world_y = -600;
+        w.refresh_battle_body_pairs();
+        w.actors[1].move_state.world_y = -480;
+        assert_eq!(w.battle_display_trio(1).unwrap()[1], -600.0);
+        w.refresh_battle_body_pairs();
+        assert_eq!(w.battle_display_trio(1).unwrap()[1], -480.0);
     }
 
     /// The draw stores a body pair only for a body it draws

@@ -199,8 +199,8 @@ apart, `0x10` below and right of the window origin.
 
 Port: `legaia_engine_field::code_lock_actor` (the state machine),
 `legaia_engine_field::field_submode_code_lock` (the slot on the submode
-driver, the flag write, the window's lines), drawn on both play hosts through
-`SceneHost::code_lock_lines`; the disc-gated `code_lock_doman_disc` runs
+driver, the flag write, the window's pieces), drawn on both play hosts through
+`engine-screens::submode_panel_draws`; the disc-gated `code_lock_doman_disc` runs
 `doman`'s own bytes through the field VM with the right code and a wrong one.
 
 <a id="the-panel-window-records-and-the-descriptors-that-install-them"></a>
@@ -229,6 +229,34 @@ one. A reading based at `0x801F2C0C` with the painter at `+0x14` sees the same
 thirteen painters (the layout is periodic, so a frame shifted one word still
 lands on a painter) but starts four records late, so every index it names is
 four low - and a cross-check taken inside that frame cannot detect it.
+
+A record is on screen only when a descriptor names it and a state machine
+installs that descriptor. `FUN_801E9B3C` has nineteen call sites, all in PROT
+0897, and the descriptors
+they pass name every record the game can open:
+
+| Record | Painter | Opened by |
+|---|---|---|
+| `4` | `FUN_801E6400` | nothing: no descriptor names it |
+| `5` | `FUN_801F1950` ("Heal" / "Save/Load") | nothing: descriptor `0x801F32C4` has no reference |
+| `6` | `FUN_801F1A1C` (the "strength has recovered" line) | slot `0x20` (`FUN_801EE90C`), which no store installs |
+| `7` | `FUN_801F16C0` (party list) | panel-script op `12`, which no descriptor carries |
+| `8` / `9` / `16` | the Genesis Tree, art-learned and Incense notices | op `0x49` sub-ops `8`, `9`, `0xB` |
+| `10` / `11` | the coin counter | sub-op `6` |
+| `12` / `13` / `14` | code lock, name entry, floor picker | sub-ops `2`, `3`, `4` |
+| `15` | `FUN_801F1AB0` ("Resume" / "End Game") | sub-op `0xA` (`FUN_801ED590`), which no script on the disc carries |
+
+The floor picker (`14`) is the Sol Tower lift's, on `kor`, `kor3` and `kor4`.
+Its list runs on the shared cursor `FUN_801E9DC8`, which pushes a cue for each
+press it takes: `0x21` for a step, `0x36` for a confirm, `0x37` for a cancel.
+The port emits what the cursor returns, and the retail differential compares
+the pushes call for call.
+
+So `4`, `5`, `6`, `7` and `15` are unused screens and no host draws them. The
+handler slots come from the sub-op table above and from constant stores to the
+actor's `+0x50`; none of those stores is `0x20`. `asset field-op-census` reads
+no `49 0A` site, and the one parked record built in code
+(`0x801F2278`, the Incense notice) starts with `0x0B`.
 
 Which descriptor a state machine installs is therefore what selects its
 painter, not the caller: the coin counter's confirm installs the record whose

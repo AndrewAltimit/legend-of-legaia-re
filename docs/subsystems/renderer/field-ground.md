@@ -49,9 +49,10 @@ The window bytes are relative tile offsets, so the double loop runs
   `+0x1A` is non-zero. The tile's high `V` and `U` are `31` past its origin plus the
   signed `+0x1C` / `+0x1D` (`0x801F6EE4..0x801F6F0C`), so a cell can stretch over
   several atlas tiles, as `deene`'s rock face does;
-- sorts on `cell & 0x8000`: set, the packet goes in the bucket its farthest
-  vertex `Z` picks (`(max SZ >> 5) + 2`, the `sub` / `bgez` / `move` steps at
-  `0x801F6FAC..0x801F6FD8`); clear, it goes in the fixed far bucket
+- sorts on `cell & 0x8000`: set, the packet goes in the bucket the farthest of
+  its last three corners picks (`(max SZ >> 5) + 2`, the `sub` / `bgez` /
+  `move` steps at `0x801F6FA0..0x801F6FD8`; the corner at the cell's own tile,
+  `(x0, z0)`, is not compared); clear, it goes in the fixed far bucket
   `(0x3FF6 >> ot_shift) * 4`.
 
 <a id="the-far-bucket-draws-under-everything"></a>
@@ -105,8 +106,8 @@ Disc-gated pin: `crates/engine-scene/tests/field_ground_far_bucket_disc.rs`.
 ## Depth of a sorted cell
 
 A cell **with** the sort bit is not depth-tested either. `FUN_801F6D48`
-takes the largest of its four corner `SZ`s (the three `sub` / `bgez` /
-`move` steps at `0x801F6FAC..0x801F6FD8`) and links the packet at
+takes the largest `SZ` of three of its corners (the `sub` / `bgez` / `move`
+steps at `0x801F6FA0..0x801F6FD8`) and links the packet at
 `(max SZ >> 5) + 2` (`srl 5` / `addi 2` / `sll 2` / `addu` at
 `0x801F6FDC..0x801F6FE8`), so the whole cell sits at one depth, two buckets
 behind its farthest corner, and every primitive whose own bucket is nearer
@@ -117,6 +118,12 @@ slots heading the chains put a rock face (mean corner `SZ` near `11060`)
 (farthest corner near `11845`), which is `(11845 >> 5) + 2 - (11060 >> 5)`.
 So the rock's buried lower faces show over the grass. A depth buffer hides
 them under the cell.
+
+The corner at the cell's own tile, `(x0, z0)`, is left out: after the `RTPT`
+and the fourth corner's `RTPS` the queue's `SZ1..SZ3` hold the other three, and
+those are what the steps compare. Under a camera that puts that corner
+farthest, the cell sits nearer than a max of four would put it. The overworld's
+emitter (`FUN_801F89B8`) compares all four.
 
 The port gives an unmarked cell (`x0 < x1`, `z0 < z1` in its flat refs) the
 depth of that bucket: `field_sorted_cell_depth` in `engine-render`,

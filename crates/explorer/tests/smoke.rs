@@ -356,6 +356,15 @@ fn real_disc_battle_actors_and_scene_textures() {
             .all(|r| !r.name.contains('$') && !r.name.contains('^'))
     );
     assert!(rows.iter().any(|r| r.badge == Some("Fire")));
+    if lib.is_usa() {
+        // The stats a world-map Gobu Gobu fights with in a retail battle.
+        let gobu = rows.iter().find(|r| r.name == "Gobu Gobu").expect("gobu");
+        assert_eq!(gobu.facts.scripted, Some(false));
+        assert_eq!(gobu.facts.stats[1..5], [17, 25, 24, 12]);
+        assert!(rows.iter().any(|r| r.facts.drop.is_some()));
+        assert!(rows.iter().any(|r| r.facts.steal.is_some()));
+        assert!(rows.iter().any(|r| r.facts.mentions("tail fire")));
+    }
     let m = legaia_explorer::actors::monster(&lib, rows[0].id).expect("first monster");
     assert!(!m.clips.is_empty(), "{} has clips", m.label);
     let img = raster::render(
@@ -370,6 +379,24 @@ fn real_disc_battle_actors_and_scene_textures() {
     let _ = psx_tim::write_png(&out.join("monster.png"), 200, 200, &img);
     let glb = legaia_explorer::actors::monster_glb(&lib, rows[0].id).expect("monster glb");
     assert_eq!(&glb[..4], b"glTF");
+
+    // A place put together: Rim Elm seen from above covers the view, and
+    // moving over it changes what is drawn.
+    let rim = legaia_explorer::place::build(&lib.index, "town01").expect("town01");
+    assert!(rim.pieces > 100, "{} pieces", rim.pieces);
+    let mut cam = Camera {
+        pitch: 0.85,
+        zoom: 0.5,
+        ..Camera::default()
+    };
+    let shot = |cam| raster::render(&rim.model, &rim.vram, cam, Shading::Textured, 200, 200);
+    let first = shot(cam);
+    assert!(drawn(&first) > 4000, "{} pixels", drawn(&first));
+    cam.slide(40.0, 0.0, 200.0, rim.model.radius);
+    assert_ne!(shot(cam), first);
+    let glb = legaia_explorer::place::glb(&lib.index, "town01").expect("town01 glb");
+    assert_eq!(&glb[..4], b"glTF");
+    assert!(legaia_explorer::place::build(&lib.index, "no_such_place").is_err());
 
     // Green Slime (id 7): the shell is semi-transparent (ABE, ABR 0), so
     // the ball inside shows through it - in retail's battle render and here.
@@ -497,6 +524,57 @@ fn real_disc_battle_actors_and_scene_textures() {
         "scene VRAM textures more of the mesh"
     );
     let _ = psx_tim::write_png(&out.join("scene.png"), 200, 200, &scene);
+}
+
+/// The people of a place: each draws from the place's own textures, the
+/// clip-bearing ones move, the talkers' words are read, and one exports.
+#[test]
+fn real_disc_people_of_a_place() {
+    use legaia_explorer::people;
+    use legaia_explorer::raster::{self, Camera, Shading};
+    let Some(bin) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN not set; skipping explorer people test");
+        return;
+    };
+    let lib = legaia_explorer::Library::open(&bin).expect("open disc");
+    let places = people::places(&lib);
+    assert!(places.len() > 50, "{} places", places.len());
+    let rim = places.iter().find(|p| p.id == "town01").expect("Rim Elm");
+    let cast = people::cast(&lib, rim.id).expect("town01 cast");
+    assert!(cast.people.len() > 20, "{} people", cast.people.len());
+    let talkers = cast.people.iter().filter(|p| !p.talk.is_empty()).count();
+    assert!(talkers > 10, "{talkers} talkers");
+    let mut moving = 0;
+    for p in &cast.people {
+        let a = cast
+            .actor(p)
+            .unwrap_or_else(|e| panic!("{}: {e:#}", p.label));
+        moving += usize::from(a.clips.iter().any(|c| c.frames.len() > 1));
+        let (covered, textured) = a.model.texture_coverage(&a.vram);
+        assert_eq!(covered, textured, "{}: a triangle has no texture", p.label);
+        let img = raster::render(
+            &a.model,
+            &a.vram,
+            Camera::default(),
+            Shading::Textured,
+            120,
+            120,
+        );
+        let drawn = img.as_chunks::<4>().0.iter().filter(|c| c[3] != 0).count();
+        assert!(drawn > 100, "{}: {drawn} pixels", p.label);
+        let named = cast.person(p.slot).map(|q| &q.about);
+        assert_eq!(named, Some(&p.about), "a slot names one person");
+    }
+    assert!(moving > 10, "{moving} people move");
+    let glb = cast.glb(&cast.people[0]).expect("glb");
+    assert_eq!(&glb[..4], b"glTF");
+    // No place in the list fails to open.
+    use rayon::prelude::*;
+    let failed: Vec<String> = places
+        .par_iter()
+        .filter_map(|p| Some(format!("{}: {:#}", p.id, people::cast(&lib, p.id).err()?)))
+        .collect();
+    assert!(failed.is_empty(), "{failed:?}");
 }
 
 /// Every song the list names performs: it has sound in it and an end.

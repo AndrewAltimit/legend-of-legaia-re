@@ -7,10 +7,14 @@
 //! user's disc.
 
 use legaia_engine_field::field_submode_flag_window::*;
+use legaia_engine_field::submode_panel::PanelLine;
 use legaia_engine_field::world_map_panel_actors::FlagWindowDescriptor;
 
 /// The dispatcher slot `49 04` opens (`OP49_SUBOP_SLOTS[4]`).
 pub const FLAG_WINDOW_SLOT: u16 = 0x23;
+
+/// Record 14's park y (`+0x12`).
+const FLAG_WINDOW_PARK_Y: i32 = 0xE8;
 
 /// The descriptor the picker reads through `_DAT_8007B450`, from the op-`0x49`
 /// bytes after the opcode (`[sub_op, count, first_visible, rows, base_lo,
@@ -53,12 +57,23 @@ impl crate::world::World {
     /// The floor window's lines while record 14 is installed on an open
     /// submode screen, else empty. `legend` is the two field-overlay strings
     /// ([`FLAG_WINDOW_LEGEND_VAS`]); a host without them passes empty slices.
-    pub fn flag_window_lines(&self, legend: [&[u8]; 2]) -> Vec<FlagWindowLine> {
+    pub fn flag_window_lines(&self, legend: [&[u8]; 2]) -> Vec<PanelLine> {
         let s = &self.field_vm.submode_screen;
-        if !s.is_open() || !s.installed_windows.contains(&FLAG_WINDOW_RECORD) {
+        let Some(off) = self.flag_window_offset() else {
             return Vec::new();
-        }
+        };
         flag_window_lines(&s.flag_window, self.flag_window_descriptor(), legend)
+            .into_iter()
+            .map(|l| l.at_offset(off))
+            .collect()
+    }
+
+    /// How far record 14 stands from the place the picker sized it to, while
+    /// it is up: it slides from and to its park below the screen.
+    pub fn flag_window_offset(&self) -> Option<(i32, i32)> {
+        let s = &self.field_vm.submode_screen;
+        let park = FLAG_WINDOW_PARK_Y - i32::from(s.flag_window.panel_y);
+        s.panel_window_offset(FLAG_WINDOW_RECORD, (0, park))
     }
 }
 
@@ -66,6 +81,7 @@ impl crate::world::World {
 mod tests {
     use super::*;
     use legaia_engine_field::submode_hub_actors::{HubAction, HubActor, HubGrid};
+    use legaia_engine_field::submode_panel::PanelSprite;
     use legaia_engine_field::world_map_panel::CursorPad;
     use legaia_engine_field::world_map_panel_actors::{
         FLAG_WINDOW_SCRIPT, flag_window_panel_geometry,
@@ -188,10 +204,10 @@ mod tests {
         };
         let l = flag_window_lines(&s, d, [b"a", b"b"]);
         // Row 0 (the basement plate) is the lowest.
-        let basement = l.iter().find(|l| l.text == b"B1F").unwrap();
-        let top = l.iter().find(|l| l.text == b"7").unwrap();
-        assert!(basement.y > top.y);
-        assert!(l.iter().any(|l| l.text == b"2" && l.marked));
-        assert!(l.iter().any(|l| l.text == b">"));
+        let icon = |code| l.iter().find(|l| l.sprite == PanelSprite::Icon(code));
+        assert!(icon(0x4F).unwrap().y > icon(0x56).unwrap().y);
+        // The current floor takes its plate from the second set.
+        assert!(icon(0x58 + 2).is_some() && icon(0x4F + 2).is_none());
+        assert!(l.iter().any(|l| l.sprite == PanelSprite::Hand));
     }
 }

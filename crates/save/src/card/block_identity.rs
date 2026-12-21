@@ -88,6 +88,15 @@ pub fn legaia_save_number(name: &[u8]) -> Option<usize> {
     })
 }
 
+/// Whether a directory-frame filename is some region's Legaia save: the
+/// sixteen-byte prefix every build uses, a twelve-character product code and
+/// `PRO-`, whatever the region in it. Another game's file on the same card is
+/// not one, and its block read as a Legaia save is garbage. A raw single save
+/// carries no name (`""`) and is taken on its contents alone.
+pub fn names_a_legaia_save(name: &str) -> bool {
+    name.is_empty() || name.as_bytes().get(12..16) == Some(b"PRO-")
+}
+
 /// The directory-frame filename for save slot `slot` (0-based).
 pub fn legaia_save_filename(slot: u32) -> String {
     format!("{LEGAIA_SAVE_FILENAME_PREFIX}{:02}", slot.min(99))

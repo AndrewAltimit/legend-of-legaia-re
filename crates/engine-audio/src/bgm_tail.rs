@@ -61,7 +61,7 @@ use psx_vab::VabReport;
 pub const REWARD_SLOT: u8 = 11;
 
 /// A battle's monster-bank request: `(VAB slot, monster.snd bank index)`
-/// pairs, slot `7` first - the shape
+/// pairs in the order retail loads them - the shape
 /// `legaia_engine_core::world::World::battle_monster_sound_banks` returns.
 pub type MonsterBankKey = Vec<(u8, u16)>;
 
@@ -116,6 +116,12 @@ pub fn track_end(bank: Option<&VabBank>) -> u32 {
 /// retail's sound RAM: the slot's base `0x6C810` (`FUN_800265E8`) to the work
 /// area's `0x79020` (`mBASE` `0xF204`, Studio C).
 pub const SLOT8_WORK_AREA_REACH: u32 = 0x7_9020 - 0x6_C810;
+
+/// How far slot `8`'s SPU base stands past slot `7`'s in retail's sound RAM
+/// (`0x65010` and `0x6C810`, `FUN_800265E8`). Twenty-nine `monster.snd` banks
+/// hold more sample bytes than this, so of two resident banks the one loaded
+/// last holds the bytes past it ([`BgmTail::place_monsters`]).
+pub const SLOT8_PAST_SLOT7: u32 = 0x6_C810 - 0x6_5010;
 
 /// Upload a tail bank at `base` (from [`BgmTail::place`]), bounded by the SFX
 /// region.
@@ -249,6 +255,44 @@ impl<K: Copy + PartialEq> BgmTail<K> {
         (base < SFX_REGION_BASE && body_bytes <= SFX_REGION_BASE - base).then_some(base)
     }
 
+    /// Where a battle's monster banks go, `banks` their `(slot, body bytes)`:
+    /// slot `7` above the track and every other borrower, slot `8`
+    /// [`SLOT8_PAST_SLOT7`] bytes on, as in retail's sound RAM. A slot-`7`
+    /// bank longer than that runs into slot `8`'s span, so the host uploads
+    /// the two in retail's load order and the later one keeps the shared
+    /// bytes. A pair with no room for retail's gap closes it, where slot `7`
+    /// is short enough to leave one. `None` for a bank the rest of the BGM
+    /// region cannot hold.
+    ///
+    /// REF: FUN_800265E8 (the slot bases), FUN_800520F0 (the loads)
+    pub fn place_monsters(&self, banks: &[(u8, u32)]) -> Vec<Option<u32>> {
+        let base = self
+            .reward
+            .iter()
+            .chain(self.side_band.iter().map(|(_, b)| b))
+            .chain(self.shared_spill.iter())
+            .map(|b| b.end)
+            .fold(self.bgm_end, u32::max)
+            .div_ceil(16)
+            * 16;
+        let fits = |at: u32, bytes: u32| {
+            (at < SFX_REGION_BASE && bytes <= SFX_REGION_BASE - at).then_some(at)
+        };
+        let slot7 = banks
+            .iter()
+            .find(|(slot, _)| *slot == 7)
+            .filter(|&&(_, bytes)| fits(base, bytes).is_some())
+            .map(|&(_, bytes)| bytes.div_ceil(16) * 16);
+        banks
+            .iter()
+            .map(|&(slot, bytes)| match slot7 {
+                Some(below) if slot != 7 => fits(base + SLOT8_PAST_SLOT7, bytes)
+                    .or_else(|| fits(base + below.min(SLOT8_PAST_SLOT7), bytes)),
+                _ => fits(base, bytes),
+            })
+            .collect()
+    }
+
     /// [`Self::place`] for a parsed bank.
     pub fn place_report(&self, slot: u8, report: &VabReport) -> Option<u32> {
         self.place(slot, vab_body_bytes(report))
@@ -378,6 +422,37 @@ mod tests {
         // A track reaching the first bank overwrites both.
         assert_eq!(t.observe_bgm_end(a + 0x10), vec![7, 8]);
         assert!(t.monsters().is_none());
+    }
+
+    /// Slot `8` stands `0x7800` past slot `7` whatever slot `7` holds and
+    /// whichever loads first, the pair closes up only where the region has no
+    /// room for that gap, and a bank with no room at all stays out.
+    #[test]
+    fn monster_banks_stand_at_retails_distance() {
+        let mut t = BgmTail::<i32>::default();
+        t.observe_bgm_end(0x20000);
+        let apart = Some(0x20000 + SLOT8_PAST_SLOT7);
+        for long in [0x1000, 0xCAF0] {
+            assert_eq!(
+                t.place_monsters(&[(7, long), (8, 0x64A0)]),
+                vec![Some(0x20000), apart]
+            );
+        }
+        assert_eq!(
+            t.place_monsters(&[(8, 0x64A0), (7, 0x9700)]),
+            vec![apart, Some(0x20000)],
+            "a victory voice loads after slot 8, at slot 7's base"
+        );
+        t.observe_bgm_end(SFX_REGION_BASE - 0x7800);
+        let base = SFX_REGION_BASE - 0x7800;
+        assert_eq!(
+            t.place_monsters(&[(7, 0x1000), (8, 0x6000)]),
+            vec![Some(base), Some(base + 0x1000)]
+        );
+        assert_eq!(
+            t.place_monsters(&[(7, 0x1000), (8, 0x7000)]),
+            vec![Some(base), None]
+        );
     }
 
     fn b(slot: u8, base: u32, end: u32) -> TailBorrow {

@@ -131,7 +131,7 @@ pub struct EffectSpawnSpec {
 /// `(0xA0, 0x78)` through the shared part-spawn API `FUN_80021B04` at scale
 /// `0x1000`, then stamps `sprite_id` into the spawned part's `+0x50`. The
 /// dance overlay's cell-placed twin is `FUN_801d3fd0`
-/// (`crate::dance::step_mark_effect_spawn`).
+/// (`crate::dance::MovePart::spawn`).
 pub fn center_effect_spawn(sprite_id: u16) -> EffectSpawnSpec {
     EffectSpawnSpec {
         x: 0xA0,

@@ -154,7 +154,8 @@ impl LegaiaRuntime {
     /// `4C 48` - `town0c`'s exit rocks) draws this frame. Retail's case-5
     /// draw reads the actor, not the `.MAP` record.
     ///
-    /// A placement nothing has moved or turned carries sixteen zeros (its
+    /// A placement nothing has moved or turned, or one the page skips as
+    /// parked ([`Self::field_placement_parked`]), carries sixteen zeros (its
     /// `[15]` is `0`, which no model's is) and keeps the draw the page baked;
     /// the array is **empty** while no placement is live, which is nearly
     /// every frame of nearly every scene.
@@ -170,9 +171,16 @@ impl LegaiaRuntime {
             return Vec::new();
         };
         let moves = h.world.object_draw_displacements();
-        let turns = h.world.object_draw_turn_matrices();
-        let live =
-            |r: &Option<usize>| r.is_some_and(|r| turns.contains_key(&r) || moves.contains_key(&r));
+        let mut turns = Default::default();
+        h.world.object_draw_turn_matrices_into(&mut turns);
+        // One standing at the hide box draws nothing, so it is not worth a
+        // table: `map01`'s second bridge stands there for the whole overworld.
+        let parked = h.world.hidden_object_records();
+        let live = |r: &Option<usize>| {
+            r.is_some_and(|r| {
+                !parked.contains(&r) && (turns.contains_key(&r) || moves.contains_key(&r))
+            })
+        };
         if !f.placement_keys.iter().any(live) {
             return Vec::new();
         }
@@ -330,9 +338,10 @@ impl LegaiaRuntime {
     /// so the draw is skipped. The page builds its placed draws once, at
     /// scene load, from the records parked by then; a script that parks one
     /// later (`rugi`'s entry script runs `A3 06 7F 7F` on the stone block the
-    /// opened wall leaves behind) hides it through this mask. **Empty** while
-    /// no placement is parked. The same `World::hidden_object_records` set
-    /// the native play-window reads per frame.
+    /// opened wall leaves behind) hides it through this mask. It ends at the
+    /// last parked placement, and is **empty** while none is. The same
+    /// `World::hidden_object_records` set the native play-window reads per
+    /// frame.
     pub fn field_placement_parked(&self) -> Vec<u8> {
         let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
             return Vec::new();
@@ -341,15 +350,12 @@ impl LegaiaRuntime {
         if parked.is_empty() {
             return Vec::new();
         }
-        let mask: Vec<u8> = f
-            .placement_keys
+        let is_parked = |r: &Option<usize>| r.is_some_and(|r| parked.contains(&r));
+        let end = f.placement_keys.iter().rposition(is_parked);
+        f.placement_keys[..end.map_or(0, |i| i + 1)]
             .iter()
-            .map(|r| u8::from(r.is_some_and(|r| parked.contains(&r))))
-            .collect();
-        if mask.iter().all(|&m| m == 0) {
-            return Vec::new();
-        }
-        mask
+            .map(|r| u8::from(is_parked(r)))
+            .collect()
     }
 
     /// Per-placement **draw tint** (parallel to

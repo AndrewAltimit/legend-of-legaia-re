@@ -16,7 +16,6 @@ pub mod baka_impact_fx;
 pub mod dance;
 pub mod dance_tutorial;
 pub mod minigame_actor;
-pub mod minigame_fx;
 pub mod muscle_dome;
 pub mod muscle_ringside;
 pub mod other_game_overlay;

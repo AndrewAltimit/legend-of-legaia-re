@@ -234,7 +234,7 @@ pub struct PanelRow {
 /// naming record 14 is `0x801F3304`, which the flag-window picker
 /// `FUN_801EF014` installs at `0x801EF17C` - handler slot `0x23`, the
 /// op-`0x49` sub-op-4 screen (`OP49_SUBOP_SLOTS[4] = 0x23`), which the disc
-/// issues only at the Uru Mais warp pads (`kor` / `kor3` / `kor4`). The field path's slot
+/// issues only at the Sol Tower lifts (`kor` / `kor3` / `kor4`). The field path's slot
 /// `0x23` runs through `crate::field_submode_flag_window::flag_window_slot`
 /// (from `legaia_engine_core::world::World::tick_submode_screen`), and
 /// `crate::field_submode_flag_window::flag_window_lines` calls this for the

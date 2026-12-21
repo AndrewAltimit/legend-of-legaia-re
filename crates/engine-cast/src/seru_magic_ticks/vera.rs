@@ -84,10 +84,11 @@ pub fn cure_tier4_ap(spirit_gauge: u16) -> u16 {
     }
 }
 
-/// The `+0x16E` bits whose presence makes PROT 0905's tiers `2..=4` play the
-/// cure cue and light the target's `+0x220..+0x223` markers
-/// (`andi v0, v0, 0x3c`).
-pub const VERA_CURE_CUE_BITS: u16 = 0x003C;
+/// The `+0x16E` conditions whose tint PROT 0905's tiers `2..=4` take back off
+/// the target (`andi v0, v0, 0x3c`): the arm uploads the target's palette row
+/// again (`LoadImage`) and raises its four CLUT latches `+0x220..+0x223`
+/// (`0x801F7DD0..0x801F7E24`). It queues no sound.
+pub const VERA_CURE_PALETTE_BITS: u16 = 0x003C;
 
 /// What PROT 0905's restore arm needs that the actor mirror does not carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,9 +127,9 @@ pub struct VeraOutcome {
     pub restored: u16,
     /// `true` when the tier was high enough to reach the `+0x16E` mask.
     pub cured: bool,
-    /// `true` when the target was carrying one of [`VERA_CURE_CUE_BITS`], so
-    /// retail played the cure cue and set `+0x220..+0x223`.
-    pub cure_cue: bool,
+    /// `true` when the target was carrying one of [`VERA_CURE_PALETTE_BITS`],
+    /// so retail restored its palette row and raised `+0x220..+0x223`.
+    pub palette_restored: bool,
     /// `true` on tier `4`, where the arm also doubled the target's AP gauge
     /// `+0x170` under [`CURE_TIER4_AP_CAP`] ([`cure_tier4_ap`]).
     pub doubled_ap: bool,
@@ -250,7 +251,8 @@ pub fn vera_tick(
                 if r.magic_level >= VERA_CURE_MIN_LEVEL
                     && let Some(&mask) = VERA_CURE_MASKS.get(r.cure_tier.wrapping_sub(1) as usize)
                 {
-                    out.cure_cue = r.cure_tier >= 2 && (t.flags & VERA_CURE_CUE_BITS) != 0;
+                    out.palette_restored =
+                        r.cure_tier >= 2 && (t.flags & VERA_CURE_PALETTE_BITS) != 0;
                     t.flags &= mask;
                     out.cured = true;
                     if r.cure_tier == 4 {

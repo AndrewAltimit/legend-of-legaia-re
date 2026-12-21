@@ -96,7 +96,9 @@ import gzip
 import itertools
 import shlex
 import json
+import math
 import os
+import re
 import shutil
 import signal
 import struct
@@ -249,6 +251,18 @@ CAST_STATES = [
     "battle_melee_hit_spark",
     "player_steal_skeleton_pre",
     "noa_levelup_fight_pre",
+    # A party's fight played on by the pad: Noa's auto string, Vahn's that ends
+    # it, Noa's Spirit, Vahn's Hyper Elbow entered by its arrows and his
+    # Healing Leaf, each from the first frame of the action.
+    "party_battle_noa_string_pre",
+    "party_battle_vahn_string_pre",
+    "party_battle_noa_spirit_pre",
+    "party_battle_vahn_hyper_elbow_pre",
+    "party_battle_vahn_healing_leaf_pre",
+    # The tutorial spar: Vahn's auto string on Tetsu, and Tetsu's own melee
+    # string on Vahn, the one monster physical attack of the set.
+    "tetsu_spar_vahn_string_pre",
+    "tetsu_spar_tetsu_attack_pre",
 ]
 # Cast states whose recording carries its own frame steps (`<label>.steps`) for
 # the `cast_steps` channel, and how many mednafen frames the stepping logs: a
@@ -285,7 +299,30 @@ CAST_STEP_STATES = {
     "theeder_summon_mid_cast": 1900,
     "evil_medallion_rage_battle": 800,
     "gi_delilas_blazing_slash_mid_cast": 1300,
+    "freed_summon_mid_cast": 2300,
+    "party_battle_noa_string_pre": 700,
+    "party_battle_vahn_string_pre": 700,
+    "party_battle_noa_spirit_pre": 900,
+    "party_battle_vahn_hyper_elbow_pre": 900,
+    "party_battle_vahn_healing_leaf_pre": 900,
+    "tetsu_spar_vahn_string_pre": 400,
+    "tetsu_spar_tetsu_attack_pre": 400,
 }
+# Of those, the states whose track is cut on `VSync`'s return word
+# (`--vsync-steps-out`), which keeps an overrunning frame whole. A frame that
+# sat in a summon module's own CD read loses its overrun: the engine's drive
+# model times that read, and a track that carries it as well counts it twice.
+VSYNC_CUT_STEP_STATES = {label for label in CAST_STEP_STATES if label.startswith(("party_battle_", "tetsu_spar_"))} | {
+    "freed_summon_mid_cast",
+}
+CD_READ_OVERRUN = 10  # vsyncs: no frame's own work runs this far past its step
+
+
+def without_cd_overruns(track: str) -> str:
+    """A step track with the `over=` of every frame blocked in a CD read dropped."""
+    return re.sub(r" over=(\d+)", lambda m: "" if int(m[1]) >= CD_READ_OVERRUN else m[0], track)
+
+
 # States for the `mix` channel: the second the comparison opens on (a fight's
 # replay stands anywhere in its score, so a battle end opens on the score's ramp)
 # and the engine's length in seconds.
@@ -311,6 +348,9 @@ MIX_STATES = {
     # A steal's banner, then the battle theme over an idle command menu
     # (MIX_IDLE_PROMPT_STATES).
     "player_steal_skeleton_banner": (0, 44),
+    # A party's last string: the kill, the victory, the pose's voice and the
+    # field's return.
+    "party_battle_vahn_string_pre": (0, 44),
 }
 # Field states of MIX_STATES whose engine side is the walk film instead of the
 # still's child: the film's session resumes the state as the walk films do
@@ -327,7 +367,13 @@ MIX_FILM_STATES = {
 # the state's bar at the gate (`LEGAIA_SEAT_SCORE_STATE`), and cuts the
 # cue voices its own departure scene left sounding when the state holds none
 # (`LEGAIA_SEAT_GATE_CUE_VOICES`).
-MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner"}
+MIX_SCORE_SEAT_STATES = {"minigame_fishing", "player_steal_skeleton_banner", "party_battle_vahn_string_pre"}
+# The win pose the recording of a mix state's victory picked (`_DAT_8007BD64`
+# past the sequencer's phase 0, frame-stepped off the recording's state). The
+# pick is two `rand()` draws some `180` vsyncs of idle draws past the kill, which
+# the child's own frames do not reproduce, and a pose keys its voice on its own
+# clip frame: `0x11`, `29` vsyncs in, where `0x13` keys the same voice at `42`.
+MIX_WIN_POSE = {"party_battle_vahn_string_pre": 0x11}
 # Battle mix states whose recording returns to the command menu and stays
 # there, nobody on the pad: the child's drive lets go at the gate
 # (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`) instead of committing the next round.
@@ -475,6 +521,75 @@ def mednafen_var(b: bytes, name: str, after: int = 0) -> int | None:
     return int.from_bytes(b[at + 4 : at + 4 + min(size, 4)], "little", signed=signed)
 
 
+PRE_ACTION = 0x0A  # the action SM's wait ahead of an action's seed pass
+
+
+def state_action(state: Path) -> int | None:
+    """The action state `ctx[+0x07]` a battle state stands in; `None` with no context."""
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    ctx = struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF
+    return ram[ctx + 0x07] if ctx else None
+
+
+def state_clip_cursors(state: Path, displayed: str) -> str:
+    """`displayed`'s `slot:clip:cursor` rows with each cursor read live off the anim node.
+
+    A still's seats (`LEGAIA_SEAT_BATTLE_CLIPS`) name the keyframe on screen, two
+    game frames behind the RAM. A recording starts at the RAM's instant: the
+    seat's node `+0x22C`, cursor `+0x68`.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    party = ram[struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF]
+    out = []
+    for row in filter(None, displayed.split(",")):
+        slot, clip, _ = row.split(":")[:3]
+        seat = int(slot) if int(slot) < party else 3 + int(slot) - party
+        actor = struct.unpack_from("<I", ram, BATTLE_ACTOR_TABLE + 4 * seat)[0] & 0x1F_FFFF
+        node = struct.unpack_from("<I", ram, actor + 0x22C)[0] & 0x1F_FFFF
+        out.append(f"{slot}:{clip}:{struct.unpack_from('<H', ram, node + 0x68)[0]}")
+    return ",".join(out)
+
+
+def pending_item(state: Path, drive: str) -> str | None:
+    """`seat,item,target` where the drive's party seat (`action,<seat>,..`) holds an Item.
+
+    The seat's category `+0x1DE` reads `1`, its queue's first byte `+0x1DF` the
+    item and `+0x1DD` the target.
+    """
+    f = drive.split(",")
+    if f[0] != "action" or int(f[1]) > 2:
+        return None
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    actor = struct.unpack_from("<I", ram, BATTLE_ACTOR_TABLE + 4 * int(f[1]))[0] & 0x1F_FFFF
+    if not actor or ram[actor + 0x1DE] != 1:
+        return None
+    return f"{f[1]},{ram[actor + 0x1DF]},{ram[actor + 0x1DD]}"
+
+
+FRAME_STEP = 0x393  # 0x1F800393 in the scratchpad
+PRE_ACTION_TAIL = 1.0  # vsyncs
+
+
+def pre_action_wait(seek: float, step: int, phase: int) -> int:
+    """Vsyncs the replay's `0x0A` is held for `seek` vsyncs of physical seek.
+
+    `0x0A` polls the drive once a game frame, and leaves on the first frame that
+    opens `PRE_ACTION_TAIL` past the seek's end. Four frame-stepped recordings
+    bound that tail between `0.94` and `1.98`: seeks of `4.02`, `5.79` and
+    `17.20` vsyncs leave on vsync `6`, `8` and `20` at step `2`, and one of
+    `5.06` on `9` at step `3`. The wait is that frame's opening less a vsync, so
+    a gate a vsync off the state's own still leaves on the same frame.
+    """
+    frames = math.ceil((seek + PRE_ACTION_TAIL + phase) / step)
+    return max(frames * step - phase - 1, 1)
+
+
 def capture_read_left(state: Path) -> int | None:
     """Vsyncs of the seek a state inside a drive poll (`CAPTURE_POLLS`) has left.
 
@@ -483,7 +598,9 @@ def capture_read_left(state: Path) -> int | None:
     `0x6E` issued, and its `0x0A` leaves where retail's waits out the battle
     seek-ahead selector's. Mednafen's CD controller holds what is left of it: the
     physical seek's cycles (`PSRCounter` while `DriveStatus` is `2`) and the
-    logical seek after it, the engine's `LOGICAL_SEEK_VSYNCS`. A harness seat
+    logical seek after it, the engine's `LOGICAL_SEEK_VSYNCS` in the capture
+    band. Ahead of an action the wait is counted in game frames
+    (`pre_action_wait`), the engine's model aside. A harness seat
     (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`); `None` outside those states or with no seek
     in flight.
     """
@@ -496,6 +613,9 @@ def capture_read_left(state: Path) -> int | None:
     cdc = max(b.find(b"CDC"), 0)
     status, psr = mednafen_var(b, "DriveStatus", cdc), mednafen_var(b, "PSRCounter", cdc)
     if status == 2 and psr and psr > 0:
+        if ram[ctx + 0x07] == PRE_ACTION:
+            at = b.find(b"ScratchRAM.data8") + 16 + 4 + FRAME_STEP
+            return pre_action_wait(psr * VSYNC_HZ / CPU_HZ, b[at] or 2, frame_phase(ram))
         return -(-psr * VSYNC_HZ // CPU_HZ) + LOGICAL_SEEK_VSYNCS
     return None
 
@@ -604,6 +724,18 @@ def state_sfx_cursor(state: Path) -> int:
     raw = state.read_bytes()
     b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
     return struct.unpack_from("<i", b, main_ram_offset(b) + SFX_CURSOR_WORD)[0] & 0xFF
+
+
+def state_ring_cursor(state: Path) -> int | None:
+    """The battle cue ring's write cursor `ctx[+0x9]` at the state, `None` with no
+    context. A harness seat (`LEGAIA_DIAG_SEAT_GATE_RING_CURSOR`): it counts every
+    cue the fight pushed, and the drain walks the slots in order, so it decides
+    which of two cues of one pass keys first and on which voice."""
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    ctx = struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF
+    return ram[ctx + 0x9] & 3 if ctx else None
 
 
 BATTLE_ACTOR_TABLE = 0x1C_9370  # 0x801C9370, the battle actor pointers by seat
@@ -777,7 +909,10 @@ def capture_missing(want, library: Path, manifest: dict, out: Path, disc: Path, 
                 subprocess.run([sys.executable, str(REPO / "scripts" / "mednafen" / "drive-timeline.py"),
                                 label, "--frames", str(frames), "--settle", "0.15",
                                 "--display", str(next(_server_num)), "--out", str(Path(t) / "t.csv"),
-                                "--steps-out", str(steps)], check=True)
+                                "--vsync-steps-out" if label in VSYNC_CUT_STEP_STATES else "--steps-out",
+                                str(Path(t) / "steps")], check=True)
+                track_text = (Path(t) / "steps").read_text()
+                steps.write_text(without_cd_overruns(track_text) if label in VSYNC_CUT_STEP_STATES else track_text)
 
 
 # The report lines of the task this thread runs, held so `side_by_side` can print
@@ -838,10 +973,18 @@ def held_cue_voices(log: Path) -> int | None:
     return None
 
 
+# `--own-step`: the rows on the engine's own clock drop the still's pins on the frame step.
+OWN_STEP = False
+
+
 def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                     steps: Path | None = None, fresh: bool = False,
-                    mix_seconds: int | None = None) -> Path | None:
+                    mix_seconds: int | None = None, own_step: bool | None = None) -> Path | None:
     """The engine's mix of a battle state's cast, the music bus silent.
+
+    With `own_step` the child drops the still's pins on the frame step
+    (`LEGAIA_BATTLE_PARTY_STEP=0`, `LEGAIA_BATTLE_FRAME_STEP`): under them it
+    runs the capture's step whatever its frames cost.
 
     With `mix_seconds` it is the whole mix instead, that long, whatever the state
     (`<label>.mix.wav`): a state with no gate opens on the tick its still is taken.
@@ -878,6 +1021,9 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         k, v = rest[i].split("=", 1)
         env[k] = v
         i += 1
+    if (OWN_STEP and not steps) if own_step is None else own_step:
+        env.pop("LEGAIA_BATTLE_PARTY_STEP", None)
+        env.pop("LEGAIA_BATTLE_FRAME_STEP", None)
     args = [t for t in rest[i + 1:] if t != "--no-audio"]
     # The child exits when its frame tick passes with the frame untaken.
     if "--screenshot-tick" in args:
@@ -928,7 +1074,9 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     # A `0x70` capture gated on its module's arm word is met on the pass that
     # lands the state's word, so that gate names the state's pass too.
     arm_word = arm_word_gate(env.get("LEGAIA_BATTLE_DRIVE", ""))
-    if st and (at or lag is not None or arm_word):
+    # So does the wait ahead of an action's seed pass, which a replay whose last
+    # frames cost more leaves on a longer step.
+    if st and (at or lag is not None or arm_word or state_action(st) == PRE_ACTION):
         # Each clock names the state's pass, and the state stands this far
         # behind it, on this history of frame times.
         env["LEGAIA_DIAG_AUDIO_WAV_PHASE"] = str(frame_phase(ram))
@@ -941,8 +1089,23 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
         env["LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR"] = str(state_sfx_cursor(st))
         env["LEGAIA_SEAT_GATE_HP"] = state_seat_hp(st)
+        if (cursor := state_ring_cursor(st)) is not None:
+            env["LEGAIA_DIAG_SEAT_GATE_RING_CURSOR"] = str(cursor)
+        if state_action(st) == PRE_ACTION and "LEGAIA_BATTLE_GROUND_SNAP" in env:
+            # The seed pass ahead recentres the formation on where it stands.
+            env["LEGAIA_SEAT_GATE_GROUND"] = env["LEGAIA_BATTLE_GROUND_SNAP"]
+            env["LEGAIA_SEAT_GATE_CLIPS"] = state_clip_cursors(st, env.get("LEGAIA_SEAT_BATTLE_CLIPS", ""))
+            if item := pending_item(st, env.get("LEGAIA_BATTLE_DRIVE", "")):
+                # The drive's pad commits an Attack; the item's turn is seeded
+                # at the prompt instead, as the cast films seed theirs.
+                env["LEGAIA_BATTLE_INFLIGHT"] = item
+                env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = "1"
     if (st := state_file(label, library, manifest)) and (at := gate_xa_seconds(st)) is not None:
         env["LEGAIA_SEAT_GATE_XA_SECONDS"] = f"{at:.6f}"
+    if not mix_seconds and (st := state_file(label, library, manifest)):
+        # A vertical blank that keys notes costs the battle frame it falls in,
+        # and the replay's score stands on another bar than the state's.
+        env["LEGAIA_DIAG_FILM_SCORE_STATE"] = str(st.resolve())
     if fresh:
         env["LEGAIA_DIAG_AUDIO_WAV_FRESH"] = "1"
     env.update({
@@ -959,6 +1122,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         # recording sits on the prompt lets go of it at the gate.
         if label in MIX_IDLE_PROMPT_STATES:
             env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
+        if (pose := MIX_WIN_POSE.get(label)) and env.get("LEGAIA_BATTLE_DRIVE"):
+            env["LEGAIA_BATTLE_DRIVE"] += f",W{pose}"
         if label in MIX_SCORE_SEAT_STATES and (st := state_file(label, library, manifest)):
             env["LEGAIA_SEAT_SCORE_STATE"] = str(st)
             # The seed departs from a scene whose emitter sounds; a state
@@ -1119,7 +1284,13 @@ def main() -> int:
     ap.add_argument("--work", default=str(REPO / "target" / "audio-pcm"),
                     help="the engine's renders, logs and score JSONs (never --out)")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--own-step", action="store_true",
+                    help="drop the still's pins on the frame step (`LEGAIA_BATTLE_PARTY_STEP=0`) from the casts "
+                         "played on the engine's own clock: a pinned cast runs the capture's step whatever its "
+                         "frames cost. The baseline's rows are taken with them")
     a = ap.parse_args()
+    global OWN_STEP
+    OWN_STEP = a.own_step
     if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
         ap.error("--propose never writes the committed baseline")
 

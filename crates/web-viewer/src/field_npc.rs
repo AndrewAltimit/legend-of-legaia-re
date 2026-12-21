@@ -144,7 +144,7 @@ impl LegaiaViewer {
 
     /// One catalogued NPC's whole conversation as a tree - every page, choice,
     /// story-flag branch and side effect its interaction script reaches
-    /// (shape: [`crate::npc_dialog::tree_json`]). `"null"` when the actor
+    /// (shape: [`legaia_engine_scene::npc_dialog::tree_json`]). `"null"` when the actor
     /// has no interaction or no catalog is loaded.
     pub fn field_npc_dialog_tree_json(&self, catalog_idx: u32) -> String {
         let Some(tree) = self
@@ -155,11 +155,13 @@ impl LegaiaViewer {
         else {
             return "null".to_string();
         };
-        let names = crate::npc_dialog::NameTables {
+        use legaia_engine_scene::npc_dialog::{NameTables, tree_json};
+        let names = NameTables {
             items: self.item_names.as_ref(),
             spells: self.spell_names.as_ref(),
+            accents: None,
         };
-        crate::npc_dialog::tree_json(tree, names).to_string()
+        tree_json(tree, names).to_string()
     }
 
     /// Build (and cache) one catalogued NPC's mesh. The **field-hybrid** build:

@@ -105,8 +105,8 @@ DESCRIPTIONS: dict[str, str] = {
     "play": (
         "Play Legend of Legaia in your browser, New Game to the credits: a "
         "WebAssembly engine port with retail movement, NPC dialogue, battles, "
-        "menus, and memory-card saves, running from your own disc image. Works flat or in VR "
-        "(WebXR)."
+        "menus, and memory-card saves, running from your own disc image. Plays with a "
+        "controller, keyboard or touch, or in VR (WebXR)."
     ),
     "viewer": (
         "Browse Legend of Legaia's textures, 3D models, dialog, and sound "
@@ -990,6 +990,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/battle-stage-camera.html", "Battle stage and camera", "subsystems/battle-stage-camera", "subsystems/battle-stage-camera.html"),
     ("subsystems/battle-stage-camera-case-notes.html", "Battle stage and camera: case notes", "subsystems/battle-stage-camera-case-notes", "subsystems/battle-stage-camera-case-notes.html"),
     ("subsystems/battle-frame-cost.html", "Battle frame cost", "subsystems/battle-frame-cost", "subsystems/battle-frame-cost.html"),
+    ("subsystems/battle-frame-cost-case-notes.html", "Battle frame cost: case notes", "subsystems/battle-frame-cost-case-notes", "subsystems/battle-frame-cost-case-notes.html"),
     ("subsystems/battle-hud.html", "Battle HUD", "subsystems/battle-hud", "subsystems/battle-hud.html"),
     ("subsystems/battle-hud-chrome.html", "Battle HUD: screen chrome", "subsystems/battle-hud-chrome", "subsystems/battle-hud-chrome.html"),
     ("subsystems/battle-hud-tables.html", "Battle HUD: tables, banners and windows", "subsystems/battle-hud-tables", "subsystems/battle-hud-tables.html"),

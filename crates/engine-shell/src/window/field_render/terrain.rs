@@ -102,20 +102,14 @@ impl PlayWindowApp {
         };
         landmarks
             .retain(|p| !posed_cells.contains(&((p.anchor_col, p.anchor_row), (p.col, p.row))));
-        // Story-hidden landmarks: a placed record whose bind prologue parked
-        // its actor at the hide box draws nothing (map01's sea dome south of
-        // Rim Elm, the river bridge's second stamp).
+        // A landmark whose actor stands at the hide box keeps its draw: the
+        // pass skips it frame by frame (`World::hidden_object_records`), since
+        // a later record may seat it (the credits' walk out of Rim Elm puts
+        // `map01`'s second bridge on the river, `A3 0B 53 A9`).
         let binds = scene
             .field_object_binds(&self.session.host.index)
             .ok()
             .flatten();
-        if let Some(binds) = binds.as_ref() {
-            legaia_engine_scene::field_env::retain_visible_landmark_placements(
-                &mut landmarks,
-                binds,
-                &self.session.host.world.hidden_object_records(),
-            );
-        }
         let deco = match scene.walk_decoration_placements(&self.session.host.index) {
             Ok(Some(t)) => t,
             _ => Vec::new(),

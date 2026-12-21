@@ -185,14 +185,15 @@ fn clip_run(bank: &PlayerAnmBundle, clip: DanceBodyClip) -> Option<(usize, u32, 
 /// The clip driver `FUN_800204F8` steps the cursor once a hall game frame, by
 /// the clip's step times the frame step, and the frame that binds a clip
 /// steps it too: a track's `ticks` (vsyncs since its restart) are
-/// `ticks / HALL_FRAME_STEP + 1` steps. A move holds its last frame once a
+/// `ticks / HALL_FRAME_STEP + 1` steps, one fewer on the idle the spawn bound
+/// ([`DanceBodyFrame::spawned`]). A move holds its last frame once a
 /// step reaches it (`0x08`, clamped); the frame after, `FUN_801d1358` sees the
 /// end flag and rebinds the standing loop, which starts from frame `0` and
 /// steps on that frame. A loop wraps to `0` on the step that reaches its end,
 /// dropping the overshoot (`0x800205F0..0x8002072C`), so it repeats every
 /// `ceil(end / step)` game frames, not every `end / step` vsyncs.
 pub fn resolve_clip(bank: &PlayerAnmBundle, body: &DanceBodyFrame) -> Option<ClipCursor> {
-    let mut steps = body.ticks / HALL_FRAME_STEP + 1;
+    let mut steps = body.ticks / HALL_FRAME_STEP + u32::from(!body.spawned);
     if let Some(mv) = body.move_clip
         && let Some((record, last, per_frame, span)) = clip_run(bank, mv)
     {

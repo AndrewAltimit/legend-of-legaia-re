@@ -2731,17 +2731,21 @@ fn an_unlisted_flow_byte_dispatches_nothing_as_retail() {
     }
 }
 
-/// The attack target cursor's cancel after a step (`0x5A`,
-/// `0x801D21D4..0x801D2304`): a step that moved runs the window opener's
-/// case `0xD` for real, which clears the glide flag before its tail
+/// An enemy cursor's cancel after a step (the attack cursor `0x5A`,
+/// `0x801D21D4..0x801D2304`, the item cursor `0x5B` and the spell cursor
+/// `0x5C`): a step that moved runs the window opener's case `0xD` or `0x14`
+/// for real, which clears the glide flag before its tail
 /// re-spawns records `0x29` / `0x2A`; their glide does not gate the pass,
 /// but the pre-dispatch scan finds it live and the cancel waits it out.
 /// Pass by pass with the glide stepper running for real, against
-/// `BattleCommandSession`'s `Targeting` arm: on which pass after the step
-/// the cancel is first taken.
+/// `BattleCommandSession`'s and `BattleSpellSession`'s `Targeting` arms: on
+/// which pass after the step the cancel is first taken. The item cursor's
+/// port is the world's (`World::item_target_input`), held to the same count
+/// by its own test.
 #[test]
-fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
+fn the_enemy_cursors_cancel_waits_out_a_steps_glide() {
     differential!(prot(898, STATE_MACHINE), prot(898, RING_STEP));
+    use legaia_engine_battle::battle_magic::{BattleSpellInput, BattleSpellSession, SpellPhase};
     use legaia_engine_battle::target_picker::{
         CursorRow, PickerState, TargetKind, TargetPickerSession,
     };
@@ -2771,8 +2775,11 @@ fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
     cpu.watched.insert(RING_STEP);
     crate::common::register_flag0_glides(&mut cpu);
     let mut rng = Rng(0x484F_4C44);
-    let (mut held, mut free) = (0u32, 0u32);
-    for round in 0..600 {
+    let catalog = legaia_engine_battle::spells::SpellCatalog::vanilla();
+    let (mut held, mut free) = ([0u32; 3], 0u32);
+    for round in 0..1200 {
+        let which = round % 3;
+        let state = [0x5Au8, 0x5B, 0x5C][which];
         let count = 1 + rng.below(4) as usize;
         let span = 0x800;
         let mut pos = || {
@@ -2811,7 +2818,7 @@ fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
             cpu.mem.load(ACTOR + STRIDE * i, &[0u8; STRIDE as usize]);
         }
         cpu.mem.wr8(CTX, 1);
-        cpu.mem.wr8(CTX + 0x06, 0x5A);
+        cpu.mem.wr8(CTX + 0x06, state);
         cpu.mem.wr8(CTX + 0x13, 0);
         cpu.mem.wr8(CTX + 0x266, 1);
         for (k, b) in [
@@ -2845,6 +2852,11 @@ fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
         }
         let mut picker = TargetPickerSession::new(TargetKind::SingleEnemy, 0, party_rows, monsters);
         assert!(picker.seat_cursor(CursorRow::Enemy, cur), "round {round}");
+        let mut spell = BattleSpellSession::new(0, 0, &[], &catalog, 0, 0);
+        spell.phase = SpellPhase::Targeting {
+            spell_id: 0x20,
+            picker: picker.clone(),
+        };
         let mut session = BattleCommandSession::new(0, 0);
         session.phase = CommandPhase::Targeting {
             command: BattleCommand::Attack,
@@ -2858,6 +2870,12 @@ fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
             select_attack: SelectAttackOpt::Select,
             ..Default::default()
         };
+        let spell_input = |pad: u32| BattleSpellInput {
+            left: pad & LEFT != 0,
+            right: pad & RIGHT != 0,
+            circle: pad & CANCEL != 0,
+            ..Default::default()
+        };
         // The step.
         cpu.mem.wr32(PAD, step);
         assert_eq!(
@@ -2866,13 +2884,16 @@ fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
             "round {round}"
         );
         session.input(input(step), party_rows, monsters);
+        spell.input(spell_input(step), &catalog, party_rows, monsters);
         let moved = cpu.mem.rd8(ACTOR + 0x1DD) != 3 + cur;
-        let label = format!("round {round}: foes {count} cur {cur} step {step:#x}");
-        let port_moved = matches!(
-            &session.phase,
-            CommandPhase::Targeting { picker, .. }
-                if !matches!(picker.state(), PickerState::Cursor { slot, .. } if slot == cur)
-        );
+        let label =
+            format!("round {round}: state {state:#x} foes {count} cur {cur} step {step:#x}");
+        let stepped = |p: &TargetPickerSession| !matches!(p.state(), PickerState::Cursor { slot, .. } if slot == cur);
+        let port_moved = match (&session.phase, &spell.phase) {
+            (_, SpellPhase::Targeting { picker, .. }) if state == 0x5C => stepped(picker),
+            (CommandPhase::Targeting { picker, .. }, _) => stepped(picker),
+            _ => false,
+        };
         assert_eq!(moved, port_moved, "moved: {label}");
         // Then the cancel, pass after pass.
         let mut retail_at = None;
@@ -2881,13 +2902,19 @@ fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
             cpu.mem.wr32(PAD, CANCEL);
             if retail_at.is_none() {
                 assert_eq!(cpu.call(STATE_MACHINE, &[]), Stop::Returned, "{label}");
-                if cpu.mem.rd8(CTX + 0x06) != 0x5A {
+                if cpu.mem.rd8(CTX + 0x06) != state {
                     retail_at = Some(pass);
                 }
             }
             if port_at.is_none() {
                 session.input(input(CANCEL), party_rows, monsters);
-                if !matches!(session.phase, CommandPhase::Targeting { .. }) {
+                spell.input(spell_input(CANCEL), &catalog, party_rows, monsters);
+                let up = if state == 0x5C {
+                    matches!(spell.phase, SpellPhase::Targeting { .. })
+                } else {
+                    matches!(session.phase, CommandPhase::Targeting { .. })
+                };
+                if !up {
                     port_at = Some(pass);
                 }
             }
@@ -2897,10 +2924,13 @@ fn the_attack_cursors_cancel_waits_out_a_steps_glide() {
         // for the glide's sixteen passes.
         assert_eq!(retail_at, Some(if moved { 16 } else { 1 }), "{label}");
         if moved {
-            held += 1;
+            held[which] += 1;
         } else {
             free += 1;
         }
     }
-    assert!(held > 100 && free > 10, "held {held} free {free}");
+    assert!(
+        held.iter().all(|&n| n > 100) && free > 10,
+        "held {held:?} free {free}"
+    );
 }

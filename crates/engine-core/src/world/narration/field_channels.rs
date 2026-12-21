@@ -164,9 +164,25 @@ impl World {
         self.field_vm
             .channels
             .iter()
-            .filter(|c| c.object_bind && draws_near_buckets(c.ctx.flags))
+            .filter(|c| {
+                c.object_bind
+                    && (draws_near_buckets(c.ctx.flags) || self.object_near_by_floor(&c.ctx))
+            })
             .flat_map(|c| self.object_draw_keys(c.placement_index))
             .collect()
+    }
+
+    /// Whether the floor sampler leaves a placed object's near bit up: the
+    /// actor tick `FUN_8003BC08` hands the object to `FUN_80019278` each pass
+    /// on a bit of `0x20200` (`0x8003BC68..0x8003BC74`; a prologue's
+    /// `31 11` raises it), never under the script-held height `0x20000000`,
+    /// and the sampler raises `0x800000` over a cell without bit `0x1000`
+    /// ([`Self::player_near_buckets`]). `rikuroa_field_cave_exit_arrival`
+    /// holds the cave wall at `(8768, 4800)` that way (`0x08828881`).
+    pub(crate) fn object_near_by_floor(&self, ctx: &vm::field::FieldCtx) -> bool {
+        ctx.flags & 0x0002_0200 != 0
+            && ctx.flags & 0x2000_0000 == 0
+            && self.player_near_buckets(i32::from(ctx.world_x), i32::from(ctx.world_z))
     }
 
     /// The partition-1 placements whose actor carries a bit of
@@ -443,6 +459,10 @@ impl World {
     /// listed.
     // REF: FUN_8001ADA4 (case 5 composes the actor's angles), FUN_8003A55C
     pub fn object_draw_turns(&self) -> std::collections::HashMap<usize, [u16; 3]> {
+        self.turned_objects().collect()
+    }
+
+    fn turned_objects(&self) -> impl Iterator<Item = (usize, [u16; 3])> + '_ {
         let channels = self
             .field_vm
             .channels
@@ -479,7 +499,6 @@ impl World {
                 turned.then_some((record, live))
             })
             .flat_map(|(k, live)| self.object_draw_keys(k).map(move |k| (k, live)))
-            .collect()
     }
 
     /// [`Self::object_draw_turns`] as the rotation each turned record's draws
@@ -487,17 +506,27 @@ impl World {
     /// the one table both hosts fold into their placed draws
     /// ([`legaia_engine_scene::field_env::turn_placed_model`]).
     pub fn object_draw_turn_matrices(&self) -> std::collections::HashMap<usize, [f32; 16]> {
-        self.object_draw_turns()
-            .into_iter()
-            .filter_map(|(record, live)| {
-                let seed = self.object_bind_rot(record)?;
-                Some((
-                    record,
-                    legaia_engine_scene::field_env::object_turn_matrix(seed, live),
-                ))
-            })
-            .chain(self.expansion_prop_turns())
-            .collect()
+        let mut out = std::collections::HashMap::new();
+        self.object_draw_turn_matrices_into(&mut out);
+        out
+    }
+
+    /// [`Self::object_draw_turn_matrices`] into a table the caller keeps: a
+    /// host asks every frame, and the overworld's carts are turned in most.
+    pub fn object_draw_turn_matrices_into(
+        &self,
+        out: &mut std::collections::HashMap<usize, [f32; 16]>,
+    ) {
+        out.clear();
+        let turned = self.turned_objects().filter_map(|(record, live)| {
+            let seed = self.object_bind_rot(record)?;
+            Some((
+                record,
+                legaia_engine_scene::field_env::object_turn_matrix(seed, live),
+            ))
+        });
+        out.extend(turned);
+        out.extend(self.expansion_prop_turns());
     }
 
     /// The bind-time `.MAP` angles of object-bind record `record`.

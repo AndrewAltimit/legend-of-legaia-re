@@ -12,7 +12,7 @@
 use legaia_actor_formats::battle_char_assembly::ART_ANIM_ID_BASE;
 use legaia_actor_formats::face_anim::{
     ART_BAND_FIRST, ART_BAND_LAST, ArtMouthOverride, ArtMouthTables, FaceFrameTables, FaceStamp,
-    FaceTracks,
+    FaceTracks, NOA_WIN_FACE_POSE,
 };
 use legaia_engine_battle::battle_status_clut::StatusClutState;
 use legaia_engine_battle_vm::battle_action::BattleEndCause;
@@ -47,6 +47,10 @@ pub struct BattleMemberFace {
     /// advanced per frame; the stamp pass halves it). `Some` while the
     /// member's mouth-override window is open, `None` outside it.
     pub art_counter: Option<u16>,
+    /// Noa's strip has taken the sorrowful frames of her forced win pose
+    /// ([`FaceFrameTables::noa_win_face`]); they stay for the rest of the
+    /// fight, as retail's do.
+    pub win_face_taken: bool,
 }
 
 impl BattleMemberFace {
@@ -64,6 +68,7 @@ impl BattleMemberFace {
             art_tracks,
             last_stamps: None,
             art_counter: None,
+            win_face_taken: false,
         }
     }
 }
@@ -149,6 +154,23 @@ pub fn stamp_battle_faces(
     let victory_window = world.battle.end == Some(BattleEndCause::MonsterWipe);
     let mut changed = false;
     for mf in faces {
+        // The win sequencer's phase 0 swaps two of Noa's strip frames as it
+        // picks the pose, ahead of the pose's first stamp.
+        if !mf.win_face_taken
+            && mf.char_index == 1
+            && world.battle.victory.is_some_and(|v| {
+                v.pose_actor == mf.actor_slot && v.pose_id == Some(NOA_WIN_FACE_POSE)
+            })
+            && let Some(copies) = face_tables.noa_win_face(mf.actor_slot)
+        {
+            for s in copies {
+                vram.move_image(s.src_x, s.src_y, s.w, s.h, s.dst_x, s.dst_y);
+            }
+            mf.win_face_taken = true;
+            // The same frame ids now name other pixels.
+            mf.last_stamps = None;
+            changed = true;
+        }
         let Some(actor) = world.actors.get(mf.actor_slot) else {
             continue;
         };

@@ -288,6 +288,13 @@ fn ascii_field(field: &[u8]) -> String {
         .collect()
 }
 
+impl SaveRef {
+    /// Whether this is a Legaia save, not another game's on the same card.
+    pub fn is_legaia(&self) -> bool {
+        self.has_sc_magic && card::names_a_legaia_save(&self.product_code)
+    }
+}
+
 impl CardView {
     /// Enumerate the saves the container holds. For a whole card this walks
     /// the card directory; a single-save container holds exactly one save.
@@ -514,6 +521,34 @@ impl MountedCard {
         Ok(card)
     }
 
+    /// Take up what another program (a second game window, the save editor,
+    /// an emulator) has written to this card's file since it was mounted.
+    /// `true` when the card changed.
+    ///
+    /// A host calls it before it shows the card and before it writes a save:
+    /// [`Self::persist`] writes the whole image, so saving over an older copy
+    /// would drop every save made elsewhere. A dirty card (its last write
+    /// failed) is kept as it is, and so is the card when its file is gone or
+    /// no longer mounts.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn refresh(&mut self) -> bool {
+        let Some(path) = self.path.as_ref().filter(|_| !self.dirty) else {
+            return false;
+        };
+        let Ok(bytes) = std::fs::read(path) else {
+            return false;
+        };
+        if bytes == self.bytes {
+            return false;
+        }
+        let Ok(view) = detect(&bytes) else {
+            return false;
+        };
+        self.bytes = bytes;
+        self.view = view;
+        true
+    }
+
     /// Write a dirty card back to the file it was mounted from, and clear
     /// the dirty bit. A clean card, or one with no [`Self::path`], writes
     /// nothing and returns `Ok(false)`.
@@ -723,6 +758,39 @@ mod tests {
         let mut loose = MountedCard::from_bytes(raw_card(), "upload").unwrap();
         loose.dirty = true;
         assert!(!loose.persist().unwrap(), "no file to write back to");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two mounts of one file: a save made through one is still there after
+    /// the other saves, and a file that went away or broke changes nothing.
+    #[test]
+    fn refresh_takes_up_what_another_program_wrote() {
+        let dir = std::env::temp_dir().join(format!("legaia-card-refresh-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("card.mcr");
+        std::fs::write(&path, raw_card()).unwrap();
+        let mut here = MountedCard::open(&path).unwrap();
+        let mut there = MountedCard::open(&path).unwrap();
+        there.bytes[BLOCK_SIZE * 3] = 0x33;
+        there.dirty = true;
+        there.persist().unwrap();
+        assert!(here.refresh(), "the other mount's write is taken up");
+        assert!(!here.refresh(), "and only once");
+        here.bytes[BLOCK_SIZE * 2] = 0x22;
+        here.dirty = true;
+        assert!(!here.refresh(), "unwritten saves are never replaced");
+        here.persist().unwrap();
+        let disk = std::fs::read(&path).unwrap();
+        assert_eq!(
+            (disk[BLOCK_SIZE * 2], disk[BLOCK_SIZE * 3]),
+            (0x22, 0x33),
+            "both saves are on the card"
+        );
+        std::fs::write(&path, b"not a card").unwrap();
+        assert!(!here.refresh());
+        std::fs::remove_file(&path).unwrap();
+        assert!(!here.refresh());
+        assert_eq!(here.bytes, disk);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

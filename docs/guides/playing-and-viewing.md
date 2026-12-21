@@ -260,7 +260,7 @@ screen ([controls](#controls)) and keeps its saves in the browser ([saving and
 loading](#saving-and-loading)). The launcher's settings are in boxes and
 panels below the picture.
 
-![The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Rim Elm at night with its windmill, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu](../../site/img/guides/play-page.jpg)
+![The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Vahn beside the windmill in Rim Elm, with a line naming the keys, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu](../../site/img/guides/play-page.jpg)
 
 The play page during a game, with its buttons and settings around the picture.
 
@@ -389,7 +389,8 @@ touch the picture once. Drag the picture outside the buttons to turn the
 camera.
 
 The pad is below the picture on an upright phone, beside it on a phone held
-sideways, and over the picture on a tablet or in fullscreen. On the title and
+sideways, and over the picture on a tablet. In fullscreen it takes the black
+bars beside or under the picture where they are wide enough. On the title and
 menu screens it stays clear of the picture where there is room.
 
 The *On-screen controls* setting in the **Controls** panel decides when it
@@ -670,11 +671,12 @@ matching option of `play-window` in a terminal.
 | Option | What it does | Default | In game |
 |---|---|---|---|
 | Fullscreen | Fill the screen with a borderless window. | off | `F11`, `Alt`+`Enter` |
-| Window size | The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as *Aspect* draws the picture. Dragging its edge still resizes it. | 720 lines (1280x720 on a 16:9 screen) | - |
+| Window size | The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as *Aspect* draws the picture. Dragging its edge still resizes it. | 720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100% | - |
 | Pixel-exact scaling | Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit. | off | - |
 | Aspect | Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window. | Match window | - |
 | Resolution | Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it. | Window | - |
 | UI layout | The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger. | Wide Large | - |
+| UI layout file | Your own layout (a `.toml` file) in place of Wide and Wide Large. `Enter` chooses the file and Left goes back to the built-in layouts. | none | - |
 | Pillarbox cutscenes | Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after. | off | - |
 | Menu colours | The colours of the launcher, the game's settings and Legaia Explorer: System (follow your desktop), Light or Dark. | System | - |
 
@@ -901,7 +903,9 @@ for a single session.
 ### Window size and scaling
 
 *Window size* is a multiple of the PlayStation's 240 lines (`--window-scale
-2..6`). The default is 3, which is 720 lines. The width follows *Aspect*:
+2..6`). The default is 3, which is 720 lines; the launcher's first start on a
+1440p or 4K screen that the desktop leaves at 100% picks 4 or 6, so the game
+does not open as a small window there. The width follows *Aspect*:
 960x720 at 4:3, 1280x720 at 16:9, and with *Match window* the shape of your
 screen, between 4:3 and 21:9.
 
@@ -1026,7 +1030,9 @@ change scene from the title, the pause menu, a fight, a movie or a minigame.
   log for a bug report. Without a clipboard it writes `legaia-report.txt` to
   the saves folder.
 - *Back to title* returns to the title screen when you press it twice. It does
-  not work during a fight, a movie, an open menu or an online room.
+  not work during a fight, a movie, an open menu or an online room. *Back to
+  launcher* leaves the game for the launcher, also on the second press.
+  Progress since your last save is lost either way.
 - *Expansion pack* switches to another installed pack. It does not work during
   a fight, a movie, an open menu or an online room, while a scene is loading,
   or on a pack map that the new pack does not have.

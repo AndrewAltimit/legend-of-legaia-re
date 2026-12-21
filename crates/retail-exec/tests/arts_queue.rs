@@ -7,6 +7,7 @@ use crate::common::{Rng, disc, scus_cpu};
 use legaia_actor_formats::battle_char_assembly::{art_animation_bank, decode_record0};
 use legaia_art::Character;
 use legaia_art::queue::{ActionConstant, Command};
+use legaia_engine_battle_loop::grounded_cost as gc;
 use legaia_engine_core::world::World;
 use legaia_save::Party;
 use psx_retail_exec::{Stop, V0};
@@ -262,4 +263,172 @@ fn an_arrow_string_builds_the_queue_retail_builds() {
         arts > 2000 && plain > 500 && refused > 100,
         "{arts} {plain} {refused}"
     );
+}
+
+/// The builder's cost on both clocks against the steps its walk takes: each
+/// path's cycles are solved from the first half of the strings and held to
+/// the rest.
+#[test]
+fn the_builders_cost_is_its_walks_steps() {
+    not_a_differential!("measures the builder's cycles; its queue is compared above");
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
+    cpu.console_clock = Some(Box::default());
+    let mut rng = Rng(0x434F_5354);
+    let mut banks = Vec::new();
+    for ch in 0..3usize {
+        let rec0 = decode_record0(&disc.read_entry(863 + ch).expect("player file")).unwrap();
+        let bank = art_animation_bank(&rec0).expect("art bank");
+        let rows = legaia_art::bank_rows(bank.iter().map(|r| {
+            let mut src = [0u8; 4];
+            src[0] = r.stream_source;
+            for (d, s) in src[1..].iter_mut().zip(&r.chain_sources) {
+                *d = *s;
+            }
+            let cmds = r.combo.iter().filter_map(|&b| Command::from_byte(b));
+            (0x10 + r.index as u8, cmds.collect(), src)
+        }));
+        let base = RECORD0_BASE + ch as u32 * 0x2_0000;
+        cpu.mem.load(base, &rec0);
+        let off = u32::from_le_bytes(rec0[0x58..0x5C].try_into().unwrap());
+        cpu.mem.wr32(base + 0x58, base + off);
+        cpu.mem.wr32(RECORD0_TABLE + ch as u32 * 4, base);
+        banks.push(rows);
+    }
+    let mut seen: Vec<([f64; 4], u32, f64, f64)> = Vec::new();
+    for _ in 0..1200 {
+        let ch = rng.below(3) as usize;
+        let n = 2 + rng.below(8) as usize;
+        let arrows: Vec<Command> = (0..n)
+            .map(|_| Command::from_byte(1 + rng.below(4) as u8).unwrap())
+            .collect();
+        cpu.mem.wr32(CTX_PTR, CTX);
+        for b in 0..0x900 {
+            cpu.mem.wr8(CTX + b, 0);
+        }
+        cpu.mem.wr8(CTX, 3);
+        cpu.mem.wr8(CTX + 1, 2);
+        for s in 0..8u32 {
+            let a = ACTOR + s * STRIDE;
+            cpu.mem.wr32(ACTORS + s * 4, a);
+            for b in 0..STRIDE {
+                cpu.mem.wr8(a + b, 0);
+            }
+            cpu.mem.wr8(SEATS + s, if s < 3 { s as u8 + 1 } else { 0 });
+            cpu.mem.wr16(a + 0x14C, 100);
+            cpu.mem.wr16(a + 0x14E, 100);
+        }
+        let a = ACTOR + ch as u32 * STRIDE;
+        cpu.mem.wr8(a + 0x1DE, 3);
+        cpu.mem.wr16(a + 0x170, 100);
+        let mut q = [0u8; legaia_art::QUEUE_LEN];
+        for (i, c) in arrows.iter().enumerate() {
+            q[i] = c.as_action().as_byte();
+            cpu.mem.wr8(a + 0x1DF + i as u32, q[i]);
+        }
+        let rec = CHAR_RECORDS + ch as u32 * CHAR_STRIDE;
+        for b in 0..CHAR_STRIDE {
+            cpu.mem.wr8(rec + b, 0);
+        }
+        cpu.mem.wr8(rec + 0x185, 15);
+        cpu.mem.load(rec + 0x186, &(0..15).collect::<Vec<u8>>());
+        let w = legaia_art::tokenize_bank_over(
+            &legaia_art::bank_view(&banks[ch]),
+            q,
+            [0; legaia_art::QUEUE_LEN],
+            true,
+        )
+        .walk;
+        let clock = cpu.console_clock.as_mut().unwrap();
+        clock.flush();
+        let (c0, p0) = (clock.cycles, cpu.mem.clock);
+        assert_eq!(cpu.call(BUILDER, &[ch as u32]), Stop::Returned);
+        let console = cpu.console_clock.as_ref().unwrap().cycles - c0;
+        seen.push((
+            [1.0, w.groups.into(), w.missed.into(), w.matched.into()],
+            w.full,
+            console as f64,
+            (cpu.mem.clock - p0) as f64,
+        ));
+    }
+    // A string that makes an art pays for the art besides: at most its learn
+    // check, the insert and the shifts.
+    let (plain, arts): (Vec<_>, Vec<_>) = seen.into_iter().partition(|s| s.1 == 0);
+    let half = plain.len() / 2;
+    for (name, law) in [
+        ("console", gc::QUEUE_BUILD_CONSOLE_CYCLES),
+        ("pcsx", gc::QUEUE_BUILD_CYCLES),
+    ] {
+        let y = |s: &([f64; 4], u32, f64, f64)| if name == "console" { s.2 } else { s.3 };
+        let k = solve(
+            &plain[..half]
+                .iter()
+                .map(|s| (s.0, y(s)))
+                .collect::<Vec<_>>(),
+        );
+        let off = |s: &([f64; 4], u32, f64, f64)| {
+            y(s) - (0..4).map(|i| f64::from(law[i]) * s.0[i]).sum::<f64>()
+        };
+        let worst = plain[half..]
+            .iter()
+            .map(|s| off(s).abs())
+            .fold(0.0, f64::max);
+        let per_art: f64 =
+            arts.iter().map(|s| off(s) / f64::from(s.1)).sum::<f64>() / arts.len() as f64;
+        eprintln!(
+            "{name}: {k:.1?} worst {worst:.0} of {:.0}, an art {per_art:.0}",
+            y(&plain[half])
+        );
+        // Half a hblank on a pass of forty.
+        assert!(worst < 1000.0, "{name} {worst}");
+        for (a, b) in k.iter().zip(law) {
+            assert!(
+                (a - f64::from(b)).abs() < 12.0 + f64::from(b) * 0.03,
+                "{name} {k:?}"
+            );
+        }
+        assert!(per_art.abs() < 4000.0, "{name} {per_art}");
+    }
+}
+
+/// Least squares over four unknowns.
+fn solve(rows: &[([f64; 4], f64)]) -> [f64; 4] {
+    let mut m = [[0.0f64; 5]; 4];
+    for (x, y) in rows {
+        for i in 0..4 {
+            for j in 0..4 {
+                m[i][j] += x[i] * x[j];
+            }
+            m[i][4] += x[i] * y;
+        }
+    }
+    for i in 0..4 {
+        let p = (i..4)
+            .max_by(|&a, &b| m[a][i].abs().total_cmp(&m[b][i].abs()))
+            .unwrap();
+        m.swap(i, p);
+        if m[i][i].abs() < 1e-9 {
+            continue;
+        }
+        for r in 0..4 {
+            if r != i {
+                let f = m[r][i] / m[i][i];
+                let pivot = m[i];
+                for (x, p) in m[r].iter_mut().zip(pivot) {
+                    *x -= f * p;
+                }
+            }
+        }
+    }
+    std::array::from_fn(|i| {
+        if m[i][i].abs() < 1e-9 {
+            0.0
+        } else {
+            m[i][4] / m[i][i]
+        }
+    })
 }

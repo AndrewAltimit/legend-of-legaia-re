@@ -1446,11 +1446,9 @@ impl Renderer {
 
     /// [`Self::set_gte_camera`]'s words while PSX mode draws through them.
     pub(super) fn active_gte_camera(&self) -> Option<legaia_render_kernels::gte::GteDrawCamera> {
-        self.gte_camera.get().filter(|_| {
-            self.psx_mode.get()
-                && self.gte_sat.get()[0] > 0.0
-                && self.overworld_curve_bias.get() == 0.0
-        })
+        self.gte_camera
+            .get()
+            .filter(|_| self.psx_mode.get() && self.gte_sat.get()[0] > 0.0)
     }
 
     /// The field ground's depth rule: `None` (the default) draws a bucketed
@@ -1535,6 +1533,9 @@ impl Renderer {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
         if let Some(surface) = &self.surface {
+            // Not beside a pipeline compile on a driver that faults on it
+            // (`pipes::driver_lock`).
+            let _driver = super::pipes::driver_lock();
             surface.configure(&self.device, &self.config);
         }
         let (w, h) = self.target_size();

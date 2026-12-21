@@ -509,3 +509,8 @@ The seats land on the caller's frame, as [Gilium's and Juggernaut's](notes-summo
 The salmon fades of arms 3..5 spawn inside the part walk, which runs after the pass has ticked its fade actors. Each therefore first steps and first draws on the next pass, the frame after the HP falls (`ScreenFxState::module_fades_next_pass`). Added at once, the flash would come up a pass ahead of retail's on all three sweeps: the film's arms 11, 14 and 18 read `.992` / `.983` / `.992` with the delay and `.961` / `.955` / `.947` without.
 
 Each arm is held to the module image by the [differential](../../tooling/retail-kernel-differential.md). The cast's [film](../../tooling/cast-sequence-oracle/seru-set.md#evil-seru-magic) reads `.788` with the calls run and `.672` without. Grade `disassembly`.
+
+### Sky under the white fade
+
+On arm 28's first pass, shown at vsync `4488`, Cort's Mystic Shield sphere is still where his last draw put him. The arm moves him from his hidden seat to `(0, 0, 944)`, but the sphere copies his stored position trio ahead of the draw that updates it, so it stands at `(5, -1100, 1036)` for one pass and its additive faces (page `0x36`) miss the shot. The sky therefore reads `30` on that frame and `31` on the next. The port reads the same stored trio through `World::battle_display_trio` ([the shield](camera.md)). Grade `disassembly` + `capture`.
+

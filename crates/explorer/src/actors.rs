@@ -11,9 +11,12 @@
 use anyhow::{Context, Result, anyhow, bail};
 use legaia_actor_formats::battle_char_assembly::{self as bca, loadout};
 use legaia_actor_formats::monster_archive::{self, MonsterAnimation, PartPose};
+use legaia_disc_audit::formation_census::{self, FormationCensus};
 use legaia_font::cell_text::{display_name, level_mark};
 use legaia_game_tables::equip_stats::EquipStatTable;
 use legaia_game_tables::item_names::ItemNameTable;
+use legaia_game_tables::spell_names::SpellNameTable;
+use legaia_game_tables::steal_table::StealTable;
 
 use crate::Library;
 use crate::raster::Model;
@@ -31,7 +34,7 @@ pub struct Clip {
 }
 
 impl Clip {
-    fn from_anim(label: String, a: &MonsterAnimation) -> Option<Self> {
+    pub(crate) fn from_anim(label: String, a: &MonsterAnimation) -> Option<Self> {
         if a.frame_count == 0 || a.part_count == 0 {
             return None;
         }
@@ -72,6 +75,66 @@ pub struct MonsterRow {
     /// The element badge the name plaque wears, by name (`Fire`, ...).
     pub badge: Option<&'static str>,
     pub hp: u16,
+    /// What the enemy fights with and leaves behind.
+    pub facts: MonsterFacts,
+}
+
+/// A monster's stats as fought and its rewards: what the site's bestiary
+/// lists beside the model.
+#[derive(Debug, Clone, Default)]
+pub struct MonsterFacts {
+    pub mp: u16,
+    /// `[AGL, ATK, UDF, LDF, INT, SPD]` as the battle loader installs them
+    /// ([`monster_archive::MonsterRecord::battle_stats_for`]): the USA build
+    /// boosts four of them, every other build copies the record.
+    pub stats: [u16; 6],
+    /// The boost profile [`Self::stats`] took: a boss fight's (no running
+    /// away) or a random encounter's. `None` on a build without the boost.
+    pub scripted: Option<bool>,
+    pub exp: u16,
+    pub gold: u16,
+    /// The item it drops and the one the Evil God Icon steals, each with its
+    /// chance in percent.
+    pub drop: Option<(String, u8)>,
+    pub steal: Option<(String, u8)>,
+    /// The magic attacks it casts by name.
+    pub magic: Vec<String>,
+}
+
+impl MonsterFacts {
+    /// Whether an item or attack of this monster's is called `q`
+    /// (lower case).
+    pub fn mentions(&self, q: &str) -> bool {
+        self.drop
+            .iter()
+            .chain(&self.steal)
+            .map(|(n, _)| n)
+            .chain(&self.magic)
+            .any(|n| n.to_lowercase().contains(q))
+    }
+
+    /// The stat line: `MP 20  ATK 17  UDF 25 ...`.
+    pub fn stat_line(&self) -> String {
+        let [agl, atk, udf, ldf, int, spd] = self.stats;
+        format!(
+            "MP {}   ATK {atk}   UDF {udf}   LDF {ldf}   INT {int}   SPD {spd}   AGL {agl}",
+            self.mp
+        )
+    }
+
+    /// The reward line: what a win pays, then the items and the attacks.
+    pub fn reward_line(&self) -> String {
+        let mut parts = vec![format!("{} Exp, {} Gold", self.exp, self.gold)];
+        let item = |what: &str, i: &Option<(String, u8)>| {
+            i.as_ref().map(|(n, pct)| format!("{what} {n} ({pct}%)"))
+        };
+        parts.extend(item("drops", &self.drop));
+        parts.extend(item("steal", &self.steal));
+        if !self.magic.is_empty() {
+            parts.push(format!("casts {}", self.magic.join(", ")));
+        }
+        parts.join(" - ")
+    }
 }
 
 /// The element badges of the name plaque, in escape-letter order (`^A` ..
@@ -84,18 +147,71 @@ pub const BADGE_NAMES: [&str; 8] = [
 pub fn monster_rows(lib: &Library) -> Result<Vec<MonsterRow>> {
     let entry = entry(lib, MONSTER_ARCHIVE_ENTRY)?;
     let mark = level_mark(lib.exe.as_deref());
+    let names = lib.executable().ok().and_then(|b| {
+        ItemNameTable::from_exe(&b, lib.exe.as_deref().unwrap_or(crate::library::USA_EXE))
+    });
+    let usa_view = lib.usa_executable().ok();
+    let steals = usa_view.as_deref().and_then(StealTable::from_scus);
+    let spells = usa_view.as_deref().and_then(SpellNameTable::from_scus);
+    let census = lib.is_usa().then(|| fight_census(lib));
+    let item = |id: u8, pct: u8| {
+        (id != 0 && pct != 0).then(|| {
+            let name = names.as_ref().and_then(|t| t.name(id));
+            let name = name.map_or_else(|| format!("item {id}"), |n| display_name(n, mark));
+            (name, pct)
+        })
+    };
     Ok(monster_archive::records(&entry)?
         .into_iter()
         .filter(|r| !r.name.trim().is_empty())
-        .map(|r| MonsterRow {
-            id: r.id,
-            name: display_name(&r.name, mark),
-            badge: r
-                .plaque_badge
-                .and_then(|b| BADGE_NAMES.get(b as usize).copied()),
-            hp: r.hp,
+        .map(|r| {
+            let scripted = census
+                .as_ref()
+                .map(|c| c.rows_for(r.id as u8).default_scripted());
+            MonsterRow {
+                id: r.id,
+                name: display_name(&r.name, mark),
+                badge: r
+                    .plaque_badge
+                    .and_then(|b| BADGE_NAMES.get(b as usize).copied()),
+                hp: r.hp,
+                facts: MonsterFacts {
+                    mp: r.mp,
+                    stats: scripted.map_or(r.stats, |s| r.battle_stats_for(s)),
+                    scripted,
+                    exp: r.exp,
+                    gold: r.gold,
+                    drop: item(r.drop_item, r.drop_chance_pct),
+                    steal: steals
+                        .as_ref()
+                        .and_then(|t| t.entry(r.id))
+                        .and_then(|e| item(e.item_id, e.chance_pct)),
+                    magic: r
+                        .magic_attacks
+                        .iter()
+                        .filter_map(|&id| spells.as_ref()?.name(id))
+                        .map(|n| display_name(n, mark))
+                        .collect(),
+                },
+            }
         })
         .collect())
+}
+
+/// Which fights each monster is met in, over every scene's formation rows
+/// (the site's bestiary reads the same census).
+fn fight_census(lib: &Library) -> FormationCensus {
+    use rayon::prelude::*;
+    let mans: Vec<Vec<u8>> = (0..lib.entries.len())
+        .into_par_iter()
+        .filter_map(|pos| lib.entry_bytes(pos).ok())
+        .flat_map_iter(|b| formation_census::scene_mans(&b))
+        .collect();
+    let mut census = FormationCensus::default();
+    for man in &mans {
+        census.fold_man(man);
+    }
+    census
 }
 
 /// Monster `id`, textured the way the battle loader places it in slot 0.

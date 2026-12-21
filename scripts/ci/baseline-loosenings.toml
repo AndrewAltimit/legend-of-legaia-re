@@ -3507,3 +3507,36 @@ changes = [
   ["counts/bundle/gzip_bytes", 7987149, 8068294],
   ["counts/bundle/play_gzip_bytes", 5820756, 5898660],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Bisected commit by commit. The overworld rise came from 06933a0b0 (+130 allocations a frame, each posed effect object copied its rest corners); c53e93554 shares them instead and takes back all but about 1%, which 6c334aff0 (one walk order across emitters) and smaller steps account for. The fight's and the cast's +3 allocations a frame are c42a83269, whose cues follow the seats. The bundles grow by about 50 KB gzip each with the engine and render code the pages share with the window; no data was added. The browser's wasm bytes a frame for the cast and the overworld rise 0.5 to 0.6% with the same code, and the scripted retail fight draws 0.1 more GL calls a frame because the fight's timing moved; neither was attributed to one commit."
+changes = [
+  ["counts/browser/battle/retail/gl_draws_per_frame", 22.82, 22.92],
+  ["counts/browser/cast/enhanced/wasm_bytes_per_frame", 48527, 48777],
+  ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 31560, 31770],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 34218, 34423],
+  ["counts/bundle/gzip_bytes", 8068294, 8116133],
+  ["counts/bundle/play_gzip_bytes", 5898660, 5949920],
+  ["counts/native/battle/enhanced/allocs_per_frame", 646.2, 651.4],
+  ["counts/native/battle/retail/allocs_per_frame", 554.6, 557.8],
+  ["counts/native/summon_cast/retail/allocs_per_frame", 554.5, 557.8],
+  ["counts/native/world_map/enhanced/alloc_kb_per_frame", 691.3, 703.0],
+  ["counts/native/world_map/enhanced/allocs_per_frame", 957.2, 967.2],
+  ["counts/native/world_map/retail/alloc_kb_per_frame", 623.0, 634.3],
+  ["counts/native/world_map/retail/allocs_per_frame", 882.0, 891.7],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A seating change, not an engine change: bisected to 5969245fa, which seats stills on the displayed pass. On this patched-disc still the camera stands one orbit step off retail's both before and after that commit (yaw 807 against 799); the displayed pass shows more of the difference."
+changes = [
+  ["states/battle_vahn_tri_somersault_super/image", 0.994, 0.989],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "0265913c7 keys a vertical blank's notes in the blank itself, as the console's handler does, which moves this battle's cast notes against the recording. The cast's whole score holds; its core correlation falls 0.0065."
+changes = [
+  ["states/evil_medallion_rage_battle/cast_core_corr", 0.9928, 0.9863],
+]

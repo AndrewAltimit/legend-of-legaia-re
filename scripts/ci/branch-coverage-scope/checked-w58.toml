@@ -28,7 +28,7 @@ reason = "The shatter primitive's packet emit after its RTPT: the switch on the 
 entry = "0x80029DD8"
 range = "0x8002A4E4..0x8002A4E4"
 verdict = "unported"
-reason = "The shatter primitive's OT link window (AVSZ3's OTZ in 0xA1..0x3FFF, sltiu at 0x8002A4E0): render_kernels::shatter returns vertices only and nothing in the port applies this window to a shattered triangle, so it has no counterpart (port gap)"
+reason = "The shatter primitive's OT link window (AVSZ3's OTZ in 0xA1..0x3FFF, sltiu at 0x8002A4E0). The port applies it to battle parts (shatter::shard_in_depth_window, called from effect_draws::shards_in_window_by); a battle body's and a field actor's shards are not windowed, which shows only on a triangle nearer the eye than SZ 645."
 
 [[arm]]
 entry = "0x801CF388"

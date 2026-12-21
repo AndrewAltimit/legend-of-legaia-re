@@ -51,8 +51,9 @@ pub(crate) fn seru_side_effect_cmd(input: &Path, json: bool) -> Result<()> {
 
 /// `formation-census --flagged-rows`: every formation row whose scripted-fight
 /// header byte is non-zero, keyed by entry and row index. With `random`
-/// (`--random-rows`), every row a rate-`> 0` region can roll instead.
-pub(crate) fn formation_flagged_rows_cmd(input: &Path, random: bool) -> Result<()> {
+/// (`--random-rows`), every row a rate-`> 0` region can roll instead; with
+/// `all` (`--all-rows`), every row.
+pub(crate) fn formation_rows_cmd(input: &Path, random: bool, all: bool) -> Result<()> {
     use legaia_scene_formats::man_section;
     let mut paths: Vec<_> = std::fs::read_dir(input)?
         .filter_map(|e| e.ok())
@@ -95,7 +96,9 @@ pub(crate) fn formation_flagged_rows_cmd(input: &Path, random: bool) -> Result<(
             }
             for (i, f) in man_section::formation_records(body, &sec).enumerate() {
                 let Some(f) = f else { continue };
-                let keep = if random {
+                let keep = if all {
+                    true
+                } else if random {
                     rollable.get(i).copied().unwrap_or(false)
                 } else {
                     f.header_bytes[0] != 0

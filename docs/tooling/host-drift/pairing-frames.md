@@ -167,6 +167,23 @@ first. The same `200` replays then all end cleanly. A subcommand that opens no w
 from `main`. Legaia Explorer and the asset viewer draw through `eframe` with no engine renderer;
 Explorer's Play button runs the game window as a child process, which takes the fix above.
 
+### Two threads in the driver at once
+
+A start can die before it exits as well, about once in a thousand on the GB10's NVIDIA driver
+with the warm-up running: a warm-up thread faults in `libnvidia-glcore` inside
+`vkCreateGraphicsPipelines` while a second thread is in the driver too, another warm-up thread
+creating a pipeline or the main thread making the window's swapchain (`Renderer::resize`). A
+stand-alone program that only builds the renderer and lets its four warm-up threads run shows
+the same fault at the same rate, so nothing in the game takes part.
+
+On an NVIDIA adapter every pipeline is therefore created under one lock, which a surface
+configure takes as well (`pipes::driver_lock`; `LEGAIA_DIAG_PIPELINE_SERIAL` overrides it). The
+warm-up threads parse the shader modules in parallel before they start on the pipelines, but
+nearly all of a pipeline's build is the driver's compile, so one at a time a cold warm-up runs
+several times longer. The desktop game keeps a `VkPipelineCache` in the user's cache directory
+for that reason (`launcher::pipeline_cache_dir`), and a start after the first finds its
+pipelines there.
+
 <a id="a-native-child-that-hangs-before-its-window-maps"></a>
 
 ## Native process that hangs at startup

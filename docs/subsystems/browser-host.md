@@ -297,15 +297,18 @@ band under the picture instead, START and SELECT between the shoulders: over a
 picture that small its shoulder buttons covered the party's HP readout and its
 D-pad and face buttons a third of the scene. On a phone on its side it reaches out
 into the columns beside the picture, SELECT and START in their top corners. Any
-other screen, and fullscreen, keeps it over the picture, except while the boot title
+other screen keeps it over the picture, except while the boot title
 runs: the title and its handoffs (the New Game rules, Continue, Options) draw tabs
 along the top and a help line and key hint along the foot, so the wrap carries
 `pad-band` and the pad takes the band under the picture. A phone on its side fills
 its height with the picture and a band would be off the screen, so there the title's
-pad is cut to the side columns. In fullscreen it takes the letterbox: down both sides of
+pad is cut to the side columns. In fullscreen it takes the letterbox on every
+screen that leaves one (the page measures it and sets `pad-room`): down both sides of
 a screen at least twice as wide as tall, the band under the picture on one at
-least five thirds as tall as wide; a screen near 4:3 has none and keeps it over
-the picture. The rules screen's Back / Begin bar is laid over the letterbox there
+least five thirds as tall as wide. A wide picture that fills the screen, or a
+screen near 4:3, has none and keeps the pad over the picture. While the picture
+holds the focus a touch on it or on the pad neither scrolls nor zooms the page
+(`touch-action: none`); a tap outside it gives the page its scrolling back. The rules screen's Back / Begin bar is laid over the letterbox there
 too: as a flex item under the wrap it pushed the picture's top, tabs and all, off
 the screen.
 
@@ -1236,7 +1239,7 @@ instead of the scene's and are routed to the characters page
 (`special_count`). Off-map "hidden" spawns are script-gated story actors,
 fully resolvable, so they *are* listed - flagged `conditional`.
 
-### Conversation trees (`npc_dialog`)
+### Conversation trees (`engine-scene::npc_dialog`)
 
 `field_npc_dialog_tree_json(catalog_idx)` is the actor's whole conversation,
 not the one line the card shows. The walk is the field kernel's
@@ -1263,7 +1266,8 @@ script the dialog SM `FUN_80039B7C` would run:
   instruction the decoder cannot size ends its path as `undecoded`, never
   guessed past.
 
-`npc_dialog::tree_json` renders it, decoding lines in the browser from the
+`npc_dialog::tree_json` renders it (`npc_dialog::outline` is the same tree as
+Explorer's indented lines), decoding lines in the browser from the
 loaded disc (`0xC1` default party names, `0xC2` / `0xC3` / `0xC4` item and
 spell names from the disc's SCUS tables). Retail stores no speaker per line:
 an actor's own pages are that actor's, and the page labels only balloons and

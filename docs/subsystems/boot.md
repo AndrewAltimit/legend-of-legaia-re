@@ -1341,6 +1341,12 @@ holds it and the renderer to retail call by call), driven on the world by
 `World::party.party_names`) and rendered through
 [`legaia_engine_ui::menu::screens::name_entry`](../../crates/engine-ui/src/menu/screens/name_entry.rs).
 
+- The field's frame runs on around the prompt, and its driver `FUN_80016B6C`
+  drains the cue ring, so the prompt's cues sound at once: `0x21` for a step,
+  `0x20` for a letter, a deletion, Start, Select or Yes, `0x37` for No, `0x23` for
+  Select on an empty name. The port routes the ring and steps the audio frame on
+  each prompt tick, on both hosts (`BootSession::step_name_entry_frame`); a retail
+  film's eighteen cues all sound within three vsyncs of it *(capture)*.
 - It is reached by executing the scene's own bytecode. The `town01` entry
   installs P2[3] as a spawned cutscene timeline: on the natural chain arrival via
   the walk-on tile trigger at `(0x1D, 0x5B)`, or on the intro skip via

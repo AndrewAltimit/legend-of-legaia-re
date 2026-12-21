@@ -164,7 +164,7 @@ entry = "0x801DB21C"
 image = "85f14627e5960000"
 range = "0x801DB29C..0x801DB29C"
 verdict = "unported"
-reason = "PROT 0899 shop buy list, step 1: hold until the window walker's slide latch _DAT_8007BB80 clears, then arm list mode 1; the port's list has no slide latch to wait on."
+reason = "PROT 0899 shop buy list, step 1: hold until the window walker's slide latch _DAT_8007BB80 clears, then arm list mode 1. The port's latch is MenuState::session_slide_lock (menu_slide_lock), which the shop's pad gate reads ahead of the screen rather than inside its step"
 
 [[arm]]
 entry = "0x801E1C1C"

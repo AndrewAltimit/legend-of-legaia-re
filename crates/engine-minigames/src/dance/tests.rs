@@ -423,13 +423,6 @@ fn legacy_judge_wrapper_folds_the_events() {
 }
 
 #[test]
-fn step_mark_spawns_at_the_grid_cell() {
-    let s = step_mark_effect_spawn(20, 15, 7);
-    assert_eq!((s.x, s.y), (160, 120));
-    assert_eq!((s.scale, s.sprite_id), (0x1000, 7));
-}
-
-#[test]
 fn score_glyph_u_steps_eight_texels_per_thousand() {
     assert_eq!(score_thousands_glyph_u(0), -0x30);
     assert_eq!(score_thousands_glyph_u(999), -0x30);
@@ -548,19 +541,6 @@ fn the_tier_sting_is_outside_the_random_space() {
     for r in 0..STING_RANDOM_VARIANTS {
         assert_ne!(dance_hit_sting_voices(r)[0].tone, a.tone);
     }
-}
-
-#[test]
-fn good_banner_places_banner_centre_and_stars_symmetric() {
-    let s = good_banner_spawn(0x0abc);
-    assert_eq!(s.weight, 0x0abc);
-    assert_eq!(s.banner.sprite_id, 0xb);
-    assert_eq!((s.stars[0].sprite_id, s.stars[1].sprite_id), (0x16, 0x16));
-    // The two stars flank the banner symmetrically (0x38 either side, then
-    // the shared <<3 spawn convention).
-    let (bx, lx, rx) = (s.banner.x, s.stars[0].x, s.stars[1].x);
-    assert_eq!(rx - bx, bx - lx);
-    assert_eq!(bx, 0xa0 << 3);
 }
 
 #[test]
@@ -922,6 +902,26 @@ fn the_rival_hud_rows_are_gated_off_by_default() {
     }));
 }
 
+/// The HUD driver runs ahead of the clock's store (`0x801CFFA0` against
+/// `0x801D0034..0x801D0094`), so a track shows the phase the frame before left.
+#[test]
+fn the_beat_track_draws_the_phase_ahead_of_the_clock() {
+    let mut g = DanceGame::new(chart(), false);
+    g.advance(4);
+    let before = g.phase;
+    g.advance(4);
+    assert_eq!(g.phase, before + 4 * PHASE_PER_DELTA);
+    let first_note = g.beat_track_emits(0, 120, 192)[3].x;
+    assert_eq!(
+        i32::from(first_note),
+        dance_beat_track_note_x(120, 0, before % BEAT_PERIOD)
+    );
+    assert_ne!(
+        i32::from(first_note),
+        dance_beat_track_note_x(120, 0, g.phase % BEAT_PERIOD)
+    );
+}
+
 /// The HUD frame's **presentation** is the engine's, not a host's: which
 /// rows exist, at which 320x240 seats, in which pen. It used to live
 /// inside the native window's dance block, so the browser play page drew
@@ -1040,52 +1040,70 @@ fn the_groovy_spin_raises_the_clip_drive_flag() {
 
 // ---------------------------------------------------------- sprite parts
 
-#[test]
-fn a_closed_chain_spawns_the_banner_parts_and_they_emit() {
+/// A part program in the retail banners' shape: fade in at `0x2000`, three
+/// full draws, fade out, retire.
+fn banner_program() -> Vec<u16> {
+    let draw = |n| [0x0018, n, 0x0020, 2, 0, 0x0009, 0, 0x0019];
+    let mut w = vec![0xFFFF, 0, 0x000C, 0, 0, 0, 0, 0, 0x000D, 0x0400, 0x000F, 0];
+    w.extend(draw(4));
+    w.extend([0x000D, 0]);
+    w.extend(draw(3));
+    w.extend([0x000D, 0xFC00]);
+    w.extend(draw(4));
+    w.push(0x0008);
+    w
+}
+
+fn game_with_banners() -> DanceGame {
     let mut g = game();
+    let p = banner_program();
+    g.banner_programs = Some(BannerPrograms {
+        miss: p.clone(),
+        banner: p.clone(),
+        star_left: p.clone(),
+        star_right: p,
+    });
+    g
+}
+
+#[test]
+fn a_closed_chain_seats_the_good_banner_and_its_stars() {
+    let mut g = game_with_banners();
     assert!(g.sprite_parts().is_empty());
     // Lane 0 closes its chain on the first matched note.
     let ev = g.press(DanceDir::A);
     assert!(matches!(ev, DanceEvent::Sequence { .. }), "{ev:?}");
-    // The banner + its two stars, spawned by the rules engine itself.
     assert_eq!(g.sprite_parts().len(), 3);
-    let frames = g.sprite_part_emits();
-    assert_eq!(frames.len(), 3);
-    // The banner sits at screen centre: `0xa0 << 3` spawned, `>> 3` back
-    // out again by the emit dispatch.
-    match frames[0].emit {
-        SpritePartEmit::Shadowed { x, y, flags } => {
-            assert_eq!((x, y), (0xa0, 0x90));
-            assert_eq!(flags, [0xb | 0x400, 0xb | 0x800]);
+    let mut seen = Vec::new();
+    for _ in 0..120 {
+        g.advance(1);
+        let frames = g.sprite_part_emits();
+        if let Some(f) = frames.first() {
+            let widgets: Vec<_> = frames.iter().map(|f| f.sprite).collect();
+            assert_eq!(widgets, [0x0B, 0x16, 0x16]);
+            match f.emit {
+                SpritePartEmit::Shadowed { x, y, flags } => {
+                    assert_eq!((x, y), (0xA0, 0x90));
+                    assert_eq!(flags, [0x0B | 0x400, 0x0B | 0x800]);
+                }
+                other => panic!("a part takes the shadowed arm, got {other:?}"),
+            }
+            seen.push(f.fade);
         }
-        other => panic!("a part takes the shadowed arm, got {other:?}"),
     }
-    // A fresh part spawns at the top of the ramp, so the prologue's `>> 4`
-    // + clamp puts it at full weight; `advance` decays it from there. The
-    // clamp is why the hold runs long and the fade is the tail: the weight
-    // only leaves 0xFF once `+0x78` drops below `0xFF << 4`.
-    assert!(frames.iter().all(|f| f.fade == 0xFF), "{frames:?}");
-    let hold = (u32::from(crate::minigame_actor::BEAT_FADE_CEILING) - 0xFF0) / PART_AGE_STEP;
-    g.advance(hold);
-    assert!(g.sprite_part_emits().iter().all(|f| f.fade == 0xFF));
-    g.advance(4);
-    let mid = g.sprite_part_emits();
-    assert!(
-        mid.iter().all(|f| f.fade > 0 && f.fade < 0xFF),
-        "the fade weight must track the part's age, got {mid:?}"
-    );
+    // Up, held at full weight, down again, and gone.
+    assert!(seen.contains(&0xFF), "{seen:?}");
+    assert!(seen.first() < Some(&0xFF) && seen.last() < Some(&0xFF));
+    assert!(g.sprite_parts().is_empty(), "the parts retire");
 }
 
 #[test]
-fn sprite_parts_retire_when_the_fade_runs_out() {
-    let mut g = game();
-    g.press(DanceDir::A);
-    assert_eq!(g.sprite_parts().len(), 3);
-    let frames_to_zero = u32::from(crate::minigame_actor::BEAT_FADE_CEILING) / PART_AGE_STEP;
-    for _ in 0..frames_to_zero {
-        g.advance(1);
-    }
-    assert!(g.sprite_parts().is_empty(), "{:?}", g.sprite_parts());
+fn a_wrong_press_seats_the_miss_banner_alone() {
+    let mut g = game_with_banners();
+    let ev = g.press(DanceDir::B);
+    assert_eq!(ev, DanceEvent::Miss);
+    assert_eq!(g.sprite_parts().len(), 1);
+    assert_eq!(g.sprite_parts()[0].probe().0, 0x0A);
 }
 
 #[test]
@@ -1103,14 +1121,9 @@ fn the_fade_prologue_collapses_above_the_ceiling() {
 
 #[test]
 fn the_emit_dispatch_rounds_a_negative_pair_toward_zero() {
-    let mut g = game();
-    g.press(DanceDir::A);
-    // Park a part on a negative component so the round-toward-zero shift
-    // is exercised through the live record.
-    g.parts.actors_mut()[0].pos = [-1, 0x40, 0];
-    match g.sprite_part_emits()[0].emit {
+    match sprite_part_emit(2, -1, 0x40, 0x0B) {
         SpritePartEmit::Shadowed { x, y, .. } => assert_eq!((x, y), (0, 8)),
-        other => panic!("a part takes the shadowed arm, got {other:?}"),
+        other => panic!("mode 2 is the shadowed arm, got {other:?}"),
     }
 }
 

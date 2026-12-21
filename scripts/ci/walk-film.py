@@ -128,6 +128,7 @@ def main():
             env["LEGAIA_RC_WALK_RUN"] = "1"
         if a.audio:
             env["LEGAIA_RC_WALK_AUDIO"] = "1"
+            env["LEGAIA_SEAT_SCORE_FILM"] = "1"
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target" / "release-test" / "legaia-engine"
         lane_guards.require_oracles(exe, "walk-film")
         subprocess.run(
@@ -158,9 +159,12 @@ def main():
     report_actors(out, a.frames)
     cues = report_cues(out)
     music = report_music(out)
+    levels = report_levels(out) if a.audio else None
+    score = report_score(out) if a.audio else None
     if a.json:
         Path(a.json).write_text(json.dumps({"state": a.label, "pad": a.pad, "frames": a.frames,
-                                            "cues": cues or [], "music": music or []}, indent=1) + "\n")
+                                            "cues": cues or [], "music": music or [],
+                                            "levels": levels, "score": score}, indent=1) + "\n")
     return 0
 
 
@@ -339,6 +343,83 @@ def report_music(out, window=90):
         print("  engine fired: " + " ".join(f"{t}:{val}" for t, val in fired))
     print(f"music: paired {n_pair}, retail-only {n_miss}, engine-only {len(extra)}")
     return rows
+
+
+def report_levels(out, window=6):
+    """The placed emitters' voice volumes, vsync by vsync: each retail row's
+    `voice:left:right` against the engine's nearest within `window` vsyncs (the
+    two sides' passes open up to a frame step apart). `None` where either film
+    has no level column, an older recording's."""
+    film, eng = out / "walk_film.csv", out / "engine.csv"
+    if not (film.exists() and eng.exists()):
+        return None
+    rr, er = read(film), read(eng)
+    if not rr or "av" not in rr[0] or not er or "av" not in er[0]:
+        return None
+    levels = lambda r: {int(v): (int(a), int(b)) for v, a, b in
+                        (t.split(":") for t in str(r["av"]).split(";") if t.count(":") == 2)}
+    engine, until = {r["tick"]: levels(r) for r in er}, field_end(rr)
+    scored = alike = widest = silent = 0
+    seen = set()
+    for r in rr:
+        if until is not None and r["vsync"] >= until:
+            break
+        for voice, pair in levels(r).items():
+            scored += 1
+            seen.add(pair)
+            near = [engine[t][voice] for t in range(r["vsync"] - window, r["vsync"] + window + 1)
+                    if voice in engine.get(t, {})]
+            if not near:
+                silent += 1
+                continue
+            off = min(max(abs(a - pair[0]), abs(b - pair[1])) for a, b in near)
+            alike += off == 0
+            widest = max(widest, off)
+    print(f"emitter levels: {scored} voice rows over {len(seen)} levels, {alike} alike, widest {widest} of 16256, "
+          f"{silent} with no engine voice")
+    return {"rows": scored, "levels": len(seen), "alike": alike, "widest": widest, "silent": silent}
+
+
+def report_score(out, window=180):
+    """The score's read offset, retail's `f_off` against the engine's `s_off`:
+    for every vsync retail's cursor moves on while its source plays, how far
+    off the engine's reaches the same event. `None` on an engine film with no
+    offset column. A score that a menu holds, or that starts over, shows as a
+    lag that steps; `stop`s and `attach`es are the music edges' own rows."""
+    film, eng = out / "walk_film.csv", out / "engine.csv"
+    if not (film.exists() and eng.exists()):
+        return None
+    rr, er = read(film), read(eng)
+    if not rr or "f_off" not in rr[0] or not er or "s_off" not in er[0]:
+        return None
+    until, at, prev = field_end(rr), {}, None
+    for r in er:
+        if r["playing"] == 1 and r["s_off"] != prev:
+            at.setdefault(r["s_off"], []).append(r["tick"])
+        prev = r["s_off"] if r["playing"] == 1 else None
+    moves = lags = missing = 0
+    worst, shown, last = 0, [], None
+    prev = None
+    for r in rr:
+        if until is not None and r["vsync"] >= until:
+            break
+        play = bool(r["f_open"]) and r["f_flags"] > 0 and bool(r["f_flags"] & 1) and r["f_off"] >= 0
+        if play and prev is not None and r["f_off"] != prev:
+            moves += 1
+            near = [t - r["vsync"] for t in at.get(r["f_off"], []) if abs(t - r["vsync"]) <= window]
+            if near:
+                lag = min(near, key=abs)
+                lags += 1
+                worst = max(worst, abs(lag))
+                if last is None or abs(lag - last) > 2:
+                    shown.append(f"{r['vsync']}:{lag:+d}")
+                last = lag
+            else:
+                missing += 1
+        prev = r["f_off"] if play else None
+    print(f"score position: {moves} moves, {lags} reached by the engine, widest lag {worst}, "
+          f"{missing} never reached; lag at " + (" ".join(shown) or "-"))
+    return {"moves": moves, "reached": lags, "widest": worst}
 
 
 def cue_pushes(film):

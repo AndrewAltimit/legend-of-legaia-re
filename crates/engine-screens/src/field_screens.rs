@@ -232,22 +232,35 @@ pub fn passive_hud_icons(
 /// The badge column's icons as surface-pixel text draws, through the stage
 /// transform `(stage_origin, stage_scale)`.
 ///
-/// The icon ids `0x47..=0x4D` name cells of the field pictogram bank
-/// (`FUN_8002C488`), which neither host has a sprite atlas for, so each draws
-/// as the same gold ASCII stand-in the menu painters' pictograms use.
+/// Each icon is its record's cell off the system-UI sheet (`FUN_8002C488`,
+/// codes `0x47..=0x4D`), which the menu font carries as a sprite cell; a font
+/// with no cells attached draws a gold `*` in its place. No two icons of
+/// one column overlap.
 pub fn passive_hud_text_draws(
     font: &legaia_font::Font,
     icons: &[legaia_engine_field::field_passive_hud::HudIcon],
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<legaia_engine_ui::TextDraw> {
+    use legaia_engine_field::field_passive_hud::icon::STACK_A;
+    use legaia_font::sprite_cell_ids::FIELD_BADGE;
     let mut out = Vec::new();
     for i in icons {
-        let mut draws = legaia_engine_ui::text_draws_for(
-            &font.layout_ascii("*"),
-            (i.x, i.y),
-            legaia_engine_ui::MENU_TEXT_GOLD,
-        );
+        let cell =
+            i.id.checked_sub(STACK_A)
+                .and_then(|n| font.sprite_cell(FIELD_BADGE + u16::from(n)));
+        let mut draws = match cell {
+            Some(c) => vec![legaia_engine_ui::TextDraw {
+                dst: (i.x, i.y, c.w, c.h),
+                src: (c.atlas_x, c.atlas_y, c.w, c.h),
+                color: [1.0; 4],
+            }],
+            None => legaia_engine_ui::text_draws_for(
+                &font.layout_ascii("*"),
+                (i.x, i.y),
+                legaia_engine_ui::MENU_TEXT_GOLD,
+            ),
+        };
         legaia_engine_ui::scale_stage_text_draws(&mut draws, stage_origin, stage_scale);
         out.extend(draws);
     }
@@ -301,13 +314,16 @@ pub fn field_party_hud_rearm(
 /// d-pad of the word the world was handed this tick (`World::input` - not a
 /// host's held keys, which would keep the HUD hidden while the world itself
 /// was fed a neutral pad), the player's position for the stationary compare,
-/// and the host's `suppressed` answer and projected stage `y`.
+/// and the host's `suppressed` answer and projected stage `y`. A live
+/// countdown clock takes the projection's place: its actor on the list forces
+/// the low row (`0x801D0F28..0x801D0F58`), clear of the clock.
 pub fn field_party_hud_tick(
     hud: &mut legaia_engine_field::world_map_panel_host::FieldPartyHud,
     world: &World,
     suppressed: bool,
     projected_y: Option<i16>,
 ) {
+    let projected_y = projected_y.filter(|_| world.battle.escape_timer_actor.is_none());
     let view_mode = legaia_engine_world_views::world_map_panel_host::field_hud_view_mode(world);
     let pad = legaia_engine_field::world_map_panel_host::packed_pad(world.input.pad());
     let player_pos = world
@@ -349,10 +365,9 @@ pub fn field_party_hud_note_cost(
 /// The field overlay's own stage windows that ride the shop-family overlay
 /// group, in the retail 320x240 stage: the end-of-game records screen at the
 /// engine's pen (op-`0x49` sub-op `0xC`, handler slot `0x33`,
-/// `FUN_801EDF00`), then the floor window (sub-op 4, slot `0x23` - the Uru
-/// Mais warp pads) and the code lock (sub-op 2, slot `0x21` - doman's password
-/// door) through the shared line composition. A host scales the result with
-/// its stage transform.
+/// `FUN_801EDF00`). The floor picker and the code lock are submode panels
+/// ([`crate::submode_panel_draws`]). A host scales the result with its stage
+/// transform.
 pub fn field_window_stage_draws(
     host: &legaia_engine_scene_host::scene_host::SceneHost,
     font: &legaia_font::Font,
@@ -365,17 +380,47 @@ pub fn field_window_stage_draws(
             pen,
         ));
     }
-    let mut floor = host.flag_window_lines();
-    floor.extend(host.code_lock_lines());
-    stage.extend(legaia_engine_ui::text_lines::text_line_draws_for(
-        font,
-        floor
-            .iter()
-            .map(|l| (&l.text[..], i32::from(l.x), i32::from(l.y), l.marked)),
-        [1.0, 1.0, 1.0, 1.0],
-        legaia_engine_ui::text_lines::FLOOR_WINDOW_MARKED_INK,
-    ));
     stage
+}
+
+/// The clock of a scripted countdown (field-VM op `4C D3`: `chitei2`'s
+/// 40-second escape, the Floating Castle's `taiku` runs), in surface pixels.
+/// Empty with no countdown armed, on the passes its tick sits out (a
+/// conversation, a warp, the pad hold after a landing), while the field
+/// overlay that draws it is not resident (a battle, the battle intro, the
+/// map display) and under a host's own full-frame panel (`panel_owns_frame`:
+/// the pause menu, a movie), when the field's actor walk does not run.
+///
+/// Both hosts append it to the party readout, so the widescreen UI layout
+/// places the two with one rule set.
+pub fn countdown_clock_draws(
+    world: &World,
+    font: &legaia_font::Font,
+    chrome: Option<&SaveMenuAtlasRects>,
+    panel_owns_frame: bool,
+    surface_w: u32,
+    surface_h: u32,
+) -> BattleHudDraws {
+    use legaia_engine_field::escape_timer::COUNTDOWN_HUD_POS;
+    let Some((minutes, seconds, hundredths, ink)) = world.battle.escape_timer_hud else {
+        return BattleHudDraws::default();
+    };
+    if panel_owns_frame
+        || !legaia_engine_world_views::world_map_panel_host::field_hud_resident(world)
+    {
+        return BattleHudDraws::default();
+    }
+    let (origin, scale) = legaia_engine_ui::pause_menu::stage_transform(surface_w, surface_h);
+    let (x, y) = COUNTDOWN_HUD_POS;
+    legaia_engine_ui::countdown_clock::countdown_clock_draws_for(
+        font,
+        chrome,
+        (minutes, seconds, hundredths),
+        (i32::from(x), i32::from(y)),
+        ink as u8,
+        origin,
+        scale,
+    )
 }
 
 /// The opening cutscene's narration in the retail 320x240 stage: the

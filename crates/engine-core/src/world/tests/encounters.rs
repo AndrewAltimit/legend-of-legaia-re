@@ -1078,6 +1078,47 @@ fn a_field_track_the_battle_shares_is_reattached_at_the_completion() {
     );
 }
 
+/// A door's last pass keys the old scene's emitters off by voice, resolved
+/// against that scene's own bank, and a door that keeps the music does too.
+#[test]
+fn a_door_releases_the_scenes_emitters() {
+    use legaia_engine_vm::sfx_emitter::EMITTER_RENDER_MODE;
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    // A runtime bank of one row: cue `0x200`, two voices.
+    world.props.stager_bytes = vec![2, 0, 8, 0, 16, 0, 0, 0, 1, 0, 0x3C, 0x22, 6, 0, 0, 0];
+    let mut state = legaia_engine_vm::move_vm::ActorState {
+        move_submode: EMITTER_RENDER_MODE,
+        ..Default::default()
+    };
+    state.set_actor_u32(0xAC, 0x200);
+    state.set_actor_u16(0xB0, 16);
+    state.set_actor_u32(0xB4, 1);
+    world.ambient.fx.push(crate::world::ambient::AmbientPart {
+        record_off: 0,
+        model_sel: 0x4001,
+        reserved: 0,
+        buf: Vec::new(),
+        state,
+        finished: false,
+        cell_fx: None,
+        scroll_fx: Vec::new(),
+        cycler: Default::default(),
+        prev_morph_weights: Vec::new(),
+        last_vm_ops: 0,
+        scroll_fired: false,
+    });
+    world.raise_keep_audio_across_field_init();
+    world.release_scene_emitters();
+    world.ambient.fx.clear();
+    world.release_field_init_voices();
+    assert_eq!(world.take_sfx_voice_stops(), vec![16, 17]);
+    assert!(
+        world.audio.sfx_voice_mutes.is_empty(),
+        "the init's own mutes are behind the kept music's bit"
+    );
+}
+
 /// A positional emitter stops with the other cue voices at the intro's init:
 /// the arm drops its latch without a release, so it keys again after the fight.
 #[test]

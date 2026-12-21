@@ -937,6 +937,28 @@ fn ally_item_cursor_opens_on_the_caster_and_left_steps_the_seat_up() {
         "Right: seat - 1, wrapping"
     );
     assert_eq!(press(&mut world, PadButton::Right), 1);
+
+    // The step's glides stand at flag 1, so the flow dispatches nothing until
+    // they land: on retail a Right tapped every six vsyncs steps the seat
+    // once in twenty or so.
+    assert!(world.battle.battle_command_pad_held());
+
+    // A press parked inside the hold is the next dispatched pass's word.
+    world.set_pad(0);
+    world.settle_battle_pad_hold();
+    world.battle.command_pad_buffer = Some(
+        legaia_engine_battle_menus::battle_input::BattleCommandInput {
+            left: true,
+            ..Default::default()
+        },
+    );
+    world.tick_battle_item_menu();
+    let m = world.battle.item_menu.as_ref().expect("menu still open");
+    assert!(
+        matches!(m.state, InventoryUseState::TargetSelect { cursor, .. } if m.targets[cursor].slot == 2),
+        "the parked Left steps the seat"
+    );
+    assert!(world.battle.command_pad_buffer.is_none());
 }
 
 /// The one-enemy spell cursor opens on the caster's current target when it
@@ -1108,6 +1130,28 @@ fn retail_point_card_cursor_reaches_the_ally_and_strikes_them() {
         world.actors[0].battle.hp_bar_pending, display_before,
         "no readout seed: the bar is left behind live HP"
     );
+}
+
+/// A step that moved the item window's enemy cursor leaves the cancel unread
+/// for the sixteen frames its glide runs (`beq s4,zero` at `0x801D2544`).
+#[test]
+fn the_item_enemy_cursors_cancel_waits_out_a_steps_glide() {
+    use legaia_engine_menus::inventory_use::InventoryUseState;
+    use legaia_engine_system::input::PadButton;
+    let mut world = point_card_world(false);
+    item_press(&mut world, PadButton::Cross);
+    item_press(&mut world, PadButton::Left);
+    assert_eq!(item_cursor(&world), 0, "the step moved");
+    let taken = (1..=24).find(|_| {
+        world.set_pad(0);
+        world.set_pad(PadButton::Circle.mask());
+        world.tick_battle_item_menu();
+        !matches!(
+            world.battle.item_menu.as_ref().map(|m| m.state),
+            Some(InventoryUseState::TargetSelect { .. })
+        )
+    });
+    assert_eq!(taken, Some(16));
 }
 
 /// The fix (default): the picker walks the monster row only; Left from the

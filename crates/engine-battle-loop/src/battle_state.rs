@@ -532,6 +532,10 @@ pub struct BattleState {
     /// (`WorldToggles::enemy_item_cursor_fix` off), built as the picker
     /// opens; `None` off the picker.
     pub item_enemy_ring: Option<legaia_engine_menus::inventory_use::RetailEnemyRing>,
+    /// Frames the item window's enemy cursor (`0x5B`) leaves the cancel
+    /// unread after a step that moved
+    /// ([`legaia_engine_battle::target_picker::STEP_CANCEL_HOLD_FRAMES`]).
+    pub item_cancel_hold: u8,
     /// Active spell submenu for the player-driven battle, opened when the
     /// player picks **Magic** from the command menu. `Some` while the player
     /// browses spells / picks a target (both the action SM and
@@ -1206,6 +1210,10 @@ pub struct BattleState {
     /// beside its decode (`frame_clock::ART_COMMIT_OWN_HBLANKS`), taken by
     /// the pass's push.
     pub sequencer_work: u16,
+    /// The steps the arts queue builder took over the acting member's string
+    /// (`FUN_801EED1C`), until the pass that seeds the action (`0x0C`) pays
+    /// for them.
+    pub queue_build: Option<legaia_art::BuilderWalk>,
     /// The same decodes in PCSX-Redux cycles
     /// (`derived_cost::me_decode_cycles`), for the derived pricing.
     pub me_decode_cycles: u64,
@@ -1213,6 +1221,10 @@ pub struct BattleState {
     /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
     /// the push takes them.
     pub selector_seek_cycles: u64,
+    /// The pass whose own selector sends the seek has paid for it ahead of
+    /// the port's arm (`World::charge_selector_seek_ahead`), which then
+    /// charges no other.
+    pub selector_seek_charged: bool,
     /// The drive has read (a battle clip, a side-band slot) since the
     /// selector last sent a seek: its next seek's commands take the longer
     /// of their two times.
@@ -1238,13 +1250,14 @@ pub struct BattleState {
     /// sweeps over their fitted unit (`frame_clock::leaf_trail_sweep_work`).
     /// A diagnostic.
     pub leaf_terms_diag: (i16, u16, i16),
+    /// The live move-VM parts on the last census-priced pass: what the next
+    /// one ticks, and what its own count over it reads as spawned
+    /// (`crate::grounded_cost::GroundedWorld::ticked`, `spawned`). `None`
+    /// ahead of a fight's first priced pass.
+    pub parts_priced: Option<u16>,
     /// The grounded pricing of the pass [`Self::price_diag`] holds, with its
     /// terms (`crate::grounded_cost::GroundedTerms`), whichever pricing the
     /// push took: a recorder holds each term against retail's own parts.
-    /// The live move-VM parts on the last census-priced pass: what the next
-    /// one's count over it reads as spawned
-    /// (`crate::grounded_cost::GroundedWorld::spawned`).
-    pub parts_priced: u16,
     pub grounded_diag: Option<(
         u16,
         crate::grounded_cost::GroundedTerms,
@@ -1413,7 +1426,7 @@ pub struct BattleState {
     /// walker here and ahead of it in retail (`FUN_8002519C`'s tick walk, then
     /// `jal 0x801E0080` in the draw), so a stager that draws takes these words
     /// first and the walker's are dealt again (`World::tick_summon`).
-    pub walker_mirror_deal: Option<(u32, u32, Vec<u8>)>,
+    pub walker_mirror_deal: Option<(u32, u32, Vec<legaia_engine_vm::effect_vm::MirrorDeal>)>,
     /// Whether this tick's battle pass reached the anim tick's slot (its
     /// root motion and hit walk), which on retail's cadence run after the
     /// pass (`World::tick_battle_anim_pass`).
@@ -1454,6 +1467,11 @@ pub struct BattleState {
     /// `0x80047D20..0x80047E18`), so `World::tick_battle_anim_pass` re-seats
     /// each pushed slot's position once the pass's root motion has run.
     pub ring_pushed: Vec<usize>,
+    /// Where each seat's own cue pushes open in this anim pass's queue of
+    /// sound-ring ops, as `(seat, index)`: a seat's post-commit walk runs
+    /// behind the pass here and inside its own tick in retail, so the pass's
+    /// ops are put back in seat order (`World::seat_order_pass_cues`).
+    pub cue_slices: Vec<(usize, usize)>,
     /// The battle frame (`World::battle_frame_id`) each actor's anim tick
     /// last pushed its pose-history ring on. A commit made outside the tick
     /// ahead of this pass's push (a cast module's bump) finds the previous
@@ -1905,6 +1923,13 @@ pub struct BattleState {
     /// `FUN_80050120` having run ahead of the commit: Melt Spray's arm 2
     /// leaves them at `+0x21C = 1` on a full colour word.
     pub dim_sweep_hold: u64,
+    /// Actor-table bits of the hidden seats such a clip's sweep shows again
+    /// (`+0x21C` from `0xFF` to `0` on the side the cast targets). The words
+    /// stand at zero until the next tint pass, so the frame the module hid
+    /// them on draws none of them and they rise from black the pass after.
+    /// The first mask waits out the tint pass of the commit's own frame, the
+    /// second is the one the next pass shows.
+    pub unhide_sweep: [u64; 2],
     /// The backdrop pair's depth-cue weight `+0x78` (`ctx + 0x106C` /
     /// `+0x1070`, driven in lockstep), `0x1000` = full: ramped by
     /// `World::tick_battle_ambient` through
@@ -2357,6 +2382,7 @@ impl BattleState {
             command: None,
             item_menu: None,
             item_enemy_ring: None,
+            item_cancel_hold: 0,
             spell_menu: None,
             arts_menu: None,
             arts_input: None,
@@ -2481,18 +2507,20 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             selector_seek_cycles: 0,
+            selector_seek_charged: false,
             selector_seek_after_read: false,
             derived_units: None,
             hud_surfaces: None,
             price_diag: None,
             leaf_terms_diag: (-1, 0, 0),
             grounded_diag: None,
-            parts_priced: 0,
+            parts_priced: None,
             shadow_price_due: false,
             shadow_cost: 0,
             push_diag: (0, 0),
             me_decode_work: 0,
             sequencer_work: 0,
+            queue_build: None,
             cast_arm_pass: None,
             pending_frame_step: None,
             pass_frame_cost_due: None,
@@ -2537,6 +2565,7 @@ impl BattleState {
             arts_banner_drawn_level: None,
             hit_commit_rewalk: Vec::new(),
             ring_pushed: Vec::new(),
+            cue_slices: Vec::new(),
             ring_push_frame: Vec::new(),
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),
@@ -2603,6 +2632,7 @@ impl BattleState {
             burn_emit_accum: 0,
             ambient_latch_hold: None,
             dim_sweep_hold: 0,
+            unhide_sweep: [0; 2],
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,

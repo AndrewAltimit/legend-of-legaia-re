@@ -132,7 +132,7 @@ to the ring `DAT_80084098` (`sh s0,0x0(v1)` at `0x800170B8`) before it waits out
 drain stages the cue and does not key it: the cue key-on `FUN_80065034` sets the voice's bit in
 the key-on accumulator `0x801CDB48`, and the next vertical blank's sound tick writes it to the SPU
 at its head (`FUN_80062F98` → `FUN_80065BAC`, `SpuSetKey(1, ..)` at `0x80065F74`; [the steal's
-key-ons](../../reference/open-rev-eng-threads.md#a-real-consoles-frame-cost)). On the steal's
+key-ons](../battle-stage-camera/frame-cost-console.md#a-real-consoles-frame-cost)). On the steal's
 step-`2` frames that work runs `1.3..1.6` vsyncs and on its step-`3` frames `1.5..2.7`
 (`drive-timeline.py`'s `frame_cost` column, the pacer's newest sample).
 

@@ -668,41 +668,15 @@ pub const fn dance_scene_stage() -> DanceSceneStage {
 /// negative: a value past `0x4000` collapses the weight to zero outright
 /// rather than saturating it.
 // PORT: FUN_801d387c (the fade-weight prologue)
-// Wired: [`DanceGame::sprite_part_emits`] applies it to every live sprite
-// part every frame, over the pool [`DanceGame::advance`] ages.
-//
-// What is still not retail-pinned is the *producer* of `+0x78`: no caller of
-// `FUN_801d387c` exists in the dump corpus (its address sits as a callback
-// word, the same shape as the duel's afterimage pass), so nothing shows
-// which quantity the dance overlay parks there. The port drives it as the
-// part's age on the prologue's own
-// [`crate::minigame_actor::BEAT_FADE_CEILING`] ramp - a port decision, stated
-// as one, not a reading of a store.
+// Wired: [`super::MovePart`] applies it to the part's brightness each time its
+// move program calls the sprite hook. The part tick `FUN_80021DF4` steps
+// `+0x78` by the rate the program loads and clamps it to `0x1000`.
 pub fn sprite_part_fade_weight(beat: u16) -> u8 {
     if beat as i32 > 0x4000 {
         return 0;
     }
     ((beat as i32) >> 4).min(0xFF) as u8
 }
-
-/// The emit dispatch's draw mode for a spawned sprite part.
-///
-/// **Not pinned to retail.** `FUN_801d387c` takes its mode from its caller and
-/// no caller of that address is in the dump corpus - the address sits as an
-/// actor-prototype callback word, the same shape as the duel's afterimage
-/// pass. Mode `2` is the shadowed arm, the two-emit draw that applies the
-/// `>> 3` inverse of the spawn's `<< 3`; the port uses it and says so rather
-/// than implying a disassembly reading.
-pub const PART_DRAW_MODE: u32 = 2;
-
-/// `+0x78` units a sprite part sheds per frame.
-///
-/// A **port decision**, not a retail constant: nothing in the dump corpus
-/// writes `+0x78` for this actor family, so the engine spawns a part at
-/// [`crate::minigame_actor::BEAT_FADE_CEILING`] and decays it down the fade
-/// prologue's own ramp. At this step a part reaches zero after 64 frames, the
-/// same order as the play window's placeholder part lifetime.
-pub const PART_AGE_STEP: u32 = 0x100;
 
 /// One dancer's resolved per-frame clip work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -731,6 +705,8 @@ pub struct SpritePartFrame {
     pub emit: SpritePartEmit,
     /// What [`sprite_part_fade_weight`] resolved from the part's `+0x78`.
     pub fade: u8,
+    /// The part's scale `+0x72` (`0x1000` is the cell's own size).
+    pub scale: u16,
     /// The part's `+0x50` sprite id (the spawn's third argument).
     pub sprite: u16,
 }
@@ -760,33 +736,9 @@ pub enum SpritePartEmit {
     None,
 }
 
-// Wired: [`DanceGame::sprite_part_emits`] calls this once per live sprite part
-// every frame, over the pool [`DanceGame::spawn_sprite_part`] fills and
-// [`DanceGame::advance`] ages. The prerequisite the old tag named - "a
-// minigame actor record" carrying the `+0x14/+0x16` pair, the `+0x50` sprite
-// word and the `+0x78` field - is
-// [`crate::minigame_actor::MinigameActor`].
-//
-// CORRECTION, and it is what decides where the wire belongs. The old tag (and
-// this function's old name, `dancer_emit`) read this as the **dancer's** draw.
-// It is not: the actor family it reads is the one `FUN_801d3fd0` spawns.
-// That spawner stamps `+0x50 = sprite_id` and stores `x << 3` / `y << 3` into
-// `+0x14` / `+0x16` (`801d401c`..`801d4024`), and this dispatch reads exactly
-// those three slots and shifts the pair back down by three - an exact inverse,
-// on a spawner whose only two callers in the port are
-// [`step_mark_effect_spawn`] and [`good_banner_spawn`]. The dancer bodies
-// `FUN_801d0190` spawns carry a *world* triple in `+0x14`..`+0x18` and no
-// `+0x50` at all, so a `>> 3` of a dancer's position lands hundreds of pixels
-// off-screen.
-//
-// The old tag's second prerequisite, "a quad sink", was **wrong about the
-// engine**: `legaia_render_kernels::screen_prim` has carried a PSX screen-space
-// quad (`ScreenQuad` / `FlatQuad`, per-vertex gouraud, CLUT + texpage, ABR
-// mode, ordering-table bucket) with both hosts consuming its `build_geometry`
-// output since the battle-intro work. What genuinely has no sink is the
-// *texel source*: no dance sprite page is resident in engine VRAM, which is
-// why both hosts still degrade the emitted quads to a placeholder rather than
-// sampling the overlay's page.
+// Wired: [`super::MovePart`]'s sprite hook (move op `0x20`) calls this with
+// the mode the program passes, `2` in every dance program. The parts are the
+// ones `FUN_801d3fd0` seats, which stores the pixel pair `<< 3` this undoes.
 /// PORT: FUN_801d387c - the sprite-part / shadow emit dispatch.
 ///
 /// `mode` selects one of five arms through a jump table; `x` / `y` are the

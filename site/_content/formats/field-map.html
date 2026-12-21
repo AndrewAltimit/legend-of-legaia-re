@@ -1,8 +1,44 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; field map</div>
   <h1>Per-scene field map <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Each walkable scene has one file that holds its wall grid, floor heights, object placement and trigger tiles. It is the first entry of the scene's block on the disc and is <code>0x12000</code> bytes long. The scene loader copies it unchanged into the field buffer, so file offsets and runtime offsets are the same.</p>
+  <p class="lede">Every town, dungeon and overworld the player can walk in has one map file. For each square of the floor it says where the walls are, how high the ground stands, which object is placed there and what happens when the player steps on it. It does not hold the models or the scripts: those are in other entries of the scene.</p>
 </header>
+
+<section class="doc-section" id="one-tile">
+  <h2>How a tile is described</h2>
+  <p>A scene is a square of 128 &times; 128 <em>tiles</em>, each 128 world units wide. The file has two grids that cover it, one for walls and floor and one for objects, and two lists that the grids and the game look things up in. To find out about one tile, the game takes its column and row and reads each part:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One tile, column 10 and row 5, looked up in the four parts of the map file. The collision grid holds one byte for it at 0x428A: the high digit is four wall bits and the low digit a floor tier. The object map holds a two-byte cell at 0x8514, whose low nine bits choose one of 512 object descriptors of 32 bytes at the start of the file. The trigger block is a list, searched for a record whose first two bytes are 10 and 5.">
+      <defs><marker id="fm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub dg-start" x="20" y="24">the scene from above</text>
+      <rect class="dg-node" x="20" y="36" width="200" height="200" rx="2"/>
+      <path class="dg-edge-dim" d="M45 36 V236 M70 36 V236 M95 36 V236 M120 36 V236 M145 36 V236 M170 36 V236 M195 36 V236 M20 61 H220 M20 86 H220 M20 111 H220 M20 136 H220 M20 161 H220 M20 186 H220 M20 211 H220"/>
+      <rect class="dg-node-accent" x="120" y="111" width="25" height="25"/>
+      <text class="dg-sub dg-start" x="20" y="256">tile at column 10, row 5</text>
+      <text class="dg-sub dg-start" x="20" y="272">(a few of the 128 x 128 drawn)</text>
+      <path class="dg-edge" d="M145 118 H250 V61 H296" marker-end="url(#fm-arrow)"/>
+      <path class="dg-edge" d="M145 124 H296" marker-end="url(#fm-arrow)"/>
+      <path class="dg-edge" d="M145 130 H250 V235 H296" marker-end="url(#fm-arrow)"/>
+      <rect class="dg-node-accent" x="300" y="36" width="240" height="50" rx="4"/>
+      <text class="dg-label" x="420" y="57">collision + floor grid</text><text class="dg-sub" x="420" y="75">1 byte at 0x4000 + 5 x 0x80 + 10</text>
+      <rect class="dg-node-accent" x="300" y="100" width="240" height="50" rx="4"/>
+      <text class="dg-label" x="420" y="121">object-index map</text><text class="dg-sub" x="420" y="139">2 bytes at 0x8000 + 5 x 0x100 + 20</text>
+      <rect class="dg-node-accent" x="300" y="210" width="240" height="50" rx="4"/>
+      <text class="dg-label" x="420" y="231">trigger block</text><text class="dg-sub" x="420" y="249">search for a record starting 10, 5</text>
+      <path class="dg-edge" d="M540 61 H596" marker-end="url(#fm-arrow)"/>
+      <path class="dg-edge" d="M540 125 H596" marker-end="url(#fm-arrow)"/>
+      <path class="dg-edge" d="M540 235 H596" marker-end="url(#fm-arrow)"/>
+      <rect class="dg-node" x="600" y="36" width="244" height="50" rx="4"/>
+      <text class="dg-label" x="722" y="57">walls and floor tier</text><text class="dg-sub" x="722" y="75">4 quarter-tile bits, tier 0 to 15</text>
+      <rect class="dg-node" x="600" y="100" width="244" height="50" rx="4"/>
+      <text class="dg-label" x="722" y="121">object descriptor</text><text class="dg-sub" x="722" y="139">low 9 bits choose one of 512</text>
+      <rect class="dg-node" x="600" y="210" width="244" height="50" rx="4"/>
+      <text class="dg-label" x="722" y="231">door, event or height record</text><text class="dg-sub" x="722" y="249">four lists, one a kind</text>
+    </svg>
+    <figcaption>One tile looked up in the file. What each bit and record does to the player is on <a href="../subsystems/field-locomotion.html#collision-tile">field locomotion</a>; this page covers where the parts are and how to recognise the file.</figcaption>
+  </figure>
+  <p>The file is the first entry of the scene's block on the disc and is <code>0x12000</code> bytes long. The loader copies it unchanged into the field buffer, so an offset in the file is also the offset in memory.</p>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -23,7 +59,7 @@
 
 <section class="doc-section" id="layout">
   <h2 id="region-map">Layout</h2>
-  <p>The file is four fixed-size regions back to back, each read by its own routine. This page is the container: what regions exist, where they start, and how the format is recognised from bytes alone. The per-field meaning of each region - wall nibbles, floor-elevation tiers, the two floor-height models, the four trigger kinds - is on <a href="../subsystems/field-locomotion.html#collision-tile">field locomotion</a>.</p>
+  <p>The file is four fixed-size regions back to back, each read by its own routine. </p>
   <div class="byte-map" role="img" aria-label="Field map regions: object descriptor table 0x4000 bytes at offset 0, collision and floor grid 0x4000 bytes at 0x4000, per-tile object-index map 0x8000 bytes at 0x8000, per-tile trigger block 0x2000 bytes at 0x10000">
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x00000</span><span class="bm-name">object descriptors</span><span class="bm-size">0x4000</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x04000</span><span class="bm-name">collision + floor grid</span><span class="bm-size">0x4000</span></div>
@@ -52,11 +88,9 @@
       <tr><td><code>+0x10000</code> trigger block</td><td><code>FUN_801D5630</code></td><td><code>lui a3,0x1</code> for the primary block, <code>ori v0,v0,0x2000</code> for the fallback</td></tr>
     </tbody>
   </table></div>
-  <p>Dumps: Dump: <code>ghidra/scripts/funcs/8003a55c.txt</code>, <code>ghidra/scripts/funcs/80019278.txt</code>, <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5630.txt</code>.</p>
+  <p>Dumps: <code>ghidra/scripts/funcs/8003a55c.txt</code>, <code>ghidra/scripts/funcs/80019278.txt</code>, <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5630.txt</code>.</p>
   <h3 id="the-whole-image-stays-resident">Residency</h3>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Use after loading</p>
-  <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table, for example, is still read after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p></aside>
+  <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table, for example, is still read after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p>
   <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> beside the grids it already holds; see <a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">the object bind</a>.</p>
 </section>
 
@@ -92,9 +126,8 @@
     </div>
   </details>
   <h3 id="fallback-window">Fallback window</h3>
-  <aside class="callout callout-trap"><p class="callout-title">The trigger lookup also searches the next entry's first bytes</p>
-  <p>The fallback window comes from the read and is not part of the file. The index path of the scene-asset loader <code>FUN_8001F7C0</code> issues a <code>0x28</code>-sector request (<code>li a1,0x28</code>, byte total <code>0x14000</code> - <code>lui s1,0x1</code> / <code>ori s1,s1,0x4000</code>), which is <code>0x2000</code> bytes more than the map. Those trailing sectors are the <em>next</em> PROT entry's leading bytes, and <code>FUN_801D5630</code> searches them with the same header shape when the primary block misses.</p></aside>
-  <p>In practice that window is the scene's own <code>.PCH</code> (<a href="scene-v12-table.html">scene-v12-table</a>), and a sidecar-only row is live-confirmed to fire: <code>uru</code>'s exit band <code>(36, 5, 42, 1)</code> exists in no <code>.MAP</code> record and reaches <code>FUN_8003BDE0</code> from the fallback read.</p>
+  <p>When no record in the file matches, the game searches a second block, which is not in the file. The fallback window comes from how the file is read. The index path of the scene-asset loader <code>FUN_8001F7C0</code> issues a <code>0x28</code>-sector request (<code>li a1,0x28</code>, byte total <code>0x14000</code> - <code>lui s1,0x1</code> / <code>ori s1,s1,0x4000</code>), which is <code>0x2000</code> bytes more than the map. Those trailing sectors are the <em>next</em> PROT entry's leading bytes, and <code>FUN_801D5630</code> searches them with the same header shape when the primary block misses.</p>
+  <p>In practice that window is the scene's own <code>.PCH</code> (<a href="scene-v12-table.html">scene-v12-table</a>), and a record that exists only there has been seen to fire in a running game: <code>uru</code>'s exit band <code>(36, 5, 42, 1)</code> exists in no <code>.MAP</code> record and reaches <code>FUN_8003BDE0</code> from the fallback read.</p>
   <p>The same loader stages <code>DATA\FIELD\&lt;scene&gt;.PCH</code> at <code>+0x12000</code> (zero-filling <code>0x800</code> bytes when the open fails - <code>lui v0,0x1</code> / <code>ori v0,v0,0x2000</code>, <code>li a2,0x800</code>) and sets <code>_DAT_8007B8D0 = base + 0x12800</code> (<code>lui a0,0x1</code> / <code>ori a0,a0,0x2800</code>), so the map ends at <code>0x12000</code>. Dump: <code>ghidra/scripts/funcs/8001f7c0.txt</code>.</p>
 </section>
 
@@ -117,23 +150,21 @@
       <tr><td>1074, 1087, 1089, 1187</td><td>inside the <code>vab_01</code> block</td><td><code>scene_vab_stream</code> (<code>VABp</code> at <code>+4</code>)</td></tr>
     </tbody>
   </table></div>
-  <aside class="callout callout-trap"><p class="callout-title">Resolving "the field map" by size</p>
-  <p>The trigger chain rejects all ten, so the class is right - but a <em>reader</em> that resolves "the field map" by footprint alone picks up ten strangers, five of them inside named scene blocks. Resolve by slot (below), not by size.</p></aside>
+  <p>The trigger chain rejects all ten. A reader that looks for the map by size alone would accept them, and five of them are inside named scene blocks, so find the map by its <a href="#numbering">slot</a>.</p>
   <h3 id="the-zeroed-trigger-header">Empty trigger header</h3>
-  <p>One <code>0x12000</code> entry ships the header all zeros: <code>dream</code>'s map (extraction 126, <code>#define dream 128</code>, though its file is named for the block before it, the <a href="cdname.html#numbering-space"><code>+2</code> numbering</a>), the scene the towns' inn stays cross into. Its object table and collision grid are entirely zero; its object-index map carries a single stray byte (<code>0x04</code> at <code>+0xC081</code>) and its trigger <em>body</em> past the zeroed header is not empty either.</p>
-  <p>The detector accepts it with an absent trigger block rather than special-casing the scene, because "no walkable field" is a legitimate state for a scene that is only ever entered to play a script.</p>
-  <p>That acceptance is gated on <strong>the object table and the collision grid both being entirely zero</strong>. Without that condition the test is too weak, because it covers only 18 bytes. Entries 63 / 71 / 701, TMD-stream entries with a fully populated collision grid, would pass it by chance. Pairing the zeroed header with an empty field is what makes the escape hatch a statement about the file.</p>
+  <p>One <code>0x12000</code> entry has a header of all zeros: <code>dream</code>'s map (extraction 126, <code>#define dream 128</code>, though its file is named for the block before it, the <a href="cdname.html#numbering-space"><code>+2</code> numbering</a>), the scene the towns' inn stays cross into. Its object table and collision grid are entirely zero; its object-index map carries a single stray byte (<code>0x04</code> at <code>+0xC081</code>) and its trigger <em>body</em> past the zeroed header is not empty either.</p>
+  <p>The detector accepts it as a map without a trigger block, because a scene that is entered only to play a script has no field to walk on.</p>
+  <p>It does so only when the object table and the collision grid are also entirely zero. The header alone is 18 bytes, too few for a safe test: entries 63, 71 and 701, which are TMD streams with other data where the grids would be, have the same zeros by chance.</p>
   <h3 id="byte-statistics-do-not-identify-it">Byte statistics</h3>
-  <p>The byte statistics of a field map do not show that it holds content. The four regions are sparse by construction - a small map leaves most of two <code>128 x 128</code> grids at zero - so a statistical classifier scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
-  <p>Only the fixed footprint and the trigger-block chain separate them from padding.</p>
-  <p>A statistical class is therefore not reliable for these entries. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
+  <p>A small map leaves most of its two <code>128 x 128</code> grids at zero, so a classifier that looks at byte statistics scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
+  <p>Only the fixed size and the trigger-block chain separate them from padding. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
 </section>
 
 <section class="doc-section" id="numbering">
   <h2>Finding a scene's map</h2>
   <p>The map is <strong>slot 0 of the scene's block in extraction space</strong>, i.e. extraction index <code>define - 2</code> under the <a href="cdname.html#numbering-space">+2 numbering correction</a>. The runtime's own resolution is <code>FUN_8003E8A8</code>'s <code>toc[idx + 2]</code>; the engine mirrors it in <code>Scene::field_map_index</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Choosing the map entry</p>
+    <p class="callout-title">Do not search forward from the label</p>
     <p>Resolving the map as &ldquo;the first <code>0x12000</code> entry at or after the scene's label&rdquo; instead picks the <em>next</em> scene's map, and so the wrong collision grid.</p>
   </aside>
   <p>Two blocks outside the named-scene range (<code>other1</code>, <code>other7</code>) also carry a <code>0x12000</code> slot 0, so the size class is not exactly "one per named scene".</p>
@@ -148,10 +179,9 @@
     <li><b>Floor-height LUT</b><span>16 <code>s16</code> entries, installed by <code>FUN_8003AEB0</code></span></li>
     <li><b>Ground surface, and every object's world Y</b><span>tier &rarr; elevation</span></li>
   </ol>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Scenes without a floor</p>
-  <p>Neither consumer reports an error when the second link breaks. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT (no ground surface) and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, flattened onto the origin plane, over nothing.</p>
-  <p>A field scene without a floor therefore has a MAN resolution problem, not a problem in this file: the map parses, the object layer resolves, and the placement counts stay right. <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> is the corpus-wide guard - it asserts the MAN and the LUT resolve for every field-map block on the disc bar three named ones, because a draw-count assertion cannot see this failure.</p></aside>
+  <h3 id="scenes-without-a-floor">When the MAN is missing</h3>
+  <p>Neither consumer reports an error when the MAN cannot be found. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT (no ground surface) and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, all at height zero and with no ground under them.</p>
+  <p>A field scene without a floor therefore has a MAN resolution problem, not a problem in this file: the map parses, the object layer resolves, and the placement counts stay right. <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> is the corpus-wide guard - it asserts the MAN and the LUT resolve for every field-map block on the disc bar three named ones, because counting the draws does not show this failure.</p>
 </section>
 
 <section class="doc-section" id="see-also">

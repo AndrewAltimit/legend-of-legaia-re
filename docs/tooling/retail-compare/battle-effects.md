@@ -308,7 +308,9 @@ them.
 
 A stomp spawns the same ring where the walker is, so `0x801F5EB0` is also copied with its position
 `+0x14..+0x18` and level `+0x78` (`is_floor_ring`). `battle_jou_cort_181_strike`'s Cort leaves
-three rings along his approach. A third ring on its way out (`+0x10` bit 3) is not copied.
+three rings along his approach. A ring on its way out (`+0x10` bit 3) is copied while its level
+two passes back was short of black (`ring_fading_through_lag`): Cort's first stomp holds `0x1100`
+at `256` a vsync, so it drew at `0x900` eight vsyncs earlier, the wide faint ring around the others.
 
 - **The last stomp** depends on the walk's phase at its arrival. Cort's walk is one cycle of his
   12-keyframe clip in retail: five stomps, with the last (gate `13`, read on the crossing's frame
@@ -461,7 +463,8 @@ order) is in that table, beyond what the live children account for, is taken as 
 that pass, at the longest wait that still retires it within the newest pass, and then taken back
 to the displayed pass (`retired_children`). `battle_gimard_tail_fire_a`'s slot 6, a flame puff
 that the older table draws at `x 148..238` with brightness `18` and the newer one not at all, is
-the faint haze left of the flame on the displayed frame.
+the faint haze left of the flame on the displayed frame. The puff two sweeps older than it is
+missing: its slot has been reseeded, as below.
 
 **A reseeded slot** is not recovered. The burning-body emitter seeds a flame puff every two
 sweeps (one a step-`2` pass), each on a pose object picked and jittered off `rand()`, into the

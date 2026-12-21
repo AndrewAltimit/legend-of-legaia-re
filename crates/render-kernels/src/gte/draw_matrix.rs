@@ -82,6 +82,7 @@ impl GteDrawCamera {
 
     /// The object's `RT` (q3.12) and `TR`, for a draw whose clip matrix `mvp`
     /// is this camera over a placement of whole units and q3.12 entries.
+    /// So is one the skip arm turned to the camera, whose eye rotation is whole.
     /// `None` for any other draw (a scaled or between-units placement, another
     /// camera): it keeps the host's matrix.
     pub fn draw_registers(
@@ -99,13 +100,24 @@ impl GteDrawCamera {
             return None;
         }
         let col = |c: usize| DVec3::new(rows[0][c], rows[1][c], rows[2][c]);
-        let mut rot = GteMat3 { m: [[0; 3]; 3] };
-        for c in 0..3 {
-            let v = inv * col(c) * 4096.0;
-            for r in 0..3 {
-                rot.m[r][c] = i16::try_from(whole(v[r])?).ok()?;
+        let entries = |of: &dyn Fn(usize) -> DVec3| -> Option<GteMat3> {
+            let mut rot = GteMat3 { m: [[0; 3]; 3] };
+            for c in 0..3 {
+                let v = of(c) * 4096.0;
+                for r in 0..3 {
+                    rot.m[r][c] = i16::try_from(whole(v[r])?).ok()?;
+                }
             }
-        }
+            Some(rot)
+        };
+        // A camera-facing object (`+0x52 & 0x780`, a cell's `+0x12 & 0x380`)
+        // has no rotation of whole entries under this camera: its `RT` is the
+        // skip arm's own product, and stands in the eye rows whole. Its point
+        // goes through the camera like any other's.
+        let rt = match entries(&|c| inv * col(c)) {
+            Some(rot) => self.view.rot.mul(&rot),
+            None => entries(&|c| col(c))?,
+        };
         let at = inv * (col(3) - DVec3::from_array(self.eye.map(f64::from)))
             + DVec3::from_array(self.focus.map(f64::from));
         let mut pos = [0i16; 3];
@@ -119,7 +131,7 @@ impl GteDrawCamera {
                 mvmva(&self.view.rot, self.eye, rel)
             }
         };
-        Some((self.view.rot.mul(&rot), tr))
+        Some((rt, tr))
     }
 
     /// `mvp` with its `x`, `y` and `w` rows rebuilt from
@@ -281,6 +293,48 @@ mod tests {
         assert!(
             cam.draw_registers(&(vp * half), GtePlacement::Actor)
                 .is_none()
+        );
+    }
+
+    /// An object the skip arm turned to the camera comes back as the arm's own
+    /// product over its point in the camera: `FUN_8001CF50` builds `P * 6` with
+    /// the flagged axes out of `P`, and the point takes the full camera.
+    #[test]
+    fn a_camera_facing_draw_comes_back_as_the_skip_arms_registers() {
+        use legaia_engine_camera::psx_camera::{camera_rotation_q12, psx_projection};
+        // The skip arm undoes the camera the host draws with: PSX mode's.
+        legaia_engine_camera::psx_camera::set_fixed_point(true);
+        let v = view();
+        let cam = GteDrawCamera::from_field_view(&v, 6.0);
+        let vp = Mat4::from_cols_array(&psx_projection(v.h, 4.0 / 3.0))
+            * Mat4::from_translation(v.tr_eye.into())
+            * Mat4::from_cols_array(&camera_rotation_q12(v.pitch, v.yaw, v.roll))
+            * Mat4::from_translation(-glam::Vec3::from(v.focus));
+        let part = super::super::PartCameraPose::from_field_view(&v);
+        for (flags, pitch) in [(0x100u16, 450u16), (0x180, 0)] {
+            let pos = [2848i16, -160, 2424];
+            let model = Mat4::from_translation(glam::Vec3::from(pos.map(f32::from)));
+            let faced = super::super::placed_object_facing_model(
+                flags,
+                &model.to_cols_array(),
+                Some(&part),
+            )
+            .expect("flagged");
+            let six = super::super::scale_matrix_columns(&GteMat3::IDENTITY, [0x6000; 3]);
+            let want = (
+                GteMat3::rot_x_psx(pitch).mul(&six),
+                mvmva(&cam.view.rot, cam.view.tr, pos),
+            );
+            let m = vp * Mat4::from_cols_array(&faced);
+            assert_eq!(cam.draw_registers(&m, GtePlacement::Actor), Some(want));
+        }
+        assert!(
+            super::super::placed_object_facing_model(
+                0x20,
+                &Mat4::IDENTITY.to_cols_array(),
+                Some(&part)
+            )
+            .is_none()
         );
     }
 

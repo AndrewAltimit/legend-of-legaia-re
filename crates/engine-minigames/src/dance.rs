@@ -47,6 +47,7 @@ mod game;
 mod hall_props;
 mod hud;
 mod hud_kernels;
+mod parts;
 mod stage;
 mod types;
 
@@ -57,6 +58,7 @@ pub use game::*;
 pub use hall_props::*;
 pub use hud::*;
 pub use hud_kernels::*;
+pub use parts::*;
 pub use stage::*;
 pub use types::*;
 

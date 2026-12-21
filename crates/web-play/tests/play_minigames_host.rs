@@ -269,6 +269,15 @@ fn arena_door_warp_draws_the_muscle_dome_and_start_leaves() {
     );
     assert_eq!(st["costs"].as_array().map(|c| c.len()), Some(4), "{st}");
     eprintln!("[ok] door-staged dome fighter {st} from lead {lead}");
+    // The leg on the session's own command flow: the dome surface below is
+    // its fight, where a leg with a battle waits for that on black.
+    assert!(
+        rt.world_mut()
+            .minigames
+            .muscle_battle_monster
+            .take()
+            .is_some()
+    );
     // The intro card + ROUND banner arm on the fresh contest's first leg.
     tick(&mut rt, 4);
     let hub: serde_json::Value =
@@ -566,9 +575,8 @@ fn duel_round_setup_with_triangle_held_runs_the_cameo_eye_blit() {
 }
 
 /// A closed chain on the play page's dance run: the human's sequence-clear
-/// banner, which the rules engine spawns as three sprite parts
-/// (`good_banner_spawn`, `FUN_801D40DC`, into `spawn_sprite_part`,
-/// `FUN_801D3FD0`).
+/// banner, which the rules engine seats as three sprite parts
+/// (`dance::award_banner_parts`, `FUN_801D40DC`).
 ///
 /// Nothing but a **matched** note reaches it: a press on the chart's symbol
 /// inside the beat window, with the human's lane short enough that one match

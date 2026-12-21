@@ -229,7 +229,7 @@ impl PlayWindowApp {
         // (`World::object_draw_displacements`). The object key also keys
         // the prop's draw tint for the caller: one actor per bound object.
         let moves = self.session.host.world.object_draw_displacements();
-        let turns = self.session.host.world.object_draw_turn_matrices();
+        let turns = self.object_turns();
         let parked = self.session.host.world.hidden_object_records();
         let place = self.exact_actor_place(r, true);
         let mut gte = Vec::new();

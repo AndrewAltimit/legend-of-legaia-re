@@ -10,7 +10,8 @@ was handed last (`*_drawn`) and of the one the CPU builds (`*_cur`), in hblanks 
 `dma_*` on DuckStation's costs, `med_*` the whole wait on mednafen's own rules), and the
 CPU's PC and `ra` at the frame boundary, with the clip sequencer's state word and the CD
 controller's counters (`PSRCounter`, the cycles its drive state has left), and `in_irq`, whether
-the vblank asserts inside an interrupt's service (the score's calc runs early that vsync). Numbers only: it changes nothing and gates
+the vblank asserts inside an interrupt's service (the score's calc runs early that vsync), then
+the live camera, the cue ring's ids and countdowns, the acting seat and the `rand()` word. Numbers only: it changes nothing and gates
 nothing. Steps the emulator as `drive-timeline.py` does (advance-frame and save-state
 keys through xdotool on a private Xvfb).
 
@@ -65,7 +66,14 @@ def row(path, image=None):
                 # In an exception at the boundary (the vblank's assertion): the CPU's status word has
                 # its interrupts held (`IEc` clear), so libetc's dispatcher, looping on the CD poll's
                 # interrupt, takes the vblank and runs the score's calc early that vsync.
-                in_irq=in_irq(b))
+                in_irq=in_irq(b),
+                # The live camera's rotation and translation, the cue ring and the `rand()` word,
+                # which `scripts/ci/play-clock-films.py` holds the port's battle against.
+                **{k: struct.unpack_from('<h', ram, 0x7B790 + 2 * i)[0] for i, k in enumerate(('pitch', 'yaw'))},
+                **{k: struct.unpack_from('<i', ram, 0x840B8 + 4 * i)[0] for i, k in enumerate(('trx', 'try', 'trz'))},
+                **{f'cue{i}': struct.unpack_from('<h', ram, 0x7B6D8 + 2 * i)[0] for i in range(4)},
+                **{f'cue_left{i}': u32(ram, 0x8007C338 + 4 * i) for i in range(4)},
+                acting=ram[cx + 0x13], rand=u32(ram, 0x80009010))
 
 def in_irq(b):
     i = b.find(bytes([8]) + b'CP0.Regs')

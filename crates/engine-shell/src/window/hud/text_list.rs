@@ -190,6 +190,13 @@ impl PlayWindowApp {
         // Bottom-left of the stage, stacking upward: the top-left is the
         // field party readout's seat.
         let mut y = legaia_engine_ui::BOOT_UI_STAGE_H as i32 - spacing::CHROME_INSET;
+        // The pause menu drawn larger (the Wide Large layout) reaches those
+        // rows, and the lines covered its clock: there they stand in the
+        // free rows under the stage.
+        if matches!(self.boot_ui, BootUiState::FieldMenu { .. }) {
+            let (origin, scale) = self.save_select_stage(w, h);
+            y += origin.1.max(0) / scale.max(1) as i32;
+        }
         for (text, color) in rows.into_iter().rev() {
             let layout = self.font.layout_ascii(text);
             y -= layout.advance_y as i32 + spacing::CHROME_LINE_GAP;
@@ -556,45 +563,6 @@ impl PlayWindowApp {
                     stage_scale,
                 );
                 out.extend(stage_draws);
-                // The sprite-part layer: `FUN_801d387c`'s emit dispatch over
-                // the run's own part pool (the sequence-clear banner + stars
-                // the rules engine spawns), faded by its `+0x78` prologue.
-                out.extend(legaia_engine_ui::minigame_fx::dance_sprite_part_draws(
-                    &self.font,
-                    &legaia_engine_screens::minigame_hud::dance_sprite_part_views(
-                        &g.sprite_part_emits(),
-                    ),
-                    stage_origin,
-                    stage_scale,
-                ));
-            }
-
-            // Disco King tutorial captions (the how-to run) and the
-            // pre-song count-in banner, both through the shared
-            // `legaia_engine_ui::dance` builders the browser play page
-            // draws them with - the caption strings are overlay rodata the
-            // port does not read, so the seats are retail's and the
-            // letterforms are placeholders.
-            if let Some(tf) = self
-                .session
-                .host
-                .world
-                .minigames
-                .dance_tutorial_frame
-                .as_ref()
-            {
-                let (stage_origin, stage_scale) = self.save_select_stage(w, h);
-                out.extend(legaia_engine_ui::dance::dance_tutorial_draws_for(
-                    &self.font,
-                    legaia_engine_ui::dance::DanceTutorialView {
-                        captions: &tf.captions,
-                        options: tf.options,
-                        cursor_pos: tf.cursor_pos,
-                        feedback: tf.feedback,
-                    },
-                    stage_origin,
-                    stage_scale,
-                ));
             }
         }
         // Dance pre-song count-in banner (`1 2 3 READY... GO!`): the
@@ -630,22 +598,6 @@ impl PlayWindowApp {
             out.extend(legaia_engine_ui::dance::dance_go_draws_for(
                 &self.font,
                 go,
-                stage_origin,
-                stage_scale,
-            ));
-        }
-        // The shared minigame effect pool's live parts (fishing splash,
-        // wander ripples, celebration bursts), in stage space. The pool is
-        // `World::minigames.fx` and the builder is the one the browser hosts
-        // draw it with - the dance's sequence banner is NOT here, because
-        // the run spawns it into its own pool above.
-        {
-            let (stage_origin, stage_scale) = self.save_select_stage(w, h);
-            out.extend(legaia_engine_ui::minigame_fx::fx_part_draws(
-                &self.font,
-                &legaia_engine_screens::minigame_hud::fx_part_views(
-                    &self.session.host.world.minigames.fx,
-                ),
                 stage_origin,
                 stage_scale,
             ));
@@ -849,7 +801,7 @@ impl PlayWindowApp {
                         [1.0; 4],
                     ));
                 }
-                if sheet.is_some() {
+                if !quads && sheet.is_some() {
                     cd.extend(legaia_engine_ui::baka_strips::baka_digit_strip_draws_for(
                         &self.font,
                         &bcab::choice_pot_placements(self.session.host.world.minigames.winnings),

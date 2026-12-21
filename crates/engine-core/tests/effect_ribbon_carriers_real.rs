@@ -125,14 +125,14 @@ fn shipped_ribbon_carriers_arm_the_emitter_from_their_own_operands() {
 
 /// The draw half, end to end on the shipped carriers: staged through
 /// `World::spawn_summon` in battle and ticked through `World::tick_summon`,
-/// every carrier yields a live ribbon on `World::active_effect_ribbons` - the
+/// every carrier yields a live ribbon on `World::active_effect_kind4_draws` - the
 /// one list both battle hosts draw - whose mesh is the retail packet chain
 /// (six `GT4` packets a step, the fixed 2x2 patch at `(0..2, 0xF0..0xF2)`).
 /// Also reports how the part tick's mode-2 channel moves `+0xC8`.
 #[test]
 fn shipped_ribbon_carriers_reach_the_battle_draw_list() {
     use legaia_engine_core::world::World;
-    use legaia_engine_effects::effect_ribbon::{RIBBON_CLUT, RIBBON_TPAGE};
+    use legaia_engine_effects::effect_ribbon::{Kind4Builder, RIBBON_CLUT, RIBBON_TPAGE};
     use legaia_engine_mode::mode::SceneMode;
     if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
@@ -158,7 +158,9 @@ fn shipped_ribbon_carriers_reach_the_battle_draw_list() {
         for frame in 0..600 {
             world.advance_battle_pass();
             world.tick_summon(8);
-            let ribbons = world.active_effect_ribbons();
+            // The list carries every draw-kind-4 node, whatever built it.
+            let mut ribbons = world.active_effect_kind4_draws();
+            ribbons.retain(|d| d.builder == Kind4Builder::Ribbon);
             for rb in &ribbons {
                 let quads = rb.mesh.indices.len() / 6;
                 assert_eq!(rb.mesh.positions.len(), quads * 4);

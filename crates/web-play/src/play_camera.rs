@@ -323,15 +323,15 @@ impl LegaiaRuntime {
     /// is the native window's `frame_gte_camera` over the same shared
     /// [`camera_frame::gte_saturation`] and
     /// [`legaia_render_kernels::gte::GteDrawCamera`], staged under the same
-    /// gate as `Renderer::active_gte_camera`: PSX mode, a register limit for
-    /// the frame, and no overworld curve bias. Each draw then asks
+    /// gate as `Renderer::active_gte_camera`: PSX mode and a register limit
+    /// for the frame. Each draw then asks
     /// [`Self::play_gte_draw_matrix`] for its registers.
     ///
     /// Call after [`Self::play_camera_vp`], which records the frame's field
     /// view.
     pub fn play_render_gte_camera(&mut self, retail_camera: bool) -> Vec<f32> {
         self.frame_gte_camera = None;
-        if !self.page_toggles.psx_render || self.play_render_curve_bias() != 0.0 {
+        if !self.page_toggles.psx_render {
             return Vec::new();
         }
         let sat = self.play_render_gte_sat(retail_camera);

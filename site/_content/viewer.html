@@ -650,8 +650,10 @@
   let allEntries = [];      /* entry-list-json output */
   let visibleSlots = [];    /* indices into allEntries that match current filter */
   let rafId = null;          /* current 3D loop's requestAnimationFrame id */
-  let glRenderer = null;     /* TmdRenderer (WebGL) - created lazily */
-  let fsView = null;         /* FieldSceneView - the assembled full-map view */
+  let glRenderer = null;     /* the TmdRenderer on screen, or null */
+  const tmdSlot = new window.TmdRendererSlot();  /* kept from model to model */
+  let fsView = null;         /* the full-map FieldSceneView on screen, or null */
+  let fsKept = null;         /* the same view, kept from map to map */
 
   /* Scene-category map. Loaded once from scenes.json (curated CDNAME map in
    * site/_gen.py). Each entry covers an inclusive PROT-index range and tags
@@ -712,15 +714,14 @@
       rafId = null;
     }
   }
-  function disposeGl() {
+  /* Take the 3D view off the screen. Its renderer is kept: the shaders take
+   * seconds to build on some machines, and the next model needs the same. */
+  function leaveGl() {
     if (fsView) {
-      fsView.dispose();
+      fsView.suspend();
       fsView = null;
     }
-    if (glRenderer) {
-      glRenderer.dispose();
-      glRenderer = null;
-    }
+    glRenderer = null;
   }
   /* Replace the active canvas with a fresh element. Required between
    * entry switches because a HTMLCanvasElement can only ever bind one
@@ -744,7 +745,7 @@
    * re-render Rust-side, including 2D blits that need a fresh 2D context). */
   function prepareEntrySwitch() {
     stopRaf();
-    disposeGl();
+    leaveGl();
     recreateCanvas();
   }
   function resetCamera() {
@@ -962,7 +963,7 @@
     }
 
     stopRaf();
-    disposeGl();
+    leaveGl();
     setGlbExport(null);   /* the 3D loops re-arm it when applicable */
     const cameraHint = document.getElementById('camera-hint');
     if (stat.has_tmd) {
@@ -1005,30 +1006,37 @@
   function startFullSceneLoop(label) {
     if (!viewer) return;
     stopRaf();
-    disposeGl();
+    leaveGl();
     setGlbExport(null);   /* re-armed below once the scene is assembled */
     const oldCanvas = document.getElementById('viewer-canvas');
     if (!oldCanvas) return;
-    /* Fresh canvas: a HTMLCanvasElement can only ever bind one context type,
-     * and this one may have served a 2D TIM blit. */
-    const fresh = document.createElement('canvas');
-    fresh.id = 'viewer-canvas';
-    fresh.className = 'viewer-canvas';
-    fresh.width = 1024;
-    fresh.height = 700;
-    oldCanvas.replaceWith(fresh);
-
     let st;
     try {
+      if (fsKept && fsKept.renderer.gl.isContextLost()) { fsKept.dispose(); fsKept = null; }
+      /* A canvas of its own: one can only ever bind one context type, and the
+       * one on the page may have served a 2D TIM blit. */
+      let canvas = fsKept && fsKept.canvas;
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.id = 'viewer-canvas';
+        canvas.className = 'viewer-canvas';
+        canvas.width = 1024;
+        canvas.height = 700;
+      }
+      oldCanvas.replaceWith(canvas);
       /* Park the VR button in the shared control row rather than letting it
        * default to the canvas's parent, where it overlays the viewport edge. */
-      fsView = new window.FieldSceneView(viewer, fresh, {
-        vrMount: document.getElementById('viewer-controls'),
-      });
+      if (!fsKept) {
+        fsKept = new window.FieldSceneView(viewer, canvas, {
+          vrMount: document.getElementById('viewer-controls'),
+        });
+      }
+      fsView = fsKept;
       st = fsView.load(label);
     } catch (err) {
       info.innerHTML = `full map: ${err.message || err}`;
-      if (fsView) { fsView.dispose(); fsView = null; }
+      if (fsKept) fsKept.dispose();
+      fsKept = fsView = null;
       return;
     }
 
@@ -1056,24 +1064,6 @@
     if (!oldCanvas) return;
     const w = 800, h = 600;
 
-    /* Replace canvas - switching contexts on an existing canvas isn't
-     * permitted, so we destroy and recreate when switching modes. */
-    const fresh = document.createElement('canvas');
-    fresh.id = 'viewer-canvas';
-    fresh.className = 'viewer-canvas';
-    fresh.width = w;
-    fresh.height = h;
-    oldCanvas.replaceWith(fresh);
-
-    try {
-      glRenderer = new window.TmdRenderer(fresh);
-    } catch (err) {
-      console.warn('WebGL2 init failed, falling back to flat-shaded:', err);
-      status.textContent = 'WebGL2 not available; flat-shaded fallback in use.';
-      startFlatTmdLoop();
-      return;
-    }
-
     /* Upload VRAM + mesh once per entry. */
     const vramBytes = viewer.current_vram_bytes();
     const positions = viewer.mesh_positions();
@@ -1090,6 +1080,14 @@
       return;
     }
     console.debug(`[textured] ${positions.length / 3} verts, ${indices.length / 3} tris, vram ${vramBytes.length} bytes`);
+    try {
+      glRenderer = tmdSlot.take(oldCanvas, w, h, attachCameraControls);
+    } catch (err) {
+      console.warn('WebGL2 init failed, falling back to flat-shaded:', err);
+      status.textContent = 'WebGL2 not available; flat-shaded fallback in use.';
+      startFlatTmdLoop();
+      return;
+    }
     glRenderer.uploadVram(vramBytes);
     glRenderer.uploadMesh(positions, uvs, cbaTsb, indices,
       viewer.mesh_flat_rgba());
@@ -1103,17 +1101,17 @@
     curRadius = radius > 0 ? radius : 1;
     cam.distance = homeDistanceFor(curRadius);
 
-    attachCameraControls(fresh);
     let last = performance.now();
     const tick = (now) => {
-      const dt = (now - last) / 1000;
+      const dt = Math.max(0, now - last) / 1000;
       last = now;
       if (cam.autoRotate) cam.yaw += dt * 0.6;
       applyKeyboardPan(dt);
       glRenderer.render(cam.yaw, cam.pitch, cam.distance, cam.panX, cam.panY, center, radius);
       rafId = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
+    /* Drawn now: the kept canvas still holds the model before. */
+    tick(last);
   }
 
   /* Flat-shaded fallback. Canvas 2D, painter's-algorithm depth sort,
@@ -1214,7 +1212,10 @@
       const buf = await prog.read(f, `Reading ${f.name}`);
       prog.indeterminate('Initialising decoder…');
       const mod = await LegaiaWasm.load();
+      stopRaf();
+      leaveGl();
       viewer = new mod.LegaiaViewer('viewer-canvas');
+      if (fsKept) fsKept.viewer = viewer;   /* the kept map view reads this disc now */
       prog.indeterminate('Parsing PROT.DAT + classifying entries…');
       await prog.paint(); // let the bar render before the blocking parse
       const count = viewer.load_disc(buf);

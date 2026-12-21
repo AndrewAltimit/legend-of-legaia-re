@@ -34,12 +34,9 @@
 //! `FUN_80021DF4` steps before the move VM runs (`0x80022B4C..0x80022B7C`:
 //! `+0x78 += (+0x90 * dt * DAT_1F80037D) >> 6`) and clamps after it
 //! (`0x80022BC0..0x80022BEC`: past `0x3E80` -> `0`, past `0x1000` -> `0x1000`).
-//! This module runs the real programs through the port's move VM with exactly
-//! that tick around them.
+//! The parts are [`MovePart`]s, the kind the rating banners are.
 
-use legaia_engine_vm::move_vm::{
-    ActorState, ActorTickOutcome, MoveHost, actor_tick, decrement_wait_timer,
-};
+use super::{MovePart, SpritePartFrame};
 
 /// Spawn record of each countdown part: `(sprite id, program VA)` in the order
 /// state `0xB` spawns them.
@@ -53,13 +50,11 @@ pub const FINISH_PARTS: [(u16, u32); 4] = [
 /// Halfwords each program spans (it ends on the `0x0008` retire).
 pub const FINISH_PROGRAM_WORDS: usize = 52;
 
-/// Where the parts stand: `(0xA0, 0x78)`, stored `<< 3` as the spawner does.
-pub const FINISH_SEAT: (i16, i16) = (0xA0 << 3, 0x78 << 3);
+/// Where the parts stand, in screen pixels.
+pub const FINISH_SEAT: (i16, i16) = (0xA0, 0x78);
 
 /// The hall's frame-skip factor `dt` (`DAT_1F800393`).
 const DT: i32 = 3;
-/// The game-speed rate byte `DAT_1F80037D`.
-const RATE_BYTE: i32 = 8;
 /// State `0xC`'s accumulator step per run (`dt * 3`, `0x801CFDE4`).
 const WIPE_STEP: i32 = DT * 3;
 /// State `0xC` hands over to the results once the accumulator reaches this
@@ -92,43 +87,6 @@ pub fn finish_programs(overlay: &[u8]) -> Vec<(u16, Vec<u16>)> {
         .collect()
 }
 
-/// One countdown part in flight.
-#[derive(Debug, Clone)]
-struct FinishPart {
-    sprite: u16,
-    words: Vec<u16>,
-    /// The part's actor; `+0x78` (`field_78`) is its brightness weight.
-    state: ActorState,
-    /// The brightness the hook emitted this run, when it drew.
-    drawn: Option<u8>,
-}
-
-/// The move-VM host one part runs under: the sprite hook and the cue word.
-struct PartHost {
-    drawn: Option<u8>,
-    cue: Option<u16>,
-}
-
-impl MoveHost for PartHost {
-    fn ext_20(&mut self, state: &mut ActorState, arg0: i16, _arg1: i16) {
-        if arg0 == 2 {
-            self.drawn = Some(super::sprite_part_fade_weight(state.field_78));
-        }
-    }
-    fn global_write_1d(&mut self, value: u16) {
-        self.cue = Some(value);
-    }
-}
-
-/// One countdown sprite on screen this vsync.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FinishDraw {
-    /// Widget / sprite id (`0x17` `FINISH!`, `0x18..0x1A` `1 2 3`).
-    pub sprite: u16,
-    /// Brightness, the hook prologue's `0..=0xFF`.
-    pub fade: u8,
-}
-
 /// What one [`FinishCountdown::step`] produced.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FinishStep {
@@ -142,7 +100,7 @@ pub struct FinishStep {
 /// them.
 #[derive(Debug, Clone)]
 pub struct FinishCountdown {
-    parts: Vec<FinishPart>,
+    parts: Vec<MovePart>,
     phase: u8,
     wipe: i32,
     /// Runs stepped. The first is state `0xB`'s own, which spawns the parts
@@ -155,27 +113,7 @@ impl FinishCountdown {
     pub fn new(programs: &[(u16, Vec<u16>)]) -> Self {
         let parts = programs
             .iter()
-            .map(|(sprite, words)| {
-                let mut state = ActorState::new();
-                state.pc = 2;
-                // The seater runs the new part's program once itself
-                // (`jal 0x80023070` at `0x80021DC0`, `FUN_80021B04`), ahead
-                // of the frame's part tick: the setup ops and the delay's
-                // `WAIT` are the spawn's, so the delay counts from the spawn
-                // frame's own tick.
-                state.wait_timer = -1;
-                let mut host = PartHost {
-                    drawn: None,
-                    cue: None,
-                };
-                let _ = actor_tick(&mut host, &mut state, words, 64);
-                FinishPart {
-                    sprite: *sprite,
-                    words: words.clone(),
-                    state,
-                    drawn: None,
-                }
-            })
+            .map(|(sprite, words)| MovePart::spawn(FINISH_SEAT, *sprite, words))
             .collect();
         Self {
             parts,
@@ -187,15 +125,11 @@ impl FinishCountdown {
 
     /// The parts drawing this vsync (a run's picture holds for its three
     /// vsyncs).
-    pub fn draws(&self) -> Vec<FinishDraw> {
+    pub fn draws(&self) -> Vec<SpritePartFrame> {
         self.parts
             .iter()
-            .filter_map(|p| {
-                p.drawn.map(|fade| FinishDraw {
-                    sprite: p.sprite,
-                    fade,
-                })
-            })
+            .enumerate()
+            .filter_map(|(i, p)| p.frame(i))
             .collect()
     }
 
@@ -220,31 +154,9 @@ impl FinishCountdown {
             }
             self.runs += 1;
             for p in &mut self.parts {
-                // 0x80022B4C..0x80022B7C: the rate is stepped before the VM.
-                let step = (i32::from(p.state.tween_src_x) * DT * RATE_BYTE) >> 6;
-                p.state.field_78 = (i32::from(p.state.field_78) + step) as u16;
-                decrement_wait_timer(&mut p.state, (DT * RATE_BYTE) as u16);
-                let mut host = PartHost {
-                    drawn: None,
-                    cue: None,
-                };
-                let r = actor_tick(&mut host, &mut p.state, &p.words, 64);
-                p.drawn = host.drawn;
-                if let Some(c) = host.cue {
-                    out.cues.push(c);
-                }
-                // 0x80022BC0..0x80022BEC: clamp after the VM.
-                if p.state.field_78 > 0x3E80 {
-                    p.state.field_78 = 0;
-                } else if p.state.field_78 > 0x1000 {
-                    p.state.field_78 = 0x1000;
-                }
-                if r == ActorTickOutcome::Halted {
-                    p.drawn = None;
-                    p.words.clear();
-                }
+                out.cues.extend(p.tick(DT as u32));
             }
-            self.parts.retain(|p| !p.words.is_empty());
+            self.parts.retain(|p| !p.retired());
             out.done = self.wipe >= FINISH_WIPE_END;
         }
         self.phase += 1;

@@ -559,6 +559,46 @@ fn quad_walk_outline_corner(k: i32, qx: vec4<f32>, qy: vec4<f32>) -> i32 {
     return s[k];
 }
 
+// A walk-ground cell's stand-in corners. A twisted cell takes the outline
+// (`quad_walk_outline_corner`). One that is simple but bent, a corner inside
+// the triangle of the other three, the walk fills as that triangle: its chains
+// pass the bent corner by, where the two halves stop at it. `map01`'s near
+// hill in the Genesis Tree's revival foots on such a cell. The first half's
+// three slots take the triangle, wound as the two halves are between them (a
+// field pass drops a half that turns away), and the fourth repeats a corner, so
+// the second half has no area.
+fn ground_cell_walk_corners(qx: vec4<f32>, qy: vec4<f32>) -> vec4<i32> {
+    let ch = quad_walk_chains(qx, qy);
+    if ch.nl + ch.nr == 5 {
+        var mid = i32(ch.left[1].z);
+        if ch.nr == 3 {
+            mid = i32(ch.right[1].z);
+        }
+        let top = i32(ch.left[0].z);
+        let bottom = i32(ch.left[ch.nl - 1].z);
+        let halves = quad_turn(vec2<f32>(qx.x, qy.x), vec2<f32>(qx.y, qy.y), vec2<f32>(qx.z, qy.z))
+            + quad_turn(vec2<f32>(qx.y, qy.y), vec2<f32>(qx.w, qy.w), vec2<f32>(qx.z, qy.z));
+        let hull = quad_turn(
+            vec2<f32>(qx[top], qy[top]), vec2<f32>(qx[mid], qy[mid]), vec2<f32>(qx[bottom], qy[bottom]),
+        );
+        if hull * halves < 0.0 {
+            return vec4<i32>(bottom, mid, top, mid);
+        }
+        return vec4<i32>(top, mid, bottom, mid);
+    }
+    return vec4<i32>(
+        quad_walk_outline_corner(0, qx, qy), quad_walk_outline_corner(1, qx, qy),
+        quad_walk_outline_corner(2, qx, qy), quad_walk_outline_corner(3, qx, qy),
+    );
+}
+
+// Whether a ground cell is drawn by its first half alone
+// (`ground_cell_walk_corners`).
+fn ground_cell_bent(qx: vec4<f32>, qy: vec4<f32>) -> bool {
+    let ch = quad_walk_chains(qx, qy);
+    return ch.nl + ch.nr == 5;
+}
+
 // Twice the signed area of the screen triangle `a, b, c`.
 fn quad_turn(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> f32 {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);

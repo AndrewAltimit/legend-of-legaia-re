@@ -629,8 +629,14 @@ impl World {
             self.battle.round_armed = false;
             self.begin_round_execution();
         }
-        if self.battle.command.is_none() {
-            // Any other state's dispatch empties the park unread.
+        if self.battle.command.is_none()
+            && self.battle.arts_input.is_none()
+            && self.battle.spell_menu.is_none()
+            && self.battle.item_menu.is_none()
+        {
+            // The word goes to whichever state the pass dispatches
+            // (`0x801D0C1C..0x801D0C58`); with no surface to take it the park
+            // is emptied unread.
             self.battle.command_pad_buffer = None;
         }
 
@@ -1227,6 +1233,9 @@ impl World {
                 if st.issue.is_none() && now > st.request {
                     st.issue = Some(now);
                     st.issue_late = late;
+                    st.read_at = None;
+                } else if st.issue.is_some() && st.read_at.is_none() {
+                    st.read_at = Some(now);
                 }
                 if let (Some(o), Some(i)) = (older, st.issue)
                     && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(
@@ -1293,6 +1302,7 @@ impl World {
                 slots_left: ba::sideband_slot_count(base),
                 request: at,
                 issue: None,
+                read_at: None,
                 starts: [Some(at), None],
                 summon: true,
                 seek,
@@ -1713,6 +1723,7 @@ mod sideband_hold_tests {
                     slots_left: 1,
                     request: 99,
                     issue: Some(100),
+                    read_at: None,
                     // The poll's pass stands `25` ticks past the issue, under
                     // the read's `25.6` vsyncs.
                     starts: [Some(127), Some(125)],

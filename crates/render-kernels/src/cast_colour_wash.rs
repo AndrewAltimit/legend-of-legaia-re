@@ -194,6 +194,23 @@ impl CastColourWash {
         }
     }
 
+    /// Take back `step` vsyncs of [`Self::step_scroll`]: for a pass whose
+    /// module turns out to have disarmed the wash, so that the emitter never
+    /// ran on it.
+    pub fn unstep_scroll(&mut self, step: u8) {
+        let (h, rate) = (i32::from(self.height), i32::from(self.scroll_rate));
+        let back = i32::from(step) * if h == 0 { 1 } else { rate };
+        let mut s = i32::from(self.scroll) - back;
+        // The forward step wraps past the height and keeps a scroll equal to
+        // it, so a rising one stands in `1..=h` and a falling one in `0..h`.
+        if h != 0 && back > 0 && s <= 0 {
+            s += h;
+        } else if back < 0 && s >= h {
+            s -= h;
+        }
+        self.scroll = s as i16;
+    }
+
     /// One channel scaled by the alpha: `c * alpha / 255`, the
     /// `mult 0x80808081` / `sra 7` divide (`0x801F257C..0x801F25A0`).
     pub fn scaled(&self, c: u8) -> u8 {
@@ -395,6 +412,25 @@ mod tests {
             colour_a: [0x3F, 0x3F, 0xFF],
             colour_b: [0xBF, 0xBF, 0xFF],
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn unstepping_the_scroll_returns_every_wrapped_value() {
+        for rate in [1i16, 2, -1] {
+            let mut w = CastColourWash {
+                height: 0xC0,
+                scroll_rate: rate,
+                scroll: 0x60,
+                ..Default::default()
+            };
+            for _ in 0..400 {
+                let at = w.scroll;
+                w.step_scroll(3);
+                let mut back = w;
+                back.unstep_scroll(3);
+                assert_eq!(back.scroll, at, "rate {rate}");
+            }
         }
     }
 

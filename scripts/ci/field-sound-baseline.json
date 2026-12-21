@@ -1,5 +1,50 @@
 {
   "films": {
+    "balden_walk": {
+      "recording": "0a5c679be5e7",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 3,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "level": {
+        "retail": 678,
+        "paired": 678,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 259,
+        "paired": 259,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
     "chest_open": {
       "recording": "4c864851f1bc",
       "cues": {
@@ -29,6 +74,57 @@
       "cuekey": {
         "retail": 3,
         "paired": 3,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 127,
+        "paired": 127,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "doman_walk": {
+      "recording": "6a5cfb9d6088",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "level": {
+        "retail": 1400,
+        "paired": 1356,
+        "widest": 50,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 157,
+        "paired": 157,
         "widest": 1,
         "engine_only": 0
       }
@@ -64,6 +160,12 @@
         "paired": 2,
         "widest": 8,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 147,
+        "paired": 147,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "garmel_zeto": {
@@ -95,6 +197,12 @@
       "cuekey": {
         "retail": 2,
         "paired": 2,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 91,
+        "paired": 91,
         "widest": 1,
         "engine_only": 0
       }
@@ -130,6 +238,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 111,
+        "paired": 111,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "inn_prompt": {
@@ -161,6 +275,12 @@
       "cuekey": {
         "retail": 1,
         "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 36,
+        "paired": 36,
         "widest": 1,
         "engine_only": 0
       }
@@ -196,6 +316,57 @@
         "paired": 2,
         "widest": 1,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 65,
+        "paired": 65,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "izumi_walk": {
+      "recording": "0aca28317f82",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "level": {
+        "retail": 986,
+        "paired": 986,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 183,
+        "paired": 183,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "karisto_fight": {
@@ -228,6 +399,12 @@
         "retail": 0,
         "paired": 0,
         "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 9,
+        "paired": 9,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -262,6 +439,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 68,
+        "paired": 68,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "kor5_436": {
@@ -294,6 +477,12 @@
         "retail": 0,
         "paired": 0,
         "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 71,
+        "paired": 71,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -328,6 +517,12 @@
         "paired": 7,
         "widest": 3,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 538,
+        "paired": 538,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "korout_to_kor": {
@@ -360,6 +555,12 @@
         "retail": 0,
         "paired": 0,
         "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 65,
+        "paired": 65,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -394,6 +595,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 221,
+        "paired": 221,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "nivora_intro": {
@@ -426,6 +633,12 @@
         "retail": 15,
         "paired": 15,
         "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 754,
+        "paired": 754,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -460,6 +673,12 @@
         "paired": 0,
         "widest": 0,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 310,
+        "paired": 310,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "s2_town01": {
@@ -493,6 +712,12 @@
         "paired": 4,
         "widest": 4,
         "engine_only": 0
+      },
+      "score": {
+        "retail": 61,
+        "paired": 61,
+        "widest": 1,
+        "engine_only": 0
       }
     },
     "shop_leave": {
@@ -525,6 +750,102 @@
         "retail": 1,
         "paired": 1,
         "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 23,
+        "paired": 23,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "shore_walk": {
+      "recording": "c66925e51a63",
+      "cues": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "level": {
+        "retail": 1800,
+        "paired": 1800,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 236,
+        "paired": 236,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "tunnelc_door": {
+      "recording": "5b1eb88facd1",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "level": {
+        "retail": 1124,
+        "paired": 1124,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 226,
+        "paired": 226,
+        "widest": 1,
         "engine_only": 0
       }
     }

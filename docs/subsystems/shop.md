@@ -147,6 +147,12 @@ The casino prize counter is the same stack: on black, the "Exchange" plaque
 purchase confirm (46) while it is up (the `casino_prize_shop` library state).
 Both hosts frame it through `engine-ui::shop_screen::prize_screen_draws`.
 
+Its windows take the shop's slides too: the plaque from the top edge, the coin
+counter from the bottom, the list from the right and the Yes / No from the
+left, and back the same way on the close, with the field overlay's reload
+behind them on black *(capture)*. Port: `MenuRuntime::prize_slide_motion` over
+the same `ShopSlides`.
+
 **Slides.** The shop's windows ride the same window walker as the pause
 menu's (`FUN_80031AE4`, twelve frames a slide at the menu's step of `1`): a
 window that joins a screen is created on the park `FUN_800326AC` computes off
@@ -402,6 +408,13 @@ cursor column as the buy list) is gated on the picker cursor word
 The stock list `FUN_801D5DE0` re-runs the identical four-way decode against
 its own word `_DAT_8007BB98`; the shared kernel is
 `engine-menus::shop::shop_cursor_mode`.
+
+The rows outlive the sub-screens. Backing out of Buy leaves the list under the
+picker on the page it was on, and Buy opens again on the same row. Both lists
+share one page and row pair (`_DAT_8007BB90` / `_DAT_8007BB98`), so a visit to
+Sell sends the buy list back to its first page. The picker keeps its own row:
+after Sell the hand stands on Sell (filmed at Retock's Items Shop). Port:
+`MenuRuntime::shop_buy_row`.
 
 Input lives in the picker dispatcher `FUN_801dafd4` (its sub-state var is
 `DAT_801E46AC`): the cursor clamp is a literal `li a1,0x3` at `0x801DB098`

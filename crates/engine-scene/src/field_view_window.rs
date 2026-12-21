@@ -694,6 +694,8 @@ pub struct CellKey {
     pub far_corner_order: bool,
     /// [`crate::field_env::EnvDraw::near_reject_exempt`].
     pub near_reject_exempt: bool,
+    /// [`crate::field_env::EnvDraw::view_skip`].
+    pub view_skip: u16,
     /// The record's `+0x08 / +0x0A / +0x0C` angles
     /// ([`crate::field_env::EnvDraw::rot_x`] and siblings): a cell folds them
     /// into its light matrix in its own order
@@ -734,6 +736,7 @@ impl CellKey {
             cull_radius: d.cull_radius,
             far_corner_order: d.far_corner_order,
             near_reject_exempt: d.near_reject_exempt,
+            view_skip: d.view_skip,
             angles: [d.rot_x, d.rot_y, d.rot_z],
             reach: 0,
         }

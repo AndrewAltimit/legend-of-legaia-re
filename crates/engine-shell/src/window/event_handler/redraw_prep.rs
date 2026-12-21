@@ -152,7 +152,7 @@ impl PlayWindowApp {
                 }
                 sc.seat_return_rebinds.set(rebound);
                 for m in &seat.morphs {
-                    world.seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+                    world.seed_field_morph(m.flat, &m.weights, &m.lanes, m.done_mask, m.env);
                 }
                 if let Some(c) = seat.player_clip {
                     world.seed_player_clip(c.clip, c.cursor, c.flags, c.rate, c.record == 1);
@@ -413,12 +413,12 @@ impl PlayWindowApp {
                 self.session.host.world.battle.move_label_closed = true;
                 self.session.host.world.battle.monster_move_label = None;
             }
-            if due && let Some((actor, member)) = sc.seat_hud_close {
+            if due && let Some((actor, member, struck)) = sc.seat_hud_close {
                 let targets: Vec<[i16; 2]> = sc.seat_hud_glides.iter().map(|g| g.target).collect();
                 self.session
                     .host
                     .world
-                    .seat_battle_hud_close(actor, member, &targets);
+                    .seat_battle_hud_close(actor, member, struck, &targets);
             }
             if due {
                 for g in &sc.seat_hud_glides {
@@ -567,7 +567,112 @@ impl PlayWindowApp {
                 world.presentation.fx_frame = fx.tick(0, |i| world.system_flag_test(i));
                 world.presentation.fx = fx;
             }
+            // A placement retail's RAM holds parked may have been parked by the
+            // passes between the displayed frame and the capture: the screen
+            // still shows it where it stood. The replay runs the same record,
+            // so it knows the tile and the tick.
+            let parked = |p: (i16, i16)| {
+                let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ;
+                p.0 >= hide - 64 && p.1 >= hide - 64
+            };
+            let mut displayed_seats = Vec::new();
+            for w in sc.seat_placements.iter().filter(|w| parked((w.x, w.z))) {
+                let world = &self.session.host.world;
+                let Some((Some(pos), heading, _)) = world.placement_own_seat(w.flat) else {
+                    continue;
+                };
+                let mut seen = sc.last_on_map.borrow_mut();
+                if !parked(pos) {
+                    let mut stood = *w;
+                    (stood.x, stood.z) = pos;
+                    stood.heading = heading.map_or(w.heading, |h| h as u16);
+                    seen.retain(|(_, s)| s.flat != w.flat);
+                    seen.push((self.tick_no, stood));
+                } else if due
+                    && let Some(&(tick, stood)) = seen.iter().find(|(_, s)| s.flat == w.flat)
+                {
+                    let lag = 2 * u64::from(world.clock.frame_step.max(1));
+                    if self.tick_no - tick <= lag {
+                        displayed_seats.push(stood);
+                    }
+                }
+            }
+            // A placement the gate's record walks or turns inside the display
+            // lag stands on the RAM's pose here, the replay being at the
+            // RAM's pass: the screen still shows the one two passes back,
+            // which the replay drew on its way. `conc3_mist_night_free`'s
+            // Gala turns `0x133` a pass onto `0x800` and reaches it in the
+            // newest pass. Only where the replay's pose is the state's to the
+            // unit, on a gate parked on an op that drives another actor
+            // (`ScriptGate::waits_on_another_actor`), and not on one already
+            // taken the lag back (`ScriptGate::takes_displayed_frame`).
+            let mut turned_seats = Vec::new();
+            if sc
+                .script_gate
+                .as_ref()
+                .is_some_and(|g| g.waits_on_another_actor() && !g.takes_displayed_frame())
+            {
+                let world = &self.session.host.world;
+                let lag = 2 * u64::from(world.clock.frame_step.max(1));
+                let mut poses = sc.recent_poses.borrow_mut();
+                poses.retain(|(t, _)| t + lag >= self.tick_no);
+                let seated: std::collections::BTreeMap<u16, _> = sc
+                    .seat_placements
+                    .iter()
+                    .chain(&sc.seat_headings)
+                    .map(|w| (w.flat, *w))
+                    .collect();
+                for (&flat, w) in &seated {
+                    let Some((Some((x, z)), Some(h), _)) = world.placement_own_seat(flat) else {
+                        continue;
+                    };
+                    let own = legaia_engine_capture::field_seeds::WalkerSeed {
+                        flat,
+                        x,
+                        z,
+                        heading: h as u16 & 0xFFF,
+                    };
+                    let ram = (w.x, w.z, w.heading & 0xFFF);
+                    if due
+                        && (own.x, own.z, own.heading) == ram
+                        && let Some((_, then)) = poses
+                            .iter()
+                            .find(|(t, p)| t + lag == self.tick_no && p.flat == flat)
+                        && (then.x, then.z, then.heading) != ram
+                        && !parked((own.x, own.z))
+                        && !parked((then.x, then.z))
+                    {
+                        turned_seats.push(*then);
+                    }
+                    poses.push((self.tick_no, own));
+                }
+            }
             if due {
+                // What the seats below are about to move of the cast: an
+                // actor the engine stood, turned or posed elsewhere.
+                let world = &self.session.host.world;
+                for c in &sc.seat_object_clips {
+                    if let Some((_, _, Some(own))) = world.placement_own_seat(c.record)
+                        && own != c.clip
+                    {
+                        eprintln!("capture seat: actor {} clip {own} -> {}", c.record, c.clip);
+                    }
+                }
+                for (kind, list) in [
+                    ("placement", &sc.seat_placements),
+                    ("heading", &sc.seat_headings),
+                    ("walker", &sc.seat_walkers),
+                ] {
+                    for w in list {
+                        let Some((pos, heading, _)) = world.placement_own_seat(w.flat) else {
+                            continue;
+                        };
+                        eprintln!(
+                            "capture seat: {kind} {} {pos:?} {heading:?} -> ({}, {}) {}",
+                            w.flat, w.x, w.z, w.heading
+                        );
+                    }
+                }
                 // A wanderer the engine's own stream has on its other move
                 // (walking where retail's stands, or the reverse) takes
                 // retail's clip first, so the cursor below lands on it.
@@ -654,11 +759,36 @@ impl PlayWindowApp {
                         .world
                         .seed_placement_seat(w.flat, w.x, w.z, w.heading);
                 }
+                for s in &displayed_seats {
+                    eprintln!(
+                        "capture seat: placement {} parked inside the lag, at ({}, {})",
+                        s.flat, s.x, s.z
+                    );
+                    self.session
+                        .host
+                        .world
+                        .seed_placement_seat(s.flat, s.x, s.z, s.heading);
+                }
                 for w in &sc.seat_headings {
                     self.session
                         .host
                         .world
                         .seed_placement_heading(w.flat, w.x, w.z, w.heading);
+                }
+                for s in &turned_seats {
+                    eprintln!(
+                        "capture seat: placement {} moved inside the lag, at ({}, {}) {}",
+                        s.flat, s.x, s.z, s.heading
+                    );
+                    let world = &mut self.session.host.world;
+                    world.seed_placement_seat(s.flat, s.x, s.z, s.heading);
+                    world.seed_placement_heading(s.flat, s.x, s.z, s.heading);
+                }
+                for &(flat, object, angles) in &sc.seat_looks {
+                    self.session
+                        .host
+                        .world
+                        .seed_placement_look(flat, object, angles);
                 }
                 for &(flat, pitch, roll) in &sc.seat_tilts {
                     self.session
@@ -666,8 +796,24 @@ impl PlayWindowApp {
                         .world
                         .seed_placement_tilt(flat, pitch, roll);
                 }
+                for &(flat, h) in &sc.seat_object_headings {
+                    if let Some(was) = self.session.host.world.seed_object_heading(flat, h)
+                        && was != h
+                    {
+                        eprintln!("capture seat: object {flat} heading {was} -> {h}");
+                    }
+                }
+                for &(flat, scale) in &sc.seat_scales {
+                    if let Some(was) = self.session.host.world.seed_actor_scale(flat, scale)
+                        && was != scale
+                    {
+                        eprintln!("capture seat: actor {flat} scale {was} -> {scale}");
+                    }
+                }
                 for &(flat, colour, blend) in &sc.seat_tints {
-                    self.session.host.world.seed_npc_tint(flat, colour, blend);
+                    if self.session.host.world.seed_actor_tint(flat, colour, blend) {
+                        eprintln!("capture seat: actor {flat} tint {colour:08x} / {blend}");
+                    }
                 }
                 for w in &sc.seat_walkers {
                     self.session
@@ -679,6 +825,7 @@ impl PlayWindowApp {
                     self.session.host.world.seed_field_morph(
                         m.flat,
                         &m.weights,
+                        &m.lanes,
                         m.done_mask,
                         m.env,
                     );
@@ -777,7 +924,16 @@ impl PlayWindowApp {
         }
         // ... and, once a cast capture's gate holds, the summon close-up's
         // accumulator (`PhaseGate::accum_align`).
+        // A film on a player's timing that runs on from the gate takes it once,
+        // on the gate: the gate stays met for the rest of its state, and held
+        // there the close-up stood still through `0x33` and opened the flash a
+        // dozen passes behind the recording's.
+        let film_on = super::redraw_present::CAST_SEQ_STARTED
+            .load(std::sync::atomic::Ordering::Relaxed)
+            && self.session.host.world.toggles.battle_cd_timing
+                != legaia_engine_core::world::CdTiming::PcsxRedux;
         if let Some(gate) = self.screenshot.as_ref().and_then(|sc| sc.phase_gate)
+            && !film_on
             && gate.met(&self.session.host.world)
         {
             gate.align_camera(&mut self.session.host.world);

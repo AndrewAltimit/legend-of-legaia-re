@@ -174,13 +174,20 @@ impl PlayWindowApp {
         // The fishing venue's screens, built once a frame (texts and panels
         // from one composition) and read by both passes, like the shop
         // overlay above.
-        let venue = (self.session.host.world.mode == SceneMode::Fishing).then(|| {
-            legaia_engine_screens::fishing_venue_screen(
+        // The how-to dance's lesson is the same kind of screen.
+        let venue = match self.session.host.world.mode {
+            SceneMode::Fishing => Some(legaia_engine_screens::fishing_venue_screen(
                 &self.session.host.world,
                 &self.font,
                 self.save_menu.is_some(),
-            )
-        });
+            )),
+            SceneMode::Dance => Some(legaia_engine_screens::minigame_hud::dance_lesson_screen(
+                &self.session.host.world.minigames,
+                &self.font,
+                self.save_menu.is_some(),
+            )),
+            _ => None,
+        };
         let (mut hud, hud_groups) = self.build_hud(w, h, &screens, venue.as_ref());
         // The pause menu's text comes unclipped (it is the whole list while
         // the menu is up): the UI layout measures its windows whole, then
@@ -188,7 +195,9 @@ impl PlayWindowApp {
         let pause_menu_up = matches!(self.boot_ui, BootUiState::FieldMenu { .. });
         let menu_text_whole: Vec<legaia_engine_ui::TextDraw> = if pause_menu_up {
             let whole = hud.clone();
-            self.clip_pause_menu_to_stage(&mut hud, w, h);
+            let owners = (self.pause_text_carry.borrow())
+                .owners(hud_groups.menu.start, &self.menu_ctx(w, h).rects);
+            self.clip_pause_menu_to_stage(&mut hud, &owners, w, h);
             whole
         } else {
             Vec::new()
@@ -267,7 +276,9 @@ impl PlayWindowApp {
         // list.
         let mut menu_chrome = self.field_menu_chrome_sprite_draws(w, h);
         let menu_chrome_whole = menu_chrome.clone();
-        self.clip_pause_menu_to_stage(&mut menu_chrome, w, h);
+        let chrome_owners =
+            (self.pause_sprite_carry.borrow()).owners(0, &self.menu_ctx(w, h).rects);
+        self.clip_pause_menu_to_stage(&mut menu_chrome, &chrome_owners, w, h);
         {
             let base = save_chrome_draw_vec.len() as u32;
             let (mut save_sprites, darken) = self.save_select_chrome_sprite_draws(w, h);
@@ -449,6 +460,8 @@ impl PlayWindowApp {
                 let staying = self.pause_sprite_carry.borrow().staying().to_vec();
                 let sprite_modals = self.pause_sprite_carry.borrow().modals().to_vec();
                 let text_modals = self.pause_text_carry.borrow().modals().to_vec();
+                let text_owners =
+                    (self.pause_text_carry.borrow()).owners(0, &self.menu_ctx(w, h).rects);
                 self.apply_ui_layout_windows_measured(
                     UiGroup::Menu,
                     w,
@@ -459,7 +472,7 @@ impl PlayWindowApp {
                         leaving: &leaving,
                         staying: &staying,
                         modals: &[&sprite_modals, &text_modals],
-                        owners: &[],
+                        owners: &[&chrome_owners, &text_owners],
                     },
                     &windows,
                 );

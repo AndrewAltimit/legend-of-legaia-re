@@ -201,6 +201,11 @@ pub struct SpriteArmSeed {
     /// sheet, the same words (its size `+0xB4 / +0xB6`) where a capture's
     /// sidecar recorded them. `None` keeps the engine's own.
     pub shape: Option<[i16; 5]>,
+    /// For a default-arm node, the columns its builder cuts the ring into
+    /// (`+0x9C`, `FUN_80028158`), a stager op's operand, which a record may
+    /// draw at random: `garmel`'s arcs hold `64..95`. `None` keeps the
+    /// engine's own draw.
+    pub columns: Option<u16>,
 }
 
 /// A turning ambient part's render banks `+0x24..+0x28` as a capture's
@@ -478,6 +483,9 @@ impl World {
                     st.set_actor_u16(off, v as u16);
                 }
                 st.field_78 = seed.level;
+                if let Some(columns) = seed.columns {
+                    st.set_actor_u16(0x9C, columns);
+                }
             }
             seat_pose(st, &seed.pose);
         }
@@ -1470,7 +1478,9 @@ impl World {
     /// mirrored in [`super::WorldToggles::retail_options`]): the arm averages
     /// the two sides itself (`0x800224D4..0x800224E8`), and the direct voice
     /// write `FUN_800657D0` it then feeds never reads libsnd's fold flag.
-    fn sfx_emitter_listener(&self) -> legaia_engine_vm::sfx_emitter::EmitterListener {
+    pub(in crate::world) fn sfx_emitter_listener(
+        &self,
+    ) -> legaia_engine_vm::sfx_emitter::EmitterListener {
         use legaia_engine_mode::mode::GameMode;
         legaia_engine_vm::sfx_emitter::EmitterListener {
             focus_stored: (self.camera.focus_stored[0], self.camera.focus_stored[1]),
@@ -1916,24 +1926,30 @@ impl World {
             if !cycler_rect_fits(f.rect) {
                 continue;
             }
-            let f = if self.toggles.reduce_flashing {
-                // The flash limiter slews by every tick this drain owes, the
-                // ones the world ran ahead included.
-                self.limit_flash(f, ticks + ahead)
-            } else {
-                f
-            };
             let own = owner.and_then(|i| self.ambient.fx[i].cycler.texels.as_ref());
-            let out = match own {
-                Some(src) => clut_cell_fx::apply_hsv_cell(src, &f),
-                None => {
-                    let src = self
-                        .ambient
-                        .cell_captures
-                        .entry(f.rect)
-                        .or_insert_with(|| read_rect(vram, x, y, w, h));
-                    clut_cell_fx::apply_hsv_cell(src, &f)
-                }
+            let src = match own {
+                Some(src) => src,
+                None => self
+                    .ambient
+                    .cell_captures
+                    .entry(f.rect)
+                    .or_insert_with(|| read_rect(vram, x, y, w, h)),
+            };
+            // The photosensitivity guard (`OptionsState::reduce_flashing`):
+            // the koin3 dance-floor records full-swing their cells' `v_add`
+            // `-256 <-> 0` on consecutive game ticks, a 15 Hz bright/black
+            // strobe on retail hardware, far past the
+            // 3-flashes-per-second guideline. The move-VM simulation stays
+            // retail-exact; only the written brightness follows its running
+            // mean, by every tick this drain owes, the ones the world ran
+            // ahead included.
+            let out = if self.toggles.reduce_flashing {
+                let mut cell = self.ambient.flash_applied.remove(&f.rect);
+                let out = clut_cell_fx::SoftenedCell::apply(&mut cell, src, &f, ticks + ahead);
+                self.ambient.flash_applied.extend(cell.map(|c| (f.rect, c)));
+                out
+            } else {
+                clut_cell_fx::apply_hsv_cell(src, &f)
             };
             let cur = read_rect(vram, x, y, w, h);
             if cur != out {
@@ -1998,40 +2014,6 @@ impl World {
             self.ambient.fx[i].cycler.lit = texels.iter().filter(|&&c| c != 0).count() as u32;
             self.ambient.fx[i].cycler.grey = achromatic_texels(&texels);
             self.ambient.fx[i].cycler.texels = Some(texels);
-        }
-    }
-
-    /// Photosensitivity guard (`OptionsState::reduce_flashing`, default ON):
-    /// the koin3 dance-floor records full-swing their cells' `v_add`
-    /// `-256 <-> 0` on CONSECUTIVE game ticks - a 15 Hz bright/black strobe
-    /// on retail hardware, far past the 3-flashes-per-second guideline. The
-    /// move-VM simulation stays retail-exact; only the *applied* luminance
-    /// channels (`v_add`, `white`) are slew-limited toward the simulated
-    /// target - 16 units per elapsed game tick, first application snaps -
-    /// turning the strobe into a low-amplitude shimmer (~0.9 Hz full cycles
-    /// at the 30 Hz town clock). Hue / saturation sweeps - the colored cone
-    /// lights - pass through untouched. A drained backlog steps
-    /// proportionally, so hosts that bank ticks catch up, not slow down.
-    pub(crate) fn limit_flash(&mut self, f: ClutCellFx, ticks: u32) -> ClutCellFx {
-        const FLASH_SLEW_PER_TICK: i32 = 16;
-        let max_step = FLASH_SLEW_PER_TICK * ticks as i32;
-        let slew = |cur: i16, tgt: i16| -> i16 {
-            let d = (i32::from(tgt) - i32::from(cur)).clamp(-max_step, max_step);
-            (i32::from(cur) + d) as i16
-        };
-        let applied = self
-            .ambient
-            .flash_applied
-            .entry(f.rect)
-            .or_insert((f.v_add, f.white));
-        if ticks > 0 {
-            applied.0 = slew(applied.0, f.v_add);
-            applied.1 = slew(applied.1, f.white);
-        }
-        ClutCellFx {
-            v_add: applied.0,
-            white: applied.1,
-            ..f
         }
     }
 

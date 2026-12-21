@@ -92,7 +92,7 @@ impl LegaiaRuntime {
         let Some(host) = self.scene_host.host() else {
             return ShopOverlayFrame::default();
         };
-        let coin_counter = host.coin_counter_lines();
+        let submode_panel = host.submode_panel_lines();
         let inputs = ScreenInputs {
             world: &host.world,
             menu: &self.menu,
@@ -100,7 +100,7 @@ impl LegaiaRuntime {
             table: assets.window_table(),
             chrome: assets.chrome_rects(),
             seru_names: self.seru_names.as_ref(),
-            coin_counter: &coin_counter,
+            submode_panel: &submode_panel,
             clip_by_window: self.ui_layout_places_windows(
                 legaia_engine_ui::ui_layout::UiGroup::Shop,
                 surface_w.max(1),
@@ -244,6 +244,17 @@ impl LegaiaRuntime {
             .is_some_and(|h| h.world.try_arm_prize_exchange(&[0x49, 0x07, block]))
     }
 
+    /// Debug seam for a headless driver: announce the first secret challenger
+    /// in the running Baka Fighter duel (`BakaFight::seat_secret_challenger`);
+    /// `false` with no duel up. The native twin is `LEGAIA_SEAT_BAKA_SECRET`.
+    pub fn debug_seat_baka_secret(&mut self) -> bool {
+        let fight = self
+            .scene_host
+            .host_mut()
+            .and_then(|h| h.world.minigames.baka_fighter.as_mut());
+        fight.map(|f| f.seat_secret_challenger()).is_some()
+    }
+
     /// Debug seam for a headless driver: stage the live scene's shop `idx` as its merchant would
     /// (`World::debug_arm_scene_shop`); the page's own drain opens it on the
     /// next frame. The native twin is `LEGAIA_CAPTURE_SHOP=<idx>@<tick>`.
@@ -378,9 +389,6 @@ impl LegaiaRuntime {
         let shop_texts = windows.len();
         // The end-of-game soft reset (op-0x49 sub-op 0xC, slot 0x33): the
         // records screen at the engine's pen, as the native window draws it.
-        // The field floor window (op-0x49 sub-op 4, the Uru Mais warp pads)
-        // and the code lock (sub-op 2, slot 0x21) follow, through the one
-        // builder the native window draws them with.
         if let Some(host) = self.scene_host.host() {
             windows
                 .extend(legaia_engine_screens::field_screens::field_window_stage_draws(host, font));
@@ -410,7 +418,7 @@ impl LegaiaRuntime {
         // `battle`, and empty whenever anything else owns the screen
         // ([`crate::play_field_hud`]).
         let (mut field_hud_sprites, mut field_hud_texts) =
-            self.field_party_hud_draws(surface_w, surface_h);
+            self.field_hud_draws(surface_w, surface_h);
         // The widescreen UI layout (`legaia_engine_ui::ui_layout`): the
         // readout's plates and names move as one family, before the
         // over-the-head badges below join its text list.

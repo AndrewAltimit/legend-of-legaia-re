@@ -1473,6 +1473,16 @@ fn a_downed_member_keeps_its_heading_and_the_capture_band_seats_idle_loops() {
     assert_eq!(seats(&b), vec![0, 1], "the struck member's knockdown");
     b.clip_cursors = vec![(0, 4, -8)];
     assert!(seats(&b).is_empty(), "before the hit");
+    // A party combo's struck monster is seated on its hit reaction, not on
+    // its knockdown, nor where the displayed frame predates the hit.
+    b.action_state = 0x1E;
+    b.active_actor = 2;
+    b.target_code = 3;
+    b.queued_category = 3;
+    for (clip, cursor, seated) in [(2, 24, true), (3, 24, false), (2, -8, false)] {
+        b.clip_cursors = vec![(3, clip, cursor)];
+        assert_eq!(!seats(&b).is_empty(), seated, "clip {clip} at {cursor}");
+    }
 }
 
 /// A seated cast part is taken back over the display lag: its position by
@@ -4040,6 +4050,17 @@ fn a_floor_ring_is_seeded_with_its_ground_point_and_scale() {
     assert_eq!(poke(0x16), Some(0));
     assert_eq!(poke(0x18), Some(75));
     assert_eq!(poke(0x72), Some(3072));
+    // One its ramp has taken past black and halted since the displayed pass
+    // (`battle_jou_cort_181_strike`: level `0x1100` at `256` a vsync) still
+    // drew there; one black by then did not.
+    put32(&mut ram, n + 0x10, 0x0004_4888);
+    put16(&mut ram, n + 0x90, 2048);
+    put16(&mut ram, n + 0x78, 0x1100);
+    let seeds = ram_read::retail_action_fx_parts(&ram);
+    assert_eq!(seeds.len(), 1);
+    assert!(seeds[0].pokes.contains(&(0x78, 0x1100 - 4 * 256)));
+    put16(&mut ram, n + 0x78, 0x1400);
+    assert!(ram_read::retail_action_fx_parts(&ram).is_empty());
 }
 
 /// The results report's drop row: a won capture on the results frame reads

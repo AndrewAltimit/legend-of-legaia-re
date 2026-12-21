@@ -210,6 +210,26 @@ pub struct Camera {
     pub pitch: f32,
     /// Distance multiplier over [`DEFAULT_DISTANCE_RADII`] (1 = default).
     pub zoom: f32,
+    /// What the eye turns around, from the model's centre: zero except where
+    /// the view moves over a place ([`Camera::slide`]).
+    pub target: [f32; 3],
+}
+
+impl Camera {
+    /// Move over the ground by a drag of `(dx, dy)` in a view `h` tall, so
+    /// the spot under the pointer follows it; `radius` is the model's. Never
+    /// past the model's bounds.
+    pub fn slide(&mut self, dx: f32, dy: f32, h: f32, radius: f32) {
+        let (sy, cy) = self.yaw.sin_cos();
+        let f = (h * 0.5) / (FOV_Y * 0.5).tan();
+        let unit = radius * DEFAULT_DISTANCE_RADII * self.zoom.max(0.05) / f.max(1.0);
+        // The ground is seen at a slant, so a row of pixels is further along
+        // it the lower the eye is.
+        let along = dy * unit / self.pitch.sin().abs().max(0.3);
+        let across = dx * unit;
+        self.target[0] = (self.target[0] - across * cy - along * sy).clamp(-radius, radius);
+        self.target[2] = (self.target[2] - across * sy + along * cy).clamp(-radius, radius);
+    }
 }
 
 impl Default for Camera {
@@ -223,6 +243,7 @@ impl Default for Camera {
             yaw: std::f32::consts::PI + 0.5,
             pitch: 0.2,
             zoom: 1.0,
+            target: [0.0; 3],
         }
     }
 }
@@ -278,9 +299,9 @@ pub fn project_point(model: &Model, cam: Camera, w: usize, h: usize, p: [f32; 3]
     let (sp, cp) = cam.pitch.sin_cos();
     let f = (h as f32 * 0.5) / (FOV_Y * 0.5).tan();
     let dist = model.radius * DEFAULT_DISTANCE_RADII * cam.zoom.max(0.05);
-    let x = p[0] - model.center[0];
-    let y = p[1] - model.center[1];
-    let z = p[2] - model.center[2];
+    let x = p[0] - model.center[0] - cam.target[0];
+    let y = p[1] - model.center[1] - cam.target[1];
+    let z = p[2] - model.center[2] - cam.target[2];
     // Yaw about Y, then pitch about X.
     let x1 = x * cy + z * sy;
     let z1 = -x * sy + z * cy;
@@ -754,6 +775,7 @@ mod tests {
         yaw: 0.0,
         pitch: 0.0,
         zoom: 1.0,
+        target: [0.0; 3],
     };
 
     fn centre(rgba: &[u8]) -> [u8; 4] {
@@ -829,5 +851,36 @@ mod tests {
         assert_eq!(bgr555(0x7FFF), [255, 255, 255]);
         assert_eq!(bgr555(0x001F), [255, 0, 0]);
         assert_eq!(bgr555(0x7C00), [0, 0, 255]);
+    }
+
+    #[test]
+    fn a_slide_moves_the_ground_with_the_pointer_and_stays_over_the_model() {
+        let m = Model::from_mesh(
+            legaia_tmd::mesh::VramMesh {
+                positions: vec![
+                    [-500.0, 0.0, -500.0],
+                    [500.0, 0.0, -500.0],
+                    [0.0, 0.0, 500.0],
+                ],
+                indices: vec![0, 1, 2],
+                ..Default::default()
+            },
+            Vec::new(),
+            None,
+        )
+        .unwrap();
+        let mut cam = Camera {
+            yaw: 0.4,
+            pitch: 1.2,
+            ..Camera::default()
+        };
+        let at = |cam| project_point(&m, cam, 400, 400, m.center);
+        let before = at(cam);
+        cam.slide(30.0, 20.0, 400.0, m.radius);
+        let after = at(cam);
+        assert!((after[0] - before[0] - 30.0).abs() < 3.0, "{after:?}");
+        assert!((after[1] - before[1] - 20.0).abs() < 3.0, "{after:?}");
+        cam.slide(1e6, 1e6, 400.0, m.radius);
+        assert!(cam.target.iter().all(|t| t.abs() <= m.radius));
     }
 }

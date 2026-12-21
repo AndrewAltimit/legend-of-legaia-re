@@ -241,6 +241,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 <script src="js/webgl-tmd-assembled-scene.js"></script>
 <script src="js/audio-toggle.js"></script>
 <script src="js/minigame-bgm.js"></script>
+<script src="js/field-actors.js"></script>
+<script src="js/webgl-psx-target.js"></script>
+<script src="js/play-view-constants.js"></script>
+<script src="js/play-app.js"></script>
+<script src="js/minigame-prims.js"></script>
 <script src="js/minigame-baka.js"></script>
 <script src="js/minigame-dance.js"></script>
 <script src="js/canvas-abr.js"></script>
@@ -285,7 +290,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   <p class="lede">
     Legend of Legaia has five minigames: the slot machine in the Vidna casino, Noa's dance in Sol Tower,
     Baka Fighter, fishing at the Buma and Vidna ponds, and the Muscle Dome arena. All
-    five are <a href="#play">playable on this page</a>. The rules are rewritten from scratch and
+    five are <a href="#play">playable on this page</a>, with a keyboard or a
+    <a href="guides/faq.html#controller">controller</a>. The rules are rewritten from scratch and
     use the tables read from your own disc image. Below the player is a guide to Sol Tower, its
     prize counters and its side-quests. The additional game modes of this project (Hold'em, Grid
     Duel, golf, racing and prop hunt, all part of the experimental Sample Expansion Pack) are on
@@ -530,8 +536,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
               </p>
               <p>
                 The PLAYER SELECT camera and line-up, the NEXT GAME / PAY OUT menu and the
-                order of the animation slots also follow the original code. The page has its own plain
-                text menu, shown only when the cabinet graphics are missing. If the graphics cannot be
+                order of the animation slots also follow the original code. If the graphics cannot be
                 decoded, the duel uses the stat panel above and says so. No substitute art is drawn.
               </p>
             </div>
@@ -1483,7 +1488,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     danceReport(r, st, judged);
   }
   function danceReport(r, stBefore, sym) {
-    if (danceR) danceR.onPress(r, stBefore, sym);
+    if (danceR) danceR.onPress();
     if (r === 'sequence')        verdict($('dance-verdict'), 'PERFECT', 'good');
     else if (r === 'hit')        verdict($('dance-verdict'), 'HIT', 'good');
     else if (r === 'miss')       verdict($('dance-verdict'), 'MISS', 'bad');
@@ -1542,13 +1547,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       }
       tutorialOn = true;
     }
-    if (danceR) danceR.draw(st.live ? st : null, danceChart);
+    if (danceR) danceR.draw(st.live ? st : null);
     else danceDrawFallback(st.live ? st : null, danceChart);
     if (tutorialOn) danceTutorialOverlay();
   }
 
-  /* The tutorial's captions / options / cursor through the shared
-   * engine-ui::dance::dance_tutorial_draws_for, composited over the HUD canvas. */
+  /* The lesson's lines and cursor through the shared
+   * engine-ui::dance::dance_lesson_draws_for, composited over the HUD canvas. */
   let danceTutCanvas = null;
   function danceTutorialOverlay() {
     const c = $('dance-canvas');
@@ -1641,7 +1646,6 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   /* The 3D duel view (js/minigame-baka.js): real meshes + retail HUD off the
    * disc. Null / not-ok leaves the stat-panel presentation in charge. */
   let bakaView = null;
-  let bakaMeta = null;
 
   /* ---- sound ----
    *
@@ -1723,8 +1727,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   };
   /* Throws 1 / 2 / 3 are the cabinet's Square / Circle / Cross. */
   const BAKA_THROW_BUTTON = { 1: 'Square', 2: 'Circle', 3: 'Cross' };
-  let bakaViewDuel = false;   /* the view has loaded the duel scene */
-  let bakaSeatedFoe = -1;     /* opponent the view's duel scene was loaded for */
+  let bakaSeatedFoe = -1;     /* the opponent the readout names */
 
   function bakaOpenCabinet() {
     if (typeof api.baka_start_cabinet !== 'function' || !api.baka_start_cabinet()) {
@@ -1735,7 +1738,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     try {
       if (window.MinigameBakaView) {
         if (!bakaView) bakaView = new MinigameBakaView($('baka-gl'), $('baka-hud'));
-        ok = bakaView.loadCabinet(api);
+        ok = bakaView.load(api);
       }
     } catch (err) {
       console.warn('baka cabinet view failed:', err);
@@ -1745,7 +1748,6 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     bakaLive = false;
     bakaCab = null;
     bakaCabEdge = 0;
-    bakaViewDuel = false;
     bakaSeatedFoe = -1;
     $('baka-duel').hidden = !ok;
     $('baka-pot').textContent = 0;
@@ -1782,12 +1784,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const cab = JSON.parse(api.baka_cabinet_json());
     bakaCab = cab;
     const st = JSON.parse(api.baka_state_json());
-    let chrome = [];
-    try { chrome = JSON.parse(api.baka_chrome_json()); } catch (e) { chrome = []; }
     $('baka-pot').textContent = out.winnings;
 
     if (cab.front_end) {
-      if (bakaView && bakaView.ok) bakaView.frameCabinet(cab, chrome);
       if (cab.lineup) {
         bakaSel = cab.lineup[0];
         $('baka-char').value = String(bakaSel);
@@ -1797,33 +1796,17 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       bakaPchar = cab.player;
       $('baka-char').value = String(cab.player);
       $('baka-start').textContent = 'Restart run';
-      /* A new pairing (the select's pick, or the cabinet's next rung):
-       * stand the view's duel scene up for it. */
-      /* The all-clear fighter's pack takes the opponent's seat. */
-      const seatFoe = cab.clear_fighter ? cab.clear_fighter.roster : cab.opponent;
-      if (bakaView && (!bakaViewDuel || seatFoe !== bakaSeatedFoe)) {
-        try { bakaViewDuel = bakaView.load(api, cab.player, seatFoe); }
-        catch (err) { console.warn('baka duel view failed:', err); bakaViewDuel = false; }
-        bakaSeatedFoe = seatFoe;
-        $('baka-duel').hidden = !bakaViewDuel;
+      /* A new pairing: the select's pick, or the cabinet's next rung. */
+      if (cab.opponent !== bakaSeatedFoe) {
+        bakaSeatedFoe = cab.opponent;
         $('baka-p1-name').textContent = bakaName(cab.opponent);
         const rung = bakaLadder.findIndex(r => r.roster === cab.opponent);
-        bakaMeta = { stage: rung >= 0 ? rung + 1 : 1, final: cab.opponent === 16 };
         $('baka-stage').textContent = rung >= 0 ? `${rung + 1}/${bakaLadder.length}` : '—';
         verdict($('baka-verdict'), `Fight ${bakaName(cab.opponent)}!`, '');
         bakaLive = true;
       }
-      if (bakaView && bakaView.ok && bakaViewDuel) {
-        bakaView.cabinetClear = { retired: cab.seat_retired, fighter: cab.clear_fighter };
-        /* The engine's round chrome and the cabinet's own cells (the NEXT
-         * GAME / PAY OUT sheet after a win) ride along with the stage meta. */
-        bakaView.frame(st.live ? st : null,
-          Object.assign({}, bakaMeta, {
-            chrome, cells: cab.cells || [], hud: cab.draws_hud !== false, potDigits: cab.pot_digits || [],
-            pause: cab.pause || null, clearFade: cab.clear_fade, exitFade: cab.exit_fade,
-          }));
-      }
     }
+    if (bakaView) bakaView.frame(cab.pause);
 
     if (out.forfeit) {
       verdict($('baka-verdict'), 'GAME OVER - the pot is forfeit.', 'bad');
@@ -2749,15 +2732,10 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const st = JSON.parse(api.fishing_pond_state_json());
     if (!st.live) return;
     if (events.length) {
-      if (fishR) fishR.onEvents(events, st);
       fishingAnnounce(events, st);
     }
     const hud = JSON.parse(api.fishing_pond_hud_json());
-    /* The shared effect-part pool (the strike splash's three parts). Same
-     * model, bound and fade ramp as the play page and the native window. */
-    let fx = [];
-    try { fx = JSON.parse(api.minigame_fx_json()); } catch (e) { fx = []; }
-    if (fishR) fishR.draw(st, hud, fx);
+    if (fishR) fishR.draw(st, hud);
     /* HUD spans. */
     const PHASE_LABEL = {
       idle: 'at the shore', windup: 'winding up', power: 'power meter',

@@ -20,10 +20,10 @@ pub struct CastArmExtState {
     /// `+0x152` - the seat's maximum MP, zeroed in the same breath
     /// (`0x801F6D1C`); the engine carries it as `BattleActor::mp_max`.
     pub mp_base: u16,
-    /// `+0x178` - where that body stashes the pre-drain `+0x150`
-    /// (`lhu v0, 0x150(v1); sh v0, 0x178(v1)` at `0x801F6CF4`/`0x801F6CFC`).
-    /// No routine in PROT 0903..0966 reads it back, so it is carried as an
-    /// outcome rather than mirrored onto the engine actor.
+    /// `+0x178` - the MP readout's accumulator, which that body seeds with the
+    /// pre-drain `+0x150` (`lhu v0, 0x150(v1); sh v0, 0x178(v1)` at
+    /// `0x801F6CF4`/`0x801F6CFC`). The party arm of the anim tick
+    /// `FUN_80047430` drains it into the drawn figure `+0x174`.
     pub mp_stash: u16,
     /// `+0x172` - max HP. PROT 0940's split writes the caster's live HP into
     /// both `+0x172` and `+0x14C` of the seat it allocates (`0x801F8098` /

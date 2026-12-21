@@ -210,10 +210,11 @@ const MARKER_DIR: &str = "building";
 static STATE: OnceLock<Mutex<Option<(PathBuf, GuardState)>>> = OnceLock::new();
 
 /// The guard, read (and raised past any markers a died launch left) on the
-/// first call of the process. `None` without a pipeline-cache directory.
+/// first call of the process. `None` unless the host keeps the guard
+/// (`pipes::set_pipeline_cache_dir`).
 fn state() -> &'static Mutex<Option<(PathBuf, GuardState)>> {
     STATE.get_or_init(|| {
-        let Some(dir) = super::pipes::cache_dir() else {
+        let Some(dir) = super::pipes::guard_dir() else {
             return Mutex::new(None);
         };
         let file = dir.join(STATE_FILE);
@@ -386,7 +387,7 @@ pub fn gpu_workaround_notice() -> Option<String> {
 
 /// The marker directory [`super::pipes::Pipes`] writes into.
 pub(crate) fn marker_dir() -> Option<PathBuf> {
-    super::pipes::cache_dir().map(|d| d.join(MARKER_DIR))
+    super::pipes::guard_dir().map(|d| d.join(MARKER_DIR))
 }
 
 /// `source` with every helper that takes the projection matrix as a

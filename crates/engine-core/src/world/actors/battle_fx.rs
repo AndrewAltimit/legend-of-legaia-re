@@ -491,7 +491,10 @@ impl World {
     /// 7 (`FUN_8003E104(clip, 7, ..)` at `0x8004ECE4`, installed by
     /// `FUN_8001E54C(7, ..)` at `0x8004ED68`): from the sequence's arming on,
     /// slot 7 answers that bank, which the pose clip's cue `0xA1` (a party
-    /// cue below `0xA7`, so category `7`) keys.
+    /// cue below `0xA7`, so category `7`) keys. The list is in load order, so
+    /// that bank comes last: a voice longer than the slot runs over slot
+    /// `8`'s first bytes, where a monster's own long slot-`7` bank is run
+    /// over by slot `8`.
     // REF: FUN_800520F0, FUN_8003E104, FUN_8004E568
     pub fn battle_monster_sound_banks(&self) -> Vec<(u8, u16)> {
         let mut banks = crate::world::monster_sound_banks(
@@ -503,10 +506,8 @@ impl World {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle
             && let Some(voice) = self.battle.victory.and_then(|v| v.voice_bank)
         {
-            match banks.iter_mut().find(|(slot, _)| *slot == 7) {
-                Some(b) => b.1 = voice,
-                None => banks.insert(0, (7, voice)),
-            }
+            banks.retain(|&(slot, _)| slot != 7);
+            banks.push((7, voice));
         }
         banks
     }
@@ -1533,6 +1534,14 @@ impl World {
         } else {
             0
         };
+        // The hides a commit lifted a pass ago, ahead of this pass's ease.
+        let unhide = if only.is_none() {
+            let [pending, ready] = self.battle.unhide_sweep;
+            self.battle.unhide_sweep = [0, pending];
+            ready
+        } else {
+            0
+        };
         let mut stood = [false; 8];
         for (i, (a, (on_knockdown, cached_knockdown))) in
             self.actors.iter_mut().zip(knockdown).enumerate()
@@ -1543,6 +1552,13 @@ impl World {
             // `+0x22C == 0` (no battle record) skips the slot.
             if !a.active {
                 continue;
+            }
+            if i < 64
+                && unhide >> i & 1 != 0
+                && a.battle.render_flag
+                    == legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN
+            {
+                a.battle.render_flag = 0;
             }
             // Dimmed by a commit retail makes behind this pass.
             if i < 64 && dim_hold >> i & 1 != 0 {

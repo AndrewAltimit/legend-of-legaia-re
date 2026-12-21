@@ -54,7 +54,7 @@
     if (magic === 'PPF10' || magic === 'PPF20') {
       throw new Error(`this is an older PPF ${magic[3]} patch; only PPF 3.0 is supported`);
     }
-    if (magic !== 'PPF30') throw new Error('not a PPF patch (no PPF30 magic)');
+    if (magic !== 'PPF30') throw new Error('this file is not a PPF disc patch');
     if (b.length < 0x3C) throw new Error('the patch is too short');
     if (b[5] !== 0x02) throw new Error('unsupported PPF encoding');
     const description = ascii(b, 6, 0x38).replace(/[\s\0]+$/, '');

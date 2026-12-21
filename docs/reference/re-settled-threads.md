@@ -26,6 +26,38 @@ This page is the index. The threads themselves are in one page per area under
 Read a row before starting work that depends on it. `resolved` answers can
 still be wrong, so check the evidence column before relying on one.
 
+## Index by subject
+
+Start from what you want to know about. Each subject links to the pages that hold
+its threads. On the [site's copy of this register](https://andrewaltimit.github.io/legend-of-legaia-re/reference/re-settled-threads.html)
+all areas are on one page with a filter box, which is quicker for an address or a
+scene name.
+
+| Subject | Pages |
+|---|---|
+| Damage, status effects, drops | [damage and status](re-settled-threads/battle/damage-status.md) |
+| Tactical Arts, AP, Spirit | [arts and AP](re-settled-threads/battle/arts.md), [art and enemy films](re-settled-threads/battle/casts-films-arts.md) |
+| Summons and Seru magic | [cast modules](re-settled-threads/battle/casts.md), [summon films](re-settled-threads/battle/casts-films.md) |
+| Boss and monster special attacks | [cast modules](re-settled-threads/battle/casts.md), [art and enemy films](re-settled-threads/battle/casts-films-arts.md) |
+| Battle camera and stage | [camera and stage](re-settled-threads/battle/camera-stage.md), [rendering](re-settled-threads/rendering-camera.md) |
+| Pace of a battle frame | [frame timing](re-settled-threads/battle/timing.md) |
+| HUD, banners, Muscle Dome | [HUD](re-settled-threads/battle/hud.md) |
+| Encounters and scripted fights | [encounters](re-settled-threads/battle/scripts.md) |
+| Doors, warps, collision | [movement and doors](re-settled-threads/field/movement-doors.md), [scene loading](re-settled-threads/field/scenes-assets.md) |
+| Story flags and locked areas | [story flags](re-settled-threads/field/story-flags.md) |
+| Cutscenes and scene scripts | [scene scripts](re-settled-threads/field/scripts.md), [field camera](re-settled-threads/field/camera-render.md) |
+| Field camera, fog, lighting | [field camera](re-settled-threads/field/camera-render.md), [rendering](re-settled-threads/rendering-camera.md) |
+| Overworld | [world map](re-settled-threads/world-map.md) |
+| Pause menu, shops, inns, saves | [menus and minigames](re-settled-threads/field/menus-minigames.md), [text](re-settled-threads/text-dialog.md) |
+| Minigames | [menus and minigames](re-settled-threads/field/menus-minigames.md), [HUD](re-settled-threads/battle/hud.md) |
+| Music and sound effects | [audio](re-settled-threads/audio.md) |
+| Voices and CD audio | [audio](re-settled-threads/audio.md), [frame timing](re-settled-threads/battle/timing.md) |
+| Dialogue, fonts, PAL text | [text](re-settled-threads/text-dialog.md) |
+| Character and monster animation | [animation](re-settled-threads/animation.md), [action state machine](re-settled-threads/battle/actions.md) |
+| Boot, title screen, overlays | [title, boot, overlays](re-settled-threads/title-boot-overlays.md) |
+| Layout of the disc archive | [scene loading](re-settled-threads/field/scenes-assets.md), [measurement](re-settled-threads/measurement-corpus.md) |
+| What a tool or a save state can show | [measurement](re-settled-threads/measurement-corpus.md) |
+
 ## The evidence column
 
 Every row is graded by what its own stated evidence rests on. Where a row

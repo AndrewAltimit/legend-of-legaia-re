@@ -122,6 +122,8 @@ pub struct Drive {
     /// `PSX_RETAIL_EXEC_CD_TRACE` set: each command, response and sector
     /// to stderr.
     trace: bool,
+    /// The first response's delay ([`ACK_DELAY`], [`Drive::set_ack_delay`]).
+    ack: u64,
 }
 
 fn bcd(v: u32) -> u8 {
@@ -176,7 +178,14 @@ impl Drive {
             sectors_read: 0,
             commands: 0,
             trace: std::env::var_os("PSX_RETAIL_EXEC_CD_TRACE").is_some(),
+            ack: ACK_DELAY,
         })
+    }
+
+    /// Answer every command `cycles` after it is written: a machine's own
+    /// response time in place of the stand-in's.
+    pub fn set_ack_delay(&mut self, cycles: u64) {
+        self.ack = cycles;
     }
 
     /// Take up the drive where a save state left it, at clock `now`.
@@ -206,7 +215,7 @@ impl Drive {
             let int = if second.is_some() { 2 } else { 3 };
             let bytes = second.unwrap_or(first);
             self.queue.push_back(Response {
-                due: now + ACK_DELAY,
+                due: now + self.ack,
                 int,
                 bytes,
             });
@@ -330,7 +339,7 @@ impl Drive {
                 }
                 self.status |= STAT_READ;
                 let wait = if seek { SEEK_DELAY } else { 0 };
-                self.next_sector = Some(now + ACK_DELAY + wait + self.sector_period());
+                self.next_sector = Some(now + self.ack + wait + self.sector_period());
             }
             0x09 | 0x08 => {
                 self.status &= !(STAT_READ | STAT_SEEK);
@@ -368,7 +377,7 @@ impl Drive {
             0x01..=0x03 | 0x06..=0x16 | 0x19 | 0x1A | 0x1B | 0x1E
         );
         if known {
-            self.push(now + ACK_DELAY, 3, first);
+            self.push(now + self.ack, 3, first);
             if let Some(b) = second {
                 let wait = if matches!(cmd, 0x15 | 0x16) {
                     SEEK_DELAY
@@ -377,10 +386,10 @@ impl Drive {
                 } else {
                     DONE_DELAY
                 };
-                self.push(now + ACK_DELAY + wait, 2, b);
+                self.push(now + self.ack + wait, 2, b);
             }
         } else {
-            self.push(now + ACK_DELAY, 5, vec![self.status | 1, 0x40]);
+            self.push(now + self.ack, 5, vec![self.status | 1, 0x40]);
         }
         self.params.clear();
         self.reschedule();

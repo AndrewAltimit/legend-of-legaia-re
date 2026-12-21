@@ -657,10 +657,10 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
         Some([st.world_x, st.world_y, st.world_z])
     }
 
-    // --- ext sub-op 0x3C fade colour -----------------------------------
+    // --- ext sub-op 0x3C field clear colour ----------------------------
 
     fn ext_fade_color(&mut self, rgb: [u8; 3], ticks: u16) {
-        self.world.presentation.pending_fade = Some(FadeRequest { rgb, ticks });
+        self.world.presentation.set_clear_colour(rgb, ticks);
     }
 
     // `ext_dispatch` uses the default trait impl, which routes through

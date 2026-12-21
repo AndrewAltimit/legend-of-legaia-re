@@ -158,15 +158,24 @@ impl SceneHost {
         else {
             return false;
         };
-        let venue = self
+        use legaia_engine_fishing::fishing::{VENUE_SCENE_BUMA, VENUE_SCENE_VIDNA};
+        let departure = self
             .scene
             .as_ref()
-            .map(|sc| sc.start + legaia_prot::cdname::RAW_TOC_INDEX_OFFSET)
-            .map_or(0, |id| {
-                legaia_engine_fishing::fishing::venue_for_departure_scene(id, 0)
-            });
+            .map(|sc| sc.start + legaia_prot::cdname::RAW_TOC_INDEX_OFFSET);
+        let venue = departure.map_or(0, |id| {
+            legaia_engine_fishing::fishing::venue_for_departure_scene(id, 0)
+        });
         let venue_map = self.fishing_venue_map(venue);
         self.world.enter_fishing_session(&tables, venue, venue_map);
+        // Both signboards stand on the overworld; a launcher opens the pond
+        // from a field scene.
+        let overworld = matches!(departure, Some(VENUE_SCENE_BUMA | VENUE_SCENE_VIDNA));
+        self.world.minigames.fishing_venue.cell_cue_far = if overworld {
+            legaia_engine_minigame_scenes::fishing_venue::OVERWORLD_CUE_FAR
+        } else {
+            legaia_engine_minigame_scenes::dance_venue::VENUE_CUE_FAR
+        };
         self.world.minigames.fishing_sfx_bundle = self.fishing_venue_sfx_bundle();
         // The point-exchange venue pages ride the same overlay image. Decoded
         // here, on the entry the door warp shares, rather than by each host's
@@ -674,6 +683,8 @@ impl SceneHost {
             game.attach_clip_bank(&bank);
         }
         self.stage_dance_sfx_bundle();
+        self.world.minigames.dance_tutorial_text =
+            legaia_engine_minigames::dance_tutorial::TutorialText::from_overlay(loaded);
         self.world.enter_dance(game);
         true
     }

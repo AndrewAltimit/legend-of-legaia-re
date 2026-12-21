@@ -132,7 +132,7 @@
       r.singleFaceNormals = !!S.savedFlags.singleFaceNormals;
       r.singleNormals = null;
       r.singleFarRange = null;
-      r.singleDraws = null;
+        r.singleDraws = null;
       r.singleOrderPositions = null;
     }
     S.savedFlags = null;
@@ -276,7 +276,8 @@
      * where per-pixel depth let the bed through. */
     if (!takeRenderer(view, rt.play_mg_fishing_scene_vram(), buf,
       { semiTwoPass: true, primLink: true })) return null;
-    return { kind: 'fishing', gen, buf, ripples: 0, psx: !!view.renderer.psxMode };
+    return { kind: 'fishing', gen, buf, ripples: 0, psx: !!view.renderer.psxMode,
+      runs: linkRuns(rt, 'play_mg_fishing_scene_link_runs'), ringRuns: null };
   }
 
   /* The lead's ambient ripples: the overlay's own ripple parts, each a
@@ -313,7 +314,20 @@
       /* The rings are no ground cell: zeros past the pond's refs. */
       b.ground && b.ground.length ? cat(b.ground, new Float32Array(n * 8), Float32Array) : null);
     sc.ripples = n;
+    sc.ringIndices = ridx.length;
     return pos;
+  }
+
+  /* The pond's link runs, with the live rings' triangles behind them: their
+   * colour word `0xCA000000` is double-sided and links at the mean. */
+  function fishingRuns(sc) {
+    if (!sc.ripples) return sc.runs;
+    if (!sc.ringRuns || sc.ringCount !== sc.ringIndices) {
+      sc.ringCount = sc.ringIndices;
+      sc.ringRuns = sc.runs.concat([{ start: sc.buf.idx.length, count: sc.ringIndices,
+        psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 }]);
+    }
+    return sc.ringRuns;
   }
 
   function fishingFrame(rt, view, skipDraw) {
@@ -340,6 +354,7 @@
       r.updatePositions(pondPos);
       if (b.ground && r.updateGroundRefs) r.updateGroundRefs(b.ground);
     }
+    r.singleDraws = r.psxMode && S.scene.runs ? fishingRuns(S.scene) : null;
     const c = r.canvas;
     const vp = rt.play_mg_fishing_scene_vp(c.width / Math.max(c.height, 1));
     r.mvpOverride = vp.length === 16 ? Float32Array.from(vp) : null;
@@ -406,6 +421,24 @@
    * view-projection. The native window uploads the same buffers and draws
    * them with the same matrix; nothing is posed or framed here. */
 
+  /* Where each stretch of a venue mesh's index list links under PSX mode
+   * (`engine-minigame-scenes::venue_link`, the native window's `VenuePart`
+   * draws), as `singleDraws` placements under the identity: the link word
+   * (`1` mean, `2` farthest corner, `3` ten buckets nearer), the table's deep
+   * end, and the cull of a run retail draws one face of. Null on a cached
+   * bundle without the export. */
+  function linkRuns(rt, name) {
+    if (typeof rt[name] !== 'function') return null;
+    const w = rt[name]();
+    const out = [];
+    for (let i = 0; i + 2 < w.length; i += 3) {
+      const at = w[i + 2] & 3;
+      out.push({ start: w[i], count: w[i + 1], psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false,
+        word: [1, 3, 1, 2][at], deep: at === 2, culled: !(w[i + 2] & 4) });
+    }
+    return out.length ? out : null;
+  }
+
   function bakaUpload(rt, view, gen) {
     const pos = rt.play_mg_baka_scene_positions();
     if (!pos.length) return null;
@@ -418,8 +451,9 @@
     };
     /* The arena's lamp glow is semi-transparent (ABE) prims: the two-pass
      * draw keeps them from painting opaque. */
-    if (!takeRenderer(view, rt.play_mg_baka_scene_vram(), buf, { semiTwoPass: true })) return null;
-    return { kind: 'baka', gen, attrGen: bakaAttrGen(rt) };
+    const runs = linkRuns(rt, 'play_mg_baka_scene_link_runs');
+    if (!takeRenderer(view, rt.play_mg_baka_scene_vram(), buf, { semiTwoPass: true, primLink: !!runs })) return null;
+    return { kind: 'baka', gen, runs, attrGen: bakaAttrGen(rt) };
   }
 
   /* The scene's attribute generation: the impact effect's flip-book cells
@@ -464,6 +498,7 @@
     }
     r.updatePositions(rt.play_mg_baka_scene_positions());
     const c = r.canvas;
+    r.singleDraws = r.psxMode ? S.scene.runs : null;
     const vp = rt.play_mg_baka_scene_vp(c.width / Math.max(c.height, 1));
     r.mvpOverride = vp.length === 16 ? Float32Array.from(vp) : null;
     stageGteCamera(rt, view);
@@ -663,17 +698,18 @@
     if (live && typeof rt.play_mg_dance_visible_serial === 'function') {
       /* The engine keeps this frame's subsets and moves a serial when they
        * change: the arrays cross only then. */
-      key = 'serial:' + rt.play_mg_dance_visible_serial();
+      key = 'serial:' + rt.play_mg_dance_visible_serial() + (r.psxMode ? ':psx' : '');
       if (key === hall.key) return;
       vis = rt.play_mg_dance_visible_env_kept();
       mvis = hall.markerIdx ? rt.play_mg_dance_visible_marker_kept() : null;
     } else if (live) {
       vis = rt.play_mg_dance_env_visible_indices();
       mvis = hall.markerIdx ? rt.play_mg_dance_marker_visible_indices() : null;
-      key = `${vis.length}:${hallIndexKey(vis)}:${mvis ? mvis.length + ':' + hallIndexKey(mvis) : '-'}`;
+      key = `${vis.length}:${hallIndexKey(vis)}:${mvis ? mvis.length + ':' + hallIndexKey(mvis) : '-'}${r.psxMode ? ':psx' : ''}`;
     }
     if (key === hall.key) return;
     hall.key = key;
+    const entries = !!(r.psxMode && r.linkEntries && r.singlePrimLink);
     const envIdx = vis || hall.envIdx;
     const mIdx = hall.markerIdx ? (mvis || hall.markerIdx) : new Uint32Array(0);
     const out = new Uint32Array(envIdx.length + mIdx.length + hall.castLen);
@@ -710,15 +746,41 @@
       }
     };
     const castIdx = hall.full.subarray(0, hall.castLen);
-    for (const textured of [true, false]) {
-      emit(envIdx, hall.envRecs, hall.envOwner, hall.envBase, textured);
-      if (hall.markerIdx) emit(mIdx, hall.markerRecs, hall.markerOwner, sc.markerBase, textured);
-      const from = w;
-      for (let i = 0; i + 2 < castIdx.length; i += 3) {
-        if (untex(castIdx[i]) === textured) continue;
-        out[w++] = castIdx[i]; out[w++] = castIdx[i + 1]; out[w++] = castIdx[i + 2];
+    if (entries) {
+      /* A frame drawn by entry links the bodies first, each as its model's
+       * walk emits it, then the actors (the marker block), then the hall's
+       * cells, a record's textured half ahead of its untextured one. */
+      out.set(castIdx, 0);
+      w = castIdx.length;
+      draws.push({ start: 0, count: w, psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 });
+      const each = (idx, recs, owner, base) => {
+        const runs = [];
+        recs.forEach((rec, k) => { runs[k] = [[], []]; });
+        for (let i = 0; i + 2 < idx.length; i += 3) {
+          const k = owner[idx[i]];
+          if (k >= 0) runs[k][untex(idx[i] + base) ? 1 : 0].push(i);
+        }
+        recs.forEach((rec, k) => {
+          const from = w;
+          for (const i of runs[k][0].concat(runs[k][1])) {
+            out[w++] = idx[i] + base; out[w++] = idx[i + 1] + base; out[w++] = idx[i + 2] + base;
+          }
+          if (w > from) draws.push({ start: from, count: w - from, psx: rec.psx, clean: rec.clean, cell: rec.cell, word: rec.word });
+        });
+      };
+      if (hall.markerIdx) each(mIdx, hall.markerRecs, hall.markerOwner, sc.markerBase);
+      each(envIdx, hall.envRecs, hall.envOwner, hall.envBase);
+    } else {
+      for (const textured of [true, false]) {
+        emit(envIdx, hall.envRecs, hall.envOwner, hall.envBase, textured);
+        if (hall.markerIdx) emit(mIdx, hall.markerRecs, hall.markerOwner, sc.markerBase, textured);
+        const from = w;
+        for (let i = 0; i + 2 < castIdx.length; i += 3) {
+          if (untex(castIdx[i]) === textured) continue;
+          out[w++] = castIdx[i]; out[w++] = castIdx[i + 1]; out[w++] = castIdx[i + 2];
+        }
+        if (w > from) draws.push({ start: from, count: w - from, psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 });
       }
-      if (w > from) draws.push({ start: from, count: w - from, psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 });
     }
     r.singleFarRange = null;
     r.singleDraws = draws;

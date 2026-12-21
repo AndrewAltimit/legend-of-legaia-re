@@ -114,7 +114,7 @@ take `.21..0.23` of Mednafen's CPU:
 |---|---:|---:|---|
 | PCSX-Redux | `2048` cycles | `.62..0.67` | `--cd-trace` recordings |
 | Mednafen | `20815..23815` | `.22` | the callback cleared |
-| Console | `0xC4E1` on average | `.065` | psx-spx, at PCSX-Redux's interrupt work |
+| Console | `0xC4E1` on average | `.108` | psx-spx, at the poll's work on the console clock |
 
 The poll's interrupt work is about `6300` Mednafen cycles at that share, about twice
 PCSX-Redux's `3300`, where the CPU table above prices hot straight-line code at half

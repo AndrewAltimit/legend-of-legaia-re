@@ -423,7 +423,7 @@
   <h3 id="pcm-redux-clock">Cues in PCSX-Redux states</h3>
   <p>The audio sweep scores a PCSX-Redux state&rsquo;s sound effects by its looping samples only, read from the state&rsquo;s own sound RAM. PCSX-Redux runs its SPU on the host&rsquo;s audio clock, so the SPU records in one of its states can hold a one-shot &ldquo;on&rdquo; long after it ended on emulated time. The fishing shore&rsquo;s three cue voices, for example, were keyed before the state it was played forward from, and a key-on census from that state keys none in the next 300 vsyncs.</p>
   <h3 id="pcm-output">Output stage</h3>
-  <p>The browser plays the same samples as the desktop and differs in latency, not in level. In Chromium the blocks the browser posts match a native-side render of the same session with no differing sample once aligned. Below the mix, both hosts pass a device that is not at 44.1&nbsp;kHz through a windowed-sinc converter that is flat within <code>0.1</code>&nbsp;dB to 15&nbsp;kHz.</p>
+  <p>The browser plays the same samples as the desktop and differs in latency, not in level. In Chromium the blocks the browser posts match a native-side render of the same session with no differing sample once aligned. The built page and the desktop window, run on one pad script, mix the same samples tick for tick through a walk, a fight and the return from it, doors, menus, a shop, an arts string and two minigames. They still do after the tab is hidden or the window loses focus: the page falls silent and picks up on the same sample. Below the mix, both hosts pass a device that is not at 44.1&nbsp;kHz through a windowed-sinc converter that is flat within <code>0.1</code>&nbsp;dB to 15&nbsp;kHz.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">

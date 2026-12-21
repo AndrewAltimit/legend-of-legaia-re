@@ -37,12 +37,14 @@ fn builds_real_save_menu_atlas_when_disc_extracted() {
     let hud_slice = &prot_dat[SYSTEM_UI_CLUT_EXT_TIM_OFFSET..end];
     // The menu font's sprite cells: ten numerals, fourteen separator glyphs,
     // the PAGE tag, ten page digits, the slash and two triangles, the Seru tag,
-    // two list arrows and the two item-scope icons, and per ink the numerals,
-    // separators and four command arrows - every one carrying ink.
+    // two list arrows and the two item-scope icons, the field's seven ability
+    // badges, the warp pads' eighteen floor plates, and per ink the numerals, separators and four command arrows - every one carrying ink.
     let cells = menu_font_cells(hud_slice, Some(glyph_tim));
     assert_eq!(
         cells.len(),
-        29 + SEPARATOR_GLYPHS as usize
+        29 + 7
+            + 18
+            + SEPARATOR_GLYPHS as usize
             + NUMERAL_INK_IDS as usize * (10 + SEPARATOR_GLYPHS as usize + 4),
         "every menu sprite cell decodes"
     );

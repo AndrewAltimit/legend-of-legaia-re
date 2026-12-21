@@ -849,6 +849,15 @@ impl World {
                 .any(|tl| tl.holds_player())
     }
 
+    /// The player's engaged bit (`+0x10 & 0x80000`) as an actor-list handler
+    /// reads it: a talk or open box, a script record that holds the player, or
+    /// a fight on its way.
+    pub fn player_engaged_bit(&self) -> bool {
+        self.dialogue_owns_input()
+            || self.engaged_bit_holds_system_pass()
+            || self.encounter_owns_player()
+    }
+
     /// `true` while a script context that has taken a slice holds the player
     /// and so owns the frame's camera: the engaged bit `+0x10 & 0x80000` as
     /// the field tick reads it ahead of the pad controller, plus a talk's

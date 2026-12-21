@@ -167,7 +167,7 @@ The read time is the drive's. On Mednafen's drive, and the console timing a play
 
 Retail drops the stage `-1` to `9` vsyncs past the module's arm 1 (Orb, Theeder, Nighto, Swordie). The port drops it `-1` to `5` past on the seeking drive, and would drop it `9` to `15` past on PCSX-Redux's `25.6` a slot.
 
-The remaining difference is the frame step under the flash `0x34` ([open thread](../../reference/open-rev-eng-threads.md#a-summons-opening-on-mednafen)). The port prices it off a flat full-party row, where Mednafen's flash frames fall from `371` to `149` (Theeder) and `202` to `86` (Nighto). Priced on the census on a console's timing (the default; `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` restores the row), Nighto's and Swordie's run Mednafen's steps.
+The remaining difference is the frame step under the flash `0x34` ([open thread](../battle-stage-camera/frame-cost-summon-films.md#a-summons-opening-on-mednafen)). The port prices it off a flat full-party row, where Mednafen's flash frames fall from `371` to `149` (Theeder) and `202` to `86` (Nighto). Priced on the census on a console's timing (the default; `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` restores the row), Nighto's and Swordie's run Mednafen's steps.
 
 **Turn picks.** A turn pick's two slots from a voice file take `70` vsyncs the same way (`party_battle_gobu_gobu`), and the port takes them so with the load pauses kept. With them skipped it keeps PCSX-Redux's `64`.
 

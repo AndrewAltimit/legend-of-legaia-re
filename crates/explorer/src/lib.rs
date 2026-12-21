@@ -20,6 +20,8 @@ pub mod launch;
 pub mod library;
 pub mod media;
 pub mod music;
+pub mod people;
+pub mod place;
 pub mod player;
 pub mod raster;
 pub mod scene_vram;

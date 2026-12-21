@@ -127,6 +127,8 @@
   <ul class="bullets">
     <li>Talking dismisses it: with no link, the balloon's handshake reads a new engagement as its cue to end early, so talking to someone during the banner dismisses it.</li>
     <li>So does the pause menu. The menu accept raises the same engaged bit (<a href="../subsystems/field-menu.html">field menu</a>), so the banner is gone under the wipe and does not come back when the menu closes (<code>World::end_unlinked_balloon_on_engage</code>, called from the session's <code>open_field_menu</code>).</li>
+    <li>A scene that plays a record on arrival shows no plate on that visit: the script runner raises the bit for every record it steps, including those the entry script spawns. The first visits to Mt. Rikuroa, Drake Castle and Uru Mais are examples, and later visits show the plate. Walking from <code>korout</code> into <code>kor</code> never does.</li>
+    <li>The plate stands under the entry fade and comes up from black with the picture.</li>
   </ul>
   <p>The balloon itself is on the <a href="../subsystems/cutscene.html">cutscene</a> page and in <code>engine-dialog::text_balloon</code>.</p>
 

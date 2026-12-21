@@ -315,11 +315,21 @@ impl DeadlyRain {
     }
 }
 
+/// The view depth a mesh packet in a streak's ordering-table entry stands at.
+/// The routine links at `(depth / 2) >> *(0x1F8003A4)`, the battle's shift
+/// `2` over the line's mean `SZ`, where a mesh leaf's `AVSZ` links at a
+/// sixteenth of it: a streak stands four times as deep in the table as the
+/// bodies about it, and all but the nearest fall behind the creature. In a
+/// recorded table a streak of depth `4128` sits in entry `516`.
+pub fn rain_link_depth(depth: i32) -> f32 {
+    (((depth / 2) >> 2) * 16) as f32
+}
+
 /// The streaks as screen primitives: one-pixel additive lines from the
 /// coloured head to the black tail, each tested against the scene at the
-/// entry retail links it at: `depth / 2`, the line's mean `SZ`, which
-/// `link_depth` maps to the hosts' shared projection's depth. A streak behind
-/// the creature stays behind it.
+/// entry retail links it at ([`rain_link_depth`]), which `link_depth` maps to
+/// the hosts' shared projection's depth. A streak behind the creature stays
+/// behind it.
 ///
 /// `walk` is the GPU line walk PSX mode draws each streak with
 /// ([`crate::gpu_line`]): the pixels the `LINE_G2` packet lights, each run
@@ -334,7 +344,8 @@ pub fn rain_line_prims(
         return lines
             .iter()
             .flat_map(|l| {
-                let depth = Some(CornerDepth::new([link_depth((l.depth / 2) as f32); 4]));
+                let at = rain_link_depth(l.depth);
+                let depth = Some(CornerDepth::new([link_depth(at); 4]));
                 crate::gpu_line::shaded_line_run_quads(
                     ((i32::from(l.head.0), i32::from(l.head.1)), l.rgb),
                     ((i32::from(l.tail.0), i32::from(l.tail.1)), [0; 3]),
@@ -366,7 +377,7 @@ pub fn rain_line_prims(
             )?;
             // `line_quad` lays its corners out `[a0, b0, a1, b1]`.
             q.gouraud = Some([a, b, a, b]);
-            q.depth = Some(CornerDepth::new([link_depth((l.depth / 2) as f32); 4]));
+            q.depth = Some(CornerDepth::new([link_depth(rain_link_depth(l.depth)); 4]));
             Some(ScreenPrim::Flat(q))
         })
         .collect()
@@ -495,7 +506,7 @@ mod tests {
         assert_eq!(g[1], [0, 0, 0, 0xFF]);
         // Linked at the two ends' mean `SZ`.
         let d = q.depth.expect("tested against the scene").get();
-        assert_eq!(d, [2048.0 / 65536.0; 4]);
+        assert_eq!(d, [8192.0 / 65536.0; 4]);
     }
 
     /// In PSX mode a streak is the pixels the GPU's walk lights, head to
@@ -518,7 +529,7 @@ mod tests {
                     panic!("flat")
                 };
                 assert!(q.semi_transparent && q.abr_mode == RAIN_ABR_MODE);
-                assert_eq!(q.depth.unwrap().get(), [2048.0 / 65536.0; 4]);
+                assert_eq!(q.depth.unwrap().get(), [8192.0 / 65536.0; 4]);
                 lit += i32::from(q.xy[1].0 - q.xy[0].0);
             }
             assert_eq!(lit as usize, px.len(), "{rule:?}");

@@ -41,24 +41,40 @@ fn streams(cpu: &legaia_engine_render::MeshCpuCopy) -> MeshStreams<'_> {
     }
 }
 
-/// The mesh draws' part of a frame's table of `ot_len` buckets.
+/// The mesh draws' part of a frame's table of `ot_len` buckets. `nclip`
+/// holds the textured and the untextured draws' winding words, and `stage` is
+/// the battle stage's textured and untextured meshes, whose faces the leaves
+/// test against the display before they link.
 pub(super) fn price_scene_draws(
     draws: &[SceneDraw<'_>],
     color_draws: &[ColorSceneDraw<'_>],
-    nclip: &[(usize, u32)],
-    color_nclip: &[(usize, u32)],
+    nclip: [&[(usize, u32)]; 2],
     frame_word: u32,
     ot_len: u32,
     skip: (&[usize], &[usize]),
+    stage: [Option<&legaia_engine_render::MeshCpuCopy>; 2],
 ) -> TableCost {
-    let mut cost = TableCost::new(ot_len);
+    let tested = |cpu: &legaia_engine_render::MeshCpuCopy, i: usize| {
+        stage[i].is_some_and(|s| std::ptr::eq(s, cpu))
+    };
+    let mut cost = if ot_len == gc::BATTLE_OT_LEN {
+        TableCost::ordered()
+    } else {
+        TableCost::new(ot_len)
+    };
     for (i, d) in draws.iter().enumerate() {
         if skip.0.contains(&i) {
             continue;
         }
         if let Some(cpu) = d.mesh.cpu_copy() {
             let m = d.mvp.to_cols_array();
-            gc::add_mesh_draw(&mut cost, streams(cpu), &m, faces_of(nclip, i, frame_word));
+            gc::add_tested_mesh_draw(
+                &mut cost,
+                streams(cpu),
+                &m,
+                faces_of(nclip[0], i, frame_word),
+                tested(cpu, 0),
+            );
         }
     }
     for (i, d) in color_draws.iter().enumerate() {
@@ -67,11 +83,12 @@ pub(super) fn price_scene_draws(
         }
         if let Some(cpu) = d.mesh.cpu_copy() {
             let m = d.mvp.to_cols_array();
-            gc::add_mesh_draw(
+            gc::add_tested_mesh_draw(
                 &mut cost,
                 streams(cpu),
                 &m,
-                faces_of(color_nclip, i, frame_word),
+                faces_of(nclip[1], i, frame_word),
+                tested(cpu, 1),
             );
         }
     }
@@ -85,6 +102,7 @@ pub(super) fn price_screen_prims(
     prims: &[legaia_render_kernels::screen_prim::ScreenPrim],
 ) {
     use legaia_render_kernels::screen_prim::ScreenPrim;
+    cost.link_at(0);
     for p in prims {
         let (shaded, textured, semi) = match p {
             ScreenPrim::Textured(q) => (q.gouraud.is_some(), true, q.semi_transparent),
@@ -138,7 +156,8 @@ impl PlayWindowApp {
     /// a retail `gpu.csv`'s `draw` / `dma` / `polys`, and the census by class;
     /// last, `med`, the whole wait on mednafen's rules (a mednafen film's
     /// `med_drawn`).
-    pub(super) fn note_battle_gpu_cost(&mut self, cost: TableCost) {
+    pub(super) fn note_battle_gpu_cost(&mut self, mut cost: TableCost) {
+        cost.settle();
         let (draw, dma) = cost.hblanks();
         let med = cost.med.hblanks().0;
         if let Some(path) = gpu_cost_diag_path() {

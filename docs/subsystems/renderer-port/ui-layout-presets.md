@@ -90,6 +90,15 @@ box its draws span before and after the layout, to the surface pixel. The
 original layout, and a frame with no room to rearrange, keep the stage clip
 and the stage-space cut.
 
+Both screens' draws reach the clip and the layout with their window named
+(`PauseScreenCarry::owners`, `Measure::owners`). Rects cannot tell whose a
+draw is where windows cross as they slide in from two sides (the Equip page's
+main window from below, its item list from the right: the main window's pieces
+over the list rode in with the list and left a hole behind them), or where a
+list widened by a second column stands past the stage's right edge, on top of
+the windows parked there for the next screen (its right half was dropped with
+them on the press frame).
+
 The carry gives each draw of the leaving screen to the window it rides out
 with. Where two closing windows' frames overlap at rest (the Equip page's
 main window over the lower span of the item list), a draw inside both is the
@@ -113,6 +122,16 @@ Point Card toast that a buy commit raises over both columns is a
 its rect overlaps, and a draw inside it its own. Left off the shop's window
 list, the toast's pieces inside the party window rode the left column and
 the rest the right, the toast in two halves.
+
+The casino's prize counter is laid out by window as the gold shop is
+(`shop::prize_windows`): the plaque and the coin box on the left, the list on
+the right, the purchase confirm modal. The coin counter, the floor picker and
+the code lock stand over the field rather than in a column, so their windows
+are modal, about the frame's centre (`submode_panel_elements`). Each hands the
+layout its slide, so a window that parks past the stage's side comes in from
+past the picture's edge. With no windows listed, the counter came in from the
+4:3 edge, and the picker's list stepped sideways part way up as its second box
+came into view and the two joined.
 
 The pause menu's windows over a screen are modal too
 (`pause_menu::is_modal_window`): the Door of Light and Incense confirms and
@@ -167,6 +186,9 @@ are drawn an eighth larger and parted fully to the edges, so the larger
 columns clear each other - but only where the surface is tall enough for the
 whole screen at that scale inside the safe margin: such a group
 (`fit_height`) drops its scale whole, and takes its unscaled pull, otherwise.
+The test counts a full page's height (`MENU_SCREEN_ROWS`) whatever is open, so
+the shorter root list never stands at a larger scale than the pages it opens:
+at 1080 lines every menu screen is an eighth larger, at 720 and 1440 none is.
 Its rules also move vertically as one, so a tab never parts from the window
 under it. The pause menu's Save and Load screen is its own group (`save`):
 the save select's slot pills, hand, block grid and slot panel point at each

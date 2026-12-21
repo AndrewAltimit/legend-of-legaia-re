@@ -182,7 +182,14 @@ off the wash's `v` base `ctx[+0x286]` on every pass, ahead of their gates
 takes twice the step (`0x801F70B4..0x801F70C4`), while the page under it scrolls up a row a
 vsync. The engine's tick that leaves the arm adds the vsyncs of its pass it does not tick. Arm 7 reads the
 step through a register the dispatch tree loads; the decoder starts each arm with the
-registers its phase value leaves the switch with, so the store decodes with the rest. The `0xB6` film reads `exact` `.9995`. Without the rule, a RAM image of arm 5 drawn by `ot-soft` has its backdrop strips on rows three off the port's and every other packet equal. Port: `World::fire_cast_presentation`,
+registers its phase value leaves the switch with, so the store decodes with the rest. 
+Arm 3's last pass arms the wash with the frame step itself as its alpha
+(`lbu v0,0x393(v0)` / `sb v0,0x27a(v1)` at `0x801F6E50..0x801F6E58`), and arms 4 and 5 add
+the step to it, so the alpha equals the scroll until it reaches `0x80`
+(`WASH_ARM_STEP_STORES`; Genocidal Cannon arms its own the same way). Arm 7's last pass
+clears the alpha, so the emitter does not run and the scroll stands still on that pass
+(`189` in a RAM image of arm 8 and of arm 9), and arm 10 goes on from there
+(`CastColourWash::unstep_scroll`). Without the rule, a RAM image of arm 5 drawn by `ot-soft` has its backdrop strips on rows three off the port's and every other packet equal. Port: `World::fire_cast_presentation`,
 both hosts. Grade `disassembly` + `capture`.
 
 <a id="jedos-wash-pulses"></a>

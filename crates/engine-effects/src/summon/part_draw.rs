@@ -263,6 +263,13 @@ pub struct SummonPartDraw {
 }
 
 impl SummonPartDraw {
+    /// Whether the part's primitives link at their farthest corner: its colour
+    /// word asks for it and a leaf that reads the bit draws it
+    /// ([`crate::effect_ribbon::node_reaches_dispatcher`]).
+    pub fn links_at_far_corner(&self) -> bool {
+        self.colour.links_at_far_corner() && self.shatter == 0 && self.object_effect_kind == 0
+    }
+
     /// Whether the draw renders its pool mesh untouched: no morph lane, unit
     /// scale and a colour word that changes no packet. A host that keeps the
     /// pool meshes resident can draw such a part by index; any other part

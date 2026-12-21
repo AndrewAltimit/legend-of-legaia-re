@@ -40,6 +40,7 @@ import sys
 import tempfile
 import time
 import tomllib
+import zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -85,12 +86,78 @@ def var(b: bytes, name: str, after: int = 0) -> int | None:
     return int.from_bytes(data, "little", signed=size == 4 and name in ("PSRCounter", "PendingCommandCounter"))
 
 
+DONE_BAND = (0x50, 0x51, 0x5A, 0x65)  # the action SM's closing states
 _last_ram = [None]
 _seat_rows: list[list] = []
 _end_rows: list[list] = []
 _returns: list[int] = []
 _key_rows: list[list] = []
 _vsync_rows: list[dict] = []
+_voice_rows: list[tuple] = []
+_log_voices = [False]
+VOICE_RECORDS = 0x1CDB50  # libsnd's per-voice records, 0x36 bytes each
+CUE_OWNER = 0x21  # a record's `+0x10` owner for the cue slot
+
+
+def voice_row(b: bytes, ram: bytes, cdc: int) -> None:
+    """`--voices-out`: the voices staged for the next blank that the cue slot
+    owns, every voice's registers and live envelope, and the CD clip's head."""
+    spu = b.find(b"\nSPUControl")
+    # The register file and sound RAM stand behind the control word.
+    regs = b.find(b"\x04Regs", spu) + 9
+    sram = b.find(b"\x06SPURAM", spu) + 11
+    words = struct.unpack_from("<256H", b, regs)
+    cue = {v for v in range(24) if ram[VOICE_RECORDS + v * 0x36 + 0x10] == CUE_OWNER}
+    mask = struct.unpack_from("<I", ram, KEY_ON)[0] & 0xFFFFFF
+    level = [var(b, f"Voices[{v}].ADSR.EnvLevel") for v in range(24)]
+    clip = None
+    if struct.unpack_from("<I", ram, DRIVE_STATE)[0] and var(b, "DriveStatus", cdc) == 5:
+        clip = (var(b, "CurSector", cdc), var(b, "SeekTarget", cdc), var(b, "FilterChan", cdc))
+    _voice_rows.append((struct.unpack_from("<I", ram, VCOUNT)[0], mask, cue, words, level,
+                        b[sram : sram + 0x80000], clip,
+                        struct.unpack_from("<I", ram, VSYNC_RETURN)[0], cost_cols(ram)[1]))
+
+
+def sample_crc(sram: bytes, start: int) -> tuple[int, int]:
+    """CRC-32 of a sample's ADPCM blocks through its end flag, and their count."""
+    at = start
+    while at + 16 <= len(sram) and (at - start) // 16 < 0x2000:
+        at += 16
+        if sram[at - 15] & 1:
+            break
+    return zlib.crc32(sram[start:at]), (at - start) // 16
+
+
+def voice_lines(rows: list[tuple]) -> str:
+    """The `--voices-out` text, in the layout of the engine's `<cast>.voices`:
+    `K tick voice pitch left right adsr1 adsr2 reverb crc blocks` per cue key-on
+    and `V tick voice pitch left right level` per sounding cue voice, ticks in
+    vsyncs from the state, `X tick sectors target channel` while a clip is read,
+    and `T tick start cost` for each vsync an image shows (a dropped key leaves
+    one out): the vsync its game frame opened on, `VSync`'s return, and the last
+    frame time the pacer stored. A staged voice's registers are the next image's, which the flush
+    between the two wrote."""
+    out, seen = [], set()
+    v0 = rows[0][0] if rows else 0
+    rows = [r for r in rows if not (r[0] in seen or seen.add(r[0]))]
+    for n, (vsync, mask, cue, words, level, sram, clip, start, cost) in enumerate(rows):
+        t = vsync - v0
+        out.append(f"T {t} {start - v0} {cost}")
+        if n + 1 < len(rows):
+            nxt = rows[n + 1]
+            for v in sorted(cue):
+                if mask >> v & 1:
+                    left, right, pitch, addr, a1, a2 = nxt[3][v * 8 : v * 8 + 6]
+                    crc, blocks = sample_crc(nxt[5], addr * 8)
+                    rev = (nxt[3][0xCC] | nxt[3][0xCD] << 16) >> v & 1
+                    out.append(f"K {t} {v} {pitch} {left} {right} {a1:04x} {a2:04x} {rev} {crc:08x} {blocks}")
+        for v in sorted(cue):
+            if level[v]:
+                left, right, pitch = words[v * 8 : v * 8 + 3]
+                out.append(f"V {t} {v} {pitch} {left} {right} {level[v]}")
+        if clip:
+            out.append(f"X {t} {clip[0]} {clip[1]} {clip[2]}")
+    return "\n".join(out) + "\n"
 
 
 def seat_row(ram: bytes) -> list:
@@ -130,7 +197,8 @@ def row(path: Path) -> list | None:
     # Bytes of main RAM that moved since the last frame: a game loop held inside a
     # blocking CD call moves only what the interrupt handlers write.
     prev, _last_ram[0] = _last_ram[0], ram
-    moved = -1 if prev is None else sum(1 for x, y in zip(prev[0x10000:0x1F0000:4], ram[0x10000:0x1F0000:4]) if x != y)
+    # Left out of a `--voices-out` run, where it is most of a row's time.
+    moved = -1 if prev is None or _log_voices[0] else sum(1 for x, y in zip(prev[0x10000:0x1F0000:4], ram[0x10000:0x1F0000:4]) if x != y)
     ring = [struct.unpack_from("<h", ram, RING_IDS + 2 * n)[0] for n in range(4)] + \
         [struct.unpack_from("<I", ram, RING_TIMERS + 4 * n)[0] for n in range(4)]
     sp = b.find(b"ScratchRAM.data8")
@@ -141,6 +209,8 @@ def row(path: Path) -> list | None:
     actor = struct.unpack_from("<I", ram, ACTOR_TABLE + 4 * seat)[0] & 0x1FFFFF
     anims = [seat] + [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DC)] + [ram[ctx + 0x15]]
     _seat_rows.append(seat_row(ram))
+    if _log_voices[0]:
+        voice_row(b, ram, max(cdc, 0))
     _returns.append(struct.unpack_from("<I", ram, VSYNC_RETURN)[0])
     # `--vsync-steps-out`: the row as `vsync-step-track.py` reads an image.
     if sp >= 0:
@@ -241,7 +311,8 @@ def step_track(rows: list[list], returns: list[int] | None = None) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("state", help="scenarios.toml label of a mednafen library state")
+    ap.add_argument("state", help="scenarios.toml label of a mednafen library state, or a .mcr file "
+                                  "(a state --states-out kept, to play on from)")
     ap.add_argument("--frames", type=int, default=120)
     ap.add_argument("--out", required=True)
     ap.add_argument("--steps-out", help="also write the recording's frame steps here")
@@ -253,6 +324,8 @@ def main() -> int:
                                               "beside --wav-out (the counter-keyed --steps-out splits an overrunning frame)")
     ap.add_argument("--keys-out", help="also write each vsync's key-on accumulator `0x801CDB48` here, "
                                        "one line per voice keyed: `vsync sample voice` from the state")
+    ap.add_argument("--voices-out", help="also write what every cue voice was keyed with and how it sounded, per "
+                                         "vsync, for `scripts/ci/cue-ledger.py`")
     ap.add_argument("--wav-out", help="also record the emulator's sound from the state's instant here "
                                       "(`-soundrecord`), in the same session as the stepped rows, so the WAV "
                                       "and the step track share one clock; after the last stepped frame the "
@@ -267,17 +340,41 @@ def main() -> int:
                          "from the frame before, as `<vsync>_<action state>.mcr`: with `--tap`, the states a "
                          "played fight passes through (an action's first frame, the results sequencer's), "
                          "for the PCM oracle's cast channel. Sony-derived: a scratch or `captures/` folder")
+    ap.add_argument("--stride", type=int, default=1,
+                    help="frames advanced per image: a fight played on for its states alone (--states-out) needs no "
+                         "image of every vsync. The step tracks, keys and voices do")
     ap.add_argument("--tap", metavar="KEY:PERIOD",
                     help="hold this X key (mednafen's default pad map: KP_2 is Cross) over two frames every "
                          "PERIOD frames until the battle-end signal rises: plays a fight parked on a menu to its end")
+    ap.add_argument("--pad", metavar="VSYNC:KEY[:LEN];...",
+                    help="hold each X key for LEN (2) vsyncs from VSYNC on, counted from the state: a pad script for the "
+                         "menu paths --tap cannot make. i j k l are up, left, down, right (moved off mednafen's "
+                         "w a s d, because the frame-advance key is alt+a and presses a pad Left with every frame), "
+                         "the rest mednafen's defaults: KP_2 Cross, KP_6 Circle, KP_8 Triangle, KP_4 Square, "
+                         "Return Start")
+    ap.add_argument("--keep-at", metavar="VSYNC,...",
+                    help="with --states-out, also keep the stepped state at these vsyncs from the state, as "
+                         "`at<vsync>_<action state>.mcr`")
+    ap.add_argument("--done-tail", type=int, metavar="VSYNCS",
+                    help="stop this many vsyncs past the action's Done band (0x50 / 0x51 / 0x5A / 0x65), where "
+                         "`audio-pcm.py`'s cast recordings stop, --frames staying the most it steps")
     a = ap.parse_args()
+    _log_voices[0] = bool(a.voices_out)
+    script = []
+    for item in filter(None, (a.pad or "").split(";")):
+        at, pad_key, *length = item.strip().split(":")
+        script.append((int(at), pad_key, int(length[0]) if length else 2))
+    keep_at = {int(f) for f in (a.keep_at or "").split(",") if f}
+    if keep_at and not a.states_out:
+        ap.error("--keep-at needs --states-out")
     tap = None
     if a.tap:
         k, _, per = a.tap.partition(":")
         tap = (k, int(per or 30))
     disc = Path(os.environ["LEGAIA_DISC_BIN"])
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
-    state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
+    state = Path(a.state) if a.state.endswith(".mcr") else \
+        audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
     if state is None:
         print(f"no mednafen library state {a.state}")
         return 1
@@ -308,10 +405,14 @@ def main() -> int:
         if partial:
             partial.unlink(missing_ok=True)
         record = ["-sound.rate", "44100", "-soundrecord", str(partial)] if partial else []
+        # The directions off `a`: SDL scancodes of i, j, k, l.
+        moved = [w for d, code in (("up", 12), ("left", 13), ("down", 14), ("right", 15))
+                 for w in (f"-psx.input.port1.gamepad.{d}", f"keyboard 0x0 {code}")] if script else []
         emu = subprocess.Popen(
-            ["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X", "-sound.driver",
+            ["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X",
+             "-filesys.state_comp_level", "1", "-sound.driver",
              "sdl", "-video.driver", "softfb", "-video.fs", "0", "-psx.input.port1", "gamepad",
-             *record, str(stage / disc.with_suffix(".cue").name)],
+             *moved, *record, str(stage / disc.with_suffix(".cue").name)],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(a.settle)
         key = lambda k: subprocess.run(["xdotool", "key", k], env=env, capture_output=True)
@@ -319,17 +420,29 @@ def main() -> int:
         time.sleep(0.2)
         saved, seen = home / "mcs" / "state.mc0", None
         try:
+            done_at = None
             for n in range(a.frames):
+                if a.done_tail is not None:
+                    inside = rows[-1][4] in DONE_BAND
+                    if done_at is None and inside != (rows[1][4] in DONE_BAND):
+                        done_at = rows[-1][0]
+                    if done_at is not None and rows[-1][0] >= done_at + a.done_tail:
+                        break
                 # `--tap`: hold the key over two frame advances every period,
                 # until the battle-end signal `DAT_8007BD71` reads `0xFE`.
-                held = tap is not None and n % tap[1] < 2 and not (_end_rows and _end_rows[-1][1] == 0xFE)
-                if held:
-                    subprocess.run(["xdotool", "keydown", tap[0]], env=env, capture_output=True)
-                key("alt+a")
-                time.sleep(0.03)
+                now = rows[-1][0] - rows[1][0]
+                held = [k for at, k, length in script if at <= now < at + length]
+                if tap is not None and n % tap[1] < 2 and not (_end_rows and _end_rows[-1][1] == 0xFE):
+                    held.append(tap[0])
+                for k in held:
+                    subprocess.run(["xdotool", "keydown", k], env=env, capture_output=True)
+                for _ in range(a.stride):
+                    key("alt+a")
+                    time.sleep(0.03)
                 if held:
                     time.sleep(0.03)
-                    subprocess.run(["xdotool", "keyup", tap[0]], env=env, capture_output=True)
+                    for k in held:
+                        subprocess.run(["xdotool", "keyup", k], env=env, capture_output=True)
                 key("F5")
                 for _ in range(100):
                     time.sleep(0.03)
@@ -343,6 +456,11 @@ def main() -> int:
                                 keep = Path(a.states_out)
                                 keep.mkdir(parents=True, exist_ok=True)
                                 shutil.copy(saved, keep / f"{r[0]}_{int(r[4]):02x}.mcr")
+                            at = r[0] - rows[1][0]
+                            if at in keep_at:
+                                keep = Path(a.states_out)
+                                keep.mkdir(parents=True, exist_ok=True)
+                                shutil.copy(saved, keep / f"at{at}_{int(r[4]):02x}.mcr")
                             rows.append(r)
                             break
             if partial:
@@ -391,6 +509,9 @@ def main() -> int:
                     lines.append(f"{v - v0} {round((v - v0) * 44100 / audio_pcm.VSYNC_HZ)} {voice}\n")
         Path(a.keys_out).write_text("".join(lines))
         print(f"{a.state}: key-ons -> {a.keys_out}")
+    if a.voices_out:
+        Path(a.voices_out).write_text(voice_lines(_voice_rows))
+        print(f"{a.state}: cue voices -> {a.voices_out}")
     if a.vsync_steps_out:
         Path(a.vsync_steps_out).write_text(vsync_steps.track(_vsync_rows))
         print(f"{a.state}: VSync-return frame steps -> {a.vsync_steps_out}")

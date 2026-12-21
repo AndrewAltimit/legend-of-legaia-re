@@ -4,18 +4,21 @@ use super::*;
 fn a_won_round_raises_you_win_split_about_the_centre_with_its_line() {
     let mut c = BakaChrome::default();
     c.raise_result(RoundResult::Win);
-    let f = c.step(&ChromeTick::default());
+    let f = c.step(&ChromeTick {
+        pool_delta: 30 * 4,
+        ..Default::default()
+    });
     let words: Vec<(u8, i16, i16, i32)> = f
         .draws
         .iter()
         .map(|d| (d.widget, d.x, d.y, d.brightness))
         .collect();
     assert!(
-        words.contains(&(0x08, 0xD0, 0x78, 0x80)),
+        words.contains(&(0x08, 0xD0, 0x78, 0x7F)),
         "WIN! right of centre"
     );
     assert!(
-        words.contains(&(0x07, 0x70, 0x78, 0x80)),
+        words.contains(&(0x07, 0x70, 0x78, 0x7F)),
         "YOU left of centre"
     );
     assert_eq!(
@@ -34,8 +37,8 @@ fn a_won_round_raises_you_win_split_about_the_centre_with_its_line() {
     assert!(c.step(&ChromeTick::default()).draws.is_empty());
 }
 
-/// The result stands for the round-over hold, and the next round's banner
-/// (the cabinet's, from its round setup on) takes the screen from it.
+/// The next round's banner (the cabinet's, from its round setup on) takes the
+/// screen from a result still up.
 #[test]
 fn the_round_banner_takes_the_screen_from_the_result() {
     let mut c = BakaChrome::default();
@@ -45,13 +48,69 @@ fn the_round_banner_takes_the_screen_from_the_result() {
     let f = c.round_banner_step(0, 1);
     assert!(c.result_sprites().is_empty(), "the banner takes the centre");
     assert_eq!(f.xa, Some(round_banner_xa(1)));
+}
 
-    let mut d = BakaChrome::default();
-    d.raise_result(RoundResult::Lose);
-    for _ in 0..RESULT_HOLD_FRAMES {
-        d.step(&ChromeTick::default());
+/// A result word's level over its life, at the values retail's actor `+0x78`
+/// holds under a special's rate divisor `4`: the climb, the hold, the fall,
+/// the halt ahead of the 93rd draw; and slow frames saturate it at `0x1000`.
+#[test]
+fn a_result_word_climbs_holds_and_falls() {
+    let mut life = BannerLife::default();
+    let levels: Vec<u16> =
+        std::iter::from_fn(|| life.step(BannerScript::Word, 4).map(|l| l.0)).collect();
+    assert_eq!(levels.len(), 92);
+    assert_eq!(levels[..4], [68, 136, 204, 272]);
+    assert!(levels[30..71].iter().all(|&l| l == 31 * 68));
+    assert_eq!(levels[71], 30 * 68);
+    let mut slow = BannerLife::default();
+    let mut at = |delta| slow.step(BannerScript::Word, delta).map(|l| l.0);
+    let last = (0..31).filter_map(|_| at(3 * 4)).last();
+    assert_eq!(last, Some(0x1000));
+    let fall: Vec<u16> = (31..92).filter_map(|_| at(4)).collect();
+    assert_eq!(fall.last(), Some(&2668));
+    assert_eq!(at(4), None);
+}
+
+/// A secret challenger's line, at the sizes and levels retail's actor holds
+/// at the arm's step `4`.
+#[test]
+fn the_challengers_line_shrinks_in_and_holds() {
+    let mut life = BannerLife::default();
+    let seen: Vec<(u16, u16)> =
+        std::iter::from_fn(|| life.step(BannerScript::Phrase, 4 * 8)).collect();
+    assert_eq!(seen[..3], [(2048, 3648), (4096, 3200), (4096, 2752)]);
+    assert_eq!(seen[7], (4096, 512));
+    assert_eq!(seen.len(), 33);
+    assert!(seen[8..].iter().all(|&s| s == (4096, 512)));
+}
+
+/// "GAME OVER" climbs to `2176` in 17 ticks and stands until retired.
+#[test]
+fn the_game_over_word_stands_until_the_cabinet_retires_it() {
+    let mut c = BakaChrome::default();
+    c.spawn_banner(crate::baka_cabinet::BannerSpawn {
+        id: GAME_OVER_SPRITE,
+        x: 0xA0,
+        y: 0x78,
+        script: BannerScript::GameOver,
+    });
+    let tick = ChromeTick {
+        pool_delta: 4,
+        ..Default::default()
+    };
+    let mut last = ChromeFrame::default();
+    for _ in 0..120 {
+        last = c.step(&tick);
     }
-    assert!(d.result_sprites().is_empty(), "the hold is over");
+    let [word] = last.draws[..] else {
+        panic!("{:?}", last.draws);
+    };
+    assert_eq!(
+        (word.widget, word.x, word.y, word.brightness),
+        (GAME_OVER_SPRITE as u8, 0xA0, 0x78, 2176 >> 4)
+    );
+    c.retire_game_over();
+    assert!(c.step(&tick).draws.is_empty());
 }
 
 #[test]

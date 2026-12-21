@@ -151,11 +151,72 @@ pub const RESULT_PERFECT_SPRITE: u16 = 0x11;
 /// The x the two-word banners shift their halves by off the spawn's screen
 /// centre (`addiu v0,v0,0x30` / `-0x30` on the part's `+0x14`).
 pub const RESULT_WORD_SHIFT: i16 = 0x30;
-/// How long a round's result banners stand before the next round's banner
-/// takes the screen: the duel state's round-over hold (`0x64`'s
-/// `state_timer` runs to `0xB5` before the cabinet moves to the round setup
-/// `0x32`, whose beats `0x33..0x36` draw the round banner).
-pub const RESULT_HOLD_FRAMES: i32 = 0xB5;
+/// The "GAME OVER" word's widget (`li a0,0xb` at `0x801D126C`).
+pub const GAME_OVER_SPRITE: u16 = 0x0B;
+
+/// Which move script a banner actor runs, by its spawn template.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BannerScript {
+    /// `0x801DB9C4`: the round results and NEXT GAME's words.
+    Word,
+    /// `0x801DBAC0`: the same timing, drawing a glyph cell (draw mode `2`).
+    Glyph,
+    /// `0x801DBA18`: "GAME OVER".
+    GameOver,
+    /// `0x801DBB14`: a secret challenger's line, shrinking in from eight
+    /// times its size.
+    Phrase,
+}
+
+/// A banner actor's clock, brightness and size over its life.
+///
+/// Each game tick the actor-pool walk adds the level's rate (op `0x0D`,
+/// `+0x90 = v << 3`) and the size's (op `0x0F`, `+0x92 = v << 3`) over
+/// `frame step x DAT_1F80037D / 64`, and the script then draws the widget. The
+/// second factor is the fight's rate divisor, `8` and `4` under a special, so
+/// a special's slow motion slows its own banner.
+///
+/// | Script | Climb | Hold | End |
+/// |---|---|---|---|
+/// | [`BannerScript::Word`] | rate `0x88`, 31 ticks | to tick 71 | falls 21 ticks, halts ahead of draw 93 |
+/// | [`BannerScript::GameOver`] | rate `0x100`, 17 ticks | until retired | - |
+/// | [`BannerScript::Phrase`] | rate `0x200`, the size from `0x1000` to `0x200` over 8 ticks | 25 ticks at `0x200` | halts |
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BannerLife {
+    ticks: u32,
+    level: i32,
+    shrunk: i32,
+}
+
+/// The level's ceiling: the depth-cue weight `+0x78` saturates here.
+const BANNER_LEVEL_MAX: i32 = 0x1000;
+
+impl BannerLife {
+    /// One game tick: the level and size it draws at, or `None` once the
+    /// script has halted. `pool_delta` is `frame step x DAT_1F80037D`.
+    pub fn step(&mut self, script: BannerScript, pool_delta: i32) -> Option<(u16, u16)> {
+        self.ticks = self.ticks.saturating_add(1);
+        let (level_rate, size) = match (script, self.ticks) {
+            (BannerScript::Word | BannerScript::Glyph, t) => match t {
+                0..=31 => (0x88, 0x1000),
+                32..=71 => (0, 0x1000),
+                72..=92 => (-0x88, 0x1000),
+                _ => return None,
+            },
+            (BannerScript::GameOver, t) => (if t <= 17 { 0x100 } else { 0 }, 0x1000),
+            (BannerScript::Phrase, t) => match t {
+                0..=8 => {
+                    self.shrunk += 0x70 * pool_delta / 8;
+                    (0x200, (0x1000 - self.shrunk).max(0))
+                }
+                9..=33 => (0x200, 0x200),
+                _ => return None,
+            },
+        };
+        self.level = (self.level + level_rate * pool_delta / 8).clamp(0, BANNER_LEVEL_MAX);
+        Some((self.level as u16, size as u16))
+    }
+}
 
 /// The announcer line each result starts (`FUN_8003D53C(0x20, chan, dur)`
 /// right before its spawn).

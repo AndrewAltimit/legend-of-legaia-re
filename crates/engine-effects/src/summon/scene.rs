@@ -665,6 +665,7 @@ impl SummonScene {
                     row_of(s.face_rotation),
                 );
                 (!mesh.indices.is_empty()).then(|| crate::effect_ribbon::RibbonDraw {
+                    pose: None,
                     builder: crate::effect_ribbon::Kind4Builder::Ribbon,
                     mesh,
                     build_cycles: 0,
@@ -681,6 +682,10 @@ impl SummonScene {
                     object_effect_scale: f32::from(s.field_72) / 4096.0,
                     near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),
                     shattered: crate::part_shatter::part_shatter_word(s) != 0,
+                    shard_off: crate::part_shatter::shard_offset(
+                        crate::part_shatter::part_shatter_word(s),
+                        row_of(s.face_rotation),
+                    ),
                 })
             })
             .collect()

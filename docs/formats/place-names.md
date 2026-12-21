@@ -133,8 +133,43 @@ dismisses it, and so does opening the pause menu: the menu accept raises the
 same engaged bit ([`field-menu/pause-and-status.md`](../subsystems/field-menu/pause-and-status.md#the-party-readout-under-the-pause-wipe)),
 so the banner is gone under the wipe and does not come back when the menu
 closes (`World::end_unlinked_balloon_on_engage`, called from the session's
-`open_field_menu`). See [`cutscene.md`](../subsystems/cutscene.md) and
+`open_field_menu`). A record that runs on arrival hides the plate too; see
+[below](#first-entry-records). See [`cutscene.md`](../subsystems/cutscene.md) and
 `engine-dialog::text_balloon` for the balloon itself.
+
+<a id="first-entry-records"></a>
+
+**First-entry records.** The handler tests one bit of the player object,
+`+0x10 & 0x80000` (`0x801DA848..0x801DA86C`), and ends an unlinked balloon when
+it is up. The script runner raises that bit for every context it steps, with no
+test of who spawned it (`0x80039DB8..0x80039DD4`), and drops it when the last
+open context closes (`0x80039EE8..0x80039F14`). So a record the entry script
+starts with op `0x44` counts like any other, and a scene whose first visit plays
+one shows no plate on that visit. The entrance record of the overworld raises
+the bit itself (`B1 F8 13`), and the install tail `FUN_8003ADAC` clears it on
+arrival (`0x8003ADB8..0x8003ADE0`). *(disassembly)*
+
+Each pair below is the same door walked twice on retail, with the story flag the
+entry script reads before its spawn clear, then set *(capture)*:
+
+| Scene | Flag | First visit | Later visit |
+|---|---|---|---|
+| `rikuroa` (from `map01`) | `0x2FB` | no plate | Mt. Rikuroa |
+| `dolk2` (from `map01`) | `0x178` | no plate | Drake Castle |
+| `uru2` (from `map03`) | `0x39D` | no plate | Uru Mais |
+| `korout` (flag `2` poked) | `0x408` | no plate | Sol Tower |
+| `kor` (from `korout`) | - | no plate | - |
+| `town0c`, `deene`, `uru` | none | plate | plate |
+
+`korout`'s own overworld door never sets flag `2`, so in play it announces
+nothing. The port agrees on every row (`World::player_engaged_bit`;
+`place_name_banner_disc`).
+
+**Under the entry fade.** The install tail also spawns the fade from black, on
+ordering-table bucket `1` (`0x8003AE24`), and the plate's frame links at bucket
+`3` (`0x801DA904`), so the plate comes up with the picture: every pixel of it,
+glyphs included, loses the fade's level. The port draws that fade over its text
+layer while a plate is up (`engine-screens::screen_layers`).
 
 The gate is **system flag `2`** (`0x80085758` bit `0x20`), a one-shot the
 loader clears whether or not a banner spawned. Nothing sets it with a literal

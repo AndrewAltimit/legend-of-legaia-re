@@ -399,6 +399,9 @@ pub fn scripted_view_led(
     let d = camera.led_delta(lead);
     let axis = |k: usize| g.0[k] as f32 + d[k];
     let angle = |k: usize| axis(k) / 4096.0 * std::f32::consts::TAU;
+    // The distance preset on its way out of the shot ([`Camera::knob_blend`]);
+    // `1` for the shot itself.
+    let preset = camera.blended_distance_scale();
     FieldCameraView {
         focus: [-axis(6), axis(7), -axis(8)],
         pitch: angle(0),
@@ -408,11 +411,12 @@ pub fn scripted_view_led(
         tr_eye: [
             axis(3) / S,
             axis(4) / S,
-            if g.0[5].abs() > 1 {
-                axis(5) / S
-            } else {
-                target.tr_eye[2]
-            },
+            preset
+                * if g.0[5].abs() > 1 {
+                    axis(5) / S
+                } else {
+                    target.tr_eye[2]
+                },
         ],
     }
 }

@@ -75,6 +75,10 @@ pub const REGION_ONLY_WINDOW: [i8; 4] = [-127, -127, 127, 127];
 pub fn crop_framing(world: &World, camera: &Camera, debug_camera: bool) -> CropFraming {
     if debug_camera {
         CropFraming::Free
+    } else if scripted_shot(world) && camera.blended_distance_scale() > 1.0 {
+        // The distance preset on its way out of the shot
+        // (`Camera::knob_blend`): the window narrows with it.
+        CropFraming::Widened(camera.blended_distance_scale())
     } else if retail_framing(world, camera) {
         CropFraming::Retail
     } else if let Some(scale) = preset_only_scale(camera) {

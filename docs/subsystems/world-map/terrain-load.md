@@ -177,9 +177,11 @@ Record flags set actor status bits: flag `0x800` -> actor `+0x74 |= 0x10000000`,
 
 ### Landmarks hidden by their script
 
-A landmark whose script starts by moving it to the off-map hide box draws nothing. The port runs
-the scripts' opening ops at scene entry (`World::hidden_object_records`; `map01` hides partition-0
-records 9 and 11), and all three hosts drop each placed record whose bind is hidden
+A landmark whose script starts by moving it to the off-map hide box draws nothing while it stands
+there. The port runs the scripts' opening ops at scene entry (`World::hidden_object_records`;
+`map01` hides partition-0 records 9 and 11). Both play hosts keep the landmark's draw and skip it
+frame by frame, since a later record can seat it: the credits' walk out of Rim Elm puts record 11,
+the second golden bridge, on the river (`A3 0B 53 A9`). The static map assembly drops the record
 (`legaia_engine_scene::field_env::retain_visible_landmark_placements`). The decoration sweep runs
 no script and is never filtered. `map02` and `map03` park no landmark on a cold entry. The two
 cases on `map01` are in the [case notes](case-notes.md#hidden-landmarks-on-map01).

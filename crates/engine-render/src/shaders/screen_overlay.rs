@@ -93,11 +93,6 @@ fn vs_main(
     return out;
 }
 
-// The fragment with its texel and colour as the GPU's own arithmetic gives
-// them from the packet (`PSX_INTERP_WGSL`): the triangle's interpolators, or
-// for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
-// emulator's walk of the whole outline. The fragment as it came when the quad
-// carries no packet.
 // Whether a pixel on a quad's shared edge `v1`-`v2` belongs to its second
 // half. The GPU fills a triangle's left and top edges and leaves its right
 // and bottom ones, so a pixel the two halves share is drawn by the half that
@@ -115,10 +110,24 @@ fn overlay_tie_second(qx: vec4<f32>, qy: vec4<f32>, host: vec2<f32>) -> bool {
     return far * side > 0.0;
 }
 
+// Whether the quad's vertices cover its packet's box, the PCSX-Redux walk
+// picking the pixels (`screen_prim::FLAG_WALK_BOXED`).
+fn overlay_walked(in: VsOut) -> bool {
+    return (in.flags & 0x2000u) != 0u;
+}
+
+// The fragment with its texel and colour as the GPU's own arithmetic gives
+// them from the packet (`PSX_INTERP_WGSL`): the triangle's interpolators, or
+// for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
+// emulator's walk of the whole outline. The fragment as it came when the quad
+// carries no packet.
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
     if in.pkt_n != 4u {
         return in;
+    }
+    if overlay_walked(in) && !quad_walk_covers(floor(in.clip_pos.xy), in.pkt_x, in.pkt_y) {
+        discard;
     }
     let pcsx = (in.flags & 0x200u) != 0u;
     let z = select(2.0, 3.0, pcsx);

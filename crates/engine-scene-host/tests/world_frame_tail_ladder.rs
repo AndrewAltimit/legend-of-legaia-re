@@ -1,18 +1,14 @@
-//! Reach ladder: four routines no canonical ladder entered, each driven
+//! Reach ladder: three routines no canonical ladder entered, each driven
 //! through the **world tick and its frame tail** rather than through a direct
 //! call of the routine.
 //!
 //! | address | routine | route |
 //! |---|---|---|
-//! | `801d7a5c` | `fishing_chrome::splash_burst` | `World::tick` in `SceneMode::Fishing`, a reel gesture matching a cadence template -> `PondEvent::Splash` -> the world's strike-splash spawn |
 //! | `80057914` | `vram_rect_copy::build_packet` | a shipped op-`0x43` sub-`0x12` instruction stepped by the field VM -> `World::step_field_vram_effects` (the VRAM half of the hosts' frame tail) |
 //! | `8005842c` / `800583c8` | `effects::apply_vram_stp` | a shipped field-VM `4C D4` (and `4C D5`) stepped by the field VM -> the same VRAM tail |
 //! | `801e45bc` | `move_vm::ext::write_bezier_world` | a shipped prescript stager whose move program issues ext sub-op `0x0E` / `0x12`, spawned and advanced by `World::step_world_frame_tail` |
 //!
-//! The fishing rung is disc-free: its species and cadence tables are
-//! synthetic `pub` types, as in `fishing_pond_ladder`, because what is
-//! under test is the world's event routing, not the disc's numbers. The two
-//! corpus rungs take their bytecode from the disc - a hand-written instruction
+//! The rungs take their bytecode from the disc - a hand-written instruction
 //! would prove the interpreter runs, not that any shipped scene reaches the
 //! arm - and skip-pass without `LEGAIA_DISC_BIN` / `extracted/`.
 //!
@@ -23,16 +19,11 @@ use std::path::PathBuf;
 
 use legaia_engine_core::world::World;
 use legaia_engine_field::man_field_scripts::{CLEAN_RESYNC_INSNS, partition_record_span};
-use legaia_engine_fishing::fishing::{FishingRecord, PondPhase, PondSession, WINDUP_FRAMES};
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::man_census::scene_man_carriers;
 use legaia_engine_scene::scene::{ProtIndex, Scene};
 use legaia_engine_scene_host::scene_host::SceneHost;
-use legaia_engine_system::input::PadButton;
 use legaia_engine_vm::move_vm::{ActorState, MoveHost, StepResult, step};
-use legaia_minigame_formats::fishing_species::{
-    CadenceStep, CadenceTemplate, FishingSpecies, SPAWN_BANDS,
-};
 use legaia_scene_formats::field_disasm::{InsnInfo, LinearWalker};
 use legaia_scene_formats::scene_event_scripts::move_stager_records;
 
@@ -54,103 +45,6 @@ fn extracted_dir() -> Option<PathBuf> {
     }
     eprintln!("[skip] extracted/ missing - run `legaia-extract` first");
     None
-}
-
-// ---------------------------------------------------------------------------
-// 801d7a5c - the strike splash, through the world's fishing tick
-// ---------------------------------------------------------------------------
-
-/// Frame-steps per half of the reel gesture (reel A held, then released).
-const HOLD: i32 = 6;
-
-fn species(index: usize) -> FishingSpecies {
-    FishingSpecies {
-        index,
-        name_ptr_va: 0,
-        score_value: 1_000,
-        pull_factor: 250,
-        dart_factor: 60,
-        sink_factor: 4,
-        depth_gate: 4096,
-        roll_cutoff_a: 200,
-        roll_cutoff_b: 512,
-        roll_cutoff_c: 90,
-        strike_gate: 100,
-    }
-}
-
-fn frame(world: &mut World, mask: u16) {
-    world.set_pad(mask);
-    let _ = world.tick();
-}
-
-#[test]
-fn a_matched_reel_gesture_spawns_the_strike_splash_through_the_world_tick() {
-    let pond = PondSession::new(
-        (0..10).map(species).collect(),
-        vec![[3; SPAWN_BANDS]; 8],
-        vec![CadenceTemplate {
-            history_window: HOLD * 2,
-            steps: vec![
-                CadenceStep {
-                    duration: HOLD,
-                    button: 1,
-                },
-                CadenceStep {
-                    duration: HOLD,
-                    button: 0,
-                },
-            ],
-        }],
-        0,
-        1,
-        2,
-        100,
-        FishingRecord::default(),
-        0,
-        0x1234_5678,
-    );
-    let mut world = World::new();
-    world.mode = SceneMode::Field;
-    world.enter_fishing(pond);
-    assert_eq!(world.mode, SceneMode::Fishing);
-    assert_eq!(world.minigames.fx.len(), 0, "no splash before the gesture");
-
-    // Cast through the world's pad path: Cross opens the wind-up, Cross
-    // again locks the power, and the lure flies.
-    frame(&mut world, 0);
-    frame(&mut world, PadButton::Cross.mask());
-    for _ in 0..WINDUP_FRAMES + 112 {
-        frame(&mut world, 0);
-    }
-    frame(&mut world, PadButton::Cross.mask());
-    let phase = |w: &World| w.minigames.fishing.as_ref().map(|s| s.phase());
-    // A press between two of the pond's game ticks locks on the next.
-    while matches!(phase(&world), Some(PondPhase::Power | PondPhase::Flight)) {
-        frame(&mut world, 0);
-    }
-    assert_eq!(phase(&world), Some(PondPhase::Waiting), "the lure settled");
-
-    // Play the template's own gesture - Cross (reel A) held for HOLD frames,
-    // released for HOLD - until the recogniser matches and the world spawns
-    // the three-part splash into its minigame effect pool.
-    let mut spawned = 0;
-    for f in 0..600 {
-        if phase(&world) != Some(PondPhase::Waiting) {
-            break;
-        }
-        let held = (f / HOLD) % 2 == 0;
-        frame(&mut world, if held { PadButton::Cross.mask() } else { 0 });
-        spawned = spawned.max(world.minigames.fx.len());
-        if spawned > 0 {
-            break;
-        }
-    }
-    assert!(
-        spawned >= 3,
-        "a cadence match must spawn the strike splash's three parts through \
-         the world tick (got {spawned})"
-    );
 }
 
 // ---------------------------------------------------------------------------

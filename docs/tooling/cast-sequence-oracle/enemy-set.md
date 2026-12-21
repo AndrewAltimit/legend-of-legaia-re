@@ -59,6 +59,28 @@ Most films that score low on `--retail-steps` alone do so because their random s
 On `--retail-steps` the last two match retail's rolls, HP and cues exactly. Hyper Crush's
 difference is in the frame-step rule.
 
+### The opening frame of a physical film
+
+The driver stands the state's colour lanes on the bystanders (`LEGAIA_DIAG_FILM_TINT`) ahead of
+the tick after the gate, so the one frame drawn on the gate's own tick still carries the lanes the
+replay's lead-in left. `nilboa_aluru_v2_aluru_cannon` loses `3553` pixels there and almost nothing
+else. With the state's `0x606060` forced on both bystanders (`LEGAIA_DIAG_TINT_SET`), the same
+frame differs from retail's by `6` pixels, so the engine's drawing is not at fault.
+
+### Plasma Strike's backdrop angle
+
+A recording with no RAM image winds the backdrop's angle `0x800891D2` on from the state's, one wind
+for each pass the frame counter `0x8007B798` counts. In a pass the counter turns a vsync ahead of
+the wind (RAM images at vsyncs `42` and `43` read frame `891` with `6888`, then `6889`), so a state
+saved between the two gives an angle one unit short. `nivora_duel_pre_plasma_strike` is such a
+state. Its film stood on `6887` where a RAM image at the cast begin reads `6888`, and one unit moved
+the cave's mist a pixel through every arm that shows it.
+
+`--backdrop-ram` names a second capture of the same state, taken with `LEGAIA_RAM_AT=0`, and the
+driver reads the angle from it while its rows up to the cast begin are the recording's own. The film
+reads `exact` `.9999` with the angle and `.9919` without it. The change is to a harness seat and not
+to the engine.
+
 ### Target byte of Call Wave
 
 `garmel_zeto_pre_call_wave_all` injects `--target 8`, which no retail pick writes for this spell.

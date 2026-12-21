@@ -109,6 +109,7 @@ names = [
     "debug_arm_scene_shop",
     "debug_host_trace_text",
     "debug_play_record",
+    "debug_seat_baka_secret",
     "debug_formation_rows",
     "debug_seed_monster_cast",
     "debug_shatter",

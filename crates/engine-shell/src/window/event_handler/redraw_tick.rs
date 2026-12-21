@@ -445,6 +445,9 @@ impl PlayWindowApp {
                 return false;
             }
             TickOwner::NameEntry(_) => {
+                // The session routed the prompt's cues; the tick's audio frame
+                // sounds them, as it does on any field frame.
+                self.tick_sfx();
                 self.tick_field_party_hud();
                 self.prev_pad = self.pad;
                 return false;
@@ -694,6 +697,11 @@ impl PlayWindowApp {
             && t == self.tick_no
         {
             let _ = self.session.host.world.debug_arm_scene_shop(idx);
+        }
+        if self.screenshot.as_ref().and_then(|sc| sc.baka_secret_at) == Some(self.tick_no)
+            && let Some(fight) = self.session.host.world.minigames.baka_fighter.as_mut()
+        {
+            fight.seat_secret_challenger();
         }
         if let Some((t, block)) = self.screenshot.as_ref().and_then(|sc| sc.prize_at)
             && t == self.tick_no

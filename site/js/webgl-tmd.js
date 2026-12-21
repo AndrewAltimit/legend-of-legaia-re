@@ -261,7 +261,7 @@ function orderSemiPrims(o, indices, positions, mvp, plan, link) {
     const rank = o.rank || (o.rank = new Uint32Array(n));
     for (let k = 0; k < n; k++) {
       const i = o.prims[k * 3 + 2];
-      o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link);
+      o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link.of ? link.of(k) : link);
       rank[k] = link.ordinals ? link.ordinals[indices[i]] : 0;
       o.order[k] = k;
     }
@@ -547,6 +547,7 @@ class TmdRenderer {
     this.locFarSlice = gl.getUniformLocation(this.program, 'u_far_slice');
     /* A coplanar-lifted draw's depth pull on a clean frame (`_stageDepthLift`). */
     this.locDepthLift = gl.getUniformLocation(this.program, 'u_depth_lift');
+    this.locLightEye = gl.getUniformLocation(this.program, 'u_light_eye');
     /* Opt-in log-depth write (setLogDepth); off on every page but play. */
     this.logDepth = false;
     this.lastLogDepth = false;
@@ -686,6 +687,12 @@ class TmdRenderer {
      * list `[start, count]` whose records link at their farthest corner
      * (record flag 0x800, the native window's second hall draw), or null. */
     this.singleFarRange = null;
+    /* The frame's primitive count where the single mesh draws by entry
+     * (`setLinkEntries`), else 0. */
+    this._singleLinkTotal = 0;
+    this._singleDeepOn = false;
+    this._singleCullOn = false;
+    this._singleFlipped = false;
     /* The single mesh drawn as several placements (the play page's dance
      * hall, the native window's one draw per hall record): null, or
      * [{ start, count, psx, clean, cell, word }] over its original index
@@ -1170,8 +1177,48 @@ class TmdRenderer {
     gl.uniformMatrix4fv(this.locModel, false, model);
     if (this._singleGteOn) this._stageGteDraw(this._singleMvp, model, !!(d && d.cell));
     if (this._singleLinkOn && this.locPrimMeanDepth) {
-      gl.uniform1f(this.locPrimMeanDepth, d && d.word ? d.word : 1);
+      gl.uniform1f(this.locPrimMeanDepth, (d && d.word ? d.word : 1) + (this._singleLinkTotal ? 64 : 0));
     }
+    /* A run at the table's deep end, behind everything else on the frame (the
+     * native window's draw under `pin_to_far_bucket`). */
+    const deep = !!(d && d.deep && this._singleLinkOn);
+    if (this.locFarSlice && deep !== this._singleDeepOn) {
+      gl.uniform1i(this.locFarSlice, deep ? 1 : 0);
+      this._singleDeepOn = deep;
+    }
+    /* A run whose back faces retail's NCLIP drops, in a frame that culls none
+     * of its own: the field pass's parity, as the dance hall's cull takes. */
+    const culled = !!(d && d.culled);
+    if (culled !== this._singleCullOn) {
+      if (culled) {
+        gl.enable(gl.CULL_FACE);
+        gl.frontFace(gl.CW);
+        gl.cullFace(this._singleFlipped ? gl.FRONT : gl.BACK);
+      } else {
+        gl.disable(gl.CULL_FACE);
+        gl.frontFace(gl.CCW);
+      }
+      this._singleCullOn = culled;
+    }
+  }
+
+  /* How the single mesh's semi prims link (`_linkDraw`), per blend-pass
+   * primitive where `drawOf` names each one's placement. */
+  _singleLinks(drawOf) {
+    const of = (word) => {
+      const order = (word || 1) - 1;
+      return {
+        base: 0, deeper: (order & 2) ? -10 : 0, farCorner: !!(order & 1),
+        szPerW: this.primNear[1], shift: this.primNear[2] | 0,
+        ordinals: this.single.primLinks.ordinals,
+      };
+    };
+    const link = of(1);
+    if (drawOf) {
+      const per = this.singleDraws.map((d) => of(d.word));
+      link.of = (k) => per[drawOf[k]] || link;
+    }
+    return link;
   }
 
   /* The `singleDraws` placement each blend-pass primitive of `o`
@@ -1325,7 +1372,24 @@ class TmdRenderer {
       gl.disable(gl.CULL_FACE);
     }
     gl.clearColor(this.clearColor[0], this.clearColor[1], this.clearColor[2], this.clearColor[3]);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    /* A minigame venue that builds on an earlier frame (the Baka duel's
+     * secret rungs arm the casts' wash) loads it here, as renderAssembled
+     * does, and its backdrop primitives go under the mesh. */
+    gl.clear(this.loadFrameHook && this.loadFrameHook()
+      ? gl.DEPTH_BUFFER_BIT
+      : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.preSceneHook) {
+      const hook = this.preSceneHook;
+      this.preSceneHook = null;
+      try { hook(); } catch (e) { /* presentation-only */ }
+      gl.viewport(0, 0, w, h);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      if (this.cullBackfaces) gl.enable(gl.CULL_FACE);
+      else gl.disable(gl.CULL_FACE);
+    }
 
     if (this.indexCount === 0) return;
 
@@ -1357,8 +1421,12 @@ class TmdRenderer {
     /* The single-mesh viewer never bends (the curve is an overworld
      * scene-pass term, staged by renderAssembled). */
     if (this.locCurve) gl.uniform1f(this.locCurve, 0);
-    /* Nor near-reject: another scene-pass word on the shared program. */
-    if (this.locPrimNear) gl.uniform4f(this.locPrimNear, 0, 0, 0, 0);
+    /* Nor near-reject: another scene-pass word on the shared program, whose
+     * scale lanes alone an entry-linked frame reads. */
+    if (this.locPrimNear) {
+      const p = this.mvpOverride && !(this.primNear[0] > 0) ? this.primNear : [0, 0, 0, 0];
+      gl.uniform4f(this.locPrimNear, p[0], p[1], p[2], p[3]);
+    }
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, 0);
     /* The link order (`singlePrimLink`): the corners' mean, word 1, only
      * under PSX mode and an engine view-projection, on a mesh whose corner
@@ -1367,7 +1435,13 @@ class TmdRenderer {
     if (this.locPrimMeanDepth) {
       const link = this.singlePrimLink && !!this.psxMode && !!this.mvpOverride
         && !!(this.single && this.single.hasPrimRefs);
-      gl.uniform1f(this.locPrimMeanDepth, link ? 1 : 0);
+      /* A frame drawn by entry: the one mesh is the frame's
+       * whole link list, its primitives in order from place 0 (`_meanWord`
+       * with a base of 0). */
+      const links = link && this.linkEntries && this.primNear[1] > 0
+        ? this.single.primLinks : null;
+      this._singleLinkTotal = links ? Math.max(links.count, 1) : 0;
+      gl.uniform1f(this.locPrimMeanDepth, link ? (links ? 65 : 1) : 0);
       this._singleLinkOn = link;
     }
     /* A linked primitive's one depth is a view depth (`v_depth_w`), which only
@@ -1385,7 +1459,7 @@ class TmdRenderer {
      * and on a page that never stages one). The orbit framing has no GTE. */
     if (this.locGteSat) {
       const g = this.mvpOverride && this.gteSat ? this.gteSat : null;
-      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, 0, this.psxWideStage || 0);
+      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, this._singleLinkTotal, this.psxWideStage || 0);
     }
     if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     /* Nor does it NCLIP-reject: `u_nclip_cull` is a scene-pass word too
@@ -1447,6 +1521,7 @@ class TmdRenderer {
      * side instead; the winding stays, so gl_FrontFacing turns over with it
      * and the shader's frontFacing() turns it back. */
     const flipped = !!this.sceneFlip && this.sceneFlip.begin();
+    this._singleFlipped = flipped;
     if (this.locFlipY) gl.uniform1i(this.locFlipY, flipped ? 1 : 0);
     if (flipped && this.cullBackfaces) gl.cullFace(gl.FRONT);
 
@@ -1480,7 +1555,8 @@ class TmdRenderer {
           const keyPos = drawOf && this.singleOrderPositions
             && this.singleOrderPositions.length === single.cpuPositions.length
             ? this.singleOrderPositions : single.cpuPositions;
-          orderSemiPrims(o, single.cpuIndices, keyPos, mvp, single.primPlan);
+          orderSemiPrims(o, single.cpuIndices, keyPos, mvp, single.primPlan,
+            this._singleLinkTotal ? this._singleLinks(drawOf) : null);
           let bound = -1;
           let boundDraw = -2;
           for (let j = 0; j < o.order.length;) {
@@ -1597,5 +1673,33 @@ class TmdRenderer {
   }
 }
 
+/* One TmdRenderer kept with its canvas, for a page that shows one model (or
+ * scene) after another in the same place. A new renderer means a new GL
+ * context, and the driver then builds every shader again on the first draw:
+ * seconds on some machines. `take` puts the kept canvas where `old` stands
+ * and returns the renderer with no scene meshes; the caller uploads what it
+ * shows. `onNew(canvas)` runs once per canvas made: attach listeners there. */
+class TmdRendererSlot {
+  constructor() { this.canvas = null; this.renderer = null; }
+
+  take(old, width, height, onNew) {
+    if (!this.renderer || this.renderer.gl.isContextLost()) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      this.renderer = null;
+      this.renderer = new TmdRenderer(canvas);
+      this.canvas = canvas;
+      if (onNew) onNew(canvas);
+    }
+    const { canvas, renderer } = this;
+    canvas.id = old.id;
+    canvas.className = old.className;
+    if (old !== canvas) old.replaceWith(canvas);
+    renderer.clearScene();
+    return renderer;
+  }
+}
 
 window.TmdRenderer = TmdRenderer;
+window.TmdRendererSlot = TmdRendererSlot;

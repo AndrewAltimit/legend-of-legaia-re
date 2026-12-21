@@ -21,6 +21,9 @@ pub const BANNER_END: i32 = BANNER_SLIDE_OUT + 48;
 pub struct ChromeTick {
     /// The global frame step (`DAT_1F800393`).
     pub frame_step: i32,
+    /// `frame_step x DAT_1F80037D`, what the actor-pool walk scales its rates
+    /// by ([`BannerLife`]).
+    pub pool_delta: i32,
     /// `DAT_801DBF78`, the argument the result sprites' draw reads.
     pub match_phase: i32,
 }
@@ -29,6 +32,7 @@ impl Default for ChromeTick {
     fn default() -> Self {
         ChromeTick {
             frame_step: 1,
+            pool_delta: 8,
             match_phase: 0,
         }
     }
@@ -60,8 +64,10 @@ pub struct BakaChrome {
     results: Vec<ChromeActor>,
     /// The result's announcer line, waiting for a frame whose XA slot is free.
     result_xa: Option<XaCue>,
-    /// Frames the result banners still stand ([`RESULT_HOLD_FRAMES`]).
-    result_hold: i32,
+    /// The result words' one life ([`BannerLife`]): they spawn together.
+    result_life: BannerLife,
+    /// The banners the cabinet's own arms spawned, each on its life.
+    banners: Vec<(crate::baka_cabinet::BannerSpawn, BannerLife)>,
     /// Whether the banner's two sprite-actor visibility flags are up.
     banner_flags: bool,
     /// The last round whose banner line a prestage list named
@@ -129,7 +135,6 @@ impl BakaChrome {
     pub fn round_banner_step(&mut self, t: i32, round: i32) -> ChromeFrame {
         if t == 0 {
             self.results.clear();
-            self.result_hold = 0;
         }
         self.banner_live = Some(t);
         self.banner_flags = round_banner_flags(t);
@@ -148,19 +153,28 @@ impl BakaChrome {
                 y,
                 id,
                 size: 0x1000,
-                // The neutral level (`0x800` -> brightness `0x80`).
-                fade: 0x800,
+                fade: 0,
             })
             .collect();
         self.result_xa = Some(result_xa(r));
-        self.result_hold = RESULT_HOLD_FRAMES;
+        self.result_life = BannerLife::default();
+    }
+
+    /// Put a cabinet arm's banner on stage.
+    pub fn spawn_banner(&mut self, spawn: crate::baka_cabinet::BannerSpawn) {
+        self.banners.push((spawn, BannerLife::default()));
+    }
+
+    /// Retire the "GAME OVER" word (`0x801D12C4..0x801D12D8`).
+    pub fn retire_game_over(&mut self) {
+        self.banners
+            .retain(|(b, _)| b.script != BannerScript::GameOver);
     }
 
     /// Take the round-result banners down.
     pub fn clear_result(&mut self) {
         self.results.clear();
         self.result_xa = None;
-        self.result_hold = 0;
     }
 
     /// The live round-result banner sprites.
@@ -187,20 +201,42 @@ impl BakaChrome {
             self.intro_t = if t + 1 < INTRO_END { Some(t + 1) } else { None };
         }
 
-        for a in &self.results {
-            if let Some(draw) = chrome_actor_draw(a, 0, tick.match_phase).draw {
+        if !self.results.is_empty() {
+            match self.result_life.step(BannerScript::Word, tick.pool_delta) {
+                Some((level, _)) => self.results.iter_mut().for_each(|a| a.fade = level),
+                None => self.results.clear(),
+            }
+        }
+        let mut drawn: Vec<(ChromeActor, i32)> = self.results.iter().map(|&a| (a, 0)).collect();
+        self.banners.retain_mut(|(b, life)| {
+            let Some((fade, size)) = life.step(b.script, tick.pool_delta) else {
+                return false;
+            };
+            let mode = if b.script == BannerScript::Glyph {
+                2
+            } else {
+                0
+            };
+            let (id, x, y) = (b.id, b.x, b.y);
+            drawn.push((
+                ChromeActor {
+                    x,
+                    y,
+                    id,
+                    size,
+                    fade,
+                },
+                mode,
+            ));
+            true
+        });
+        for (a, mode) in &drawn {
+            if let Some(draw) = chrome_actor_draw(a, *mode, tick.match_phase).draw {
                 out.draws.push(draw);
             }
         }
         if out.xa.is_none() {
             out.xa = self.result_xa.take();
-        }
-        if !self.results.is_empty() {
-            self.result_hold -= tick.frame_step;
-            if self.result_hold <= 0 {
-                self.results.clear();
-                self.result_hold = 0;
-            }
         }
         out
     }

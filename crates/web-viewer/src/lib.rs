@@ -18,7 +18,6 @@ mod inspect;
 pub mod kingdom_landmarks;
 mod monster;
 mod nav_disc;
-pub mod npc_dialog;
 mod packet_color;
 pub mod player_anm;
 pub mod pose_sampler;

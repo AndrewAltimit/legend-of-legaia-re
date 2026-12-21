@@ -434,8 +434,9 @@ void main() {
   const QUAD_PACKET_STRIDE = 40;
 
   /* Each vertex's quad packet (`screen_prim::quad_packet`) off a stream the
-   * native canvas's moves are already on (`PlayView._psxScreenVertices`). */
-  function quadPackets(vertexBytes) {
+   * native canvas's moves are already on (`PlayView._psxScreenVertices`),
+   * corners in that canvas's pixels (a widened view's is wider than 320). */
+  function quadPackets(vertexBytes, width) {
     const vb = (vertexBytes.byteOffset & 3) ? vertexBytes.slice() : vertexBytes;
     const f = new Float32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
     const w = new Uint32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
@@ -450,7 +451,7 @@ void main() {
       let whole = true;
       for (let c = 0; c < 4; c++) {
         const o = at + c * S;
-        const x = (f[o] + 1) * 160 - 0.5, y = (1 - f[o + 1]) * 120 - 0.5;
+        const x = (f[o] + 1) * 0.5 * width - 0.5, y = (1 - f[o + 1]) * 120 - 0.5;
         if (Math.abs(x - Math.round(x)) > 0.01 || Math.abs(y - Math.round(y)) > 0.01) { whole = false; break; }
         i16[(to >> 1) + c] = Math.round(x);
         i16[(to >> 1) + 4 + c] = Math.round(y);
@@ -653,7 +654,7 @@ void main() {
       gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
       if (this.psxNative) {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
-        gl.bufferData(gl.ARRAY_BUFFER, quadPackets(vertexBytes), gl.STREAM_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, quadPackets(vertexBytes, gl.drawingBufferWidth), gl.STREAM_DRAW);
       }
       if (this.packetsBound !== !!this.psxNative) this._bindPackets(!!this.psxNative);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);

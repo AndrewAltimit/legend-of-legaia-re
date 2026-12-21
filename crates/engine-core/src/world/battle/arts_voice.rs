@@ -47,7 +47,7 @@ impl World {
             log::debug!("battle: SpecialStarter voice cue {id:#05x} (seat {i})");
             self.dispatch_battle_cue(id);
         }
-        self.time_arts_voice_seek(char_id, drive);
+        self.time_arts_voice_seek(i, char_id, drive);
     }
 
     /// The shout site: on a party commit of a staged id `>= 0x10`, call the
@@ -115,7 +115,7 @@ impl World {
                 }
             }
         }
-        self.time_arts_voice_seek(char_id, drive);
+        self.time_arts_voice_seek(i, char_id, drive);
     }
 
     /// The drive as an anim commit's voice site finds it: whether a clip
@@ -137,7 +137,7 @@ impl World {
     /// [`legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_SEEK_POLL_HBLANKS`]).
     ///
     /// REF: FUN_8004DA00, FUN_8003D53C
-    fn time_arts_voice_seek(&mut self, char_id: u8, (busy, queued): (bool, usize)) {
+    fn time_arts_voice_seek(&mut self, slot: usize, char_id: u8, (busy, queued): (bool, usize)) {
         use legaia_engine_battle_loop::frame_clock as fc;
         let mednafen = self.toggles.battle_console_frame_cost
             && self.toggles.battle_cd_timing == fc::CdTiming::Mednafen;
@@ -159,7 +159,15 @@ impl World {
             return;
         }
         let parked = !busy && clip == u32::from(char_id.wrapping_sub(1)) * 2;
-        let wait = if parked {
+        let wait = if self.battle_grounded_in_force() {
+            // The commit's `"ME"` decode runs ahead of the voice site, and
+            // an art's length moves the seek with it.
+            legaia_engine_battle_loop::grounded_cost::shout_read_hblanks(
+                slot,
+                self.battle.me_decode_cycles,
+                parked,
+            )
+        } else if parked {
             fc::ARTS_SHOUT_PARKED_POLL_HBLANKS
         } else {
             fc::ARTS_SHOUT_SEEK_POLL_HBLANKS
@@ -181,7 +189,9 @@ impl World {
                 // The grounded frame cost counts the clip's whole sectors
                 // (`fc::arts_shout_sector_window_hblanks`).
                 let h = if self.battle_grounded_in_force() {
-                    fc::arts_shout_sector_window_hblanks(wait, span)
+                    let read = wait
+                        + legaia_engine_battle_loop::grounded_cost::SHOUT_READ_BEHIND_SEEK_HBLANKS;
+                    fc::arts_shout_sector_window_hblanks(read, span)
                 } else {
                     fc::arts_shout_window_hblanks(wait, span)
                 };

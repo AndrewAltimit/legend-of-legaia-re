@@ -20,10 +20,15 @@ The set is also a ratchet, held to `scripts/ci/field-sound-baseline.json`:
     scripts/ci/field-sound-films.py --bless                            # write the committed baseline
     scripts/ci/field-sound-films.py --self-test
 
-A film's row is five groups - `cues` (the cue ring's pushes), `heard` (close,
+A film's row is five groups, and two more where a film has them - `cues` (the cue ring's pushes), `heard` (close,
 stop, attach, first key), `word` (track word, swap, side-band request and
 acknowledge), `emitter` (a placed emitter's loop on and off) and `cuekey` (the
-cue-slot voices keyed, one edge a voice) - each with
+cue-slot voices keyed, one edge a voice) and `level` (the emitter voices' volume
+registers: the vsyncs retail sounds one, those on which the engine's pair is
+the same within six vsyncs, and the widest difference in register units;
+only on a recording that carries the `av` column) and `score` (the read
+position in the score: the vsyncs retail's moves on, those whose event the
+engine's reaches, and the widest lag) - each with
 the edges retail made (`retail`, a property of the recording), how many the
 engine paired (`paired`), the widest offset of a pair in vsyncs (`widest`)
 and the edges the engine has alone (`engine_only`). `paired` may not fall,
@@ -124,6 +129,12 @@ def measure(out, frames, rep):
         rows = [dict(r, kind="cue") for r in rep["cues"]] if kinds is None else rep["music"]
         n, paired, widest, _, engine_only = score(rows, kinds)
         row[group] = {"retail": n, "paired": paired, "widest": widest, "engine_only": engine_only}
+    lv = rep.get("levels")
+    if lv and lv["rows"]:
+        row["level"] = {"retail": lv["rows"], "paired": lv["alike"], "widest": lv["widest"], "engine_only": 0}
+    sc = rep.get("score")
+    if sc and sc["moves"]:
+        row["score"] = {"retail": sc["moves"], "paired": sc["reached"], "widest": sc["widest"], "engine_only": 0}
     return row, ""
 
 
@@ -141,9 +152,12 @@ def compare(base, got, errors, names):
         if w.get("recording") and g["recording"] != w["recording"]:
             failures.append(f"{name}: scored against recording {g['recording']}, the baseline holds {w['recording']}")
             continue
-        for group in GROUPS:
-            gw, gg = w.get(group), g[group]
+        for group in (*GROUPS, "level", "score"):
+            gw, gg = w.get(group), g.get(group)
             if gw is None:
+                continue
+            if gg is None:
+                failures.append(f"{name}/{group}: not measured")
                 continue
             for key, up in (("paired", True), ("widest", False), ("engine_only", False)):
                 worse = gg[key] < gw[key] if up else gg[key] > gw[key]
@@ -163,7 +177,9 @@ def propose(base, got):
         if w is None or w.get("recording") != g["recording"]:
             out[name] = json.loads(json.dumps(g))
             continue
-        for group in GROUPS:
+        for group in (*GROUPS, "level", "score"):
+            if group not in g:
+                continue
             gw, gg = w.setdefault(group, dict(g[group])), g[group]
             gw["retail"] = gg["retail"]
             gw["paired"] = max(gw["paired"], gg["paired"])
@@ -278,7 +294,7 @@ def main():
                 errors[name] = why
             else:
                 rows[name] = row
-    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22} {'emitter on+off':16} {'cue voices keyed':16}")
+    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22} {'emitter on+off':16} {'cue voices keyed':16} {'score position':16} {'emitter levels':16}")
     for name in names:
         if name not in doc:
             continue
@@ -287,7 +303,10 @@ def main():
         fmt = lambda s: f"{s[0]}/{s[1]}/{s[2]}/{s[3]}/{s[4]}"
         print(f"{name:16} {fmt(score(cues)):32} {fmt(score(rep['music'], GROUPS['heard'])):22} "
               f"{fmt(score(rep['music'], GROUPS['word'])):22} {fmt(score(rep['music'], GROUPS['emitter'])):16} "
-              f"{fmt(score(rep['music'], GROUPS['cuekey'])):16}")
+              f"{fmt(score(rep['music'], GROUPS['cuekey'])):16} "
+              + (f"{sc['reached']}/{sc['moves']}/{sc['widest']}" if (sc := rep.get("score")) else "-").ljust(17)
+              + (f"{lv['alike']}/{lv['rows']} over {lv['levels']}, widest {lv['widest']}"
+                 if (lv := rep.get("levels")) and lv["rows"] else "-"))
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
     if not ratchet:

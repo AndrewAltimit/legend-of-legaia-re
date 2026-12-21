@@ -302,19 +302,36 @@ impl PlayWindowApp {
             let census = self.session.host.world.mode == SceneMode::Battle
                 && t.battle_gpu_census_bodies
                 && (t.battle_mednafen_gpu_wait() || t.battle_gpu_cost_step);
+            // The ghosts' draws follow the rest, one each.
+            let own: Vec<usize> = if census {
+                body_marks
+                    .iter()
+                    .copied()
+                    .chain((ghost_start..draws.len()).take(posed.battle_ghost_uploads.len()))
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let skip: (&[usize], &[usize]) = if census {
-                (&body_marks, &color_body_marks)
+                (&own, &color_body_marks)
             } else {
                 (&[], &[])
             };
             let mut c = super::redraw_gpu_cost::price_scene_draws(
                 &draws,
                 &color_draws,
-                &nclip_marks,
-                &color_nclip_marks,
+                [&nclip_marks, &color_nclip_marks],
                 frame_word,
                 self.gpu_cost_ot_len(),
                 skip,
+                [
+                    self.battle_stage_mesh
+                        .and_then(|i| self.meshes.get(i))
+                        .and_then(|m| m.cpu_copy()),
+                    self.battle_stage_color_mesh
+                        .and_then(|i| self.color_meshes.get(i))
+                        .and_then(|m| m.cpu_copy()),
+                ],
             );
             if census {
                 for p in self.session.host.battle_body_packets() {

@@ -1732,7 +1732,7 @@ fn the_lineup_idle_frames_follow_the_select_clock() {
         double_step: true,
         n: 1,
     };
-    let at = |clock| [17, 15, 17].map(|f| lineup_idle_frame(&clip(f), 4, clock));
-    assert_eq!(at(136), [0, 8, 0]);
-    assert_eq!(at(266), [14, 13, 14]);
+    let at = |clock| [17, 15, 17].map(|f| lineup_idle_cursor(&clip(f), 4, clock));
+    assert_eq!(at(136), [0, 128, 0]);
+    assert_eq!(at(266), [224, 208, 224]);
 }

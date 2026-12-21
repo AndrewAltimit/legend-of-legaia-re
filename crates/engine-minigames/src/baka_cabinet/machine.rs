@@ -33,6 +33,44 @@ pub fn cabinet_rumble(events_vibration_off: bool, levels: [i32; 2]) -> [i32; 2] 
     if events_vibration_off { [0; 2] } else { levels }
 }
 
+/// A banner actor an arm spawned: the widget (or, for a digit, the glyph
+/// cell), where it stands and the move script its template names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BannerSpawn {
+    pub id: u16,
+    pub x: i16,
+    pub y: i16,
+    pub script: crate::baka_fighter_chrome::BannerScript,
+}
+
+/// The two-sided gradient wipe: a pair of `FUN_801D6480` quads, 320 wide and
+/// 240 tall, white at one long edge and black at the other, subtracted from
+/// the picture. One comes down from above the screen (`y = clock - 0xF0`, its
+/// top edge white) and one up from below (`y = 0x1E0 - clock`, its bottom edge
+/// white); at [`CabinetWipe::CLOSED`] their sum is full white everywhere, so
+/// the picture is black.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CabinetWipe {
+    /// `0` (both quads off screen) to [`Self::CLOSED`].
+    pub clock: i32,
+    /// The ordering-table bucket (`FUN_801D6480`'s fifth argument).
+    pub bucket: u32,
+}
+
+impl CabinetWipe {
+    /// The clock at which the two quads cover the screen.
+    pub const CLOSED: i32 = 0xF0;
+
+    /// `FUN_801D6480`'s `(x, y, w, h)` for the two quads: each runs from its
+    /// white edge at `y` to its black edge at `y + h`.
+    pub fn quads(self) -> [(i32, i32, i32, i32); 2] {
+        [
+            (0, self.clock - 0xF0, 0x140, 0xF0),
+            (0, 0x1E0 - self.clock, 0x140, -0xF0),
+        ]
+    }
+}
+
 /// What the cabinet did this frame, for the host.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CabinetFrame {
@@ -88,6 +126,19 @@ pub struct CabinetFrame {
     ///
     /// REF: FUN_80024EE4
     pub exit_fade: Option<u8>,
+    /// The fade actor a cabinet arm spawned this frame (`FUN_801D657C`).
+    pub fade: Option<legaia_engine_system::fade::FadeTemplate>,
+    /// An arm retired the fade whose handle `DAT_801DBF40` holds, ahead of
+    /// any it spawned.
+    pub fade_retired: bool,
+    /// The banner actors the arms spawned this frame (`FUN_801D6E04`).
+    pub banners: Vec<BannerSpawn>,
+    /// The flat near-black rects the arms drew, `(x, y, w, h)` with the
+    /// ordering-table bucket (`FUN_801D6770`): the choice menu's two bands,
+    /// then the whole screen once NEXT GAME is taken.
+    pub blackouts: Vec<([i32; 4], u32)>,
+    /// The gradient wipe a cabinet arm drew this frame ([`CabinetWipe`]).
+    pub wipe: Option<CabinetWipe>,
     /// The screen wash the epilogue armed (`FUN_8004695C(DAT_801DBEA8)` under
     /// `DAT_801DBEAC`, `0x801D21AC..0x801D21C8`): a secret rung's fight and
     /// the challenger's announcement. The wash subtracts the colour at the
@@ -232,6 +283,14 @@ pub struct BakaCabinet {
     pub(super) match_phase: i32,
     /// `DAT_801DBED4` - suppresses the arena + HUD passes.
     pub(super) suppress_scene: bool,
+    /// The player block's visibility word (`0x801DBFBC + 0x9C`): the round
+    /// setup raises it (`0x801CFFF0`), the banner's first beat clears it on a
+    /// secret opponent's first round (`0x801D027C`) and the camera spin
+    /// raises it again (`0x801D0360`).
+    pub(super) player_shown: bool,
+    /// A fade's handle is in `DAT_801DBF40`, which keeps an arm from spawning
+    /// a second.
+    pub(super) fade_held: bool,
     /// `DAT_801DBEC0` - the screen-shake amplitude.
     pub(super) shake: i32,
     /// `DAT_801DBEAC` - the screen wash's gate: the epilogue arms the wash
@@ -291,6 +350,8 @@ impl BakaCabinet {
             round: 0,
             match_phase: 0,
             suppress_scene: false,
+            player_shown: false,
+            fade_held: false,
             shake: 0,
             wash_gate: 0,
             wash_rgb: 0,
@@ -321,12 +382,23 @@ impl BakaCabinet {
     /// fight itself enters: state [`ST_DUEL`], match phase active.
     pub fn enter_duel(&mut self) {
         self.state = ST_DUEL;
+        self.player_shown = true;
         self.match_phase = 2;
         self.state_timer = 0;
     }
 
     pub fn state(&self) -> u32 {
         self.state
+    }
+
+    /// The player block's visibility word.
+    pub fn player_shown(&self) -> bool {
+        self.player_shown
+    }
+
+    /// The scene suppress `0x801DBED4`.
+    pub fn scene_suppressed(&self) -> bool {
+        self.suppress_scene
     }
 
     /// Stand the machine on `state` with a zero state timer, for a test that
@@ -374,6 +446,17 @@ impl BakaCabinet {
     pub fn secret_opponent(&self) -> SecretOpponent {
         self.secret
     }
+    /// Stand the cabinet on the first secret challenger's announcement, as the
+    /// tally leaves it for one.
+    #[doc(hidden)]
+    pub fn seat_secret_challenger(&mut self) {
+        self.secret = SecretOpponent::First;
+        self.suppress_scene = true;
+        self.state_timer = 0;
+        self.wash_latch = 0;
+        self.state = ST_CHOICE_SECRET;
+    }
+
     /// Stand the cabinet on the all-clear's first beat at displayed stage
     /// `stage_display`, the arm the ladder's last tally stores: a seam for what
     /// no fixture plays twelve rungs to reach.
@@ -463,7 +546,7 @@ impl BakaCabinet {
     /// Every scalar the cabinet keeps, beside the overlay word it mirrors
     /// (all words but the secret override, a halfword): the view the retail
     /// kernel differential reads the machine through.
-    pub fn retail_words(&self) -> [(u32, i32); 31] {
+    pub fn retail_words(&self) -> [(u32, i32); 32] {
         [
             (0x801D_BF44, self.state as i32),
             (0x801D_C128, self.scene_timer),
@@ -489,6 +572,7 @@ impl BakaCabinet {
             (0x801D_BF8C, self.round),
             (0x801D_BF78, self.match_phase),
             (0x801D_BED4, i32::from(self.suppress_scene)),
+            (0x801D_C058, i32::from(self.player_shown)),
             (0x801D_BEC0, self.shake),
             (0x801D_BF58, self.max_streak),
             (0x801D_BF28, self.perfect_matches),

@@ -216,7 +216,7 @@ impl LegaiaRuntime {
         let link_order = psx
             && self.scene_host.host().is_some_and(|h| {
                 let mode = h.world.draw_mode();
-                mode == legaia_engine_mode::mode::SceneMode::Field
+                legaia_engine_field::camera_frame::shadow_links_by_entry(mode)
                     && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
                         &h.world,
                         mode,

@@ -8,9 +8,9 @@
 //! advancing. Two steps instead run a countdown, and one is the practice step
 //! that watches the live session's score.
 //!
-//! The caption **strings** are overlay rodata (Sony text) and are not modeled;
-//! [`TutorialStep::captions`] gives the line count and the screen positions
-//! retail draws them at, so a host resolves the text from the user's own disc.
+//! The caption **strings** are overlay rodata, read off the user's disc
+//! ([`TutorialText`]); a frame names each by address with the screen position
+//! retail draws it at.
 //!
 //! Dispatch is a 19-entry jump table (`0x801CEEE8`, guarded by an unsigned
 //! `state < 0x13`); anything outside it falls straight through to the shared
@@ -92,9 +92,8 @@ pub enum TutorialStep {
 // PORT: FUN_801d0750 (the tutorial script's jump-table shape)
 // Wired: [`DanceTutorial::step`] dispatches on this per frame, and the play
 // window hosts a tutorial run beside the how-to dance session
-// (`window/minigames.rs` -> `window/hud.rs`), drawing placeholder captions at
-// the retail line positions (the caption strings themselves are overlay
-// rodata and stay unread).
+// (`engine-screens::minigame_hud::dance_lesson_screen`), drawing the disc's own
+// lines ([`TutorialText`]) at the retail positions.
 /// Classify a tutorial state.
 ///
 /// The line counts and advances are read straight off the switch arms:
@@ -267,6 +266,56 @@ pub struct TutorialLine {
     pub y: i16,
 }
 
+/// The script's strings as the user's overlay image holds them, keyed by the
+/// address a [`CaptionSource`] names. The bytes are dialog-font text with its
+/// button escapes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TutorialText {
+    lines: std::collections::BTreeMap<u32, Vec<u8>>,
+}
+
+/// Most bytes one caption runs to its terminator.
+const CAPTION_MAX: usize = 96;
+
+impl TutorialText {
+    /// Every line the script can print, out of the as-loaded dance overlay. A
+    /// string the image does not hold is left out, and draws nothing.
+    pub fn from_overlay(overlay: &[u8]) -> Self {
+        let base = legaia_minigame_formats::dance_chart::DANCE_OVERLAY_BASE_VA;
+        let at = |va: u32| overlay.get(va.checked_sub(base)? as usize..);
+        let string = |va: u32| -> Option<Vec<u8>> {
+            let tail = at(va)?;
+            let end = tail.iter().take(CAPTION_MAX).position(|&b| b == 0)?;
+            Some(tail[..end].to_vec())
+        };
+        let word = |va: u32| Some(u32::from_le_bytes(*at(va)?.first_chunk()?));
+        let mut lines = std::collections::BTreeMap::new();
+        for va in (PROMPT_TABLE..TABLES_END).step_by(4) {
+            lines.extend(word(va).and_then(string).map(|s| (va, s)));
+        }
+        for va in PROMPT_OPTIONS {
+            lines.extend(string(va).map(|s| (va, s)));
+        }
+        Self { lines }
+    }
+
+    /// The bytes a caption prints.
+    pub fn get(&self, source: CaptionSource) -> Option<&[u8]> {
+        let (CaptionSource::Table(va) | CaptionSource::Inline(va)) = source;
+        self.lines.get(&va).map(Vec::as_slice)
+    }
+
+    /// `frame`'s lines with their text: what both play hosts and the
+    /// minigames page draw.
+    pub fn resolve(&self, frame: &TutorialFrame) -> Vec<(Vec<u8>, i16, i16)> {
+        frame
+            .lines
+            .iter()
+            .filter_map(|l| Some((self.get(l.source)?.to_vec(), l.x, l.y)))
+            .collect()
+    }
+}
+
 /// What a frame asks of the hall's music.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TutorialMusic {
@@ -317,21 +366,6 @@ pub struct TutorialHall {
     pub landed: u32,
 }
 
-impl TutorialStep {
-    /// The caption lines this step draws, as `(x, y)` pairs. The prompt's two
-    /// option rows are not included - they are [`option_pos`].
-    pub fn captions(self) -> Vec<(i16, i16)> {
-        let n = match self {
-            TutorialStep::Prompt => 2,
-            TutorialStep::Talk { lines, .. } => lines,
-            // The countdown, free-dance and idle steps have no fixed line
-            // list - their captions are conditional on the live session.
-            _ => 0,
-        };
-        (0..n).map(caption_pos).collect()
-    }
-}
-
 /// What one tutorial frame asks the host to do (the drawn/audible half of a
 /// [`DanceTutorial::step`] call; the stores already happened).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -340,17 +374,8 @@ pub struct TutorialFrame {
     pub cue: Option<u16>,
     /// Every `FUN_80036888` call of the frame, in call order.
     pub lines: Vec<TutorialLine>,
-    /// Positions of the frame's table lines on a talk or prompt step. The
-    /// strings are overlay rodata the port does not read; the host draws its
-    /// own text here.
-    pub captions: Vec<(i16, i16)>,
-    /// The opening prompt's two option rows, when it is up.
-    pub options: Option<[(i16, i16); 2]>,
     /// The option cursor's position, when the prompt is up.
     pub cursor_pos: Option<(i16, i16)>,
-    /// A free-dance step's caption: `Some(true)` = the praise line,
-    /// `Some(false)` = a scold.
-    pub feedback: Option<bool>,
     /// What the frame asks of the song.
     pub music: Option<TutorialMusic>,
     /// The frame parked the hall on [`HALL_STATE_RESTART`]: the count-in
@@ -376,6 +401,9 @@ const TALK_TABLES: [(i16, u32); 13] = [
     (0xF, 0x801D_4A18),
     (0x10, 0x801D_4A24),
 ];
+/// One past the line tables' last pointer word (`0x801D_4A24` holds the closing
+/// page's three).
+const TABLES_END: u32 = 0x801D_4A30;
 /// The prompt's two lines, then its two option strings.
 const PROMPT_TABLE: u32 = 0x801D_4974;
 const PROMPT_OPTIONS: [u32; 2] = [0x801C_EEDC, 0x801C_EEE0];
@@ -485,7 +513,6 @@ impl DanceTutorial {
                 let f = prompt_frame(self.cursor, pad);
                 self.cursor = f.cursor;
                 out.cue = f.cue;
-                out.options = Some([option_pos(0), option_pos(1)]);
                 out.cursor_pos = Some(cursor_pos(self.cursor));
                 if let Some(to) = f.next_state {
                     self.state = if to == 1 { next } else { to };
@@ -565,7 +592,6 @@ impl DanceTutorial {
                 if hall.miss_window != 0 {
                     table(&mut out, WARMUP_SCOLD, 0);
                     table(&mut out, WARMUP_SCOLD + 4, 1);
-                    out.feedback = Some(false);
                     hall.miss_window = hall.miss_window.wrapping_add(dt);
                     if hall.miss_window > SCOLD_FRAMES {
                         hall.miss_window = 0;
@@ -588,11 +614,9 @@ impl DanceTutorial {
                 if hall.feedback != 0 {
                     if hall.landed == 1 {
                         table(&mut out, PRACTICE_PRAISE, 1);
-                        out.feedback = Some(true);
                     } else {
                         table(&mut out, PRACTICE_SCOLD, 1);
                         table(&mut out, PRACTICE_SCOLD + 4, 2);
-                        out.feedback = Some(false);
                     }
                     hall.feedback = hall.feedback.wrapping_sub(dt).max(0);
                 }
@@ -608,14 +632,6 @@ impl DanceTutorial {
             TutorialStep::Idle => {
                 out.done = true;
             }
-        }
-        if matches!(step, TutorialStep::Prompt | TutorialStep::Talk { .. }) {
-            out.captions = out
-                .lines
-                .iter()
-                .filter(|l| matches!(l.source, CaptionSource::Table(_)))
-                .map(|l| (l.x, l.y))
-                .collect();
         }
         out
     }
@@ -710,7 +726,7 @@ mod tests {
         let f = run(&mut t, &mut h, PAD_ADVANCE);
         assert_eq!(f.cue, Some(CUE_CONFIRM));
         assert_eq!((t.state, h.song_hold), (1, 1));
-        assert!(f.options.is_some() && f.cursor_pos.is_some());
+        assert!(f.cursor_pos.is_some());
         // A talk step holds without a face button, advances with one.
         assert_eq!(run(&mut t, &mut h, 0).cue, None);
         assert_eq!(t.state, 1);
@@ -724,7 +740,7 @@ mod tests {
         // danced reach the gate, whatever the pad.
         h.score = 500;
         let f = run(&mut t, &mut h, PAD_ADVANCE);
-        assert_eq!((t.state, h.score, f.feedback), (7, 0, None));
+        assert_eq!((t.state, h.score, f.lines.len()), (7, 0, 0));
         h.progress = PRACTICE_PROGRESS_GATE;
         let f = run(&mut t, &mut h, 0);
         assert_eq!(t.state, 8);
@@ -749,7 +765,11 @@ mod tests {
         h.feedback = 10;
         h.landed = 1;
         let f = run(&mut t, &mut h, 0);
-        assert_eq!((f.feedback, h.feedback, t.state), (Some(true), 9, 0xD));
+        assert_eq!(
+            f.lines.last().map(|l| l.source),
+            Some(CaptionSource::Table(PRACTICE_PRAISE))
+        );
+        assert_eq!((h.feedback, t.state), (9, 0xD));
         h.progress = PRACTICE_PROGRESS_GATE;
         run(&mut t, &mut h, 0);
         assert_eq!((t.state, h.load_gate), (0xE, 1));

@@ -48,6 +48,7 @@ mod muscle_web;
 
 // The port's own game modes (site/modes.html): a World-free seat, no disc.
 mod modes_page;
+mod screen_prims;
 pub use modes_page::LegaiaModes;
 
 mod baka_session;
@@ -97,10 +98,16 @@ pub struct LegaiaMinigames {
     /// `dance::CountIn` both play hosts run - armed by [`Self::dance_start`],
     /// stepped by [`Self::dance_countin_step`].
     dance_countin: Option<legaia_engine_minigames::dance::CountIn>,
+    /// What the last count-in vsync draws, for [`Self::dance_prims_stage`].
+    dance_countin_drawn: Option<legaia_engine_minigames::dance::CountInStep>,
+    /// The screen primitives staged for the page's next draw.
+    screen_geom: Option<legaia_render_kernels::screen_prim::OverlayGeometry>,
     /// A how-to run's Disco King tutorial actor ([`Self::dance_start_mode`]).
     dance_tutorial: Option<legaia_engine_minigames::dance_tutorial::DanceTutorial>,
     /// The tutorial's last frame, for [`Self::dance_tutorial_rgba`].
     dance_tutorial_frame: Option<legaia_engine_minigames::dance_tutorial::TutorialFrame>,
+    /// The lesson's strings off the dance overlay.
+    dance_tutorial_text: legaia_engine_minigames::dance_tutorial::TutorialText,
     /// Live Baka Fighter duel.
     baka: Option<BakaFight>,
     /// The page's winnings accumulator for a cabinet run - retail's mode-24
@@ -213,12 +220,6 @@ pub struct LegaiaMinigames {
     /// The lure row's captions off PROT 0972, resolved against the item
     /// table.
     fishing_captions: Option<legaia_engine_minigame_scenes::minigame_state::FishingCaptionText>,
-    /// This page's **effect-part pool** - the standalone twin of
-    /// `World::minigames.fx`, which this page cannot use because it drives
-    /// the session types directly and holds no `World`. Same model
-    /// ([`legaia_engine_minigames::minigame_fx`]), same draw builder, ticked from
-    /// whichever per-minigame tick is running.
-    fx: legaia_engine_minigames::minigame_fx::MinigameFxPool,
     /// Prizes collected through the point exchange this session
     /// (`item_id -> qty`; the browser has no live inventory to grant into).
     fishing_prizes: std::collections::HashMap<u32, u32>,
@@ -440,8 +441,11 @@ impl LegaiaMinigames {
             sim_stepper: legaia_engine_field::frame_step::SimStepper::new(),
             dance: None,
             dance_countin: None,
+            dance_countin_drawn: None,
+            screen_geom: None,
             dance_tutorial: None,
             dance_tutorial_frame: None,
+            dance_tutorial_text: Default::default(),
             baka: None,
             baka_winnings: 0,
             sim_frames: 0,
@@ -478,7 +482,6 @@ impl LegaiaMinigames {
             fishing_sprites: None,
             fishing_hud_last: Vec::new(),
             fishing_captions: None,
-            fx: Default::default(),
             fishing_prizes: Default::default(),
             fishing_scene: None,
             // The lead's rest facing (`0x800`, into the water).
@@ -507,33 +510,6 @@ impl LegaiaMinigames {
             muscle_tally_aged_vsyncs: 0,
             muscle_tally_boost_from: None,
         }
-    }
-
-    /// This frame's live **effect parts**, for the page to draw:
-    ///
-    /// ```json
-    /// [ { "x": 152, "y": 112, "sprite": 256, "fade": 255 }, ... ]
-    /// ```
-    ///
-    /// `x` / `y` are stage pixels in the retail 320x240 frame and `fade` is
-    /// `0..=255`. The pool, its bound and its ramp are
-    /// [`legaia_engine_minigames::minigame_fx`], the same model the play page and
-    /// the native window drain - so a part spawned by a ported kernel ages
-    /// identically on all three surfaces.
-    pub fn minigame_fx_json(&self) -> String {
-        let rows = self
-            .fx
-            .frames()
-            .iter()
-            .map(|p| {
-                format!(
-                    r#"{{"x":{},"y":{},"sprite":{},"fade":{}}}"#,
-                    p.x, p.y, p.sprite, p.fade
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(",");
-        format!("[{rows}]")
     }
 }
 

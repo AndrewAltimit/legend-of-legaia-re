@@ -256,7 +256,9 @@ impl World {
             // The Done band's closing glides (mode `1`, seat B back to seat
             // A): the actor plaque leaving through the top edge, the bar,
             // the AP bar or the roster panels through the bottom one, the AP
-            // plate off the right.
+            // plate off the right. The struck monster's plaque, right of the
+            // panels, rides its own launch.
+            [x, 234] if x > 216 => self.battle.target_plaque_glide.as_mut(),
             [16, -26] | [_, 234] | [328, 172] => {
                 self.battle.action_hud_close.as_mut().map(|c| &mut c.glide)
             }
@@ -319,17 +321,33 @@ impl World {
     /// glide table holds: the closing records' target seats name the
     /// elements (`(16, -26)` the actor plaque, `(328, 172)` the AP plate and
     /// with it the AP bar on `(16, 234)`, otherwise `(16, 234)` the readout
-    /// bar, `(x, 234)` the roster panels), `actor` the finished actor
-    /// (`ctx[+0x13]`) and `member` the bar's member (`ctx[+0x20]`). The
+    /// bar, the leftmost `(x, 234)` at `x <= 114` the roster panels, and one
+    /// right of the third panel's `216` the struck monster's plaque, whose
+    /// cap ends at `312`), `actor` the finished actor (`ctx[+0x13]`),
+    /// `member` the bar's member (`ctx[+0x20]`) and `struck` the finished
+    /// actor's target, the plaque's name. The
     /// replay reaches the capture's `0x0A` on its own history, whose last
     /// action need not be retail's. No game path calls it.
-    pub fn seat_battle_hud_close(&mut self, actor: u8, member: u8, targets: &[[i16; 2]]) {
+    pub fn seat_battle_hud_close(
+        &mut self,
+        actor: u8,
+        member: u8,
+        struck: Option<u8>,
+        targets: &[[i16; 2]],
+    ) {
         use legaia_engine_battle_loop::battle_state::ActionHudClose;
         use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
         let spirit = targets.contains(&[328, 172]);
         let plaque = targets.contains(&[16, -26]);
         let bottom = targets.contains(&[16, 234]);
-        let panels = targets.iter().any(|t| t[1] == 234 && t[0] != 16);
+        let panels = targets
+            .iter()
+            .any(|t| t[1] == 234 && t[0] <= 114 && t[0] != 16);
+        if targets.iter().any(|t| t[1] == 234 && t[0] > 216) {
+            self.battle.action_hud_wiped = true;
+            self.battle.target_plaque_glide = Some(LogLaunch::new(true));
+            self.battle.target_plaque_close_seat = struck;
+        }
         if !(spirit || plaque || bottom || panels) {
             return;
         }
@@ -374,8 +392,9 @@ impl World {
     ///
     /// The parked word is consumed by [`Self::take_command_pad_buffer`].
     /// `s2` carries the pump's 32-vsync held window as well as the edge
-    /// ([`Self::battle_command_held_repeat`]). Not modelled: the same exit
-    /// under `ctx[+0x26A] != 0` (`0x801D0B4C..0x801D0B54`).
+    /// ([`Self::battle_command_held_repeat`]). The same exit under
+    /// `ctx[+0x26A] != 0` (`0x801D0B4C..0x801D0B54`) has no port: the byte is
+    /// up only for a kind-`0x11` widget node, and no window makes one.
     ///
     /// PORT: FUN_801D0748 (`0x801D0B2C..0x801D0BCC`)
     pub(in crate::world) fn battle_command_glide_gate(&mut self) -> bool {

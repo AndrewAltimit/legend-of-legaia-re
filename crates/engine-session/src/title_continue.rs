@@ -352,24 +352,28 @@ mod tests {
         assert_eq!(frames, 16);
     }
 
-    /// A confirm on a blank card's grid never loads: the empty-block gate
-    /// swallows it, and the screen stays up.
+    /// A confirm on a blank card never loads: it puts the notice over the
+    /// grid away and the screen goes back to the card ports.
     #[test]
     fn a_blank_card_never_loads() {
         let card = blank_card();
         let ports = [Some(&card), None];
         let mut screen = ContinueScreen::open(ports);
         screen.session_mut().set_now_checking_frames(1);
+        let (mut noticed, mut dismissed) = (false, false);
         for f in 0..400u32 {
             let edge = if f % 4 == 0 { CROSS } else { 0 };
             match screen.step(edge, ports) {
                 ContinueStep::Running { .. } => {}
                 other => panic!("frame {f}: {other:?}"),
             }
+            match screen.session().phase() {
+                SelectPhase::SlotPreview { .. } => noticed = true,
+                SelectPhase::Browsing { .. } => dismissed |= noticed,
+                SelectPhase::NowChecking { .. } => {}
+                other => panic!("frame {f}: {other:?}"),
+            }
         }
-        assert!(matches!(
-            screen.session().phase(),
-            SelectPhase::SlotPreview { .. } | SelectPhase::NowChecking { .. }
-        ));
+        assert!(noticed && dismissed, "{noticed} {dismissed}");
     }
 }

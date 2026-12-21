@@ -75,8 +75,9 @@ fn a_raised_bodys_halves_reach_the_page_clipped() {
         }
         // A body that is not raised is the page's to draw as before.
         assert_eq!(rt.play_battle_clip_build(i, false, &base, &ids, &[]), -1);
-        // An open slab keeps every primitive on its own corners: the fan of
-        // the placed body, stream for stream.
+        // An open slab leaves every primitive that faces the camera on its
+        // own corners: the fan of the placed body, stream for stream, less
+        // what the renderer's winding test drops.
         let hidden = rt.play_battle_actor_hidden(i);
         let whole = clip(&mut rt, i, false, i16::MIN, i16::MAX);
         let fan: Vec<u32> = rt
@@ -86,7 +87,11 @@ fn a_raised_bodys_halves_reach_the_page_clipped() {
             .flatten()
             .copied()
             .collect();
-        assert_eq!(whole as usize, fan.len(), "body {i}");
+        assert!(
+            whole > 0 && whole % 3 == 0 && (whole as usize) < fan.len(),
+            "body {i}: {whole} of {} corners",
+            fan.len()
+        );
         let placed = rt.play_battle_actor_exact_positions(i, &base, &ids);
         let (uvs, rgba) = (
             rt.play_battle_actor_uvs(i),
@@ -108,21 +113,27 @@ fn a_raised_bodys_halves_reach_the_page_clipped() {
                 [t[v * 2], t[v * 2 + 1]],
             )
         };
-        let mut want: Vec<_> = fan
-            .iter()
-            .map(|&v| key(&placed, &uvs, &rgba, &ct, v as usize))
-            .collect();
+        let mut left = std::collections::HashMap::new();
+        for &v in &fan {
+            *left
+                .entry(key(&placed, &uvs, &rgba, &ct, v as usize))
+                .or_insert(0) += 1;
+        }
         let (cu, cr, cc) = (
             rt.play_battle_clip_uvs(),
             rt.play_battle_clip_flat_rgba(),
             rt.play_battle_clip_cba_tsb(),
         );
-        let mut got: Vec<_> = (0..whole as usize)
-            .map(|v| key(&pos, &cu, &cr, &cc, v))
-            .collect();
-        want.sort_unstable();
-        got.sort_unstable();
-        assert_eq!(got, want, "body {i}: an open slab moves no corner");
+        for v in 0..whole as usize {
+            let n = left.get_mut(&key(&pos, &cu, &cr, &cc, v));
+            assert!(
+                n.is_some_and(|n| {
+                    *n -= 1;
+                    *n >= 0
+                }),
+                "body {i}: an open slab moves no corner"
+            );
+        }
         assert_eq!(
             sorted(rt.play_battle_clip_indices()),
             (0..whole as u32).collect::<Vec<_>>()

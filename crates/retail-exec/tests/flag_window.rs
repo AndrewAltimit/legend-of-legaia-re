@@ -1,5 +1,5 @@
 //! The field overlay's flag-window picker (PROT 0897), the screen `49 04`
-//! opens at the Uru Mais warp pads: the picker `FUN_801EF014` against
+//! opens in the Sol Tower lifts: the picker `FUN_801EF014` against
 //! `flag_window_tick`, with the shared list cursor live beneath it, and its
 //! painter `FUN_801E6984` against `submode_panel_rows` and the lines
 //! `flag_window_lines` lays out. Beside them the MAN loader's two spawns:
@@ -106,6 +106,7 @@ enum Ev {
     Clear(i32),
     Set(i32),
     Script(u32),
+    Cue(i32),
     Pump,
 }
 
@@ -126,12 +127,12 @@ fn the_flag_window_picker_matches_retail() {
         (FLAG_CLEAR, (|a| Ev::Clear(a as i32)) as fn(u32) -> Ev),
         (FLAG_SET, |a| Ev::Set(a as i32)),
         (PANEL_SCRIPT, |a| Ev::Script(a)),
+        (CUE, |a| Ev::Cue(a as i32)),
         (DRAW_PUMP, |_| Ev::Pump),
     ] {
         let l = log.clone();
         cpu.hook(va, move |r, _| l.borrow_mut().push(make(r.r[A0])));
     }
-    cpu.stub(CUE, 0);
     cpu.mem.wr32(GRID_PTR, GRID);
     let mut rng = Rng(0x464C_4157);
     let (mut picked, mut same, mut cancelled, mut found, mut moved) = (0, 0, 0, 0, 0);
@@ -210,6 +211,7 @@ fn the_flag_window_picker_matches_retail() {
                         x.apply(&mut hb, &mut st, &mut h, &mut ph);
                         (handback, stashed, state, phase) = (hb as u16, st, h, ph);
                     }
+                    FlagWindowEffect::Cue(id) => want.push(Ev::Cue(i32::from(id))),
                     FlagWindowEffect::TickTextActors => want.push(Ev::Pump),
                 }
             }

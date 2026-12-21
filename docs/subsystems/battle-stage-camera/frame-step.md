@@ -43,7 +43,7 @@ light casts and the battle-loading frame read `1`.
 A battle CD-XA clip loads every frame of its read span, because the CD interrupt polls the drive
 while it plays. A loaded frame stores the ring's clamp (`700`), its real span is its cost, and
 after the clip the step runs down over the sixteen-pass ring. That is PCSX-Redux's [CD stop
-watch](frame-cost-cd.md#the-cd-stop-watch); a console's frames cost about a sixteenth over their
+watch](frame-cost-cd.md#the-cd-stop-watch); a console's frames cost about a ninth over their
 work.
 
 The load starts a pass after the cue, because the cue is issued inside its own frame and the drive

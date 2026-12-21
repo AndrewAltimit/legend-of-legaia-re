@@ -29,6 +29,8 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [`FUN_80018DB0`, the rumble cadence](#fun_80018db0-the-rumble-cadence)
 - [XA channel map / STR demux SM](#xa-channel-map--str-demux-sm)
 - [A slot-8 monster bank that runs into the reverb work area](#a-slot-8-monster-bank-that-runs-into-the-reverb-work-area)
+- [A slot-7 monster bank under a slot-8 bank](#a-slot-7-monster-bank-under-a-slot-8-bank)
+- [Freed's reaction cues](#freeds-reaction-cues)
 - [SPU reverb live routing (C7-REVERB)](#spu-reverb-live-routing-c7-reverb)
 - [bse.dat record columns and the gp+0x678 consumers](#bsedat-record-columns-and-the-gp0x678-consumers)
 - [`bse.dat` record families](#bsedat-record-families)
@@ -748,3 +750,50 @@ enters the work area on both sides, and row `0x236` reads alike on the three sta
 state of such a fight exists, so no recording has scored what the voice sounds there. Past the
 area's end the port's read wraps inside the area, where the hardware's address wraps to the
 bottom of RAM.
+
+### A slot-7 monster bank under a slot-8 bank
+
+*Status:* resolved - grade `capture` (sound RAM of a forced formation) + `disassembly` (the slot bases and the load order)
+
+**Answer.** Slot `8`'s bank is stored over the tail of slot `7`'s. Slot `7`'s base is `0x65010` and
+slot `8`'s `0x6C810`, `0x7800` bytes on (`FUN_800265E8`), and the battle loader streams slot `7`'s
+bank first (`FUN_800520F0`, states `0` and `2`). Twenty-nine `monster.snd` banks hold more sample
+bytes than `0x7800`. The smaller id's samples past that point play the larger id's bytes.
+
+**Evidence.** `battle_town01_long_monster_bank_under_slot8_forced` is a fight of monsters `0x4A`
+and `0x50`, forced by rewriting the formation row ahead of the battle's load. Bank `0x4A` holds
+`0xCAF0` bytes. The state's sound RAM matches it on the disc for exactly `0x7800`, and from
+`0x6C810` holds bank `0x50` to its last byte, so the third sample of slot `7` loses its second
+half and the fourth all of it.
+
+**Where it happens.** In no fight on the disc. Of the `746` formation rows with a monster in them,
+`407` mix ids, and in none is the smaller id one of the twenty-nine. (Monster `0x86` is, but
+always as the larger id.) A randomized or modded formation reaches it.
+
+**A victory voice.** The results sequencer streams the pose's voice into slot `7` after both banks
+are in. Four of the voice banks hold more than `0x7800` bytes, so the order turns round: the voice
+is whole and slot `8`'s first samples are lost, with every monster already down.
+
+**Port.** The two banks stand at the same distance in the port's sound RAM and are uploaded in
+retail's order (`BgmTail::place_monsters`, `World::battle_monster_sound_banks`), so the later one
+keeps the shared bytes on both hosts. The [cue
+differential](../../subsystems/audio/differentials.md#battles) reads `140` of `140` cues alike on
+the forced state, and `137` with the banks placed apart.
+`engine-session/tests/monster_bank_overlap_disc.rs` pins both orders.
+
+### Freed's reaction cues
+
+**Question.** Retail keys the two reaction batches of Freed's cast (`0x8A`, voices `20..23`) on
+vsyncs `1279` and `1353` of `freed_summon_mid_cast`; the engine's own clock keys them on `1278`
+and `1351`. Is a cue rule missing?
+
+**Answer: no, the gap is frame cost** (`capture`). Frame-stepped on mednafen
+(`drive-timeline.py --vsync-steps-out`), the recording's own frame steps fed to the engine's
+replay land both batches on `1279` and `1353`. One frame of the track sat `21` vsyncs over its
+step in the module's own CD read. The engine's drive model already times that read, so the track
+leaves the overrun out: with it counted twice the keys fall on `1284` and `1358`, and with every
+overrun dropped on `1274` and `1348`.
+
+On those steps the row reads `cast_steps` `0.994` and `cast_core_steps` `1.000`, its level
+`+0.06` dB against `+0.11` on the engine's clock. What remains of the own-clock gap belongs to the
+[derived frame cost](../../subsystems/engine/derived-frame-cost.md), not to the cue ring.

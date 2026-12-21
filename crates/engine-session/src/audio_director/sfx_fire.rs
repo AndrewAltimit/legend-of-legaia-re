@@ -360,12 +360,19 @@ impl<S: AudioSink> AudioDirector<S> {
         self.sfx_sched.set_frame_step(frame_step);
         for op in ops {
             match *op {
+                // In a fight the command flow's blips go through the battle
+                // funnel `FUN_8004FCC8` too. The item and magic lists' own
+                // (`FUN_80032A44`) take the field cursor in retail; nothing
+                // else is pushed on their frames.
+                SfxRingOp::Push(id) if self.sfx_in_battle == Some(true) => {
+                    self.sfx_sched.push_battle_ring_cue(id);
+                }
                 SfxRingOp::Push(id) => {
                     self.sfx_sched.push_ring_cue(id);
                 }
                 SfxRingOp::PushUnlessSustained { id, key } => {
                     if self.sfx_bank.sustained_cue() != key {
-                        self.sfx_sched.push_ring_cue(id);
+                        self.sfx_sched.push_battle_ring_cue(id);
                     }
                 }
                 SfxRingOp::SetLastDelay(d) => self.sfx_sched.set_ring_cue_delay(d),
@@ -381,6 +388,13 @@ impl<S: AudioSink> AudioDirector<S> {
                 SfxRingOp::HoldDrain => self.sfx_sched.hold_ring_drain(),
             }
         }
+    }
+
+    /// Stand the battle ring's write cursor (`ctx[+0x9]`) on a state's: a
+    /// replay from the battle's entry pushed another count of cues.
+    /// Harness-only.
+    pub fn seat_battle_ring_cursor(&mut self, cursor: u8) {
+        self.sfx_sched.set_battle_ring_cursor(cursor);
     }
 
     /// The sustained-cue teardown `FUN_80017910` over the live voices: key
@@ -466,10 +480,13 @@ impl<S: AudioSink> AudioDirector<S> {
 
     /// Keep the battle's `monster.snd` banks staged - `want` is
     /// [`legaia_engine_core::world::World::battle_monster_sound_banks`]
-    /// (`(VAB slot, bank index)`, empty outside battle), `read_archive` reads
-    /// PROT 891. Retail's battle scene loader `FUN_800520F0` streams them into
-    /// slots `7` / `8` at their own SPU bases; the port parks them behind the
-    /// BGM like the reward bank, and drops them when the battle ends. A
+    /// (`(VAB slot, bank index)` in load order, empty outside battle),
+    /// `read_archive` reads PROT 891. Retail's battle scene loader
+    /// `FUN_800520F0` streams them into slots `7` / `8` at their own SPU
+    /// bases; the port parks them behind the BGM like the reward bank, the
+    /// same distance apart
+    /// ([`legaia_engine_audio::bgm_tail::BgmTail::place_monsters`]), and
+    /// drops them when the battle ends. A
     /// request that does not fit is not re-read until the free tail moves.
     // REF: FUN_800520F0, FUN_8003E104
     pub fn sync_battle_monster_banks(
@@ -496,15 +513,34 @@ impl<S: AudioSink> AudioDirector<S> {
             log::debug!("monster.snd (PROT 891) unreadable");
             return;
         };
-        for &(slot, bank) in want {
-            let Some(bytes) =
-                legaia_container_formats::vab_multi_bank::bank_bytes(&archive, usize::from(bank))
-            else {
-                log::debug!("monster.snd bank {bank} absent");
-                continue;
-            };
-            match self.park_tail_bank(slot, bytes) {
-                Some(borrow) => {
+        let banks: Vec<(u8, u16, &[u8], psx_vab::VabReport)> = want
+            .iter()
+            .filter_map(|&(slot, bank)| {
+                self.sfx_vabs.remove(&slot);
+                let parsed = legaia_container_formats::vab_multi_bank::bank_bytes(
+                    &archive,
+                    usize::from(bank),
+                )
+                .and_then(|bytes| Some((bytes, psx_vab::parse(bytes, 4).ok()?)));
+                if parsed.is_none() {
+                    log::debug!("monster.snd bank {bank} absent");
+                }
+                let (bytes, report) = parsed?;
+                Some((slot, bank, &bytes[4..], report))
+            })
+            .collect();
+        // The two go at retail's distance and in retail's load order, so of
+        // two banks that overlap the later one keeps the shared bytes.
+        let sizes: Vec<(u8, u32)> = banks
+            .iter()
+            .map(|(slot, _, _, r)| (*slot, legaia_engine_audio::spu_layout::vab_body_bytes(r)))
+            .collect();
+        let bases = self.tail.place_monsters(&sizes);
+        for ((slot, bank, body, report), base) in banks.iter().zip(bases) {
+            let (slot, bank) = (*slot, *bank);
+            match base {
+                Some(base) => {
+                    let borrow = self.upload_tail_bank(slot, base, report, body);
                     self.tail.commit_monster(&key, borrow);
                     log::debug!("monster.snd bank {bank} staged in slot {slot} behind the BGM");
                 }
@@ -538,6 +574,9 @@ impl<S: AudioSink> AudioDirector<S> {
         let in_battle = world.mode == legaia_engine_mode::mode::SceneMode::Battle;
         if self.sfx_in_battle.is_some_and(|was| was != in_battle) {
             self.release_sustained_sfx();
+        }
+        if in_battle && self.sfx_in_battle != Some(true) {
+            self.sfx_sched.set_battle_ring_cursor(0);
         }
         self.sfx_in_battle = Some(in_battle);
         self.sfx_forced_slot = world.sfx_forced_slot();

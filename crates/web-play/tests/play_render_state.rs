@@ -45,7 +45,6 @@ fn play_render_state_builds_from_the_running_host() {
             scene,
             res,
             false,
-            &host.world.hidden_object_records(),
             &host.world.object_render_scales(),
             &|r, x, z| {
                 host.world

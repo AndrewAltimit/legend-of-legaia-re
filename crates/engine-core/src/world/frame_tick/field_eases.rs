@@ -35,8 +35,8 @@ impl World {
     /// readout under the pause wipe*), and the balloon handler's handshake
     /// fast-forwards a balloon with no parent link to its end on that bit
     /// (`FUN_801DA7F0`, `0x801DA838..0x801DA88C`): the place-name banner is
-    /// gone from the press on. The engine's per-tick substitute for the bit
-    /// (`dialogue_owns_input`) sees no dialogue at a pause press, and the menu
+    /// gone from the press on. The engine's per-tick reading of the bit
+    /// ([`Self::player_engaged_bit`]) does not cover a pause press, and the menu
     /// suspends the field tick, so the banner stayed up under the wipe and
     /// came back with its remaining frames when the menu closed. A linked
     /// balloon (a script's `4C E1` from the interaction that holds the

@@ -1,6 +1,6 @@
 # legend-of-legaia-re
 
-A from-scratch Rust port of **Legend of Legaia** (PlayStation, 1998), playable from New Game to the credits in a desktop window, in a browser or on Android. It reads the game data from your own disc image: the USA release (`SCUS-94254`) or, experimentally, the French, German, Italian or Spanish one. The repository also holds an asset extractor, a disc patcher (randomizer, translation packs, content mods), interactive viewers, and byte-level documentation of the disc's file formats.
+A from-scratch Rust port of **Legend of Legaia** (PlayStation, 1998), playable from New Game to the credits in a desktop window, in a browser or on Android, with a controller, a keyboard or touch. It reads the game data from your own disc image: the USA release (`SCUS-94254`) or, experimentally, the French, German, Italian or Spanish one. The repository also holds an asset extractor, a disc patcher (randomizer, translation packs, content mods), interactive viewers, and byte-level documentation of the disc's file formats.
 
 **Project site:** [andrewaltimit.github.io/legend-of-legaia-re](https://andrewaltimit.github.io/legend-of-legaia-re/). You can play, browse the game's assets and patch your disc there without installing anything.
 
@@ -16,7 +16,7 @@ The repository contains code and documentation only. You supply the disc image, 
 
 ### Play in the browser
 
-Open the [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.html) and pick your disc image. The page also supports VR headsets through WebXR.
+Open the [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.html) and pick your disc image. It works with a controller, a keyboard or a touch screen, and supports VR headsets through WebXR.
 
 ### Play natively
 
@@ -49,6 +49,10 @@ The archive also contains **Legaia Explorer**, a desktop app for browsing the di
 
 The two programs, `README-PLAY.txt`, the licenses and `packs/` (the bundled Sample Expansion Pack) are in the archive's top folder. The command-line programs, including the engine `legaia-engine`, are in `command-line-tools/`. `README-PLAY.txt` covers the first launch, including the macOS Gatekeeper prompt, and [`docs/tooling/releases.md`](docs/tooling/releases.md) describes the archive contents and the release build. The engine and `asset-viewer` need a GPU and, on Linux, ALSA.
 
+### Use a controller
+
+Xbox, PlayStation, Switch and other common USB or Bluetooth controllers work without setup, on the desktop, in the browser and on Android. You can connect one at any time, and the on-screen hints change to its button labels. On the desktop, a controller also works in the launcher, the settings panel (Select + Start) and Legaia Explorer. Every button can be remapped, and the stick's dead zone is adjustable ([controls](docs/guides/playing-and-viewing.md#controller)). A browser detects a controller only after you press one of its buttons.
+
 ## What you can do with it
 
 | You want to | What ships | Where |
@@ -80,6 +84,7 @@ The whole game plays, from New Game to the ending credits.
 | Battle | Random and story encounters: the command ring, Tactical Arts with Super and Miracle Arts, Seru magic and summons, items, Spirit, running away, spoils, level-ups and Seru capture. |
 | Menus and towns | The pause menu and its screens (status, items, magic, equipment, options), shops, inns, the save screen. |
 | Minigames | Fishing, the casino slot machine, Noa's dance, Baka Fighter and the Muscle Dome, using the tables on your disc. |
+| Controls | Controllers, keyboard and mouse, and on-screen touch controls, with every button and key remappable. |
 | Audio and video | Music through a from-scratch SPU and sequencer with each scene's own sound bank, sound effects, the CD-XA arts shouts, battle stings and Seru cast voices, and MDEC cutscenes with synced audio. |
 | Saves | The engine's own save files, and real PSX memory-card images that an emulator still accepts. |
 | Tooling | One-command extraction of the whole disc, the randomizer and content mods, language packs, and reproducible static analysis. |
@@ -89,7 +94,7 @@ An automated [full-game ladder](docs/tooling/full-game-ladder.md) plays one New 
 Known gaps:
 
 - Some scenes and effects do not yet match the original frame for frame. The [retail comparison corpus](docs/tooling/retail-compare.md) scores the port's RAM, camera and picture against retail save states and ranks the differences.
-- The port targets the USA disc. The French, German, Italian and Spanish discs play experimentally, in their own language with the PAL battle rewards, at the USA disc's pace ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
+- The port targets the USA disc. The French, German, Italian and Spanish discs play experimentally, in their own language with the PAL battle rewards. They run at the USA disc's pace unless the *PAL speed (50 Hz)* setting is on ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
 - The patcher, the randomizer, disc patches, translation packs, cheat-code lists and expansion packs are made for `SCUS-94254` only. A randomized or translated USA disc still plays, and an official PAL translation can be lifted into a USA language pack.
 - Some reverse-engineering questions are unanswered: [open threads](docs/reference/open-rev-eng-threads.md).
 

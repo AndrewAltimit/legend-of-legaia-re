@@ -376,6 +376,11 @@ impl PlayWindowApp {
 pub(super) static CAST_SEQ_STARTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Raised when the audio recorder (`LEGAIA_DIAG_AUDIO_WAV`) opens its
+/// recording, on the state's instant.
+#[cfg(feature = "oracles")]
+static AUDIO_WAV_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// An end film's anchors (`LEGAIA_DIAG_CAST_SEQ_END`), the ticks the
 /// recorder first saw the end signal, the results frame, the battle's exit
 /// and the field (`u64::MAX` until then): what a scripted press
@@ -798,10 +803,10 @@ struct AudioWavRecorder {
     /// channel aligns the voice after within the seek window.
     drive: Vec<u8>,
     /// The band each recorded tick stood in, written beside the WAV as
-    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params mode hold step end word`,
+    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params mode hold step end word seed`,
     /// the action SM's state, the module phase, the side-band stage `ctx[+0x276]`, the stand-in's read
     /// time left and the CD-XA one-shot word, then the scene mode, the field load's vsyncs left, the
-    /// battle frame step, the results sequencer's phase and the band word `ctx[+0x6D8]`, for lining the engine's cast up against a
+    /// battle frame step, the results sequencer's phase, the band word `ctx[+0x6D8]` and the `rand()` seed word, for lining the engine's cast up against a
     /// frame-stepped retail timeline (`scripts/mednafen/drive-timeline.py`).
     band: Vec<String>,
     /// The last tick pulled, so a redraw that ran no tick pulls nothing.
@@ -842,6 +847,73 @@ struct AudioWavRecorder {
     /// the WAV as `<path>.keys`: the voice a cast's key-on takes over, which
     /// the `cast_core` channel's resumed SPU stops there.
     keys: Vec<(usize, usize)>,
+    /// What each cue voice was keyed with and how it sounded, one line a
+    /// recorded tick, written beside the WAV as `<path>.voices`: the engine
+    /// half of `scripts/ci/cue-ledger.py` ([`cue_voice_lines`]).
+    voices: Vec<String>,
+}
+
+/// One tick's `<path>.voices` lines, in the layout
+/// `scripts/mednafen/drive-timeline.py --voices-out` writes off retail's save
+/// states: `K tick voice pitch left right adsr1 adsr2 reverb crc blocks` for
+/// each cue voice in `keyed`, its registers as the key-on left them and its
+/// sample named by its bytes, and `V tick voice pitch left right level` for
+/// each one sounding.
+#[cfg(feature = "oracles")]
+fn cue_voice_lines(
+    spu: &legaia_engine_audio::spu::Spu,
+    tick: usize,
+    keyed: &[usize],
+) -> Vec<String> {
+    use legaia_engine_audio::spu::VoiceBus;
+    let mut out = Vec::new();
+    for &i in keyed {
+        let v = &spu.voices[i];
+        let (crc, blocks) = sample_crc(|at| spu.ram.block(at, None, 16), v.start_addr);
+        out.push(format!(
+            "K {tick} {i} {} {} {} {:04x} {:04x} {} {crc:08x} {blocks}",
+            v.pitch,
+            v.vol_left,
+            v.vol_right,
+            v.adsr_cfg.raw.0,
+            v.adsr_cfg.raw.1,
+            u8::from(v.reverb_send),
+        ));
+    }
+    for (i, v) in spu.voices.iter().enumerate() {
+        if v.bus == VoiceBus::Sfx && !v.is_off() {
+            out.push(format!(
+                "V {tick} {i} {} {} {} {}",
+                v.pitch, v.vol_left, v.vol_right, v.adsr.level
+            ));
+        }
+    }
+    out
+}
+
+/// CRC-32 of the ADPCM blocks from `start` through the first one flagged as
+/// the sample's end, and how many there are: a name for a sample that does
+/// not depend on where its bank stands in sound RAM.
+#[cfg(feature = "oracles")]
+fn sample_crc<'a>(block: impl Fn(u32) -> &'a [u8], start: u32) -> (u32, u32) {
+    let (mut crc, mut blocks) = (!0u32, 0);
+    while blocks < 0x2000 {
+        let b = block(start + blocks * 16);
+        if b.len() < 16 {
+            break;
+        }
+        for &x in b {
+            crc ^= u32::from(x);
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+            }
+        }
+        blocks += 1;
+        if b[1] & 1 != 0 {
+            break;
+        }
+    }
+    (!crc, blocks)
 }
 
 impl PlayWindowApp {
@@ -920,6 +992,7 @@ impl PlayWindowApp {
                 opened_in_done: false,
                 key_counts: [0; legaia_engine_audio::spu::NUM_VOICES],
                 keys: Vec::new(),
+                voices: Vec::new(),
             }))
         }) else {
             return;
@@ -1093,6 +1166,7 @@ impl PlayWindowApp {
                 );
             }
             rec.start = Some(tick);
+            AUDIO_WAV_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         let want = ticks as f64 * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES + rec.carry;
         let n = want as usize;
@@ -1108,7 +1182,7 @@ impl PlayWindowApp {
                 .get(usize::from(w.battle_ctx.active_actor))
                 .map(|a| &a.battle);
             rec.band.push(format!(
-                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?} {:?} {} {} {:?} {}",
+                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?} {:?} {} {} {:?} {} {:08x}",
                 w.battle_ctx.action_state,
                 w.casting.module_phase,
                 w.battle_ctx.menu_open,
@@ -1122,8 +1196,9 @@ impl PlayWindowApp {
                 w.mode,
                 w.field_init_hold,
                 w.battle.frame_clock.step,
-                w.battle.victory.as_ref().map(|v| v.phase),
+                w.battle.victory.as_ref().map(|v| (v.phase, v.pose_id)),
                 w.battle_ctx.frame_timer,
+                w.rng_state,
             ));
         }
         // The cue voices keyed since the last tick: the key-ons this tick's
@@ -1131,16 +1206,26 @@ impl PlayWindowApp {
         let at = rec.pcm.len() / 2;
         let rec_ref = &mut *rec;
         let (counts, keys) = (&mut rec_ref.key_counts, &mut rec_ref.keys);
+        let voices = &mut rec_ref.voices;
+        let ticked = rec_ref.duck.len().saturating_sub(1);
         director.audio().with_spu(|spu| {
             use legaia_engine_audio::spu::VoiceBus;
+            let mut keyed = Vec::new();
             for (i, v) in spu.voices.iter().enumerate() {
                 let n = v.key_on_count();
                 if n != counts[i] && keep && v.bus == VoiceBus::Sfx {
                     keys.push((at, i));
+                    keyed.push(i);
                 }
                 counts[i] = n;
             }
+            if keep {
+                voices.extend(cue_voice_lines(spu, ticked, &keyed));
+            }
         });
+        if keep && let Some((at, _)) = director.audio().with_core(|c| c.xa_position_seconds()) {
+            voices.push(format!("X {ticked} {at:.4}"));
+        }
         let pcm = &mut rec.pcm;
         director.audio().with_core(|core| {
             for _ in 0..n {
@@ -1179,6 +1264,10 @@ impl PlayWindowApp {
                 .map(|(at, v)| format!("{at} {v}\n"))
                 .collect();
             let _ = std::fs::write(rec.path.with_extension("keys"), keys);
+            let _ = std::fs::write(
+                rec.path.with_extension("voices"),
+                rec.voices.join("\n") + "\n",
+            );
             match legaia_parity::pcm_oracle::write_wav(&rec.path, &rec.pcm) {
                 Ok(()) => {
                     println!(
@@ -1785,7 +1874,7 @@ impl PlayWindowApp {
                         |(g, t, gw)| {
                             let hs = w.battle.hud_surfaces.unwrap_or_default();
                             format!(
-                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
                                 t.columns().map(|c| c.to_string()).join(";"),
                                 gw.actors,
                                 gw.party,
@@ -1821,7 +1910,10 @@ impl PlayWindowApp {
                                 gw.blank_score[1].map_or(-1, i64::from),
                                 gw.blank_score[2].map_or(-1, i64::from),
                                 // The frame's own CD commands, cycles.
-                                gw.cd_command_cycles
+                                gw.cd_command_cycles,
+                                gw.living,
+                                gw.drawn,
+                                gw.ticked
                             )
                         }
                     )
@@ -2774,7 +2866,9 @@ impl PlayWindowApp {
     /// plays the battle track from its top, and a film opens wherever the
     /// state's score stands; up to the recording's first tick nothing is
     /// handed over, and from there the state's own calcs are, one a tick
-    /// (`legaia_parity::retail_compare::score_blank_cycles_after`).
+    /// (`legaia_parity::retail_compare::score_blank_cycles_after`). An audio
+    /// recording with no film (`LEGAIA_DIAG_AUDIO_WAV`) is seated on the tick
+    /// it opens on, the state's instant.
     /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks, a
     /// probe. A harness seat of the score's position; a play host never
     /// sets it.
@@ -2792,9 +2886,14 @@ impl PlayWindowApp {
                 }
                 Some((first, _)) => *first == u64::MAX,
             };
+        let opened = if std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some() {
+            &CAST_SEQ_STARTED
+        } else {
+            &AUDIO_WAV_STARTED
+        };
         if let Some(path) = path
             .as_deref()
-            .filter(|_| waiting && CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed))
+            .filter(|_| waiting && opened.load(std::sync::atomic::Ordering::Relaxed))
         {
             self.seat_film_score_from(path);
         }
@@ -2817,22 +2916,21 @@ impl PlayWindowApp {
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
         let world = &mut self.session.host.world;
-        // The state's first calc stands one frame step past the recording's
-        // first row, the gate's own frame: seven recordings' lone bursts
-        // land on retail's frames there and on no frame a tick either way,
-        // at step `3` (Berserker `551` over `532` at `554`, Back Punch
-        // `578` at `580`, Guillotine `469` at `470`, Speed Wolf `562` at
-        // `561`, Devil Pump `655` at `652`) and at step `2` (Seru Absorb
-        // `339` at `339`, Queen Bee `491` at `488`, its burst on step `3`
-        // behind a gate on `2`). A film on the recording's own steps stands
-        // a pass further on: its gate frame runs out on the recording's
-        // step before the track's first frame
+        // The state's first calc is the vblank behind the recording's first
+        // row: the gate pass stands in the state's own frame and the pass
+        // behind it opens on the vblank the retail interpreter opens the
+        // state's first whole pass on (`retail-exec battle-cost --mode irq`,
+        // its lead-in blanks ahead of the first window), so the calcs of that
+        // lead-in are the gate's. Pass for pass the interpreter's blanks then
+        // carry the bursts the table charges: Hyper Elbow's second pass
+        // `20.3` and `13.8` hblanks over two quiet ones' `11.6`. A film on
+        // the recording's own steps stands a pass further on: its gate frame
+        // runs out on the recording's step before the track's first frame
         // (`World::seat_retail_gate_step`).
-        let step = i64::from(world.battle.frame_clock.step.max(1));
         let lead = if world.battle.retail_step_track.is_some() {
-            2 * step
+            i64::from(world.battle.frame_clock.step.max(1))
         } else {
-            step
+            0
         };
         let first = (world.score_tick as i64 + lead + shift).max(0) as u64;
         eprintln!(
@@ -2860,6 +2958,16 @@ impl PlayWindowApp {
         if pending >> 32 != 0 {
             self.session.host.world.rng_state = pending as u32;
             eprintln!("audio wav: gate rand seated {:#010x}", pending as u32);
+            // `LEGAIA_DIAG_SEAT_GATE_RING_CURSOR`: the state's battle ring
+            // cursor (`ctx[+0x9]`), which places two cues of one pass in the
+            // drain's order and so on their voices.
+            if let Some(cursor) = std::env::var("LEGAIA_DIAG_SEAT_GATE_RING_CURSOR")
+                .ok()
+                .and_then(|v| v.trim().parse::<u8>().ok())
+                && let Some(director) = self.session.bgm.as_mut()
+            {
+                director.seat_battle_ring_cursor(cursor);
+            }
             // The seed's melee amounts are the pushes the state's damage ring
             // held, hits retail landed before the state. Past the gate the
             // replay has spent the ones it was going to, and what is left
@@ -2871,6 +2979,53 @@ impl PlayWindowApp {
             battle.forced_melee_hits.clear();
             battle.forced_melee_total = None;
             battle.forced_melee_own_clip = None;
+            // `LEGAIA_SEAT_GATE_GROUND` (`LEGAIA_BATTLE_GROUND_SNAP`'s form):
+            // where every seat of a state ahead of its action's seed pass
+            // stands. That pass recentres the formation on these pairs and
+            // the attacker walks from there, so a replay whose last action
+            // left them elsewhere walks another distance
+            // (`party_battle_vahn_string_pre`: `63` vsyncs of approach
+            // against `45`).
+            if let Ok(ground) = std::env::var("LEGAIA_SEAT_GATE_GROUND") {
+                let snaps = legaia_engine_capture::ground_snap::ground_snaps_from_env(&ground);
+                let world = &mut self.session.host.world;
+                for s in &snaps {
+                    let Some(a) = world.actors.get_mut(usize::from(s.slot)) else {
+                        continue;
+                    };
+                    eprintln!(
+                        "audio wav: gate ground seat {} ({}, {}) -> ({}, {})",
+                        s.slot, a.move_state.world_x, a.move_state.world_z, s.x, s.z
+                    );
+                    a.move_state.world_x = s.x;
+                    a.move_state.world_z = s.z;
+                    if let Some(f) = s.facing {
+                        a.battle.facing_angle = f & 0xFFF;
+                    }
+                }
+                world.refresh_battle_body_pairs_now();
+                // The seats' captured ground is the one ahead of the seed
+                // pass, so its recentre runs on it as retail's does, and the
+                // pass takes no ground worked back from a later instant.
+                world.battle.seed_recentre_held = false;
+                world.battle.capture_reseat = None;
+            }
+            if let Some(drive) = self.screenshot.as_ref().and_then(|sc| sc.battle_drive) {
+                drive.hold_action_stream(&mut self.session.host.world);
+            }
+            // `LEGAIA_SEAT_GATE_CLIPS` (`LEGAIA_SEAT_BATTLE_CLIPS`' form):
+            // where each idle loop of that state stands. The action's first
+            // clip commits at the loop's end
+            // (`party_battle_vahn_healing_leaf_pre` leaves `0x3D` eight
+            // vsyncs in, the replay's own loop twenty-one).
+            if let Ok(clips) = std::env::var("LEGAIA_SEAT_GATE_CLIPS") {
+                let seeds = legaia_engine_capture::clip_cursors::clip_cursors_from_env(&clips);
+                legaia_engine_capture::clip_cursors::apply_clip_cursors(
+                    &mut self.session.host.world,
+                    &seeds,
+                );
+                eprintln!("audio wav: gate clips {clips}");
+            }
             // `LEGAIA_DIAG_GATE_SEEK_LEFT=<vsyncs>`: what the state's CD
             // controller has left of the seek in flight under a summon whose
             // side-band stage is down (`audio-pcm.py`). The gate stands the
@@ -2911,6 +3066,23 @@ impl PlayWindowApp {
                 .and_then(|v| super::redraw_tick::parse_cost_ring(&v))
             {
                 self.session.host.world.seat_gate_cost_ring(entries, cursor);
+            }
+            // `LEGAIA_DIAG_GATE_FRAME_STEP=<n>`: the step the state's own frame
+            // runs on (`play-clock-films.py`).
+            if let Some(step) = std::env::var("LEGAIA_DIAG_GATE_FRAME_STEP")
+                .ok()
+                .and_then(|v| v.trim().parse::<u8>().ok())
+            {
+                self.session.host.world.seat_gate_frame_step(step);
+                // ... under the state's own camera, ahead of the action's cut:
+                // what the pass links, and so costs, is the view's.
+                if self.session.host.world.battle_ctx.action_state == 0x0A
+                    && let Some((live, _)) =
+                        self.screenshot.as_ref().and_then(|sc| sc.battle_cam_align)
+                    && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+                {
+                    cam.stand_on_pose(live);
+                }
             }
             // `LEGAIA_SEAT_GATE_HP=<hp>,<hp>,..`: each seat's HP `+0x14C` as the
             // state holds it (`audio-pcm.py`, `-1` for no actor). The seed

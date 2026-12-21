@@ -29,9 +29,8 @@ fn rig() -> Option<Cpu> {
     let (mut cpu, d) = (scus_cpu()?, disc()?);
     cpu.mem
         .load(OVERLAY_BASE, &d.read_entry(976).expect("PROT 0976"));
-    // The HUD quad and the number drawer.
+    // The HUD quad.
     cpu.stub(0x801D_5ED0, 0);
-    cpu.stub(0x801D_6A18, 0);
     Some(cpu)
 }
 
@@ -69,6 +68,23 @@ fn the_end_of_match_tally_drains_as_retail_drains_it() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
+    // `(widget, x, y, level, digit record)` per widget the sheet draws, the
+    // record's column and CLUT read back as the number drawer left them.
+    type Draw = (u32, i32, i32, i32, Option<(u8, u16)>);
+    let sheet: std::rc::Rc<std::cell::RefCell<Vec<Draw>>> = Default::default();
+    let sink = sheet.clone();
+    cpu.hook(0x801D_5ED0, move |r, m| {
+        let widget = r.r[psx_retail_exec::A2];
+        let rec = 0x801D_7160 + widget * 0x14;
+        assert_eq!(m.rd32(0x801D_BEBC), 1, "bucket 1");
+        sink.borrow_mut().push((
+            widget,
+            r.r[psx_retail_exec::A0] as i32,
+            r.r[psx_retail_exec::A1] as i32,
+            r.r[psx_retail_exec::A3] as i32,
+            (widget == 0x13).then(|| (m.rd8(rec + 8), m.rd16(rec + 6))),
+        ));
+    });
     let mut rng = Rng(0x5441_4C4C);
     let (mut done, mut early) = (0, 0);
     for tally in 0..3000 {
@@ -98,7 +114,19 @@ fn the_end_of_match_tally_drains_as_retail_drains_it() {
                 .wr32(PAD_EDGE, if press { 0x10 << rng.below(4) } else { 0 });
             cpu.mem.wr16(CUE, 0);
             assert_eq!(cpu.call(TALLY, &[]), Stop::Returned);
-            port.tick(dt, press);
+            let cells = port.tick_drawn(dt, press, paid);
+            let cells: Vec<Draw> = cells
+                .iter()
+                .map(|c| {
+                    let glyph = c.glyph.map(|g| (g.u, g.clut.expect("a forced CLUT")));
+                    (u32::from(c.widget), c.x, c.y, c.brightness, glyph)
+                })
+                .collect();
+            assert_eq!(
+                std::mem::take(&mut *sheet.borrow_mut()),
+                cells,
+                "tally {tally} frame {frame}: the sheet"
+            );
             paid += port.take_gold();
             let cues = port.take_cues();
             let c = port.counters();

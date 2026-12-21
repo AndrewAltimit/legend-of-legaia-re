@@ -114,6 +114,8 @@ role = "minigame rules engines"
 deps = [
     "engine-battle-vm",
     "engine-camera",
+    # The dance banners are move-VM parts: their tick is the shared motion block (`part_motion`).
+    "engine-effects",
     "engine-field",
     "engine-system",
     "engine-vm",

@@ -275,6 +275,7 @@ impl BakaFight {
     /// this frame's edge-triggered face-button test (`_DAT_8007b874 & 0xf0`),
     /// which snaps the end-of-match tally to its end state.
     pub fn tick_with_input(&mut self, frame_step: i32, face_button: bool) {
+        self.running_step = frame_step;
         // The pool walk runs the player's combat tick ahead of the round SM
         // and the opponent's after it, so each reads the critical flag on its
         // own side of the resolution.
@@ -417,15 +418,10 @@ impl BakaFight {
     /// once per round - the sub-state `DAT_801DBF84` - the first frame a
     /// fighter's HP is down, the chrome raises the banner the two HPs and
     /// the untouched flag name ([`crate::baka_fighter_chrome::RoundResult`]).
-    /// They stand for the duel state's round-over hold
-    /// ([`crate::baka_fighter_chrome::RESULT_HOLD_FRAMES`]) and the next
-    /// round's banner waits for them, as retail draws it from the round
-    /// setup after the hold; on the deciding round they stand through the
-    /// win flourish / loss / GAME OVER screens and come down when the
-    /// cabinet moves on to its tally. Retail's lifetime is the spawn
-    /// template's (`0x801DB9C4`), which the port does not run, so the hold
-    /// is the cabinet's state timer. The next round's start re-arms the latch
-    /// and the untouched flag.
+    /// They run their own life ([`crate::baka_fighter_chrome::BannerLife`])
+    /// over whatever the cabinet shows, and the next round's banner takes the
+    /// screen from any still up. The next round's start re-arms the latch and
+    /// the untouched flag.
     ///
     /// PORT: FUN_801d3468 (`0x801D3864..0x801D39F0`)
     pub(super) fn tick_result_banner(&mut self) {
@@ -454,6 +450,29 @@ impl BakaFight {
         self.result_latch = true;
     }
 
+    /// Put on stage what the cabinet's arms spawned this frame and step the
+    /// fades. A fade is a step along its ramp on the frame that spawns it:
+    /// its actor joins the tail of the list the frame is still walking.
+    fn run_cabinet_spawns(&mut self, frame_step: i32) {
+        let f = &self.cabinet_frame;
+        for &b in &f.banners {
+            self.chrome.spawn_banner(b);
+        }
+        if self.cabinet.state() != crate::baka_cabinet::ST_GAME_OVER {
+            self.chrome.retire_game_over();
+        }
+        if f.fade_retired {
+            self.fades.clear();
+        }
+        self.fades.extend(
+            f.fade
+                .as_ref()
+                .map(legaia_engine_system::fade::FadeState::load),
+        );
+        let dt = frame_step.clamp(0, 0xFF) as u8;
+        self.fades.retain_mut(|fade| fade.step_vsyncs(dt));
+    }
+
     fn tick_rules_body(&mut self, frame_step: i32, face_button: bool) {
         // The HUD renderer latches the running maximum once per frame, so it
         // runs whatever the phase.
@@ -462,10 +481,12 @@ impl BakaFight {
         }
         let chrome_tick = crate::baka_fighter_chrome::ChromeTick {
             frame_step,
+            pool_delta: frame_step.max(0) * self.rate_divisor.max(0),
             match_phase: i32::from(matches!(self.phase, MatchPhase::MatchOver(_))),
         };
         self.chrome_frame = self.chrome.step(&chrome_tick);
-        self.tick_cabinet(frame_step);
+        self.tick_cabinet(frame_step, face_button);
+        self.run_cabinet_spawns(frame_step);
         // The round banner is the cabinet's banner arms' (`0x33..0x36`, one
         // `FUN_801D5C7C(DAT_801DC128)` each), drawn the same frame they run,
         // with the round index the setup advanced: its line names the round
@@ -507,13 +528,6 @@ impl BakaFight {
                 // The round SM's prologue runs the rumble levels out ahead of
                 // its duel-state gate, until the match phase is torn down.
                 self.round_sm_prologue(frame_step);
-                // The match is decided: the tally screen runs (FUN_801d239c).
-                if let Some(t) = self.tally.as_mut() {
-                    t.tick(frame_step, face_button);
-                    self.cues.extend(t.take_cues());
-                    // The word the secret rungs' gates and the HUD read.
-                    self.cabinet.set_high_score(t.total());
-                }
                 return;
             }
             MatchPhase::RoundOver(_) => {

@@ -387,10 +387,6 @@ impl World {
         /// The lure-landing cue and the ring slot it is stored into.
         const LURE_DOWN_CUE: i16 = 0x204;
         const LURE_DOWN_CUE_SLOT: u8 = 2;
-        /// Packed spread argument the strike splash fans its three parts by.
-        /// Direct form (bit [`legaia_engine_fishing::fishing_chrome::SPLASH_SUB_BLOCK_BIT`]
-        /// clear); the value is the play window's, carried over unchanged.
-        const SPLASH_SPREAD: i32 = 0x40;
         if self.minigames.fishing.is_none() {
             // Mode is Fishing but no session installed - drop back to a sane mode.
             self.mode = self.minigames.fishing_return_mode;
@@ -504,24 +500,6 @@ impl World {
                     LURE_DOWN_CUE_SLOT,
                     LURE_DOWN_CUE,
                 ));
-        }
-        for e in &events {
-            // The cadence-match strike splash spawns its three parts into
-            // the shared effect pool. The producer is the session's own
-            // event, not a venue actor, so every host that ticks the world
-            // gets the burst.
-            if matches!(e, PondEvent::Splash) {
-                let parts = legaia_engine_fishing::fishing_chrome::splash_burst(
-                    legaia_engine_fishing::fishing_actors::SCREEN_CENTRE.0,
-                    legaia_engine_fishing::fishing_actors::SCREEN_CENTRE.1,
-                    legaia_engine_minigames::minigame_fx::SPLASH_SPRITE_ID,
-                    SPLASH_SPREAD,
-                );
-                for p in &parts {
-                    let (x, y) = p.fx_seat();
-                    self.minigames.fx.spawn(x, y, p.sprite_id);
-                }
-            }
         }
         // The hook and catch cues - one clock shared with the minigames
         // page, on the world's cue queue every host drains. The celebration's

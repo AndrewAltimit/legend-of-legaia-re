@@ -93,6 +93,7 @@ every frame. Drawing never reaches VRAM.
 | none | No interrupt is taken. The vblank still counts (`Cpu::vblank_counter` adds one to libetc's counter `0x8007A894` each time the clock passes a vblank), so a `VSync` wait spins until its vblank as it does on the emulator |
 | `--interrupts` (`FrameRunner::take_interrupts`) | Takes the vblank interrupt through the kernel that the state holds, as PCSX-Redux does (after a delay slot, with `SR` bits 0 and 10 set). The kernel's dispatch and libetc's callbacks run, and their time lands in the routine that they interrupt |
 | `--pad-exchange` (`FrameRunner::answer_pad_exchange`) | Also charges the exchange with the controller once a blank ([the pad exchange](#the-pad-exchange)) |
+| `--cd-ack <cycles>` (`battle-cost --mode irq`) | Answers the CD-ROM from `LEGAIA_DISC_BIN`, each command that long after it is written, and the SPU's transfers at once. A pass that waits out its own commands or a sound bank's install runs to its end |
 | `--gpu-dma` | Also times the GPU's DMA channel ([below](#a-passs-window-and-its-interrupts)) |
 
 With `--interrupts` alone the pad driver's verifier (`FUN_8006CFC8`, chained on the vblank)
@@ -387,7 +388,7 @@ comparison past the first step change.
 |---|---|---|
 | `console` | none | runs each pass from the frame end's `VSync(n)` return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window that the ring entry measures ([cost of a frame on a console](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)). Prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`, Mednafen's CPU model) |
 | `irq` | vblank (`FrameRunner::take_interrupts`) | lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls that it reached. The window then reads the interpreter's own stored ring entry to the hblank |
-| `dma` | vblank and the GPU's DMA channel | times the channel as PCSX-Redux does, a cycle a word, and takes its interrupt (`Memory::gpu_dma`). Lists each pass's transfers as `cycle:words` |
+| `dma` | vblank and the GPU's DMA channel | times the channel as PCSX-Redux does, a cycle a word, and takes its interrupt (`Memory::gpu_dma`). Lists each pass's transfers as `cycle:words`, and in `calls` the cycle of each call of the frame driver, the party anim tick and the VRAM move |
 
 **Vblank interrupt.** In the interpreter it costs `5.9` hblanks (`12700` cycles) on a sound tick
 that dispatches nothing, and `7` to `24` on one where libsnd's sequencer runs events (the note
@@ -473,9 +474,11 @@ return address differs. The first image of each frame in a film written by
 `frame-cost-film.py --ram-out` is such an image. `--console-clock` prices every mode on the
 console clock in place of PCSX-Redux's.
 
-Mednafen's battle frame is the console clock's work plus eighteen hblanks a blank. This was
-measured against Mednafen's own CPU word `gp+0x3A8` on `evil_medallion_rage_battle` (`184` frames,
-states `0x0A` to `0x20`):
+Mednafen's battle frame is the console clock's work plus `17.7` hblanks a blank that keys no note
+([level of a quiet
+blank](../subsystems/battle-stage-camera/frame-cost-console.md#level-of-a-quiet-blank)). Over every
+frame of `evil_medallion_rage_battle`, loud blanks in (`184` frames, states `0x0A` to `0x20`), it
+reads against Mednafen's own CPU word `gp+0x3A8`:
 
 | Console clock | One blank | Two | Three |
 |---|---|---|---|

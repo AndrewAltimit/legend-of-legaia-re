@@ -63,6 +63,63 @@ impl World {
         {
             self.battle.selector_seek_after_read = true;
         }
+        let step = self.voice_seek_step(self.audio.battle_xa_busy_frames != 0);
+        match step {
+            bv::BattleVoiceStep::Arm { clip } => {
+                self.battle.voice_seek_latch = i32::from(clip);
+                // The seek's three commands, each waited out in `CdSync`
+                // (`grounded_cost::SELECTOR_SEEK_CYCLES`).
+                let cycles = self.selector_seek_cost();
+                self.battle.selector_seek_after_read = false;
+                if !std::mem::take(&mut self.battle.selector_seek_charged) {
+                    self.battle.selector_seek_cycles = cycles;
+                }
+                if let Some(lba) = cd::clip_lba(u32::from(clip)) {
+                    self.battle.voice_seek_drive.seek_seat = self.voice_seek_time_seat();
+                    self.battle.voice_seek_drive.seek(lba);
+                }
+                Some(clip)
+            }
+            bv::BattleVoiceStep::ClearLatch => {
+                self.battle.voice_seek_latch = VOICE_SEEK_IDLE;
+                None
+            }
+            bv::BattleVoiceStep::Hold => None,
+        }
+    }
+
+    /// The seek's commands behind a read or behind another seek.
+    fn selector_seek_cost(&self) -> u64 {
+        let (behind_read, behind_seek) =
+            legaia_engine_battle_loop::grounded_cost::SELECTOR_SEEK_CYCLES;
+        if self.battle.selector_seek_after_read {
+            behind_read
+        } else {
+            behind_seek
+        }
+    }
+
+    /// Charge the pass being priced the seek its own selector sends. Retail
+    /// runs the selector once a frame, inside the frame's window, so the
+    /// first pass no poll loads sends it (`69` hblanks into the
+    /// window on a Cyclone recording); the port steps the selector a vsync at a time
+    /// and arms behind this pass's push, where the next pass would pay.
+    /// Nothing under a clip's polls.
+    pub(in crate::world) fn charge_selector_seek_ahead(&mut self) {
+        if self.battle.selector_seek_cycles == 0
+            && !self.battle.selector_seek_charged
+            && matches!(self.voice_seek_step(false), bv::BattleVoiceStep::Arm { .. })
+        {
+            self.battle.selector_seek_cycles = self.selector_seek_cost();
+            self.battle.selector_seek_charged = true;
+        }
+    }
+
+    /// The selector's decision on the world as it stands, the clip player
+    /// `busy` or not.
+    ///
+    /// REF: FUN_8004DA00
+    fn voice_seek_step(&self, busy: bool) -> bv::BattleVoiceStep {
         let seat = self.voice_seek_seat();
         let retail_seat = self.retail_actor_category(seat);
         let party = retail_seat < bv::SEAT_PARTY_COUNT;
@@ -106,8 +163,8 @@ impl World {
             monster_clips: monster_clips.as_deref().unwrap_or(&[]),
             spell_class: if spell_known { &spell_class } else { &[] },
         };
-        let step = bv::battle_voice_step(
-            self.audio.battle_xa_busy_frames != 0,
+        bv::battle_voice_step(
+            busy,
             if self.battle.end.is_none() {
                 0xFF
             } else {
@@ -124,32 +181,7 @@ impl World {
             },
             bv::BattleVoiceAction { class, id },
             tables,
-        );
-        match step {
-            bv::BattleVoiceStep::Arm { clip } => {
-                self.battle.voice_seek_latch = i32::from(clip);
-                // The seek's three commands, each waited out in `CdSync`
-                // (`grounded_cost::SELECTOR_SEEK_CYCLES`).
-                let (behind_read, behind_seek) =
-                    legaia_engine_battle_loop::grounded_cost::SELECTOR_SEEK_CYCLES;
-                self.battle.selector_seek_cycles =
-                    if std::mem::take(&mut self.battle.selector_seek_after_read) {
-                        behind_read
-                    } else {
-                        behind_seek
-                    };
-                if let Some(lba) = cd::clip_lba(u32::from(clip)) {
-                    self.battle.voice_seek_drive.seek_seat = self.voice_seek_time_seat();
-                    self.battle.voice_seek_drive.seek(lba);
-                }
-                Some(clip)
-            }
-            bv::BattleVoiceStep::ClearLatch => {
-                self.battle.voice_seek_latch = VOICE_SEEK_IDLE;
-                None
-            }
-            bv::BattleVoiceStep::Hold => None,
-        }
+        )
     }
 
     /// Whether `FUN_8003F2B8(1)` in state `0x0A` still answers busy: the
@@ -183,6 +215,7 @@ impl World {
         self.battle.voice_seek_drive_at = 0;
         self.battle.selector_seek_after_read = false;
         self.battle.selector_seek_cycles = 0;
+        self.battle.selector_seek_charged = false;
     }
 
     /// A harness seat stands `0x0A`'s poll on what the recording's drive had

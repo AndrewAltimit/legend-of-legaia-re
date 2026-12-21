@@ -186,6 +186,15 @@ pub struct FxPlacement {
     /// [`Self::apply`] aims each corner at the middle of the pixel retail's
     /// `RTPS` writes ([`ActorGtePlace::place_node_on_pixels`]).
     on_pixels: bool,
+    /// The burst offset a shattering node's corners are handed over with
+    /// ([`legaia_engine_effects::part_shatter::shard_offset`]); `node`'s
+    /// translation already stands `M * off` back.
+    shard_off: [i16; 3],
+    /// The corners a keyframe-mesh node's object poses
+    /// ([`legaia_engine_effects::effect_ribbon::ObjectPose::rest`]), which
+    /// `node` places in the stead of the mesh's own: those carry the pose in
+    /// floats, where retail composes it in whole units.
+    rest: Option<std::sync::Arc<[[f32; 3]]>>,
 }
 
 impl FxPlacement {
@@ -201,6 +210,77 @@ impl FxPlacement {
             node: place.node(flags, pos, rot, scale),
             scale,
             on_pixels: false,
+            shard_off: [0; 3],
+            rest: None,
+        }
+    }
+
+    /// The placement of one object of a keyframe-mesh node
+    /// ([`ActorGtePlace::posed_node`]): map01's mist puffs, eight sheets a
+    /// node. Posed in floats, a sheet's edge could stand a row off retail's.
+    fn posed(
+        mut self,
+        flags: u16,
+        pos: [f32; 3],
+        rot: [f32; 3],
+        pose: &legaia_engine_effects::effect_ribbon::ObjectPose,
+    ) -> FxPlacement {
+        self.node = self
+            .place
+            .posed_node(flags, pos, rot, self.scale, pose.entry);
+        self.rest = Some(std::sync::Arc::clone(&pose.rest));
+        self
+    }
+
+    /// The placement of a node whose shatter row bursts from `off`: the
+    /// object's translation less `M * off`, over corners `off` is added to,
+    /// each product floored on its own
+    /// (`legaia_render_kernels::shatter::shard_eye_point`).
+    fn bursting_from(mut self, off: [i16; 3]) -> FxPlacement {
+        let m_off = legaia_render_kernels::gte::mvmva(&self.node.rot, [0; 3], off);
+        for (t, m) in self.node.tr.iter_mut().zip(m_off) {
+            *t = t.wrapping_sub(m);
+        }
+        self.shard_off = off;
+        self
+    }
+
+    /// The `SXY` words `RTPS` writes for `positions`, off the whole eye
+    /// points: `IR1` / `IR2` and `SZ` saturated, the GTE's own divide, `SX` /
+    /// `SY` held to eleven bits.
+    pub fn screen_points(&self, positions: &[[f32; 3]]) -> Vec<[i32; 2]> {
+        self.eye_points(positions)
+            .into_iter()
+            .map(|e| self.place.battle_screen_point(e.map(|c| c as i32)))
+            .collect()
+    }
+
+    /// The frame a shattering node's sweep row measures its front in: `M`
+    /// from the node's origin, whose translation the measure takes back off
+    /// (`0x8002A000`).
+    fn sweep_frame(&self) -> legaia_render_kernels::shatter::SweepFrame {
+        legaia_render_kernels::shatter::SweepFrame {
+            rot: self.node.rot,
+            tr: [0; 3],
+            node_t: [0; 3],
+        }
+    }
+
+    /// The scaled mesh corners in the frame the node places them from.
+    fn shift(&self, positions: &mut [[f32; 3]]) {
+        if let Some(rest) = &self.rest
+            && rest.len() == positions.len()
+        {
+            positions.copy_from_slice(rest);
+        }
+        if self.shard_off == [0; 3] {
+            return;
+        }
+        let k = f32::from(self.scale) / 4096.0;
+        for p in positions {
+            for (c, o) in p.iter_mut().zip(self.shard_off) {
+                *c += f32::from(o) * k;
+            }
         }
     }
 
@@ -208,6 +288,7 @@ impl FxPlacement {
     /// matrix it then draws under. The winding tests read the mesh before
     /// this, through the node's own model matrix.
     pub fn apply(&self, positions: &mut [[f32; 3]]) -> [f32; 16] {
+        self.shift(positions);
         if self.on_pixels && fx_pixels_wants("mid") {
             self.place
                 .place_node_on_units(&self.node, self.scale, positions);
@@ -224,6 +305,7 @@ impl FxPlacement {
     /// `positions`, for a host that bakes them into a stream of its own.
     pub fn eye_points(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
         let mut eye = positions.to_vec();
+        self.shift(&mut eye);
         self.place.place_node_eye(&self.node, self.scale, &mut eye);
         eye
     }
@@ -240,6 +322,7 @@ impl FxPlacement {
         cam: &[f32; 16],
     ) -> (usize, usize, usize, [i32; 3]) {
         let mut eye = positions.to_vec();
+        self.shift(&mut eye);
         self.place.place_node_eye(&self.node, self.scale, &mut eye);
         let mvp = glam::Mat4::from_cols_array(cam)
             * glam::Mat4::from_cols_array(&self.place.placed_model());
@@ -279,6 +362,7 @@ impl FxPlacement {
     /// with the mesh untouched, where `cam` has no such projection.
     pub fn apply_eye(&self, positions: &mut [[f32; 3]], cam: &[f32; 16]) -> Option<[f32; 16]> {
         let p = self.place.eye_projection(cam)?;
+        self.shift(positions);
         self.place.place_node_eye(&self.node, self.scale, positions);
         Some(p)
     }
@@ -489,6 +573,8 @@ pub struct FxMeshModel {
     /// The actor slot whose body casts a ground shadow: the shadow links
     /// straight after it. `None` on a node.
     pub seat: Option<usize>,
+    /// Where the dispatcher's walk reaches the node ([`legaia_engine_core::world::fx_walk_rank`]).
+    pub walk: u64,
 }
 
 impl FxMeshModel {
@@ -536,6 +622,60 @@ pub fn retail_front_faces(mesh: &mut legaia_tmd::mesh::VramMesh, mvp: &[f32; 16]
         .flatten()
         .copied()
         .collect();
+    mesh.indices = keep;
+}
+
+/// [`retail_front_faces`] as the prim dispatcher's leaves judge them: on the
+/// screen words the GTE writes where the node is GTE-placed, its register
+/// limits in them, and a quad as one primitive.
+///
+/// A node past a limit is squashed on screen (Zenoir's meteors, `0x9A` arm
+/// 15, stand at eye `x` past `0x7FFF` and depth past `0xFFFF`), and the
+/// squash turns faces: judged on the float projection, the meteors lose the
+/// faces retail's frame shows along the clamped edge. A quad's leaf tests its
+/// first half and, when that faces away, its second, and links or drops the
+/// packet whole: a flat one (kinds 13, 15 and 17) keeps on a first `NCLIP`
+/// above zero or a second below it (`blez` / `bgez` at `0x80044E78` /
+/// `0x80044EAC`), the Gouraud textured one (kind 19) on zero too (`bltz` /
+/// `bgtz` at `0x80045634` / `0x80045668`). A triangle keeps at zero.
+pub fn leaf_front_faces(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    gte: Option<&FxPlacement>,
+    mvp: &[f32; 16],
+) {
+    use legaia_render_kernels::prim_near_reject::nclip;
+    let Some(g) = gte else {
+        return retail_front_faces(mesh, mvp);
+    };
+    let sxy = g.screen_points(&mesh.positions);
+    let area = |t: [u32; 3]| nclip(sxy[t[0] as usize], sxy[t[1] as usize], sxy[t[2] as usize]);
+    let ix = &mesh.indices;
+    let mut keep = Vec::with_capacity(ix.len());
+    let mut i = 0;
+    while i + 3 <= ix.len() {
+        let b = ix[i];
+        let quad = matches!(ix.get(i..i + 6), Some(&[_, p, q, r, s, t])
+            if p == b + 1
+                && q == b + 2
+                && ((r, s, t) == (b + 2, b + 1, b + 3) || (r, s, t) == (b + 1, b + 3, b + 2)));
+        let n = if quad { 6 } else { 3 };
+        let first = area([ix[i], ix[i + 1], ix[i + 2]]);
+        let front = if quad {
+            let second = area([b + 1, b + 2, b + 3]);
+            let flat = mesh.cba_tsb[b as usize][1] & legaia_tmd::mesh::TSB_FLAT_QUAD_BIT != 0;
+            if flat {
+                first > 0 || second < 0
+            } else {
+                first >= 0 || second <= 0
+            }
+        } else {
+            first >= 0
+        };
+        if front {
+            keep.extend_from_slice(&ix[i..i + n]);
+        }
+        i += n;
+    }
     mesh.indices = keep;
 }
 
@@ -621,7 +761,7 @@ fn shards_in_window_by(mesh: &mut legaia_tmd::mesh::VramMesh, depth: impl Fn([f3
 /// ([`legaia_render_kernels::prim_near_reject::bank3_quad_rejected`]). Its
 /// sixteen triangles then take no winding test, only the near reject the
 /// vertex stage runs. Every other single-sided part drops its back faces
-/// triangle by triangle ([`retail_front_faces`]).
+/// primitive by primitive ([`leaf_front_faces`]).
 ///
 /// `None` when the part's mesh is not in the pool; with no `cam` (a host
 /// vantage) the mesh comes back with every face.
@@ -634,32 +774,91 @@ pub fn part_seen_mesh(
         return world.part_draw_vram_mesh(&p.draw);
     };
     let mvp = mat4_mul(cam, &p.model);
-    // A shattering part leaves the prim dispatcher for `FUN_80029DD8`, which
-    // measures a sweep row's front along a view axis, runs no `NCLIP` and
-    // drops every shard outside its own depth window.
-    if world.mode == SceneMode::Battle && p.draw.shatter != 0 {
-        let mut draw = p.draw;
-        draw.shatter_sweep = part_shatter_sweep(world, &draw);
-        let mut m = world.part_draw_vram_mesh(&draw)?;
-        shards_in_depth_window(&mut m, &mvp);
-        return Some(m);
-    }
-    if world.mode == SceneMode::Battle && p.draw.colour.split_quads && p.draw.shatter == 0 {
+    let quad_view = || {
         let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
-        let view = legaia_render_kernels::prim_near_reject::QuadView {
+        legaia_render_kernels::prim_near_reject::QuadView {
             mvp,
             sz_per_w: 1.0,
             h,
             aspect_fix: legaia_render_kernels::prim_near_reject::projection_aspect_fix(cam, h),
             cull_back: p.single_sided,
+        }
+    };
+    // A raised `+0x42` goes down the far arm before the shatter word is read
+    // (`bne s7,zero` at `0x8001B454`), and the arm runs its own winding test
+    // on each quad's first three corners.
+    if world.part_takes_far_arm(&p.draw) {
+        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()));
+    }
+    // A shattering part leaves the prim dispatcher for `FUN_80029DD8`, which
+    // measures a sweep row's front along a view axis, runs no `NCLIP` and
+    // drops every shard outside its own depth window.
+    if world.mode == SceneMode::Battle && p.draw.shatter != 0 {
+        let mut draw = p.draw;
+        // Under the GTE placement the front is measured through the part's
+        // own loaded matrix, to the unit.
+        draw.shatter_sweep = match p.gte.as_ref() {
+            Some(g) if draw.flags_52 & 0x780 == 0 => Some(g.sweep_frame()),
+            _ => part_shatter_sweep(world, &draw),
         };
-        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&view));
+        let mut m = world.part_draw_vram_mesh(&draw)?;
+        shards_in_depth_window(&mut m, &mvp);
+        return Some(m);
+    }
+    if world.mode == SceneMode::Battle && p.draw.colour.split_quads && p.draw.shatter == 0 {
+        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()));
     }
     let mut m = world.part_draw_vram_mesh(&p.draw)?;
     if p.single_sided {
-        retail_front_faces(&mut m, &mvp);
+        leaf_front_faces(&mut m, p.gte.as_ref(), &mvp);
     }
     Some(m)
+}
+
+/// The normal enhanced lighting reads at each vertex of an object-space
+/// mesh: its smoothed mesh normal, or where that is the zero sentinel (a
+/// double-sided part's paired copies cancel in the smoothing; a colour mesh
+/// has none, `normals` empty) the facet's. The window's shaders take that
+/// facet off the object-space position themselves (`vram_mesh.wgsl`,
+/// `color_mesh.wgsl`), so this serves a mesh whose positions stop being the
+/// object's: one the page bakes into a stream, and one whose corners the GTE
+/// placement moves to the world or to eye space, where the facet turns with
+/// the camera. Per vertex over the triangles that hold it, one facet on a
+/// planar quad.
+pub fn facet_normals(
+    positions: &[[f32; 3]],
+    normals: &[[f32; 3]],
+    indices: &[u32],
+) -> Vec<[f32; 3]> {
+    use glam::Vec3;
+    let mut out: Vec<[f32; 3]> = (0..positions.len())
+        .map(|i| normals.get(i).copied().unwrap_or([0.0; 3]))
+        .collect();
+    let need: Vec<bool> = out
+        .iter()
+        .map(|&n| Vec3::from(n).length_squared() < 1e-8)
+        .collect();
+    if !need.contains(&true) {
+        return out;
+    }
+    let mut acc = vec![Vec3::ZERO; positions.len()];
+    for tri in indices.as_chunks::<3>().0 {
+        let v = tri.map(|i| i as usize);
+        if v.iter().any(|&i| i >= positions.len()) || !v.iter().any(|&i| need[i]) {
+            continue;
+        }
+        let [a, b, c] = v.map(|i| Vec3::from(positions[i]));
+        let f = (b - a).cross(c - a);
+        for i in v {
+            acc[i] += f;
+        }
+    }
+    for (i, n) in out.iter_mut().enumerate() {
+        if need[i] {
+            *n = acc[i].normalize_or_zero().to_array();
+        }
+    }
+    out
 }
 
 /// The live effect layer's 3D draws for this frame, by source.
@@ -687,6 +886,40 @@ pub struct FxModelDraws {
     pub field_parts: Vec<FxPartModel>,
 }
 
+/// One draw of the part dispatcher's walk ([`FxModelDraws::walked`]).
+#[derive(Debug, Clone, Copy)]
+pub enum FxWalkDraw<'a> {
+    /// A mesh part.
+    Part(&'a FxPartModel),
+    /// A draw-kind-4 node.
+    Node(&'a FxMeshModel),
+    /// A battle ground shadow.
+    Shadow(&'a FxMeshModel),
+}
+
+impl FxModelDraws {
+    /// The parts, the draw-kind-4 nodes and the ground shadows in the order a
+    /// host draws them. In a fight (`battle`) the parts and the nodes stand
+    /// interleaved as the dispatcher `FUN_8001ADA4` walks them, one list
+    /// whatever the emitter ([`legaia_engine_core::world::fx_walk_rank`]): two
+    /// draws tied in an ordering-table bucket paint the one walked first last.
+    /// Elsewhere the parts stand ahead of the nodes. The shadows stay last.
+    pub fn walked(&self, battle: bool) -> Vec<FxWalkDraw<'_>> {
+        let parts = self.parts.iter().map(FxWalkDraw::Part);
+        let mut out: Vec<_> = parts
+            .chain(self.kind4.iter().map(FxWalkDraw::Node))
+            .collect();
+        if battle {
+            out.sort_by_key(|d| match d {
+                FxWalkDraw::Part(p) => legaia_engine_core::world::fx_walk_rank(p.draw.node),
+                FxWalkDraw::Node(n) | FxWalkDraw::Shadow(n) => n.walk,
+            });
+        }
+        out.extend(self.shadows.iter().map(FxWalkDraw::Shadow));
+        out
+    }
+}
+
 /// A raised draw-kind-4 node's mesh through the far arm's winding test and
 /// clip ([`legaia_engine_effects::object_effect::far_arm_mesh`]). The clip
 /// measures in retail's world frame off the node's own rotation and position;
@@ -700,26 +933,29 @@ fn far_arm_node_mesh(
     part_cam: Option<&PartCameraPose>,
     battle: bool,
 ) -> legaia_tmd::mesh::VramMesh {
-    let clip = world
-        .object_effect
-        .clip_for(rb.object_effect_kind, &world.sin_lut, &world.cos_lut)
-        .map(|c| {
-            // `part_rotation` of the raw frame is retail's `Rx * Ry * Rz`.
-            let r = part_rotation(rb.rot, false);
-            let rows = std::array::from_fn(|i| [r[i], r[4 + i], r[8 + i]]);
-            c.in_scaled_mesh_space(rows, rb.world_pos, rb.object_effect_scale)
-        });
+    let slab = world.object_effect.node_slab(
+        rb.object_effect_kind,
+        (rb.object_effect_scale * 4096.0).round() as u16,
+        rb.world_pos,
+        rb.rot,
+    );
     let to_draw = |p: [f32; 3]| -> [f32; 3] {
         std::array::from_fn(|i| {
             model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
         })
     };
-    legaia_engine_effects::object_effect::far_arm_mesh(&rb.mesh, clip.as_ref(), |corners| {
+    let front = |corners: [[f32; 3]; 3]| {
         part_cam.is_none_or(|cam| {
             let eye = corners.map(|p| cam.eye_point(to_draw(p), battle));
             nclip_area(eye, 256.0) >= 0.0
         })
-    })
+    };
+    legaia_engine_effects::object_effect::far_arm_mesh(
+        &rb.mesh,
+        slab.as_ref(),
+        rb.object_effect_scale,
+        front,
+    )
 }
 
 /// The byte offset of the ordering table's last entry, `ot + 0x3FFC`: the
@@ -874,7 +1110,7 @@ fn effect_model_draws_at(
                     // The far arm of a raised `+0x42` has no double-sided mask.
                     single_sided: per_word_cull
                         && (!draw.colour.double_sided || draw.object_effect_kind != 0),
-                    far_corner: draw.colour.links_at_far_corner(),
+                    far_corner: draw.links_at_far_corner(),
                     gte: shared_place.map(|g| FxPlacement {
                         on_pixels: fx_pixels_wants(if draw.flags_52 & 0x780 != 0 {
                             "partsrel"
@@ -884,6 +1120,13 @@ fn effect_model_draws_at(
                             "parts"
                         }),
                         ..FxPlacement::new(g, draw.flags_52, draw.world_pos, draw.rot, draw.scale)
+                            .bursting_from(match draw.object_effect_kind {
+                                0 => legaia_engine_effects::part_shatter::shard_offset(
+                                    draw.shatter,
+                                    draw.shatter_row,
+                                ),
+                                _ => [0; 3],
+                            })
                     }),
                     draw,
                 }
@@ -951,6 +1194,7 @@ fn effect_model_draws_at(
             }
             FxMeshModel {
                 seat: None,
+                walk: legaia_engine_core::world::fx_walk_rank(rb.node),
                 model: match part_cam.filter(|_| rb.tessellated) {
                     Some(cam) => mat4_mul(&cam.tessellated_link_nearer(battle), &model),
                     None => model,
@@ -959,9 +1203,16 @@ fn effect_model_draws_at(
                 far_corner: rb.far_corner,
                 gte: shared_place.map(|g| {
                     let scale = (rb.object_effect_scale * 4096.0).round() as u16;
+                    let place = FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale);
+                    // The far arm and the shatter renderer cut the posed mesh.
+                    let whole = rb.object_effect_kind == 0 && !rb.shattered;
+                    let place = match rb.pose.as_ref().filter(|_| whole) {
+                        Some(p) => place.posed(rb.flags_52, rb.world_pos, rb.rot, p),
+                        None => place.bursting_from(rb.shard_off),
+                    };
                     FxPlacement {
                         on_pixels: sprite_quad_on_pixels(&rb),
-                        ..FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale)
+                        ..place
                     }
                 }),
                 builder: Some(rb.builder),
@@ -973,6 +1224,7 @@ fn effect_model_draws_at(
     out.shadows = crate::battle_draws::battle_ground_shadows_at(world, plan_of, place)
         .into_iter()
         .map(|(seat, rb, node)| FxMeshModel {
+            walk: u64::MAX,
             seat: Some(seat),
             // Placed like a part (the frame flip on the translation too),
             // with no rotation: a bare `T(world_pos)` put the disc's lift on
@@ -988,6 +1240,8 @@ fn effect_model_draws_at(
                 node,
                 scale: 0x1000,
                 on_pixels: fx_pixels_wants("shadows"),
+                shard_off: [0; 3],
+                rest: None,
             }),
             builder: None,
             tessellated: false,
@@ -1011,7 +1265,7 @@ fn effect_model_draws_at(
                 // part's own double-sided bit (`FxFrame::push_draws`); the
                 // play page bakes them, so it drops the back faces itself.
                 single_sided: per_word_cull && !fp.colour.double_sided,
-                far_corner: fp.colour.links_at_far_corner(),
+                far_corner: fp.links_at_far_corner(),
                 gte: shared_place.map(|g| FxPlacement {
                     on_pixels: fx_pixels_wants("fieldparts"),
                     ..FxPlacement::new(g, fp.flags_52, fp.world_pos, fp.rot, fp.scale)
@@ -1063,6 +1317,76 @@ mod tests {
         mesh.indices.extend_from_slice(&[b, b + 1, b + 2]);
         drop_far_bucket_quads(&mut mesh, |p| p[2]);
         assert_eq!(mesh.indices, [4, 5, 6, 6, 5, 7, 8, 9, 10]);
+    }
+
+    /// In a fight the parts and nodes interleave by their place in the list
+    /// the dispatcher walks, a node without one behind them, and the shadows
+    /// close the list; elsewhere each kind stands whole.
+    #[test]
+    fn a_fights_parts_and_nodes_stand_in_one_walk() {
+        use legaia_engine_core::world::fx_walk_rank;
+        let part = |node| FxPartModel {
+            draw: SummonPartDraw {
+                model_index: 0,
+                node: Some(node),
+                world_pos: [0.0; 3],
+                rot: [0.0; 3],
+                flags_52: 0,
+                morph: Default::default(),
+                scale: 0x1000,
+                colour: legaia_render_kernels::sprite_arm::ColourWord::from_words(0, 0),
+                shatter: 0,
+                shatter_row: Default::default(),
+                shatter_sweep: None,
+                object_effect_kind: 0,
+            },
+            model: [0.0; 16],
+            single_sided: false,
+            far_corner: false,
+            gte: None,
+        };
+        let node = |node| FxMeshModel {
+            mesh: legaia_tmd::mesh::VramMesh {
+                positions: Vec::new(),
+                uvs: Vec::new(),
+                cba_tsb: Vec::new(),
+                indices: Vec::new(),
+                normals: Vec::new(),
+                colors: Vec::new(),
+            },
+            model: [0.0; 16],
+            single_sided: false,
+            far_corner: false,
+            gte: None,
+            builder: None,
+            tessellated: false,
+            seat: None,
+            walk: fx_walk_rank(node),
+        };
+        let lists = FxModelDraws {
+            parts: vec![part(0x1_0001), part(0x1_0004)],
+            kind4: vec![node(Some(0x1_0000)), node(Some(0x1_0002)), node(None)],
+            shadows: vec![node(None)],
+            ..Default::default()
+        };
+        let order = |battle| -> Vec<(char, u64)> {
+            let walked = lists.walked(battle);
+            let key = |d: &FxWalkDraw| match d {
+                FxWalkDraw::Part(p) => ('p', fx_walk_rank(p.draw.node) & 0xFF),
+                FxWalkDraw::Node(n) => ('n', n.walk & 0xFF),
+                FxWalkDraw::Shadow(_) => ('s', 0),
+            };
+            walked.iter().map(key).collect()
+        };
+        let last = [('n', 0xFF), ('s', 0)];
+        assert_eq!(
+            order(true),
+            [&[('n', 0), ('p', 1), ('n', 2), ('p', 4)][..], &last].concat()
+        );
+        assert_eq!(
+            order(false),
+            [&[('p', 1), ('p', 4), ('n', 0), ('n', 2)][..], &last].concat()
+        );
     }
 
     /// Under the identity draw matrix a clockwise triangle (y up) is a

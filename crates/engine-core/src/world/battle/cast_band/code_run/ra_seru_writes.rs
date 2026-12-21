@@ -1291,7 +1291,7 @@ impl World {
     /// | 0..=3 | every pass | the creature not drawn, its word `0` until arm 3's seat (`0x801F6FCC`), from which the idle tint arm eases it up |
     /// | 7 (`0x801F7470`) | pass | the row shown |
     /// | 8 (`0x801F75F4`) | pass | the creature hidden |
-    /// | 9 (`0x801F76C8..0x801F789C`) | every pass | the row rising, `+0x36 -= step / 4`, its plane pair closing on the origin by as much, its scale falling by `4 * step`, its node radius by `32 * delta` |
+    /// | 9 (`0x801F76C8..0x801F789C`) | every pass | the row rising, `+0x36 -= step / 4`, its plane pair closing on the origin by as much, its scale falling by `4 * step`, its node radius by `32 * delta`, its record's size class by `delta` down to `1` |
     /// | `0xA` (`0x801F7C6C..0x801F7D10`) | pass | the row out of Stone at full scale on the floor of its half seat, turned from `(0, 0x400)` |
     /// | `0xB` (`0x801F7F6C`) | pass | the row put back |
     pub(in crate::world) fn apply_iota_writes(
@@ -1316,6 +1316,7 @@ impl World {
         match (phase, passed) {
             (0, true) => {
                 self.ra_seru_row_seat(monster_count, |x, z| (x / 2, z / 2 + 0x400), None);
+                self.casting.size_class_saved = self.casting.size_class_stores;
             }
             (7, true) => self.ra_seru_row_word(monster_count, WORD_NEUTRAL, 0),
             (8, true) => {
@@ -1372,6 +1373,20 @@ impl World {
                     // while more than that is left, and a spent one reads
                     // `0x20` (`0x801F7834..0x801F789C`).
                     let radius = self.battle_separation_radius(e);
+                    // The record's size class falls by the frame delta while
+                    // more than that is left, and a spent one reads `1`
+                    // (`0x801F785C..0x801F78B8`), so a body killed by arm
+                    // `0xA` fades where it lies instead of sinking: the sink
+                    // is `(class * delta) >> 2` a pass.
+                    let class = self.battle_size_class_of(e as u8);
+                    if plane && let Some(s) = self.casting.size_class_stores.get_mut(e) {
+                        let left = if delta < i32::from(class) {
+                            class - delta as u8
+                        } else {
+                            class
+                        };
+                        *s = Some(left.max(1));
+                    }
                     if let Some(a) = self.actors.get_mut(e) {
                         if plane {
                             let fall = 32 * delta as i16;
@@ -1436,6 +1451,9 @@ impl World {
             (0xB, true) => {
                 self.ra_seru_row_restore(monster_count, self.toggles.stone_scale_fix);
                 for (e, _) in self.ra_seru_row(monster_count) {
+                    if let Some(c) = self.casting.size_class_stores.get_mut(e) {
+                        *c = self.casting.size_class_saved[e];
+                    }
                     if let Some(a) = self.actors.get_mut(e) {
                         a.battle.render_radius = None;
                     }

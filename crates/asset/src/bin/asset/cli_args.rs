@@ -295,6 +295,11 @@ pub(super) enum Cmd {
         /// row index, header bytes and monster ids.
         #[arg(long, conflicts_with = "flagged_rows")]
         random_rows: bool,
+        /// List every row with a monster in it instead: entry, MAN, row
+        /// index, header bytes and monster ids. A row neither list above
+        /// holds is one a script engages with a zero header byte, or none.
+        #[arg(long, conflicts_with_all = ["flagged_rows", "random_rows"])]
+        all_rows: bool,
     },
     /// Print the player Seru-magic summon → namesake `battle_data` creature map
     /// (`legaia_actor_formats::summon_creatures`, recovered from the disc by mesh

@@ -41,6 +41,17 @@
 /// passes in five, the table on nearly all in its own fight.
 pub const OWN_COST_SUMMONS: &[u32] = &[903];
 
+/// The capture casts whose band runs on its own frames' cost on a console's
+/// clock, not on [`CONSOLE_CAPTURE_ARM_STEPS`]: the console table's price of
+/// the census's frame and the stop watch's polls over it. Glare's arm 1 works
+/// `428` hblanks under its line (the retail interpreter's console clock over
+/// `zora_glare_petrify_pre`'s own frames, a Mednafen RAM film), which a
+/// machine's own poll share carries to one side or the other of the `512`
+/// rung: `586` and step `3` on Mednafen, where the table's `2`, a PCSX-Redux
+/// recording less its polls, ran the arm at `2` on every machine. A module
+/// stays on the table until a recording of it on this clock is priced.
+pub const OWN_COST_CAPTURES: &[u8] = &[0x3C];
+
 /// `(PROT entry, step by module phase)`, read on PCSX-Redux
 /// ([`CdTiming::PcsxRedux`]).
 const ARM_STEPS: &[(u32, &[u8])] = &[
@@ -224,6 +235,18 @@ pub const fn console_poll_cost(work: u16) -> u16 {
         c as u16
     }
 }
+
+/// The polls' share of a console's CPU over a frame priced on its own clock,
+/// per mille: the poll's interrupt work on that clock over a command's answer.
+/// The work is `6080` cycles a poll, off the `157` fully polled frames of
+/// three Mednafen films whose own work the retail interpreter's console clock
+/// reads (a share of `.214` at Mednafen's `20815..23815` cycles an answer; the
+/// handler runs out of a cold cache between frames of work); a console
+/// answers in `0xC4E1` on average (psx-spx). [`CONSOLE_POLL_SHARE_PER_MILLE`]
+/// takes PCSX-Redux's `3300` cycles of handler, and stands for a frame read
+/// off a PCSX-Redux table: that machine's work is `1 / .93` of a console's,
+/// which gives back most of what the larger share takes.
+pub const CONSOLE_CLOCK_POLL_SHARE_PER_MILLE: u32 = 108;
 
 /// What a frame whose own work costs `work` hblanks on Mednafen's clock costs
 /// there while the stop watch polls. `player_steal_skeleton_pre`'s frames

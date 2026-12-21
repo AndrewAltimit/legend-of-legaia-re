@@ -295,10 +295,14 @@ pub fn cull_widen(widen: f32) -> f32 {
 pub fn page_canvas(aspect: ViewAspect, window: (u32, u32), lines: u32) -> ((u32, u32), f32) {
     let ratio = aspect.ratio_on(window.0, window.1);
     let w = frame_width(lines, ratio);
+    // Off the canvas's own whole width, not the ratio asked for: a 16:9 view
+    // on 240 lines is 426 columns, and a widening of 1.3333 rather than
+    // 426 / 320 drew every screen primitive up to a quarter pixel off its
+    // column.
     let widen = if ratio <= ORIGINAL_ASPECT {
         1.0
     } else {
-        ratio / ORIGINAL_ASPECT
+        widen_factor(frame_width(lines, ORIGINAL_ASPECT), w)
     };
     ((w, lines), widen)
 }

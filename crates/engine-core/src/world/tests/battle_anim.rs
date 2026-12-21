@@ -208,6 +208,55 @@ fn a_reaction_ends_on_the_pass_its_cursor_crosses_the_end() {
     );
 }
 
+/// A body at zero HP whose last reaction clip ends into the idle draws the
+/// idle's first keyframe on that pass. Its last frame blends into nothing, so
+/// held it would show beside the step the clip's end has just taken: the
+/// monster that rose for a Seru absorb jumped `553` units for one pass.
+#[test]
+fn a_dead_body_handed_back_to_its_idle_draws_keyframe_zero() {
+    let mut world = reaction_test_world(false);
+    world.mode = SceneMode::Battle;
+    world.toggles.battle_sm_frame_cadence = true;
+    world.queue_battle_reaction(0, true);
+    world.battle.anim_pass_vsyncs = 1;
+    world.tick_battle_anim_pass();
+    assert_eq!(world.actors[0].battle_reaction, Some(2));
+    world.actors[0].battle.hp = 0;
+    world.actors[0].battle_animation.as_mut().unwrap().step = 1024;
+    world.battle.anim_pass_frame = None;
+    world.tick_battle_anim_pass();
+    assert_eq!(world.actors[0].battle_reaction, None);
+    let tx = world.actors[0].pose_frame.as_ref().unwrap().bone_outputs[0].0[0];
+    assert_eq!(tx, 0, "the idle's keyframe 0");
+}
+
+/// The mesh swap stands behind the commits in the tick (`jal 0x8004CCD4` at
+/// `0x80048030`, past `0x80047B54`), so the pass that commits a clip draws
+/// that clip's channels: the two swing objects of a three-part stream go with
+/// the stream.
+#[test]
+fn the_commit_pass_draws_the_committed_streams_channels() {
+    use legaia_engine_battle::battle_attach_swap::{AttachPairs, BattleModelTable};
+    let mut world = pose_test_world();
+    let with_parts = |id: u8, parts: u8| {
+        let mut c = pose_test_clip(id, 4, 0);
+        c.variant_track.stream_parts = parts;
+        Some(c)
+    };
+    let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 22];
+    clips[0] = with_parts(0, 1);
+    clips[1] = with_parts(legaia_engine_battle_vm::battle_action::WALK_TAG, 3);
+    world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+    world.actors[0].battle_model_table = Some(BattleModelTable::new(3, AttachPairs::default(), 1));
+    for (id, want) in [(1, vec![true; 3]), (0, vec![true, false, false])] {
+        world.actors[0].battle.queued_anim = id;
+        world.commit_staged_battle_anim_at_boundary(0);
+        assert_eq!(world.actors[0].battle.current_anim, id);
+        world.show_committed_first_keyframe(0);
+        assert_eq!(world.actors[0].battle_drawn_objects, Some(want));
+    }
+}
+
 /// A staged reaction over a clip whose entry carries the `+0x76` lock: the
 /// bit-0 cut refuses it, the clip plays on, and its natural end commits the
 /// staged byte - or idle, when the stage raised bit 2. The damage primitive
@@ -1201,6 +1250,28 @@ fn a_module_commits_dim_steps_from_the_next_pass() {
     );
     world.tick_battle_tint_sm(None);
     assert_eq!(world.actors[1].battle.render_color & 0x3FF, 0x200 - 0x20);
+}
+
+/// A hidden seat a module pass's commit shows again stays hidden through that
+/// pass's draw and takes its first ease step up from black on the next.
+#[test]
+fn a_module_commits_show_starts_from_the_next_pass() {
+    use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+    let mut world = World::new();
+    world.enter_battle(3, 0);
+    for i in 0..4 {
+        world.actors[i].active = true;
+        world.actors[i].battle.hp = 10;
+    }
+    world.actors[1].battle.render_flag = RENDER_FLAG_HIDDEN;
+    world.actors[1].battle.render_color = 0;
+    world.battle.unhide_sweep[0] = 1 << 1;
+    world.tick_battle_tint_sm(None);
+    assert!(world.battle_body_hidden(1), "the commit's own frame");
+    world.tick_battle_tint_sm(None);
+    assert!(!world.battle_body_hidden(1));
+    assert_eq!(world.actors[1].battle.render_color & 0x3FF, 8);
+    assert_eq!(world.battle.unhide_sweep, [0; 2]);
 }
 
 /// The ghost pass on a pose of the caller's: a bystander inside the near radius

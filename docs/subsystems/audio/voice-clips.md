@@ -47,6 +47,10 @@ channel decoded (`XaClipBank::decode_channel_span`, `read_span_sectors`), kept u
 `LAZY_CLIP_CAP`. The native director reads the disc image (`AudioDirector::set_xa_lazy_source`).
 The play page's director defers the request (`XaStageRequest`) until the page serves it through a
 `play_xa_stage_requests_json` / `play_xa_install_span` round trip over the disc bytes it holds.
+The drive's clock runs from the request on both hosts: the clip that was sounding stops there, and
+the new one plays from where it would stand had its sectors been in hand
+(`AudioSink::await_xa_shout`, `AudioSink::land_awaited_xa`). A request behind it takes the drive
+from it, read or not.
 Per-host wiring:
 [`host-drift.md`](../../tooling/host-drift/decisions-battle-audio.md#the-cast-voice-leg).
 

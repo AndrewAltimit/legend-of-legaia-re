@@ -176,6 +176,7 @@ impl World {
                     ),
                     request: now,
                     issue: None,
+                    read_at: None,
                     starts: [Some(now), None],
                     summon: false,
                     seek: 0,

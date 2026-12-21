@@ -358,7 +358,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // the object (op `0x38`, `4C 48`) turns the drawn mesh
         // about its origin (`World::object_draw_turn_matrices`,
         // folded into the same `field_placement_live_models` on the page).
-        let object_turns = app.session.host.world.object_draw_turn_matrices();
+        let object_turns = app.object_turns();
         // A placed object standing at the hide box does not draw
         // that frame, and draws again the frame a script seats it:
         // retail's case-5 draw reads the actor (`rugi`'s entry
@@ -415,6 +415,21 @@ impl<'m> DrawCtx<'_, 'm> {
             &app.field_placement_color_records,
             app.session.host.world.object_live_models(),
         );
+        // An object whose record turns it to the camera (`+0x12 & 0x380`,
+        // the actor's `+0x52`): its linear part is rebuilt against this
+        // frame's camera. The browser page takes the same kernel through
+        // `field_placement_facing`.
+        let facing_cam = app.part_camera_pose(self.in_world_map, self.cutscene_cam);
+        let object_facing = |model: Mat4, key: Option<&CellKey>| -> Mat4 {
+            key.and_then(|k| {
+                legaia_render_kernels::gte::placed_object_facing_model(
+                    k.view_skip,
+                    &model.to_cols_array(),
+                    facing_cam.as_ref(),
+                )
+            })
+            .map_or(model, |m| Mat4::from_cols_array(&m))
+        };
         let object_cue = |record: Option<usize>| {
             let &(colour, blend) = object_tints.get(&record?)?;
             tint_draw_cue((colour, blend))
@@ -452,7 +467,10 @@ impl<'m> DrawCtx<'_, 'm> {
                 if parked(record) {
                     continue;
                 }
-                let model = &object_moved(model, record);
+                let model = &object_facing(
+                    object_moved(model, record),
+                    app.field_placement_cell_keys.get(di),
+                );
                 if let Some((a, b)) = place_range
                     && !(a..b).contains(&di)
                 {
@@ -480,33 +498,36 @@ impl<'m> DrawCtx<'_, 'm> {
                 // all: the lanes ride the drawn model
                 // (`World::object_morph_draw_slots`) - `vell`'s Bridge
                 // Grass grows as the swapped-in bridge.
-                let swapped = object_swaps
+                let swapped_idx = object_swaps
                     .get(di)
                     .copied()
                     .flatten()
-                    .and_then(|id| app.field_pack_meshes.get(id).copied().flatten())
-                    .and_then(|m| {
-                        store
-                            .field_morph_live
-                            .get(&m)
-                            .or_else(|| store.meshes.get(m))
-                    });
+                    .and_then(|id| app.field_pack_meshes.get(id).copied().flatten());
                 // A placed object whose own morph lanes part from the
                 // slot's shared morph draws its own staged mesh
                 // (`World::object_morph_splits`): retail stages each actor's
-                // lanes onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`).
+                // lanes onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`),
+                // into the model the actor draws now, a swapped-in one
+                // included.
                 let own_morph = if store.field_morph_obj.is_empty() {
                     None
                 } else {
                     // The draw's bind record keys the morph owner.
                     let rec = app.field_placement_records.get(di).copied().flatten();
+                    let drawn = swapped_idx.unwrap_or(*mesh_idx);
                     rec.and_then(|r| u16::try_from(r).ok()).and_then(|rec| {
-                        let sig = store.field_morph_obj.get(&(rec, *mesh_idx))?;
-                        store.field_morph_sig.get(&(*mesh_idx, *sig))
+                        let sig = store.field_morph_obj.get(&(rec, drawn))?;
+                        store.field_morph_sig.get(&(drawn, *sig))
                     })
                 };
-                let mesh = swapped
-                    .or(own_morph)
+                let swapped = swapped_idx.and_then(|m| {
+                    store
+                        .field_morph_live
+                        .get(&m)
+                        .or_else(|| store.meshes.get(m))
+                });
+                let mesh = own_morph
+                    .or(swapped)
                     .or_else(|| store.field_morph_live.get(mesh_idx))
                     .or_else(|| {
                         store
@@ -630,7 +651,10 @@ impl<'m> DrawCtx<'_, 'm> {
                 if parked(record) {
                     continue;
                 }
-                let model = &object_moved(model, record);
+                let model = &object_facing(
+                    object_moved(model, record),
+                    app.field_placement_color_cell_keys.get(di),
+                );
                 if !legaia_engine_world_views::scene_staging::placed_draw_live(
                     app.field_placement_color_window_keys
                         .get(di)
@@ -742,5 +766,19 @@ impl<'m> DrawCtx<'_, 'm> {
                 });
             }
         }
+    }
+}
+
+impl PlayWindowApp {
+    /// This frame's turned placed objects
+    /// (`World::object_draw_turn_matrices`), read afresh at each call.
+    pub(in crate::window) fn object_turns(
+        &self,
+    ) -> std::cell::Ref<'_, std::collections::HashMap<usize, [f32; 16]>> {
+        self.session
+            .host
+            .world
+            .object_draw_turn_matrices_into(&mut self.object_turns.borrow_mut());
+        self.object_turns.borrow()
     }
 }

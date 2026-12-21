@@ -176,7 +176,11 @@ impl World {
         // The frame this pass opened is priced with its node ticks behind it
         // (`World::close_pass_frame_cost`); under the host's census, once the
         // census has counted this tick (`World::close_pass_after_census`).
-        if self.battle.pass_close_after_census && self.battle.pass_frame_cost_due.is_some() {
+        // A pass on a recording's own steps waits for it too: its shadow price
+        // is read against the recording's entry for the same frame.
+        if self.battle.pass_close_after_census
+            && (self.battle.pass_frame_cost_due.is_some() || self.battle.shadow_price_due)
+        {
             self.battle.pass_close_deferred = true;
         } else {
             self.close_pass_frame_cost();
@@ -750,11 +754,17 @@ impl World {
             }
         }
         // Tick the live `4C E1` text balloon (FUN_801DA7F0 handler; see
-        // `legaia_engine_dialog::text_balloon`). The player-engaged flag (`_DAT_8007C364
-        // +0x10 & 0x80000`) is host-substituted by "a dialog engagement is
-        // live"; the cadence is the 60 fps sub-clock step, matching the
-        // narration roller above.
-        let balloon_engaged = self.dialogue_owns_input();
+        // `legaia_engine_dialog::text_balloon`). The handler tests the player's
+        // engaged bit (`_DAT_8007C364 +0x10 & 0x80000`, `0x801DA848..0x801DA860`),
+        // which a talk raises and so does every script record that holds the
+        // player: the place-name plate of a scene whose arrival record runs
+        // (`kor`) ends on its first frame, before it is ever drawn. The cadence
+        // is the 60 fps sub-clock step, matching the narration roller above.
+        //
+        // A pack's cutscene raises its banners while it holds the player, and
+        // they run their length.
+        let balloon_engaged = self.dialogue_owns_input()
+            || !self.expansion.cutscene.locks_player() && self.player_engaged_bit();
         if runs_master_driver && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
             let engaged = balloon_engaged;
             let cadence = self.clock.display_frame_step as i16;
@@ -861,12 +871,6 @@ impl World {
         self.tick_pause_session();
         // A minigame the player can enter must be one the player can leave.
         self.poll_minigame_escape();
-        // Age the minigame effect-part pool. Here rather than in a host's own
-        // frame step: a pool a host owns ages only on that host, and the
-        // fishing splash spent its whole life native-only for exactly that
-        // reason (see [`legaia_engine_minigames::minigame_fx`]). Unconditional, like the ramps
-        // above - a pool with no live part costs a length test.
-        self.minigames.fx.tick(1);
         match self.mode {
             SceneMode::Battle => {
                 // The frame driver's discarded `rand()` draw, once a battle

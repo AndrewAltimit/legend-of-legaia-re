@@ -760,6 +760,18 @@ which restarts an armed clock from its duration and respawns its HUD
 `chitei2` carries a save point (op `49 01`), so a save inside its countdown is
 reachable.
 
+The remaining time is on screen while the clock runs. The tick is the handler
+of an actor `FUN_801D596C` spawns at `(0xC0, 0x10)`, and it ends by drawing
+`M'SS"hh` in the menu numerals over a blue plate (`0x801D30B4..0x801D3190`):
+the minutes blank-padded, seconds and hundredths zero-padded, separator glyphs
+`0xA` and `0xB`, and window style `1` round the `0x50` x `0xC` rect at
+`x + 0x18`. The ink is white at `0x708` vsyncs or more, gold below, red at
+zero. A pass that does not drain the clock does not draw it either, so it goes
+away under a conversation or a warp. The party readout `FUN_801D0D38` looks
+the same actor up by its handler (`FUN_8003CF04`, `0x801D0F28..0x801D0F58`)
+and takes its low row while it lives. Port:
+`engine-screens::field_screens::countdown_clock_draws`, on both hosts.
+
 ### 0x4C nibble-D sub-4 / sub-5 - VRAM STP-bit set/clear
 
 6-byte `[4C, 0xD4|0xD5, x_lo, x_hi, y_lo, y_hi]`: a `(vram_x, vram_y)` origin

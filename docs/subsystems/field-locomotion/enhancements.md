@@ -31,6 +31,12 @@ Each in-between pose is one more posed mesh in the native window's memo. Its key
 
 With the clip keyed, the `town01` walk bench (`cost-ratchet.py`) stays within its count with every clip drawn in between. OR-ing the look bits into the pose key also let a held last frame's bit `1 << 20` land on the look's Z-angle field, so two poses could share a mesh; the page already exports the two halves apart. Over the `izumi` intro's walking NPC clip-vsyncs the stored cursor holds on about seven in ten and the drawn one on almost none; over `town01`'s free-roam wanderers on half, and the drawn one on none.
 
+Two draws never carry a body back. A body a script shows and seats in one
+frame draws at its seat (`Snap::player_hidden`, and an NPC at render scale `0`):
+it stood hidden before, and carried from there it appeared for a frame. And a
+clip cursor never draws past the live one: a clip played once rests a sixteenth
+short of its length, and rounded up to the length it wrapped to its first pose.
+
 ## Action movement (enhancement)
 
 Not retail. `WorldToggles::action_movement` (default off, off under `pin_retail` and `--retail`) swaps the walk controller and its settle for a platformer-style body: momentum, a sprint, a jump with a double jump, a dash, air control, coyote time and jump buffering, with gravity onto the scene's floor levels. It exists for the expansion modes that want a faster, more responsive player (prop hunt, racing, co-op roaming) and as a play enhancement. Off, `World::step_field_locomotion` and `World::step_field_vertical` run exactly the retail-shaped code ([per-frame flow](per-frame-flow.md), [settle and hop](settle-hop.md)); `field_action_movement.rs` pins a digest of the walk over a scripted pad stream, the action buttons included, with and without the vertical settle.

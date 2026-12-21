@@ -2097,6 +2097,13 @@ impl World {
                             {
                                 fx.deal_prong_cells(|| self.next_rand());
                             }
+                            // The retract's last pass clears the attack name
+                            // (`FUN_800319A8(0)` at `0x801F7FC4`).
+                            if phase_in == ticks_a::THEEDER_RETRACT_ARM && ctx.phase != phase_in {
+                                self.casting.module_caption = Some(
+                                    legaia_engine_cast::cast_module_camera::ModuleCaption::Cleared,
+                                );
+                            }
                             self.casting.module_theeder = fx;
                             // Arm 10 stores the root speed `-2` into the
                             // creature record's attack entry and arm 11's pass
@@ -2160,9 +2167,29 @@ impl World {
                             } else {
                                 Vec::new()
                             };
+                            // The Venom the hit leaves follows its roll, which
+                            // the fold takes after this tick: it waits there
+                            // (`CastFxState::module_hit_status`).
+                            let fresh: Vec<u8> = swept
+                                .iter()
+                                .copied()
+                                .filter(|&r| {
+                                    self.casting.pending_cast.is_some()
+                                        && seats[usize::from(r)].flags & ticks_a::GIZAM_STATUS_BIT
+                                            == 0
+                                })
+                                .collect();
                             let out = ticks_a::gizam_tick(&mut ctx, &mut seats, who, |_| None);
                             if !swept.is_empty() && ctx.phase != ticks_a::GIZAM_SWEEP_ARM {
                                 self.face_struck_seats(&swept, map, seat_slot);
+                                for &r in &fresh {
+                                    seats[usize::from(r)].flags &= !ticks_a::GIZAM_STATUS_BIT;
+                                    if let Some(e) = map.engine(r) {
+                                        self.casting
+                                            .module_hit_status
+                                            .push((e, ticks_a::GIZAM_STATUS_BIT));
+                                    }
+                                }
                             }
                             out
                         }
@@ -2403,6 +2430,13 @@ impl World {
                 _ => None,
             }
         };
+        // Freed's attack name goes in its done arm, not on the settle
+        // arm's exit: case `0xFF` opens on `FUN_800319A8(0)`
+        // (`0x801F8310`).
+        if entry == 912 && phase_in == ticks_a::SERU_B_DONE_PHASE {
+            self.casting.module_caption =
+                Some(legaia_engine_cast::cast_module_camera::ModuleCaption::Cleared);
+        }
         if let Some(step) = step {
             run.busy = step == ticks::CastTickStep::Busy;
             run.tick_ported = true;

@@ -232,7 +232,7 @@ rows halved to the 320x224 frame.
   channel adds the state and the cursor. Nothing counts the lineup's age except its idle clips, so
   the seed reads each fighter's clip cursor `+0x68` and step `+0x6A` (found by its seat and idle
   clip, `baka_lineup`), and the replay takes its frame where its own lineup
-  (`baka_fighter::lineup_idle_frame`) is two passes short of them (four vsyncs, two idle frames).
+  (`baka_fighter::lineup_idle_cursor`) is two passes short of them (four vsyncs, two idle frames).
   With one pass each fighter was a frame ahead of the screen: the outlines and shading changed
   with no shift of the whole figure. The two select states read `.9945` and `.9946` exact.
 

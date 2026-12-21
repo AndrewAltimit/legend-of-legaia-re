@@ -16,15 +16,20 @@ impl PlayWindowApp {
     pub(in crate::window) fn field_party_hud_suppressed(&self) -> bool {
         legaia_engine_world_views::world_map_panel_host::field_hud_suppressed(
             &self.session.host.world,
-            self.boot_ui.is_active()
-                || self.menu_runtime.is_open()
-                || self.cutscene.is_some()
-                || self.active_dialog.is_some()
-                // The room screen or a party card owns the frame.
-                || self.netplay.as_ref().is_some_and(|n| {
-                    legaia_engine_netplay::screens::screen_owns_frame(&n.net)
-                }),
+            self.window_panel_owns_frame(),
         )
+    }
+
+    /// A window-side panel with no `World` state behind it owns the frame.
+    fn window_panel_owns_frame(&self) -> bool {
+        self.boot_ui.is_active()
+            || self.menu_runtime.is_open()
+            || self.cutscene.is_some()
+            || self.active_dialog.is_some()
+            // The room screen or a party card owns the frame.
+            || self.netplay.as_ref().is_some_and(|n| {
+                legaia_engine_netplay::screens::screen_owns_frame(&n.net)
+            })
     }
 
     /// Where the player projects on the 240-line stage this frame.
@@ -32,7 +37,7 @@ impl PlayWindowApp {
     /// Retail hands the projection the player object's position with `0x80`
     /// subtracted from Y (`addiu v0,v0,-0x80` at `0x801D0F8C`) - the torso,
     /// not the feet - and the HUD drops to its low row when the result sits
-    /// above stage `y = 0x30`. `None` is retail's own staged-load path, which
+    /// above stage `y = 0x30`. `None` is retail's countdown arm, which
     /// also forces the low row.
     pub(super) fn field_hud_projected_player_y(&self) -> Option<i16> {
         let world = &self.session.host.world;
@@ -46,7 +51,7 @@ impl PlayWindowApp {
         // The band test reads the stage row, which no surface aspect moves:
         // with no surface (headless, minimised) it projects at the stage's
         // own 4:3, as the browser play page's `play_field_hud_project` does,
-        // rather than reporting retail's staged-load `None` (the low row).
+        // rather than reporting retail's countdown `None` (the low row).
         let (sw, sh) = self.win.surface_size();
         let aspect = if sh == 0 {
             4.0 / 3.0
@@ -186,27 +191,42 @@ impl PlayWindowApp {
         }
     }
 
-    /// The field party HUD's two draw halves for this frame, or empty when
-    /// it draws nothing ([`Self::field_party_hud_row`]).
+    /// The field HUD's two draw halves for this frame: the party readout
+    /// when it draws ([`Self::field_party_hud_row`]), then a scripted
+    /// countdown's clock, which has no idle gate.
     pub(in crate::window) fn field_party_hud_draws(
         &self,
         w: u32,
         h: u32,
     ) -> legaia_engine_ui::BattleHudDraws {
-        let Some(y) = self.field_party_hud_row() else {
-            return Default::default();
-        };
-        legaia_engine_screens::field_screens::field_party_hud_draws(
+        let chrome = self.save_menu.as_ref().map(|a| &a.rects);
+        let mut out = self
+            .field_party_hud_row()
+            .map(|y| {
+                legaia_engine_screens::field_screens::field_party_hud_draws(
+                    &self.session.host.world,
+                    &self.font,
+                    legaia_engine_screens::field_screens::FieldHudSources {
+                        chrome,
+                        scrim_src: self.save_menu.as_ref().and_then(|a| a.solid),
+                        solid_src: self.battle_hud_solid_src(),
+                    },
+                    y,
+                    w,
+                    h,
+                )
+            })
+            .unwrap_or_default();
+        let clock = legaia_engine_screens::field_screens::countdown_clock_draws(
             &self.session.host.world,
             &self.font,
-            legaia_engine_screens::field_screens::FieldHudSources {
-                chrome: self.save_menu.as_ref().map(|a| &a.rects),
-                scrim_src: self.save_menu.as_ref().and_then(|a| a.solid),
-                solid_src: self.battle_hud_solid_src(),
-            },
-            y,
+            chrome,
+            self.window_panel_owns_frame(),
             w,
             h,
-        )
+        );
+        out.sprites.extend(clock.sprites);
+        out.text.extend(clock.text);
+        out
     }
 }

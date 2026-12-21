@@ -31,6 +31,7 @@ legaia-engine-minigames.workspace = true
 legaia-engine-mode.workspace = true
 legaia-engine-modes.workspace = true
 legaia-engine-scene.workspace = true
+legaia-engine-screens.workspace = true
 legaia-engine-session.workspace = true
 legaia-engine-system.workspace = true
 legaia-engine-ui.workspace = true

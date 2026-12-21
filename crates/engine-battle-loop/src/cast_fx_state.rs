@@ -29,10 +29,14 @@ pub struct ModulePassMoves {
 
 /// Summon / cast-module / move-FX scene-graph state: the active summon scene, the cast stager and phase bytes, and the move-effect spawns and trails.
 pub struct CastFxState {
-    /// A capture body's store into a monster caster's size class (record
-    /// `+0x1F`, `World::store_caster_reach`), the seat and the class. It lasts
-    /// the fight, as the record's byte does.
-    pub caster_size_store: Option<(u8, u8)>,
+    /// A module's stores into the monster records' size class `+0x1F`, by
+    /// seat: a capture body's into its caster (`World::store_caster_reach`)
+    /// and Iota's arm 9 into the row. They last the fight, as the record's
+    /// byte does.
+    pub size_class_stores: [Option<u8>; 8],
+    /// [`Self::size_class_stores`] as Iota's arm 0 saved it, put back by arm
+    /// `0xB` (`0x801F6B6C..0x801F6B74`, `0x801F7F98`).
+    pub size_class_saved: [Option<u8>; 8],
     /// Active Seru-magic summon scene-graph, while one is playing. Spawned off
     /// the battle-action cast band (or `World::spawn_summon` for the debug
     /// path); ticked each frame through the move VM by `World::tick_summon`
@@ -69,6 +73,9 @@ pub struct CastFxState {
     /// Actor slot a host seated the summon creature at
     /// (`World::seat_summon_actor`); `None` while no creature is out.
     pub summon_actor_slot: Option<u8>,
+    /// The module has let go and its creature waits for the settle state's
+    /// exit to leave the stage (`World::release_summon_past_settle`).
+    pub summon_release_due: bool,
     /// A module's store into the seated creature's per-channel model table
     /// (`*(node + 0x44) + 4 + channel * 4`) as `(channel, object)`: from then
     /// on the channel draws that object rather than its own, as PROT 0932's arm
@@ -143,6 +150,12 @@ pub struct CastFxState {
     /// caster's own seat excepted (`0x801E66B4..0x801E6770`). PROT 0929's
     /// wave divides a roll by three only for a seat on it.
     pub module_group_seats: u8,
+    /// The status bits a module's hit loop ORs into a struck seat's `+0x16E`
+    /// behind its damage call, held until the fold has rolled that damage:
+    /// `(engine seat, bits)`. PROT 0906's Venom (`0x801F749C`, past
+    /// `jal 0x801DD0AC` at `0x801F7370`) written first would weaken the
+    /// defence of the roll that deals it.
+    pub module_hit_status: Vec<(u8, u16)>,
     /// Spell XP the module's own hits have earned ahead of the fold: each
     /// wrapper roll runs the finisher's accrual tail (`0x801DE440`). Banked
     /// once, with the level check, when the cast folds or its fold is waived.
@@ -753,6 +766,7 @@ impl CastFxState {
             effect_pool: None,
             summon_stager: None,
             summon_actor_slot: None,
+            summon_release_due: false,
             creature_channel_object: None,
             summon_body_radius: None,
             summon_hp_word: None,
@@ -769,6 +783,7 @@ impl CastFxState {
             module_ctx_278: 0,
             module_skips_fold: false,
             module_group_seats: 0,
+            module_hit_status: Vec::new(),
             module_hit_xp: 0,
             pending_level_check: None,
             spore_gas_beat: Default::default(),
@@ -874,7 +889,8 @@ impl CastFxState {
             module_bump_deferred: 0,
             module_held_moves: None,
             caster_stages: None,
-            caster_size_store: None,
+            size_class_stores: [None; 8],
+            size_class_saved: [None; 8],
             pending_move_fx_spawn: None,
             active_move_fx: None,
             active_action_fx: Vec::new(),
@@ -911,6 +927,12 @@ pub struct SidebandTurnPasses {
     /// The start tick of the pass whose transfer SM issued that slot's read
     /// (the pass after the request's), once it has started.
     pub issue: Option<u64>,
+    /// The start tick of the frame the read's commands go out in, the pass
+    /// behind [`Self::issue`]'s: two `--cd-trace` recordings send `CdlSetloc`
+    /// `28_000` cycles into the second frame to leave `0x51`, where the walk
+    /// names the first. What the frame cost reads; the walk itself counts
+    /// from `issue`.
+    pub read_at: Option<u64>,
     /// The start ticks of the last two passes, newest first.
     pub starts: [Option<u64>; 2],
     /// A summon invoke's seed (`0x32`), stepped at the end of each pass.

@@ -499,6 +499,17 @@ impl ScriptGate {
             || self.face.is_some()
     }
 
+    /// Whether the record is parked on an op addressed to another actor (the
+    /// opcode's `0x80` form, its target byte behind it). The record reaches
+    /// such an op on the pass a wait runs out ([`arrival_frame_pc`]) or the
+    /// actor lands, so the gate names the pass, and the replay's passes just
+    /// ahead of it are retail's. A wait holds its PC for many:
+    /// `concnow_field_door_hop_displayed` waits on the camera (`0x4A`), and its
+    /// replay's walkers arrive passes after retail's have.
+    pub fn waits_on_another_actor(&self) -> bool {
+        self.op & 0x80 != 0 && self.op & 0x7F >= 0x20
+    }
+
     /// The per-tick resume drive both seeds run: start the gate's record
     /// when no engine context runs it ([`resume_record`]), at
     /// [`SCRIPT_RESUME_TICK`] - or earlier, on the first tick the engine's
@@ -1629,6 +1640,17 @@ mod tests {
         // A walk wait behind a wait parks for the walk.
         let body = [0x4A, 0x0A, 0x00, 0xB3, 0x24, 0x0A];
         assert!(!arrival_frame_pc(&body, 3));
+    }
+
+    #[test]
+    fn a_gate_on_a_cross_context_op_names_its_pass() {
+        let on = |s: &str| {
+            ScriptGate::from_env(s)
+                .expect("gate")
+                .waits_on_another_actor()
+        };
+        assert!(on("90:a32c7f7f:6341:0:163"));
+        assert!(!on("93:4c534624:279:3:74"), "a camera wait");
     }
 
     #[test]

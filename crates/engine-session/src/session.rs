@@ -723,6 +723,27 @@ mod tests {
         assert!(!s.field_menu_is_open());
     }
 
+    /// The naming prompt's cues leave the world's queue on the tick that
+    /// raised them: the field frame that drains the ring runs on around the
+    /// prompt. The prompt's tick used to return ahead of the routing, so the
+    /// whole screen was silent on both hosts.
+    #[test]
+    fn the_naming_prompt_sounds_its_cues_as_it_runs() {
+        use legaia_engine_system::sound_state::SfxRingOp;
+        let mut s = headless_session();
+        s.host.world.open_sfx_ring_tap();
+        s.host.world.open_name_entry(0);
+        let up = legaia_engine_system::pad::PadButton::Up.mask();
+        assert!(s.step_name_entry_frame(up));
+        assert_eq!(
+            s.host.world.take_sfx_ring_tap(),
+            [SfxRingOp::Push(0x21)],
+            "the hand's step"
+        );
+        assert!(s.step_name_entry_frame(0));
+        assert!(s.host.world.take_sfx_ring_tap().is_empty());
+    }
+
     /// Every claimed tick is a vsync on the play clock while the mode word
     /// counts - a host screen (the pause menu, the title) included - and
     /// none is under the boot `READ` mode, whose flag word has no `0x800`.

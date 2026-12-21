@@ -330,13 +330,19 @@ fn popup_square_at(
 ///
 /// `view` is the frame's battle matrix
 /// ([`legaia_render_kernels::gte::FieldGteView::from_battle_pose`]). Returns
-/// the rect `(left, top, right, bottom)` and the square's view-space `Z`;
-/// `None` at or behind the eye.
+/// the rect `(left, top, right, bottom)` and the square's view-space `Z`.
+///
+/// An anchor at or behind the eye is projected like any other: neither
+/// `FUN_800195A8` nor its caller tests the depth. The divide saturates, the
+/// near arm ([`vr::popup_near_square`]) squares the corner it lands on and
+/// the layout's clamps stand the numeral in the screen's top-left corner
+/// (Blazing Slash's close-up of Gi, his victim behind the camera). The float
+/// square of the clean picture leaves such a numeral out.
 pub fn popup_square_gte(
     view: &legaia_render_kernels::gte::FieldGteView,
     anchor: [i32; 3],
     half: i32,
-) -> Option<((i32, i32, i32, i32), i32)> {
+) -> ((i32, i32, i32, i32), i32) {
     use legaia_render_kernels::gte::GteVec3;
     let half = half.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
     let c = legaia_render_kernels::billboard::project_billboard(
@@ -351,15 +357,12 @@ pub fn popup_square_gte(
         view.ofy,
         vr::BATTLE_OT_SHIFT,
     );
-    if c.behind {
-        return None;
-    }
     let (left, top) = c.xy[0];
     let (right, bottom) = c.xy[3];
-    Some((
+    (
         (left.into(), top.into(), right.into(), bottom.into()),
         i32::from(c.view_z),
-    ))
+    )
 }
 
 /// One landed hit's numeral, `age` frames after its push, as retail's
@@ -393,7 +396,7 @@ pub fn popup_value_cells_at_step(
     }
     let (anchor, half) = vr::popup_anchor_at_step(trio.map(|v| v as i32), age, step);
     let square = match gte {
-        Some(view) => popup_square_gte(view, anchor, half),
+        Some(view) => Some(popup_square_gte(view, anchor, half)),
         None => popup_square(vp, world_scale, anchor, half),
     };
     let Some((rect, sz)) = square else {
@@ -525,10 +528,14 @@ mod tests {
             ofx: 160,
             ofy: 114,
         };
-        let (rect, sz) = super::popup_square_gte(&view, [1, 0, 1024], 16).unwrap();
+        let (rect, sz) = super::popup_square_gte(&view, [1, 0, 1024], 16);
         assert_eq!(rect, (156, 110, 164, 118));
         assert_eq!(sz, 1024);
-        assert!(super::popup_square_gte(&view, [0, 0, -4], 16).is_none());
+        // Behind the eye the divide saturates and the clamps take over.
+        let (rect, sz) = super::popup_square_gte(&view, [-200, -200, -4], 16);
+        let near = vr::popup_near_square(rect, vr::popup_ot_depth(sz));
+        let cells = vr::popup_cells(28, near, 0x80);
+        assert_eq!((cells[0].x, cells[0].y), (17, vr::RESTING_TOP_Y));
     }
 
     use super::*;

@@ -105,6 +105,8 @@ navigation logic depends on the GPU backend.
   from each host's `Mapping::prompt_label`).
 - `muscle_dome_hud` - the PROT 0977 arena overlay's HUD primitive layer: a
   table-driven textured-Gouraud-quad emitter plus the decimal readout on it.
+- `countdown_clock` - the scripted countdown's clock (`FUN_801D2EBC`'s draw
+  tail): minutes, seconds and hundredths at the top right of the stage.
 - `dialog_reading_box` - the field dialog reading box's text rows: the draw
   half of `engine-dialog::dialog_window`'s row window, scroll and typing reveal.
 - `incense_notice_box` / `tile_board_prompt` - the Incense wear-off notice
@@ -159,10 +161,6 @@ Several modules are not UI at all but live here for the same structural reason -
 they are wgpu-free draw kernels both hosts must share, and this crate is the
 shared leaf:
 
-- `minigame_fx` - the draw builder for `engine-minigames::minigame_fx`'s effect-part pool and
-  for the dance run's own sprite-part emits: one placeholder-cell
-  materialisation, so a part looks the same on the native HUD, the play
-  page's overlay and the minigames page's canvas.
 - `boot_logos` - the publisher-logo boot pass's stage-into-surface fit, so
   the native `--boot-ui` chain and the play page's own logo stage letterbox
   retail's 640x480 quads identically.

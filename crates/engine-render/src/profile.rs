@@ -167,7 +167,13 @@ fn print_alloc_sites() {
     }
     let mut rows: Vec<_> = by_site.into_iter().collect();
     rows.sort_by_key(|r| std::cmp::Reverse(r.1));
-    for (site, n) in rows.into_iter().take(120) {
+    // Two full counts are diffed against each other, so neither is cut.
+    let shown = if SITE_SAMPLE.load(Ordering::Relaxed) == 1 {
+        rows.len()
+    } else {
+        120
+    };
+    for (site, n) in rows.into_iter().take(shown) {
         eprintln!(
             "[alloc-site] {:7} {site}",
             n * SITE_SAMPLE.load(Ordering::Relaxed)

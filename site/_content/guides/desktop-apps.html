@@ -88,6 +88,7 @@
 <section class="doc-section" id="port">
   <h2>The game</h2>
   <p>This section covers the launcher, the controls and the settings panel. <a href="playing-and-viewing.html">Playing and viewing</a> is the full reference for every key, option and command-line flag.</p>
+  <p>You can play with a <a href="playing-and-viewing.html#controller">controller</a> or a keyboard. Common USB and Bluetooth controllers work without setup in the launcher, the game and Explorer.</p>
   <figure class="screenshot">
     <img src="../img/desktop/port-town.jpg" width="960" height="720" alt="The native port in Rim Elm: Vahn on the village path between a house, the windmill and the Genesis Tree" loading="lazy">
     <figcaption>Rim Elm in the desktop game.</figcaption>
@@ -328,6 +329,7 @@
     <dt><code>legaia-input.toml</code></dt><dd>Keys and buttons.</dd>
     <dt><code>legaia-engine-game.log</code></dt><dd>The log of the last game started from the launcher.</dd>
   </dl>
+  <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. It is safe to delete; the next start builds it again.</p>
   <p>If you run <code>play-window</code> from a terminal, it keeps the first three in the current directory. Run it from the same directory each time, or pass <code>--save-dir</code>.</p>
   <h4 id="port-memory-card">Saves from another emulator</h4>
   <p>Drop the emulator's memory card (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, <code>.gme</code> or <code>.mcs</code>) on the launcher, or right-click <em>Saves folder</em> and choose it. The launcher shows the card and how many Legend of Legaia saves it has (<em>Card 2: epsxe000.mcr, 3 saves</em>). In the game it is card 2 on the load and save screens, and the game saves to the same file.</p>
@@ -349,7 +351,7 @@
 
 <section class="doc-section" id="explorer">
   <h2>Legaia Explorer</h2>
-  <p>Explorer shows what is on your disc and exports it: textures, models, characters, monsters, music, movies and text. It can also extract the whole disc and start the game.</p>
+  <p>Explorer shows what is on your disc and exports it: textures, models, characters, monsters, the people of every town, music, movies and text. It can also extract the whole disc and start the game.</p>
 
   <h3 id="explorer-open">Opening your disc</h3>
   <figure class="screenshot">
@@ -393,9 +395,14 @@
       <figcaption><em>3D model</em>: drag to turn the model and scroll to zoom. <em>scene</em> uses the textures the game uses.</figcaption>
     </figure>
   </div>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-map.jpg" width="1280" height="820" alt="The Map tab on a Rim Elm entry: the village inside its wall with the beach in front, the hilltop and the rooms of its houses beside it, seen from above" loading="lazy">
+    <figcaption><em>Map</em>: Rim Elm, with the insides of its houses beside the village as the game keeps them.</figcaption>
+  </figure>
   <dl class="kv terms">
     <dt>Textures</dt><dd><p>Export one image or all of them as PNG. <em>Fit</em> shows the whole image, <kbd>Ctrl</kbd> + scroll zooms, dragging moves it, and the pointer shows the position of the pixel.</p><p>Many textures have several palettes. If an image looks like static, try other positions of the palette slider.</p></dd>
     <dt>3D model</dt><dd><p>Export as OBJ or as a textured glTF (<code>.glb</code>), which Blender opens directly. The model has the game's own shading, or no texture and a viewer light.</p><p>Most scene models use textures from another entry of their scene. Turn on <em>scene</em> to load those.</p></dd>
+    <dt>Map</dt><dd>The whole place the entry belongs to, put together as in the game and seen from above. Drag to turn it, drag with the right button (or hold <kbd>Shift</kbd>) to move, and scroll to zoom. Export the place as a textured <code>.glb</code>. The people are not in it.</dd>
     <dt>Audio</dt><dd>Play the samples of a sound bank one by one, or play a music sequence through a bank you choose. Export as WAV.</dd>
     <dt>Text</dt><dd><p>Shows a scene's dialog and other messages. <em>Find</em> keeps the lines with the words you type, <em>Copy</em> copies the lines shown, and you can export them as text. Item names are written out; clear <em>Item names</em> to see the codes that a language pack uses.</p><p>The dialog and character scripts of a place are in its <em>Scene textures and models</em> entry. Its <em>Maps and scripts</em> entries have a button that opens it.</p></dd>
     <dt>Script</dt><dd>The scene's event scripts, for modders (<a href="#explorer-script">below</a>).</dd>
@@ -418,7 +425,14 @@
     <img src="../img/desktop/explorer-actors.jpg" width="1280" height="800" alt="The Characters &amp; monsters view: the party and monster lists on the left, Vahn in battle form partway through his Pyro Pummel art on the right, with the equipment pickers, the clip picker and the frame slider" loading="lazy">
     <figcaption>Vahn in battle form, partway through an art. The equipment, clip and frame controls are on the right.</figcaption>
   </figure>
-  <p>Choose a party member to see the battle model with the equipment you select, or choose a monster from the list (<code>Gimard Lv2</code>, with its element). Every battle animation plays at game speed or one frame at a time, including every Tactical Art of Vahn, Noa and Gala by name. <em>Export glTF</em> writes the animated model. On a narrow window the five equipment menus fold under one <em>Equipment</em> line; click it to open them.</p>
+  <p>Choose a party member to see the battle model with the equipment you select, or choose a monster from the list (<code>Gimard Lv2</code>, with its element). Above a monster stand its stats as it fights with them, its Exp and Gold, what it drops, what the Evil God Icon steals from it and the magic it casts. The search over the list finds those too: type <code>Healing Leaf</code> to see who drops one. Every battle animation plays at game speed or one frame at a time, including every Tactical Art of Vahn, Noa and Gala by name. <em>Export glTF</em> writes the animated model. On a narrow window the five equipment menus fold under one <em>Equipment</em> line; click it to open them.</p>
+
+  <h3 id="explorer-people">People</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-people.jpg" width="1280" height="820" alt="The People list for Rim Elm: townspeople listed by the first thing each says, Mei's model on the right, and what she says under it" loading="lazy">
+    <figcaption>The people of Rim Elm. A row is the first thing that person says.</figcaption>
+  </figure>
+  <p>Click <em>People</em> beside <em>Monsters</em> and choose a place to see everyone who stands in it, including those the story brings in later. Most of them have no name in the game, so each row is the first thing that person says; the search finds anyone by any words they say. Under the model is the whole conversation: what they say at each point of the story, the choices you can pick, and what happens when you talk again. <em>Export .glb</em> writes the model with its animations. The <a href="../npcs.html">NPCs page</a> shows the same people in the browser.</p>
 
   <h3 id="explorer-media">Music and movies</h3>
   <figure class="screenshot">

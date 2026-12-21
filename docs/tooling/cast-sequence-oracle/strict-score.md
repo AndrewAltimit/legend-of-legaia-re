@@ -200,7 +200,8 @@ combination of them. The
 [grounded table](../../subsystems/battle-stage-camera/frame-cost-grounded.md#the-grounded-table)'s
 price of the census rides beside them whichever pricing the push takes: `p_grounded` in hblanks,
 `g_terms` its terms in cycles (`grounded_cost::GroundedTerms::columns`) and `g_world` the world's
-counts behind them (the seated actors, party seats, live parts, HUD packets and walker branches),
+counts behind them (the seated actors, party seats, live parts, HUD packets and walker branches,
+and last the standing seats, the drawn ones and the parts the frame opened on),
 with the census's own (`g_census`: the leaves' path cycles, the groups, the draws' and decodes'
 cycles) in `units.csv`. Paired with the retail interpreter's parts of the same frame
 (`retail-exec battle-cost --mode parts` on the film's library state, or on a state `LEGAIA_RAM_AT`

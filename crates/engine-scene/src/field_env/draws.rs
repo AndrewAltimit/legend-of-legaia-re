@@ -103,8 +103,12 @@ pub struct EnvDraw {
     /// rejected they left the window black where retail shows the sky.
     // REF: FUN_80020F88, FUN_8001ADA4
     pub near_reject_exempt: bool,
-    /// The **camera-facing** bits of a terrain / decoration cell's record
-    /// flags (`+0x12 & 0x380`; `0` for a placed object). The decoration pass
+    /// The **camera-facing** bits of the record's flags (`+0x12 & 0x380`).
+    /// On a placed object they ride in the actor's `+0x52` and the render
+    /// dispatcher turns the object
+    /// (`legaia_render_kernels::gte::placed_object_facing_model`:
+    /// `doman`'s light in the tube, `0x180`). On a terrain / decoration
+    /// cell the decoration pass
     /// `FUN_801F7088` tests them at `0x801F770C..0x801F779C`: set, it rebuilds
     /// the cell's matrix from the base matrix and the camera rotation with
     /// the flagged axes left out (`0x80` pitch, `0x100` yaw, `0x200` roll),

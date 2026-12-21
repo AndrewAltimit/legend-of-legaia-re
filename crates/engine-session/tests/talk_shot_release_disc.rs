@@ -97,11 +97,18 @@ const TALKS: &[(&str, u8)] = &[
 /// follow camera stayed frozen on the last of them after the talk.
 const UNAPPLIED: &[(&str, u8)] = &[("bubu1", 22), ("koin4", 1)];
 
+/// The most frames a talk may show the preset easing out, over its shots.
+const LEAD_OUT_MAX: u32 = 40;
+
 #[derive(Debug, Default)]
 struct Outcome {
     staged: bool,
-    /// Frames a talk-owned shot framed differently under the `Far` preset.
+    /// Frames a talk-owned shot framed differently under the `Far` preset,
+    /// past the preset's way out of it.
     knob_leaks: u32,
+    /// How many frames the preset took to ease out of a shot that
+    /// goes on from the follow pose (`Camera::knob_blend`).
+    lead_out: u32,
     talk_ended: bool,
     /// The latch survived the talk's end and a walk.
     frozen_after_walk: bool,
@@ -151,7 +158,11 @@ fn run_talk(extracted: &std::path::Path, scene: &str, slot: u8) -> Option<Outcom
             if let (Some(a), Some(b)) = (far, ret)
                 && a.eye() != b.eye()
             {
-                out.knob_leaks += 1;
+                if s.camera.knob_blend > 0 {
+                    out.lead_out += 1;
+                } else {
+                    out.knob_leaks += 1;
+                }
             }
         }
         let pad = if busy && t % 8 == 0 {
@@ -200,7 +211,7 @@ fn talk_shots_hold_and_release() {
         if UNAPPLIED.contains(&(scene, slot)) && o.staged && o.talk_ended {
             unapplied_seen.push((scene, slot));
         }
-        if o.knob_leaks > 0 || o.frozen_after_walk {
+        if o.knob_leaks > 0 || o.lead_out > LEAD_OUT_MAX || o.frozen_after_walk {
             bad.push((scene, slot, o));
         }
     }

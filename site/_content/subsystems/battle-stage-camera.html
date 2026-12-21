@@ -317,7 +317,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
 
   <h3 id="the-frame-step">Frame step</h3>
   <p>The frame driver measures the cost of each frame and converts it into a <strong>frame step</strong> of one to four vsyncs (usually two, or three or four in heavy summon close-ups). The action state machine, the camera walker, effect waits and root motion all scale by the step. The driver keeps the costs of the last sixteen frames in a ring buffer and takes the step from the highest of them.</p>
-  <p>A step computed on one pass applies to the next. The first frame of an expensive draw therefore still runs at the previous, shorter step (<a href="battle-frame-cost.html#steps-in-casts">example</a>).</p>
+  <p>A step computed on one pass applies to the next. The first frame of an expensive draw therefore still runs at the previous, shorter step (<a href="battle-frame-cost-case-notes.html#steps-in-casts">example</a>).</p>
   <p>By default the port uses retail&rsquo;s cadence: the whole battle pass runs once per frame, at the default step of two, and every counter is tested once per pass and reduced by the step. The <em>Retail battle cadence</em> toggle (<code>WorldToggles::battle_sm_frame_cadence</code>, see <a href="engine.html#fidelity">engine</a>) turns this off. The battle then steps every vsync and its timers are reduced by one. In retail&rsquo;s battle captures, the cadence matches retail&rsquo;s frame on at least as many states as the per-vsync pass, with the largest gain in summon close-ups.</p>
 
   <h3 id="a-frames-span">Frame span</h3>

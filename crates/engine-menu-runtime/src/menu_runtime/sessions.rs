@@ -201,6 +201,8 @@ impl MenuRuntime {
     pub fn open_shop(&mut self, session: ShopSession) {
         self.shop_session = Some(session);
         self.shop_slides.reset();
+        self.shop_buy_row = 0;
+        self.shop_root_row = 0;
         // A direct open (tooling / tests) skips the field fade and the load
         // hold; the merchant path (`open_shop_menu`) runs them.
         self.shop_age = SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN;
@@ -213,6 +215,8 @@ impl MenuRuntime {
     pub fn open_shop_menu(&mut self, session: ShopSession) {
         self.shop_session = Some(session);
         self.shop_slides.reset();
+        self.shop_buy_row = 0;
+        self.shop_root_row = 0;
         self.shop_age = 0;
         self.shop_close_resumed = false;
         self.trade_session = None;
@@ -229,6 +233,8 @@ impl MenuRuntime {
     pub fn open_shop_buy(&mut self, session: ShopSession) {
         self.shop_session = Some(session);
         self.shop_slides.reset();
+        self.shop_buy_row = 0;
+        self.shop_root_row = 0;
         // A direct open (tooling / tests) skips the field fade and the load
         // hold; the merchant path (`open_shop_menu`) runs them.
         self.shop_age = SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN;
@@ -325,6 +331,8 @@ impl MenuRuntime {
         session: legaia_engine_minigames::prize_exchange::PrizeExchangeSession,
     ) {
         self.prize_session = Some(session);
+        self.prize_closing = None;
+        self.shop_slides.reset();
         self.shop_age = 0;
         self.shop_close_resumed = false;
     }

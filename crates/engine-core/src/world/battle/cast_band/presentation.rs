@@ -217,12 +217,13 @@ impl World {
             }
             self.fire_arm_calls(&pres, entry, body, phase_in, phase_out, finished);
         }
-        let rest = if phase_out != phase_in || finished {
-            self.casting.module_cam.countdown.1
+        let (rest, ticked) = if phase_out != phase_in || finished {
+            let rest = self.casting.module_cam.countdown.1;
+            (rest, self.battle_frame_step().saturating_sub(1 + rest))
         } else {
-            0
+            (0, 0)
         };
-        self.casting.finish_cast_wash_tick(rest);
+        self.casting.finish_cast_wash_tick(rest, ticked);
     }
 
     /// One arm's calls for this tick ([`Self::fire_cast_presentation`]).
@@ -593,11 +594,11 @@ impl World {
                     // (`ModulePresentation::finish_cast_wash_tick`): the
                     // decode folds the step at one vsync, which left
                     // Genocidal Cannon's stars three lines under retail's
-                    // from arm 1 to the cast's end.
-                    let v = if entry == 963
-                        && field == 0x27A
-                        && s.va
-                            == legaia_engine_cast::cast_module_camera::GENOCIDAL_CANNON_WASH_ARM_STORE
+                    // from arm 1 to the cast's end, and Doomsday's whole ramp
+                    // under its starfield `step - 1` short.
+                    let v = if field == 0x27A
+                        && legaia_engine_cast::cast_module_camera::WASH_ARM_STEP_STORES
+                            .contains(&(entry, s.va))
                     {
                         let step = self.battle_frame_step().max(1);
                         self.casting.module_pres.wash_pass_vsyncs = step;
@@ -727,6 +728,9 @@ impl World {
     /// (`BattleState::frame_start_ticks`): the same vsync of the frame two
     /// back, or that frame's last when it ran shorter.
     pub fn cast_frame_persist_vsyncs(&self) -> u64 {
+        if let Some(fight) = self.baka_wash_fight() {
+            return 2 * fight.frame_span_vsyncs();
+        }
         let t = self.clock.display_frames;
         match self.battle.frame_start_ticks {
             [Some(s0), Some(s1), Some(s2)] if s2 < s1 && s1 <= s0 && s0 <= t => {
@@ -750,7 +754,10 @@ impl World {
     pub fn cast_armed_wash_prim(&self) -> Option<legaia_render_kernels::screen_prim::ScreenPrim> {
         use legaia_render_kernels::screen_prim::{CornerDepth, ScreenPrim, fade_prim};
         let rgb = self.cast_armed_wash()?;
-        let step = u32::from(self.module_frame_step());
+        let step = match self.baka_wash_fight() {
+            Some(fight) => fight.running_step(),
+            None => u32::from(self.module_frame_step()),
+        };
         let scaled = |shift: u32| (((rgb >> shift) & 0xFF) * step).min(0xFF);
         let word = scaled(16) << 16 | scaled(8) << 8 | scaled(0);
         // The drain links it at `otlen - 1` after the dispatchers' tail has
@@ -770,7 +777,13 @@ impl World {
     /// if any: the colour the drain `FUN_80046978` would subtract in
     /// the farthest bucket before the frame draws ([`Self::cast_wash_prims`]
     /// says why no host composites it).
+    ///
+    /// The Baka Fighter cabinet arms the same wash from its own epilogue, so
+    /// a secret challenger's zooming line leaves a trail.
     pub fn cast_armed_wash(&self) -> Option<u32> {
+        if let Some(fight) = self.baka_wash_fight() {
+            return fight.cabinet_frame().wash;
+        }
         if self.cast_module_resident()
             && let Some(rgb) = self.casting.module_pres.armed_wash
         {
@@ -787,10 +800,21 @@ impl World {
     /// `ctx[+0x243] == 2`, under which the tint pass arms the wash once the
     /// backdrop has faded out ([`ART_WASH_RGB`]).
     pub fn battle_frame_ring_keep(&self) -> bool {
-        self.cast_module_resident()
+        self.baka_wash_fight().is_some()
+            || self.cast_module_resident()
             || (self.mode == SceneMode::Battle
                 && self.battle_ctx.gauge_rearm_latch == 2
                 && !Self::art_wash_probe_off())
+    }
+
+    /// The duel while a secret rung is up, whose cabinet arms the wash
+    /// (`FUN_801CF388`, `0x801D21AC..0x801D21C8`).
+    fn baka_wash_fight(&self) -> Option<&legaia_engine_minigames::baka_fighter::BakaFight> {
+        use legaia_engine_minigames::baka_cabinet::SecretOpponent;
+        let fight = self.minigames.baka_fighter.as_ref()?;
+        (self.mode == SceneMode::BakaFighter
+            && fight.cabinet().secret_opponent() != SecretOpponent::None)
+            .then_some(fight)
     }
 
     /// `LEGAIA_DIAG_NO_ART_WASH=1` (a probe) leaves the tint pass's wash

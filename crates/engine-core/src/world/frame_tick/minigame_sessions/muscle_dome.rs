@@ -335,10 +335,17 @@ impl World {
         self.minigames.muscle_contest = None;
         self.restore_muscle_saved_party();
         self.minigames.muscle_settlement = Some(out);
-        self.minigames.casino_coins = legaia_engine_minigames::muscle_dome::credit_casino_coins(
-            self.minigames.casino_coins,
-            out.score,
-        );
+        // The hub keeps its running tally in the winnings word itself
+        // (`_DAT_80084440`), and the shared exit at the end of this function
+        // is what banks it. A contest no door opened has no exit to run, so
+        // its tally is credited here.
+        self.minigames.winnings = out.score.max(0) as u32;
+        if self.minigames.scene_backup.is_none() {
+            self.minigames.casino_coins = legaia_engine_minigames::muscle_dome::credit_casino_coins(
+                self.minigames.casino_coins,
+                out.score,
+            );
+        }
         if out.set_continue_flag {
             self.system_flag_set(legaia_engine_minigames::muscle_dome::CONTEST_CONTINUE_FLAG);
         } else {
@@ -366,9 +373,8 @@ impl World {
         // The settlement ends in the shared minigame exit (`jal 0x80026018`
         // at `0x801D1160`):
         // a door-entered contest closes its round trip here, the departure
-        // scene and the field-back load with it, however the contest ended.
-        // The coin credit above is that exit's, so the round trip banks no
-        // second tally (the dome never writes the winnings accumulator).
+        // scene, the coin credit and the field-back load with it, however the
+        // contest ended.
         self.close_minigame_round_trip();
         Some(out)
     }

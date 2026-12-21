@@ -94,6 +94,18 @@ body.play-drop-hover .play-shell { outline: 2px dashed var(--accent, #d8b04a); o
 }
 
 /* Stage: the canvas column, full width (the panels live in the dock above it). */
+/* Before the first picture: what the page shows once a disc is in. */
+.play-preview {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.25rem; align-items: center;
+  border: 1px solid var(--border); background: var(--bg-card); padding: 1rem;
+}
+.play-preview img { width: 100%; height: auto; display: block; }
+.play-preview h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.play-preview ol { margin: 0 0 0.75rem; padding-left: 1.4rem; list-style: decimal; }
+.play-preview li { margin-bottom: 0.5rem; }
+.play-preview p { margin: 0; color: var(--text-dim); font-size: 0.85rem; }
+.play-preview:has(~ .play-stage[style*="grid"]), body.play-embedded .play-preview { display: none; }
+@media (max-width: 720px) { .play-preview { grid-template-columns: 1fr; } }
 .play-stage { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: start; }
 /* The canvas column scrolls with the page: the cheats, battle tools and
    button rows under the canvas sit in the same column, and a column pinned
@@ -159,6 +171,11 @@ body.play-embedded.xw-preview .play-screen, body.play-embedded.xw-preview .play-
   scroll-margin-top: calc(var(--topbar-h) - 22px);
 }
 .play-canvas:focus { border-color: var(--accent); }
+/* While the picture holds the controls, a finger on it or on the pad plays: it
+   neither scrolls the page nor zooms it on a double tap, so a thumb that
+   misses a button does not move the game away. A tap outside gives the page
+   its scrolling back. */
+.play-canvas-wrap:focus-within, .play-screen:fullscreen { touch-action: none; }
 .play-focus-veil {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(4, 6, 12, 0.72); color: var(--text); cursor: pointer;
@@ -223,9 +240,9 @@ body.xw-preview .touch-pad { display: none; }
    of its own (below) they keep its top corners. */
 @supports (width: 1cqw) {
   .touch-pad { container-type: size; }
-  .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-shoulder { top: auto; }
-  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-l1, .tp-l2) { bottom: calc(5% + clamp(96px, 24cqw, 170px) * var(--tp-scale, 1) + 8px); transform-origin: left bottom; }
-  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) * var(--tp-scale, 1) + 8px); transform-origin: right bottom; }
+  .play-canvas-wrap:not(.pad-band, .pad-room) > .touch-pad .tp-shoulder { top: auto; }
+  .play-canvas-wrap:not(.pad-band, .pad-room) > .touch-pad :is(.tp-l1, .tp-l2) { bottom: calc(5% + clamp(96px, 24cqw, 170px) * var(--tp-scale, 1) + 8px); transform-origin: left bottom; }
+  .play-canvas-wrap:not(.pad-band, .pad-room) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) * var(--tp-scale, 1) + 8px); transform-origin: right bottom; }
 }
 /* A phone on its side leaves room beside the picture; the pad reaches out into
    it, off the scene, SELECT and START to its top corners. */
@@ -286,8 +303,9 @@ body.xw-preview .touch-pad { display: none; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-r2 { right: 4px; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-r1 { right: calc(10px + (var(--tp-col) - 6px) / 2); }
 }
-/* Fullscreen keeps the picture 4:3 in the middle of the screen, so the title's
-   pad goes where the letterbox is: down both sides on a wide landscape screen
+/* Fullscreen keeps the picture's shape in the middle of the screen, so the
+   title's pad, and any screen's once the letterbox has room for it (`pad-room`,
+   measured by `syncPadRoom`), goes where the letterbox is: down both sides on a wide landscape screen
    (shoulders at the top, START / SELECT under the right pair, D-pad and face
    buttons at the foot), into the band under the picture on a tall portrait
    one. A screen near 4:3 has no letterbox to give, and keeps the pad over it. */
@@ -298,15 +316,15 @@ body.xw-preview .touch-pad { display: none; }
   --fs-col: min(170px, calc(var(--fs-side) - 16px));
 }
 @media (min-aspect-ratio: 2/1) {
-  .play-screen:fullscreen .pad-band > .touch-pad { left: calc(-1 * var(--fs-side)); right: calc(-1 * var(--fs-side)); }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-dpad { left: 8px; width: var(--fs-col); }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-face { right: 8px; width: var(--fs-col); }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-shoulder { width: calc((var(--fs-col) - 8px) / 2); }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-l2 { left: 8px; }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-l1 { left: calc(16px + (var(--fs-col) - 8px) / 2); }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-r2 { right: 8px; }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-r1 { right: calc(16px + (var(--fs-col) - 8px) / 2); }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-middle {
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad { left: calc(-1 * var(--fs-side)); right: calc(-1 * var(--fs-side)); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-dpad { left: 8px; width: var(--fs-col); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-face { right: 8px; width: var(--fs-col); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-shoulder { width: calc((var(--fs-col) - 8px) / 2); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-l2 { left: 8px; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-l1 { left: calc(16px + (var(--fs-col) - 8px) / 2); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-r2 { right: 8px; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-r1 { right: calc(16px + (var(--fs-col) - 8px) / 2); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-middle {
     left: auto; right: 8px; width: var(--fs-col); transform: none;
     bottom: auto; top: calc(3% + 48px); justify-content: center; }
 }
@@ -324,10 +342,10 @@ body.xw-preview .touch-pad { display: none; }
     flex-direction: column; align-items: stretch; gap: 6px; }
 }
 @media (max-aspect-ratio: 3/5) {
-  .play-screen:fullscreen .pad-band > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-face { width: 152px; bottom: 3%; }
-  .play-screen:fullscreen .pad-band > .touch-pad .tp-middle { bottom: auto; top: 3%; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-middle { bottom: auto; top: 3%; }
 }
 body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
 /* The picture takes the frame's own shape: the workbench's view is as wide
@@ -610,6 +628,7 @@ div.play-vis-head { cursor: default; }
   margin-top: 0.45rem; line-height: 1.55; word-break: break-word;
 }
 .play-save-status.is-error { color: #d84b4b; }
+.play-card-note.is-error { color: #d84b4b; }
 /* The installed-packs list (js/play-pack-library.js). */
 .play-lib { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.45rem; }
 .play-lib.is-drop { outline: 1px dashed var(--accent); outline-offset: 3px; }
@@ -833,6 +852,21 @@ div.play-vis-head { cursor: default; }
           <!-- The host hotkeys, listed from the engine's own table
                (`host_hotkeys_json`) once a runtime is up. -->
         </div>
+      </div>
+    </div>
+
+    <!-- What the page becomes, shown until the first picture: the stage below
+         is displayed as a grid once a disc has loaded. -->
+    <div class="play-preview" id="play-preview">
+      <img src="img/guides/play-page.jpg" width="920" height="858" alt="The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Vahn beside the windmill in Rim Elm, with a line naming the keys, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu" loading="lazy">
+      <div>
+        <h2>Starting a game</h2>
+        <ol>
+          <li>Choose your <code>.bin</code> above. This browser keeps it for your next visit.</li>
+          <li>The title screen appears here. Choose <em>New Game</em>, or <em>Continue</em> if you have a save.</li>
+          <li>Walk with the arrow keys, talk and confirm with <kbd>Z</kbd>, go back with <kbd>X</kbd> and open the menu with <kbd>Enter</kbd>. On a phone, a touch pad appears.</li>
+        </ol>
+        <p>The picture shows this page in Rim Elm, the first town.</p>
       </div>
     </div>
 
@@ -3931,7 +3965,7 @@ div.play-vis-head { cursor: default; }
       const id = LegaiaSaves.putSession({ kind: 'lgsf', name, scene, party, money }, bytes);
       downloadBytes(bytes, `${name.replace(/[^\w.-]+/g, '-')}.lgsf`);
       saveMsg(id ? 'Exported - downloaded and kept in this browser.'
-                 : 'Exported - downloaded (browser storage is full, so it was not kept here).');
+                 : 'Exported - downloaded (browser storage is full or blocked, so it was not kept here).');
     } catch (err) {
       saveMsg(`Export failed: ${err.message || err}`, true);
       console.warn(err);
@@ -3958,7 +3992,11 @@ div.play-vis-head { cursor: default; }
     const id = LegaiaSaves.putSession({
       id: QUICK_SAVE_ID, kind: 'lgsf', name: 'Quick save', scene: active || '', party, money,
     }, bytes);
-    if (!id) { quickNotice('Quick save: browser storage is full'); return; }
+    if (!id) {
+      quickNotice(LegaiaSaves.storageWorks()
+        ? 'Quick save: browser storage is full' : 'Quick save: this browser blocks storage');
+      return;
+    }
     let text = '';
     try { text = runtime.play_quick_save_notice(); } catch (e) { text = 'Quick save: done'; }
     quickNotice(text);
@@ -3976,6 +4014,10 @@ div.play-vis-head { cursor: default; }
     quickNotice(text);
   }
 
+  /* A save the browser refused to store plays now and is gone on a reload. */
+  const NOT_KEPT = ' This browser did not store it (its storage is full or blocked): '
+    + 'keep the file, or delete a save above to make room.';
+
   /* One import path for picked files, stored sessions and ?resume= links.
    * `opts`: { id, name, scene, block, format } - all optional. A card
    * container holding several saves parks a block chooser in the status
@@ -3991,7 +4033,7 @@ div.play-vis-head { cursor: default; }
                   && bytes[2] === 0x53 && bytes[3] === 0x46;   /* "LGSF" */
       if (isLgsf) {
         const sum = JSON.parse(runtime.import_save(bytes));
-        LegaiaSaves.putSession({
+        const kept = LegaiaSaves.putSession({
           id: opts.id, kind: 'lgsf',
           name: opts.name || 'Imported session',
           scene: sum.scene || opts.scene || '',
@@ -3999,7 +4041,7 @@ div.play-vis-head { cursor: default; }
           money: sum.money != null ? sum.money : null,
         }, bytes);
         const who = sum.party && sum.party.length ? ` - ${sum.party.join(', ')}` : '';
-        saveMsg(`Imported engine save${who}.`);
+        saveMsg(`Imported engine save${who}.${kept || opts.id ? '' : NOT_KEPT}`, !kept && !opts.id);
         resumeLoadedSave();
         return;
       }
@@ -4047,7 +4089,8 @@ div.play-vis-head { cursor: default; }
         money: sum.money != null ? sum.money : null,
         coins: sum.coins != null ? sum.coins : null,
       }, bytes);
-      saveMsg(`Imported card block ${block}${sum.location ? ` (${sum.location})` : ''}.`);
+      const at = sum.location ? ` (${sum.location})` : '';
+      saveMsg(`Imported card block ${block}${at}.${cardId || opts.id ? '' : NOT_KEPT}`, !cardId && !opts.id);
       /* The card the player just handed us is almost certainly the one they
        * want in a slot - put it in a free port so in-game Save works now. */
       autoInsertCard(cardId);
@@ -4225,11 +4268,19 @@ div.play-vis-head { cursor: default; }
   /* Which stored save id is in each port, so a re-render keeps the picks. */
   const portSaveIds = [BROWSER_CARD, null];
 
+  const UNREADABLE_CARD = 'The browser memory card could not be read. It is kept aside in this '
+    + 'browser\'s storage, and a fresh card took its place.';
+
   /* The browser card's bytes, formatting (and storing) a fresh one the first
    * time this browser plays. */
   function browserCardBytes() {
     let bytes = LegaiaSaves.getBrowserCard();
     if (!bytes && wasm && typeof wasm.formatted_memory_card === 'function') {
+      /* A stored card that no longer decodes is kept aside, not written over
+       * (the native window's `set_aside_unmountable_card`). */
+      const aside = LegaiaSaves.setAsideBrowserCard();
+      if (aside === null) return null;
+      if (aside) saveMsg(UNREADABLE_CARD, true);
       bytes = wasm.formatted_memory_card();
       LegaiaSaves.putBrowserCard(bytes);
     }
@@ -4286,7 +4337,13 @@ div.play-vis-head { cursor: default; }
               + 'the in-game Load and Save screens use it now.');
       }
     } catch (err) {
-      saveMsg(`Could not insert that card: ${err.message || err}`, true);
+      if (id === BROWSER_CARD && !insertCard.retried && LegaiaSaves.setAsideBrowserCard()) {
+        insertCard.retried = true;   /* once: a fresh card always mounts */
+        insertCard(port, id, true);
+        saveMsg(UNREADABLE_CARD, true);
+      } else {
+        saveMsg(`Could not insert that card: ${err.message || err}`, true);
+      }
     }
     if (!quiet) renderCardRack();
   }
@@ -4305,15 +4362,15 @@ div.play-vis-head { cursor: default; }
     /* Re-store so the browser copy carries the in-game saves too, and the
      * tile's stats/icon re-derive off the new bytes. */
     if (id) {
-      let party = meta.party, money = meta.money, location = meta.location, level = meta.level;
+      let { party, money, location, level, coins } = meta;
       try {
         const listing = JSON.parse(wasm.card_saves_json(bytes));
         const s = (listing.saves || []).find(x => x.block === meta.block);
-        if (s) { party = s.party; money = s.money; location = s.location; level = s.level; }
+        if (s) ({ party, money, location, level, coins } = s);
       } catch (e) { /* keep the old meta; the bytes are what matter */ }
       const stored = LegaiaSaves.putSession({
         id, kind: 'card', name, scene: meta.scene || '', block: meta.block,
-        format: meta.format || 'mcr', party, level, money, location,
+        format: meta.format || 'mcr', party, level, money, coins, location,
       }, bytes);
       if (stored === null) return null;
       if (savesBar) savesBar.invalidateIcon(id);
@@ -4405,6 +4462,16 @@ div.play-vis-head { cursor: default; }
     }
     cardRackEl.appendChild(ports);
 
+    if (!LegaiaSaves.storageWorks()) {
+      const warn = document.createElement('div');
+      warn.className = 'play-card-note is-error';
+      warn.setAttribute('role', 'alert');
+      warn.textContent = 'This browser is not keeping site data (a private window, or storage is '
+        + 'blocked for this site), so a save made here is gone when the page closes. Allow site '
+        + 'data for this page, or use Export before you leave.';
+      cardRackEl.appendChild(warn);
+    }
+
     const note = document.createElement('div');
     note.className = 'play-card-note';
     note.innerHTML = 'Save at a save point (or from the world map\'s pause menu) to write into '
@@ -4482,15 +4549,19 @@ div.play-vis-head { cursor: default; }
       renderCardRack();
     }
   }, 100);
-  /* Another tab of this page saved onto the browser card: remount it, so a
+  /* Another tab of this page saved onto a card in a port here: remount it, so a
    * save made here next writes over the card as it now stands rather than
    * over this tab's older copy (which would drop the other tab's save). */
   /* `storageEvent`, not `e`: the page-key drift gate reads `e.key` as a
    * KeyboardEvent read, and this is a StorageEvent's key. */
   window.addEventListener('storage', (storageEvent) => {
-    if (storageEvent.key !== 'legaia.card.v1.browser' || !runtime) return;
+    if (!runtime || !storageEvent.newValue) return;
+    const slot = 'legaia.saves.v1.slot.';
+    const id = storageEvent.key === 'legaia.card.v1.browser' ? BROWSER_CARD
+      : (storageEvent.key || '').startsWith(slot) ? storageEvent.key.slice(slot.length) : null;
+    if (!id) return;
     for (let p = 0; p < CARD_PORTS; p++) {
-      if (portSaveIds[p] === BROWSER_CARD) insertCard(p, BROWSER_CARD, true);
+      if (portSaveIds[p] === id) insertCard(p, id, true);
     }
     renderSavesStrip();
     renderCardRack();
@@ -4531,6 +4602,21 @@ div.play-vis-head { cursor: default; }
       });
     /* The frame loop hands it the cast speed controls' offer. */
     window.__playTouchPad = touchPad || null;
+    /* Fullscreen with bars beside or under the picture wide enough for the
+     * pad: it goes there, thumb-sized, instead of small over the scene. The
+     * breakpoints are the `.pad-room` rules'. */
+    const padWrap = canvas.closest('.play-canvas-wrap');
+    const syncPadRoom = () => {
+      const r = padWrap.getBoundingClientRect();
+      const shape = innerWidth / innerHeight;
+      const room = !!document.fullscreenElement
+        && ((shape >= 2 && r.left >= 110) || (shape <= 3 / 5 && innerHeight - r.bottom >= 212));
+      padWrap.classList.toggle('pad-room', room);
+    };
+    for (const type of ['resize', 'fullscreenchange']) {
+      (type === 'resize' ? window : document).addEventListener(type, () => requestAnimationFrame(syncPadRoom));
+    }
+    if (typeof ResizeObserver === 'function') new ResizeObserver(syncPadRoom).observe(padWrap);
     if (touchPad && touchBtn) {
       /* When the pad is up: the native *On-screen controls* rule
        * (`legaia_engine_touch::visibility`, twinned as
@@ -4578,7 +4664,15 @@ div.play-vis-head { cursor: default; }
         apply();
       };
       const countPads = () => (typeof window.legaiaPadCount === 'function' ? window.legaiaPadCount() : 0);
-      const padsChanged = () => { vis.setControllers(countPads(), rules); apply(); };
+      const padsChanged = () => {
+        const away = vis.hidden;
+        vis.setControllers(countPads(), rules);
+        /* A pulled controller brings the pad back where a finger is the only
+         * other way to play; a desktop has its keyboard, and the pad came up
+         * over the picture there. A touch still brings it back. */
+        if (!vis.controllers && away && !LegaiaTouchPad.wantedByDefault()) vis.hidden = true;
+        apply();
+      };
       window.addEventListener('gamepadconnected', padsChanged);
       window.addEventListener('gamepaddisconnected', padsChanged);
       window.addEventListener('legaia-pad-press', () => { vis.padUsed(rules); apply(); });

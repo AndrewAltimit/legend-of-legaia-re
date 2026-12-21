@@ -1364,9 +1364,10 @@ impl BattleDrive {
             let pc = world.party.party_count.clamp(1, 3);
             world.battle.forced_victory_seat = Some(engine_seat(seat, pc));
         }
-        // ... and the pose the capture's sequence latched on it.
+        // ... and the pose the capture's sequence latched on it, or the one a
+        // recording's victory went on to pick (`audio-pcm.py`'s `MIX_WIN_POSE`).
         if let Self::Action { end, steer, .. } = *self
-            && end.is_end()
+            && (end.is_end() || steer.win_pose.is_some())
         {
             world.battle.forced_victory_pose = steer.win_pose;
         }
@@ -1679,6 +1680,47 @@ impl BattleDrive {
         }
     }
 
+    /// Hold the acting seat's stream ([`ActionSteer::queue`]) on the capture's.
+    ///
+    /// On a seat the auto-fill leg of `FUN_801F0450` took (`+0xF8 & 0x2000`)
+    /// the leg rebuilds `+0x1DF..` at the round's state `0x00` from `rand()`
+    /// draws the replay does not share, so from there to the strike loop the
+    /// stream is the capture's. `evil_medallion_rage_battle` resolved
+    /// `22 26 25 22 21`; the replay's fill drew `1F 23`, and its strike loop
+    /// left `0x1E` after two swings where retail's runs five. An `Auto` stream
+    /// captured ahead of its seed pass (`0x0C`) is drawn the same way and held
+    /// up to that pass. A harness seat; a recording's gate calls it too, for a
+    /// step track that lets the drive go there.
+    pub fn hold_action_stream(&self, world: &mut legaia_engine_core::world::World) {
+        let Self::Action {
+            seat,
+            category,
+            steer,
+            ..
+        } = *self
+        else {
+            return;
+        };
+        let pc = world.party.party_count.clamp(1, 3);
+        let slot = engine_seat(seat, pc);
+        let state = world.battle_ctx.action_state;
+        // A monster's strikes are drawn ahead of its seed pass too; from that
+        // pass on [`Self::steer`] holds them.
+        if (seat < 3 || (category == 3 && state < ACTION_SEED_STATE))
+            && world.mode == SceneMode::Battle
+            && world.battle_ctx.active_actor == slot
+            && (world.battle_ctx.delegated_seats & (1 << slot) != 0
+                || (!steer.arts && state < ACTION_SEED_STATE))
+            && (0x0A..0x1E).contains(&state)
+            && let Some(queue) = steer.queue
+            && let Some(a) = world.actors.get_mut(usize::from(slot))
+            && a.battle.strike_index == 0
+        {
+            let n = a.battle.params.len().min(queue.len());
+            a.battle.params[..n].copy_from_slice(&queue[..n]);
+        }
+    }
+
     /// Per-tick world steering the drive owns besides the pad: a
     /// [`SpanGate::CaptureFade`] capture holds the engine's capture-band CD
     /// polls busy while its acting seat sits in `0x6E` with the close-up
@@ -1834,25 +1876,7 @@ impl BattleDrive {
             world.battle.approach_idle_seated = true;
             world.seat_battle_clip_cursor(usize::from(engine_seat(target, pc)), 0, cursor);
         }
-        // A delegated party seat's stream ([`ActionSteer::queue`] on a seat
-        // the auto-fill leg of `FUN_801F0450` took, `+0xF8 & 0x2000`): the leg
-        // rebuilds `+0x1DF..` at the round's state `0x00` from `rand()` draws
-        // the replay does not share, so from there to the strike loop the
-        // stream is the capture's. `evil_medallion_rage_battle` resolved
-        // `22 26 25 22 21`; the replay's fill drew `1F 23`, and its strike
-        // loop left `0x1E` after two swings where retail's runs five. A
-        // harness seat.
-        if seat < 3
-            && ours
-            && world.battle_ctx.delegated_seats & (1 << engine_seat(seat, pc)) != 0
-            && (0x0A..0x1E).contains(&state)
-            && let Some(queue) = steer.queue
-            && let Some(a) = world.actors.get_mut(usize::from(engine_seat(seat, pc)))
-            && a.battle.strike_index == 0
-        {
-            let n = a.battle.params.len().min(queue.len());
-            a.battle.params[..n].copy_from_slice(&queue[..n]);
-        }
+        self.hold_action_stream(world);
         // A monster cast's clip bytes ([`ActionSteer::queue`] on a monster
         // seat whose drive is a cast): the capture's `+0x1E0` and the Spirit
         // band's `+0x1E7` (`params[1]` / `params[8]`), held from the seed to

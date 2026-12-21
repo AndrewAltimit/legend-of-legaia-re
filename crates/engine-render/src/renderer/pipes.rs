@@ -16,12 +16,16 @@
 //! The build is the same descriptor either way, so what a pipeline draws does
 //! not depend on when or on which thread it was made.
 //!
-//! A host that names a directory ([`set_pipeline_cache_dir`]) gets a
-//! `VkPipelineCache` there: every pipeline is created through it, and its
-//! data is written back after the warm-up and when the renderer is dropped,
-//! so a later launch finds the driver's compiled pipelines. Only Vulkan
-//! offers one; the desktop hosts name no directory (their drivers keep their
-//! own shader caches).
+//! A host that names a directory gets a `VkPipelineCache` there: every
+//! pipeline is created through it, and its data is written back after the
+//! warm-up and when the renderer is dropped, so a later launch finds the
+//! driver's compiled pipelines. Only Vulkan offers one. The phone app names
+//! its directory with [`set_pipeline_cache_dir`], which also keeps the
+//! GPU-driver guard's files there (`gpu_guard`); the desktop game names one
+//! with [`set_pipeline_cache_dir_unguarded`], the cache alone: a desktop
+//! driver's own shader cache is not one to count on (it stops taking
+//! entries once full), and with pipelines made one at a time (below) a cold
+//! warm-up runs several times longer.
 //!
 //! The warm-up thread is inside the driver for as long as a pipeline compiles,
 //! which on a cold driver cache (a first launch, a new build) is seconds. A
@@ -30,15 +34,50 @@
 //! the main thread in `_dl_fini`). So the renderer's drop stops and joins the
 //! thread, and a host that leaves through `std::process::exit` with a renderer
 //! alive calls [`stop_pipeline_warmup`] first.
+//!
+//! On an NVIDIA driver two threads inside it at once can fault: a pipeline
+//! created while another is, or while the window's swapchain is made, has
+//! taken the process down in `libnvidia-glcore` about once in a thousand
+//! starts with the warm-up running. There every pipeline is created under
+//! one lock ([`driver_lock`]), which a surface configure takes too. The
+//! warm-up threads still parse every shader module in parallel first: that
+//! is wgpu's work, not the driver's.
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
 type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
+
+/// Whether pipeline creation and surface configuration go one at a time
+/// ([`driver_lock`]): set by the first renderer on an NVIDIA adapter.
+static SERIAL: AtomicBool = AtomicBool::new(false);
+static DRIVER: Mutex<()> = Mutex::new(());
+
+/// PCI vendor id of NVIDIA.
+const NVIDIA_VENDOR: u32 = 0x10DE;
+
+/// Whether an adapter's driver takes its pipelines one thread at a time.
+/// `LEGAIA_DIAG_PIPELINE_SERIAL=0` / `=1` overrides (a measurement knob).
+fn serial_for(vendor: u32) -> bool {
+    match std::env::var("LEGAIA_DIAG_PIPELINE_SERIAL").as_deref() {
+        Ok("0") => false,
+        Ok("1") => true,
+        _ => vendor == NVIDIA_VENDOR,
+    }
+}
+
+/// Held while a pipeline is created or a surface configured, on a driver
+/// that faults when two threads do either at once (see the module notes);
+/// `None` elsewhere.
+pub(crate) fn driver_lock() -> Option<std::sync::MutexGuard<'static, ()>> {
+    SERIAL
+        .load(Ordering::Relaxed)
+        .then(|| DRIVER.lock().unwrap_or_else(|e| e.into_inner()))
+}
 
 /// A render pipeline built on first use ([`Deref`]) or by a warm-up thread.
 #[derive(Clone)]
@@ -101,17 +140,34 @@ pub enum PipelineTier {
     Scene,
 }
 
-static CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
+/// The pipeline-cache directory a host named, and whether the GPU-driver
+/// guard keeps its files there too.
+static CACHE_DIR: OnceLock<(PathBuf, bool)> = OnceLock::new();
 
-/// Keep a pipeline cache in `dir` for every renderer made after this call.
-/// The first call wins.
+/// Keep a pipeline cache in `dir` for every renderer made after this call,
+/// and the GPU-driver guard's files beside it (`gpu_guard`). The first call
+/// of this or [`set_pipeline_cache_dir_unguarded`] wins.
 pub fn set_pipeline_cache_dir(dir: impl Into<PathBuf>) {
-    let _ = CACHE_DIR.set(dir.into());
+    let _ = CACHE_DIR.set((dir.into(), true));
+}
+
+/// [`set_pipeline_cache_dir`] without the GPU-driver guard: the cache alone.
+pub fn set_pipeline_cache_dir_unguarded(dir: impl Into<PathBuf>) {
+    let _ = CACHE_DIR.set((dir.into(), false));
 }
 
 /// The pipeline-cache directory a host named, if any.
-pub(crate) fn cache_dir() -> Option<&'static Path> {
-    CACHE_DIR.get().map(PathBuf::as_path)
+fn cache_dir() -> Option<&'static Path> {
+    CACHE_DIR.get().map(|(d, _)| d.as_path())
+}
+
+/// The directory the GPU-driver guard keeps its files in: the pipeline
+/// cache's, when the host named it with [`set_pipeline_cache_dir`].
+pub(crate) fn guard_dir() -> Option<&'static Path> {
+    CACHE_DIR
+        .get()
+        .filter(|(_, guarded)| *guarded)
+        .map(|(d, _)| d.as_path())
 }
 
 /// Whether a renderer should ask its device for
@@ -133,7 +189,7 @@ struct Cache {
 
 impl Cache {
     fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Option<Cache> {
-        let dir = CACHE_DIR.get()?;
+        let dir = cache_dir()?;
         if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
             return None;
         }
@@ -219,6 +275,8 @@ pub(crate) struct Pipes {
     device: wgpu::Device,
     cache: Option<Arc<Cache>>,
     declared: Vec<(PipelineTier, Pipe)>,
+    /// Every module declared, for the warm-up to parse ahead.
+    modules: std::cell::RefCell<Vec<Module>>,
     /// The tier [`Self::defer`] gives the pipelines it declares.
     tier: PipelineTier,
 }
@@ -226,7 +284,10 @@ pub(crate) struct Pipes {
 impl Pipes {
     pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
         let cache = Cache::open(device, info).map(Arc::new);
-        if CACHE_DIR.get().is_some() {
+        if serial_for(info.vendor) {
+            SERIAL.store(true, Ordering::Relaxed);
+        }
+        if guard_dir().is_some() {
             super::gpu_guard::set_driver(&format!(
                 "{} {:#x}:{:#x} {} {}",
                 info.name, info.vendor, info.device, info.driver, info.driver_info
@@ -236,6 +297,7 @@ impl Pipes {
             device: device.clone(),
             cache,
             declared: Vec::new(),
+            modules: std::cell::RefCell::new(Vec::new()),
             tier: PipelineTier::Scene,
         }
     }
@@ -244,7 +306,7 @@ impl Pipes {
     pub(crate) fn module(&self, label: &'static str, source: impl Into<String>) -> Module {
         let device = self.device.clone();
         let source = crate::shaders::platform_source(source.into());
-        Module(Arc::new(LazyLock::new(Box::new(move || {
+        let module = Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
             // A one-time build, not a frame's cost (`profile::uncounted`).
             let m = crate::profile::uncounted(|| {
@@ -281,7 +343,9 @@ impl Pipes {
                 t.elapsed().as_secs_f64() * 1e3
             );
             m
-        }))))
+        }))));
+        self.modules.borrow_mut().push(module.clone());
+        module
     }
 
     /// The tier the pipelines declared from here on belong to.
@@ -303,8 +367,10 @@ impl Pipes {
         let pipe = Pipe(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
             let marker = super::gpu_guard::marker_dir().map(|d| BuildMarker::set(&d, label));
+            let driver = driver_lock();
             // A one-time build, not a frame's cost (`profile::uncounted`).
             let p = crate::profile::uncounted(|| build(&device, cache.as_ref().map(|c| &c.cache)));
+            drop(driver);
             drop(marker);
             log::debug!(
                 "pipeline {label}: {:.1} ms on {}",
@@ -327,6 +393,10 @@ impl Pipes {
         pipes.sort_by_key(|(tier, _)| *tier);
         if warm {
             let declared: Arc<[(PipelineTier, Pipe)]> = pipes.clone().into();
+            // Parsed first, in parallel: a pipeline's build then waits only
+            // on the driver (on a serial one, on the driver lock).
+            let modules: Arc<[Module]> = self.modules.take().into();
+            let next_module = Arc::new(AtomicUsize::new(0));
             let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let left = Arc::new(std::sync::atomic::AtomicUsize::new(declared.len()));
             let ui_left = Arc::new(std::sync::atomic::AtomicUsize::new(
@@ -339,6 +409,7 @@ impl Pipes {
             let threads = warm_threads();
             for n in 0..threads {
                 let stop_flag = stop.clone();
+                let (modules, next_module) = (modules.clone(), next_module.clone());
                 let (stop, declared, next, left, ui_left) = (
                     stop.clone(),
                     declared.clone(),
@@ -350,6 +421,13 @@ impl Pipes {
                 let spawned = std::thread::Builder::new()
                     .name("legaia-pipelines".into())
                     .spawn(move || {
+                        while let Some(m) = modules.get(next_module.fetch_add(1, Ordering::Relaxed))
+                        {
+                            if stop.load(Ordering::Relaxed) {
+                                return;
+                            }
+                            let _ = &**m;
+                        }
                         loop {
                             if stop.load(Ordering::Relaxed) {
                                 return;
@@ -483,4 +561,17 @@ fn stop_warmups(which: impl Fn(&Arc<AtomicBool>) -> bool) {
 /// for its thread.
 pub fn stop_pipeline_warmup() {
     stop_warmups(|_| true);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_an_nvidia_driver_takes_its_pipelines_one_at_a_time() {
+        if std::env::var_os("LEGAIA_DIAG_PIPELINE_SERIAL").is_some() {
+            return;
+        }
+        assert!(super::serial_for(super::NVIDIA_VENDOR));
+        assert!(!super::serial_for(0x1002));
+        assert!(!super::serial_for(0x5143));
+    }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use legaia_engine_field::submode_panel::PanelLine;
 use legaia_engine_menus::menu::MenuState;
 use legaia_engine_menus::shop_catalog::ShopItemData;
 use legaia_game_tables::menu_windows::{MenuWindowDescriptor, MenuWindowTable};
@@ -35,7 +36,7 @@ fn inputs<'a>(
     font: &'a legaia_font::Font,
     table: Option<&'a MenuWindowTable>,
     chrome: Option<&'a SaveMenuAtlasRects>,
-    coin_counter: &'a [SubmodeLine],
+    submode_panel: &'a [PanelLine],
 ) -> ScreenInputs<'a> {
     ScreenInputs {
         world,
@@ -44,7 +45,7 @@ fn inputs<'a>(
         table,
         chrome,
         seru_names: None,
-        coin_counter,
+        submode_panel,
         clip_by_window: false,
     }
 }
@@ -158,12 +159,7 @@ fn panel_frame_is_sized_from_the_panel_alone() {
     let chrome = chrome_rects();
     // A coin-counter line far above the panel: it joins the stage texts but
     // must not stretch the panel's frame.
-    let coin = [SubmodeLine {
-        text: b"COINS".to_vec(),
-        x: 40,
-        y: 12,
-        pen: 0,
-    }];
+    let coin = [PanelLine::text(b"COINS", (40, 12), 0)];
     let i = inputs(&world, &menu, &font, None, Some(&chrome), &coin);
     let (w, h) = (960, 720);
     let frame = shop_overlay_frame(&i, w, h);
@@ -527,4 +523,26 @@ fn sell_list_holds_its_page_under_the_quantity_stepper() {
         lost.is_empty(),
         "the list under the stepper is the page it was confirmed on; lost {lost:?}"
     );
+}
+
+/// A submode panel's window comes in from past the picture's edge, keeps its
+/// place about the stage's centre, and reports its slide to the UI layout
+/// from its first frame: told nothing, the layout took a window for the 4:3
+/// stage's and moved it sideways as its neighbour came into view.
+#[test]
+fn submode_panels_are_layout_windows_with_their_slide() {
+    use legaia_engine_ui::ui_layout::WindowRole;
+    let mut world = World::new();
+    world.man_load_actor_reset();
+    world.open_coin_counter();
+    world.tick_submode_screen(1);
+    let sliding = submode_panel_elements(&world);
+    assert_eq!(sliding.len(), 1);
+    assert_eq!(sliding[0].role, WindowRole::Modal);
+    assert!(sliding[0].side.is_some(), "still on its way in");
+    world.settle_submode_slide();
+    let home = submode_panel_elements(&world);
+    assert_eq!(home[0].drawn, home[0].home);
+    assert!(home[0].side.is_none());
+    assert_eq!(home[0].home, sliding[0].home);
 }

@@ -42,6 +42,13 @@ pub const GENOCIDAL_CANNON_FLUSH_SPARES: [u32; 2] = ARM0_RECORDS;
 /// so this site names the store whose value is the step itself.
 pub const GENOCIDAL_CANNON_WASH_ARM_STORE: u32 = 0x801F_6CC4;
 
+/// Every store of the frame step itself into the colour wash's alpha
+/// `ctx[+0x27A]`, as `(PROT entry, VA)`. Doomsday's is arm 3's last pass
+/// (`lbu v0,0x393(v0)` at `0x801F6E50`, `sb v0,0x27a(v1)` at `0x801F6E58`).
+/// No other cast module stores the step there: each other ramp adds it.
+pub const WASH_ARM_STEP_STORES: [(u32, u32); 2] =
+    [(963, GENOCIDAL_CANNON_WASH_ARM_STORE), (965, 0x801F_6E58)];
+
 /// Arm 1's record at the origin (`0x801F6C9C..0x801F6CF0`).
 const ARM1_RECORD: u32 = 0x801F_864C;
 

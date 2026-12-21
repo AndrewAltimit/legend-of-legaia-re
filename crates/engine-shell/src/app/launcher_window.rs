@@ -1075,7 +1075,17 @@ impl LauncherApp {
             Some(DiscProblem::Missing(p) | DiscProblem::Moved(p)) => Some(p.clone()),
             _ => None,
         };
-        if app.disc.is_none() && app.recent_offer.is_none() {
+        // The last disc is gone and another used before is still there: Play
+        // takes it, as it takes one found in a folder, rather than waiting
+        // greyed out for a second press on *Choose disc*.
+        if app.disc.is_none() && moved.is_some() {
+            app.found_disc = app.recent_offer.take();
+            if app.found_disc.is_some() {
+                app.focus = Item::Play;
+                app.left_at = (Item::Play, None);
+            }
+        }
+        if app.disc.is_none() && app.recent_offer.is_none() && app.found_disc.is_none() {
             // The moved disc under its own name first; then a disc opened in
             // Legaia Explorer, whatever its file is called; then a dump named
             // for the game in the usual folders.
@@ -1385,10 +1395,14 @@ impl LauncherApp {
             }
             Err(e) => {
                 log::warn!("launcher: disc patch {}: {e}", ppf.display());
-                self.status = Some(vec![
+                let mut msg = vec![
                     (format!("{} was not applied:", name_in_text(ppf)), WARN),
-                    (e, DIM),
-                ]);
+                    (sentence(&e), WARN),
+                ];
+                if !std::fs::read(ppf).is_ok_and(|b| b.starts_with(b"PPF")) {
+                    msg.push((PPF_FIX.into(), DIM));
+                }
+                self.status = Some(msg);
             }
         }
         self.win.request_redraw();
@@ -1603,22 +1617,22 @@ impl LauncherApp {
             }
             Ok(info) => {
                 log::warn!("launcher: expansion pack at {} has errors", path.display());
+                let n = info.errors.len();
                 let mut msg = vec![(
                     format!(
-                        "{} has {} error(s) and was not loaded:",
-                        path.display(),
-                        info.errors.len()
+                        "{} was not added: it has {n} error{}.",
+                        name_in_text(&path),
+                        if n == 1 { "" } else { "s" }
                     ),
                     WARN,
                 )];
-                msg.extend(info.errors.iter().take(4).map(|e| (e.clone(), DIM)));
+                msg.extend(info.errors.iter().take(2).map(|e| (e.clone(), DIM)));
+                msg.push((PACK_ERRORS_FIX.into(), DIM));
                 self.status = Some(msg);
             }
             Err(e) => {
-                self.status = Some(vec![(
-                    format!("Could not read {}: {e}", path.display()),
-                    WARN,
-                )]);
+                log::warn!("launcher: expansion pack {}: {e}", path.display());
+                self.status = Some(pack_unread_status(&path, &e));
             }
         }
         self.win.request_redraw();
@@ -2313,8 +2327,17 @@ impl LauncherApp {
             // row's value (its width follows *Aspect*); a screenshot keeps
             // the 4:3 value whatever desktop it runs on.
             let game_at = window_placement::restore(window_placement::Which::Game, evl);
-            if let Some(r) = window_placement::screen_ratio(game_at, evl) {
-                launcher::set_screen_ratio((r * 1000.0).round() as u32, 1000);
+            if let Some(m) = window_placement::screen(game_at, evl) {
+                launcher::set_screen_ratio(m.width, m.height);
+                // No options saved yet: the size is nobody's choice, so it
+                // fits the screen. Saved now: the game reads the file.
+                if !Path::new(launcher::OPTIONS_FILE).exists()
+                    && let Some(step) =
+                        launcher::first_start_window_scale((m.width, m.height), m.scale)
+                {
+                    self.options.window_scale = step;
+                    self.save_options();
+                }
             }
         }
         if let Some((w, h)) = std::env::var(SIZE_ENV)
@@ -6230,6 +6253,21 @@ fn name_in_text(p: &Path) -> String {
     format!("{}...{tail}", head.trim_end())
 }
 
+/// What a pack's own errors are for: its author, not the player.
+const PACK_ERRORS_FIX: &str = "Its author has to fix that; get a newer copy.";
+/// After a `.ppf` that is none: where a real one comes from.
+const PPF_FIX: &str = "Download or make the patch again.";
+
+/// A pack file that did not open, the name alone (a whole path pushed the
+/// reason out of the box), the reason and the way on.
+fn pack_unread_status(path: &Path, why: &str) -> Vec<Message> {
+    vec![
+        (format!("{} was not added:", name_in_text(path)), WARN),
+        (sentence(why), WARN),
+        ("Choose an .lxpack, or a pack's folder.".into(), DIM),
+    ]
+}
+
 /// The line that offers a remembered disc back.
 fn recent_offer_line(offer: &DiscInfo) -> String {
     format!(
@@ -7676,6 +7714,38 @@ mod tests {
         out.push((
             "choose disc + recent offer".into(),
             one(&choose_disc_help(&offer)),
+        ));
+        // A pack or a patch that is none.
+        let pack = Path::new("/home/player/Downloads/Legaia Genesis Tower expansion.lxpack");
+        out.push((
+            "not a pack".into(),
+            pack_unread_status(pack, "this file is not an expansion pack (.lxpack)"),
+        ));
+        out.push((
+            "pack with errors".into(),
+            vec![
+                (
+                    format!("{} was not added: it has 12 errors.", name_in_text(pack)),
+                    WARN,
+                ),
+                (PACK_ERRORS_FIX.into(), DIM),
+            ],
+        ));
+        out.push((
+            "not a patch".into(),
+            vec![
+                ("Legaia seed 1234567.ppf was not applied:".into(), WARN),
+                (
+                    sentence(
+                        &legaia_disc_patch::ppf::parse_ppf3(b"junk")
+                            .err()
+                            .unwrap()
+                            .to_string(),
+                    ),
+                    WARN,
+                ),
+                (PPF_FIX.into(), DIM),
+            ],
         ));
         // The memory card's lines: the Saves folder help with each card
         // state, and the refusals.

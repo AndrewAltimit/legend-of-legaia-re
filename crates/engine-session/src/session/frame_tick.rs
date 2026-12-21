@@ -379,6 +379,9 @@ impl<S: AudioSink> BootSession<S> {
         }
         self.host.world.step_name_entry_pad(edge);
         self.pass_name_entry_frame();
+        // The field's frame runs on around the prompt actor, and its head
+        // (`FUN_80016B6C`) drains the cue ring the prompt pushes into.
+        self.route_field_sfx();
         true
     }
 

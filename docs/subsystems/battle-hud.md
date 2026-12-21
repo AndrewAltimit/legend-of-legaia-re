@@ -48,7 +48,7 @@ Every HUD element, with its art, placement record, retail draw routine and port 
 
 Retail's display window is 320 wide and 228 lines tall. Seats are the plate
 origins measured below, except the rows marked `y=`, which are content-box
-rows. The plaque and the message banner share one seat, and
+rows. The plaque and the message banner share one seat, the lower list key on top where they cross, and
 the roster panels and the active-actor bar are mutually exclusive.
 
 ```text

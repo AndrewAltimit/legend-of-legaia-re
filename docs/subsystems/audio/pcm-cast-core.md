@@ -167,12 +167,12 @@ What the tenth percentile (p10) measures is timing:
   ([measured against the
   voice](pcm-cast.md#guilty-cross-runs-its-capture-arms-at-mednafens-cost)).
 - **Freed**: its `cast_core` level (`+0.11` dB) is seconds `21` and `22`, the cast's two reaction
-  batches. Retail's key-on accumulator, frame-stepped on the plain state, keys voices `20..23` on
-  vsyncs `1279` and `1353` (samples `942799`, `997347`), and the engine keys the same four at
-  `942060` and `995871`, one and two vsyncs early, under a voice that stands `1.4` vsyncs the
-  other way. One offset cannot fit both, so the windows read `0.5` and their energy lands on
-  either side of a boundary. Second `0` is the held cue voices sounding twice (`-4.65` dB, `-1.41`
-  with them left out), which the median does not see. Grade `capture`.
+  batches. Retail keys voices `20..23` on vsyncs `1279` and `1353`, and the engine's own clock keys
+  them one and two vsyncs early, under a voice that stands `1.4` vsyncs the other way. The frames'
+  cost is the whole difference: on the recording's own steps the engine keys both batches on
+  `1279` and `1353` ([settled](../../reference/re-settled-threads/audio.md#freeds-reaction-cues)).
+  Second `0` is the held cue voices sounding twice (`-4.65` dB, `-1.41` with them left out), which
+  the median does not see. Grade `capture`.
 - **Theeder**: the opening cue (`0` to `1.75` s) reads `0.998` half a vsync late, the voice (`4`
   to `13` s) `1.000`, and the struck seats' reactions (`14` to `15.5` s) `0.56` to `0.87` two and
   a half vsyncs early, on the arms Mednafen runs at `1` or `2` against the table's `3` and `4`
@@ -192,7 +192,7 @@ vsync and rests from `163`, and from there the two agree until the `0x51` rise. 
 ramp comes from the cast's frame step and not from its read. The side-band stage drops on tick
 `83` where retail's drops on vsync `94`, and on the recording's own steps (`cast_steps`) it drops
 on `93` with the module's phase `2` on `117` against `118`. The flash of `0x34` falls to step `2`
-early ([open thread](../../reference/open-rev-eng-threads.md#a-summons-opening-on-mednafen)).
+early ([open thread](../battle-stage-camera/frame-cost-summon-films.md#a-summons-opening-on-mednafen)).
 
 Glare ducks on neither side: its fight leaves `ctx[+0x287]` clear, the gate of the capture band's
 duck (`0x801E4F94`, `0x801E5058`).
@@ -369,22 +369,90 @@ samples a tick at a time and the movie holds the ticks, so nothing of the movie 
 
 ### Capture list
 
-Classes of sound the library holds no state of, and how each state is made. A state is saved on
-the frame named, from a retail disc, and catalogued in `scripts/scenarios.toml`; the recording
-follows from `scripts/ci/audio-pcm.py --capture`.
+How the library's party sounds are made, each from a retail disc without a person on the pad. The
+state is the frame the action state turns `0x0A`, catalogued in `scripts/scenarios.toml` with its
+pad script; the recording follows from `scripts/ci/audio-pcm.py --capture`.
 
-| Class | Start from | Input | Save |
+| Class | Start from | Input | State |
 |---|---|---|---|
-| Party melee string with its shouts | `party_battle_gobu_gobu` | scripted: Cross every `20` frames | the `_0a` state of each action |
-| Victory with three members' voices | `party_battle_gobu_gobu` | scripted: the same run | the `_5a` state two vsyncs ahead of the signal |
-| Party art, a named string | `party_battle_gobu_gobu` | by hand: Attack, the art's directions, confirm | the frame the action state turns `0x0A` |
-| Item used in a fight | `party_battle_gobu_gobu` | by hand: Item, a Healing Leaf, a member | the frame the action state turns `0x0A` |
-| Item used on the field | any field state with a healing item | by hand: menu, Items, use, a member | the frame before the confirm press |
+| Party melee string with its shouts | `party_battle_gobu_gobu` | `--tap KP_2:20` | `party_battle_noa_string_pre`, `party_battle_vahn_string_pre` |
+| Victory with three members' voices | the same | the same run | the `mix` row of `party_battle_vahn_string_pre` |
+| Spirit | the same | `--pad` | `party_battle_noa_spirit_pre` |
+| Party art, a named string | the same | `--pad` | `party_battle_vahn_hyper_elbow_pre` |
+| Item used in a fight | the same | `--pad` | `party_battle_vahn_healing_leaf_pre` |
+| Item used on the field | any field state with a healing item | `--pad` | none yet; the menu films of the [field-sound set](../../tooling/walk-film.md#the-field-sound-ratchet) pair its cues |
 | Title time-out into the attract movie | `title_screen_new_game` | none | needs a recorder that samples through a movie, not a state |
 
-The scripted rows are
-[`drive-timeline.py --tap --states-out`](../../tooling/mednafen-automation.md#play-a-parked-fight-on-and-keep-its-states).
-The rows by hand need a turn in the menu, which the one-key tap cannot make.
+The inputs are [`drive-timeline.py`'s](../../tooling/mednafen-automation.md#play-a-parked-fight-on-and-keep-its-states).
+
+### Party actions
+
+Each state stands in the pre-action wait `0x0A`, ahead of the action's seed pass. The child takes
+from the state what the replay cannot reproduce, all harness-only:
+
+- where every seat stands, because the seed pass recentres the formation on it and the attacker's
+  walk starts there (`LEGAIA_SEAT_GATE_GROUND`);
+- each idle loop's live cursor, because an item's clip commits at the loop's end
+  (`LEGAIA_SEAT_GATE_CLIPS`);
+- the action's stream, where `Auto` drew it from `rand()` (`BattleDrive::hold_action_stream`);
+- an item's turn, seeded at the prompt (`LEGAIA_BATTLE_INFLIGHT`);
+- what is left of the battle selector's seek, with its latch `0x8007BDB0` up.
+
+| State | `cast_steps` | `cast_core_steps` | `cast` | `cast_core` |
+|---|---|---|---|---|
+| `party_battle_noa_string_pre` | `0.932` | `0.957` | `0.336` | `0.196` |
+| `party_battle_vahn_string_pre` | `0.994` | `0.990` | `0.468` | `0.115` |
+| `party_battle_noa_spirit_pre` | `0.999` | `1.000` | `0.663` | `1.000` |
+| `party_battle_vahn_hyper_elbow_pre` | `0.956` | `0.981` | `0.611` | `0.929` |
+| `party_battle_vahn_healing_leaf_pre` | `0.994` | `1.000` | `0.782` | `1.000` |
+| `tetsu_spar_vahn_string_pre` | `0.971` | `0.973` | `0.971` | `0.973` |
+| `tetsu_spar_tetsu_attack_pre` | `0.977` | `0.982` | `0.977` | `0.982` |
+
+On the recording's steps every cue of all seven keys on retail's voice with retail's registers, in
+retail's order, within a vsync of one offset. Levels agree to `0.05` dB. What is left there is a
+single vsync on a cue or two whose frame's work ends near its second blank (`526` hblanks): the track
+carries the frame's time with the GPU's wait in it, and the ring drains ahead of that wait.
+
+The `cast` and `cast_core` columns run on the engine's own clock, where a strike loop's frames cost
+up to a step more or less than Mednafen's. A string of a dozen cues then drifts several vsyncs, and
+no one offset fits it. Vahn's string stands `5` vsyncs early there, outside the fit's reach, and its
+low figures are that offset alone: the cue ledger pairs all `18` of its cues within a vsync of it.
+
+Over the `44` s from Vahn's string the `mix` row covers the kill, the victory pose and its voice, the
+results and the field's return. The voice is retail's in sample, pitch and volume. It depends on the
+win pose for its time: the pose is drawn with `rand()` some `180` vsyncs past the kill, and one voice
+clip serves poses that key it on different frames. Retail drew `0x11`, which keys it `29` vsyncs in,
+and an unseated child drew `0x13`, which keys the same sample at `42`. The row seats the recording's
+pose (`MIX_WIN_POSE`), and the voice then keys within two vsyncs of retail's. Grade `capture`.
+
+<a id="cue-ledger"></a>
+
+### Cue ledger
+
+A waveform score falls as far for a cue two vsyncs off as for a cue that is missing.
+`scripts/ci/cue-ledger.py` separates the two by reading the voices. Retail's side comes from stepping
+mednafen a vsync at a time (`drive-timeline.py --voices-out`), which keeps each cue voice's pitch,
+volumes, ADSR words, reverb send and envelope from every save state. The engine's is the `.voices`
+file beside its recording. A cue is named by its sample's bytes, so the two sides pair wherever
+their banks stand in sound RAM. It counts cues missing, extra, with other registers, with another
+envelope or on another voice, and lists each pair's time. It reads no CD-XA voice.
+
+A vsync whose frame-advance key the emulator dropped has no image, and a cue keyed there is left
+out of the comparison. A film whose first image comes late has missed the cast, and has to be
+recorded again.
+
+### Monster melee
+
+`tetsu_spar_tetsu_attack_pre` is the one monster physical attack of the set: Tetsu's `08 07 09` on
+Vahn in the tutorial spar, one hit and two blocks. `tetsu_spar_vahn_string_pre` is Vahn's `0F 0F 0D`
+from the same round. Every cue of both, `12` and `16`, has retail's registers, voice and order, at
+one constant offset, on the recording's steps and on the engine's own clock. The state's queue is
+held from the gate, because the picker drew it from `rand()`.
+
+The wait ahead of an action decides how many frames, and so how many `rand()` draws, the replay makes
+before its first blow. `0x0A` leaves on the first game frame that opens a vsync past the physical
+seek's end. With the wait counted that way the replay's draws are the recording's frame for frame
+through both of Tetsu's blocks and through Rage's string. Grade `capture`.
 
 ### Gimard's field return
 

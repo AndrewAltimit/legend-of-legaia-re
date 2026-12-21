@@ -14,6 +14,9 @@ pub struct DanceGame {
     pub(super) phase: u32,
     /// Total-song timer (`DAT_801d5820`).
     pub(super) song_timer: u32,
+    /// What this frame's clock added to the beat phase past the HUD's draw
+    /// ([`DanceGame::beat_track_emits`]).
+    pub(super) phase_step: u32,
     /// Song-length limit this run ends at.
     pub(super) song_len: u32,
     /// The floor, slot 0 = the human.
@@ -67,11 +70,15 @@ pub struct DanceGame {
     /// The dancer actor pool - one [`crate::minigame_actor::MinigameActor`]
     /// per floor slot, rebuilt from the dancers every [`DanceGame::advance`].
     pub(super) actors: crate::minigame_actor::MinigameActorPool,
-    /// The **sprite-part** pool: what `FUN_801d3fd0` spawns and
-    /// [`sprite_part_emit`] draws. A separate pool from the dancers because it
-    /// is a separate actor family - the dancer is a 3D body the clip driver
-    /// animates, the part is a 2D sprite in the `<< 3` screen space.
-    pub(super) parts: crate::minigame_actor::MinigameActorPool,
+    /// The rating banners in flight and their stars ([`super::MovePart`]).
+    pub(super) parts: Vec<super::MovePart>,
+    /// The banners' move programs, off the overlay; `None` on a chart-only
+    /// run, which seats no banner.
+    pub(super) banner_programs: Option<super::BannerPrograms>,
+    /// The words the HUD driver read on this game frame, ahead of the
+    /// dancers' turns; `None` before the first frame and once a word is
+    /// seated from outside.
+    pub(super) hud_words: Option<HudWords>,
     /// The overlay's step-marker flipbook script (`0x801D44CC`), when the run
     /// was started from a real overlay image.
     pub(super) marker_script: legaia_engine_field::dance_marker::MarkerScript,
@@ -161,6 +168,7 @@ impl DanceGame {
             tables,
             phase: 0,
             song_timer: 0,
+            phase_step: 0,
             song_len: if long_song {
                 SONG_LEN_LONG
             } else {
@@ -184,7 +192,9 @@ impl DanceGame {
             widgets: Vec::new(),
             kinds: Vec::new(),
             actors: crate::minigame_actor::MinigameActorPool::new(),
-            parts: crate::minigame_actor::MinigameActorPool::new(),
+            parts: Vec::new(),
+            banner_programs: None,
+            hud_words: None,
             marker_script: Default::default(),
             marker_vsyncs: 0,
             markers: Default::default(),
@@ -283,6 +293,7 @@ impl DanceGame {
         }
         game.camera = super::DanceCameraTrack::from_overlay(overlay);
         game.finish_programs = super::finish_programs(overlay);
+        game.banner_programs = super::BannerPrograms::from_overlay(overlay);
         game.face_frames = legaia_minigame_formats::dance_art::FACE_RIGS
             .iter()
             .map(|r| {
@@ -376,6 +387,7 @@ impl DanceGame {
                 d.home = home;
                 if let Some(k) = self.kinds.get(kind) {
                     d.bind_clip(&k.idle);
+                    d.show_spawned = true;
                 }
             }
             let mut a = crate::minigame_actor::MinigameActor::at(home, 0);
@@ -455,25 +467,6 @@ impl DanceGame {
         self.marker_script.steps(class)
     }
 
-    /// Spawn one sprite part, the shape `FUN_801d3fd0` builds: the spec's
-    /// already-shifted screen pair into `+0x14`/`+0x16`, the sprite id into
-    /// `+0x50`, the fixed `0x1000` scale.
-    ///
-    /// Both [`step_mark_effect_spawn`] and [`good_banner_spawn`] produce these
-    /// specs, and the run spawns the banner set itself on a scoring judge, so
-    /// the pool fills from gameplay rather than from a host.
-    // PORT: FUN_801d3fd0 (the spawn's actor-field stores)
-    pub fn spawn_sprite_part(&mut self, spec: &crate::baka_fighter::EffectSpawnSpec) -> usize {
-        let mut a = crate::minigame_actor::MinigameActor::at([spec.x, spec.y, 0], PART_DRAW_MODE);
-        a.sprite = spec.sprite_id;
-        a.scale = spec.scale;
-        // A fresh part starts at the top of the fade ramp - see
-        // [`DanceGame::advance`]'s aging pass for why the port drives `+0x78`
-        // downward.
-        a.beat = crate::minigame_actor::BEAT_FADE_CEILING;
-        self.parts.push(a)
-    }
-
     /// Rebuild each dancer actor's live fields off its dancer's state. Runs
     /// once per [`DanceGame::advance`], which is what keeps the record a
     /// production datum rather than a test fixture.
@@ -496,27 +489,14 @@ impl DanceGame {
         }
     }
 
-    /// Age the sprite parts one frame and retire the faded ones.
-    ///
-    /// `+0x78` is the slot [`sprite_part_fade_weight`] reads, and its *writer*
-    /// is not in the dump corpus - no caller of `FUN_801d387c` exists there
-    /// either, because the address sits as an actor-prototype callback word.
-    /// The port therefore drives it **down** the prologue's own ramp: a part
-    /// spawns at [`crate::minigame_actor::BEAT_FADE_CEILING`] (weight `0xFF`
-    /// after the prologue's `>> 4` and clamp) and decays to zero, so it fades
-    /// out over its life the way every other banner in the port does. That is
-    /// a port decision, disclosed, not a reading of a store - and it is the
-    /// choice, not the ramp, that is unpinned: the arithmetic on either side of
-    /// `+0x78` is the disassembly's.
-    pub(super) fn age_sprite_parts(&mut self, frame_delta: u32) {
-        let step = (frame_delta * PART_AGE_STEP).min(u32::from(u16::MAX)) as u16;
-        for p in self.parts.actors_mut() {
-            p.beat = p.beat.saturating_sub(step);
-            if p.beat == 0 {
-                p.flags |= crate::minigame_actor::FLAG_KILLED;
-            }
+    /// One part-tick pass over the live banners, at the frame's end: the
+    /// dancers' ticks seat them, and the seater links them behind, so a part
+    /// takes its first tick on the frame that spawned it.
+    fn tick_sprite_parts(&mut self, frame_delta: u32) {
+        for p in &mut self.parts {
+            p.tick(frame_delta);
         }
-        self.parts.retire_dead();
+        self.parts.retain(|p| !p.retired());
     }
 
     /// This run's mode (`DAT_801d514c`).
@@ -558,20 +538,25 @@ impl DanceGame {
     /// The output is pinned non-vacuous against a real overlay by
     /// `engine-scene-host/tests/dance_minigame_real.rs`.
     pub fn hud_draws(&self, rival_hud: bool) -> Vec<DanceHudDraw> {
-        dance_hud_draws(
-            self.mode.value(),
-            [
-                self.dancer_score(0),
-                self.dancer_score(1),
-                self.dancer_score(2),
-            ],
-            [
-                self.dancer_gauge(0),
-                self.dancer_gauge(1),
-                self.dancer_gauge(2),
-            ],
-            rival_hud,
-        )
+        let w = self.hud_words();
+        dance_hud_draws(self.mode.value(), w.scores, w.gauges, rival_hud)
+    }
+
+    /// The words the HUD shows. `FUN_801d231c` runs from the hall's own tick,
+    /// which the pool walk reaches before the dancers', so an award made on a
+    /// frame shows on the next one (a retail film has the banner up a frame
+    /// before the score moves).
+    fn hud_words(&self) -> HudWords {
+        self.hud_words.unwrap_or_else(|| self.live_hud_words())
+    }
+
+    fn live_hud_words(&self) -> HudWords {
+        HudWords {
+            scores: [0, 1, 2].map(|i| self.dancer_score(i)),
+            gauges: [0, 1, 2].map(|i| self.dancer_gauge(i)),
+            stock: self.triangles(),
+            chain_flash: self.chain_flash,
+        }
     }
 
     /// The score-box frame quads for [`DanceGame::hud_draws`], resolved through
@@ -808,9 +793,15 @@ impl DanceGame {
     // PORT: FUN_801d2524
     pub fn beat_track_emits(&self, slot: usize, x: i16, y: i16) -> Vec<super::BeatTrackEmit> {
         use super::BeatTrackEmit;
-        let level = self.dancer_gauge(slot) / GAUGE_STEP;
-        let beat = self.phase / BEAT_PERIOD;
-        let phase_in = self.phase - beat * BEAT_PERIOD;
+        let w = self.hud_words();
+        let gauge = w.gauges.get(slot).copied();
+        let level = gauge.unwrap_or_else(|| self.dancer_gauge(slot)) / GAUGE_STEP;
+        // The HUD driver `FUN_801D231C` runs from the tick's tail at
+        // `0x801CFFA0`, ahead of the clock's store (`0x801D0034..0x801D0094`),
+        // so the track shows the phase the last frame left.
+        let drawn = (self.phase + BEAT_PHASE_WRAP - self.phase_step) % BEAT_PHASE_WRAP;
+        let beat = drawn / BEAT_PERIOD;
+        let phase_in = drawn - beat * BEAT_PERIOD;
         let track_clut = if dance_combo_window_bright(beat, level, phase_in) {
             BEAT_TRACK_CLUT_COMBO
         } else {
@@ -837,7 +828,7 @@ impl DanceGame {
             let mut e = emit(sym + 0xD, nx, y, Some(BEAT_TRACK_CLUT_NOTE), true);
             // The second note lights while the human's closed chain flashes
             // (`DAT_801D558C`, `0x801D2844..0x801D287C`), on every track.
-            if i == 1 && self.chain_flash != 0 {
+            if i == 1 && w.chain_flash != 0 {
                 e.brightness = 0xFF;
             }
             out.push(e);
@@ -845,7 +836,7 @@ impl DanceGame {
         for i in 0..12 {
             out.push(emit(0x1E, x + 8 * i, y, Some(track_clut), true));
         }
-        for i in 0..self.triangles() as i16 {
+        for i in 0..w.stock as i16 {
             out.push(emit(0x1F, x + 16 * i, y + 0x10, None, false));
         }
         out
@@ -1031,50 +1022,66 @@ impl DanceGame {
             .collect()
     }
 
-    /// The live sprite parts.
-    pub fn sprite_parts(&self) -> &[crate::minigame_actor::MinigameActor] {
-        self.parts.actors()
+    /// The live rating banners and stars.
+    pub fn sprite_parts(&self) -> &[super::MovePart] {
+        &self.parts
     }
 
-    /// One frame of sprite-part draw work: [`sprite_part_emit`] and
-    /// [`sprite_part_fade_weight`] applied to every live part.
-    ///
-    /// This is what makes those two kernels live. A host draws the emitted
-    /// quads (the shadowed arm is two of them per part) at
-    /// [`SpritePartEmit`]'s screen pair, modulated by `fade`.
+    /// The draws the live parts' programs asked for this frame: the rating
+    /// banners, then the song-end countdown's.
     pub fn sprite_part_emits(&self) -> Vec<SpritePartFrame> {
-        let n = self.parts.actors().len();
+        let n = self.parts.len();
         let mut out: Vec<SpritePartFrame> = self
             .parts
-            .actors()
             .iter()
             .enumerate()
-            .map(|(index, a)| SpritePartFrame {
-                index,
-                emit: sprite_part_emit(a.draw_mode, a.pos[0], a.pos[1], a.sprite),
-                fade: sprite_part_fade_weight(a.beat),
-                sprite: a.sprite,
-            })
+            .filter_map(|(i, p)| p.frame(i))
             .collect();
-        // The song-end countdown's parts, on the ticks their programs call
-        // the sprite hook - the same case-2 emit (`FUN_801D387C`).
         if let Some(fc) = self.finish.as_ref() {
-            out.extend(
-                fc.draws()
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, d)| SpritePartFrame {
-                        index: n + i,
-                        emit: sprite_part_emit(
-                            PART_DRAW_MODE,
-                            super::FINISH_SEAT.0,
-                            super::FINISH_SEAT.1,
-                            d.sprite,
-                        ),
-                        fade: d.fade,
-                        sprite: d.sprite,
-                    }),
-            );
+            out.extend(fc.draws().into_iter().map(|f| SpritePartFrame {
+                index: n + f.index,
+                ..f
+            }));
+        }
+        out
+    }
+
+    /// The hall's HUD page for this frame: the HUD, then the sprite parts,
+    /// as the hall's tick links them ahead of the part tick.
+    pub fn frame_quads(&self) -> Vec<DanceHudQuad> {
+        let mut quads = self.hud_draw_quads(self.rival_hud_visible());
+        quads.extend(self.sprite_part_quads());
+        quads
+    }
+
+    /// The live parts as the widget emitter's quads, in emission order: the
+    /// sprite hook's case 2 draws each cell twice, once additive with its own
+    /// palette and once subtractive with the emitter's fixed one
+    /// (`0x801D3944..0x801D3A10`). The bucket draws the later emit first, so
+    /// the second copy cuts the cell out of the picture and the first fills
+    /// it. Empty without a widget table.
+    ///
+    /// PORT: FUN_801d387c (the case-2 emits)
+    pub fn sprite_part_quads(&self) -> Vec<DanceHudQuad> {
+        let mut out = Vec::new();
+        for f in self.sprite_part_emits() {
+            let SpritePartEmit::Shadowed { x, y, flags } = f.emit else {
+                continue;
+            };
+            let Some((w, abr)) = self.widget(usize::from(f.sprite)) else {
+                continue;
+            };
+            for id in flags {
+                out.push(dance_hud_widget_quad(
+                    &w,
+                    abr,
+                    x,
+                    y,
+                    u32::from(id),
+                    i32::from(f.fade),
+                    i32::from(f.scale),
+                ));
+            }
         }
         out
     }
@@ -1190,6 +1197,7 @@ impl DanceGame {
         if let Some(d) = self.dancers.get_mut(i) {
             d.score = score;
         }
+        self.hud_words = None;
     }
 
     /// Dancer `i`'s groove gauge.
@@ -1390,11 +1398,13 @@ impl DanceGame {
         self.clock_started = true;
         // The beat track's draw steps the chain flash, ahead of this frame's
         // award.
+        self.hud_words = Some(self.live_hud_words());
         self.chain_flash = super::chain_flash_step(self.chain_flash, frame_delta);
         self.advance_finish(frame_delta);
         if !self.finished {
             let step = frame_delta * PHASE_PER_DELTA;
             self.phase = (self.phase + step) % BEAT_PHASE_WRAP;
+            self.phase_step = step % BEAT_PHASE_WRAP;
             // The song timer saturates at the length limit (the retail clock
             // keeps counting but the run ends; clamping keeps `song_over`
             // monotone).
@@ -1538,7 +1548,7 @@ impl DanceGame {
             self.track_flash = super::CHAIN_FLASH_FRAMES;
         }
         self.sync_dancer_actors();
-        self.age_sprite_parts(frame_delta);
+        self.tick_sprite_parts(frame_delta);
         event
     }
 
@@ -1662,6 +1672,7 @@ impl DanceGame {
     #[doc(hidden)]
     pub fn seat_chain_flash(&mut self, flash: i32) {
         self.chain_flash = flash;
+        self.hud_words = None;
     }
 
     /// The lesson's probe of the chart (`FUN_801d1960` with its third
@@ -1708,13 +1719,23 @@ impl DanceGame {
         self.miss_window = hall.miss_window as u32;
         self.feedback = hall.feedback as u32;
         self.track_flash = hall.track_flash;
-        self.phase = hall.phase;
+        if self.phase != hall.phase {
+            self.phase = hall.phase;
+            self.phase_step = 0;
+        }
         self.song_timer = hall.song;
         let d = &mut self.dancers[0];
         d.score = hall.score;
         d.gauge = hall.gauge as u32;
         d.triangles = hall.stock;
         d.landed = hall.landed != 0;
+        let d = &self.dancers[0];
+        if self
+            .hud_words
+            .is_some_and(|w| (w.scores[0], w.gauges[0], w.stock) != (d.score, d.gauge, d.triangles))
+        {
+            self.hud_words = None;
+        }
     }
 
     /// What the hall's states `2` and `3` clear when the lesson sends the
@@ -1727,6 +1748,7 @@ impl DanceGame {
             d.triangles = 3;
             d.tri_cursor = 0;
         }
+        self.hud_words = None;
     }
 
     // ---------------------------------------------------------------- press
@@ -1793,18 +1815,11 @@ impl DanceGame {
                     self.miss_window = 1;
                 }
             }
-            DanceEvent::Sequence { weight, .. } => {
+            DanceEvent::Sequence { .. } => {
                 self.bind_move_clip(i, dc::move_sequence_pair(lane, circle));
-                // The human's closed chain fires the sequence-clear banner,
-                // which is three `FUN_801d3fd0` spawns into the part pool.
                 if i == 0 {
                     // `sw v1,0(v0)` at `0x801D1F58` / `0x801D2098`.
                     self.chain_flash = super::CHAIN_FLASH_FRAMES;
-                    let b = good_banner_spawn(weight.min(0xFFFF) as u16);
-                    self.spawn_sprite_part(&b.banner);
-                    for s in &b.stars {
-                        self.spawn_sprite_part(s);
-                    }
                 }
             }
             DanceEvent::Groovy { .. } => {
@@ -1815,6 +1830,10 @@ impl DanceGame {
         if i == 0 {
             self.award_sounds
                 .extend(super::award_sounds(ev, lane as u32));
+            if let Some(programs) = &self.banner_programs {
+                self.parts
+                    .extend(super::award_banner_parts(programs, ev, lane as u32));
+            }
         }
         self.sync_dancer_actors();
         ev

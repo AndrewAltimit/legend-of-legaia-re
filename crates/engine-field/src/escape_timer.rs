@@ -26,17 +26,17 @@
 //! Written from the disassembly; no Sony bytes live here.
 
 /// Ink colour the escape-timer HUD selects from the remaining count
-/// (`_DAT_8007B454`): white while there is time, then a warning colour, then
-/// a critical colour below the last minute-and-a-half.
+/// (`_DAT_8007B454`, the string-CLUT row of `menu_ink_color`): white while
+/// thirty seconds or more are left, gold below that, red at zero.
 ///
 /// PORT: FUN_801D2EBC (`_DAT_8007B454` selection)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimerInk {
-    /// Remaining == 0: neutral / white (`2`).
+    /// Remaining == 0: red (`2`).
     Neutral = 2,
-    /// `0 < remaining <= 0x707`: warning (`6`).
+    /// `0 < remaining <= 0x707`: gold (`6`).
     Warning = 6,
-    /// `remaining > 0x707`: cool/safe (`7`).
+    /// `remaining > 0x707`: white (`7`).
     Safe = 7,
 }
 
@@ -240,7 +240,7 @@ impl EscapeTimerLimits {
 ///   (`+0x10 |= 8`).
 ///
 /// The draw that follows runs in every phase, so the expired timer shows a
-/// neutral-ink `00:00.00` for the hold.
+/// red `0'00"00` for the hold.
 ///
 /// PORT: FUN_801D2EBC (the `+0x54` phase machine)
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

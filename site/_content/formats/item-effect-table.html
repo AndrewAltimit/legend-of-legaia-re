@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; item-effect table</div>
   <h1>Item-effect descriptor table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">This static table in <code>SCUS_942.54</code> describes what each consumable does: the kind of effect (heal HP, restore MP, cure an ailment, revive, raise a stat, escape a dungeon), whether it applies to one ally or the whole party, and whether it can be used in the field menu, in battle, both or neither. The amounts restored are in a separate table indexed by tier.</p>
+  <p class="lede">The game has one small table that says what each usable item does: the kind of effect (heal HP, restore MP, cure an ailment, revive, raise a stat, escape a dungeon), whether it applies to one ally or the whole party, and whether it can be used in the field menu, in battle, both or neither. The amounts restored are in a second table. Both are fixed data in the main executable, <code>SCUS_942.54</code>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -19,18 +19,28 @@
 </section>
 
 <section class="doc-section" id="overview">
-  <h2>Scope</h2>
-  <p>The table sits between the <a href="item-table.html">item-name table</a> and the <a href="spell-table.html">spell table</a> in the executable's static data.</p>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Restore amounts</p>
-    <p>This table holds <strong>class + tier + flags</strong>. The amount is elsewhere. For Healing Leaf, which restores 200 HP, this table gives <code>(class = heal-HP, tier = 0)</code>, and the <code>tier → 200</code> mapping is in the separate static <a href="#heal-amounts">heal-amount table</a>. Stat-up and buff magnitudes (classes 5/6/7) are inline immediates in the apply handler.</p>
-  </aside>
-  <p>The lookup has two steps: an item id resolves to a <em>subtype</em> byte in its name-table record, and the subtype picks a descriptor here. Many items therefore share one descriptor. Key items need no special case: they resolve to a descriptor with neither usability bit set.</p>
+  <h2>From an item to its effect</h2>
+  <p>Using an item takes three lookups. The item id gives a <em>subtype</em> in the <a href="item-table.html">item-name table</a>, the subtype chooses a four-byte descriptor in this table, and for healing items the descriptor's tier chooses an amount from the <a href="#heal-amounts">heal-amount table</a>.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Using a Healing Leaf, item 0x77. Its record in the item table gives subtype 0. Descriptor 0 in this table is class 0, heal HP, tier 0, flags 0x86: one ally, usable in battle and in the field. Tier 0 in the heal-amount table is 200, so the item restores 200 HP, or less if the character is missing less.">
+      <defs><marker id="ie-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="10" y="30" width="150" height="50" rx="4"/><text class="dg-label" x="85" y="51">Healing Leaf</text><text class="dg-sub" x="85" y="69">item id 0x77</text><rect class="dg-node" x="200" y="30" width="170" height="50" rx="4"/><text class="dg-label" x="285" y="51">item table record</text><text class="dg-sub" x="285" y="69">subtype byte = 0</text><rect class="dg-node-accent" x="410" y="30" width="210" height="50" rx="4"/><text class="dg-label" x="515" y="51">effect descriptor 0</text><text class="dg-sub" x="515" y="69">00 00 86 41</text><rect class="dg-node-ok" x="660" y="30" width="190" height="50" rx="4"/><text class="dg-label" x="755" y="51">heal-amount table</text><text class="dg-sub" x="755" y="69">tier 0 = 200 HP</text>
+      <path class="dg-edge" d="M160 55 H196" marker-end="url(#ie-a)"/><path class="dg-edge" d="M370 55 H406" marker-end="url(#ie-a)"/><path class="dg-edge" d="M620 55 H656" marker-end="url(#ie-a)"/>
+      <path class="dg-edge-dim" d="M580 80 V104 M540 80 V126 M500 80 V148 M460 80 V170"/>
+      <text class="dg-sub dg-start" x="466" y="174">class 0: heal HP, one ally</text>
+      <text class="dg-sub dg-start" x="506" y="152">tier 0: the smallest amount</text>
+      <text class="dg-sub dg-start" x="546" y="130">flags 0x86: ally side, battle and field</text>
+      <text class="dg-sub dg-start" x="586" y="108">0x41: no accessory effect</text>
+    </svg>
+    <figcaption>From an item to its effect, for the Healing Leaf. The amount is not in the descriptor: the descriptor's tier chooses it from a second table.</figcaption>
+  </figure>
   <ol class="steps">
     <li><b>item id &rarr; subtype</b><span><code>item_name_table[id].byte(+1)</code> (<a href="item-table.html">item table</a>)</span></li>
     <li><b>subtype &rarr; descriptor</b><span><code>DAT_800752C0[subtype * 4]</code> - class, tier, flags, passive index</span></li>
     <li><b>descriptor &rarr; amount</b><span>HP / MP classes read the <a href="#heal-amounts">tier tables</a>; stat classes use handler immediates</span></li>
   </ol>
+  <p>Many items share one descriptor. Key items need no special case: they resolve to a descriptor with neither usability bit set. The amounts of the stat-raising and buff items (classes 5, 6 and 7) are in no table; they are constants in the code of the apply handler.</p>
+  <p>In the executable the table sits between the <a href="item-table.html">item-name table</a> and the <a href="spell-table.html">spell table</a>.</p>
   <h3 id="apply-handler">Apply handler</h3>
   <p>The effect is applied by the static <code>FUN_800402F4</code> (<code>ghidra/scripts/funcs/800402f4.txt</code>), reached through a 132-entry jump table at <code>0x80014FA0</code>. It handles both the field item menu and the battle item path in one function: it branches on <code>game_mode == 0x15</code> and walks either the character records or the battle-actor table <code>0x801C9370</code>.</p>
   <p>The HP / MP heal arms size the restore by reading a tier-indexed <code>u16</code> table at <code>0x8007655C</code> (HP) / <code>0x80076564</code> (MP). The amounts are therefore data on the disc, decoded by <code>legaia_game_tables::item_effect</code> (<code>ItemEffectTable::heal_amounts</code> / <code>restore_amount</code>).</p>
@@ -90,7 +100,7 @@
     <tr><td>clear</td><td>set</td><td>all allies</td><td><code>0x66</code></td><td>the <code>0x801D1D50</code> arm</td></tr>
   </tbody>
   </table>
-  <p>Bit <code>0x40</code> is set on exactly five subtypes, and they are exactly the enemy-directed descriptors:</p>
+  <p>Bit <code>0x40</code> is set on five subtypes, which are the descriptors aimed at an enemy:</p>
   <ul class="bullets">
     <li>the Point Card (subtype <code>0x7E</code>, flag <code>0xC4</code>);</li>
     <li>the summon flutes' class-<code>126</code> pair, carrying <code>0xC4</code> / <code>0xC6</code> (one enemy);</li>

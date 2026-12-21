@@ -1520,6 +1520,7 @@ pub fn default_arm_draw_row_in(
         .filter(|_| s.flags & 0xA == 0)
         .map_or(0, |(mode, packed, _)| ring_build_cycles(mode, packed));
     Some(crate::effect_ribbon::RibbonDraw {
+        pose: None,
         builder: crate::effect_ribbon::Kind4Builder::Ring,
         mesh,
         build_cycles,
@@ -1535,11 +1536,16 @@ pub fn default_arm_draw_row_in(
         tessellated: ColourWord::of(s).split_quads
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
-        far_corner: ColourWord::of(s).links_at_far_corner(),
+        far_corner: ColourWord::of(s).links_at_far_corner()
+            && crate::effect_ribbon::node_reaches_dispatcher(s),
         object_effect_kind: s.field_42,
         object_effect_scale: f32::from(s.field_72) / 4096.0,
         near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),
         shattered: crate::part_shatter::part_shatter_word(s) != 0,
+        shard_off: crate::part_shatter::shard_offset(
+            crate::part_shatter::part_shatter_word(s),
+            row,
+        ),
     })
 }
 

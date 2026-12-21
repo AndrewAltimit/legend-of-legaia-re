@@ -24,7 +24,7 @@
 
 <section class="doc-section" id="every-thread" data-doc="-">
   <h2>Every open thread</h2>
-  <p>One line per thread: the question, its status, and the first sentence of the step that would close it. The question links to the thread's card below, which adds what is already known and the grade of the evidence behind it; the card's <em>write-up</em> link opens the full account with its measurements.</p>
+  <p>One line per thread: the question, its status, and the first sentence of the step that would close it. The question links to the thread's card below, which adds what is already known, the grade of the evidence behind it, and a link to the page that holds the measurements.</p>
   <!--REGISTER-INDEX:open-->
 </section>
 
@@ -71,9 +71,24 @@
   <h2>Open questions by area</h2>
   <p>Each open question belongs to one area of the game, and the table counts them per area and by status. Pick an area, jump to its list, and read a thread's <em>What would close it</em> line: it names the probe, dump or capture that would close the question.</p>
   <!--REGISTER-SUMMARY:open-->
-  <p class="hint">The counts, the areas and every row below are rendered from <code>docs/reference/open-rev-eng-threads.md</code> when the site is built, so a thread that opens or closes in the docs changes this table in the same build. A thread is either a row of an area's table or a write-up of its own whose first line states its status; a write-up that a row links to is that row's long form and is not counted twice.</p>
-  <p>Each thread is one card: the question with its status tag (<span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span> or <span class="tag tag-mostly">mostly resolved</span>), then <em>What is known</em> ending on the grade of the evidence behind it, then <em>What would close it</em>. A card's <em>write-up</em> link opens the full account under its area, with the measurements. The tags and grades are explained after the areas, in <a href="#grades">what an evidence grade means</a> and <a href="#status-conventions">status conventions</a>.</p>
+  <p class="hint">The counts, the areas and every row below are rendered from <code>docs/reference/open-rev-eng-threads.md</code> when the site is built, so a thread that opens or closes in the docs changes this table in the same build. </p>
+  <p>Each thread is one card: the question with its status tag (<span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span> or <span class="tag tag-mostly">mostly resolved</span>), then <em>What is known</em> ending on the grade of the evidence behind it, then <em>What would close it</em>. The last part links to the subsystem page that holds the measurements and the explanations already ruled out. The tags and grades are explained after the areas, in <a href="#grades">what an evidence grade means</a> and <a href="#status-conventions">status conventions</a>.</p>
   <p>An area with no open question stays on the page, says so, and links to the settled and falsified pages for that area.</p>
+</section>
+
+<section class="doc-section" id="timings" data-doc="which-timing-a-measurement-is-on">
+  <h2>Which timing a measurement is on</h2>
+  <p>Several threads ask how long a battle frame takes, and the answer depends on the machine. A game frame lasts a whole number of vertical syncs (<em>vsyncs</em>, sixty a second); that number is the <em>frame step</em>. Costs are in <em>hblanks</em>, one scanline each, 263 to a vsync. The port can run on three timings:</p>
+  <table>
+    <thead><tr><th>Timing</th><th>Used by</th><th>CPU and CD drive</th></tr></thead>
+    <tbody>
+      <tr><td>Console</td><td>Play, in the desktop window and in the browser</td><td>The CPU is priced on the PlayStation's clock as Mednafen models it. The drive answers at the average that hardware documentation gives, so a voice line slows a battle by about a ninth.</td></tr>
+      <tr><td>PCSX-Redux</td><td>The comparison films, stills and test harnesses, because their recordings come from that emulator</td><td>Two cycles an instruction. The drive answers much faster, so the game polls it more often, and a voiced frame costs about three times its own work.</td></tr>
+      <tr><td>Mednafen</td><td>Comparisons with a Mednafen capture</td><td>The PlayStation's clock, with that emulator's own drive.</td></tr>
+    </tbody>
+  </table>
+  <p>A score on this page is on PCSX-Redux's timing unless it names another. <strong>A player does not see those frame lengths</strong>: voiced casts and arts run quicker in play. Both share the port's count of a frame's work, so a fix to that count reaches both. No recording from real hardware exists yet, which is one of the open threads below.</p>
+  <p>See <a href="../subsystems/battle-frame-cost.html">battle frame cost</a> for how a frame is priced.</p>
 </section>
 
 <!--REGISTER:open-->
@@ -113,7 +128,7 @@
     </tbody>
   </table>
   <p>Many rows qualify the status in parentheses - <em>partial (transcode closed)</em>, <em>open (narrowed)</em> - to say how far it got.</p>
-  <p>Each area above opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The measurements behind a thread are in a write-up after the list, which the thread links to. Every write-up gives the question, why it matters, what is established, what was ruled out and the next step.</p>
+  <p>Each area above opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The recordings, scores and trials behind a thread are on the subsystem page it links to, which also lists the explanations that were ruled out.</p>
 </section>
 
 <section class="doc-section" id="adding-rows" data-doc="adding-a-thread">

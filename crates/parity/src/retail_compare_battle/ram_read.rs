@@ -485,6 +485,19 @@ fn fan_fading_through_lag(ram: &[u8], node: u32, lag: i32) -> bool {
     fan_level_ramping(ram, node) && displayed_morph_halfword(ram, node, 0x78, lag) < 0x1000
 }
 
+/// Whether a killed floor ring (`+0x10 & 8`) still drew on the displayed
+/// frame: its program fades it on the level ramp `+0x78` / `+0x90` and halts
+/// it past black, so a ring killed inside the lag was short of black `lag`
+/// vsyncs back. `battle_jou_cort_181_strike`'s first stomp stands at level
+/// `0x1100` in the RAM, `256` a vsync; eight vsyncs back it drew at `0x900`,
+/// the wide faint ring outside the two live ones.
+fn ring_fading_through_lag(ram: &[u8], node: u32, lag: i32) -> bool {
+    is_floor_ring(ram, node)
+        && game_anchors::u16_at(ram, node + 0x78) != 0
+        && level_ramping(ram, node)
+        && displayed_morph_halfword(ram, node, 0x78, lag) < 0x1000
+}
+
 /// The walk's mark on a halted actor (`+0x10 |= 0x0200_0000`).
 const ACTOR_MARKED: u32 = 0x0200_0000;
 
@@ -611,7 +624,8 @@ pub(super) fn retail_action_fx_parts(
             let rec = game_anchors::u32_at(ram, n + 0x48);
             game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
                 && (game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
-                    || fan_fading_through_lag(ram, n, node_lag(ram, n, lag)))
+                    || fan_fading_through_lag(ram, n, node_lag(ram, n, lag))
+                    || ring_fading_through_lag(ram, n, node_lag(ram, n, lag)))
                 && overlay.contains(&rec)
                 && (is_burst_child(rec)
                     || HEAL_CUE_RECORDS.contains(&rec)
@@ -2488,9 +2502,13 @@ impl RetailBattle {
                         )
                 })
                 .then(|| {
+                    let actor = game_anchors::u8_at(ram, ctx + 0x13);
+                    let p = game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(actor.min(7)) * 4);
+                    let struck = in_ram(p).then(|| game_anchors::u8_at(ram, p + 0x1DD));
                     (
-                        game_anchors::u8_at(ram, ctx + 0x13),
+                        actor,
                         game_anchors::u8_at(ram, ctx + 0x20),
+                        struck.filter(|&t| t < 8),
                     )
                 }),
             hud_glides_unseen: {
@@ -2524,12 +2542,21 @@ impl RetailBattle {
             // through `Command`, where `Auto` would build its own queue and
             // play another action (`battle_rikuroa_party_vahn_chain_open`
             // holds `0E 0F 0E` and Auto's replay struck a single art clip).
+            // So is one still waiting in `0x0A` for the seed pass to tokenize
+            // it (`party_battle_vahn_hyper_elbow_pre`, `0C 0D 0C`), unless the
+            // seat's Auto flag `ctx[+0x266 + seat]` says who built it.
             arts_queue: active.is_some_and(|p| {
                 let starter = (0..0x10)
                     .any(|i| matches!(game_anchors::u8_at(ram, p + 0x1DF + i), 0x19 | 0x1A));
                 starter
-                    || (matches!(game_anchors::u8_at(ram, ctx + 7), 0x1E..=0x20)
-                        && matches!(game_anchors::u8_at(ram, p + 0x1DF), 0x0C..=0x0F))
+                    || (match game_anchors::u8_at(ram, ctx + 7) {
+                        0x0A => {
+                            active_actor < 3
+                                && game_anchors::u8_at(ram, ctx + 0x266 + u32::from(active_actor))
+                                    == 0
+                        }
+                        state => matches!(state, 0x1E..=0x20),
+                    } && matches!(game_anchors::u8_at(ram, p + 0x1DF), 0x0C..=0x0F))
             }),
             acting_gauge: active.map(|p| {
                 (

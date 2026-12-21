@@ -143,7 +143,7 @@ reason = "The streaming-asset driver's 0xA (tim.dat: one FUN_800198E0 upload per
 entry = "0x8002C488"
 range = "0x8002C4A4..0x8002C4B0"
 verdict = "unported"
-reason = "The pictogram emitter's arm for codes 0x86..0x8A (a scratch-pad SPRT whose CLUT comes from the table 0x80073DB8 and whose draw mode it links itself, 0x8002C4B8..0x8002C57C). The port bakes only the menus' codes (MENU_PICTOGRAMS), none in that band"
+reason = "The pictogram emitter's arm for codes 0x86..0x8A (a SPRT on page 0x1F whose CLUT comes from the table 0x80073DB8). Those records are the save grid's three party faces and its empty-cell frame, which the port bakes from their TIMs (save_menu_atlas::rects, ATLAS_RECT_PORTRAIT_W) and draws in title_save::slot_grid"
 
 [[arm]]
 entry = "0x8002C488"

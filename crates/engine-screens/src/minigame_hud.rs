@@ -13,8 +13,13 @@ use legaia_render_kernels::ui_tint::{diagonal_column, gouraud_row, gouraud_row_h
 /// (`MinigameState::dance_hud_quads`: HUD up and page resident). Empty
 /// otherwise, when the hosts draw the text rows.
 pub fn dance_hud_prims(mg: &MinigameState) -> Vec<ScreenPrim> {
-    let views: Vec<ud::DanceHudQuadView> = mg
-        .dance_hud_quads()
+    dance_quad_prims(&mg.dance_hud_quads())
+}
+
+/// [`dance_hud_prims`] over a run's own quads (`DanceGame::frame_quads`), for
+/// a host that keeps its run off the world's minigame seat.
+pub fn dance_quad_prims(quads: &[legaia_engine_minigames::dance::DanceHudQuad]) -> Vec<ScreenPrim> {
+    let views: Vec<ud::DanceHudQuadView> = quads
         .iter()
         .map(|q| ud::DanceHudQuadView {
             poly_code: q.poly_code,
@@ -38,30 +43,42 @@ pub fn dance_countin_prims(mg: &MinigameState, side: i32) -> Vec<ScreenPrim> {
     if !mg.dance_hud_art_staged {
         return Vec::new();
     }
-    if let Some(go) = mg.dance_countin_go {
-        return mg
-            .dance
-            .as_ref()
-            .and_then(|g| g.widget(ud::COUNTIN_GO_WIDGET))
-            .map(|(w, abr)| {
-                ud::dance_go_prims(
-                    go,
-                    ud::DanceCountInArt::from_widget(&w, abr),
-                    ud::COUNTIN_OT,
-                )
-            })
+    let art = |id: usize| mg.dance.as_ref().and_then(|g| countin_art(g, id));
+    countin_prims(mg.dance_countin_go, dance_countin_view(mg, side), art)
+}
+
+/// [`dance_countin_prims`] for a run off the world's minigame seat: one
+/// `CountIn::step`'s banner and `GO!` over `game`'s widget table.
+pub fn dance_countin_run_prims(
+    game: &legaia_engine_minigames::dance::DanceGame,
+    step: &legaia_engine_minigames::dance::CountInStep,
+    side: i32,
+) -> Vec<ScreenPrim> {
+    let view = step.banner.as_ref().map(|b| countin_view(b, side));
+    countin_prims(step.go, view, |id| countin_art(game, id))
+}
+
+fn countin_art(
+    game: &legaia_engine_minigames::dance::DanceGame,
+    id: usize,
+) -> Option<ud::DanceCountInArt> {
+    game.widget(id)
+        .map(|(w, abr)| ud::DanceCountInArt::from_widget(&w, abr))
+}
+
+fn countin_prims(
+    go: Option<i32>,
+    banner: Option<ud::DanceCountInView>,
+    art: impl Fn(usize) -> Option<ud::DanceCountInArt>,
+) -> Vec<ScreenPrim> {
+    if let Some(go) = go {
+        return art(ud::COUNTIN_GO_WIDGET)
+            .map(|a| ud::dance_go_prims(go, a, ud::COUNTIN_OT))
             .unwrap_or_default();
     }
-    let Some(view) = dance_countin_view(mg, side) else {
-        return Vec::new();
-    };
-    let art = mg
-        .dance
-        .as_ref()
-        .and_then(|g| g.widget(0))
-        .map(|(w, abr)| ud::DanceCountInArt::from_widget(&w, abr))
-        .unwrap_or_default();
-    ud::dance_countin_prims(view, art, ud::COUNTIN_OT)
+    banner
+        .map(|v| ud::dance_countin_prims(v, art(0).unwrap_or_default(), ud::COUNTIN_OT))
+        .unwrap_or_default()
 }
 
 /// This frame's READY banner for either of its builders, on a picture that
@@ -69,13 +86,21 @@ pub fn dance_countin_prims(mg: &MinigameState, side: i32) -> Vec<ScreenPrim> {
 /// (`legaia_engine_ui::ui_layout::side_room`): its two copies start from the
 /// picture's edges as retail's start from the stage's.
 pub fn dance_countin_view(mg: &MinigameState, side: i32) -> Option<ud::DanceCountInView> {
-    let env = mg.dance_countin_banner.as_ref()?;
+    mg.dance_countin_banner
+        .as_ref()
+        .map(|env| countin_view(env, side))
+}
+
+fn countin_view(
+    env: &legaia_engine_minigames::dance::CountInBanner,
+    side: i32,
+) -> ud::DanceCountInView {
     let centre = ud::COUNTIN_CENTRE_X;
-    Some(ud::DanceCountInView {
+    ud::DanceCountInView {
         x_offset: banner_slide_x(centre, centre + env.x_offset, side) - centre,
         brightness: env.brightness,
         hold: env.hold,
-    })
+    }
 }
 
 /// The round chrome's draws this frame, the round banner's two halves placed
@@ -149,12 +174,44 @@ pub fn baka_screen_prims(
             }
         }
     }
-    let views: Vec<ud::DanceHudQuadView> = surface
-        .hud_quads(fight, &baka_chrome_draws(fight, side))
-        .iter()
-        .map(quad_view)
-        .collect();
-    out.extend(legaia_engine_ui::baka_strips::baka_hud_prims(&views));
+    let views = |quads: &[legaia_engine_minigames::baka_fighter::HudWidgetQuad]| {
+        quads.iter().map(quad_view).collect::<Vec<_>>()
+    };
+    let chrome = surface.widget_quads(&baka_chrome_draws(fight, side), &[]);
+    out.extend(legaia_engine_ui::baka_strips::baka_hud_prims(&views(
+        &chrome,
+    )));
+    // The tally's rows link a bucket in front of the wipe that blacks the
+    // picture behind them.
+    let wipe = fight.cabinet_frame().wipe;
+    let cells_ot = match wipe {
+        Some(w) if w.bucket == 2 => legaia_engine_ui::baka_strips::BAKA_TALLY_OT,
+        _ => legaia_engine_ui::baka_strips::BAKA_HUD_OT,
+    };
+    let cells = surface.widget_quads(&[], &fight.cabinet_cells());
+    out.extend(legaia_engine_ui::baka_strips::baka_hud_prims_at(
+        &views(&cells),
+        cells_ot,
+    ));
+    for &([x, y, w, h], ot) in &fight.cabinet_frame().blackouts {
+        out.push(legaia_engine_ui::baka_strips::baka_blackout_prim(
+            (x, y, w, h),
+            ot,
+        ));
+    }
+    for fade in fight.fades().iter().filter(|f| f.visible()) {
+        out.push(legaia_render_kernels::screen_prim::screen_fade_prim(
+            fade.rgb(),
+            fade.abr(),
+            fade.ot_layer(),
+        ));
+    }
+    if let Some(w) = wipe {
+        out.extend(
+            w.quads()
+                .map(|q| legaia_engine_ui::baka_strips::baka_wipe_prim(q, w.bucket)),
+        );
+    }
     if let Some(level) = fight.cabinet_frame().clear_fade {
         out.push(legaia_engine_ui::baka_strips::baka_clear_fade(level));
     }
@@ -176,27 +233,30 @@ pub fn baka_screen_prims(
 }
 
 /// The Baka Fighter frame's font-digit placements, `(stage x, stage y,
-/// digit)`, both play hosts' one call: nothing across the cabinet's front end
-/// (attract card, player select), else the number drawers' layout
-/// (`baka_fighter_chrome::hud_digit_placements`) - minus its one-glyph round
-/// digit while [`baka_screen_prims`] draws the duel HUD, whose STAGE strip
-/// carries the retail number in its own cells.
+/// digit)`, both play hosts' one call: the stand-in for a frame without the
+/// duel VRAM's HUD art. With the art [`baka_screen_prims`] draws every number
+/// in retail's own cells (the STAGE strip, the tally sheet, the pot), so there
+/// is nothing to place; nothing either across the cabinet's front end (attract
+/// card, player select).
 pub fn baka_digit_placements(
     fight: &legaia_engine_minigames::baka_fighter::BakaFight,
     hud_art_drawn: bool,
 ) -> Vec<(i32, i32, u8)> {
-    if fight.cabinet().front_end() {
+    if fight.cabinet().front_end() || hud_art_drawn {
         return Vec::new();
     }
-    let mut placed = legaia_engine_minigames::baka_fighter_chrome::hud_digit_placements(
-        fight.round() as i32,
-        fight.tally().map(|t| (t.total(), t.gold_remaining())),
+    let tally_up = matches!(
+        fight.cabinet().state(),
+        legaia_engine_minigames::baka_cabinet::ST_PERFECT
+            | legaia_engine_minigames::baka_cabinet::ST_TALLY
     );
-    if hud_art_drawn {
-        // The round digit is always the layout's first placement.
-        placed.remove(0);
-    }
-    placed
+    legaia_engine_minigames::baka_fighter_chrome::hud_digit_placements(
+        fight.round() as i32,
+        fight
+            .tally()
+            .filter(|_| tally_up)
+            .map(|t| (t.total(), t.gold_remaining())),
+    )
 }
 
 fn quad_view(q: &legaia_engine_minigames::baka_fighter::HudWidgetQuad) -> ud::DanceHudQuadView {
@@ -702,55 +762,36 @@ pub fn hub_sprite_prims(sprites: &[HubSprite]) -> Vec<ScreenPrim> {
         .collect()
 }
 
-/// The shared minigame effect pool's live parts (`MinigameState::fx` - the
-/// fishing splash, wander ripples, catch bursts) as the view the
-/// `engine-ui::minigame_fx::fx_part_draws` builder takes.
-pub fn fx_part_views(
-    pool: &legaia_engine_minigames::minigame_fx::MinigameFxPool,
-) -> Vec<legaia_engine_ui::minigame_fx::FxPartView> {
-    pool.frames()
-        .into_iter()
-        .map(|p| legaia_engine_ui::minigame_fx::FxPartView {
-            x: p.x as i32,
-            y: p.y as i32,
-            sprite: p.sprite,
-            fade: p.fade,
-        })
-        .collect()
-}
-
-/// The dance run's own sprite-part emits as the view the
-/// `engine-ui::minigame_fx::dance_sprite_part_draws` builder takes.
+/// The how-to dance's lesson over the hall: the Disco King's lines, the
+/// opening prompt's two answers and its hand cursor. The strings are the
+/// user's disc's (`MinigameState::dance_tutorial_text`); retail prints them
+/// with no window behind (`FUN_80036888` at `0x801D07CC` and the script's
+/// other calls) in the dialogue pen.
 ///
-/// The geometry is the port's: `dance::sprite_part_emit` (`FUN_801d387c`)
-/// resolves each live part's arm off its own actor record, and
-/// `dance::sprite_part_fade_weight` its alpha. Only the `Shadowed` arm draws
-/// the cell twice; the template / marker-Z arms carry no screen pair to draw.
-pub fn dance_sprite_part_views(
-    frames: &[legaia_engine_minigames::dance::SpritePartFrame],
-) -> Vec<legaia_engine_ui::minigame_fx::DanceSpritePartView> {
-    use legaia_engine_minigames::dance::SpritePartEmit;
-    frames
-        .iter()
-        .filter_map(|f| {
-            let (x, y, shadow) = match f.emit {
-                SpritePartEmit::Shadowed { x, y, .. } => (x, y, true),
-                SpritePartEmit::Plain { x, y, .. } | SpritePartEmit::Marker { x, y, .. } => {
-                    (x, y, false)
-                }
-                SpritePartEmit::CopyTemplate
-                | SpritePartEmit::SetTemplateZ
-                | SpritePartEmit::None => return None,
-            };
-            Some(legaia_engine_ui::minigame_fx::DanceSpritePartView {
-                x: x as i32,
-                y: y as i32,
-                sprite: f.sprite,
-                fade: f.fade,
-                shadow,
-            })
-        })
-        .collect()
+/// `hand_sprites`: the host draws the cursor from the system-UI atlas, as
+/// [`crate::fishing::fishing_venue_screen`]'s. Texts in stage pixels; empty
+/// outside the lesson.
+pub fn dance_lesson_screen(
+    mg: &MinigameState,
+    font: &legaia_font::Font,
+    hand_sprites: bool,
+) -> crate::fishing::FishingVenueScreen {
+    let mut out = crate::fishing::FishingVenueScreen::default();
+    let Some(frame) = mg.dance_tutorial_frame.as_ref() else {
+        return out;
+    };
+    let lines = mg.dance_tutorial_text.resolve(frame);
+    out.texts = ud::dance_lesson_draws_for(font, &lines);
+    if let Some((x, y)) = frame.cursor_pos {
+        let at = (i32::from(x), i32::from(y));
+        if hand_sprites {
+            out.chrome.push(crate::fishing::VenueChrome::Hand(at));
+        } else {
+            out.texts
+                .extend(ud::dance_lesson_draws_for(font, &[(b">".to_vec(), x, y)]));
+        }
+    }
+    out
 }
 
 /// The slot machine's five paylines as screen primitives: the ported payline

@@ -314,6 +314,7 @@ pub fn theeder_tick(
         THEEDER_RETRACT_ARM => {
             let (drawn, left) = fx.trail.retract_pass();
             fx.packet = Some(TheederPacket::Retract { mouth, drawn });
+            fx.retract_left = left == 0;
             if left != 0 {
                 CastArmStep::Hold
             } else {
@@ -413,7 +414,10 @@ pub struct TheederTrail {
     /// `hist[0]` is a whole pass's sample no live tip has replaced yet
     /// ([`Self::sample_pass`]).
     held: bool,
-    /// The count the current retract pass opened on ([`Self::retract_pass`]).
+    /// The count the current pass opened on, which is the pairs it draws:
+    /// `FUN_801F8634` fans ahead of its bump and `FUN_801F8B84` ahead of its
+    /// drop. Read back off the bumped count, a ring at its cap would draw one
+    /// pair short on every tick but the pass's first.
     pass_drawn: usize,
 }
 
@@ -423,6 +427,7 @@ impl TheederTrail {
         self.n = 0;
         self.pass = 0;
         self.held = false;
+        self.pass_drawn = 0;
     }
 
     /// Name the coming tick's place in its pass. Retail samples and retracts
@@ -453,7 +458,7 @@ impl TheederTrail {
             if !self.held {
                 self.hist[0] = tip;
             }
-            return self.n.saturating_sub(1);
+            return self.pass_drawn;
         }
         self.shift(tip)
     }
@@ -480,6 +485,7 @@ impl TheederTrail {
         }
         self.hist[0] = tip;
         self.n = (self.n + 1).min(THEEDER_TRAIL_CAP);
+        self.pass_drawn = drawn;
         drawn
     }
 
@@ -524,6 +530,11 @@ pub struct TheederFx {
     /// The two prongs' 32-texel texture cells for the pass
     /// ([`Self::deal_prong_cells`]).
     pub prong_cells: [u8; 2],
+    /// The current pass left arm 13: the retract draws its last pair and
+    /// steps the phase in one call (`0x801F7FB4..0x801F7FF8`), so the packet
+    /// outlives the arm by the rest of that pass's frame. The host clears it
+    /// as the next pass opens.
+    pub retract_left: bool,
 }
 
 impl TheederFx {

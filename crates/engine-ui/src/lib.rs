@@ -34,9 +34,6 @@
 //!   live window's `+0x28`.
 //! * `title_save` (items at the crate root) - title menu, 9-slice window
 //!   chrome, save-select, save-slot grid + info panel, "Now checking" dialog.
-//! * [`minigame_fx`] - the minigame effect-part pool's draw builder (the
-//!   pool itself is `legaia_engine_minigames::minigame_fx`) plus the dance run's
-//!   own sprite-part emit, both shared by every host.
 //!
 //! The wgpu-free render kernels both hosts share - fixed-point GTE
 //! arithmetic, the screen-space PSX primitive record with its OT sort and
@@ -62,6 +59,7 @@ mod battle_timed_fight_strip;
 mod battle_tutorial_box;
 pub mod boot_logos;
 pub mod cast_theeder;
+pub mod countdown_clock;
 pub mod dance;
 mod dialog_reading_box;
 pub mod expansion_modes;
@@ -70,7 +68,6 @@ pub mod fishing;
 pub mod hud_stack;
 mod incense_notice_box;
 pub mod menu;
-pub mod minigame_fx;
 pub mod muscle_dome_hud;
 pub mod pause_menu;
 pub mod prize_exchange;

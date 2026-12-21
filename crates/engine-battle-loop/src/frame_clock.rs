@@ -860,14 +860,14 @@ pub const ART_COMMIT_OWN_HBLANKS: u16 = 8;
 /// `717`) stays under the step-`4` edge, where an interrupt share charged on
 /// the decode alone tipped it over.
 ///
-/// On a console's and Mednafen's timing the work adds plainly: the
-/// interrupt edges are PCSX-Redux's measurement.
+/// On a console's and Mednafen's timing the blanks and their handlers are
+/// that clock's ([`crate::console_cost::with_added_work`]).
 pub fn with_uncounted_work(work: u16, added: u16, timing: CdTiming) -> u16 {
     if added == 0 {
         return work;
     }
     if timing != CdTiming::PcsxRedux {
-        return work.saturating_add(added);
+        return crate::console_cost::with_added_work(work, added);
     }
     let irq = crate::derived_cost::VBLANK_IRQ_CYCLES as u64;
     let hb = |c: u64| crate::derived_cost::hblanks(c);

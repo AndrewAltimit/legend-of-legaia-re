@@ -102,6 +102,7 @@ The topic pages under `docs/subsystems/cutscene/`:
 | [The field-to-battle transition](cutscene/battle-intro.md) | The transition tick and handoff, style choice and length, the frame it owns, the mode-8 window and the starburst. |
 | [What the transition styles draw](cutscene/battle-intro-styles.md) | The per-style draws and style 2's emitter. |
 | [Script-cutscene helpers](cutscene/script-helpers.md) | `overlay_cutscene_dialogue`: the leader swap, the colour-word rotation, the tween and the emitter. |
+| [Films that end off retail](cutscene/film-pacing-notes.md) | The filmed cutscenes whose length or camera still differs from the recording, and the frames where they part. |
 | [Case notes](cutscene/case-notes.md) | Measurements of individual scenes, and the order of events in Rim Elm. |
 
 ## Game modes
@@ -325,6 +326,7 @@ The New Game opening is five ordinary field scenes rendered in 3D, driven by the
 After the naming, `town01` plays its story events in a fixed order, each gated on the flags the previous
 one set. The order is specific to that scene's script and is documented with the case notes:
 
+- [Cutscenes: films that end off retail](cutscene/film-pacing-notes.md) - the filmed cutscenes whose length or camera still differs from the recording.
 - [Cutscene: case notes](cutscene/case-notes.md) - the order of Rim Elm's events and the ops they use, and an index of the measurements of individual scenes.
 
 ## Field-to-battle transition (the battle-intro overlay)

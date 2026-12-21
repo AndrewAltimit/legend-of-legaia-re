@@ -16,11 +16,14 @@ use super::*;
 /// Frames a panel window slides for (record `+0x14`).
 pub const PANEL_SLIDE_FRAMES: i32 = 0x0C;
 
-/// Where the windows of the installed panel stand on their slide.
+/// Where the windows of the installed panel stand on their slide. A window
+/// that is up and named in neither list stands at its home.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PanelSlide {
-    /// `Some` while a window moves: the frames spent, and whether it closes.
-    moving: Option<(i32, bool)>,
+    /// The frames spent while any window moves.
+    moving: Option<i32>,
+    /// The windows on their way in.
+    opening: Vec<usize>,
     /// The windows a close is carrying out.
     closing: Vec<usize>,
 }
@@ -31,35 +34,33 @@ impl PanelSlide {
         self.moving.is_some()
     }
 
-    /// A descriptor opened a window: it starts on its park.
-    pub(super) fn open(&mut self) {
-        self.closing.clear();
-        self.moving = Some((0, false));
+    /// A descriptor opened `windows` over the ones still up, and closed
+    /// `dropped`: the first start on their parks, the second leave home. A
+    /// window the descriptor closes and opens again (the coin counter's entry
+    /// panel, when its Yes/No backs out) does not move.
+    pub(super) fn open(&mut self, windows: Vec<usize>, dropped: Vec<usize>) {
+        self.moving = Some(0);
+        self.opening = windows;
+        self.closing = dropped;
     }
 
     /// `FUN_80035A4C` over `windows`: a still window starts from frame `0`,
     /// one still opening runs its slide back.
     pub(super) fn close(&mut self, windows: Vec<usize>) {
-        if windows.is_empty() || matches!(self.moving, Some((_, true))) {
+        if windows.is_empty() || (self.moving.is_some() && self.opening.is_empty()) {
             return;
         }
-        let at = match self.moving {
-            Some((p, false)) => PANEL_SLIDE_FRAMES - p,
-            _ => 0,
-        };
-        self.moving = Some((at, true));
+        self.moving = Some(self.moving.map_or(0, |p| PANEL_SLIDE_FRAMES - p));
+        self.opening.clear();
         self.closing = windows;
     }
 
     /// One walk of the window list.
     pub(super) fn step(&mut self, frame_delta: u8) {
-        if let Some((p, closing)) = self.moving.as_mut() {
+        if let Some(p) = self.moving.as_mut() {
             *p += i32::from(frame_delta);
             if *p >= PANEL_SLIDE_FRAMES {
-                if *closing {
-                    self.closing.clear();
-                }
-                self.moving = None;
+                *self = Self::default();
             }
         }
     }
@@ -74,10 +75,10 @@ impl PanelSlide {
             )
         };
         if self.closing.contains(&idx) {
-            return self.moving.map(|(p, _)| at(p));
+            return self.moving.map(at);
         }
         installed.contains(&idx).then(|| match self.moving {
-            Some((p, false)) => at(PANEL_SLIDE_FRAMES - p),
+            Some(p) if self.opening.contains(&idx) => at(PANEL_SLIDE_FRAMES - p),
             _ => (0, 0),
         })
     }
@@ -86,7 +87,7 @@ impl PanelSlide {
 impl SubmodeScreen {
     /// The offset from home of panel window `idx` while it is up, opening or
     /// closing. `park` is its record's park less its home.
-    pub(super) fn panel_window_offset(&self, idx: usize, park: (i32, i32)) -> Option<(i32, i32)> {
+    pub(crate) fn panel_window_offset(&self, idx: usize, park: (i32, i32)) -> Option<(i32, i32)> {
         self.open
             .then(|| self.slide.offset(&self.installed_windows, idx, park))
             .flatten()

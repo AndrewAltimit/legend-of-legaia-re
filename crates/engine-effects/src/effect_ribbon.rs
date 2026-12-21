@@ -32,7 +32,7 @@
 //! dump `overlay_menu_801cfa48.txt` is only a citation pointer (its own header
 //! says so) - the enclosing function there is a different one.
 //!
-//! Wired on both battle hosts: `World::active_effect_ribbons` walks the live
+//! Wired on both battle hosts: `World::active_effect_kind4_draws` walks the live
 //! summon, move-FX and effect-script scenes
 //! ([`crate::summon::SummonScene::ribbon_draws`] -> [`ribbon_mesh_for_actor`]),
 //! and the native window's part pass (`redraw_passes.rs`,
@@ -1005,7 +1005,7 @@ pub struct RibbonDraw {
     /// The primitives link at their farthest corner rather than their mean
     /// ([`legaia_render_kernels::sprite_arm::ColourWord::links_at_far_corner`]):
     /// the colour word carries `0x10000000` and the packets reach a cued leaf
-    /// that tests it.
+    /// that tests it ([`node_reaches_dispatcher`]).
     pub far_corner: bool,
     /// The node's `+0x42`. Non-zero sends the draw down the model loop's far
     /// arm (`bne s7,zero` at `0x8001B454`, `FUN_8002735C`): row `+0x42 - 1`
@@ -1023,6 +1023,32 @@ pub struct RibbonDraw {
     /// `NCLIP` and links a shard only inside its depth window
     /// ([`legaia_render_kernels::shatter::shard_in_depth_window`]).
     pub shattered: bool,
+    /// The shatter row's burst offset, which the corners' placement folds in
+    /// ([`crate::part_shatter::shard_offset`]).
+    pub shard_off: [i16; 3],
+    /// The object's keyframe where the node is in the keyframe-mesh mode
+    /// (`+0x5A == 6`): [`Self::mesh`] already stands on it in floats, and a
+    /// host that places through the GTE composes it in integers.
+    pub pose: Option<ObjectPose>,
+}
+
+/// One object of a keyframe-mesh node: its pose entry as `FUN_8001BE80`
+/// decodes it and the corners it poses.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObjectPose {
+    /// `(translation, [x, y, z] angles)`.
+    pub entry: ([i16; 3], [i16; 3]),
+    /// The mesh's corners ahead of the pose, the render scale in them.
+    pub rest: std::sync::Arc<[[f32; 3]]>,
+}
+
+/// Whether a node's mesh goes to the prim dispatcher `FUN_80043390`, whose
+/// leaves read the colour word's link bit `0x10000000`. A raised `+0x42`
+/// leaves for the table renderer and a shatter word for `FUN_80029DD8`, and
+/// both link every packet at its `AVSZ3` (`0x80027D44..0x80027E2C`,
+/// `0x8002A390..0x8002A4B0`) without testing the bit.
+pub fn node_reaches_dispatcher(s: &legaia_engine_vm::move_vm::ActorState) -> bool {
+    s.field_42 == 0 && crate::part_shatter::part_shatter_word(s) == 0
 }
 
 /// The view depth `+0x34` under which the render dispatcher's draw-kind-4
@@ -1080,6 +1106,17 @@ pub fn node_rotation(s: &legaia_engine_vm::move_vm::ActorState) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_node_the_dispatcher_draws_reads_the_far_corner_bit() {
+        let mut s = legaia_engine_vm::move_vm::ActorState::default();
+        assert!(node_reaches_dispatcher(&s));
+        s.field_7a = 0x40;
+        assert!(!node_reaches_dispatcher(&s), "the shatter renderer");
+        s.field_7a = 0;
+        s.field_42 = 1;
+        assert!(!node_reaches_dispatcher(&s), "the table renderer");
+    }
 
     /// The draw-kind-4 tail's near reject: `0xA1` on a mode-6 node, `0xA0`
     /// on a scaled one, none under `+0x52 & 0x20` or at scale `0`.

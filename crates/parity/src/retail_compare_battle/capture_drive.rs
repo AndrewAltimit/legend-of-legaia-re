@@ -10,6 +10,12 @@ const ATTACK_YAW_RUNG: u16 = 0x200;
 /// The rung the seed pass stands the counter on (`0x801E2CF8`), which a Spirit
 /// band action climbs from with no store of its own.
 const SEED_YAW_RUNG: u16 = 0x800;
+
+/// The reaction an ordinary hit stages on a monster (`PARTY_REACTION_MAP`'s
+/// first tag, the monster's own clip `2`). The knockdown `3` stays on the
+/// replay's clock: its root motion carries the body.
+const MONSTER_HIT_REACTION: u8 = 2;
+
 /// The shortest walk [`RetailBattle::party_approach`] places: under a few
 /// passes the replay's own arrival is as near as the estimate.
 const PARTY_WALK_MIN_VSYNCS: u32 = 8;
@@ -243,6 +249,18 @@ impl RetailBattle {
                     .flatten()
                     .is_some_and(|w| w & 0x380 != 0))
             && self.queued_category == 3
+            && self.committed_queue.first().is_some_and(|&b| b != 0)
+    }
+
+    /// Whether the capture's acting seat waits in `0x0A` on a stream `Auto`
+    /// or a monster's strike picker built: the pick drew its bytes from
+    /// `rand()`, so the replay's own draws fill another
+    /// (`party_battle_noa_string_pre` holds `0C 0C 0C 0E`,
+    /// `tetsu_spar_tetsu_attack_pre` `08 07 09`).
+    pub fn auto_stream_ahead(&self) -> bool {
+        matches!(self.seed_plan(), SeedPlan::Action { state: 0x0A, .. })
+            && self.queued_category == 3
+            && !self.arts_queue
             && self.committed_queue.first().is_some_and(|&b| b != 0)
     }
 
@@ -1830,6 +1848,20 @@ impl RetailBattle {
                     && slot == self.target_code
                     && self.queued_category == 3
                     && (0x14..=0x1E).contains(&self.action_state);
+                // ... and that target once a swing has landed on it, on the
+                // reaction the hit staged: the hit fell where the replay's
+                // own combo put it, so the replay's cursor is off by the
+                // passes between the two, where the target's history ring
+                // holds the keyframe the screen showed
+                // (`battle_garmel_party_gala_flying_knee_mid`'s Gimard on
+                // reaction `2`: ring `72, 48, 24`, the screen the `24`).
+                let struck_monster = slot == self.target_code
+                    && slot >= 3
+                    && cursor >= 0
+                    && self.active_actor < 3
+                    && self.queued_category == 3
+                    && self.action_state == 0x1E
+                    && clip == MONSTER_HIT_REACTION;
                 // ... and a monster cast's party target still idling ahead of
                 // the hit, the same clock: the cast band stages nothing on the
                 // victim before its hit (`battle_nilboa_aluru_v2_aluru_cannon_mid_cast`'s
@@ -1866,6 +1898,7 @@ impl RetailBattle {
                     || parked_idle
                     || walking
                     || melee_target_idle
+                    || struck_monster
                     || cast_target_idle
                     || spirit_target_idle
                     || summon_band_idle
@@ -2837,6 +2870,7 @@ impl RetailBattle {
                     .then(|| self.target_code - 3),
                     queue: ((seat < 3 && self.queued_category == 3 && self.arts_queue)
                         || self.delegated_stream()
+                        || self.auto_stream_ahead()
                         || (self.strike_stream_steer && self.strike_stream_steerable())
                         // A monster cast's clip bytes (`+0x1E0`, the Spirit
                         // band's `+0x1E7`): the picker stored them under its

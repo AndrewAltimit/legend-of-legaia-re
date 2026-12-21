@@ -301,10 +301,13 @@ impl WalkFilm {
         // `LEGAIA_RC_NO_MORPH_SEAT=1` keeps the seed's envelopes.
         if std::env::var_os("LEGAIA_RC_NO_MORPH_SEAT").is_none() {
             for m in &retail.morphs_ram {
-                session
-                    .host
-                    .world
-                    .seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+                session.host.world.seed_field_morph(
+                    m.flat,
+                    &m.weights,
+                    &m.lanes,
+                    m.done_mask,
+                    m.env,
+                );
             }
         }
         // The ambient parts' programs where the state holds them: a part's
@@ -494,7 +497,7 @@ impl WalkFilm {
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
-            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager"
+            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager,av,s_off"
         )?;
         // A placement's flat MAN index is its channel slot past the scene's
         // partition-0 count, which is the scene's own: a film that crosses a
@@ -710,6 +713,16 @@ impl WalkFilm {
         // the state's bar. The PCM oracle's `mix` channel reads it
         // (`scripts/ci/audio-pcm.py`). A harness seat.
         let mut wav_tick: Vec<i16> = Vec::new();
+        let mut score_offsets: Option<(u16, Vec<usize>)> = None;
+        // `LEGAIA_SEAT_SCORE_FILM=1` takes the same seat for a film whose
+        // score position is compared and not heard (`s_off`).
+        if Self::listens()
+            && std::env::var_os("LEGAIA_SEAT_SCORE_FILM").is_some()
+            && let Some(ram) = retail.score_ram.as_deref()
+        {
+            let seated = crate::audio_sweep::seat_film_score(session, ram);
+            eprintln!("walk film: score seated on the state's position: {seated}");
+        }
         let mut wav = match std::env::var_os("LEGAIA_RC_WALK_WAV") {
             Some(path) if Self::listens() => {
                 let seated = retail
@@ -1202,7 +1215,34 @@ impl WalkFilm {
                     }
                     _ => d.window().map_or(1, |w| w.phase.retail_state()),
                 });
-            let music = format!("{music},{pager}");
+            let levels: Vec<String> = film_audio
+                .iter()
+                .flat_map(|a| &a.emitter_volumes)
+                .map(|(v, l, r)| format!("{v}:{l}:{r}"))
+                .collect();
+            let levels = if levels.is_empty() {
+                "-".to_string()
+            } else {
+                levels.join(";")
+            };
+            // The read offset of the event the sequencer waits on, retail's
+            // `f_off`: both count from the score's first event, which the
+            // record's start (`+0x04`) stands on.
+            use legaia_engine_audio::AudioSink;
+            let at = session.bgm.as_ref().and_then(|d| {
+                let track = d.last_started?;
+                let (event, _) = d.audio().with_core(|core| core.sequencer_position())?;
+                if score_offsets.as_ref().is_none_or(|(t, _)| *t != track) {
+                    let entry = session.host.music_bank_entry_bytes(track).ok()??;
+                    let split = legaia_engine_system::chunk_install::owned_bank_offsets(&entry)?;
+                    let offsets = psx_seq::event_stream_offsets(entry.get(split.seq..)?).ok()?;
+                    score_offsets = Some((track, offsets));
+                }
+                let offsets = &score_offsets.as_ref()?.1;
+                Some(offsets.get(event)? - offsets.first()?)
+            });
+            let at = at.map_or(-1, |o| o as i64);
+            let music = format!("{music},{pager},{levels},{at}");
             let world = &session.host.world;
             let Some(ms) = world
                 .player_actor_slot

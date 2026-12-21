@@ -65,7 +65,7 @@
 //! `legaia_engine_effects::effect_ribbon::ribbon_mesh_for_actor` seeds one
 //! generator per ribbon from the node's `+0xB8` halfword and hands its draws to
 //! the emitter; both battle hosts reach it through
-//! `World::active_effect_ribbons`.
+//! `World::active_effect_kind4_draws`.
 
 /// The battle overlay's private LCG-shaped generator (`FUN_801D0290`).
 ///

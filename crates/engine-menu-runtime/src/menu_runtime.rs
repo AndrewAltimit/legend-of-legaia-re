@@ -204,6 +204,10 @@ pub struct MenuRuntime {
     /// Ticks left of a shop close's field-reload hold
     /// ([`SHOP_LOAD_HOLD_CLOSE`]); the menu stands on `Closing` meanwhile.
     shop_reload_left: u32,
+    /// The prize counter's close, from its cancel on: its windows slide out
+    /// and the field overlay reloads for this many ticks more before the
+    /// session goes.
+    prize_closing: Option<u32>,
     /// A shop close's field-reload hold has run out: the field ticks again
     /// under the black while the menu finishes its `Closing` / `Deactivate`
     /// beats ([`Self::field_resumed_under_close`]).
@@ -219,6 +223,11 @@ pub struct MenuRuntime {
     /// The kind-4 list keeps its selection behind the stepper, so the hand
     /// comes back to this row (clamped to the rebuilt list) when it closes.
     quantity_list_row: u8,
+    /// The row the buy list was last left on, kept across the root picker
+    /// ([`Self::shop_buy_row`]).
+    shop_buy_row: u8,
+    /// The root picker's row, kept behind the sub-screen it opened.
+    shop_root_row: u8,
     /// The UI cue this tick's shop step raised, if any, for the host to key
     /// ([`Self::take_ui_cue`]). Retail's shop screens key their own blips:
     /// the kind-4 list kernel `FUN_80032A44` (cursor `0x21` on a move,
@@ -361,10 +370,13 @@ impl MenuRuntime {
             ui_frames: 0,
             shop_age: 0,
             shop_reload_left: 0,
+            prize_closing: None,
             shop_close_resumed: false,
             shop_load_hold: false,
             shop_lift_owed: false,
             quantity_list_row: 0,
+            shop_buy_row: 0,
+            shop_root_row: 0,
             ui_cue: None,
             spell_level_notice: None,
             art_learned_notice: None,

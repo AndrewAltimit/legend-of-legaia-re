@@ -391,45 +391,33 @@ impl LegaiaRuntime {
             | None => Vec::new(),
         };
         if self.minigame_ui.game == Some(ActiveGame::Dance) {
-            texts.extend(self.dance_countin_and_tutorial_draws(font));
+            texts.extend(self.dance_countin_draws(font));
         }
-        // The effect parts. OUTSIDE the `game` gate deliberately: the pool's
-        // busiest producer is the fishing venue, and fishing is not one of
-        // this page's `ActiveGame` screens - it draws from `play_fishing`.
-        // A part also outlives its mode by the length of its fade ramp.
-        texts.extend(self.minigame_fx_stage_draws(font));
         let (origin, scale) = crate::play_menu::stage_transform(surface_w.max(1), surface_h.max(1));
-        ui::scale_stage_text_draws(&mut texts, origin, scale);
-        (Vec::new(), texts)
-    }
-
-    /// The minigame effect parts this frame, in **stage** space.
-    ///
-    /// Two pools, one builder. The shared
-    /// [`legaia_engine_minigames::minigame_fx::MinigameFxPool`] on
-    /// `World::minigames.fx` carries the fishing venue's splash, ripples and
-    /// catch bursts; the dance run carries its own, because its sequence-clear
-    /// banner is spawned by the judge rather than by a host. Both used to be
-    /// drawn only by the native window - the pool because it lived inside
-    /// that window, the dance parts because this page had no emit site for
-    /// them at all.
-    fn minigame_fx_stage_draws(&self, font: &legaia_font::Font) -> Vec<TextDraw> {
-        use legaia_engine_screens::minigame_hud::{dance_sprite_part_views, fx_part_views};
-        use legaia_engine_ui::minigame_fx as fx;
-        let Some(host) = self.scene_host.host() else {
-            return Vec::new();
-        };
-        let mg = &host.world.minigames;
-        let mut out = fx::fx_part_draws(font, &fx_part_views(&mg.fx), (0, 0), 1);
-        if let Some(g) = mg.dance.as_ref() {
-            let dance_parts = dance_sprite_part_views(&g.sprite_part_emits());
-            out.extend(fx::dance_sprite_part_draws(font, &dance_parts, (0, 0), 1));
+        // The how-to dance's lesson, the native window's composition.
+        let mut sprites = Vec::new();
+        if let Some(host) = self.scene_host.host() {
+            let rects = self.menu_assets.as_ref().and_then(|a| a.chrome_rects());
+            let lesson = legaia_engine_screens::minigame_hud::dance_lesson_screen(
+                &host.world.minigames,
+                font,
+                rects.is_some(),
+            );
+            if let Some(rects) = rects {
+                sprites = legaia_engine_screens::venue_chrome_sprites(
+                    &lesson.chrome,
+                    rects,
+                    surface_w.max(1),
+                    surface_h.max(1),
+                );
+            }
+            texts.extend(lesson.texts);
         }
-        out
+        ui::scale_stage_text_draws(&mut texts, origin, scale);
+        (sprites, texts)
     }
 
-    /// The dance's pre-song count-in banner and the Disco King how-to
-    /// tutorial's captions, in **stage** space (the caller applies the
+    /// The dance's pre-song count-in banner, in **stage** space (the caller applies the
     /// transform with the rest of the minigame chrome).
     ///
     /// Both come out of `legaia_engine_ui::dance`, the builders the native
@@ -438,7 +426,7 @@ impl LegaiaRuntime {
     /// on both hosts. Neither existed on this page, and the count-in did not
     /// exist on *either* host for a door-warp entry: the native window ran
     /// one only from its own debug launcher.
-    fn dance_countin_and_tutorial_draws(&self, font: &legaia_font::Font) -> Vec<TextDraw> {
+    fn dance_countin_draws(&self, font: &legaia_font::Font) -> Vec<TextDraw> {
         use legaia_engine_ui::dance as ui_dance;
         let Some(host) = self.scene_host.host() else {
             return Vec::new();
@@ -459,19 +447,6 @@ impl LegaiaRuntime {
         // `GO!` after READY (`FUN_801cf470` states 4 / 5), same either/or.
         if let Some(go) = mg.dance_countin_go.filter(|_| !mg.dance_hud_art_staged) {
             out.extend(ui_dance::dance_go_draws_for(font, go, (0, 0), 1));
-        }
-        if let Some(tf) = mg.dance_tutorial_frame.as_ref() {
-            out.extend(ui_dance::dance_tutorial_draws_for(
-                font,
-                ui_dance::DanceTutorialView {
-                    captions: &tf.captions,
-                    options: tf.options,
-                    cursor_pos: tf.cursor_pos,
-                    feedback: tf.feedback,
-                },
-                (0, 0),
-                1,
-            ));
         }
         out
     }
