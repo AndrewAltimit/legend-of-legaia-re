@@ -10402,6 +10402,7 @@ expected_game_mode = 0x15
 
 [[scenarios]]
 label = "party_battle_gobu_gobu_strike_pre"
+film_only = "The first frame of an action, saved before the screen shows it: RAM holds the next frame's camera. It starts a play-clock film."
 backup_fingerprint = "7e7e491fb26a0cb21df707e4828649df8f8879740f4eb77238cd892bfa8b85c9"
 description = "party_battle_gobu_gobu's fight, the first frame of the Gobu Gobu's action (action state 0x0A, seat 0 still latched), behind Noa's and Vahn's Spirit: its physical strike on a full party. RETAIL disc, pad only: drive-timeline.py from the menu state, --pad '60:j:4;110:k:4;160:k:4;210:j:4;260:j:4;310:KP_2:4;370:j:4' (Begin, Spirit twice, Attack, the target, Begin), then no input, --states-out."
 topics = ["battle", "monster attack"]
@@ -10410,6 +10411,7 @@ expected_game_mode = 0x15
 
 [[scenarios]]
 label = "party_battle_gala_string_pre"
+film_only = "The first frame of an action, saved before the screen shows it: RAM holds the next frame's camera. It starts a play-clock film."
 backup_fingerprint = "1c16ade6f0bc7ae6fa514fbdf732a9ae5a21e7038838eedcec3ec5508b45941a"
 description = "The same round, the first frame of Gala's action (action state 0x0A, the Gobu Gobu's seat still latched): his auto string on it. RETAIL disc, the same run."
 topics = ["battle", "party strike"]
@@ -10458,6 +10460,7 @@ topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_party_vahn_2143_vs_7_7"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "bed40143dc7d63916f507fc1e4c03e53e92fa64483e4a296d882ab8f721168ce"
 description = "map01 battle, formation [7, 7], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 7, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12792 vsyncs in."
 phase = "battle"
@@ -10528,6 +10531,7 @@ topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_party_gala_2143_vs_5_61"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "5740fc6670daa38308d72a64412abcb175e7f0f6b1979b790f827516f6d7eb29"
 description = "map01 battle, formation [5, 61], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 5, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12172 vsyncs in."
 phase = "battle"
@@ -10538,6 +10542,7 @@ topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_party_vahn_2143_vs_31_43"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "49908ec722e6e56efd0ae9827d2ab5634b0a49c6230ecf39465d3d43e498e9a0"
 description = "map01 battle, formation [31, 43], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 31, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 19468 vsyncs in."
 phase = "battle"
@@ -10558,6 +10563,7 @@ topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_party_gala_2143_vs_31_43"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "4a4bc4eae4f5ec5d0601d4dcc6b2425d0c338805c0ea186791a03fcc18d10506"
 description = "map01 battle, formation [31, 43], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 4's monster 43, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 19819 vsyncs in."
 phase = "battle"
@@ -10578,6 +10584,7 @@ topics = ["battle", "party strike", "monster reaction", "cave01", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_party_vahn_2143_vs_25"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "e0731d92eaa8255dda03656317b215cdc6568e09bf91df0d434997efb2eed5d1"
 description = "map01 battle, formation [25], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 25, six vsyncs into the strike loop. RETAIL disc: cave01_attached_light played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 10953 vsyncs in."
 phase = "battle"
@@ -10668,6 +10675,7 @@ topics = ["battle", "party strike", "monster reaction", "vozz", "harvest"]
 
 [[scenarios]]
 label = "battle_vozz_party_noa_4312_vs_52_23_23"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "31b057f8838d3a1bdfd51f3d99d0d77c0dbe8ab5977b56f4413948e7ae661da1"
 description = "vozz battle, formation [52, 23, 23], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 23, six vsyncs into the strike loop. RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13141 vsyncs in."
 phase = "battle"
@@ -11248,6 +11256,7 @@ topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
 
 [[scenarios]]
 label = "battle_kor_party_gala_2143_vs_89_114"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "c1382e32caa04c9b9697288c828b0cfd773b19ebd0292bf067ae2bf0285f25cd"
 description = "kor battle, formation [89, 114], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 89, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2824 vsyncs in."
 phase = "battle"
@@ -11258,6 +11267,7 @@ topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
 
 [[scenarios]]
 label = "battle_kor_party_vahn_2143_vs_15_120"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "18e180c4c30b6ffc848a17d9fde9f2cdb3943940727e84574d316d4cd5542314"
 description = "kor battle, formation [15, 120], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 15, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17771 vsyncs in."
 phase = "battle"
@@ -11388,6 +11398,7 @@ topics = ["battle", "party strike", "monster reaction", "doman", "harvest"]
 
 [[scenarios]]
 label = "battle_doman_party_noa_4312_vs_93_41"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "1c86cec5160a2113e1b7c9e1ea12bfd408ea13b6f556358963b9293fa9d096f7"
 description = "doman battle, formation [93, 41], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 93, six vsyncs into the strike loop. RETAIL disc: doman_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5583 vsyncs in."
 phase = "battle"
@@ -11448,6 +11459,7 @@ topics = ["battle", "party strike", "monster reaction", "taiku", "harvest"]
 
 [[scenarios]]
 label = "battle_taiku_party_noa_4312_vs_112_91"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "4cd470b2fa4d6f983ab02f3ff26e8d2a97ddab574b2016522cdea3ea9d4c08d7"
 description = "taiku battle, formation [112, 91], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 112, six vsyncs into the strike loop. RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5152 vsyncs in."
 phase = "battle"
@@ -11578,6 +11590,7 @@ topics = ["battle", "party strike", "monster reaction", "deene", "harvest"]
 
 [[scenarios]]
 label = "battle_deene_party_gala_3421_vs_111_59"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "2e60f826b2cbc588ce7fa4750f18c623e9521e2dbbe824213000434e6f5bb7a7"
 description = "deene battle, formation [111, 59], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 111, six vsyncs into the strike loop. RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4937 vsyncs in."
 phase = "battle"
@@ -11658,6 +11671,7 @@ topics = ["battle", "party strike", "monster reaction", "jou", "harvest"]
 
 [[scenarios]]
 label = "battle_vell_party_vahn_2143_vs_49_28"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "b09e28310f500a6c18f687133f6f707bb68f52bd8208bf10d413ab60075d99ff"
 description = "vell battle, formation [49, 28], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 49, six vsyncs into the strike loop. RETAIL disc: vell_fog_field played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 1995 vsyncs in."
 phase = "battle"
@@ -12697,6 +12711,7 @@ topics = ["battle", "party strike", "rugi", "harvest"]
 
 [[scenarios]]
 label = "battle_rugi_party_vahn_2143_vs_168_m168"
+film_only = "Saved a pass into the strike, so the screen shows the frame before it: a fighter's near-camera ghost, or a pose, is one pass ahead in RAM. Its film scores the action from the frames after it."
 backup_fingerprint = "7a6116438e13bd4097070ef49018c8611fc45ff4ae366f9902e4ece5194f485b"
 description = "rugi battle, formation [168], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 168, six vsyncs into the strike loop. RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS, formation row picked by LEGAIA_WANT. Saved 9714 vsyncs in."
 phase = "battle"

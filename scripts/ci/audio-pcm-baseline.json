@@ -457,17 +457,17 @@
       "piece_cast_steps_corr": 0.9775
     },
     "party_battle_vahn_hyper_elbow_pre": {
-      "cast_core_corr": 0.9288,
-      "cast_core_level": -0.3071,
+      "cast_core_corr": 0.9907,
+      "cast_core_level": 0.0251,
       "cast_core_steps_corr": 0.9806,
       "cast_core_steps_level": -0.0444,
-      "cast_corr": 0.9445,
-      "cast_level": -0.1957,
+      "cast_corr": 0.7031,
+      "cast_level": -0.0396,
       "cast_steps_corr": 0.9562,
       "cast_steps_level": -0.0034,
-      "piece_cast_core_corr": 0.9674,
+      "piece_cast_core_corr": 0.9907,
       "piece_cast_core_steps_corr": 0.9835,
-      "piece_cast_corr": 0.5731,
+      "piece_cast_corr": 0.5744,
       "piece_cast_steps_corr": 0.8609
     },
     "party_battle_vahn_string_pre": {

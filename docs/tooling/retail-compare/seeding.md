@@ -291,9 +291,10 @@ recapture without the seat read `.9734`.
 
 A state can also start a film and make a poor still. The attack-approach states are saved one or two
 passes into the action, so the screen shows the frame before it, and the harness applies neither the
-sidecar's near-camera ghost words nor that frame's camera. Such a scenario carries `film_only` with
-the reason: `--check-split` keeps it out of the baseline, and it runs as a still only under an exact
-filter.
+sidecar's near-camera ghost words nor that frame's camera. A few of the party's swings are the same:
+a pass into the strike, with a ghost or a pose one pass ahead in RAM. Such a scenario carries
+`film_only` with the reason: `--check-split` keeps it out of the baseline, and it runs as a still
+only under an exact filter.
 
 | Still | Without the sidecar | `_displayed` |
 |---|---|---|

@@ -1,854 +1,1089 @@
 {
   "battle": {
     "aluru_summon_mid_cast": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "arts_bar_astral_sword_vahn": {
-      "alike": 114,
+      "alike": 132,
       "differing": 0,
-      "total": 114
+      "total": 132
     },
     "arts_bar_ideal_gala_club": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "arts_input_start_gala_nail": {
-      "alike": 114,
+      "alike": 133,
       "differing": 0,
-      "total": 114
+      "total": 133
     },
     "balden_devil_pump_pre_multi_cutter": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "balden_orb_v2_pre_jewel_beam": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "barra_summon_mid_cast": {
-      "alike": 114,
+      "alike": 133,
       "differing": 0,
-      "total": 114
+      "total": 133
     },
     "battle_balden_orb_v2_hyper_heal_mid_cast": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_bubu2_sorcerer_strike": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_bubu2_spoon_heal_mid_cast": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_bubu2_spoon_white_shield_mid_cast": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_bubu2_wailing_bird_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_bylon_gimard_v2_strike": {
-      "alike": 115,
+      "alike": 136,
       "differing": 0,
-      "total": 115
+      "total": 136
+    },
+    "battle_cave01_approach_m021_09": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
     },
     "battle_cave01_black_piura_strike": {
-      "alike": 114,
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
-    "battle_cave01_blue_piura_strike": {
-      "alike": 114,
+    "battle_cave01_party_vahn_2143_vs_21_m21": {
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_cave01_red_piura_strike": {
-      "alike": 114,
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_cave01_theeder_strike": {
-      "alike": 115,
+      "alike": 136,
       "differing": 0,
-      "total": 115
+      "total": 136
     },
     "battle_cave01_theeder_thunderbolt_mid_cast": {
-      "alike": 116,
+      "alike": 137,
       "differing": 0,
-      "total": 116
+      "total": 137
+    },
+    "battle_chitei2_approach_m170_090708090606": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
     },
     "battle_chitei2_cort_guilty_cross_mid_cast": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_chitei2_gilium_strike": {
-      "alike": 114,
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_chitei2_kemaro_lv2_lava_breath_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
+    },
+    "battle_deene_approach_m059_08": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
+    "battle_deene_approach_m129_06060706": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
+    },
+    "battle_deene_approach_m167_07070607060606": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
     },
     "battle_deene_garnet_heal_mid_cast": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_deene_ironman_jagged_earth_mid_cast": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
-    },
-    "battle_deene_lapis_lapis_wave_mid_cast": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_deroa_iota_v2_paralyzing_wave_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
-    },
-    "battle_deroa_jette_clone_mid_cast": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_deroa_jette_shadow_break_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_deroa_spoon_v2_hyper_heal_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
-    "battle_dohaty_dohati_chaos_breath_mid_cast": {
-      "alike": 114,
+    "battle_dohaty_approach_m080_080808": {
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
+    },
+    "battle_dohaty_approach_m092_070808": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
+    },
+    "battle_dohaty_approach_m138_060707": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
     },
     "battle_dohaty_gola_gola_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
+    },
+    "battle_dohaty_party_gala_3421_vs_80_98": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
+    "battle_dolk_approach_m013_0709": {
+      "alike": 134,
+      "differing": 0,
+      "total": 134
     },
     "battle_dolk_drake_ghost_strike": {
-      "alike": 117,
+      "alike": 137,
       "differing": 0,
-      "total": 117
+      "total": 137
     },
     "battle_dolk_gimard_strike": {
-      "alike": 114,
+      "alike": 133,
       "differing": 0,
-      "total": 114
+      "total": 133
+    },
+    "battle_dolk_party_vahn_2143_vs_10_13": {
+      "alike": 134,
+      "differing": 0,
+      "total": 134
     },
     "battle_dolk_skeleton_strike": {
-      "alike": 114,
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_doman_boogie_pump_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_doman_freed_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
+    },
+    "battle_garmel_approach_gala_vs_55": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
+    },
+    "battle_garmel_approach_m029": {
+      "alike": 141,
+      "differing": 0,
+      "total": 141
+    },
+    "battle_garmel_approach_m075_0706": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
     },
     "battle_garmel_party_gala_flying_knee_mid": {
-      "alike": 117,
+      "alike": 136,
       "differing": 0,
-      "total": 117
+      "total": 136
     },
     "battle_garmel_songi_hyper_wave_mid_cast": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
     },
     "battle_garmel_vera_v2_heal_mid_cast": {
-      "alike": 118,
+      "alike": 140,
       "differing": 0,
-      "total": 118
-    },
-    "battle_garmel_zeto_big_wave_mid_cast": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_geremi_kabuki_rat_steal_mid_cast": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
+    },
+    "battle_geremi_party_gala_2143_vs_50_70_m70": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
     },
     "battle_geremi_spikefish_strike": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_gimard_tail_fire_a": {
-      "alike": 114,
+      "alike": 133,
       "differing": 0,
-      "total": 114
+      "total": 133
     },
-    "battle_jagaroom_van_saryu_earthquake_mid_cast": {
-      "alike": 114,
+    "battle_jagaroom_approach_m137_060608": {
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_jou_aluru_v3_aluru_cannon_mid_cast": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
+    },
+    "battle_jou_approach_m158_07080707": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
     },
     "battle_jou_barra_v3_multi_cutter_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_jou_cort_181_strike": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_jou_freed_v3_strike": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "battle_jou_gala_finisher_hold_retail": {
-      "alike": 113,
+      "alike": 132,
       "differing": 1,
-      "total": 114
+      "total": 133
     },
     "battle_jou_gizam_v3_strike": {
-      "alike": 115,
+      "alike": 134,
       "differing": 0,
-      "total": 115
+      "total": 134
     },
     "battle_jou_gola_gola_v3_rolling_flare_mid_cast": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_jou_iota_v3_paralyzing_wave_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_jou_kemaro_v3_lava_breath_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_jou_lamia_forced_strike": {
-      "alike": 114,
+      "alike": 141,
       "differing": 0,
-      "total": 114
+      "total": 141
     },
     "battle_jou_mad_golem_forced_earthcrush_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_jou_mushura_v3_strike": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_jou_nighto_v3_eye_beam_mid_cast": {
-      "alike": 116,
+      "alike": 137,
       "differing": 0,
-      "total": 116
+      "total": 137
     },
     "battle_jou_nova_v3_scythe_wind_displayed_pass": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_jou_orb_v3_grand_beam_displayed_pass": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
-    "battle_jou_puera_v3_death_game_mid_cast": {
-      "alike": 114,
+    "battle_jou_party_noa_4312_vs_161_161_161": {
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_jou_slippery_v3_big_wave_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_jou_spoon_v3_hyper_heal_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_jou_swordie_v3_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_jou_viguro_v3_strike": {
-      "alike": 117,
+      "alike": 137,
       "differing": 0,
-      "total": 117
+      "total": 137
     },
     "battle_jou_zenoir_v3_grand_claw_mid_cast": {
-      "alike": 115,
+      "alike": 136,
       "differing": 0,
-      "total": 115
+      "total": 136
     },
-    "battle_jouind_gilium_lv3_strike": {
-      "alike": 114,
+    "battle_kor_approach_m089_070807": {
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
+    },
+    "battle_kor_approach_m120_080808": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
+    "battle_kor_approach_m165_07070909": {
+      "alike": 144,
+      "differing": 0,
+      "total": 144
     },
     "battle_kor_dead_bone_curse_all_mid_cast": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
-    },
-    "battle_kor_gaza_165_astral_slash_mid_cast": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_kor_gaza_166_astral_wave_mid_cast": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
     },
     "battle_kor_ghost_knight_v_windhash_mid_cast": {
-      "alike": 117,
+      "alike": 139,
       "differing": 0,
-      "total": 117
+      "total": 139
     },
-    "battle_kor_shade_fatal_decision_mid_cast": {
-      "alike": 114,
+    "battle_kor_party_gala_2143_vs_147_18": {
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
+    },
+    "battle_kor_party_gala_3421_vs_15_120": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
     },
     "battle_korb2_aluru_cannon_mid_cast": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
     },
     "battle_korb2_ghost_knight_neo_windhash_mid_cast": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_korb2_kemaro_strike": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
-    },
-    "battle_korb2_mage_strike": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 142
     },
     "battle_korb2_medusa_glare_mid_cast": {
-      "alike": 114,
+      "alike": 145,
       "differing": 0,
-      "total": 114
+      "total": 145
+    },
+    "battle_map01_approach_m031_05": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
+    "battle_map01_approach_m037_0505": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
+    "battle_map01_approach_m061_06": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
     },
     "battle_map01_frog_strike": {
-      "alike": 115,
+      "alike": 138,
       "differing": 0,
-      "total": 115
+      "total": 138
     },
     "battle_map01_gobu_gobu_steal_mid_cast": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_map01_gobu_gobu_strike": {
-      "alike": 114,
+      "alike": 132,
       "differing": 0,
-      "total": 114
+      "total": 132
     },
     "battle_map01_gomboo_steal_mid_cast": {
-      "alike": 115,
+      "alike": 135,
       "differing": 0,
-      "total": 115
+      "total": 135
     },
     "battle_map01_green_slime_divide_mid_cast": {
-      "alike": 115,
+      "alike": 136,
       "differing": 0,
-      "total": 115
+      "total": 136
     },
     "battle_map01_green_slime_strike": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_map01_lippian_kiss_of_death_mid_cast": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_map01_ostrich_strike": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
+    },
+    "battle_map01_party_gala_3421_vs_61_52": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
+    },
+    "battle_map01_party_noa_1243_vs_4": {
+      "alike": 133,
+      "differing": 0,
+      "total": 133
+    },
+    "battle_map01_party_noa_1243_vs_7_7": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
+    },
+    "battle_map01_party_vahn_2143_vs_25": {
+      "alike": 132,
+      "differing": 0,
+      "total": 132
+    },
+    "battle_map01_party_vahn_3412_vs_31_43_43": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
+    "battle_map02_approach_m003_05": {
+      "alike": 133,
+      "differing": 0,
+      "total": 133
+    },
+    "battle_map02_approach_m035_04": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
     },
     "battle_map02_death_wings_strike": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
+    },
+    "battle_map02_death_wings_strike_displayed": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
     },
     "battle_map02_demon_fly_strike": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_map02_hell_s_trigger_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_map02_high_gomboo_power_up_mid_cast": {
-      "alike": 114,
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_map02_killer_bison_strike": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "battle_map02_lip_kid_kiss_of_death_mid_cast": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "battle_map02_oak_slime_strike": {
-      "alike": 115,
+      "alike": 138,
       "differing": 0,
-      "total": 115
+      "total": 138
+    },
+    "battle_map02_party_gala_2143_vs_107_2": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
+    },
+    "battle_map02_party_gala_2143_vs_8_35": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
+    "battle_map02_party_gala_3421_vs_40_3": {
+      "alike": 133,
+      "differing": 0,
+      "total": 133
     },
     "battle_map02_wolf_strike": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "battle_map03_acid_slime_divide_mid_cast": {
-      "alike": 116,
+      "alike": 138,
       "differing": 0,
-      "total": 116
+      "total": 138
     },
     "battle_map03_dark_ogre_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_map03_death_trigger_strike": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_map03_gold_bison_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_map03_grude_strike": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_map03_heavy_grude_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_map03_high_mantis_strike": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
+    },
+    "battle_map03_party_gala_2143_vs_104_9": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
+    "battle_map03_party_gala_3421_vs_42_39": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
+    },
+    "battle_map03_party_vahn_3412_vs_104_9": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
     },
     "battle_map03_scale_lizard_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_menu_rugi_barra_retail": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
+    },
+    "battle_nilboa2_approach_m105_0908080809": {
+      "alike": 141,
+      "differing": 0,
+      "total": 141
     },
     "battle_nilboa_aluru_v2_aluru_cannon_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_nilboa_che_delilas_strike": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_nilboa_gi_delilas_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_nilboa_koru_blade_breath_mid_cast": {
-      "alike": 114,
+      "alike": 134,
       "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_nilboa_lava_face_fissure_mid_cast": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
     },
     "battle_nilboa_lu_delilas_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_nilboa_lucifer_cross_beam_mid_cast": {
-      "alike": 114,
+      "alike": 141,
       "differing": 0,
-      "total": 114
+      "total": 141
     },
     "battle_nilboa_lucifer_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_nilboa_neo_grude_power_up_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_nilboa_rock_lizard_earthquake_mid_cast": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_nilboa_warfish_strike": {
-      "alike": 114,
+      "alike": 144,
       "differing": 0,
-      "total": 114
+      "total": 144
+    },
+    "battle_noaru_approach_m179_06040405": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
     },
     "battle_noaru_barra_v2_multi_cutter_mid_cast": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "battle_noaru_gilium_lv2_strike": {
-      "alike": 114,
+      "alike": 134,
       "differing": 0,
-      "total": 114
-    },
-    "battle_noaru_songi_chaos_flare_mid_cast": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 134
     },
     "battle_retockin_evil_shadow_fatal_decision_mid_cast": {
-      "alike": 117,
+      "alike": 141,
       "differing": 0,
-      "total": 117
+      "total": 141
     },
     "battle_retockin_evil_shadow_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
+    },
+    "battle_retona_approach_m045_0607060607": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
+    "battle_retona_approach_m136_0a070708": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
     },
     "battle_retona_hells_rat_steal_mid_cast": {
-      "alike": 115,
+      "alike": 139,
       "differing": 0,
-      "total": 115
+      "total": 139
     },
     "battle_retona_king_frog_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_retona_lip_king_strike": {
-      "alike": 115,
+      "alike": 138,
       "differing": 0,
-      "total": 115
+      "total": 138
     },
-    "battle_retona_songi_hyper_crush_mid_cast": {
-      "alike": 114,
+    "battle_retona_party_gala_3421_vs_33_68": {
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_retona_viguro_lv2_strike": {
-      "alike": 117,
+      "alike": 139,
       "differing": 0,
-      "total": 117
+      "total": 139
     },
     "battle_rikuroa2_golem_jagged_earth_mid_cast": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
     "battle_rikuroa2_pump_bat_strike": {
-      "alike": 118,
+      "alike": 139,
       "differing": 0,
-      "total": 118
+      "total": 139
     },
-    "battle_rikuroa_caruban_fire_breath_mid_cast": {
-      "alike": 117,
+    "battle_rikuroa_approach_m073_080606": {
+      "alike": 140,
       "differing": 0,
-      "total": 117
+      "total": 140
+    },
+    "battle_rikuroa_party_vahn_2143_vs_34_46": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
     },
     "battle_rikuroa_party_vahn_chain_open": {
-      "alike": 115,
+      "alike": 139,
       "differing": 0,
-      "total": 115
+      "total": 139
     },
     "battle_rikuroa_party_vahn_seru_absorb_strike": {
-      "alike": 115,
+      "alike": 136,
       "differing": 0,
-      "total": 115
+      "total": 136
     },
     "battle_rikuroa_pump_bat_windcutter_mid_cast": {
-      "alike": 115,
+      "alike": 137,
       "differing": 0,
-      "total": 115
+      "total": 137
+    },
+    "battle_ropeway_approach_m083_070707": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
     },
     "battle_ropeway_curry_devil_cross_beam_mid_cast": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
     "battle_ropeway_curry_devil_strike": {
-      "alike": 115,
+      "alike": 140,
       "differing": 0,
-      "total": 115
+      "total": 140
     },
     "battle_ropeway_orb_heal_mid_cast": {
-      "alike": 115,
+      "alike": 137,
       "differing": 0,
-      "total": 115
+      "total": 137
     },
-    "battle_ropeway_party_gala_flying_knee_late": {
-      "alike": 115,
+    "battle_ropeway_party_gala_2143_vs_62_53": {
+      "alike": 137,
       "differing": 0,
-      "total": 115
+      "total": 137
+    },
+    "battle_ropeway_party_gala_3421_vs_116_62": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
+    },
+    "battle_rugi_approach_m148_07080807": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
+    },
+    "battle_rugi_approach_m153_0708070909": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
     },
     "battle_rugi_berserker_2_spore_gas_mid_cast": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_rugi_berserker_3_spore_gas_mid_cast": {
-      "alike": 114,
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_rugi_caruban_2_fire_breath_mid_cast": {
-      "alike": 117,
+      "alike": 140,
       "differing": 0,
-      "total": 117
+      "total": 140
     },
     "battle_rugi_caruban_3_fire_breath_mid_cast": {
-      "alike": 117,
+      "alike": 140,
       "differing": 0,
-      "total": 117
+      "total": 140
     },
     "battle_rugi_gola_gola_v2_rolling_flare_mid_cast": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
     },
     "battle_rugi_iota_strike": {
-      "alike": 114,
+      "alike": 141,
       "differing": 0,
-      "total": 114
+      "total": 141
     },
-    "battle_rugi_rogue_element_change_mid_cast": {
-      "alike": 114,
+    "battle_rugi_party_noa_1243_vs_168_m168": {
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "battle_stone_gizam_v2_strike": {
-      "alike": 117,
+      "alike": 137,
       "differing": 0,
-      "total": 117
+      "total": 137
     },
     "battle_stone_gold_face_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
+    },
+    "battle_taiku_approach_m112_06": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
+    "battle_taiku_approach_m127_0605": {
+      "alike": 141,
+      "differing": 0,
+      "total": 141
+    },
+    "battle_taiku_approach_m169_0706060707": {
+      "alike": 142,
+      "differing": 0,
+      "total": 142
     },
     "battle_taiku_mushura_v2_strike": {
-      "alike": 114,
+      "alike": 137,
       "differing": 0,
-      "total": 114
+      "total": 137
     },
     "battle_taiku_puera_death_game_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_taiku_terror_face_fissure_mid_cast": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
     },
     "battle_taiku_thermo_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
-    "battle_taiku_zora_dark_typhoon_mid_cast": {
-      "alike": 114,
+    "battle_teien_approach_m077_0808": {
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
-    "battle_teien_berserker_spore_gas_mid_cast": {
-      "alike": 114,
+    "battle_tower_approach_m050_08": {
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
+    },
+    "battle_tower_approach_m070_07": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
     },
     "battle_tower_guardian_strike": {
-      "alike": 115,
+      "alike": 140,
       "differing": 0,
-      "total": 115
-    },
-    "battle_tower_nighto_v2_strike": {
-      "alike": 115,
-      "differing": 0,
-      "total": 115
+      "total": 140
     },
     "battle_tower_swordie_strike": {
-      "alike": 114,
+      "alike": 141,
       "differing": 0,
-      "total": 114
+      "total": 141
     },
     "battle_town01_killer_bee_strike": {
-      "alike": 115,
+      "alike": 135,
       "differing": 0,
-      "total": 115
+      "total": 135
+    },
+    "battle_town01_long_monster_bank_under_slot8_forced": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
     },
     "battle_town01_tetsu_strike": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
+      "total": 138
     },
     "battle_tunnela_mad_bird_power_up_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_tunnela_mad_bird_strike": {
-      "alike": 114,
+      "alike": 142,
       "differing": 0,
-      "total": 114
+      "total": 142
+    },
+    "battle_tunnelb_approach_m024_07": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
+    },
+    "battle_tunnelb_approach_m122_05": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
     },
     "battle_tunnelb_gel_frog_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_tunnelb_mush_mush_strike": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
+    },
+    "battle_tunnelb_party_gala_2143_vs_113_24_24": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
     },
     "battle_tunnelb_stone_lizard_strike": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "battle_tunnelc_freed_strike": {
-      "alike": 114,
+      "alike": 140,
       "differing": 0,
-      "total": 114
+      "total": 140
     },
-    "battle_tunnelc_xain_bloody_horns_2_mid_cast": {
-      "alike": 114,
+    "battle_tunnelc_party_noa_1243_vs_139_m139": {
+      "alike": 136,
       "differing": 0,
-      "total": 114
+      "total": 136
     },
     "battle_uru2_nurga_glare_mid_cast": {
-      "alike": 114,
+      "alike": 143,
       "differing": 0,
-      "total": 114
+      "total": 143
     },
     "battle_uru2_nurga_heal_mid_cast": {
-      "alike": 114,
+      "alike": 143,
       "differing": 0,
-      "total": 114
+      "total": 143
     },
     "battle_vell_lippian_strike": {
-      "alike": 115,
+      "alike": 139,
       "differing": 0,
-      "total": 115
+      "total": 139
+    },
+    "battle_vell_party_vahn_2143_vs_49_28": {
+      "alike": 141,
+      "differing": 0,
+      "total": 141
+    },
+    "battle_vozz_approach_m023_07": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
+    },
+    "battle_vozz_approach_m055_060505": {
+      "alike": 138,
+      "differing": 0,
+      "total": 138
+    },
+    "battle_vozz_approach_m074_080907": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
     },
     "battle_vozz_gizam_strike": {
-      "alike": 115,
+      "alike": 136,
       "differing": 0,
-      "total": 115
+      "total": 136
     },
     "battle_vozz_mushrin_strike": {
-      "alike": 114,
+      "alike": 135,
       "differing": 0,
-      "total": 114
+      "total": 135
     },
-    "battle_vozz_viguro_strike": {
-      "alike": 117,
+    "battle_vozz_party_gala_3421_vs_52_23_23": {
+      "alike": 136,
       "differing": 0,
-      "total": 117
-    },
-    "evolved_0x90_midcast": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 136
     },
     "horn_summon_mid_cast": {
-      "alike": 114,
+      "alike": 139,
       "differing": 0,
-      "total": 114
+      "total": 139
     },
     "minigame_muscle_dome_retail_skeleton_hyper_arts": {
-      "alike": 113,
+      "alike": 133,
       "differing": 1,
-      "total": 114
+      "total": 134
     },
     "mule_summon_mid_cast": {
-      "alike": 114,
+      "alike": 138,
       "differing": 0,
-      "total": 114
-    },
-    "player_steal_skeleton_banner": {
-      "alike": 114,
-      "differing": 0,
-      "total": 114
+      "total": 138
     },
     "retona_viguro_v2_pre_thunder_break": {
-      "alike": 115,
+      "alike": 139,
       "differing": 0,
-      "total": 115
+      "total": 139
     }
   },
   "field": {
@@ -898,9 +1133,9 @@
       "total": 101
     },
     "chitei2_corridor_pillars_before": {
-      "alike": 130,
+      "alike": 131,
       "differing": 0,
-      "total": 130
+      "total": 131
     },
     "conc2_field_route_walk": {
       "alike": 111,
@@ -983,9 +1218,9 @@
       "total": 109
     },
     "deroa_field_door_hop": {
-      "alike": 130,
+      "alike": 131,
       "differing": 0,
-      "total": 130
+      "total": 131
     },
     "dohaty_field_card_walk": {
       "alike": 103,
@@ -1003,9 +1238,9 @@
       "total": 116
     },
     "door_warp_rim_elm_to_mei_house": {
-      "alike": 131,
+      "alike": 139,
       "differing": 0,
-      "total": 131
+      "total": 139
     },
     "dream_noa_dark": {
       "alike": 100,
@@ -1018,9 +1253,9 @@
       "total": 114
     },
     "first_town_interactive": {
-      "alike": 131,
+      "alike": 139,
       "differing": 0,
-      "total": 131
+      "total": 139
     },
     "geremi_field_door_hop": {
       "alike": 103,
@@ -1253,19 +1488,19 @@
       "total": 102
     },
     "town0b_field_door_hop": {
-      "alike": 131,
+      "alike": 147,
       "differing": 0,
-      "total": 131
+      "total": 147
     },
     "town0d_arrival_narration": {
-      "alike": 116,
+      "alike": 129,
       "differing": 0,
-      "total": 116
+      "total": 129
     },
     "town0e_epilogue_mei_closeup": {
-      "alike": 116,
+      "alike": 129,
       "differing": 0,
-      "total": 116
+      "total": 129
     },
     "tunnela_field_door_hop": {
       "alike": 100,
