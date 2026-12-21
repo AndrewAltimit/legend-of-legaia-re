@@ -56,6 +56,8 @@ pub struct MixPump {
     /// that: its low points say nothing about what the page's frames need.
     braced: bool,
     bracing: bool,
+    /// The depth a brace holds at least ([`MixPump::brace_to`]).
+    floor: u32,
 }
 
 impl MixPump {
@@ -71,6 +73,7 @@ impl MixPump {
             low_point: u64::MAX,
             braced: false,
             bracing: false,
+            floor: 0,
         }
     }
 
@@ -113,7 +116,7 @@ impl MixPump {
     /// Frames to mix and hand over now; `0` when the queue is near enough full.
     pub fn take(&mut self) -> u32 {
         let target = if self.bracing {
-            self.target + self.target / 3
+            (self.target + self.target / 3).max(self.floor)
         } else {
             self.target
         };
@@ -132,10 +135,18 @@ impl MixPump {
         self.bracing = true;
     }
 
+    /// [`Self::brace`] to at least `ms`, for a stall far past a frame (a
+    /// load's step) that the caller has measured or allows for.
+    pub fn brace_to(&mut self, ms: u32) {
+        self.brace();
+        self.floor = frames(self.rate, ms);
+    }
+
     /// End a [`Self::brace`]: the queue plays down to the target, and the
     /// target's window starts again from there.
     pub fn release(&mut self) {
         self.bracing = false;
+        self.floor = 0;
     }
 
     /// Frames handed over and not yet played, as of the last report.
@@ -302,6 +313,24 @@ mod tests {
         played += 384;
         p.report(played, 0, u64::from(START) - 384);
         assert_eq!(p.take(), 384);
+    }
+
+    #[test]
+    fn a_brace_to_a_depth_holds_that_depth_and_plays_back_down() {
+        let mut p = MixPump::new(RATE);
+        p.take();
+        p.brace_to(500);
+        assert_eq!(p.take(), RATE / 2 - START);
+        p.release();
+        // A second, plain brace is back to a third past the target.
+        p.report(u64::from(RATE / 2 - START), 0, u64::from(START));
+        assert_eq!(p.take(), 0);
+        p.brace();
+        assert_eq!(p.take(), START / 3);
+        // A depth under the plain brace's changes nothing.
+        p.brace_to(1);
+        assert_eq!(p.take(), 0);
+        assert_eq!(p.target(), START);
     }
 
     /// A stall that outruns the brace still raises the target.

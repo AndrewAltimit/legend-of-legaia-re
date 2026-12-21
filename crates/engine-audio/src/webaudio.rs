@@ -404,6 +404,28 @@ impl WebAudioOut {
         }
     }
 
+    /// Hold at least `ms` queued ahead of a step known to stop the main
+    /// thread ([`MixPump::brace_to`]), filled now rather than at the output's
+    /// next report; `0` lets the queue play back down.
+    pub fn brace_for(&self, ms: u32) {
+        if ms == 0 {
+            self.brace_for_stall(false);
+            return;
+        }
+        self.inner.pump.borrow_mut().brace_to(ms);
+        if let Driver::Worklet { port, .. } = &*self.inner.driver.borrow() {
+            pump(&self.inner, port);
+        }
+    }
+
+    /// How much is queued past the pump's own target, in milliseconds: what a
+    /// change to the mix would be late by, over the page's usual latency.
+    pub fn queue_past_target_ms(&self) -> f64 {
+        let pump = self.inner.pump.borrow();
+        pump.depth().saturating_sub(u64::from(pump.target())) as f64 * 1e3
+            / f64::from(self.device_rate().max(1))
+    }
+
     /// Set the post-mixer gain. `1.0` matches the native cpal path, and the
     /// browser hosts drive it from a user-facing volume control rather than
     /// from a fixed compensation factor - the mixer's nominal level is the
