@@ -2938,7 +2938,10 @@ div.play-vis-head { cursor: default; }
     statusEl.textContent = `Entering ${label}…`;
     dropLoad();
     const how = load || {};
-    if (window.LegaiaPlayLoading && window.LegaiaPlayLoading.allowed(runtime)
+    /* Not in VR: the headset's own loop ticks the game, and the page gets no
+     * animation frame to move the window on. */
+    const inVr = !!(view && view.vr && view.vr.isActive());
+    if (!inVr && window.LegaiaPlayLoading && window.LegaiaPlayLoading.allowed(runtime)
         && runtime.play_load_begin(performance.now(), how.place || '', view ? lastEntryMs : -1)) {
       return enterBehindWindow(label, run, how);
     }
