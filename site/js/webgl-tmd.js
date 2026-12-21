@@ -461,6 +461,35 @@ class TmdRenderer {
     return () => progs.every((p) => programLinked(gl, p));
   }
 
+  /* Queue the scene program's first draw, a triangle of no size, and answer a
+   * function that says whether the GPU process is through it. Some drivers
+   * compile at a program's first draw, not at its link, and a frame that then
+   * asks the context anything waits for that on the main thread. */
+  startFirstDraw() {
+    const gl = this.gl, p = this.program;
+    const INT = [gl.INT, gl.INT_VEC2, gl.INT_VEC3, gl.INT_VEC4];
+    const UINT = [gl.UNSIGNED_INT, gl.UNSIGNED_INT_VEC2, gl.UNSIGNED_INT_VEC3, gl.UNSIGNED_INT_VEC4];
+    gl.useProgram(p);
+    gl.bindVertexArray(null);
+    /* An unbound integer attribute needs an integer value to draw at all;
+     * each is put back as it was. */
+    const were = [];
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES) - 1; i >= 0; i--) {
+      const { name, type } = gl.getActiveAttrib(p, i);
+      const loc = gl.getAttribLocation(p, name);
+      if (loc < 0 || !(INT.includes(type) || UINT.includes(type))) continue;
+      const was = gl.getVertexAttrib(loc, gl.CURRENT_VERTEX_ATTRIB);
+      if (was instanceof Float32Array) were.push([loc, was]);
+      if (INT.includes(type)) gl.vertexAttribI4i(loc, 0, 0, 0, 0);
+      else gl.vertexAttribI4ui(loc, 0, 0, 0, 0);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    for (const [loc, was] of were) gl.vertexAttrib4fv(loc, was);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED;
+  }
+
   constructor(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
     /* Still a throw, so every existing caller behaves exactly as before - but

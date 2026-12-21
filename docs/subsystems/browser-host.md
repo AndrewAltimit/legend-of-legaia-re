@@ -1022,7 +1022,8 @@ made in one call stops the picture and runs the output queue dry. A load that ge
 between them (`site/js/play-loading.js`):
 
 1. the WebGL context and the first frame's programs, begun without waiting and polled
-   for (`TmdRenderer.startPrewarm`);
+   for (`TmdRenderer.startPrewarm`), then the scene program's first draw, where some
+   drivers do the compiling (`TmdRenderer.startFirstDraw`);
 2. the view;
 3. the scene entry (`play_load_split_entry`, then `play_new_game` or
    `play_resume_save`);

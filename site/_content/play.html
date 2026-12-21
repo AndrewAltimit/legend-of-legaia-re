@@ -2053,10 +2053,21 @@ div.play-vis-head { cursor: default; }
     if (view || prewarmedRenderer || !window.TmdRenderer || !window.TmdRenderer.startPrewarm) return null;
     const linked = startRenderer();
     if (!linked) return null;
+    return pollFor(() => !alive() || view || prewarmedRenderer || linked());
+  }
+  /* The scene program's first draw, waited for the same way
+   * (`TmdRenderer.startFirstDraw`). */
+  function firstDrawReady(alive) {
+    const r = view ? null : prewarmedRenderer;
+    if (!r || typeof r.startFirstDraw !== 'function') return null;
+    const drawn = r.startFirstDraw();
+    return pollFor(() => !alive() || drawn());
+  }
+  function pollFor(done) {
     const t0 = performance.now();
     return new Promise((resolve) => {
       const poll = () => {
-        if (!alive() || view || prewarmedRenderer || linked() || performance.now() - t0 > 10000) resolve();
+        if (done() || performance.now() - t0 > 10000) resolve();
         else setTimeout(poll, 16);
       };
       /* Asked first after a beat: the context itself is still being made. */
@@ -2969,6 +2980,7 @@ div.play-vis-head { cursor: default; }
     const entry = [];
     const steps = [];
     if (!view && !prewarmedRenderer) steps.push(() => rendererReady(alive), buildRenderer);
+    if (!view) steps.push(() => firstDrawReady(alive));
     steps.push(() => {
       ensureView();
       view.holdPad(true);
