@@ -2111,7 +2111,7 @@ pub enum OptionRow {
     Picture,
     Fullscreen,
     WindowSize,
-    /// Show the picture at a whole multiple of 320x240 only.
+    /// Show the picture at a whole multiple of 320x240 only, black around it.
     WholeStepScale,
     /// Widescreen: the 3D view's shape (`OptionsState::view_aspect`).
     Aspect,
@@ -2828,12 +2828,12 @@ impl OptionRow {
                  wide as Aspect's picture. Dragging its edge still resizes it."
             }
             Self::WholeStepScale => {
-                "Keep the picture at a whole multiple of 320x240, so every pixel is one \
-                 size. Off: a window just short of a step shows that step shrunk to fit."
+                "Hold the picture to a whole multiple of 320x240, black around it: 960 \
+                 lines on a 1080p screen. Off: the picture reaches the edges."
             }
             Self::Aspect => {
-                "Widescreen: more of the world at the sides; UI layout places the HUD \
-                 and menus. Match window fills the window."
+                "Widescreen: more of the world at the sides. Match window fills the \
+                 window; a fixed shape may leave side bars."
             }
             Self::RenderScale => {
                 "Pixels the picture is drawn with: the window's size, or the \

@@ -330,8 +330,11 @@ pub struct Renderer {
     pub(super) semi_blend: std::cell::Cell<bool>,
     /// Where the 3D pass and the screen-primitive overlay draw inside the
     /// target, as `(x, y, w, h)` in target pixels; `None` = the whole target.
-    /// Set with [`Renderer::set_scene_viewport`].
+    /// Set with [`Renderer::set_scene_viewport`], in the frame's own pixels.
     pub(super) scene_viewport: std::cell::Cell<Option<(u32, u32, u32, u32)>>,
+    /// The size hosts lay the frame out in, when not the size it draws at
+    /// ([`Renderer::set_layout_size`]).
+    pub(super) layout: std::cell::Cell<Option<(u32, u32)>>,
     /// The 2D stage rect inside a widened [`Self::scene_viewport`]
     /// (widescreen): the screen-primitive pass keeps its 320x240 coordinates
     /// in this column. `None` = the stage is the scene viewport. Set with
@@ -681,7 +684,8 @@ impl Renderer {
     }
 
     /// Confine the **3D scene pass** and the **screen-primitive overlay** to a
-    /// sub-rectangle of the target (`(x, y, w, h)` in target pixels), or give
+    /// sub-rectangle of the target (`(x, y, w, h)` in the pixels of
+    /// [`Self::surface_size`]), or give
     /// them the whole target again with `None`.
     ///
     /// The play window passes its 2D stage rect here: every stage-anchored
@@ -693,7 +697,8 @@ impl Renderer {
     /// A caller that sets a rect also composes its projection at the rect's
     /// aspect, not the target's.
     pub fn set_scene_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
-        self.scene_viewport.set(rect);
+        self.scene_viewport
+            .set(rect.map(|r| self.layout_rect_to_target(r)));
     }
 
     /// The 2D stage rect when the [`scene viewport`](Self::set_scene_viewport)
@@ -705,7 +710,8 @@ impl Renderer {
     /// `None`, or a rect as wide as the scene viewport, draws them as
     /// before.
     pub fn set_stage_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
-        self.stage_viewport.set(rect);
+        self.stage_viewport
+            .set(rect.map(|r| self.layout_rect_to_target(r)));
     }
 
     /// The width of the display this frame's screen primitives are authored
@@ -1514,9 +1520,9 @@ impl Renderer {
     }
 
     /// The pixel size a [`TextOverlay`]'s draw rectangles are laid out in:
-    /// the native target's when one is set, the surface's otherwise.
+    /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {
-        self.target_size()
+        self.surface_size()
     }
 
     /// The graphics adapter, its backend and its driver.
@@ -1542,12 +1548,13 @@ impl Renderer {
         self.depth_view = create_depth_view(&self.device, w, h);
     }
 
-    /// The size the hosts lay a frame out in: the surface's, or the native
-    /// target's while one is set ([`Self::set_native_resolution`]) - the 2D
-    /// stage then sits at scale 1 and the window only magnifies the frame.
-    /// The window's own size is [`Self::presented_size`].
+    /// The size the hosts lay a frame out in: the surface's, the layout's
+    /// while one is set ([`Self::set_layout_size`]), or the native target's
+    /// ([`Self::set_native_resolution`]) - the 2D stage then sits at scale 1
+    /// and the window only magnifies the frame. The window's own size is
+    /// [`Self::presented_size`].
     pub fn surface_size(&self) -> (u32, u32) {
-        self.target_size()
+        self.layout_override().unwrap_or_else(|| self.target_size())
     }
 }
 

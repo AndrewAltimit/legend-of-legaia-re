@@ -19,7 +19,15 @@ struct TextVertex {
     pos: [f32; 2],
     uv: [f32; 2],
     color: [f32; 4],
+    /// The quad's texels `x0, y0, x1, y1` in the atlas while the 2D layers
+    /// are magnified by an odd fraction ([`Renderer::layout_is_fractional`]):
+    /// what the fragment box-filters inside. Zero samples nearest, as a
+    /// whole-step frame always does.
+    texels: [f32; 4],
 }
+
+/// [`TextVertex`]'s stride.
+pub(crate) const TEXT_VERTEX_STRIDE: u64 = std::mem::size_of::<TextVertex>() as u64;
 
 impl Renderer {
     /// Build the per-frame text vertex/index buffers from one or more 2D
@@ -49,7 +57,7 @@ impl Renderer {
             let cap = needed_v.next_power_of_two().max(needed_v);
             *self.text_vbuf.borrow_mut() = self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("quad2d vertex buffer (resized)"),
-                size: (cap as u64) * 32,
+                size: (cap as u64) * TEXT_VERTEX_STRIDE,
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
@@ -66,8 +74,11 @@ impl Renderer {
             self.text_index_capacity.set(cap);
         }
 
-        let surf_w = self.target_size().0.max(1) as f32;
-        let surf_h = self.target_size().1.max(1) as f32;
+        // The rects are layout pixels; clip space carries them onto the
+        // frame whatever its size.
+        let surf_w = self.surface_size().0.max(1) as f32;
+        let surf_h = self.surface_size().1.max(1) as f32;
+        let smooth = self.layout_is_fractional();
 
         let mut verts: Vec<TextVertex> = Vec::with_capacity(needed_v as usize);
         let mut idxs: Vec<u32> = Vec::with_capacity(needed_i as usize);
@@ -87,26 +98,35 @@ impl Renderer {
                 let u1 = (sx + sw) as f32 / atlas_w;
                 let v1 = (sy + sh) as f32 / atlas_h;
                 let color = draw.color;
+                let texels = if smooth {
+                    [sx as f32, sy as f32, (sx + sw) as f32, (sy + sh) as f32]
+                } else {
+                    [0.0; 4]
+                };
                 let base = quad_idx * 4;
                 verts.push(TextVertex {
                     pos: [nx0, ny0],
                     uv: [u0, v0],
                     color,
+                    texels,
                 });
                 verts.push(TextVertex {
                     pos: [nx1, ny0],
                     uv: [u1, v0],
                     color,
+                    texels,
                 });
                 verts.push(TextVertex {
                     pos: [nx0, ny1],
                     uv: [u0, v1],
                     color,
+                    texels,
                 });
                 verts.push(TextVertex {
                     pos: [nx1, ny1],
                     uv: [u1, v1],
                     color,
+                    texels,
                 });
                 idxs.extend_from_slice(&[base, base + 2, base + 1, base + 1, base + 2, base + 3]);
                 quad_idx += 1;
@@ -333,6 +353,9 @@ impl Renderer {
                     }
                 }
             }
+        }
+        if self.layout_is_fractional() && !self.psx_mode.get() {
+            packets.extend(geo.vertices.chunks(4).map(texel_bounds));
         }
         self.screen_overlay_runs.borrow_mut().clone_from(&geo.runs);
         if geo.is_empty() {
@@ -587,6 +610,32 @@ impl Renderer {
             rp.draw_indexed(range, 0, 0..1);
         }
     }
+}
+
+/// The `n` of a packet that carries only a textured quad's texel bounds.
+const PACKET_TEXEL_BOUNDS: u32 = 5;
+
+/// A quad's first and last texels as the packet fields the overlay shader
+/// box-filters inside (`smooth_word`): a stage magnified by an odd fraction
+/// must not blend in the sprite packed beside this one.
+fn texel_bounds(
+    q: &[legaia_render_kernels::screen_prim::ScreenVertex],
+) -> legaia_render_kernels::screen_prim::QuadPacket {
+    let mut p = legaia_render_kernels::screen_prim::QuadPacket::default();
+    if q[0].flags & legaia_render_kernels::screen_prim::FLAG_TEXTURED == 0 {
+        return p;
+    }
+    let span = |axis: usize| {
+        let (lo, hi) = q.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
+            (lo.min(v.uv[axis]), hi.max(v.uv[axis]))
+        });
+        let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
+        [byte(lo.floor()), byte((hi.ceil() - 1.0).max(lo.floor()))]
+    };
+    (p.u[..2]).copy_from_slice(&span(0));
+    (p.v[..2]).copy_from_slice(&span(1));
+    p.n = PACKET_TEXEL_BOUNDS;
+    p
 }
 
 /// The texel offset a composited screen quad samples with under the

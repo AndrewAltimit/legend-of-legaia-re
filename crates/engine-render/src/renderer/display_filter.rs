@@ -445,12 +445,14 @@ pub(crate) enum PresentPlan {
     Filtered,
 }
 
-/// The plan for a frame: the filter only when one is chosen; with it off,
-/// the present the renderer always had.
-pub(crate) fn present_plan(filter: DisplayFilter, native: bool) -> PresentPlan {
+/// The plan for a frame: the filter when one is chosen, or when a native
+/// frame (`native`: whether it presents at a whole step) needs the
+/// sharp-bilinear one to land between two steps with even columns; with it
+/// off, the present the renderer always had.
+pub(crate) fn present_plan(filter: DisplayFilter, native: Option<bool>) -> PresentPlan {
     match (filter, native) {
-        (DisplayFilter::Off, false) => PresentPlan::Direct,
-        (DisplayFilter::Off, true) => PresentPlan::NativeBlit,
+        (DisplayFilter::Off, None) => PresentPlan::Direct,
+        (DisplayFilter::Off, Some(true)) => PresentPlan::NativeBlit,
         _ => PresentPlan::Filtered,
     }
 }
@@ -468,9 +470,9 @@ impl Renderer {
         self.display_filter.get()
     }
 
-    /// Hold a filtered native frame to whole-step scales (*Pixel-exact
-    /// scaling*, `OptionsState::integer_scale`). Off, the default, a
-    /// filtered native frame fills the window at its aspect.
+    /// Hold a native frame to whole-step scales (*Pixel-exact scaling*,
+    /// `OptionsState::integer_scale`). Off, the default, it fills the window
+    /// at its aspect.
     pub fn set_display_filter_whole_steps(&self, on: bool) {
         self.display_filter_whole_steps.set(on);
     }
@@ -522,12 +524,11 @@ impl Renderer {
             ),
             None => ((sw, sh), (0.0, 0.0, sw as f32, sh as f32), None),
         };
-        let u = FilterUniforms::for_frame(
-            self.display_filter.get(),
-            src,
-            (rect.2, rect.3),
-            self.scanout_15bit(),
-        );
+        let filter = match self.display_filter.get() {
+            DisplayFilter::Off => DisplayFilter::SharpBilinear,
+            f => f,
+        };
+        let u = FilterUniforms::for_frame(filter, src, (rect.2, rect.3), self.scanout_15bit());
         self.queue
             .write_buffer(&pass.ubuf, 0, bytemuck::cast_slice(&u.to_array()));
         let bg = match native_bg {
@@ -571,14 +572,20 @@ mod tests {
 
     #[test]
     fn off_keeps_the_present_the_renderer_always_had() {
-        assert_eq!(present_plan(DisplayFilter::Off, false), PresentPlan::Direct);
+        assert_eq!(present_plan(DisplayFilter::Off, None), PresentPlan::Direct);
         assert_eq!(
-            present_plan(DisplayFilter::Off, true),
+            present_plan(DisplayFilter::Off, Some(true)),
             PresentPlan::NativeBlit
         );
         for f in DisplayFilter::ALL.into_iter().skip(1) {
-            assert_eq!(present_plan(f, false), PresentPlan::Filtered);
-            assert_eq!(present_plan(f, true), PresentPlan::Filtered);
+            for native in [None, Some(false), Some(true)] {
+                assert_eq!(present_plan(f, native), PresentPlan::Filtered);
+            }
         }
+        // Between two whole steps a nearest magnify would draw uneven columns.
+        assert_eq!(
+            present_plan(DisplayFilter::Off, Some(false)),
+            PresentPlan::Filtered
+        );
     }
 }

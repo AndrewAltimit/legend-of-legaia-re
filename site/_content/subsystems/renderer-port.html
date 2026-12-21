@@ -90,14 +90,14 @@
   </div>
   <p>There is no synthetic light. Shading is stored in each primitive&rsquo;s colour word, and the only colour operation is the <a href="../reference/glossary.html#t-depth-cue">depth cue</a>. A missing colour stream defaults to white, which makes the mesh too bright.</p>
   <h3 id="the-native-target">Native-resolution target</h3>
-  <p>In PSX mode the whole frame (the 3D scene, the screen primitives, text, sprites and fades) is drawn into an offscreen texture the size of the PSX display and then magnified with nearest-neighbour sampling by the largest whole factor that fits the window. <code>Renderer::set_native_resolution(Some((320, 240)))</code> enables it. The browser page does the same with a <code>320 x 240</code> canvas.</p>
+  <p>In PSX mode the whole frame (the 3D scene, the screen primitives, text, sprites and fades) is drawn into an offscreen texture the size of the PSX display and then magnified to fit the window: with nearest-neighbour sampling at a whole factor, and with the sharp-bilinear filter between two. <code>Renderer::set_native_resolution(Some((320, 240)))</code> enables it. The browser page does the same with a <code>320 x 240</code> canvas.</p>
   <p>The size of the target follows the display:</p>
   <ul class="bullets">
     <li>In widescreen the target keeps 240 lines and widens to the view&rsquo;s ratio (<code>widescreen::psx_target</code>): <code>320 &times; 240</code> at 4:3 and <code>426 &times; 240</code> at 16:9.</li>
     <li>The slot machine uses a 640-wide display, so its target is <code>640 &times; 240</code>, shown as a 4:3 picture (<a href="minigame-slot-machine.html#the-display-is-640-wide">slot machine</a>).</li>
-    <li>Outside PSX mode, a window slightly smaller than a whole multiple of the stage is drawn at that multiple and scaled down to fit. The <em>Pixel-exact scaling</em> option turns this off.</li>
-  </ul>
-  <p>At this size the port can follow the GPU&rsquo;s rasterisation rules directly: which pixels a triangle covers, which texel each pixel reads, and how colours are interpolated and dithered. The frame is drawn without multisampling in both hosts. Emulators differ from the console in some of these rules, so the renderer also has a PCSX-Redux rule set, used only when a capture from that emulator is scored. All of these rules are on <a href="renderer-port-case-notes.html#native-target-details">the details page</a>.</p>
+      </ul>
+  <p>Outside PSX mode the frame is drawn at the window&rsquo;s own size and fills it at every size (<a href="renderer-port-case-notes.html#fitting-the-window">details</a>). The <em>Pixel-exact scaling</em> option holds the picture to a whole multiple of 320x240 in both modes.</p>
+  <p>At the native size the port can follow the GPU&rsquo;s rasterisation rules directly: which pixels a triangle covers, which texel each pixel reads, and how colours are interpolated and dithered. The frame is drawn without multisampling in both hosts. Emulators differ from the console in some of these rules, so the renderer also has a PCSX-Redux rule set, used only when a capture from that emulator is scored. All of these rules are on <a href="renderer-port-case-notes.html#native-target-details">the details page</a>.</p>
   <h3 id="dither-rules">Dither on screen primitives</h3>
   <p>The GPU dithers Gouraud polygons and texture-blended polygons, opaque or not, and does not dither flat untextured quads or sprites. PSX mode applies the same rule to the port's screen pass (<code>screen_prim::psx_rule_flags</code>). 2D chrome is drawn undithered, and the dialogue window's fill is dithered.</p>
 </section>

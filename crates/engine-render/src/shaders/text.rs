@@ -30,6 +30,9 @@ struct VsOut {
     @builtin(position) clip_pos: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
+    // The quad's own texels (`TextVertex::texels`), zero when the 2D layers
+    // draw at a whole step.
+    @location(2) @interpolate(flat) texels: vec4<f32>,
 };
 
 @vertex
@@ -37,11 +40,13 @@ fn vs_main(
     @location(0) pos: vec2<f32>,
     @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>,
+    @location(3) texels: vec4<f32>,
 ) -> VsOut {
     var out: VsOut;
     out.clip_pos = vec4<f32>(pos, 0.0, 1.0);
     out.uv = uv;
     out.color = color;
+    out.texels = texels;
     return out;
 }
 
@@ -69,9 +74,66 @@ fn sprite_uv(uv: vec2<f32>, alpha: f32) -> vec2<f32> {
     return uv - back;
 }
 
+// The texels under one frame pixel of a quad magnified by an odd fraction
+// (`Renderer::layout_is_fractional`): the pixel's box over the texel grid,
+// which spans at most two texels a side. `a` is the first, `b` the second
+// (the same one inside a texel), `w` the second's share. Sampled nearest,
+// 4.5 pixels a texel draws columns four and five wide by turns; averaged,
+// every texel keeps its width and only the pixel on a boundary mixes. The
+// quad's own texels bound it, so a glyph packed beside it never bleeds in.
+struct Box {
+    a: vec2<f32>,
+    b: vec2<f32>,
+    w: vec2<f32>,
+};
+fn texel_box(uv: vec2<f32>, texels: vec4<f32>, step: vec2<f32>) -> Box {
+    let p = uv * vec2<f32>(textureDimensions(t_atlas));
+    let last = texels.zw - vec2<f32>(1.0);
+    var o: Box;
+    o.a = floor(p - 0.5 * step);
+    o.b = floor(p + 0.5 * step);
+    o.w = select(vec2<f32>(0.0), clamp((p + 0.5 * step - o.b) / step, vec2<f32>(0.0), vec2<f32>(1.0)), o.b > o.a);
+    o.a = clamp(o.a, texels.xy, last);
+    o.b = clamp(o.b, texels.xy, last);
+    return o;
+}
+fn box_weight(b: Box, i: u32) -> f32 {
+    let x = select(1.0 - b.w.x, b.w.x, (i & 1u) != 0u);
+    let y = select(1.0 - b.w.y, b.w.y, (i & 2u) != 0u);
+    return x * y;
+}
+fn box_texel(b: Box, i: u32) -> vec4<f32> {
+    let at = vec2<f32>(select(b.a.x, b.b.x, (i & 1u) != 0u), select(b.a.y, b.b.y, (i & 2u) != 0u));
+    return textureLoad(t_atlas, vec2<i32>(at), 0);
+}
+// Texels a frame pixel steps, and whether the quad is box-filtered: only a
+// magnified one is.
+fn texel_step(uv: vec2<f32>) -> vec2<f32> {
+    return fwidth(uv) * vec2<f32>(textureDimensions(t_atlas));
+}
+fn boxed(texels: vec4<f32>, step: vec2<f32>) -> bool {
+    return texels.z > texels.x && all(step > vec2<f32>(0.0)) && all(step < vec2<f32>(1.0));
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
+    let step = texel_step(in.uv);
+    if !boxed(in.texels, step) {
+        return shade(in, texel);
+    }
+    // Each texel is tinted by the console's rule first, then averaged by the
+    // light it puts on the frame.
+    let b = texel_box(in.uv, in.texels, step);
+    var sum = vec4<f32>(0.0);
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        let c = shade(in, box_texel(b, i));
+        sum = sum + vec4<f32>(c.rgb * c.a, c.a) * box_weight(b, i);
+    }
+    return vec4<f32>(sum.rgb / max(sum.a, 1e-5), sum.a);
+}
+
+fn shade(in: VsOut, texel: vec4<f32>) -> vec4<f32> {
     if PSX_BLEND != 0u && abs(texel.a * 255.0 - DIALOG_FILL_ALPHA) < 0.5 {
         return dialog_fill(texel.rgb * in.color.rgb, in.clip_pos.xy);
     }
@@ -161,6 +223,23 @@ fn dialog_fill(rgb: vec3<f32>, frag: vec2<f32>) -> vec4<f32> {
 // The tint's alpha plays no part: the equation carries the blend.
 fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
     let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
+    let step = texel_step(in.uv);
+    if PSX_BLEND == 0u && boxed(in.texels, step) {
+        // The mode's equation has no coverage to give, so the drawn texels
+        // hold the pixel when they cover half of it.
+        let b = texel_box(in.uv, in.texels, step);
+        var sum = vec4<f32>(0.0);
+        for (var i = 0u; i < 4u; i = i + 1u) {
+            let t = box_texel(b, i);
+            if t.a >= 0.5 {
+                sum = sum + vec4<f32>(ui_tint(t, in.color.rgb, UI_QUANTIZE).rgb, 1.0) * box_weight(b, i);
+            }
+        }
+        if sum.a < 0.5 {
+            discard;
+        }
+        return vec4<f32>(sum.rgb / sum.a * psx_blend_scale(mode), 1.0);
+    }
     if (texel.a < 0.5) {
         discard;
     }

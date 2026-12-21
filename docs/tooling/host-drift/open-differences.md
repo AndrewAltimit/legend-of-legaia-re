@@ -53,7 +53,7 @@ In each row, both hosts now call the same function, and the host pair run reads 
 | launch switches and presets | [launch switches](frame-body-trace.md#launch-switches-against-page-settings), [Look and feel](frame-body-trace.md#the-look-and-feel-preset), [Picture](frame-body-trace.md#the-picture-preset) |
 | output level | `OptionsState::master_volume` (`0..=100`, default `25`), the mix at `pct / 100`; the page folds its site trim into `play_page_gain` |
 | pack load mid-session | `switch_expansion_pack` then `activate_expansion_pack`, under the dropped-save rule |
-| pixel-exact presentation | the largest whole multiple of `320 x 240` under PSX rasterisation, `OptionsState::integer_scale` in the clean mode ([renderer-port](../../subsystems/renderer-port/native-target.md)) |
+| pixel-exact presentation | the picture fits the window; `OptionsState::integer_scale` holds it to the largest whole multiple of `320 x 240` ([renderer-port](../../subsystems/renderer-port/native-target.md#fitting-the-window)) |
 | card ports mid-session | `insert_dropped_card`, `mount_port_two`, `mount_port_one_card` on the window, the page's inserts |
 | dome hub shade and canvas | `F >> 3` subtractive steps ([ringside-still](../../formats/ringside-still.md#in-the-port)); one decomposition, `minigame_hud::muscle_hub_sprites`, over `ringside_backdrop::hub_vram`; a wall tile is `128` pixels over texels `0..=127` (the GPU fills `[x0, x1)`) |
 | pause wipe and press frame | the menu state raised at the end of the spawning frame (`pause_menu_handover`); the field's layers painted until the wipe spawns the menu, the party readout built on the accept tick only ([field-menu.md](../../subsystems/field-menu/pause-and-status.md#the-party-readout-under-the-pause-wipe)) |

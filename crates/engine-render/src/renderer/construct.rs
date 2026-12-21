@@ -356,6 +356,7 @@ impl Renderer {
             // composite in the clean render, not just under LEGAIA_PSX_RENDER.
             semi_blend: std::cell::Cell::new(true),
             scene_viewport: std::cell::Cell::new(None),
+            layout: std::cell::Cell::new(None),
             stage_viewport: std::cell::Cell::new(None),
             screen_display_w: std::cell::Cell::new(
                 legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32,

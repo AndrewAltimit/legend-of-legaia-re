@@ -672,8 +672,8 @@ matching option of `play-window` in a terminal.
 |---|---|---|---|
 | Fullscreen | Fill the screen with a borderless window. | off | `F11`, `Alt`+`Enter` |
 | Window size | The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as *Aspect* draws the picture. Dragging its edge still resizes it. | 720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100% | - |
-| Pixel-exact scaling | Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit. | off | - |
-| Aspect | Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window. | Match window | - |
+| Pixel-exact scaling | Hold the picture to a whole multiple of 320x240, black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges. | off | - |
+| Aspect | Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars. | Match window | - |
 | Resolution | Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it. | Window | - |
 | UI layout | The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger. | Wide Large | - |
 | UI layout file | Your own layout (a `.toml` file) in place of Wide and Wide Large. `Enter` chooses the file and Left goes back to the built-in layouts. | none | - |
@@ -909,13 +909,15 @@ does not open as a small window there. The width follows *Aspect*:
 960x720 at 4:3, 1280x720 at 16:9, and with *Match window* the shape of your
 screen, between 4:3 and 21:9.
 
-The picture is drawn in whole steps of 320x240 so that text stays sharp. If
-the window is slightly too small for a step, the picture is drawn at that step
-and shrunk by a few percent to fit. This happens, for example, when a 960x720
-window opens at about 960x699 on a 768-pixel-tall screen. *Pixel-exact
-scaling* turns the shrinking off, so that every pixel has the same size and
-the rest of the window is black. The PlayStation pixel look always works that
-way.
+The picture reaches the edges of the window or the screen at every size. The
+only black bars are the ones the shape needs: 4:3 on a wide screen has black
+at the sides, and *Match window* has none on a screen between 4:3 and 32:9.
+
+*Pixel-exact scaling* holds the picture to a whole multiple of 320x240
+instead, with black around it, so that every pixel of the original is exactly
+the same size. On a 1080p screen that is 960 lines, with 60 black lines above
+and below. 1200, 1440 and 2160 lines are whole multiples already, so the
+option changes nothing there.
 
 ### The saved-chain Arts list
 

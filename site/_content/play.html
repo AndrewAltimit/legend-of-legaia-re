@@ -464,7 +464,7 @@ body.xw-preview .play-key-hint, body.play-showcase .play-key-hint { display: non
              calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   max-width: none;
 }
-/* PlayStation pixel look sizes the wrap to a whole multiple of the 320 x 240 stage
+/* Pixel-exact scaling sizes the wrap to a whole multiple of the 320 x 240 stage
    in device pixels (`fitPixelExact`), and the picture is the canvas's content
    box, so the border that would take a pixel off each side goes. */
 .play-canvas-wrap.is-pixel-exact .play-canvas { border: 0; }
@@ -1125,8 +1125,8 @@ div.play-vis-head { cursor: default; }
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-integer-scale"> <span class="play-vis-name">Pixel-exact scaling</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
-              <p class="play-vis-desc">Keeps the picture at a whole multiple of 320&times;240, so every pixel is one size. PlayStation pixel look always does.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Shows the clean picture only at the largest whole multiple of 320x240 that fits, with black around it, so that every pixel of the menus and text is the same size. PlayStation pixel look always works this way. Off, a clean picture stretches to fill the layout.</p></details>
+              <p class="play-vis-desc">Keeps the picture at a whole multiple of 320&times;240, so every pixel is exactly one size, with black around it. Off, the picture fills the layout.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Shows the picture only at the largest whole multiple of 320x240 that fits, with black around it, so that every pixel is the same size. On a 1080-line screen that is 960 lines. Off, the picture fills the layout; between two whole multiples a pixel edge falls inside a screen pixel, which takes a blend of the two colours.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-view-aspect">
@@ -5064,27 +5064,22 @@ div.play-vis-head { cursor: default; }
     showQualitySteps(view.qualitySteps());
     fitPixelExact();
   }
-  /* PlayStation pixel look draws the frame on the native 240 lines and the browser
-   * magnifies it with square pixels. Stretched to whatever width the layout
-   * gives the stage, that magnification is a non-whole number of device pixels
-   * per stage pixel, so stage pixels come out one or two device pixels apart in
-   * size. The window presents its native target at the largest whole scale it
-   * holds, black around it (`Renderer::set_native_resolution`); the page does
-   * the same here: the wrap takes the largest whole multiple of the stage row's
-   * device pixels that fits the width its layout offers (which the layout already
-   * caps by the window's height), and what is left over stays page or, in
-   * fullscreen, black letterbox. The canvas border goes while it is on: the
-   * picture is the canvas's content box, and the overlay canvas spans the wrap.
-   * The clean picture takes the same fit under *Pixel-exact scaling*
-   * (`OptionsState::integer_scale`, the window's launcher row): its 960 x 720
-   * canvas then lands on whole device pixels per stage pixel, as the window's
-   * stage rect does. */
+  /* The picture fills the width its layout offers, PlayStation pixel look
+   * included: between two whole scales its 240 lines are magnified through the
+   * sharp-bilinear pass (`_psxFrameBetweenSteps`), which keeps stage pixels one
+   * size. *Pixel-exact scaling* (`OptionsState::integer_scale`, the window's
+   * launcher row) holds the picture to a whole number of device pixels per
+   * stage pixel instead, as the window does: the wrap takes the largest whole
+   * multiple of the stage row's device pixels that fits the width its layout
+   * offers (which the layout already caps by the window's height), and what is
+   * left over stays page or, in fullscreen, black letterbox. The canvas border
+   * goes while it is on: the picture is the canvas's content box, and the
+   * overlay canvas spans the wrap. */
   const PSX_STAGE_W = 320;
   const stageWrap = canvas.parentElement;
   function fitPixelExact() {
     const shape = shapeHost();
-    const whole = !!(shape && shape.psxRender) || integerScaleEl.checked;
-    const on = !!shape && whole && !document.body.classList.contains('xw-preview');
+    const on = !!shape && integerScaleEl.checked && !document.body.classList.contains('xw-preview');
     stageWrap.classList.toggle('is-pixel-exact', on);
     stageWrap.style.width = '';
     if (!on) return;

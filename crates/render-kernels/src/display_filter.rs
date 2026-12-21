@@ -159,9 +159,11 @@ impl FilterUniforms {
 }
 
 /// The picture rect a filtered `(nw, nh)` frame fills on a `(sw, sh)`
-/// window: the largest aspect-preserving fit, centred. The filters exist to
-/// magnify at any scale, so the native target's whole-step rule
-/// (`whole_steps`, *Pixel-exact scaling*) is kept only when asked for.
+/// window: the largest aspect-preserving fit, centred; with `whole_steps`
+/// (*Pixel-exact scaling*) the largest whole multiple. A frame's width is a
+/// whole even count (a 16:9 view of 240 lines is 426 columns, not 426.67),
+/// so a fit that stops within two frame pixels of the window's edge is the
+/// window's own shape and takes all of it.
 pub fn filtered_present_rect(
     sw: u32,
     sh: u32,
@@ -175,7 +177,15 @@ pub fn filtered_present_rect(
         ((nw * scale) as f32, (nh * scale) as f32)
     } else {
         let f = (sw as f32 / nw as f32).min(sh as f32 / nh as f32);
-        ((nw as f32 * f).round(), (nh as f32 * f).round())
+        let fill = |fit: f32, whole: u32| {
+            let whole = whole as f32;
+            if whole - fit < 2.0 * f {
+                whole
+            } else {
+                fit.round()
+            }
+        };
+        (fill(nw as f32 * f, sw), fill(nh as f32 * f, sh))
     };
     let x = ((sw as f32 - w) / 2.0).floor().max(0.0);
     let y = ((sh as f32 - h) / 2.0).floor().max(0.0);
