@@ -397,6 +397,7 @@
     "game_exit",
     "icons",
     "placement",
+    "portable",
     "release_layout",
     "settings_file",
     "startup_guard",

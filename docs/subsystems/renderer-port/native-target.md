@@ -60,7 +60,7 @@ whole window:
   there, at full resolution.
 - The 2D quads are magnified by the odd fraction (1.125 here). Each carries
   its texel bounds, and the shader averages the texels under a window pixel
-  (`texel_box` in the text shader, `smooth_texel` in the screen-primitive
+  (`boxed_texel` in the text shader, `smooth_texel` in the screen-primitive
   one): every texel keeps its width, a pixel on a boundary takes a share of
   both sides, and nothing bleeds in from the next sprite of the atlas. Quads
   that share an edge share its position, so tiled windows show no seam.
