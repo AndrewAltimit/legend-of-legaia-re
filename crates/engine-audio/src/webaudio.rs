@@ -53,7 +53,7 @@ use crate::mix_pump::MixPump;
 pub const WEB_MASTER_TRIM: f32 = 0.25;
 
 /// Plays posted blocks of interleaved stereo and reports `[played, dry frames,
-/// lowest queue since the last report]` every third render quantum. Silence
+/// lowest queue since the last report, context time]` every third render quantum. Silence
 /// before the first block is the context starting up, not a stall; silence after
 /// it is one.
 const WORKLET_SOURCE: &str = r#"
@@ -98,7 +98,7 @@ class LegaiaMixSink extends AudioWorkletProcessor {
     }
     this.played += i;
     if (++this.quanta % 3 === 0) {
-      this.port.postMessage([this.played, this.dry, this.low]);
+      this.port.postMessage([this.played, this.dry, this.low, currentTime]);
       this.low = Infinity;
     }
     return true;
@@ -146,6 +146,9 @@ struct Inner {
     pump: RefCell<MixPump>,
     driver: RefCell<Driver>,
     path: Cell<WebAudioPath>,
+    /// The context time of the last report read: what has played since is
+    /// not in [`MixPump::depth`].
+    reported_at: Cell<f64>,
     /// Whether this output built `ctx` itself ([`WebAudioOut::new`]) and so
     /// closes it on drop. A context handed in by the page
     /// ([`WebAudioOut::on_context`]) is the page's: the drop only takes this
@@ -261,6 +264,7 @@ fn install_worklet_node(inner: &Rc<Inner>) -> Result<(), JsValue> {
         // The low word reads `Infinity` on a report with no block yet.
         let word = |i| report.get(i).as_f64().unwrap_or(0.0) as u64;
         inner.pump.borrow_mut().report(word(0), word(1), word(2));
+        inner.reported_at.set(report.get(3).as_f64().unwrap_or(0.0));
         pump(&inner, &reply);
     });
     port.set_onmessage(Some(callback.as_ref().unchecked_ref()));
@@ -358,6 +362,7 @@ impl WebAudioOut {
             pump: RefCell::new(MixPump::new(device_rate)),
             driver: RefCell::new(Driver::None),
             path: Cell::new(WebAudioPath::Opening),
+            reported_at: Cell::new(0.0),
             ctx,
             gain,
             owns_ctx,
@@ -412,7 +417,12 @@ impl WebAudioOut {
             self.brace_for_stall(false);
             return;
         }
-        self.inner.pump.borrow_mut().brace_to(ms);
+        // Reports pile up unread behind a step that held the thread, so the
+        // pump's depth is as of the last one read: ask for what has played
+        // since as well.
+        let since = (self.inner.ctx.current_time() - self.inner.reported_at.get()).max(0.0);
+        let unread = (since * 1e3).min(f64::from(ms)) as u32;
+        self.inner.pump.borrow_mut().brace_to(ms + unread);
         if let Driver::Worklet { port, .. } = &*self.inner.driver.borrow() {
             pump(&self.inner, port);
         }

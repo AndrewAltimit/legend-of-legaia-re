@@ -1031,8 +1031,8 @@ between them (`site/js/play-loading.js`):
 5. the upload to the GPU;
 6. one frame drawn under the window with no tick.
 
-Before each step the page fills the audio queue to half a second, or to one and a half
-times the longest step so far (`play_load_hold_audio`, `MixPump::brace_to`). After the
+The page fills the audio queue to half a second before the first step, and to twice the
+longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). After the
 last one it lets the queue play down before the music fades, so the fade is heard when
 the window goes.
 

@@ -22,9 +22,10 @@
 (function () {
   'use strict';
 
-  /* Sound kept queued ahead of a step, in milliseconds. A step that runs
-   * longer than the last one allowed for raises it for the next. */
+  /* Sound kept queued ahead of a step, in milliseconds: enough for a slow
+   * machine ahead of the first, then twice the longest step so far. */
   const HOLD_MS = 500;
+  const HOLD_MIN_MS = 150;
   const HOLD_MAX_MS = 1500;
   /* How far the queue may still be ahead when the music starts to fade, and
    * the longest the page waits for it to get there. */
@@ -127,7 +128,7 @@
     try {
       frame();
       await painted();
-      let hold = HOLD_MS;
+      let hold = HOLD_MS, longest = 0;
       for (const step of o.steps) {
         if (o.alive && !o.alive()) break;
         rt.play_load_hold_audio(hold);
@@ -136,7 +137,8 @@
         const ran = performance.now() - t0;
         if (wait && typeof wait.then === 'function') await wait;
         if (o.onStep) o.onStep(ran);
-        hold = Math.max(hold, Math.min(HOLD_MAX_MS, ran * 1.5));
+        longest = Math.max(longest, ran);
+        hold = Math.max(HOLD_MIN_MS, Math.min(HOLD_MAX_MS, longest * 2));
         await painted();
       }
       /* The queue plays back down before the fade: a fade mixed behind half

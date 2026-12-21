@@ -36,7 +36,7 @@ fn session() -> Option<Session> {
 /// One video frame of sound: its peak.
 fn render(s: &Session) -> i32 {
     let d = s.bgm.as_ref().expect("audio");
-    i32::from(d.audio().render_video_frame().peak)
+    d.audio().render_video_frame().peak
 }
 
 const TITLE: u16 = legaia_engine_system::music_labels::TITLE_THEME_BGM_ID;
