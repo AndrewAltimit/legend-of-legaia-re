@@ -80,6 +80,11 @@ pub struct CensusBattle {
     pub battle_id: u8,
     /// The scripted-fight bit.
     pub scripted: bool,
+    /// Each drawn seat's `(slot, committed clip)`.
+    pub clips: Vec<(u8, u8)>,
+    /// Each party seat's first five equipment bytes (record `+0x196`), which
+    /// pick its body sections and its four direction swings.
+    pub equipped: Vec<[u8; 5]>,
 }
 
 /// One corpus state as the census reads it.
@@ -123,6 +128,69 @@ pub struct CensusMonster {
     pub castable_entries: usize,
     /// The Seru this monster is, when it is one.
     pub seru_id: u8,
+    /// The action gauge a turn's swings are paid from (record `+0x0E`).
+    pub agility: u16,
+    /// Every action entry of the record: the clips the monster can play.
+    pub clips: Vec<CensusClip>,
+}
+
+/// One action entry of a monster record.
+#[derive(Debug, Clone, Serialize)]
+pub struct CensusClip {
+    /// The entry index the battle engine stages (actor `+0x1D9` / `+0x1DA`).
+    pub entry: u8,
+    /// The action tag (entry `+0x00`): idle, walk, reaction, swing or cast.
+    pub tag: u8,
+    /// The gauge cost (entry `+0x74`); `0xFF` is never rolled.
+    pub cost: u8,
+    /// The AI's physical pick can roll it.
+    pub rolled: bool,
+    /// Fingerprint of the entry's head and keyframes. Two monsters' entries on
+    /// one fingerprint play the same motion, effects, cues and hits.
+    pub data: String,
+}
+
+/// Fingerprint of what a clip shows: its head (effects, cues, hit beats,
+/// motion, tint class) and its keyframes. The power bytes, the block-relative
+/// clip-morph indexes and the gauge cost are left out: they move no picture.
+fn clip_fingerprint(a: &legaia_actor_formats::monster_archive::MonsterAnimation) -> String {
+    let mut bytes = a.effect_script.clone();
+    for (i, b) in bytes.iter_mut().enumerate() {
+        if i < 0x0C || i == 0x74 {
+            *b = 0;
+        }
+    }
+    for p in a.frames.iter().flatten() {
+        bytes.extend(format!("{p:?}").bytes());
+    }
+    format!(
+        "{:016x}",
+        legaia_actor_formats::monster_archive::fnv1a64(&bytes)
+    )
+}
+
+/// The action entries of monster `r`, with a fingerprint of what each plays.
+fn monster_clips(
+    archive: &[u8],
+    r: &legaia_actor_formats::monster_archive::MonsterRecord,
+) -> Vec<CensusClip> {
+    let anims = legaia_actor_formats::monster_archive::animations_by_entry(archive, r.id)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    r.spells
+        .iter()
+        .filter_map(|s| {
+            let a = anims.get(s.entry_index as usize)?.as_ref()?;
+            Some(CensusClip {
+                entry: s.entry_index,
+                tag: s.id,
+                cost: s.agl_cost,
+                rolled: s.is_castable(),
+                data: clip_fingerprint(a),
+            })
+        })
+        .collect()
 }
 
 /// One spell-table record.
@@ -148,6 +216,52 @@ pub struct CensusArt {
     pub name: String,
     /// `regular`, `hyper`, `super` or `miracle`.
     pub kind: &'static str,
+}
+
+/// One direction swing of a character: what the arm, the leg or the weapon
+/// worn in its section makes it.
+#[derive(Debug, Clone, Serialize)]
+pub struct CensusSwing {
+    /// 1-based roster id.
+    pub character: u8,
+    /// The queue byte, `0x0C..=0x0F` (Left, Right, Down, Up).
+    pub slot: u8,
+    /// The equipment section (`2..=4`) and the item there (`0` = default).
+    pub section: usize,
+    pub item: u32,
+    pub cost: u8,
+    /// Fingerprint of the swing's head and keyframes ([`CensusClip::data`]).
+    pub data: String,
+}
+
+/// Every direction swing the three player battle files hold.
+fn party_swings(extracted: &Path) -> Result<Vec<CensusSwing>> {
+    use legaia_actor_formats::battle_char_assembly::{SECTION_COUNT, swing_battle_animations};
+    let index = legaia_engine_scene::scene::ProtIndex::open_extracted(extracted)?;
+    let mut out: Vec<CensusSwing> = Vec::new();
+    for character in 1..=3u8 {
+        let raw = index.entry_bytes_extended(
+            legaia_engine_battle::battle_party_form::PLAYER_BATTLE_FILE_BASE + character as u32 - 1,
+        )?;
+        let pack = legaia_actor_formats::battle_data_pack::parse(&raw)?;
+        let ids: std::collections::BTreeSet<u32> = pack.records.iter().map(|r| r.id).collect();
+        for id in ids {
+            let equipped = [u8::try_from(id).unwrap_or(0); SECTION_COUNT];
+            for s in swing_battle_animations(&raw, &pack, &equipped)? {
+                if s.item_id == id {
+                    out.push(CensusSwing {
+                        character,
+                        slot: s.slot,
+                        section: s.section,
+                        item: id,
+                        cost: s.cost,
+                        data: clip_fingerprint(&s.anim),
+                    });
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// One item usable from the battle item window.
@@ -180,6 +294,7 @@ pub struct CensusDisc {
     pub spells: Vec<CensusSpell>,
     pub arts: Vec<CensusArt>,
     pub items: Vec<CensusItem>,
+    pub swings: Vec<CensusSwing>,
     pub scenes: Vec<CensusScene>,
 }
 
@@ -316,6 +431,19 @@ fn read_state(
                     .and_then(|c| queue_art(c, &b.committed_queue)),
                 battle_id: b.battle_id,
                 scripted: b.scripted,
+                clips: b.clip_cursors.iter().map(|c| (c.0, c.1)).collect(),
+                equipped: b
+                    .seat_chars
+                    .iter()
+                    .map(|&c| {
+                        let worn = obs
+                            .save
+                            .as_ref()
+                            .and_then(|s| s.party.members.get((c as usize).checked_sub(1)?))
+                            .map(|r| r.equipment().slots);
+                        std::array::from_fn(|i| worn.map_or(0, |w| w[i]))
+                    })
+                    .collect(),
             });
         }
         Some(Err(why)) => st.not_seedable = Some(why.clone()),
@@ -336,6 +464,8 @@ fn disc_lists(
         .into_iter()
         .map(|r| CensusMonster {
             id: r.id,
+            agility: r.agility(),
+            clips: monster_clips(&archive, &r),
             castable_entries: r.spells.iter().filter(|s| s.is_castable()).count(),
             name: r.name,
             magic_attacks: r.magic_attacks,
@@ -440,6 +570,7 @@ fn disc_lists(
         spells,
         arts,
         items,
+        swings: party_swings(extracted)?,
         scenes,
     })
 }

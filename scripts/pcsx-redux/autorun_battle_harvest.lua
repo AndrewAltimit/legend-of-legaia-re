@@ -86,6 +86,11 @@
 --                    pad and pokes (a --fast run from the state then replays the
 --                    original run; check the rand() seed 0x80009010 at a later
 --                    state of it)
+--   LEGAIA_APPROACH  vsyncs into an attack's approach (states 0x14..0x19,
+--                    either side) before a capture, 0 = never (default): the
+--                    walk-in the strike-loop captures open past. Key
+--                    walk_p<char>_m<target id> or walk_m<id>, LEGAIA_PER_KEY
+--                    of each, inside LEGAIA_MAX_CAPS
 --   LEGAIA_HOLD_EXTRA  `,`-separated vsyncs into a monster's action band to
 --                    save as well (<key>_..._h<hold>_v<vsync>), outside the
 --                    per-key count: the earlier passes of a held capture
@@ -203,6 +208,7 @@ P.HOLDS = {}
 for h in string.gmatch(probe.getenv("LEGAIA_PARTY_HOLDS", "6,30,60"), "[^,]+") do
     P.HOLDS[#P.HOLDS + 1] = tonumber(h)
 end
+P.APPROACH = { hold = probe.getenv_num("LEGAIA_APPROACH", 0) }
 P.TRACE = probe.getenv_num("LEGAIA_PARTY_TRACE", 0) == 1
 P.trace = {}
 P.MONSTER_TOUGH = probe.getenv_num("LEGAIA_MONSTER_TOUGH", 0) == 1
@@ -747,6 +753,28 @@ probe.run({
                         probe.read_u8(ap + 0x1DA), probe.read_u8(ap + 0x1DC),
                         probe.read_u32(cp + 0x87C), probe.read_u16(ap + 0x34),
                         probe.read_u16(0x8007B792), probe.read_u16(cp + 0x6DA))
+                end
+            end
+            if P.APPROACH.hold > 0 then
+                if st >= 0x14 and st <= 0x19 then
+                    if P.APPROACH.seat ~= seat then P.APPROACH.seat, P.APPROACH.since = seat, vsync end
+                    local ap = probe.read_u32(ACTORS + seat * 4)
+                    if ok_ptr(ap) and vsync - P.APPROACH.since == P.APPROACH.hold and caps < MAX_CAPS then
+                        local function monster(s) return probe.read_u8(MONSTER_IDS + s - 3) or 0 end
+                        local target = probe.read_u8(ap + 0x1DD) or 0
+                        local key = seat < 3
+                            and string.format("walk_p%d_m%03d", probe.read_u8(0x8007BD10 + seat) or 0, monster(target))
+                            or string.format("walk_m%03d", monster(seat))
+                        if (per_key[key] or 0) < PER_KEY
+                            and save_checkpoint(string.format("%s_%s_%s_v%d", PREFIX, key, scene_name(), vsync), vsync) then
+                            per_key[key] = (per_key[key] or 0) + 1
+                            caps = caps + 1
+                            logf("walk %s b%d st=0x%02x seat=%d target=%d vsync=%d", key, battles, st, seat, target, vsync)
+                            if caps >= MAX_CAPS then ctx.request_quit = true end
+                        end
+                    end
+                else
+                    P.APPROACH.seat = nil
                 end
             end
             if #P.ARTS > 0 and seat < 3 then

@@ -1468,7 +1468,7 @@ probe.run({
         -- starts on the state's own instant, a heal's Spirit / Item flow
         -- 0x3C..0x40 among them (the harvester saves heals at 0x3E); without
         -- those the recording waited for the next actor's strike.
-        if not cast_seen and ((PHYSICAL and probe.run_away.on and st7 == 0x65) or (PHYSICAL and not probe.run_away.on and (st7 == 0x1E or st7 == 0x1F or st7 == 0x20 or st7 == 0x2B or st7 == 0x70 or st7 == 0x6E or (st7 >= 0x3C and st7 <= 0x40))) or (not PHYSICAL and probe.begins_on(st7)
+        if not cast_seen and ((PHYSICAL and probe.run_away.on and st7 == 0x65) or (PHYSICAL and not probe.run_away.on and ((st7 >= 0x14 and st7 <= 0x20) or st7 == 0x2B or st7 == 0x70 or st7 == 0x6E or (st7 >= 0x3C and st7 <= 0x40))) or (not PHYSICAL and probe.begins_on(st7)
             and ((CASTER_SEAT == 255 and acting < 3) or acting == CASTER_SEAT))) then
             cast_seen = true
             cast_vsync = elapsed
