@@ -41,6 +41,25 @@ fn the_window_opens_only_for_a_long_load_and_never_in_the_faithful_mode() {
     assert!(!open(&rt, 5_400.0));
 }
 
+/// A room's other players do not stop for a load, so it runs in one call.
+#[test]
+fn a_room_never_shows_the_window() {
+    use legaia_netplay::protocol::RoomCode;
+    use legaia_netplay::transport::loopback::{LinkConditions, SimClock, link};
+    let mut rt = LegaiaRuntime::new();
+    assert!(rt.play_load_window_allowed());
+    let clock = SimClock::new();
+    let (near, _far) = link(
+        &clock,
+        LinkConditions::default(),
+        LinkConditions::default(),
+        1,
+    );
+    let code = RoomCode::parse("ABC234").expect("a room code");
+    rt.debug_join_room(Box::new(near), code);
+    assert!(!rt.play_load_window_allowed());
+}
+
 #[test]
 fn a_failure_stays_until_dismissed_and_a_dismissed_load_is_gone() {
     let mut rt = LegaiaRuntime::new();

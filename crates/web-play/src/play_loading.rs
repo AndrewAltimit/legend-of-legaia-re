@@ -26,14 +26,17 @@ use crate::runtime::LegaiaRuntime;
 #[wasm_bindgen]
 impl LegaiaRuntime {
     /// Whether this session may show the loading window: not under the
-    /// retail-faithful switch or with retail's loading pauses kept, and not
-    /// without the menu font.
+    /// retail-faithful switch or with retail's loading pauses kept, not in a
+    /// room, whose other players' games go on, and not without the menu font.
     pub fn play_load_window_allowed(&mut self) -> bool {
         let skips_pauses = self
             .scene_host
             .host()
             .is_none_or(|h| h.world.toggles.skip_load_holds);
-        !self.page_toggles.retail && skips_pauses && self.ensure_menu_assets()
+        !self.page_toggles.retail
+            && self.netplay.is_none()
+            && skips_pauses
+            && self.ensure_menu_assets()
     }
 
     /// A load starts at page time `now` (ms). `place` is the name to show;
