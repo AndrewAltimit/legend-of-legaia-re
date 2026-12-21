@@ -119,6 +119,15 @@ ran on another step. The five films that still miss a take (Biron Rage, Guilloti
 Swan Driver and Power Slash) are of the second kind: the words ahead of the shout are not retail's,
 because a battle frame draws a word and the port ran another number of frames up to there.
 
+<a id="voices-of-items-and-seru"></a>
+
+### Voices of items, Seru and battle ends
+
+Three more sets film the other battle voices the same way: `item-voice.txt` (every battle item and
+Spirit), `seru-voice.txt` (every player Seru, for the caster's call) and `battle-end-voice.txt` (the
+killing action's shout and the wipe's line). Every clip of the three pairs with retail's by id within
+the tolerance.
+
 ### Other sound logs
 
 Both are retail only.

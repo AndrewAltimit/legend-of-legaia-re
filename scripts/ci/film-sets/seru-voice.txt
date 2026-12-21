@@ -1,0 +1,35 @@
+# The seru voice film set: every player Seru's cast, for the caster's call,
+# recorded with --sfx-callers so the report's voice channel pairs each CD-XA clip start.
+# Frames are taken every 40 vsyncs: the films score sound.
+#
+#   scripts/ci/cast-sequence-batch.py scripts/ci/film-sets/seru-voice.txt --out captures/films/seru-voice
+#   scripts/ci/film-cues.py --check captures/films/seru-voice --set scripts/ci/film-sets/seru-voice.txt
+s81_voice --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s81/retail
+s82_voice --spell 0x82 --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s82/retail
+s83_voice --spell 0x83 --state party_basic_attack_vs_gobu_gobu --target 0 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s83/retail
+s84_voice --spell 0x84 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s84/retail
+s85_voice --spell 0x85 --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s85/retail
+s86_voice --spell 0x86 --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s86/retail
+s87_voice --spell 0x87 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s87/retail
+s88_voice --spell 0x88 --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s88/retail
+s89_voice --spell 0x89 --state party_basic_attack_vs_gobu_gobu --target 8 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s89/retail
+s8A_voice --spell 0x8A --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s8A/retail
+s8B_voice --spell 0x8B --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s8B/retail
+s8C_voice --spell 0x8C --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s8C/retail
+s8D_voice --spell 0x8D --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s8D/retail
+s8E_voice --spell 0x8E --state party_basic_attack_vs_gobu_gobu --target 3 --rand-track --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s8E/retail
+s8F_voice --spell 0x8F --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s8F/retail
+s90_voice --spell 0x90 --state party_basic_attack_vs_gobu_gobu --target 3 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s90/retail
+s91_voice --spell 0x91 --state party_basic_attack_vs_gobu_gobu --target 8 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s91/retail
+s92_voice --spell 0x92 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s92/retail
+s93_voice --spell 0x93 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s93/retail
+s94_voice --spell 0x94 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s94/retail
+s95_voice --spell 0x95 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s95/retail
+s99_voice --spell 0x99 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s99/retail
+s9A_voice --spell 0x9A --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s9A/retail
+s9B_voice --spell 0x9B --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s9B/retail
+s9C_voice --spell 0x9C --state party_basic_attack_vs_gobu_gobu --target 8 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s9C/retail
+s9D_voice --spell 0x9D --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s9D/retail
+s9E_voice --spell 0x9E --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s9E/retail
+s9F_voice --spell 0x9F --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/s9F/retail
+sA0_voice --spell 0xA0 --state party_basic_attack_vs_gobu_gobu --target 9 --sfx-callers --every 40 --retail-from captures/film-retail/seru-voice/sA0/retail
