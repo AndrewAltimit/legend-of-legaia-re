@@ -32,6 +32,8 @@
 //! [`startup_guard`] starts a program over when its X11 event loop's
 //! creation dies in libXi (the launcher, the play window, Explorer and the
 //! asset viewer all create theirs under it).
+//! [`portable`] is the `portable.txt` rule: where every program keeps its
+//! files when the player asks for them in the program folder.
 //!
 //! No dependencies but `libc` (the guard, on X11 desktops): each consumer converts a [`Rgb`] into its toolkit's
 //! colour (`egui::Color32::from_rgb`, a `[f32; 4]` for the launcher's
@@ -48,6 +50,7 @@ pub mod folder_list;
 pub mod game_exit;
 pub mod icons;
 pub mod placement;
+pub mod portable;
 pub mod release_layout;
 pub mod settings_file;
 pub mod startup_guard;

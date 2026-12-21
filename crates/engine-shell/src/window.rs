@@ -65,13 +65,13 @@ mod minigames;
 #[path = "window/mobile.rs"]
 mod mobile;
 #[path = "window/netplay.rs"]
-mod netplay;
+pub(crate) mod netplay;
 #[path = "window/pack_reload.rs"]
 mod pack_reload;
 #[path = "window/panel_mouse.rs"]
 mod panel_mouse;
 #[path = "window/player_screenshot.rs"]
-mod player_screenshot;
+pub(crate) mod player_screenshot;
 #[path = "window/record.rs"]
 mod record;
 #[path = "window/run.rs"]

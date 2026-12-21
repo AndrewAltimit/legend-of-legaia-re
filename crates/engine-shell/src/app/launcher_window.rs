@@ -244,6 +244,16 @@ pub(crate) fn run_after(
     failure: Option<String>,
 ) -> Result<Option<Vec<OsString>>> {
     console::detach_if_double_clicked();
+    // Portable, in a folder nothing can be written to: neither running
+    // without saves nor quietly using the per-user folder is what the
+    // player asked for, so say it and stop.
+    if let Some(why) = legaia_app_theme::portable::trouble() {
+        eprintln!("{why}");
+        if std::env::var_os(SCREENSHOT_ENV).is_none() {
+            crate::desktop::error_box(TITLE, &why);
+        }
+        crate::window::exit_process(legaia_app_theme::game_exit::ALREADY_REPORTED_EXIT);
+    }
     // What an earlier update set aside, no longer in use.
     if let Ok(exe) = std::env::current_exe()
         && crate::platform::get().is_none()
@@ -337,6 +347,9 @@ fn no_window(why: &str) -> ! {
 /// ([`LauncherSettings::remember_disc`]), as a *Play* in the launcher makes
 /// it: the disc played before stays one Shift+Enter away there.
 pub(crate) fn launch_args(disc: &Path) -> Result<Vec<OsString>> {
+    if let Some(why) = legaia_app_theme::portable::trouble() {
+        anyhow::bail!("{why}");
+    }
     let settings_file = launcher::settings_path();
     let loaded = settings_file.as_deref().and_then(|f| {
         LauncherSettings::load(f)
@@ -1145,6 +1158,14 @@ impl LauncherApp {
             (None, None) => None,
         }
         .filter(|m| !m.is_empty());
+        // Made portable after playing: the saves so far stay where they were,
+        // and an empty Continue would read as if they were lost.
+        if app.status.is_none()
+            && let Some(old) = launcher::saves_left_behind()
+        {
+            log::info!("launcher: earlier saves stay in {}", old.display());
+            app.status = Some(saves_left_status(&old));
+        }
         // A remembered pack set that cannot play says why on open.
         if app.status.is_none() {
             app.status = app.clash_status();
@@ -5010,9 +5031,12 @@ impl LauncherApp {
                     .into()
             }
             Item::OptReset => OPT_RESET_HELP.into(),
-            Item::DataFolder => {
-                data_folder_help(self.card.as_ref(), self.settings.other_recent_cards())
-            }
+            Item::DataFolder => data_folder_help(
+                launcher::data_dir().as_deref(),
+                legaia_app_theme::portable::root().is_some(),
+                self.card.as_ref(),
+                self.settings.other_recent_cards(),
+            ),
             Item::Quit => "Close the launcher. Esc.".into(),
             Item::Update => match self.updater.state() {
                 legaia_updater::State::Failed(u, why) => format!(
@@ -6117,8 +6141,22 @@ fn card_badge(card: Option<&Result<launcher::CardInfo, String>>) -> Option<(Stri
 ///
 /// `others` is how many cards used before the second action can step to
 /// ([`LauncherSettings::other_recent_cards`]).
-fn data_folder_help(card: Option<&Result<launcher::CardInfo, String>>, others: usize) -> String {
-    let mut s = String::from("Open the folder your saves and settings live in. ");
+///
+/// `folder` is the data directory, named so the player sees where the files
+/// are without opening it; `portable` says the program folder holds it.
+fn data_folder_help(
+    folder: Option<&Path>,
+    portable: bool,
+    card: Option<&Result<launcher::CardInfo, String>>,
+    others: usize,
+) -> String {
+    let mut s = match folder {
+        Some(dir) if portable => {
+            format!("Open {} (portable): saves, settings. ", short_folder(dir))
+        }
+        Some(dir) => format!("Open {}: your saves and settings. ", short_folder(dir)),
+        None => String::from("Open the folder your saves and settings live in. "),
+    };
     match (card, others) {
         (None, 0) => {
             s.push_str("Right-click or Shift+Enter: use an emulator memory card as card 2.")
@@ -6265,6 +6303,21 @@ fn pack_unread_status(path: &Path, why: &str) -> Vec<Message> {
         (format!("{} was not added:", name_in_text(path)), WARN),
         (sentence(why), WARN),
         ("Choose an .lxpack, or a pack's folder.".into(), DIM),
+    ]
+}
+
+/// A portable start with no saves of its own yet: where the earlier ones are
+/// and how to bring them.
+fn saves_left_status(old: &Path) -> Vec<Message> {
+    vec![
+        (
+            "Portable: your earlier saves are not here yet.".into(),
+            GOLD,
+        ),
+        (
+            format!("Copy {} into the Saves folder to keep them.", old.display()),
+            DIM,
+        ),
     ]
 }
 
@@ -7754,20 +7807,44 @@ mod tests {
             format: "mcr",
             saves,
         };
-        for others in [0, 5] {
+        let portable_dir = Path::new("D:/Games/Legaia/portable-data/legaia-engine");
+        let user_dir = Path::new("/home/player/.local/share/legaia-engine");
+        let folders = [
+            (None, false),
+            (Some(user_dir), false),
+            (Some(portable_dir), true),
+        ];
+        out.push((
+            "portable, earlier saves elsewhere".into(),
+            saves_left_status(Path::new(
+                "C:/Users/Player Name/AppData/Roaming/legaia-engine/saves",
+            )),
+        ));
+        for (others, (folder, portable)) in [0, 5].into_iter().flat_map(|o| folders.map(|f| (o, f)))
+        {
             out.push((
                 format!("saves, no card, {others} used before"),
-                one(&data_folder_help(None, others)),
+                one(&data_folder_help(folder, portable, None, others)),
             ));
             for n in [0, 1, 15] {
                 out.push((
                     format!("saves, card with {n}, {others} used before"),
-                    one(&data_folder_help(Some(&Ok(card(n))), others)),
+                    one(&data_folder_help(
+                        folder,
+                        portable,
+                        Some(&Ok(card(n))),
+                        others,
+                    )),
                 ));
             }
             out.push((
                 format!("saves, bad card, {others} used before"),
-                one(&data_folder_help(Some(&Err(String::new())), others)),
+                one(&data_folder_help(
+                    folder,
+                    portable,
+                    Some(&Err(String::new())),
+                    others,
+                )),
             ));
         }
         let why = "Unrecognised save container (4096 bytes).".to_string();

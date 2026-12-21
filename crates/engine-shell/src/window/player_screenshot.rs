@@ -10,10 +10,14 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use legaia_engine_render::CaptureImage;
 
-/// The folder screenshots land in: `<pictures>/Legend of Legaia`, else
+/// The folder screenshots land in: `screenshots` in a portable program
+/// folder's data, else `<pictures>/Legend of Legaia`, else
 /// `<data dir>/screenshots` (`legaia-engine` under the platform data dir),
 /// else `screenshots` beside the working directory.
 pub fn screenshot_dir() -> PathBuf {
+    if let Some(d) = legaia_app_theme::portable::dir("screenshots") {
+        return d;
+    }
     if let Some(p) = dirs::picture_dir() {
         return p.join("Legend of Legaia");
     }

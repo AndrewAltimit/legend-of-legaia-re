@@ -177,7 +177,7 @@ pub fn places() -> Vec<(String, PathBuf)> {
             "This program's folder",
             std::env::current_exe()
                 .ok()
-                .and_then(|e| e.parent().map(Path::to_path_buf)),
+                .and_then(|e| legaia_app_theme::portable::program_folder(&e)),
         ),
     ];
     let named = named

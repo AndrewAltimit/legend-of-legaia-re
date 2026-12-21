@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 use crate::library::{Library, Source};
+use legaia_app_theme::portable;
 
 /// The engine binary's file name on this platform.
 pub fn engine_file_name() -> String {
@@ -34,21 +35,24 @@ pub fn find_engine(explorer_exe: &Path) -> Option<PathBuf> {
 
 /// The per-user folder the game keeps its saves, key bindings and options
 /// in, the one its own launcher runs it from: `$LEGAIA_ENGINE_DATA_DIR`,
-/// else `<platform data dir>/legaia-engine`.
+/// else the program folder's own when it is portable, else `<platform data dir>/legaia-engine`.
 pub fn engine_data_dir() -> Option<PathBuf> {
     std::env::var_os("LEGAIA_ENGINE_DATA_DIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
+        .or_else(|| portable::dir("legaia-engine"))
         .or_else(|| dirs::data_dir().map(|d| d.join("legaia-engine")))
 }
 
 /// The engine's launcher settings file, `launcher.toml` in its config
-/// folder: `$LEGAIA_ENGINE_CONFIG_DIR`, else `<platform config
+/// folder: `$LEGAIA_ENGINE_CONFIG_DIR`, else the program folder's own when it
+/// is portable, else `<platform config
 /// dir>/legaia-engine` (`legaia_engine_shell::launcher::settings_path`).
 pub fn engine_launcher_settings() -> Option<PathBuf> {
     std::env::var_os("LEGAIA_ENGINE_CONFIG_DIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
+        .or_else(|| portable::dir("legaia-engine"))
         .or_else(|| dirs::config_dir().map(|d| d.join("legaia-engine")))
         .map(|d| d.join("launcher.toml"))
 }
@@ -68,7 +72,8 @@ pub fn record_disc_for_engine(settings: &Path, disc: &Path) -> anyhow::Result<()
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => toml::Table::new(),
         Err(e) => return Err(e).with_context(|| format!("reading {}", settings.display())),
     };
-    let disc = disc
+    let stored = portable::root().map_or(disc.to_path_buf(), |r| portable::stored_path(r, disc));
+    let disc = stored
         .to_str()
         .with_context(|| format!("{} is not valid UTF-8", disc.display()))?;
     if table.get("disc").and_then(|v| v.as_str()) == Some(disc) {
@@ -148,7 +153,10 @@ pub fn engine_disc_from_settings(text: &str) -> Option<PathBuf> {
 /// already one of `recent`.
 pub fn engine_disc_offer(recent: &[PathBuf]) -> Option<PathBuf> {
     let text = std::fs::read_to_string(engine_launcher_settings()?).ok()?;
-    engine_disc_from_settings(&text).filter(|d| d.is_file() && !recent.contains(d))
+    // A portable folder's file names a disc inside the folder relative to it.
+    engine_disc_from_settings(&text)
+        .map(|d| portable::root().map_or(d.clone(), |r| portable::loaded_path(r, &d)))
+        .filter(|d| d.is_file() && !recent.contains(d))
 }
 
 /// The folders a first run looks in for a disc: the program's own folder,
@@ -158,7 +166,7 @@ pub fn disc_search_dirs() -> Vec<PathBuf> {
     let home = dirs::home_dir();
     let exe_dir = std::env::current_exe()
         .ok()
-        .and_then(|e| e.parent().map(std::path::Path::to_path_buf));
+        .and_then(|e| portable::program_folder(&e));
     let mut out: Vec<PathBuf> = [
         exe_dir,
         dirs::download_dir().or_else(|| home.as_ref().map(|h| h.join("Downloads"))),

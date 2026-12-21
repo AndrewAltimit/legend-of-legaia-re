@@ -45,6 +45,17 @@ fn main() -> eframe::Result {
         _ => {}
     }
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    // Portable, in a folder nothing can be written to: say so and stop, as
+    // the game's launcher does.
+    if let Some(why) = legaia_app_theme::portable::trouble() {
+        eprintln!("{why}");
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("Legaia Explorer")
+            .set_description(&why)
+            .show();
+        std::process::exit(1);
+    }
     // What an earlier update set aside, no longer in use.
     if let Ok(exe) = std::env::current_exe() {
         legaia_updater::cleanup(&exe);

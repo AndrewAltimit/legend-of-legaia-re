@@ -62,7 +62,7 @@ impl Saved {
     }
 }
 
-fn path() -> Option<PathBuf> {
+pub(crate) fn path() -> Option<PathBuf> {
     crate::launcher::config_dir().map(|d| d.join(FILE))
 }
 

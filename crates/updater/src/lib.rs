@@ -69,8 +69,8 @@ pub const ANDROID_TARGET: &str = "android-arm64";
 /// removed by [`cleanup`] on the next start.
 pub const OLD_SUFFIX: &str = ".update-old";
 
-/// The folder beside the archive folder an update unpacks into, removed
-/// once it is done.
+/// The folder in the archive folder an update unpacks into, removed once it
+/// is done.
 pub const STAGING_DIR: &str = ".legaia-update";
 
 /// The release target this build's archive is named for
@@ -584,14 +584,11 @@ impl Checker {
 /// from, reporting the download's progress (`0..=1`).
 pub fn install(update: &Update, exe: &Path, progress: impl Fn(f32)) -> Result<(), String> {
     let root = install_root(exe).ok_or("this program is not in an unpacked release folder")?;
-    let parent = root
-        .parent()
-        .ok_or("the release folder has no folder above it")?;
     let version = update.version.to_string();
     let name = archive_name(&version);
-    // Unpacked beside the release folder, on the same disk, so every file
-    // moves into place by a rename.
-    let staging = parent.join(STAGING_DIR);
+    // Unpacked inside the release folder: on the same disk, so every file
+    // moves into place by a rename, and nothing is written outside it.
+    let staging = root.join(STAGING_DIR);
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging)
         .map_err(|e| format!("could not make {}: {e}", staging.display()))?;
@@ -818,7 +815,9 @@ pub fn cleanup(exe: &Path) {
         for e in entries.flatten() {
             let path = e.path();
             if e.file_type().is_ok_and(|t| t.is_dir()) {
-                if depth < 6 {
+                // A portable install's saves and settings are the player's.
+                let player = depth == 0 && e.file_name() == legaia_app_theme::portable::DATA_DIR;
+                if depth < 6 && !player {
                     sweep(&path, depth + 1);
                 }
             } else if path
@@ -1122,6 +1121,14 @@ mod tests {
         std::fs::create_dir_all(&tools).unwrap();
         std::fs::write(tools.join("legaia-engine"), "old").unwrap();
         std::fs::write(root.join("mine.lxpack"), "player's").unwrap();
+        // A portable install: the marker, and a player's file whose name the
+        // sweep would take anywhere else.
+        use legaia_app_theme::portable;
+        std::fs::write(root.join(portable::MARKER), "").unwrap();
+        let mine = root.join(portable::DATA_DIR).join("legaia-engine/saves");
+        std::fs::create_dir_all(&mine).unwrap();
+        let mine = mine.join(format!("memcard1.mcr{OLD_SUFFIX}"));
+        std::fs::write(&mine, "save").unwrap();
         let new = dir.path().join("new");
         std::fs::create_dir_all(new.join(legaia_app_theme::release_layout::TOOLS_DIR)).unwrap();
         std::fs::write(
@@ -1150,5 +1157,7 @@ mod tests {
         cleanup(&exe);
         assert!(!aside(&tools.join("legaia-engine")).exists());
         assert!(tools.join("legaia-engine").exists());
+        assert_eq!(portable::find_root(&exe).as_deref(), Some(root.as_path()));
+        assert_eq!(std::fs::read_to_string(&mine).unwrap(), "save");
     }
 }
